@@ -8,6 +8,7 @@ import { resetClientSession } from '@/auth/client-session-reset'
 import { UndoEligibleEntrySessionSync } from '@/features/interaction/use-undo-eligible-entry'
 import { clearUndoEligibleEntry, getBankUndoEligibleEntry } from '@/features/interaction/undo-eligible-entry-store'
 import { registerGermanUiForTests } from '@/test/german-ui'
+import { bankSuggestionFixture } from '@/test/bank-suggestions'
 import deErrors from '../../../../../locales/de/errors.json'
 import deFinance from '../../../../../locales/de/finance.json'
 import BankReconciliationPage from './BankReconciliationPage'
@@ -379,6 +380,121 @@ describe('BankReconciliationPage (AUT-1004)', () => {
     })
   })
 
+  describe('multi-invoice split (AUT-1315)', () => {
+    const splitTx = {
+      ...TX_1,
+      amount: '251.40',
+      unallocated_amount: '251.40',
+      allocated_amount: '0.00',
+      reference_text: 'RE-2026-0006 und RE-2026-0008',
+    }
+    const splitSuggestions = [
+      bankSuggestionFixture('inv-6', 'RE-2026-0006', '204.00'),
+      bankSuggestionFixture('inv-8', 'RE-2026-0008', '47.40'),
+      bankSuggestionFixture('inv-4', 'RE-2026-0004', '90.00'),
+    ]
+    const confirmCalls = () =>
+      mockFetchWithAuth.mock.calls.filter(
+        ([url, init]) => String(url).includes('/confirm') && (init as RequestInit | undefined)?.method === 'POST',
+      )
+
+    let confirmed = false
+
+    function mockSplit(options: { suggestions?: unknown[] } = {}) {
+      confirmed = false
+      mockFetchWithAuth.mockImplementation(async (url: string, init?: RequestInit) => {
+        if (url.startsWith('/api/bank-reconciliation/transactions?')) {
+          const tx = confirmed ? { ...splitTx, status: 'MATCHED', version: 2, unallocated_amount: '0.00' } : splitTx
+          return jsonResponse({ data: [tx], meta: { nextCursor: null, hasNextPage: false } })
+        }
+        if (url === '/api/bank-reconciliation/transactions/tx-1/suggestions') {
+          return jsonResponse({ data: options.suggestions ?? splitSuggestions })
+        }
+        if (url === '/api/bank-reconciliation/transactions/tx-1/confirm' && init?.method === 'POST') {
+          confirmed = true
+          return jsonResponse({
+            id: 'tx-1',
+            status: 'MATCHED',
+            version: 2,
+            unallocatedAmount: '0.00',
+            allocations: [
+              { id: 'pay-6', invoiceId: 'inv-6', amount: '204.00' },
+              { id: 'pay-8', invoiceId: 'inv-8', amount: '47.40' },
+            ],
+          })
+        }
+        if (url === '/api/bank-reconciliation/transactions/tx-1/undo' && init?.method === 'POST') {
+          return jsonResponse({ id: 'tx-1', status: 'MATCHED', version: 3, unallocatedAmount: '47.40', allocations: [] })
+        }
+        return jsonResponse({ error: 'Not found' }, 404)
+      })
+    }
+
+    it('pre-selects the combination named in the reference, shows the running sum and confirms both in one request', async () => {
+      mockSplit()
+      renderPage()
+
+      const summary = await screen.findByText(/Ausgewählt.*251,40.*von.*251,40/)
+      expect(summary).toBeInTheDocument()
+      expect(screen.getAllByText(deFinance.bankReconciliation.combinedBadge)).toHaveLength(2)
+      expect(screen.queryByText(deFinance.bankReconciliation.topSuggestionBadge)).not.toBeInTheDocument()
+      for (const index of [0, 1]) {
+        const card = document.querySelector<HTMLElement>(`[data-suggestion-index="${index}"]`)!
+        expect(card.querySelector('[data-reference-conflict]')).toBeNull()
+      }
+      expect(screen.getAllByRole('checkbox', { checked: true })).toHaveLength(2)
+
+      fireEvent.keyDown(document, { key: 'Enter' })
+      await waitFor(() => expect(confirmCalls()).toHaveLength(1))
+      const body = JSON.parse(String((confirmCalls()[0][1] as RequestInit).body)) as Record<string, unknown>
+      expect(body).toMatchObject({
+        transactionVersion: 1,
+        allocations: [
+          { invoiceId: 'inv-6', amount: '204.00' },
+          { invoiceId: 'inv-8', amount: '47.40' },
+        ],
+      })
+      expect(body).not.toHaveProperty('invoiceId')
+      await waitFor(() => expect(getBankUndoEligibleEntry()).toMatchObject({ transactionId: 'tx-1' }))
+      expect(getBankUndoEligibleEntry()?.allocationId).toBeUndefined()
+    })
+
+    it('offers undo per allocation after a split and sends only that allocationId', async () => {
+      mockSplit()
+      renderPage()
+      await screen.findByText(/Ausgewählt.*251,40/)
+      fireEvent.keyDown(document, { key: 'Enter' })
+
+      await waitFor(() => expect(confirmCalls()).toHaveLength(1))
+      openTab('Zugeordnet')
+      expect(await screen.findByRole('option', { name: /Max Mustermann/i })).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: deFinance.bankReconciliation.actions.undo }))
+      const dialog = await screen.findByRole('alertdialog')
+      expect(within(dialog).getByRole('button', { name: 'RE-2026-0006 rückgängig machen' })).toBeInTheDocument()
+      fireEvent.click(within(dialog).getByRole('button', { name: 'RE-2026-0008 rückgängig machen' }))
+
+      await waitFor(() => {
+        const undoCall = mockFetchWithAuth.mock.calls.find(([url]) => String(url).endsWith('/undo'))
+        expect(undoCall).toBeDefined()
+        expect(JSON.parse(String((undoCall![1] as RequestInit).body))).toEqual({
+          expectedVersion: 2,
+          allocationId: 'pay-8',
+        })
+      })
+    })
+
+    it('keeps the one-invoice flow when a single suggestion is picked, and shows no sum without a combination', async () => {
+      mockSplit({ suggestions: [splitSuggestions[0]] })
+      renderPage()
+      await screen.findByText('RE-2026-0006')
+      expect(screen.queryByText(/Ausgewählt/)).not.toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('button', { name: deFinance.bankReconciliation.actions.confirm }))
+      await waitFor(() => expect(confirmCalls()).toHaveLength(1))
+      expect(JSON.parse(String((confirmCalls()[0][1] as RequestInit).body))).toMatchObject({ invoiceId: 'inv-6' })
+    })
+  })
+
   describe('manual invoice search (AUT-1314)', () => {
     const manual = deFinance.bankReconciliation.manual
     const CANDIDATE = {
@@ -652,7 +768,8 @@ describe('BankReconciliationPage persistent undo (AUT-1098)', () => {
         return jsonResponse({ data: [TX_MATCHED], meta: { nextCursor: null, hasNextPage: false } })
       }
       if (url.includes('status=IGNORED')) {
-        return jsonResponse({ data: [TX_IGNORED_CREDIT, TX_IGNORED_DEBIT], meta: { nextCursor: null, hasNextPage: false } })
+        const debits = url.includes('direction=DEBIT')
+        return jsonResponse({ data: [debits ? TX_IGNORED_DEBIT : TX_IGNORED_CREDIT], meta: { nextCursor: null, hasNextPage: false } })
       }
       return jsonResponse({ data: [] })
     })
@@ -667,7 +784,8 @@ describe('BankReconciliationPage persistent undo (AUT-1098)', () => {
     expect(await screen.findByRole('option', { name: /Erika Musterfrau/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: deFinance.bankReconciliation.actions.undo })).toBeEnabled()
 
-    fireEvent.click(screen.getByRole('option', { name: /Debit Lieferant/i }))
+    fireEvent.click(screen.getByRole('button', { name: deFinance.bankReconciliation.ignored.debits }))
+    fireEvent.click(await screen.findByRole('option', { name: /Debit Lieferant/i }))
     expect(screen.queryByRole('button', { name: deFinance.bankReconciliation.actions.undo })).not.toBeInTheDocument()
   })
 
@@ -1115,5 +1233,144 @@ describe('BankReconciliationPage undo wording (AUT-1105)', () => {
     })
     expect(successSpy).not.toHaveBeenCalledWith(deFinance.bankReconciliation.toast.undone)
     expect(await screen.findByRole('option', { name: /Erika Musterfrau/i })).toBeInTheDocument()
+  })
+})
+
+describe('BankReconciliationPage ignored tab (AUT-1321)', () => {
+  const IGNORED_CREDIT = {
+    ...TX_2,
+    status: 'IGNORED' as const,
+    version: 2,
+    ignored_reason: 'Private Einzahlung',
+    ignored_by: 'buchhaltung@example.com',
+    ignored_at: '2026-11-12T09:30:00.000Z',
+  }
+  const SKIPPED_DEBIT = {
+    ...TX_2,
+    id: 'tx-skipped-debit',
+    is_credit: false,
+    remitter_name: 'Stadtwerke',
+    status: 'IGNORED' as const,
+    version: 1,
+  }
+  const pageOf = (data: unknown[]) => jsonResponse({ data, meta: { nextCursor: null, hasNextPage: false } })
+
+  beforeEach(() => {
+    mockActiveRole = 'OWNER'
+    clearUndoEligibleEntry()
+    mockFetchWithAuth.mockReset()
+  })
+
+  afterEach(() => {
+    cleanup()
+    clearUndoEligibleEntry()
+  })
+
+  it('requests credits only and shows reason, user and time in the detail', async () => {
+    mockFetchWithAuth.mockImplementation(async (url: string) =>
+      pageOf(url.includes('status=IGNORED') ? [IGNORED_CREDIT] : []),
+    )
+    renderPage()
+    openTab('Ignoriert')
+    const detail = await screen.findByTestId('bank-ignored-detail')
+    expect(within(detail).getByText('Private Einzahlung')).toBeInTheDocument()
+    expect(within(detail).getByText('buchhaltung@example.com')).toBeInTheDocument()
+    expect(within(detail).getByText('12.11.2026, 10:30')).toBeInTheDocument()
+    expect(screen.getByTestId('bank-ignored-row')).toHaveTextContent('Private Einzahlung')
+    const ignoredCalls = mockFetchWithAuth.mock.calls.map(([url]) => String(url)).filter((url) => url.includes('status=IGNORED'))
+    expect(ignoredCalls.every((url) => url.includes('direction=CREDIT'))).toBe(true)
+  })
+
+  it('shows skipped debits in their own view with a note and no undo', async () => {
+    mockFetchWithAuth.mockImplementation(async (url: string) => {
+      if (!url.includes('status=IGNORED')) return pageOf([])
+      return pageOf(url.includes('direction=DEBIT') ? [SKIPPED_DEBIT] : [IGNORED_CREDIT])
+    })
+    renderPage()
+    openTab('Ignoriert')
+    await screen.findByTestId('bank-ignored-detail')
+    fireEvent.click(screen.getByRole('button', { name: deFinance.bankReconciliation.ignored.debits }))
+    expect(await screen.findByTestId('bank-debit-note')).toHaveTextContent(deFinance.bankReconciliation.ignored.debitNote)
+    expect(screen.queryByRole('button', { name: deFinance.bankReconciliation.actions.undo })).not.toBeInTheDocument()
+  })
+
+  it('shows the empty state when nothing was ignored', async () => {
+    mockFetchWithAuth.mockImplementation(async () => pageOf([]))
+    renderPage()
+    openTab('Ignoriert')
+    expect(await screen.findByText(deFinance.bankReconciliation.emptyIgnoredTitle)).toBeInTheDocument()
+  })
+
+  it('shows a load error when the ignored list fails', async () => {
+    mockFetchWithAuth.mockImplementation(async (url: string) =>
+      url.includes('status=IGNORED') ? jsonResponse({ error: 'boom' }, 500) : pageOf([]),
+    )
+    renderPage()
+    openTab('Ignoriert')
+    expect(await screen.findByText(deFinance.bankReconciliation.loadFailed)).toBeInTheDocument()
+  })
+})
+
+describe('BankReconciliationPage upload errors (AUT-1323)', () => {
+  const CASES = [
+    ['BANK_STATEMENT_UNKNOWN_ACCOUNT', 'foreign.xml'],
+    ['BANK_STATEMENT_UNSUPPORTED_FORMAT', 'export.csv'],
+    ['BANK_STATEMENT_EMPTY', 'empty.xml'],
+    ['BANK_STATEMENT_ACCOUNT_AMBIGUOUS', 'multi.xml'],
+    ['BANK_STATEMENT_ACCOUNT_MISSING', 'no-iban.xml'],
+  ] as const
+
+  beforeEach(() => {
+    mockActiveRole = 'OWNER'
+    mockFetchWithAuth.mockReset()
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+  })
+
+  it('shows the entry number for BANK_STATEMENT_INVALID_ENTRY', async () => {
+    mockFetchWithAuth.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === '/api/bank-reconciliation/imports' && init?.method === 'POST') {
+        return jsonResponse({ statusCode: 400, code: 'BANK_STATEMENT_INVALID_ENTRY', entry: '3' }, 400)
+      }
+      return jsonResponse({ data: [], meta: { nextCursor: null, hasNextPage: false } })
+    })
+    const errorSpy = vi.spyOn(toast, 'error')
+    renderPage()
+    const input = await screen.findByLabelText(deFinance.bankReconciliation.aria.uploadInput)
+    fireEvent.change(input, { target: { files: [new File(['x'], 'no-ref.xml')] } })
+    await waitFor(() =>
+      expect(errorSpy).toHaveBeenCalledWith(
+        deErrors.codes.BANK_STATEMENT_INVALID_ENTRY.replace('{{entry}}', '3'),
+      ),
+    )
+  })
+
+  it.each(CASES)('shows the specific message for %s', async (code, fileName) => {
+    mockFetchWithAuth.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === '/api/bank-reconciliation/imports' && init?.method === 'POST') {
+        return jsonResponse({ statusCode: 400, code }, 400)
+      }
+      return jsonResponse({ data: [], meta: { nextCursor: null, hasNextPage: false } })
+    })
+    const errorSpy = vi.spyOn(toast, 'error')
+    renderPage()
+    const input = await screen.findByLabelText(deFinance.bankReconciliation.aria.uploadInput)
+    fireEvent.change(input, { target: { files: [new File(['x'], fileName)] } })
+
+    if (code === 'BANK_STATEMENT_UNKNOWN_ACCOUNT') {
+      await waitFor(() =>
+        expect(errorSpy).toHaveBeenCalledWith(
+          expect.stringContaining(deErrors.codes[code]),
+          expect.objectContaining({
+            action: expect.objectContaining({ label: deFinance.bankReconciliation.openLegalEntitySettings }),
+          }),
+        ),
+      )
+    } else {
+      await waitFor(() => expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining(deErrors.codes[code])))
+    }
   })
 })

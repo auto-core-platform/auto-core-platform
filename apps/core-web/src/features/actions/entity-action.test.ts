@@ -1,8 +1,10 @@
 import { createPurchaseBillQuickCostActions } from './purchase-bill-actions'
 import { createTaskCostBearerAction } from './task-cost-bearer-actions'
+import { createWorkshopPartRequestAssignAction } from './workshop-part-request-actions'
 import { createAgentProposalBatchActions } from './agent-proposal-actions'
 import { createLegacyOpenItemsExportAction } from './legacy-open-item-actions'
 import { createReceivablesExportAction } from './receivables-actions'
+import { createDashboardAddWidgetAction } from './dashboard-actions'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
 import type { TFunction } from 'i18next'
@@ -50,10 +52,10 @@ import { createWorkshopOrderUndoNotesAction } from './work-order-undo-notes-acti
 import { createTyreSetDetailActions, createTyreSetTyreMeasurementAction, createTyreStorageListActions } from './tyre-set-row-actions'
 import { createInventoryCountCreateAction, createInventoryCountDetailActions, createInventoryCountLineRecountAction } from './inventory-count-actions'
 import { createStockTransferCreateAction, createStockTransferDetailActions } from './stock-transfer-actions'
-import { createTyrePrepareActions, createWorkshopCommandActions, createWorkshopScanLabelAction } from './workshop-command-actions'
+import { createTyrePrepareActions, createTyreReceiptActions, createWorkshopCommandActions, createWorkshopScanLabelAction } from './workshop-command-actions'
 import { invoiceDetailActions, invoiceFinalizeAction } from './invoice-actions'
 import { createInvoiceSettlementActions } from './invoice-settlement-actions'
-import { createCreditNoteDraftActions, createCreditNotePrintAction } from './credit-note-row-actions'
+import { createCreditNoteDraftActions, createCreditNoteListActions, createCreditNotePrintAction } from './credit-note-row-actions'
 import { createSavedViewActions } from './saved-view-actions'
 import { createBankReconciliationActions } from './bank-reconciliation-actions'
 import { createWorkOrderDetailActions } from './work-order-detail-actions'
@@ -192,6 +194,7 @@ describe('entity action registry helpers', () => {
       createWorkshopScanLabelAction(passthroughT as TFunction<'inventory'>),
       createCreditNotePrintAction(passthroughT as TFunction<'finance'>),
       ...Object.values(createCreditNoteDraftActions(passthroughT as TFunction<'finance'>)),
+      ...Object.values(createCreditNoteListActions(passthroughT as TFunction<'finance'>)),
       ...Object.values(invoiceDetailActions(passthroughT as TFunction<'sales'>)),
       invoiceFinalizeAction(passthroughT as TFunction<'sales'>),
       ...Object.values(createInvoiceSettlementActions(passthroughT as TFunction<'finance'>)),
@@ -226,9 +229,12 @@ describe('entity action registry helpers', () => {
       ...Object.values(createLegacyDocumentActions(passthroughT as TFunction<'common'>)),
       createLegacyOpenItemsExportAction(passthroughT as TFunction<'finance'>),
       createReceivablesExportAction(passthroughT as TFunction<'finance'>),
+      createDashboardAddWidgetAction(passthroughT as TFunction<'workshop'>),
       ...createAgentProposalBatchActions(passthroughT as TFunction<'agent'>),
       ...createTyrePrepareActions(passthroughT as TFunction<'inventory'>),
+      ...createTyreReceiptActions(passthroughT as TFunction<'inventory'>),
       createTaskCostBearerAction([], false, { action: 'Cost bearer', bearers: { CUSTOMER: 'c', WARRANTY: 'w', GOODWILL: 'g', INTERNAL: 'i' } }),
+      createWorkshopPartRequestAssignAction({ label: 'Assign', entries: [] }),
     ]
 
     expect(allRegistered.map((action) => action.id).sort()).toEqual([...REGISTERED_ENTITY_ACTION_IDS].sort())

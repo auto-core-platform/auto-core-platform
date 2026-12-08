@@ -4,7 +4,23 @@ import {
   buildExportDocumentDateFilter,
   exclusiveUtcEndOfDateOnly,
   isExportPeriodClosed,
+  resolveFiscalYearStartMonth,
 } from './accounting-export-period.js';
+
+describe('resolveFiscalYearStartMonth', () => {
+  it.each([
+    { profile: 4, settings: 7, expected: 4 },
+    { profile: null, settings: 7, expected: 7 },
+    { profile: undefined, settings: 7, expected: 7 },
+    { profile: null, settings: null, expected: 1 },
+    { profile: undefined, settings: undefined, expected: 1 },
+  ])(
+    'profile $profile, settings $settings -> $expected',
+    ({ profile, settings, expected }) => {
+      expect(resolveFiscalYearStartMonth(profile, settings)).toBe(expected);
+    },
+  );
+});
 
 describe('accounting-export-period', () => {
   it('rejects reversed and cross-year ranges', () => {
@@ -33,10 +49,7 @@ describe('accounting-export-period', () => {
 
   it('requires a closed period through lock date', () => {
     expect(() =>
-      assertClosedExportPeriod(
-        new Date('2026-01-31T00:00:00.000Z'),
-        null,
-      ),
+      assertClosedExportPeriod(new Date('2026-01-31T00:00:00.000Z'), null),
     ).toThrow();
     expect(() =>
       assertClosedExportPeriod(
@@ -55,14 +68,14 @@ describe('accounting-export-period', () => {
   it('reports whether a period is closed without throwing', () => {
     const lockDate = new Date('2026-01-31T00:00:00.000Z');
 
-    expect(isExportPeriodClosed(new Date('2026-01-31T00:00:00.000Z'), null)).toBe(
-      false,
-    );
-    expect(isExportPeriodClosed(new Date('2026-01-31T00:00:00.000Z'), lockDate)).toBe(
-      true,
-    );
-    expect(isExportPeriodClosed(new Date('2026-02-01T00:00:00.000Z'), lockDate)).toBe(
-      false,
-    );
+    expect(
+      isExportPeriodClosed(new Date('2026-01-31T00:00:00.000Z'), null),
+    ).toBe(false);
+    expect(
+      isExportPeriodClosed(new Date('2026-01-31T00:00:00.000Z'), lockDate),
+    ).toBe(true);
+    expect(
+      isExportPeriodClosed(new Date('2026-02-01T00:00:00.000Z'), lockDate),
+    ).toBe(false);
   });
 });

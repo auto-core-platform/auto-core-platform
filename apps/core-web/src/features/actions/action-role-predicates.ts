@@ -125,7 +125,12 @@ export function canOpenBackOfficeDetail(access: Access | null | undefined): bool
 
 /** Vehicle stock reports: the report read permission of the catalogue. */
 export function canViewVehicleStockReports(access: Access | null | undefined): boolean {
-  return isSignedInMember(access)
+  return can(access, 'vehicle_stock.report.read')
+}
+
+/** Vehicle stock list, detail and their actions: `vehicle_stock.read` (the server still decides per request). */
+export function canOpenVehicleStock(access: Access | null | undefined): boolean {
+  return can(access, 'vehicle_stock.read')
 }
 
 export function canCheckInWorkshopOrder(access: Access | null | undefined): boolean {
@@ -195,6 +200,11 @@ export function canManageCustomerConsent(access: Access | null | undefined): boo
   return can(access, 'customer.consent.record')
 }
 
+/** Creating an employee follows `employee.create`, independent of leave management. */
+export function canCreateEmployee(access: Access | null | undefined): boolean {
+  return can(access, 'employee.create')
+}
+
 /** HR management actions (employees, leave approvals/adjustments) are restricted to OWNER/ADMIN. */
 export function canManageHr(access: Access | null | undefined): boolean {
   return can(access, 'hr.leave.update')
@@ -227,6 +237,16 @@ export function canWriteTyreSet(access: Access | null | undefined): boolean {
 /** Creating and storing a tyre set (list button, vehicle and customer cards, Cmd+K). TECH can only measure. */
 export function canCreateTyreSet(access: Access | null | undefined): boolean {
   return can(access, 'tyre.set.create') && can(access, 'tyre.set.check_in')
+}
+
+/** Sign and generate the Einlagerungsschein (same permission as Einlagern). */
+export function canGenerateTyreReceipt(access: Access | null | undefined): boolean {
+  return can(access, 'tyre.set.check_in')
+}
+
+/** Download and reprint of a generated Einlagerungsschein, also for TECH. */
+export function canReadTyreReceipt(access: Access | null | undefined): boolean {
+  return can(access, 'tyre.set.detail.read')
 }
 
 /** Printing a tyre-set tag is available to any viewer with an active session role. */

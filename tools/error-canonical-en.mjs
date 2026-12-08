@@ -72,8 +72,22 @@ export const CANONICAL_EN_MESSAGES = {
     'A later time entry already exists. Please inform your supervisor.',
   VEHICLE_PURCHASE_STOCK_DATA_DIFFERS:
     'The purchase data differs from the known vehicle. Please confirm the changes.',
+  HR_ATTENDANCE_INVALID_TRANSITION:
+    '{{employeeName}}: the clock status has changed. The current status is shown.',
   HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE: 'The time is in the future.',
   SALES_ORDER_TAX_RATE_NOT_ALLOWED: 'This VAT rate is not allowed for this legal entity.',
+  WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED: "{{itemNo}}: {{available}} reserved, {{requested}} needed.",
+  WORKSHOP_PICK_STAGING_INCOMPLETE: "{{itemNo}}: not fully available.",
+  WORKSHOP_PICK_LINE_NOT_CATALOG_BACKED: "Only catalog parts can be picked.",
+  WORKSHOP_PICK_SOURCE_LOCATION_UNAVAILABLE: "Source bin unavailable.",
+  WORKSHOP_PICK_SOURCE_BIN_MISSING: "{{itemNo}}: no source bin.",
+  WORKSHOP_PICK_STOCK_MISSING: "{{itemNo}}: no stock in bin.",
+  WORKSHOP_PICK_INSUFFICIENT_STOCK: "{{itemNo}}: {{available}} in stock, {{requested}} needed.",
+  WORKSHOP_PICK_SOURCE_STOCK_UNAVAILABLE: "Source stock unavailable.",
+  WORKSHOP_PICK_ORDER_NOT_ELIGIBLE: "Order cannot be picked.",
+  WORKSHOP_PICK_DESTINATION_NOT_TOTE: "Target is not a staging tote.",
+  WORKSHOP_PICK_TOTE_MISMATCH: "Order uses another tote.",
+  WORKSHOP_PICK_CHANGED_CONCURRENTLY: "Data changed. Reload.",
   HUMAN_ONLY_EXCLUDED: "This action requires manual handling and is not proposed automatically.",
   LOCALE_UNSUPPORTED: "This locale is not supported for workshop commands.",
   TYRE_DOT_FUTURE_DATE:
@@ -131,6 +145,7 @@ export const CANONICAL_EN_MESSAGES = {
   ATTENDANCE_NOTE_REQUIRED: 'Enter a note or reason for this manual entry.',
   ATTENDANCE_EVENT_NOT_FOUND: 'Time entry not found.',
   ATTENDANCE_EVENT_ALREADY_CANCELLED: 'This time entry is already cancelled.',
+  CUSTOMER_EMAIL_TAKEN: 'This email already belongs to {{existingCustomerName}}.',
   CUSTOMER_NAME_REQUIRED:
     'Enter a name: last or first name, or the company name for companies.',
   FISCAL_LOCK_DATE_CANNOT_REWIND:
@@ -382,6 +397,16 @@ export const CANONICAL_EN_MESSAGES = {
     'This user account is already linked to another employee.',
   EMPLOYEE_USER_NOT_TENANT_MEMBER:
     'This user account is not an active member of this tenant.',
+  EMPLOYEE_NOT_FOUND:
+    'This employee was not found.',
+  EMPLOYEE_HAS_WORKSHOP_ORDERS:
+    '{{employeeName}} has workshop orders ({{count}}) and cannot be deleted.',
+  EMPLOYEE_HAS_WORK_RECORDS:
+    '{{employeeName}} has work records ({{count}}) and cannot be deleted.',
+  EMPLOYEE_HAS_HR_RECORDS:
+    '{{employeeName}} has time, leave or evidence records ({{count}}) and cannot be deleted.',
+  EMPLOYEE_HAS_LINKED_RECORDS:
+    '{{employeeName}} just received linked records and cannot be deleted.',
   WEBHOOKS_NOT_CONFIGURED: 'Webhooks are not configured for this environment.',
   PRICE_JUMP_EXCEEDED:
     'The price change exceeds the allowed threshold. Check the new price.',
@@ -423,8 +448,10 @@ export const CANONICAL_EN_MESSAGES = {
     'Cannot post: {{sku}} in {{locationCode}} has no average or last purchase cost. Book a receipt or enter a cost first.',
   MECHANIC_TASK_PARTS_OPEN:
     'Cannot complete: parts not yet issued ({{parts}}). Inform the parts desk.',
+  CREDIT_DATE_BEFORE_INVOICE:
+    'The credit date cannot be before the invoice date.',
   PICK_STOCK_SHORTAGE:
-    'Shortage {{missing}}, available {{available}}.',
+    '{{itemNo}}: {{requested}} needed, {{pickable}} available.',
   BRAND_LOGO_TOO_LARGE:
     'The logo is too large. Maximum size: {{maxMiB}} MiB.',
   BRAND_PNG_DIMENSIONS_INVALID:

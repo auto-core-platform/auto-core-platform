@@ -16,6 +16,7 @@ import {
   type HrClockResponse,
   type HrMeResponse,
   useHrAttendance,
+  useHrAttendanceSummary,
   useHrEmployeeClock,
   useHrMe,
   useHrMeClock,
@@ -26,8 +27,12 @@ import { useEmployees } from '@/api/employees'
 import { AddEntryButton, EntryRowActions } from '@/components/hr/AttendanceEntryActions'
 import { AttendanceEntryDialog, type AttendanceEntryTarget } from '@/components/hr/AttendanceEntryDialog'
 import { AttendancePunchBar } from '@/components/hr/AttendancePunchBar'
+import { AttendanceDaySummary } from '@/components/hr/AttendanceDaySummary'
+import { usePunchConfirmation } from '@/components/hr/usePunchConfirmation'
 import { AutoClosedReviewPanel } from '@/components/hr/AutoClosedReviewPanel'
+import { TeamAttendanceOverview } from '@/components/hr/TeamAttendanceOverview'
 import { DataTable } from '@/components/data-table/DataTable'
+import { getAttendanceCsvFileName } from './attendance-csv-file-name'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -45,6 +50,7 @@ import {
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { formatAttendanceEventType, formatAttendanceSource } from '@/lib/i18n/enum-labels'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
+import { staleStateMessage } from './clock-stale-state'
 
 type AttendanceEventType = components['schemas']['AttendanceEventType']
 
@@ -55,6 +61,8 @@ type EmployeeOption = {
 
 type AttendanceTableRow = {
   id: string
+  employee: string
+  day: string
   time: string
   event: AttendanceEventType
   source: AttendanceEvent['source']
@@ -164,6 +172,22 @@ function EventNote({ row, t }: { row: AttendanceTableRow; t: TFunction<'hr'> }) 
   )
 }
 
+function SelectedDaySummary({ day, employeeId, timezone, t }: { day: string; employeeId: string; timezone: string; t: TFunction<'hr'> }) {
+  const { data, error } = useHrAttendanceSummary(day, employeeId)
+  return (
+    <>
+      <AttendanceDaySummary summary={data} timezone={timezone} t={t} />
+      {error ? (
+        <p className='text-sm text-muted-foreground' data-testid='summary-unavailable'>{t('clock.summary.unavailable')}</p>
+      ) : null}
+    </>
+  )
+}
+
+function AttendanceDetailHeading({ t, name }: { t: TFunction<'hr'>; name: string | undefined }) {
+  return <h3 className='text-base font-semibold'>{name ? `${t('clock.team.detailTitle')}: ${name}` : t('clock.team.detailTitle')}</h3>
+}
+
 function ManagerAttendanceSection({
   t,
 
@@ -177,7 +201,7 @@ function ManagerAttendanceSection({
   const [entryTarget, setEntryTarget] = useState<AttendanceEntryTarget | null>(null)
   const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 25 })
   const { data: attendanceEvents = [], isLoading: isAttendanceLoading, error: attendanceError } =
-    useHrAttendance(selectedDay, selectedDay, selectedEmployeeId)
+    useHrAttendance(selectedDay, selectedDay)
 
   useEffect(() => {
     if (!attendanceError) return
@@ -192,13 +216,15 @@ function ManagerAttendanceSection({
   const attendanceRows = useMemo<AttendanceTableRow[]>(
     () => selectedEmployeeEvents.map((event) => ({
       id: event.id,
+      employee: employeeNames.get(event.employeeId) ?? '',
+      day: getEventDay(event.occurredAt, timezone) ?? selectedDay,
       time: formatEventTime(event.occurredAt, timezone),
       event: event.type,
       source: event.source,
       note: event.note ?? '',
       record: event,
     })),
-    [selectedEmployeeEvents, timezone],
+    [selectedEmployeeEvents, timezone, employeeNames, selectedDay],
   )
 
   const filteredRows = useMemo(() => {
@@ -206,7 +232,7 @@ function ManagerAttendanceSection({
     if (!search) return attendanceRows
 
     return attendanceRows.filter((row) =>
-      [row.time, formatAttendanceEventType(row.event), row.event, formatAttendanceSource(row.source), row.note]
+      [row.employee, row.day, row.time, formatAttendanceEventType(row.event), row.event, formatAttendanceSource(row.source), row.note]
         .some((value) => value.toLowerCase().includes(search)),
     )
   }, [attendanceRows, queryParams.search])
@@ -234,6 +260,17 @@ function ManagerAttendanceSection({
 
   const columns = useMemo<ColumnDef<AttendanceTableRow>[]>(
     () => [
+      {
+        accessorKey: 'employee',
+        meta: { label: t('clock.columns.employee'), mobile: 'hidden', defaultHidden: true, alwaysExport: true },
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('clock.columns.employee')} />,
+      },
+      {
+        accessorKey: 'day',
+        meta: { label: t('clock.columns.day'), mobile: 'hidden', defaultHidden: true, alwaysExport: true },
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('clock.columns.day')} />,
+        cell: ({ row }) => <span className='font-mono text-sm'>{row.original.day}</span>,
+      },
       {
         accessorKey: 'time',
         meta: { mobile: 'title' },
@@ -299,6 +336,12 @@ function ManagerAttendanceSection({
         }}
       />
 
+      {employeeNames.get(selectedEmployeeId) ? (
+        <h3 className='text-base font-semibold' data-testid='attendance-employee-heading'>
+          {t('clock.attendanceOf', { name: employeeNames.get(selectedEmployeeId) })}
+        </h3>
+      ) : null}
+
       <div className='space-y-1'>
         <label htmlFor='attendance-day' className='text-sm font-medium'>{t('clock.attendanceDay')}</label>
         <Input
@@ -310,6 +353,8 @@ function ManagerAttendanceSection({
         />
       </div>
 
+      <SelectedDaySummary day={selectedDay} employeeId={selectedEmployeeId} timezone={timezone} t={t} />
+
       {attendanceError ? (
         <Alert variant='destructive'>
           <AlertTitle>{t('clock.attendanceUnavailable')}</AlertTitle>
@@ -317,12 +362,27 @@ function ManagerAttendanceSection({
         </Alert>
       ) : null}
 
+      <TeamAttendanceOverview
+        day={selectedDay}
+        today={today}
+        timezone={timezone}
+        employeeNames={employeeNames}
+        events={attendanceEvents}
+        isLoading={isAttendanceLoading}
+        hasError={Boolean(attendanceError)}
+        selectedEmployeeId={selectedEmployeeId}
+        onSelectEmployee={onSelectEmployee}
+      />
+
+      <AttendanceDetailHeading t={t} name={employeeNames.get(selectedEmployeeId)} />
+
       <DataTable
         columns={columns}
         data={pagedRows}
         pageCount={pageCount}
         isLoading={isAttendanceLoading}
         searchPlaceholder={t('clock.searchPlaceholder')}
+        csvFileName={getAttendanceCsvFileName(employeeNames.get(selectedEmployeeId), selectedDay)}
         setPagination={setPagination}
         {...tableState}
       />
@@ -401,6 +461,7 @@ function useSelectedEmployeeClock(
     isSelfSelected,
     response: isSelfSelected ? ownClockQuery.data : otherClockQuery.data,
     state: selectedClockQuery.data?.state,
+    timezone: selectedClockQuery.data?.timezone,
     unavailable: !selectedEmployeeId || isClockUnavailable(selectedClockQuery),
   }
 }
@@ -411,7 +472,9 @@ function useEmployeeSelection(me: HrMeResponse | undefined, ownClockQuery: Clock
   const { selectedEmployeeId, setSelectedEmployeeId } = useSelectedEmployeeId(meEmployeeId, employeeOptions)
   const selectedClock = useSelectedEmployeeClock(selectedEmployeeId, meEmployeeId, ownClockQuery)
 
-  return { employeeOptions, isEmployeesLoading, selectedEmployeeId, setSelectedEmployeeId, ...selectedClock }
+  const selectedEmployeeName = employeeOptions.find((employee) => employee.id === selectedEmployeeId)?.name
+
+  return { employeeOptions, isEmployeesLoading, selectedEmployeeId, selectedEmployeeName, setSelectedEmployeeId, ...selectedClock }
 }
 
 type EmployeeSelection = ReturnType<typeof useEmployeeSelection>
@@ -442,6 +505,7 @@ function useOwnClock(t: TFunction<'hr'>) {
     view: resolveClockView(canManageAttendance, isMissingEmployee, meQuery, clockQuery),
     loadError: meQuery.error ?? clockQuery.error,
     todayEvents: clockQuery.data?.todayEvents ?? [],
+    todaySummary: clockQuery.data?.summary,
     hasOwnClock: Boolean(meQuery.data && clockQuery.data),
   }
 }
@@ -456,13 +520,16 @@ function resolveClockTimezone(
 function useClockPunchHandlers(t: TFunction<'hr'>, selection: EmployeeSelection) {
   const punchClockMutation = usePunchClock()
   const punchEmployeeMutation = usePunchEmployeeClock()
+  const timezone = selection.timezone ?? resolvedSystemTimeZone()
+  const confirmPunch = usePunchConfirmation(timezone)
 
   const handleSelfPunch = (type: AttendanceEventType) => {
     punchClockMutation.mutate(
       { type },
       {
+        onSuccess: (response) => confirmPunch(response),
         onError: (error: HrApiError) => {
-          toast.error(getErrorMessage(error, t('clock.toast.punchFailed')))
+          toast.error(staleStateMessage(t, error, timezone) ?? getErrorMessage(error, t('clock.toast.punchFailed')))
         },
       },
     )
@@ -479,8 +546,9 @@ function useClockPunchHandlers(t: TFunction<'hr'>, selection: EmployeeSelection)
     punchEmployeeMutation.mutate(
       { employeeId: selection.selectedEmployeeId, type },
       {
+        onSuccess: (response) => confirmPunch(response, selection.selectedEmployeeName),
         onError: (error) => {
-          toast.error(getErrorMessage(error, t('clock.toast.punchEmployeeFailed')))
+          toast.error(staleStateMessage(t, error, timezone) ?? getErrorMessage(error, t('clock.toast.punchEmployeeFailed')))
         },
       },
     )
@@ -556,13 +624,14 @@ function ClockHeaderActions({ t, view, canManageAttendance, ownClock, selection,
   ) : null
 }
 
-function TodayTimelineSection({ events, timezone, t }: { events: readonly AttendanceEvent[]; timezone: string; t: TFunction<'hr'> }) {
+function TodayTimelineSection({ events, summary, timezone, t }: { events: readonly AttendanceEvent[]; summary: HrClockResponse['summary'] | undefined; timezone: string; t: TFunction<'hr'> }) {
   return (
     <section className='space-y-3 rounded-lg border bg-card p-4' aria-labelledby='today-timeline-heading'>
       <div>
         <h2 id='today-timeline-heading' className='text-lg font-semibold'>{t('clock.todayTimeline')}</h2>
         <p className='text-sm text-muted-foreground'>{t('clock.todayTimelineHint')}</p>
       </div>
+      <AttendanceDaySummary summary={summary} timezone={timezone} t={t} />
       <TodayTimeline events={events} timezone={timezone} t={t} />
     </section>
   )
@@ -574,6 +643,7 @@ type ClockPageBodyProps = {
   loadError: unknown
   hasOwnClock: boolean
   todayEvents: readonly AttendanceEvent[]
+  todaySummary: HrClockResponse['summary'] | undefined
   timezone: string
   managerEmployeeId: string
   employeeNames: ReadonlyMap<string, string>
@@ -586,6 +656,7 @@ function ClockPageBody({
   loadError,
   hasOwnClock,
   todayEvents,
+  todaySummary,
   timezone,
   managerEmployeeId,
   employeeNames,
@@ -606,7 +677,7 @@ function ClockPageBody({
 
   return (
     <>
-      {hasOwnClock ? <TodayTimelineSection events={todayEvents} timezone={timezone} t={t} /> : null}
+      {hasOwnClock && !managerEmployeeId ? <TodayTimelineSection events={todayEvents} summary={todaySummary} timezone={timezone} t={t} /> : null}
 
       {managerEmployeeId ? (
         <ManagerAttendanceSection
@@ -657,6 +728,7 @@ export default function HrClockPage() {
         loadError={own.loadError}
         hasOwnClock={own.hasOwnClock}
         todayEvents={own.todayEvents}
+        todaySummary={own.todaySummary}
         timezone={resolveClockTimezone(selection.response, own.me)}
         managerEmployeeId={own.canManageAttendance ? selection.selectedEmployeeId : ''}
         employeeNames={employeeNames}

@@ -66,17 +66,23 @@ const historyRun = {
   createdByUserId: 'user-admin-1',
 }
 
+const secondEntity = { ...mockEntity, id: 'legal-entity-2', name: 'Zweite GmbH' }
+
 const previewMutateAsync = vi.fn()
 const generateMutateAsync = vi.fn()
 
 const profileState = vi.hoisted(() => ({ code: 'ACP-DATEV-DE-EUR-1' }))
 
 vi.mock('@/api/site-admin', () => ({
-  useLegalEntities: () => ({ data: [mockEntity], isLoading: false }),
+  useLegalEntities: () => ({ data: [mockEntity, secondEntity], isLoading: false }),
   useAccountingProfile: () => ({
     data: { profile_code: profileState.code },
     isLoading: false,
   }),
+}))
+
+vi.mock('@/api/useFinance', () => ({
+  useFinanceSettings: () => ({ data: { fiscal_year_start_month: 1 } }),
 }))
 
 vi.mock('@/api/tenant-members', () => ({
@@ -155,6 +161,18 @@ describe('AccountingExportSettingsPanel', () => {
     )
 
     expect(await screen.findByRole('cell', { name: 'Ada Admin' })).toBeInTheDocument()
+  })
+
+  it('preselects the legal entity from the legalEntityId deep link (AUT-1295)', async () => {
+    render(
+      <MemoryRouter initialEntries={['/settings/finance?subtab=accounting-export&legalEntityId=legal-entity-2']}>
+        <AccountingExportSettingsPanel canManageExports={true} />
+      </MemoryRouter>,
+    )
+
+    expect(
+      await screen.findByRole('combobox', { name: deSettings.accountingExport.filters.legalEntity }),
+    ).toHaveTextContent('Zweite GmbH')
   })
 
   it('keeps the export history info trigger out of the heading name', async () => {
@@ -253,5 +271,39 @@ describe('AccountingExportSettingsPanel', () => {
     )
     expect(warning).toBeInTheDocument()
     expect(warning.textContent).not.toContain('DATEV')
+  })
+
+  it('AUT-1298: prefills entity and period from the URL, starts the preview and links back', async () => {
+    previewMutateAsync.mockResolvedValue(previewResult)
+    render(
+      <MemoryRouter
+        initialEntries={['/?legalEntityId=legal-entity-1&dateFrom=2026-01-01&dateTo=2026-01-31&preview=1']}
+      >
+        <AccountingExportSettingsPanel canManageExports />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText(deSettings.accountingExport.preview.title)).toBeInTheDocument()
+    expect(previewMutateAsync).toHaveBeenCalledWith({
+      legalEntityId: 'legal-entity-1',
+      dateFrom: '2026-01-01',
+      dateTo: '2026-01-31',
+    })
+    expect(screen.getByRole('link', { name: deSettings.accountingExport.actions.backToReadiness })).toHaveAttribute(
+      'href',
+      '/finance/accounting-export-readiness?legalEntityId=legal-entity-1&dateFrom=2026-01-01&dateTo=2026-01-31',
+    )
+  })
+
+  it('AUT-1298: ignores malformed dates and does not preview without a period', async () => {
+    previewMutateAsync.mockClear()
+    render(
+      <MemoryRouter initialEntries={['/?dateFrom=garbage&preview=1']}>
+        <AccountingExportSettingsPanel canManageExports />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByLabelText(deSettings.accountingExport.filters.dateFrom)).toHaveValue('')
+    expect(previewMutateAsync).not.toHaveBeenCalled()
   })
 })

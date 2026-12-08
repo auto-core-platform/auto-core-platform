@@ -58,10 +58,24 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'CONTRACT_VERSION_UNSUPPORTED',
   'DURATION_REQUIRED',
   'HR_ATTENDANCE_LATER_EVENT_EXISTS',
+  'HR_ATTENDANCE_INVALID_TRANSITION',
   'WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH',
   'SCHEDULE_START_IN_PAST',
   'VEHICLE_PURCHASE_STOCK_DATA_DIFFERS',
   'HUMAN_ONLY_EXCLUDED',
+  'WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED',
+  'WORKSHOP_PICK_STAGING_INCOMPLETE',
+  'WORKSHOP_PICK_LINE_NOT_CATALOG_BACKED',
+  'WORKSHOP_PICK_SOURCE_LOCATION_UNAVAILABLE',
+  'WORKSHOP_PICK_SOURCE_BIN_MISSING',
+  'WORKSHOP_PICK_STOCK_MISSING',
+  'WORKSHOP_PICK_INSUFFICIENT_STOCK',
+  'WORKSHOP_PICK_SOURCE_STOCK_UNAVAILABLE',
+  'WORKSHOP_PICK_ORDER_NOT_ELIGIBLE',
+  'WORKSHOP_PICK_DESTINATION_NOT_TOTE',
+  'WORKSHOP_PICK_TOTE_MISMATCH',
+  'WORKSHOP_PICK_CHANGED_CONCURRENTLY',
+  'CREDIT_DATE_BEFORE_INVOICE',
   'INTENT_INCOMPLETE',
   'LOANER_NOT_PERMITTED',
   // Loaner booking and fleet gates (AUT-1995). The loaner screens show the message inline.
@@ -79,6 +93,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN',
   'LOCALE_UNSUPPORTED',
   'PLAN_STALE',
+  'STAGING_TOTE_OCCUPIED',
   'PURCHASE_PAYMENT_ALREADY_CANCELLED',
   'PURCHASE_PAYMENT_AMOUNT_INVALID',
   'PURCHASE_PAYMENT_DATE_INVALID',
@@ -158,6 +173,11 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PURCHASE_INVOICE_QUANTITY_NOT_POSITIVE',
   'WEBHOOK_ENDPOINT_REVOKED',
   'EMPLOYEE_USER_ALREADY_LINKED',
+  'EMPLOYEE_NOT_FOUND',
+  'EMPLOYEE_HAS_WORKSHOP_ORDERS',
+  'EMPLOYEE_HAS_WORK_RECORDS',
+  'EMPLOYEE_HAS_HR_RECORDS',
+  'EMPLOYEE_HAS_LINKED_RECORDS',
   'EMPLOYEE_USER_NOT_TENANT_MEMBER',
   'TENANT_MEMBER_SELF_CHANGE_FORBIDDEN',
   'TENANT_MEMBER_OWNER_ONLY',
@@ -245,6 +265,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ATTENDANCE_EVENT_NOT_FOUND',
   'ATTENDANCE_EVENT_ALREADY_CANCELLED',
   'CUSTOMER_BILL_TO_SELF',
+  'CUSTOMER_EMAIL_TAKEN',
   'CUSTOMER_BILL_TO_CHAIN',
   'CUSTOMER_BILL_TO_NOT_FOUND',
   'CUSTOMER_RETENTION_BLOCKS_DELETE',
@@ -301,6 +322,12 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'REGISTRATION_INTAKE_APPLIED',
   'ACTIVE_SITE_REQUIRED',
   'BANK_RECONCILIATION_CONFLICT',
+  'BANK_STATEMENT_ACCOUNT_AMBIGUOUS',
+  'BANK_STATEMENT_ACCOUNT_MISSING',
+  'BANK_STATEMENT_EMPTY',
+  'BANK_STATEMENT_INVALID_ENTRY',
+  'BANK_STATEMENT_UNKNOWN_ACCOUNT',
+  'BANK_STATEMENT_UNSUPPORTED_FORMAT',
   'FISCAL_PERIOD_LOCKED',
   'FISCAL_LOCK_DATE_CANNOT_REWIND',
   'FISCAL_LOCK_DATE_MUST_BE_PAST',
@@ -701,6 +728,15 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   Record<string, readonly string[]>
 > = {
   VEHICLE_HAS_ACTIVE_ORDER: ['orderId', 'orderNumber'],
+  // Employee delete conflicts (AUT-1399): name and number of blocking records.
+  // isActive lets the client offer "deactivate instead" from the server's current state.
+  EMPLOYEE_HAS_WORKSHOP_ORDERS: ['employeeName', 'count', 'isActive'],
+  EMPLOYEE_HAS_WORK_RECORDS: ['employeeName', 'count'],
+  EMPLOYEE_HAS_HR_RECORDS: ['employeeName', 'count'],
+  EMPLOYEE_HAS_LINKED_RECORDS: ['employeeName'],
+  // Stale punch (AUT-1380): names the person and the state that is actually current.
+  HR_ATTENDANCE_INVALID_TRANSITION: ['employeeName', 'currentState', 'since'],
+  STAGING_TOTE_OCCUPIED: ['orderNumber'],
   // Existing vehicle (same VIN) found during intake registration.
   VEHICLE_ALREADY_EXISTS: [
     'vehicleId',
@@ -716,7 +752,16 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'candidateName',
     'candidatePhone',
   ],
-  PICK_STOCK_SHORTAGE: ['missing', 'available'],
+  // Names the customer of the same tenant that already uses the email (AUT-1238).
+  CUSTOMER_EMAIL_TAKEN: ['existingCustomerId', 'existingCustomerName'],
+  PICK_STOCK_SHORTAGE: [
+    'lineId',
+    'itemNo',
+    'requested',
+    'missing',
+    'available',
+    'pickable',
+  ],
   // Receiving a purchase would change year, make or model of the known vehicle: current vs. incoming values.
   VEHICLE_PURCHASE_STOCK_DATA_DIFFERS: [
     'currentYear',
@@ -726,6 +771,17 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'currentModel',
     'newModel',
   ],
+  // Parts pick: names the part and the requested/available quantity; lineId marks the drawer row.
+  WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED: [
+    'lineId',
+    'itemNo',
+    'requested',
+    'available',
+  ],
+  WORKSHOP_PICK_STAGING_INCOMPLETE: ['lineId', 'itemNo'],
+  WORKSHOP_PICK_SOURCE_BIN_MISSING: ['itemNo'],
+  WORKSHOP_PICK_STOCK_MISSING: ['itemNo'],
+  WORKSHOP_PICK_INSUFFICIENT_STOCK: ['itemNo', 'requested', 'available'],
   // Lets the client open the invoice that already belongs to the sales order.
   SALES_ORDER_HAS_INVOICE: ['invoiceId'],
   // Counts of records that block deleting a vendor (tenant-wide).
@@ -754,6 +810,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   TYRE_TREAD_INVALID: ['position'],
   // The branding logo gate names its MiB limit so the client copy can show it.
   BRAND_LOGO_TOO_LARGE: ['maxMiB'],
+  // Names the 1-based entry of the uploaded bank statement that lacks reference, date or amount.
+  BANK_STATEMENT_INVALID_ENTRY: ['entry'],
   // Names the unapproved estimate (KVA) that blocks completing or invoicing the order.
   WORKSHOP_ESTIMATE_NOT_APPROVED: ['estimateNumber', 'estimateStatus'],
   // Names the bin and its on-hand quantity so the client can say how much is left.

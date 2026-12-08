@@ -6,8 +6,10 @@ import { useAccess } from '@/access/use-access'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { createCustomerPageActions, createPickerlExportAction, createVehiclePageActions } from '@/features/actions/customer-vehicle-page-actions'
 import { useDueTyreSets } from '@/api/tyre-storage'
+import { createDashboardAddWidgetAction } from '@/features/actions/dashboard-actions'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from '@/features/actions/entity-action'
 import { areHrLeavePageActionsHidden, createHrEmployeeActions, createHrLeavePageActions } from '@/features/actions/hr-actions'
+import { createCreditNoteListActions } from '@/features/actions/credit-note-row-actions'
 import { createPurchaseOrderListActions, createVendorListActions } from '@/features/actions/purchasing-vendor-actions'
 import { createLegacyOpenItemsExportAction } from '@/features/actions/legacy-open-item-actions'
 import { createReceivablesExportAction } from '@/features/actions/receivables-actions'
@@ -102,6 +104,10 @@ function tyreStorageActions(c: PageActionsCtx): PaletteItems {
 }
 
 const PAGE_ACTION_BUILDERS: Record<string, (c: PageActionsCtx) => PaletteItems> = {
+  [APP_ROUTE_PATHS.dashboard]: (c) => {
+    const action = createDashboardAddWidgetAction(c.translations.workshop)
+    return mapRegistryActionsToPalette([action], c.access, {}, { openSourcePicker: () => openDialog(c, action.id) }, () => '')
+  },
   [APP_ROUTE_PATHS.receivables]: (c) => {
     const action = createReceivablesExportAction(c.translations.finance)
     return mapRegistryActionsToPalette([action], c.access, { hasItems: true }, { exportCsv: () => openDialog(c, action.id) }, () => '')
@@ -133,6 +139,10 @@ const PAGE_ACTION_BUILDERS: Record<string, (c: PageActionsCtx) => PaletteItems> 
     mapRegistryActionsToPalette([createPurchaseOrderListActions(c.translations.finance).create], c.access, {}, { navigate: c.navigate }, () => ''),
   [APP_ROUTE_PATHS.vendors]: (c) => {
     const action = createVendorListActions(c.translations.finance).create
+    return mapRegistryActionsToPalette([action], c.access, {}, { onOpenCreate: () => openDialog(c, action.id) }, () => '')
+  },
+  [APP_ROUTE_PATHS.creditNotes]: (c) => {
+    const action = createCreditNoteListActions(c.translations.finance).create
     return mapRegistryActionsToPalette([action], c.access, {}, { onOpenCreate: () => openDialog(c, action.id) }, () => '')
   },
   [APP_ROUTE_PATHS.inventoryCounts]: (c) => {
