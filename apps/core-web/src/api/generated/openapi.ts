@@ -10778,7 +10778,7 @@ export interface components {
             invoiceId: string;
             invoiceNumber: string;
             /** @enum {string} */
-            reason: "PAID" | "CREDITED" | "CANCELLED" | "OTHER_ENTITY" | "DRAFT" | "FOREIGN_CURRENCY" | "PAYMENT_PENDING";
+            reason: "PAID" | "CREDITED" | "CANCELLED" | "OTHER_ENTITY" | "FOREIGN_CURRENCY" | "PAYMENT_PENDING";
             creditNoteNumbers: string[];
         };
         BankSuggestionsDto: {

@@ -78,6 +78,7 @@ test.describe('Bank reconciliation referenced invoice (AUT-1317)', () => {
     const link = page.getByRole('link', {
       name: deFinance.bankReconciliation.referenced.open,
     })
+    await link.scrollIntoViewIfNeeded()
     await expect(link).toBeVisible()
     expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44)
     await testInfo.attach('referenced-invoice-credited-de-375', {

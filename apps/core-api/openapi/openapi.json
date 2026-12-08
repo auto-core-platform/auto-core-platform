@@ -35748,7 +35748,6 @@
               "CREDITED",
               "CANCELLED",
               "OTHER_ENTITY",
-              "DRAFT",
               "FOREIGN_CURRENCY",
               "PAYMENT_PENDING"
             ]

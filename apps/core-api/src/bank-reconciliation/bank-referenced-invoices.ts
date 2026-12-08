@@ -9,16 +9,22 @@ import { computeInvoiceBalance } from '../finance/receivables/invoice-balance.js
 import { BANK_OPEN_INVOICE_STATUSES } from './bank-matching.query.js';
 import type { BankReferencedInvoiceDto } from './bank-matching.dto.js';
 
-const INVOICE_NUMBER_PATTERN =
-  /(?<![\p{L}\p{N}/-])[A-Z]{1,5}-\d{4}-\d{3,}(?![\p{L}\p{N}/-])/giu;
-const MAX_REFERENCED = 5;
+const MAX_TOKENS = 20;
+const TOKEN_SEPARATOR = /[\s,;:()[\]]+/u;
+const EDGE_PUNCTUATION = /^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu;
 
+/**
+ * Candidate invoice numbers: the reference's tokens that contain a digit. The format is
+ * tenant-configurable, so it is not guessed; the database lookup decides what exists.
+ * Both the spelling in the text and its upper-case form are looked up.
+ */
 export function extractInvoiceNumbers(reference: string | null): string[] {
-  const found = (reference ?? '').match(INVOICE_NUMBER_PATTERN) ?? [];
-  return [...new Set(found.map((number) => number.toUpperCase()))].slice(
-    0,
-    MAX_REFERENCED,
-  );
+  const tokens = (reference ?? '')
+    .split(TOKEN_SEPARATOR)
+    .map((token) => token.replace(EDGE_PUNCTUATION, ''))
+    .filter((token) => /\d/u.test(token));
+  const unique = [...new Set(tokens)].slice(0, MAX_TOKENS);
+  return [...new Set(unique.flatMap((token) => [token, token.toUpperCase()]))];
 }
 
 type Referenced = {
@@ -34,22 +40,14 @@ type Referenced = {
 
 type Reason = BankReferencedInvoiceDto['reason'];
 
-function referenceReason(
-  invoice: Referenced,
-  transfer: Pick<BankTransaction, 'legal_entity_id'>,
-): Reason | null {
-  if (invoice.legal_entity_id !== transfer.legal_entity_id)
-    return 'OTHER_ENTITY';
-  if (invoice.status === InvoiceStatus.CANCELLED) return 'CANCELLED';
-  if (invoice.currency !== 'EUR') return 'FOREIGN_CURRENCY';
-  if (invoice.status === InvoiceStatus.DRAFT) return 'DRAFT';
-  if (
-    invoice.payments.some(
-      ({ status }) =>
-        status === PaymentStatus.PENDING || status === PaymentStatus.UNKNOWN,
-    )
-  )
-    return 'PAYMENT_PENDING';
+function hasPendingPayment({ payments }: Referenced): boolean {
+  return payments.some(
+    ({ status }) =>
+      status === PaymentStatus.PENDING || status === PaymentStatus.UNKNOWN,
+  );
+}
+
+function isStillOpen(invoice: Referenced): boolean {
   const { outstanding } = computeInvoiceBalance({
     total_gross: invoice.total_gross,
     payments: invoice.payments,
@@ -58,9 +56,29 @@ function referenceReason(
       total_gross,
     })),
   });
-  const open =
-    BANK_OPEN_INVOICE_STATUSES.includes(invoice.status) && outstanding.gt(0);
-  if (open) return null;
+  return (
+    !invoice.total_gross.gt(0) ||
+    (BANK_OPEN_INVOICE_STATUSES.includes(invoice.status) && outstanding.gt(0))
+  );
+}
+
+function blockedReason(
+  invoice: Referenced,
+  transfer: Pick<BankTransaction, 'legal_entity_id'>,
+): Reason | null {
+  if (invoice.legal_entity_id !== transfer.legal_entity_id)
+    return 'OTHER_ENTITY';
+  if (invoice.status === InvoiceStatus.CANCELLED) return 'CANCELLED';
+  if (invoice.currency && invoice.currency !== 'EUR') return 'FOREIGN_CURRENCY';
+  return hasPendingPayment(invoice) ? 'PAYMENT_PENDING' : null;
+}
+
+function referenceReason(
+  invoice: Referenced,
+  transfer: Pick<BankTransaction, 'legal_entity_id'>,
+): Reason | null {
+  const blocked = blockedReason(invoice, transfer);
+  if (blocked || isStillOpen(invoice)) return blocked;
   return invoice.credit_notes.length > 0 ? 'CREDITED' : 'PAID';
 }
 

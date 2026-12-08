@@ -560,7 +560,6 @@
         "CREDITED": "{{number}} ist ausgeglichen (Gutschrift {{creditNotes}}).",
         "CANCELLED": "{{number}} ist storniert. Zahlung klären.",
         "OTHER_ENTITY": "{{number}} gehört zu einem anderen Rechtsträger.",
-        "DRAFT": "{{number}} ist noch ein Entwurf.",
         "FOREIGN_CURRENCY": "{{number}} ist nicht in EUR.",
         "PAYMENT_PENDING": "{{number}} hat eine Zahlung in Klärung."
       }

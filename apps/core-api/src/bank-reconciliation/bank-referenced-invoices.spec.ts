@@ -29,18 +29,25 @@ const base = {
 };
 
 describe('extractInvoiceNumbers', () => {
-  it('finds unique upper-cased numbers and ignores other text', () => {
-    expect(
-      extractInvoiceNumbers(
-        're-2026-0009 Anzahlung, RE-2026-0009 und AB-2026-123',
-      ),
-    ).toEqual(['RE-2026-0009', 'AB-2026-123']);
+  it.each([
+    ['RE-2026-0009 Anzahlung', ['RE-2026-0009']],
+    ['Zahlung INV-0007, danke', ['INV-0007']],
+    ['Rechnung AT-2026/0042.', ['AT-2026/0042']],
+    ['RE2026-0042;re2026-0042', ['RE2026-0042', 're2026-0042']],
+  ])('finds the number in "%s"', (reference, expected) => {
+    expect(extractInvoiceNumbers(reference)).toEqual(
+      expect.arrayContaining(expected),
+    );
   });
 
-  it('returns nothing for empty or number-less references', () => {
+  it('returns nothing for empty or digit-less references', () => {
     expect(extractInvoiceNumbers(null)).toEqual([]);
     expect(extractInvoiceNumbers('Miete Dezember')).toEqual([]);
-    expect(extractInvoiceNumbers('XRE-2026-0009-1')).toEqual([]);
+  });
+
+  it('caps the number of candidates', () => {
+    const reference = Array.from({ length: 50 }, (_, i) => `A${i}`).join(' ');
+    expect(extractInvoiceNumbers(reference).length).toBeLessThanOrEqual(40);
   });
 });
 
@@ -114,6 +121,29 @@ describe('loadReferencedInvoices', () => {
     const { db } = dbReturning([{ ...base, ...patch }]);
     const [row] = await loadReferencedInvoices(db, scope('RE-2026-0009'));
     expect(row.reason).toBe(reason);
+  });
+
+  it('finds an invoice with a custom number format', async () => {
+    const { db, findMany } = dbReturning([
+      { ...base, invoice_number: 'AT-2026/0042' },
+    ]);
+    const [row] = await loadReferencedInvoices(
+      db,
+      scope('Zahlung AT-2026/0042'),
+    );
+    expect(row.invoiceNumber).toBe('AT-2026/0042');
+    expect(findMany.mock.calls[0][0].where.invoice_number.in).toContain(
+      'AT-2026/0042',
+    );
+  });
+
+  it('does not report a zero-value invoice or one without currency as problems', async () => {
+    const { db } = dbReturning([
+      { ...base, status: 'ISSUED', total_gross: new Prisma.Decimal(0) },
+      { ...base, id: 'i2', status: 'PAID', currency: null },
+    ]);
+    const rows = await loadReferencedInvoices(db, scope('RE-2026-0009'));
+    expect(rows.map(({ reason }) => reason)).toEqual(['PAID']);
   });
 
   it('omits an open invoice that is a regular suggestion', async () => {

@@ -560,7 +560,6 @@
         "CREDITED": "{{number}} is settled (credit note {{creditNotes}}).",
         "CANCELLED": "{{number}} is cancelled. Clarify the payment.",
         "OTHER_ENTITY": "{{number}} belongs to another legal entity.",
-        "DRAFT": "{{number}} is still a draft.",
         "FOREIGN_CURRENCY": "{{number}} is not in EUR.",
         "PAYMENT_PENDING": "{{number}} has a payment under review."
       }

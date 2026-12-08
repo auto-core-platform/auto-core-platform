@@ -693,7 +693,7 @@ describe('Bank reconciliation matching (e2e)', () => {
   });
 
   describe('referenced invoices that cannot be allocated (AUT-1317)', () => {
-    it('names a credited invoice with its credit note and keeps other tenants out', async () => {
+    it('names a credited invoice with its credit note', async () => {
       const credited = await fixture.invoice('RE-2026-7001', 100);
       await prisma.creditNote.create({
         data: {
@@ -765,6 +765,33 @@ describe('Bank reconciliation matching (e2e)', () => {
       const transfer = await fixture.transfer('RE-2026-7021');
       const { body } = await listSuggestions(transfer.id).expect(200);
       expect(body.referencedInvoices).toEqual([]);
+    });
+
+    it('finds a custom number format and ignores the same number in another tenant', async () => {
+      const own = await fixture.invoice('AT-2026/7031', 80);
+      await prisma.invoice.update({
+        where: { id: own.id },
+        data: { status: 'PAID' },
+      });
+      const other = await createTestTenant(base, 'bank-referenced-other');
+      const otherFixture = await bankFixture(
+        createTenantAwarePrisma(base, other.tenantId),
+        other.tenantId,
+      );
+      const foreign = await otherFixture.invoice('AT-2026/7032', 80);
+      const transfer = await fixture.transfer(
+        'Zahlung AT-2026/7031 AT-2026/7032',
+      );
+      const { body } = await listSuggestions(transfer.id).expect(200);
+      expect(body.referencedInvoices).toEqual([
+        {
+          invoiceId: own.id,
+          invoiceNumber: 'AT-2026/7031',
+          reason: 'PAID',
+          creditNoteNumbers: [],
+        },
+      ]);
+      expect(JSON.stringify(body)).not.toContain(foreign.id);
     });
 
     it('rejects a non-admin member', async () => {
