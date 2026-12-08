@@ -135,6 +135,8 @@
     "attendanceUnavailable": "Anwesenheit nicht verfügbar",
     "searchPlaceholder": "Anwesenheit suchen…",
     "columns": {
+      "employee": "Mitarbeiter",
+      "day": "Datum",
       "time": "Zeit",
       "event": "Ereignis",
       "source": "Quelle",
@@ -151,7 +153,9 @@
       "loadAttendanceFailed": "Anwesenheit konnte nicht geladen werden",
       "loadTimeClockFailed": "Zeiterfassung konnte nicht geladen werden",
       "punchFailed": "Stempelung fehlgeschlagen",
-      "punchEmployeeFailed": "Mitarbeiter-Stempelung fehlgeschlagen"
+      "punchEmployeeFailed": "Mitarbeiter-Stempelung fehlgeschlagen",
+      "staleState": "{{name}}: bereits {{state}}",
+      "staleStateSince": "{{name}}: bereits {{state}} (seit {{time}})"
     },
     "entry": {
       "type": "Art",

@@ -162,7 +162,8 @@
     "list": {
       "title": "Gutschriften",
       "subtitle": "Kaufmännische Korrekturen und Storno-Belege für abgeschlossene Rechnungen",
-      "openSalesInvoices": "Verkaufsrechnungen öffnen"
+      "openSalesInvoices": "Verkaufsrechnungen öffnen",
+      "create": "Gutschrift anlegen"
     },
     "detail": {
       "loading": "Gutschrift wird geladen…",
@@ -233,7 +234,16 @@
       "invalidQuantity": "Geben Sie eine gültige Menge größer als null ein.",
       "exceedsRemaining": "Die Menge darf den Restbestand ({{remaining}}) nicht überschreiten."
     },
-    "quantityInputAria": "Gutschriftenmenge für {{description}}"
+    "quantityInputAria": "Gutschriftenmenge für {{description}}",
+    "picker": {
+      "title": "Rechnung wählen",
+      "searchPlaceholder": "Nummer oder Kunde suchen",
+      "searchLabel": "Rechnungen suchen",
+      "empty": "Keine passende Rechnung gefunden",
+      "error": "Rechnungen konnten nicht geladen werden",
+      "fullyCredited": "Vollständig gutgeschrieben",
+      "loadFailed": "Rechnung konnte nicht geladen werden"
+    }
   },
   "settlement": {
     "title": "Abrechnung",
@@ -686,6 +696,26 @@
       "amountLabel": "Betrag (€)",
       "amountInvalid": "Gültigen Betrag eingeben.",
       "amountTooHigh": "Maximal {{max}} (Überweisungsrest oder offener Betrag)."
+    },
+    "imports": {
+      "title": "Kontoauszüge",
+      "empty": "Noch kein Auszug hochgeladen.",
+      "loadFailed": "Importverlauf konnte nicht geladen werden.",
+      "retry": "Erneut versuchen",
+      "last": "Letzter Auszug",
+      "bookedUntil": "Buchungen bis {{date}}",
+      "uploadedBy": "von {{user}} am {{date}}",
+      "noEntries": "Keine neuen Buchungen",
+      "history": "Verlauf",
+      "historyTitle": "Importverlauf",
+      "historyEmpty": "Keine Importe vorhanden.",
+      "entries": "{{imported}} neu, {{duplicates}} Duplikate",
+      "gap": "Lücke: {{from}} – {{to}}",
+      "gapSingle": "Lücke: {{date}}",
+      "gapHint": "Zwischen Auszügen fehlen Buchungstage.",
+      "loadMore": "Mehr laden",
+      "unknownUser": "Unbekannt",
+      "account": "Konto {{iban}}"
     }
   },
   "legacyOpenItems": {
@@ -788,5 +818,10 @@
     "days_one": "{{count}} Tag",
     "days_other": "{{count}} Tage",
     "draftNumber": "Ohne Nummer"
+  },
+  "customerCredit": {
+    "label": "Guthaben Kunde",
+    "noteLabel": "Hinweis zum Guthaben",
+    "note": "Rückzahlung oder Verrechnung außerhalb von ACP erfassen."
   }
 }

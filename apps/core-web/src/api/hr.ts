@@ -225,6 +225,8 @@ export function usePunchClock() {
         queryClient.invalidateQueries({ queryKey: mechanicQueueKeys.all }),
       ])
     },
+    // AUT-1380: a stale punch (409) must reload the real state.
+    onError: () => invalidateHrQueries(queryClient),
   })
 }
 
@@ -241,6 +243,7 @@ export function usePunchEmployeeClock() {
       return parseHrResponse<PunchResponse>(response)
     },
     onSuccess: () => invalidateHrQueries(queryClient),
+    onError: () => invalidateHrQueries(queryClient),
   })
 }
 

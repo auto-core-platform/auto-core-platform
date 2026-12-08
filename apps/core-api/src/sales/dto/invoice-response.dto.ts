@@ -142,6 +142,22 @@ export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
 
   @ApiPropertyOptional({
     type: String,
+    example: '120.00',
+    description:
+      'Total of finalized credit notes (omitted on drafts and cancelled invoices). Equal to total_gross means fully credited.',
+  })
+  credited_amount?: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    example: '161.40',
+    description:
+      'Customer credit: amount paid beyond gross minus finalized credit notes, to be refunded or offset outside ACP (omitted on drafts and cancelled invoices).',
+  })
+  customer_credit_amount?: string;
+
+  @ApiPropertyOptional({
+    type: String,
     example: '0.01',
     description:
       'Frozen rounding adjustment included in the issued gross total.',

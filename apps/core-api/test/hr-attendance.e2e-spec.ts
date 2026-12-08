@@ -157,9 +157,9 @@ describe('HR Attendance Clock & Management (e2e)', () => {
         .send({ type: 'PAUSE' })
         .expect(409);
 
-      expect(res.body.message).toContain(
-        'Cannot punch PAUSE while in state CLOCKED_OUT',
-      );
+      expect(res.body.code).toBe('HR_ATTENDANCE_INVALID_TRANSITION');
+      expect(res.body.currentState).toBe('CLOCKED_OUT');
+      expect(typeof res.body.employeeName).toBe('string');
     });
 
     it('successfully punches CLOCK_IN and transitions to CLOCKED_IN', async () => {

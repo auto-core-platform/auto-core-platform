@@ -135,6 +135,8 @@
     "attendanceUnavailable": "Attendance unavailable",
     "searchPlaceholder": "Search attendance...",
     "columns": {
+      "employee": "Employee",
+      "day": "Date",
       "time": "Time",
       "event": "Event",
       "source": "Source",
@@ -151,7 +153,9 @@
       "loadAttendanceFailed": "Failed to load attendance",
       "loadTimeClockFailed": "Failed to load time clock",
       "punchFailed": "Failed to punch attendance clock",
-      "punchEmployeeFailed": "Failed to punch employee attendance"
+      "punchEmployeeFailed": "Failed to punch employee attendance",
+      "staleState": "{{name}}: already {{state}}",
+      "staleStateSince": "{{name}}: already {{state}} (since {{time}})"
     },
     "entry": {
       "type": "Type",

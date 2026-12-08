@@ -23,7 +23,7 @@ export function HiddenCsvExportTable<TData extends object>({
         {rows.map((row) => (
           <tr key={row.id} data-table-row="true">
             {row
-              .getVisibleCells()
+              .getAllCells()
               .filter((cell) => columnIds.has(cell.column.id))
               .map((cell) => (
                 <td key={cell.id} data-column-id={cell.column.id}>

@@ -28,6 +28,7 @@ import {
 import {
   AttendanceDaySummaryDto,
   AttendanceEventResponseDto,
+  AttendanceState,
   ClockResponseDto,
   HrMeResponseDto,
   PunchResponseDto,
@@ -224,8 +225,11 @@ export class HrAttendanceService {
         assertNotBeforeLastEvent(lastEvent, now);
 
         if (!allowed.includes(type)) {
-          throw new ConflictException(
-            `Cannot punch ${type} while in state ${currentState}`,
+          throw invalidTransition(
+            type,
+            me.name,
+            currentState,
+            lastEvent?.occurred_at,
           );
         }
 
@@ -491,6 +495,15 @@ export class HrAttendanceService {
           { type: dto.type, occurredAt, createdAt: new Date() },
         ]);
         if (violation) {
+          const latest = window.at(-1);
+          if (!dto.occurredAt) {
+            throw invalidTransition(
+              dto.type,
+              employee.name,
+              deriveAttendanceState(latest?.type),
+              latest?.occurredAt,
+            );
+          }
           throw sequenceInvalid(violation);
         }
 
@@ -519,6 +532,25 @@ export class HrAttendanceService {
       event: mapAttendanceEvent(event),
     };
   }
+}
+
+/**
+ * AUT-1380: a stale punch (second device already changed the state) answers 409 with a
+ * stable code plus the current state, so the client can reload and name it.
+ */
+function invalidTransition(
+  type: AttendanceEventType,
+  employeeName: string,
+  currentState: AttendanceState,
+  since: Date | undefined,
+): ConflictException {
+  return new ConflictException({
+    code: 'HR_ATTENDANCE_INVALID_TRANSITION',
+    message: `Cannot punch ${type} while employee is in state ${currentState}`,
+    employeeName,
+    currentState,
+    since: since ? since.toISOString() : '',
+  });
 }
 
 function assertNotBeforeLastEvent(
