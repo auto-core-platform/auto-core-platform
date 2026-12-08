@@ -1,8 +1,17 @@
 import {
   BadRequestException,
+  Logger,
   Injectable,
   InternalServerErrorException,
 } from '@nestjs/common';
+import {
+  bankStatementAccountMissing,
+  bankStatementAmbiguousAccount,
+  bankStatementEmpty,
+  bankStatementInvalidEntry,
+  bankStatementUnknownAccount,
+  bankStatementUnsupportedFormat,
+} from './bank-matching.errors.js';
 import {
   BankTransactionStatus,
   PaymentMethod,
@@ -33,9 +42,28 @@ import {
   parseCamt053,
   type ParsedCamt053Entry,
   type ParsedCamt053Statement,
+  Camt053ContentError,
+  Camt053EmptyError,
 } from './camt053.parser.js';
 
 const DEFAULT_LIST_LIMIT = 50;
+
+/** Booking days the file covers: statement `FrToDt` plus every entry date (duplicates included). */
+function statementBookingPeriod(
+  statements: ParsedCamt053Statement[],
+): { from: Date; to: Date } | null {
+  const days = statements.flatMap((stmt) => [
+    ...(stmt.periodFrom ? [stmt.periodFrom] : []),
+    ...(stmt.periodTo ? [stmt.periodTo] : []),
+    ...stmt.entries.map((entry) => entry.bookingDate),
+  ]);
+  if (days.length === 0) return null;
+  days.sort();
+  return {
+    from: new Date(`${days[0]}T00:00:00.000Z`),
+    to: new Date(`${days[days.length - 1]}T00:00:00.000Z`),
+  };
+}
 
 function readIbanHmacSecret(): string {
   const secret = process.env.BANK_RECONCILIATION_IBAN_HMAC_SECRET?.trim();
@@ -135,11 +163,29 @@ const SETTLED_BANK_PAYMENTS = {
 
 @Injectable()
 export class BankReconciliationService {
+  private readonly logger = new Logger(BankReconciliationService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
     private readonly siteContext: SiteContextService,
   ) {}
+
+  private parseStatementFile(buffer: Buffer) {
+    try {
+      return parseCamt053(buffer);
+    } catch (error) {
+      if (!(error instanceof BadRequestException)) throw error;
+      this.logger.warn(`camt.053 import rejected: ${error.message}`);
+      if (error instanceof Camt053EmptyError) throw bankStatementEmpty();
+      if (error instanceof Camt053ContentError) {
+        throw error.entry === null
+          ? bankStatementAccountMissing()
+          : bankStatementInvalidEntry(error.entry);
+      }
+      throw bankStatementUnsupportedFormat();
+    }
+  }
 
   async importStatement(
     file: Express.Multer.File | undefined,
@@ -147,20 +193,19 @@ export class BankReconciliationService {
     assertTenantAdmin(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
     if (!file?.buffer || file.buffer.length === 0) {
-      throw new BadRequestException(
-        'A non-empty camt.053 XML file is required.',
-      );
+      throw bankStatementEmpty();
     }
 
     const ibanHmacSecret = readIbanHmacSecret();
     const fileSha256 = createHash('sha256').update(file.buffer).digest('hex');
-    const parsed = parseCamt053(file.buffer);
+    const parsed = this.parseStatementFile(file.buffer);
     const { legalEntityId, receivingIban, statementId } =
       await this.resolveStatementOwnership(tenantId, parsed.statements);
 
     const allEntries = parsed.statements.flatMap((s) => s.entries);
     const creditEntries = allEntries.filter((e) => e.isCredit).length;
     const debitEntries = allEntries.length - creditEntries;
+    const bookingPeriod = statementBookingPeriod(parsed.statements);
     const currentUser = await resolveCurrentUser(
       this.prisma,
       this.tenantContext,
@@ -214,6 +259,8 @@ export class BankReconciliationService {
           debit_entries: debitEntries,
           imported_count: newEntries.length,
           duplicate_count: allEntries.length - newEntries.length,
+          booking_from: bookingPeriod?.from ?? null,
+          booking_to: bookingPeriod?.to ?? null,
         },
       });
 
@@ -396,20 +443,16 @@ export class BankReconciliationService {
     for (const stmt of statements) {
       const matches = byIban.get(stmt.receivingIban) ?? [];
       if (matches.length !== 1) {
-        const reason =
-          matches.length === 0
-            ? `Unknown receiving bank account IBAN "${stmt.receivingIban}".`
-            : `Receiving IBAN "${stmt.receivingIban}" matches multiple active legal entities.`;
-        throw new BadRequestException(reason);
+        throw matches.length === 0
+          ? bankStatementUnknownAccount()
+          : bankStatementAmbiguousAccount();
       }
       resolvedEntityIds.add(matches[0]);
       receivingIbans.add(stmt.receivingIban);
     }
 
     if (resolvedEntityIds.size !== 1 || receivingIbans.size !== 1) {
-      throw new BadRequestException(
-        'Bank statement file must belong to a single receiving account and legal entity.',
-      );
+      throw bankStatementAmbiguousAccount();
     }
 
     return {

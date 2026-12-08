@@ -7021,6 +7021,16 @@
               "default": 50,
               "type": "number"
             }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Document number (prefix) or customer name (first name, last name or company)",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -7045,6 +7055,15 @@
         "operationId": "LegacyOpenItemController_exportCsv",
         "parameters": [
           {
+            "name": "Accept-Language",
+            "in": "header",
+            "description": "Export language (de or en); defaults to the user preference",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "customerId",
             "required": false,
             "in": "query",
@@ -7060,6 +7079,16 @@
             "description": "Only items past their due date",
             "schema": {
               "type": "boolean"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Document number (prefix) or customer name (first name, last name or company)",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
             }
           }
         ],
@@ -7330,6 +7359,54 @@
         "tags": [
           "bank-reconciliation"
         ]
+      },
+      "get": {
+        "operationId": "BankReconciliationController_listImports",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "receiving_iban",
+            "required": false,
+            "in": "query",
+            "description": "Normalized receiving IBAN.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListBankStatementImportsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "bank-reconciliation"
+        ]
       }
     },
     "/api/bank-reconciliation/transactions": {
@@ -7415,6 +7492,27 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ListBankTransactionsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "bank-reconciliation"
+        ]
+      }
+    },
+    "/api/bank-reconciliation/imports/accounts": {
+      "get": {
+        "operationId": "BankReconciliationController_listImportAccounts",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankImportAccountsResponseDto"
                 }
               }
             }
@@ -18918,6 +19016,36 @@
         ]
       }
     },
+    "/api/employees/{id}/open-orders": {
+      "get": {
+        "operationId": "EmployeeController_openOrders",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeOpenOrdersResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "employees"
+        ]
+      }
+    },
     "/api/hr/me": {
       "get": {
         "operationId": "HrController_me",
@@ -19072,6 +19200,48 @@
           }
         },
         "summary": "Punch attendance or create correction for employee (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/attendance/summary": {
+      "get": {
+        "operationId": "HrController_attendanceSummary",
+        "parameters": [
+          {
+            "name": "day",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-08-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "employeeId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceDaySummaryDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get work, break and doctor totals of one employee day (OWNER/ADMIN only)",
         "tags": [
           "HR"
         ]
@@ -27786,10 +27956,14 @@
         "properties": {
           "name": {
             "type": "string"
+          },
+          "code": {
+            "type": "string"
           }
         },
         "required": [
-          "name"
+          "name",
+          "code"
         ]
       },
       "InventoryTransactionResponseDto": {
@@ -31677,6 +31851,16 @@
             "example": "70.00",
             "description": "Remaining outstanding receivable amount after finalized credit notes and settled payments (omitted on drafts and cancelled invoices)."
           },
+          "credited_amount": {
+            "type": "string",
+            "example": "120.00",
+            "description": "Total of finalized credit notes (omitted on drafts and cancelled invoices). Equal to total_gross means fully credited."
+          },
+          "customer_credit_amount": {
+            "type": "string",
+            "example": "161.40",
+            "description": "Customer credit: amount paid beyond gross minus finalized credit notes, to be refunded or offset outside ACP (omitted on drafts and cancelled invoices)."
+          },
           "rounding_amount": {
             "type": "string",
             "example": "0.01",
@@ -31910,6 +32094,16 @@
             "type": "string",
             "example": "70.00",
             "description": "Remaining outstanding receivable amount after finalized credit notes and settled payments (omitted on drafts and cancelled invoices)."
+          },
+          "credited_amount": {
+            "type": "string",
+            "example": "120.00",
+            "description": "Total of finalized credit notes (omitted on drafts and cancelled invoices). Equal to total_gross means fully credited."
+          },
+          "customer_credit_amount": {
+            "type": "string",
+            "example": "161.40",
+            "description": "Customer credit: amount paid beyond gross minus finalized credit notes, to be refunded or offset outside ACP (omitted on drafts and cancelled invoices)."
           },
           "rounding_amount": {
             "type": "string",
@@ -34946,6 +35140,11 @@
             "items": {
               "$ref": "#/components/schemas/ReceivableSummaryBucketDto"
             }
+          },
+          "customerCredit": {
+            "type": "string",
+            "example": "161.40",
+            "description": "Open customer credit (paid beyond gross minus finalized credit notes). Only with a customerId filter, limited to the caller sites."
           }
         },
         "required": [
@@ -35918,6 +36117,41 @@
           "reasons"
         ]
       },
+      "BankReferencedInvoiceDto": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "invoiceNumber": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "PAID",
+              "CREDITED",
+              "CANCELLED",
+              "OTHER_ENTITY",
+              "FOREIGN_CURRENCY",
+              "PAYMENT_PENDING"
+            ]
+          },
+          "creditNoteNumbers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "invoiceId",
+          "invoiceNumber",
+          "reason",
+          "creditNoteNumbers"
+        ]
+      },
       "BankSuggestionsDto": {
         "type": "object",
         "properties": {
@@ -35926,10 +36160,17 @@
             "items": {
               "$ref": "#/components/schemas/BankSuggestionDto"
             }
+          },
+          "referencedInvoices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankReferencedInvoiceDto"
+            }
           }
         },
         "required": [
-          "data"
+          "data",
+          "referencedInvoices"
         ]
       },
       "BankCandidateDto": {
@@ -36326,6 +36567,153 @@
         "required": [
           "data",
           "meta"
+        ]
+      },
+      "BankStatementImportItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "legal_entity_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "receiving_iban": {
+            "type": "string"
+          },
+          "file_name": {
+            "type": "string"
+          },
+          "statement_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "uploaded_by": {
+            "type": "string",
+            "nullable": true
+          },
+          "imported_count": {
+            "type": "number"
+          },
+          "duplicate_count": {
+            "type": "number"
+          },
+          "total_entries": {
+            "type": "number"
+          },
+          "booking_from": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-12-01",
+            "description": "Earliest booking date of the import; null without entries."
+          },
+          "booking_to": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-12-05"
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "legal_entity_id",
+          "receiving_iban",
+          "file_name",
+          "statement_id",
+          "uploaded_by",
+          "imported_count",
+          "duplicate_count",
+          "total_entries",
+          "booking_from",
+          "booking_to",
+          "createdAt"
+        ]
+      },
+      "ListBankStatementImportsResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankStatementImportItemDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ListCursorPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
+      "BookingPeriodDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "example": "2026-12-01"
+          },
+          "to": {
+            "type": "string",
+            "example": "2026-12-05"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
+      "BankImportAccountDto": {
+        "type": "object",
+        "properties": {
+          "legal_entity_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "receiving_iban": {
+            "type": "string"
+          },
+          "last_import": {
+            "$ref": "#/components/schemas/BankStatementImportItemDto"
+          },
+          "booked_until": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-12-05",
+            "description": "Latest booking date across all imports of the account."
+          },
+          "gaps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingPeriodDto"
+            }
+          }
+        },
+        "required": [
+          "legal_entity_id",
+          "receiving_iban",
+          "last_import",
+          "booked_until",
+          "gaps"
+        ]
+      },
+      "BankImportAccountsResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankImportAccountDto"
+            }
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "DunningBlockReason": {
@@ -38462,7 +38850,13 @@
             "enum": [
               "MECHANIC",
               "SERVICE_ADVISOR",
-              "PARTS_CLERK"
+              "PARTS_CLERK",
+              "WORKSHOP_MANAGER",
+              "SALES",
+              "ACCOUNTING",
+              "APPRENTICE",
+              "DETAILER",
+              "OTHER"
             ]
           },
           "isActive": {
@@ -50999,7 +51393,13 @@
         "enum": [
           "MECHANIC",
           "SERVICE_ADVISOR",
-          "PARTS_CLERK"
+          "PARTS_CLERK",
+          "WORKSHOP_MANAGER",
+          "SALES",
+          "ACCOUNTING",
+          "APPRENTICE",
+          "DETAILER",
+          "OTHER"
         ]
       },
       "EmployeeResponseDto": {
@@ -51030,6 +51430,16 @@
             "format": "uuid",
             "nullable": true,
             "description": "The linked User.id for this employee, or null if not linked."
+          },
+          "userEmail": {
+            "type": "string",
+            "nullable": true,
+            "description": "E-mail of the linked login (same tenant only), or null."
+          },
+          "userDisplayName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Display name of the linked login, or null when it has none."
           },
           "motherLanguageCode": {
             "type": "string",
@@ -51118,6 +51528,48 @@
           "meta"
         ]
       },
+      "EmployeeOpenOrderDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SCHEDULED",
+              "INTAKE",
+              "IN_PROGRESS"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "orderNumber",
+          "status"
+        ]
+      },
+      "EmployeeOpenOrdersResponseDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number"
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmployeeOpenOrderDto"
+            }
+          }
+        },
+        "required": [
+          "count",
+          "orders"
+        ]
+      },
       "CreateEmployeeDto": {
         "type": "object",
         "properties": {
@@ -51185,6 +51637,12 @@
           },
           "isActive": {
             "type": "boolean"
+          },
+          "reassignOpenOrdersTo": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Only with isActive=false: hand open workshop orders (SCHEDULED, INTAKE, IN_PROGRESS) to this active mechanic, or null to clear the mechanic assignment."
           },
           "sortOrder": {
             "type": "number",
@@ -51387,6 +51845,39 @@
           "needsReview"
         ]
       },
+      "AttendanceDaySummaryDto": {
+        "type": "object",
+        "properties": {
+          "workMinutes": {
+            "type": "number",
+            "description": "Minutes worked (CLOCK_IN intervals)"
+          },
+          "pauseMinutes": {
+            "type": "number",
+            "description": "Minutes on break (PAUSE intervals)"
+          },
+          "doctorMinutes": {
+            "type": "number",
+            "description": "Minutes at the doctor (DOCTOR intervals), shown separately"
+          },
+          "runningSince": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Start of the running work interval when clocked in today"
+          },
+          "breakMissing": {
+            "type": "boolean",
+            "description": "More than 6 h worked and no break recorded"
+          }
+        },
+        "required": [
+          "workMinutes",
+          "pauseMinutes",
+          "doctorMinutes",
+          "breakMissing"
+        ]
+      },
       "ClockResponseDto": {
         "type": "object",
         "properties": {
@@ -51414,12 +51905,16 @@
             "items": {
               "$ref": "#/components/schemas/AttendanceEventResponseDto"
             }
+          },
+          "summary": {
+            "$ref": "#/components/schemas/AttendanceDaySummaryDto"
           }
         },
         "required": [
           "timezone",
           "state",
-          "todayEvents"
+          "todayEvents",
+          "summary"
         ]
       },
       "PunchClockDto": {
@@ -51533,7 +52028,13 @@
             "enum": [
               "MECHANIC",
               "SERVICE_ADVISOR",
-              "PARTS_CLERK"
+              "PARTS_CLERK",
+              "WORKSHOP_MANAGER",
+              "SALES",
+              "ACCOUNTING",
+              "APPRENTICE",
+              "DETAILER",
+              "OTHER"
             ]
           }
         },
@@ -57241,6 +57742,7 @@
               "vehicle_sale",
               "invoice",
               "credit_note",
+              "legacy_open_item",
               "part",
               "labor_operation",
               "vendor",
@@ -57305,6 +57807,7 @@
               "vehicle_sale",
               "invoice",
               "credit_note",
+              "legacy_open_item",
               "part",
               "labor_operation",
               "vendor",

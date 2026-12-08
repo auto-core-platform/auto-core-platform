@@ -99,6 +99,7 @@
     "noLegalEntities": "Keine Rechtsträger vorhanden. Legen Sie einen Rechtsträger an.",
     "openLegalEntitySettings": "Rechtsträger-Einstellungen öffnen",
     "from": "Von",
+    "toBeforeFrom": "Bis liegt vor Von.",
     "to": "Bis",
     "reasonFilter": "Grund",
     "allReasons": "Alle Gründe",
@@ -164,7 +165,8 @@
     "list": {
       "title": "Gutschriften",
       "subtitle": "Kaufmännische Korrekturen und Storno-Belege für abgeschlossene Rechnungen",
-      "openSalesInvoices": "Verkaufsrechnungen öffnen"
+      "openSalesInvoices": "Verkaufsrechnungen öffnen",
+      "create": "Gutschrift anlegen"
     },
     "detail": {
       "loading": "Gutschrift wird geladen…",
@@ -178,6 +180,10 @@
       "creditedLines": "Gutgeschriebene Positionen",
       "draftEditHint": "Nur Eigentümer oder Administratoren können diesen Gutschrift-Entwurf bearbeiten oder ungültig stellen.",
       "finalizedHint": "Abgeschlossene Gutschriften können hier nicht geändert werden. Wenden Sie sich an Support und Ihre Buchhaltung, wenn der Beleg irrtümlich ausgestellt wurde.",
+      "stockReturn": {
+        "title": "Artikel zurück ins Lager buchen?",
+        "action": "Ins Lager buchen"
+      },
       "pdfNotGeneratedHint": "PDF noch nicht verfügbar – Admin kann es erzeugen.",
       "pdfFailedHint": "PDF-Erzeugung fehlgeschlagen – erneut versuchen.",
       "pdfFailedReadOnlyHint": "PDF-Erzeugung fehlgeschlagen – Admin kann neu erzeugen.",
@@ -203,7 +209,9 @@
         "voidFailed": "Gutschrift-Entwurf konnte nicht ungültig gestellt werden",
         "pdfSuccess": "Gutschrift-PDF wurde heruntergeladen",
         "pdfFailed": "Gutschrift-PDF konnte nicht erstellt werden"
-      }
+      },
+      "customer": "Kunde",
+      "lineNet": "Netto-Betrag"
     },
     "createDialog": {
       "title": "Gutschrift",
@@ -225,13 +233,24 @@
         "fixQuantities": "Korrigieren Sie ungültige gutgeschriebene Mengen, bevor Sie den Entwurf anlegen.",
         "created": "Gutschrift-Entwurf angelegt",
         "createFailed": "Gutschrift konnte nicht angelegt werden"
-      }
+      },
+      "lineGross": "Brutto",
+      "previewGross": "Gutschrift ca. {{amount}} brutto"
     },
     "validation": {
       "invalidQuantity": "Geben Sie eine gültige Menge größer als null ein.",
       "exceedsRemaining": "Die Menge darf den Restbestand ({{remaining}}) nicht überschreiten."
     },
-    "quantityInputAria": "Gutschriftenmenge für {{description}}"
+    "quantityInputAria": "Gutschriftenmenge für {{description}}",
+    "picker": {
+      "title": "Rechnung wählen",
+      "searchPlaceholder": "Nummer oder Kunde suchen",
+      "searchLabel": "Rechnungen suchen",
+      "empty": "Keine passende Rechnung gefunden",
+      "error": "Rechnungen konnten nicht geladen werden",
+      "fullyCredited": "Vollständig gutgeschrieben",
+      "loadFailed": "Rechnung konnte nicht geladen werden"
+    }
   },
   "settlement": {
     "title": "Abrechnung",
@@ -398,7 +417,11 @@
       "selectVendorFirst": "Zuerst einen Lieferanten wählen",
       "noMatchingItems": "Keine passenden Artikel.",
       "addFreeLine": "„{{text}}“ als freie Position hinzufügen (Enter)",
-      "quickCost": {"freight": "Fracht", "packaging": "Verpackung", "deposit": "Pfand"},
+      "quickCost": {
+        "freight": "Fracht",
+        "packaging": "Verpackung",
+        "deposit": "Pfand"
+      },
       "suggestionCost": "EK {{amount}}",
       "suggestionCostUnknown": "EK unbekannt",
       "unitCostRequired": "Einkaufspreis für manuell hinzugefügte Positionen angeben",
@@ -554,6 +577,7 @@
     "uploadStatement": "Kontoauszug hochladen",
     "uploading": "Wird hochgeladen…",
     "uploadSuccess": "{{imported}} Umsätze importiert ({{duplicates}} Duplikate übersprungen).",
+    "openLegalEntitySettings": "Zu den Einstellungen",
     "uploadFailed": "Kontoauszug konnte nicht hochgeladen werden.",
     "loadFailed": "Bankumsätze konnten nicht geladen werden.",
     "suggestionsLoadFailed": "Vorschläge konnten nicht geladen werden.",
@@ -606,6 +630,19 @@
       "weak": "Schwach"
     },
     "referenceConflictWarning": "Verwendungszweck nennt {{number}}",
+    "referenced": {
+      "heading": "Genannte Rechnung nicht zuordenbar",
+      "refundHint": "Mögliche Überzahlung – Rückerstattung prüfen.",
+      "open": "Rechnung öffnen",
+      "reasons": {
+        "PAID": "{{number}} ist bereits bezahlt.",
+        "CREDITED": "{{number}} ist ausgeglichen (Gutschrift {{creditNotes}}).",
+        "CANCELLED": "{{number}} ist storniert. Zahlung klären.",
+        "OTHER_ENTITY": "{{number}} gehört zu einem anderen Rechtsträger.",
+        "FOREIGN_CURRENCY": "{{number}} ist nicht in EUR.",
+        "PAYMENT_PENDING": "{{number}} hat eine Zahlung in Klärung."
+      }
+    },
     "weakNeedsSelection": "Schwacher Vorschlag: Taste 1–3 wählen, dann Enter",
     "reasons": {
       "AMOUNT_EXACT": "Betrag {{value}}",
@@ -645,7 +682,6 @@
       "undoneIgnore": "Ignorierung rückgängig gemacht.",
       "undoFailed": "Aktion konnte nicht rückgängig gemacht werden."
     },
-    "ignoreDefaultReason": "Manuell ignoriert",
     "shortcuts": {
       "navigate": "↑/↓ Umsatz wählen",
       "select": "1–3 Vorschlag",
@@ -670,6 +706,39 @@
       "amountLabel": "Betrag (€)",
       "amountInvalid": "Gültigen Betrag eingeben.",
       "amountTooHigh": "Maximal {{max}} (Überweisungsrest oder offener Betrag)."
+    },
+    "ignoreDialog": {
+      "title": "Grund für Ignorieren",
+      "quickLabel": "Schnellgründe",
+      "customLabel": "Eigener Grund",
+      "customPlaceholder": "Eigener Grund …",
+      "confirm": "Ignorieren",
+      "reasons": {
+        "noInvoice": "Keine Rechnung in ACP",
+        "insuranceLeasing": "Versicherung/Leasing",
+        "privateShareholder": "Privat/Gesellschafter",
+        "refundNeeded": "Rückerstattung nötig"
+      }
+    },
+    "imports": {
+      "title": "Kontoauszüge",
+      "empty": "Noch kein Auszug hochgeladen.",
+      "loadFailed": "Importverlauf konnte nicht geladen werden.",
+      "retry": "Erneut versuchen",
+      "last": "Letzter Auszug",
+      "bookedUntil": "Buchungen bis {{date}}",
+      "uploadedBy": "von {{user}} am {{date}}",
+      "noEntries": "Keine neuen Buchungen",
+      "history": "Verlauf",
+      "historyTitle": "Importverlauf",
+      "historyEmpty": "Keine Importe vorhanden.",
+      "entries": "{{imported}} neu, {{duplicates}} Duplikate",
+      "gap": "Lücke: {{from}} – {{to}}",
+      "gapSingle": "Lücke: {{date}}",
+      "gapHint": "Zwischen Auszügen fehlen Buchungstage.",
+      "loadMore": "Mehr laden",
+      "unknownUser": "Unbekannt",
+      "account": "Konto {{iban}}"
     }
   },
   "legacyOpenItems": {
@@ -680,6 +749,10 @@
     "overdueOnly": "Nur überfällig",
     "customerFilter": "Kunde filtern",
     "allCustomers": "Alle Kunden",
+    "search": "Suchen",
+    "searchPlaceholder": "Beleg oder Kunde suchen",
+    "customerSearchPlaceholder": "Kunde suchen…",
+    "customerEmpty": "Kein Kunde gefunden.",
     "overdue": "Überfällig",
     "dueUnknown": "Unbekannt",
     "loading": "Wird geladen…",
@@ -703,6 +776,11 @@
       "PAYMENT": "Zahlung",
       "REFUND": "Rückzahlung",
       "REMINDER_FEE": "Mahngebühr"
+    },
+    "csv": {
+      "currency": "Währung",
+      "yes": "Ja",
+      "no": "Nein"
     },
     "pageOf": "Seite {{page}} von {{pages}}",
     "previousPage": "Vorherige Seite",
@@ -768,5 +846,10 @@
     "days_one": "{{count}} Tag",
     "days_other": "{{count}} Tage",
     "draftNumber": "Ohne Nummer"
+  },
+  "customerCredit": {
+    "label": "Guthaben Kunde",
+    "noteLabel": "Hinweis zum Guthaben",
+    "note": "Rückzahlung oder Verrechnung außerhalb von ACP erfassen."
   }
 }

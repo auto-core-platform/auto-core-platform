@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 import deInventory from '../../../../../locales/de/inventory.json'
@@ -91,6 +91,10 @@ vi.mock('@/api/locations', () => ({
   useLocations: () => ({ data: [] }),
 }))
 
+function LocationSearch() {
+  return <span data-testid="location-search">{useLocation().search}</span>
+}
+
 function renderPage(search = '?sku=DEMO-SKU') {
   const queryClient = new QueryClient()
   return render(
@@ -99,12 +103,25 @@ function renderPage(search = '?sku=DEMO-SKU') {
         <Routes>
           <Route path="/inventory/:itemId/ledger" element={<InventoryLedgerPage />} />
         </Routes>
+        <LocationSearch />
       </MemoryRouter>
     </QueryClientProvider>,
   )
 }
 
 describe('InventoryLedgerPage', () => {
+  it('opens the receive dialog with the quantity prefilled from a credit-note link', () => {
+    renderPage('?sku=DEMO-SKU&receive=1&quantity=2')
+    expect(screen.getByRole('dialog')).toBeVisible()
+    expect(screen.getByLabelText(deInventory.dialogs.receiveStock.quantity)).toHaveValue(2)
+    expect(screen.getByTestId('location-search')).toHaveTextContent(/^\?sku=DEMO-SKU$/)
+  })
+
+  it('keeps the receive dialog closed without the receive parameter', () => {
+    renderPage()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
   it('shows Receive, Adjust, and Edit for admins', () => {
     renderPage()
     expect(screen.getByRole('button', { name: deInventory.actions.receive })).toBeVisible()

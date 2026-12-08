@@ -93,6 +93,32 @@
       "public": true,
       "params": []
     },
+    "BANK_STATEMENT_ACCOUNT_AMBIGUOUS": {
+      "public": true,
+      "params": []
+    },
+    "BANK_STATEMENT_ACCOUNT_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "BANK_STATEMENT_EMPTY": {
+      "public": true,
+      "params": []
+    },
+    "BANK_STATEMENT_INVALID_ENTRY": {
+      "public": true,
+      "params": [
+        "entry"
+      ]
+    },
+    "BANK_STATEMENT_UNKNOWN_ACCOUNT": {
+      "public": true,
+      "params": []
+    },
+    "BANK_STATEMENT_UNSUPPORTED_FORMAT": {
+      "public": true,
+      "params": []
+    },
     "BLOCKED_SELLER_INCOMPLETE": {
       "public": false,
       "params": []
@@ -586,6 +612,38 @@
       "public": true,
       "params": []
     },
+    "EMPLOYEE_HAS_HR_RECORDS": {
+      "public": true,
+      "params": [
+        "employeeName",
+        "count"
+      ]
+    },
+    "EMPLOYEE_HAS_LINKED_RECORDS": {
+      "public": true,
+      "params": [
+        "employeeName"
+      ]
+    },
+    "EMPLOYEE_HAS_WORKSHOP_ORDERS": {
+      "public": true,
+      "params": [
+        "employeeName",
+        "count",
+        "isActive"
+      ]
+    },
+    "EMPLOYEE_HAS_WORK_RECORDS": {
+      "public": true,
+      "params": [
+        "employeeName",
+        "count"
+      ]
+    },
+    "EMPLOYEE_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "EMPLOYEE_USER_ALREADY_LINKED": {
       "public": true,
       "params": []
@@ -790,6 +848,16 @@
       "public": true,
       "params": []
     },
+    "EXPORT_RANGE_CROSSES_FISCAL_YEAR": {
+      "public": true,
+      "params": [
+        "fiscalYearStartMonth"
+      ]
+    },
+    "EXPORT_RANGE_REVERSED": {
+      "public": true,
+      "params": []
+    },
     "EXPORT_RANGE_TOO_LARGE": {
       "public": true,
       "params": []
@@ -873,6 +941,14 @@
     "GUARDED_REQUEST_INVALID": {
       "public": true,
       "params": []
+    },
+    "HR_ATTENDANCE_INVALID_TRANSITION": {
+      "public": true,
+      "params": [
+        "employeeName",
+        "currentState",
+        "since"
+      ]
     },
     "HR_ATTENDANCE_LATER_EVENT_EXISTS": {
       "public": true,
@@ -1611,6 +1687,12 @@
       "public": false,
       "params": []
     },
+    "LEAVE_BEFORE_HIRE_DATE": {
+      "public": true,
+      "params": [
+        "hiredOn"
+      ]
+    },
     "LEAVE_END_BEFORE_START": {
       "public": true,
       "params": []
@@ -1634,6 +1716,10 @@
       ]
     },
     "LEAVE_SPANS_TWO_YEARS": {
+      "public": true,
+      "params": []
+    },
+    "LEAVE_START_IN_PAST": {
       "public": true,
       "params": []
     },
