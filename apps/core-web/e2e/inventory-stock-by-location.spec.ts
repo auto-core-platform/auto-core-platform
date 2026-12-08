@@ -53,7 +53,7 @@ for (const viewport of [
       const card = page.getByTestId('inventory-stock-by-location');
       await expect(card.getByText('WH-VIE-01-A01')).toBeVisible();
       await expect(card.getByText('WH-VIE-01-A02')).toBeVisible();
-      await expect(card.getByText('10', { exact: true })).toBeVisible();
+      await expect(card.getByText('10 Stk.', { exact: true })).toBeVisible();
       expect(await pageOverflow(page)).toBe(0);
       await testInfo.attach(`stock-by-location-list-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' });
 

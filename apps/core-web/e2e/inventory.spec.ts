@@ -176,7 +176,7 @@ test.describe('Inventory — brand picker copy (AUT-1458)', () => {
 
       await page.getByRole('button', { name: COPY[language].addTrigger }).click();
       const dialog = page.getByRole('dialog');
-      const trigger = dialog.getByRole('combobox');
+      const trigger = dialog.getByRole('combobox').first();
       await expect(trigger).toHaveText(COPY[language].placeholder);
 
       await trigger.click();
@@ -1163,8 +1163,8 @@ test.describe('Inventory ledger on a phone (AUT-973)', () => {
 
     await page.setViewportSize({ width: 375, height: 812 });
     await new AutoCorePage(page, '').navigate(`/inventory/${ledgerItem.id}/ledger`);
-    await expect(page.getByText('(11 units)')).toBeVisible();
-    expect((await page.getByText('(11 units)').boundingBox())!.height).toBeLessThanOrEqual(28);
+    await expect(page.getByText('(11 pcs)')).toBeVisible();
+    expect((await page.getByText('(11 pcs)').boundingBox())!.height).toBeLessThanOrEqual(28);
     await expect(page.getByTestId('inventory-ledger-mobile-list').getByText('PO-2026-0042')).toBeVisible();
     await expectNoPageScroll(page);
 
