@@ -10,13 +10,17 @@ import { createLegacyOpenItemsExportAction } from '@/features/actions/legacy-ope
 import { useActionParamOpen } from '@/features/actions/use-action-dialog-param'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import {
+  ALL_CUSTOMERS,
+  LegacyOpenItemCustomerCombobox,
+  LegacyOpenItemSearchInput,
+} from '@/components/finance/legacy-open-items-inputs'
 import { LegacyOpenItemsCards, LegacyOpenItemsTable } from '@/components/finance/legacy-open-items-parts'
 import type { LegacyOpenItemList } from '@/api/useLegacyOpenItems'
 import { triggerBlobDownload } from '@/lib/download'
 import { formatCurrency } from '@/lib/utils'
 
-export const ALL_CUSTOMERS = 'all'
+const SEARCH_DEBOUNCE_MS = 300
 
 // The API validates customerId as UUID and answers 400 otherwise, so anything else counts as "all customers".
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -41,9 +45,27 @@ export function useLegacyOpenItemFilter() {
     }
     setSearchParams(next, options)
   }
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
+  useEffect(() => {
+    if (searchInput.trim() === search) return
+    const timer = setTimeout(() => {
+      setSearch(searchInput.trim())
+      setSearchParams(
+        (previous) => {
+          const next = new URLSearchParams(previous)
+          next.delete('page')
+          return next
+        },
+        { replace: true },
+      )
+    }, SEARCH_DEBOUNCE_MS)
+    return () => clearTimeout(timer)
+  }, [searchInput, search, setSearchParams])
   const filter: LegacyOpenItemFilter = {
     overdue: overdueOnly,
     customerId: customerId === ALL_CUSTOMERS ? undefined : customerId,
+    search: search || undefined,
   }
   return {
     filter,
@@ -52,6 +74,8 @@ export function useLegacyOpenItemFilter() {
     overdueOnly,
     setOverdueOnly: (toggle: (value: boolean) => boolean) =>
       update({ overdue: toggle(overdueOnly) ? 'true' : null, page: null }),
+    searchInput,
+    setSearchInput,
     customerId,
     setCustomerId: (value: string) =>
       update({ customerId: value === ALL_CUSTOMERS ? null : value, page: null }),
@@ -165,19 +189,8 @@ export function LegacyOpenItemFilters({
       >
         {t('legacyOpenItems.overdueOnly')}
       </Button>
-      <Select value={state.customerId} onValueChange={state.setCustomerId}>
-        <SelectTrigger className='min-h-11 w-full sm:w-64' aria-label={t('legacyOpenItems.customerFilter')}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={ALL_CUSTOMERS}>{t('legacyOpenItems.allCustomers')}</SelectItem>
-          {customers.map((customer) => (
-            <SelectItem key={customer.customer_id} value={customer.customer_id}>
-              {customer.customer_name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      <LegacyOpenItemSearchInput value={state.searchInput} onChange={state.setSearchInput} />
+      <LegacyOpenItemCustomerCombobox value={state.customerId} onChange={state.setCustomerId} customers={customers} />
     </div>
   )
 }
