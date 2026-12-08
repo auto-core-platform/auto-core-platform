@@ -165,6 +165,25 @@ describe('InventoryItemMutationsService', () => {
     );
   });
 
+  it('rejects a fractional counted quantity for a piece item', async () => {
+    prisma.catalogItem.findFirst.mockResolvedValue({
+      id: 'item-1',
+      unit: 'pcs',
+    });
+
+    await expect(
+      service.adjustStock('item-1', {
+        locationId: 'loc-1',
+        countedQuantity: 2.5,
+        expectedQuantity: 2,
+        reason: StockAdjustmentReason.INVENTORY_COUNT,
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'STOCK_QUANTITY_NOT_WHOLE' },
+    });
+    expect(ledgerService.recordTransactions).not.toHaveBeenCalled();
+  });
+
   it('rejects a fractional correction for a piece item', async () => {
     prisma.catalogItem.findFirst.mockResolvedValue({
       id: 'item-1',

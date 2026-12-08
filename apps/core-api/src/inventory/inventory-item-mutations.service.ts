@@ -175,7 +175,11 @@ export class InventoryItemMutationsService {
     }
 
     const adjustItem = await this.requireCatalogItem(tenantId, itemId);
-    assertQuantityMatchesUnit(adjustItem.unit, dto.quantity);
+    // A count is checked on the counted quantity, so a whole count can repair fractional stock.
+    assertQuantityMatchesUnit(
+      adjustItem.unit,
+      (isCount ? dto.countedQuantity : dto.quantity) as number,
+    );
     const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
     const createdByUserId = await this.resolveInternalUserId();
 
