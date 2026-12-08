@@ -208,7 +208,7 @@ describe('SearchResults', () => {
   })
 
   it('shows a task hit that opens the mechanic task', () => {
-    const onSelect = renderResults({
+    const { onSelect } = renderResults({
       groups: [
         {
           type: 'mechanic_task',

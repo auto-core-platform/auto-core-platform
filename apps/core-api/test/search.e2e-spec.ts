@@ -564,21 +564,23 @@ describe('Global search (e2e)', () => {
       where: { firebaseUid: `e2e-search-tech-${SUFFIX}` },
       select: { id: true },
     });
-    const techEmployee = await prismaA.employee.upsert({
-      where: {
-        tenant_id_user_id: {
-          tenant_id: tenantA.tenantId,
-          user_id: techUser.id,
-        },
-      },
-      create: {
-        tenant_id: tenantA.tenantId,
-        user_id: techUser.id,
-        name: `Tech Mechanic ${SUFFIX}`,
-        role: 'MECHANIC',
-      },
-      update: { role: 'MECHANIC', is_active: true },
+    const existingTechEmployee = await prismaA.employee.findFirst({
+      where: { tenant_id: tenantA.tenantId, user_id: techUser.id },
+      select: { id: true },
     });
+    const techEmployee = existingTechEmployee
+      ? await prismaA.employee.update({
+          where: { id: existingTechEmployee.id },
+          data: { role: 'MECHANIC', is_active: true },
+        })
+      : await prismaA.employee.create({
+          data: {
+            tenant_id: tenantA.tenantId,
+            user_id: techUser.id,
+            name: `Tech Mechanic ${SUFFIX}`,
+            role: 'MECHANIC',
+          },
+        });
     const ownTask = await prismaA.workshopTask.create({
       data: {
         tenant_id: tenantA.tenantId,
