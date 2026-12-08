@@ -21,6 +21,7 @@ import { InventoryLedgerCard } from './InventoryLedgerCard'
 import { NotFoundCard } from '@/pages/not-found/NotFoundCard'
 import { getErrorStatus } from '@/lib/error-utils'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { useActionParamOpen } from '@/features/actions/use-action-dialog-param'
 import { canMoveStock } from '@/features/actions/action-role-predicates'
 import { publishSelectionPaletteSection } from '@/features/actions/selection-palette-store'
 
@@ -227,6 +228,8 @@ export default function InventoryLedgerPage() {
   const [moveOpen, setMoveOpen] = React.useState(false)
   const { receiveOpen, setReceiveOpen, receiveQuantity } = useReceiveDeepLink()
   const [adjustOpen, setAdjustOpen] = React.useState(false)
+  useActionParamOpen(ENTITY_ACTION_IDS.inventoryItemReceive, () => setReceiveOpen(true))
+  useActionParamOpen(ENTITY_ACTION_IDS.inventoryItemAdjust, () => setAdjustOpen(true))
   const [editOpen, setEditOpen] = React.useState(false)
   const { movementId, detailItem, detailError, item, transactions, isLedgerLoading, ledgerError, isItemLoading } =
     useInventoryLedgerData(itemId)

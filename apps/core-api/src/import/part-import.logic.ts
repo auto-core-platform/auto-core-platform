@@ -1,4 +1,5 @@
 import { ImportRowAction } from '@prisma/client';
+import { skuKey } from '../inventory/catalog-item-sku.js';
 import {
   cell,
   duplicateExternalIdIssue,
@@ -405,7 +406,7 @@ function resolveExistingPartId(
       field: 'external_id',
       id: context.mappingByExternalId.get(row.external_id) ?? null,
     },
-    { field: 'sku', id: context.itemBySku.get(row.sku) ?? null },
+    { field: 'sku', id: context.itemBySku.get(skuKey(row.sku)) ?? null },
     {
       field: 'ean',
       id: row.ean ? (context.itemByEan.get(row.ean) ?? null) : null,
@@ -605,7 +606,7 @@ export function planPartDryRunRows(
       });
       continue;
     }
-    const priorSku = skuSeen.get(row.sku);
+    const priorSku = skuSeen.get(skuKey(row.sku));
     if (priorSku !== undefined && priorSku !== rowNo) {
       preliminary.push({
         rowNo,
@@ -625,7 +626,7 @@ export function planPartDryRunRows(
       });
       continue;
     }
-    skuSeen.set(row.sku, rowNo);
+    skuSeen.set(skuKey(row.sku), rowNo);
     preliminary.push({ rowNo, row, warnings: normalized.warnings });
   }
 
