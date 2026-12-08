@@ -1,0 +1,243 @@
+import { INestApplication } from '@nestjs/common';
+import { Test, TestingModule } from '@nestjs/testing';
+import request from 'supertest';
+import { AppModule } from '../src/app.module.js';
+import { createGlobalValidationPipe } from '../src/common/index.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import { AuthService } from '../src/auth/auth.service.js';
+import {
+  createMemberBearer,
+  createTenantAwarePrisma,
+  createTestAuthToken,
+  createTestTenant,
+  runWithTenantContext,
+} from './tenant-test-utils.js';
+import { teardownTestApp } from './test-lifecycle.js';
+
+function camt053(
+  iban: string,
+  stmtId: string,
+  days: string[],
+  period?: { from: string; to: string },
+): Buffer {
+  const entries = days
+    .map(
+      (day, i) => `<Ntry><Amt Ccy="EUR">10.00</Amt><CdtDbtInd>CRDT</CdtDbtInd>
+      <Sts>BOOK</Sts><BookgDt><Dt>${day}</Dt></BookgDt>
+      <AcctSvcrRef>${stmtId}-${i}</AcctSvcrRef></Ntry>`,
+    )
+    .join('');
+  return Buffer.from(
+    `<?xml version="1.0" encoding="UTF-8"?>
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02"><BkToCstmrStmt><Stmt>
+<Id>${stmtId}</Id>${period ? `<FrToDt><FrDtTm>${period.from}T00:00:00</FrDtTm><ToDtTm>${period.to}T23:59:59</ToDtTm></FrToDt>` : ''}<Acct><Id><IBAN>${iban}</IBAN></Id></Acct>${entries}
+</Stmt></BkToCstmrStmt></Document>`,
+    'utf8',
+  );
+}
+
+// Fixture clock: a Monday about a month back, all booking days are offsets of it.
+const base = new Date();
+base.setUTCHours(0, 0, 0, 0);
+base.setUTCDate(base.getUTCDate() - 30);
+base.setUTCDate(base.getUTCDate() - ((base.getUTCDay() + 6) % 7));
+const day = (offset: number): string =>
+  new Date(base.getTime() + offset * 86_400_000).toISOString().slice(0, 10);
+
+describe('Bank statement import history (e2e)', () => {
+  let app: INestApplication;
+  let basePrisma: PrismaService;
+  let prismaA: PrismaService;
+  let prismaB: PrismaService;
+  let tenantAId: string;
+  let tenantBId: string;
+  let ownerHeaderA: string;
+  let salesHeaderA: string;
+  let ownerHeaderB: string;
+
+  const ibanA = 'AT611904300234573201';
+  const ibanB = 'AT483200000012345864';
+
+  const importFile = (header: string, file: Buffer) =>
+    request(app.getHttpServer())
+      .post('/api/bank-reconciliation/imports')
+      .set('Authorization', header)
+      .attach('file', file, 'statement.xml')
+      .expect(200);
+
+  let seeded: Promise<void> | null = null;
+  const seedImports = (): Promise<void> => {
+    seeded ??= (async () => {
+      await importFile(
+        ownerHeaderA,
+        camt053(ibanA, 'H-1', [day(0), day(2)], { from: day(0), to: day(4) }),
+      );
+      await importFile(ownerHeaderA, camt053(ibanA, 'H-2', [day(10), day(11)]));
+      await importFile(ownerHeaderB, camt053(ibanB, 'H-B', [day(28)]));
+    })();
+    return seeded;
+  };
+
+  beforeAll(async () => {
+    const moduleFixture: TestingModule = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+    app = moduleFixture.createNestApplication();
+    app.setGlobalPrefix('api');
+    app.useGlobalPipes(createGlobalValidationPipe());
+    await app.init();
+
+    basePrisma = app.get(PrismaService);
+    const authService = app.get(AuthService);
+    const suffix = Date.now();
+    const tenantA = await createTestTenant(basePrisma, `bank-hist-a-${suffix}`);
+    const tenantB = await createTestTenant(basePrisma, `bank-hist-b-${suffix}`);
+    tenantAId = tenantA.tenantId;
+    tenantBId = tenantB.tenantId;
+    prismaA = createTenantAwarePrisma(basePrisma, tenantAId);
+    prismaB = createTenantAwarePrisma(basePrisma, tenantBId);
+    ownerHeaderA = await createMemberBearer(
+      basePrisma,
+      authService,
+      tenantA,
+      'OWNER',
+    );
+    salesHeaderA = await createMemberBearer(
+      basePrisma,
+      authService,
+      tenantA,
+      'SALES',
+    );
+    ownerHeaderB = `Bearer ${createTestAuthToken(authService, tenantB)}`;
+
+    for (const [tid, db, iban] of [
+      [tenantAId, prismaA, ibanA],
+      [tenantBId, prismaB, ibanB],
+    ] as const) {
+      await runWithTenantContext(tid, async () => {
+        const entity = await db.legalEntity.findFirstOrThrow({
+          where: { tenant_id: tid, is_active: true },
+        });
+        await db.legalEntity.update({
+          where: { id: entity.id },
+          data: { iban },
+        });
+        await db.financeSettings.upsert({
+          where: { tenant_id: tid },
+          update: { bank_reconciliation_enabled: true },
+          create: {
+            tenant_id: tid,
+            workshop_order_prefix: 'WO-2026-',
+            bank_reconciliation_enabled: true,
+          },
+        });
+      });
+    }
+  });
+
+  afterAll(async () => {
+    for (const [tid, db] of [
+      [tenantAId, prismaA],
+      [tenantBId, prismaB],
+    ] as const) {
+      if (!db) continue;
+      await runWithTenantContext(tid, async () => {
+        await db.bankTransaction.deleteMany({ where: { tenant_id: tid } });
+        await db.bankStatementImport.deleteMany({ where: { tenant_id: tid } });
+      });
+    }
+    await teardownTestApp(app);
+  });
+
+  it('lists the latest import per account with period, gap and tenant scope', async () => {
+    const empty = await request(app.getHttpServer())
+      .get('/api/bank-reconciliation/imports/accounts')
+      .set('Authorization', ownerHeaderA)
+      .expect(200);
+    expect(empty.body.data).toEqual([]);
+
+    await seedImports();
+
+    const accounts = await request(app.getHttpServer())
+      .get('/api/bank-reconciliation/imports/accounts')
+      .set('Authorization', ownerHeaderA)
+      .expect(200);
+    expect(accounts.body.data).toHaveLength(1);
+    const account = accounts.body.data[0];
+    expect(account.receiving_iban).toBe(ibanA);
+    expect(account.booked_until).toBe(day(11));
+    expect(account.last_import).toMatchObject({
+      statement_id: 'H-2',
+      booking_from: day(10),
+      booking_to: day(11),
+      imported_count: 2,
+    });
+    expect(account.last_import.uploaded_by).toEqual(expect.any(String));
+    // H-1 covers day 0-4 by its FrToDt although it only booked days 0 and 2.
+    expect(account.gaps).toEqual([{ from: day(5), to: day(9) }]);
+  });
+
+  it('pages the import history newest first and filters by account', async () => {
+    await seedImports();
+    const page1 = await request(app.getHttpServer())
+      .get('/api/bank-reconciliation/imports')
+      .query({ limit: 1, receiving_iban: ibanA })
+      .set('Authorization', ownerHeaderA)
+      .expect(200);
+    expect(
+      page1.body.data.map((r: { statement_id: string }) => r.statement_id),
+    ).toEqual(['H-2']);
+    expect(page1.body.meta.hasNextPage).toBe(true);
+
+    const page2 = await request(app.getHttpServer())
+      .get('/api/bank-reconciliation/imports')
+      .query({
+        limit: 1,
+        receiving_iban: ibanA,
+        cursor: page1.body.meta.nextCursor,
+      })
+      .set('Authorization', ownerHeaderA)
+      .expect(200);
+    expect(page2.body.data[0]).toMatchObject({
+      statement_id: 'H-1',
+      booking_from: day(0),
+      booking_to: day(4),
+    });
+
+    const tenantB = await request(app.getHttpServer())
+      .get('/api/bank-reconciliation/imports')
+      .set('Authorization', ownerHeaderB)
+      .expect(200);
+    expect(tenantB.body.data).toHaveLength(1);
+    expect(tenantB.body.data[0].statement_id).toBe('H-B');
+  });
+
+  it('keeps booked-until and gaps stable when an older statement is uploaded late', async () => {
+    // Tenant B starts with one import on day(28); day(29) is the missing statement.
+    for (let offset = 30; offset <= 41; offset += 1) {
+      await importFile(
+        ownerHeaderB,
+        camt053(ibanB, `LATE-${offset}`, [day(offset)]),
+      );
+    }
+    await importFile(ownerHeaderB, camt053(ibanB, 'LATE-29', [day(29)]));
+
+    const accounts = await request(app.getHttpServer())
+      .get('/api/bank-reconciliation/imports/accounts')
+      .set('Authorization', ownerHeaderB)
+      .expect(200);
+    const account = accounts.body.data[0];
+    expect(account.last_import.statement_id).toBe('LATE-29');
+    expect(account.booked_until).toBe(day(41));
+    expect(account.gaps).toEqual([]);
+  });
+
+  it('rejects non-admin members with 403 on both endpoints', async () => {
+    for (const path of ['imports', 'imports/accounts']) {
+      await request(app.getHttpServer())
+        .get(`/api/bank-reconciliation/${path}`)
+        .set('Authorization', salesHeaderA)
+        .expect(403);
+    }
+  });
+});

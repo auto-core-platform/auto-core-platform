@@ -66,6 +66,8 @@ import {
   FALLBACK_AVG_WORKDAY_MINUTES,
 } from '@/lib/hr-leave-minutes'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 
 const EMPLOYEE_ROLE_OPTIONS: EmployeeRole[] = ['MECHANIC', 'SERVICE_ADVISOR', 'PARTS_CLERK']
 
@@ -387,7 +389,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
   const deleteMutation = useDeleteEmployee()
   const patchLeaveBalanceMutation = usePatchLeaveBalance()
   const [formState, setFormState] = React.useState<EmployeeFormState>(defaultFormState)
-  const [selectedEmployee, setSelectedEmployee] = React.useState<Employee | null>(null)
+  const [selectedSnapshot, setSelectedEmployee] = React.useState<Employee | null>(null)
   const [sheetOpen, setSheetOpen] = React.useState(false)
   const [deleteTarget, setDeleteTarget] = React.useState<Employee | null>(null)
   // Open state is separate so the employee name stays in the text while the dialog animates closed.
@@ -395,7 +397,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
   const [carryoverMinutes, setCarryoverMinutes] = React.useState('0')
   const [sheetAllowanceDays, setSheetAllowanceDays] = React.useState('')
 
-  const sheetScheduleQuery = useEmployeeWorkSchedule(selectedEmployee?.id ?? null)
+  const sheetScheduleQuery = useEmployeeWorkSchedule(selectedSnapshot?.id ?? null)
   const sheetAvgMinutes = React.useMemo(() => {
     const current = sheetScheduleQuery.data?.current
     if (!current) {
@@ -405,9 +407,17 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
   }, [sheetScheduleQuery.data])
 
   const hasHrEditAccess = canEditHr
+  const access = useAccess()
+  const canUpdateEmployee = can(access, 'employee.update')
+  const canDeleteEmployee = can(access, 'employee.delete')
   const accounts = useEmployeeAccounts(canEditHr)
   const accountLabels = accounts.labels
   const employees = React.useMemo(() => responseData?.data ?? [], [responseData?.data])
+  // Detail reads the live list row by id (fresh server values); the snapshot is only a fallback.
+  const selectedEmployee = React.useMemo(
+    () => employees.find((employee) => employee.id === selectedSnapshot?.id) ?? selectedSnapshot,
+    [employees, selectedSnapshot],
+  )
 
   const filteredEmployees = React.useMemo(() => {
     const term = normalizeSearch(queryParams.search ?? '')
@@ -479,7 +489,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
         cell: ({ row }) => (
           <EmployeeNameCell
             name={row.original.name}
-            canEdit={hasHrEditAccess}
+            canEdit={canUpdateEmployee}
             onOpen={() => openDetails(row.original)}
             onSave={async (nextName) => {
               const normalizedName = nextName.trim()
@@ -501,7 +511,10 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
       {
         accessorKey: 'role',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.role')} compact />,
-        cell: ({ row }) => (
+        cell: ({ row }) =>
+          !canUpdateEmployee ? (
+            <span>{formatRoleLabel(row.original.role, t)}</span>
+          ) : (
           <div
             role='presentation'
             onClick={(event) => event.stopPropagation()}
@@ -530,13 +543,16 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
               </SelectContent>
             </Select>
           </div>
-        ),
+          ),
       },
       {
         accessorKey: 'motherLanguageCode',
         meta: { defaultHidden: true },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.motherLanguage')} />,
-        cell: ({ row }) => (
+        cell: ({ row }) =>
+          !canUpdateEmployee ? (
+            <span>{getLanguageLabel(row.original.motherLanguageCode, t)}</span>
+          ) : (
           <div
             role='presentation'
             onClick={(event) => event.stopPropagation()}
@@ -569,12 +585,15 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
               </SelectContent>
             </Select>
           </div>
-        ),
+          ),
       },
       {
         accessorKey: 'isActive',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.active')} compact />,
-        cell: ({ row }) => (
+        cell: ({ row }) =>
+          !canUpdateEmployee ? (
+            <StatusBadge status={row.original.isActive ? 'ACTIVE' : 'INACTIVE'} />
+          ) : (
           // eslint-disable-next-line jsx-a11y/control-has-associated-label -- accessible name is the StatusBadge text
           <Button
             variant='outline'
@@ -604,6 +623,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
             onKeyDown={(event) => event.stopPropagation()}
           >
             <InlineEdit
+              readOnly={!canUpdateEmployee}
               value={String(row.original.sortOrder)}
               onSave={async (nextSortOrder) => {
                 const parsedSortOrder = Number(nextSortOrder.trim())
@@ -630,7 +650,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
         cell: ({ row }) => (
           <EditableDateField
             ariaLabel={t('employees.columns.hireDate') + ' ' + row.original.name}
-            canEdit={hasHrEditAccess}
+            canEdit={hasHrEditAccess && canUpdateEmployee}
             initialValue={row.original.hiredOn ?? ''}
             onSave={(hiredOn) =>
               runUpdate(
@@ -649,7 +669,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
         cell: ({ row }) => (
           <EditableLeaveMinutesField
             ariaLabel={t('employees.columns.leaveMin') + ' ' + row.original.name}
-            canEdit={hasHrEditAccess}
+            canEdit={hasHrEditAccess && canUpdateEmployee}
             initialValue={String(row.original.annualLeaveMinutes)}
             onSave={(annualLeaveMinutes) =>
               runUpdate(
@@ -677,7 +697,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
         ),
       },
     ],
-    [accountLabels, hasHrEditAccess, openDetails, runUpdate, t],
+    [accountLabels, canUpdateEmployee, hasHrEditAccess, openDetails, runUpdate, t],
   )
 
   return (
@@ -697,21 +717,28 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
           onRowClick: openDetails,
           getRowContextActions: (row) => [
             { label: t('employees.details'), onClick: () => openDetails(row) },
-            row.isActive
-              ? {
-                  label: t('employees.deactivate'),
-                  onClick: () => {
-                    void handleDeactivate(row.id)
+            ...(row.isActive && canUpdateEmployee
+              ? [
+                  {
+                    label: t('employees.deactivate'),
+                    onClick: () => {
+                      void handleDeactivate(row.id)
+                    },
                   },
-                }
-              : {
-                  label: t('employees.deletePermanently'),
-                  destructive: true,
-                  onClick: () => {
-                    setDeleteTarget(row)
-                    setDeleteOpen(true)
+                ]
+              : []),
+            ...(!row.isActive && canDeleteEmployee
+              ? [
+                  {
+                    label: t('employees.deletePermanently'),
+                    destructive: true,
+                    onClick: () => {
+                      setDeleteTarget(row)
+                      setDeleteOpen(true)
+                    },
                   },
-                },
+                ]
+              : []),
           ],
         }}
         {...tableState}
@@ -909,7 +936,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
                   membersLoading={accounts.isLoading}
                   membersFailed={accounts.isError}
                   accountLabels={accountLabels}
-                  canEdit={hasHrEditAccess}
+                  canEdit={hasHrEditAccess && canUpdateEmployee}
                   disabled={updateMutation.isPending}
                   error={accountError}
                   onChange={handleAccountChange}

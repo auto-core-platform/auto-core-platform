@@ -22,6 +22,7 @@ import {
   normalizeDaysForSubmit,
   type ScheduleDayFormState,
   validateDays,
+  weekdaysMissingBreak,
   weekdayLabel,
   DEFAULT_NON_WORKING_DAY,
   DEFAULT_WORKING_DAY,
@@ -125,24 +126,32 @@ function ScheduleDaysTable({
   onChange: (weekday: number, patch: Partial<ScheduleDayFormState>) => void
   t: TFunction<'hr'>
 }) {
+  const missingBreakDays = weekdaysMissingBreak(days).map(weekdayLabel)
   return (
-    <div className='rounded-md border'>
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead className='text-xs uppercase'>{t('workSchedule.table.day')}</TableHead>
-            <TableHead className='text-xs uppercase'>{t('workSchedule.table.working')}</TableHead>
-            <TableHead className='text-xs uppercase'>{t('workSchedule.table.start')}</TableHead>
-            <TableHead className='text-xs uppercase'>{t('workSchedule.table.end')}</TableHead>
-            <TableHead className='text-xs uppercase'>{t('workSchedule.table.breakMin')}</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {days.map((day) => (
-            <ScheduleDayRow key={day.weekday} day={day} canEdit={canEdit} onChange={onChange} t={t} />
-          ))}
-        </TableBody>
-      </Table>
+    <div className='space-y-2'>
+      {missingBreakDays.length > 0 ? (
+        <p role='status' data-testid='schedule-break-hint' className='text-sm text-warning'>
+          {t('workSchedule.breakHint', { days: missingBreakDays.join(', ') })}
+        </p>
+      ) : null}
+      <div className='rounded-md border'>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className='text-xs uppercase'>{t('workSchedule.table.day')}</TableHead>
+              <TableHead className='text-xs uppercase'>{t('workSchedule.table.working')}</TableHead>
+              <TableHead className='text-xs uppercase'>{t('workSchedule.table.start')}</TableHead>
+              <TableHead className='text-xs uppercase'>{t('workSchedule.table.end')}</TableHead>
+              <TableHead className='text-xs uppercase'>{t('workSchedule.table.breakMin')}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {days.map((day) => (
+              <ScheduleDayRow key={day.weekday} day={day} canEdit={canEdit} onChange={onChange} t={t} />
+            ))}
+          </TableBody>
+        </Table>
+      </div>
     </div>
   )
 }
