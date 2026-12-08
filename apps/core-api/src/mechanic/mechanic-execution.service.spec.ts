@@ -181,6 +181,24 @@ describe('MechanicExecutionService', () => {
       });
     });
 
+    it('loads only the requesting mechanic open labor entry and exposes its start', async () => {
+      const startedAt = new Date('2026-09-10T08:12:00.000Z');
+      (mockPrisma.workshopTask.findMany as jest.Mock).mockResolvedValue([
+        makeTask({ labor_entries: [{ started_at: startedAt }] }),
+      ]);
+
+      const result = await service.getMechanicQueue(MECHANIC_ID);
+
+      const call = (mockPrisma.workshopTask.findMany as jest.Mock).mock
+        .calls[0][0];
+      expect(call.include.labor_entries.where).toEqual({
+        employee_id: MECHANIC_ID,
+        ended_at: null,
+      });
+      expect(result[0].hasOpenLaborEntry).toBe(true);
+      expect(result[0].laborStartedAt).toEqual(startedAt);
+    });
+
     it('does not expose customer PII fields in the response', async () => {
       (mockPrisma.workshopTask.findMany as jest.Mock).mockResolvedValue([
         makeTask(),
@@ -1736,6 +1754,37 @@ describe('MechanicExecutionService', () => {
         mockPrisma,
         expect.objectContaining({
           payload: expect.objectContaining({ catalogLinked: true }),
+        }),
+      );
+    });
+
+    it('accepts a description-only request as a free-text line without a catalog lookup (AUT-1484)', async () => {
+      (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+        makeTaskForPart(),
+      );
+      (mockPrisma.workshopTaskLineItem.create as jest.Mock).mockResolvedValue({
+        id: 'line-3',
+        item_no: '',
+        description: 'Ölfilter Continental',
+        quantity: new Prisma.Decimal(1),
+        part_execution_status: WorkshopPartLineExecutionStatus.REQUESTED,
+      });
+      (mockPrisma.catalogItem.findFirst as jest.Mock).mockClear();
+
+      await service.requestPart(MECHANIC_ID, TASK_ID, {
+        description: 'Ölfilter Continental',
+        qty: 1,
+      });
+
+      expect(mockPrisma.catalogItem.findFirst).not.toHaveBeenCalled();
+      const createCall = (mockPrisma.workshopTaskLineItem.create as jest.Mock)
+        .mock.calls[0][0];
+      expect(createCall.data).toEqual(
+        expect.objectContaining({
+          part_execution_status: WorkshopPartLineExecutionStatus.REQUESTED,
+          item_no: '',
+          catalog_item_id: null,
+          description: 'Ölfilter Continental',
         }),
       );
     });

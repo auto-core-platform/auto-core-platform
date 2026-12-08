@@ -22,10 +22,11 @@ on:
       - main
   workflow_dispatch:
 
-# Push runs group by ref, so a newer push on main cancels the superseded main run.
+# PR runs cancel superseded runs of the same PR. Push runs on main are keyed by commit SHA and never
+# cancelled, so every squash-merge keeps its own CI result (rapid merges used to cancel ~70% of them).
 concurrency:
-  group: pr-build-check-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: pr-build-check-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read

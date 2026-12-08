@@ -36,6 +36,7 @@ import {
   AvailabilityCheckResultDto,
   CatalogItemResponseDto,
   InventoryItemDetailResponseDto,
+  InventoryOtherSiteStockDto,
   InventoryStockByLocationDto,
   InventoryItemResponseDto,
   InventoryTransactionResponseDto,
@@ -145,6 +146,12 @@ export class InventoryController {
   @ApiOkResponse({ type: [InventoryStockByLocationDto] })
   async getStockByLocation(@Param('id', ParseUUIDPipe) id: string) {
     return await this.inventoryService.findStockByLocation(id);
+  }
+
+  @Get(':id/stock-other-sites')
+  @ApiOkResponse({ type: [InventoryOtherSiteStockDto] })
+  async getStockAtOtherSites(@Param('id', ParseUUIDPipe) id: string) {
+    return await this.inventoryService.findStockAtOtherSites(id);
   }
 
   @Get(':id')

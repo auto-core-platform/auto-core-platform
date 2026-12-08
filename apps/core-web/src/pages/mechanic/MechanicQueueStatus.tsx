@@ -11,6 +11,7 @@ type MechanicQueueStatusProps = {
   items: MechanicQueueItem[]
   onRetry: () => void
   onPrefetch: (taskId: string) => void
+  timeZone?: string
 }
 
 export function MechanicQueueStatus({
@@ -19,6 +20,7 @@ export function MechanicQueueStatus({
   items,
   onRetry,
   onPrefetch,
+  timeZone,
 }: MechanicQueueStatusProps) {
   const { t } = useTranslation('workshop')
 
@@ -57,18 +59,31 @@ export function MechanicQueueStatus({
           <p className="mt-1 text-muted-foreground">{t('mechanic.queue.emptyDescription')}</p>
         </div>
       )
-    case 'list':
+    case 'list': {
+      const running = items.filter((item) => item.hasOpenLaborEntry)
+      const rest = items.filter((item) => !item.hasOpenLaborEntry)
+      const renderCard = (item: MechanicQueueItem) => (
+        <MechanicQueueCard
+          key={item.taskId}
+          item={item}
+          timeZone={timeZone}
+          onPrefetch={() => onPrefetch(item.taskId)}
+        />
+      )
       return (
-        <div className="space-y-3">
-          {items.map((item) => (
-            <MechanicQueueCard
-              key={item.taskId}
-              item={item}
-              onPrefetch={() => onPrefetch(item.taskId)}
-            />
-          ))}
+        <div className="space-y-6">
+          {running.length > 0 ? (
+            <section className="space-y-3" aria-labelledby="mechanic-queue-running">
+              <h2 id="mechanic-queue-running" className="text-sm font-semibold text-primary">
+                {t('mechanic.queue.runningSection')}
+              </h2>
+              {running.map(renderCard)}
+            </section>
+          ) : null}
+          {rest.length > 0 ? <div className="space-y-3">{rest.map(renderCard)}</div> : null}
         </div>
       )
+    }
     default:
       return null
   }

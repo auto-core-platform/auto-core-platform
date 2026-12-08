@@ -9,6 +9,7 @@ function makeCatalogItem(): Prisma.CatalogItemGetPayload<Record<string, never>> 
     id: 'cat-1',
     tenant_id: 'tenant-1',
     sku: 'SKU-1',
+    sku_search: 'SKU1',
     name: 'Filter',
     cost_price: null,
     retail_price: new Prisma.Decimal('12.5'),
