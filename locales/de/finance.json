@@ -115,6 +115,7 @@
     "grossSum": "Brutto {{amount}}",
     "emptyState": "Keine Belege entsprechen diesen Filtern.",
     "exportProfileDisabled": "Exportprofil inaktiv.",
+    "exportProfileIncomplete": "Exportprofil unvollständig.",
     "exportProfileMissing": "Exportprofil nicht konfiguriert.",
     "profileCountryMismatch": "Exportprofil passt nicht zum Land des Rechtsträgers. DE: DATEV, AT: RZL oder BMD.",
     "profileCountryMismatchLink": "Exportprofil öffnen",
@@ -134,6 +135,26 @@
       "INVOICE": "Rechnung",
       "CREDIT_NOTE": "Gutschrift",
       "STOCK_ADJUSTMENT": "Bestandsveränderung"
+    },
+    "profileGaps": {
+      "editProfile": "Profil bearbeiten",
+      "profileMissing": "Kein Buchhaltungsprofil angelegt",
+      "inactive": "Profil ist nicht aktiviert",
+      "serializerNotReleased": "Exportformat ist nicht freigegeben",
+      "missingSourceMappings_one": "{{count}} Quellkategorie ohne Erlöskonto",
+      "missingSourceMappings_other": "{{count}} Quellkategorien ohne Erlöskonto",
+      "fields": {
+        "advisor_number": "Beraternummer fehlt",
+        "client_number": "Mandantennummer fehlt",
+        "account_length": "Kontenlänge fehlt",
+        "default_debtor_account": "Standard-Debitorenkonto fehlt",
+        "firm_number": "Firmennummer fehlt",
+        "steuercode_vat20": "Steuercode 20 % fehlt",
+        "steuercode_vat13": "Steuercode 13 % fehlt",
+        "steuercode_vat10": "Steuercode 10 % fehlt",
+        "format_version": "Formatversion nicht fixiert",
+        "chart": "Kontenplan fehlt"
+      }
     }
   },
   "creditNotes": {

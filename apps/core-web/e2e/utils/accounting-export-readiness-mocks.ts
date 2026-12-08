@@ -71,7 +71,7 @@ export async function mockAccountingExportReadiness(page: Page, options: MockRea
         dateTo: url.searchParams.get('dateTo'),
         periodClosed: true,
         lockDate: null,
-        exportProfile: { configured: true, canGenerate: true },
+        exportProfile: { configured: true, canGenerate: true, gaps: [] },
         summary: {
           documentCount: rows.length,
           exportableCount: rows.length - blocked,
