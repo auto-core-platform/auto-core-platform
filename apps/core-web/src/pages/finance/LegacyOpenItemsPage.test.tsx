@@ -16,9 +16,12 @@ vi.mock('@/access/use-access', () => ({
   useRetryAccess: vi.fn(),
 }))
 
+const C1 = '11111111-1111-4111-8111-111111111111'
+const C2 = '22222222-2222-4222-8222-222222222222'
+
 const ITEM = {
   id: 'oi-1',
-  customer_id: 'c1',
+  customer_id: C1,
   customer_name: 'Muster GmbH',
   doc_type: 'INVOICE',
   doc_no: 'OLD-001',
@@ -40,8 +43,8 @@ function listPage(page: number, total = 3) {
     total,
     totals: { remaining_amount: '88.00', by_customer: [] },
     customers: [
-      { customer_id: 'c1', customer_name: 'Muster GmbH' },
-      { customer_id: 'c2', customer_name: 'Beta GmbH' },
+      { customer_id: C1, customer_name: 'Muster GmbH' },
+      { customer_id: C2, customer_name: 'Beta GmbH' },
     ],
   }
 }
@@ -96,21 +99,44 @@ describe('LegacyOpenItemsPage', () => {
     vi.mocked(fetchWithAuth).mockImplementation((url) =>
       Promise.resolve(new Response(JSON.stringify(listPage(String(url).includes('page=2') ? 2 : 1)))),
     )
-    renderPage('/finance/legacy-open-items?customerId=c1&overdue=true&page=2')
+    renderPage(`/finance/legacy-open-items?customerId=${C1}&overdue=true&page=2`)
     await screen.findAllByTestId('legacy-open-item-row')
     expect(fetchWithAuth).toHaveBeenCalledWith(
-      '/api/finance/legacy-open-items?page=2&pageSize=50&overdue=true&customerId=c1',
+      `/api/finance/legacy-open-items?page=2&pageSize=50&overdue=true&customerId=${C1}`,
     )
     fireEvent.click(screen.getByRole('button', { name: deFinance.legacyOpenItems.overdueOnly }))
-    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('?customerId=c1'))
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(`?customerId=${C1}`))
   })
 
-  it('falls back to all customers for an unknown or broken customer id', async () => {
-    vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(listPage(1, 1))))
-    renderPage('/finance/legacy-open-items?customerId=foreign&page=abc')
+  it.each([
+    ['a malformed id', 'foreign-id'],
+    ['an unknown uuid', '33333333-3333-4333-8333-333333333333'],
+  ])('falls back to all customers for %s and cleans the URL', async (_name, id) => {
+    vi.mocked(fetchWithAuth).mockImplementation(() => Promise.resolve(new Response(JSON.stringify(listPage(1, 1)))))
+    renderPage(`/finance/legacy-open-items?customerId=${id}&page=3`)
     await screen.findAllByTestId('legacy-open-item-row')
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^$/))
     expect(screen.queryByText(deFinance.legacyOpenItems.loadFailed)).not.toBeInTheDocument()
+  })
+
+  it('never sends a malformed customer id to the API', async () => {
+    vi.mocked(fetchWithAuth).mockImplementation(() => Promise.resolve(new Response(JSON.stringify(listPage(1, 1)))))
+    renderPage('/finance/legacy-open-items?customerId=foreign-id')
+    await screen.findAllByTestId('legacy-open-item-row')
+    for (const [url] of vi.mocked(fetchWithAuth).mock.calls) expect(String(url)).not.toContain('customerId')
+  })
+
+  it('steps back to the last page when the URL page is beyond the end', async () => {
+    vi.mocked(fetchWithAuth).mockImplementation((url) =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify(String(url).includes('page=9') ? { ...listPage(9), items: [] } : listPage(2)),
+        ),
+      ),
+    )
+    renderPage('/finance/legacy-open-items?page=9')
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('?page=2'))
+    expect(await screen.findByTestId('legacy-open-items-page')).toHaveTextContent('Seite 2 von 2')
   })
 
   it('hides the pager when everything fits on one page', async () => {

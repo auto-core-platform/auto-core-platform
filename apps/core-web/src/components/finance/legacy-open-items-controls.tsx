@@ -18,7 +18,8 @@ import { formatCurrency } from '@/lib/utils'
 
 export const ALL_CUSTOMERS = 'all'
 
-const SAFE_ID = /^[\w-]{1,64}$/
+// The API validates customerId as UUID and answers 400 otherwise, so anything else counts as "all customers".
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 function readPage(raw: string | null) {
   const page = Number(raw)
@@ -29,7 +30,7 @@ function readPage(raw: string | null) {
 export function useLegacyOpenItemFilter() {
   const [searchParams, setSearchParams] = useSearchParams()
   const rawCustomer = searchParams.get('customerId')
-  const customerId = rawCustomer && SAFE_ID.test(rawCustomer) ? rawCustomer : ALL_CUSTOMERS
+  const customerId = rawCustomer && UUID_PATTERN.test(rawCustomer) ? rawCustomer : ALL_CUSTOMERS
   const overdueOnly = searchParams.get('overdue') === 'true'
   const page = readPage(searchParams.get('page'))
   const update = (changes: Record<string, string | null>, options?: { replace?: boolean }) => {
@@ -57,12 +58,18 @@ export function useLegacyOpenItemFilter() {
   }
 }
 
-/** Unknown (foreign or stale) customer ids fall back to "all customers" once the options are loaded. */
+/** A malformed or unknown (foreign, stale) customer id is dropped from the URL, falling back to "all customers". */
 export function useDropUnknownCustomer(customerId: string, customers: LegacyOpenItemList['customers'] | undefined) {
-  const [, setSearchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const hasRawCustomer = searchParams.has('customerId')
+  const malformed = hasRawCustomer && customerId === ALL_CUSTOMERS
+  const unknown =
+    customerId !== ALL_CUSTOMERS &&
+    customers !== undefined &&
+    customers.length > 0 &&
+    !customers.some((customer) => customer.customer_id === customerId)
   useEffect(() => {
-    if (!customers || customers.length === 0 || customerId === ALL_CUSTOMERS) return
-    if (customers.some((customer) => customer.customer_id === customerId)) return
+    if (!malformed && !unknown) return
     setSearchParams(
       (previous) => {
         const next = new URLSearchParams(previous)
@@ -72,7 +79,26 @@ export function useDropUnknownCustomer(customerId: string, customers: LegacyOpen
       },
       { replace: true },
     )
-  }, [customers, customerId, setSearchParams])
+  }, [malformed, unknown, setSearchParams])
+}
+
+/** A stale link to a page beyond the end (the snapshot shrank) steps back to the last page. */
+export function useClampPage(page: number, data: LegacyOpenItemList | undefined) {
+  const [, setSearchParams] = useSearchParams()
+  const lastPage = data ? Math.max(1, Math.ceil(data.total / data.page_size)) : 1
+  const outOfRange = Boolean(data) && page > lastPage
+  useEffect(() => {
+    if (!outOfRange) return
+    setSearchParams(
+      (previous) => {
+        const next = new URLSearchParams(previous)
+        if (lastPage > 1) next.set('page', String(lastPage))
+        else next.delete('page')
+        return next
+      },
+      { replace: true },
+    )
+  }, [outOfRange, lastPage, setSearchParams])
 }
 
 /** Runs the CSV download of the whole filtered snapshot (not just the visible page). */

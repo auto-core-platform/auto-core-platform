@@ -8,6 +8,7 @@ import {
   ExportCsvButton,
   LegacyOpenItemFilters,
   LegacyOpenItemsBody,
+  useClampPage,
   useDropUnknownCustomer,
   useLegacyOpenItemFilter,
 } from '@/components/finance/legacy-open-items-controls'
@@ -25,6 +26,7 @@ export default function LegacyOpenItemsPage() {
   const list = useLegacyOpenItems(state.filter, state.page)
   const asOf = list.data?.as_of
   useDropUnknownCustomer(state.customerId, list.data?.customers)
+  useClampPage(state.page, list.data)
 
   if (access.ready && !canReadLegacyOpenItems(access)) {
     return (
