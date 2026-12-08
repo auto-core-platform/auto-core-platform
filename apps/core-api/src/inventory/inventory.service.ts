@@ -395,6 +395,52 @@ export class InventoryService {
     return transformInventoryDetailItem(item, this.atpService, context.siteId);
   }
 
+  /** Stock per bin of the active site (bins with stock only): two queries, tenant- and site-scoped, no N+1. */
+  async findStockByLocation(id: string) {
+    const { tenantId, siteId } = await this.getInventoryContext();
+    const item = await this.prisma.catalogItem.findFirst({
+      where: { id, tenant_id: tenantId },
+      select: { id: true },
+    });
+    if (!item) {
+      throw new NotFoundException(`Catalog item ${id} not found`);
+    }
+    const [stocks, lastMovements] = await Promise.all([
+      this.prisma.inventoryStock.findMany({
+        where: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          catalog_item_id: id,
+          quantity_on_hand: { not: 0 },
+          location: {
+            type: {
+              notIn: [LocationType.staging_tote, LocationType.in_transit],
+            },
+          },
+        },
+        include: { location: { select: { code: true, name: true } } },
+        orderBy: { location: { code: 'asc' } },
+      }),
+      this.prisma.inventoryTransaction.groupBy({
+        by: ['location_id'],
+        where: { tenant_id: tenantId, site_id: siteId, item_id: id },
+        _max: { createdAt: true },
+      }),
+    ]);
+    const lastByLocation = new Map(
+      lastMovements.map((row) => [row.location_id, row._max.createdAt]),
+    );
+    return stocks.map((stock) => ({
+      location_id: stock.location_id,
+      location_code: stock.location.code,
+      location_name: stock.location.name,
+      quantity_on_hand: stock.quantity_on_hand.toNumber(),
+      quantity_reserved: stock.quantity_reserved.toNumber(),
+      last_movement_at:
+        lastByLocation.get(stock.location_id)?.toISOString() ?? null,
+    }));
+  }
+
   async createItem(data: {
     sku: string;
     name: string;
