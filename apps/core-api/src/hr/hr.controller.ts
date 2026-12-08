@@ -17,8 +17,10 @@ import {
   CorrectHrAttendanceDto,
   CreateHrAttendanceDto,
   QueryHrAttendanceDto,
+  QueryHrAttendanceSummaryDto,
 } from './dto/hr-attendance.dto.js';
 import {
+  AttendanceDaySummaryDto,
   AttendanceEventResponseDto,
   ClockResponseDto,
   HrMeResponseDto,
@@ -97,6 +99,18 @@ export class HrController {
     @Query() query: QueryHrAttendanceDto,
   ): Promise<AttendanceEventResponseDto[]> {
     return this.attendance.getAttendance(query);
+  }
+
+  @Get('attendance/summary')
+  @ApiOperation({
+    summary:
+      'Get work, break and doctor totals of one employee day (OWNER/ADMIN only)',
+  })
+  @ApiResponse({ status: 200, type: AttendanceDaySummaryDto })
+  async attendanceSummary(
+    @Query() query: QueryHrAttendanceSummaryDto,
+  ): Promise<AttendanceDaySummaryDto> {
+    return this.attendance.getAttendanceSummary(query);
   }
 
   @Get('attendance/:employeeId/clock')

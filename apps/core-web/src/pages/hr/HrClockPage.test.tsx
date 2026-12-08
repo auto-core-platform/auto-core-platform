@@ -24,6 +24,7 @@ const apiMocks = vi.hoisted(() => ({
   usePunchClock: vi.fn(),
   usePunchEmployeeClock: vi.fn(),
   useHrAttendance: vi.fn(),
+  useHrAttendanceSummary: vi.fn(),
   useTeamLeave: vi.fn(),
   useHrEmployeeClock: vi.fn(),
   useEmployees: vi.fn(),
@@ -37,6 +38,7 @@ vi.mock('@/api/hr', () => ({
   usePunchClock: apiMocks.usePunchClock,
   usePunchEmployeeClock: apiMocks.usePunchEmployeeClock,
   useHrAttendance: apiMocks.useHrAttendance,
+  useHrAttendanceSummary: apiMocks.useHrAttendanceSummary,
   useTeamLeave: apiMocks.useTeamLeave,
   useHrEmployeeClock: apiMocks.useHrEmployeeClock,
 }))
@@ -150,6 +152,7 @@ function setupMocks(role: 'OWNER' | 'ADMIN' | 'SALES' = 'SALES') {
   apiMocks.usePunchClock.mockReturnValue({ mutate: punchClock, isPending: false })
   apiMocks.usePunchEmployeeClock.mockReturnValue({ mutate: punchEmployeeClock, isPending: false })
   apiMocks.useHrAttendance.mockReturnValue(createQueryResult(todayEvents))
+  apiMocks.useHrAttendanceSummary.mockReturnValue(createQueryResult(undefined))
   apiMocks.useTeamLeave.mockReturnValue(createQueryResult([]))
   apiMocks.useHrEmployeeClock.mockReturnValue(
     createQueryResult({ state: 'CLOCKED_OUT', lastEvent: null, todayEvents: [] }),
@@ -841,5 +844,50 @@ describe('HrClockPage page states and side effects', () => {
     expect(toast.error).toHaveBeenCalledWith(
       getErrorMessage(serverError, deHr.clock.toast.loadAttendanceFailed),
     )
+  })
+
+  describe('AUT-1382 day summary', () => {
+    const closedDay = { workMinutes: 550, pauseMinutes: 30, doctorMinutes: 45, runningSince: null, breakMissing: false }
+
+    it('shows work, break and doctor time as h:mm for the own day', () => {
+      apiMocks.useHrMeClock.mockReturnValue(
+        createQueryResult({ timezone: 'Europe/Vienna', state: 'CLOCKED_OUT', lastEvent: null, todayEvents, summary: closedDay }),
+      )
+      renderPage()
+
+      expect(within(screen.getByTestId('summary-work')).getByText('9:10 h')).toBeInTheDocument()
+      expect(within(screen.getByTestId('summary-pause')).getByText('0:30 h')).toBeInTheDocument()
+      expect(within(screen.getByTestId('summary-doctor')).getByText('0:45 h')).toBeInTheDocument()
+      expect(screen.queryByTestId('summary-running')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('summary-break-missing')).not.toBeInTheDocument()
+    })
+
+    it('shows the running time since clock-in and the missing break hint', () => {
+      apiMocks.useHrMeClock.mockReturnValue(
+        createQueryResult({
+          timezone: 'Europe/Vienna',
+          state: 'CLOCKED_IN',
+          lastEvent: todayEvents[0],
+          todayEvents: [todayEvents[0]],
+          summary: { ...closedDay, workMinutes: 400, pauseMinutes: 0, runningSince: '2026-08-23T08:05:00+02:00', breakMissing: true },
+        }),
+      )
+      renderPage()
+
+      expect(screen.getByTestId('summary-running')).toHaveTextContent('Läuft seit 08:05')
+      expect(screen.getByTestId('summary-break-missing')).toHaveTextContent(deHr.clock.summary.breakMissing)
+    })
+
+    it('shows the selected day totals for a manager and a fallback text when they fail', () => {
+      setupMocks('OWNER')
+      apiMocks.useHrAttendanceSummary.mockReturnValue(createQueryResult(closedDay))
+      const { unmount } = renderPage()
+      expect(within(screen.getAllByTestId('summary-work').at(-1) as HTMLElement).getByText('9:10 h')).toBeInTheDocument()
+      unmount()
+
+      apiMocks.useHrAttendanceSummary.mockReturnValue(createQueryResult(undefined, { error: new Error('boom') }))
+      renderPage()
+      expect(screen.getByTestId('summary-unavailable')).toHaveTextContent(deHr.clock.summary.unavailable)
+    })
   })
 })
