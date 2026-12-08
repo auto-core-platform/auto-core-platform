@@ -82,6 +82,15 @@ function getInitialFormState(
   }
 }
 
+function withStartOn(state: LeaveFormState, startOn: string): LeaveFormState {
+  const endOn = startOn && state.endOn && state.endOn < startOn ? startOn : state.endOn
+  return { ...state, startOn, endOn }
+}
+
+function isEndBeforeStart(state: LeaveFormState): boolean {
+  return Boolean(state.startOn && state.endOn && state.endOn < state.startOn)
+}
+
 function getNotePayload(note: string): Pick<CreateLeavePayload, 'note'> {
   const normalizedNote = note.trim()
   return normalizedNote ? { note: normalizedNote } : {}
@@ -104,11 +113,13 @@ function LeaveSheetTitles({ isView, t }: { isView: boolean; t: TFunction<'hr'> }
 function LeaveSheetAction({
   booking,
   isPending,
+  invalid,
   cancel,
   t,
 }: {
   booking?: LeaveRequest | null
   isPending: boolean
+  invalid: boolean
   cancel?: HrLeaveSheetCancel
   t: TFunction<'hr'>
 }) {
@@ -128,7 +139,7 @@ function LeaveSheetAction({
     )
   }
   return (
-    <Button type='submit' form='leave-booking-form' disabled={isPending}>
+    <Button type='submit' form='leave-booking-form' disabled={isPending || invalid}>
       {isPending ? t('leave.bookingSheet.saving') : t('leave.bookLeave')}
     </Button>
   )
@@ -193,11 +204,13 @@ export function LeaveBookingSheet({
     setErrorMessage(null)
   }, [employee, initialEmployeeId, initialStartOn, initialEndOn, open, timezone])
 
+  const endBeforeStart = isEndBeforeStart(formState)
   const isPending = createLeave.isPending || createEmployeeLeave.isPending
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setErrorMessage(null)
+    if (endBeforeStart) return
 
     try {
       if (isManager) {
@@ -232,7 +245,7 @@ export function LeaveBookingSheet({
       >
         <SheetHeader className='mb-6 flex-row items-start justify-between text-left'>
           <LeaveSheetTitles isView={Boolean(booking)} t={t} />
-          <LeaveSheetAction booking={booking} isPending={isPending} cancel={cancel} t={t} />
+          <LeaveSheetAction booking={booking} isPending={isPending} invalid={endBeforeStart} cancel={cancel} t={t} />
         </SheetHeader>
 
         {booking ? (
@@ -269,7 +282,7 @@ export function LeaveBookingSheet({
                   type='date'
                   value={formState.startOn}
                   onChange={(event) => {
-                    setFormState((current) => ({ ...current, startOn: event.target.value }))
+                    setFormState((current) => withStartOn(current, event.target.value))
                   }}
                   required
                 />
@@ -279,12 +292,20 @@ export function LeaveBookingSheet({
                 <Input
                   id='leave-end'
                   type='date'
+                  min={formState.startOn || undefined}
+                  aria-invalid={endBeforeStart || undefined}
+                  aria-describedby={endBeforeStart ? 'leave-end-error' : undefined}
                   value={formState.endOn}
                   onChange={(event) => {
                     setFormState((current) => ({ ...current, endOn: event.target.value }))
                   }}
                   required
                 />
+                {endBeforeStart ? (
+                  <p id='leave-end-error' role='alert' className='text-sm text-destructive'>
+                    {t('leave.bookingSheet.endBeforeStart')}
+                  </p>
+                ) : null}
               </div>
             </div>
 

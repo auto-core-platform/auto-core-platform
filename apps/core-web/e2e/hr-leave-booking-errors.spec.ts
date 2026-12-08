@@ -67,15 +67,6 @@ const CASES: RefusedCase[] = [
     text: 'Zeitraum über Jahreswechsel – bitte aufteilen.',
   },
   {
-    name: 'end-before-start',
-    status: 400,
-    code: 'LEAVE_END_BEFORE_START',
-    params: {},
-    startOn: '2026-12-10',
-    endOn: '2026-12-08',
-    text: 'Ende liegt vor Beginn.',
-  },
-  {
     name: 'no-workdays',
     status: 400,
     code: 'LEAVE_NO_WORKDAYS',
@@ -175,4 +166,27 @@ test.describe('Leave booking errors (AUT-1415)', () => {
     await testInfo.attach('hr-leave-error-overlap-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     expect(problems).toEqual([])
   })
+})
+
+test.describe('Leave booking date range (AUT-1435)', () => {
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 375, height: 812 }]) {
+    test(`WHEN only the start is changed THEN the end follows and an end before the start is flagged at ${viewport.width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport)
+      const problems = watchForErrors(page)
+      await mockLeavePage(page, CASES[0])
+      await new AutoCorePage(page, '').navigate('/hr/leave')
+      await page.getByRole('button', { name: '+ Urlaub' }).first().click()
+      const dialog = page.getByRole('dialog')
+      await dialog.getByLabel('Beginn').fill('2099-12-10')
+      await expect(dialog.getByLabel('Ende')).toHaveValue('2099-12-10')
+      await testInfo.attach(`hr-leave-end-follows-start-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await dialog.getByLabel('Ende').fill('2099-12-08')
+      await expect(dialog.getByLabel('Ende')).toHaveAttribute('aria-invalid', 'true')
+      await expect(dialog.getByText('Ende liegt vor Beginn.')).toBeVisible()
+      await expect(dialog.getByRole('button', { name: '+ Urlaub' })).toBeDisabled()
+      await testInfo.attach(`hr-leave-end-before-start-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(problems).toEqual([])
+    })
+  }
 })
