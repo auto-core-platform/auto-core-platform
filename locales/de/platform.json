@@ -71,6 +71,22 @@
     "statusDialog": {
       "cancel": "Abbrechen",
       "srDescription": "Bestätigung für Aktivierung oder Deaktivierung des Mandanten."
+    },
+    "members": {
+      "title": "Mitglieder",
+      "empty": "Noch keine Mitglieder.",
+      "loadFailed": "Mitglieder konnten nicht geladen werden.",
+      "retry": "Erneut versuchen",
+      "active": "Aktiv",
+      "inactive": "Inaktiv",
+      "roles": {
+        "OWNER": "Inhaber",
+        "ADMIN": "Admin",
+        "TECH": "Technik",
+        "SALES": "Verkauf",
+        "ACCOUNTING": "Buchhaltung",
+        "DEMO": "Demo"
+      }
     }
   }
 }

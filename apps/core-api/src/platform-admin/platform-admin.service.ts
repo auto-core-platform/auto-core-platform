@@ -9,7 +9,7 @@ import {
 } from './platform-admin.constants.js';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.js';
 import { TenantMemberService } from '../tenant-member/tenant-member.service.js';
-import { Prisma } from '@prisma/client';
+import { Prisma, TenantMemberRole } from '@prisma/client';
 import type { Prisma as PrismaTypes } from '@prisma/client';
 import {
   CreatePlatformTenantDto,
@@ -31,6 +31,15 @@ type PlatformTenantRecord = PrismaTypes.TenantGetPayload<{
     };
   };
 }>;
+
+const MEMBER_ROLE_ORDER: readonly TenantMemberRole[] = [
+  TenantMemberRole.OWNER,
+  TenantMemberRole.ADMIN,
+  TenantMemberRole.TECH,
+  TenantMemberRole.SALES,
+  TenantMemberRole.ACCOUNTING,
+  TenantMemberRole.DEMO,
+];
 
 @Injectable()
 export class PlatformAdminService {
@@ -101,6 +110,49 @@ export class PlatformAdminService {
     } catch (error) {
       throw this.mapPersistenceError(error);
     }
+  }
+
+  async listMembers(id: string) {
+    const tenant = await this.systemPrisma.tenant.findFirst({
+      where: { id },
+      select: { id: true },
+    });
+    if (!tenant) {
+      throw new NotFoundException({
+        code: PLATFORM_TENANT_NOT_FOUND_CODE,
+        message: 'Tenant not found.',
+      });
+    }
+    const members = await this.systemPrisma.tenantMember.findMany({
+      where: { tenant_id: tenant.id },
+      select: {
+        id: true,
+        role: true,
+        is_active: true,
+        createdAt: true,
+        user: {
+          select: { id: true, email: true, firstName: true, lastName: true },
+        },
+      },
+    });
+    return members
+      .map((member) => ({
+        id: member.id,
+        userId: member.user.id,
+        email: member.user.email,
+        displayName:
+          [member.user.firstName, member.user.lastName]
+            .filter(Boolean)
+            .join(' ') || null,
+        role: member.role,
+        isActive: member.is_active,
+        createdAt: member.createdAt,
+      }))
+      .sort(
+        (a, b) =>
+          MEMBER_ROLE_ORDER.indexOf(a.role) -
+            MEMBER_ROLE_ORDER.indexOf(b.role) || a.email.localeCompare(b.email),
+      );
   }
 
   async inviteAdmin(

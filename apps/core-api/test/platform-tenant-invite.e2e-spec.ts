@@ -107,6 +107,24 @@ describe('platform tenant first-admin invite (AUT-1502)', () => {
     expect(await listedMemberCount()).toBe(countBefore + 1);
   });
 
+  it('lists the members of the target tenant for a super admin and rejects tenant admins with 403', async () => {
+    const response = await request(app.getHttpServer())
+      .get(`/api/platform/tenants/${target.tenantId}/members`)
+      .set('Authorization', `Bearer ${platformToken()}`)
+      .expect(200);
+    expect(response.body.length).toBeGreaterThan(0);
+    expect(
+      (response.body as { email: string; role: string }[]).every(
+        (member) => typeof member.email === 'string' && member.role,
+      ),
+    ).toBe(true);
+
+    await request(app.getHttpServer())
+      .get(`/api/platform/tenants/${target.tenantId}/members`)
+      .set('Authorization', `Bearer ${createTestAuthToken(authService, target)}`)
+      .expect(403);
+  });
+
   it('rejects a tenant admin who is not a platform super admin with 403', async () => {
     await request(app.getHttpServer())
       .post(`/api/platform/tenants/${target.tenantId}/members/invite`)

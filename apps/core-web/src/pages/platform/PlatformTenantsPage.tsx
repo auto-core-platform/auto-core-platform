@@ -43,6 +43,7 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { InfoHint } from '@/components/ui/info-hint'
 import { TenantStatusAction } from '@/components/platform/TenantStatusAction'
 import { PlatformTenantInviteSection } from './PlatformTenantInviteSection'
+import { PlatformTenantMembersSection } from './PlatformTenantMembersSection'
 
 type TenantFormState = {
   name: string
@@ -435,7 +436,7 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
       </Dialog>
 
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-        <SheetContent side='right' className='w-full sm:max-w-xl'>
+        <SheetContent side='right' className='w-full overflow-y-auto sm:max-w-xl'>
           <SheetHeader className='mb-6'>
             <SheetTitle>{t('tenants.editSheet.title')}</SheetTitle>
             <SheetDescription>
@@ -491,6 +492,7 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
               onConfirm={handleStatusChange}
             />
           ) : null}
+          {detailTenant ? <PlatformTenantMembersSection key={`${detailTenant.id}-${detailTenant.memberCount}`} tenantId={detailTenant.id} /> : null}
           {detailTenant ? <PlatformTenantInviteSection tenant={detailTenant} /> : null}
         </SheetContent>
       </Sheet>

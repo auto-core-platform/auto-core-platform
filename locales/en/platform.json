@@ -71,6 +71,22 @@
     "statusDialog": {
       "cancel": "Cancel",
       "srDescription": "Confirmation for activating or deactivating the tenant."
+    },
+    "members": {
+      "title": "Members",
+      "empty": "No members yet.",
+      "loadFailed": "Could not load members.",
+      "retry": "Retry",
+      "active": "Active",
+      "inactive": "Inactive",
+      "roles": {
+        "OWNER": "Owner",
+        "ADMIN": "Admin",
+        "TECH": "Technician",
+        "SALES": "Sales",
+        "ACCOUNTING": "Accounting",
+        "DEMO": "Demo"
+      }
     }
   }
 }
