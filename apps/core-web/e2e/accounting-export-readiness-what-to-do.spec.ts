@@ -67,6 +67,8 @@ test.describe('Accounting export readiness: what to do per blocker (AUT-1296)', 
 
     const row = page.getByRole('row', { name: /RE-2026-0003/ });
     const link = row.getByRole('link', { name: 'Beleg öffnen' });
+    await link.scrollIntoViewIfNeeded();
+    await expect(link).toBeInViewport({ ratio: 1 });
     await expect(link).toHaveAttribute('href', '/sales/invoices/inv-owner');
     await expect(row.getByRole('link', { name: 'Exportprofil öffnen' })).toHaveCount(0);
     await testInfo.attach('what-to-do-document-link-de-desktop', {
@@ -112,6 +114,9 @@ test.describe('Accounting export readiness: what to do per blocker (AUT-1296)', 
     await expect(page.getByText('RE-2026-0001')).toBeVisible();
     await expect(page.getByRole('button', { name: /Was tun\?/ })).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Exportprofil öffnen' })).toHaveCount(0);
+    const reasonsCell = page.getByRole('row', { name: /RE-2026-0001/ }).getByRole('cell').last();
+    await reasonsCell.scrollIntoViewIfNeeded();
+    await expect(reasonsCell).toHaveText('—');
     await testInfo.attach('what-to-do-nothing-blocked-de', {
       body: await page.screenshot(),
       contentType: 'image/png',
