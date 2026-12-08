@@ -231,4 +231,46 @@ describe('HttpLoggingInterceptor', () => {
       }),
     );
   });
+
+  async function run(url: string, handler: CallHandler): Promise<void> {
+    const context = createMockExecutionContext({ url });
+    await new Promise<void>((resolve) => {
+      interceptor.intercept(context, handler).subscribe({
+        complete: resolve,
+        error: () => resolve(),
+      });
+    });
+  }
+
+  describe('query string and fragment', () => {
+    it('omits the query string from the path on success', async () => {
+      await run('/api/customers?search=max@example.com&page=2', { handle: () => of({}) });
+      expect(JSON.parse(mockLoggerLog.mock.calls[0][0]).path).toBe('/api/customers');
+    });
+
+    it('omits the query string from the path on error', async () => {
+      const error = new HttpException('bad', HttpStatus.BAD_REQUEST);
+      await run('/api/customers?search=max@example.com&page=2', {
+        handle: () => throwError(() => error),
+      });
+      expect(JSON.parse(mockLoggerWarn.mock.calls[0][0]).path).toBe('/api/customers');
+    });
+
+    it('omits the fragment from the path', async () => {
+      await run('/api/customers#frag=max@example.com', { handle: () => of({}) });
+      expect(JSON.parse(mockLoggerLog.mock.calls[0][0]).path).toBe('/api/customers');
+    });
+
+    it('still redacts the approval token in the path', async () => {
+      await run('/api/public/estimate-approvals/secret-token?x=1', { handle: () => of({}) });
+      expect(JSON.parse(mockLoggerLog.mock.calls[0][0]).path).toBe(
+        '/api/public/estimate-approvals/:token',
+      );
+    });
+
+    it('does not log health probes with a query string', async () => {
+      await run('/api/health?probe=1', { handle: () => of({}) });
+      expect(mockLoggerLog).not.toHaveBeenCalled();
+    });
+  });
 });
