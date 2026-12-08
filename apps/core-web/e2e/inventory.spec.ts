@@ -8,6 +8,7 @@ import enCommon from '../../../locales/en/common.json' with { type: 'json' };
 import { e2eCappedCountBody, e2eCursorPageBody, mockCursorList, requestedBlocks } from './utils/cursor-list-mock';
 import { createMockInventoryItem, createMockListResponse } from './utils/mock-factories';
 import { expectNoPageScroll, pageOverflow } from './utils/phone-layout';
+import { trackErrors } from './utils/track-errors';
 import { REALTIME_RESYNC_MIN_INTERVAL_MS } from '../src/features/realtime/resync-interval';
 import type { InventoryPriceOperationDto } from '../src/api/inventory-price-operations';
 
@@ -1477,6 +1478,7 @@ test.describe('Inventory — unit of measure (AUT-1466)', () => {
 
   test('WHEN an article has unit l THEN the list shows litres, not pieces', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 });
+    const errors = trackErrors(page);
     await openUnitList(page, [
       createMockInventoryItem({ id: 'oil-1', sku: 'OIL-5W30', name: 'Motoröl 5W-30', quantity_available: 20, unit: 'l' }),
       createMockInventoryItem({ id: 'flt-1', sku: 'OF-1007-MAH', name: 'Ölfilter', quantity_available: 14, unit: 'pcs' }),
@@ -1486,11 +1488,14 @@ test.describe('Inventory — unit of measure (AUT-1466)', () => {
     await expect(oil.getByText('20 Stk.')).toHaveCount(0);
     await expect(page.locator('li[data-table-row="true"]').filter({ hasText: 'OF-1007-MAH' }).getByText('14 Stk.')).toBeVisible();
     await expectNoPageScroll(page);
+    expect(errors, 'console or network errors').toEqual([]);
     await testInfo.attach('aut1466-inventory-list-unit-l-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
   test('WHEN Liter is chosen in the add dialog THEN the article is posted with unit l', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 });
+    const errors = trackErrors(page);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) => route.fulfill({ json: createMockListResponse([]) }));
     await openUnitList(page, []);
     let posted: Record<string, unknown> | null = null;
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), async (route) => {
@@ -1512,5 +1517,98 @@ test.describe('Inventory — unit of measure (AUT-1466)', () => {
     await testInfo.attach('aut1466-inventory-add-dialog-unit-l-de-375', { body: await page.screenshot(), contentType: 'image/png' });
     await page.getByRole('button', { name: DE_INVENTORY.addItemDialog.submit }).click();
     await expect.poll(() => posted).toMatchObject({ sku: 'OIL-5W30', unit: 'l' });
+    expect(errors, 'console or network errors').toEqual([]);
+  });
+
+  const oil = createMockInventoryItem({
+    id: 'oil-detail-1',
+    sku: 'OIL-5W30',
+    name: 'Motoröl 5W-30',
+    brand: 'Castrol',
+    price: 9,
+    quantity_available: 20,
+    unit: 'l',
+  });
+
+  async function openOilDetail(page: Page) {
+    for (const path of ['/api/me/sites', '/api/saved-views']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }));
+    }
+    await mockCursorList(page, { path: '/api/inventory', rows: [oil] });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) => route.fulfill({ json: createMockListResponse([]) }));
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${oil.id}`), (route) => {
+      if (route.request().method() === 'PATCH') return route.fulfill({ json: { ...oil, unit: 'kg' } });
+      return route.fulfill({ json: { ...oil, cost_price: 4 } });
+    });
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${oil.id}/history`), (route) =>
+      route.fulfill({
+        json: [
+          {
+            id: 'oil-tx-1',
+            quantity: '12',
+            type: 'PURCHASE_RECEIPT',
+            reference_id: 'PO-OIL-1',
+            cost_basis: '4',
+            createdAt: '2026-10-10T09:15:00.000Z',
+            item: { sku: oil.sku, name: oil.name, unit: 'l' },
+            location: { name: 'Hauptlager Wien' },
+          },
+        ],
+      }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${oil.id}/stock-by-location`), (route) =>
+      route.fulfill({
+        json: [
+          { location_id: 'bin-a', location_code: 'WH-VIE-01-A01', location_name: 'A01', quantity_on_hand: 10, quantity_reserved: 0, last_movement_at: null },
+        ],
+      }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+      route.fulfill({ json: [{ id: 'bin-a', name: 'A01', code: 'WH-VIE-01-A01', type: 'bin' }] }),
+    );
+    await new AutoCorePage(page, '').navigate(`/inventory/${oil.id}/ledger?sku=${oil.sku}`);
+  }
+
+  test('WHEN the detail of a litre item opens THEN availability, bin stock and ledger show l', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const errors = trackErrors(page);
+    await openOilDetail(page);
+
+    await expect(page.getByText('(20 l)')).toBeVisible();
+    const card = page.getByTestId('inventory-stock-by-location');
+    await expect(card.getByText('10 l', { exact: true })).toBeVisible();
+    const mobileLedger = page.getByTestId('inventory-ledger-mobile-list');
+    await expect(mobileLedger.getByText('+12 l')).toBeVisible();
+    await expect(page.getByText('Stk.')).toHaveCount(0);
+    await expectNoPageScroll(page);
+    await testInfo.attach('aut1466-inventory-detail-unit-l-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(page.getByTestId('inventory-ledger-table').getByText('+12 l')).toBeVisible();
+    expect(errors, 'console or network errors').toEqual([]);
+    await testInfo.attach('aut1466-inventory-ledger-unit-l-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('WHEN a litre item is edited THEN the select starts at Liter and the changed unit is patched', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const errors = trackErrors(page);
+    await openOilDetail(page);
+    let patched: Record<string, unknown> | null = null;
+    page.on('request', (request) => {
+      if (request.method() === 'PATCH' && request.url().includes(`/api/inventory/${oil.id}`)) {
+        patched = request.postDataJSON() as Record<string, unknown>;
+      }
+    });
+
+    await page.getByRole('button', { name: DE_INVENTORY.actions.edit, exact: true }).click();
+    const unit = page.getByTestId('inventory-unit-select');
+    await expect(unit).toContainText(DE_INVENTORY.unit.option.l);
+    await unit.click();
+    await page.getByRole('option', { name: DE_INVENTORY.unit.option.kg }).click();
+    await expect(unit).toContainText(DE_INVENTORY.unit.option.kg);
+    await testInfo.attach('aut1466-inventory-edit-dialog-unit-kg-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+    await page.getByRole('button', { name: DE_INVENTORY.actions.saveChanges }).click();
+    await expect.poll(() => patched).toMatchObject({ sku: 'OIL-5W30', unit: 'kg' });
+    expect(errors, 'console or network errors').toEqual([]);
   });
 });

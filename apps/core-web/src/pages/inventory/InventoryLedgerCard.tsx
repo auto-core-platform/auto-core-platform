@@ -266,7 +266,7 @@ function InventoryLedgerTable({
                   </TableCell>
                   <TableCell>{transaction.reference_id ?? emDash}</TableCell>
                   <TableCell>{formatLedgerLocation(transaction.location, t, emDash)}</TableCell>
-                  <TableCell className="text-right tabular-nums">
+                  <TableCell className="whitespace-nowrap text-right tabular-nums">
                     {quantity > 0 ? '+' : ''}
                     {formatQuantity(quantity, transaction.item?.unit)}
                   </TableCell>

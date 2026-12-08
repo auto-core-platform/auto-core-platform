@@ -205,8 +205,7 @@
     "submit": "Anlegen",
     "createFailed": "Artikel konnte nicht angelegt werden",
     "createUnconfirmed": "Artikel nicht bestätigt. Bitte prüfen Sie die Artikelliste, bevor Sie ihn erneut anlegen.",
-    "created": "Lagerartikel angelegt",
-    "unit": "Einheit"
+    "created": "Lagerartikel angelegt"
   },
   "dialogs": {
     "adjustStock": {
@@ -250,8 +249,7 @@
       "costPrice": "Einkaufspreis (€)",
       "retailPrice": "Verkaufspreis (€)",
       "success": "Artikel aktualisiert",
-      "failed": "Artikel konnte nicht aktualisiert werden",
-      "unit": "Einheit"
+      "failed": "Artikel konnte nicht aktualisiert werden"
     }
   },
   "inventoryCounts": {
