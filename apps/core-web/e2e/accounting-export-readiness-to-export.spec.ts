@@ -84,7 +84,8 @@ test.describe('Readiness to export and back (AUT-1298)', () => {
     await expect(page.locator('#export-date-from')).toHaveValue('01.12.2026');
     await expect(page.locator('#export-date-to')).toHaveValue('31.12.2026');
     await expect(page.getByText('8400')).toBeVisible();
-    expect(previewRequests.count, 'preview requested').toBeGreaterThanOrEqual(1);
+    expect(previewRequests.count, 'preview requests').toBe(1);
+    await expect(page.getByText(/accountingExport\./)).toHaveCount(0);
     await testInfo.attach('readiness-to-export-prefilled-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -127,7 +128,8 @@ test.describe('Readiness to export and back (AUT-1298)', () => {
     await page.getByRole('link', { name: 'Export erstellen' }).click();
 
     await expect(page.getByText('Der Exportumfang ist für Ihr Konto unvollständig', { exact: false }).first()).toBeVisible();
-    expect(previewRequests.count, 'preview requested').toBeGreaterThanOrEqual(1);
+    expect(previewRequests.count, 'preview requests').toBe(1);
+    await expect(page.getByText(/accountingExport\./)).toHaveCount(0);
     await expect(page.getByText('8400')).toHaveCount(0);
     await expect(page.locator('#export-date-from')).toHaveValue('01.12.2026');
     await testInfo.attach('readiness-to-export-forbidden-de', {
