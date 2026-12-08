@@ -31,6 +31,13 @@ beforeEach(() => {
     if (url.includes('/locations')) {
       return Promise.resolve(jsonResponse([{ id: 'bin-1', name: 'Fach 1', code: 'F1', type: 'bin' }]))
     }
+    if (url.includes('/stock-by-location')) {
+      return Promise.resolve(
+        jsonResponse([
+          { location_id: 'bin-1', location_code: 'F1', location_name: 'Fach 1', quantity_on_hand: 4, quantity_reserved: 0, last_movement_at: null },
+        ]),
+      )
+    }
     if (url.includes('/adjustment-valuation')) {
       return Promise.resolve(
         jsonResponse({ unitCost: '12.3456', valueSource: 'AVG', canOverrideValue: false }),
@@ -48,6 +55,15 @@ afterEach(() => {
 })
 
 describe('AdjustInventoryStockDialog', () => {
+  it('WHEN a bin is chosen THEN its current stock is shown', async () => {
+    renderDialog()
+
+    fireEvent.click(screen.getAllByRole('combobox')[0])
+    fireEvent.click(await screen.findByRole('option', { name: 'Fach 1' }))
+
+    expect(await screen.findByTestId('adjust-current-stock')).toHaveTextContent('Aktueller Bestand: 4')
+  })
+
   it('shows automatic value preview and hides override when canOverrideValue is false', async () => {
     renderDialog()
 
@@ -71,6 +87,7 @@ describe('AdjustInventoryStockDialog', () => {
       if (url.includes('/locations')) {
         return Promise.resolve(jsonResponse([{ id: 'bin-1', name: 'Fach 1', code: 'F1', type: 'bin' }]))
       }
+      if (url.includes('/stock-by-location')) return Promise.resolve(jsonResponse([]))
       if (url.includes('/adjustment-valuation')) {
         return Promise.resolve(
           jsonResponse({ unitCost: '10.0000', valueSource: 'LAST_EK', canOverrideValue: true }),
@@ -121,6 +138,7 @@ describe('AdjustInventoryStockDialog', () => {
       if (url.includes('/locations')) {
         return Promise.resolve(jsonResponse([{ id: 'bin-1', name: 'Regal A, Fach 02', code: 'F2', type: 'bin' }]))
       }
+      if (url.includes('/stock-by-location')) return Promise.resolve(jsonResponse([]))
       if (url.includes('/adjustment-valuation')) {
         return Promise.resolve(jsonResponse({ unitCost: '1.0000', valueSource: 'AVG', canOverrideValue: false }))
       }

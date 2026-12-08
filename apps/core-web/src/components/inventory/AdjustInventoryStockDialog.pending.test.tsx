@@ -56,6 +56,7 @@ beforeEach(() => {
     if (url.includes('/locations')) {
       return Promise.resolve(jsonResponse([{ id: 'bin-1', name: 'Fach 1', code: 'F1', type: 'bin' }]))
     }
+    if (url.includes('/stock-by-location')) return Promise.resolve(jsonResponse([]))
     if (url.includes('/adjustment-valuation')) {
       return Promise.resolve(jsonResponse({ unitCost: '8.0000', valueSource: 'AVG', canOverrideValue: false }))
     }

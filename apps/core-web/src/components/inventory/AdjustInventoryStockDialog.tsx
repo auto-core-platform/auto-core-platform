@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import {
   useAdjustInventoryStock,
+  useInventoryStockByLocation,
   useAdjustmentValuation,
   type AdjustmentValuation,
   type StockAdjustmentReason,
@@ -311,7 +312,11 @@ export function AdjustInventoryStockDialog({
     [locations],
   )
 
+  const { data: stockRows } = useInventoryStockByLocation(open ? itemId : '')
   const [locationId, setLocationId] = React.useState('')
+  const currentOnHand = locationId
+    ? (stockRows?.find((row) => row.location_id === locationId)?.quantity_on_hand ?? 0)
+    : null
   const [quantityText, setQuantityText] = React.useState('')
   const [reason, setReason] = React.useState<StockAdjustmentReason | ''>('')
   const [note, setNote] = React.useState('')
@@ -394,6 +399,11 @@ export function AdjustInventoryStockDialog({
                   ))}
                 </SelectContent>
               </Select>
+              {currentOnHand !== null && stockRows ? (
+                <p className="text-xs text-muted-foreground" data-testid="adjust-current-stock">
+                  {t('dialogs.adjustStock.currentStock', { onHand: formatNumber(currentOnHand) })}
+                </p>
+              ) : null}
             </div>
 
             <div className="grid gap-2">
