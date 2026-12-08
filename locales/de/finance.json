@@ -169,6 +169,7 @@
         "waitForSave": "Bitte warten Sie, bis der Entwurf gespeichert ist, bevor Sie abschließen.",
         "resolveAutosave": "Beheben Sie den Speicherfehler, bevor Sie diese Gutschrift abschließen.",
         "reasonRequired": "Bitte geben Sie einen Grund ein, bevor Sie abschließen.",
+        "fixDate": "Das Gutschriftsdatum liegt vor dem Rechnungsdatum. Bitte korrigieren.",
         "fixQuantities": "Korrigieren Sie ungültige gutgeschriebene Mengen, bevor Sie abschließen.",
         "finalized": "Gutschrift abgeschlossen",
         "finalizeFailed": "Gutschrift konnte nicht abgeschlossen werden",

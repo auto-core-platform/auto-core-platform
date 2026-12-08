@@ -156,6 +156,8 @@ test.describe('Credit notes UI', () => {
   });
 
   test('AUT-1337 dialog: a credit date before the invoice date shows a field hint and blocks Create', async ({ page }, testInfo) => {
+    await mockShellApis(page);
+    const problems = watchForErrors(page);
     await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
       route.fulfill({ json: finalizedInvoice }),
     );
@@ -173,6 +175,7 @@ test.describe('Credit notes UI', () => {
 
     await expect(dialog.getByRole('alert')).toContainText('Datum liegt vor dem Rechnungsdatum');
     await expect(dialog.getByRole('button', { name: DE_FINANCE.actions.createDraft })).toBeDisabled();
+    expect(problems).toEqual([]);
     await testInfo.attach('credit-note-dialog-before-invoice-date-hint-de', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -182,6 +185,8 @@ test.describe('Credit notes UI', () => {
   test('AUT-1337 draft: a credit date before the invoice date shows a field hint and does not autosave', async ({
     page,
   }, testInfo) => {
+    await mockShellApis(page);
+    const problems = watchForErrors(page);
     const draft = createMockCreditNote({ id: CREDIT_NOTE_ID, originalInvoiceId: INVOICE_ID, status: 'DRAFT' });
     let patchCount = 0;
     await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}`), (route) => {
@@ -198,8 +203,13 @@ test.describe('Credit notes UI', () => {
     await dateInput.fill(dayBefore(finalizedInvoice.date));
 
     await expect(page.getByRole('alert').filter({ hasText: 'Datum liegt vor dem Rechnungsdatum' })).toBeVisible();
-    await page.waitForTimeout(1500);
+    // Editing another field must not send the invalid date either.
+    const reasonInput = page.getByRole('main').getByLabel(DE_FINANCE.columns.reason);
+    await reasonInput.fill('Changed reason after invalid date');
+    await expect(reasonInput).toHaveValue('Changed reason after invalid date');
+    await page.waitForTimeout(1200);
     expect(patchCount).toBe(0);
+    expect(problems).toEqual([]);
     await testInfo.attach('credit-note-draft-before-invoice-date-hint-de', {
       body: await page.screenshot(),
       contentType: 'image/png',

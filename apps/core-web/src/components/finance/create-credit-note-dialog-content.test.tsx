@@ -58,7 +58,7 @@ describe('CreateCreditNoteDialog date field (AUT-1336)', () => {
     expect(dateInput).toHaveAttribute('min', '2026-03-01')
     fireEvent.change(dateInput, { target: { value: '2026-02-28' } })
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Datum liegt vor dem Rechnungsdatum')
+    expect(screen.getByRole('alert')).toHaveTextContent(deFinance.creditNotes.createDialog.beforeInvoiceDateHint.split('{{')[0].trim())
     expect(dateInput).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByRole('button', { name: deFinance.actions.createDraft })).toBeDisabled()
   })

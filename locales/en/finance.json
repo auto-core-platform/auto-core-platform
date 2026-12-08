@@ -169,6 +169,7 @@
         "waitForSave": "Please wait for the draft to finish saving before finalizing.",
         "resolveAutosave": "Resolve the save error before finalizing this credit note.",
         "reasonRequired": "Please enter a reason before finalizing.",
+        "fixDate": "The credit date is before the invoice date. Please correct it.",
         "fixQuantities": "Fix invalid credited quantities before finalizing.",
         "finalized": "Credit note finalized",
         "finalizeFailed": "Failed to finalize credit note",

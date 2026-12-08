@@ -1,5 +1,5 @@
 import { todayInputValue } from '@/lib/date-utils'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -189,8 +189,28 @@ describe('CreditNoteDetailPage', () => {
     expect(dateInput).toHaveAttribute('min', '2026-02-01')
     fireEvent.change(dateInput, { target: { value: '2026-01-31' } })
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Datum liegt vor dem Rechnungsdatum')
+    const hintPrefix = deFinance.creditNotes.createDialog.beforeInvoiceDateHint.split('{{')[0].trim()
+    expect(screen.getByRole('alert')).toHaveTextContent(hintPrefix)
     expect(dateInput).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('AUT-1337: WHEN the reason is edited after an invalid date THEN no autosave PATCH is sent', () => {
+    vi.useFakeTimers()
+    try {
+      renderPage()
+      const saveDraft = vi.fn()
+      asMock(creditNotesApi.useUpdateCreditNoteDraft).mockReturnValue({ mutateAsync: saveDraft, isPending: false })
+
+      fireEvent.change(screen.getByLabelText(deFinance.columns.date), { target: { value: '2026-01-31' } })
+      fireEvent.change(screen.getByLabelText(deFinance.columns.reason), { target: { value: 'Other reason' } })
+      act(() => {
+        vi.advanceTimersByTime(2000)
+      })
+
+      expect(saveDraft).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   // Regression: the loading state was a bare text block instead of a skeleton.

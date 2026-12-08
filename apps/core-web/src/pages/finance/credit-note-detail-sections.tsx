@@ -19,7 +19,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
-import { isBeforeDateInput, isFutureDateInput, todayInputValue } from '@/lib/date-utils'
+import { isFutureDateInput, todayInputValue } from '@/lib/date-utils'
 import { formatDateShort } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
 import type { CreditNoteDraft } from './useCreditNoteDraft'
@@ -51,7 +51,7 @@ export function CreditNoteInfoCard({
   const originalInvoiceLabel = originalInvoice?.invoice_number ?? creditNote.originalInvoiceId.slice(0, 8)
   const dateInFuture = isFutureDateInput(draft.date)
   const invoiceDate = originalInvoice?.date?.slice(0, 10)
-  const dateBeforeInvoice = isBeforeDateInput(draft.date, invoiceDate)
+  const dateBeforeInvoice = draft.dateBeforeInvoice
   const dateHintId = dateInFuture || dateBeforeInvoice ? 'credit-note-date-hint' : undefined
 
   return (
@@ -82,10 +82,7 @@ export function CreditNoteInfoCard({
               aria-describedby={dateHintId}
               onChange={(event) => {
                 draft.setDate(event.target.value)
-                // A date before the invoice date is rejected by the API: show the field hint, skip the save.
-                if (!isBeforeDateInput(event.target.value, invoiceDate)) {
-                  draft.queueAutoSave({ date: event.target.value })
-                }
+                draft.queueAutoSave({ date: event.target.value })
               }}
             />
           ) : (
