@@ -176,6 +176,24 @@ describe('MechanicExecutionService', () => {
       });
     });
 
+    it('loads only the requesting mechanic open labor entry and exposes its start', async () => {
+      const startedAt = new Date('2026-09-10T08:12:00.000Z');
+      (mockPrisma.workshopTask.findMany as jest.Mock).mockResolvedValue([
+        makeTask({ labor_entries: [{ started_at: startedAt }] }),
+      ]);
+
+      const result = await service.getMechanicQueue(MECHANIC_ID);
+
+      const call = (mockPrisma.workshopTask.findMany as jest.Mock).mock
+        .calls[0][0];
+      expect(call.include.labor_entries.where).toEqual({
+        employee_id: MECHANIC_ID,
+        ended_at: null,
+      });
+      expect(result[0].hasOpenLaborEntry).toBe(true);
+      expect(result[0].laborStartedAt).toEqual(startedAt);
+    });
+
     it('does not expose customer PII fields in the response', async () => {
       (mockPrisma.workshopTask.findMany as jest.Mock).mockResolvedValue([
         makeTask(),
