@@ -10,6 +10,8 @@ export const CANONICAL_EN_MESSAGES = {
     "The end is before the start.",
   LEAVE_SPANS_TWO_YEARS:
     "Spans two years – please split it.",
+  LEAVE_BEFORE_HIRE_DATE:
+    "Leave cannot start before the hire date ({{hiredOn}}).",
   LEAVE_NO_WORKDAYS:
     "No working days in this period.",
   SCHEDULE_START_IN_PAST:
@@ -397,6 +399,16 @@ export const CANONICAL_EN_MESSAGES = {
     'This user account is already linked to another employee.',
   EMPLOYEE_USER_NOT_TENANT_MEMBER:
     'This user account is not an active member of this tenant.',
+  EMPLOYEE_NOT_FOUND:
+    'This employee was not found.',
+  EMPLOYEE_HAS_WORKSHOP_ORDERS:
+    '{{employeeName}} has workshop orders ({{count}}) and cannot be deleted.',
+  EMPLOYEE_HAS_WORK_RECORDS:
+    '{{employeeName}} has work records ({{count}}) and cannot be deleted.',
+  EMPLOYEE_HAS_HR_RECORDS:
+    '{{employeeName}} has time, leave or evidence records ({{count}}) and cannot be deleted.',
+  EMPLOYEE_HAS_LINKED_RECORDS:
+    '{{employeeName}} just received linked records and cannot be deleted.',
   WEBHOOKS_NOT_CONFIGURED: 'Webhooks are not configured for this environment.',
   PRICE_JUMP_EXCEEDED:
     'The price change exceeds the allowed threshold. Check the new price.',

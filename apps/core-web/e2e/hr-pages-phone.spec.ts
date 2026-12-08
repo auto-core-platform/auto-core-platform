@@ -9,7 +9,8 @@ import { controlsShorterThan44, expectNoPageScroll, PHONE_WIDTHS } from './utils
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
 const EMPLOYEE_ID = '11111111-1111-4111-8111-111111111111'
 const OTHER_EMPLOYEE_ID = '22222222-2222-4222-8222-222222222222'
-const clock = { timezone: 'Europe/Vienna', state: 'CLOCKED_OUT', lastEvent: null, todayEvents: [] }
+const emptySummary = { workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, runningSince: null, breakMissing: false }
+const clock = { timezone: 'Europe/Vienna', state: 'CLOCKED_OUT', lastEvent: null, todayEvents: [], summary: emptySummary }
 const workday = (weekday: number, isWorking: boolean) => ({
   weekday,
   isWorking,
@@ -46,6 +47,7 @@ async function mockHr(page: Page, options: { scheduleDelayMs?: number; meDelayMs
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) => route.fulfill(json(clock)))
   await page.route(new RegExp(`/api/hr/attendance/${EMPLOYEE_ID}/clock`), (route) => route.fulfill(json(clock)))
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/attendance'), (route) => route.fulfill(json([])))
+  await page.route(/\/api\/hr\/attendance\/summary/, (route) => route.fulfill(json(emptySummary)))
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/leave'), async (route) => {
     if (options.leaveDelayMs) await wait(options.leaveDelayMs)
     await route.fulfill(json({ year: 2026, allowanceMinutes: 12875, carryoverMinutes: 0, remainingMinutes: 12875, bookings: [] }))
@@ -429,7 +431,7 @@ test.describe('Personal pages on a phone (AUT-769)', () => {
 
   test('AUT-708: WHEN the role cannot create employees THEN Cmd+K hides Mitarbeiter anlegen', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })
-    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'SALES'))
+    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'DEMO'))
     await mockHr(page)
     await new AutoCorePage(page, '').navigate('/hr/employees')
     await expect(page.getByRole('heading', { name: 'Mitarbeiter', level: 2 })).toBeVisible()
@@ -438,14 +440,14 @@ test.describe('Personal pages on a phone (AUT-769)', () => {
     const palette = page.getByRole('dialog')
     await expect(palette).toBeVisible()
     await expect(palette.getByText('+ Mitarbeiter')).toHaveCount(0)
-    await testInfo.attach('hr-employees-sales-palette-de-1280', {
+    await testInfo.attach('hr-employees-readonly-palette-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
 
     await page.setViewportSize({ width: 375, height: 812 })
     await expect(palette.getByText('+ Mitarbeiter')).toHaveCount(0)
-    await testInfo.attach('hr-employees-sales-palette-de-375', {
+    await testInfo.attach('hr-employees-readonly-palette-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })

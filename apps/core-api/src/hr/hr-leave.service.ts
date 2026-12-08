@@ -26,7 +26,9 @@ import type {
   ValidatedDateRange,
 } from './hr-leave.helpers.js';
 import {
+  assertNotBeforeHireDate,
   calculateRemainingLeaveMinutes,
+  entitledAllowanceMinutes,
   formatUtcDateOnly,
   toLeaveRequestDto,
   toUtcDateOnly,
@@ -37,6 +39,21 @@ import {
   validateLeaveTransition,
 } from './hr-leave.helpers.js';
 import { HrWorkdayService } from './hr-workday.service.js';
+
+function entitledBalance(
+  balance: { allowance_minutes: number; carryover_minutes: number },
+  hiredOn: Date | null | undefined,
+  year: number,
+) {
+  return {
+    ...balance,
+    allowance_minutes: entitledAllowanceMinutes(
+      balance.allowance_minutes,
+      hiredOn,
+      year,
+    ),
+  };
+}
 
 type LeaveDb = Prisma.TransactionClient | PrismaService;
 
@@ -92,7 +109,11 @@ export class HrLeaveService {
       .filter((b) => b.status === LeaveRequestStatus.BOOKED)
       .reduce((acc, curr) => acc + curr.minutes_charged, 0);
 
-    const allowanceMinutes = balance.allowance_minutes;
+    const allowanceMinutes = entitledAllowanceMinutes(
+      balance.allowance_minutes,
+      me.hired_on,
+      year,
+    );
     const carryoverMinutes = balance.carryover_minutes;
     const remainingMinutes = calculateRemainingLeaveMinutes(
       allowanceMinutes,
@@ -118,6 +139,7 @@ export class HrLeaveService {
       tenantId,
       employeeId: me.id,
       annualLeaveMinutes: me.annual_leave_minutes,
+      hiredOn: me.hired_on,
       startOnStr: dto.startOn,
       endOnStr: dto.endOn,
       note: dto.note,
@@ -144,6 +166,7 @@ export class HrLeaveService {
       tenantId,
       employeeId: employee.id,
       annualLeaveMinutes: employee.annual_leave_minutes,
+      hiredOn: employee.hired_on,
       startOnStr: dto.startOn,
       endOnStr: dto.endOn,
       note: dto.note,
@@ -259,6 +282,7 @@ export class HrLeaveService {
     const endOnStr = dto.endOn ?? formatUtcDateOnly(existing.end_on);
 
     const range = validateDateRange(startOnStr, endOnStr);
+    assertNotBeforeHireDate(existing.employee.hired_on, startOnStr);
 
     const minutesCharged = await this.computeChargeableMinutes(
       tenantId,
@@ -300,7 +324,7 @@ export class HrLeaveService {
         tenantId,
         existing.employee_id,
         range.year,
-        balance,
+        entitledBalance(balance, existing.employee.hired_on, range.year),
         minutesCharged,
         existing.id,
       );
@@ -606,17 +630,17 @@ export class HrLeaveService {
       tenantId,
       employeeId,
       annualLeaveMinutes,
+      hiredOn,
       startOnStr,
       endOnStr,
       note,
       createdByUserId,
     } = input;
 
-    const parts = await this.chargeableParts(
-      tenantId,
-      employeeId,
-      splitDateRangeByYear(startOnStr, endOnStr),
-    );
+    const ranges = splitDateRangeByYear(startOnStr, endOnStr);
+    assertNotBeforeHireDate(hiredOn, startOnStr);
+
+    const parts = await this.chargeableParts(tenantId, employeeId, ranges);
 
     const created = await this.prisma.$transaction(async (tx) => {
       await this.lockEmployeeForLeave(tx, tenantId, employeeId);
@@ -638,7 +662,7 @@ export class HrLeaveService {
           tenantId,
           employeeId,
           range.year,
-          balance,
+          entitledBalance(balance, hiredOn, range.year),
           minutesCharged,
         );
 

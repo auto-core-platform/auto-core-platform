@@ -19166,6 +19166,48 @@
         ]
       }
     },
+    "/api/hr/attendance/summary": {
+      "get": {
+        "operationId": "HrController_attendanceSummary",
+        "parameters": [
+          {
+            "name": "day",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-08-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "employeeId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceDaySummaryDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get work, break and doctor totals of one employee day (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
     "/api/hr/attendance/{employeeId}/clock": {
       "get": {
         "operationId": "HrController_employeeClock",
@@ -38765,7 +38807,13 @@
             "enum": [
               "MECHANIC",
               "SERVICE_ADVISOR",
-              "PARTS_CLERK"
+              "PARTS_CLERK",
+              "WORKSHOP_MANAGER",
+              "SALES",
+              "ACCOUNTING",
+              "APPRENTICE",
+              "DETAILER",
+              "OTHER"
             ]
           },
           "isActive": {
@@ -51294,7 +51342,13 @@
         "enum": [
           "MECHANIC",
           "SERVICE_ADVISOR",
-          "PARTS_CLERK"
+          "PARTS_CLERK",
+          "WORKSHOP_MANAGER",
+          "SALES",
+          "ACCOUNTING",
+          "APPRENTICE",
+          "DETAILER",
+          "OTHER"
         ]
       },
       "EmployeeResponseDto": {
@@ -51682,6 +51736,39 @@
           "needsReview"
         ]
       },
+      "AttendanceDaySummaryDto": {
+        "type": "object",
+        "properties": {
+          "workMinutes": {
+            "type": "number",
+            "description": "Minutes worked (CLOCK_IN intervals)"
+          },
+          "pauseMinutes": {
+            "type": "number",
+            "description": "Minutes on break (PAUSE intervals)"
+          },
+          "doctorMinutes": {
+            "type": "number",
+            "description": "Minutes at the doctor (DOCTOR intervals), shown separately"
+          },
+          "runningSince": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Start of the running work interval when clocked in today"
+          },
+          "breakMissing": {
+            "type": "boolean",
+            "description": "More than 6 h worked and no break recorded"
+          }
+        },
+        "required": [
+          "workMinutes",
+          "pauseMinutes",
+          "doctorMinutes",
+          "breakMissing"
+        ]
+      },
       "ClockResponseDto": {
         "type": "object",
         "properties": {
@@ -51709,12 +51796,16 @@
             "items": {
               "$ref": "#/components/schemas/AttendanceEventResponseDto"
             }
+          },
+          "summary": {
+            "$ref": "#/components/schemas/AttendanceDaySummaryDto"
           }
         },
         "required": [
           "timezone",
           "state",
-          "todayEvents"
+          "todayEvents",
+          "summary"
         ]
       },
       "PunchClockDto": {
@@ -51828,7 +51919,13 @@
             "enum": [
               "MECHANIC",
               "SERVICE_ADVISOR",
-              "PARTS_CLERK"
+              "PARTS_CLERK",
+              "WORKSHOP_MANAGER",
+              "SALES",
+              "ACCOUNTING",
+              "APPRENTICE",
+              "DETAILER",
+              "OTHER"
             ]
           }
         },
@@ -57536,6 +57633,7 @@
               "vehicle_sale",
               "invoice",
               "credit_note",
+              "legacy_open_item",
               "part",
               "labor_operation",
               "vendor",
@@ -57600,6 +57698,7 @@
               "vehicle_sale",
               "invoice",
               "credit_note",
+              "legacy_open_item",
               "part",
               "labor_operation",
               "vendor",
