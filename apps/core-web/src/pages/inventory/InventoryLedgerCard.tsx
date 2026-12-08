@@ -141,7 +141,7 @@ function InventoryLedgerMobileList({
 }) {
   const { t } = useTranslation('inventory')
   return (
-    <ul data-testid="inventory-ledger-mobile-list" className="divide-y divide-border sm:hidden">
+    <ul data-testid="inventory-ledger-mobile-list" className="divide-y divide-border lg:hidden">
       {transactions.map((transaction) => {
         const quantity = Number(transaction.quantity)
         const reversible = canReverseTransaction(transaction, canManage, itemId)
@@ -158,7 +158,7 @@ function InventoryLedgerMobileList({
                 </span>
                 <TransactionBadges transaction={transaction} />
               </div>
-              <span className="font-semibold tabular-nums">
+              <span className="shrink-0 text-base font-bold tabular-nums">
                 {quantity > 0 ? '+' : ''}
                 {quantity}
               </span>
@@ -177,7 +177,7 @@ function InventoryLedgerMobileList({
               </span>
               <span>
                 {t('ledger.columns.reference')}:{' '}
-                <span className="text-foreground">{transaction.reference_id ?? emDash}</span>
+                <span className="break-all text-foreground">{transaction.reference_id ?? emDash}</span>
               </span>
               <span>
                 {t('ledger.columns.location')}:{' '}
@@ -226,7 +226,7 @@ function InventoryLedgerTable({
   const showActions = Boolean(canManage && itemId)
 
   return (
-    <div className="hidden sm:block">
+    <div className="hidden lg:block">
       <Table scrollCue className="[&_th]:px-2 [&_td]:px-2" data-testid="inventory-ledger-table">
         <TableHeader>
           <TableRow>
@@ -346,7 +346,7 @@ export function InventoryLedgerCard({
           </p>
         ) : null}
         {emptyOrStatusMessage ? (
-          <p className="px-4 py-6 text-center text-sm text-muted-foreground sm:hidden">{emptyOrStatusMessage}</p>
+          <p className="px-4 py-6 text-center text-sm text-muted-foreground lg:hidden">{emptyOrStatusMessage}</p>
         ) : (
           <InventoryLedgerMobileList
             transactions={transactions!}
