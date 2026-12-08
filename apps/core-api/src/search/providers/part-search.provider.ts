@@ -1,4 +1,4 @@
-import type { Prisma } from '@prisma/client';
+import { LocationType, type Prisma } from '@prisma/client';
 import {
   catalogCodeWhere,
   describeCodeMatch,
@@ -68,12 +68,59 @@ function matchWhere(
   };
 }
 
+type PartStock = { availableQuantity: number; binLocation: string | null };
+
+type StockRow = {
+  catalog_item_id: string;
+  quantity_on_hand: Prisma.Decimal;
+  quantity_reserved: Prisma.Decimal;
+  location: { name: string };
+};
+
+/** Same eligibility as `filterAtpStocks`: active site only, no staging totes and no transit. */
+const EXCLUDED_LOCATION_TYPES = [
+  LocationType.staging_tote,
+  LocationType.in_transit,
+];
+
+/** Available quantity at the site and the bin holding the most of it; stocks must already be eligible. */
+function summarizeStocks(rows: readonly StockRow[]): Map<string, PartStock> {
+  const byItem = new Map<
+    string,
+    { total: number; best: number; bin: string | null }
+  >();
+  for (const row of rows) {
+    const available = row.quantity_on_hand
+      .sub(row.quantity_reserved)
+      .toNumber();
+    const entry = byItem.get(row.catalog_item_id) ?? {
+      total: 0,
+      best: 0,
+      bin: null,
+    };
+    entry.total += available;
+    if (available > entry.best) {
+      entry.best = available;
+      entry.bin = row.location.name;
+    }
+    byItem.set(row.catalog_item_id, entry);
+  }
+  return new Map(
+    [...byItem].map(([id, { total, bin }]) => [
+      id,
+      { availableQuantity: Math.max(total, 0), binLocation: bin },
+    ]),
+  );
+}
+
 function toResult(
   { row, score }: ScoredRow<PartRow>,
+  stock: PartStock | undefined,
   text: string,
 ): SearchResult {
   const via = describeCodeMatch(row, text);
   return {
+    ...(stock ?? {}),
     type: 'part',
     id: row.id,
     title: row.name,
@@ -102,6 +149,40 @@ export class PartSearchProvider implements SearchProvider {
           take: ctx.limit,
         }),
     );
-    return rows.map((row) => toResult(row, ctx.query.text));
+    const stocks = await this.loadStocks(ctx, rows);
+    return rows.map((scored) =>
+      toResult(scored, stocks.get(scored.row.id), ctx.query.text),
+    );
+  }
+
+  /** Stock is site-scoped; without an active site the hit carries no quantity at all. */
+  private async loadStocks(
+    ctx: SearchContext,
+    rows: readonly ScoredRow<PartRow>[],
+  ): Promise<Map<string, PartStock>> {
+    const { activeSiteId } = await ctx.getSiteScope();
+    if (!activeSiteId || rows.length === 0) return new Map();
+    const stocks = await this.prisma.inventoryStock.findMany({
+      where: {
+        tenant_id: ctx.tenantId,
+        site_id: activeSiteId,
+        catalog_item_id: { in: rows.map(({ row }) => row.id) },
+        location: { type: { notIn: EXCLUDED_LOCATION_TYPES } },
+      },
+      select: {
+        catalog_item_id: true,
+        quantity_on_hand: true,
+        quantity_reserved: true,
+        location: { select: { name: true } },
+      },
+    });
+    const summary = summarizeStocks(stocks);
+    // Parts that have no stock row at the site show "0", not nothing.
+    for (const { row } of rows) {
+      if (!summary.has(row.id)) {
+        summary.set(row.id, { availableQuantity: 0, binLocation: null });
+      }
+    }
+    return summary;
   }
 }
