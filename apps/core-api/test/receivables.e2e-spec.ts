@@ -260,10 +260,11 @@ describe('Receivables API (e2e)', () => {
     expect(withCustomer.body.customerCredit).toBe('161.40');
     const withoutCustomer = await get('/summary').expect(200);
     expect(withoutCustomer.body).not.toHaveProperty('customerCredit');
+    // The accounting member has no site membership in the fixture: the credit is limited to the caller's sites.
     const accountingView = await summary(accounting, creditCustomer.id).expect(
       200,
     );
-    expect(accountingView.body.customerCredit).toBe('161.40');
+    expect(accountingView.body.customerCredit).toBe('0.00');
     expect((await summary(sales, creditCustomer.id)).status).toBe(403);
     const otherTenant = await summary(otherAdmin, creditCustomer.id);
     expect(otherTenant.body.customerCredit ?? '0.00').toBe('0.00');
