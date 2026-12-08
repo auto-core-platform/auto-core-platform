@@ -5,7 +5,6 @@ import type { InventoryItem } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { InfoHint } from '@/components/ui/info-hint'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { formatDateTime, formatNumber } from '@/lib/format'
 import { MoveInventoryStockDialog } from './MoveInventoryStockDialog'
@@ -39,44 +38,37 @@ export function InventoryStockByLocationCard({ item, canMove }: Props) {
           <p className="text-sm text-muted-foreground">{t('stockByLocation.empty')}</p>
         ) : null}
         {data && data.length > 0 ? (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t('stockByLocation.columns.location')}</TableHead>
-                <TableHead className="text-right">{t('stockByLocation.columns.onHand')}</TableHead>
-                <TableHead className="text-right">{t('stockByLocation.columns.reserved')}</TableHead>
-                <TableHead className="hidden sm:table-cell">{t('stockByLocation.columns.lastMovement')}</TableHead>
-                {canMove ? <TableHead /> : null}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {data.map((row) => (
-                <TableRow key={row.location_id}>
-                  <TableCell className="font-medium">{row.location_code}</TableCell>
-                  <TableCell className="text-right tabular-nums">{formatNumber(row.quantity_on_hand)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{formatNumber(row.quantity_reserved)}</TableCell>
-                  <TableCell className="hidden sm:table-cell">
-                    {row.last_movement_at ? formatDateTime(row.last_movement_at) : emDash}
-                  </TableCell>
-                  {canMove ? (
-                    <TableCell className="text-right">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="min-h-11"
-                        data-action-id={ENTITY_ACTION_IDS.inventoryItemMove}
-                        aria-label={t('stockByLocation.moveAria', { location: row.location_code })}
-                        onClick={() => setFromId(row.location_id)}
-                      >
-                        {t('stockByLocation.move')}
-                      </Button>
-                    </TableCell>
-                  ) : null}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <ul className="divide-y divide-border">
+            {data.map((row) => (
+              <li key={row.location_id} data-testid="stock-by-location-row" className="flex items-center justify-between gap-3 py-3">
+                <div className="min-w-0 space-y-1 text-sm">
+                  <p className="font-medium text-foreground">{row.location_name}</p>
+                  <p className="truncate text-xs text-muted-foreground">{row.location_code}</p>
+                  <p className="tabular-nums text-muted-foreground">
+                    {t('stockByLocation.columns.onHand')}: <span className="font-medium text-foreground">{formatNumber(row.quantity_on_hand)}</span>
+                    {' · '}
+                    {t('stockByLocation.columns.reserved')}: <span className="font-medium text-foreground">{formatNumber(row.quantity_reserved)}</span>
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {t('stockByLocation.columns.lastMovement')}: {row.last_movement_at ? formatDateTime(row.last_movement_at) : emDash}
+                  </p>
+                </div>
+                {canMove ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="min-h-11 shrink-0"
+                    data-action-id={ENTITY_ACTION_IDS.inventoryItemMove}
+                    aria-label={t('stockByLocation.moveAria', { location: row.location_name })}
+                    onClick={() => setFromId(row.location_id)}
+                  >
+                    {t('stockByLocation.move')}
+                  </Button>
+                ) : null}
+              </li>
+            ))}
+          </ul>
         ) : null}
       </CardContent>
       {fromId ? (

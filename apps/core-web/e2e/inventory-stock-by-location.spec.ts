@@ -57,8 +57,13 @@ for (const viewport of [
       expect(await pageOverflow(page)).toBe(0);
       await testInfo.attach(`stock-by-location-list-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' });
 
-      const button = card.getByRole('button', { name: text.moveAria.replace('{{location}}', 'WH-VIE-01-A02') });
-      expect((await button.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+      const button = card.getByRole('button', { name: text.moveAria.replace('{{location}}', 'A02') });
+      const box = await button.boundingBox();
+      const cardBox = await card.boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+      expect(box!.x).toBeGreaterThanOrEqual(cardBox!.x);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(cardBox!.x + cardBox!.width);
+      await expect(button).toHaveText(move.action);
       await button.click();
       const dialog = page.getByRole('dialog', { name: move.title });
       await expect(dialog.getByRole('combobox', { name: move.from })).toContainText('A02');
