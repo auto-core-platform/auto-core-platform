@@ -12544,7 +12544,13 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
               "enum": [
                 "MECHANIC",
                 "SERVICE_ADVISOR",
-                "PARTS_CLERK"
+                "PARTS_CLERK",
+                "WORKSHOP_MANAGER",
+                "SALES",
+                "ACCOUNTING",
+                "APPRENTICE",
+                "DETAILER",
+                "OTHER"
               ]
             },
             "present_now": {
