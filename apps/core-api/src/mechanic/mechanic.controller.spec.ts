@@ -49,6 +49,8 @@ describe('MechanicController', () => {
     taskTitle: 'Oil change',
     taskStatus: WorkshopTaskStatus.IN_PROGRESS,
     hasOpenLaborEntry: true,
+    laborStartedAt: null,
+    laborMinutesTotal: 0,
     mechanicNotes: null,
     orderId: 'order-1',
     orderNumber: 'WO-2026-0001',
