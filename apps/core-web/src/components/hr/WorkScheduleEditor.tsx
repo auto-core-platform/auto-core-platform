@@ -134,24 +134,24 @@ function ScheduleDaysTable({
           {t('workSchedule.breakHint', { days: missingBreakDays.join(', ') })}
         </p>
       ) : null}
-    <div className='rounded-md border'>
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead className='text-xs uppercase'>{t('workSchedule.table.day')}</TableHead>
-            <TableHead className='text-xs uppercase'>{t('workSchedule.table.working')}</TableHead>
-            <TableHead className='text-xs uppercase'>{t('workSchedule.table.start')}</TableHead>
-            <TableHead className='text-xs uppercase'>{t('workSchedule.table.end')}</TableHead>
-            <TableHead className='text-xs uppercase'>{t('workSchedule.table.breakMin')}</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {days.map((day) => (
-            <ScheduleDayRow key={day.weekday} day={day} canEdit={canEdit} onChange={onChange} t={t} />
-          ))}
-        </TableBody>
-      </Table>
-    </div>
+      <div className='rounded-md border'>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className='text-xs uppercase'>{t('workSchedule.table.day')}</TableHead>
+              <TableHead className='text-xs uppercase'>{t('workSchedule.table.working')}</TableHead>
+              <TableHead className='text-xs uppercase'>{t('workSchedule.table.start')}</TableHead>
+              <TableHead className='text-xs uppercase'>{t('workSchedule.table.end')}</TableHead>
+              <TableHead className='text-xs uppercase'>{t('workSchedule.table.breakMin')}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {days.map((day) => (
+              <ScheduleDayRow key={day.weekday} day={day} canEdit={canEdit} onChange={onChange} t={t} />
+            ))}
+          </TableBody>
+        </Table>
+      </div>
     </div>
   )
 }

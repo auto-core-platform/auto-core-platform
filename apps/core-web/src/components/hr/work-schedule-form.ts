@@ -142,7 +142,7 @@ function toMinutes(time: string): number {
   return hours * 60 + minutes
 }
 
-/** Weekdays with more than 6 h presence but less than 30 min break. */
+/** Weekdays with more than 6 h net work but less than 30 min break. */
 export function weekdaysMissingBreak(days: ScheduleDayFormState[]): number[] {
   return days
     .filter(
@@ -150,7 +150,7 @@ export function weekdaysMissingBreak(days: ScheduleDayFormState[]): number[] {
         day.isWorking &&
         day.startTime &&
         day.endTime &&
-        toMinutes(day.endTime) - toMinutes(day.startTime) > BREAK_REQUIRED_AFTER_MINUTES &&
+        toMinutes(day.endTime) - toMinutes(day.startTime) - day.breakMinutes > BREAK_REQUIRED_AFTER_MINUTES &&
         day.breakMinutes < MIN_BREAK_MINUTES,
     )
     .map((day) => day.weekday)

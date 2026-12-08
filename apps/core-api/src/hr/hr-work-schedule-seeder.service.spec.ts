@@ -23,7 +23,10 @@ function workedMinutes(day: SeededDay): number {
 describe('HrWorkScheduleSeeder', () => {
   let transaction: {
     employeeWorkSchedule: { create: jest.Mock };
-    site: { findFirst: jest.Mock };
+  };
+  const siteContext = {
+    tryGetSite: jest.fn(),
+    listAuthorizedSiteIds: jest.fn(),
   };
   let seeder: HrWorkScheduleSeeder;
 
@@ -33,9 +36,10 @@ describe('HrWorkScheduleSeeder', () => {
       employeeWorkSchedule: {
         create: jest.fn().mockResolvedValue(createSchedule()),
       },
-      site: { findFirst: jest.fn().mockResolvedValue({ id: 'site-1' }) },
     };
-    seeder = new HrWorkScheduleSeeder();
+    siteContext.tryGetSite.mockResolvedValue({ id: 'site-b' });
+    siteContext.listAuthorizedSiteIds.mockResolvedValue(['site-b']);
+    seeder = new HrWorkScheduleSeeder(siteContext as never);
   });
 
   const seed = () =>
@@ -67,28 +71,35 @@ describe('HrWorkScheduleSeeder', () => {
     expect(days.find((day) => day.weekday === 6)?.is_working).toBe(false);
   });
 
-  it('pre-assigns the first active site of the tenant, scoped by tenant_id', async () => {
+  it("pre-assigns the caller's active site, not the tenant's first site", async () => {
     await seed();
 
-    expect(transaction.site.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { tenant_id: 'tenant-1', is_active: true },
-      }),
-    );
     expect(transaction.employeeWorkSchedule.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
           tenant_id: 'tenant-1',
           employee_id: 'employee-1',
-          site_id: 'site-1',
+          site_id: 'site-b',
           effective_from: new Date('2026-01-01T00:00:00.000Z'),
         }),
       }),
     );
   });
 
-  it('leaves the site empty when the tenant has no active site', async () => {
-    transaction.site.findFirst.mockResolvedValue(null);
+  it('falls back to the first authorized site when there is no active site', async () => {
+    siteContext.tryGetSite.mockResolvedValue(null);
+    siteContext.listAuthorizedSiteIds.mockResolvedValue(['site-c', 'site-b']);
+
+    await seed();
+
+    const data = transaction.employeeWorkSchedule.create.mock.calls[0][0].data;
+    expect(data.site_id).toBe('site-b');
+    expect(siteContext.listAuthorizedSiteIds).toHaveBeenCalledWith(transaction);
+  });
+
+  it('leaves the site empty when the caller has no site', async () => {
+    siteContext.tryGetSite.mockResolvedValue(null);
+    siteContext.listAuthorizedSiteIds.mockResolvedValue([]);
 
     await seed();
 

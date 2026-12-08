@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
-import { standardFullTimeScheduleDays } from './hr-work-schedule.opening-hours.js';
+import { SiteContextService } from '../site/site-context.service.js';
+import { standardFullTimeScheduleDays } from './hr-work-schedule.standard-model.js';
 import type {
   ScheduleDayInput,
   ScheduleWithDays,
@@ -8,17 +9,15 @@ import type {
 
 @Injectable()
 export class HrWorkScheduleSeeder {
+  constructor(private readonly siteContext: SiteContextService) {}
+
   async seedInitialSchedule(
     transaction: Prisma.TransactionClient,
     tenantId: string,
     employeeId: string,
     effectiveFrom: Date,
   ): Promise<ScheduleWithDays> {
-    const site = await transaction.site.findFirst({
-      where: { tenant_id: tenantId, is_active: true },
-      orderBy: [{ code: 'asc' }, { id: 'asc' }],
-      select: { id: true },
-    });
+    const siteId = await this.resolveDefaultSiteId(transaction);
 
     return this.createScheduleVersion(
       transaction,
@@ -26,8 +25,19 @@ export class HrWorkScheduleSeeder {
       employeeId,
       effectiveFrom,
       standardFullTimeScheduleDays(),
-      site?.id ?? null,
+      siteId,
     );
+  }
+
+  /** The caller's active site, else their first authorized site, else none. */
+  private async resolveDefaultSiteId(
+    transaction: Prisma.TransactionClient,
+  ): Promise<string | null> {
+    const activeSite = await this.siteContext.tryGetSite();
+    if (activeSite) return activeSite.id;
+    const authorized =
+      await this.siteContext.listAuthorizedSiteIds(transaction);
+    return [...authorized].sort()[0] ?? null;
   }
 
   private createScheduleVersion(
