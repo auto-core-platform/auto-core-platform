@@ -145,7 +145,7 @@ function InventoryLedgerMobileList({
 }) {
   const { t } = useTranslation('inventory')
   return (
-    <ul data-testid="inventory-ledger-mobile-list" className="divide-y divide-border sm:hidden">
+    <ul data-testid="inventory-ledger-mobile-list" className="divide-y divide-border lg:hidden">
       {transactions.map((transaction) => {
         const quantity = Number(transaction.quantity)
         const reversible = canReverseTransaction(transaction, canManage, itemId)
@@ -162,7 +162,7 @@ function InventoryLedgerMobileList({
                 </span>
                 <TransactionBadges transaction={transaction} />
               </div>
-              <span className="font-semibold tabular-nums">
+              <span className="shrink-0 text-base font-bold tabular-nums">
                 {quantity > 0 ? '+' : ''}
                 {quantity}
               </span>
@@ -189,7 +189,7 @@ function InventoryLedgerMobileList({
               </span>
               <span>
                 {t('ledger.columns.reference')}:{' '}
-                <span className="text-foreground">{transaction.reference_id ?? emDash}</span>
+                <span className="break-all text-foreground">{transaction.reference_id ?? emDash}</span>
               </span>
               <span>
                 {t('ledger.columns.location')}:{' '}
@@ -238,7 +238,7 @@ function InventoryLedgerTable({
   const showActions = Boolean(canManage && itemId)
 
   return (
-    <div className="hidden sm:block">
+    <div className="hidden lg:block">
       <Table scrollCue className="[&_th]:px-1.5 [&_td]:px-1.5" data-testid="inventory-ledger-table">
         <TableHeader>
           <TableRow>
@@ -249,7 +249,6 @@ function InventoryLedgerTable({
             <TableHead className="text-right">{t('ledger.columns.qty')}</TableHead>
             <TableHead className="text-right">{t('ledger.columns.cost')}</TableHead>
             <TableHead className="text-right">{t('ledger.columns.value')}</TableHead>
-            <TableHead className="max-w-20 whitespace-normal text-right">{t('ledger.columns.balanceAfter')}</TableHead>
             <TableHead>{t('ledger.columns.reason')}</TableHead>
             {showActions ? <TableHead className="text-right">{t('ledger.columns.actions')}</TableHead> : null}
           </TableRow>
@@ -257,7 +256,7 @@ function InventoryLedgerTable({
         <TableBody>
           {emptyOrStatusMessage ? (
             <TableRow>
-              <TableCell colSpan={showActions ? 10 : 9} className="py-6 text-center text-muted-foreground">
+              <TableCell colSpan={showActions ? 9 : 8} className="py-6 text-center text-muted-foreground">
                 {emptyOrStatusMessage}
               </TableCell>
             </TableRow>
@@ -270,7 +269,7 @@ function InventoryLedgerTable({
                   <TableCell className="max-w-24 whitespace-normal break-words">
                     <div>{formatDateTime(transaction.createdAt)}</div>
                     <div className="text-xs text-muted-foreground" data-testid="ledger-author">
-                      {t('ledger.columns.by')}: {transaction.created_by_name ?? t('ledger.systemUser')}
+                      {transaction.created_by_name ?? t('ledger.systemUser')}
                     </div>
                   </TableCell>
                   <TableCell className="max-w-28 whitespace-normal">
@@ -284,8 +283,17 @@ function InventoryLedgerTable({
                     {formatLedgerLocation(transaction.location, t, emDash)}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">
-                    {quantity > 0 ? '+' : ''}
-                    {quantity}
+                    <div>
+                      {quantity > 0 ? '+' : ''}
+                      {quantity}
+                    </div>
+                    <div
+                      className="text-xs text-muted-foreground"
+                      title={t('ledger.columns.balanceAfter')}
+                      data-testid="ledger-balance-after"
+                    >
+                      {t('ledger.balanceAfterShort', { qty: formatBalanceAfter(transaction, emDash) })}
+                    </div>
                   </TableCell>
                   <TableCell className="text-right tabular-nums">
                     {formatUnitCost(transaction.cost_basis, emDash)}
@@ -293,7 +301,6 @@ function InventoryLedgerTable({
                   <TableCell className="text-right tabular-nums">
                     {formatExtendedValue(transaction.extended_value, emDash)}
                   </TableCell>
-                  <TableCell className="text-right tabular-nums">{formatBalanceAfter(transaction, emDash)}</TableCell>
                   <TableCell className="max-w-40 whitespace-normal break-words">{formatReasonCell(transaction, emDash)}</TableCell>
                   {showActions ? (
                     <TableCell className="text-right">
@@ -367,7 +374,7 @@ export function InventoryLedgerCard({
           </p>
         ) : null}
         {emptyOrStatusMessage ? (
-          <p className="px-4 py-6 text-center text-sm text-muted-foreground sm:hidden">{emptyOrStatusMessage}</p>
+          <p className="px-4 py-6 text-center text-sm text-muted-foreground lg:hidden">{emptyOrStatusMessage}</p>
         ) : (
           <InventoryLedgerMobileList
             transactions={transactions!}

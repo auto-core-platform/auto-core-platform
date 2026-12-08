@@ -448,7 +448,7 @@ export class LedgerService {
         override_reason: true,
         created_by_user_id: true,
         created_by: {
-          select: { firstName: true, lastName: true, email: true },
+          select: { firstName: true, lastName: true },
         },
         location_id: true,
         reversal_of_transaction_id: true,
@@ -548,14 +548,11 @@ export class LedgerService {
   }
 }
 
+// Name only: never expose the e-mail address to other users of the tenant.
 function formatUserDisplayName(
-  user: {
-    firstName: string | null;
-    lastName: string | null;
-    email: string;
-  } | null,
+  user: { firstName: string | null; lastName: string | null } | null,
 ): string | null {
   if (!user) return null;
   const full = [user.firstName, user.lastName].filter(Boolean).join(' ').trim();
-  return full || user.email;
+  return full || null;
 }

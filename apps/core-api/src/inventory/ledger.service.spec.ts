@@ -784,9 +784,9 @@ describe('LedgerService', () => {
         location: { name: loc },
       });
       mockPrisma.inventoryTransaction.findMany.mockResolvedValue([
-        row('tx-3', '-1', 'A', { firstName: 'Anna', lastName: 'Lager', email: 'a@x.at' }),
+        row('tx-3', '-1', 'A', { firstName: 'Anna', lastName: 'Lager' }),
         row('tx-2', '4', 'B', null),
-        row('tx-1', '10', 'A', { firstName: null, lastName: null, email: 'b@x.at' }),
+        row('tx-1', '10', 'A', { firstName: null, lastName: null }),
       ]);
 
       const result = await service.getTransactionHistory(ITEM_ID);
@@ -795,7 +795,7 @@ describe('LedgerService', () => {
       expect(result.map((r) => r.created_by_name)).toEqual([
         'Anna Lager',
         null,
-        'b@x.at',
+        null,
       ]);
       expect(mockPrisma.inventoryTransaction.findMany).toHaveBeenCalledTimes(1);
     });

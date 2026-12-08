@@ -58,6 +58,7 @@
       "balanceAfter": "Balance after",
       "actions": "Actions"
     },
+    "balanceAfterShort": "Stock {{qty}}",
     "systemUser": "System",
     "loadingLedger": "Loading ledger…",
     "loadLedgerFailed": "Failed to load ledger.",

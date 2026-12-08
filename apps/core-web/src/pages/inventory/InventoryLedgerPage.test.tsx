@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
@@ -147,16 +147,16 @@ describe('InventoryLedgerPage', () => {
 
   it('shows author, note and balance after each booking (AUT-1455)', () => {
     renderPage()
-    const table = screen.getByTestId('inventory-ledger-table')
-    for (const key of ['balanceAfter'] as const) {
-      expect(screen.getByRole('columnheader', { name: deInventory.ledger.columns[key] })).toBeInTheDocument()
-    }
-    const adjRow = screen.getAllByRole('row').find((r) => r.textContent?.includes('Heruntergefallen'))!
-    expect(adjRow).toHaveTextContent(`${deInventory.ledger.columns.by}: Anna Lager`)
-    expect(adjRow).toHaveTextContent(/Bruch\/Beschädigung — Heruntergefallen/)
-    const receiptRow = screen.getAllByRole('row').find((r) => r.textContent?.includes('manual-receipt'))!
-    expect(receiptRow).toHaveTextContent(deInventory.ledger.systemUser)
-    expect(table).toBeInTheDocument()
+    const rows = within(screen.getByTestId('inventory-ledger-table')).getAllByRole('row')
+    const adjRow = rows.find((r) => r.textContent?.includes('Heruntergefallen'))
+    const receiptRow = rows.find((r) => r.textContent?.includes('manual-receipt'))
+    if (!adjRow || !receiptRow) throw new Error('ledger rows not rendered')
+
+    expect(within(adjRow).getByText('Anna Lager')).toBeVisible()
+    expect(within(adjRow).getByText(/Bruch\/Beschädigung — Heruntergefallen/)).toBeVisible()
+    expect(within(adjRow).getByTestId('ledger-balance-after')).toHaveTextContent('Bestand 2')
+    expect(within(receiptRow).getByText(deInventory.ledger.systemUser)).toBeVisible()
+    expect(within(receiptRow).getByTestId('ledger-balance-after')).toHaveTextContent('Bestand 4')
   })
 
   it('highlights only the movement named by ?movement= (AUT-1308)', () => {

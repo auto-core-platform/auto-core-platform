@@ -58,6 +58,7 @@
       "balanceAfter": "Bestand danach",
       "actions": "Aktionen"
     },
+    "balanceAfterShort": "Bestand {{qty}}",
     "systemUser": "System",
     "loadingLedger": "Bestandsbuch wird geladen…",
     "loadLedgerFailed": "Bestandsbuch konnte nicht geladen werden.",
