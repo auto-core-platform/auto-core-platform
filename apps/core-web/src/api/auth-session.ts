@@ -134,7 +134,7 @@ export function useAuthSession(userKey?: string | null, enabled = true) {
       if (isE2EAuthBypassEnabled() && !isE2ETestTokenAuthEnabled()) {
         if (window.localStorage.getItem('e2e-no-membership') === 'tenant-inactive') {
           // Mirrors GET /api/auth/me for a member whose tenant was deactivated (AUT-1505).
-          throw createHttpError('The tenant of this account is deactivated.', 401, { code: TENANT_INACTIVE_CODE })
+          throw createHttpError(TENANT_INACTIVE_CODE, 401, { code: TENANT_INACTIVE_CODE })
         }
         if (window.localStorage.getItem('e2e-no-membership') === 'true') {
           // Mirrors GET /api/auth/me for a user whose tenant memberships are all inactive.

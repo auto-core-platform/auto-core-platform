@@ -405,7 +405,7 @@
   },
   "tenantInactive": {
     "title": "Access deactivated",
-    "description": "Your workshop access is currently deactivated. Please contact your workshop administrator or support.",
+    "message": "Your workshop access is currently deactivated. Please contact your workshop administrator or support.",
     "signOut": "Sign out"
   },
   "shortcuts": {

@@ -13,7 +13,7 @@ for (const viewport of [
     await page.goto("/customers");
 
     await expect(page.getByRole("heading", { name: deCommon.tenantInactive.title })).toBeVisible();
-    await expect(page.getByText(deCommon.tenantInactive.description)).toBeVisible();
+    await expect(page.getByText(deCommon.tenantInactive.message)).toBeVisible();
     const signOut = page.getByRole("button", { name: deCommon.tenantInactive.signOut });
     await expect(signOut).toBeVisible();
     expect((await signOut.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);

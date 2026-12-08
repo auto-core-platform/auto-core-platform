@@ -3,11 +3,11 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 
-type TenantInactivePageProps = {
+type TenantInactiveNoticeProps = {
   onSignOut: () => void
 }
 
-export default function TenantInactivePage({ onSignOut }: TenantInactivePageProps) {
+export default function TenantInactiveNotice({ onSignOut }: TenantInactiveNoticeProps) {
   const { t } = useTranslation('common')
 
   return (
@@ -18,7 +18,7 @@ export default function TenantInactivePage({ onSignOut }: TenantInactivePageProp
         </CardHeader>
         <CardContent className="space-y-4">
           <Alert variant="destructive">
-            <AlertDescription>{t('tenantInactive.description')}</AlertDescription>
+            <AlertDescription>{t('tenantInactive.message')}</AlertDescription>
           </Alert>
           <Button className="min-h-11 w-full" onClick={onSignOut} type="button" variant="secondary">
             {t('tenantInactive.signOut')}
