@@ -4,6 +4,7 @@ import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomerDetailResponse } from './utils/mock-factories'
+import { trackErrors } from './utils/track-errors'
 
 const CUSTOMER_ID = 'cust-open-1'
 const OTHER_CUSTOMER_ID = 'cust-open-2'
@@ -143,12 +144,21 @@ test.describe('Legacy open items (AUT-630)', () => {
   })
 
   test('links the customer name to the customer and leaves rows without customer_id plain', async ({ page }, testInfo) => {
-    const errors: string[] = []
-    page.on('console', (message) => {
-      if (message.type() === 'error') errors.push(`console: ${message.text()}`)
-    })
-    page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
-    page.on('requestfailed', (request) => errors.push(`requestfailed: ${request.url()}`))
+    const errors = trackErrors(page)
+    // Customer detail side calls (lowest priority first, the specific mocks below win).
+    await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/.+`)), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(/\/api\/tyre-sets\/by-customer\/.*/), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/activity`)), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: [], meta: { nextCursor: null, hasNextPage: false, limit: 25 } }),
+      }),
+    )
     await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), (route) =>
       route.fulfill({
         json: createMockCustomerDetailResponse({ id: CUSTOMER_ID, first_name: 'Jane', last_name: 'Smith' }),
