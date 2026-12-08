@@ -68,6 +68,18 @@ async function openTenants(page: Page) {
   await new AutoCorePage(page, T.pageTitle).navigate("/platform/tenants");
 }
 
+/** Console errors and uncaught page errors; the expected 409 and unmocked shell calls only log "Failed to load resource". */
+function trackConsoleErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error" && !message.text().startsWith("Failed to load resource")) {
+      errors.push(`console: ${message.text()}`);
+    }
+  });
+  page.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
+  return errors;
+}
+
 for (const viewport of [
   { name: "1280", width: 1280, height: 800 },
   { name: "375", width: 375, height: 812 },
@@ -78,8 +90,7 @@ for (const viewport of [
     });
 
     test("create: taken slug shows field error with tenant name; suggestion creates the tenant", async ({ page }, testInfo) => {
-      const consoleErrors: string[] = [];
-      page.on("pageerror", (error) => consoleErrors.push(error.message));
+      const consoleErrors = trackConsoleErrors(page);
       await openTenants(page);
 
       await page.getByRole("button", { name: T.createButton }).click();
@@ -108,6 +119,7 @@ for (const viewport of [
     });
 
     test("edit: taken slug shows field error with tenant name", async ({ page }, testInfo) => {
+      const consoleErrors = trackConsoleErrors(page);
       await openTenants(page);
       await page.getByText("Default Workshop").first().click();
       const sheet = page.getByRole("dialog", { name: T.editSheet.title });
@@ -118,6 +130,7 @@ for (const viewport of [
         body: await page.screenshot(),
         contentType: "image/png",
       });
+      expect(consoleErrors).toEqual([]);
     });
   });
 }
