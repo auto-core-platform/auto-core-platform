@@ -168,8 +168,17 @@ for (const [width, height] of [[1280, 800], [375, 812]] as const) {
     await expect(ownRow(page, newEnd)).toBeVisible()
     if (width >= 640) await expect(page.getByText('Verlängert').first()).toBeVisible()
     // The team calendar shows the extended day as booked (the month is navigated when the new end falls into the next one).
-    if (newEnd.slice(0, 7) !== state.from.slice(0, 7)) await page.locator('[data-action-id="hrLeave.nextMonth"]').click()
     const endCell = page.getByTestId(`leave-cell-${ME_ID}-${newEnd}`)
+    if (width >= 1024) {
+      if (newEnd.slice(0, 7) !== state.from.slice(0, 7)) await page.locator('[data-action-id="hrLeave.nextMonth"]').click()
+    } else {
+      // Below lg the calendar shows one week (AUT-1431): page forward, into the next month when the month's last week is reached.
+      const nextWeek = page.getByRole('button', { name: 'Nächste Woche' })
+      for (let i = 0; i < 12 && !(await endCell.count()); i += 1) {
+        if (await nextWeek.isEnabled()) await nextWeek.click()
+        else await page.locator('[data-action-id="hrLeave.nextMonth"]').click()
+      }
+    }
     await endCell.scrollIntoViewIfNeeded()
     await expect(endCell).toContainText('Gebucht')
     expect(errors).toEqual([])
