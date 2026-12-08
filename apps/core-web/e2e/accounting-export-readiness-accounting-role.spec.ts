@@ -1,5 +1,10 @@
 import { test, expect } from '@playwright/test';
-import { mockAccountingReadinessPage } from './utils/accounting-readiness-mock';
+import { AutoCorePage } from './pom/AutoCorePage';
+import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake';
+import { createMockLegalEntity } from './utils/mock-factories';
+import { createReadinessResponse, mockAccountingReadinessPage } from './utils/accounting-readiness-mock';
+
+const READINESS = createReadinessResponse();
 
 test.describe('Accounting export readiness as ACCOUNTING (AUT-1289)', () => {
   test('ACCOUNTING opens the page, sees the legal entity and documents, with no console or network errors', async ({ page }, testInfo) => {
