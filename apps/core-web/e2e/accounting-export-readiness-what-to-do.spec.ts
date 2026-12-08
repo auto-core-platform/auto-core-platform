@@ -1,26 +1,33 @@
-import { test, expect } from '@playwright/test';
-import {
-  collectBrowserErrors,
-  makeReadiness,
-  makeReadinessDocument,
-  openReadinessAsAccounting,
-} from './utils/accounting-export-readiness';
+import { test, expect, type Page } from '@playwright/test';
+import { mockAccountingReadinessPage } from './utils/accounting-readiness-mock';
 
 const MARGIN_TEXT =
   'Mit diesem Profil nicht exportierbar. Manuell buchen oder Differenzbesteuerung im Profil aktivieren (nur DATEV).';
 const HINT_NAME = /^Was tun\? Hinweis zum Grund Nicht unterstützter Steuermodus/;
-const SETTINGS_HREF = '/settings/finance?subtab=accounting-export&legalEntityId=legal-entity-de';
+const READINESS_URL = '/finance/accounting-export-readiness';
+const SETTINGS_HREF = '/settings/finance?subtab=accounting-export&legalEntityId=le-1';
 
-const BLOCKED = makeReadiness([
-  makeReadinessDocument('inv-margin', 'RE-2026-0001', ['UNSUPPORTED_EXPORT_TAX_MODE']),
-  makeReadinessDocument('inv-cancelled', 'RE-2026-0002', ['CANCELLED_DOCUMENT']),
-  makeReadinessDocument('inv-owner', 'RE-2026-0003', ['MISSING_OWNERSHIP_EVIDENCE']),
-]);
+const BLOCKED_DOCUMENTS = [
+  { id: 'inv-margin', number: 'RE-2026-0001', status: 'BLOCKED' as const, blockerCode: 'UNSUPPORTED_EXPORT_TAX_MODE' },
+  { id: 'inv-cancelled', number: 'RE-2026-0002', status: 'BLOCKED' as const, blockerCode: 'CANCELLED_DOCUMENT' },
+  { id: 'inv-owner', number: 'RE-2026-0003', status: 'BLOCKED' as const, blockerCode: 'MISSING_OWNERSHIP_EVIDENCE' },
+];
+
+/** Opens the readiness page with the blocked documents and one chip per reason. */
+function openBlocked(page: Page) {
+  return mockAccountingReadinessPage(page, BLOCKED_DOCUMENTS, {
+    summary: {
+      reasons: BLOCKED_DOCUMENTS.map((doc) => ({ code: doc.blockerCode, documentCount: 1 })),
+    },
+  });
+}
+
 
 test.describe('Accounting export readiness: what to do per blocker (AUT-1296)', () => {
   test('WHEN a margin-scheme invoice is blocked THEN chip hint and row say what to do and link to the export profile', async ({ page }, testInfo) => {
-    const { consoleErrors, failedResponses } = collectBrowserErrors(page);
-    await openReadinessAsAccounting(page, BLOCKED);
+    const { consoleErrors, failedResponses } = await openBlocked(page);
+    await page.goto(READINESS_URL);
+    await page.waitForLoadState('networkidle');
 
     const row = page.getByRole('row', { name: /RE-2026-0001/ });
     await expect(row.getByText('Nicht unterstützter Steuermodus')).toBeVisible();
@@ -43,13 +50,15 @@ test.describe('Accounting export readiness: what to do per blocker (AUT-1296)', 
 
     await page.keyboard.press('Escape');
     await row.getByRole('link', { name: 'Exportprofil öffnen' }).click();
-    await expect(page).toHaveURL(/\/settings\/finance\?subtab=accounting-export&legalEntityId=legal-entity-de/);
+    await expect(page).toHaveURL(/\/settings\/finance\?subtab=accounting-export&legalEntityId=le-1/);
     expect(failedResponses, 'failed API responses').toEqual([]);
     expect(consoleErrors, 'console errors').toEqual([]);
   });
 
   test('WHEN Enter is pressed on "Was tun?" in a row THEN the text opens and the page stays', async ({ page }, testInfo) => {
-    await openReadinessAsAccounting(page, BLOCKED);
+    await openBlocked(page);
+    await page.goto(READINESS_URL);
+    await page.waitForLoadState('networkidle');
 
     const row = page.getByRole('row', { name: /RE-2026-0001/ });
     await row.getByText('Was tun?').focus();
@@ -63,7 +72,9 @@ test.describe('Accounting export readiness: what to do per blocker (AUT-1296)', 
   });
 
   test('WHEN a reason sits on the document THEN the row link points to the document', async ({ page }, testInfo) => {
-    await openReadinessAsAccounting(page, BLOCKED);
+    await openBlocked(page);
+    await page.goto(READINESS_URL);
+    await page.waitForLoadState('networkidle');
 
     const row = page.getByRole('row', { name: /RE-2026-0003/ });
     const link = row.getByRole('link', { name: 'Beleg öffnen' });
@@ -81,7 +92,9 @@ test.describe('Accounting export readiness: what to do per blocker (AUT-1296)', 
     test.use({ viewport: { width: 375, height: 900 }, hasTouch: true });
 
     test('WHEN opened at 375px THEN hint, row text and links are reachable with 44px targets', async ({ page }, testInfo) => {
-      await openReadinessAsAccounting(page, BLOCKED);
+      await openBlocked(page);
+    await page.goto(READINESS_URL);
+    await page.waitForLoadState('networkidle');
 
       const hint = page.getByRole('button', { name: HINT_NAME });
       const hintBox = await hint.boundingBox();
@@ -109,7 +122,9 @@ test.describe('Accounting export readiness: what to do per blocker (AUT-1296)', 
   });
 
   test('WHEN nothing is blocked THEN no hint or link is shown', async ({ page }, testInfo) => {
-    await openReadinessAsAccounting(page, makeReadiness([makeReadinessDocument('inv-ok', 'RE-2026-0001')]));
+    await mockAccountingReadinessPage(page, [{ id: 'inv-ok', number: 'RE-2026-0001' }]);
+    await page.goto(READINESS_URL);
+    await page.waitForLoadState('networkidle');
 
     await expect(page.getByText('RE-2026-0001')).toBeVisible();
     await expect(page.getByRole('button', { name: /Was tun\?/ })).toHaveCount(0);

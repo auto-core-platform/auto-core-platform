@@ -2,26 +2,17 @@ import { test, expect, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake';
 import { createMockLegalEntity } from './utils/mock-factories';
-import {
-  collectBrowserErrors,
-  makeReadiness,
-  makeReadinessDocument,
-  openReadinessAsAccounting,
-  READINESS_ENTITY as ENTITY,
-} from './utils/accounting-export-readiness';
+import { mockAccountingReadinessPage } from './utils/accounting-readiness-mock';
 import { PICK_NOW, dotted, monthEnd } from './utils/period-quick-select';
 
-const READINESS = makeReadiness([
-  makeReadinessDocument('inv-1', 'RE-2026-0001'),
-  makeReadinessDocument('inv-2', 'RE-2026-0002'),
-]);
 
 
 test.describe('Accounting export readiness as ACCOUNTING (AUT-1289)', () => {
   test('ACCOUNTING opens the page, sees the legal entity and documents, with no console or network errors', async ({ page }, testInfo) => {
-    const { consoleErrors, failedResponses } = collectBrowserErrors(page);
+    const { consoleErrors, failedResponses } = await mockAccountingReadinessPage(page);
 
-    await openReadinessAsAccounting(page, READINESS);
+    await page.goto('/finance/accounting-export-readiness');
+    await page.waitForLoadState('networkidle');
 
     await expect(page.getByRole('heading', { level: 1, name: 'Buchhaltungsexport-Bereitschaft' })).toBeVisible();
     await expect(page.getByText('Werkstatt GmbH').first()).toBeVisible();
@@ -38,51 +29,12 @@ test.describe('Accounting export readiness as ACCOUNTING (AUT-1289)', () => {
   });
 
   async function openWithRoutes(page: Page) {
-    const consoleErrors: string[] = [];
-    const failedResponses: string[] = [];
-    page.on('console', (message) => {
-      if (message.type() === 'error') consoleErrors.push(message.text());
-    });
-    page.on('response', (response) => {
-      if (response.url().includes('/api/') && response.status() >= 400) {
-        failedResponses.push(`${response.status()} ${response.url()}`);
-      }
-    });
-    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'ACCOUNTING'));
-    await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          userId: 'user-acct',
-          email: 'acct@example.com',
-          tenantId: 'tenant-1',
-          activeRole: 'ACCOUNTING',
-          activeSiteId: 'site-1',
-          defaultLocale: 'de',
-          preferredLocale: null,
-          customFieldsEnabled: false,
-          memberships: [{ tenantId: 'tenant-1', tenantName: 'Test', role: 'ACCOUNTING' }],
-        }),
-      }),
-    );
-    await ensureDefaultScopeContextHandshake(page);
-    for (const path of ['/api/me/sites', '/api/saved-views']) {
-      await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
-        route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
-      );
-    }
-    await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([ENTITY]) }),
-    );
-    await page.route(AutoCorePage.apiRouteMatcher(/\/api\/finance\/accounting-export-readiness.*/), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(READINESS) }),
-    );
+    const errors = await mockAccountingReadinessPage(page);
     // The document the user opens: the invoice screen itself is out of scope, it only has to load without errors.
     await page.route(AutoCorePage.apiRouteMatcher(/\/api\/sales\/invoices\/.*/), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'inv-1', number: 'RE-2026-0001', lines: [] }) }),
     );
-    return { consoleErrors, failedResponses };
+    return errors;
   }
 
   test('filters survive opening a document and browser back, and reload (AUT-1291)', async ({ page }, testInfo) => {
@@ -194,6 +146,23 @@ test.describe('Accounting export readiness as ACCOUNTING (AUT-1289)', () => {
     });
   }
 });
+
+const ENTITY = createMockLegalEntity({ id: 'legal-entity-de', name: 'Werkstatt GmbH', country_iso: 'DE' });
+
+/** Base response of the quick-select tests: they answer with the requested period and a fiscal year start. */
+const READINESS = {
+  legalEntityId: ENTITY.id,
+  periodClosed: true,
+  lockDate: '2026-12-31',
+  exportProfile: { configured: true, canGenerate: true, gaps: [] },
+  summary: { documentCount: 2, exportableCount: 2, blockedCount: 0, documentKinds: [], reasons: [] },
+  tenantWideBlockers: [],
+  data: [
+    { id: 'inv-1', kind: 'INVOICE', number: 'RE-2026-0001', date: '2026-12-02', site: null, status: 'EXPORTABLE', blockers: [], href: '/sales/invoices/inv-1' },
+    { id: 'inv-2', kind: 'INVOICE', number: 'RE-2026-0002', date: '2026-12-03', site: null, status: 'EXPORTABLE', blockers: [], href: '/sales/invoices/inv-2' },
+  ],
+  meta: { total: 2, page: 1, limit: 25, pageCount: 1 },
+};
 
 test.describe('Accounting export readiness period quick select (AUT-1293)', () => {
   async function openReadiness(page: import('@playwright/test').Page, fiscalYearStartMonth: number) {
@@ -361,15 +330,38 @@ test.describe('Accounting export readiness period quick select (AUT-1293)', () =
 const AT_ENTITY = createMockLegalEntity({ id: 'legal-entity-at', name: 'Werkstatt Wien GmbH', country_iso: 'AT' });
 
 const PROFILE_MISMATCH_READINESS = {
-  ...makeReadiness([makeReadinessDocument('inv-at-1', 'RE-2026-0101', ['EXPORT_PROFILE_COUNTRY_MISMATCH'])]),
+  dateFrom: '2026-12-01',
+  dateTo: '2026-12-31',
+  periodClosed: true,
+  lockDate: '2026-12-31',
   legalEntityId: AT_ENTITY.id,
   exportProfile: { configured: true, canGenerate: false, gaps: [{ code: 'inactive' }] },
+  summary: {
+    documentCount: 1,
+    exportableCount: 0,
+    blockedCount: 1,
+    documentKinds: [],
+    reasons: [{ code: 'EXPORT_PROFILE_COUNTRY_MISMATCH', documentCount: 1 }],
+  },
   tenantWideBlockers: [
     {
       code: 'EXPORT_PROFILE_COUNTRY_MISMATCH',
       message: 'Export profile DATEV (Germany) does not match the legal entity in Austria. Choose RZL or BMD.',
     },
   ],
+  data: [
+    {
+      id: 'inv-at-1',
+      kind: 'INVOICE',
+      number: 'RE-2026-0101',
+      date: '2026-12-02',
+      site: null,
+      status: 'BLOCKED',
+      blockers: [{ code: 'EXPORT_PROFILE_COUNTRY_MISMATCH', message: 'mismatch' }],
+      href: '/sales/invoices/inv-at-1',
+    },
+  ],
+  meta: { total: 1, page: 1, limit: 25, pageCount: 1 },
 };
 
 test.describe('Accounting export readiness profile country mismatch (AUT-1294)', () => {
@@ -378,10 +370,54 @@ test.describe('Accounting export readiness profile country mismatch (AUT-1294)',
     ['en', "Export profile does not match the legal entity's country.", 'Open export profile', 'Profile ≠ country'],
   ] as const) {
     test(`AT legal entity with a DATEV profile shows one configuration notice (${locale})`, async ({ page }, testInfo) => {
-      const { consoleErrors, failedResponses } = collectBrowserErrors(page);
+      const consoleErrors: string[] = [];
+      const failedResponses: string[] = [];
+      page.on('console', (message) => {
+        if (message.type() === 'error') consoleErrors.push(message.text());
+      });
+      page.on('response', (response) => {
+        if (response.url().includes('/api/') && response.status() >= 400) {
+          failedResponses.push(`${response.status()} ${response.url()}`);
+        }
+      });
+
+      await page.addInitScript((lang) => {
+        window.localStorage.setItem('e2e-active-role', 'ACCOUNTING');
+        window.localStorage.setItem('acp:ui-language', lang);
+      }, locale);
+      await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            userId: 'user-acct',
+            email: 'acct@example.com',
+            tenantId: 'tenant-1',
+            activeRole: 'ACCOUNTING',
+            activeSiteId: 'site-1',
+            defaultLocale: locale,
+            preferredLocale: locale,
+            customFieldsEnabled: false,
+            memberships: [{ tenantId: 'tenant-1', tenantName: 'Test', role: 'ACCOUNTING' }],
+          }),
+        }),
+      );
+      await ensureDefaultScopeContextHandshake(page);
+      for (const path of ['/api/me/sites', '/api/saved-views']) {
+        await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+          route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+        );
+      }
+      await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([AT_ENTITY]) }),
+      );
+      await page.route(AutoCorePage.apiRouteMatcher(/\/api\/finance\/accounting-export-readiness.*/), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(PROFILE_MISMATCH_READINESS) }),
+      );
 
       await page.setViewportSize({ width: 375, height: 800 });
-      await openReadinessAsAccounting(page, PROFILE_MISMATCH_READINESS, { entity: AT_ENTITY, locale });
+      await page.goto('/finance/accounting-export-readiness');
+      await page.waitForLoadState('networkidle');
 
       await expect(page.getByText(notice)).toHaveCount(1);
       const settingsLink = page.getByRole('link', { name: link });
@@ -393,7 +429,7 @@ test.describe('Accounting export readiness profile country mismatch (AUT-1294)',
         contentType: 'image/png',
       });
 
-      // The row chip is checked on desktop.
+      // The row chip is checked on the desktop table.
       await page.setViewportSize({ width: 1280, height: 900 });
       const row = page.getByRole('row', { name: /RE-2026-0101/ });
       await expect(row.getByText(chip)).toBeVisible();

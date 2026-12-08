@@ -36,12 +36,14 @@ export function useReadinessColumns(legalEntityId: string): ColumnDef<Accounting
       {
         accessorKey: 'date',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('columns.date')} />,
+        meta: { mobile: 'trailing' },
         cell: ({ row }) => <div>{formatDate(row.original.date)}</div>,
       },
       {
         id: 'site',
         accessorFn: (row) => row.site?.code ?? '',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('columns.site')} />,
+        meta: { mobile: 'hidden' },
         cell: ({ row }) => <div>{row.original.site?.code ?? missing}</div>,
       },
       {
