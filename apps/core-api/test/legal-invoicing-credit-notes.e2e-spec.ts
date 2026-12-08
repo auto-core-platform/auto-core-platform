@@ -1244,6 +1244,157 @@ describe('Legal invoicing credit notes (e2e)', () => {
       .expect(409);
   });
 
+  describe('AUT-1373: PATCH /credit-notes/:id (updateDraft)', () => {
+    function patchCredit(id: string, body: Record<string, unknown>) {
+      return request(app.getHttpServer())
+        .patch(`/api/credit-notes/${id}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send(body);
+    }
+
+    async function createPartialDraftOnFirstLine() {
+      const invoice = await finalizeSalesInvoice(2, 50, 2);
+      const draft = await createDraftCredit(invoice.id, {
+        date: '2026-09-21',
+        reason: 'Initial reason',
+        mode: 'PARTIAL',
+        lines: [{ originalItemId: invoice.items[0].id, quantity: '1.000' }],
+      }).expect(201);
+      return { invoice, draft: draft.body };
+    }
+
+    async function storedDraft(id: string) {
+      const row = await tenantPrisma.creditNote.findFirstOrThrow({
+        where: { id },
+        include: { items: true },
+      });
+      return {
+        version: row.version,
+        reason: row.reason,
+        date: row.date.toISOString(),
+        totalNet: row.total_net.toFixed(2),
+        totalTax: row.total_tax.toFixed(2),
+        totalGross: row.total_gross.toFixed(2),
+        items: row.items
+          .map(
+            (item) =>
+              `${item.original_invoice_item_id}:${item.quantity.toFixed(3)}`,
+          )
+          .sort(),
+      };
+    }
+
+    it('replaces lines, recomputes totals, bumps version and applies reason and date', async () => {
+      const { invoice, draft } = await createPartialDraftOnFirstLine();
+      expect(draft.version).toBe(1);
+      expect(draft.totalNet).toBe('50.00');
+
+      const patched = await patchCredit(draft.id, {
+        expectedVersion: 1,
+        reason: 'Changed reason',
+        date: '2026-09-22',
+        lines: [{ originalItemId: invoice.items[1].id, quantity: '2.000' }],
+      }).expect(200);
+
+      expect(patched.body.version).toBe(2);
+      expect(patched.body.reason).toBe('Changed reason');
+      expect(patched.body.date).toBe('2026-09-22');
+      expect(patched.body.items).toHaveLength(1);
+      expect(patched.body.items[0].originalInvoiceItemId).toBe(
+        invoice.items[1].id,
+      );
+      expect(patched.body.items[0].quantity).toBe('2.000');
+      expect(patched.body.totalNet).toBe('100.00');
+      expect(patched.body.totalTax).toBe('20.00');
+      expect(patched.body.totalGross).toBe('120.00');
+
+      const rows = await tenantPrisma.creditNoteItem.findMany({
+        where: { credit_note_id: draft.id },
+      });
+      expect(rows).toHaveLength(1);
+      expect(rows[0].original_invoice_item_id).toBe(invoice.items[1].id);
+    });
+
+    it('keeps lines and totals when only header fields are sent and still bumps version', async () => {
+      const { draft } = await createPartialDraftOnFirstLine();
+      const before = await storedDraft(draft.id);
+
+      const patched = await patchCredit(draft.id, {
+        expectedVersion: 1,
+        reason: 'Header only',
+      }).expect(200);
+
+      expect(patched.body.version).toBe(2);
+      expect(patched.body.reason).toBe('Header only');
+      expect(patched.body.items).toHaveLength(1);
+      expect(patched.body.totalNet).toBe(draft.totalNet);
+      expect(patched.body.totalTax).toBe(draft.totalTax);
+      expect(patched.body.totalGross).toBe(draft.totalGross);
+
+      const after = await storedDraft(draft.id);
+      expect(after.items).toEqual(before.items);
+      expect(after.totalNet).toBe(before.totalNet);
+      expect(after.totalGross).toBe(before.totalGross);
+      expect(after.version).toBe(before.version + 1);
+    });
+
+    it('rejects a stale expectedVersion with 409 and leaves the draft unchanged', async () => {
+      const { invoice, draft } = await createPartialDraftOnFirstLine();
+      await patchCredit(draft.id, {
+        expectedVersion: 1,
+        reason: 'First writer',
+      }).expect(200);
+      const before = await storedDraft(draft.id);
+
+      await patchCredit(draft.id, {
+        expectedVersion: 1,
+        reason: 'Lost update',
+        lines: [{ originalItemId: invoice.items[1].id, quantity: '2.000' }],
+      }).expect(409);
+
+      expect(await storedDraft(draft.id)).toEqual(before);
+      expect(before.reason).toBe('First writer');
+      expect(before.version).toBe(2);
+    });
+
+    it('rejects a quantity above the remaining balance with 409 CREDIT_LIMIT_EXCEEDED and leaves the draft unchanged', async () => {
+      const { invoice, draft } = await createPartialDraftOnFirstLine();
+      const before = await storedDraft(draft.id);
+
+      const response = await patchCredit(draft.id, {
+        expectedVersion: 1,
+        lines: [{ originalItemId: invoice.items[0].id, quantity: '2.001' }],
+      }).expect(409);
+
+      expect(response.body.code).toBe('CREDIT_LIMIT_EXCEEDED');
+      expect(await storedDraft(draft.id)).toEqual(before);
+    });
+
+    it('finalizes after PATCH with the totals of the updated draft', async () => {
+      const { invoice, draft } = await createPartialDraftOnFirstLine();
+      const patched = await patchCredit(draft.id, {
+        expectedVersion: 1,
+        date: '2026-09-22',
+        lines: [{ originalItemId: invoice.items[1].id, quantity: '2.000' }],
+      }).expect(200);
+
+      const finalized = await request(app.getHttpServer())
+        .post(`/api/credit-notes/${draft.id}/finalize`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          expectedVersion: patched.body.version,
+          idempotencyKey: 'aut-1373-finalize-after-patch',
+        })
+        .expect(201);
+
+      expect(finalized.body.status).toBe('FINALIZED');
+      expect(finalized.body.totalNet).toBe(patched.body.totalNet);
+      expect(finalized.body.totalTax).toBe(patched.body.totalTax);
+      expect(finalized.body.totalGross).toBe(patched.body.totalGross);
+      expect(finalized.body.totalGross).toBe('120.00');
+    });
+  });
+
   it('LI-11: finalized credits leave inventory unchanged and preserve unit price', async () => {
     const invoice = await finalizeSalesInvoice();
     const stockBefore = await tenantPrisma.inventoryStock.findMany({

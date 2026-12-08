@@ -652,6 +652,7 @@ export async function loadAccountingExportCandidates(
         number: `BV-${tx.seq}`,
         date: documentDate,
         siteId: tx.site_id,
+        inventoryItemId: tx.item_id,
         snapshotHash: computeSnapshotHash({
           id: tx.id,
           seq: tx.seq.toString(),
