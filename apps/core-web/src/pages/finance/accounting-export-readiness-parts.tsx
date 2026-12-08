@@ -251,7 +251,7 @@ function ReadinessProfileNotice({ response }: { response: AccountingExportReadin
   if (canGenerate && gaps.length === 0) return null
 
   const gapLabel = (gap: ProfileGap) =>
-    gap.code === 'MISSING_FIELD'
+    gap.code === 'missingField'
       ? t(`accountingExportReadiness.profileGaps.fields.${gap.field as ProfileGapField}`, {
           defaultValue: gap.field ?? '',
         })

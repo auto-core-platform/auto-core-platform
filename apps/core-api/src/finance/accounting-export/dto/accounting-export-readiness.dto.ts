@@ -197,13 +197,13 @@ export class AccountingExportReadinessProfileGapDto {
   code!: AccountingProfileGapCode;
 
   @ApiPropertyOptional({
-    description: 'Profile field key for MISSING_FIELD, e.g. chart.',
+    description: 'Profile field key for missingField, e.g. chart.',
   })
   field?: string;
 
   @ApiPropertyOptional({
     description:
-      'Source categories without revenue account (MISSING_SOURCE_MAPPINGS).',
+      'Source categories without revenue account (missingSourceMappings).',
   })
   count?: number;
 }

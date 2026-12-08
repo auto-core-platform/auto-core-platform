@@ -10638,10 +10638,10 @@ export interface components {
         };
         AccountingExportReadinessProfileGapDto: {
             /** @enum {string} */
-            code: "PROFILE_MISSING" | "INACTIVE" | "SERIALIZER_NOT_RELEASED" | "MISSING_FIELD" | "MISSING_SOURCE_MAPPINGS";
-            /** @description Profile field key for MISSING_FIELD, e.g. chart. */
+            code: "profileMissing" | "inactive" | "serializerNotReleased" | "missingField" | "missingSourceMappings";
+            /** @description Profile field key for missingField, e.g. chart. */
             field?: string;
-            /** @description Source categories without revenue account (MISSING_SOURCE_MAPPINGS). */
+            /** @description Source categories without revenue account (missingSourceMappings). */
             count?: number;
         };
         AccountingExportReadinessProfileDto: {

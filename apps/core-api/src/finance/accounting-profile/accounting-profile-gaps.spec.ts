@@ -21,21 +21,21 @@ const baseProfile = {
 describe('computeAccountingProfileGaps', () => {
   it('reports a missing profile as the only gap', () => {
     expect(computeAccountingProfileGaps(null, 'AT', revenueGroups)).toEqual([
-      { code: 'PROFILE_MISSING' },
+      { code: 'profileMissing' },
     ]);
   });
 
   it('lists inactive profile, missing fields and unmapped categories', () => {
     const gaps = computeAccountingProfileGaps(baseProfile, 'AT', revenueGroups);
 
-    expect(gaps).toContainEqual({ code: 'INACTIVE' });
-    expect(gaps).toContainEqual({ code: 'MISSING_FIELD', field: 'chart' });
+    expect(gaps).toContainEqual({ code: 'inactive' });
+    expect(gaps).toContainEqual({ code: 'missingField', field: 'chart' });
     expect(gaps).toContainEqual({
-      code: 'MISSING_FIELD',
+      code: 'missingField',
       field: 'firm_number',
     });
     expect(gaps).toContainEqual({
-      code: 'MISSING_SOURCE_MAPPINGS',
+      code: 'missingSourceMappings',
       count: expect.any(Number),
     });
     expect(gaps.filter((gap) => gap.field === 'mapping_rules')).toEqual([]);

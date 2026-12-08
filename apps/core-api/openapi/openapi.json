@@ -35199,20 +35199,20 @@
           "code": {
             "type": "string",
             "enum": [
-              "PROFILE_MISSING",
-              "INACTIVE",
-              "SERIALIZER_NOT_RELEASED",
-              "MISSING_FIELD",
-              "MISSING_SOURCE_MAPPINGS"
+              "profileMissing",
+              "inactive",
+              "serializerNotReleased",
+              "missingField",
+              "missingSourceMappings"
             ]
           },
           "field": {
             "type": "string",
-            "description": "Profile field key for MISSING_FIELD, e.g. chart."
+            "description": "Profile field key for missingField, e.g. chart."
           },
           "count": {
             "type": "number",
-            "description": "Source categories without revenue account (MISSING_SOURCE_MAPPINGS)."
+            "description": "Source categories without revenue account (missingSourceMappings)."
           }
         },
         "required": [

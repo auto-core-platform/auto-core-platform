@@ -294,7 +294,7 @@ describe('AccountingExportReadinessPage', () => {
 
   it('warns when the legal entity has no export profile that can generate', () => {
     mockReadiness({
-      data: { ...readinessResponse, exportProfile: { configured: false, canGenerate: false, gaps: [{ code: 'PROFILE_MISSING' }] } },
+      data: { ...readinessResponse, exportProfile: { configured: false, canGenerate: false, gaps: [{ code: 'profileMissing' }] } },
     })
 
     renderPage()
@@ -323,9 +323,9 @@ describe('AccountingExportReadinessPage', () => {
           configured: true,
           canGenerate: false,
           gaps: [
-            { code: 'INACTIVE' },
-            { code: 'MISSING_FIELD', field: 'chart' },
-            { code: 'MISSING_SOURCE_MAPPINGS', count: 3 },
+            { code: 'inactive' },
+            { code: 'missingField', field: 'chart' },
+            { code: 'missingSourceMappings', count: 3 },
           ],
         },
       },
@@ -335,7 +335,7 @@ describe('AccountingExportReadinessPage', () => {
 
     const gaps = deFinance.accountingExportReadiness.profileGaps
     expect(screen.getByText(deFinance.accountingExportReadiness.exportProfileDisabled)).toBeInTheDocument()
-    expect(screen.getByText(gaps.INACTIVE)).toBeInTheDocument()
+    expect(screen.getByText(gaps.inactive)).toBeInTheDocument()
     expect(screen.getByText(gaps.fields.chart)).toBeInTheDocument()
     expect(screen.getByText('3 Quellkategorien ohne Erlöskonto')).toBeInTheDocument()
 

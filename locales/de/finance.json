@@ -127,11 +127,11 @@
     },
     "profileGaps": {
       "editProfile": "Profil bearbeiten",
-      "PROFILE_MISSING": "Kein Buchhaltungsprofil angelegt",
-      "INACTIVE": "Profil ist nicht aktiviert",
-      "SERIALIZER_NOT_RELEASED": "Exportformat ist nicht freigegeben",
-      "MISSING_SOURCE_MAPPINGS_one": "{{count}} Quellkategorie ohne Erlöskonto",
-      "MISSING_SOURCE_MAPPINGS_other": "{{count}} Quellkategorien ohne Erlöskonto",
+      "profileMissing": "Kein Buchhaltungsprofil angelegt",
+      "inactive": "Profil ist nicht aktiviert",
+      "serializerNotReleased": "Exportformat ist nicht freigegeben",
+      "missingSourceMappings_one": "{{count}} Quellkategorie ohne Erlöskonto",
+      "missingSourceMappings_other": "{{count}} Quellkategorien ohne Erlöskonto",
       "fields": {
         "advisor_number": "Beraternummer fehlt",
         "client_number": "Mandantennummer fehlt",

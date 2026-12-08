@@ -127,11 +127,11 @@
     },
     "profileGaps": {
       "editProfile": "Edit profile",
-      "PROFILE_MISSING": "No accounting profile created",
-      "INACTIVE": "Profile is not activated",
-      "SERIALIZER_NOT_RELEASED": "Export format is not released",
-      "MISSING_SOURCE_MAPPINGS_one": "{{count}} source category without revenue account",
-      "MISSING_SOURCE_MAPPINGS_other": "{{count}} source categories without revenue account",
+      "profileMissing": "No accounting profile created",
+      "inactive": "Profile is not activated",
+      "serializerNotReleased": "Export format is not released",
+      "missingSourceMappings_one": "{{count}} source category without revenue account",
+      "missingSourceMappings_other": "{{count}} source categories without revenue account",
       "fields": {
         "advisor_number": "Advisor number missing",
         "client_number": "Client number missing",

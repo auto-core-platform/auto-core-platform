@@ -155,9 +155,9 @@ test.describe('AUT-844: Operational compact texts on phone (375px)', () => {
             configured: true,
             canGenerate: false,
             gaps: [
-              { code: 'INACTIVE' },
-              { code: 'MISSING_FIELD', field: 'chart' },
-              { code: 'MISSING_SOURCE_MAPPINGS', count: 3 },
+              { code: 'inactive' },
+              { code: 'missingField', field: 'chart' },
+              { code: 'missingSourceMappings', count: 3 },
             ],
           },
           summary: {

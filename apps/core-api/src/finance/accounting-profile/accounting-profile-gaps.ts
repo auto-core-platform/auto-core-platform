@@ -9,11 +9,11 @@ import { parseAccountingProfileSerializerParams } from './accounting-profile.ser
 import { normalizeAccountingMappingRules } from './accounting-profile.types.js';
 
 export const ACCOUNTING_PROFILE_GAP_CODES = [
-  'PROFILE_MISSING',
-  'INACTIVE',
-  'SERIALIZER_NOT_RELEASED',
-  'MISSING_FIELD',
-  'MISSING_SOURCE_MAPPINGS',
+  'profileMissing',
+  'inactive',
+  'serializerNotReleased',
+  'missingField',
+  'missingSourceMappings',
 ] as const;
 
 export type AccountingProfileGapCode =
@@ -21,9 +21,9 @@ export type AccountingProfileGapCode =
 
 export type AccountingProfileGap = {
   code: AccountingProfileGapCode;
-  /** Set for MISSING_FIELD: the profile field key, as in `export_missing_fields`. */
+  /** Set for missingField: the profile field key, as in `export_missing_fields`. */
   field?: string;
-  /** Set for MISSING_SOURCE_MAPPINGS: number of source categories without revenue account. */
+  /** Set for missingSourceMappings: number of source categories without revenue account. */
   count?: number;
 };
 
@@ -57,14 +57,14 @@ export function computeAccountingProfileGaps(
   }[],
 ): AccountingProfileGap[] {
   if (!profile) {
-    return [{ code: 'PROFILE_MISSING' }];
+    return [{ code: 'profileMissing' }];
   }
   const gaps: AccountingProfileGap[] = [];
   if (!profile.is_enabled) {
-    gaps.push({ code: 'INACTIVE' });
+    gaps.push({ code: 'inactive' });
   }
   if (!isAccountingExportReleased(profile.profile_code)) {
-    gaps.push({ code: 'SERIALIZER_NOT_RELEASED' });
+    gaps.push({ code: 'serializerNotReleased' });
   }
 
   const mappingRules = Array.isArray(profile.mapping_rules)
@@ -98,11 +98,11 @@ export function computeAccountingProfileGaps(
     }
   }
   for (const field of fields) {
-    gaps.push({ code: 'MISSING_FIELD', field });
+    gaps.push({ code: 'missingField', field });
   }
   if (readiness.unmappedCategories.length > 0) {
     gaps.push({
-      code: 'MISSING_SOURCE_MAPPINGS',
+      code: 'missingSourceMappings',
       count: readiness.unmappedCategories.length,
     });
   }
