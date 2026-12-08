@@ -97,6 +97,7 @@
     "noLegalEntities": "Keine Rechtsträger vorhanden. Legen Sie einen Rechtsträger an.",
     "openLegalEntitySettings": "Rechtsträger-Einstellungen öffnen",
     "from": "Von",
+    "toBeforeFrom": "Bis liegt vor Von.",
     "to": "Bis",
     "reasonFilter": "Grund",
     "allReasons": "Alle Gründe",
@@ -773,6 +774,11 @@
       "PAYMENT": "Zahlung",
       "REFUND": "Rückzahlung",
       "REMINDER_FEE": "Mahngebühr"
+    },
+    "csv": {
+      "currency": "Währung",
+      "yes": "Ja",
+      "no": "Nein"
     },
     "pageOf": "Seite {{page}} von {{pages}}",
     "previousPage": "Vorherige Seite",

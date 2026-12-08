@@ -48,6 +48,11 @@ export function DataTableRowActions<TData extends object>({
   )
 }
 
+/** True when the generic trailing "..." menu applies to this table. */
+export function hasRowActionsMenu<TData extends object>(rowBehaviour?: DataTableRowBehaviour<TData>): boolean {
+  return Boolean(rowBehaviour?.getRowContextActions) && !rowBehaviour?.hasOwnActionsColumn
+}
+
 /** Trailing table cell holding the "..." menu; renders nothing for tables without row actions. */
 export function DataTableRowActionsCell<TData extends object>({
   row,
@@ -58,7 +63,7 @@ export function DataTableRowActionsCell<TData extends object>({
   rowBehaviour?: DataTableRowBehaviour<TData>
   enabled: boolean
 }) {
-  if (!rowBehaviour?.getRowContextActions) return null
+  if (!hasRowActionsMenu(rowBehaviour)) return null
   return (
     <TableCell data-column-id="row-actions" className="w-11 p-0 text-right">
       {enabled ? <DataTableRowActions row={row} rowBehaviour={rowBehaviour} /> : null}

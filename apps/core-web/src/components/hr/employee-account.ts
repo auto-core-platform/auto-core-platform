@@ -1,5 +1,6 @@
 import * as React from 'react'
 
+import type { Employee } from '@/api/employees'
 import { useTenantMembers, type TenantMember } from '@/api/tenant-members'
 
 /** Sentinel for "no account" in the picker (Radix Select forbids empty item values). */
@@ -15,6 +16,17 @@ export function memberDisplayName(member: Pick<TenantMember, 'firstName' | 'last
 export function memberLabel(member: Pick<TenantMember, 'firstName' | 'lastName' | 'email'>): string {
   const name = memberDisplayName(member)
   return name ? `${name} (${member.email})` : member.email
+}
+
+/** Label of the login linked to an employee: API e-mail/name first, member list as fallback. Never a UUID. */
+export function employeeAccountLabel(
+  employee: Pick<Employee, 'userId' | 'userEmail' | 'userDisplayName'>,
+  accountLabels: Map<string, string>,
+): string | null {
+  if (employee.userEmail) {
+    return employee.userDisplayName ? `${employee.userDisplayName} (${employee.userEmail})` : employee.userEmail
+  }
+  return employee.userId ? (accountLabels.get(employee.userId) ?? null) : null
 }
 
 export function buildMemberLabelMap(members: TenantMember[] | undefined): Map<string, string> {
