@@ -7,6 +7,7 @@ import enSettings from '../../../locales/en/settings.json' with { type: 'json' }
 import enCommon from '../../../locales/en/common.json' with { type: 'json' };
 import { e2eCappedCountBody, e2eCursorPageBody, mockCursorList, requestedBlocks } from './utils/cursor-list-mock';
 import { createMockInventoryItem, createMockListResponse } from './utils/mock-factories';
+import { trackFlowErrors } from './helpers/flow-errors';
 import { trackErrors } from './utils/track-errors';
 import { expectNoPageScroll, pageOverflow } from './utils/phone-layout';
 import { REALTIME_RESYNC_MIN_INTERVAL_MS } from '../src/features/realtime/resync-interval';
@@ -1605,5 +1606,106 @@ test.describe('Inventory — available quantity (AUT-1439)', () => {
     await expectNoPageScroll(page);
     expect(errors, 'console or network errors').toEqual([]);
     await testInfo.attach('aut1439-inventory-quantity-de-390', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+});
+
+/**
+ * AUT-1460: a refused "Artikel anlegen" must not cost the entries. Simple checks run in the dialog; a server refusal
+ * leaves an error row whose "Erneut bearbeiten" reopens the dialog with the entries and the refused field marked.
+ */
+test.describe('Inventory — create item keeps entries on error (AUT-1460)', () => {
+  const COPY = DE_INVENTORY.addItemDialog;
+
+  async function openCreate(page: Page, refusal?: { status: number; body: unknown }) {
+    const flowErrors = trackFlowErrors(page);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) =>
+      route.fulfill({ json: { data: [], meta: { total: 0, page: 1, limit: 100, totalPages: 0 } } }),
+    );
+    for (const path of ['/api/me/sites', '/api/saved-views']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }));
+    }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/price-operations'), (route) =>
+      route.fulfill({ json: priceDiscoveryPage([]) }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill({ json: [] }));
+    await mockCursorList(page, { path: '/api/inventory', rows: [createMockInventoryItem({ sku: 'MOCK-SKU-001' })] });
+    // The list prefetches the detail of a hovered row; answer it so the flow has no failed request of its own.
+    await page.route(/\/api\/inventory\/item-1(\?.*)?$/, (route) =>
+      route.fulfill({ json: createMockInventoryItem({ id: 'item-1', sku: 'MOCK-SKU-001' }) }),
+    );
+    // The SKU field checks for an existing part number when it is left (AUT-1459).
+    await page.route(/\/api\/inventory\/sku-lookup\//, (route) => route.fulfill({ json: { exists: false, itemId: null } }));
+    const posts: unknown[] = [];
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      posts.push(route.request().postDataJSON());
+      return route.fulfill({ status: refusal?.status ?? 201, json: refusal?.body ?? { id: 'new-1' } });
+    });
+    await page.goto('/inventory');
+    await page.locator('[data-table-row="true"]').first().waitFor();
+    await page.getByRole('button', { name: COPY.trigger }).click();
+    return { posts, dialog: page.getByRole('dialog'), flowErrors };
+  }
+
+  async function fill(dialog: ReturnType<Page['getByRole']>, values: { sku: string; name: string; cost: string; retail: string }) {
+    await dialog.getByLabel(COPY.sku).fill(values.sku);
+    await dialog.getByLabel(COPY.name).fill(values.name);
+    await dialog.getByLabel(COPY.costPrice).fill(values.cost);
+    await dialog.getByLabel(COPY.retailPrice).fill(values.retail);
+  }
+
+  test('WHEN the cost price is negative and the name is blank THEN the dialog marks both fields and sends nothing', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    const { posts, dialog, flowErrors } = await openCreate(page);
+    await fill(dialog, { sku: '  UIA-TEST-01 ', name: '   ', cost: '-5', retail: '0' });
+    await dialog.getByRole('button', { name: COPY.submit }).click();
+
+    await expect(dialog.getByText(COPY.errors.required)).toBeVisible();
+    await expect(dialog.getByText(COPY.errors.priceMin)).toBeVisible();
+    await expect(dialog.getByLabel(COPY.costPrice)).toHaveAttribute('aria-invalid', 'true');
+    await expect(dialog.getByLabel(COPY.sku)).toHaveValue('  UIA-TEST-01 ');
+    expect(posts).toEqual([]);
+    expect(flowErrors.consoleErrors).toEqual([]);
+    expect(flowErrors.failedResponses).toEqual([]);
+    await testInfo.attach('aut1460-dialog-client-validation-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('WHEN the server refuses the cost price THEN "Erneut bearbeiten" reopens the dialog with all entries and the price error', async ({ page }, testInfo) => {
+    const { posts, dialog, flowErrors } = await openCreate(page, {
+      status: 400,
+      body: { statusCode: 400, message: ['cost_price must not be less than 0'], error: 'Bad Request' },
+    });
+    await fill(dialog, { sku: 'UIA-TEST-02', name: 'Bremsbelag', cost: '5', retail: '9' });
+    await dialog.getByRole('button', { name: COPY.submit }).click();
+
+    const failedRow = page.getByRole('alert').filter({ hasText: COPY.createFailed });
+    await expect(failedRow).toBeVisible();
+    expect(posts).toHaveLength(1);
+    await testInfo.attach('aut1460-failed-row-edit-again-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+
+    await failedRow.getByRole('button', { name: COPY.editAgain }).click();
+    await expect(dialog.getByLabel(COPY.sku)).toHaveValue('UIA-TEST-02');
+    await expect(dialog.getByLabel(COPY.name)).toHaveValue('Bremsbelag');
+    await expect(dialog.getByLabel(COPY.costPrice)).toHaveValue('5');
+    await expect(dialog.getByLabel(COPY.retailPrice)).toHaveValue('9');
+    await expect(dialog.getByText(COPY.errors.priceMin)).toBeVisible();
+    await expect(failedRow).toHaveCount(0);
+    expect(flowErrors.consoleErrors).toEqual([]);
+    await expect.poll(() => flowErrors.failedResponses).toEqual([expect.stringMatching(/^POST \S+\/api\/inventory 400$/)]);
+    await testInfo.attach('aut1460-dialog-reopened-price-error-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('WHEN the SKU already exists (409) THEN the reopened dialog marks the SKU field', async ({ page }, testInfo) => {
+    const { dialog, flowErrors } = await openCreate(page, { status: 409, body: { statusCode: 409, message: 'Conflict' } });
+    await fill(dialog, { sku: 'MOCK-SKU-001', name: 'Bremsbelag', cost: '5', retail: '9' });
+    await dialog.getByRole('button', { name: COPY.submit }).click();
+    await page.getByRole('alert').filter({ hasText: COPY.createFailed }).getByRole('button', { name: COPY.editAgain }).click();
+
+    await expect(dialog.getByText(COPY.errors.skuTaken)).toBeVisible();
+    await expect(dialog.getByLabel(COPY.sku)).toHaveAttribute('aria-invalid', 'true');
+    await expect(dialog.getByLabel(COPY.name)).toHaveValue('Bremsbelag');
+    expect(flowErrors.consoleErrors).toEqual([]);
+    await expect.poll(() => flowErrors.failedResponses).toEqual([expect.stringMatching(/^POST \S+\/api\/inventory 409$/)]);
+    await testInfo.attach('aut1460-dialog-reopened-sku-error-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });

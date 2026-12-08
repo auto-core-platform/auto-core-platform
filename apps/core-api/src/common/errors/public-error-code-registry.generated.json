@@ -576,6 +576,10 @@
       "public": true,
       "params": []
     },
+    "CUSTOM_FIELD_REORDER_INVALID": {
+      "public": true,
+      "params": []
+    },
     "CUSTOM_FIELD_SELECT_OPTIONS_REQUIRED": {
       "public": true,
       "params": []
