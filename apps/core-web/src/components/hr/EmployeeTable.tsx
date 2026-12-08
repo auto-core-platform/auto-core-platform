@@ -54,6 +54,8 @@ import {
 } from '@/components/ui/sheet'
 import { SOURCE_LANGUAGE_CODES, formatSourceLanguage } from '@/constants/voice-languages'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
+import { getEmployeeRowActions } from '@/components/hr/employee-row-actions'
+import { EmployeeDeactivateDialog } from '@/components/hr/EmployeeDeactivateDialog'
 import { LeaveMinutesSummary } from '@/components/hr/LeaveMinutesSummary'
 import {
   defaultFormState,
@@ -252,6 +254,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
   const [selectedSnapshot, setSelectedEmployee] = React.useState<Employee | null>(null)
   const [sheetOpen, setSheetOpen] = React.useState(false)
   const [deleteTarget, setDeleteTarget] = React.useState<Employee | null>(null)
+  const [deactivateTarget, setDeactivateTarget] = React.useState<Employee | null>(null)
   // Open state is separate so the employee name stays in the text while the dialog animates closed.
   const [deleteOpen, setDeleteOpen] = React.useState(false)
   const [carryoverMinutes, setCarryoverMinutes] = React.useState('0')
@@ -383,6 +386,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
         accessorKey: 'isActive',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.active')} />,
         cell: ({ row }) => <StatusBadge status={row.original.isActive ? 'ACTIVE' : 'INACTIVE'} />,
+        meta: { mobile: 'status' },
       },
       {
         accessorKey: 'sortOrder',
@@ -429,33 +433,36 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
         setPagination={setPagination}
         rowBehaviour={{
           onRowClick: openDetails,
-          getRowContextActions: (row) => [
-            { label: t('employees.details'), onClick: () => openDetails(row) },
-            ...(row.isActive && canUpdateEmployee
-              ? [
-                  {
-                    label: t('employees.deactivate'),
-                    onClick: () => {
-                      void handleDeactivate(row.id)
-                    },
-                  },
-                ]
-              : []),
-            ...(!row.isActive && canDeleteEmployee
-              ? [
-                  {
-                    label: t('employees.deletePermanently'),
-                    destructive: true,
-                    onClick: () => {
-                      setDeleteTarget(row)
-                      setDeleteOpen(true)
-                    },
-                  },
-                ]
-              : []),
-          ],
+          getRowContextActions: (row) =>
+            getEmployeeRowActions(row, t, {
+              canUpdate: canUpdateEmployee,
+              canDelete: canDeleteEmployee,
+              openDetails,
+              deactivate: setDeactivateTarget,
+              activate: (employee) => {
+                void runUpdate(
+                  employee.id,
+                  { isActive: true },
+                  t('employees.toast.activated'),
+                  t('employees.toast.updateStatusFailed'),
+                ).catch(() => undefined)
+              },
+              remove: (employee) => {
+                setDeleteTarget(employee)
+                setDeleteOpen(true)
+              },
+            }),
         }}
         {...tableState}
+      />
+
+      <EmployeeDeactivateDialog
+        employee={deactivateTarget}
+        onCancel={() => setDeactivateTarget(null)}
+        onConfirm={(id, reassignTo) => {
+          void handleDeactivate(id, reassignTo)
+          setDeactivateTarget(null)
+        }}
       />
 
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>

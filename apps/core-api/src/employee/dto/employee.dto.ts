@@ -126,6 +126,18 @@ export class UpdateEmployeeDto {
   @IsBoolean()
   isActive?: boolean;
 
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      'Only with isActive=false: hand open workshop orders (SCHEDULED, INTAKE, IN_PROGRESS) ' +
+      'to this active mechanic, or null to clear the mechanic assignment.',
+  })
+  @IsOptional()
+  @IsUUID()
+  reassignOpenOrdersTo?: string | null;
+
   @ApiPropertyOptional({ minimum: 0 })
   @IsOptional()
   @IsInt()
@@ -291,4 +303,23 @@ export class EmployeeDeleteResponseDto {
 
   @ApiPropertyOptional()
   deleted?: boolean;
+}
+
+export class EmployeeOpenOrderDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  orderNumber!: string;
+
+  @ApiProperty({ enum: ['SCHEDULED', 'INTAKE', 'IN_PROGRESS'] })
+  status!: 'SCHEDULED' | 'INTAKE' | 'IN_PROGRESS';
+}
+
+export class EmployeeOpenOrdersResponseDto {
+  @ApiProperty()
+  count!: number;
+
+  @ApiProperty({ type: [EmployeeOpenOrderDto] })
+  orders!: EmployeeOpenOrderDto[];
 }
