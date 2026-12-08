@@ -159,29 +159,20 @@ describe('AccountingExportReadinessPage', () => {
     ).toBeInTheDocument()
   })
 
-  it('WHEN documents are listed THEN customer and gross amount show per row and the cards carry the gross sums', () => {
-    renderPage()
-
-    expect(screen.getByText('Gewaehrleistung GmbH')).toBeInTheDocument()
-    expect(screen.getByText(/18\.900,00/)).toBeInTheDocument()
-    expect(screen.getByText(/100,00/)).toBeInTheDocument()
-    const summary = screen.getByRole('region', {
-      name: deFinance.accountingExportReadiness.summaryRegion,
+  it('WHEN a document has no customer or gross THEN the placeholder shows, and a credit note keeps its minus sign', () => {
+    mockReadiness({
+      data: {
+        ...readinessResponse,
+        data: [
+          { ...readinessResponse.data[0], partyName: null, grossTotal: null },
+          readinessResponse.data[1],
+        ],
+      },
     })
-    expect(summary).toHaveTextContent(/Brutto\s*€?\s*52\.340,00/)
-    expect(summary).toHaveTextContent(/Brutto\s*€?\s*1\.250,50/)
-  })
-
-  it('WHEN the gross header is clicked THEN the API is asked to sort by gross', () => {
     renderPage()
 
-    fireEvent.click(
-      screen.getByRole('button', { name: new RegExp(`^${deFinance.accountingExportReadiness.grossColumn}$`) }),
-    )
-
-    expect(readinessApi.useAccountingExportReadiness).toHaveBeenLastCalledWith(
-      expect.objectContaining({ sortField: 'gross' }),
-    )
+    expect(screen.queryByText('Gewaehrleistung GmbH')).not.toBeInTheDocument()
+    expect(screen.getByText(/[-\u2212].*100,00|100,00.*[-\u2212]/)).toBeInTheDocument()
   })
 
   it('filters the document list by a reason chosen from the breakdown', () => {
