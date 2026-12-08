@@ -241,14 +241,12 @@ function ManagerAttendanceSection({
     () => [
       {
         accessorKey: 'employee',
-        meta: { mobile: 'hidden' },
-        enableHiding: false,
+        meta: { label: t('clock.columns.employee'), mobile: 'hidden', defaultHidden: true, alwaysExport: true },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('clock.columns.employee')} />,
       },
       {
         accessorKey: 'day',
-        meta: { mobile: 'hidden' },
-        enableHiding: false,
+        meta: { label: t('clock.columns.day'), mobile: 'hidden', defaultHidden: true, alwaysExport: true },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('clock.columns.day')} />,
         cell: ({ row }) => <span className='font-mono text-sm'>{row.original.day}</span>,
       },

@@ -53,7 +53,7 @@ async function mockHr(page: Page, events: ReturnType<typeof event>[]) {
 }
 
 test.describe('Attendance CSV (AUT-1384)', () => {
-  test('WHEN the manager exports the day THEN every row has employee and day and the file name names both', async ({ page }, testInfo) => {
+  test('WHEN the manager exports the day THEN every row has employee and day (columns hidden in the table) and the file name names both', async ({ page }, testInfo) => {
     const problems: string[] = []
     page.on('console', (message) => { if (message.type() === 'error') problems.push(message.text()) })
     page.on('response', (response) => { if (response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`) })
@@ -61,6 +61,7 @@ test.describe('Attendance CSV (AUT-1384)', () => {
     await new AutoCorePage(page, '').navigate('/hr/clock')
     await expect(page.getByRole('heading', { name: 'Team-Anwesenheit' })).toBeVisible()
     await expect(page.getByText('07:20')).toBeVisible()
+    await expect(page.getByRole('columnheader', { name: 'Mitarbeiter' })).toHaveCount(0)
 
     const downloadPromise = page.waitForEvent('download')
     await page.getByRole('button', { name: deCommon.dataTable.exportCsv }).click()
@@ -73,6 +74,14 @@ test.describe('Attendance CSV (AUT-1384)', () => {
     expect(lines[1].startsWith(`Thomas Brunner;${today};07:20;`)).toBe(true)
     expect(lines[2].startsWith(`Thomas Brunner;${today};12:00;`)).toBe(true)
     expect(problems).toEqual([])
-    await testInfo.attach('attendance-csv-employee-day-de', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await page.getByTestId('data-table-toolbar-actions').getByRole('button', { name: deCommon.dataTable.columns }).click()
+    await page.getByRole('menuitemcheckbox', { name: 'Mitarbeiter' }).click()
+    await page.getByRole('menuitemcheckbox', { name: 'Datum' }).click()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('columnheader', { name: 'Mitarbeiter' })).toBeVisible()
+    await page.getByRole('columnheader', { name: 'Datum' }).scrollIntoViewIfNeeded()
+    await expect(page.getByRole('cell', { name: 'Thomas Brunner' })).toHaveCount(2)
+    await testInfo.attach('attendance-csv-employee-day-de', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 })

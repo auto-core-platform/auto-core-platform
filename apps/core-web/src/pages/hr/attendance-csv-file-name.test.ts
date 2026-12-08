@@ -7,9 +7,12 @@ describe('getAttendanceCsvFileName', () => {
     expect(getAttendanceCsvFileName('Thomas Brunner', '2026-12-05')).toBe('anwesenheit_thomas-brunner_2026-12-05.csv')
   })
 
-  it('transliterates umlauts and strips accents', () => {
-    expect(getAttendanceCsvFileName('Jürgen Müller-Ößl', '2026-12-05')).toBe('anwesenheit_juergen-mueller-oessl_2026-12-05.csv')
-    expect(getAttendanceCsvFileName('José Núñez', '2026-12-05')).toBe('anwesenheit_jose-nunez_2026-12-05.csv')
+  it.each([
+    ['Jürgen Müller-Ößl', 'anwesenheit_juergen-mueller-oessl_2026-12-05.csv'],
+    ['JÜRGEN ÄÖ', 'anwesenheit_juergen-aeoe_2026-12-05.csv'],
+    ['José Núñez', 'anwesenheit_jose-nunez_2026-12-05.csv'],
+  ])('transliterates umlauts and strips accents of %s', (name, expected) => {
+    expect(getAttendanceCsvFileName(name, '2026-12-05')).toBe(expected)
   })
 
   it('falls back when the name is missing', () => {

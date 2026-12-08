@@ -220,7 +220,7 @@ describe('HrClockPage', () => {
     )
   })
 
-  it('WHEN the manager exports the day THEN every row carries employee and day and the file name names both', () => {
+  it('WHEN an event is stored in UTC THEN the row and the CSV file name carry the tenant-local day', () => {
     setupMocks('ADMIN')
     const utcEvent = { ...todayEvents[0], occurredAt: '2026-08-23T06:05:00.000Z', createdAt: '2026-08-23T06:05:00.000Z' }
     apiMocks.useHrAttendance.mockReturnValue(createQueryResult([utcEvent]))
