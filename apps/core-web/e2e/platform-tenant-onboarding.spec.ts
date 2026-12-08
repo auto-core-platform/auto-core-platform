@@ -140,6 +140,41 @@ for (const viewport of [
       expect(errors).toEqual([])
     })
 
+    test('slug is suggested from the name and an invalid slug is marked before any request', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      let postCount = 0
+      page.on('request', (request) => {
+        if (request.method() === 'POST' && request.url().includes('/api/platform/tenants')) postCount += 1
+      })
+      await mockPlatform(page, { platformRole: 'SUPER_ADMIN', initial: [] })
+      await page.goto('/platform/tenants')
+      await page.waitForLoadState('networkidle')
+
+      await page.getByRole('button', { name: T.createButton }).click()
+      const dialog = page.getByRole('dialog', { name: T.createDialog.title })
+      const slug = dialog.getByLabel(T.form.slug)
+      await dialog.getByLabel(T.form.name).fill('Autohaus Müller')
+      await expect(slug).toHaveValue('autohaus-mueller')
+      await dialog.getByLabel(T.form.name).fill('Autohaus Gruber GmbH')
+      await expect(slug).toHaveValue('autohaus-gruber-gmbh')
+      await testInfo.attach(`platform-tenant-slug-suggested-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+
+      await slug.fill('Autohaus Gruber')
+      await expect(slug).toHaveAttribute('aria-invalid', 'true')
+      await expect(dialog.getByRole('alert')).toHaveText(T.form.slugInvalid)
+      await dialog.getByRole('button', { name: T.createDialog.submit }).click()
+      await expect(dialog).toBeVisible()
+      expect(postCount).toBe(0)
+      await testInfo.attach(`platform-tenant-slug-invalid-marked-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(errors).toEqual([])
+    })
+
     test('empty tenant shows the next step and an invite from the detail raises the count', async ({ page }, testInfo) => {
       const errors = trackErrors(page)
       const { invites } = await mockPlatform(page, {

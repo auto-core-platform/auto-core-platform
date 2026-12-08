@@ -14,7 +14,7 @@
     "createDialog": {
       "title": "Create tenant",
       "description": "This creates the tenant foundation and its default finance settings.",
-      "slugPlaceholder": "north-branch",
+      "slugPlaceholder": "autohaus-gruber",
       "submit": "Create tenant",
       "adminEmail": "First admin (email, optional)"
     },
@@ -26,7 +26,10 @@
     },
     "form": {
       "name": "Name",
-      "slug": "Slug",
+      "slug": "Short name (URL)",
+      "slugHintLabel": "Short name hint",
+      "slugHint": "Lowercase letters, digits and hyphens only (e.g. autohaus-gruber).",
+      "slugInvalid": "Only lowercase a–z, digits and hyphens allowed.",
       "status": "Status",
       "statusActive": "Active",
       "ownTenantHintLabel": "Own tenant: cannot be deactivated",

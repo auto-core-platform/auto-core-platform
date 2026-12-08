@@ -43,6 +43,7 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { InfoHint } from '@/components/ui/info-hint'
 import { TenantStatusAction } from '@/components/platform/TenantStatusAction'
 import { PlatformTenantInviteSection } from './PlatformTenantInviteSection'
+import { isValidTenantSlug, slugifyTenantName } from './tenant-slug'
 
 type TenantFormState = {
   name: string
@@ -235,6 +236,8 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
 
   const [createOpen, setCreateOpen] = React.useState(false)
   const [createFormState, setCreateFormState] = React.useState<TenantFormState>(defaultTenantFormState)
+  const [slugTouched, setSlugTouched] = React.useState(false)
+  const createSlugInvalid = createFormState.slug.trim() !== '' && !isValidTenantSlug(createFormState.slug.trim())
   const [selectedTenant, setSelectedTenant] = React.useState<PlatformTenant | null>(null)
   const [editFormState, setEditFormState] = React.useState<TenantFormState>(defaultTenantFormState)
   const [sheetOpen, setSheetOpen] = React.useState(false)
@@ -290,6 +293,7 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
 
   const handleCreate = async (event: React.FormEvent) => {
     event.preventDefault()
+    if (createSlugInvalid) return
 
     try {
       const created = await createMutation.mutateAsync({
@@ -299,6 +303,7 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
       toast.success(t('tenants.toast.created'))
       const adminEmail = createFormState.adminEmail.trim()
       setCreateFormState(defaultTenantFormState)
+      setSlugTouched(false)
       setCreateOpen(false)
       setSelectedTenant(created)
       setEditFormState(toEditFormState(created))
@@ -393,23 +398,37 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
                 onChange={(event) => setCreateFormState((previous) => ({
                   ...previous,
                   name: event.target.value,
+                  slug: slugTouched ? previous.slug : slugifyTenantName(event.target.value),
                 }))}
                 required
               />
             </div>
 
             <div className='space-y-2'>
-              <Label htmlFor='tenant-slug'>{t('tenants.form.slug')}</Label>
+              <div className='flex items-center gap-1'>
+                <Label htmlFor='tenant-slug'>{t('tenants.form.slug')}</Label>
+                <InfoHint label={t('tenants.form.slugHintLabel')}>{t('tenants.form.slugHint')}</InfoHint>
+              </div>
               <Input
                 id='tenant-slug'
                 value={createFormState.slug}
-                onChange={(event) => setCreateFormState((previous) => ({
-                  ...previous,
-                  slug: event.target.value,
-                }))}
+                onChange={(event) => {
+                  setSlugTouched(true)
+                  setCreateFormState((previous) => ({
+                    ...previous,
+                    slug: event.target.value,
+                  }))
+                }}
                 placeholder={t('tenants.createDialog.slugPlaceholder')}
+                aria-invalid={createSlugInvalid}
+                aria-describedby={createSlugInvalid ? 'tenant-slug-error' : undefined}
                 required
               />
+              {createSlugInvalid ? (
+                <p id='tenant-slug-error' role='alert' className='text-sm text-destructive'>
+                  {t('tenants.form.slugInvalid')}
+                </p>
+              ) : null}
             </div>
 
             <div className='space-y-2'>

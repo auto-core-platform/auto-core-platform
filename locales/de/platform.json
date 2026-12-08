@@ -14,7 +14,7 @@
     "createDialog": {
       "title": "Mandant anlegen",
       "description": "Legt den Mandanten und die Standard-Finanzeinstellungen an.",
-      "slugPlaceholder": "north-branch",
+      "slugPlaceholder": "autohaus-gruber",
       "submit": "Mandant anlegen",
       "adminEmail": "Erster Admin (E-Mail, optional)"
     },
@@ -26,7 +26,10 @@
     },
     "form": {
       "name": "Name",
-      "slug": "Slug",
+      "slug": "Kurzname (URL)",
+      "slugHintLabel": "Hinweis zum Kurzname",
+      "slugHint": "Nur Kleinbuchstaben, Ziffern und Bindestrich (z. B. autohaus-gruber).",
+      "slugInvalid": "Nur Kleinbuchstaben a–z, Ziffern und Bindestrich erlaubt.",
       "status": "Status",
       "statusActive": "Aktiv",
       "ownTenantHintLabel": "Eigener Mandant: nicht deaktivierbar",
