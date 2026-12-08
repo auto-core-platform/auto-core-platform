@@ -128,8 +128,9 @@
     "todayTimeline": "Heutiger Verlauf",
     "todayTimelineHint": "Ereignisse werden in der lokalen Zeit des Mandanten angezeigt.",
     "noEventsToday": "Heute wurden keine Anwesenheitsereignisse erfasst.",
+    "attendanceOf": "Verlauf – {{name}}",
     "teamAttendance": "Team-Anwesenheit",
-    "teamAttendanceHint": "Anwesenheit für den ausgewählten Mitarbeiter prüfen.",
+    "teamAttendanceHint": "Wer ist da? Zeile wählen für Stempeln und Details.",
     "attendanceDay": "Anwesenheitstag",
     "attendanceUnavailable": "Anwesenheit nicht verfügbar",
     "searchPlaceholder": "Anwesenheit suchen…",
@@ -189,6 +190,29 @@
       "title": "Automatisch beendete Schichten ({{count}})",
       "open": "Prüfen",
       "none": "Keine automatisch beendeten Schichten zu prüfen."
+    },
+    "team": {
+      "overview": "Team-Übersicht",
+      "in": "Kommen",
+      "out": "Gehen",
+      "pause": "Pausen",
+      "total": "Summe",
+      "filterLabel": "Anwesenheit filtern",
+      "filter": {
+        "all": "Alle",
+        "present": "Anwesend",
+        "absent": "Fehlt"
+      },
+      "empty": "Keine Mitarbeiter in dieser Ansicht.",
+      "detailTitle": "Einzelereignisse",
+      "status": {
+        "CLOCKED_IN": "Eingestempelt",
+        "PAUSED": "Pause",
+        "AT_DOCTOR": "Beim Arzt",
+        "CLOCKED_OUT": "Gegangen",
+        "ON_LEAVE": "Urlaub",
+        "NOT_PUNCHED": "Nicht gestempelt"
+      }
     }
   },
   "punchBar": {

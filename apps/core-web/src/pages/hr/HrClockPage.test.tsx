@@ -24,6 +24,7 @@ const apiMocks = vi.hoisted(() => ({
   usePunchClock: vi.fn(),
   usePunchEmployeeClock: vi.fn(),
   useHrAttendance: vi.fn(),
+  useTeamLeave: vi.fn(),
   useHrEmployeeClock: vi.fn(),
   useEmployees: vi.fn(),
 }))
@@ -36,6 +37,7 @@ vi.mock('@/api/hr', () => ({
   usePunchClock: apiMocks.usePunchClock,
   usePunchEmployeeClock: apiMocks.usePunchEmployeeClock,
   useHrAttendance: apiMocks.useHrAttendance,
+  useTeamLeave: apiMocks.useTeamLeave,
   useHrEmployeeClock: apiMocks.useHrEmployeeClock,
 }))
 
@@ -148,6 +150,7 @@ function setupMocks(role: 'OWNER' | 'ADMIN' | 'SALES' = 'SALES') {
   apiMocks.usePunchClock.mockReturnValue({ mutate: punchClock, isPending: false })
   apiMocks.usePunchEmployeeClock.mockReturnValue({ mutate: punchEmployeeClock, isPending: false })
   apiMocks.useHrAttendance.mockReturnValue(createQueryResult(todayEvents))
+  apiMocks.useTeamLeave.mockReturnValue(createQueryResult([]))
   apiMocks.useHrEmployeeClock.mockReturnValue(
     createQueryResult({ state: 'CLOCKED_OUT', lastEvent: null, todayEvents: [] }),
   )
@@ -212,11 +215,11 @@ describe('HrClockPage', () => {
     renderPage()
 
     expect(screen.getAllByText('08:05')).toHaveLength(2)
+    expect(screen.queryByText(deHr.clock.todayTimeline)).not.toBeInTheDocument()
     expect(screen.getByLabelText(deHr.clock.attendanceDay)).toHaveValue('2026-08-24')
     expect(apiMocks.useHrAttendance).toHaveBeenCalledWith(
       '2026-08-24',
       '2026-08-24',
-      linkedEmployee.id,
     )
   })
 
@@ -364,7 +367,7 @@ describe('HrClockPage', () => {
 
     renderPage()
 
-    expect(screen.getByText('23:05')).toBeInTheDocument()
+    expect(within(screen.getByTestId('attendance-table')).getByText('23:05')).toBeInTheDocument()
   })
 
   it('uses the self clock mutation with only the event type', () => {
@@ -636,6 +639,17 @@ describe('HrClockPage page states and side effects', () => {
     expect(screen.getByRole('button', { name: punch.clockIn })).toBeDisabled()
   })
 
+  it('WHEN a manager selects another employee THEN the heading names them and the own timeline is hidden', () => {
+    setupMocks('OWNER')
+    renderPage()
+    fireEvent.change(screen.getByLabelText(deHr.clock.employee), { target: { value: secondEmployee.id } })
+
+    expect(screen.getByTestId('attendance-employee-heading')).toHaveTextContent(
+      deHr.clock.attendanceOf.replace('{{name}}', secondEmployee.name),
+    )
+    expect(screen.queryByText(deHr.clock.todayTimeline)).not.toBeInTheDocument()
+  })
+
   it('lists active employees only and puts the linked employee first when missing from the list', () => {
     setupMocks('OWNER')
     apiMocks.useEmployees.mockReturnValue(
@@ -745,15 +759,13 @@ describe('HrClockPage page states and side effects', () => {
     }
   })
 
-  it('reloads attendance for the selected day and employee', () => {
+  it('reloads team attendance and leave for the selected day', () => {
     setupMocks('ADMIN')
     renderPage()
 
     fireEvent.change(screen.getByLabelText(deHr.clock.attendanceDay), { target: { value: '2026-08-20' } })
-    expect(apiMocks.useHrAttendance).toHaveBeenCalledWith('2026-08-20', '2026-08-20', linkedEmployee.id)
-
-    fireEvent.change(screen.getByLabelText(deHr.clock.employee), { target: { value: secondEmployee.id } })
-    expect(apiMocks.useHrAttendance).toHaveBeenCalledWith('2026-08-20', '2026-08-20', secondEmployee.id)
+    expect(apiMocks.useHrAttendance).toHaveBeenCalledWith('2026-08-20', '2026-08-20')
+    expect(apiMocks.useTeamLeave).toHaveBeenCalledWith('2026-08-20', '2026-08-20')
   })
 
   it('shows only events of the selected employee in the attendance table', () => {
@@ -767,8 +779,9 @@ describe('HrClockPage page states and side effects', () => {
 
     renderPage()
 
-    expect(screen.getByText('10:15')).toBeInTheDocument()
-    expect(screen.queryByText('09:30')).not.toBeInTheDocument()
+    const table = within(screen.getByTestId('attendance-table'))
+    expect(table.getByText('10:15')).toBeInTheDocument()
+    expect(table.queryByText('09:30')).not.toBeInTheDocument()
   })
 
   it('shows an alert and a toast when attendance fails to load', () => {

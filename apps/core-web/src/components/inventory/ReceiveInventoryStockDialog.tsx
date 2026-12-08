@@ -28,12 +28,14 @@ type ReceiveInventoryStockDialogProps = {
   itemId: string
   open: boolean
   onOpenChange: (open: boolean) => void
+  defaultQuantity?: string
 }
 
 export function ReceiveInventoryStockDialog({
   itemId,
   open,
   onOpenChange,
+  defaultQuantity,
 }: ReceiveInventoryStockDialogProps) {
   const { t } = useTranslation('inventory')
   useEffect(() => {
@@ -100,6 +102,7 @@ export function ReceiveInventoryStockDialog({
               <Input
                 id="receive-quantity"
                 name="quantity"
+                defaultValue={defaultQuantity}
                 type="number"
                 min="0.001"
                 step="0.001"
