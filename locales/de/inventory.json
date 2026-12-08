@@ -172,8 +172,8 @@
     "empty": "Kein Bestand auf Lagerplätzen",
     "loading": "Lädt …",
     "failed": "Bestand je Lagerplatz nicht ladbar",
-    "hint": "Umlagern verschiebt Bestand innerhalb des Standorts. Zwischen Standorten: Umlagerung unter Umlagerungen.",
-    "hintLabel": "Hinweis zu Umlagern"
+    "moveInfo": "Umlagern verschiebt Bestand innerhalb des Standorts. Zwischen Standorten: Umlagerung unter Umlagerungen.",
+    "moveInfoLabel": "Hinweis zu Umlagern"
   },
   "moveStock": {
     "action": "Umlagern",

@@ -172,8 +172,8 @@
     "empty": "No stock in any bin",
     "loading": "Loading…",
     "failed": "Stock by bin could not be loaded",
-    "hint": "Move shifts stock within the site. Between sites, use a transfer under Transfers.",
-    "hintLabel": "Move hint"
+    "moveInfo": "Move shifts stock within the site. Between sites, use a transfer under Transfers.",
+    "moveInfoLabel": "Move hint"
   },
   "moveStock": {
     "action": "Move",

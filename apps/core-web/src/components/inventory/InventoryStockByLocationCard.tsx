@@ -26,7 +26,7 @@ export function InventoryStockByLocationCard({ item, canMove }: Props) {
     <Card data-testid="inventory-stock-by-location">
       <CardHeader className="flex flex-row items-center gap-2 space-y-0">
         <CardTitle className="text-base font-semibold">{t('stockByLocation.title')}</CardTitle>
-        <InfoHint label={t('stockByLocation.hintLabel')}>{t('stockByLocation.hint')}</InfoHint>
+        <InfoHint label={t('stockByLocation.moveInfoLabel')}>{t('stockByLocation.moveInfo')}</InfoHint>
       </CardHeader>
       <CardContent>
         {isLoading ? <p className="text-sm text-muted-foreground">{t('stockByLocation.loading')}</p> : null}
