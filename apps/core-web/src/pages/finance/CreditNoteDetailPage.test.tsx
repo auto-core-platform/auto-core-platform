@@ -165,6 +165,46 @@ describe('CreditNoteDetailPage', () => {
     expect(quantityInput).toHaveAttribute('id', `credit-line-quantity-${lineItemId}`)
   })
 
+  it('AUT-1338: WHEN a draft has decimal quantities THEN the Menge input shows 0,25, not 0.250', () => {
+    renderPage(
+      makeCreditNote({
+        items: [
+          { id: 'cn-item-1', originalInvoiceItemId: lineItemId, quantity: '0.250', snapshot: null },
+        ],
+      }),
+    )
+
+    const input = screen.getByLabelText(
+      deFinance.creditNotes.quantityInputAria.replace('{{description}}', lineDescription),
+    )
+    expect(input).toHaveValue('0,25')
+  })
+
+  it('AUT-1338: WHEN a finalized credit note has decimal quantities THEN they show de-AT without raw dots', () => {
+    renderPage(
+      makeCreditNote({
+        status: 'FINALIZED',
+        items: [
+          { id: 'cn-item-1', originalInvoiceItemId: lineItemId, quantity: '0.250', snapshot: null },
+        ],
+        remainingLines: [
+          {
+            originalItemId: lineItemId,
+            remainingQuantity: '0.750',
+            remainingNet: '1.00',
+            remainingTax: '0.19',
+            remainingGross: '1.19',
+          },
+        ],
+      }),
+    )
+
+    expect(screen.getByText('0,25')).toBeInTheDocument()
+    expect(screen.getByText('0,75')).toBeInTheDocument()
+    expect(screen.queryByText('0.250')).not.toBeInTheDocument()
+    expect(screen.queryByText('0.750')).not.toBeInTheDocument()
+  })
+
   it('AUT-1336: WHEN the draft date field is shown THEN it cannot be set after today', () => {
     renderPage()
 

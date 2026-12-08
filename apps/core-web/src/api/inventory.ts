@@ -160,11 +160,12 @@ export function useInventoryItem(itemId: string) {
     })
 }
 
-export function useInventoryHistory(itemId: string) {
+export function useInventoryHistory(itemId: string, movementId?: string) {
     return useQuery<InventoryTransaction[]>({
-        queryKey: inventoryKeys.history(itemId),
+        queryKey: [...inventoryKeys.history(itemId), movementId ?? null],
         queryFn: async () => {
-            const response = await fetchWithAuth(`/api/inventory/${itemId}/history`)
+            const query = movementId ? `?movement=${encodeURIComponent(movementId)}` : ''
+            const response = await fetchWithAuth(`/api/inventory/${itemId}/history${query}`)
             if (!response.ok) {
                 throw new Error('Failed to fetch inventory history')
             }
