@@ -336,4 +336,36 @@ describe('AccountingExportReadinessPage', () => {
 
     expect(await screen.findByText('/settings/finance?subtab=accounting-export')).toBeInTheDocument()
   })
+
+  it('shows one profile-country notice with a link to the export profile instead of a repeated issue list', async () => {
+    mockReadiness({
+      data: {
+        ...readinessResponse,
+        exportProfile: { configured: true, canGenerate: false },
+        tenantWideBlockers: [
+          {
+            code: 'EXPORT_PROFILE_COUNTRY_MISMATCH',
+            message: 'Export profile DATEV (Germany) does not match the legal entity in Austria. Choose RZL or BMD.',
+          },
+        ],
+      },
+    })
+
+    renderPage()
+
+    expect(screen.getAllByText(deFinance.accountingExportReadiness.profileCountryMismatch)).toHaveLength(1)
+    expect(screen.queryByText(deFinance.accountingExportReadiness.exportProfileDisabled)).not.toBeInTheDocument()
+    fireEvent.click(
+      screen.getByRole('link', { name: deFinance.accountingExportReadiness.profileCountryMismatchLink }),
+    )
+    expect(await screen.findByText('/settings/finance?subtab=accounting-export')).toBeInTheDocument()
+  })
+
+  it('shows no profile-country notice when the profile fits the legal entity', () => {
+    renderPage()
+
+    expect(
+      screen.queryByText(deFinance.accountingExportReadiness.profileCountryMismatch),
+    ).not.toBeInTheDocument()
+  })
 })

@@ -12,14 +12,14 @@ type DashboardCardErrorProps = {
 export function DashboardCardError({ onRetry, showPlaceholder = true, message }: DashboardCardErrorProps) {
   const { t } = useTranslation('common')
   return (
-    <div role="alert" data-testid="dashboard-card-error">
+    <div role="alert" data-testid="dashboard-card-error" className="relative z-10">
       {showPlaceholder ? <div className="text-3xl font-bold text-muted-foreground">–</div> : null}
       <p className="text-sm text-destructive">{message ?? t('dashboard.cardLoadFailed')}</p>
       <Button
         type="button"
         variant="outline"
         size="sm"
-        className="mt-2"
+        className="mt-2 max-sm:min-h-11"
         onKeyDown={(event) => event.stopPropagation()}
         onClick={(event) => {
           event.stopPropagation()
