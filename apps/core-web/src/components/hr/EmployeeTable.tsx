@@ -381,6 +381,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
         accessorKey: 'role',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.role')} compact />,
         cell: ({ row }) => <span>{formatRoleLabel(row.original.role, t)}</span>,
+        meta: { mobile: 'subtitle' },
       },
       {
         accessorKey: 'motherLanguageCode',
