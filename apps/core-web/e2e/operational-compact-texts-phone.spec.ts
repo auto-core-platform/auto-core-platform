@@ -147,6 +147,7 @@ test.describe('AUT-844: Operational compact texts on phone (375px)', () => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/finance/accounting-export-readiness'), (route) =>
       route.fulfill(
         json({
+          legalEntityId: 'le-1',
           legalEntity: { id: 'le-1', name: 'Autohaus GmbH' },
           dateFrom: '2026-09-01',
           dateTo: '2026-09-30',
