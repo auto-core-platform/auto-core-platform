@@ -105,3 +105,12 @@ export async function mockHrLeave(page: Page, state: HrLeaveMockState, kind: HrL
     ),
   )
 }
+
+/** Planner response without bookings: the leave sheet checks the employee's planned orders (AUT-1423). */
+export async function mockEmptyPlanner(page: Page, bookings: unknown[] = []): Promise<void> {
+  await page.route(/\/api\/workshop\/planner\?/, (route) =>
+    route.fulfill(
+      json({ timezone: 'Europe/Vienna', slotMinutes: 30, range: { from: '', to: '' }, bays: [], openings: [], holidays: [], employeesAway: [], bookings }),
+    ),
+  )
+}
