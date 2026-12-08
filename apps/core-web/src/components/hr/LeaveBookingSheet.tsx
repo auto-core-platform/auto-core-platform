@@ -174,6 +174,49 @@ function LeaveBookingDetails({ booking, employeeName, t }: { booking: LeaveReque
   )
 }
 
+function LeaveDateRangeFields({
+  startOn,
+  endOn,
+  invalid,
+  onStartChange,
+  onEndChange,
+  t,
+}: {
+  startOn: string
+  endOn: string
+  invalid: boolean
+  onStartChange: (value: string) => void
+  onEndChange: (value: string) => void
+  t: TFunction<'hr'>
+}) {
+  return (
+    <div className='grid gap-4 sm:grid-cols-2'>
+      <div className='space-y-2'>
+        <Label htmlFor='leave-start'>{t('leave.bookingSheet.start')}</Label>
+        <Input id='leave-start' type='date' value={startOn} onChange={(event) => onStartChange(event.target.value)} required />
+      </div>
+      <div className='space-y-2'>
+        <Label htmlFor='leave-end'>{t('leave.bookingSheet.end')}</Label>
+        <Input
+          id='leave-end'
+          type='date'
+          min={startOn || undefined}
+          aria-invalid={invalid || undefined}
+          aria-describedby={invalid ? 'leave-end-error' : undefined}
+          value={endOn}
+          onChange={(event) => onEndChange(event.target.value)}
+          required
+        />
+        {invalid ? (
+          <p id='leave-end-error' role='alert' className='text-sm text-destructive'>
+            {t('leave.bookingSheet.endBeforeStart')}
+          </p>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
 export function LeaveBookingSheet({
   open,
   onOpenChange,
@@ -274,40 +317,14 @@ export function LeaveBookingSheet({
               )}
             </div>
 
-            <div className='grid gap-4 sm:grid-cols-2'>
-              <div className='space-y-2'>
-                <Label htmlFor='leave-start'>{t('leave.bookingSheet.start')}</Label>
-                <Input
-                  id='leave-start'
-                  type='date'
-                  value={formState.startOn}
-                  onChange={(event) => {
-                    setFormState((current) => withStartOn(current, event.target.value))
-                  }}
-                  required
-                />
-              </div>
-              <div className='space-y-2'>
-                <Label htmlFor='leave-end'>{t('leave.bookingSheet.end')}</Label>
-                <Input
-                  id='leave-end'
-                  type='date'
-                  min={formState.startOn || undefined}
-                  aria-invalid={endBeforeStart || undefined}
-                  aria-describedby={endBeforeStart ? 'leave-end-error' : undefined}
-                  value={formState.endOn}
-                  onChange={(event) => {
-                    setFormState((current) => ({ ...current, endOn: event.target.value }))
-                  }}
-                  required
-                />
-                {endBeforeStart ? (
-                  <p id='leave-end-error' role='alert' className='text-sm text-destructive'>
-                    {t('leave.bookingSheet.endBeforeStart')}
-                  </p>
-                ) : null}
-              </div>
-            </div>
+            <LeaveDateRangeFields
+              startOn={formState.startOn}
+              endOn={formState.endOn}
+              invalid={endBeforeStart}
+              onStartChange={(value) => setFormState((current) => withStartOn(current, value))}
+              onEndChange={(value) => setFormState((current) => ({ ...current, endOn: value }))}
+              t={t}
+            />
 
             <LeaveMissingHolidaysHint startOn={formState.startOn} endOn={formState.endOn} />
 
