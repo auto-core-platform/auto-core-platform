@@ -217,6 +217,15 @@
         "ON_LEAVE": "On leave",
         "NOT_PUNCHED": "Not clocked in"
       }
+    },
+    "summary": {
+      "title": "Daily totals",
+      "work": "Work time",
+      "pause": "Break",
+      "doctor": "Doctor",
+      "running": "Running since {{time}} ({{duration}})",
+      "breakMissing": "No break recorded after 6 h.",
+      "unavailable": "Daily totals unavailable."
     }
   },
   "punchBar": {
