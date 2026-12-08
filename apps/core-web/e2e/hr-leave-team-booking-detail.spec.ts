@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { ME_ID, OTHER_ID, REMAINING_AFTER, REMAINING_AFTER_EDIT, REMAINING_BEFORE, isoDaysFromNow, mockHrLeave, trackErrors, type HrLeaveMockState } from './fixtures/hr-leave'
+import { ME_ID, OTHER_ID, REMAINING_AFTER, REMAINING_AFTER_EDIT, REMAINING_BEFORE, isoDaysFromNow, json, mockHrLeave, trackErrors, type HrLeaveMockState } from './fixtures/hr-leave'
 
 /**
  * AUT-1416: a booked cell of another employee in the team calendar opens the booking detail;
@@ -16,7 +16,7 @@ for (const [width, height] of [[1280, 800], [375, 812]] as const) {
     await mockHrLeave(page, state, 'team')
     const errors = trackErrors(page)
     await new AutoCorePage(page, '').navigate('/hr/leave')
-    await expect(page.getByTitle(`Rest: ${REMAINING_BEFORE} Min.`)).toBeVisible()
+    await expect(page.getByTitle(new RegExp(`^Rest \\d{4}: ${REMAINING_BEFORE} Min\\.$`))).toBeVisible()
 
     await bookedCell(page, state).scrollIntoViewIfNeeded()
     await expect(bookedCell(page, state)).toBeVisible()
@@ -36,7 +36,7 @@ for (const [width, height] of [[1280, 800], [375, 812]] as const) {
 
     await expect(detail).toBeHidden()
     await expect(bookedCell(page, state)).not.toContainText('Gebucht')
-    await expect(page.getByTitle(`Rest: ${REMAINING_AFTER} Min.`)).toBeVisible()
+    await expect(page.getByTitle(new RegExp(`^Rest \\d{4}: ${REMAINING_AFTER} Min\\.$`))).toBeVisible()
     expect(errors).toEqual([])
     await testInfo.attach(`hr-leave-team-booking-cancelled-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
   })
@@ -135,7 +135,7 @@ for (const [width, height] of [[1280, 800], [375, 812]] as const) {
     await mockHrLeave(page, state, 'own')
     const errors = trackErrors(page)
     await new AutoCorePage(page, '').navigate('/hr/leave')
-    await expect(page.getByTitle(`Rest: ${REMAINING_BEFORE} Min.`)).toBeVisible()
+    await expect(page.getByTitle(new RegExp(`^Rest \\d{4}: ${REMAINING_BEFORE} Min\\.$`))).toBeVisible()
 
     await ownRow(page).click()
     const edit = page.getByRole('button', { name: 'Bearbeiten' })
@@ -153,7 +153,7 @@ for (const [width, height] of [[1280, 800], [375, 812]] as const) {
     await page.getByRole('button', { name: 'Speichern' }).click()
 
     await expect(page.getByTestId('leave-booking-edit-form')).toBeHidden()
-    await expect(page.getByTitle(`Rest: ${REMAINING_AFTER_EDIT} Min.`)).toBeVisible()
+    await expect(page.getByTitle(new RegExp(`^Rest \\d{4}: ${REMAINING_AFTER_EDIT} Min\\.$`))).toBeVisible()
     await expect(ownRow(page, newEnd)).toBeVisible()
     if (width >= 640) await expect(page.getByText('Verlängert').first()).toBeVisible()
     // The team calendar shows the extended day as booked (the month is navigated when the new end falls into the next one).
@@ -213,4 +213,56 @@ test('AUT-1417: WHEN the own booking is open THEN Cmd+K offers Bearbeiten and op
 
   await editItem.click()
   await expect(page.getByTestId('leave-booking-edit-form')).toBeVisible()
+})
+
+for (const [width, height] of [[1280, 800], [375, 812]] as const) {
+  test(`AUT-1427: WHEN the team calendar pages on THEN "Mein Urlaub" and the badge keep their year; the own picker changes it (${width}px)`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height })
+    const state = { cancelled: false, cancelStatus: 200, from: '' }
+    await mockHrLeave(page, state, 'team')
+    const years: string[] = []
+    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/leave'), (route) => {
+      years.push(new URL(route.request().url()).searchParams.get('year') ?? '')
+      return route.fulfill(json({ year: Number(years.at(-1)), allowanceMinutes: 12875, carryoverMinutes: 0, remainingMinutes: REMAINING_BEFORE, bookings: [] }))
+    })
+    const errors = trackErrors(page)
+    await new AutoCorePage(page, '').navigate('/hr/leave')
+
+    const yearLabel = page.getByTestId('leave-year')
+    await expect(yearLabel).toHaveText(/^\d{4}$/)
+    const year = Number(await yearLabel.textContent())
+    await expect(page.getByRole('heading', { name: `Mein Urlaub ${year}` })).toBeVisible()
+    await expect(page.getByTitle(new RegExp(`^Rest ${year}: `))).toBeVisible()
+
+    // 12 months forward in the team calendar always crosses a year boundary.
+    const next = page.getByRole('region', { name: 'Teamurlaub' }).getByRole('button', { name: 'Weiter' })
+    for (let i = 0; i < 12; i += 1) await next.click()
+    await expect(yearLabel).toHaveText(String(year))
+    await expect(page.getByRole('heading', { name: `Mein Urlaub ${year}` })).toBeVisible()
+    await expect(page.getByTitle(new RegExp(`^Rest ${year}: `))).toBeVisible()
+    expect(new Set(years)).toEqual(new Set([String(year)]))
+    await page.getByRole('heading', { name: `Mein Urlaub ${year}` }).scrollIntoViewIfNeeded()
+    await testInfo.attach(`hr-leave-own-year-kept-after-team-paging-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+    const nextYear = page.getByRole('button', { name: 'Nächstes Jahr' })
+    expect((await nextYear.boundingBox())!.height).toBeGreaterThanOrEqual(width === 375 ? 44 : 32)
+    await nextYear.click()
+    await expect(yearLabel).toHaveText(String(year + 1))
+    await expect(page.getByRole('heading', { name: `Mein Urlaub ${year + 1}` })).toBeVisible()
+    await expect(page.getByTitle(new RegExp(`^Rest ${year + 1}: `))).toBeVisible()
+    expect(errors).toEqual([])
+    await page.getByRole('heading', { name: `Mein Urlaub ${year + 1}` }).scrollIntoViewIfNeeded()
+    await testInfo.attach(`hr-leave-own-year-picker-next-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+  })
+}
+
+test('AUT-1427: WHEN a role without the team calendar opens the page THEN the own year picker is still there', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'ACCOUNTING'))
+  await mockHrLeave(page, { cancelled: false, cancelStatus: 200, from: '' }, 'team')
+  await new AutoCorePage(page, '').navigate('/hr/leave')
+
+  await expect(page.getByTestId('leave-year')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Teamurlaub' })).toHaveCount(0)
+  await testInfo.attach('hr-leave-own-year-picker-no-team-right-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 })
