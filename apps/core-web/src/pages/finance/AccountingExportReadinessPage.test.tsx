@@ -345,6 +345,51 @@ describe('AccountingExportReadinessPage', () => {
     )
   })
 
+  it('WHEN the URL carries entity, period, reason, kind, search and page THEN the list is queried with them (AUT-1291)', () => {
+    renderPage(
+      `${APP_ROUTE_PATHS.accountingExportReadiness}?legalEntityId=le-berlin&dateFrom=2026-12-01&dateTo=2026-12-31&reason=UNSUPPORTED_EXPORT_TAX_MODE&documentKind=CREDIT_NOTE&search=RE-2026&page=2`,
+    )
+
+    expect(readinessApi.useAccountingExportReadiness).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        legalEntityId: 'le-berlin',
+        dateFrom: '2026-12-01',
+        dateTo: '2026-12-31',
+        reason: 'UNSUPPORTED_EXPORT_TAX_MODE',
+        documentKind: 'CREDIT_NOTE',
+        search: 'RE-2026',
+        page: 2,
+      }),
+    )
+    expect((screen.getByLabelText(deFinance.accountingExportReadiness.from) as HTMLInputElement).value).toBe('01.12.2026')
+  })
+
+  it('WHEN the URL carries an invalid date, reason, kind or entity THEN the defaults apply without an error (AUT-1291)', () => {
+    renderPage(
+      `${APP_ROUTE_PATHS.accountingExportReadiness}?legalEntityId=unknown&dateFrom=2026-13-45&dateTo=nonsense&reason=NOPE&documentKind=NOPE`,
+    )
+
+    const lastCall = asMock(readinessApi.useAccountingExportReadiness).mock.lastCall?.[0] as Record<string, unknown>
+    expect(lastCall.legalEntityId).toBe('le-berlin')
+    expect(lastCall.reason).toBeUndefined()
+    expect(lastCall.documentKind).toBeUndefined()
+    expect(lastCall.dateFrom).toMatch(/^\d{4}-\d{2}-01$/)
+    expect(lastCall.dateTo).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(screen.queryByText('Export-Bereitschaft konnte nicht geladen werden')).not.toBeInTheDocument()
+  })
+
+  it('WHEN a period field is cleared THEN it stays empty and the list keeps the last valid period (AUT-1291)', () => {
+    renderPage(`${APP_ROUTE_PATHS.accountingExportReadiness}?dateFrom=2026-12-01&dateTo=2026-12-31`)
+    const from = screen.getByLabelText(deFinance.accountingExportReadiness.from) as HTMLInputElement
+
+    fireEvent.change(from, { target: { value: '' } })
+
+    expect(from.value).toBe('')
+    expect(readinessApi.useAccountingExportReadiness).toHaveBeenLastCalledWith(
+      expect.objectContaining({ dateFrom: '2026-12-01', dateTo: '2026-12-31' }),
+    )
+  })
+
   it('keeps a hand-edited search and page size inside the API limits', () => {
     const longSearch = 'a'.repeat(300)
     renderPage(

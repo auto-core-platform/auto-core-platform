@@ -29,6 +29,8 @@ type MoveInventoryStockDialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   onDone: () => void
+  /** Pre-selected source bin (opened from the per-bin stock list). */
+  initialFromId?: string
 }
 
 /** The move form is valid with two different bins and a positive quantity. */
@@ -71,7 +73,7 @@ function BinSelect({
 }
 
 /** "Umlagern": moves free stock of one article between two bins of the active site (permission `stock.move`). */
-export function MoveInventoryStockDialog({ item, open, onOpenChange, onDone }: MoveInventoryStockDialogProps) {
+export function MoveInventoryStockDialog({ item, open, onOpenChange, onDone, initialFromId = '' }: MoveInventoryStockDialogProps) {
   const { t } = useTranslation('inventory')
   const moveMutation = useMoveInventoryStock(item.id)
   const { data: locations } = useLocations({ enabled: open })
@@ -79,7 +81,7 @@ export function MoveInventoryStockDialog({ item, open, onOpenChange, onDone }: M
     () => (locations ?? []).filter((location) => location.type === 'bin'),
     [locations],
   )
-  const [fromId, setFromId] = React.useState('')
+  const [fromId, setFromId] = React.useState(initialFromId)
   const [toId, setToId] = React.useState('')
   const [quantity, setQuantity] = React.useState('')
   const [setAsDefault, setSetAsDefault] = React.useState(false)

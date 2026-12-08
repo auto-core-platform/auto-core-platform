@@ -329,6 +329,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory/{id}/stock-by-location": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["InventoryController_getStockByLocation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inventory/{id}": {
         parameters: {
             query?: never;
@@ -8496,6 +8512,17 @@ export interface components {
             createdAt: string;
             item: components["schemas"]["InventoryTransactionItemDto"];
             location: components["schemas"]["InventoryTransactionLocationDto"];
+        };
+        InventoryStockByLocationDto: {
+            location_id: string;
+            location_code: string;
+            location_name: string;
+            /** @description Quantity on hand in this bin */
+            quantity_on_hand: number;
+            /** @description Quantity reserved in this bin */
+            quantity_reserved: number;
+            /** Format: date-time */
+            last_movement_at: string | null;
         };
         InventoryVendorCostDto: {
             vendor_id: string;
@@ -18894,6 +18921,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InventoryTransactionResponseDto"][];
+                };
+            };
+        };
+    };
+    InventoryController_getStockByLocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryStockByLocationDto"][];
                 };
             };
         };

@@ -18,7 +18,7 @@ import { cn } from '@/lib/utils'
 
 const ALL_FILTER_VALUE = 'all'
 
-const FILTERABLE_REASON_CODES = (
+export const FILTERABLE_REASON_CODES = (
   [
     'LEGACY_DOCUMENT_UNSUPPORTED',
     'UNSUPPORTED_EXPORT_TAX_MODE',
@@ -31,7 +31,7 @@ const FILTERABLE_REASON_CODES = (
   ] as AccountingExportBlockerCode[]
 ).filter((code) => code !== 'INACTIVE_SITE_BLOCKED')
 
-const DOCUMENT_KINDS: AccountingExportDocumentKind[] = ['INVOICE', 'CREDIT_NOTE', 'STOCK_ADJUSTMENT']
+export const DOCUMENT_KINDS: AccountingExportDocumentKind[] = ['INVOICE', 'CREDIT_NOTE', 'STOCK_ADJUSTMENT']
 
 type Period = ExportPeriod
 
