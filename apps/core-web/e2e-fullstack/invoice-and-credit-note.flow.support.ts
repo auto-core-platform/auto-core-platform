@@ -143,7 +143,7 @@ export async function downloadFinalizedCreditNotePdf(page: Page): Promise<string
   const downloadPromise = page.waitForEvent('download', { timeout: 90_000 })
   await page.getByRole('button', { name: DE_FULLSTACK_FINANCE.print, exact: true }).click()
   const download = await downloadPromise
-  expect(download.suggestedFilename()).toMatch(/^credit-note-.*\.pdf$/)
+  expect(download.suggestedFilename()).toMatch(/^credit_note_.*\.pdf$/)
   await expect(page.getByText(DE_FULLSTACK_FINANCE.creditNotePdfSuccess)).toBeVisible({
     timeout: 90_000,
   })
