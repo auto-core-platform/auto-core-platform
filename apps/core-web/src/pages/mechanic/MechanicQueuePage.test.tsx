@@ -355,6 +355,15 @@ describe('MechanicQueuePage', () => {
       expect(screen.getByRole('button', { name: 'Come to work' })).toBeInTheDocument()
     })
 
+    it('shows a status chip that opens the punch sheet (AUT-1494)', () => {
+      setupDefaultMocks()
+      asMock(hrApi.useHrMeClock).mockReturnValue(createClockQueryMock(linkedClock))
+
+      renderQueuePage()
+
+      expect(screen.getByTestId('mechanic-queue-punch-chip')).toBeInTheDocument()
+    })
+
     it('punches CLOCK_IN when Come to work is clicked', () => {
       const mutate = vi.fn()
       setupDefaultMocks()

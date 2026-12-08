@@ -66,19 +66,13 @@ export default function MechanicQueuePage() {
   })
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6 p-4 sm:p-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
+    <div className="mx-auto w-full max-w-5xl space-y-3 p-4 sm:space-y-6 sm:p-6">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-tight">{t('mechanic.queue.title')}</h1>
-          <p className="text-muted-foreground">{t('mechanic.queue.description')}</p>
+          <p className="text-muted-foreground max-sm:hidden">{t('mechanic.queue.description')}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <MechanicQueuePunch
-            clockResponse={clockResponse}
-            clockError={clockError}
-            isPunchPending={isPunchPending}
-            onPunch={handlePunch}
-          />
+        <div className="flex shrink-0 items-center gap-2">
           {scanEnabled ? (
             <Button
               variant="outline"
@@ -87,7 +81,7 @@ export default function MechanicQueuePage() {
               onClick={() => openTyreLabelScanner()}
             >
               <ScanLine className="h-4 w-4" aria-hidden="true" />
-              {t('mechanic.queue.scanLabel')}
+              <span className="max-sm:sr-only">{t('mechanic.queue.scanLabel')}</span>
             </Button>
           ) : null}
           <Button
@@ -108,6 +102,13 @@ export default function MechanicQueuePage() {
           </Button>
         </div>
       </div>
+
+      <MechanicQueuePunch
+        clockResponse={clockResponse}
+        clockError={clockError}
+        isPunchPending={isPunchPending}
+        onPunch={handlePunch}
+      />
 
       <Input
         type="search"

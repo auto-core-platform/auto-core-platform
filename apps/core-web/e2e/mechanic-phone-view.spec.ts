@@ -112,6 +112,41 @@ test.describe('Mechanic phone view (AUT-739)', () => {
     });
   }
 
+  test('queue: first card in the upper third, punching only in the bottom bar at 390x844 (AUT-1494)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
+    page.on('response', (response) => {
+      if (response.url().includes('/api/') && response.status() >= 400) errors.push(`${response.status()}: ${response.url()}`);
+    });
+    await mockMechanicApis(page);
+    await new AutoCorePage(page, '').navigate('/mechanic/queue');
+
+    const card = page.getByText('Demo task');
+    await expect(card).toBeVisible();
+    expect((await card.boundingBox())?.y).toBeLessThan(250);
+    // The head has no punch buttons; only the status chip and the bottom bar "Stempeln".
+    await expect(page.locator('main').getByRole('button', { name: 'Pause' })).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Stempeln' })).toHaveCount(1);
+    await testInfo.attach('mechanic-queue-compact-head-de-390x844', { body: await page.screenshot(), contentType: 'image/png' });
+
+    await page.getByTestId('mechanic-queue-punch-chip').click();
+    await expect(page.getByRole('dialog').getByRole('button', { name: 'Pause' })).toBeVisible();
+    await testInfo.attach('mechanic-queue-chip-sheet-de-390x844', { body: await page.screenshot(), contentType: 'image/png' });
+    expect(errors).toEqual([]);
+  });
+
+  test('queue: tablet head keeps the title on one line (AUT-1494)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await mockMechanicApis(page);
+    await new AutoCorePage(page, '').navigate('/mechanic/queue');
+
+    const heading = page.getByRole('heading', { name: deWorkshop.mechanic.queue.title });
+    await expect(heading).toBeVisible();
+    expect((await heading.boundingBox())?.height).toBeLessThan(40);
+    await testInfo.attach('mechanic-queue-head-de-768x1024', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
   test('queue header still fits at tablet portrait width (768px)', async ({ page }) => {
     await page.setViewportSize({ width: 768, height: 1024 });
     await mockMechanicApis(page);
