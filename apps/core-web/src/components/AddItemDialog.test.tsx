@@ -33,8 +33,7 @@ describe('AddItemDialog blank text fields (AUT-1463)', () => {
   it('shows field errors and keeps the dialog open for whitespace-only name and SKU', () => {
     openAndFill({ sku: '   ', name: '   ' })
     expect(onCreate).not.toHaveBeenCalled()
-    expect(screen.getByText(dialog.skuRequired)).toBeTruthy()
-    expect(screen.getByText(dialog.nameRequired)).toBeTruthy()
+    expect(screen.getAllByText(dialog.errors.required)).toHaveLength(2)
     expect(screen.getByLabelText(dialog.name).getAttribute('aria-invalid')).toBe('true')
   })
 

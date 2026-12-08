@@ -77,6 +77,7 @@ async function openSchedule(page: Page, days: Day[], width: number) {
     ? page.locator('[data-row-primary="true"]').first()
     : page.getByRole('cell', { name: 'Test Vollzeit' })
   ).click({ position: { x: 6, y: 6 } })
+  await page.getByRole('button', { name: 'Arbeitszeit' }).click()
   await expect(page.getByTestId('work-schedule-editor')).toBeVisible()
   return problems
 }

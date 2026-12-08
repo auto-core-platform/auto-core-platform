@@ -88,7 +88,7 @@ export function EditInventoryItemDialog({ item, open, onOpenChange }: EditInvent
                 />
                 {errors.sku && (
                   <p id="edit-sku-error" role="alert" className="text-sm text-destructive">
-                    {t('addItemDialog.skuRequired')}
+                    {t('addItemDialog.errors.required')}
                   </p>
                 )}
               </div>
@@ -109,7 +109,7 @@ export function EditInventoryItemDialog({ item, open, onOpenChange }: EditInvent
               />
               {errors.name && (
                 <p id="edit-name-error" role="alert" className="text-sm text-destructive">
-                  {t('addItemDialog.nameRequired')}
+                  {t('addItemDialog.errors.required')}
                 </p>
               )}
             </div>

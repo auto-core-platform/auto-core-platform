@@ -209,12 +209,17 @@
     "namePlaceholder": "e.g., Oil filter",
     "costPrice": "Cost price (€)",
     "retailPrice": "Retail price (€)",
-    "skuRequired": "SKU required",
-    "nameRequired": "Item name required",
     "submit": "Create",
     "createFailed": "Failed to create item",
     "createUnconfirmed": "Item not confirmed. Check the parts list before creating it again.",
-    "created": "Inventory item created"
+    "created": "Inventory item created",
+    "editAgain": "Edit again",
+    "errors": {
+      "required": "Required",
+      "priceMin": "Must be 0 or more",
+      "skuTaken": "SKU already exists",
+      "invalid": "Invalid value"
+    }
   },
   "dialogs": {
     "adjustStock": {

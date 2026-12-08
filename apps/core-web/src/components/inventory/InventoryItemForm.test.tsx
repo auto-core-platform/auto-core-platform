@@ -85,8 +85,7 @@ describe('InventoryItemForm', () => {
     fireEvent.change(screen.getByLabelText(deInventory.dialogs.editItem.name), { target: { value: '   ' } })
     fireEvent.click(screen.getByRole('button', { name: deInventory.actions.saveChanges }))
 
-    expect(await screen.findByText(deInventory.addItemDialog.skuRequired)).toBeTruthy()
-    expect(screen.getByText(deInventory.addItemDialog.nameRequired)).toBeTruthy()
+    expect(await screen.findAllByText(deInventory.addItemDialog.errors.required)).toHaveLength(2)
     expect(screen.getByLabelText(deInventory.dialogs.editItem.name).getAttribute('aria-invalid')).toBe('true')
     expect(mutateAsync).not.toHaveBeenCalled()
   })
