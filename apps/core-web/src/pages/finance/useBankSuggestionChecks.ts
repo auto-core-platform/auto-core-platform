@@ -58,7 +58,7 @@ function multiConfirmTarget(checks: BankSuggestionChecks): ConfirmTarget | null 
     invoiceId: allocations[0].invoiceId,
     invoiceNumber: allocations.map((a) => a.invoiceNumber).join(', '),
     amount: null,
-    allocations: allocations.map(({ invoiceId, amount }) => ({ invoiceId, amount })),
+    allocations,
   }
 }
 

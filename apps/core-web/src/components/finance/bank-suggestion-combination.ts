@@ -55,6 +55,13 @@ export function planBankAllocations(
   return { allocations, totalCents, remainingCents, overflow }
 }
 
+/** Whole-number match, so RE-2026-001 does not match RE-2026-0010. */
+function namesInvoice(referenceText: string | null | undefined, invoiceNumber: string): boolean {
+  if (!referenceText || invoiceNumber === '') return false
+  const escaped = invoiceNumber.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return new RegExp(`(?<![A-Za-z0-9])${escaped}(?![0-9])`, 'iu').test(referenceText)
+}
+
 /**
  * Best combination: the reference text names at least two of the suggested invoices and their
  * open amounts add up exactly to the transfer remainder.
@@ -64,11 +71,7 @@ export function findCombinedInvoiceIds(
   referenceText: string | null | undefined,
   availableAmount: string | number,
 ): string[] {
-  const reference = referenceText?.toLowerCase() ?? ''
-  const named = suggestions.filter(
-    (suggestion) =>
-      suggestion.invoiceNumber !== '' && reference.includes(suggestion.invoiceNumber.toLowerCase()),
-  )
+  const named = suggestions.filter((suggestion) => namesInvoice(referenceText, suggestion.invoiceNumber))
   if (named.length < 2) return []
   const sum = named.reduce((total, suggestion) => total + toCents(suggestion.outstandingAmount), 0)
   return sum === toCents(availableAmount) ? named.map((suggestion) => suggestion.invoiceId) : []

@@ -12,7 +12,7 @@ export type ConfirmTarget = {
   /** Manual amount with 2 decimals; null lets the API allocate the maximum. */
   amount: string | null
   /** Several invoices confirmed in one request (multi-select); invoiceId is the first of them. */
-  allocations?: { invoiceId: string; amount: string }[]
+  allocations?: { invoiceId: string; invoiceNumber: string; amount: string }[]
 }
 
 export function normalizeAmount(raw: string): string | null {

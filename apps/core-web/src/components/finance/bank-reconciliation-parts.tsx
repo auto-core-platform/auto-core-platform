@@ -637,6 +637,8 @@ function PersistentUndoFooter({
   )
 }
 
+export type BankUndoAllocation = { id: string; invoiceNumber: string; amount: string }
+
 export type BankUndoDialogTarget = {
   transactionId: string
   expectedVersion: number
@@ -645,6 +647,43 @@ export type BankUndoDialogTarget = {
   remitterName: string | null
   amount: string
   invoiceNumber?: string
+  /** Allocations of a multi-invoice confirmation, each undoable on its own. */
+  allocations?: BankUndoAllocation[]
+}
+
+function UndoAllocationList({
+  allocations,
+  disabled,
+  onUndo,
+}: {
+  allocations: readonly BankUndoAllocation[]
+  disabled: boolean
+  onUndo: (allocationId: string) => void
+}) {
+  const { t } = useTranslation('finance')
+  return (
+    <ul className="space-y-2" data-undo-allocations>
+      {allocations.map((allocation) => (
+        <li key={allocation.id} className="flex items-center justify-between gap-3 text-sm">
+          <span className="min-w-0 truncate tabular-nums">
+            {allocation.invoiceNumber} · {formatCurrency(Number(allocation.amount))}
+          </span>
+          <Button
+            variant="outline"
+            size="sm"
+            className="min-h-11 shrink-0"
+            disabled={disabled}
+            aria-label={t('bankReconciliation.undoDialog.allocationUndoLabel', {
+              invoiceNumber: allocation.invoiceNumber,
+            })}
+            onClick={() => onUndo(allocation.id)}
+          >
+            {t('bankReconciliation.actions.undo')}
+          </Button>
+        </li>
+      ))}
+    </ul>
+  )
 }
 
 export function UndoBankTransactionDialog({
@@ -655,7 +694,7 @@ export function UndoBankTransactionDialog({
 }: {
   target: BankUndoDialogTarget | null
   isUndoing: boolean
-  onConfirm: () => void
+  onConfirm: (allocationId?: string) => void
   onOpenChange: (open: boolean) => void
 }) {
   const { t } = useTranslation(['finance', 'common'])
@@ -684,6 +723,9 @@ export function UndoBankTransactionDialog({
                 : t('finance:bankReconciliation.undoDialog.message', { remitter, amount })}
           </AlertDialogDescription>
         </AlertDialogHeader>
+        {target?.allocations ? (
+          <UndoAllocationList allocations={target.allocations} disabled={isUndoing} onUndo={onConfirm} />
+        ) : null}
         <AlertDialogFooter>
           <AlertDialogCancel className="max-sm:min-h-11" disabled={isUndoing}>
             {t('common:actions.cancel')}
@@ -699,7 +741,9 @@ export function UndoBankTransactionDialog({
             {isUndoing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
             {isUndoing
               ? t('finance:bankReconciliation.actions.undoing')
-              : t('finance:bankReconciliation.undoDialog.confirm')}
+              : target?.allocations
+                ? t('finance:bankReconciliation.undoDialog.confirmAll')
+                : t('finance:bankReconciliation.undoDialog.confirm')}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
