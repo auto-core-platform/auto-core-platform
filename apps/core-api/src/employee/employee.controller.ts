@@ -22,6 +22,7 @@ import { EmployeeService } from './employee.service.js';
 import {
   CreateEmployeeDto,
   EmployeeDeleteResponseDto,
+  EmployeeOpenOrdersResponseDto,
   EmployeeResponseDto,
   EmployeesListResponseDto,
   ListEmployeesQueryDto,
@@ -53,6 +54,12 @@ export class EmployeeController {
   @ApiOkResponse({ type: EmployeeResponseDto })
   findOne(@Param('id') id: string) {
     return this.employeeService.findOne(id);
+  }
+
+  @Get(':id/open-orders')
+  @ApiOkResponse({ type: EmployeeOpenOrdersResponseDto })
+  openOrders(@Param('id') id: string) {
+    return this.employeeService.findOpenOrders(id);
   }
 
   @Post()

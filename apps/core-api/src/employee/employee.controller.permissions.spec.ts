@@ -11,6 +11,7 @@ type Handler = (...args: never[]) => unknown;
 const HANDLERS = {
   findAll: { method: 'GET', path: '/api/employees' },
   findOne: { method: 'GET', path: '/api/employees/e1' },
+  openOrders: { method: 'GET', path: '/api/employees/e1/open-orders' },
   create: { method: 'POST', path: '/api/employees' },
   update: { method: 'PATCH', path: '/api/employees/e1' },
   remove: { method: 'DELETE', path: '/api/employees/e1' },
@@ -70,6 +71,7 @@ describe('EmployeeController permissions (AUT-1389)', () => {
   it('lets DEMO read but not write', async () => {
     await expect(canActivate('DEMO', 'findAll')).resolves.toBe(true);
     await expect(canActivate('DEMO', 'findOne')).resolves.toBe(true);
+    await expect(canActivate('DEMO', 'openOrders')).resolves.toBe(true);
     for (const name of ['create', 'update', 'remove'] as const) {
       await expect(canActivate('DEMO', name)).rejects.toThrow(
         ForbiddenException,

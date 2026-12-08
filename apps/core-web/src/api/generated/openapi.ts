@@ -5610,6 +5610,22 @@ export interface paths {
         patch: operations["EmployeeController_update"];
         trace?: never;
     };
+    "/api/employees/{id}/open-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["EmployeeController_openOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/hr/me": {
         parameters: {
             query?: never;
@@ -15220,6 +15236,16 @@ export interface components {
             data: components["schemas"]["EmployeeResponseDto"][];
             meta: components["schemas"]["EmployeesListMetaDto"];
         };
+        EmployeeOpenOrderDto: {
+            id: string;
+            orderNumber: string;
+            /** @enum {string} */
+            status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS";
+        };
+        EmployeeOpenOrdersResponseDto: {
+            count: number;
+            orders: components["schemas"]["EmployeeOpenOrderDto"][];
+        };
         CreateEmployeeDto: {
             name: string;
             role: components["schemas"]["EmployeeRole"];
@@ -15245,6 +15271,11 @@ export interface components {
             name?: string;
             role?: components["schemas"]["EmployeeRole"];
             isActive?: boolean;
+            /**
+             * Format: uuid
+             * @description Only with isActive=false: hand open workshop orders (SCHEDULED, INTAKE, IN_PROGRESS) to this active employee, or null to clear the mechanic assignment.
+             */
+            reassignOpenOrdersTo?: string | null;
             sortOrder?: number;
             /**
              * Format: uuid
@@ -29507,6 +29538,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EmployeeResponseDto"];
+                };
+            };
+        };
+    };
+    EmployeeController_openOrders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmployeeOpenOrdersResponseDto"];
                 };
             };
         };

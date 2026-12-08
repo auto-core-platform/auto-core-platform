@@ -22,12 +22,15 @@ const employee = (id: string, name: string, isActive: boolean) => ({
   updatedAt: '2026-01-01T00:00:00.000Z',
 })
 
-async function mockEmployees(page: Page, calls: string[], failDelete = false) {
-  const rows = [employee('e1', 'Anna Aktiv', true), employee('e2', 'Ivo Inaktiv', false)]
-  await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>
-    route.fulfill(json({ data: rows, meta: { total: 2, page: 1, limit: 100, pageCount: 1 } })),
+async function mockEmployees(page: Page, calls: string[], failDelete = false, openOrders: unknown[] = []) {
+  const rows = [employee('e1', 'Anna Aktiv', true), employee('e2', 'Ivo Inaktiv', false), employee('e3', 'Mia Mechanikerin', true)]
+  await page.route(/\/api\/employees\/e1\/open-orders$/, (route) =>
+    route.fulfill(json({ count: openOrders.length, orders: openOrders })),
   )
-  await page.route(/\/api\/employees\/e[12]$/, async (route) => {
+  await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>
+    route.fulfill(json({ data: rows, meta: { total: 3, page: 1, limit: 100, pageCount: 1 } })),
+  )
+  await page.route(/\/api\/employees\/e[123]$/, async (route) => {
     const request = route.request()
     calls.push(`${request.method()} ${new URL(request.url()).pathname} ${request.postData() ?? ''}`.trim())
     if (request.method() === 'DELETE' && failDelete) {
@@ -64,6 +67,9 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       await openRowMenu(page, 'Anna Aktiv')
       await expect(menuItem(page, 'Löschen')).toHaveCount(0)
       await menuItem(page, 'Deaktivieren').click()
+      await expect(page.getByTestId('employee-deactivate-dialog')).toContainText('Keine offenen Aufträge.')
+      await testInfo.attach(`employee-deactivate-dialog-empty-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await page.getByTestId('employee-deactivate-dialog').getByRole('button', { name: 'Deaktivieren' }).click()
 
       await expect(page.getByText('Mitarbeiter deaktiviert')).toBeVisible()
       await expect(page.getByRole('button', { name: 'Rückgängig' })).toBeVisible()
@@ -110,6 +116,55 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       // A 409 means linked records block the delete; the employee stays deactivated.
       await expect(page.getByText('Mitarbeiter hat verknüpfte Datensätze und bleibt deaktiviert').first()).toBeVisible()
       await testInfo.attach(`employee-delete-failed-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  })
+
+  test.describe(`Employee deactivate with open orders ${label}`, () => {
+    test.use({ viewport: { width, height: 812 } })
+    const orders = [
+      { id: 'o1', orderNumber: 'A-1', status: 'SCHEDULED' },
+      { id: 'o2', orderNumber: 'A-2', status: 'INTAKE' },
+      { id: 'o3', orderNumber: 'A-3', status: 'INTAKE' },
+      { id: 'o4', orderNumber: 'A-4', status: 'IN_PROGRESS' },
+    ]
+
+    test('dialog lists open orders and hands them to another mechanic', async ({ page }, testInfo) => {
+      const calls: string[] = []
+      await mockEmployees(page, calls, false, orders)
+      await new AutoCorePage(page, '').navigate('/hr/employees')
+
+      await openRowMenu(page, 'Anna Aktiv')
+      await menuItem(page, 'Deaktivieren').click()
+      const dialog = page.getByTestId('employee-deactivate-dialog')
+      await expect(dialog).toContainText('4 offene Aufträge')
+      await expect(dialog).toContainText('In Arbeit')
+      expect(calls).toHaveLength(0)
+      await testInfo.attach(`employee-deactivate-dialog-orders-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await dialog.getByRole('combobox').click()
+      await page.getByRole('option', { name: 'Mia Mechanikerin' }).click()
+      await dialog.getByRole('button', { name: 'Deaktivieren' }).click()
+
+      await expect(page.getByText('Mitarbeiter deaktiviert')).toBeVisible()
+      expect(calls[0]).toContain('PATCH /api/employees/e1')
+      expect(calls[0]).toContain('"reassignOpenOrdersTo":"e3"')
+      await testInfo.attach(`employee-deactivated-reassigned-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('cancel leaves the employee active; status badge is not a button', async ({ page }, testInfo) => {
+      const calls: string[] = []
+      await mockEmployees(page, calls, false, orders)
+      await new AutoCorePage(page, '').navigate('/hr/employees')
+
+      await openRowMenu(page, 'Anna Aktiv')
+      await menuItem(page, 'Deaktivieren').click()
+      await page.getByTestId('employee-deactivate-dialog').getByRole('button', { name: 'Abbrechen' }).click()
+      await expect(page.getByTestId('employee-deactivate-dialog')).toHaveCount(0)
+      expect(calls).toHaveLength(0)
+      if (width >= 1024) {
+        await expect(page.getByRole('row').filter({ hasText: 'Anna Aktiv' }).getByRole('button', { name: 'Aktiv', exact: true })).toHaveCount(0)
+      }
+      await testInfo.attach(`employee-deactivate-cancelled-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   })
 }

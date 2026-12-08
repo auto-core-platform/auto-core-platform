@@ -152,6 +152,7 @@ export function useEmployeeTableActions({
         name?: string
         role?: EmployeeRole
         isActive?: boolean
+        reassignOpenOrdersTo?: string | null
         sortOrder?: number
         motherLanguageCode?: string | null
         hiredOn?: string | null
@@ -219,9 +220,12 @@ export function useEmployeeTableActions({
   )
 
   const handleDeactivate = React.useCallback(
-    async (id: string) => {
+    async (id: string, reassignOpenOrdersTo?: string | null) => {
       try {
-        await updateMutation.mutateAsync({ id, data: { isActive: false } })
+        await updateMutation.mutateAsync({
+          id,
+          data: { isActive: false, ...(reassignOpenOrdersTo !== undefined && { reassignOpenOrdersTo }) },
+        })
       } catch (error: unknown) {
         toast.error(getErrorMessage(error, hrT('employees.toast.updateStatusFailed')))
         return
