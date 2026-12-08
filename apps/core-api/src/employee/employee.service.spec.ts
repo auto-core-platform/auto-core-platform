@@ -355,6 +355,35 @@ describe('EmployeeService', () => {
     );
   });
 
+  it.each([
+    EmployeeRole.WORKSHOP_MANAGER,
+    EmployeeRole.SALES,
+    EmployeeRole.ACCOUNTING,
+    EmployeeRole.APPRENTICE,
+    EmployeeRole.DETAILER,
+    EmployeeRole.OTHER,
+  ])('creates an office or support employee with the %s role (AUT-1405)', async (role) => {
+    const createdEmployee = {
+      ...baseEmployee,
+      id: 'emp-new',
+      role,
+      hired_on: null,
+      annual_leave_minutes: 0,
+    };
+    mockPrisma.employee.create.mockResolvedValue(createdEmployee);
+    mockPrisma.employee.findFirstOrThrow.mockResolvedValue(createdEmployee);
+    mockScheduleService.seedInitialSchedule.mockResolvedValue({
+      id: 'sched-1',
+      days: [],
+    });
+
+    await service.create({ name: 'Office Person', role });
+
+    expect(mockPrisma.employee.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ tenant_id: 'tenant-1', role }),
+    });
+  });
+
   it('seeds a schedule from the tenant-local current date when hire date is omitted', async () => {
     jest.useFakeTimers().setSystemTime(new Date('2026-01-02T01:00:00.000Z'));
     try {

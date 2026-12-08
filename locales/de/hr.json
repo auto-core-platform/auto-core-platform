@@ -16,7 +16,13 @@
     "roles": {
       "MECHANIC": "Mechaniker",
       "SERVICE_ADVISOR": "Serviceberater",
-      "PARTS_CLERK": "Teileverkauf"
+      "PARTS_CLERK": "Teiledienst / Lager",
+      "WORKSHOP_MANAGER": "Werkstattleiter",
+      "SALES": "Verkauf",
+      "ACCOUNTING": "Buchhaltung / Büro",
+      "APPRENTICE": "Lehrling",
+      "DETAILER": "Aufbereitung",
+      "OTHER": "Sonstige"
     },
     "languageDefault": "Standard (Zielsprache)",
     "notSet": "Nicht gesetzt",
@@ -259,6 +265,7 @@
     "columns": {
       "dateRange": "Zeitraum",
       "chargedDays": "Verrechnet (Tage)",
+      "actions": "Aktionen",
       "status": "Status",
       "note": "Notiz"
     },

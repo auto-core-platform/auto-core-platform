@@ -1,5 +1,6 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { createMockEmployee } from './utils/mock-factories'
 
 /**
  * AUT-1393: the create dialog has a single leave field (days). The client sends days and the server converts them
@@ -20,6 +21,36 @@ const created = {
   leaveBalanceYear: 2026,
   remainingLeaveMinutes: 25 * AVG_MINUTES,
   averageWorkdayMinutes: AVG_MINUTES,
+}
+
+/** Mocks the roster routes and collects console/network problems; `posted()` returns the POST body. */
+async function setupEmployeeCreateRoutes(page: Page, createdEmployee: unknown) {
+  const problems: string[] = []
+  let postedBody: Record<string, unknown> | null = null
+  let employees: unknown[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error') problems.push(`console: ${message.text()}`)
+  })
+  page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
+  page.on('response', (response) => {
+    if (response.status() >= 400) problems.push(`${response.status()} ${response.url()}`)
+  })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members'), (route) =>
+    route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 100, totalPages: 1 } })),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), async (route) => {
+    if (route.request().method() === 'POST') {
+      postedBody = route.request().postDataJSON() as Record<string, unknown>
+      employees = [createdEmployee]
+      await route.fulfill({ ...json(createdEmployee), status: 201 })
+      return
+    }
+    await route.fulfill(json({ data: employees, meta: { total: employees.length, page: 1, limit: 100, totalPages: 1 } }))
+  })
+  for (const path of ['/api/me/sites', '/api/saved-views']) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json([])))
+  }
+  return { problems, posted: () => postedBody }
 }
 
 const workday = (weekday: number, isWorking: boolean) => ({
@@ -44,33 +75,8 @@ const schedule = {
 for (const width of [1280, 375]) {
   test(`AUT-1393: WHEN 25 days are entered THEN only days are sent and the detail shows about 25 days (${width}px)`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 812 })
-    const problems: string[] = []
-    page.on('console', (message) => {
-      if (message.type() === 'error') problems.push(`console: ${message.text()}`)
-    })
-    page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
-    page.on('response', (response) => {
-      if (response.status() >= 400) problems.push(`${response.status()} ${response.url()}`)
-    })
-
-    await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members'), (route) =>
-      route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 100, totalPages: 1 } })),
-    )
-    let postedBody: Record<string, unknown> | null = null
-    let employees: unknown[] = []
-    await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), async (route) => {
-      if (route.request().method() === 'POST') {
-        postedBody = route.request().postDataJSON() as Record<string, unknown>
-        employees = [created]
-        await route.fulfill({ ...json(created), status: 201 })
-        return
-      }
-      await route.fulfill(json({ data: employees, meta: { total: employees.length, page: 1, limit: 100, totalPages: 1 } }))
-    })
+    const { problems, posted } = await setupEmployeeCreateRoutes(page, created)
     await page.route(new RegExp(`/api/hr/employees/${EMPLOYEE_ID}/work-schedule`), (route) => route.fulfill(json(schedule)))
-    for (const path of ['/api/me/sites', '/api/saved-views']) {
-      await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json([])))
-    }
     await page.route(new RegExp(`/api/employees/${EMPLOYEE_ID}/inspection-evidence`), (route) =>
       route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 50, totalPages: 1 } })),
     )
@@ -87,9 +93,9 @@ for (const width of [1280, 375]) {
     })
 
     await dialog.getByRole('button', { name: 'Anlegen' }).click()
-    await expect.poll(() => postedBody).not.toBeNull()
-    expect(postedBody).toMatchObject({ name: 'Test Tage', annualLeaveDays: 25 })
-    expect(postedBody).not.toHaveProperty('annualLeaveMinutes')
+    await expect.poll(() => posted()).not.toBeNull()
+    expect(posted()).toMatchObject({ name: 'Test Tage', annualLeaveDays: 25 })
+    expect(posted()).not.toHaveProperty('annualLeaveMinutes')
 
     await (width < 768
       ? page.locator('[data-row-primary="true"]').first()
@@ -98,6 +104,38 @@ for (const width of [1280, 375]) {
     const sheet = page.getByRole('dialog')
     await expect(sheet.getByText('25 Tage', { exact: true }).first()).toBeVisible()
     await testInfo.attach(`hr-employee-create-leave-days-detail-de-${width}`, {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(problems).toEqual([])
+  })
+}
+
+for (const width of [1280, 375]) {
+  test(`AUT-1405: WHEN an office employee is created THEN role Buchhaltung / Büro is sent and listed (${width}px)`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 812 })
+    const office = createMockEmployee({ id: '33333333-3333-4333-8333-333333333333', name: 'Anna Buero', role: 'ACCOUNTING' })
+    const { problems, posted } = await setupEmployeeCreateRoutes(page, office)
+    await new AutoCorePage(page, '').navigate('/hr/employees')
+
+    await page.getByRole('button', { name: '+ Mitarbeiter' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('Name', { exact: true }).fill('Anna Buero')
+    await dialog.getByRole('combobox').first().click()
+    for (const label of ['Werkstattleiter', 'Verkauf', 'Lehrling', 'Aufbereitung', 'Sonstige', 'Teiledienst / Lager']) {
+      await expect(page.getByRole('option', { name: label })).toBeVisible()
+    }
+    await page.getByRole('option', { name: 'Buchhaltung / Büro' }).click()
+    await testInfo.attach(`hr-employee-create-role-office-de-${width}`, {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await dialog.getByRole('button', { name: 'Anlegen' }).click()
+    await expect.poll(() => posted()).not.toBeNull()
+    expect(posted()).toMatchObject({ name: 'Anna Buero', role: 'ACCOUNTING' })
+    await expect(page.getByText('Buchhaltung / Büro').first()).toBeVisible()
+    await testInfo.attach(`hr-employee-create-role-listed-de-${width}`, {
       body: await page.screenshot(),
       contentType: 'image/png',
     })

@@ -114,6 +114,32 @@ describe('EmployeeLeaveService', () => {
     expect(result[1].averageWorkdayMinutes).toBe(480);
   });
 
+  it('reports zero remaining leave before the hire year', async () => {
+    const year = await service.getCurrentLocalYear('tenant-1');
+    const result = await service.attachRemaining('tenant-1', [
+      {
+        ...baseEmployee,
+        annual_leave_minutes: 12000,
+        hired_on: new Date(Date.UTC(year + 1, 0, 4)),
+      },
+    ]);
+
+    expect(result[0].remainingLeaveMinutes).toBe(0);
+  });
+
+  it('prorates the allowance in the hire year', async () => {
+    const year = await service.getCurrentLocalYear('tenant-1');
+    const result = await service.attachRemaining('tenant-1', [
+      {
+        ...baseEmployee,
+        annual_leave_minutes: 12000,
+        hired_on: new Date(Date.UTC(year, 8, 1)),
+      },
+    ]);
+
+    expect(result[0].remainingLeaveMinutes).toBe(4000);
+  });
+
   it('seeds schedule and computes default annual leave minutes', async () => {
     mockScheduleService.seedInitialSchedule.mockResolvedValue({
       id: 'sched-1',

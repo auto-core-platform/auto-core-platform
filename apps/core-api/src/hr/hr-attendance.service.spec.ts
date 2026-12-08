@@ -656,6 +656,28 @@ describe('HrAttendanceService', () => {
     });
   });
 
+  describe('getMeProfile hire date', () => {
+    it('reports zero remaining leave when the hire date lies after the current year', async () => {
+      prisma.site.findFirst.mockResolvedValue({ timezone: 'Europe/Vienna' });
+      prisma.attendanceEvent.findFirst.mockResolvedValue(null);
+      prisma.employeeLeaveBalance.findFirst.mockResolvedValue(null);
+      prisma.leaveRequest.aggregate.mockResolvedValue({
+        _sum: { minutes_charged: null },
+      });
+      identity.resolveMe.mockResolvedValue({
+        id: 'emp-1',
+        name: 'Future Hire',
+        role: 'MECHANIC',
+        hired_on: new Date(Date.UTC(new Date().getUTCFullYear() + 2, 0, 4)),
+        annual_leave_minutes: 12000,
+      });
+
+      const result = await service.getMeProfile();
+
+      expect(result.remainingLeaveMinutes).toBe(0);
+    });
+  });
+
   describe('clock response timezone', () => {
     it('includes the tenant timezone for self clock state', async () => {
       prisma.site.findFirst.mockResolvedValue({
