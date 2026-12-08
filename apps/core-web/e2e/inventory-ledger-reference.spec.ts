@@ -26,7 +26,7 @@ function tx(id: string, type: string, referenceId: string, reference: object, cr
 const history = [
   tx('t1', 'PURCHASE_RECEIPT', 'manual-receipt', { kind: 'MANUAL_RECEIPT', number: null, document_id: null }, '2026-11-20T10:00:00.000Z'),
   tx('t2', 'ADJUSTMENT', 'manual-adjustment', { kind: 'MANUAL_ADJUSTMENT', number: null, document_id: null }, '2026-11-20T11:00:00.000Z'),
-  tx('t3', 'INITIAL_BALANCE', 'SEED_SCRIPT', { kind: 'OPENING_STOCK', number: null, document_id: null }, '2026-11-20T12:00:00.000Z'),
+  tx('t3', 'ADJUSTMENT', 'SEED_SCRIPT', { kind: 'OPENING_STOCK', number: null, document_id: null }, '2026-11-20T12:00:00.000Z'),
   tx('t4', 'TRANSFER_IN', GROUP_ID, { kind: 'TRANSFER', number: null, document_id: null }, '2026-11-20T13:00:00.000Z'),
   tx('t5', 'PURCHASE_RECEIPT', 'PO-2026-0003', { kind: 'PURCHASE_ORDER', number: 'PO-2026-0003', document_id: 'po-1' }, '2026-11-20T14:00:00.000Z'),
   tx('t6', 'WORKSHOP_CONSUMPTION', 'WO-CONSUME-x', { kind: 'WORK_ORDER', number: 'WO-2026-0001', document_id: 'wo-1' }, '2026-11-20T15:00:00.000Z'),

@@ -573,8 +573,8 @@ test.describe('Accounting export readiness stock adjustment link (AUT-1308)', ()
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify([
-          { id: 'tx-other', quantity: '4', type: 'PURCHASE_RECEIPT', reference_id: 'r-1', cost_basis: '5', extended_value: '20', createdAt: '2026-12-01T10:00:00.000Z', item: { sku: 'BRK-1308', name: 'Item' }, location: null },
-          { id: 'tx-1308', quantity: '-2', type: 'ADJUSTMENT', reference_id: 'adj-1', cost_basis: '5', extended_value: '-10', reason: 'BREAKAGE', createdAt: '2026-12-04T10:00:00.000Z', item: { sku: 'BRK-1308', name: 'Item' }, location: null },
+          { id: 'tx-other', quantity: '4', type: 'PURCHASE_RECEIPT', reference_id: 'r-1', reference: { kind: 'MANUAL_RECEIPT', number: null, document_id: null }, cost_basis: '5', extended_value: '20', createdAt: '2026-12-01T10:00:00.000Z', item: { sku: 'BRK-1308', name: 'Item' }, location: null },
+          { id: 'tx-1308', quantity: '-2', type: 'ADJUSTMENT', reference_id: 'adj-1', reference: { kind: 'MANUAL_ADJUSTMENT', number: null, document_id: null }, cost_basis: '5', extended_value: '-10', reason: 'BREAKAGE', createdAt: '2026-12-04T10:00:00.000Z', item: { sku: 'BRK-1308', name: 'Item' }, location: null },
         ]),
       }),
     );
@@ -586,7 +586,7 @@ test.describe('Accounting export readiness stock adjustment link (AUT-1308)', ()
     await expect(page).toHaveURL(/\/inventory\/item-1308\/ledger\?movement=tx-1308$/);
     const highlighted = page.locator('[data-highlighted="true"]:visible');
     await expect(highlighted).toHaveCount(1);
-    await expect(highlighted).toContainText('adj-1');
+    await expect(highlighted).toContainText('Manuelle Korrektur');
     await expect(highlighted).toBeInViewport();
     // The page fades its cards in (opacity 0 -> 1); only screenshot once they are fully opaque.
     await expect

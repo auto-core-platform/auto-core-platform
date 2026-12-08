@@ -972,6 +972,7 @@ test.describe('Inventory ledger on a phone (AUT-973)', () => {
       quantity: '12',
       type: 'PURCHASE_RECEIPT',
       reference_id: 'PO-2026-0042',
+      reference: { kind: 'PURCHASE_ORDER', number: 'PO-2026-0042', document_id: 'po-42' },
       cost_basis: '7.5',
       createdAt: '2026-10-10T09:15:00.000Z',
       item: { sku: ledgerItem.sku, name: ledgerItem.name },
