@@ -3,8 +3,15 @@ import { Prisma } from '@prisma/client';
 import { formatLocalDate } from '../workshop/workshop-planner.time.js';
 import { HrWorkScheduleService } from '../hr/hr-work-schedule.service.js';
 import { averageExpectedMinutesPerWorkday } from '../hr/hr-work-schedule.time.js';
+import { entitledAllowanceMinutes } from '../hr/hr-leave.helpers.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { mapEmployee, RawEmployee, toDateOnly } from './employee.helpers.js';
+import {
+  accountDisplayName,
+  EmployeeAccount,
+  mapEmployee,
+  RawEmployee,
+  toDateOnly,
+} from './employee.helpers.js';
 
 const DEFAULT_TIME_ZONE = 'Europe/Vienna';
 
@@ -32,6 +39,35 @@ export class EmployeeLeaveService {
     return formatLocalDate(new Date(), settings?.timezone ?? DEFAULT_TIME_ZONE);
   }
 
+  /** E-mail/name of the linked logins, read only through this tenant's memberships. */
+  private async loadAccounts(
+    tenantId: string,
+    employees: RawEmployee[],
+  ): Promise<Map<string, EmployeeAccount>> {
+    const userIds = employees
+      .map((employee) => employee.user_id)
+      .filter((id): id is string => Boolean(id));
+    if (userIds.length === 0) {
+      return new Map();
+    }
+    const members = await this.prisma.tenantMember.findMany({
+      where: { tenant_id: tenantId, user_id: { in: userIds } },
+      select: {
+        user_id: true,
+        user: { select: { email: true, firstName: true, lastName: true } },
+      },
+    });
+    return new Map(
+      members.map((member) => [
+        member.user_id,
+        {
+          email: member.user.email,
+          displayName: accountDisplayName(member.user),
+        },
+      ]),
+    );
+  }
+
   async attachRemaining(tenantId: string, employees: RawEmployee[]) {
     if (employees.length === 0) {
       return [];
@@ -39,6 +75,7 @@ export class EmployeeLeaveService {
 
     const year = await this.getCurrentLocalYear(tenantId);
     const employeeIds = employees.map((employee) => employee.id);
+    const accountByUser = await this.loadAccounts(tenantId, employees);
     const [balances, bookedMinutes] = await Promise.all([
       this.prisma.employeeLeaveBalance.findMany({
         where: {
@@ -80,16 +117,23 @@ export class EmployeeLeaveService {
 
     return employees.map((employee) => {
       const balance = balanceByEmployee.get(employee.id);
-      const allowanceMinutes =
-        balance?.allowance_minutes ?? employee.annual_leave_minutes;
+      const allowanceMinutes = entitledAllowanceMinutes(
+        balance?.allowance_minutes ?? employee.annual_leave_minutes,
+        employee.hired_on,
+        year,
+      );
       const carryoverMinutes = balance?.carryover_minutes ?? 0;
       const booked = bookedMinutesByEmployee.get(employee.id) ?? 0;
 
-      return mapEmployee(employee, {
-        remainingLeaveMinutes: allowanceMinutes + carryoverMinutes - booked,
-        carryoverMinutes,
-        leaveBalanceYear: balance?.year ?? year,
-      });
+      return mapEmployee(
+        employee,
+        {
+          remainingLeaveMinutes: allowanceMinutes + carryoverMinutes - booked,
+          carryoverMinutes,
+          leaveBalanceYear: balance?.year ?? year,
+        },
+        employee.user_id ? accountByUser.get(employee.user_id) : undefined,
+      );
     });
   }
 
