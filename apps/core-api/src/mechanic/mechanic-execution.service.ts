@@ -48,6 +48,7 @@ import {
   QUEUE_ORDER_STATUSES,
   buildScheduledDateFilter,
   mapToMechanicQueueItem,
+  sortMechanicQueueItems,
   mapToMechanicTaskDetail,
   type RunningTaskRecord,
 } from './mechanic-queue.mapper.js';
@@ -131,6 +132,12 @@ export class MechanicExecutionService {
             part_execution_status: true,
           },
         },
+        labor_entries: {
+          where: { employee_id: mechanicId, ended_at: null },
+          select: { started_at: true },
+          orderBy: { started_at: 'desc' },
+          take: 1,
+        },
       },
       orderBy: [
         { sequence: 'asc' },
@@ -139,7 +146,7 @@ export class MechanicExecutionService {
       ],
     });
 
-    return tasks.map(mapToMechanicQueueItem);
+    return sortMechanicQueueItems(tasks.map(mapToMechanicQueueItem));
   }
 
   /**

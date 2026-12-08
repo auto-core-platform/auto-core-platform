@@ -5,6 +5,7 @@ import {
   isPartiallyAllocated,
   type BankReferencedInvoice,
   type BankSuggestion,
+  type BankTransactionAllocation,
   type BankTransactionItem,
   type BankTransactionStatus,
 } from '@/api/useBankReconciliation'
@@ -27,6 +28,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import type { BankManualMatch } from '@/pages/finance/useBankManualMatch'
 import { ReferencedInvoicesNotice } from './bank-referenced-invoices'
 import type { BankSuggestionChecks } from '@/pages/finance/useBankSuggestionChecks'
+import { BankAllocationList } from './bank-allocation-list'
 import { ManualMatchSection } from './bank-manual-match'
 import { IgnoredDetailInfo, IgnoredRowSummary } from './bank-ignored-info'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
@@ -794,6 +796,7 @@ type DetailPaneProps = {
   onConfirm: () => void
   onIgnore: () => void
   onRequestUndo: () => void
+  onRequestAllocationUndo: (allocation: BankTransactionAllocation) => void
   canUndoTransaction: boolean
   isConfirming: boolean
   isIgnoring: boolean
@@ -820,7 +823,12 @@ function OpenTransactionPanel({
   isIgnoring,
 }: Omit<
   DetailPaneProps,
-  'transaction' | 'referencedInvoices' | 'onRequestUndo' | 'canUndoTransaction' | 'isUndoing'
+  | 'transaction'
+  | 'referencedInvoices'
+  | 'onRequestUndo'
+  | 'onRequestAllocationUndo'
+  | 'canUndoTransaction'
+  | 'isUndoing'
 > & {
   referenceText: string | null | undefined
   canIgnore: boolean
@@ -852,7 +860,12 @@ function OpenTransactionPanel({
   )
 }
 
-export function TransactionDetailPane({ transaction, referencedInvoices, ...pane }: DetailPaneProps) {
+export function TransactionDetailPane({
+  transaction,
+  referencedInvoices,
+  onRequestAllocationUndo,
+  ...pane
+}: DetailPaneProps) {
   if (!transaction) return null
   const isOpen = isOpenBankTransaction(transaction)
 
@@ -860,6 +873,12 @@ export function TransactionDetailPane({ transaction, referencedInvoices, ...pane
     <Card>
       <TransactionSummaryHeader transaction={transaction} />
       <CardContent className="space-y-4">
+        <BankAllocationList
+          allocations={transaction.allocations ?? []}
+          canUndo={pane.canUndoTransaction}
+          isUndoing={pane.isUndoing}
+          onRequestUndo={onRequestAllocationUndo}
+        />
         <IgnoredDetailInfo tx={transaction} />
         {isOpen ? <ReferencedInvoicesNotice invoices={referencedInvoices} /> : null}
         {isOpen ? (

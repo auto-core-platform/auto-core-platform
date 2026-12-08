@@ -955,6 +955,23 @@ describe('Global search (e2e)', () => {
       }
     });
 
+    it('finds a part by its SKU however it is typed (AUT-1447)', async () => {
+      await prismaA.catalogItem.createMany({
+        data: [
+          { tenant_id: tenantA.tenantId, sku: 'OF-1007-MAH', name: `SkuSearch${SUFFIX} Oil Filter`, retail_price: 10 },
+          { tenant_id: tenantA.tenantId, sku: `06J-115-561-B${SUFFIX}`, name: `SkuSearch${SUFFIX} Part`, retail_price: 10 },
+        ],
+      });
+      for (const q of ['of1007', 'OF 1007', 'of-1007-mah', `06J115561B${SUFFIX}`]) {
+        const groups = await groupsFor(adminToken, q, { types: 'part' });
+        expect(groups[0].results.map((r) => r.subtitle)).toContain(
+          q.startsWith('06') ? `06J-115-561-B${SUFFIX}` : 'OF-1007-MAH',
+        );
+      }
+      const other = await groupsFor(tenantBToken, 'of1007', { types: 'part' });
+      expect(other[0].results.map((r) => r.subtitle)).not.toContain('OF-1007-MAH');
+    });
+
     it('finds a customer and a workshop order by id', async () => {
       for (const [id, type] of [
         [ids.customer, 'customer'],
