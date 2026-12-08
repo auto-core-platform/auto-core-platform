@@ -140,8 +140,14 @@ test('AUT-1395: WHEN the table is exported as CSV THEN allowance and remaining a
   expect(csv).toContain('20,8 Tage')
   expect(csv).not.toMatch(/\bMin\./)
   await page.getByText('20,8 Tage').scrollIntoViewIfNeeded()
-  await testInfo.attach('hr-employees-leave-days-csv-text', { body: csv, contentType: 'text/csv' })
-  await testInfo.attach('hr-employees-leave-days-csv-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  // The downloaded file as an image: the evidence is the file content, not the page behind the download.
+  const csvPage = await page.context().newPage()
+  await csvPage.setViewportSize({ width: 1280, height: 400 })
+  await csvPage.setContent(
+    `<pre style="font:16px monospace;padding:24px;white-space:pre-wrap">${csv.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</pre>`,
+  )
+  await testInfo.attach('hr-employees-leave-days-csv-de-1280', { body: await csvPage.screenshot(), contentType: 'image/png' })
+  await csvPage.close()
   expect(problems).toEqual([])
 })
 

@@ -877,7 +877,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
                 id='employee-annual-leave-days'
                 type='number'
                 min={0}
-                step={0.5}
+                step='any'
                 placeholder={t('employees.createDialog.leaveDaysPlaceholder')}
                 value={formState.annualLeaveDays}
                 disabled={!hasHrEditAccess}
@@ -969,7 +969,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
                     id='employee-allowance-days'
                     type='number'
                     min={0}
-                    step={0.5}
+                    step='any'
                     placeholder={t('employees.detailSheet.allowanceDaysPlaceholder')}
                     value={sheetAllowanceDays}
                     onChange={(event) => setSheetAllowanceDays(event.target.value)}
