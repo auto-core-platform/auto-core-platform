@@ -151,6 +151,7 @@ function useLedgerItem(itemId: string, sku: string | undefined) {
   const isItemLoading = isDetailLoading || isListItemLoading
   return {
     detailItem,
+    isDetailLoading,
     item: detailItem ?? fetchedListItem ?? null,
     isItemLoading,
     notFound: !isItemLoading && getErrorStatus(detailError) === 404,
@@ -178,7 +179,7 @@ export default function InventoryLedgerPage() {
   const [adjustOpen, setAdjustOpen] = React.useState(false)
   const [editOpen, setEditOpen] = React.useState(false)
 
-  const { detailItem, item, isItemLoading, notFound } = useLedgerItem(itemId, sku)
+  const { detailItem, isDetailLoading, item, isItemLoading, notFound } = useLedgerItem(itemId, sku)
 
   const { data: transactions, isLoading: isLedgerLoading, error: ledgerError } = useInventoryHistory(itemId)
   if (notFound) {
