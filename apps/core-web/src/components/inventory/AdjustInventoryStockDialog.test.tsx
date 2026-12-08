@@ -31,6 +31,13 @@ beforeEach(() => {
     if (url.includes('/locations')) {
       return Promise.resolve(jsonResponse([{ id: 'bin-1', name: 'Fach 1', code: 'F1', type: 'bin' }]))
     }
+    if (url.includes('/stock-by-location')) {
+      return Promise.resolve(
+        jsonResponse([
+          { location_id: 'bin-1', location_code: 'F1', location_name: 'Fach 1', quantity_on_hand: 4, quantity_reserved: 0, last_movement_at: null },
+        ]),
+      )
+    }
     if (url.includes('/adjustment-valuation')) {
       return Promise.resolve(
         jsonResponse({ unitCost: '12.3456', valueSource: 'AVG', canOverrideValue: false }),
@@ -53,7 +60,7 @@ describe('AdjustInventoryStockDialog', () => {
 
     const triggers = screen.getAllByRole('combobox')
     fireEvent.click(triggers[0])
-    fireEvent.click(await screen.findByRole('option', { name: 'Fach 1' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'F1 — Fach 1' }))
 
     await waitFor(() => {
       expect(screen.getByText(/12,3456/)).toBeInTheDocument()
@@ -71,6 +78,7 @@ describe('AdjustInventoryStockDialog', () => {
       if (url.includes('/locations')) {
         return Promise.resolve(jsonResponse([{ id: 'bin-1', name: 'Fach 1', code: 'F1', type: 'bin' }]))
       }
+      if (url.includes('/stock-by-location')) return Promise.resolve(jsonResponse([]))
       if (url.includes('/adjustment-valuation')) {
         return Promise.resolve(
           jsonResponse({ unitCost: '10.0000', valueSource: 'LAST_EK', canOverrideValue: true }),
@@ -87,7 +95,7 @@ describe('AdjustInventoryStockDialog', () => {
 
     const triggers = screen.getAllByRole('combobox')
     fireEvent.click(triggers[0])
-    fireEvent.click(await screen.findByRole('option', { name: 'Fach 1' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'F1 — Fach 1' }))
 
     fireEvent.change(screen.getByLabelText(deInventory.dialogs.adjustStock.signedQuantity), {
       target: { value: '2' },
@@ -121,6 +129,7 @@ describe('AdjustInventoryStockDialog', () => {
       if (url.includes('/locations')) {
         return Promise.resolve(jsonResponse([{ id: 'bin-1', name: 'Regal A, Fach 02', code: 'F2', type: 'bin' }]))
       }
+      if (url.includes('/stock-by-location')) return Promise.resolve(jsonResponse([]))
       if (url.includes('/adjustment-valuation')) {
         return Promise.resolve(jsonResponse({ unitCost: '1.0000', valueSource: 'AVG', canOverrideValue: false }))
       }
@@ -143,7 +152,7 @@ describe('AdjustInventoryStockDialog', () => {
     renderDialog()
 
     fireEvent.click(screen.getAllByRole('combobox')[0])
-    fireEvent.click(await screen.findByRole('option', { name: 'Regal A, Fach 02' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'F2 — Regal A, Fach 02' }))
     const quantity = screen.getByLabelText(deInventory.dialogs.adjustStock.signedQuantity)
     fireEvent.change(quantity, { target: { value: '-100' } })
     fireEvent.click(screen.getAllByRole('combobox')[1])

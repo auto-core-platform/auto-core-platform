@@ -49,6 +49,7 @@ import {
 } from '../sales/helpers/invoice-number.helpers.js';
 import { assertCreditNoteReadAccess } from './credit-note-read-access.js';
 import { parseCreditQuantity } from './credit-note-quantity.js';
+import { customerLabel } from '../search/providers/search-format.js';
 import { generateCreditNoteNumber } from './credit-note-number.helpers.js';
 import { CreditNotePdfService } from './credit-note-pdf.service.js';
 import { hashCreditNoteFinalizeRequest } from './credit-note-request-hash.js';
@@ -293,6 +294,11 @@ export class CreditNotesService {
     const [invoices, priorCreditsByInvoice, timeZone] = await Promise.all([
       this.prisma.invoice.findMany({
         where: { id: { in: invoiceIds }, tenant_id: tenantId },
+        include: {
+          customer: {
+            select: { first_name: true, last_name: true, company_name: true },
+          },
+        },
       }),
       this.loadPriorCreditsByInvoice(tenantId, invoiceIds),
       resolveSiteTimeZone(this.prisma, tenantId, siteId),
@@ -302,12 +308,16 @@ export class CreditNotesService {
     );
     return rows.map((row) => {
       const invoice = invoiceById.get(row.original_invoice_id);
-      return this.serializeCreditNote(
-        row,
-        invoice ? this.tryV2Snapshot(invoice) : null,
-        priorCreditsByInvoice.get(row.original_invoice_id) ?? [],
-        timeZone,
-      );
+      return {
+        ...this.serializeCreditNote(
+          row,
+          invoice ? this.tryV2Snapshot(invoice) : null,
+          priorCreditsByInvoice.get(row.original_invoice_id) ?? [],
+          timeZone,
+        ),
+        customerName: invoice ? customerLabel(invoice.customer) : null,
+        originalInvoiceNumber: invoice?.invoice_number ?? null,
+      };
     });
   }
 

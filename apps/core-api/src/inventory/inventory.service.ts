@@ -1,3 +1,4 @@
+import { splitSearchTerms } from '../workshop/workshop-customer-name-search.helpers.js';
 import {
   Injectable,
   NotFoundException,
@@ -8,6 +9,11 @@ import { ScopeContextSnapshotService } from '../auth/scope-context/scope-context
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import {
+  findSkuConflict,
+  isUniqueViolation,
+  skuTakenError,
+} from './catalog-item-sku.js';
 import { AtpService } from './atp.service.js';
 import { buildInventoryOrderBy } from './inventory-list-query.js';
 import {
@@ -119,12 +125,16 @@ function buildLegacyInventoryWhere(
   params: InventoryQueryParams,
 ): Prisma.CatalogItemWhereInput {
   const where: Prisma.CatalogItemWhereInput = { tenant_id: tenantId };
-  if (params.search) {
-    where.OR = [
-      { name: { contains: params.search, mode: 'insensitive' } },
-      { sku: { contains: params.search, mode: 'insensitive' } },
-      { brand: { name: { contains: params.search, mode: 'insensitive' } } },
-    ];
+  const terms = splitSearchTerms(params.search ?? '');
+  if (terms.length) {
+    // Every word must match SKU, name or brand ("Mahle Oil" / "Oil Filter Mahle").
+    where.AND = terms.map((term) => ({
+      OR: [
+        { name: { contains: term, mode: 'insensitive' } },
+        { sku: { contains: term, mode: 'insensitive' } },
+        { brand: { name: { contains: term, mode: 'insensitive' } } },
+      ],
+    }));
   }
   if (params.brand) {
     where.brand = { name: { equals: params.brand, mode: 'insensitive' } };
@@ -518,19 +528,28 @@ export class InventoryService {
       }
     }
 
-    const catalogItem = await this.prisma.catalogItem.create({
-      data: {
-        tenant_id: tenantId,
-        sku: data.sku,
-        name: data.name,
-        cost_price: data.cost_price,
-        retail_price: data.retail_price,
-        unit: data.unit || 'pcs',
-        brand_id: data.brandId,
-        revenue_group_id: data.revenue_group_id,
-      },
-    });
+    const sku = data.sku.trim();
+    if (await findSkuConflict(this.prisma, tenantId, sku)) {
+      throw skuTakenError(sku);
+    }
 
-    return toCatalogItemResponseDto(catalogItem);
+    try {
+      const catalogItem = await this.prisma.catalogItem.create({
+        data: {
+          tenant_id: tenantId,
+          sku,
+          name: data.name,
+          cost_price: data.cost_price,
+          retail_price: data.retail_price,
+          unit: data.unit || 'pcs',
+          brand_id: data.brandId,
+          revenue_group_id: data.revenue_group_id,
+        },
+      });
+      return toCatalogItemResponseDto(catalogItem);
+    } catch (error: unknown) {
+      if (isUniqueViolation(error)) throw skuTakenError(sku);
+      throw error;
+    }
   }
 }

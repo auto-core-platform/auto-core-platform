@@ -39,14 +39,23 @@ export function InventoryPartCell({ item }: { item: InventoryItem }) {
 export function InventoryDescriptionCell({
   item,
   onDismiss,
+  onEdit,
 }: {
   item: InventoryItem
   onDismiss: (localId: string) => void
+  onEdit: (localId: string) => void
 }) {
+  const { t } = useTranslation('inventory')
   if (!isDataTablePendingRow(item)) return <span className="text-foreground">{item.name}</span>
   const failure = (item as PendingCreateRow<InventoryItem>).pendingFailure
   if (!failure) return null
-  return <InteractionErrorMarker message={failure} onDismiss={() => onDismiss(item.id)} />
+  return (
+    <InteractionErrorMarker
+      message={failure}
+      action={{ label: t('addItemDialog.editAgain'), onClick: () => onEdit(item.id) }}
+      onDismiss={() => onDismiss(item.id)}
+    />
+  )
 }
 
 export function InventoryLocationCell({ item }: { item: InventoryItem }) {

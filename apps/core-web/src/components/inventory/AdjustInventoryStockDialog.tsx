@@ -4,11 +4,13 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import {
   useAdjustInventoryStock,
+  useInventoryStockByLocation,
   useAdjustmentValuation,
   type AdjustmentValuation,
   type StockAdjustmentReason,
 } from '@/api/inventory'
 import { useLocations } from '@/api/locations'
+import { BinPicker } from './BinPicker'
 import { SubmitButtonPending } from '@/components/data-table/data-table-states'
 import {
   Dialog,
@@ -294,6 +296,17 @@ type AdjustInventoryStockDialogProps = {
   onOpenChange: (open: boolean) => void
 }
 
+/** Locations of the active site plus the current on-hand quantity of the chosen bin (0 when it holds none). */
+function useAdjustBinData(itemId: string, open: boolean, locationId: string) {
+  const { data: locations } = useLocations({ enabled: open })
+  const { data: stockRows } = useInventoryStockByLocation(open ? itemId : '')
+  const onHand = stockRows?.find((row) => row.location_id === locationId)?.quantity_on_hand ?? 0
+  return {
+    locations: locations ?? [],
+    currentOnHand: locationId && stockRows ? onHand : null,
+  }
+}
+
 export function AdjustInventoryStockDialog({
   itemId,
   open,
@@ -305,13 +318,8 @@ export function AdjustInventoryStockDialog({
   }, [])
 
   const adjustMutation = useAdjustInventoryStock(itemId)
-  const { data: locations } = useLocations({ enabled: open })
-  const binLocations = React.useMemo(
-    () => (locations ?? []).filter((location) => location.type === 'bin'),
-    [locations],
-  )
-
   const [locationId, setLocationId] = React.useState('')
+  const { locations, currentOnHand } = useAdjustBinData(itemId, open, locationId)
   const [quantityText, setQuantityText] = React.useState('')
   const [reason, setReason] = React.useState<StockAdjustmentReason | ''>('')
   const [note, setNote] = React.useState('')
@@ -382,18 +390,18 @@ export function AdjustInventoryStockDialog({
           <div className="grid gap-4 py-4">
             <div className="grid gap-2">
               <Label>{t('dialogs.adjustStock.storageBin')}</Label>
-              <Select value={locationId} onValueChange={setLocationId}>
-                <SelectTrigger className="max-sm:min-h-11">
-                  <SelectValue placeholder={t('dialogs.adjustStock.selectBin')} />
-                </SelectTrigger>
-                <SelectContent>
-                  {binLocations.map((location) => (
-                    <SelectItem key={location.id} value={location.id}>
-                      {location.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <BinPicker
+                ariaLabel={t('dialogs.adjustStock.storageBin')}
+                placeholder={t('dialogs.adjustStock.selectBin')}
+                value={locationId}
+                onChange={setLocationId}
+                locations={locations}
+              />
+              {currentOnHand !== null ? (
+                <p className="text-xs text-muted-foreground" data-testid="adjust-current-stock">
+                  {t('dialogs.adjustStock.currentStock', { onHand: formatNumber(currentOnHand) })}
+                </p>
+              ) : null}
             </div>
 
             <div className="grid gap-2">

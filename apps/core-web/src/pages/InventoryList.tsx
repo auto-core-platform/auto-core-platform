@@ -1,7 +1,6 @@
 import * as React from 'react'
 import { useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
@@ -17,6 +16,7 @@ import { InventoryPriceOperationsPanel } from '@/components/inventory/InventoryP
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { canEditInventoryItems, canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
+import { useOpenInventoryLedger } from '@/features/inventory/inventory-list-return'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { DASHBOARD_WIDGET_SOURCE_INVENTORY } from '@/features/dashboard-widgets/sources'
 import { useInfiniteListRefresh } from '@/hooks/useInfiniteListRefresh'
@@ -39,7 +39,7 @@ export default function InventoryList() {
     useEffect(() => {
         void ensureNamespaceLoaded('inventory')
     }, [])
-    const navigate = useNavigate()
+    const openLedger = useOpenInventoryLedger()
     const access = useActionAccess()
     const queryClient = useQueryClient()
     const { queryParams, columnFilters, setColumnFilters, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
@@ -99,7 +99,7 @@ export default function InventoryList() {
             accessorKey: 'name',
             meta: { label: t('partsList.columns.description'), mobile: 'subtitle' },
             header: ({ column }) => <DataTableColumnHeader column={column} title={t('partsList.columns.description')} />,
-            cell: ({ row }) => <InventoryDescriptionCell item={row.original} onDismiss={pending.dismiss} />,
+            cell: ({ row }) => <InventoryDescriptionCell item={row.original} onDismiss={pending.dismiss} onEdit={pending.edit} />,
         },
         {
             accessorKey: 'warehouse_location',
@@ -132,7 +132,7 @@ export default function InventoryList() {
                 <div className="min-w-0 max-sm:w-full">
                     <h1 className="text-2xl font-semibold tracking-tight">{t('partsList.title')}</h1>
                 </div>
-                <AddItemDialog onCreate={pending.submit} />
+                <AddItemDialog onCreate={pending.submit} draft={pending.draft} onDraftConsumed={pending.clearDraft} />
             </div>
 
             <InventoryPriceOperationsPanel
@@ -188,10 +188,7 @@ export default function InventoryList() {
                     <InventoryBulkActions items={selected} clearSelection={clearSelection} selectOnly={selectOnly} />
                 )}
                 rowBehaviour={{
-                  onRowClick: (item) =>
-                    navigate(`/inventory/${item.id}/ledger?sku=${encodeURIComponent(item.sku)}`, {
-                      state: { item },
-                    }),
+                  onRowClick: openLedger,
                   onRowPrefetch: (item) => {
                     if (!canOpenBackOfficeDetail(access)) return
                     scheduleDetailPrefetch(queryClient, inventoryItemDetailQueryOptions(item.id))

@@ -146,8 +146,10 @@ export function EmployeeAccountCell({ employee, accountLabels }: { employee: Emp
   const text = accountText(employee, accountLabels, t)
 
   return (
-    <div className='space-y-0.5 text-xs'>
-      <span>{text}</span>
+    <div className='max-w-[22rem] space-y-0.5 text-xs'>
+      <span className='block truncate' title={text}>
+        {text}
+      </span>
       {isMechanicWithoutAccount(employee) ? (
         <div data-testid='employee-account-row-warning'>
           <StatusBadge status='PAUSED' label={t('employees.account.mechanicShort')} className='whitespace-normal' />
