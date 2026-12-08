@@ -190,6 +190,14 @@ test.describe('Legacy open items (AUT-630)', () => {
     const errors: string[] = []
     page.on('console', (message) => message.type() === 'error' && !message.text().startsWith('Failed to load resource') && errors.push(message.text()))
     page.on('pageerror', (error) => errors.push(error.message))
+    page.on(
+      'response',
+      (response) =>
+        response.status() >= 400 &&
+        /\/api\/(search|finance\/legacy-open-items)/.test(response.url()) &&
+        errors.push(`${response.status()} ${response.url()}`),
+    )
+    page.on('requestfailed', (request) => /\/api\/(search|finance\/legacy-open-items)/.test(request.url()) && errors.push(`failed ${request.url()}`))
     await mockOpenItems(page)
     await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
     await page.route(AutoCorePage.apiRouteMatcher('/api/search/stream'), (route) =>
@@ -203,7 +211,7 @@ test.describe('Legacy open items (AUT-630)', () => {
               type: 'legacy_open_item',
               id: 'oi-1',
               title: 'OLD-001',
-              subtitle: 'Muster GmbH · 70.00 EUR',
+              subtitle: 'Muster GmbH · 1234.50 EUR',
               href: '/finance/legacy-open-items?docNo=OLD-001',
               score: 1,
             },
@@ -215,7 +223,7 @@ test.describe('Legacy open items (AUT-630)', () => {
     await expect(page.locator('#main-content').getByRole('button', { name: 'Seitenleiste ein- oder ausblenden' })).toBeVisible()
     await page.keyboard.press('ControlOrMeta+k')
     await page.getByPlaceholder(deNav.globalSearch.placeholder).fill('OLD-001')
-    const option = page.getByRole('option', { name: /OLD-001.*Muster GmbH/ })
+    const option = page.getByRole('option', { name: /OLD-001.*Muster GmbH · €\s1\.234,50/ })
     await expect(option).toBeVisible()
     await expect(page.getByRole('listbox').getByText(deNav.globalSearch.groups.legacyOpenItem)).toBeVisible()
     await attach(page, testInfo, 'legacy-open-items-cmdk-docno-hit-de-1280')

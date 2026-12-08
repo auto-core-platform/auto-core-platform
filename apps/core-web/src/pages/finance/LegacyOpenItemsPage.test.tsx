@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 import type { FixtureRole } from '@/access/role-permissions'
@@ -46,6 +46,16 @@ function listPage(page: number, total = 3) {
   }
 }
 
+/** Stands in for Enter on a Cmd+K hit: same route, new query. */
+function OpenFromSearch() {
+  const navigate = useNavigate()
+  return (
+    <button type='button' onClick={() => navigate('/finance/legacy-open-items?docNo=OLD-001')}>
+      open hit
+    </button>
+  )
+}
+
 function renderPage(initialEntry = '/') {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -53,6 +63,7 @@ function renderPage(initialEntry = '/') {
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[initialEntry]}>
+        <OpenFromSearch />
         <LegacyOpenItemsPage />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -99,6 +110,29 @@ describe('LegacyOpenItemsPage', () => {
       expect(fetchWithAuth).toHaveBeenLastCalledWith('/api/finance/legacy-open-items?page=1&pageSize=50'),
     )
     expect(screen.queryByRole('button', { name: deFinance.legacyOpenItems.clearDocNo })).not.toBeInTheDocument()
+  })
+
+  it('resets page and filters when a search hit opens the list that is already open', async () => {
+    vi.mocked(fetchWithAuth).mockImplementation((url) =>
+      Promise.resolve(new Response(JSON.stringify(listPage(String(url).includes('page=2') ? 2 : 1)))),
+    )
+    renderPage('/finance/legacy-open-items')
+    await screen.findByTestId('legacy-open-items-page')
+    fireEvent.click(screen.getByRole('button', { name: deFinance.legacyOpenItems.nextPage }))
+    await waitFor(() => expect(screen.getByTestId('legacy-open-items-page')).toHaveTextContent('Seite 2 von 2'))
+    fireEvent.click(screen.getByRole('button', { name: deFinance.legacyOpenItems.overdueOnly }))
+    await waitFor(() =>
+      expect(fetchWithAuth).toHaveBeenLastCalledWith('/api/finance/legacy-open-items?page=1&pageSize=50&overdue=true'),
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'open hit' }))
+    await waitFor(() =>
+      expect(fetchWithAuth).toHaveBeenLastCalledWith('/api/finance/legacy-open-items?page=1&pageSize=50&docNo=OLD-001'),
+    )
+    expect(screen.getByRole('button', { name: deFinance.legacyOpenItems.overdueOnly })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    )
   })
 
   it('hides the pager when everything fits on one page', async () => {

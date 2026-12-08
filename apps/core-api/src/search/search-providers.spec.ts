@@ -695,9 +695,16 @@ describe('createSearchProviders (registry guards)', () => {
     );
     const files = fs
       .readdirSync(providersDir)
-      .filter((f) => f.endsWith('.ts') && !f.endsWith('.spec.ts'));
-    const allHits = files.flatMap((file) => {
-      const fullPath = path.join(providersDir, file);
+      .filter((f) => f.endsWith('.ts') && !f.endsWith('.spec.ts'))
+      .map((f) => path.join(providersDir, f));
+    // Providers that live next to their domain code.
+    files.push(
+      path.join(
+        REPO_ROOT,
+        'apps/core-api/src/legacy-document/legacy-open-item-search.provider.ts',
+      ),
+    );
+    const allHits = files.flatMap((fullPath) => {
       return findSensitiveColumnUsages(
         fullPath,
         fs.readFileSync(fullPath, 'utf8'),

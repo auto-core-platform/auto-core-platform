@@ -21,12 +21,21 @@ export const ALL_CUSTOMERS = 'all'
 const DOC_NO_PARAM = 'docNo'
 
 export function useLegacyOpenItemFilter() {
+  // The global search opens the list with `?docNo=<doc_no>`, also while the list is already open.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const docNo = searchParams.get(DOC_NO_PARAM) ?? undefined
   const [overdueOnly, setOverdueOnlyState] = useState(false)
   const [customerId, setCustomerIdState] = useState(ALL_CUSTOMERS)
   const [page, setPage] = useState(1)
-  // The global search opens the list with `?docNo=<doc_no>`.
-  const [searchParams, setSearchParams] = useSearchParams()
-  const docNo = searchParams.get(DOC_NO_PARAM) ?? undefined
+  const [seenDocNo, setSeenDocNo] = useState(docNo)
+  if (seenDocNo !== docNo) {
+    setSeenDocNo(docNo)
+    if (docNo) {
+      setOverdueOnlyState(false)
+      setCustomerIdState(ALL_CUSTOMERS)
+      setPage(1)
+    }
+  }
   const filter: LegacyOpenItemFilter = {
     overdue: overdueOnly,
     customerId: customerId === ALL_CUSTOMERS ? undefined : customerId,
