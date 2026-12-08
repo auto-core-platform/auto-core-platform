@@ -25,13 +25,17 @@ import {
   weekdayLabel,
   DEFAULT_NON_WORKING_DAY,
   DEFAULT_WORKING_DAY,
+  isScheduleFormDirty,
 } from '@/components/hr/work-schedule-form'
+import { useReportDirty } from '@/components/hr/useReportDirty'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 
 export type WorkScheduleEditorProps = {
   employeeId: string
   canEdit: boolean
   defaultEffectiveFrom?: string
+  /** Reports whether the editor holds input no save button has stored yet. */
+  onDirtyChange?: (dirty: boolean) => void
 }
 
 function ScheduleDayRow({
@@ -151,6 +155,7 @@ export function WorkScheduleEditor({
   employeeId,
   canEdit,
   defaultEffectiveFrom,
+  onDirtyChange,
 }: WorkScheduleEditorProps) {
   const { t } = useTranslation('hr')
   useEffect(() => {
@@ -169,6 +174,8 @@ export function WorkScheduleEditor({
   const [showNewVersion, setShowNewVersion] = useState(false)
   const [siteId, setSiteId] = useState('')
   const [newVersionSiteId, setNewVersionSiteId] = useState('')
+  // The form state mirrors the saved version only after the sync effect ran; before that it is not input.
+  const [syncedKey, setSyncedKey] = useState<string | null>(null)
 
   useEffect(() => {
     if (!siteId && !currentVersion && sitesQuery.data?.[0]) setSiteId(sitesQuery.data[0].id)
@@ -178,6 +185,7 @@ export function WorkScheduleEditor({
     if (!currentVersionId) {
       setCorrectionDays(buildDefaultDays())
       setNewVersionDays(buildDefaultDays())
+      setSyncedKey('none')
       return
     }
 
@@ -191,6 +199,7 @@ export function WorkScheduleEditor({
     setNewVersionDays(mappedDays)
     setSiteId(version.siteId ?? '')
     setNewVersionSiteId(version.siteId ?? '')
+    setSyncedKey(currentVersionId)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reset only when employee/version identity changes
   }, [employeeId, currentVersionId])
 
@@ -204,12 +213,22 @@ export function WorkScheduleEditor({
     }
   }, [currentVersionId, defaultEffectiveFrom])
 
-  useEffect(() => {
-    if (!canEdit || currentVersionId) {
-      return
-    }
-    setShowNewVersion(true)
-  }, [canEdit, currentVersionId])
+  const savedDays = useMemo(
+    () => (currentVersion ? daysFromVersion(currentVersion.days) : null),
+    [currentVersion],
+  )
+  const dirty = isScheduleFormDirty({
+    active: canEdit && syncedKey === (currentVersionId ?? 'none'),
+    savedDays,
+    savedSiteId: currentVersion?.siteId ?? '',
+    correctionDays,
+    siteId,
+    versionOpen: showNewVersion,
+    newVersionDays,
+    effectiveFrom,
+    defaultEffectiveFrom: defaultEffectiveFrom ?? '',
+  })
+  useReportDirty(dirty, onDirtyChange)
 
   const history = useMemo(
     () => scheduleQuery.data?.history.filter((version) => version.id !== currentVersion?.id) ?? [],
@@ -300,6 +319,8 @@ export function WorkScheduleEditor({
   }
 
   const creatingFirstVersion = canEdit && !currentVersion
+  // The new-version form replaces the correction form, so only one save button is visible at a time.
+  const versionPanelOpen = canEdit && showNewVersion && Boolean(currentVersion)
 
   return (
     <section className='space-y-4' data-testid='work-schedule-editor'>
@@ -315,7 +336,7 @@ export function WorkScheduleEditor({
         )}
       </div>
 
-      {currentVersion ? (
+      {versionPanelOpen ? null : currentVersion ? (
         <>
         {canEdit ? <div className='space-y-2'>
           <Label htmlFor='schedule-site'>{t('workSchedule.siteAssignment')}</Label>
@@ -371,7 +392,7 @@ export function WorkScheduleEditor({
         <ScheduleDaysTable t={t} days={buildDefaultDays()} canEdit={false} onChange={() => undefined} />
       )}
 
-      {canEdit && currentVersion ? (
+      {canEdit && currentVersion && !versionPanelOpen ? (
         <div className='flex flex-wrap gap-2'>
           <Button
             type='button'
@@ -387,7 +408,7 @@ export function WorkScheduleEditor({
         </div>
       ) : null}
 
-      {canEdit && showNewVersion && currentVersion ? (
+      {versionPanelOpen ? (
         <div className='space-y-4 rounded-md border border-dashed p-4' data-testid='new-schedule-version'>
           <div className='space-y-2'>
             <Label htmlFor='schedule-new-version-site'>{t('workSchedule.newVersionSite')}</Label>

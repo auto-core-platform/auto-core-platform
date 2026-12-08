@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest'
+
+import type { Employee } from '@/api/employees'
+import {
+  buildMasterPatch,
+  isAccountOnlyPatch,
+  isLeaveDraftDirty,
+  isMasterDraftDirty,
+  masterDraftFromEmployee,
+} from './employee-detail-drafts'
+
+const employee: Employee = {
+  id: 'emp-1',
+  name: 'Lukas Hofer',
+  role: 'MECHANIC',
+  isActive: true,
+  sortOrder: 0,
+  motherLanguageCode: null,
+  hiredOn: '2024-03-01',
+  userId: null,
+  annualLeaveMinutes: 12000,
+  carryoverMinutes: 60,
+  leaveBalanceYear: 2025,
+  remainingLeaveMinutes: 12060,
+  createdAt: '2024-03-01T00:00:00.000Z',
+  updatedAt: '2024-03-01T00:00:00.000Z',
+}
+
+describe('master data draft', () => {
+  it('is clean when nothing changed and sends an empty patch', () => {
+    const draft = masterDraftFromEmployee(employee)
+    expect(isMasterDraftDirty(draft, employee)).toBe(false)
+    expect(buildMasterPatch(draft, employee)).toEqual({})
+  })
+
+  it('sends only the changed fields, trimming the name and mapping blanks to null', () => {
+    const draft = {
+      ...masterDraftFromEmployee(employee),
+      name: '  Lukas H.  ',
+      role: 'PARTS_CLERK' as const,
+      hiredOn: '',
+      motherLanguageCode: 'pl-PL',
+      userId: 'user-1',
+    }
+    expect(buildMasterPatch(draft, employee)).toEqual({
+      name: 'Lukas H.',
+      role: 'PARTS_CLERK',
+      hiredOn: null,
+      motherLanguageCode: 'pl-PL',
+      userId: 'user-1',
+    })
+    expect(isMasterDraftDirty(draft, employee)).toBe(true)
+  })
+})
+
+describe('leave draft', () => {
+  it('is clean for the saved carryover and an empty allowance', () => {
+    expect(isLeaveDraftDirty('', '60', employee)).toBe(false)
+  })
+
+  it('is dirty for a typed allowance or a changed carryover', () => {
+    expect(isLeaveDraftDirty('25', '60', employee)).toBe(true)
+    expect(isLeaveDraftDirty('', '90', employee)).toBe(true)
+  })
+})
+
+describe('isAccountOnlyPatch', () => {
+  it('is true only for a patch that changes just the account', () => {
+    expect(isAccountOnlyPatch({ userId: 'u-1' })).toBe(true)
+    expect(isAccountOnlyPatch({ userId: null })).toBe(true)
+    expect(isAccountOnlyPatch({ userId: 'u-1', role: 'PARTS_CLERK' })).toBe(false)
+    expect(isAccountOnlyPatch({ role: 'PARTS_CLERK' })).toBe(false)
+  })
+})

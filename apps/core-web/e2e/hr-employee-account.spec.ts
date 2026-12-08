@@ -52,7 +52,7 @@ async function mockEmployees(page: Page, options: Options = {}) {
       return route.fulfill(json(options.patchBody ?? {}, options.patchStatus))
     }
     const patch = route.request().postDataJSON() as { userId?: string | null }
-    employee = { ...employee, userId: patch.userId ?? null }
+    employee = { ...employee, ...patch, userId: patch.userId ?? null }
     return route.fulfill(json(employee))
   })
   await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members'), (route) =>
@@ -122,6 +122,7 @@ test.describe('Employee login account (AUT-1391)', () => {
 
     await page.getByLabel('Benutzerkonto').click()
     await page.getByRole('option', { name: 'Markus Huber (markus.huber@example.com)' }).click()
+    await page.getByRole('button', { name: 'Stammdaten speichern' }).click()
 
     await expect(page.getByText('Benutzerkonto verknüpft')).toBeVisible()
     await expect(page.getByTestId('employee-account-warning')).toHaveCount(0)
@@ -136,10 +137,12 @@ test.describe('Employee login account (AUT-1391)', () => {
     await openDetail(page, 1280)
     await page.getByLabel('Benutzerkonto').click()
     await page.getByRole('option', { name: 'Markus Huber (markus.huber@example.com)' }).click()
+    await page.getByRole('button', { name: 'Stammdaten speichern' }).click()
     await expect(page.getByText('Benutzerkonto verknüpft')).toBeVisible()
 
     await page.getByLabel('Benutzerkonto').click()
     await page.getByRole('option', { name: 'Kein Konto' }).click()
+    await page.getByRole('button', { name: 'Stammdaten speichern' }).click()
 
     await expect(page.getByText('Benutzerkonto entfernt')).toBeVisible()
     await expect(page.getByTestId('employee-account-warning')).toBeVisible()
@@ -155,6 +158,7 @@ test.describe('Employee login account (AUT-1391)', () => {
     await openDetail(page, 1280)
     await page.getByLabel('Benutzerkonto').click()
     await page.getByRole('option', { name: 'Eva Berger (eva.berger@example.com)' }).click()
+    await page.getByRole('button', { name: 'Stammdaten speichern' }).click()
 
     const inlineError = page.getByTestId('employee-account-error')
     await expect(inlineError).toHaveText('Dieses Benutzerkonto ist bereits mit einem anderen Mitarbeiter verknüpft.')
