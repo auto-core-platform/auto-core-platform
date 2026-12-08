@@ -305,7 +305,7 @@ export class InventoryItemMutationsService {
         },
         include: {
           item: { select: { sku: true, name: true } },
-          location: { select: { name: true } },
+          location: { select: { name: true, code: true } },
         },
       });
 

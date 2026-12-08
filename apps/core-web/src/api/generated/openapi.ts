@@ -8542,6 +8542,7 @@ export interface components {
         };
         InventoryTransactionLocationDto: {
             name: string;
+            code: string;
         };
         InventoryTransactionResponseDto: {
             id: string;
