@@ -151,7 +151,7 @@ test.describe('Start while clocked in and failure (AUT-1492)', () => {
     })
   })
 
-  test('Kommen und starten fails: error toast, task stays not started', async ({ page }, testInfo) => {
+  test('Kommen und starten fails: error toast, sheet stays open for a retry', async ({ page }, testInfo) => {
     await mockApis(page, { started: false })
     await page.route(AutoCorePage.apiRouteMatcher(startPath), (route) => {
       if (!route.request().postData()) return route.fulfill(json(notClocked, 409))
@@ -165,7 +165,8 @@ test.describe('Start while clocked in and failure (AUT-1492)', () => {
     const toast = page.locator('[data-sonner-toast]')
     await expect(toast.first()).toBeVisible()
     await expect(toast.first()).toHaveAttribute('data-mounted', 'true')
-    await expect(startButton(page)).toBeVisible()
+    await expect(sheet(page)).toBeVisible()
+    await expect(sheet(page).getByRole('button', { name: text.clockInStart.confirm })).toBeEnabled()
     await testInfo.attach('mechanic-start-clock-in-failed-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
