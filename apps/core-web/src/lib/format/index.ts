@@ -10,6 +10,7 @@ export {
   formatIsoDateTimeInZone,
   formatHours,
   formatMonthYear,
+  formatWeekdayShort,
   formatNumber,
   formatQuantity,
   formatQuantityInput,

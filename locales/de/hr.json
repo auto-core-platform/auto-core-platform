@@ -294,7 +294,10 @@
       "employee": "Mitarbeiter",
       "bookedLeave": "Gebuchter Urlaub",
       "bookFor": "Urlaub buchen für {{name}} am {{date}}",
-      "cellAria": "{{name}}, {{date}}, Status {{status}}"
+      "cellAria": "{{name}}, {{date}}, Status {{status}}",
+      "weekRange": "Woche {{start}}.–{{end}}.",
+      "weekPrevious": "Vorherige Woche",
+      "weekNext": "Nächste Woche"
     }
   },
   "mechanicAway": {

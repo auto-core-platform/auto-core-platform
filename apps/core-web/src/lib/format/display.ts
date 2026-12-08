@@ -190,6 +190,11 @@ export function formatDateLabel(isoDate: string, timeZone: string): string {
   })
 }
 
+export function formatWeekdayShort(isoDate: string): string {
+  const { year, month, day } = parseIsoDateOnly(isoDate)
+  return formatWithIntlDateTimeInZone(new Date(Date.UTC(year, month - 1, day, 12, 0, 0)), 'UTC', { weekday: 'short' })
+}
+
 export function formatMonthYear(date: Date, timeZone: string): string {
   return formatWithIntlDateTimeInZone(date, timeZone, { month: 'long', year: 'numeric' })
 }

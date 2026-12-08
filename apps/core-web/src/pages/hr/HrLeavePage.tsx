@@ -274,6 +274,7 @@ export default function HrLeavePage() {
           </div>
           <TeamLeaveMonthGrid
             month={month}
+            today={tenantToday}
             employees={leaveEmployees}
             leaveRequests={teamLeaveQuery.data ?? []}
             canBook={isManager}

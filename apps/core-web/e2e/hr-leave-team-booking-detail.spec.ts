@@ -96,6 +96,16 @@ async function mockHr(page: Page, state: MockState) {
 
 const bookedCell = (page: Page, state: MockState) => page.getByTestId(`leave-cell-${OTHER_ID}-${state.from}`)
 
+/** Below lg the calendar shows one week (AUT-1431): page back to the week that holds the booking. */
+async function showBookedWeek(page: Page, state: MockState) {
+  await expect(page.getByTestId('team-leave-week-range')).toBeVisible()
+  await expect(page.getByText('Florian Brandl').first()).toBeVisible()
+  const previousWeek = page.getByRole('button', { name: 'Vorherige Woche' })
+  while ((await previousWeek.count()) > 0 && (await previousWeek.isEnabled()) && !(await bookedCell(page, state).count())) {
+    await previousWeek.click()
+  }
+}
+
 for (const [width, height] of [[1280, 800], [375, 812]] as const) {
   test(`AUT-1416: WHEN an admin opens a foreign booked cell and cancels THEN the calendar cell is free again (${width}px)`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height })
@@ -105,6 +115,7 @@ for (const [width, height] of [[1280, 800], [375, 812]] as const) {
     await new AutoCorePage(page, '').navigate('/hr/leave')
     await expect(page.getByTitle(`Rest: ${REMAINING_BEFORE} Min.`)).toBeVisible()
 
+    if (width < 1024) await showBookedWeek(page, state)
     await bookedCell(page, state).scrollIntoViewIfNeeded()
     await expect(bookedCell(page, state)).toBeVisible()
     expect((await bookedCell(page, state).boundingBox())!.height).toBe(44)

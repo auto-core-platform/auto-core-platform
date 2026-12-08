@@ -294,7 +294,10 @@
       "employee": "Employee",
       "bookedLeave": "Booked leave",
       "bookFor": "Book leave for {{name}} on {{date}}",
-      "cellAria": "{{name}}, {{date}}, status {{status}}"
+      "cellAria": "{{name}}, {{date}}, status {{status}}",
+      "weekRange": "Week {{start}}–{{end}}",
+      "weekPrevious": "Previous week",
+      "weekNext": "Next week"
     }
   },
   "mechanicAway": {
