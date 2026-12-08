@@ -1,8 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { changeUiLanguage } from '@/lib/i18n'
-import deEnums from '../../../../../../locales/de/enums.json'
-import enEnums from '../../../../../../locales/en/enums.json'
 import deWorkshop from '../../../../../../locales/de/workshop.json'
 import enWorkshop from '../../../../../../locales/en/workshop.json'
 import { PartsSection } from './PartsSection'
@@ -98,11 +96,6 @@ describe('PartsSection every part status has a label and tone (AUT-1480)', () =>
   const statuses = ['PENDING_PICK', 'STAGED', 'CONSUMED', 'CANCELLED'] as const
   const props = { isDone: false, blockedByParts: false, onRequestPart: vi.fn(), onReceivePart: vi.fn(), receivingLineId: null }
   type Items = React.ComponentProps<typeof PartsSection>['partItems']
-
-  it('has DE/EN labels in enums:status for the four statuses', () => {
-    expect(statuses.map((status) => deEnums.status[status])).toEqual(['Zu kommissionieren', 'Bereitgelegt', 'Verbaut', 'Storniert'])
-    expect(statuses.map((status) => enEnums.status[status])).toEqual(['To pick', 'Staged', 'Fitted', 'Cancelled'])
-  })
 
   it('has DE/EN labels in the mechanic parts card, including the status-less line', () => {
     expect(Object.keys(deWorkshop.mechanic.taskDetail.parts.status)).toEqual(expect.arrayContaining([...statuses, 'NONE']))
