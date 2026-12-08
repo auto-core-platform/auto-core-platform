@@ -36221,6 +36221,25 @@
           "customer_name"
         ]
       },
+      "LegacyOpenItemInstalmentDto": {
+        "type": "object",
+        "properties": {
+          "due_date": {
+            "type": "string"
+          },
+          "remaining_amount": {
+            "type": "string"
+          },
+          "overdue": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "due_date",
+          "remaining_amount",
+          "overdue"
+        ]
+      },
       "LegacyOpenItemResponseDto": {
         "type": "object",
         "properties": {
@@ -36258,6 +36277,22 @@
           },
           "overdue": {
             "type": "boolean"
+          },
+          "next_due_date": {
+            "type": "string",
+            "nullable": true
+          },
+          "instalments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyOpenItemInstalmentDto"
+            }
+          },
+          "overdue_instalment_count": {
+            "type": "number"
+          },
+          "overdue_amount": {
+            "type": "string"
           }
         },
         "required": [
@@ -36271,7 +36306,11 @@
           "currency",
           "original_amount",
           "remaining_amount",
-          "overdue"
+          "overdue",
+          "next_due_date",
+          "instalments",
+          "overdue_instalment_count",
+          "overdue_amount"
         ]
       },
       "LegacyOpenItemCustomerTotalDto": {

@@ -10969,6 +10969,11 @@ export interface components {
             customer_id: string;
             customer_name: string;
         };
+        LegacyOpenItemInstalmentDto: {
+            due_date: string;
+            remaining_amount: string;
+            overdue: boolean;
+        };
         LegacyOpenItemResponseDto: {
             id: string;
             customer_id: string | null;
@@ -10981,6 +10986,10 @@ export interface components {
             original_amount: string;
             remaining_amount: string;
             overdue: boolean;
+            next_due_date: string | null;
+            instalments: components["schemas"]["LegacyOpenItemInstalmentDto"][];
+            overdue_instalment_count: number;
+            overdue_amount: string;
         };
         LegacyOpenItemCustomerTotalDto: {
             customer_id: string | null;

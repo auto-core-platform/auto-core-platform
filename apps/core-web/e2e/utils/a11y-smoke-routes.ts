@@ -517,6 +517,13 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
             original_amount: '120.00',
             remaining_amount: '70.00',
             overdue: true,
+            next_due_date: '2026-12-15',
+            instalments: [
+              { due_date: '2026-10-14', remaining_amount: '40.00', overdue: true },
+              { due_date: '2026-12-15', remaining_amount: '30.00', overdue: false },
+            ],
+            overdue_instalment_count: 1,
+            overdue_amount: '40.00',
           },
         ],
         page: 1,
