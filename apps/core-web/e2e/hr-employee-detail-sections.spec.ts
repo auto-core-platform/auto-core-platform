@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { mockEmployeesApi } from './utils/hr-employee-mocks'
 import { createMockEmployee } from './utils/mock-factories'
 import { expectNoPageScroll } from './utils/phone-layout'
 import { trackErrors } from './utils/track-errors'
@@ -8,7 +9,6 @@ import { trackErrors } from './utils/track-errors'
  * AUT-1402: employee detail sheet with sections (Stammdaten, Arbeitszeit, Urlaub, Nachweise),
  * editable master data, one save button per section and a warning for unsaved input on close.
  */
-const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
 const EMPLOYEE_ID = '44444444-4444-4444-8444-444444444444'
 
 const baseEmployee = {
@@ -22,32 +22,8 @@ const baseEmployee = {
   remainingLeaveMinutes: 12875,
 }
 
-async function mockApi(page: Page, options: { patchStatus?: number; schedule?: unknown } = {}) {
-  let employee = { ...baseEmployee }
-  const patches: Array<Record<string, unknown>> = []
-  await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>
-    route.fulfill(json({ data: [employee], meta: { total: 1, page: 1, limit: 100, totalPages: 1 } })),
-  )
-  await page.route(new RegExp(`/api/employees/${EMPLOYEE_ID}$`), async (route) => {
-    if (options.patchStatus) return route.fulfill(json({ statusCode: options.patchStatus }, options.patchStatus))
-    const patch = route.request().postDataJSON() as Record<string, unknown>
-    patches.push(patch)
-    employee = { ...employee, ...patch } as typeof employee
-    return route.fulfill(json(employee))
-  })
-  await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members'), (route) =>
-    route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 100, totalPages: 1 } })),
-  )
-  await page.route(new RegExp(`/api/hr/employees/${EMPLOYEE_ID}/work-schedule`), (route) =>
-    route.fulfill(json(options.schedule ?? { current: null, history: [] })),
-  )
-  await page.route(new RegExp(`/api/employees/${EMPLOYEE_ID}/inspection-evidence`), (route) =>
-    route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 50, totalPages: 1 } })),
-  )
-  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
-  await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
-  return patches
-}
+const mockApi = (page: Page, options: { patchStatus?: number; schedule?: unknown } = {}) =>
+  mockEmployeesApi(page, { employee: baseEmployee, ...options })
 
 async function openDetail(page: Page, width: number) {
   await page.setViewportSize({ width, height: 900 })

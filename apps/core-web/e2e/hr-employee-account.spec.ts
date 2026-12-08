@@ -1,11 +1,11 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { expectNoPageScroll } from './utils/phone-layout'
+import { mockEmployeesApi, watchForErrors } from './utils/hr-employee-mocks'
 
 /**
  * AUT-1391: link / remove the login (Benutzerkonto) of an employee in the detail sheet, by name + e-mail.
  */
-const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
 const MECHANIC_ID = '11111111-1111-4111-8111-111111111111'
 const USER_ID = '22222222-2222-4222-8222-222222222222'
 const TAKEN_USER_ID = '33333333-3333-4333-8333-333333333333'
@@ -40,59 +40,23 @@ const baseEmployee = {
   updatedAt: '2026-01-01T00:00:00.000Z',
 }
 
-type Options = { employee?: Partial<typeof baseEmployee> & { userEmail?: string | null }; members?: unknown[]; membersStatus?: number; patchStatus?: number; patchBody?: unknown }
-
-async function mockEmployees(page: Page, options: Options = {}) {
-  let employee = { ...baseEmployee, ...options.employee }
-  await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>
-    route.fulfill(json({ data: [employee], meta: { total: 1, page: 1, limit: 100, totalPages: 1 } })),
-  )
-  await page.route(new RegExp(`/api/employees/${MECHANIC_ID}$`), async (route) => {
-    if (options.patchStatus && options.patchStatus >= 400) {
-      return route.fulfill(json(options.patchBody ?? {}, options.patchStatus))
-    }
-    const patch = route.request().postDataJSON() as { userId?: string | null }
-    employee = { ...employee, ...patch, userId: patch.userId ?? null }
-    return route.fulfill(json(employee))
-  })
-  await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members'), (route) =>
-    route.fulfill(
-      json(
-        options.membersStatus && options.membersStatus >= 400
-          ? { message: 'Forbidden' }
-          : {
-              data: options.members ?? [
-                member(USER_ID, 'Markus', 'Huber', 'markus.huber@example.com'),
-                member(TAKEN_USER_ID, 'Eva', 'Berger', 'eva.berger@example.com'),
-              ],
-              meta: { total: 2, page: 1, limit: 100, totalPages: 1 },
-            },
-        options.membersStatus ?? 200,
-      ),
-    ),
-  )
-  await page.route(new RegExp(`/api/hr/employees/${MECHANIC_ID}/work-schedule`), (route) =>
-    route.fulfill(json({ current: null, history: [] })),
-  )
-  await page.route(new RegExp(`/api/employees/${MECHANIC_ID}/inspection-evidence`), (route) =>
-    route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 50, totalPages: 1 } })),
-  )
-  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
-  await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
+type Options = {
+  employee?: Partial<typeof baseEmployee> & { userEmail?: string | null }
+  members?: unknown[]
+  membersStatus?: number
+  patchStatus?: number
+  patchBody?: unknown
 }
 
-/** Collects console errors, page errors and failed or 4xx/5xx responses of the flow. */
-function watchForErrors(page: Page) {
-  const problems: string[] = []
-  page.on('console', (message) => {
-    if (message.type() === 'error') problems.push(`console: ${message.text()}`)
+async function mockEmployees(page: Page, options: Options = {}) {
+  await mockEmployeesApi(page, {
+    ...options,
+    employee: { ...baseEmployee, ...options.employee },
+    members: options.members ?? [
+      member(USER_ID, 'Markus', 'Huber', 'markus.huber@example.com'),
+      member(TAKEN_USER_ID, 'Eva', 'Berger', 'eva.berger@example.com'),
+    ],
   })
-  page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
-  page.on('requestfailed', (request) => problems.push(`requestfailed: ${request.url()}`))
-  page.on('response', (response) => {
-    if (response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`)
-  })
-  return problems
 }
 
 async function openDetail(page: Page, width: number) {

@@ -12,7 +12,7 @@ import type { usePatchLeaveBalance } from '@/api/hr'
 import { getErrorBody, getErrorCode, getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 import { daysToMinutes } from '@/lib/hr-leave-minutes'
 import { i18n } from '@/lib/i18n'
-import { buildMasterPatch, isAccountOnlyPatch, type MasterDraft } from '@/components/hr/employee-detail-drafts'
+import { buildMasterPatch, isAccountOnlyPatch, isSortOrderValid, type MasterDraft } from '@/components/hr/employee-detail-drafts'
 
 export const MIN_LEAVE_MINUTES = 0
 
@@ -127,6 +127,9 @@ type MasterSavePlan =
 /** Decides what a master data save sends and which messages it shows. A login-only change keeps its own texts. */
 function prepareMasterSave(draft: MasterDraft, employee: Employee): MasterSavePlan {
   if (!draft.name.trim()) return { kind: 'invalid', message: hrT('employees.validation.nameRequired') }
+  if (!isSortOrderValid(draft.sortOrder)) {
+    return { kind: 'invalid', message: hrT('employees.validation.sortOrderNonNegative') }
+  }
   const patch = buildMasterPatch(draft, employee)
   if (Object.keys(patch).length === 0) return { kind: 'unchanged' }
   const accountOnly = isAccountOnlyPatch(patch)
@@ -242,7 +245,7 @@ export function useEmployeeTableActions({
         })
       } catch (error: unknown) {
         toast.error(getErrorMessage(error, hrT('employees.toast.updateStatusFailed')))
-        return
+        return false
       }
       toast.success(hrT('employees.toast.deactivated'), {
         action: {
@@ -257,6 +260,7 @@ export function useEmployeeTableActions({
           },
         },
       })
+      return true
     },
     [runUpdate, updateMutation],
   )
@@ -376,6 +380,28 @@ export function useEmployeeTableActions({
     setSelectedEmployee,
   ])
 
+  const [pendingMasterPatch, setPendingMasterPatch] = React.useState<ReturnType<typeof buildMasterPatch> | null>(null)
+
+  const confirmDeactivate = React.useCallback(
+    async (id: string, reassignOpenOrdersTo?: string | null) => {
+      const rest = pendingMasterPatch
+      setPendingMasterPatch(null)
+      if (rest && Object.keys(rest).length > 0) {
+        try {
+          await runUpdate(id, rest, hrT('employees.toast.updated'), hrT('employees.toast.updateFailed'))
+        } catch {
+          return
+        }
+        setSelectedEmployee((current) => (current?.id === id ? ({ ...current, ...rest } as Employee) : current))
+      }
+      const done = await handleDeactivate(id, reassignOpenOrdersTo)
+      if (done) setSelectedEmployee((current) => (current?.id === id ? { ...current, isActive: false } : current))
+    },
+    [handleDeactivate, pendingMasterPatch, runUpdate, setSelectedEmployee],
+  )
+
+  const cancelDeactivate = React.useCallback(() => setPendingMasterPatch(null), [])
+
   const [accountError, setAccountError] = React.useState<string | null>(null)
   const selectedId = selectedEmployee?.id
   React.useEffect(() => {
@@ -384,7 +410,7 @@ export function useEmployeeTableActions({
 
   /** Saves all changed master data fields (name, role, hire date, language, account) in one PATCH. */
   const handleSaveMaster = React.useCallback(
-    async (draft: MasterDraft): Promise<boolean> => {
+    async (draft: MasterDraft, requestDeactivate?: (employee: Employee) => void): Promise<boolean> => {
       if (!selectedEmployee || !hasHrEditAccess) return false
       setAccountError(null)
       const plan = prepareMasterSave(draft, selectedEmployee)
@@ -393,6 +419,14 @@ export function useEmployeeTableActions({
         return false
       }
       if (plan.kind === 'unchanged') return true
+      if (plan.patch.isActive === false && requestDeactivate) {
+        // Deactivating must go through the open-orders dialog; the other fields are saved on confirm.
+        const rest = { ...plan.patch }
+        delete rest.isActive
+        setPendingMasterPatch(rest)
+        requestDeactivate(selectedEmployee)
+        return false
+      }
       try {
         await runUpdate(selectedEmployee.id, plan.patch, plan.success, plan.failure)
         setSelectedEmployee((current) =>
@@ -423,5 +457,7 @@ export function useEmployeeTableActions({
     handleDeactivate,
     handleSaveAllowanceDays,
     handleSaveCarryover,
+    confirmDeactivate,
+    cancelDeactivate,
   }
 }

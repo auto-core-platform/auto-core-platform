@@ -6,6 +6,7 @@ import {
   isAccountOnlyPatch,
   isLeaveDraftDirty,
   isMasterDraftDirty,
+  isSortOrderValid,
   masterDraftFromEmployee,
 } from './employee-detail-drafts'
 
@@ -74,5 +75,22 @@ describe('isAccountOnlyPatch', () => {
     expect(isAccountOnlyPatch({ userId: null })).toBe(true)
     expect(isAccountOnlyPatch({ userId: 'u-1', role: 'PARTS_CLERK' })).toBe(false)
     expect(isAccountOnlyPatch({ role: 'PARTS_CLERK' })).toBe(false)
+  })
+})
+
+describe('status and sort order in the master draft', () => {
+  it('sends only isActive and sortOrder when they changed', () => {
+    const draft = { ...masterDraftFromEmployee(employee), isActive: false, sortOrder: ' 4 ' }
+    expect(buildMasterPatch(draft, employee)).toEqual({ isActive: false, sortOrder: 4 })
+  })
+
+  it.each([
+    ['0', true],
+    ['12', true],
+    ['', false],
+    ['-1', false],
+    ['1.5', false],
+  ])('sort order %j is valid: %s', (value, valid) => {
+    expect(isSortOrderValid(value)).toBe(valid)
   })
 })

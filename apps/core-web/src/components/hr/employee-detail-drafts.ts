@@ -10,6 +10,9 @@ export type MasterDraft = {
   /** `''` means "default (target language)". */
   motherLanguageCode: string
   userId: string | null
+  isActive: boolean
+  /** Kept as typed text; validated on save. */
+  sortOrder: string
 }
 
 export type EmployeeSection = 'master' | 'schedule' | 'leave'
@@ -25,6 +28,8 @@ export function masterDraftFromEmployee(employee: Employee): MasterDraft {
     hiredOn: employee.hiredOn ?? '',
     motherLanguageCode: employee.motherLanguageCode ?? '',
     userId: employee.userId ?? null,
+    isActive: employee.isActive,
+    sortOrder: String(employee.sortOrder),
   }
 }
 
@@ -40,6 +45,8 @@ export function buildMasterPatch(draft: MasterDraft, employee: Employee): Update
     patch.motherLanguageCode = draft.motherLanguageCode || null
   }
   if (draft.userId !== saved.userId) patch.userId = draft.userId
+  if (draft.isActive !== saved.isActive) patch.isActive = draft.isActive
+  if (draft.sortOrder.trim() !== saved.sortOrder) patch.sortOrder = Number(draft.sortOrder.trim())
   return patch
 }
 
@@ -56,4 +63,9 @@ export function isLeaveDraftDirty(allowanceDays: string, carryover: string, empl
 export function isAccountOnlyPatch(patch: UpdateEmployeePayload): boolean {
   const keys = Object.keys(patch)
   return keys.length === 1 && keys[0] === 'userId'
+}
+
+export function isSortOrderValid(sortOrder: string): boolean {
+  const parsed = Number(sortOrder.trim())
+  return sortOrder.trim() !== '' && Number.isInteger(parsed) && parsed >= 0
 }
