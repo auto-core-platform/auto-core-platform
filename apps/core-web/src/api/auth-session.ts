@@ -81,6 +81,9 @@ function getE2EAuthSession(pathname = window.location.pathname): AuthSession {
   const tyreQrScanEnabled =
     window.localStorage.getItem('e2e-tyre-qr-scan-enabled') === 'true'
 
+  const tyreStorageReceiptEnabled =
+    window.localStorage.getItem('e2e-tyre-storage-receipt-enabled') === 'true'
+
   const platformRole =
     window.localStorage.getItem('e2e-platform-role') === 'SUPER_ADMIN'
       ? ('SUPER_ADMIN' as const)
@@ -92,6 +95,7 @@ function getE2EAuthSession(pathname = window.location.pathname): AuthSession {
     platformRole,
     activeSiteId,
     tyreQrScanEnabled,
+    tyreStorageReceiptEnabled,
     bankReconciliationEnabled,
     tyrePrepareListEnabled,
     customFieldsEnabled,

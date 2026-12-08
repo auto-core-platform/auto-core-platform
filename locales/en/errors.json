@@ -99,6 +99,7 @@
     "CONTRACT_VERSION_UNSUPPORTED": "This command schema version is not supported.",
     "COST_BEARER_PAYER_AMBIGUOUS": "Several payers are set for this cost bearer. Clean up the finance settings.",
     "COST_BEARER_PAYER_MISSING": "No payer is set for this cost bearer. Set one in the finance settings.",
+    "CREDIT_DATE_BEFORE_INVOICE": "The credit date cannot be before the invoice date.",
     "CREDIT_DATE_IN_FUTURE": "Credit date cannot be in the future.",
     "CREDIT_LIMIT_EXCEEDED": "No remaining creditable amount is available for this line.",
     "CREDIT_NOTE_REASON_REQUIRED": "A credit note requires a reason.",

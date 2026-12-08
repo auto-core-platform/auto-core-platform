@@ -39,6 +39,7 @@ describe('CreditNotesPage', () => {
       notes: [],
       tableProps: { pageCount: 1, isLoading: false },
     })
+    asMock(creditNoteListApi.useCreditNoteDraftCount).mockReturnValue(2)
   })
 
   afterEach(() => {
@@ -54,5 +55,14 @@ describe('CreditNotesPage', () => {
     )
 
     expect(screen.getByText('Sales invoices list')).toBeInTheDocument()
+  })
+
+  it('WHEN the page opens THEN the status chips show the open draft count and none is pressed', () => {
+    renderPage()
+
+    expect(screen.getByTestId('status-quick-filter-DRAFT')).toHaveTextContent('Entwurf (2)')
+    expect(screen.getByTestId('status-quick-filter-FINALIZED')).toHaveTextContent(/^Abgeschlossen$/)
+    expect(screen.getByTestId('status-quick-filter-VOID')).toHaveTextContent(/^Ungültig$/)
+    expect(screen.getByTestId('status-quick-filter-DRAFT')).toHaveAttribute('aria-pressed', 'false')
   })
 })

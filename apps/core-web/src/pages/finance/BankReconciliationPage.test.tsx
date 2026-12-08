@@ -8,6 +8,7 @@ import { resetClientSession } from '@/auth/client-session-reset'
 import { UndoEligibleEntrySessionSync } from '@/features/interaction/use-undo-eligible-entry'
 import { clearUndoEligibleEntry, getBankUndoEligibleEntry } from '@/features/interaction/undo-eligible-entry-store'
 import { registerGermanUiForTests } from '@/test/german-ui'
+import { bankSuggestionFixture } from '@/test/bank-suggestions'
 import deErrors from '../../../../../locales/de/errors.json'
 import deFinance from '../../../../../locales/de/finance.json'
 import BankReconciliationPage from './BankReconciliationPage'
@@ -376,6 +377,121 @@ describe('BankReconciliationPage (AUT-1004)', () => {
       expect(getBankUndoEligibleEntry()).toBeNull()
       expect(screen.queryByText('Max Mustermann')).not.toBeInTheDocument()
       expect(screen.getByText(deFinance.bankReconciliation.emptyTitle)).toBeInTheDocument()
+    })
+  })
+
+  describe('multi-invoice split (AUT-1315)', () => {
+    const splitTx = {
+      ...TX_1,
+      amount: '251.40',
+      unallocated_amount: '251.40',
+      allocated_amount: '0.00',
+      reference_text: 'RE-2026-0006 und RE-2026-0008',
+    }
+    const splitSuggestions = [
+      bankSuggestionFixture('inv-6', 'RE-2026-0006', '204.00'),
+      bankSuggestionFixture('inv-8', 'RE-2026-0008', '47.40'),
+      bankSuggestionFixture('inv-4', 'RE-2026-0004', '90.00'),
+    ]
+    const confirmCalls = () =>
+      mockFetchWithAuth.mock.calls.filter(
+        ([url, init]) => String(url).includes('/confirm') && (init as RequestInit | undefined)?.method === 'POST',
+      )
+
+    let confirmed = false
+
+    function mockSplit(options: { suggestions?: unknown[] } = {}) {
+      confirmed = false
+      mockFetchWithAuth.mockImplementation(async (url: string, init?: RequestInit) => {
+        if (url.startsWith('/api/bank-reconciliation/transactions?')) {
+          const tx = confirmed ? { ...splitTx, status: 'MATCHED', version: 2, unallocated_amount: '0.00' } : splitTx
+          return jsonResponse({ data: [tx], meta: { nextCursor: null, hasNextPage: false } })
+        }
+        if (url === '/api/bank-reconciliation/transactions/tx-1/suggestions') {
+          return jsonResponse({ data: options.suggestions ?? splitSuggestions })
+        }
+        if (url === '/api/bank-reconciliation/transactions/tx-1/confirm' && init?.method === 'POST') {
+          confirmed = true
+          return jsonResponse({
+            id: 'tx-1',
+            status: 'MATCHED',
+            version: 2,
+            unallocatedAmount: '0.00',
+            allocations: [
+              { id: 'pay-6', invoiceId: 'inv-6', amount: '204.00' },
+              { id: 'pay-8', invoiceId: 'inv-8', amount: '47.40' },
+            ],
+          })
+        }
+        if (url === '/api/bank-reconciliation/transactions/tx-1/undo' && init?.method === 'POST') {
+          return jsonResponse({ id: 'tx-1', status: 'MATCHED', version: 3, unallocatedAmount: '47.40', allocations: [] })
+        }
+        return jsonResponse({ error: 'Not found' }, 404)
+      })
+    }
+
+    it('pre-selects the combination named in the reference, shows the running sum and confirms both in one request', async () => {
+      mockSplit()
+      renderPage()
+
+      const summary = await screen.findByText(/Ausgewählt.*251,40.*von.*251,40/)
+      expect(summary).toBeInTheDocument()
+      expect(screen.getAllByText(deFinance.bankReconciliation.combinedBadge)).toHaveLength(2)
+      expect(screen.queryByText(deFinance.bankReconciliation.topSuggestionBadge)).not.toBeInTheDocument()
+      for (const index of [0, 1]) {
+        const card = document.querySelector<HTMLElement>(`[data-suggestion-index="${index}"]`)!
+        expect(card.querySelector('[data-reference-conflict]')).toBeNull()
+      }
+      expect(screen.getAllByRole('checkbox', { checked: true })).toHaveLength(2)
+
+      fireEvent.keyDown(document, { key: 'Enter' })
+      await waitFor(() => expect(confirmCalls()).toHaveLength(1))
+      const body = JSON.parse(String((confirmCalls()[0][1] as RequestInit).body)) as Record<string, unknown>
+      expect(body).toMatchObject({
+        transactionVersion: 1,
+        allocations: [
+          { invoiceId: 'inv-6', amount: '204.00' },
+          { invoiceId: 'inv-8', amount: '47.40' },
+        ],
+      })
+      expect(body).not.toHaveProperty('invoiceId')
+      await waitFor(() => expect(getBankUndoEligibleEntry()).toMatchObject({ transactionId: 'tx-1' }))
+      expect(getBankUndoEligibleEntry()?.allocationId).toBeUndefined()
+    })
+
+    it('offers undo per allocation after a split and sends only that allocationId', async () => {
+      mockSplit()
+      renderPage()
+      await screen.findByText(/Ausgewählt.*251,40/)
+      fireEvent.keyDown(document, { key: 'Enter' })
+
+      await waitFor(() => expect(confirmCalls()).toHaveLength(1))
+      openTab('Zugeordnet')
+      expect(await screen.findByRole('option', { name: /Max Mustermann/i })).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: deFinance.bankReconciliation.actions.undo }))
+      const dialog = await screen.findByRole('alertdialog')
+      expect(within(dialog).getByRole('button', { name: 'RE-2026-0006 rückgängig machen' })).toBeInTheDocument()
+      fireEvent.click(within(dialog).getByRole('button', { name: 'RE-2026-0008 rückgängig machen' }))
+
+      await waitFor(() => {
+        const undoCall = mockFetchWithAuth.mock.calls.find(([url]) => String(url).endsWith('/undo'))
+        expect(undoCall).toBeDefined()
+        expect(JSON.parse(String((undoCall![1] as RequestInit).body))).toEqual({
+          expectedVersion: 2,
+          allocationId: 'pay-8',
+        })
+      })
+    })
+
+    it('keeps the one-invoice flow when a single suggestion is picked, and shows no sum without a combination', async () => {
+      mockSplit({ suggestions: [splitSuggestions[0]] })
+      renderPage()
+      await screen.findByText('RE-2026-0006')
+      expect(screen.queryByText(/Ausgewählt/)).not.toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('button', { name: deFinance.bankReconciliation.actions.confirm }))
+      await waitFor(() => expect(confirmCalls()).toHaveLength(1))
+      expect(JSON.parse(String((confirmCalls()[0][1] as RequestInit).body))).toMatchObject({ invoiceId: 'inv-6' })
     })
   })
 

@@ -21,6 +21,7 @@ function finalizeBlocker(draft: CreditNoteDraft, t: TFunction<'finance'>): strin
   if (draft.saveStatus === 'saving') return t('creditNotes.detail.toast.waitForSave')
   if (draft.saveStatus === 'error') return t('creditNotes.detail.toast.resolveAutosave')
   if (!draft.reason.trim()) return t('creditNotes.detail.toast.reasonRequired')
+  if (draft.dateBeforeInvoice) return t('creditNotes.detail.toast.fixDate')
   if (draft.hasInvalidLines) return t('creditNotes.detail.toast.fixQuantities')
   return null
 }
@@ -88,6 +89,7 @@ export function useCreditNoteActions(creditNote: CreditNoteResponseDto | undefin
       draft.saveStatus === 'saving' ||
       draft.saveStatus === 'error' ||
       draft.hasInvalidLines ||
+      draft.dateBeforeInvoice ||
       finalizeCreditNote.isPending,
   }
 }
