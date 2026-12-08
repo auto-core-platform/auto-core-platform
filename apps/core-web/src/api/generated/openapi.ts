@@ -9719,6 +9719,11 @@ export interface components {
              */
             outstanding_amount?: string;
             /**
+             * @description Total of finalized credit notes (omitted on drafts and cancelled invoices). Equal to total_gross means fully credited.
+             * @example 120.00
+             */
+            credited_amount?: string;
+            /**
              * @description Customer credit: amount paid beyond gross minus finalized credit notes, to be refunded or offset outside ACP (omitted on drafts and cancelled invoices).
              * @example 161.40
              */
@@ -9796,6 +9801,11 @@ export interface components {
              * @example 70.00
              */
             outstanding_amount?: string;
+            /**
+             * @description Total of finalized credit notes (omitted on drafts and cancelled invoices). Equal to total_gross means fully credited.
+             * @example 120.00
+             */
+            credited_amount?: string;
             /**
              * @description Customer credit: amount paid beyond gross minus finalized credit notes, to be refunded or offset outside ACP (omitted on drafts and cancelled invoices).
              * @example 161.40
