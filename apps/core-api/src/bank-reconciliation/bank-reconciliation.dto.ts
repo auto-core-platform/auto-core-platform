@@ -49,6 +49,32 @@ export class BankStatementImportResponseDto {
   deduplicated!: boolean;
 }
 
+export class BankTransactionAllocationDto {
+  @ApiProperty({
+    format: 'uuid',
+    description: 'Payment id; pass as allocationId to undo.',
+  })
+  id!: string;
+
+  @ApiProperty({ format: 'uuid' })
+  invoice_id!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  invoice_number!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  customer_name!: string | null;
+
+  @ApiProperty({ example: '204.00' })
+  amount!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  confirmed_by_name!: string | null;
+
+  @ApiProperty()
+  confirmed_at!: string;
+}
+
 export class BankTransactionItemDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;
@@ -116,6 +142,9 @@ export class BankTransactionItemDto {
 
   @ApiProperty({ type: String, nullable: true })
   latest_allocation_invoice_number!: string | null;
+
+  @ApiProperty({ type: [BankTransactionAllocationDto] })
+  allocations!: BankTransactionAllocationDto[];
 
   @ApiProperty()
   createdAt!: string;

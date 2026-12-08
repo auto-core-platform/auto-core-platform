@@ -345,6 +345,10 @@
       "public": true,
       "params": []
     },
+    "CATALOG_ITEM_SKU_TAKEN": {
+      "public": true,
+      "params": []
+    },
     "CHECK_IN_COMPLETED": {
       "public": true,
       "params": []
@@ -572,6 +576,10 @@
       "public": true,
       "params": []
     },
+    "CUSTOM_FIELD_REORDER_INVALID": {
+      "public": true,
+      "params": []
+    },
     "CUSTOM_FIELD_SELECT_OPTIONS_REQUIRED": {
       "public": true,
       "params": []
@@ -581,6 +589,14 @@
       "params": []
     },
     "CUSTOM_FIELD_VALUE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "DASHBOARD_WIDGET_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "DASHBOARD_WIDGET_LIMIT": {
       "public": true,
       "params": []
     },
@@ -2685,6 +2701,13 @@
       "public": false,
       "params": []
     },
+    "STOCK_ADJUST_COUNT_CONFLICT": {
+      "public": true,
+      "params": [
+        "locationName",
+        "available"
+      ]
+    },
     "STOCK_ADJUST_INSUFFICIENT_ON_HAND": {
       "public": true,
       "params": [
@@ -2709,6 +2732,10 @@
       "params": []
     },
     "STOCK_MOVE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "TENANT_INACTIVE": {
       "public": true,
       "params": []
     },

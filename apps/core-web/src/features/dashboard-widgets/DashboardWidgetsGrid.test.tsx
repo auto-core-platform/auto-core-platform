@@ -16,6 +16,7 @@ registerGermanUiForTests()
 const mocks = vi.hoisted(() => ({
   fetchWithAuth: vi.fn(),
   widgets: [] as DashboardWidget[],
+  store: {} as { isLoading?: boolean, isError?: boolean, reload?: () => void },
   access: null as unknown as Access,
   addWidget: vi.fn(),
   capabilities: { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true } as { nova: boolean, pickerl57a: boolean, kaufvertragAt: boolean, willhabenExport: boolean } | null,
@@ -34,6 +35,7 @@ vi.mock('./DashboardWidgetsProvider', () => ({
     restoreWidget: vi.fn(),
     addWidget: mocks.addWidget,
     storageKey: 'acp:dashboard-widgets:test',
+    ...mocks.store,
   }),
 }))
 
@@ -72,6 +74,7 @@ function requestedUrls() {
 }
 
 beforeEach(() => {
+  mocks.store = {}
   mocks.access = NO_ACCESS
   mocks.addWidget.mockReset()
   window.localStorage.clear()
@@ -299,6 +302,30 @@ describe('DashboardWidgetsGrid built-in widget titles (AUT-970)', () => {
     expect(screen.getByText('Fahrzeuge Gesamt')).toBeInTheDocument()
     expect(screen.getByText('Fahrzeuge Donut-Diagramm')).toBeInTheDocument()
     expect(screen.queryByText('Vehicles List')).not.toBeInTheDocument()
+  })
+})
+
+describe('DashboardWidgetsGrid server-backed list (AUT-1256)', () => {
+  it('WHEN the widgets are still loading THEN it says so instead of the empty state', () => {
+    mocks.widgets = []
+    mocks.store = { isLoading: true }
+
+    renderGrid()
+
+    expect(screen.getByRole('status')).toHaveTextContent('Widgets werden geladen')
+    expect(screen.queryByText('Noch keine Widgets vorhanden.')).not.toBeInTheDocument()
+  })
+
+  it('WHEN the widgets cannot be loaded THEN it shows an error with a retry that reloads', () => {
+    const reload = vi.fn()
+    mocks.widgets = []
+    mocks.store = { isError: true, reload }
+
+    renderGrid()
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Widgets konnten nicht geladen werden.')
+    fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
+    expect(reload).toHaveBeenCalledTimes(1)
   })
 })
 
