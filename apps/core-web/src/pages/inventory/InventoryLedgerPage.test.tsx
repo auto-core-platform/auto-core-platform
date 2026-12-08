@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
@@ -104,14 +104,29 @@ describe('InventoryLedgerPage', () => {
   it('highlights only the movement named by ?movement= (AUT-1308)', () => {
     renderPage('?movement=tx-adj')
     const marked = document.querySelectorAll('[data-highlighted="true"]')
-    expect(marked.length).toBeGreaterThanOrEqual(1)
+    // one node per layout: desktop table row and mobile list item
+    expect(marked).toHaveLength(2)
     marked.forEach((node) => expect(node).toHaveTextContent(/manual-adjustment|Heruntergefallen/))
   })
 
-  it('highlights nothing without ?movement= or for an unknown id (AUT-1308)', () => {
-    renderPage()
-    expect(document.querySelector('[data-highlighted="true"]')).toBeNull()
-    renderPage('?movement=unknown')
-    expect(document.querySelector('[data-highlighted="true"]')).toBeNull()
+  it.each([['?sku=DEMO-SKU', false], ['?movement=unknown', true]])(
+    'highlights nothing for %s and hints only for an unknown movement (AUT-1308)',
+    (search, hint) => {
+      renderPage(search)
+      expect(document.querySelector('[data-highlighted="true"]')).toBeNull()
+      expect(screen.queryByText(deInventory.ledger.movementNotFound) !== null).toBe(hint)
+    },
+  )
+
+  it('scrolls to the highlighted movement once, not on every re-render (AUT-1308)', () => {
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    renderPage('?movement=tx-adj')
+    const callsAfterMount = scrollIntoView.mock.calls.length
+    expect(callsAfterMount).toBeGreaterThanOrEqual(1)
+
+    // Opening the reverse dialog re-renders the ledger card.
+    fireEvent.click(screen.getAllByRole('button', { name: deInventory.ledger.reverseAction })[0])
+    expect(scrollIntoView).toHaveBeenCalledTimes(callsAfterMount)
   })
 })

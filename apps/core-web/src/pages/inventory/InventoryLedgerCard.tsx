@@ -42,7 +42,6 @@ function highlightProps(transactionId: string, highlightId?: string) {
     'aria-current': 'true' as const,
     'data-highlighted': 'true',
     className: HIGHLIGHT_CLASS,
-    ref: (node: HTMLElement | null) => node?.scrollIntoView?.({ block: 'center' }),
   }
 }
 
@@ -277,6 +276,18 @@ export function InventoryLedgerCard({
   const emDash = t('shared.emDash')
   const [reverseTargetId, setReverseTargetId] = React.useState<string | null>(null)
   const reverseMutation = useReverseInventoryTransaction(itemId ?? '')
+  const contentRef = React.useRef<HTMLDivElement>(null)
+  const scrolledFor = React.useRef<string | null>(null)
+  const highlightFound = Boolean(highlightTransactionId && transactions?.some((tx) => tx.id === highlightTransactionId))
+
+  React.useEffect(() => {
+    if (!highlightTransactionId || !highlightFound || scrolledFor.current === highlightTransactionId) return
+    scrolledFor.current = highlightTransactionId
+    contentRef.current
+      ?.querySelectorAll<HTMLElement>('[data-highlighted="true"]')
+      .forEach((node) => node.scrollIntoView?.({ block: 'center' }))
+  }, [highlightTransactionId, highlightFound])
+  const movementMissing = Boolean(highlightTransactionId && !isLoading && !error && transactions && !highlightFound)
 
   const emptyOrStatusMessage = isLoading
     ? t('ledger.loadingLedger')
@@ -302,7 +313,12 @@ export function InventoryLedgerCard({
       <CardHeader>
         <CardTitle className="text-base font-semibold">{t('ledger.stockLedgerTitle')}</CardTitle>
       </CardHeader>
-      <CardContent className="flex-1 p-0">
+      <CardContent ref={contentRef} className="flex-1 p-0">
+        {movementMissing ? (
+          <p role="status" className="px-4 pt-3 text-sm text-muted-foreground">
+            {t('ledger.movementNotFound')}
+          </p>
+        ) : null}
         {emptyOrStatusMessage ? (
           <p className="px-4 py-6 text-center text-sm text-muted-foreground sm:hidden">{emptyOrStatusMessage}</p>
         ) : (

@@ -114,10 +114,25 @@ export class InventoryController {
   }
 
   @Get(':id/history')
+  @ApiQuery({
+    name: 'movement',
+    required: false,
+    schema: { type: 'string', format: 'uuid' },
+  })
   @ApiOkResponse({ type: [InventoryTransactionResponseDto] })
-  async getHistory(@Param('id', ParseUUIDPipe) id: string) {
+  async getHistory(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query('movement', new ParseUUIDPipe({ optional: true }))
+    movement?: string,
+  ) {
     const transactions = await this.ledgerService.getTransactionHistory(id);
-    return transactions.slice(0, 20);
+    const newest = transactions.slice(0, 20);
+    // A deep link (e.g. from the accounting export) must always show its movement.
+    if (movement && !newest.some((tx) => tx.id === movement)) {
+      const linked = transactions.find((tx) => tx.id === movement);
+      if (linked) newest.push(linked);
+    }
+    return newest;
   }
 
   @Get(':id')

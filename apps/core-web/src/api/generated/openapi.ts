@@ -18863,7 +18863,9 @@ export interface operations {
     };
     InventoryController_getHistory: {
         parameters: {
-            query?: never;
+            query?: {
+                movement?: string;
+            };
             header?: never;
             path: {
                 id: string;

@@ -161,7 +161,7 @@ export default function InventoryLedgerPage() {
   const { data: fetchedListItem, isLoading: isListItemLoading } = useInventoryItemBySku(sku, itemId)
   const item = detailItem ?? fetchedListItem ?? null
 
-  const { data: transactions, isLoading: isLedgerLoading, error: ledgerError } = useInventoryHistory(itemId)
+  const { data: transactions, isLoading: isLedgerLoading, error: ledgerError } = useInventoryHistory(itemId, movementId)
   const isItemLoading = isDetailLoading || isListItemLoading
 
   if (!isItemLoading && getErrorStatus(detailError) === 404) {
