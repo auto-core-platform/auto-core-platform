@@ -27,6 +27,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet'
 import { LeaveMissingHolidaysHint } from '@/components/hr/LeaveMissingHolidaysHint'
+import { LeaveYearSplitHint } from '@/components/hr/LeaveYearSplitHint'
 import { LeavePlannedOrdersHint } from '@/components/hr/LeavePlannedOrdersHint'
 import { useLeavePlannedOrders } from './useLeavePlannedOrders'
 import { formatIsoDateOnly, formatLocalDateInZone } from '@/lib/format'
@@ -293,6 +294,7 @@ export function LeaveBookingSheet({
               </div>
             </div>
 
+            <LeaveYearSplitHint startOn={formState.startOn} endOn={formState.endOn} />
             <LeaveMissingHolidaysHint startOn={formState.startOn} endOn={formState.endOn} />
             <LeavePlannedOrdersHint conflicts={planned.conflicts} />
 

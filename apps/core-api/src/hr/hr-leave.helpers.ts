@@ -86,6 +86,34 @@ export function validateDateRange(
   };
 }
 
+/**
+ * Validates the range and splits it at each year boundary, so a booking over
+ * New Year becomes one part per calendar year (each charged to its own balance).
+ */
+export function splitDateRangeByYear(
+  startOnStr: string,
+  endOnStr: string,
+): ValidatedDateRange[] {
+  if (endOnStr < startOnStr) {
+    throw new BadRequestException({
+      code: LEAVE_ERROR_CODES.END_BEFORE_START,
+      message: 'endOn must be on or after startOn',
+    });
+  }
+  const startYear = Number(startOnStr.slice(0, 4));
+  const endYear = Number(endOnStr.slice(0, 4));
+  const parts: ValidatedDateRange[] = [];
+  for (let year = startYear; year <= endYear; year += 1) {
+    parts.push(
+      validateDateRange(
+        year === startYear ? startOnStr : `${year}-01-01`,
+        year === endYear ? endOnStr : `${year}-12-31`,
+      ),
+    );
+  }
+  return parts;
+}
+
 export function validateLeaveTransition(
   currentStatus: LeaveRequestStatus,
   action: 'update' | 'cancel' = 'update',

@@ -295,6 +295,8 @@
       "createFailed": "Failed to create leave booking",
       "saving": "Saving...",
       "holidaysMissing": "No holidays set for {{year}} – they count as leave.",
+      "yearSplit": "Split across {{years}}.",
+      "yearSplitAnd": "and",
       "holidaysSetup": "Set up holidays",
       "plannedOrders": {
         "title_one": "{{name}}: {{count}} planned order in this period",
