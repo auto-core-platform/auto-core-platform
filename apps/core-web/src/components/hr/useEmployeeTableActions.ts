@@ -9,7 +9,7 @@ import type {
   useUpdateEmployee,
 } from '@/api/employees'
 import type { usePatchLeaveBalance } from '@/api/hr'
-import { getErrorMessage, getErrorStatus } from '@/lib/error-utils'
+import { getErrorBody, getErrorCode, getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 import { daysToMinutes } from '@/lib/hr-leave-minutes'
 import { i18n } from '@/lib/i18n'
 
@@ -112,6 +112,14 @@ export function validateAndBuildCreatePayload(
   }
 }
 
+/** A domain code (EMPLOYEE_HAS_*) carries name and count; a bare 409 keeps the generic blocked text. */
+function getBlockedDeleteMessage(error: unknown): string {
+  const code = getErrorCode(error)
+  return code?.startsWith('EMPLOYEE_')
+    ? getErrorMessage(error, hrT('employees.toast.deleteBlocked'))
+    : hrT('employees.toast.deleteBlocked')
+}
+
 export type UseEmployeeTableActionsOptions = {
   createMutation: ReturnType<typeof useCreateEmployee>
   updateMutation: ReturnType<typeof useUpdateEmployee>
@@ -196,28 +204,6 @@ export function useEmployeeTableActions({
     [createMutation, formState, hasHrEditAccess, onCreateOpenChange, setFormState],
   )
 
-  const handleDelete = React.useCallback(
-    async (id: string) => {
-      try {
-        const result = await deleteMutation.mutateAsync(id)
-        if (result.deleted) {
-          toast.success(hrT('employees.toast.deleted'))
-          return
-        }
-
-        toast.success(hrT('employees.toast.deactivated'))
-      } catch (error: unknown) {
-        // 409: the employee still has orders, attendance, leave or other records and stays deactivated.
-        toast.error(
-          getErrorStatus(error) === 409
-            ? hrT('employees.toast.deleteBlocked')
-            : getErrorMessage(error, hrT('employees.toast.deleteFailed')),
-        )
-      }
-    },
-    [deleteMutation],
-  )
-
   const handleDeactivate = React.useCallback(
     async (id: string) => {
       try {
@@ -241,6 +227,40 @@ export function useEmployeeTableActions({
       })
     },
     [runUpdate, updateMutation],
+  )
+
+  const handleDelete = React.useCallback(
+    async (id: string) => {
+      try {
+        const result = await deleteMutation.mutateAsync(id)
+        if (result.deleted) {
+          toast.success(hrT('employees.toast.deleted'))
+          return
+        }
+
+        toast.success(hrT('employees.toast.deactivated'))
+      } catch (error: unknown) {
+        // 409 (AUT-1399): the domain code names the blocking records; an active employee can be deactivated instead.
+        const blocked = getErrorStatus(error) === 409
+        // The server reports the current state, so a reactivated (stale-row) employee still gets the action.
+        const isActive = getErrorBody(error)?.isActive === 'true'
+        const message = blocked
+          ? getBlockedDeleteMessage(error)
+          : getErrorMessage(error, hrT('employees.toast.deleteFailed'))
+        toast.error(
+          message,
+          blocked && isActive
+            ? {
+                action: {
+                  label: hrT('employees.deactivate'),
+                  onClick: () => void handleDeactivate(id),
+                },
+              }
+            : undefined,
+        )
+      }
+    },
+    [deleteMutation, handleDeactivate],
   )
 
   const handleSaveAllowanceDays = React.useCallback(async () => {

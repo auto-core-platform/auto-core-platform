@@ -18,6 +18,7 @@ import {
   buildDataTableCsv,
   fetchRemainingInfinitePages,
   getDataTableCsvFileName,
+  hasHiddenExportColumns,
   getDataTableExportColumns,
   isInfiniteCsvCapped,
 } from "./data-table-csv"
@@ -58,8 +59,9 @@ function canUseSyncDomCsvExport(
   enableMobileCsvExport: boolean | undefined,
   root: Element | null,
   modelRowCount: number,
+  hiddenExportColumns: boolean,
 ): boolean {
-  if (infiniteView || enableMobileCsvExport || !root) return false
+  if (infiniteView || enableMobileCsvExport || !root || hiddenExportColumns) return false
   return root.querySelectorAll('tbody tr[data-table-row]').length === modelRowCount
 }
 
@@ -124,7 +126,7 @@ function startCsvExport<TData extends object>({
   failedMessage: string
 }) {
   const rowCount = table.getRowModel().rows.length
-  if (canUseSyncDomCsvExport(infiniteView, enableMobileCsvExport, root, rowCount)) {
+  if (canUseSyncDomCsvExport(infiniteView, enableMobileCsvExport, root, rowCount, hasHiddenExportColumns(table))) {
     const csv = buildDataTableCsv(table, root)
     if (csv) downloadCsv(csv, getDataTableCsvFileName(csvFileName, saveViewTitle))
     return
