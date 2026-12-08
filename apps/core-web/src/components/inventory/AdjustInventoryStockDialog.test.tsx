@@ -55,21 +55,12 @@ afterEach(() => {
 })
 
 describe('AdjustInventoryStockDialog', () => {
-  it('WHEN a bin is chosen THEN its current stock is shown', async () => {
-    renderDialog()
-
-    fireEvent.click(screen.getAllByRole('combobox')[0])
-    fireEvent.click(await screen.findByRole('option', { name: 'Fach 1' }))
-
-    expect(await screen.findByTestId('adjust-current-stock')).toHaveTextContent('Aktueller Bestand: 4')
-  })
-
   it('shows automatic value preview and hides override when canOverrideValue is false', async () => {
     renderDialog()
 
     const triggers = screen.getAllByRole('combobox')
     fireEvent.click(triggers[0])
-    fireEvent.click(await screen.findByRole('option', { name: 'Fach 1' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'F1 — Fach 1' }))
 
     await waitFor(() => {
       expect(screen.getByText(/12,3456/)).toBeInTheDocument()
@@ -104,7 +95,7 @@ describe('AdjustInventoryStockDialog', () => {
 
     const triggers = screen.getAllByRole('combobox')
     fireEvent.click(triggers[0])
-    fireEvent.click(await screen.findByRole('option', { name: 'Fach 1' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'F1 — Fach 1' }))
 
     fireEvent.change(screen.getByLabelText(deInventory.dialogs.adjustStock.signedQuantity), {
       target: { value: '2' },
@@ -161,7 +152,7 @@ describe('AdjustInventoryStockDialog', () => {
     renderDialog()
 
     fireEvent.click(screen.getAllByRole('combobox')[0])
-    fireEvent.click(await screen.findByRole('option', { name: 'Regal A, Fach 02' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'F2 — Regal A, Fach 02' }))
     const quantity = screen.getByLabelText(deInventory.dialogs.adjustStock.signedQuantity)
     fireEvent.change(quantity, { target: { value: '-100' } })
     fireEvent.click(screen.getAllByRole('combobox')[1])

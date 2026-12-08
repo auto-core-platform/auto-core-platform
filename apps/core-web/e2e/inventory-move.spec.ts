@@ -83,8 +83,8 @@ for (const viewport of [
       const dialog = await selectFirstRow(page, viewport.phone);
       await dialog.getByRole('combobox', { name: move.from }).click();
 
-      await expect(page.getByRole('option', { name: 'Fach A1 – 8 frei' })).toBeVisible();
-      await expect(page.getByRole('option', { name: 'Fach B2 – 3 frei, 2 reserviert' })).toBeVisible();
+      await expect(page.getByRole('option', { name: 'A1 — Fach A1 – 8 frei' })).toBeVisible();
+      await expect(page.getByRole('option', { name: 'B2 — Fach B2 – 3 frei, 2 reserviert' })).toBeVisible();
       await expect(page.getByRole('option', { name: /General Bin/ })).toHaveCount(0);
       await testInfo.attach(`umlagern-source-with-stock-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' });
     });
@@ -100,8 +100,8 @@ for (const viewport of [
 
       const dialog = await selectFirstRow(page, viewport.phone);
       await expect(dialog).toBeVisible();
-      await pickBin(page, move.from, 'Fach A1 – 8 frei');
-      await pickBin(page, move.to, 'Fach B2');
+      await pickBin(page, move.from, 'A1 — Fach A1 – 8 frei');
+      await pickBin(page, move.to, 'B2 — Fach B2');
       await dialog.getByLabel(move.quantity).fill('3');
       await dialog.getByRole('checkbox', { name: move.setDefault }).click();
       if (viewport.phone) await expectTargets(dialog);
@@ -139,8 +139,8 @@ test.describe('Umlagern states at 375px', () => {
     await openParts(page, bodies);
 
     const dialog = await selectFirstRow(page, true);
-    await pickBin(page, move.from, 'Fach A1 – 8 frei');
-    await pickBin(page, move.to, 'Fach B2');
+    await pickBin(page, move.from, 'A1 — Fach A1 – 8 frei');
+    await pickBin(page, move.to, 'B2 — Fach B2');
     await dialog.getByLabel(move.quantity).fill('99');
 
     await expect(dialog.getByRole('alert')).toHaveText('Nur 8 frei an diesem Platz.');
@@ -160,11 +160,13 @@ test.describe('Korrigieren at 375px', () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
   test('WHEN a bin is chosen THEN the dialog shows its current stock', async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
+    await mockInventoryPageChrome(page);
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001'), (route) => route.fulfill({ json: items[0] }));
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001/history'), (route) => route.fulfill({ json: [] }));
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001/stock-by-location'), (route) => route.fulfill({ json: stockRows }));
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill({ json: binLocations }));
-    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001/adjustment-valuation*'), (route) =>
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001/adjustment-valuation'), (route) =>
       route.fulfill({ json: { unitCost: '5', valueSource: 'AVG', canOverrideValue: false } }),
     );
     await new AutoCorePage(page, '').navigate('/inventory/item-0001/ledger');
@@ -172,10 +174,11 @@ test.describe('Korrigieren at 375px', () => {
     const dialog = page.getByRole('dialog', { name: DE_INVENTORY.dialogs.adjustStock.title });
 
     await dialog.getByRole('combobox').first().click();
-    await page.getByRole('option', { name: 'Fach B2' }).click();
+    await page.getByRole('option', { name: 'B2 — Fach B2' }).click();
 
     await expect(dialog.getByTestId('adjust-current-stock')).toHaveText('Aktueller Bestand: 5');
     expect(await pageOverflow(page)).toBe(0);
+    expect(errors).toEqual([]);
     await testInfo.attach('korrigieren-current-stock-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });
@@ -201,8 +204,8 @@ test.describe('Umlagern list refresh at 1280px', () => {
     await expect(firstRow).toContainText('Fach A1');
 
     const dialog = await selectFirstRow(page, false);
-    await pickBin(page, move.from, 'Fach A1 – 8 frei');
-    await pickBin(page, move.to, 'Fach B2');
+    await pickBin(page, move.from, 'A1 — Fach A1 – 8 frei');
+    await pickBin(page, move.to, 'B2 — Fach B2');
     await dialog.getByLabel(move.quantity).fill('3');
     await dialog.getByRole('checkbox', { name: move.setDefault }).click();
     await dialog.getByRole('button', { name: move.submit }).click();

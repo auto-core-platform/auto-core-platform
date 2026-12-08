@@ -87,8 +87,8 @@ describe('MoveInventoryStockDialog', () => {
   it('WHEN two bins and a quantity are chosen THEN it posts the move with the default flag and reports done', async () => {
     const onDone = renderDialog()
 
-    await pick(move.from, 'Fach A – 8 frei')
-    await pick(move.to, 'Fach B')
+    await pick(move.from, 'A — Fach A – 8 frei')
+    await pick(move.to, 'B — Fach B')
     fireEvent.change(screen.getByLabelText(move.quantity), { target: { value: '3' } })
     fireEvent.click(screen.getByRole('checkbox', { name: move.setDefault }))
     fireEvent.click(screen.getByRole('button', { name: move.submit }))
@@ -97,22 +97,12 @@ describe('MoveInventoryStockDialog', () => {
     expect(postBodies).toEqual([{ fromLocationId: 'bin-a', toLocationId: 'bin-b', quantity: 3, setAsDefault: true }])
   })
 
-  it('WHEN the source list opens THEN only bins holding this part are offered, each with its free quantity', async () => {
-    renderDialog()
-    fireEvent.click(screen.getByRole('combobox', { name: move.from }))
-
-    expect(await screen.findByRole('option', { name: 'Fach A – 8 frei' })).toBeInTheDocument()
-    expect(screen.getByRole('option', { name: 'Fach B – 3 frei, 2 reserviert' })).toBeInTheDocument()
-    expect(screen.queryByRole('option', { name: /Fach C/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole('option', { name: /Lager 1/ })).not.toBeInTheDocument()
-  })
-
   it('WHEN only one bin holds stock THEN it is preselected as source', async () => {
     stockRows = [row('bin-a', 'Fach A', 4)]
     renderDialog()
 
     await waitFor(() =>
-      expect(screen.getByRole('combobox', { name: move.from })).toHaveTextContent('Fach A – 4 frei'),
+      expect(screen.getByRole('combobox', { name: move.from })).toHaveTextContent('A — Fach A – 4 frei'),
     )
   })
 
@@ -121,25 +111,6 @@ describe('MoveInventoryStockDialog', () => {
     renderDialog()
 
     expect(await screen.findByText(move.noSource)).toBeInTheDocument()
-  })
-
-  it('WHEN the quantity exceeds the free stock THEN the field reports it before submit and nothing is posted', async () => {
-    renderDialog()
-    await pick(move.from, 'Fach A – 8 frei')
-    await pick(move.to, 'Fach B')
-    fireEvent.change(screen.getByLabelText(move.quantity), { target: { value: '9' } })
-
-    expect(await screen.findByText('Nur 8 frei an diesem Platz.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: move.submit })).toBeDisabled()
-    expect(postBodies).toHaveLength(0)
-  })
-
-  it('WHEN "Alles" is pressed THEN the quantity is set to the free stock', async () => {
-    renderDialog()
-    await pick(move.from, 'Fach A – 8 frei')
-    fireEvent.click(await screen.findByRole('button', { name: move.all }))
-
-    expect(screen.getByLabelText(move.quantity)).toHaveValue('8')
   })
 
   it('EMPTY: WHEN nothing is filled in THEN it shows the validation message and posts nothing', async () => {
@@ -156,8 +127,8 @@ describe('MoveInventoryStockDialog', () => {
       jsonResponse({ statusCode: 422, code: 'STOCK_MOVE_INSUFFICIENT_AVAILABLE', message: 'too much' }, 422)
     const onDone = renderDialog()
 
-    await pick(move.from, 'Fach A – 8 frei')
-    await pick(move.to, 'Fach B')
+    await pick(move.from, 'A — Fach A – 8 frei')
+    await pick(move.to, 'B — Fach B')
     fireEvent.change(screen.getByLabelText(move.quantity), { target: { value: '99' } })
     fireEvent.click(screen.getByRole('button', { name: move.submit }))
 

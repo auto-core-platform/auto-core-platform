@@ -32,6 +32,11 @@
     "units": "{{count}} units",
     "noVehicle": "No vehicle",
     "locationCodeName": "{{code}} — {{name}}",
+    "binPicker": {
+      "search": "Search code or name…",
+      "empty": "No bin found",
+      "noWarehouse": "No warehouse"
+    },
     "emDash": "—"
   },
   "ledger": {
@@ -188,10 +193,9 @@
     "validation": "Pick two different bins and a quantity above 0.",
     "success": "Stock moved",
     "failed": "Move failed",
-    "fromOption": "{{name}} – {{free}} free",
-    "fromOptionReserved": "{{name}} – {{free}} free, {{reserved}} reserved",
+    "fromDetail": "{{free}} free",
+    "fromDetailReserved": "{{free}} free, {{reserved}} reserved",
     "noSource": "No bin holds stock of this part.",
-    "freeHint": "Free: {{free}}",
     "exceedsFree": "Only {{free}} free in this bin.",
     "all": "All"
   },

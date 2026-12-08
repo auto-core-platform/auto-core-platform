@@ -32,6 +32,11 @@
     "units": "{{count}} Stk.",
     "noVehicle": "Kein Fahrzeug",
     "locationCodeName": "{{code}} — {{name}}",
+    "binPicker": {
+      "search": "Code oder Name suchen…",
+      "empty": "Kein Lagerplatz gefunden",
+      "noWarehouse": "Ohne Lager"
+    },
     "emDash": "—"
   },
   "ledger": {
@@ -188,10 +193,9 @@
     "validation": "Zwei verschiedene Lagerplätze und eine Menge über 0 angeben.",
     "success": "Bestand umgelagert",
     "failed": "Umlagern fehlgeschlagen",
-    "fromOption": "{{name}} – {{free}} frei",
-    "fromOptionReserved": "{{name}} – {{free}} frei, {{reserved}} reserviert",
+    "fromDetail": "{{free}} frei",
+    "fromDetailReserved": "{{free}} frei, {{reserved}} reserviert",
     "noSource": "Kein Lagerplatz mit Bestand dieses Teils.",
-    "freeHint": "Frei: {{free}}",
     "exceedsFree": "Nur {{free}} frei an diesem Platz.",
     "all": "Alles"
   },

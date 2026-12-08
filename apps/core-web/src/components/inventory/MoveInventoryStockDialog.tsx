@@ -2,7 +2,8 @@ import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useInventoryStockByLocation, useMoveInventoryStock } from '@/api/inventory'
-import { useLocations } from '@/api/locations'
+import { useLocations, type StorageLocation } from '@/api/locations'
+import { BinPicker } from './BinPicker'
 import type { InventoryItem, InventoryStockByLocation } from '@/api/types'
 import { SubmitButtonPending } from '@/components/data-table/data-table-states'
 import { Button } from '@/components/ui/button'
@@ -16,13 +17,6 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatNumber } from '@/lib/format'
 
@@ -51,52 +45,57 @@ function BinSelect({
   placeholder,
   value,
   onChange,
-  bins,
-  disabled,
+  locations,
+  excludeId,
+  detailById,
 }: {
   id: string
   label: string
   placeholder: string
   value: string
   onChange: (value: string) => void
-  bins: Array<{ id: string; name: string }>
-  disabled?: boolean
+  locations: StorageLocation[]
+  excludeId?: string
+  detailById?: Record<string, string>
 }) {
   return (
     <div className="grid gap-2">
       <Label htmlFor={id}>{label}</Label>
-      <Select value={value} onValueChange={onChange} disabled={disabled}>
-        <SelectTrigger id={id} className="min-h-11 sm:min-h-9">
-          <SelectValue placeholder={placeholder} />
-        </SelectTrigger>
-        <SelectContent>
-          {bins.map((bin) => (
-            <SelectItem key={bin.id} value={bin.id} className="min-h-11 sm:min-h-8">
-              {bin.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      <BinPicker
+        id={id}
+        ariaLabel={label}
+        placeholder={placeholder}
+        value={value}
+        onChange={onChange}
+        locations={locations}
+        excludeId={excludeId}
+        detailById={detailById}
+      />
     </div>
   )
 }
 
-function useMoveSources(itemId: string, open: boolean, initialFromId: string) {
+function useMoveSources(itemId: string, open: boolean, initialFromId: string, locations: StorageLocation[]) {
   const { t } = useTranslation('inventory')
   const { data: stockRows } = useInventoryStockByLocation(open ? itemId : '')
   const sources = React.useMemo(() => (stockRows ?? []).filter((row) => row.quantity_on_hand > 0), [stockRows])
   const [pickedFromId, setFromId] = React.useState(initialFromId)
   const fromId = pickedFromId || (sources.length === 1 ? sources[0].location_id : '')
   const fromRow = sources.find((row) => row.location_id === fromId)
-  const fromBins = sources.map((row) => ({
-    id: row.location_id,
-    name: t(row.quantity_reserved > 0 ? 'moveStock.fromOptionReserved' : 'moveStock.fromOption', {
-      name: row.location_name,
-      free: formatNumber(freeQuantity(row)),
-      reserved: formatNumber(row.quantity_reserved),
-    }),
-  }))
-  return { stockRows, sources, fromBins, fromId, setFromId, freeAtSource: fromRow ? freeQuantity(fromRow) : null }
+  const fromLocations = React.useMemo(
+    () => locations.filter((location) => sources.some((row) => row.location_id === location.id)),
+    [locations, sources],
+  )
+  const detailById = Object.fromEntries(
+    sources.map((row) => [
+      row.location_id,
+      t(row.quantity_reserved > 0 ? 'moveStock.fromDetailReserved' : 'moveStock.fromDetail', {
+        free: formatNumber(freeQuantity(row)),
+        reserved: formatNumber(row.quantity_reserved),
+      }),
+    ]),
+  )
+  return { stockRows, sources, fromLocations, detailById, fromId, setFromId, freeAtSource: fromRow ? freeQuantity(fromRow) : null }
 }
 
 function MoveQuantityField({
@@ -123,16 +122,12 @@ function MoveQuantityField({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         aria-invalid={exceedsFree ? true : undefined}
-        aria-describedby={freeAtSource !== null ? 'move-quantity-hint' : undefined}
+        aria-describedby={exceedsFree ? 'move-quantity-hint' : undefined}
       />
       {freeAtSource !== null ? (
         <div className="flex min-h-11 items-center justify-between gap-2 sm:min-h-0">
-          <p
-            id="move-quantity-hint"
-            role={exceedsFree ? 'alert' : undefined}
-            className={exceedsFree ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'}
-          >
-            {t(exceedsFree ? 'moveStock.exceedsFree' : 'moveStock.freeHint', { free: formatNumber(freeAtSource) })}
+          <p id="move-quantity-hint" role="alert" className="text-xs text-destructive">
+            {exceedsFree ? t('moveStock.exceedsFree', { free: formatNumber(freeAtSource) }) : null}
           </p>
           <Button
             type="button"
@@ -155,11 +150,12 @@ export function MoveInventoryStockDialog({ item, open, onOpenChange, onDone, ini
   const { t } = useTranslation('inventory')
   const moveMutation = useMoveInventoryStock(item.id)
   const { data: locations } = useLocations({ enabled: open })
-  const bins = React.useMemo(
-    () => (locations ?? []).filter((location) => location.type === 'bin'),
-    [locations],
+  const { stockRows, sources, fromLocations, detailById, fromId, setFromId, freeAtSource } = useMoveSources(
+    item.id,
+    open,
+    initialFromId,
+    locations ?? [],
   )
-  const { stockRows, sources, fromBins, fromId, setFromId, freeAtSource } = useMoveSources(item.id, open, initialFromId)
   const [toId, setToId] = React.useState('')
   const [quantity, setQuantity] = React.useState('')
   const [setAsDefault, setSetAsDefault] = React.useState(false)
@@ -202,7 +198,8 @@ export function MoveInventoryStockDialog({ item, open, onOpenChange, onDone, ini
               placeholder={t('moveStock.selectBin')}
               value={fromId}
               onChange={setFromId}
-              bins={fromBins}
+              locations={fromLocations}
+              detailById={detailById}
             />
             {stockRows && sources.length === 0 ? (
               <p role="status" className="text-sm text-muted-foreground">
@@ -215,7 +212,8 @@ export function MoveInventoryStockDialog({ item, open, onOpenChange, onDone, ini
               placeholder={t('moveStock.selectBin')}
               value={toId}
               onChange={setToId}
-              bins={bins.filter((bin) => bin.id !== fromId)}
+              locations={locations ?? []}
+              excludeId={fromId}
             />
             <MoveQuantityField
               value={quantity}
