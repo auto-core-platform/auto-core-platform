@@ -667,7 +667,7 @@
   "LEAVE_END_BEFORE_START": "Ende liegt vor Beginn.",
   "LEAVE_SPANS_TWO_YEARS": "Zeitraum über Jahreswechsel – bitte aufteilen.",
   "LEAVE_NO_WORKDAYS": "Keine Arbeitstage im Zeitraum.",
-  "LEAVE_START_IN_PAST": "Urlaub kann nicht in der Vergangenheit beginnen. Wähle heute oder später.",
+  "LEAVE_START_IN_PAST": "Beginn frühestens heute.",
   "SITE_CODE_TAKEN": "Dieser Standortcode ist bereits vergeben.",
   "SITE_DEACTIVATION_BLOCKED": "Deaktivieren nicht möglich: offene Aufträge, Umlagerungen, Bestand oder Fahrzeuge vorhanden.",
   "LEAVE_OVERLAP": "Überschneidet sich mit Urlaub {{startOn}} – {{endOn}}.",

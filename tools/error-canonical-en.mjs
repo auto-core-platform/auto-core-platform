@@ -13,7 +13,7 @@ export const CANONICAL_EN_MESSAGES = {
   LEAVE_NO_WORKDAYS:
     "No working days in this period.",
   LEAVE_START_IN_PAST:
-    "Leave cannot start in the past. Pick today or later.",
+    "Start today or later.",
   SCHEDULE_START_IN_PAST:
     "The appointment lies in the past. Pick a time from now on.",
   WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH:

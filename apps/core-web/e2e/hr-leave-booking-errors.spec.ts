@@ -208,7 +208,7 @@ test.describe('Leave booking not in the past (AUT-1424)', () => {
     params: {},
     startOn: TODAY,
     endOn: TODAY,
-    text: 'Urlaub kann nicht in der Vergangenheit beginnen. Wähle heute oder später.',
+    text: 'Beginn frühestens heute.',
   }
 
   test('WHEN a non-admin opens the dialog THEN the start date has today as minimum at 375px', async ({ page }, testInfo) => {

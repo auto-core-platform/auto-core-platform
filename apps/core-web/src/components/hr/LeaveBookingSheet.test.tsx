@@ -288,7 +288,7 @@ describe('LeaveBookingSheet', () => {
     [400, 'LEAVE_SPANS_TWO_YEARS', {}, 'Zeitraum über Jahreswechsel – bitte aufteilen.'],
     [400, 'LEAVE_END_BEFORE_START', {}, 'Ende liegt vor Beginn.'],
     [400, 'LEAVE_NO_WORKDAYS', {}, 'Keine Arbeitstage im Zeitraum.'],
-    [400, 'LEAVE_START_IN_PAST', {}, 'Urlaub kann nicht in der Vergangenheit beginnen. Wähle heute oder später.'],
+    [400, 'LEAVE_START_IN_PAST', {}, 'Beginn frühestens heute.'],
   ] as const)('shows the domain message for %s %s', async (status, code, params, expectedMessage) => {
     const failure = Object.assign(new Error('rejected'), { status, data: { statusCode: status, code, params } })
     apiMocks.useCreateLeave.mockReturnValue({ mutateAsync: vi.fn().mockRejectedValue(failure), isPending: false })
