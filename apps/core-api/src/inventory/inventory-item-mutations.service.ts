@@ -303,7 +303,7 @@ export class InventoryItemMutationsService {
         },
         include: {
           item: { select: { sku: true, name: true, unit: true } },
-          location: { select: { name: true } },
+          location: { select: { name: true, code: true } },
         },
       });
 

@@ -751,7 +751,7 @@ describe('LedgerService', () => {
           cost_basis: true,
           createdAt: true,
           item: { select: { sku: true, name: true, unit: true } },
-          location: { select: { name: true } },
+          location: { select: { name: true, code: true } },
         }),
         orderBy: [{ createdAt: 'desc' }, { seq: 'desc' }],
       });

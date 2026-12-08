@@ -462,6 +462,7 @@ export class LedgerService {
         location: {
           select: {
             name: true,
+            code: true,
           },
         },
       },
