@@ -215,7 +215,6 @@
     "cancelConfirmTitle": "Urlaub stornieren",
     "cancelConfirmDescription": "Diese Urlaubsbuchung wirklich stornieren?",
     "columns": {
-      "employee": "Mitarbeiter",
       "dateRange": "Zeitraum",
       "chargedMin": "Verrechnet (Min.)",
       "status": "Status",

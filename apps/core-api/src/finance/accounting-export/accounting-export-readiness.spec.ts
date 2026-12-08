@@ -316,3 +316,56 @@ describe('buildAccountingExportReadiness', () => {
     expect(view.data[0].site).toBeNull();
   });
 });
+
+describe('buildAccountingExportReadiness with a profile of the wrong country', () => {
+  const mismatch: AccountingExportBlocker = {
+    code: 'EXPORT_PROFILE_COUNTRY_MISMATCH',
+    message: 'Export profile DATEV (Germany) does not match the legal entity in Austria. Choose RZL or BMD.',
+  };
+
+  it('reports one tenant-wide blocker and marks each country blocker as a consequence of the profile', () => {
+    const view = build(
+      [
+        candidate('inv-1', { blockers: [blocker('UNSUPPORTED_EXPORT_COUNTRY', 'inv-1')] }),
+        candidate('inv-2', {
+          blockers: [
+            blocker('UNSUPPORTED_EXPORT_COUNTRY', 'inv-2'),
+            blocker('UNSUPPORTED_EXPORT_TAX_MODE', 'inv-2'),
+          ],
+        }),
+      ],
+      { profileCountryMismatch: mismatch },
+    );
+
+    expect(view.tenantWideBlockers).toEqual([mismatch]);
+    expect(view.data.flatMap((doc) => doc.blockers.map((b) => b.code))).not.toContain(
+      'UNSUPPORTED_EXPORT_COUNTRY',
+    );
+    expect(view.data.every((doc) => doc.status === 'BLOCKED')).toBe(true);
+    expect(view.summary.reasons).toEqual([
+      { code: 'EXPORT_PROFILE_COUNTRY_MISMATCH', documentCount: 2 },
+      { code: 'UNSUPPORTED_EXPORT_TAX_MODE', documentCount: 1 },
+    ]);
+  });
+
+  it('keeps the ownership blockers after the mismatch blocker', () => {
+    const ownership = blocker('MISSING_OWNERSHIP_EVIDENCE', 'inv-9');
+    const view = build([], {
+      profileCountryMismatch: mismatch,
+      ownershipBlockers: [ownership],
+    });
+
+    expect(view.tenantWideBlockers).toEqual([mismatch, ownership]);
+  });
+
+  it('leaves documents unchanged when the profile matches', () => {
+    const view = build(
+      [candidate('inv-1', { blockers: [blocker('UNSUPPORTED_EXPORT_COUNTRY', 'inv-1')] })],
+      { profileCountryMismatch: null },
+    );
+
+    expect(view.tenantWideBlockers).toEqual([]);
+    expect(view.data[0].blockers.map((b) => b.code)).toEqual(['UNSUPPORTED_EXPORT_COUNTRY']);
+  });
+});
+

@@ -653,6 +653,71 @@ describe('Accounting export readiness (e2e)', () => {
     });
   });
 
+  it('RD-06b: counts unmapped source categories from the own tenant only', async () => {
+    const tenantAPrisma = createTenantAwarePrisma(prisma, tenantA.tenantId);
+    await tenantAPrisma.revenueGroup.createMany({
+      data: ['rd06b-a1', 'rd06b-a2', 'rd06b-a3'].map((name) => ({
+        tenant_id: tenantA.tenantId,
+        name,
+        tax_rate: 20,
+        account_number: '4000',
+      })),
+    });
+    const tenantBPrisma = createTenantAwarePrisma(prisma, tenantB.tenantId);
+    await tenantBPrisma.revenueGroup.create({
+      data: {
+        tenant_id: tenantB.tenantId,
+        name: 'rd06b-b1',
+        tax_rate: 20,
+        account_number: '4000',
+      },
+    });
+    const entityB = await tenantBPrisma.legalEntity.create({
+      data: {
+        tenant_id: tenantB.tenantId,
+        name: 'Graz Motors GmbH',
+        country_iso: 'AT',
+        is_active: true,
+        address_street: 'Hauptplatz 1',
+        address_zip: '8010',
+        address_city: 'Graz',
+        tax_number: 'ATU87654321',
+        payment_terms_days: 14,
+        payment_terms_text: 'Zahlbar innerhalb von 14 Tagen.',
+      },
+    });
+    await tenantBPrisma.legalEntityAccountingProfile.create({
+      data: {
+        tenant_id: tenantB.tenantId,
+        legal_entity_id: entityB.id,
+        profile_code: 'ACP-RZL-AT-EUR-1',
+        is_enabled: false,
+        account_length: 5,
+        default_debtor_account: '20000',
+        mapping_rules: [],
+      },
+    });
+
+    const response = await readinessRequest(
+      { legalEntityId: entityB.id },
+      authTokenB,
+    ).expect(200);
+
+    // Tenant B's own revenue groups plus the three fixed categories; tenant A's
+    // groups must not leak in.
+    const ownGroups = await tenantBPrisma.revenueGroup.count();
+    const mappingGap = response.body.exportProfile.gaps.find(
+      (gap: { code: string }) => gap.code === 'missingSourceMappings',
+    );
+    expect(mappingGap).toEqual({
+      code: 'missingSourceMappings',
+      count: ownGroups + 3,
+    });
+    expect(response.body.exportProfile.gaps).toContainEqual({
+      code: 'inactive',
+    });
+  });
+
   it('RD-07: rejects fiscal-year-spanning periods, unknown filters and oversized pages', async () => {
     const crossYear = await readinessRequest({
       dateFrom: '2026-12-01',

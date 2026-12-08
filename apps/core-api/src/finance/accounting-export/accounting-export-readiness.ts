@@ -65,6 +65,8 @@ export type AccountingExportReadinessInput = {
   // That order is the default, and documents with equal sort values keep it.
   candidates: AccountingExportCandidate[];
   ownershipBlockers: AccountingExportBlocker[];
+  // Set when the export profile belongs to another country than the legal entity.
+  profileCountryMismatch?: AccountingExportBlocker | null;
   sites: AccountingExportSite[];
   filters: AccountingExportReadinessFilters;
   sortField?: AccountingExportReadinessSortField;
@@ -111,8 +113,13 @@ export function buildAccountingExportReadiness(
   input: AccountingExportReadinessInput,
 ): AccountingExportReadinessView {
   const sitesById = new Map(input.sites.map((site) => [site.id, site]));
+  const mismatch = input.profileCountryMismatch ?? null;
   const documents = input.candidates.map((candidate) =>
-    toReadinessDocument(candidate, sitesById, input.hrefFor),
+    toReadinessDocument(
+      mismatch ? foldCountryBlockers(candidate, mismatch) : candidate,
+      sitesById,
+      input.hrefFor,
+    ),
   );
   const filtered = sortDocuments(
     documents.filter((document) => matchesFilters(document, input.filters)),
@@ -126,7 +133,9 @@ export function buildAccountingExportReadiness(
     // Ownership notices are shown as the loader returns them, as export preview
     // shows them. A site-less document of this legal entity is redacted, so its
     // notice names no document and can repeat its row; that matches preview.
-    tenantWideBlockers: input.ownershipBlockers,
+    tenantWideBlockers: mismatch
+      ? [mismatch, ...input.ownershipBlockers]
+      : input.ownershipBlockers,
     data: filtered.slice(start, start + input.limit),
     meta: {
       total: filtered.length,
@@ -134,6 +143,32 @@ export function buildAccountingExportReadiness(
       limit: input.limit,
       pageCount: Math.max(1, Math.ceil(filtered.length / input.limit)),
     },
+  };
+}
+
+// With a profile of the wrong country every document fails the country rule.
+// That is one configuration problem, so the per-document country blocker is
+// replaced by a marker that names the profile as the cause. A document whose
+// allocation country is neither DE nor AT stays blocked after the profile is
+// fixed; the real cause shows then.
+function foldCountryBlockers(
+  candidate: AccountingExportCandidate,
+  mismatch: AccountingExportBlocker,
+): AccountingExportCandidate {
+  if (
+    !candidate.blockers.some(
+      (blocker) => blocker.code === 'UNSUPPORTED_EXPORT_COUNTRY',
+    )
+  ) {
+    return candidate;
+  }
+  return {
+    ...candidate,
+    blockers: candidate.blockers.map((blocker) =>
+      blocker.code === 'UNSUPPORTED_EXPORT_COUNTRY'
+        ? { ...blocker, code: mismatch.code, message: mismatch.message }
+        : blocker,
+    ),
   };
 }
 

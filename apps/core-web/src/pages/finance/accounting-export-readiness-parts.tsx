@@ -22,6 +22,7 @@ const FILTERABLE_REASON_CODES = (
     'LEGACY_DOCUMENT_UNSUPPORTED',
     'UNSUPPORTED_EXPORT_TAX_MODE',
     'UNSUPPORTED_EXPORT_COUNTRY',
+    'EXPORT_PROFILE_COUNTRY_MISMATCH',
     'ACCOUNTING_MAPPING_INCOMPLETE',
     'MISSING_OWNERSHIP_EVIDENCE',
     'CANCELLED_DOCUMENT',
@@ -257,16 +258,19 @@ function ReadinessProfileNotice({ response }: { response: AccountingExportReadin
         })
       : t(`accountingExportReadiness.profileGaps.${gap.code}`, { count: gap.count })
 
+  const inactive = gaps.some((gap) => gap.code === 'inactive')
+  const heading = !configured
+    ? t('accountingExportReadiness.exportProfileMissing')
+    : inactive
+      ? t('accountingExportReadiness.exportProfileDisabled')
+      : t('accountingExportReadiness.exportProfileIncomplete')
+
   return (
     <Alert className="mb-6">
       <AlertDescription>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <p className="font-medium">
-              {configured
-                ? t('accountingExportReadiness.exportProfileDisabled')
-                : t('accountingExportReadiness.exportProfileMissing')}
-            </p>
+            <p className="font-medium">{heading}</p>
             {gaps.length > 0 ? (
               <ul className="mt-2 list-disc pl-5" data-testid="export-profile-gaps">
                 {gaps.map((gap) => (
@@ -288,13 +292,33 @@ function ReadinessProfileNotice({ response }: { response: AccountingExportReadin
   )
 }
 
+function ProfileCountryMismatchNotice() {
+  const { t } = useTranslation('finance')
+  return (
+    <Alert className="mb-6">
+      <AlertDescription className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span>{t('accountingExportReadiness.profileCountryMismatch')}</span>
+        <Link
+          className="inline-flex min-h-11 items-center font-medium underline"
+          to={`${APP_ROUTE_PATHS.settings}/finance?subtab=accounting-export`}
+        >
+          {t('accountingExportReadiness.profileCountryMismatchLink')}
+        </Link>
+      </AlertDescription>
+    </Alert>
+  )
+}
+
 export function ReadinessNotices({ response }: { response: AccountingExportReadinessResponse | undefined }) {
   const { t } = useTranslation('finance')
-  const blockers = response?.tenantWideBlockers ?? []
+  const allBlockers = response?.tenantWideBlockers ?? []
+  const hasProfileMismatch = allBlockers.some((blocker) => blocker.code === 'EXPORT_PROFILE_COUNTRY_MISMATCH')
+  const blockers = allBlockers.filter((blocker) => blocker.code !== 'EXPORT_PROFILE_COUNTRY_MISMATCH')
 
   return (
     <>
-      {response ? <ReadinessProfileNotice response={response} /> : null}
+      {hasProfileMismatch ? <ProfileCountryMismatchNotice /> : null}
+      {response && !hasProfileMismatch ? <ReadinessProfileNotice response={response} /> : null}
 
       {blockers.length > 0 ? (
         <Alert className="mb-6">

@@ -346,6 +346,20 @@ describe('AccountingExportReadinessPage', () => {
     ).toBeInTheDocument()
   })
 
+  it.each([
+    ['an enabled profile with unmapped categories', true, [{ code: 'missingSourceMappings', count: 1 }]],
+    ['an enabled profile that only lacks a field', false, [{ code: 'missingField', field: 'chart' }]],
+  ])('does not call %s inactive (AUT-1295)', (_label, canGenerate, gaps) => {
+    mockReadiness({
+      data: { ...readinessResponse, exportProfile: { configured: true, canGenerate, gaps } },
+    })
+
+    renderPage()
+
+    expect(screen.getByText(deFinance.accountingExportReadiness.exportProfileIncomplete)).toBeInTheDocument()
+    expect(screen.queryByText(deFinance.accountingExportReadiness.exportProfileDisabled)).not.toBeInTheDocument()
+  })
+
   it('shows no profile notice when the profile can generate', () => {
     mockReadiness({ data: readinessResponse })
 
@@ -354,6 +368,38 @@ describe('AccountingExportReadinessPage', () => {
     expect(screen.queryByTestId('export-profile-gaps')).not.toBeInTheDocument()
     expect(
       screen.queryByRole('link', { name: deFinance.accountingExportReadiness.profileGaps.editProfile }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('shows one profile-country notice with a link to the export profile instead of a repeated issue list', async () => {
+    mockReadiness({
+      data: {
+        ...readinessResponse,
+        exportProfile: { configured: true, canGenerate: false, gaps: [{ code: 'inactive' }] },
+        tenantWideBlockers: [
+          {
+            code: 'EXPORT_PROFILE_COUNTRY_MISMATCH',
+            message: 'Export profile DATEV (Germany) does not match the legal entity in Austria. Choose RZL or BMD.',
+          },
+        ],
+      },
+    })
+
+    renderPage()
+
+    expect(screen.getAllByText(deFinance.accountingExportReadiness.profileCountryMismatch)).toHaveLength(1)
+    expect(screen.queryByText(deFinance.accountingExportReadiness.exportProfileDisabled)).not.toBeInTheDocument()
+    fireEvent.click(
+      screen.getByRole('link', { name: deFinance.accountingExportReadiness.profileCountryMismatchLink }),
+    )
+    expect(await screen.findByText('/settings/finance?subtab=accounting-export')).toBeInTheDocument()
+  })
+
+  it('shows no profile-country notice when the profile fits the legal entity', () => {
+    renderPage()
+
+    expect(
+      screen.queryByText(deFinance.accountingExportReadiness.profileCountryMismatch),
     ).not.toBeInTheDocument()
   })
 })

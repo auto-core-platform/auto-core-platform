@@ -182,7 +182,7 @@ function mtimeMsOrZero(file) {
 
 function apiBuildIsStale() {
   const builtAtMs = Math.max(
-    mtimeMsOrZero(path.join(apiRoot, 'tsconfig.build.tsbuildinfo')),
+    mtimeMsOrZero(apiMainJs),
     readStateJson('api-build.json')?.startedAtMs ?? 0,
   )
   const sourcesNewestMs = Math.max(
@@ -280,6 +280,12 @@ async function prepareDatabase(args, target, dbEnv) {
   }
   const { created } = ensureDatabase(dbConfig, target.dbName, { strategy })
   log(`Database ${target.dbName} on ${target.pgHost}:${target.pgPort} (${created ? 'created' : 'existing'})`)
+
+  // npm ci does not generate the client; Node would otherwise resolve a stale one from a parent checkout.
+  log('Generating Prisma client: prisma generate')
+  if (runNpm(['exec', '--', 'prisma', 'generate'], { cwd: apiRoot, env: dbEnv }).status !== 0) {
+    throw new Error('prisma generate failed (see output above).')
+  }
 
   log('Applying migrations: prisma migrate deploy')
   if (runNpm(['exec', '--', 'prisma', 'migrate', 'deploy'], { cwd: apiRoot, env: dbEnv }).status !== 0) {
