@@ -256,6 +256,7 @@ model Tenant {
   vehicleNotices                   VehicleNotice[]
   savedViews                       SavedView[]
   savedViewImports                 SavedViewImport[]
+  dashboardWidgets                 DashboardWidget[]
   customFieldDefinitions           CustomFieldDefinition[]
   inventoryValuations              InventoryValuation[]
   costBearerPayers                 CostBearerPayer[]
@@ -407,6 +408,7 @@ model User {
   pushPreferences                   PushPreference[]
   savedViews                        SavedView[]
   savedViewImports                  SavedViewImport[]
+  dashboardWidgets                  DashboardWidget[]
   inventoryTransactionsCreated      InventoryTransaction[]       @relation("InventoryTransactionCreatedBy")
   createdAt                         DateTime                     @default(now())
   updatedAt                         DateTime                     @updatedAt
@@ -1478,6 +1480,8 @@ model CatalogItem {
   tenant_id                String
   tenant                   Tenant                       @relation(fields: [tenant_id], references: [id])
   sku                      String
+  /// Generated: sku without separators (AUT-1447); never written by the app.
+  sku_search               String?                      @default(dbgenerated())
   name                     String
   cost_price               Decimal?                     @db.Decimal(10, 2)
   retail_price             Decimal                      @db.Decimal(10, 2)
@@ -1517,12 +1521,14 @@ model CatalogItem {
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, sku]) // tenant-scoped
+  // Case-insensitive uniqueness (AUT-1461): raw index catalog_items_tenant_id_sku_ci_key on (tenant_id, upper(btrim(sku))), see migration.
   @@index([tenant_id])
   @@index([tenant_id, sku, id])
   @@index([tenant_id, name, id])
   @@index([tenant_id, retail_price, id])
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "catalog_items_name_trgm_idx")
   @@index([sku(ops: raw("gin_trgm_ops"))], type: Gin, map: "catalog_items_sku_trgm_idx")
+  @@index([sku_search(ops: raw("gin_trgm_ops"))], type: Gin, map: "catalog_items_sku_search_trgm_idx")
   @@map("catalog_items")
 }
 
@@ -6461,6 +6467,8 @@ model LegacyDocument {
   gross_total          Decimal              @db.Decimal(10, 2)
   remaining_amount     Decimal?             @db.Decimal(10, 2)
   due_date             DateTime?            @db.Date
+  /// Earliest open instalment due date of an open item (AUT-1356); mirrors payload_json.instalments for SQL filters.
+  instalment_due_date  DateTime?            @db.Date
   payload_json         Json
   payload_sha256       String               @db.Char(64)
   file_ref             String?
@@ -6900,6 +6908,28 @@ model SavedViewImport {
   @@id([tenant_id, user_id])
   @@index([user_id])
   @@map("saved_view_imports")
+}
+
+/// Dashboard widgets per (tenant, user), so the layout follows the user across devices (AUT-1256).
+model DashboardWidget {
+  id                 String   @id @default(uuid())
+  tenant_id          String
+  tenant             Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  user_id            String
+  user               User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  name               String   @db.VarChar(120)
+  source_key         String   @db.VarChar(64)
+  source_label       String   @db.VarChar(120)
+  href               String   @db.VarChar(2000)
+  display_type       String   @db.VarChar(16)
+  group_by_field     String?  @db.VarChar(64)
+  metric_calculation String?  @db.VarChar(16)
+  metric_field       String?  @db.VarChar(64)
+  createdAt          DateTime @default(now())
+
+  @@index([tenant_id, user_id, createdAt])
+  @@index([user_id])
+  @@map("dashboard_widgets")
 }
 
 enum CustomFieldEntity {

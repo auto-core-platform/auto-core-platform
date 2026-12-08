@@ -639,3 +639,45 @@ describe('CustomerDialog salutation fields (AUT-1168)', () => {
     expect(screen.queryByLabelText(deCustomers.salutation.letterSalutation)).toBeNull()
   })
 })
+
+describe('CustomerDialog create and open (AUT-1241)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  afterEach(() => {
+    cleanup()
+  })
+
+  function setup(create: ReturnType<typeof vi.fn>, onCreate = vi.fn(), onOpenChange = vi.fn()) {
+    vi.mocked(customersApi.useCreateCustomer).mockReturnValue({
+      mutateAsync: create,
+      isPending: false,
+    } as unknown as ReturnType<typeof customersApi.useCreateCustomer>)
+    vi.mocked(customersApi.useUpdateCustomer).mockReturnValue({
+      mutateAsync: vi.fn(),
+      isPending: false,
+    } as unknown as ReturnType<typeof customersApi.useUpdateCustomer>)
+    render(
+      <MemoryRouter>
+        <CustomerDialog open={true} onOpenChange={onOpenChange} onCreate={onCreate} />
+      </MemoryRouter>,
+    )
+    fireEvent.change(screen.getByLabelText(deCustomers.dialog.lastName), { target: { value: 'Pendler' } })
+    return { onCreate, onOpenChange }
+  }
+
+  it('offers both buttons and makes "create and open" the default submit', () => {
+    setup(vi.fn())
+    expect(screen.getByRole('button', { name: deCustomers.dialog.createCustomer })).toHaveAttribute('type', 'button')
+    expect(screen.getByRole('button', { name: deCustomers.dialog.createAndOpen })).toHaveAttribute('type', 'submit')
+  })
+
+  it('does not hand the open path to the pending-row create', async () => {
+    const create = vi.fn().mockResolvedValue({ id: 'cust-9' })
+    const { onCreate } = setup(create)
+    fireEvent.click(screen.getByRole('button', { name: deCustomers.dialog.createAndOpen }))
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1))
+    expect(onCreate).not.toHaveBeenCalled()
+  })
+})

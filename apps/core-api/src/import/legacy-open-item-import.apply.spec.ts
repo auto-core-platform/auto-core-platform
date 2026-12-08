@@ -3,6 +3,7 @@ import { ApplyRowStaleError } from './import-apply.errors.js';
 import { ImportAuditWriter } from './import-audit.writer.js';
 import {
   applyLegacyOpenItemRow,
+  firstInstalmentDate,
   openItemRetainUntil,
   publishOpenItemSnapshot,
 } from './legacy-open-item-import.apply.js';
@@ -209,4 +210,20 @@ it('retains an open item until 31 December seven years after the document year',
   expect(openItemRetainUntil('2024-02-29')).toEqual(
     new Date('2031-12-31T00:00:00.000Z'),
   );
+});
+
+it('stores the earliest instalment due date, null without instalments', () => {
+  expect(
+    firstInstalmentDate([
+      { due_date: '2026-12-15', remaining_amount: '300.00' },
+      { due_date: '2026-11-15', remaining_amount: '300.00' },
+    ]),
+  ).toEqual(new Date('2026-11-15T00:00:00.000Z'));
+  expect(firstInstalmentDate([])).toBeNull();
+  expect(
+    firstInstalmentDate([
+      { due_date: '2026-11-15', remaining_amount: '0.00' },
+      { due_date: '2026-12-15', remaining_amount: '600.00' },
+    ]),
+  ).toEqual(new Date('2026-12-15T00:00:00.000Z'));
 });

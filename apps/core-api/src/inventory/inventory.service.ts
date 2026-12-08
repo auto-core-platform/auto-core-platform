@@ -4,11 +4,17 @@ import {
   NotFoundException,
   BadRequestException,
 } from '@nestjs/common';
+import { normalizeIdentifier } from '../common/utils/identifier-search.util.js';
 import { LocationType, Prisma } from '@prisma/client';
 import { ScopeContextSnapshotService } from '../auth/scope-context/scope-context-snapshot.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import {
+  findSkuConflict,
+  isUniqueViolation,
+  skuTakenError,
+} from './catalog-item-sku.js';
 import { AtpService } from './atp.service.js';
 import { buildInventoryOrderBy } from './inventory-list-query.js';
 import {
@@ -27,6 +33,7 @@ import {
   transformInventoryListItem,
   type CatalogItemWithStocksAndBrand,
 } from './inventory-item.transform.js';
+import { findStockAtOtherMemberSites } from './inventory-other-sites.js';
 import { toCatalogItemResponseDto } from './catalog-item-response.mapper.js';
 
 function buildCatalogItemInclude(tenantId: string, siteId: string) {
@@ -58,6 +65,8 @@ function buildCatalogItemInclude(tenantId: string, siteId: string) {
     },
   } satisfies Prisma.CatalogItemInclude;
 }
+
+const MAX_SUPERSESSION_HOPS = 10;
 
 export interface AvailabilityCheckResult {
   sku: string;
@@ -121,13 +130,27 @@ function buildLegacyInventoryWhere(
   const terms = splitSearchTerms(params.search ?? '');
   if (terms.length) {
     // Every word must match SKU, name or brand ("Mahle Oil" / "Oil Filter Mahle").
-    where.AND = terms.map((term) => ({
-      OR: [
-        { name: { contains: term, mode: 'insensitive' } },
-        { sku: { contains: term, mode: 'insensitive' } },
-        { brand: { name: { contains: term, mode: 'insensitive' } } },
-      ],
-    }));
+    // The SKU also matches on its separator-free form ("of1007" finds "OF-1007-MAH", AUT-1447).
+    where.AND = terms.map((term) => {
+      const normalized = normalizeIdentifier(term);
+      return {
+        OR: [
+          { name: { contains: term, mode: 'insensitive' } },
+          { sku: { contains: term, mode: 'insensitive' } },
+          ...(normalized
+            ? [
+                {
+                  sku_search: {
+                    contains: normalized,
+                    mode: 'insensitive' as const,
+                  },
+                },
+              ]
+            : []),
+          { brand: { name: { contains: term, mode: 'insensitive' } } },
+        ],
+      };
+    });
   }
   if (params.brand) {
     where.brand = { name: { equals: params.brand, mode: 'insensitive' } };
@@ -397,12 +420,53 @@ export class InventoryService {
     if (!item) {
       throw new NotFoundException(`Catalog item ${id} not found`);
     }
-    return transformInventoryDetailItem(item, this.atpService, context.siteId);
+    const successor = item.superseded_by
+      ? await this.resolveAvailableSuccessor(item, context)
+      : null;
+    return transformInventoryDetailItem(
+      item,
+      this.atpService,
+      context.siteId,
+      successor,
+    );
   }
 
-  /** Stock per bin of the active site (bins with stock only): two queries, tenant- and site-scoped, no N+1. */
-  async findStockByLocation(id: string) {
-    const { tenantId, siteId } = await this.getInventoryContext();
+  /** Walks the supersession chain (tenant-scoped, one row per hop, cycle-safe) to its end. */
+  private async resolveAvailableSuccessor(
+    start: CatalogItemWithStocksAndBrand,
+    context: InventoryContext,
+  ) {
+    const seen = new Set<string>([start.id]);
+    let current: CatalogItemWithStocksAndBrand = start;
+    while (current.superseded_by && seen.size <= MAX_SUPERSESSION_HOPS) {
+      const nextId: string = current.superseded_by.id;
+      if (seen.has(nextId)) return null;
+      seen.add(nextId);
+      const next: CatalogItemWithStocksAndBrand | null =
+        await this.prisma.catalogItem.findFirst({
+          where: { id: nextId, tenant_id: context.tenantId },
+          include: buildCatalogItemInclude(context.tenantId, context.siteId),
+        });
+      if (!next) return null;
+      current = next;
+    }
+    if (current.superseded_by) return null;
+    const totals = this.atpService.sumAtp(
+      filterAtpStocks(current.stocks, context.siteId).map(toAtpStockInput),
+      {
+        operation: 'inventory_availability',
+        tenantId: context.tenantId,
+        siteId: context.siteId,
+      },
+    );
+    return {
+      id: current.id,
+      sku: current.sku,
+      quantity_available: totals.quantityAvailable.toNumber(),
+    };
+  }
+
+  private async requireCatalogItem(id: string, tenantId: string) {
     const item = await this.prisma.catalogItem.findFirst({
       where: { id, tenant_id: tenantId },
       select: { id: true },
@@ -410,6 +474,12 @@ export class InventoryService {
     if (!item) {
       throw new NotFoundException(`Catalog item ${id} not found`);
     }
+  }
+
+  /** Stock per bin of the active site (bins with stock only): two queries, tenant- and site-scoped, no N+1. */
+  async findStockByLocation(id: string) {
+    const { tenantId, siteId } = await this.getInventoryContext();
+    await this.requireCatalogItem(id, tenantId);
     const [stocks, lastMovements] = await Promise.all([
       this.prisma.inventoryStock.findMany({
         where: {
@@ -446,6 +516,18 @@ export class InventoryService {
     }));
   }
 
+  /** Stock of one item at the user's other member sites (display only, tenant-scoped, no staging/transit). */
+  async findStockAtOtherSites(id: string) {
+    const { tenantId, siteId } = await this.getInventoryContext();
+    await this.requireCatalogItem(id, tenantId);
+    return findStockAtOtherMemberSites(this.prisma, this.atpService, {
+      tenantId,
+      activeSiteId: siteId,
+      firebaseUid: this.tenantContext.getAuthenticatedUser()?.userId,
+      itemId: id,
+    });
+  }
+
   async createItem(data: {
     sku: string;
     name: string;
@@ -478,19 +560,28 @@ export class InventoryService {
       }
     }
 
-    const catalogItem = await this.prisma.catalogItem.create({
-      data: {
-        tenant_id: tenantId,
-        sku: data.sku,
-        name: data.name,
-        cost_price: data.cost_price,
-        retail_price: data.retail_price,
-        unit: data.unit || 'pcs',
-        brand_id: data.brandId,
-        revenue_group_id: data.revenue_group_id,
-      },
-    });
+    const sku = data.sku.trim();
+    if (await findSkuConflict(this.prisma, tenantId, sku)) {
+      throw skuTakenError(sku);
+    }
 
-    return toCatalogItemResponseDto(catalogItem);
+    try {
+      const catalogItem = await this.prisma.catalogItem.create({
+        data: {
+          tenant_id: tenantId,
+          sku,
+          name: data.name,
+          cost_price: data.cost_price,
+          retail_price: data.retail_price,
+          unit: data.unit || 'pcs',
+          brand_id: data.brandId,
+          revenue_group_id: data.revenue_group_id,
+        },
+      });
+      return toCatalogItemResponseDto(catalogItem);
+    } catch (error: unknown) {
+      if (isUniqueViolation(error)) throw skuTakenError(sku);
+      throw error;
+    }
   }
 }
