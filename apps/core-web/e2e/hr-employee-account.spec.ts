@@ -1,12 +1,11 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { expectNoPageScroll } from './utils/phone-layout'
-import { mockEmployeeSideEndpoints, watchForErrors } from './utils/hr-employee-mocks'
+import { mockEmployeesApi, watchForErrors } from './utils/hr-employee-mocks'
 
 /**
  * AUT-1391: link / remove the login (Benutzerkonto) of an employee in the detail sheet, by name + e-mail.
  */
-const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
 const MECHANIC_ID = '11111111-1111-4111-8111-111111111111'
 const USER_ID = '22222222-2222-4222-8222-222222222222'
 const TAKEN_USER_ID = '33333333-3333-4333-8333-333333333333'
@@ -41,38 +40,23 @@ const baseEmployee = {
   updatedAt: '2026-01-01T00:00:00.000Z',
 }
 
-type Options = { employee?: Partial<typeof baseEmployee> & { userEmail?: string | null }; members?: unknown[]; membersStatus?: number; patchStatus?: number; patchBody?: unknown }
+type Options = {
+  employee?: Partial<typeof baseEmployee> & { userEmail?: string | null }
+  members?: unknown[]
+  membersStatus?: number
+  patchStatus?: number
+  patchBody?: unknown
+}
 
 async function mockEmployees(page: Page, options: Options = {}) {
-  let employee = { ...baseEmployee, ...options.employee }
-  await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>
-    route.fulfill(json({ data: [employee], meta: { total: 1, page: 1, limit: 100, totalPages: 1 } })),
-  )
-  await page.route(new RegExp(`/api/employees/${MECHANIC_ID}$`), async (route) => {
-    if (options.patchStatus && options.patchStatus >= 400) {
-      return route.fulfill(json(options.patchBody ?? {}, options.patchStatus))
-    }
-    const patch = route.request().postDataJSON() as { userId?: string | null }
-    employee = { ...employee, userId: patch.userId ?? null }
-    return route.fulfill(json(employee))
+  await mockEmployeesApi(page, {
+    ...options,
+    employee: { ...baseEmployee, ...options.employee },
+    members: options.members ?? [
+      member(USER_ID, 'Markus', 'Huber', 'markus.huber@example.com'),
+      member(TAKEN_USER_ID, 'Eva', 'Berger', 'eva.berger@example.com'),
+    ],
   })
-  await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members'), (route) =>
-    route.fulfill(
-      json(
-        options.membersStatus && options.membersStatus >= 400
-          ? { message: 'Forbidden' }
-          : {
-              data: options.members ?? [
-                member(USER_ID, 'Markus', 'Huber', 'markus.huber@example.com'),
-                member(TAKEN_USER_ID, 'Eva', 'Berger', 'eva.berger@example.com'),
-              ],
-              meta: { total: 2, page: 1, limit: 100, totalPages: 1 },
-            },
-        options.membersStatus ?? 200,
-      ),
-    ),
-  )
-  await mockEmployeeSideEndpoints(page, MECHANIC_ID)
 }
 
 async function openDetail(page: Page, width: number) {
@@ -102,6 +86,7 @@ test.describe('Employee login account (AUT-1391)', () => {
 
     await page.getByLabel('Benutzerkonto').click()
     await page.getByRole('option', { name: 'Markus Huber (markus.huber@example.com)' }).click()
+    await page.getByRole('button', { name: 'Stammdaten speichern' }).click()
 
     await expect(page.getByText('Benutzerkonto verknüpft')).toBeVisible()
     await expect(page.getByTestId('employee-account-warning')).toHaveCount(0)
@@ -116,10 +101,12 @@ test.describe('Employee login account (AUT-1391)', () => {
     await openDetail(page, 1280)
     await page.getByLabel('Benutzerkonto').click()
     await page.getByRole('option', { name: 'Markus Huber (markus.huber@example.com)' }).click()
+    await page.getByRole('button', { name: 'Stammdaten speichern' }).click()
     await expect(page.getByText('Benutzerkonto verknüpft')).toBeVisible()
 
     await page.getByLabel('Benutzerkonto').click()
     await page.getByRole('option', { name: 'Kein Konto' }).click()
+    await page.getByRole('button', { name: 'Stammdaten speichern' }).click()
 
     await expect(page.getByText('Benutzerkonto entfernt')).toBeVisible()
     await expect(page.getByTestId('employee-account-warning')).toBeVisible()
@@ -135,6 +122,7 @@ test.describe('Employee login account (AUT-1391)', () => {
     await openDetail(page, 1280)
     await page.getByLabel('Benutzerkonto').click()
     await page.getByRole('option', { name: 'Eva Berger (eva.berger@example.com)' }).click()
+    await page.getByRole('button', { name: 'Stammdaten speichern' }).click()
 
     const inlineError = page.getByTestId('employee-account-error')
     await expect(inlineError).toHaveText('Dieses Benutzerkonto ist bereits mit einem anderen Mitarbeiter verknüpft.')
