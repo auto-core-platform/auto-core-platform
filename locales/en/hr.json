@@ -322,6 +322,11 @@
       "yearSplit": "Split across {{years}}.",
       "yearSplitAnd": "and",
       "holidaysSetup": "Set up holidays",
+      "edit": "Edit",
+      "save": "Save",
+      "cancelEdit": "Cancel",
+      "updateFailed": "Failed to update leave booking",
+      "editDescription": "Change the leave booking.",
       "plannedOrders": {
         "title_one": "{{name}}: {{count}} planned order in this period",
         "title_other": "{{name}}: {{count}} planned orders in this period",

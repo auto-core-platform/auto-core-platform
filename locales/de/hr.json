@@ -322,6 +322,11 @@
       "yearSplit": "Wird auf {{years}} aufgeteilt.",
       "yearSplitAnd": "und",
       "holidaysSetup": "Feiertage einrichten",
+      "edit": "Bearbeiten",
+      "save": "Speichern",
+      "cancelEdit": "Abbrechen",
+      "updateFailed": "Urlaubsbuchung konnte nicht geändert werden",
+      "editDescription": "Urlaubsbuchung ändern.",
       "plannedOrders": {
         "title_one": "{{name}}: {{count}} geplanter Auftrag im Zeitraum",
         "title_other": "{{name}}: {{count}} geplante Aufträge im Zeitraum",
