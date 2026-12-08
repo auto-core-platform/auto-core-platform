@@ -38,6 +38,7 @@ async function mockDetail(page: import('@playwright/test').Page, withChain = tru
   for (const id of [OLD_ID, NEXT_ID]) {
     await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${id}/stock-by-location`), (route) => route.fulfill({ json: [] }));
     await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${id}/history`), (route) => route.fulfill({ json: [] }));
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${id}/stock-other-sites`), (route) => route.fulfill({ json: [] }));
   }
 }
 
