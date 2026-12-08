@@ -585,6 +585,13 @@
     "remainingInvoiceLabel": "Invoice left: {{amount}}",
     "remainingTransferLabel": "Transfer left: {{amount}}",
     "topSuggestionBadge": "Top match",
+    "combinedBadge": "Best combination",
+    "selection": {
+      "summary": "Selected {{selected}} of {{total}}",
+      "remaining": "Remaining {{amount}}",
+      "overflow": "Too many invoices selected",
+      "check": "Select invoice {{number}}"
+    },
     "confidence": {
       "check": "Check",
       "weak": "Weak"
@@ -611,7 +618,10 @@
       "message": "The payment for {{remitter}} ({{amount}}) will be reversed and the invoice reopened.",
       "allocationMessage": "The allocation {{invoiceNumber}} ({{amount}}) from {{remitter}} will be reversed and the invoice reopened.",
       "ignoreMessage": "The transaction from {{remitter}} ({{amount}}) will be moved back to open bank transactions.",
-      "confirm": "Undo"
+      "confirm": "Undo",
+      "splitMessage": "Undo all allocations of {{remitter}} (together {{amount}}) or pick one.",
+      "confirmAll": "Undo all",
+      "allocationUndoLabel": "Undo {{invoiceNumber}}"
     },
     "cmdk": {
       "heading": "Bank reconciliation"
@@ -630,6 +640,7 @@
     "shortcuts": {
       "navigate": "↑/↓ Select transaction",
       "select": "1–3 Pick suggestion",
+      "toggle": "Space Select",
       "confirm": "Enter Confirm",
       "ignore": "I Ignore",
       "search": "/ Search invoice"
