@@ -409,6 +409,11 @@
       "requestOnLanding": "Fordern Sie auf der Auto-Core-Landingpage einen neuen Demo-Link an."
     }
   },
+  "tenantInactive": {
+    "title": "Zugang deaktiviert",
+    "message": "Ihr Autohaus-Zugang ist derzeit deaktiviert. Bitte wenden Sie sich an Ihre Werkstattleitung oder den Support.",
+    "signOut": "Abmelden"
+  },
   "shortcuts": {
     "title": "Tastenkürzel",
     "description": "Aktive Tastenkürzel in Auto Core.",

@@ -210,12 +210,42 @@ export class AuthSessionService {
     });
 
     if (!session) {
-      throw new UnauthorizedException(
-        'No tenant membership found for authenticated user.',
-      );
+      throw await this.noTenantSessionError({
+        sub: user.userId,
+        email: user.email,
+        emailVerified: true,
+      });
     }
 
     return session;
+  }
+
+  /**
+   * AUT-1505: a user whose active memberships all belong to deactivated tenants gets the
+   * dedicated TENANT_INACTIVE code instead of the generic "no membership" 401, so the web
+   * app can explain the lock instead of looping back to the login form.
+   */
+  async noTenantSessionError(
+    claims: AuthSessionClaims,
+  ): Promise<UnauthorizedException> {
+    const inactiveMembership = await this.systemPrisma.tenantMember.findFirst({
+      where: {
+        is_active: true,
+        user: { firebaseUid: claims.sub },
+        tenant: { is_active: false },
+      },
+      select: { tenant_id: true },
+    });
+    if (inactiveMembership) {
+      return new UnauthorizedException({
+        statusCode: 401,
+        code: 'TENANT_INACTIVE',
+        message: 'The tenant of this account is deactivated.',
+      });
+    }
+    return new UnauthorizedException(
+      'No tenant membership found for authenticated user.',
+    );
   }
 
   async getSessionForClaims(

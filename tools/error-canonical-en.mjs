@@ -60,6 +60,7 @@ export const CANONICAL_EN_MESSAGES = {
   LOANER_NOT_PERMITTED: "Your role does not have permission to reserve a loaner vehicle.",
   LOANER_VEHICLE_OVERDUE: "This loaner vehicle is overdue and not yet returned. It cannot be reserved until it is back.",
   PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN: "Your own tenant cannot be deactivated. You would lock yourself out.",
+  TENANT_INACTIVE: "Your workshop access is currently deactivated. Please contact your workshop administrator or support.",
   DURATION_REQUIRED: "A duration is required for this service.",
   CONTRACT_VERSION_UNSUPPORTED: "This command schema version is not supported.",
   AUDIO_UNSUPPORTED_TYPE: "This audio format is not supported.",

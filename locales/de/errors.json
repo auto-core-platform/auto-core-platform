@@ -666,6 +666,7 @@
     "STOCK_MOVE_CROSS_SITE": "Beide Lagerplätze müssen zum selben Standort gehören.",
     "STOCK_MOVE_INSUFFICIENT_AVAILABLE": "Die Menge übersteigt den freien Bestand am Quellplatz.",
     "STOCK_MOVE_INVALID": "Diese Umlagerung ist nicht möglich.",
+    "TENANT_INACTIVE": "Ihr Autohaus-Zugang ist derzeit deaktiviert. Bitte wenden Sie sich an Ihre Werkstattleitung oder den Support.",
     "TENANT_MEMBER_INVITE_NOT_PENDING": "Dieses Mitglied hat sich bereits angemeldet. Eine neue Einladung ist nicht nötig.",
     "TENANT_MEMBER_LAST_ADMIN": "Der letzte aktive Administrator kann nicht geändert oder entfernt werden.",
     "TENANT_MEMBER_LAST_OWNER": "Der letzte aktive Inhaber kann nicht geändert oder entfernt werden.",
