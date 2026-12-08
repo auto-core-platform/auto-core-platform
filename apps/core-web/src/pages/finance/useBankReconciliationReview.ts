@@ -329,7 +329,24 @@ function useBankReconciliationPalette(params: {
   }, [canUndo, hasSuggestion, isOpenTx, canIgnore, canManageReconciliation, onConfirm, onIgnore, onUndo, onUpload, t])
 }
 
+function useBankIgnoreDialog(canManage: boolean, canIgnore: boolean, ignore: (reason: string) => Promise<void>) {
+  const [ignoreDialogOpen, setIgnoreDialogOpen] = useState(false)
+  const requestIgnore = useCallback(() => {
+    if (canManage && canIgnore) setIgnoreDialogOpen(true)
+  }, [canManage, canIgnore])
+  const submitIgnore = useCallback(
+    (reason: string) => {
+      setIgnoreDialogOpen(false)
+      void ignore(reason)
+    },
+    [ignore],
+  )
+  return { requestIgnore, ignoreDialogOpen, setIgnoreDialogOpen, submitIgnore }
+}
+
 function useBankReconciliationMutations(params: {
+  canManage: boolean
+  canIgnore: boolean
   transactions: readonly BankTransactionItem[]
   selectedTx: BankTransactionItem | null
   confirmTarget: ConfirmTarget | null
@@ -387,14 +404,14 @@ function useBankReconciliationMutations(params: {
     }
   }, [confirmMutation, recordUndoAndNotify, confirmTarget, selectedTx, setSelectedTxId, t, transactions])
 
-  const handleIgnore = useCallback(async () => {
+  const handleIgnore = useCallback(async (reason: string) => {
     if (!selectedTx || ignoreMutation.isPending) return
     const nextTxId = nextTransactionIdAfterRemoval(transactions, selectedTx.id)
     try {
       const result = await ignoreMutation.mutateAsync({
         transactionId: selectedTx.id,
         expectedVersion: selectedTx.version,
-        reason: t('bankReconciliation.ignoreDefaultReason'),
+        reason,
       })
       setSelectedTxId(nextTxId)
       recordUndoAndNotify(
@@ -430,7 +447,10 @@ function useBankReconciliationMutations(params: {
     [importMutation, t],
   )
 
+  const ignoreDialog = useBankIgnoreDialog(params.canManage, params.canIgnore, handleIgnore)
+
   return {
+    ...ignoreDialog,
     handleConfirm,
     handleIgnore,
     handleUploadFile,
@@ -478,7 +498,7 @@ function useBankRowShortcuts(params: {
   setSelectedTxId: (id: string | null) => void
   setSelectedSuggestionIndex: (index: number) => void
   onConfirm: () => Promise<void>
-  onIgnore: () => Promise<void>
+  onIgnore: () => void
 }) {
   const {
     transactions,
@@ -525,7 +545,7 @@ function useBankRowShortcuts(params: {
       },
       ignoreSelected: () => {
         if (!canIgnore || !canManageReconciliation || !selectedTx) return false
-        void onIgnore()
+        onIgnore()
         return true
       },
       focusSearch: () => {
@@ -641,6 +661,8 @@ export function useBankReconciliationReview(onTriggerUpload: () => void) {
   const undo = useBankReconciliationUndo(setSelectedTxId)
   const { manual, selectSuggestion, confirmTarget, canEnterConfirm } = useBankConfirmTarget(data)
   const mutations = useBankReconciliationMutations({
+    canManage: canManageReconciliation,
+    canIgnore,
     transactions: data.transactions,
     selectedTx: data.selectedTx,
     confirmTarget,
@@ -660,7 +682,7 @@ export function useBankReconciliationReview(onTriggerUpload: () => void) {
     setSelectedTxId,
     setSelectedSuggestionIndex: selectSuggestion,
     onConfirm: mutations.handleConfirm,
-    onIgnore: mutations.handleIgnore,
+    onIgnore: mutations.requestIgnore,
   })
 
   const canUndoTransaction = canManageReconciliation && isBankTransactionUndoEligible(data.selectedTx)
@@ -687,7 +709,7 @@ export function useBankReconciliationReview(onTriggerUpload: () => void) {
     hasSuggestion: Boolean(confirmTarget),
     canUndo: canUndoInPalette,
     onConfirm: () => void mutations.handleConfirm(),
-    onIgnore: () => void mutations.handleIgnore(),
+    onIgnore: mutations.requestIgnore,
     onUndo: requestUndoConfirmation,
     onUpload: onTriggerUpload,
   })
