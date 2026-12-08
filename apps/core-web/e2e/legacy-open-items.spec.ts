@@ -4,6 +4,7 @@ import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomerDetailResponse } from './utils/mock-factories'
+import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
 
 const CUSTOMER_ID = 'cust-open-1'
@@ -145,6 +146,12 @@ test.describe('Legacy open items (AUT-630)', () => {
 
   test('links the customer name to the customer and leaves rows without customer_id plain', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
+    await ensureDefaultScopeContextHandshake(page)
+    for (const path of ['/api/me/sites', '/api/saved-views']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+      )
+    }
     // Customer detail side calls (lowest priority first, the specific mocks below win).
     await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/.+`)), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
