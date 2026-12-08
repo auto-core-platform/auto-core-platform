@@ -124,6 +124,23 @@
       "empty": "Keine aktiven Teammitglieder. Laden Sie zuerst jemanden ein.",
       "mechanicWithoutAccount": "Ohne Konto: keine Warteschlange, kein Stempeln.",
       "mechanicShort": "Ohne Konto: keine Warteschlange"
+    },
+    "activate": "Aktivieren",
+    "deactivateDialog": {
+      "title": "{{name}} deaktivieren?",
+      "noOpenOrders": "Keine offenen Aufträge.",
+      "openOrders_one": "{{count}} offener Auftrag",
+      "openOrders_other": "{{count}} offene Aufträge",
+      "loading": "Aufträge werden geladen …",
+      "loadFailed": "Offene Aufträge konnten nicht geladen werden.",
+      "handover": "Aufträge übergeben an",
+      "unassign": "Zuordnung entfernen",
+      "confirm": "Deaktivieren",
+      "status": {
+        "SCHEDULED": "Geplant",
+        "INTAKE": "Annahme",
+        "IN_PROGRESS": "In Arbeit"
+      }
     }
   },
   "clock": {
@@ -295,6 +312,8 @@
       "createFailed": "Urlaubsbuchung konnte nicht erstellt werden",
       "saving": "Speichern…",
       "holidaysMissing": "Für {{year}} sind keine Feiertage hinterlegt – sie werden als Urlaub gezählt.",
+      "yearSplit": "Wird auf {{years}} aufgeteilt.",
+      "yearSplitAnd": "und",
       "holidaysSetup": "Feiertage einrichten"
     },
     "grid": {
