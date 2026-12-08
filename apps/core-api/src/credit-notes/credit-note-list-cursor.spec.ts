@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import {
   assertNoCreditNoteOffsetParams,
   buildCreditNoteListWhere,
@@ -43,12 +44,14 @@ describe('credit note list cursor helpers', () => {
     const where = buildCreditNoteListWhere('t1', 's1', {
       search: 'max muster',
     });
-    const invoice = (where.OR as { original_invoice?: any }[]).find(
+    const invoice = (where.OR as Prisma.CreditNoteWhereInput[]).find(
       (c) => c.original_invoice,
-    )!.original_invoice;
+    )?.original_invoice as Prisma.InvoiceWhereInput;
     expect(invoice.tenant_id).toBe('t1');
-    expect(invoice.OR[1].customer.tenant_id).toBe('t1');
-    expect(invoice.OR[1].customer.AND).toHaveLength(2);
+    const customer = (invoice.OR as Prisma.InvoiceWhereInput[])[1]
+      .customer as Prisma.CustomerWhereInput;
+    expect(customer.tenant_id).toBe('t1');
+    expect(customer.AND).toHaveLength(2);
   });
 
   it('WHEN filters are set THEN the where keeps tenant and site and the hash binds search and invoice', () => {
