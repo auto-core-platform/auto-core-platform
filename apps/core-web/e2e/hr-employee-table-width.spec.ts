@@ -56,7 +56,15 @@ async function headerCutOff(page: Page, name: RegExp) {
 for (const width of [1440, 768]) {
   test(`core columns are visible at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: width === 768 ? 1024 : 900 })
-    await mockEmployees(page, [employee(1, 'Markus Huber'), employee(2, 'Eva Berger')])
+    await mockEmployees(page, [
+      employee(1, 'Markus Huber'),
+      {
+        ...employee(2, 'Eva Berger'),
+        userId: '22222222-2222-4222-8222-222222222222',
+        userDisplayName: 'Eva Berger-Hohenzollern-Sigmaringen',
+        userEmail: 'eva.berger-hohenzollern-sigmaringen@sehr-lange-werkstatt-domain-beispiel.example',
+      },
+    ])
     await new AutoCorePage(page, '').navigate('/hr/employees')
 
     const table = page.getByRole('table').first()
