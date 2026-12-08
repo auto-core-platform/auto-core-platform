@@ -410,7 +410,10 @@
         "status": {
           "PENDING": "wartet auf Berater",
           "APPROVED": "freigegeben",
-          "REJECTED": "abgelehnt"
+          "REJECTED": "abgelehnt",
+          "EXPIRED": "abgelaufen",
+          "EXECUTED": "erledigt",
+          "FAILED": "fehlgeschlagen"
         }
       },
       "mediaToast": {

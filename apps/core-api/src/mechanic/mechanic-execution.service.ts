@@ -1,3 +1,4 @@
+import { findLatestMechanicFinding } from './mechanic-latest-finding.js';
 import { AtpService } from '../inventory/atp.service.js';
 import { lockReservationRows } from '../workshop/workshop-task.helpers.js';
 import { reserveNewPartLines } from '../workshop/workshop-line-reservation.helpers.js';
@@ -210,10 +211,17 @@ export class MechanicExecutionService {
       reservations,
     );
 
+    const latestFinding = await findLatestMechanicFinding(
+      this.prisma,
+      tenantId,
+      taskId,
+    );
+
     return mapToMechanicTaskDetail(
       task,
       openLaborEntry !== null,
       blockingLineIds,
+      latestFinding,
     );
   }
 

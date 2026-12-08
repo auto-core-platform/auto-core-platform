@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { formatTimeInZone } from '@/lib/format'
@@ -22,18 +23,33 @@ type DiagnosticsSectionProps = {
   onDiscardVoiceDraft: () => void
   canSubmitFinding?: boolean
   submitFindingPending?: boolean
-  sentFinding?: { sentAt: string; status: string; isAddition: boolean } | null
+  sentFinding?: { sentAt: string; status: string } | null
   onSubmitFinding?: () => void
 }
 
 type SentFinding = NonNullable<DiagnosticsSectionProps['sentFinding']>
 
+function findingStatusLabel(t: TFunction<'workshop'>, status: string): string {
+  switch (status) {
+    case 'APPROVED':
+      return t('mechanic.taskDetail.finding.status.APPROVED')
+    case 'REJECTED':
+      return t('mechanic.taskDetail.finding.status.REJECTED')
+    case 'EXPIRED':
+      return t('mechanic.taskDetail.finding.status.EXPIRED')
+    case 'EXECUTED':
+      return t('mechanic.taskDetail.finding.status.EXECUTED')
+    case 'FAILED':
+      return t('mechanic.taskDetail.finding.status.FAILED')
+    default:
+      return t('mechanic.taskDetail.finding.status.PENDING')
+  }
+}
+
 function SentFindingNote({ sentFinding }: { sentFinding: SentFinding }) {
   const { t } = useTranslation('workshop')
   const time = formatTimeInZone(sentFinding.sentAt, DEFAULT_TIME_ZONE) ?? ''
-  const status = t(`mechanic.taskDetail.finding.status.${sentFinding.status}`, {
-    defaultValue: t('mechanic.taskDetail.finding.status.PENDING'),
-  })
+  const status = findingStatusLabel(t, sentFinding.status)
   return (
     <p className="text-sm text-muted-foreground" role="status">
       {t('mechanic.taskDetail.finding.sentAt', { time })} – {status}

@@ -68,6 +68,14 @@ export function MechanicTaskDetailView({
     disabled: capabilities.isDone,
     hasNotes: diagnostics.notesValue.trim().length > 0,
     notesValue: diagnostics.notesValue,
+    serverFinding: task.latestFinding
+      ? {
+          text: task.latestFinding.text,
+          sentAt: task.latestFinding.createdAt,
+          status: task.latestFinding.status,
+        }
+      : null,
+    refetchTask: refetch,
     flushAndSaveNotes: diagnostics.flushAndSaveNotes,
   });
 

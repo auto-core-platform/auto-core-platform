@@ -133,4 +133,39 @@ describe('useSubmitMechanicFinding', () => {
     rerender({ notes: 'Brake discs worn, pads too' })
     expect(result.current.canSubmitFinding).toBe(true)
   })
+
+  it('seeds the sent state from the server finding and refetches after a send', async () => {
+    const refetchTask = vi.fn().mockResolvedValue(undefined)
+    const { result, rerender } = renderHook(
+      ({ notes }) =>
+        useSubmitMechanicFinding({
+          taskId: 'task-1',
+          disabled: false,
+          hasNotes: true,
+          notesValue: notes,
+          serverFinding: {
+            text: 'Brake discs worn',
+            sentAt: '2026-12-08T07:00:00.000Z',
+            status: 'APPROVED',
+          },
+          refetchTask,
+          flushAndSaveNotes,
+        }),
+      { initialProps: { notes: 'Brake discs worn' } },
+    )
+    expect(result.current.sentFinding).toEqual({
+      sentAt: '2026-12-08T07:00:00.000Z',
+      status: 'APPROVED',
+    })
+    expect(result.current.canSubmitFinding).toBe(false)
+
+    rerender({ notes: 'Brake discs worn, pads too' })
+    expect(result.current.canSubmitFinding).toBe(true)
+
+    await act(async () => {
+      await result.current.submitFinding()
+    })
+    expect(refetchTask).toHaveBeenCalledTimes(1)
+    expect(result.current.sentFinding?.status).toBe('PENDING')
+  })
 })

@@ -410,7 +410,10 @@
         "status": {
           "PENDING": "waiting for advisor",
           "APPROVED": "approved",
-          "REJECTED": "rejected"
+          "REJECTED": "rejected",
+          "EXPIRED": "expired",
+          "EXECUTED": "done",
+          "FAILED": "failed"
         }
       },
       "mediaToast": {

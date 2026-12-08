@@ -257,7 +257,7 @@ export class MechanicFindingService {
         trace_id: created.trace_id,
         action_type: MECHANIC_FINDING_ACTION_TYPE,
         status: created.status,
-        createdAt: new Date(),
+        createdAt: new Date(created.created_at),
       });
     } catch (error) {
       if (dto.command_id && isUniqueConstraintError(error)) {

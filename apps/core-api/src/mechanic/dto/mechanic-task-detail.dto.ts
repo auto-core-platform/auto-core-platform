@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
+  AgentProposalStatus,
   WorkshopLineItemType,
   WorkshopPartLineExecutionStatus,
   WorkshopTaskStatus,
@@ -63,6 +64,20 @@ export class MechanicTaskLineItemDto {
   blocksCompletion!: boolean;
 }
 
+export class MechanicLatestFindingDto {
+  @ApiProperty({ format: 'uuid' })
+  proposalId!: string;
+
+  @ApiProperty({ enum: AgentProposalStatus })
+  status!: AgentProposalStatus;
+
+  @ApiProperty({ format: 'date-time' })
+  createdAt!: string;
+
+  @ApiProperty({ description: 'Trimmed finding text that was sent.' })
+  text!: string;
+}
+
 export class MechanicTaskDetailDto {
   @ApiProperty()
   taskId!: string;
@@ -118,6 +133,15 @@ export class MechanicTaskDetailDto {
 
   @ApiProperty({ type: [MechanicTaskLineItemDto] })
   lineItems!: MechanicTaskLineItemDto[];
+
+  @ApiProperty({
+    type: () => MechanicLatestFindingDto,
+    required: false,
+    nullable: true,
+    description:
+      'Latest finding sent to the advisor for this task (any status), or null.',
+  })
+  latestFinding?: MechanicLatestFindingDto | null;
 
   @ApiProperty()
   createdAt!: Date;

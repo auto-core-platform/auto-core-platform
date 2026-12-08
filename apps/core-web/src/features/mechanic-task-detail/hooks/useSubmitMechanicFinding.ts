@@ -10,16 +10,31 @@ type UseSubmitMechanicFindingOptions = {
   disabled: boolean
   hasNotes: boolean
   notesValue?: string
+  /** Latest finding already stored on the server (task detail), if any. */
+  serverFinding?: SentFinding | null
+  refetchTask?: () => Promise<unknown>
   flushAndSaveNotes: () => Promise<void>
 }
 
-type SentFinding = { text: string; sentAt: string; status: string }
+export type SentFinding = { text: string; sentAt: string; status: string }
+
+/** The newer of the just-sent finding and the one the server reports. */
+function pickCurrentFinding(
+  local: SentFinding | null,
+  server: SentFinding | null,
+): SentFinding | null {
+  if (!local) return server
+  if (!server) return local
+  return local.sentAt > server.sentAt ? local : server
+}
 
 export function useSubmitMechanicFinding({
   taskId,
   disabled,
   hasNotes,
   notesValue = '',
+  serverFinding = null,
+  refetchTask,
   flushAndSaveNotes,
 }: UseSubmitMechanicFindingOptions) {
   const { t } = useTranslation('workshop')
@@ -28,7 +43,9 @@ export function useSubmitMechanicFinding({
 
   const [sent, setSent] = useState<SentFinding | null>(null)
 
-  const unchangedSinceSent = sent !== null && sent.text === notesValue.trim()
+  const current = pickCurrentFinding(sent, serverFinding)
+  const unchangedSinceSent =
+    current !== null && current.text === notesValue.trim()
   const canSubmit =
     !disabled && hasNotes && !mutation.isPending && !unchangedSinceSent
 
@@ -61,6 +78,7 @@ export function useSubmitMechanicFinding({
         status: response?.status ?? 'PENDING',
       })
       toast.success(t('mechanic.taskDetail.finding.toast.sentToAdvisor'))
+      void refetchTask?.()
     } catch (error) {
       toast.error(
         getErrorMessage(error, t('mechanic.taskDetail.finding.toast.sendFailed')),
@@ -72,9 +90,7 @@ export function useSubmitMechanicFinding({
     submitFinding: submit,
     submitFindingPending: mutation.isPending,
     canSubmitFinding: canSubmit,
-    sentFinding: sent
-      ? { sentAt: sent.sentAt, status: sent.status, isAddition: true }
-      : null,
+    sentFinding: current ? { sentAt: current.sentAt, status: current.status } : null,
     submitFindingError: mutation.error,
   }
 }
