@@ -224,7 +224,7 @@ function matchesSearchTerm(
   );
 }
 
-// "RE 2026 0005" finds "RE-2026-0005": separators are ignored, the identifier
+// A number typed with spaces finds the hyphenated number: separators are ignored, the identifier
 // itself still has to match exactly (no typo tolerance).
 function normalizeIdentifier(value: string): string {
   return value.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
