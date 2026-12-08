@@ -116,7 +116,7 @@ export function CreateCreditNotePartialLinesTable({
                             remainingGross: line.remainingGross,
                           }),
                         )
-                      : '—'}
+                      : t('placeholders.missing', { ns: 'common' })}
                   </TableCell>
                 </TableRow>
               )
