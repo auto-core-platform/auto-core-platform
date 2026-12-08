@@ -1,3 +1,4 @@
+import { Transform } from 'class-transformer';
 import {
   IsString,
   IsNotEmpty,
@@ -6,10 +7,11 @@ import {
   Min,
   IsInt,
 } from 'class-validator';
+import { trimSku } from '../catalog-item-sku.js';
 import { TrimText } from '../../common/validation/trimmed-text.js';
 
 export class CreateInventoryItemDto {
-  @TrimText()
+  @Transform(({ value }: { value: unknown }) => trimSku(value))
   @IsString()
   @IsNotEmpty()
   sku!: string;
