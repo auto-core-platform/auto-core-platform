@@ -52,6 +52,29 @@ describe('buildTeamAttendanceRows', () => {
   })
 })
 
+describe('Gehen', () => {
+  it('is empty after a later clock-in', () => {
+    const events = [
+      ev('1', 'a', 'CLOCK_IN', '2026-08-23T06:00:00Z'),
+      ev('2', 'a', 'CLOCK_OUT', '2026-08-23T10:00:00Z'),
+      ev('3', 'a', 'CLOCK_IN', '2026-08-23T11:00:00Z'),
+    ]
+
+    expect(buildTeamAttendanceRows(people, events, [], '2026-08-23', null)[0]).toMatchObject({ status: 'CLOCKED_IN', lastOut: null })
+  })
+})
+
+describe('leave status', () => {
+  it.each([
+    ['BOOKED', 'ON_LEAVE'],
+    ['CANCELLED', 'NOT_PUNCHED'],
+  ] as const)('shows %s leave as %s', (leaveStatus, expected) => {
+    const leave = [{ employeeId: 'b', status: leaveStatus, startOn: '2026-08-20', endOn: '2026-08-25' }] as LeaveRequest[]
+
+    expect(buildTeamAttendanceRows(people, [], leave, '2026-08-23', null)[1].status).toBe(expected)
+  })
+})
+
 describe('helpers', () => {
   it('checks the leave range inclusively and formats minutes', () => {
     const leave = [{ employeeId: 'a', status: 'BOOKED', startOn: '2026-08-20', endOn: '2026-08-22' }] as LeaveRequest[]

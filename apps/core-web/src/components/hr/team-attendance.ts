@@ -100,7 +100,7 @@ function buildRow({ employee, events, onLeave, nowMs }: BuildRowInput): TeamAtte
     name: employee.name,
     status: last ? STATUS_AFTER[last.type] : fallback,
     firstIn: effective.find((event) => event.type === 'CLOCK_IN')?.occurredAt ?? null,
-    lastOut: [...effective].reverse().find((event) => event.type === 'CLOCK_OUT')?.occurredAt ?? null,
+    lastOut: last?.type === 'CLOCK_OUT' ? last.occurredAt : null,
     ...sumSegments(effective, nowMs),
     onLeave,
     autoClosed: effective.some((event) => event.needsReview),

@@ -85,6 +85,7 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 375, height: 812 
       await expect(overview.getByTestId(`team-attendance-row-${BERND.id}`)).toContainText('Eingestempelt')
       await expect(overview.getByTestId(`team-attendance-row-${CLARA.id}`)).toContainText('Urlaub')
       if (w === 375) await expectNoPageScroll(page)
+      await overview.scrollIntoViewIfNeeded()
       await attach(page, testInfo, `team-attendance-overview-de-${w}`)
 
       await overview.getByTestId(`team-attendance-row-${BERND.id}`).click()
@@ -99,6 +100,7 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 375, height: 812 
       const overview = page.getByTestId('team-attendance-overview')
 
       await overview.getByRole('button', { name: 'Anwesend' }).click()
+      await expect(overview.getByRole('button', { name: 'Anwesend' })).toHaveAttribute('aria-pressed', 'true')
       await expect(overview.getByTestId(`team-attendance-row-${BERND.id}`)).toBeVisible()
       await expect(overview.getByTestId(`team-attendance-row-${ANNA.id}`)).toHaveCount(0)
       await attach(page, testInfo, `team-attendance-filter-present-de-${w}`)
@@ -114,6 +116,7 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 375, height: 812 
       const overview = page.getByTestId('team-attendance-overview')
 
       await overview.getByRole('button', { name: 'Anwesend' }).click()
+      await expect(overview.getByRole('button', { name: 'Anwesend' })).toHaveAttribute('aria-pressed', 'true')
       await expect(overview.getByText('Keine Mitarbeiter in dieser Ansicht.')).toBeVisible()
       await attach(page, testInfo, `team-attendance-empty-de-${w}`)
     })
@@ -122,7 +125,9 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 375, height: 812 
       await mockHr(page, { failAttendance: true })
       await open(page)
 
-      await expect(page.getByText('Anwesenheit nicht verfügbar').first()).toBeVisible()
+      const alert = page.getByRole('alert').filter({ hasText: 'Anwesenheit nicht verfügbar' })
+      await alert.scrollIntoViewIfNeeded()
+      await expect(alert).toBeVisible()
       await attach(page, testInfo, `team-attendance-error-de-${w}`)
     })
   })
