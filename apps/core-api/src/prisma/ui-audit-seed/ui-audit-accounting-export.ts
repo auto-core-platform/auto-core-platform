@@ -1,5 +1,6 @@
 import {
   InvoiceStatus,
+  InvoiceTaxMode,
   Prisma,
   StockAdjustmentReason,
   TransactionType,
@@ -8,6 +9,7 @@ import {
   DEFAULT_AT_PROFILE_CODE,
   DEFAULT_RZL_FORMAT_VERSION,
 } from '../../finance/accounting-profile/accounting-profile.codes.js';
+import { enableLegacyMigrationPurgeFlag } from '../fixtures/legacy-migration-purge-flag.js';
 import { InventoryItemMutationsService } from '../../inventory/inventory-item-mutations.service.js';
 import { SalesOrderService } from '../../sales/sales-order/sales-order.service.js';
 import { SalesService } from '../../sales/sales.service.js';
@@ -33,6 +35,7 @@ export const UI_AUDIT_RZL_PROFILE = {
   default_debtor_account: '2000',
   is_enabled: true,
   serializer_params: {
+    stockAdjustmentAccount: '3200',
     rzl: {
       firmNumber: 'UIA-4711',
       costCenterLength: null,
@@ -72,6 +75,11 @@ export const UI_AUDIT_BLOCKED_CASES: {
 
 const ADJUSTMENT_MARKER = 'UIA-AEX stock adjustment';
 
+const UI_AUDIT_STOCK_ADJUSTMENTS = [
+  { reason: StockAdjustmentReason.SHRINKAGE, label: 'this month' },
+  { reason: StockAdjustmentReason.BREAKAGE, label: 'last month' },
+] as const;
+
 /** Last day of the calendar month before the Vienna day of `now`, as `YYYY-MM-DD`. */
 export function previousMonthEnd(now = new Date()): string {
   const today = viennaDate(0, now);
@@ -103,10 +111,19 @@ export function withoutFrozenAllocations(snapshot: unknown): unknown {
 export async function seedUiAuditAccountingProfile(
   ctx: UiAuditSeedContext,
 ): Promise<void> {
-  const profile = await ctx.prisma.legalEntityAccountingProfile.findFirst({
-    where: { tenant_id: ctx.tenantId },
-    select: { id: true },
+  const site = await ctx.prisma.site.findFirst({
+    where: { tenant_id: ctx.tenantId, id: ctx.sites.main },
+    select: { legal_entity_id: true },
   });
+  const profile = site
+    ? await ctx.prisma.legalEntityAccountingProfile.findFirst({
+        where: {
+          tenant_id: ctx.tenantId,
+          legal_entity_id: site.legal_entity_id,
+        },
+        select: { id: true },
+      })
+    : null;
   if (!profile) {
     ctx.log('accounting export: no accounting profile, step skipped');
     return;
@@ -125,7 +142,7 @@ export async function seedUiAuditAccountingProfile(
  */
 export async function seedUiAuditAccountingExport(
   ctx: UiAuditSeedContext,
-  master: UiAuditMasterData,
+  master: { customers: Pick<UiAuditMasterData['customers'], 'huber'> },
 ): Promise<void> {
   let created = 0;
   for (const spec of UI_AUDIT_BLOCKED_CASES) {
@@ -151,7 +168,7 @@ export async function seedUiAuditAccountingExport(
 
 async function createIssuedInvoice(
   ctx: UiAuditSeedContext,
-  master: UiAuditMasterData,
+  master: { customers: Pick<UiAuditMasterData['customers'], 'huber'> },
   spec: (typeof UI_AUDIT_BLOCKED_CASES)[number],
 ): Promise<string> {
   const orders = service(ctx, SalesOrderService);
@@ -204,6 +221,7 @@ async function applyBlockedCase(
           ...(invoice.snapshot as Prisma.JsonObject),
           tax_mode: 'MARGIN_SCHEME',
         },
+        tax_mode: InvoiceTaxMode.MARGIN_SCHEME,
       },
     });
     return;
@@ -221,15 +239,6 @@ async function applyBlockedCase(
 }
 
 async function seedStockAdjustments(ctx: UiAuditSeedContext): Promise<number> {
-  const existing = await ctx.prisma.inventoryTransaction.count({
-    where: {
-      tenant_id: ctx.tenantId,
-      site_id: ctx.sites.main,
-      type: TransactionType.ADJUSTMENT,
-      note: { startsWith: ADJUSTMENT_MARKER },
-    },
-  });
-  if (existing > 0) return 0;
   const location = await ctx.prisma.storageLocation.findFirst({
     where: {
       tenant_id: ctx.tenantId,
@@ -249,33 +258,57 @@ async function seedStockAdjustments(ctx: UiAuditSeedContext): Promise<number> {
     return 0;
   }
   const mutations = service(ctx, InventoryItemMutationsService);
-  const reasons = [
-    { reason: StockAdjustmentReason.SHRINKAGE, label: 'this month' },
-    { reason: StockAdjustmentReason.BREAKAGE, label: 'last month' },
-  ];
-  for (const { reason, label } of reasons) {
+  let created = 0;
+  // Each adjustment is checked on its own marker, so a partial run recovers on the next one.
+  for (const spec of UI_AUDIT_STOCK_ADJUSTMENTS) {
+    const note = `${ADJUSTMENT_MARKER} (${spec.label})`;
+    const existing = await ctx.prisma.inventoryTransaction.count({
+      where: {
+        tenant_id: ctx.tenantId,
+        site_id: ctx.sites.main,
+        type: TransactionType.ADJUSTMENT,
+        note,
+      },
+    });
+    if (existing > 0) continue;
     await retry(() =>
       mutations.adjustStock(item.id, {
         locationId: location.id,
         quantity: -1,
-        reason,
-        note: `${ADJUSTMENT_MARKER} (${label})`,
+        reason: spec.reason,
+        note,
         unitCost: 18.5,
         overrideReason: 'UI-Audit-Demo',
       }),
     );
+    created += 1;
   }
-  // The second adjustment moves to the last day of last month, so the closed period holds one too.
-  await ctx.prisma.inventoryTransaction.updateMany({
-    where: {
-      tenant_id: ctx.tenantId,
-      site_id: ctx.sites.main,
-      type: TransactionType.ADJUSTMENT,
-      note: `${ADJUSTMENT_MARKER} (last month)`,
-    },
-    data: { createdAt: new Date(`${previousMonthEnd()}T12:00:00.000Z`) },
+  await backdateLastMonthAdjustment(ctx);
+  return created;
+}
+
+/**
+ * The ledger is immutable. The documented purge flag lets a trigger-checked UPDATE change only
+ * `createdAt`, so the last-month adjustment can move to the last day of last month and the closed
+ * period holds a stock adjustment too.
+ */
+async function backdateLastMonthAdjustment(
+  ctx: UiAuditSeedContext,
+): Promise<void> {
+  const createdAt = new Date(`${previousMonthEnd()}T12:00:00.000Z`);
+  await ctx.prisma.$transaction(async (tx) => {
+    await enableLegacyMigrationPurgeFlag(tx);
+    await tx.inventoryTransaction.updateMany({
+      where: {
+        tenant_id: ctx.tenantId,
+        site_id: ctx.sites.main,
+        type: TransactionType.ADJUSTMENT,
+        note: `${ADJUSTMENT_MARKER} (last month)`,
+        createdAt: { not: createdAt },
+      },
+      data: { createdAt },
+    });
   });
-  return reasons.length;
 }
 
 /** Closes last month: preview and create work for it, this month stays open. */
