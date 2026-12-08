@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { ChevronRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import type { MechanicQueueItem } from '@/api/mechanic'
@@ -22,6 +23,7 @@ export function SiblingTasksCard({ siblings }: { siblings: MechanicQueueItem[] }
                 className="flex min-h-11 items-center justify-between gap-4 py-3 text-sm font-medium hover:underline"
               >
                 <span className="min-w-0 break-words">{sibling.taskTitle}</span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
               </Link>
             </li>
           ))}

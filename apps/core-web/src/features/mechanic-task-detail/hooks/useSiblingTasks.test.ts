@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MechanicQueueItem } from '@/api/mechanic'
-import { selectOpenSiblingTasks } from './useSiblingTasks'
+import { pickNextTask, selectOpenSiblingTasks } from './useSiblingTasks'
 
 const item = (overrides: Partial<MechanicQueueItem>): MechanicQueueItem =>
   ({
@@ -37,5 +37,19 @@ describe('selectOpenSiblingTasks', () => {
       scope,
     )
     expect(result).toEqual([])
+  })
+})
+
+describe('pickNextTask', () => {
+  it('prefers a startable task over one waiting for parts', () => {
+    const waiting = item({ taskId: 'w', taskStatus: 'WAITING_PARTS', sequence: 1 })
+    const ready = item({ taskId: 'r', taskStatus: 'NOT_STARTED', sequence: 2 })
+    expect(pickNextTask([waiting, ready])?.taskId).toBe('r')
+  })
+
+  it('falls back to the first task, and to nothing for an empty list', () => {
+    const waiting = item({ taskId: 'w', taskStatus: 'WAITING_CUSTOMER' })
+    expect(pickNextTask([waiting])?.taskId).toBe('w')
+    expect(pickNextTask([])).toBeUndefined()
   })
 })

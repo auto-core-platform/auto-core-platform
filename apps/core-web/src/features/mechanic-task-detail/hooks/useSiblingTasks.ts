@@ -9,6 +9,11 @@ export function selectOpenSiblingTasks(items: MechanicQueueItem[], { taskId, ord
     .sort((a, b) => a.sequence - b.sequence)
 }
 
+/** The task to offer first: one the mechanic can start right away, before tasks that wait for parts or the customer. */
+export function pickNextTask(siblings: MechanicQueueItem[]): MechanicQueueItem | undefined {
+  return siblings.find((s) => s.taskStatus === 'NOT_STARTED' || s.taskStatus === 'PAUSED') ?? siblings[0]
+}
+
 /** `ready` is false until the queue has loaded: an empty list must not be read as "no more tasks" before that. */
 export function useSiblingTasks(scope: SiblingScope): { siblings: MechanicQueueItem[]; ready: boolean } {
   const { data, isSuccess } = useMechanicQueue()
