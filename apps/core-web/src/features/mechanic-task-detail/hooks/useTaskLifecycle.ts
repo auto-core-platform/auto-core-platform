@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import { useCompleteTask, usePauseTask, useStartTask, useSwitchTask } from '@/api/mechanic'
+import { type MechanicTaskDetail, useCompleteTask, usePauseTask, useStartTask, useSwitchTask } from '@/api/mechanic'
 import { getErrorCode, getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import type { PauseReason, SwitchReason } from '../types'
@@ -9,6 +9,8 @@ import type { PauseReason, SwitchReason } from '../types'
 export type UseTaskLifecycleOptions = {
   taskId: string
   refetch: () => Promise<unknown>
+  /** Another task the mechanic is clocked in on: "Start" then opens the switch dialog. */
+  runningTask?: MechanicTaskDetail['runningTask']
   cancelPendingSave: () => void
   /** Called once the server has confirmed the completion (the unsynced notes draft is of no use anymore). */
   onCompleted?: () => void
@@ -17,13 +19,27 @@ export type UseTaskLifecycleOptions = {
 export interface ExecuteTaskStartParams {
   taskId: string
   startTask: ReturnType<typeof useStartTask>
+  /** Reloads the task after a 409 so the running task shows up; the switch dialog opens afterwards. */
+  refetch?: () => Promise<unknown>
+  onOtherTaskRunning?: () => void
 }
 
-export async function executeTaskStart({ taskId, startTask }: ExecuteTaskStartParams): Promise<void> {
+export async function executeTaskStart({
+  taskId,
+  startTask,
+  refetch,
+  onOtherTaskRunning,
+}: ExecuteTaskStartParams): Promise<void> {
   try {
     await startTask.mutateAsync({ taskId })
     toast.success(i18n.t('mechanic.taskDetail.lifecycle.toast.taskStarted', { ns: 'workshop' }))
   } catch (error: unknown) {
+    if (getErrorStatus(error) === 409 && onOtherTaskRunning) {
+      // The page did not know yet that another task runs: reload, then ask how it continues there.
+      await refetch?.()
+      onOtherTaskRunning()
+      return
+    }
     toast.error(
       getErrorMessage(
         error,
@@ -195,7 +211,13 @@ export async function executeTaskSwitch({
   }
 }
 
-export function useTaskLifecycle({ taskId, refetch, cancelPendingSave, onCompleted }: UseTaskLifecycleOptions) {
+export function useTaskLifecycle({
+  taskId,
+  refetch,
+  runningTask,
+  cancelPendingSave,
+  onCompleted,
+}: UseTaskLifecycleOptions) {
   const navigate = useNavigate()
   const startTask = useStartTask()
   const switchTask = useSwitchTask()
@@ -210,8 +232,17 @@ export function useTaskLifecycle({ taskId, refetch, cancelPendingSave, onComplet
   const [switchRetrying, setSwitchRetrying] = useState(false)
   const [completeDialogOpen, setCompleteDialogOpen] = useState(false)
 
+  const openSwitchDialog = () => {
+    setSwitchRetrying(false)
+    setSwitchDialogOpen(true)
+  }
+
   const handleStart = async () => {
-    await executeTaskStart({ taskId, startTask })
+    if (runningTask) {
+      openSwitchDialog()
+      return
+    }
+    await executeTaskStart({ taskId, startTask, refetch, onOtherTaskRunning: openSwitchDialog })
   }
 
   const handleSwitchConfirm = async () => {

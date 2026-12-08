@@ -1,7 +1,20 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { WorkshopPartLineExecutionStatus } from '@prisma/client';
-import { IsNumber, IsString, Min } from 'class-validator';
 import { MAX_PART_REQUEST_QTY } from '../part-request-quantity.js';
+import { Transform } from 'class-transformer';
+import {
+  IsNotEmpty,
+  IsNumber,
+  IsString,
+  MaxLength,
+  Min,
+} from 'class-validator';
+
+export const REQUEST_PART_ITEM_NO_MAX_LENGTH = 100;
+export const REQUEST_PART_DESCRIPTION_MAX_LENGTH = 500;
+
+const trimString = ({ value }: { value: unknown }): unknown =>
+  typeof value === 'string' ? value.trim() : value;
 
 /**
  * Payload for the parts requisition endpoint.
@@ -14,12 +27,24 @@ import { MAX_PART_REQUEST_QTY } from '../part-request-quantity.js';
  * Stock is NOT deducted (ADR-0014 §6.1).
  */
 export class RequestPartDto {
-  @ApiProperty({ description: 'SKU / part number' })
+  @ApiProperty({
+    description: 'SKU / part number; trimmed, must not be blank',
+    maxLength: REQUEST_PART_ITEM_NO_MAX_LENGTH,
+  })
+  @Transform(trimString)
   @IsString()
+  @IsNotEmpty({ message: 'itemNo must not be blank' })
+  @MaxLength(REQUEST_PART_ITEM_NO_MAX_LENGTH)
   itemNo!: string;
 
-  @ApiProperty({ description: 'Part description' })
+  @ApiProperty({
+    description: 'Part description; trimmed, must not be blank',
+    maxLength: REQUEST_PART_DESCRIPTION_MAX_LENGTH,
+  })
+  @Transform(trimString)
   @IsString()
+  @IsNotEmpty({ message: 'description must not be blank' })
+  @MaxLength(REQUEST_PART_DESCRIPTION_MAX_LENGTH)
   description!: string;
 
   @ApiProperty({

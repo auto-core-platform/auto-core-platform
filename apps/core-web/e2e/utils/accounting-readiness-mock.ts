@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { AutoCorePage } from '../pom/AutoCorePage';
 import { ensureDefaultScopeContextHandshake } from './scope-context-handshake';
-import { mockAccountingExportReadiness, type MockReadinessDocument } from './accounting-export-readiness-mocks';
+import { mockAccountingExportReadiness, type MockReadinessDocument, type MockReadinessOptions } from './accounting-export-readiness-mocks';
 
 export const DEFAULT_READINESS_DOCUMENTS: MockReadinessDocument[] = [
   { id: 'inv-1', number: 'RE-2026-0001', date: '2026-12-02' },
@@ -9,7 +9,11 @@ export const DEFAULT_READINESS_DOCUMENTS: MockReadinessDocument[] = [
 ];
 
 /** Logs in as ACCOUNTING, mocks the readiness endpoints (via mockAccountingExportReadiness) and collects console and API errors. */
-export async function mockAccountingReadinessPage(page: Page, documents: MockReadinessDocument[] = DEFAULT_READINESS_DOCUMENTS) {
+export async function mockAccountingReadinessPage(
+  page: Page,
+  documents: MockReadinessDocument[] = DEFAULT_READINESS_DOCUMENTS,
+  extra: Partial<MockReadinessOptions> = {},
+) {
   const errors = { consoleErrors: [] as string[], failedResponses: [] as string[] };
   page.on('console', (message) => {
     if (message.type() === 'error') errors.consoleErrors.push(message.text());
@@ -39,6 +43,6 @@ export async function mockAccountingReadinessPage(page: Page, documents: MockRea
     }),
   );
   await ensureDefaultScopeContextHandshake(page);
-  await mockAccountingExportReadiness(page, { documents });
+  await mockAccountingExportReadiness(page, { documents, ...extra });
   return errors;
 }
