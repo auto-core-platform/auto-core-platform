@@ -35577,6 +35577,12 @@
             "type": "string",
             "nullable": true
           },
+          "fiscalYearStartMonth": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 12,
+            "description": "First month (1-12) of the legal entity fiscal year; drives period quick picks."
+          },
           "exportProfile": {
             "$ref": "#/components/schemas/AccountingExportReadinessProfileDto"
           },
@@ -35606,6 +35612,7 @@
           "dateTo",
           "periodClosed",
           "lockDate",
+          "fiscalYearStartMonth",
           "exportProfile",
           "summary",
           "tenantWideBlockers",

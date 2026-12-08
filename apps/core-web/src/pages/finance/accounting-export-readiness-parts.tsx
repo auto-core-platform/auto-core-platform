@@ -12,6 +12,7 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { DateField } from '@/components/ui/date-field'
 import { Label } from '@/components/ui/label'
+import { PeriodQuickSelect } from '@/components/period-quick-select'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { formatCurrency } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -80,6 +81,7 @@ export function ReadinessFilters({
   legalEntities,
   legalEntityId,
   period,
+  fiscalYearStartMonth,
   reason,
   documentKind,
   onEntityChange,
@@ -90,6 +92,7 @@ export function ReadinessFilters({
   legalEntities: Array<{ id: string; name: string }>
   legalEntityId: string
   period: Period
+  fiscalYearStartMonth?: number
   reason: AccountingExportBlockerCode | ''
   documentKind: AccountingExportDocumentKind | ''
   onEntityChange: (id: string) => void
@@ -100,49 +103,52 @@ export function ReadinessFilters({
   const { t } = useTranslation('finance')
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 mb-6">
-      <div className="space-y-1.5">
-        <Label htmlFor="readiness-entity">{t('accountingExportReadiness.legalEntity')}</Label>
-        <Select value={legalEntityId} onValueChange={onEntityChange} disabled={legalEntities.length === 0}>
-          <SelectTrigger id="readiness-entity">
-            <SelectValue placeholder={t('accountingExportReadiness.chooseLegalEntity')} />
-          </SelectTrigger>
-          <SelectContent>
-            {legalEntities.map((entity) => (
-              <SelectItem key={entity.id} value={entity.id}>
-                {entity.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+    <>
+      <PeriodQuickSelect period={period} fiscalYearStartMonth={fiscalYearStartMonth} onChange={onPeriodChange} />
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 mb-6">
+        <div className="space-y-1.5">
+          <Label htmlFor="readiness-entity">{t('accountingExportReadiness.legalEntity')}</Label>
+          <Select value={legalEntityId} onValueChange={onEntityChange} disabled={legalEntities.length === 0}>
+            <SelectTrigger id="readiness-entity">
+              <SelectValue placeholder={t('accountingExportReadiness.chooseLegalEntity')} />
+            </SelectTrigger>
+            <SelectContent>
+              {legalEntities.map((entity) => (
+                <SelectItem key={entity.id} value={entity.id}>
+                  {entity.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="readiness-from">{t('accountingExportReadiness.from')}</Label>
+          <DateField id="readiness-from" value={period.dateFrom} onChange={(next) => onPeriodChange({ dateFrom: next })} />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="readiness-to">{t('accountingExportReadiness.to')}</Label>
+          <DateField id="readiness-to" value={period.dateTo} onChange={(next) => onPeriodChange({ dateTo: next })} />
+        </div>
+        <AllOptionSelect
+          id="readiness-reason"
+          label={t('accountingExportReadiness.reasonFilter')}
+          allLabel={t('accountingExportReadiness.allReasons')}
+          value={reason}
+          options={FILTERABLE_REASON_CODES}
+          optionLabel={(code) => t(`accountingExportReadiness.blockers.${code}`)}
+          onChange={onReasonChange}
+        />
+        <AllOptionSelect
+          id="readiness-kind"
+          label={t('accountingExportReadiness.documentType')}
+          allLabel={t('accountingExportReadiness.allTypes')}
+          value={documentKind}
+          options={DOCUMENT_KINDS}
+          optionLabel={(kind) => t(`accountingExportReadiness.documentKind.${kind}`)}
+          onChange={onDocumentKindChange}
+        />
       </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="readiness-from">{t('accountingExportReadiness.from')}</Label>
-        <DateField id="readiness-from" value={period.dateFrom} onChange={(next) => onPeriodChange({ dateFrom: next })} />
-      </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="readiness-to">{t('accountingExportReadiness.to')}</Label>
-        <DateField id="readiness-to" value={period.dateTo} onChange={(next) => onPeriodChange({ dateTo: next })} />
-      </div>
-      <AllOptionSelect
-        id="readiness-reason"
-        label={t('accountingExportReadiness.reasonFilter')}
-        allLabel={t('accountingExportReadiness.allReasons')}
-        value={reason}
-        options={FILTERABLE_REASON_CODES}
-        optionLabel={(code) => t(`accountingExportReadiness.blockers.${code}`)}
-        onChange={onReasonChange}
-      />
-      <AllOptionSelect
-        id="readiness-kind"
-        label={t('accountingExportReadiness.documentType')}
-        allLabel={t('accountingExportReadiness.allTypes')}
-        value={documentKind}
-        options={DOCUMENT_KINDS}
-        optionLabel={(kind) => t(`accountingExportReadiness.documentKind.${kind}`)}
-        onChange={onDocumentKindChange}
-      />
-    </div>
+    </>
   )
 }
 
