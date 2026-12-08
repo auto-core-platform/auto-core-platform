@@ -353,6 +353,7 @@
     "startAria": "{{day}} start",
     "endAria": "{{day}} end",
     "breakAria": "{{day}} break minutes",
+    "breakHint": "Over 6 h without 30 min break: {{days}}",
     "toast": {
       "updated": "Work schedule updated",
       "updateFailed": "Failed to update work schedule",
