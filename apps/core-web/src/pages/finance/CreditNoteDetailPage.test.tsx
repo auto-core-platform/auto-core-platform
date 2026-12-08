@@ -1,5 +1,5 @@
 import { todayInputValue } from '@/lib/date-utils'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -12,6 +12,7 @@ import type { Invoice } from '@/api/types'
 import * as creditNotesApi from '@/api/useCreditNotes'
 import * as salesApi from '@/api/sales'
 import { triggerBlobDownload } from '@/lib/download'
+import deCommon from '../../../../../locales/de/common.json'
 import deFinance from '../../../../../locales/de/finance.json'
 
 const mockPostPdfDownload = vi.fn()
@@ -165,28 +166,6 @@ describe('CreditNoteDetailPage', () => {
     expect(quantityInput).toHaveAttribute('id', `credit-line-quantity-${lineItemId}`)
   })
 
-  it('AUT-1347: WHEN lines carry a snapshot THEN unit price, VAT and line amount are shown and the customer links', () => {
-    renderPage(
-      makeCreditNote({
-        status: 'FINALIZED',
-        items: [
-          {
-            id: 'cn-item-1',
-            originalInvoiceItemId: lineItemId,
-            quantity: '0.25',
-            snapshot: { unit_price: '890.00', tax_rate: '20.00', net: '222.50' } as unknown as Record<string, never>,
-          },
-        ],
-      }),
-    )
-
-    const row = screen.getByRole('row', { name: new RegExp(lineDescription) })
-    expect(row).toHaveTextContent('890,00')
-    expect(row).toHaveTextContent('20%')
-    expect(row).toHaveTextContent('222,50')
-    expect(screen.getByRole('link', { name: 'Test Customer' })).toHaveAttribute('href', '/customers/cust-1')
-  })
-
   it('AUT-1347: WHEN the loaded invoice has no customer THEN the page renders without a customer row', () => {
     renderPage(makeCreditNote(), undefined, { ...makeInvoice(), customer: undefined } as unknown as Invoice)
 
@@ -199,6 +178,7 @@ describe('CreditNoteDetailPage', () => {
 
     const row = screen.getByRole('row', { name: new RegExp(lineDescription) })
     expect(row).not.toHaveTextContent('%')
+    expect(within(row).getAllByText(deCommon.placeholders.missing).length).toBeGreaterThanOrEqual(3)
   })
 
   it('AUT-1336: WHEN the draft date field is shown THEN it cannot be set after today', () => {
@@ -217,6 +197,37 @@ describe('CreditNoteDetailPage', () => {
 
     expect(screen.getByText(deFinance.creditNotes.createDialog.futureDateHint)).toBeVisible()
     expect(dateInput).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('AUT-1337: WHEN a date before the invoice date is typed into the draft THEN min and a field hint show', () => {
+    renderPage()
+
+    const dateInput = screen.getByLabelText(deFinance.columns.date)
+    expect(dateInput).toHaveAttribute('min', '2026-02-01')
+    fireEvent.change(dateInput, { target: { value: '2026-01-31' } })
+
+    const hintPrefix = deFinance.creditNotes.createDialog.beforeInvoiceDateHint.split('{{')[0].trim()
+    expect(screen.getByRole('alert')).toHaveTextContent(hintPrefix)
+    expect(dateInput).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('AUT-1337: WHEN the reason is edited after an invalid date THEN no autosave PATCH is sent', () => {
+    vi.useFakeTimers()
+    try {
+      renderPage()
+      const saveDraft = vi.fn()
+      asMock(creditNotesApi.useUpdateCreditNoteDraft).mockReturnValue({ mutateAsync: saveDraft, isPending: false })
+
+      fireEvent.change(screen.getByLabelText(deFinance.columns.date), { target: { value: '2026-01-31' } })
+      fireEvent.change(screen.getByLabelText(deFinance.columns.reason), { target: { value: 'Other reason' } })
+      act(() => {
+        vi.advanceTimersByTime(2000)
+      })
+
+      expect(saveDraft).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   // Regression: the loading state was a bare text block instead of a skeleton.

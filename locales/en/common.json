@@ -622,5 +622,18 @@
   "vehicleIncomplete": {
     "title": "Vehicle data incomplete",
     "action": "Complete"
+  },
+  "period": {
+    "quickSelect": "Period quick select",
+    "previousMonthShift": "Back one month",
+    "nextMonthShift": "Forward one month",
+    "custom": "Custom",
+    "presets": {
+      "previousMonth": "Previous month",
+      "currentMonth": "Current month",
+      "lastQuarter": "Last quarter",
+      "currentQuarter": "Current quarter",
+      "fiscalYearToDate": "Fiscal year to date"
+    }
   }
 }

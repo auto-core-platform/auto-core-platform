@@ -26,8 +26,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { isFutureDateInput, todayInputValue } from '@/lib/date-utils'
+import { isBeforeDateInput, isFutureDateInput, todayInputValue } from '@/lib/date-utils'
 import { previewLineGross, sumGross } from '@/lib/credit-note-amounts'
+import { formatDateShort } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
 import { toApiDecimalString } from '@/lib/decimal-input'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -131,7 +132,9 @@ export function CreateCreditNoteDialog({
     }))
     .filter((line) => parseCreditQuantity(line.quantity) !== null)
 
-  const dateInFuture = isFutureDateInput(date)
+  const invoiceDate = invoice.date.slice(0, 10)
+  const dateBeforeInvoice = isBeforeDateInput(date, invoiceDate)
+  const dateInvalid = isFutureDateInput(date) || dateBeforeInvoice
   const previewGross =
     mode === 'FULL'
       ? sumGross(creditContext?.remainingLines ?? [])
@@ -148,7 +151,7 @@ export function CreateCreditNoteDialog({
         )
 
   const handleCreate = async () => {
-    if (dateInFuture) return
+    if (dateInvalid) return
     if (!reason.trim()) {
       toast.error(t('creditNotes.createDialog.toast.reasonRequired'))
       return
@@ -208,15 +211,18 @@ export function CreateCreditNoteDialog({
             <Input
               id="credit-date"
               type="date"
+              min={invoiceDate}
               max={todayInputValue()}
               value={date}
-              aria-invalid={dateInFuture}
-              aria-describedby={dateInFuture ? 'credit-date-hint' : undefined}
+              aria-invalid={dateInvalid}
+              aria-describedby={dateInvalid ? 'credit-date-hint' : undefined}
               onChange={(event) => setDate(event.target.value)}
             />
-            {dateInFuture ? (
+            {dateInvalid ? (
               <p id="credit-date-hint" role="alert" className="text-xs text-destructive">
-                {t('creditNotes.createDialog.futureDateHint')}
+                {dateBeforeInvoice
+                  ? t('creditNotes.createDialog.beforeInvoiceDateHint', { date: formatDateShort(invoiceDate) })
+                  : t('creditNotes.createDialog.futureDateHint')}
               </p>
             ) : null}
           </div>
@@ -272,7 +278,7 @@ export function CreateCreditNoteDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t('actions.cancel')}
           </Button>
-          <Button onClick={() => void handleCreate()} disabled={createMutation.isPending || dateInFuture}>
+          <Button onClick={() => void handleCreate()} disabled={createMutation.isPending || dateInvalid}>
             {createMutation.isPending ? (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
             ) : null}
