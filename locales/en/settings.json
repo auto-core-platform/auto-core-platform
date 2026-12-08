@@ -1374,6 +1374,7 @@
     },
     "actions": {
       "preview": "Preview",
+      "backToReadiness": "Export readiness for this period",
       "generate": "Generate",
       "downloadLatest": "Download latest",
       "download": "Download",

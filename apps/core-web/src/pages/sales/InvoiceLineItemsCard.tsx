@@ -5,7 +5,7 @@ import type { InvoiceCreditContextResponseDto } from '@/api/useCreditNotes'
 import { useWorkshopOrder } from '@/api/workshop'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { formatCurrency } from '@/lib/format'
+import { formatCurrency, formatQuantity } from '@/lib/format'
 import { hasInvoiceBalance } from './invoice-balance-display'
 import {
   calculateTotalSavings,
@@ -57,9 +57,9 @@ function InvoiceLineRow({ summary, remaining }: { summary: InvoiceLineSummary; r
   return (
     <TableRow>
       <TableCell>{summary.item.description}</TableCell>
-      <TableCell className="text-right">{formatNumber(toNumber(summary.item.quantity))}</TableCell>
+      <TableCell className="text-right">{formatQuantity(toNumber(summary.item.quantity))}</TableCell>
       <TableCell className="text-right">
-        {remaining ? formatNumber(Number(remaining.remainingQuantity)) : '—'}
+        {remaining ? formatQuantity(remaining.remainingQuantity) : '—'}
       </TableCell>
       <TableCell className="text-right">{formatCurrency(toNumber(summary.item.unit_price))}</TableCell>
       <TableCell className="text-right">{formatLineDiscount(summary)}</TableCell>

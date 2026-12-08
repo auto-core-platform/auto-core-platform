@@ -11,6 +11,7 @@ import {
   TransactionListPane,
   UndoBankTransactionDialog,
 } from '@/components/finance/bank-reconciliation-parts'
+import { IgnoredKindFilter } from '@/components/finance/bank-ignored-info'
 import { useBankReconciliationReview } from './useBankReconciliationReview'
 
 const STATUS_TABS = ['UNMATCHED', 'MATCHED', 'IGNORED'] as const
@@ -85,6 +86,10 @@ export default function BankReconciliationPage() {
         {STATUS_TABS.map((status) => (
           <TabsContent key={status} value={status} className="mt-6">
             {review.statusFilter === status ? (
+              <>
+              {status === 'IGNORED' ? (
+                <IgnoredKindFilter value={review.ignoredKind} onChange={review.setIgnoredKind} />
+              ) : null}
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
                 <div className="min-w-0 lg:col-span-5">
                   <TransactionListPane
@@ -109,6 +114,7 @@ export default function BankReconciliationPage() {
                   <TransactionDetailPane
                     transaction={review.selectedTx}
                     suggestions={review.suggestions}
+                    referencedInvoices={review.suggestionsQuery.data?.referencedInvoices ?? []}
                     isLoadingSuggestions={
                       review.suggestionsQuery.isLoading ||
                       (review.suggestions.length === 0 && review.suggestionsQuery.isFetching)
@@ -132,6 +138,7 @@ export default function BankReconciliationPage() {
                   />
                 </div>
               </div>
+              </>
             ) : null}
           </TabsContent>
         ))}

@@ -7,8 +7,9 @@ import { createMockCustomerDetailResponse } from './utils/mock-factories'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
 
-const CUSTOMER_ID = 'cust-open-1'
-const OTHER_CUSTOMER_ID = 'cust-open-2'
+const CUSTOMER_ID = '11111111-1111-4111-8111-111111111111'
+const OTHER_CUSTOMER_ID = '22222222-2222-4222-8222-222222222222'
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 const ITEMS = [
   {
@@ -53,34 +54,53 @@ const ITEMS = [
 ]
 
 /** The list API: filters apply to rows and totals, the customer options always cover the whole snapshot. */
-function list(all: typeof ITEMS, params: URLSearchParams) {
+function list(all: typeof ITEMS, params: URLSearchParams, pageSize = 50) {
   const items = all.filter(
     (item) =>
       (params.get('overdue') !== 'true' || item.overdue) &&
       (!params.get('customerId') || item.customer_id === params.get('customerId')),
   )
   const sum = items.reduce((total, item) => total + Number(item.remaining_amount), 0)
+  const pageNumber = Number(params.get('page') ?? 1)
   const customers = [...new Map(all.filter((item) => item.customer_id).map((item) => [item.customer_id, item.customer_name]))]
   return {
     as_of: '2026-11-01',
-    items,
-    page: 1,
-    page_size: 50,
+    items: items.slice((pageNumber - 1) * pageSize, pageNumber * pageSize),
+    page: pageNumber,
+    page_size: pageSize,
     total: items.length,
     totals: { remaining_amount: sum.toFixed(2), by_customer: [] },
     customers: customers.map(([customer_id, customer_name]) => ({ customer_id, customer_name })),
   }
 }
 
-async function mockOpenItems(page: Page, items = ITEMS, status = 200) {
+async function mockOpenItems(page: Page, items = ITEMS, status = 200, pageSize = 50) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/finance/legacy-open-items'), async (route) => {
     const params = new URL(route.request().url()).searchParams
+    // Like the backend (@IsUUID on customerId): a malformed id is a 400.
+    const badCustomer = params.has('customerId') && !UUID_PATTERN.test(params.get('customerId') ?? '')
+    const effectiveStatus = badCustomer ? 400 : status
     await route.fulfill({
-      status,
+      status: effectiveStatus,
       contentType: 'application/json',
-      body: JSON.stringify(status === 200 ? list(items, params) : {}),
+      body: JSON.stringify(effectiveStatus === 200 ? list(items, params, pageSize) : {}),
     })
   })
+}
+
+// UI smoke has no backend: only page errors, console errors and the open-items API count.
+function watchErrors(page: Page) {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.push(message.text())
+  })
+  page.on('response', (response) => {
+    if (response.url().includes('/api/finance/legacy-open-items') && response.status() >= 400) {
+      errors.push(`${response.status()} ${response.url()}`)
+    }
+  })
+  return errors
 }
 
 async function attach(page: Page, testInfo: import('@playwright/test').TestInfo, name: string) {
@@ -142,6 +162,62 @@ test.describe('Legacy open items (AUT-630)', () => {
     await expect(page.getByRole('option', { name: 'Muster GmbH' })).toBeVisible()
     await page.getByRole('option', { name: deFinance.legacyOpenItems.allCustomers }).click()
     await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(3)
+  })
+
+  test('keeps customer and overdue in the URL: reload, shared link, back and invalid id', async ({ page }, testInfo) => {
+    const problems = watchErrors(page)
+    await mockOpenItems(page)
+    await page.goto('/finance/legacy-open-items')
+    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(3)
+    const filter = page.getByRole('combobox', { name: deFinance.legacyOpenItems.customerFilter })
+    await filter.click()
+    await page.getByRole('option', { name: 'Beta GmbH' }).click()
+    await expect(page).toHaveURL(new RegExp(`customerId=${OTHER_CUSTOMER_ID}`))
+
+    await page.reload()
+    await expect(filter).toContainText('Beta GmbH')
+    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(1)
+    await attach(page, testInfo, 'legacy-open-items-url-reload-de-1280')
+
+    await page.goBack()
+    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(3)
+    await expect(filter).toContainText(deFinance.legacyOpenItems.allCustomers)
+    await attach(page, testInfo, 'legacy-open-items-url-back-de-1280')
+
+    await page.goto(`/finance/legacy-open-items?customerId=${CUSTOMER_ID}&overdue=true`)
+    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(1)
+    await expect(page.getByRole('button', { name: deFinance.legacyOpenItems.overdueOnly })).toHaveAttribute('aria-pressed', 'true')
+    await attach(page, testInfo, 'legacy-open-items-url-shared-link-de-1280')
+
+    await page.goto('/finance/legacy-open-items?customerId=foreign-id')
+    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(3)
+    await expect(filter).toContainText(deFinance.legacyOpenItems.allCustomers)
+    await expect(page).not.toHaveURL(/customerId/)
+    await expect(page.getByText(deFinance.legacyOpenItems.loadFailed)).toBeHidden()
+    await attach(page, testInfo, 'legacy-open-items-url-invalid-id-de-1280')
+
+    await page.goto(`/finance/legacy-open-items?customerId=${'33333333-3333-4333-8333-333333333333'}`)
+    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(3)
+    await expect(page).not.toHaveURL(/customerId/)
+    expect(problems).toEqual([])
+  })
+
+  test('keeps the page in the URL across reload and steps back from a page beyond the end', async ({ page }, testInfo) => {
+    const problems = watchErrors(page)
+    await mockOpenItems(page, ITEMS, 200, 2)
+    await page.goto('/finance/legacy-open-items')
+    await expect(page.getByTestId('legacy-open-items-page')).toContainText('1')
+    await page.getByRole('button', { name: deFinance.legacyOpenItems.nextPage }).click()
+    await expect(page).toHaveURL(/page=2/)
+    await page.reload()
+    await expect(page.getByTestId('legacy-open-items-page')).toHaveText(/2\D+2/)
+    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(1)
+    await attach(page, testInfo, 'legacy-open-items-url-page-2-reload-de-1280')
+
+    await page.goto('/finance/legacy-open-items?page=9')
+    await expect(page).toHaveURL(/page=2/)
+    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(1)
+    expect(problems).toEqual([])
   })
 
   test('links the customer name to the customer and leaves rows without customer_id plain', async ({ page }, testInfo) => {
@@ -245,6 +321,48 @@ test.describe('Legacy open items (AUT-630)', () => {
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
     }
     await attach(page, testInfo, 'legacy-open-items-list-de-375')
+  })
+
+  test('keeps remaining visible and doc numbers on one line at 768px with the sidebar open', async ({ page }, testInfo) => {
+    const errors = watchErrors(page)
+    await page.setViewportSize({ width: 768, height: 1024 })
+    await mockOpenItems(page, ITEMS.map((item) => ({ ...item, doc_no: 'RE-A-3002', customer_name: 'Autohaus Mustermann GmbH' })))
+    await page.goto('/finance/legacy-open-items')
+    const cards = page.getByTestId('legacy-open-item-card')
+    await expect(cards).toHaveCount(3)
+    await expect(page.getByTestId('legacy-open-item-row').first()).toBeHidden()
+    await expect(page.getByRole('navigation').first()).toBeVisible()
+    await expect(cards.first().getByText('70,00')).toBeVisible()
+    const overflow = await page.evaluate(() => ({
+      page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      main: (document.querySelector('main')?.scrollWidth ?? 0) - (document.querySelector('main')?.clientWidth ?? 0),
+    }))
+    expect(overflow).toEqual({ page: 0, main: 0 })
+    const height = (await cards.first().getByText('RE-A-3002').boundingBox())?.height ?? 0
+    expect(height).toBeLessThan(30)
+    expect(errors).toEqual([])
+    await attach(page, testInfo, 'legacy-open-items-list-de-768')
+  })
+
+  test('shows the table without overflow at 1024px', async ({ page }, testInfo) => {
+    const errors = watchErrors(page)
+    await page.setViewportSize({ width: 1024, height: 768 })
+    await mockOpenItems(page)
+    await page.goto('/finance/legacy-open-items')
+    const rows = page.getByTestId('legacy-open-item-row')
+    await expect(rows).toHaveCount(3)
+    await expect(rows.first()).toBeVisible()
+    await expect(page.getByTestId('legacy-open-item-card').first()).toBeHidden()
+    const overflow = await page.evaluate(() => {
+      const el = document.querySelector('table')?.parentElement
+      return el ? el.scrollWidth - el.clientWidth : -1
+    })
+    expect(overflow).toBe(0)
+    await expect(rows.first().getByText('70,00')).toBeVisible()
+    const height = (await rows.first().getByText('OLD-001').boundingBox())?.height ?? 0
+    expect(height).toBeLessThan(60)
+    expect(errors).toEqual([])
+    await attach(page, testInfo, 'legacy-open-items-list-de-1024')
   })
 
   test('shows the empty and the error state', async ({ page }, testInfo) => {

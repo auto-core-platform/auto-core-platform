@@ -52,16 +52,16 @@ export function LegacyOpenItemsTable({ items }: { items: LegacyOpenItem[] }) {
   const { t } = useTranslation('finance')
   const labels = useItemLabels()
   return (
-    <div className='hidden md:block'>
+    <div className='hidden lg:block'>
       <Table>
         <TableHeader>
           <TableRow>
             <TableHead>{t('legacyOpenItems.columns.customer')}</TableHead>
             <TableHead>{t('legacyOpenItems.columns.docType')}</TableHead>
             <TableHead>{t('legacyOpenItems.columns.docNo')}</TableHead>
-            <TableHead>{t('legacyOpenItems.columns.docDate')}</TableHead>
+            <TableHead className='hidden xl:table-cell'>{t('legacyOpenItems.columns.docDate')}</TableHead>
             <TableHead>{t('legacyOpenItems.columns.dueDate')}</TableHead>
-            <TableHead className='text-right'>{t('legacyOpenItems.columns.original')}</TableHead>
+            <TableHead className='hidden text-right xl:table-cell'>{t('legacyOpenItems.columns.original')}</TableHead>
             <TableHead className='text-right'>{t('legacyOpenItems.columns.remaining')}</TableHead>
           </TableRow>
         </TableHeader>
@@ -72,13 +72,13 @@ export function LegacyOpenItemsTable({ items }: { items: LegacyOpenItem[] }) {
                 <CustomerName item={item} />
               </TableCell>
               <TableCell>{labels.docType(item)}</TableCell>
-              <TableCell>{item.doc_no}</TableCell>
-              <TableCell>{formatDateShort(item.doc_date)}</TableCell>
+              <TableCell className='whitespace-nowrap'>{item.doc_no}</TableCell>
+              <TableCell className='hidden xl:table-cell'>{formatDateShort(item.doc_date)}</TableCell>
               <TableCell>
                 <span className='mr-2'>{labels.due(item)}</span>
                 <OverdueBadge item={item} />
               </TableCell>
-              <TableCell className='text-right'>{formatCurrency(item.original_amount, item.currency)}</TableCell>
+              <TableCell className='hidden text-right xl:table-cell'>{formatCurrency(item.original_amount, item.currency)}</TableCell>
               <TableCell className='text-right font-medium'>
                 {formatCurrency(item.remaining_amount, item.currency)}
               </TableCell>
@@ -94,7 +94,7 @@ export function LegacyOpenItemsCards({ items }: { items: LegacyOpenItem[] }) {
   const { t } = useTranslation('finance')
   const labels = useItemLabels()
   return (
-    <ul className='space-y-3 md:hidden'>
+    <ul className='space-y-3 lg:hidden'>
       {items.map((item) => (
         <li key={item.id} data-testid='legacy-open-item-card'>
           <Card>
