@@ -81,6 +81,75 @@ function BinSelect({
   )
 }
 
+function useMoveSources(itemId: string, open: boolean, initialFromId: string) {
+  const { t } = useTranslation('inventory')
+  const { data: stockRows } = useInventoryStockByLocation(open ? itemId : '')
+  const sources = React.useMemo(() => (stockRows ?? []).filter((row) => row.quantity_on_hand > 0), [stockRows])
+  const [pickedFromId, setFromId] = React.useState(initialFromId)
+  const fromId = pickedFromId || (sources.length === 1 ? sources[0].location_id : '')
+  const fromRow = sources.find((row) => row.location_id === fromId)
+  const fromBins = sources.map((row) => ({
+    id: row.location_id,
+    name: t(row.quantity_reserved > 0 ? 'moveStock.fromOptionReserved' : 'moveStock.fromOption', {
+      name: row.location_name,
+      free: formatNumber(freeQuantity(row)),
+      reserved: formatNumber(row.quantity_reserved),
+    }),
+  }))
+  return { stockRows, sources, fromBins, fromId, setFromId, freeAtSource: fromRow ? freeQuantity(fromRow) : null }
+}
+
+function MoveQuantityField({
+  value,
+  onChange,
+  freeAtSource,
+  exceedsFree,
+  label,
+}: {
+  value: string
+  onChange: (value: string) => void
+  freeAtSource: number | null
+  exceedsFree: boolean
+  label: string
+}) {
+  const { t } = useTranslation('inventory')
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor="move-quantity">{label}</Label>
+      <Input
+        id="move-quantity"
+        inputMode="decimal"
+        className="min-h-11 sm:min-h-9"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        aria-invalid={exceedsFree ? true : undefined}
+        aria-describedby={freeAtSource !== null ? 'move-quantity-hint' : undefined}
+      />
+      {freeAtSource !== null ? (
+        <div className="flex min-h-11 items-center justify-between gap-2 sm:min-h-0">
+          <p
+            id="move-quantity-hint"
+            role={exceedsFree ? 'alert' : undefined}
+            className={exceedsFree ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'}
+          >
+            {t(exceedsFree ? 'moveStock.exceedsFree' : 'moveStock.freeHint', { free: formatNumber(freeAtSource) })}
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="min-h-11 sm:min-h-8"
+            disabled={freeAtSource <= 0}
+            onClick={() => onChange(String(freeAtSource))}
+          >
+            {t('moveStock.all')}
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 /** "Umlagern": moves free stock of one article between two bins of the active site (permission `stock.move`). */
 export function MoveInventoryStockDialog({ item, open, onOpenChange, onDone, initialFromId = '' }: MoveInventoryStockDialogProps) {
   const { t } = useTranslation('inventory')
@@ -90,30 +159,13 @@ export function MoveInventoryStockDialog({ item, open, onOpenChange, onDone, ini
     () => (locations ?? []).filter((location) => location.type === 'bin'),
     [locations],
   )
-  const { data: stockRows } = useInventoryStockByLocation(open ? item.id : '')
-  const sources = React.useMemo(
-    () => (stockRows ?? []).filter((row) => row.quantity_on_hand > 0),
-    [stockRows],
-  )
-  const [pickedFromId, setFromId] = React.useState(initialFromId)
-  const fromId = pickedFromId || (sources.length === 1 ? sources[0].location_id : '')
-  const fromRow = sources.find((row) => row.location_id === fromId)
-  const freeAtSource = fromRow ? freeQuantity(fromRow) : null
+  const { stockRows, sources, fromBins, fromId, setFromId, freeAtSource } = useMoveSources(item.id, open, initialFromId)
   const [toId, setToId] = React.useState('')
   const [quantity, setQuantity] = React.useState('')
   const [setAsDefault, setSetAsDefault] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
   const amountText = Number(quantity.replace(',', '.'))
   const exceedsFree = freeAtSource !== null && Number.isFinite(amountText) && amountText > freeAtSource
-  const fromBins = sources.map((row) => ({
-    id: row.location_id,
-    name: t(row.quantity_reserved > 0 ? 'moveStock.fromOptionReserved' : 'moveStock.fromOption', {
-      name: row.location_name,
-      free: formatNumber(freeQuantity(row)),
-      reserved: formatNumber(row.quantity_reserved),
-    }),
-  }))
-
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const amount = Number(quantity.replace(',', '.'))
@@ -165,41 +217,13 @@ export function MoveInventoryStockDialog({ item, open, onOpenChange, onDone, ini
               onChange={setToId}
               bins={bins.filter((bin) => bin.id !== fromId)}
             />
-            <div className="grid gap-2">
-              <Label htmlFor="move-quantity">{t('moveStock.quantity')}</Label>
-              <Input
-                id="move-quantity"
-                inputMode="decimal"
-                className="min-h-11 sm:min-h-9"
-                value={quantity}
-                onChange={(event) => setQuantity(event.target.value)}
-                aria-invalid={exceedsFree ? true : undefined}
-                aria-describedby={freeAtSource !== null ? 'move-quantity-hint' : undefined}
-              />
-              {freeAtSource !== null ? (
-                <div className="flex min-h-11 items-center justify-between gap-2 sm:min-h-0">
-                  <p
-                    id="move-quantity-hint"
-                    role={exceedsFree ? 'alert' : undefined}
-                    className={exceedsFree ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'}
-                  >
-                    {exceedsFree
-                      ? t('moveStock.exceedsFree', { free: formatNumber(freeAtSource) })
-                      : t('moveStock.freeHint', { free: formatNumber(freeAtSource) })}
-                  </p>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="min-h-11 sm:min-h-8"
-                    disabled={freeAtSource <= 0}
-                    onClick={() => setQuantity(String(freeAtSource))}
-                  >
-                    {t('moveStock.all')}
-                  </Button>
-                </div>
-              ) : null}
-            </div>
+            <MoveQuantityField
+              value={quantity}
+              onChange={setQuantity}
+              freeAtSource={freeAtSource}
+              exceedsFree={exceedsFree}
+              label={t('moveStock.quantity')}
+            />
             <label htmlFor="move-default" className="flex min-h-11 items-center gap-3 text-sm">
               <Checkbox
                 id="move-default"
