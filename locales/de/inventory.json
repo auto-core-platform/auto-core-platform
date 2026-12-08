@@ -226,7 +226,14 @@
       "validationNoteRequired": "Bitte geben Sie für „Sonstiges“ eine Notiz ein.",
       "validationManualValueRequired": "Bitte geben Sie einen Stückwert und eine Begründung für die Überschreibung ein.",
       "success": "Bestand korrigiert",
-      "failed": "Bestand konnte nicht korrigiert werden"
+      "failed": "Bestand konnte nicht korrigiert werden",
+      "modeLabel": "Art der Korrektur",
+      "modeCount": "Gezählte Menge",
+      "modeDelta": "Zu- oder Abgang",
+      "countedQuantity": "Gezählte Menge",
+      "countedQuantityHint": "Ist-Menge am Lagerplatz. Die Differenz wird gebucht.",
+      "currentStock": "Aktuell: {{current}} Stk.",
+      "countSummary": "Aktuell: {{current}} Stk. → Gezählt: {{counted}} → Differenz {{difference}}"
     },
     "receiveStock": {
       "title": "Wareneingang buchen",

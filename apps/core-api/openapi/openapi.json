@@ -28171,6 +28171,9 @@
       "AdjustmentValuationResponseDto": {
         "type": "object",
         "properties": {
+          "quantityOnHand": {
+            "type": "string"
+          },
           "unitCost": {
             "type": "string",
             "nullable": true
@@ -28187,6 +28190,7 @@
           }
         },
         "required": [
+          "quantityOnHand",
           "unitCost",
           "valueSource",
           "canOverrideValue"
@@ -28201,6 +28205,14 @@
           },
           "quantity": {
             "type": "number"
+          },
+          "countedQuantity": {
+            "type": "number",
+            "minimum": 0
+          },
+          "expectedQuantity": {
+            "type": "number",
+            "minimum": 0
           },
           "reason": {
             "allOf": [
@@ -28224,7 +28236,6 @@
         },
         "required": [
           "locationId",
-          "quantity",
           "reason"
         ]
       },

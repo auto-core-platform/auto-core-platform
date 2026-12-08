@@ -8597,6 +8597,7 @@ export interface components {
         };
         ReceiveInventoryStockDto: Record<string, never>;
         AdjustmentValuationResponseDto: {
+            quantityOnHand: string;
             unitCost: string | null;
             valueSource: components["schemas"]["StockAdjustmentValueSource"];
             canOverrideValue: boolean;
@@ -8604,7 +8605,9 @@ export interface components {
         AdjustInventoryStockDto: {
             /** Format: uuid */
             locationId: string;
-            quantity: number;
+            quantity?: number;
+            countedQuantity?: number;
+            expectedQuantity?: number;
             reason: components["schemas"]["StockAdjustmentReason"];
             note?: string;
             unitCost?: number;

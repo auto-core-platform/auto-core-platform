@@ -587,6 +587,7 @@
   "STALE_UNSENT": "Die Mitteilung wurde nicht innerhalb des Sendezeitraums versendet.",
   "STATION_MISMATCH": "Station stimmt nicht überein.",
   "STOCK_ADJUST_INSUFFICIENT_ON_HAND": "Am Platz {{locationName}} liegen nur {{available}} Stk.",
+  "STOCK_ADJUST_COUNT_CONFLICT": "Der Bestand am Platz {{locationName}} hat sich auf {{available}} Stk. geändert. Bitte neu zählen.",
   "STOCK_ADJUST_ZERO_QUANTITY": "Die Korrekturmenge darf nicht null sein.",
   "STOCK_LOCATION_NOT_STOCKABLE": "Bestand kann nur auf einen Lagerplatz gebucht werden.",
   "SALES_PICK_EXCEEDS_LINE": "Die Menge übersteigt die bestellte Menge.",

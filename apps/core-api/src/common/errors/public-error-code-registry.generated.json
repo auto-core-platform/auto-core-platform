@@ -2685,6 +2685,13 @@
       "public": false,
       "params": []
     },
+    "STOCK_ADJUST_COUNT_CONFLICT": {
+      "public": true,
+      "params": [
+        "locationName",
+        "available"
+      ]
+    },
     "STOCK_ADJUST_INSUFFICIENT_ON_HAND": {
       "public": true,
       "params": [

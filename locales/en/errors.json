@@ -656,6 +656,7 @@
     "STALE_CATALOG": "The catalogue version is outdated and must be reviewed again.",
     "STALE_UNSENT": "The notice was not sent within the sending window",
     "STATION_MISMATCH": "Station mismatch.",
+    "STOCK_ADJUST_COUNT_CONFLICT": "Stock at {{locationName}} changed to {{available}} pcs. Please count again.",
     "STOCK_ADJUST_INSUFFICIENT_ON_HAND": "Only {{available}} pcs at {{locationName}}.",
     "STOCK_ADJUST_ZERO_QUANTITY": "The correction quantity must not be zero.",
     "STOCK_LOCATION_NOT_STOCKABLE": "Stock can only be booked to a storage bin.",

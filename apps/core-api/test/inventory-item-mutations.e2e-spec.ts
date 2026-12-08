@@ -127,6 +127,25 @@ describe('Inventory item mutations (e2e)', () => {
       });
   });
 
+  it('answers 409 with the current stock when the counted base is stale', async () => {
+    await request(app.getHttpServer())
+      .post(`/api/inventory/${catalogItemId}/adjust`)
+      .set('Authorization', `Bearer ${authTokenAdmin}`)
+      .send({
+        locationId: binLocationId,
+        countedQuantity: 6,
+        expectedQuantity: 999,
+        reason: StockAdjustmentReason.INVENTORY_COUNT,
+      })
+      .expect(409)
+      .expect((res) => {
+        expect(res.body).toMatchObject({
+          code: 'STOCK_ADJUST_COUNT_CONFLICT',
+          locationName: 'Demo bin A1',
+        });
+      });
+  });
+
   // AUT-886: the bulk price change on the parts list sends one PATCH per selected part and relies on this per-record 403.
   it.each<{ role: TenantMemberRole; status: number }>([
     { role: 'TECH', status: 403 },

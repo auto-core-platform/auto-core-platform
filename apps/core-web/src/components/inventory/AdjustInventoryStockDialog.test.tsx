@@ -158,4 +158,109 @@ describe('AdjustInventoryStockDialog', () => {
     fireEvent.change(quantity, { target: { value: '-2' } })
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
+
+  describe('counted quantity mode (AUT-1469)', () => {
+    const conflictBody = {
+      statusCode: 409,
+      code: 'STOCK_ADJUST_COUNT_CONFLICT',
+      message: 'Bin stock changed since the count dialog was opened.',
+      locationName: 'Fach 1',
+      available: '7',
+    }
+
+    function mockCountApi(postBodies: unknown[], answer: Response | null = null) {
+      vi.mocked(fetchWithAuth).mockImplementation((input, init) => {
+        const url = String(input)
+        if (url.includes('/locations')) {
+          return Promise.resolve(jsonResponse([{ id: 'bin-1', name: 'Fach 1', code: 'F1', type: 'bin' }]))
+        }
+        if (url.includes('/adjustment-valuation')) {
+          return Promise.resolve(
+            jsonResponse({ quantityOnHand: '8', unitCost: '2.0000', valueSource: 'AVG', canOverrideValue: false }),
+          )
+        }
+        if ((init?.method ?? 'GET') === 'POST' && url.endsWith('/adjust')) {
+          postBodies.push(JSON.parse(String(init?.body ?? '{}')))
+          return Promise.resolve(answer ?? jsonResponse({}, 204))
+        }
+        return Promise.resolve(jsonResponse({}))
+      })
+    }
+
+    async function pickCountedSix() {
+      fireEvent.click(screen.getAllByRole('combobox')[0])
+      fireEvent.click(await screen.findByRole('option', { name: 'Fach 1' }))
+      fireEvent.click(screen.getAllByRole('combobox')[1])
+      fireEvent.click(
+        await screen.findByRole('option', { name: deEnums.stockAdjustmentReason.INVENTORY_COUNT }),
+      )
+      fireEvent.change(screen.getByLabelText(deInventory.dialogs.adjustStock.countedQuantity), {
+        target: { value: '6' },
+      })
+    }
+
+    it('defaults to counted quantity for Inventurdifferenz, shows current stock and difference, and books the counted quantity', async () => {
+      const postBodies: unknown[] = []
+      mockCountApi(postBodies)
+      renderDialog()
+      await pickCountedSix()
+
+      expect(await screen.findByTestId('adjust-count-summary')).toHaveTextContent(
+        'Aktuell: 8 Stk. → Gezählt: 6 → Differenz -2',
+      )
+      fireEvent.click(screen.getByRole('button', { name: deInventory.actions.applyAdjustment }))
+
+      await waitFor(() => expect(postBodies).toHaveLength(1))
+      expect(postBodies[0]).toMatchObject({
+        locationId: 'bin-1',
+        countedQuantity: 6,
+        expectedQuantity: 8,
+        reason: 'INVENTORY_COUNT',
+      })
+      expect(postBodies[0]).not.toHaveProperty('quantity')
+    })
+
+    it('switches back to the signed delta and sends quantity only', async () => {
+      const postBodies: unknown[] = []
+      mockCountApi(postBodies)
+      renderDialog()
+      await pickCountedSix()
+
+      fireEvent.click(screen.getByRole('radio', { name: deInventory.dialogs.adjustStock.modeDelta }))
+      fireEvent.change(screen.getByLabelText(deInventory.dialogs.adjustStock.signedQuantity), {
+        target: { value: '-2' },
+      })
+      fireEvent.click(screen.getByRole('button', { name: deInventory.actions.applyAdjustment }))
+
+      await waitFor(() => expect(postBodies).toHaveLength(1))
+      expect(postBodies[0]).toMatchObject({ quantity: -2 })
+      expect(postBodies[0]).not.toHaveProperty('countedQuantity')
+    })
+
+    it('shows the conflict with the current stock at the field and does not close', async () => {
+      const postBodies: unknown[] = []
+      mockCountApi(postBodies, jsonResponse(conflictBody, 409))
+      renderDialog()
+      await pickCountedSix()
+      fireEvent.click(screen.getByRole('button', { name: deInventory.actions.applyAdjustment }))
+
+      const alert = await screen.findByRole('alert')
+      expect(alert).toHaveTextContent('Der Bestand am Platz Fach 1 hat sich auf 7 Stk. geändert')
+      expect(postBodies).toHaveLength(1)
+    })
+
+    it('does not post when nothing was counted yet', async () => {
+      const postBodies: unknown[] = []
+      mockCountApi(postBodies)
+      renderDialog()
+      fireEvent.click(screen.getAllByRole('combobox')[0])
+      fireEvent.click(await screen.findByRole('option', { name: 'Fach 1' }))
+      fireEvent.click(screen.getAllByRole('combobox')[1])
+      fireEvent.click(
+        await screen.findByRole('option', { name: deEnums.stockAdjustmentReason.INVENTORY_COUNT }),
+      )
+      fireEvent.click(screen.getByRole('button', { name: deInventory.actions.applyAdjustment }))
+      expect(postBodies).toHaveLength(0)
+    })
+  })
 })

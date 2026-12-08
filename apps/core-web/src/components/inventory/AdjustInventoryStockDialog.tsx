@@ -30,6 +30,12 @@ import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency, formatNumber } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import {
+  AdjustModeToggle,
+  CountSummary,
+  computeCountPreview,
+  type AdjustMode,
+} from './adjust-count-mode'
+import {
   formatStockAdjustmentReason,
   formatStockAdjustmentValueSource,
 } from '@/lib/i18n/enum-labels'
@@ -204,7 +210,9 @@ type AdjustmentPayloadResult =
       ok: true
       payload: {
         locationId: string
-        quantity: number
+        quantity?: number
+        countedQuantity?: number
+        expectedQuantity?: number
         reason: StockAdjustmentReason
         note?: string
         unitCost?: number
@@ -234,9 +242,12 @@ function validateAdjustmentCost(params: {
   return null
 }
 
+type QuantityFields = { quantity: number } | { countedQuantity: number; expectedQuantity: number }
+
 function buildAdjustmentPayload(params: {
   locationId: string
   parsedQuantity: number
+  quantityFields: QuantityFields
   reason: StockAdjustmentReason | ''
   note: string
   isManualMode: boolean
@@ -245,7 +256,7 @@ function buildAdjustmentPayload(params: {
   needsManualValue: boolean
   canOverrideValue: boolean
 }): AdjustmentPayloadResult {
-  const { locationId, parsedQuantity, reason, note, isManualMode, manualUnitCost, overrideReason } = params
+  const { locationId, parsedQuantity, quantityFields, reason, note, isManualMode, manualUnitCost, overrideReason } = params
 
   if (!locationId || Number.isNaN(parsedQuantity) || parsedQuantity === 0 || !reason) {
     return { ok: false, errorKey: 'dialogs.adjustStock.validationRequired' }
@@ -263,7 +274,7 @@ function buildAdjustmentPayload(params: {
     ok: true,
     payload: {
       locationId,
-      quantity: parsedQuantity,
+      ...quantityFields,
       reason,
       ...(trimmedNote ? { note: trimmedNote } : {}),
       ...(isManualMode ? { unitCost: Number(manualUnitCost), overrideReason: overrideReason.trim() } : {}),
@@ -274,6 +285,7 @@ function buildAdjustmentPayload(params: {
 const QUANTITY_FIELD_ERROR_CODES: ReadonlySet<string> = new Set([
   'STOCK_ADJUST_INSUFFICIENT_ON_HAND',
   'STOCK_ADJUST_ZERO_QUANTITY',
+  'STOCK_ADJUST_COUNT_CONFLICT',
 ])
 
 /** Splits a failed correction into a message for the quantity field or a generic toast. */
@@ -319,8 +331,9 @@ export function AdjustInventoryStockDialog({
   const [manualUnitCost, setManualUnitCost] = React.useState('')
   const [overrideReason, setOverrideReason] = React.useState('')
   const [quantityError, setQuantityError] = React.useState<string | null>(null)
+  const [modeChoice, setModeChoice] = React.useState<AdjustMode | null>(null)
 
-  const { data: valuation } = useAdjustmentValuation(itemId, locationId, open)
+  const { data: valuation, refetch: refetchValuation } = useAdjustmentValuation(itemId, locationId, open)
 
   React.useEffect(() => {
     if (!open) {
@@ -332,15 +345,33 @@ export function AdjustInventoryStockDialog({
       setManualUnitCost('')
       setOverrideReason('')
       setQuantityError(null)
+      setModeChoice(null)
     }
   }, [open])
 
+  const mode: AdjustMode = modeChoice ?? 'delta'
+  const countPreview =
+    mode === 'count' ? computeCountPreview(valuation?.quantityOnHand, quantityText) : null
+  const effectiveQuantityText = mode === 'count' ? String(countPreview?.difference ?? '') : quantityText
+
   const { needsManualValue, isManualMode, parsedQuantity, extendedPreview } = computeAdjustmentPreview({
     valuation,
-    quantityText,
+    quantityText: effectiveQuantityText,
     overrideEnabled,
     manualUnitCost,
   })
+
+  const handleReasonChange = (value: string) => {
+    setReason(value as StockAdjustmentReason)
+    // "Inventurdifferenz" counts the bin: default to the counted quantity unless the user already chose or typed.
+    if (value === 'INVENTORY_COUNT' && modeChoice === null && quantityText === '') setModeChoice('count')
+  }
+
+  const handleModeChange = (next: AdjustMode) => {
+    setModeChoice(next)
+    setQuantityText('')
+    setQuantityError(null)
+  }
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -348,6 +379,9 @@ export function AdjustInventoryStockDialog({
     const result = buildAdjustmentPayload({
       locationId,
       parsedQuantity,
+      quantityFields: countPreview
+        ? { countedQuantity: countPreview.counted, expectedQuantity: countPreview.onHand }
+        : { quantity: parsedQuantity },
       reason,
       note,
       isManualMode,
@@ -368,6 +402,7 @@ export function AdjustInventoryStockDialog({
     } catch (error: unknown) {
       const failure = resolveAdjustmentFailure(error, t('dialogs.adjustStock.failed'))
       setQuantityError(failure.field)
+      if (getErrorCode(error) === 'STOCK_ADJUST_COUNT_CONFLICT') void refetchValuation()
       if (failure.toast) toast.error(failure.toast)
     }
   }
@@ -396,13 +431,18 @@ export function AdjustInventoryStockDialog({
               </Select>
             </div>
 
+            <AdjustModeToggle mode={mode} onChange={handleModeChange} />
+
             <div className="grid gap-2">
-              <Label htmlFor="adjust-quantity">{t('dialogs.adjustStock.signedQuantity')}</Label>
+              <Label htmlFor="adjust-quantity">
+                {mode === 'count' ? t('dialogs.adjustStock.countedQuantity') : t('dialogs.adjustStock.signedQuantity')}
+              </Label>
               <Input
                 id="adjust-quantity"
                 name="quantity"
                 type="number"
                 step="0.001"
+                min={mode === 'count' ? 0 : undefined}
                 value={quantityText}
                 onChange={(e) => {
                   setQuantityText(e.target.value)
@@ -419,14 +459,24 @@ export function AdjustInventoryStockDialog({
                 </p>
               ) : (
                 <p className="text-xs text-muted-foreground">
-                  {t('dialogs.adjustStock.signedQuantityHint')}
+                  {mode === 'count'
+                    ? t('dialogs.adjustStock.countedQuantityHint')
+                    : t('dialogs.adjustStock.signedQuantityHint')}
                 </p>
               )}
+              {mode === 'count' && locationId && valuation && !countPreview ? (
+                <p data-testid="adjust-current-stock" className="text-xs text-muted-foreground tabular-nums">
+                  {t('dialogs.adjustStock.currentStock', {
+                    current: formatNumber(Number(valuation.quantityOnHand)),
+                  })}
+                </p>
+              ) : null}
+              {countPreview ? <CountSummary preview={countPreview} /> : null}
             </div>
 
             <div className="grid gap-2">
               <Label>{t('dialogs.adjustStock.reason')}</Label>
-              <Select value={reason} onValueChange={(value) => setReason(value as StockAdjustmentReason)}>
+              <Select value={reason} onValueChange={handleReasonChange}>
                 <SelectTrigger className="max-sm:min-h-11">
                   <SelectValue placeholder={t('dialogs.adjustStock.selectReason')} />
                 </SelectTrigger>
