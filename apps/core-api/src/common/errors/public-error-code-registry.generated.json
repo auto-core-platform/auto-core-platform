@@ -2147,8 +2147,12 @@
     "PICK_STOCK_SHORTAGE": {
       "public": true,
       "params": [
+        "lineId",
+        "itemNo",
+        "requested",
         "missing",
-        "available"
+        "available",
+        "pickable"
       ]
     },
     "PLAN_STALE": {
@@ -3133,6 +3137,70 @@
     },
     "WORKSHOP_PACKAGE_NO_VALID_VERSION": {
       "public": false,
+      "params": []
+    },
+    "WORKSHOP_PICK_CHANGED_CONCURRENTLY": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_PICK_DESTINATION_NOT_TOTE": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_PICK_INSUFFICIENT_STOCK": {
+      "public": true,
+      "params": [
+        "itemNo",
+        "requested",
+        "available"
+      ]
+    },
+    "WORKSHOP_PICK_LINE_NOT_CATALOG_BACKED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_PICK_ORDER_NOT_ELIGIBLE": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED": {
+      "public": true,
+      "params": [
+        "lineId",
+        "itemNo",
+        "requested",
+        "available"
+      ]
+    },
+    "WORKSHOP_PICK_SOURCE_BIN_MISSING": {
+      "public": true,
+      "params": [
+        "itemNo"
+      ]
+    },
+    "WORKSHOP_PICK_SOURCE_LOCATION_UNAVAILABLE": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_PICK_SOURCE_STOCK_UNAVAILABLE": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_PICK_STAGING_INCOMPLETE": {
+      "public": true,
+      "params": [
+        "lineId",
+        "itemNo"
+      ]
+    },
+    "WORKSHOP_PICK_STOCK_MISSING": {
+      "public": true,
+      "params": [
+        "itemNo"
+      ]
+    },
+    "WORKSHOP_PICK_TOTE_MISMATCH": {
+      "public": true,
       "params": []
     },
     "WORKSHOP_ROLE_FORBIDDEN": {
