@@ -19,6 +19,7 @@ export function useReadinessColumns(): ColumnDef<AccountingExportReadinessDocume
     () => [
       {
         accessorKey: 'number',
+        meta: { mobile: 'title' },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('columns.document')} />,
         cell: ({ row }) => (
           <div className="font-medium">
@@ -28,6 +29,7 @@ export function useReadinessColumns(): ColumnDef<AccountingExportReadinessDocume
       },
       {
         accessorKey: 'kind',
+        meta: { mobile: 'subtitle' },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('columns.type')} />,
         cell: ({ row }) => <div>{t(`accountingExportReadiness.documentKind.${row.original.kind}`)}</div>,
       },
@@ -44,11 +46,13 @@ export function useReadinessColumns(): ColumnDef<AccountingExportReadinessDocume
       },
       {
         accessorKey: 'status',
+        meta: { mobile: 'status' },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('columns.status')} />,
         cell: ({ row }) => <StatusBadge status={row.original.status} />,
       },
       {
         id: 'reasons',
+        meta: { mobile: 'details' },
         enableSorting: false,
         accessorFn: (row) => row.blockers.map((blocker) => blocker.code).join(' '),
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('columns.reasons')} />,
@@ -60,7 +64,14 @@ export function useReadinessColumns(): ColumnDef<AccountingExportReadinessDocume
               {row.original.blockers.map((blocker) => (
                 <li key={blocker.code} className="text-sm">
                   <span className="font-medium">{t(`accountingExportReadiness.blockers.${blocker.code}`)}</span>
-                  <p className="text-xs text-muted-foreground whitespace-normal">{whatToDo[blocker.code]}</p>
+                  <div role="presentation" onClick={(event) => event.stopPropagation()}>
+                  <details className="text-xs text-muted-foreground">
+                    <summary className="flex min-h-11 cursor-pointer items-center sm:min-h-0">
+                      {t('accountingExportReadiness.whatToDoLabel')}
+                    </summary>
+                    <p className="whitespace-normal">{whatToDo[blocker.code]}</p>
+                  </details>
+                  </div>
                   <BlockerActionLink code={blocker.code} documentHref={row.original.href} />
                 </li>
               ))}

@@ -331,45 +331,27 @@ describe('AccountingExportReadinessPage', () => {
       }
     }
 
-    it('WHEN a configuration reason is blocked THEN the row says what to do and links to the export profile', async () => {
-      mockReadiness({
-        data: { ...readinessResponse, data: [blockedDoc('tax', 'UNSUPPORTED_EXPORT_TAX_MODE')] },
-      })
+    it.each([
+      ['UNSUPPORTED_EXPORT_TAX_MODE', 'actionSettings', '/settings/finance?subtab=accounting-export'],
+      ['ACCOUNTING_MAPPING_INCOMPLETE', 'actionSettings', '/settings/finance?subtab=accounting-export'],
+      ['MISSING_OWNERSHIP_EVIDENCE', 'actionDocument', 'Invoice detail page'],
+      ['CANCELLED_DOCUMENT', null, null],
+    ] as const)('WHEN %s is blocked THEN the row says what to do and links as expected', async (code, action, landing) => {
+      mockReadiness({ data: { ...readinessResponse, data: [blockedDoc('doc', code)] } })
       renderPage()
 
-      expect(screen.getByText(texts.UNSUPPORTED_EXPORT_TAX_MODE)).toBeInTheDocument()
+      expect(screen.getByText(texts[code])).toBeInTheDocument()
       expect(screen.queryByText('internal english message')).not.toBeInTheDocument()
-      fireEvent.click(
-        screen.getByRole('link', { name: deFinance.accountingExportReadiness.actionSettings }),
-      )
-      expect(await screen.findByText('/settings/finance?subtab=accounting-export')).toBeInTheDocument()
+      const links = screen.queryAllByRole('link', { name: /Exportprofil öffnen|Beleg öffnen/ })
+      if (!action || !landing) {
+        expect(links).toHaveLength(0)
+        return
+      }
+      fireEvent.click(screen.getByRole('link', { name: deFinance.accountingExportReadiness[action] }))
+      expect(await screen.findByText(landing)).toBeInTheDocument()
     })
 
-    it('WHEN a reason sits on the document THEN the row link opens the document', () => {
-      mockReadiness({
-        data: { ...readinessResponse, data: [blockedDoc('own', 'MISSING_OWNERSHIP_EVIDENCE')] },
-      })
-      renderPage()
-
-      expect(screen.getByText(texts.MISSING_OWNERSHIP_EVIDENCE)).toBeInTheDocument()
-      fireEvent.click(
-        screen.getByRole('link', { name: deFinance.accountingExportReadiness.actionDocument }),
-      )
-      expect(screen.getByText('Invoice detail page')).toBeInTheDocument()
-    })
-
-    it('WHEN a reason needs no action THEN the row shows the note and no link', () => {
-      mockReadiness({
-        data: { ...readinessResponse, data: [blockedDoc('can', 'CANCELLED_DOCUMENT')] },
-      })
-      renderPage()
-
-      expect(screen.getByText(texts.CANCELLED_DOCUMENT)).toBeInTheDocument()
-      expect(screen.queryByRole('link', { name: deFinance.accountingExportReadiness.actionSettings })).not.toBeInTheDocument()
-      expect(screen.queryByRole('link', { name: deFinance.accountingExportReadiness.actionDocument })).not.toBeInTheDocument()
-    })
-
-    it('WHEN the keyboard focuses the hint next to a chip THEN the text opens and every code has a DE text', () => {
+    it('WHEN the hint next to a chip is activated THEN its text opens', () => {
       renderPage()
 
       const hint = screen.getByRole('button', {
@@ -380,6 +362,9 @@ describe('AccountingExportReadinessPage', () => {
       })
       fireEvent.click(hint)
       expect(screen.getAllByText(texts.UNSUPPORTED_EXPORT_COUNTRY).length).toBeGreaterThan(0)
+    })
+
+    it('has a DE text for every blocker code', () => {
       expect(Object.keys(texts).sort()).toEqual(
         Object.keys(deFinance.accountingExportReadiness.blockers).sort(),
       )

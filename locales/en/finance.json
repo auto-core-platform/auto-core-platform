@@ -125,6 +125,7 @@
       "CREDIT_NOTE": "Credit note",
       "STOCK_ADJUSTMENT": "Stock adjustment"
     },
+    "whatToDoLabel": "What to do?",
     "whatToDoHint": "What to do? Hint for reason {{reason}}",
     "actionSettings": "Open export profile",
     "actionDocument": "Open document",
@@ -133,7 +134,7 @@
       "UNSUPPORTED_EXPORT_TAX_MODE": "Cannot be exported with this profile. Post manually or enable margin scheme in the profile (DATEV only).",
       "UNSUPPORTED_EXPORT_COUNTRY": "Check the document's country against the export profile.",
       "ACCOUNTING_MAPPING_INCOMPLETE": "Set the revenue account for the category in the export profile.",
-      "MISSING_OWNERSHIP_EVIDENCE": "Check and complete legal entity and number in the document.",
+      "MISSING_OWNERSHIP_EVIDENCE": "Check and complete legal entity, site and number in the document.",
       "CANCELLED_DOCUMENT": "Not exported, no action needed.",
       "INACTIVE_SITE_BLOCKED": "Assign the document to an active site."
     }
@@ -372,11 +373,7 @@
       "selectVendorFirst": "Select a vendor first",
       "noMatchingItems": "No matching items.",
       "addFreeLine": "Add “{{text}}” as free line (Enter)",
-      "quickCost": {
-        "freight": "Freight",
-        "packaging": "Packaging",
-        "deposit": "Deposit"
-      },
+      "quickCost": {"freight": "Freight", "packaging": "Packaging", "deposit": "Deposit"},
       "suggestionCost": "Cost {{amount}}",
       "suggestionCostUnknown": "Cost unknown",
       "unitCostRequired": "Enter the purchase cost for manually added lines",
