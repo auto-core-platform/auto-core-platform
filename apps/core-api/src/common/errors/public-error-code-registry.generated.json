@@ -1719,6 +1719,10 @@
       "public": true,
       "params": []
     },
+    "LEAVE_START_IN_PAST": {
+      "public": true,
+      "params": []
+    },
     "LEGACY_DOCUMENT_UNSUPPORTED": {
       "public": false,
       "params": []

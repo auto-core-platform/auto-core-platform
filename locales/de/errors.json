@@ -419,6 +419,7 @@
     "LEAVE_NO_WORKDAYS": "Keine Arbeitstage im Zeitraum.",
     "LEAVE_OVERLAP": "Überschneidet sich mit Urlaub {{startOn}} – {{endOn}}.",
     "LEAVE_SPANS_TWO_YEARS": "Zeitraum über Jahreswechsel – bitte aufteilen.",
+    "LEAVE_START_IN_PAST": "Beginn frühestens heute.",
     "LEGACY_DOCUMENT_UNSUPPORTED": "Dieser Altbeleg wird nicht unterstützt.",
     "LEGACY_SNAPSHOT_UNAVAILABLE": "Für diese gebuchte Rechnung ist keine Druckansicht vorhanden. Bitte wenden Sie sich an den Support.",
     "LEGAL_ENTITY_BIC_INVALID": "BIC ungültig, z. B. BKAUATWW.",

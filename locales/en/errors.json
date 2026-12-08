@@ -419,6 +419,7 @@
     "LEAVE_NO_WORKDAYS": "No working days in this period.",
     "LEAVE_OVERLAP": "Overlaps leave {{startOn}} – {{endOn}}.",
     "LEAVE_SPANS_TWO_YEARS": "Spans two years – please split it.",
+    "LEAVE_START_IN_PAST": "Start today or later.",
     "LEGACY_DOCUMENT_UNSUPPORTED": "Legacy document is not supported.",
     "LEGACY_SNAPSHOT_UNAVAILABLE": "Committed invoice has no renderable snapshot. Historical remediation is required.",
     "LEGAL_ENTITY_BIC_INVALID": "Invalid BIC, e.g. BKAUATWW.",
