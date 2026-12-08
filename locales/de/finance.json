@@ -605,6 +605,19 @@
       "weak": "Schwach"
     },
     "referenceConflictWarning": "Verwendungszweck nennt {{number}}",
+    "referenced": {
+      "heading": "Genannte Rechnung nicht zuordenbar",
+      "refundHint": "Mögliche Überzahlung – Rückerstattung prüfen.",
+      "open": "Rechnung öffnen",
+      "reasons": {
+        "PAID": "{{number}} ist bereits bezahlt.",
+        "CREDITED": "{{number}} ist ausgeglichen (Gutschrift {{creditNotes}}).",
+        "CANCELLED": "{{number}} ist storniert. Zahlung klären.",
+        "OTHER_ENTITY": "{{number}} gehört zu einem anderen Rechtsträger.",
+        "FOREIGN_CURRENCY": "{{number}} ist nicht in EUR.",
+        "PAYMENT_PENDING": "{{number}} hat eine Zahlung in Klärung."
+      }
+    },
     "weakNeedsSelection": "Schwacher Vorschlag: Taste 1–3 wählen, dann Enter",
     "reasons": {
       "AMOUNT_EXACT": "Betrag {{value}}",
