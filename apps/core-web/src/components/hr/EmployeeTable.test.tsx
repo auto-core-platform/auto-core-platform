@@ -221,6 +221,15 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
+/** The leave section is collapsed by default; expand it once, then return its save button. */
+async function findLeaveSaveButton() {
+  const toggle = await screen.findByRole('button', {
+    name: new RegExp(`^${deHr.employees.detailSheet.sections.leave}\\s*(${deHr.employees.detailSheet.unsaved})?$`),
+  })
+  if (toggle.getAttribute('aria-expanded') !== 'true') fireEvent.click(toggle)
+  return screen.getByRole('button', { name: deHr.employees.detailSheet.saveLeave })
+}
+
 describe('EmployeeTable', () => {
   it('names the sort order column "Reihenfolge im Planer" when shown', () => {
     renderEmployeeTable('OWNER')
@@ -453,18 +462,6 @@ describe('EmployeeTable', () => {
     })
   })
 
-  it('discard resets the form without saving', async () => {
-    renderEmployeeTable('OWNER')
-    fireEvent.click(screen.getByRole('button', { name: 'Ada Lovelace' }))
-
-    const sortOrder = await screen.findByLabelText(deHr.employees.columns.sortOrder)
-    fireEvent.change(sortOrder, { target: { value: '9' } })
-    fireEvent.click(screen.getByRole('button', { name: deHr.employees.detailSheet.resetMaster }))
-
-    expect(sortOrder).toHaveValue(1)
-    expect(updateEmployee).not.toHaveBeenCalled()
-  })
-
   it('an invalid sort order blocks Save and shows the error', async () => {
     renderEmployeeTable('OWNER')
     fireEvent.click(screen.getByRole('button', { name: 'Ada Lovelace' }))
@@ -526,12 +523,13 @@ describe('EmployeeTable', () => {
     expect(screen.getByRole('button', { name: deHr.employees.detailSheet.saveMaster })).toBeEnabled()
   })
 
-  it('SALES sees hire date as text and no master form', async () => {
+  it('SALES sees the master data read-only without a save button', async () => {
     renderEmployeeTable('SALES')
     fireEvent.click(screen.getByRole('button', { name: 'Ada Lovelace' }))
 
     expect(await screen.findByLabelText(deHr.employees.detailSheet.carryoverAria)).toBeDisabled()
-    expect(screen.queryByTestId('employee-master-form')).not.toBeInTheDocument()
+    expect(screen.getByLabelText(deHr.employees.columns.hireDate)).toBeDisabled()
+    expect(screen.queryByRole('button', { name: deHr.employees.detailSheet.saveMaster })).not.toBeInTheDocument()
   })
 
   it('shows the server remaining leave in the detail after saving the allowance days', async () => {
@@ -543,7 +541,7 @@ describe('EmployeeTable', () => {
     expect(detailSheet.textContent).toContain(String(HR_TEST_REMAINING_22_MINUTES))
 
     fireEvent.change(allowanceInput, { target: { value: '30' } })
-    fireEvent.click(screen.getByRole('button', { name: deHr.employees.detailSheet.saveAllowance }))
+    fireEvent.click((await findLeaveSaveButton()))
 
     const expectedRemaining = HR_TEST_REMAINING_22_MINUTES + HR_TEST_ALLOWANCE_30_MINUTES - HR_TEST_ANNUAL_LEAVE_MINUTES
     await waitFor(() => {
@@ -561,7 +559,7 @@ describe('EmployeeTable', () => {
     fireEvent.click(screen.getByText(remainingChip))
     const carryoverInput = await screen.findByLabelText(deHr.employees.detailSheet.carryoverAria)
     fireEvent.change(carryoverInput, { target: { value: String(HR_TEST_CARRYOVER_4_MINUTES) } })
-    fireEvent.click(screen.getByRole('button', { name: deHr.employees.detailSheet.saveLeaveBalance }))
+    fireEvent.click((await findLeaveSaveButton()))
 
     await waitFor(() => {
       expect(patchLeaveBalance).toHaveBeenCalledWith({
@@ -581,7 +579,7 @@ describe('EmployeeTable', () => {
     const carryoverInput = await screen.findByLabelText(deHr.employees.detailSheet.carryoverAria)
     expect(carryoverInput).toHaveValue(HR_TEST_CARRYOVER_3_MINUTES)
 
-    fireEvent.click(screen.getByRole('button', { name: deHr.employees.detailSheet.saveLeaveBalance }))
+    fireEvent.click((await findLeaveSaveButton()))
 
     expect(patchLeaveBalance).not.toHaveBeenCalled()
   })
@@ -596,7 +594,7 @@ describe('EmployeeTable', () => {
     expect(within(detailSheet).getByText(/11330/)).toBeInTheDocument()
 
     fireEvent.change(carryoverInput, { target: { value: String(HR_TEST_CARRYOVER_4_MINUTES) } })
-    fireEvent.click(screen.getByRole('button', { name: deHr.employees.detailSheet.saveLeaveBalance }))
+    fireEvent.click((await findLeaveSaveButton()))
 
     await waitFor(() => {
       expect(patchLeaveBalance).toHaveBeenCalledTimes(1)
@@ -604,7 +602,7 @@ describe('EmployeeTable', () => {
     })
 
     fireEvent.change(carryoverInput, { target: { value: String(HR_TEST_CARRYOVER_3_MINUTES) } })
-    fireEvent.click(screen.getByRole('button', { name: deHr.employees.detailSheet.saveLeaveBalance }))
+    fireEvent.click((await findLeaveSaveButton()))
 
     await waitFor(() => {
       expect(patchLeaveBalance).toHaveBeenCalledTimes(2)
@@ -660,7 +658,7 @@ describe('EmployeeTable', () => {
     fireEvent.click(screen.getByText(remainingChip))
 
     expect(await screen.findByLabelText(deHr.employees.detailSheet.carryoverAria)).toBeDisabled()
-    expect(screen.queryByRole('button', { name: deHr.employees.detailSheet.saveLeaveBalance })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deHr.employees.detailSheet.saveLeave })).not.toBeInTheDocument()
   })
 
   it('omits annualLeaveMinutes on create when the field is left blank', async () => {
@@ -740,7 +738,7 @@ describe('EmployeeTable', () => {
     fireEvent.change(await screen.findByLabelText(deHr.employees.detailSheet.allowanceDays), {
       target: { value: '30' },
     })
-    fireEvent.click(screen.getByRole('button', { name: deHr.employees.detailSheet.saveAllowance }))
+    fireEvent.click((await findLeaveSaveButton()))
 
     await waitFor(() => {
       expect(updateEmployee).toHaveBeenCalledWith({

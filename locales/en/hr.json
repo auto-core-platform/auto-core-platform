@@ -68,7 +68,6 @@
     },
     "detailSheet": {
       "title": "Employee Details",
-      "description": "Review roster and leave information.",
       "hireDate": "Hire date",
       "leaveAllowance": "Leave allowance",
       "remaining": "Remaining",
@@ -76,12 +75,21 @@
       "allowanceDays": "Leave allowance (days)",
       "allowanceDaysPlaceholder": "e.g. 25",
       "allowanceHint": "Converts to minutes using the current schedule average ({{minutes}} min/day).",
-      "saveAllowance": "Save allowance",
       "carryover": "Carryover this year (min)",
       "carryoverAria": "Carryover this year",
-      "saveLeaveBalance": "Save leave balance",
-      "saveMaster": "Save",
-      "resetMaster": "Discard"
+      "sections": {
+        "master": "Details",
+        "schedule": "Work schedule",
+        "leave": "Leave",
+        "evidence": "Evidence"
+      },
+      "unsaved": "Unsaved",
+      "saveMaster": "Save details",
+      "saveLeave": "Save leave",
+      "unsavedTitle": "Discard changes?",
+      "unsavedBody": "Unsaved input will be lost.",
+      "keepEditing": "Keep editing",
+      "discard": "Discard"
     },
     "validation": {
       "nameRequired": "Employee name is required",
@@ -364,7 +372,7 @@
     "saveCorrection": "Save correction",
     "saving": "Saving…",
     "newVersion": "New version",
-    "hideNewVersion": "Hide new version",
+    "hideNewVersion": "Cancel",
     "previousVersions": "Previous versions",
     "fromDate": "From {{date}}",
     "loading": "Loading work schedule…",

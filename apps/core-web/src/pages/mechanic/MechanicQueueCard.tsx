@@ -1,6 +1,7 @@
 import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { useEffect } from 'react'
-import { formatDateShort } from '@/lib/format'
+import { formatDateShort, formatTimeInZone } from '@/lib/format'
+import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
 import {
   cancelIntentPrefetch,
   scheduleIntentPrefetch,
@@ -11,17 +12,53 @@ import { Link } from 'react-router-dom'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Card } from '@/components/ui/card'
 import type { MechanicQueueItem } from '@/api/mechanic'
+import { getMechanicQueuePartsReadiness } from './mechanic-queue-view'
 
 interface MechanicQueueCardProps {
   item: MechanicQueueItem
   onPrefetch?: () => void
+  timeZone?: string
 }
 
 function formatVehicle(item: MechanicQueueItem) {
   return formatVehicleLabel(item.vehicle)
 }
 
-export function MechanicQueueCard({ item, onPrefetch }: MechanicQueueCardProps) {
+function MechanicQueueRunBadge({ item, timeZone }: { item: MechanicQueueItem; timeZone?: string }) {
+  const { t } = useTranslation('workshop')
+  if (item.hasOpenLaborEntry) {
+    const time = formatTimeInZone(item.laborStartedAt ?? null, timeZone ?? DEFAULT_TIME_ZONE)
+    return (
+      <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground">
+        {time ? t('mechanic.queue.runningSince', { time }) : t('mechanic.queue.runningSection')}
+      </span>
+    )
+  }
+  if (item.taskStatus !== 'IN_PROGRESS') return null
+  return (
+    <span className="rounded-full border px-2 py-0.5 text-xs font-medium text-muted-foreground">
+      {t('mechanic.queue.interrupted')}
+    </span>
+  )
+}
+
+function PartsIndicator({ item }: { item: MechanicQueueItem }) {
+  const { t } = useTranslation('workshop')
+  const readiness = getMechanicQueuePartsReadiness(item)
+  if (readiness.kind === 'ready') {
+    return <span className="text-sm font-medium text-success">{t('mechanic.queue.parts.ready')}</span>
+  }
+  if (readiness.kind === 'open') {
+    return (
+      <span className="text-sm font-medium text-warning">
+        {t('mechanic.queue.parts.open', { count: readiness.count })}
+      </span>
+    )
+  }
+  return <span className="text-sm text-muted-foreground">{t('mechanic.queue.parts.none')}</span>
+}
+
+export function MechanicQueueCard({ item, onPrefetch, timeZone }: MechanicQueueCardProps) {
   const { t } = useTranslation('workshop')
   const hoverIntentKey = `mechanic-task-hover:${item.taskId}`
   const focusIntentKey = `mechanic-task-focus:${item.taskId}`
@@ -32,6 +69,8 @@ export function MechanicQueueCard({ item, onPrefetch }: MechanicQueueCardProps) 
       cancelIntentPrefetch(focusIntentKey)
     }
   }, [focusIntentKey, hoverIntentKey])
+
+  const isRunning = item.hasOpenLaborEntry
 
   return (
     <Link
@@ -57,7 +96,12 @@ export function MechanicQueueCard({ item, onPrefetch }: MechanicQueueCardProps) 
         cancelIntentPrefetch(focusIntentKey)
       }}
     >
-      <Card className="min-h-[72px] p-4 transition-colors hover:bg-muted/50">
+      <Card
+        className={`min-h-[72px] p-4 transition-colors hover:bg-muted/50 ${
+          isRunning ? 'border-primary bg-primary/5' : ''
+        }`}
+        data-running={isRunning ? 'true' : undefined}
+      >
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -68,11 +112,13 @@ export function MechanicQueueCard({ item, onPrefetch }: MechanicQueueCardProps) 
               ) : null}
               <h2 className="truncate font-semibold text-foreground">{item.taskTitle}</h2>
               <StatusBadge status={item.taskStatus} />
+              <MechanicQueueRunBadge item={item} timeZone={timeZone} />
             </div>
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
               <span>{item.orderNumber}</span>
               <span>{item.vehicle.plate ?? t('mechanic.queue.noPlate')}</span>
               <span>{formatVehicle(item)}</span>
+              <PartsIndicator item={item} />
             </div>
           </div>
 

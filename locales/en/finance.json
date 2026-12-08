@@ -629,6 +629,14 @@
     "suggestedLabel": "Suggested: {{amount}}",
     "partialBadge": "Partial",
     "partialSummary": "Matched {{allocated}} · Remaining {{remaining}}",
+    "allocations": {
+      "heading": "Matched invoices",
+      "paletteUndo": "Revert {{invoice}}",
+      "invoiceFallback": "Invoice",
+      "confirmedBy": "Confirmed by {{name}} on {{date}}",
+      "confirmedAt": "Confirmed on {{date}}",
+      "undo": "Revert"
+    },
     "remainingInvoiceLabel": "Invoice left: {{amount}}",
     "remainingTransferLabel": "Transfer left: {{amount}}",
     "topSuggestionBadge": "Top match",

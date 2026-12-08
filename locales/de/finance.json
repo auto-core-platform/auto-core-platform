@@ -629,6 +629,14 @@
     "suggestedLabel": "Vorschlag: {{amount}}",
     "partialBadge": "Teilweise",
     "partialSummary": "Zugeordnet {{allocated}} · Rest {{remaining}}",
+    "allocations": {
+      "heading": "Zugeordnete Rechnungen",
+      "paletteUndo": "{{invoice}} aufheben",
+      "invoiceFallback": "Rechnung",
+      "confirmedBy": "Bestätigt von {{name}} am {{date}}",
+      "confirmedAt": "Bestätigt am {{date}}",
+      "undo": "Aufheben"
+    },
     "remainingInvoiceLabel": "Rest Rechnung: {{amount}}",
     "remainingTransferLabel": "Rest Überweisung: {{amount}}",
     "topSuggestionBadge": "Bester Treffer",
