@@ -856,9 +856,11 @@ export class CreditNotesService {
     originalSnapshotDate: string,
   ) {
     if (creditDay < originalSnapshotDate) {
-      throw new BadRequestException(
-        'Credit date cannot be earlier than the original invoice date.',
-      );
+      throw new BadRequestException({
+        code: 'CREDIT_DATE_BEFORE_INVOICE',
+        message:
+          'Credit date cannot be earlier than the original invoice date.',
+      });
     }
   }
 
