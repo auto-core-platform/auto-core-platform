@@ -6,6 +6,7 @@ import {
   createMockLegalEntity,
   createMockListResponse,
 } from './utils/mock-factories';
+import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake';
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants';
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' };
 import enFinance from '../../../locales/en/finance.json' with { type: 'json' };
@@ -40,6 +41,10 @@ const GAPS = [
 
 async function installMocks(page: Page) {
   const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+  await ensureDefaultScopeContextHandshake(page);
+  for (const path of ['/api/me/sites', '/api/saved-views']) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json([])));
+  }
   await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), (route) =>
     route.fulfill(json([FIRST, SECOND])),
   );
