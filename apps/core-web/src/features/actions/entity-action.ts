@@ -58,6 +58,7 @@ export const ENTITY_ACTION_IDS = {
   workOrderAssignMechanic: 'workOrder.assignMechanic',
   workOrderTaskState: 'workOrder.taskState',
   workOrderTaskCostBearer: 'workOrder.taskCostBearer',
+  workshopPartRequestAssign: 'workshopPartRequest.assign',
   workOrderReschedule: 'workOrder.reschedule',
   workOrderUndoNotes: 'workOrder.undoNotes',
   workOrderCheckout: 'workOrder.checkout',
@@ -90,6 +91,7 @@ export const ENTITY_ACTION_IDS = {
   loanerVehicleBook: 'loanerVehicle.book',
   loanerBookingHandOver: 'loanerBooking.handOver',
   loanerBookingReturn: 'loanerBooking.return',
+  loanerBookingExtend: 'loanerBooking.extend',
   loanerBookingProtocol: 'loanerBooking.protocol',
   loanerBookingCancel: 'loanerBooking.cancel',
   loanerBookingNoShow: 'loanerBooking.noShow',
@@ -136,6 +138,8 @@ export const ENTITY_ACTION_IDS = {
   workshopTyrePrepareMark: 'workshopTyrePrepare.mark',
   workshopTyrePrepareUnmark: 'workshopTyrePrepare.unmark',
   workshopTyrePreparePrint: 'workshopTyrePrepare.print',
+  workshopTyreReceiptPrint: 'workshopTyreReceipt.print',
+  workshopTyreReceiptSign: 'workshopTyreReceipt.sign',
   workshopCommandApply: 'workshopCommand.apply',
   workshopCommandApplyNow: 'workshopCommand.applyNow',
   workshopCommandReview: 'workshopCommand.review',
@@ -237,6 +241,7 @@ export const ENTITY_ACTION_IDS = {
   vendorNewPurchaseBill: 'vendor.newPurchaseBill',
   legacyDocumentDownloadPdf: 'legacyDocument.downloadPdf',
   legacyDocumentCreateCorrection: 'legacyDocument.createCorrection',
+  dashboardAddWidget: 'dashboard.addWidget',
 } as const
 
 export const REGISTERED_ENTITY_ACTION_IDS: readonly string[] = Object.values(ENTITY_ACTION_IDS)

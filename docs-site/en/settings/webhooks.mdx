@@ -1,0 +1,36 @@
+---
+title: "Webhooks"
+description: "Send signed HTTPS events to your own URL."
+---
+
+**Webhooks** send signed HTTPS requests (port 443) to your URL when something happens in ACP. Private and local targets are refused. You see the secret only once.
+
+**OWNER** and **ADMIN** only.
+
+<Steps>
+  <Step title="Open webhooks">
+    Gear → **Webhooks**. Empty: **No webhooks yet.**
+  </Step>
+  <Step title="Create a webhook">
+    **+ Webhook**. Dialog **New webhook**: **Name**, **URL**, **Events (optional)**. Pick events from the list; **All events** covers current and future types. An unknown type stays in the picker with **Unknown event type: this webhook never receives it.** **Create webhook**.
+  </Step>
+  <Step title="Store the secret">
+    **New webhook secret** is shown once. **Copy**, then **Done**.
+  </Step>
+</Steps>
+
+The list shows **Active**, **Paused** or **Revoked**. **Test ping** (toast **Test ping delivered** or **Test ping failed**). **Rotate secret** shows the new secret once; while the old one still works, the row shows **Old secret valid**. **Enable** sets a paused webhook back to **Active**. **Revoke** is final (**Revoke webhook?**).
+
+Pause reasons: **Paused: endpoint rejected our signature**, **Paused: endpoint no longer exists**, **Paused: repeated delivery failures**.
+
+Events in the list:
+
+| Event | When |
+| --- | --- |
+| **Workshop order scheduled** | A workshop order was assigned to a slot. |
+| **Estimate decided** | A customer accepted or declined an estimate. |
+| **Workshop order ready** | A workshop order is ready for pickup. |
+
+Delivery, retry and the store of failed deliveries run in the background. The job is listed under [Scheduled core API jobs](/en/operations/core-api-scheduled-jobs). Settings has no separate screen for that.
+
+Related: [API keys](/en/settings/api-keys).

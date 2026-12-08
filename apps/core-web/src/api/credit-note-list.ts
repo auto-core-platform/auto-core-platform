@@ -1,5 +1,9 @@
+import { useQuery } from '@tanstack/react-query'
+import { useScopeContextDigest } from '@/auth/use-scope-context-digest'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
-import { useCursorList, type CursorListQueryParams } from './cursor-list'
+import { useCursorList, type CappedListCount, type CursorListQueryParams } from './cursor-list'
+import { creditNoteStatusFilter } from './credit-note-status-filter'
+import { fetchCursorListCount } from './cursor-list-fetch'
 import { useOffsetLatchPage } from './cursor-recovery'
 import { scopedOffsetTableProps, useOffsetScopeGate } from './offset-scope-gate'
 import { creditNoteKeys, useCreditNotes, type CreditNoteResponseDto } from './useCreditNotes'
@@ -15,12 +19,13 @@ export function isCreditNoteCursorEligible(query: DataTableQueryParams): boolean
 }
 
 function creditNoteFilters(query: DataTableQueryParams): CursorListQueryParams {
-  return { search: query.search?.trim() || undefined }
+  return { search: query.search?.trim() || undefined, status: creditNoteStatusFilter(query) }
 }
 
 function creditNoteEpisodeKey(query: DataTableQueryParams) {
   return JSON.stringify({
     search: creditNoteFilters(query).search ?? '',
+    status: creditNoteFilters(query).status ?? '',
     sortField: query.sortField ?? '',
     sortDirection: query.sortDirection ?? '',
   })
@@ -59,7 +64,7 @@ export function useCreditNoteListState(query: DataTableQueryParams) {
   const offset = useOffsetLatchPage(episodeKey, offsetLatched, query.page)
   const scope = useOffsetScopeGate(creditNoteKeys.lists())
   const offsetList = useCreditNotes(
-    { page: offset.page, limit: query.pageSize, search: query.search },
+    { page: offset.page, limit: query.pageSize, search: query.search, status: creditNoteStatusFilter(query) },
     {
       enabled: !infiniteMode && scope.enabled,
       offsetEpisodeKey: episodeKey,
@@ -80,4 +85,21 @@ export function useCreditNoteListState(query: DataTableQueryParams) {
       hasUsableData: offsetList.data !== undefined,
     },
   }
+}
+
+/**
+ * Number of open drafts for the status chip. Same scope-bound capped count as the list (tenant and site), so the
+ * number and the filtered list agree; an unavailable count shows no number.
+ */
+export function useCreditNoteDraftCount(): number | undefined {
+  const digest = useScopeContextDigest()
+  const count = useQuery({
+    queryKey: creditNoteKeys.draftCount(digest),
+    enabled: digest !== undefined,
+    queryFn: ({ signal }) =>
+      fetchCursorListCount<CappedListCount>('/api/credit-notes/capped-count?status=DRAFT', signal, {
+        expectedScopeDigest: digest,
+      }),
+  })
+  return count.data?.count
 }

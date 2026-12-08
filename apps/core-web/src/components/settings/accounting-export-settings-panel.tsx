@@ -13,6 +13,9 @@ import {
 import { useTranslation } from 'react-i18next'
 import { SafeTrans } from '@/lib/i18n'
 import { useSearchParams } from 'react-router-dom'
+import { AutoPreview } from './auto-preview'
+import { ExportBackToReadinessLink } from './export-back-to-readiness-link'
+import { readAccountingExportScope } from '@/pages/finance/accounting-export-links'
 import { toast } from 'sonner'
 
 import {
@@ -48,6 +51,8 @@ import {
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DateField } from '@/components/ui/date-field'
+import { useFinanceSettings } from '@/api/useFinance'
+import { PeriodQuickSelect } from '@/components/period-quick-select'
 import { Label } from '@/components/ui/label'
 import {
   Select,
@@ -149,22 +154,46 @@ type AccountingExportSettingsTabProps = {
   canManageExports: boolean
 }
 
+/** Quick select whose fiscal year start follows the backend: profile month, else tenant finance settings, else January. */
+function ExportPeriodQuickSelect({
+  legalEntityId,
+  dateFrom,
+  dateTo,
+  onChange,
+}: {
+  legalEntityId: string
+  dateFrom: string
+  dateTo: string
+  onChange: (period: { dateFrom: string; dateTo: string }) => void
+}) {
+  const { data: profile } = useAccountingProfile(legalEntityId)
+  const { data: financeSettings } = useFinanceSettings()
+  return (
+    <PeriodQuickSelect
+      period={{ dateFrom, dateTo }}
+      fiscalYearStartMonth={profile?.fiscal_year_start_month ?? financeSettings?.fiscal_year_start_month}
+      onChange={onChange}
+    />
+  )
+}
+
 export function AccountingExportSettingsPanel({
   canManageExports,
 }: AccountingExportSettingsTabProps) {
   const { t } = useTranslation(['settings', 'common'])
-  const [, setSearchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const initialScope = readAccountingExportScope(searchParams)
   const { data: legalEntities = [], isLoading: isLoadingEntities } = useLegalEntities()
   const { data: tenantMembersResponse } = useTenantMembers({
     includeInactive: true,
     limit: 100,
   })
 
-  const [legalEntityId, setLegalEntityId] = React.useState('')
+  const [legalEntityId, setLegalEntityId] = React.useState(initialScope.legalEntityId)
   const { data: accountingProfile } = useAccountingProfile(legalEntityId)
   const exportSystem = exportSystemLabel(accountingProfile, t)
-  const [dateFrom, setDateFrom] = React.useState('')
-  const [dateTo, setDateTo] = React.useState('')
+  const [dateFrom, setDateFrom] = React.useState(initialScope.dateFrom)
+  const [dateTo, setDateTo] = React.useState(initialScope.dateTo)
   const [preview, setPreview] = React.useState<AccountingExportPreviewResponseDto | null>(
     null,
   )
@@ -508,6 +537,8 @@ export function AccountingExportSettingsPanel({
           ) : null}
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
+          <AutoPreview allowed={canManageExports} periodReady={periodReady} start={handlePreview} />
+          <ExportBackToReadinessLink scope={{ legalEntityId, dateFrom, dateTo }} />
           <SettingsIconActionButton
             variant="outline"
             pending={previewMutation.isPending}
@@ -540,6 +571,17 @@ export function AccountingExportSettingsPanel({
       </div>
 
       <div className="grid gap-4 rounded-lg border bg-card p-6 shadow-sm md:grid-cols-3">
+        <div className="md:col-span-3">
+          <ExportPeriodQuickSelect
+            legalEntityId={legalEntityId}
+            dateFrom={dateFrom}
+            dateTo={dateTo}
+            onChange={(next) => {
+              setDateFrom(next.dateFrom)
+              setDateTo(next.dateTo)
+            }}
+          />
+        </div>
         <div className="grid gap-2 md:col-span-1">
           <Label htmlFor="export-legal-entity">{t('accountingExport.filters.legalEntity')}</Label>
           <Select value={legalEntityId} onValueChange={setLegalEntityId}>

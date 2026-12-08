@@ -11,6 +11,7 @@ import {
   TransactionListPane,
   UndoBankTransactionDialog,
 } from '@/components/finance/bank-reconciliation-parts'
+import { IgnoredKindFilter } from '@/components/finance/bank-ignored-info'
 import { useBankReconciliationReview } from './useBankReconciliationReview'
 
 const STATUS_TABS = ['UNMATCHED', 'MATCHED', 'IGNORED'] as const
@@ -85,8 +86,12 @@ export default function BankReconciliationPage() {
         {STATUS_TABS.map((status) => (
           <TabsContent key={status} value={status} className="mt-6">
             {review.statusFilter === status ? (
-              <div className="grid grid-cols-1 gap-6 md:grid-cols-12">
-                <div className="md:col-span-5">
+              <>
+              {status === 'IGNORED' ? (
+                <IgnoredKindFilter value={review.ignoredKind} onChange={review.setIgnoredKind} />
+              ) : null}
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+                <div className="min-w-0 lg:col-span-5">
                   <TransactionListPane
                     transactions={review.transactions}
                     statusFilter={review.statusFilter}
@@ -105,10 +110,11 @@ export default function BankReconciliationPage() {
                   />
                 </div>
 
-                <div className="md:col-span-7">
+                <div className="min-w-0 lg:col-span-7">
                   <TransactionDetailPane
                     transaction={review.selectedTx}
                     suggestions={review.suggestions}
+                    referencedInvoices={review.suggestionsQuery.data?.referencedInvoices ?? []}
                     isLoadingSuggestions={
                       review.suggestionsQuery.isLoading ||
                       (review.suggestions.length === 0 && review.suggestionsQuery.isFetching)
@@ -117,6 +123,9 @@ export default function BankReconciliationPage() {
                     onRetrySuggestions={() => void review.suggestionsQuery.refetch()}
                     selectedSuggestionIndex={review.selectedSuggestionIndex}
                     onSelectSuggestion={review.selectSuggestion}
+                    onToggleSuggestion={review.toggleSuggestion}
+                    checks={review.checks}
+                    availableAmount={review.availableAmount}
                     manual={review.manual}
                     canConfirm={review.canConfirm}
                     onConfirm={() => void review.handleConfirm()}
@@ -129,6 +138,7 @@ export default function BankReconciliationPage() {
                   />
                 </div>
               </div>
+              </>
             ) : null}
           </TabsContent>
         ))}

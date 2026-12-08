@@ -197,6 +197,13 @@
     "doctor": "Doctor",
     "clockOut": "Go home"
   },
+  "punchConfirm": {
+    "CLOCK_IN": "Clocked in at {{time}}",
+    "PAUSE": "Pause from {{time}}",
+    "DOCTOR": "Doctor from {{time}}",
+    "CLOCK_OUT": "Clocked out at {{time}}",
+    "forEmployee": "{{name}}: {{message}}"
+  },
   "leave": {
     "pageTitle": "Leave",
     "pageDescription": "Book and review team leave.",
@@ -215,7 +222,6 @@
     "cancelConfirmTitle": "Cancel leave",
     "cancelConfirmDescription": "Cancel this leave booking?",
     "columns": {
-      "employee": "Employee",
       "dateRange": "Date range",
       "chargedMin": "Charged (min)",
       "status": "Status",

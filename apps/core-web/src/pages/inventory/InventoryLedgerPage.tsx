@@ -9,6 +9,7 @@ import { useAccess } from '@/access/use-access'
 import { AdjustInventoryStockDialog } from '@/components/inventory/AdjustInventoryStockDialog'
 import { EditInventoryItemDialog } from '@/components/inventory/EditInventoryItemDialog'
 import { ReceiveInventoryStockDialog } from '@/components/inventory/ReceiveInventoryStockDialog'
+import { InventoryStockByLocationCard } from '@/components/inventory/InventoryStockByLocationCard'
 import { InventoryItemInfoCard } from '@/components/inventory/InventoryItemInfoCard'
 import { canManageInventoryItems } from '@/features/inventory/inventory-management-permissions'
 import { Button } from '@/components/ui/button'
@@ -18,6 +19,7 @@ import { InventoryLedgerCard } from './InventoryLedgerCard'
 import { NotFoundCard } from '@/pages/not-found/NotFoundCard'
 import { getErrorStatus } from '@/lib/error-utils'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { canMoveStock } from '@/features/actions/action-role-predicates'
 
 type LedgerItem = NonNullable<ReturnType<typeof useInventoryItem>['data']> | NonNullable<ReturnType<typeof useInventoryItemBySku>['data']>
 
@@ -141,6 +143,25 @@ function InventoryLedgerDialogs({
   )
 }
 
+function useInventoryLedgerData(itemId: string) {
+  const [searchParams] = useSearchParams()
+  const sku = searchParams.get('sku') ?? undefined
+  const movementId = searchParams.get('movement') ?? undefined
+  const { data: detailItem, isLoading: isDetailLoading, error: detailError } = useInventoryItem(itemId)
+  const { data: fetchedListItem, isLoading: isListItemLoading } = useInventoryItemBySku(sku, itemId)
+  const { data: transactions, isLoading: isLedgerLoading, error: ledgerError } = useInventoryHistory(itemId, movementId)
+  return {
+    movementId,
+    detailItem,
+    detailError,
+    item: detailItem ?? fetchedListItem ?? null,
+    transactions,
+    isLedgerLoading,
+    ledgerError,
+    isItemLoading: isDetailLoading || isListItemLoading,
+  }
+}
+
 export default function InventoryLedgerPage() {
   const { t } = useTranslation('inventory')
   useEffect(() => {
@@ -148,20 +169,13 @@ export default function InventoryLedgerPage() {
   }, [])
 
   const { itemId = '' } = useParams<{ itemId: string }>()
-  const [searchParams] = useSearchParams()
-  const sku = searchParams.get('sku') ?? undefined
   const access = useAccess()
   const canManage = canManageInventoryItems(access)
   const [receiveOpen, setReceiveOpen] = React.useState(false)
   const [adjustOpen, setAdjustOpen] = React.useState(false)
   const [editOpen, setEditOpen] = React.useState(false)
-
-  const { data: detailItem, isLoading: isDetailLoading, error: detailError } = useInventoryItem(itemId)
-  const { data: fetchedListItem, isLoading: isListItemLoading } = useInventoryItemBySku(sku, itemId)
-  const item = detailItem ?? fetchedListItem ?? null
-
-  const { data: transactions, isLoading: isLedgerLoading, error: ledgerError } = useInventoryHistory(itemId)
-  const isItemLoading = isDetailLoading || isListItemLoading
+  const { movementId, detailItem, detailError, item, transactions, isLedgerLoading, ledgerError, isItemLoading } =
+    useInventoryLedgerData(itemId)
 
   if (!isItemLoading && getErrorStatus(detailError) === 404) {
     return <NotFoundCard />
@@ -183,12 +197,14 @@ export default function InventoryLedgerPage() {
         <InventoryLedgerHeaderActions
           canManage={canManage}
           item={item}
-          detailReady={Boolean(detailItem) && !isDetailLoading}
+          detailReady={Boolean(detailItem)}
           onReceive={() => setReceiveOpen(true)}
           onAdjust={() => setAdjustOpen(true)}
           onEdit={() => setEditOpen(true)}
         />
       </motion.div>
+
+      {item ? <InventoryStockByLocationCard item={item} canMove={canMoveStock(access)} /> : null}
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 items-stretch">
         <div className="lg:col-span-2">
@@ -207,6 +223,7 @@ export default function InventoryLedgerPage() {
               transactions={transactions}
               isLoading={isLedgerLoading}
               error={ledgerError}
+              highlightTransactionId={movementId}
             />
           </motion.div>
         </div>

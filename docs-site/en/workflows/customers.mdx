@@ -41,3 +41,17 @@ Delete fails if the customer still owns a sales order, invoice, workshop order, 
 </Warning>
 
 Next: [Vehicles](/en/workflows/vehicles) if a car is on the driveway, or [Sales orders](/en/workflows/sales-orders) for a counter sale.
+
+## Name, greeting and billing
+
+Without a name the form does not save: **Please enter a last or first name.** or **Please enter a company name.** The hint is *** Required**.
+
+**Salutation**, **Title** and **Letter greeting** (placeholder **Automatic**) are on the form. **Payment terms** with **Payment term (days)**; empty uses the company default and overrides it once days are set. **Price group** chooses the hourly rate, see [Labor](/en/settings/labor).
+
+**Bill-to customer (different)** sets another customer as payer. **Block level**: **No block**, **Invoicing blocked** or **All blocked**. **Override block as owner** lifts the block for that action. Badges: **Invoicing blocked**, **All blocked**. After a restricted import: **Restricted** and **Lift restriction**.
+
+On the card, **Open** shows the balance from [Receivables](/en/workflows/receivables), with **of which overdue** when something is overdue.
+
+**Vehicle** on the customer card creates a vehicle and stays on the card. Without the right: **No vehicle yet. Your role can't add vehicles.**
+
+**Search customers...** and intake match plate and VIN with or without spaces and regardless of letter case.

@@ -703,6 +703,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "movement",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
         "responses": {
@@ -714,6 +723,39 @@
                   "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/InventoryTransactionResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Inventory"
+        ]
+      }
+    },
+    "/api/inventory/{id}/stock-by-location": {
+      "get": {
+        "operationId": "InventoryController_getStockByLocation",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InventoryStockByLocationDto"
                   }
                 }
               }
@@ -6872,6 +6914,7 @@
                 "LEGACY_DOCUMENT_UNSUPPORTED",
                 "UNSUPPORTED_EXPORT_TAX_MODE",
                 "UNSUPPORTED_EXPORT_COUNTRY",
+                "EXPORT_PROFILE_COUNTRY_MISMATCH",
                 "ACCOUNTING_MAPPING_INCOMPLETE",
                 "MISSING_OWNERSHIP_EVIDENCE",
                 "CANCELLED_DOCUMENT",
@@ -6912,7 +6955,9 @@
                 "kind",
                 "date",
                 "site",
-                "status"
+                "status",
+                "party",
+                "gross"
               ]
             }
           }
@@ -7297,6 +7342,19 @@
             "in": "query",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "direction",
+            "required": false,
+            "in": "query",
+            "description": "Only credits (incoming) or only debits (outgoing, skipped on import).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "CREDIT",
+                "DEBIT"
+              ]
             }
           },
           {
@@ -8819,6 +8877,24 @@
             }
           },
           {
+            "name": "scheduledBefore",
+            "required": false,
+            "in": "query",
+            "description": "Only orders scheduled before this instant (ISO 8601).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scheduledFrom",
+            "required": false,
+            "in": "query",
+            "description": "Only orders scheduled at or after this instant (ISO 8601).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "search",
             "required": false,
             "in": "query",
@@ -8845,6 +8921,15 @@
             "required": false,
             "in": "query",
             "description": "Field name to sort by",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "statuses",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED).",
             "schema": {
               "type": "string"
             }
@@ -8921,10 +9006,37 @@
             }
           },
           {
+            "name": "scheduledBefore",
+            "required": false,
+            "in": "query",
+            "description": "Only orders scheduled before this instant (ISO 8601).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scheduledFrom",
+            "required": false,
+            "in": "query",
+            "description": "Only orders scheduled at or after this instant (ISO 8601).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "search",
             "required": false,
             "in": "query",
             "description": "Same search as the workshop order list",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "statuses",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED).",
             "schema": {
               "type": "string"
             }
@@ -9247,6 +9359,62 @@
         ]
       }
     },
+    "/api/workshop/part-requests": {
+      "get": {
+        "operationId": "WorkshopController_listPartRequests",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopPartRequestListDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open mechanic part requests without a catalog article",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/part-requests/{lineItemId}/assign": {
+      "post": {
+        "operationId": "WorkshopController_assignPartRequest",
+        "parameters": [
+          {
+            "name": "lineItemId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignWorkshopPartRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The line is now waiting for picking."
+          }
+        },
+        "summary": "Link a part request to a catalog article so it can be picked",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/pick-availability": {
       "get": {
         "operationId": "WorkshopController_getPickAvailability",
@@ -9267,6 +9435,37 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/WorkshopPickAvailabilityResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{id}/staging-totes": {
+      "get": {
+        "operationId": "WorkshopController_getStagingTotes",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Staging totes of the active site, occupied ones named.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopStagingTotesResponseDto"
                 }
               }
             }
@@ -14906,6 +15105,19 @@
             }
           },
           {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DRAFT",
+                "FINALIZED",
+                "VOID"
+              ]
+            }
+          },
+          {
             "name": "X-ACP-Scope-Context",
             "required": true,
             "in": "header",
@@ -14950,6 +15162,7 @@
             "required": false,
             "in": "query",
             "schema": {
+              "maximum": 100,
               "default": 25,
               "type": "number"
             }
@@ -15014,6 +15227,19 @@
               "enum": [
                 "createdAt",
                 "date"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DRAFT",
+                "FINALIZED",
+                "VOID"
               ]
             }
           },
@@ -27680,6 +27906,41 @@
           "location"
         ]
       },
+      "InventoryStockByLocationDto": {
+        "type": "object",
+        "properties": {
+          "location_id": {
+            "type": "string"
+          },
+          "location_code": {
+            "type": "string"
+          },
+          "location_name": {
+            "type": "string"
+          },
+          "quantity_on_hand": {
+            "type": "number",
+            "description": "Quantity on hand in this bin"
+          },
+          "quantity_reserved": {
+            "type": "number",
+            "description": "Quantity reserved in this bin"
+          },
+          "last_movement_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "location_id",
+          "location_code",
+          "location_name",
+          "quantity_on_hand",
+          "quantity_reserved",
+          "last_movement_at"
+        ]
+      },
       "InventoryVendorCostDto": {
         "type": "object",
         "properties": {
@@ -35082,6 +35343,32 @@
           "siteIds"
         ]
       },
+      "AccountingExportReadinessProfileGapDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "profileMissing",
+              "inactive",
+              "serializerNotReleased",
+              "missingField",
+              "missingSourceMappings"
+            ]
+          },
+          "field": {
+            "type": "string",
+            "description": "Profile field key for missingField, e.g. chart."
+          },
+          "count": {
+            "type": "number",
+            "description": "Source categories without revenue account (missingSourceMappings)."
+          }
+        },
+        "required": [
+          "code"
+        ]
+      },
       "AccountingExportReadinessProfileDto": {
         "type": "object",
         "properties": {
@@ -35092,11 +35379,19 @@
           "canGenerate": {
             "type": "boolean",
             "description": "Whether export preview and generation accept the profile (configured, enabled and supported)."
+          },
+          "gaps": {
+            "description": "Every reason the profile cannot produce an export; the same gaps the settings panel shows.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountingExportReadinessProfileGapDto"
+            }
           }
         },
         "required": [
           "configured",
-          "canGenerate"
+          "canGenerate",
+          "gaps"
         ]
       },
       "AccountingExportReadinessDocumentKindDto": {
@@ -35136,6 +35431,7 @@
               "LEGACY_DOCUMENT_UNSUPPORTED",
               "UNSUPPORTED_EXPORT_TAX_MODE",
               "UNSUPPORTED_EXPORT_COUNTRY",
+              "EXPORT_PROFILE_COUNTRY_MISMATCH",
               "ACCOUNTING_MAPPING_INCOMPLETE",
               "MISSING_OWNERSHIP_EVIDENCE",
               "CANCELLED_DOCUMENT",
@@ -35165,6 +35461,16 @@
           "blockedCount": {
             "type": "number"
           },
+          "exportableGross": {
+            "type": "string",
+            "example": "1250.00",
+            "description": "Signed gross sum of exportable documents (frozen snapshot)."
+          },
+          "blockedGross": {
+            "type": "string",
+            "example": "52340.00",
+            "description": "Signed gross sum of blocked documents (frozen snapshot)."
+          },
           "documentKinds": {
             "type": "array",
             "items": {
@@ -35182,6 +35488,8 @@
           "documentCount",
           "exportableCount",
           "blockedCount",
+          "exportableGross",
+          "blockedGross",
           "documentKinds",
           "reasons"
         ]
@@ -35214,6 +35522,7 @@
               "LEGACY_DOCUMENT_UNSUPPORTED",
               "UNSUPPORTED_EXPORT_TAX_MODE",
               "UNSUPPORTED_EXPORT_COUNTRY",
+              "EXPORT_PROFILE_COUNTRY_MISMATCH",
               "ACCOUNTING_MAPPING_INCOMPLETE",
               "MISSING_OWNERSHIP_EVIDENCE",
               "CANCELLED_DOCUMENT",
@@ -35260,6 +35569,16 @@
               }
             ]
           },
+          "partyName": {
+            "type": "string",
+            "nullable": true
+          },
+          "grossTotal": {
+            "type": "string",
+            "nullable": true,
+            "example": "18900.00",
+            "description": "Gross total from the frozen snapshot; credit notes negative."
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -35285,6 +35604,8 @@
           "number",
           "date",
           "site",
+          "partyName",
+          "grossTotal",
           "status",
           "blockers",
           "href"
@@ -35335,6 +35656,12 @@
             "type": "string",
             "nullable": true
           },
+          "fiscalYearStartMonth": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 12,
+            "description": "First month (1-12) of the legal entity fiscal year; drives period quick picks."
+          },
           "exportProfile": {
             "$ref": "#/components/schemas/AccountingExportReadinessProfileDto"
           },
@@ -35364,6 +35691,7 @@
           "dateTo",
           "periodClosed",
           "lockDate",
+          "fiscalYearStartMonth",
           "exportProfile",
           "summary",
           "tenantWideBlockers",
@@ -35620,6 +35948,41 @@
           "reasons"
         ]
       },
+      "BankReferencedInvoiceDto": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "invoiceNumber": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "PAID",
+              "CREDITED",
+              "CANCELLED",
+              "OTHER_ENTITY",
+              "FOREIGN_CURRENCY",
+              "PAYMENT_PENDING"
+            ]
+          },
+          "creditNoteNumbers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "invoiceId",
+          "invoiceNumber",
+          "reason",
+          "creditNoteNumbers"
+        ]
+      },
       "BankSuggestionsDto": {
         "type": "object",
         "properties": {
@@ -35628,10 +35991,17 @@
             "items": {
               "$ref": "#/components/schemas/BankSuggestionDto"
             }
+          },
+          "referencedInvoices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankReferencedInvoiceDto"
+            }
           }
         },
         "required": [
-          "data"
+          "data",
+          "referencedInvoices"
         ]
       },
       "BankCandidateDto": {
@@ -35968,6 +36338,21 @@
           },
           "createdAt": {
             "type": "string"
+          },
+          "ignored_reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Reason given when a credit was manually ignored."
+          },
+          "ignored_by": {
+            "type": "string",
+            "nullable": true,
+            "description": "Email of the user who ignored the credit."
+          },
+          "ignored_at": {
+            "type": "string",
+            "nullable": true,
+            "description": "When the credit was ignored (ISO timestamp)."
           }
         },
         "required": [
@@ -35991,7 +36376,10 @@
           "unallocated_amount",
           "latest_allocation_amount",
           "latest_allocation_invoice_number",
-          "createdAt"
+          "createdAt",
+          "ignored_reason",
+          "ignored_by",
+          "ignored_at"
         ]
       },
       "ListBankTransactionsResponseDto": {
@@ -39484,6 +39872,81 @@
           "lineItemsVersion"
         ]
       },
+      "WorkshopPartRequestDto": {
+        "type": "object",
+        "properties": {
+          "lineItemId": {
+            "type": "string"
+          },
+          "orderId": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "taskId": {
+            "type": "string"
+          },
+          "taskTitle": {
+            "type": "string"
+          },
+          "itemNo": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "qty": {
+            "type": "number"
+          },
+          "mechanicName": {
+            "type": "string",
+            "nullable": true
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "lineItemId",
+          "orderId",
+          "orderNumber",
+          "taskId",
+          "taskTitle",
+          "itemNo",
+          "description",
+          "qty",
+          "mechanicName",
+          "requestedAt"
+        ]
+      },
+      "WorkshopPartRequestListDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopPartRequestDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "AssignWorkshopPartRequestDto": {
+        "type": "object",
+        "properties": {
+          "catalogItemId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "catalogItemId"
+        ]
+      },
       "WorkshopPickAvailabilityLineDto": {
         "type": "object",
         "properties": {
@@ -39520,6 +39983,51 @@
         },
         "required": [
           "lines"
+        ]
+      },
+      "WorkshopStagingToteDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "occupiedByOrderNumber": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "occupiedByOrderNumber"
+        ]
+      },
+      "WorkshopStagingTotesResponseDto": {
+        "type": "object",
+        "properties": {
+          "totes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopStagingToteDto"
+            }
+          },
+          "suggestedLocationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "required": [
+          "totes",
+          "suggestedLocationId"
         ]
       },
       "PickWorkshopPartsLineDto": {

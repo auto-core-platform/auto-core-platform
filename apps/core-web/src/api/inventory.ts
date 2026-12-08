@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import type { InventoryItem, InventoryResponse, InventoryTransaction } from './types'
+import type { InventoryItem, InventoryResponse, InventoryStockByLocation, InventoryTransaction } from './types'
 import { throwApiResponseError } from './api-error'
 import { fetchWithAuth } from './client'
 import { useCursorList } from './cursor-list'
@@ -43,6 +43,7 @@ export const inventoryKeys = {
     cursorList: (params: InventoryCursorParams) => [...inventoryKeys.all, 'cursor-list', params] as const,
     cappedCount: (filters: InventoryCursorFilters) => [...inventoryKeys.all, 'capped-count', filters] as const,
     detail: (itemId: string) => [...inventoryKeys.all, 'detail', itemId] as const,
+    stockByLocation: (itemId: string) => [...inventoryKeys.all, 'stock-by-location', itemId] as const,
     history: (itemId: string) => [...inventoryKeys.all, 'history', itemId] as const,
     adjustmentValuation: (itemId: string, locationId: string) => [...inventoryKeys.all, 'adjustment-valuation', itemId, locationId] as const,
     sku: (sku?: string, itemId?: string) => [...inventoryKeys.all, 'sku', sku ?? '', itemId ?? ''] as const,
@@ -159,17 +160,32 @@ export function useInventoryItem(itemId: string) {
     })
 }
 
-export function useInventoryHistory(itemId: string) {
+export function useInventoryHistory(itemId: string, movementId?: string) {
     return useQuery<InventoryTransaction[]>({
-        queryKey: inventoryKeys.history(itemId),
+        queryKey: [...inventoryKeys.history(itemId), movementId ?? null],
         queryFn: async () => {
-            const response = await fetchWithAuth(`/api/inventory/${itemId}/history`)
+            const query = movementId ? `?movement=${encodeURIComponent(movementId)}` : ''
+            const response = await fetchWithAuth(`/api/inventory/${itemId}/history${query}`)
             if (!response.ok) {
                 throw new Error('Failed to fetch inventory history')
             }
             return response.json()
         },
         enabled: !!itemId,
+    })
+}
+
+export function useInventoryStockByLocation(itemId: string) {
+    return useQuery<InventoryStockByLocation[]>({
+        queryKey: inventoryKeys.stockByLocation(itemId),
+        queryFn: async () => {
+            const response = await fetchWithAuth(`/api/inventory/${itemId}/stock-by-location`)
+            if (!response.ok) {
+                throw await parseApiError(response, 'Failed to fetch stock by location')
+            }
+            return response.json() as Promise<InventoryStockByLocation[]>
+        },
+        enabled: Boolean(itemId),
     })
 }
 

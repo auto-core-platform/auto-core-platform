@@ -472,7 +472,7 @@ export const WORKSHOP_ORDER_SEARCH_FILTER_FIELDS = ['order_number', 'id', 'custo
 export function useWorkshopOrders(
   queryParams?: DataTableQueryParams,
   /** Order list only: offset fallback under the scope gate (`scopeDigest`) and the offset-latch handoff (ADR-0038). */
-  options?: { enabled?: boolean; offsetEpisodeKey?: string; fresh?: boolean; scopeDigest?: string },
+  options?: { enabled?: boolean; offsetEpisodeKey?: string; fresh?: boolean; scopeDigest?: string; exactFilterMap?: Record<string, string> },
 ) {
   const scopeDigest = options?.scopeDigest
   return useQuery<WorkshopOrderResponse>({
@@ -483,7 +483,7 @@ export function useWorkshopOrders(
     queryFn: () => readScopedOffset(scopeDigest, () => readOffsetPage(options?.offsetEpisodeKey, queryParams?.page, async () => {
       const url = buildDataTableUrl(`${WORKSHOP_API}/orders`, queryParams, {
         searchFallbackFilterFields: WORKSHOP_ORDER_SEARCH_FILTER_FIELDS,
-        exactFilterMap: { customer_id: 'customerId', vehicle_id: 'vehicleId' },
+        exactFilterMap: options?.exactFilterMap ?? { customer_id: 'customerId', vehicle_id: 'vehicleId' },
       })
       const response = await fetchWithAuth(url)
       if (!response.ok) throw new Error('Failed to fetch workshop orders')

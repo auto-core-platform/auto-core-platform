@@ -253,7 +253,9 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
     return signCatalogHitPayload(claims);
   }
 
-  async function createPickFixture(options: { reserve?: boolean; onHand?: number } = {}) {
+  async function createPickFixture(
+    options: { reserve?: boolean; onHand?: number } = {},
+  ) {
     const { reserve = true, onHand = 1 } = options;
     const { orderId, taskId } = await createTestOrderAndTask();
     const stamp = `${Date.now()}-${randomUUID().slice(0, 8)}`;
@@ -318,7 +320,12 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
         quantity_reserved: reserve ? 1 : 0,
       },
     });
-    return { orderId, lineId: line.id, toteId: tote.id, catalogItemId: catalogItem.id };
+    return {
+      orderId,
+      lineId: line.id,
+      toteId: tote.id,
+      catalogItemId: catalogItem.id,
+    };
   }
 
   describe('POST /api/workshop/orders/:id/tasks (createTask)', () => {
@@ -608,7 +615,28 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
 
       expect(await reservedAt(stock.catalogItemId)).toBe(0);
       const reservations = await reservationsOf(line.lineId);
-      expect(reservations.every((entry) => entry.status === 'CANCELLED')).toBe(true);
+      expect(reservations.every((entry) => entry.status === 'CANCELLED')).toBe(
+        true,
+      );
+    });
+  });
+
+  describe('GET /api/workshop/orders/:id/staging-totes (AUT-2045)', () => {
+    it('refuses TECH with 403', async () => {
+      const { orderId } = await createTestOrder();
+      await api()
+        .get(`/api/workshop/orders/${orderId}/staging-totes`)
+        .set('Authorization', `Bearer ${techToken}`)
+        .expect(403);
+    });
+
+    it.each(backOfficeTokens)('allows %s', async (_role, getToken) => {
+      const { orderId } = await createTestOrder();
+      const res = await api()
+        .get(`/api/workshop/orders/${orderId}/staging-totes`)
+        .set('Authorization', `Bearer ${getToken()}`)
+        .expect(200);
+      expect(Array.isArray(res.body.totes)).toBe(true);
     });
   });
 
@@ -621,18 +649,25 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
         .expect(403);
     });
 
-    it.each(backOfficeTokens)('allows %s and reports the Fehlmenge', async (_role, getToken) => {
-      const fixture = await createPickFixture({ reserve: false, onHand: 0 });
+    it.each(backOfficeTokens)(
+      'allows %s and reports the Fehlmenge',
+      async (_role, getToken) => {
+        const fixture = await createPickFixture({ reserve: false, onHand: 0 });
 
-      const res = await api()
-        .get(`/api/workshop/orders/${fixture.orderId}/pick-availability`)
-        .set('Authorization', `Bearer ${getToken()}`)
-        .expect(200);
+        const res = await api()
+          .get(`/api/workshop/orders/${fixture.orderId}/pick-availability`)
+          .set('Authorization', `Bearer ${getToken()}`)
+          .expect(200);
 
-      expect(res.body.lines).toEqual([
-        { workshopTaskLineItemId: fixture.lineId, remaining: '1', shortage: '1' },
-      ]);
-    });
+        expect(res.body.lines).toEqual([
+          {
+            workshopTaskLineItemId: fixture.lineId,
+            remaining: '1',
+            shortage: '1',
+          },
+        ]);
+      },
+    );
 
     it('reports no shortage when the site has free stock', async () => {
       const fixture = await createPickFixture({ reserve: false, onHand: 3 });
@@ -643,7 +678,11 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
         .expect(200);
 
       expect(res.body.lines).toEqual([
-        { workshopTaskLineItemId: fixture.lineId, remaining: '1', shortage: '0' },
+        {
+          workshopTaskLineItemId: fixture.lineId,
+          remaining: '1',
+          shortage: '0',
+        },
       ]);
     });
   });
@@ -668,10 +707,16 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
       await pickOne(fixture, 201);
 
       const reservations = await prisma.partsReservation.findMany({
-        where: { tenant_id: tenantId, workshop_task_line_item_id: fixture.lineId },
+        where: {
+          tenant_id: tenantId,
+          workshop_task_line_item_id: fixture.lineId,
+        },
       });
       expect(reservations).toHaveLength(1);
-      expect(reservations[0]).toMatchObject({ kind: 'ON_HAND', status: 'STAGED' });
+      expect(reservations[0]).toMatchObject({
+        kind: 'ON_HAND',
+        status: 'STAGED',
+      });
       expect(Number(reservations[0]?.quantity_staged)).toBe(1);
       const transactions = await prisma.inventoryTransaction.findMany({
         where: {
@@ -706,12 +751,18 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
 
       expect(res.body).toMatchObject({
         code: 'PICK_STOCK_SHORTAGE',
+        lineId: fixture.lineId,
+        requested: '1',
         missing: '1',
         available: '0',
+        pickable: '0',
       });
       expect(
         await prisma.partsReservation.count({
-          where: { tenant_id: tenantId, workshop_task_line_item_id: fixture.lineId },
+          where: {
+            tenant_id: tenantId,
+            workshop_task_line_item_id: fixture.lineId,
+          },
         }),
       ).toBe(0);
     });
@@ -764,30 +815,33 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
         .expect(403);
     });
 
-    it.each(backOfficeTokens)('allows %s to replace task line items', async (_role, getToken) => {
-      const { orderId, taskId } = await createTestOrderAndTask(
-        `Line Task for ${_role}`,
-      );
+    it.each(backOfficeTokens)(
+      'allows %s to replace task line items',
+      async (_role, getToken) => {
+        const { orderId, taskId } = await createTestOrderAndTask(
+          `Line Task for ${_role}`,
+        );
 
-      const res = await api()
-        .patch(`/api/workshop/orders/${orderId}/tasks/${taskId}/line-items`)
-        .set('Authorization', `Bearer ${getToken()}`)
-        .send({
-          expectedLineItemsVersion: 0,
-          items: [
-            {
-              type: 'LABOR',
-              itemNo: `LAB-${_role}`,
-              description: 'Work',
-              qty: 1,
-              unitPrice: 75,
-            },
-          ],
-        })
-        .expect(200);
+        const res = await api()
+          .patch(`/api/workshop/orders/${orderId}/tasks/${taskId}/line-items`)
+          .set('Authorization', `Bearer ${getToken()}`)
+          .send({
+            expectedLineItemsVersion: 0,
+            items: [
+              {
+                type: 'LABOR',
+                itemNo: `LAB-${_role}`,
+                description: 'Work',
+                qty: 1,
+                unitPrice: 75,
+              },
+            ],
+          })
+          .expect(200);
 
-      expect(res.body.id).toBe(orderId);
-    });
+        expect(res.body.id).toBe(orderId);
+      },
+    );
   });
 
   describe('PATCH /api/workshop/orders/:orderId/tasks/:taskId (updateTask)', () => {
@@ -820,9 +874,7 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
         if (!allowed) {
           expect(createRes.status).toBe(403);
           const editRes = await api()
-            .patch(
-              `/api/workshop/orders/${orderId}/tasks/${randomUUID()}`,
-            )
+            .patch(`/api/workshop/orders/${orderId}/tasks/${randomUUID()}`)
             .set('Authorization', `Bearer ${token()}`)
             .send({ title: editTitle });
           expect(editRes.status).toBe(403);
@@ -843,20 +895,23 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
       },
     );
 
-    it.each(backOfficeTokens)('allows %s to update task', async (_role, getToken) => {
-      const { orderId, taskId } =
-        await createTestOrderAndTask('Original Title');
+    it.each(backOfficeTokens)(
+      'allows %s to update task',
+      async (_role, getToken) => {
+        const { orderId, taskId } =
+          await createTestOrderAndTask('Original Title');
 
-      const res = await api()
-        .patch(`/api/workshop/orders/${orderId}/tasks/${taskId}`)
-        .set('Authorization', `Bearer ${getToken()}`)
-        .send({ title: `Updated by ${_role}` })
-        .expect(200);
+        const res = await api()
+          .patch(`/api/workshop/orders/${orderId}/tasks/${taskId}`)
+          .set('Authorization', `Bearer ${getToken()}`)
+          .send({ title: `Updated by ${_role}` })
+          .expect(200);
 
-      expect(
-        res.body.tasks.find((t: { id: string }) => t.id === taskId)?.title,
-      ).toBe(`Updated by ${_role}`);
-    });
+        expect(
+          res.body.tasks.find((t: { id: string }) => t.id === taskId)?.title,
+        ).toBe(`Updated by ${_role}`);
+      },
+    );
   });
 
   describe('DELETE /api/workshop/orders/:orderId/tasks/:taskId (deleteTask)', () => {
@@ -880,20 +935,23 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
         .expect(403);
     });
 
-    it.each(backOfficeTokens)('allows %s to delete a task', async (_role, getToken) => {
-      const { orderId, taskId } = await createTestOrderAndTask(
-        `Delete by ${_role}`,
-      );
+    it.each(backOfficeTokens)(
+      'allows %s to delete a task',
+      async (_role, getToken) => {
+        const { orderId, taskId } = await createTestOrderAndTask(
+          `Delete by ${_role}`,
+        );
 
-      const res = await api()
-        .delete(`/api/workshop/orders/${orderId}/tasks/${taskId}`)
-        .set('Authorization', `Bearer ${getToken()}`)
-        .expect(200);
+        const res = await api()
+          .delete(`/api/workshop/orders/${orderId}/tasks/${taskId}`)
+          .set('Authorization', `Bearer ${getToken()}`)
+          .expect(200);
 
-      expect(
-        res.body.tasks.find((t: { id: string }) => t.id === taskId),
-      ).toBeUndefined();
-    });
+        expect(
+          res.body.tasks.find((t: { id: string }) => t.id === taskId),
+        ).toBeUndefined();
+      },
+    );
   });
 
   describe('Checklist updates and Mechanic execution', () => {
@@ -977,7 +1035,9 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
 
         expect(res.body.id).toBe(inspection.id);
         expect(
-          res.body.items.find((candidate: { id: string }) => candidate.id === item.id),
+          res.body.items.find(
+            (candidate: { id: string }) => candidate.id === item.id,
+          ),
         ).toMatchObject({ passed: true });
       },
     );

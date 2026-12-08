@@ -1,10 +1,15 @@
-import { render } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import * as vehiclesApi from '@/api/vehicles'
 import { PickerlDueDashboardWidget } from './PickerlDueDashboardWidget'
 
 vi.mock('@/api/vehicles')
+
+function LocationProbe() {
+  const location = useLocation()
+  return <span data-testid="location">{location.pathname}{location.search}</span>
+}
 
 function renderWidget() {
   return render(
@@ -35,5 +40,44 @@ describe('PickerlDueDashboardWidget', () => {
 
     expect(await findByText('7')).toBeInTheDocument()
     expect(container.querySelector('.animate-pulse')).toBeNull()
+  })
+
+  // AUT-1261: the card is a real link, reachable with Tab and opened with Enter.
+  it('WHEN the Pickerl card is focused THEN it is a real focusable link that opens the filtered list (Tab/Enter: e2e)', async () => {
+    vi.mocked(vehiclesApi.usePickerlDueList).mockReturnValue({
+      data: { meta: { total: 7 } },
+      isLoading: false,
+    } as unknown as ReturnType<typeof vehiclesApi.usePickerlDueList>)
+    render(
+      <MemoryRouter initialEntries={['/dashboard']}>
+        <PickerlDueDashboardWidget window={30} />
+        <LocationProbe />
+      </MemoryRouter>,
+    )
+
+    const link = await screen.findByRole('link', { name: /Pickerl/ })
+    expect(link).toHaveAttribute('href', '/vehicles/pickerl-due?filter_window=30')
+    link.focus()
+    expect(link).toHaveFocus()
+    expect(link.tabIndex).toBe(0)
+    fireEvent.click(link)
+    expect(screen.getByTestId('location')).toHaveTextContent('/vehicles/pickerl-due?filter_window=30')
+  })
+
+  it('WHEN the Pickerl count fails THEN an error with a retry button outside the link is shown, never 0', async () => {
+    const refetch = vi.fn()
+    vi.mocked(vehiclesApi.usePickerlDueList).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+      refetch,
+    } as unknown as ReturnType<typeof vehiclesApi.usePickerlDueList>)
+    renderWidget()
+
+    const retry = await screen.findByRole('button')
+    expect(retry.closest('a')).toBeNull()
+    expect(screen.queryByText('0')).toBeNull()
+    fireEvent.click(retry)
+    expect(refetch).toHaveBeenCalledTimes(1)
   })
 })

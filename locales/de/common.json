@@ -11,6 +11,7 @@
     "save": "Speichern",
     "confirm": "Bestätigen",
     "close": "Schließen",
+    "open": "Öffnen",
     "retry": "Erneut versuchen"
   },
   "peek": {
@@ -137,7 +138,17 @@
       "metricSum": "{{sourceLabel}} Summe"
     },
     "openSourceTitle": "Quelltabelle mit gespeicherten Filtern öffnen",
+    "editWidgetTitle": "Widget bearbeiten",
+    "editWidgetDescription": "Name und Darstellung dieses Widgets ändern.",
+    "saveWidget": "Speichern",
+    "widgetUpdated": "Widget aktualisiert.",
+    "widgetMenuAria": "Menü für Widget {{name}}",
+    "editWidget": "Bearbeiten",
+    "moveWidgetUp": "Nach oben",
+    "moveWidgetDown": "Nach unten",
     "removeWidgetAria": "Widget {{name}} entfernen",
+    "widgetRemoved": "Widget entfernt",
+    "undoRemoveWidget": "Rückgängig",
     "loadingWidget": "Widget wird geladen…",
     "loadWidgetFailed": "Widget-Daten konnten nicht geladen werden.",
     "cardLoadFailed": "Konnte nicht geladen werden",
@@ -240,6 +251,8 @@
     "importedCount_other": "{{count}} Ansichten übernommen"
   },
   "onboarding": {
+    "progress": "{{done}} von {{total}} erledigt",
+    "done": "Erledigt",
     "title": "Werkstatt einrichten",
     "description": "Vier Schritte bis zum ersten Auftrag am Board.",
     "dismissAria": "Onboarding-Checkliste ausblenden",
@@ -609,5 +622,18 @@
   "vehicleIncomplete": {
     "title": "Fahrzeugdaten unvollständig",
     "action": "Ergänzen"
+  },
+  "period": {
+    "quickSelect": "Zeitraum-Schnellwahl",
+    "previousMonthShift": "Einen Monat zurück",
+    "nextMonthShift": "Einen Monat vor",
+    "custom": "Benutzerdefiniert",
+    "presets": {
+      "previousMonth": "Vormonat",
+      "currentMonth": "Aktueller Monat",
+      "lastQuarter": "Letztes Quartal",
+      "currentQuarter": "Aktuelles Quartal",
+      "fiscalYearToDate": "Geschäftsjahr bis heute"
+    }
   }
 }

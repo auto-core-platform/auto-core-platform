@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Locator, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { controlsShorterThan44, expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout'
 
@@ -81,6 +81,91 @@ function watchForErrors(page: Page) {
   })
   return problems
 }
+
+/** Waits until the toast is fully faded in, so the screenshot shows a readable receipt. */
+async function expectToastSettled(toast: Locator) {
+  await expect(toast).toBeVisible()
+  await expect(toast).toHaveAttribute('data-visible', 'true')
+  await expect(toast).toHaveCSS('opacity', '1')
+}
+
+const punchEvent = (type: string, employeeId: string, occurredAt: string) => ({
+  id: 'evt-1',
+  employeeId,
+  type,
+  source: 'SELF',
+  occurredAt,
+  createdAt: occurredAt,
+  voided: false,
+  needsReview: false,
+})
+
+test.describe('Clock confirmation on /hr/clock (AUT-1381)', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
+
+  test('Kommen shows a receipt toast with the time', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
+    await mockHr(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), async (route) => {
+      if (route.request().method() === 'POST') {
+        await route.fulfill(
+          json({ state: 'CLOCKED_IN', event: punchEvent('CLOCK_IN', EMPLOYEE_ID, '2026-08-27T05:12:00.000Z') }),
+        )
+        return
+      }
+      await route.fulfill(json(clock))
+    })
+    await new AutoCorePage(page, '').navigate('/hr/clock')
+
+    await page.getByRole('button', { name: 'Kommen' }).click()
+
+    await expectToastSettled(page.locator('[data-sonner-toast]').filter({ hasText: 'Eingestempelt um 07:12' }))
+    await testInfo.attach('hr-clock-punch-confirmation-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(problems).toEqual([])
+  })
+
+  test('Punch for another employee names the person in the receipt', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
+    await mockHr(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>
+      route.fulfill(
+        json({
+          data: [
+            { id: EMPLOYEE_ID, name: 'Max Mechaniker', role: 'MECHANIC', isActive: true },
+            { id: OTHER_EMPLOYEE_ID, name: 'Lukas Hofer', role: 'SERVICE_ADVISOR', isActive: true },
+          ],
+          meta: { total: 2, page: 1, limit: 100, pageCount: 1 },
+        }),
+      ),
+    )
+    await page.route(new RegExp(`/api/hr/attendance/${OTHER_EMPLOYEE_ID}/clock`), (route) =>
+      route.fulfill(json({ ...clock, state: 'CLOCKED_IN' })),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/attendance'), async (route) => {
+      if (route.request().method() === 'POST') {
+        await route.fulfill(
+          json({ state: 'PAUSED', event: punchEvent('PAUSE', OTHER_EMPLOYEE_ID, '2026-08-27T10:01:00.000Z') }),
+        )
+        return
+      }
+      await route.fulfill(json([]))
+    })
+    await new AutoCorePage(page, '').navigate('/hr/clock')
+
+    await page.getByLabel('Mitarbeiter', { exact: true }).selectOption(OTHER_EMPLOYEE_ID)
+    await page.getByRole('button', { name: 'Pause' }).click()
+
+    await expectToastSettled(page.locator('[data-sonner-toast]').filter({ hasText: 'Lukas Hofer: Pause ab 12:01' }))
+    await testInfo.attach('hr-clock-punch-other-employee-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(problems).toEqual([])
+  })
+})
 
 test.describe('Personal pages on a phone (AUT-769)', () => {
   for (const width of PHONE_WIDTHS) {
@@ -219,6 +304,55 @@ test.describe('Personal pages on a phone (AUT-769)', () => {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
+  })
+
+  test('AUT-1280: WHEN own leave is listed THEN "Mein Urlaub" shows no employee id at 1280px and 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await mockHr(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/leave'), (route) =>
+      route.fulfill(
+        json({
+          year: 2026,
+          allowanceMinutes: 12875,
+          carryoverMinutes: 0,
+          remainingMinutes: 12875,
+          bookings: [
+            {
+              id: 'leave-1',
+              employeeId: EMPLOYEE_ID,
+              employee: { id: EMPLOYEE_ID, name: 'Max Mechaniker', role: 'MECHANIC' },
+              startOn: '2026-12-14',
+              endOn: '2026-12-18',
+              status: 'BOOKED',
+              minutesCharged: 2550,
+              note: null,
+              createdAt: '2026-08-01T00:00:00.000Z',
+              updatedAt: '2026-08-01T00:00:00.000Z',
+            },
+          ],
+        }),
+      ),
+    )
+    const problems = watchForErrors(page)
+    await new AutoCorePage(page, '').navigate('/hr/leave')
+    const row = page.locator('[data-row-id="leave-1"]')
+    await expect(row).toBeVisible()
+    await expect(page.getByText(EMPLOYEE_ID)).toHaveCount(0)
+    await expect(page.getByRole('columnheader', { name: /Mitarbeiter/ })).toHaveCount(0)
+    await testInfo.attach('hr-leave-own-no-employee-id-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await expect(row).toBeVisible()
+    await expect(page.getByText(EMPLOYEE_ID)).toHaveCount(0)
+    await expect(row).toContainText('2026')
+    await testInfo.attach('hr-leave-own-no-employee-id-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(problems, 'console, page and request errors').toEqual([])
   })
 
   test('AUT-708: WHEN Cmd+K cancels a leave booking THEN the registry confirm opens at 1280px and 375px', async ({ page }, testInfo) => {

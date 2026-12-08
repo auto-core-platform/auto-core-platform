@@ -231,15 +231,11 @@ test.describe('Pickerl due list and dashboard widgets', () => {
     await page.goto('/dashboard')
     await page.waitForLoadState('networkidle')
 
-    await expect(page.getByText('4')).toBeVisible()
-    await expect(page.getByText('7')).toBeVisible()
-    await expect(page.getByText('11')).toBeVisible()
+    await expect(page.getByText('4', { exact: true })).toBeVisible()
+    await expect(page.getByText('7', { exact: true })).toBeVisible()
+    await expect(page.getByText('11', { exact: true })).toBeVisible()
 
-    await page
-      .locator('.cursor-pointer')
-      .filter({ has: page.getByText('4', { exact: true }) })
-      .first()
-      .click()
+    await page.getByRole('link', { name: /Pickerl.*30 Tagen/ }).click()
     await expect(page).toHaveURL(/\/vehicles\/pickerl-due\?filter_window=30/)
   })
 
