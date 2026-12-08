@@ -192,7 +192,12 @@
     "submit": "Umlagern",
     "validation": "Zwei verschiedene Lagerplätze und eine Menge über 0 angeben.",
     "success": "Bestand umgelagert",
-    "failed": "Umlagern fehlgeschlagen"
+    "failed": "Umlagern fehlgeschlagen",
+    "fromDetail": "{{free}} frei",
+    "fromDetailReserved": "{{free}} frei, {{reserved}} reserviert",
+    "noSource": "Kein Lagerplatz mit Bestand dieses Teils.",
+    "exceedsFree": "Nur {{free}} frei an diesem Platz.",
+    "all": "Alles"
   },
   "addItemDialog": {
     "trigger": "Artikel",
@@ -231,7 +236,8 @@
       "validationNoteRequired": "Bitte geben Sie für „Sonstiges“ eine Notiz ein.",
       "validationManualValueRequired": "Bitte geben Sie einen Stückwert und eine Begründung für die Überschreibung ein.",
       "success": "Bestand korrigiert",
-      "failed": "Bestand konnte nicht korrigiert werden"
+      "failed": "Bestand konnte nicht korrigiert werden",
+      "currentStock": "Aktueller Bestand: {{onHand}}"
     },
     "receiveStock": {
       "title": "Wareneingang buchen",
