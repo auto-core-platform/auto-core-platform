@@ -344,7 +344,7 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
     it('GET /api/hr/leave/preview rejects a range spanning two years with 400', async () => {
       await request(app.getHttpServer())
         .get(
-          `/api/hr/leave/preview?startOn=${bookingYear}-12-28&endOn=${bookingYear + 1}-01-02`,
+          `/api/hr/leave/preview?startOn=${addDays(bookingStart, 350)}&endOn=${addDays(bookingStart, 380)}`,
         )
         .set('Authorization', `Bearer ${techAuthToken}`)
         .expect(400);
@@ -563,7 +563,7 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
     });
 
     it('GET /api/hr/leave/preview for another employee works for OWNER and returns 403 for SALES', async () => {
-      const query = `employeeId=${deskEmployeeId}&startOn=2026-10-12&endOn=2026-10-16`;
+      const query = `employeeId=${deskEmployeeId}&startOn=${addDays(bookingStart, 7)}&endOn=${addDays(bookingStart, 11)}`;
       const res = await request(app.getHttpServer())
         .get(`/api/hr/leave/preview?${query}`)
         .set('Authorization', `Bearer ${ownerAuthToken}`)
@@ -588,7 +588,7 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
     it('GET /api/hr/leave/preview returns 404 for an employee outside the tenant', async () => {
       await request(app.getHttpServer())
         .get(
-          '/api/hr/leave/preview?employeeId=00000000-0000-4000-8000-000000000000&startOn=2026-10-12&endOn=2026-10-16',
+          `/api/hr/leave/preview?employeeId=00000000-0000-4000-8000-000000000000&startOn=${bookingStart}&endOn=${addDays(bookingStart, 4)}`,
         )
         .set('Authorization', `Bearer ${ownerAuthToken}`)
         .expect(404);
