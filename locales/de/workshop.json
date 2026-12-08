@@ -240,11 +240,15 @@
       "emptyDescription": "Zugewiesene Arbeiten erscheinen hier.",
       "clockLoadError": "Zeiterfassung konnte nicht geladen werden",
       "punchError": "Stempeln fehlgeschlagen",
+      "runningSection": "Läuft gerade",
+      "runningSince": "Läuft seit {{time}}",
+      "interrupted": "Unterbrochen",
       "taskSequence": "Aufgabe {{sequence}}",
       "noPlate": "Kein Kennzeichen",
       "bay": "Hebebühne: {{name}}",
       "scheduled": "Geplant: {{date}}",
       "scanLabel": "Etikett scannen",
+      "leaveLink": "Mein Urlaub",
       "parts": {
         "none": "Keine Teile",
         "ready": "Teile bereit",
@@ -331,10 +335,15 @@
       },
       "requestPart": {
         "title": "Teil anfordern",
-        "itemNo": "Teilenummer / SKU",
-        "itemNoPlaceholder": "z. B. OIL-FILTER-01",
-        "description": "Beschreibung",
-        "descriptionPlaceholder": "z. B. Ölfilter — 2.0 TDI",
+        "search": "Teil oder Beschreibung",
+        "searchPlaceholder": "z. B. Ölfilter Continental",
+        "noMatch": "Kein Treffer. Freitext senden.",
+        "partNo": "Teilenummer: {{itemNo}}",
+        "inStock": "lagernd",
+        "outOfStock": "nicht lagernd",
+        "quantityDecrease": "Menge verringern",
+        "quantityIncrease": "Menge erhöhen",
+        "requiredLegend": "Pflichtfeld",
         "quantity": "Menge",
         "submit": "Anfrage senden"
       },
@@ -398,8 +407,7 @@
       },
       "partRequest": {
         "validation": {
-          "itemNoRequired": "Teilenummer ist erforderlich.",
-          "descriptionRequired": "Beschreibung ist erforderlich.",
+          "descriptionRequired": "Teil oder Beschreibung angeben.",
           "quantityMin": "Menge muss mindestens 0,01 sein."
         },
         "toast": {

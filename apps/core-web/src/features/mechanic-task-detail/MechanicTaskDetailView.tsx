@@ -208,12 +208,11 @@ export function MechanicTaskDetailView({
       <RequestPartDialog
         open={partRequest.requestPartOpen}
         partForm={partRequest.partForm}
-        partFormError={partRequest.partFormError}
+        partFormErrors={partRequest.partFormErrors}
         pending={partRequest.requestPart.isPending}
         onOpenChange={partRequest.setRequestPartOpen}
-        onFormChange={(updates) =>
-          partRequest.setPartForm((previous) => ({ ...previous, ...updates }))
-        }
+        taskId={task.taskId}
+        onFormChange={partRequest.updatePartForm}
         onSubmit={() => void partRequest.handleRequestPartSubmit()}
       />
     </div>

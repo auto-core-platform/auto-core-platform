@@ -22,6 +22,8 @@ export type SaveDiagnosticsPayload =
 export type SaveDiagnosticsResponse =
   components["schemas"]["SaveDiagnosticsResponseDto"];
 export type RequestPartPayload = components["schemas"]["RequestPartDto"];
+export type MechanicPartSuggestion =
+  components["schemas"]["MechanicPartSuggestionDto"];
 export type RequestPartResponse =
   components["schemas"]["RequestPartResponseDto"];
 export type RequestMediaUploadPayload =
@@ -61,6 +63,8 @@ export const mechanicQueueKeys = {
   queue: () => [...mechanicQueueKeys.all, "queue"] as const,
   taskDetail: (taskId: string) =>
     [...mechanicQueueKeys.all, "task", taskId] as const,
+  partSuggestions: (taskId: string, query: string) =>
+    [...mechanicQueueKeys.all, "task", taskId, "part-suggestions", query] as const,
   taskChecklist: (taskId: string) =>
     [...mechanicQueueKeys.all, "task", taskId, "checklist"] as const,
 };
@@ -419,6 +423,25 @@ export function useSubmitMechanicFinding() {
       }
       return response.json() as Promise<SubmitMechanicFindingResponse>;
     },
+  });
+}
+
+export function useMechanicPartSuggestions(taskId: string, query: string) {
+  const trimmed = query.trim();
+  return useQuery({
+    queryKey: mechanicQueueKeys.partSuggestions(taskId, trimmed),
+    queryFn: async () => {
+      const response = await fetchWithAuth(
+        `/api/mechanic/tasks/${encodeURIComponent(taskId)}/part-suggestions?q=${encodeURIComponent(trimmed)}`,
+      );
+      if (!response.ok) {
+        return throwHttpError(response, i18n.t('common:apiErrors.workshop.mechanic.requestPartFailed'));
+      }
+      const body = (await response.json()) as { data: MechanicPartSuggestion[] };
+      return body.data;
+    },
+    enabled: !!taskId && trimmed.length >= 2,
+    staleTime: 30_000,
   });
 }
 
