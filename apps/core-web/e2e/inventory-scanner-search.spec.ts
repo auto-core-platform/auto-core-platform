@@ -103,6 +103,8 @@ for (const viewport of [
       await search.fill('4009026100261')
       await search.press('Enter')
       await expect(page).toHaveURL(/\/inventory\/item-pads\/ledger\?sku=BP-1026-HEL/)
+      await expect(page.getByRole('heading', { name: DE_INVENTORY.ledger.stockLedgerTitle })).toBeVisible()
+      await expect(page.getByText('Bremsbeläge vorne').first()).toBeVisible()
       await testInfo.attach(`inventory-search-ean-scan-slow-de-${viewport.width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -119,6 +121,9 @@ for (const viewport of [
       await search.fill('04E115561')
       await search.press('Enter')
       await expect(page).toHaveURL(/\/inventory\/item-filter\/ledger\?sku=OF-1007-MAH/)
+      await expect(page.getByRole('heading', { name: DE_INVENTORY.ledger.stockLedgerTitle })).toBeVisible()
+      await expect(page.getByText('Ölfilter Mahle').first()).toBeVisible()
+      await expect(page.getByText('Bremsbeläge vorne')).toHaveCount(0)
       await testInfo.attach(`inventory-search-ean-scan-after-hit-de-${viewport.width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -133,6 +138,7 @@ for (const viewport of [
       await expect(page.getByText('Ölfilter Mahle').first()).toBeVisible()
       await expect(page.getByText('Bremsbeläge vorne').first()).toBeVisible()
       await search.press('Enter')
+      await expect(page.getByRole('heading', { name: DE_INVENTORY.partsList.title })).toBeVisible()
       await expect(page).toHaveURL(/\/inventory(\?|$)/)
       await testInfo.attach(`inventory-search-ean-several-hits-stay-de-${viewport.width}`, {
         body: await page.screenshot(),
@@ -147,6 +153,7 @@ for (const viewport of [
       await search.fill('9999999999999')
       await expect(page.getByText('Ölfilter Mahle')).toHaveCount(0)
       await search.press('Enter')
+      await expect(page.getByRole('heading', { name: DE_INVENTORY.partsList.title })).toBeVisible()
       await expect(page).toHaveURL(/\/inventory(\?|$)/)
       await testInfo.attach(`inventory-search-ean-no-hit-de-${viewport.width}`, {
         body: await page.screenshot(),
