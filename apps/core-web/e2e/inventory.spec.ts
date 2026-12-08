@@ -170,6 +170,12 @@ test.describe('Inventory — Blueprint Validation (mocked)', () => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), async (route) => {
       await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
     });
+    for (const path of ['/api/me/sites', '/api/saved-views', '/api/brands']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }));
+    }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/price-operations'), (route) =>
+      route.fulfill({ json: priceDiscoveryPage([]) }),
+    );
 
     await page.goto('/inventory?filter_name=of1007');
 

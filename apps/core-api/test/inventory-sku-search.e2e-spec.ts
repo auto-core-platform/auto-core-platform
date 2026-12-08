@@ -1,6 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import request from 'supertest';
+import { SCOPE_CONTEXT_HEADER } from '../src/auth/scope-context/scope-context.constants.js';
 import { AuthService } from '../src/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
@@ -19,6 +20,7 @@ describe('Inventory SKU search ignores separators and case (e2e, AUT-1447)', () 
   let tokenB: string;
   let tenantAId: string;
   let tenantBId: string;
+  const scopeContexts = new Map<string, string>();
 
   const seed = async (tenantId: string, sku: string) => {
     const prisma = createTenantAwarePrisma(basePrisma, tenantId);
@@ -42,6 +44,13 @@ describe('Inventory SKU search ignores separators and case (e2e, AUT-1447)', () 
     tenantBId = tenantB.tenantId;
     tokenA = createTestAuthToken(authService, tenantA);
     tokenB = createTestAuthToken(authService, tenantB);
+    for (const token of [tokenA, tokenB]) {
+      const handshake = await request(app.getHttpServer())
+        .post('/api/auth/scope-context')
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+      scopeContexts.set(token, handshake.body.scopeContext as string);
+    }
     await seed(tenantAId, 'OF-1007-MAH');
     await seed(tenantAId, '06J-115-561-B');
     await seed(tenantAId, 'ZZ-9999-OTHER');
@@ -64,6 +73,7 @@ describe('Inventory SKU search ignores separators and case (e2e, AUT-1447)', () 
       .get('/api/inventory')
       .query({ search, pagination, ...(pagination === 'cursor' ? { limit: 50 } : { pageSize: 50 }) })
       .set('Authorization', `Bearer ${token}`)
+      .set(SCOPE_CONTEXT_HEADER, scopeContexts.get(token) ?? '')
       .expect(200);
     return (res.body.data as { sku: string }[]).map((row) => row.sku);
   };
