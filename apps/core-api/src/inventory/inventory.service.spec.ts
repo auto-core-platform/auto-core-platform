@@ -8,6 +8,15 @@ import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { NotFoundException } from '@nestjs/common';
 
+const termMatch = (term: string) => ({
+  OR: [
+    { name: { contains: term, mode: 'insensitive' } },
+    { sku: { contains: term, mode: 'insensitive' } },
+    { sku_search: { contains: term, mode: 'insensitive' } },
+    { brand: { name: { contains: term, mode: 'insensitive' } } },
+  ],
+});
+
 describe('InventoryService', () => {
   let service: InventoryService;
   let prisma: PrismaService;
@@ -326,12 +335,7 @@ describe('InventoryService', () => {
         expect.objectContaining({
           where: {
             tenant_id: 'tenant-1',
-            OR: [
-              { name: { contains: search, mode: 'insensitive' } },
-              { sku: { contains: search, mode: 'insensitive' } },
-              { sku_search: { contains: search, mode: 'insensitive' } },
-              { brand: { name: { contains: search, mode: 'insensitive' } } },
-            ],
+            AND: [termMatch('bosch')],
           },
         }),
       );
@@ -339,8 +343,8 @@ describe('InventoryService', () => {
 
     it.each([
       ['of1007', 'of1007'],
-      ['OF 1007', 'OF1007'],
-      ['06J-115 561/B', '06J115561B'],
+      ['06J115561B', '06J115561B'],
+      ['of-1007-mah', 'of1007mah'],
     ])(
       'should search %s on the separator-free sku column',
       async (search, normalized) => {
@@ -350,19 +354,47 @@ describe('InventoryService', () => {
           -1,
         )[0].where;
         expect(where.tenant_id).toBe('tenant-1');
-        expect(where.OR).toContainEqual({
-          sku_search: { contains: normalized, mode: 'insensitive' },
-        });
+        expect(where.AND).toContainEqual(
+          expect.objectContaining({
+            OR: expect.arrayContaining([
+              { sku_search: { contains: normalized, mode: 'insensitive' } },
+            ]),
+          }),
+        );
       },
     );
 
-    it('should skip the normalized sku clause when the search has no letters or digits', async () => {
+    it('should skip the normalized sku clause when a term has no letters or digits', async () => {
       await service.findAll({ page: 1, limit: 10, search: '--' });
 
       const where = (prisma.catalogItem.findMany as jest.Mock).mock.calls.at(
         -1,
       )[0].where;
-      expect(JSON.stringify(where.OR)).not.toContain('sku_search');
+      expect(JSON.stringify(where.AND ?? [])).not.toContain('sku_search');
+    });
+
+    it.each(['Mahle Oil', 'Oil Filter Mahle', 'Bosch Wiper'])(
+      'should require every word of "%s" to match sku, name or brand',
+      async (search) => {
+        await service.findAll({ page: 1, limit: 10, search });
+
+        expect(prisma.catalogItem.findMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: {
+              tenant_id: 'tenant-1',
+              AND: search.split(' ').map(termMatch),
+            },
+          }),
+        );
+      },
+    );
+
+    it('should ignore a blank search', async () => {
+      await service.findAll({ page: 1, limit: 10, search: '   ' });
+
+      expect(prisma.catalogItem.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { tenant_id: 'tenant-1' } }),
+      );
     });
 
     it('should order the list by the requested sortable catalog column', async () => {

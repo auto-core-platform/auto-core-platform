@@ -1,3 +1,4 @@
+import { splitSearchTerms } from '../workshop/workshop-customer-name-search.helpers.js';
 import {
   Injectable,
   NotFoundException,
@@ -118,23 +119,30 @@ function buildLegacyInventoryWhere(
   params: InventoryQueryParams,
 ): Prisma.CatalogItemWhereInput {
   const where: Prisma.CatalogItemWhereInput = { tenant_id: tenantId };
-  if (params.search) {
-    const normalized = normalizeIdentifier(params.search);
-    where.OR = [
-      { name: { contains: params.search, mode: 'insensitive' } },
-      { sku: { contains: params.search, mode: 'insensitive' } },
-      ...(normalized
-        ? [
-            {
-              sku_search: {
-                contains: normalized,
-                mode: 'insensitive' as const,
-              },
-            },
-          ]
-        : []),
-      { brand: { name: { contains: params.search, mode: 'insensitive' } } },
-    ];
+  const terms = splitSearchTerms(params.search ?? '');
+  if (terms.length) {
+    // Every word must match SKU, name or brand ("Mahle Oil" / "Oil Filter Mahle").
+    // The SKU also matches on its separator-free form ("of1007" finds "OF-1007-MAH", AUT-1447).
+    where.AND = terms.map((term) => {
+      const normalized = normalizeIdentifier(term);
+      return {
+        OR: [
+          { name: { contains: term, mode: 'insensitive' } },
+          { sku: { contains: term, mode: 'insensitive' } },
+          ...(normalized
+            ? [
+                {
+                  sku_search: {
+                    contains: normalized,
+                    mode: 'insensitive' as const,
+                  },
+                },
+              ]
+            : []),
+          { brand: { name: { contains: term, mode: 'insensitive' } } },
+        ],
+      };
+    });
   }
   if (params.brand) {
     where.brand = { name: { equals: params.brand, mode: 'insensitive' } };
