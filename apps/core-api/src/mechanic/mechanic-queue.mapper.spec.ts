@@ -4,11 +4,13 @@ import {
   WorkshopPartLineExecutionStatus,
   WorkshopTaskStatus,
 } from '@prisma/client';
+import type { MechanicQueueItemDto } from './dto/mechanic-queue-item.dto.js';
 import {
   ACTIVE_OR_BLOCKED_STATUSES,
   buildScheduledDateFilter,
   mapToMechanicQueueItem,
   mapToMechanicTaskDetail,
+  sortMechanicQueueItems,
 } from './mechanic-queue.mapper.js';
 
 describe('mechanic-queue.mapper', () => {
@@ -74,6 +76,8 @@ describe('mechanic-queue.mapper', () => {
       bay: { id: 'bay-1', name: 'Bay 1' },
       sequence: 1,
       scheduledDate: '2026-09-10',
+      hasOpenLaborEntry: false,
+      laborStartedAt: null,
       partLines: [
         {
           id: 'li-1',
@@ -219,5 +223,72 @@ describe('mechanic-queue.mapper', () => {
       true,
       false,
     ]);
+  });
+
+  describe('sortMechanicQueueItems', () => {
+    const item = (
+      id: string,
+      orderId: string,
+      sequence: number,
+      taskStatus: WorkshopTaskStatus,
+      extra: Partial<MechanicQueueItemDto> = {},
+    ): MechanicQueueItemDto => ({
+      taskId: id,
+      taskTitle: id,
+      taskStatus,
+      orderId,
+      orderNumber: orderId,
+      vehicle: { id: 'v', make: 'Audi', model: 'A4', year: 2020, plate: null },
+      sequence,
+      hasOpenLaborEntry: false,
+      laborStartedAt: null,
+      partLines: [],
+      updatedAt: new Date('2026-09-10T08:00:00Z'),
+      ...extra,
+    });
+    const ids = (items: MechanicQueueItemDto[]) => items.map((i) => i.taskId);
+
+    it('puts the running task first even if it is sequence 2', () => {
+      const sorted = sortMechanicQueueItems([
+        item('a1', 'A', 1, WorkshopTaskStatus.NOT_STARTED),
+        item('b1', 'B', 1, WorkshopTaskStatus.NOT_STARTED),
+        item('a2', 'A', 2, WorkshopTaskStatus.IN_PROGRESS, {
+          hasOpenLaborEntry: true,
+          laborStartedAt: new Date('2026-09-10T08:12:00Z'),
+        }),
+      ]);
+      expect(ids(sorted)).toEqual(['a2', 'a1', 'b1']);
+    });
+
+    it('groups tasks of the same order together', () => {
+      const sorted = sortMechanicQueueItems([
+        item('a1', 'A', 1, WorkshopTaskStatus.NOT_STARTED),
+        item('b1', 'B', 1, WorkshopTaskStatus.NOT_STARTED),
+        item('a2', 'A', 2, WorkshopTaskStatus.NOT_STARTED),
+      ]);
+      expect(ids(sorted)).toEqual(['a1', 'a2', 'b1']);
+    });
+
+    it('ranks interrupted tasks before open ones and keeps in-progress without labor off the running block', () => {
+      const sorted = sortMechanicQueueItems([
+        item('a1', 'A', 1, WorkshopTaskStatus.NOT_STARTED),
+        item('b1', 'B', 1, WorkshopTaskStatus.IN_PROGRESS),
+        item('c1', 'C', 1, WorkshopTaskStatus.WAITING_PARTS),
+      ]);
+      expect(ids(sorted)).toEqual(['b1', 'c1', 'a1']);
+    });
+
+    it('orders open orders by planned date, unscheduled last', () => {
+      const sorted = sortMechanicQueueItems([
+        item('a1', 'A', 1, WorkshopTaskStatus.NOT_STARTED),
+        item('b1', 'B', 1, WorkshopTaskStatus.NOT_STARTED, {
+          scheduledDate: '2026-09-11',
+        }),
+        item('c1', 'C', 1, WorkshopTaskStatus.NOT_STARTED, {
+          scheduledDate: '2026-09-10',
+        }),
+      ]);
+      expect(ids(sorted)).toEqual(['c1', 'b1', 'a1']);
+    });
   });
 });
