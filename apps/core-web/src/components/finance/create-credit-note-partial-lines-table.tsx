@@ -10,6 +10,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { previewLineGross } from '@/lib/credit-note-amounts'
+import { formatCurrency } from '@/lib/utils'
 import { formatQuantity } from '@/lib/format'
 import type { CreditQuantityValidation } from '@/lib/credit-note-quantity'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
@@ -20,6 +22,8 @@ export type CreateCreditNotePartialLine = {
   description: string
   remainingQuantity: string
   quantity: string
+  unitPrice: string
+  remainingGross: string
 }
 
 type CreateCreditNotePartialLinesTableProps = {
@@ -57,7 +61,9 @@ export function CreateCreditNotePartialLinesTable({
             <TableRow>
               <TableHead>{t('columns.description')}</TableHead>
               <TableHead className="text-right">{t('columns.remaining')}</TableHead>
+              <TableHead className="text-right">{t('columns.unitPrice')}</TableHead>
               <TableHead className="text-right">{t('columns.creditQty')}</TableHead>
+              <TableHead className="text-right">{t('creditNotes.createDialog.lineGross')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -68,6 +74,9 @@ export function CreateCreditNotePartialLinesTable({
                   <TableCell>{line.description}</TableCell>
                   <TableCell className="text-right text-muted-foreground">
                     {formatQuantity(line.remainingQuantity)}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    {formatCurrency(Number(line.unitPrice))}
                   </TableCell>
                   <TableCell className="text-right">
                     <CreditNoteLineQuantityInput
@@ -99,6 +108,16 @@ export function CreateCreditNotePartialLinesTable({
                         {'params' in lineError ? t(lineError.key, lineError.params) : t(lineError.key)}
                       </p>
                     ) : null}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    {!lineError
+                      ? formatCurrency(
+                          previewLineGross(line.quantity, {
+                            remainingQuantity: line.remainingQuantity,
+                            remainingGross: line.remainingGross,
+                          }),
+                        )
+                      : t('placeholders.missing', { ns: 'common' })}
                   </TableCell>
                 </TableRow>
               )
