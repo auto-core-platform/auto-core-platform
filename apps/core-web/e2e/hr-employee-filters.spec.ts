@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { trackErrors } from './utils/track-errors'
 
 /**
  * AUT-1410: Mitarbeiterliste zeigt standardmäßig nur aktive Mitarbeiter; Status und Rolle sind Filter in der URL;
@@ -25,6 +26,11 @@ const employee = (id: string, name: string, role: string, isActive: boolean) => 
 const PAGE_SIZE = 100
 
 async function mockEmployees(page: Page, rows: ReturnType<typeof employee>[], requests: string[], fail = false) {
+  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json({ data: [] })))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members'), (route) =>
+    route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 100, totalPages: 1 } })),
+  )
   await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) => {
     const url = new URL(route.request().url())
     requests.push(url.search)
@@ -51,6 +57,7 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
     test.use({ viewport: { width, height: 812 } })
 
     test('default shows only active employees; Inaktive via status filter', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
       const requests: string[] = []
       await mockEmployees(page, baseRows, requests)
       await new AutoCorePage(page, '').navigate('/hr/employees')
@@ -62,10 +69,12 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       await page.getByTestId('employee-filter-status').click()
       await page.getByRole('option', { name: 'Alle' }).click()
       await expect(page.getByText('Ivo Inaktiv').first()).toBeVisible()
+      expect(errors).toEqual([])
       await testInfo.attach(`employees-status-all-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
     test('role and status filters stay in the URL after reload', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
       await mockEmployees(page, baseRows, [])
       await new AutoCorePage(page, '').navigate('/hr/employees')
 
@@ -78,10 +87,12 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       await expect(page.getByTestId('employee-filter-role')).toContainText('Serviceberater')
       await expect(page.getByText('Berta Beratung').first()).toBeVisible()
       await expect(page.getByText('Anna Aktiv')).toHaveCount(0)
+      expect(errors).toEqual([])
       await testInfo.attach(`employees-role-filter-reload-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
     test('inactive status filter survives reload and shows only inactive employees', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
       await mockEmployees(page, baseRows, [])
       await new AutoCorePage(page, '').navigate('/hr/employees?filter_status=inactive')
 
@@ -90,10 +101,12 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       await page.reload()
       await expect(page.getByTestId('employee-filter-status')).toContainText('Inaktiv')
       await expect(page.getByText('Ivo Inaktiv').first()).toBeVisible()
+      expect(errors).toEqual([])
       await testInfo.attach(`employees-status-inactive-reload-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
     test('more than 100 employees are all loaded', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
       const requests: string[] = []
       const many = Array.from({ length: 101 }, (_, index) => employee(`m${index}`, `Mitarbeiter ${String(index).padStart(3, '0')}`, 'MECHANIC', true))
       await mockEmployees(page, many, requests)
@@ -101,14 +114,17 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
 
       await expect(page.getByText('Mitarbeiter 100').first()).toBeVisible()
       expect(requests.some((query) => query.includes('page=2'))).toBe(true)
+      expect(errors).toEqual([])
       await testInfo.attach(`employees-101-loaded-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
     test('empty state when no employee matches the filter', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
       await mockEmployees(page, [employee('e1', 'Anna Aktiv', 'MECHANIC', true)], [])
       await new AutoCorePage(page, '').navigate('/hr/employees?filter_role=PARTS_CLERK')
 
       await expect(page.getByText('Anna Aktiv')).toHaveCount(0)
+      expect(errors).toEqual([])
       await testInfo.attach(`employees-filter-empty-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
