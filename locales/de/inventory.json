@@ -49,8 +49,12 @@
       "cost": "Kosten",
       "value": "Wert",
       "reason": "Grund",
+      "note": "Notiz",
+      "by": "Von",
+      "balanceAfter": "Bestand danach",
       "actions": "Aktionen"
     },
+    "systemUser": "System",
     "loadingLedger": "Bestandsbuch wird geladen…",
     "loadLedgerFailed": "Bestandsbuch konnte nicht geladen werden.",
     "noLedgerActivity": "Noch keine Buchungen im Bestandsbuch.",

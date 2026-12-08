@@ -447,6 +447,10 @@ export class LedgerService {
         value_source: true,
         override_reason: true,
         created_by_user_id: true,
+        created_by: {
+          select: { firstName: true, lastName: true, email: true },
+        },
+        location_id: true,
         reversal_of_transaction_id: true,
         reversed_by: {
           select: { id: true },
@@ -467,6 +471,18 @@ export class LedgerService {
       orderBy: [{ createdAt: 'desc' }, { seq: 'desc' }],
     });
 
+    // Running on-hand per storage location after each booking (rows are newest first).
+    const balanceAfter = new Map<string, string>();
+    const running = new Map<string, Prisma.Decimal>();
+    for (let i = rows.length - 1; i >= 0; i--) {
+      const row = rows[i];
+      const next = (running.get(row.location_id) ?? new Prisma.Decimal(0)).add(
+        row.quantity,
+      );
+      running.set(row.location_id, next);
+      balanceAfter.set(row.id, next.toString());
+    }
+
     return rows.map((row) => ({
       id: row.id,
       quantity: row.quantity,
@@ -482,6 +498,8 @@ export class LedgerService {
       value_source: row.value_source ?? null,
       override_reason: row.override_reason ?? null,
       created_by_user_id: row.created_by_user_id ?? null,
+      created_by_name: formatUserDisplayName(row.created_by),
+      balance_after: balanceAfter.get(row.id) ?? null,
       reversal_of_transaction_id: row.reversal_of_transaction_id ?? null,
       reversed_by_transaction_id: row.reversed_by?.[0]?.id ?? null,
       createdAt: row.createdAt,
@@ -527,4 +545,16 @@ export class LedgerService {
     const onHand = stock ? new Decimal(stock.quantity_on_hand) : new Decimal(0);
     return sumFromTransactions.equals(onHand);
   }
+}
+
+function formatUserDisplayName(
+  user: {
+    firstName: string | null;
+    lastName: string | null;
+    email: string;
+  } | null,
+): string | null {
+  if (!user) return null;
+  const full = [user.firstName, user.lastName].filter(Boolean).join(' ').trim();
+  return full || user.email;
 }

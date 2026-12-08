@@ -767,6 +767,39 @@ describe('LedgerService', () => {
       ]);
     });
 
+    it('returns author name and running balance per location (newest first)', async () => {
+      const row = (id: string, qty: string, loc: string, user: unknown) => ({
+        id,
+        quantity: new Prisma.Decimal(qty),
+        type: TransactionType.ADJUSTMENT,
+        reference_id: null,
+        cost_basis: null,
+        reason: null,
+        note: id === 'tx-3' ? 'Bruch' : null,
+        created_by_user_id: user ? 'u1' : null,
+        created_by: user,
+        location_id: loc,
+        createdAt: new Date(),
+        item: { sku: 'SKU-1', name: 'Item 1' },
+        location: { name: loc },
+      });
+      mockPrisma.inventoryTransaction.findMany.mockResolvedValue([
+        row('tx-3', '-1', 'A', { firstName: 'Anna', lastName: 'Lager', email: 'a@x.at' }),
+        row('tx-2', '4', 'B', null),
+        row('tx-1', '10', 'A', { firstName: null, lastName: null, email: 'b@x.at' }),
+      ]);
+
+      const result = await service.getTransactionHistory(ITEM_ID);
+
+      expect(result.map((r) => r.balance_after)).toEqual(['9', '4', '10']);
+      expect(result.map((r) => r.created_by_name)).toEqual([
+        'Anna Lager',
+        null,
+        'b@x.at',
+      ]);
+      expect(mockPrisma.inventoryTransaction.findMany).toHaveBeenCalledTimes(1);
+    });
+
     it('should fetch transactions without location filter if locationId is omitted', async () => {
       mockPrisma.inventoryTransaction.findMany.mockResolvedValue([]);
 

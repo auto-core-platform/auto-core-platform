@@ -49,8 +49,12 @@
       "cost": "Cost",
       "value": "Value",
       "reason": "Reason",
+      "note": "Note",
+      "by": "By",
+      "balanceAfter": "Balance after",
       "actions": "Actions"
     },
+    "systemUser": "System",
     "loadingLedger": "Loading ledger…",
     "loadLedgerFailed": "Failed to load ledger.",
     "noLedgerActivity": "No ledger activity yet.",

@@ -56,11 +56,11 @@ function formatExtendedValue(extendedValue: string | null | undefined, emDash: s
 }
 
 function formatReasonCell(transaction: InventoryTransaction, emDash: string): string {
-  if (!transaction.reason) {
-    return transaction.note ? transaction.note : emDash
-  }
-  const label = formatStockAdjustmentReason(transaction.reason)
-  return transaction.note ? `${label} — ${transaction.note}` : label
+  return transaction.reason ? formatStockAdjustmentReason(transaction.reason) : emDash
+}
+
+function formatBalanceAfter(transaction: InventoryTransaction, emDash: string): string {
+  return transaction.balance_after == null ? emDash : formatNumber(transaction.balance_after)
 }
 
 function canReverseTransaction(transaction: InventoryTransaction, canManage: boolean, itemId?: string): boolean {
@@ -166,6 +166,18 @@ function InventoryLedgerMobileList({
                 <span className="text-foreground">{formatReasonCell(transaction, emDash)}</span>
               </span>
               <span>
+                {t('ledger.columns.note')}:{' '}
+                <span className="text-foreground">{transaction.note ?? emDash}</span>
+              </span>
+              <span>
+                {t('ledger.columns.by')}:{' '}
+                <span className="text-foreground">{transaction.created_by_name ?? t('ledger.systemUser')}</span>
+              </span>
+              <span>
+                {t('ledger.columns.balanceAfter')}:{' '}
+                <span className="text-foreground tabular-nums">{formatBalanceAfter(transaction, emDash)}</span>
+              </span>
+              <span>
                 {t('ledger.columns.reference')}:{' '}
                 <span className="text-foreground">{transaction.reference_id ?? emDash}</span>
               </span>
@@ -227,14 +239,17 @@ function InventoryLedgerTable({
             <TableHead className="text-right">{t('ledger.columns.qty')}</TableHead>
             <TableHead className="text-right">{t('ledger.columns.cost')}</TableHead>
             <TableHead className="text-right">{t('ledger.columns.value')}</TableHead>
+            <TableHead className="text-right">{t('ledger.columns.balanceAfter')}</TableHead>
             <TableHead>{t('ledger.columns.reason')}</TableHead>
+            <TableHead>{t('ledger.columns.note')}</TableHead>
+            <TableHead>{t('ledger.columns.by')}</TableHead>
             {showActions ? <TableHead className="text-right">{t('ledger.columns.actions')}</TableHead> : null}
           </TableRow>
         </TableHeader>
         <TableBody>
           {emptyOrStatusMessage ? (
             <TableRow>
-              <TableCell colSpan={showActions ? 9 : 8} className="py-6 text-center text-muted-foreground">
+              <TableCell colSpan={showActions ? 12 : 11} className="py-6 text-center text-muted-foreground">
                 {emptyOrStatusMessage}
               </TableCell>
             </TableRow>
@@ -263,7 +278,10 @@ function InventoryLedgerTable({
                   <TableCell className="text-right tabular-nums">
                     {formatExtendedValue(transaction.extended_value, emDash)}
                   </TableCell>
+                  <TableCell className="text-right tabular-nums">{formatBalanceAfter(transaction, emDash)}</TableCell>
                   <TableCell>{formatReasonCell(transaction, emDash)}</TableCell>
+                  <TableCell className="max-w-48 whitespace-normal break-words">{transaction.note ?? emDash}</TableCell>
+                  <TableCell>{transaction.created_by_name ?? t('ledger.systemUser')}</TableCell>
                   {showActions ? (
                     <TableCell className="text-right">
                       {reversible ? (

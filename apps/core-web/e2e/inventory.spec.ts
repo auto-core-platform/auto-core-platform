@@ -1029,6 +1029,59 @@ test.describe('Inventory ledger on a phone (AUT-973)', () => {
     await expect(page).toHaveURL('/inventory');
   });
 
+  test('AUT-1455: WHEN a correction with note is booked THEN the ledger shows author, note and balance after', async ({ page }, testInfo) => {
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ledgerItem.id}`), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ledgerItem) }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ledgerItem.id}/history`), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([
+          {
+            id: 'tx-2',
+            quantity: '-1',
+            type: 'ADJUSTMENT',
+            reference_id: 'manual-adjustment',
+            reason: 'BREAKAGE',
+            note: 'Karton gerissen',
+            created_by_name: 'Anna Lager',
+            balance_after: '11',
+            createdAt: '2026-10-11T09:15:00.000Z',
+            item: { sku: ledgerItem.sku, name: ledgerItem.name },
+            location: { name: 'Hauptlager Wien' },
+          },
+          { ...transactions[0], created_by_name: null, balance_after: '12' },
+        ]),
+      }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    );
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await new AutoCorePage(page, '').navigate(`/inventory/${ledgerItem.id}/ledger`);
+    const table = page.getByTestId('inventory-ledger-table');
+    await expect(table.getByText('Anna Lager')).toBeVisible();
+    await expect(table.getByText('Karton gerissen')).toBeVisible();
+    await expect(table.getByText(DE_INVENTORY.ledger.systemUser)).toBeVisible();
+    await expect(table.getByRole('columnheader', { name: DE_INVENTORY.ledger.columns.balanceAfter })).toBeVisible();
+    await testInfo.attach('aut-1455-ledger-author-note-balance-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    const list = page.getByTestId('inventory-ledger-mobile-list');
+    await expect(list.getByText('Anna Lager')).toBeVisible();
+    await expect(list.getByText('Karton gerissen')).toBeVisible();
+    await expectNoPageScroll(page);
+    await testInfo.attach('aut-1455-ledger-author-note-balance-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
   test('AUT-966: WHEN a bare item URL has query parameters THEN the ledger preserves them', async ({ page }) => {
     await mockLedger(page);
     await mockCursorList(page, { path: '/api/inventory', rows: [ledgerItem] });

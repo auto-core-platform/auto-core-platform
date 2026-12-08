@@ -57,6 +57,8 @@ vi.mock('@/api/inventory', () => ({
         quantity: '4',
         type: 'PURCHASE_RECEIPT',
         reference_id: 'manual-receipt',
+        created_by_name: null,
+        balance_after: '4',
         cost_basis: '5.5',
         extended_value: '22',
         createdAt: '2026-11-20T10:00:00.000Z',
@@ -72,6 +74,8 @@ vi.mock('@/api/inventory', () => ({
         extended_value: '-11',
         reason: 'BREAKAGE',
         note: 'Heruntergefallen',
+        created_by_name: 'Anna Lager',
+        balance_after: '2',
         value_source: 'AVG',
         createdAt: '2026-11-21T10:00:00.000Z',
         item: { sku: 'DEMO-SKU', name: 'Demo part' },
@@ -139,6 +143,20 @@ describe('InventoryLedgerPage', () => {
     expect(screen.getAllByText(/Bruch\/Beschädigung/).length).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByText(/Heruntergefallen/).length).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByRole('button', { name: deInventory.ledger.reverseAction }).length).toBeGreaterThanOrEqual(1)
+  })
+
+  it('shows author, note and balance after each booking (AUT-1455)', () => {
+    renderPage()
+    const table = screen.getByTestId('inventory-ledger-table')
+    for (const key of ['by', 'note', 'balanceAfter'] as const) {
+      expect(screen.getByRole('columnheader', { name: deInventory.ledger.columns[key] })).toBeInTheDocument()
+    }
+    const adjRow = screen.getAllByRole('row').find((r) => r.textContent?.includes('Heruntergefallen'))!
+    expect(adjRow).toHaveTextContent('Anna Lager')
+    expect(adjRow).toHaveTextContent(/Bruch\/Beschädigung/)
+    const receiptRow = screen.getAllByRole('row').find((r) => r.textContent?.includes('manual-receipt'))!
+    expect(receiptRow).toHaveTextContent(deInventory.ledger.systemUser)
+    expect(table).toBeInTheDocument()
   })
 
   it('highlights only the movement named by ?movement= (AUT-1308)', () => {
