@@ -436,6 +436,8 @@ export const CANONICAL_EN_MESSAGES = {
     'Cannot post: {{sku}} in {{locationCode}} has no average or last purchase cost. Book a receipt or enter a cost first.',
   MECHANIC_TASK_PARTS_OPEN:
     'Cannot complete: parts not yet issued ({{parts}}). Inform the parts desk.',
+  CREDIT_DATE_BEFORE_INVOICE:
+    'The credit date cannot be before the invoice date.',
   PICK_STOCK_SHORTAGE:
     '{{itemNo}}: {{requested}} needed, {{pickable}} available.',
   BRAND_LOGO_TOO_LARGE:

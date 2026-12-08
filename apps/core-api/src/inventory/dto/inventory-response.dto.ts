@@ -201,3 +201,23 @@ export class CatalogItemResponseDto {
   @ApiProperty({ type: 'integer', format: 'int64' })
   revision!: number;
 }
+
+export class InventoryStockByLocationDto {
+  @ApiProperty()
+  location_id!: string;
+
+  @ApiProperty()
+  location_code!: string;
+
+  @ApiProperty()
+  location_name!: string;
+
+  @ApiProperty({ description: 'Quantity on hand in this bin' })
+  quantity_on_hand!: number;
+
+  @ApiProperty({ description: 'Quantity reserved in this bin' })
+  quantity_reserved!: number;
+
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  last_movement_at!: string | null;
+}

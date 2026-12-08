@@ -19,6 +19,8 @@ describe('InventoryService', () => {
       findMany: jest.fn(),
       count: jest.fn(),
     },
+    inventoryStock: { findMany: jest.fn() },
+    inventoryTransaction: { groupBy: jest.fn() },
   };
 
   beforeEach(async () => {
@@ -45,6 +47,84 @@ describe('InventoryService', () => {
 
   afterEach(() => {
     jest.clearAllMocks();
+  });
+
+  describe('findStockByLocation', () => {
+    it('lists every bin with stock, scoped by tenant and site, in two queries', async () => {
+      mockPrismaService.catalogItem.findFirst.mockResolvedValue({
+        id: 'item-1',
+      });
+      mockPrismaService.inventoryStock.findMany.mockResolvedValue([
+        {
+          location_id: 'loc-1',
+          location: { code: 'WH-VIE-01-A01', name: 'A01' },
+          quantity_on_hand: new Prisma.Decimal(3),
+          quantity_reserved: new Prisma.Decimal(1),
+        },
+        {
+          location_id: 'loc-2',
+          location: { code: 'WH-VIE-01-A02', name: 'A02' },
+          quantity_on_hand: new Prisma.Decimal(10),
+          quantity_reserved: new Prisma.Decimal(0),
+        },
+      ]);
+      mockPrismaService.inventoryTransaction.groupBy.mockResolvedValue([
+        {
+          location_id: 'loc-1',
+          _max: { createdAt: new Date('2026-12-01T10:00:00Z') },
+        },
+      ]);
+
+      const result = await service.findStockByLocation('item-1');
+
+      expect(result).toEqual([
+        {
+          location_id: 'loc-1',
+          location_code: 'WH-VIE-01-A01',
+          location_name: 'A01',
+          quantity_on_hand: 3,
+          quantity_reserved: 1,
+          last_movement_at: '2026-12-01T10:00:00.000Z',
+        },
+        {
+          location_id: 'loc-2',
+          location_code: 'WH-VIE-01-A02',
+          location_name: 'A02',
+          quantity_on_hand: 10,
+          quantity_reserved: 0,
+          last_movement_at: null,
+        },
+      ]);
+      expect(mockPrismaService.inventoryStock.findMany).toHaveBeenCalledTimes(
+        1,
+      );
+      expect(
+        mockPrismaService.inventoryStock.findMany.mock.calls[0][0].where,
+      ).toMatchObject({
+        tenant_id: 'tenant-1',
+        site_id: 'site-1',
+        catalog_item_id: 'item-1',
+      });
+      expect(
+        mockPrismaService.inventoryTransaction.groupBy,
+      ).toHaveBeenCalledTimes(1);
+    });
+
+    it('returns an empty list when no bin holds stock', async () => {
+      mockPrismaService.catalogItem.findFirst.mockResolvedValue({
+        id: 'item-1',
+      });
+      mockPrismaService.inventoryStock.findMany.mockResolvedValue([]);
+      mockPrismaService.inventoryTransaction.groupBy.mockResolvedValue([]);
+      await expect(service.findStockByLocation('item-1')).resolves.toEqual([]);
+    });
+
+    it('throws NotFound for an item of another tenant', async () => {
+      mockPrismaService.catalogItem.findFirst.mockResolvedValue(null);
+      await expect(service.findStockByLocation('x')).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+    });
   });
 
   describe('checkAvailability', () => {
@@ -143,7 +223,9 @@ describe('InventoryService', () => {
         superseded_by: null,
       });
 
-      await expect(service.checkAvailability('PART-TOTE')).resolves.toMatchObject({
+      await expect(
+        service.checkAvailability('PART-TOTE'),
+      ).resolves.toMatchObject({
         quantity_on_hand: 2.5,
         quantity_reserved: 1.5,
         quantity_available: 1,
@@ -277,7 +359,8 @@ describe('InventoryService', () => {
         sortDirection: 'asc',
       });
 
-      const [queryArgs] = (prisma.catalogItem.findMany as jest.Mock).mock.calls[0];
+      const [queryArgs] = (prisma.catalogItem.findMany as jest.Mock).mock
+        .calls[0];
       expect(queryArgs.orderBy).toBeUndefined();
     });
 

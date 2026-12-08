@@ -159,6 +159,21 @@
       }
     }
   },
+  "stockByLocation": {
+    "title": "Bestand je Lagerplatz",
+    "columns": {
+      "onHand": "Menge",
+      "reserved": "Reserviert",
+      "lastMovement": "Letzte Bewegung"
+    },
+    "move": "Umlagern",
+    "moveAria": "Umlagern ab {{location}}",
+    "empty": "Kein Bestand auf Lagerplätzen",
+    "loading": "Lädt …",
+    "failed": "Bestand je Lagerplatz nicht ladbar",
+    "moveInfo": "Umlagern verschiebt Bestand innerhalb des Standorts. Zwischen Standorten: Umlagerung unter Umlagerungen.",
+    "moveInfoLabel": "Hinweis zu Umlagern"
+  },
   "moveStock": {
     "action": "Umlagern",
     "paletteDescription": "Bestand umlagern",
@@ -715,6 +730,26 @@
       "lastMeasurement": "Letzte Messung: {{date}}",
       "noMeasurement": "Noch keine Messung",
       "required": "Pflichtfeld"
+    },
+    "receipt": {
+      "title": "Einlagerungsschein",
+      "sign": "Unterschreiben",
+      "print": "Drucken / PDF",
+      "retry": "Erneut erzeugen",
+      "generating": "Wird erzeugt…",
+      "failed": "Erzeugen fehlgeschlagen",
+      "signed": "Unterschrieben",
+      "frozenToast": "Schein bereits erstellt",
+      "legalMissingLabel": "Hinweis zum Einlagerungsschein",
+      "legalMissing": "Rechtstexte nicht eingerichtet. Bitte Support kontaktieren.",
+      "sheetTitle": "Einlagerungsschein unterschreiben",
+      "save": "Speichern",
+      "signSaved": "Unterschrift gespeichert",
+      "signFailed": "Unterschrift nicht gespeichert",
+      "nameRequired": "Name eingeben",
+      "inkRequired": "Bitte unterschreiben",
+      "cmdPrint": "Einlagerungsschein drucken",
+      "cmdSign": "Einlagerungsschein unterschreiben"
     }
   }
 }

@@ -329,6 +329,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory/{id}/stock-by-location": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["InventoryController_getStockByLocation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inventory/{id}": {
         parameters: {
             query?: never;
@@ -8497,6 +8513,17 @@ export interface components {
             item: components["schemas"]["InventoryTransactionItemDto"];
             location: components["schemas"]["InventoryTransactionLocationDto"];
         };
+        InventoryStockByLocationDto: {
+            location_id: string;
+            location_code: string;
+            location_name: string;
+            /** @description Quantity on hand in this bin */
+            quantity_on_hand: number;
+            /** @description Quantity reserved in this bin */
+            quantity_reserved: number;
+            /** Format: date-time */
+            last_movement_at: string | null;
+        };
         InventoryVendorCostDto: {
             vendor_id: string;
             /** @description Latest supplier unit cost (net) */
@@ -10636,11 +10663,21 @@ export interface components {
             documentManifest: Record<string, never>;
             siteIds: string[];
         };
+        AccountingExportReadinessProfileGapDto: {
+            /** @enum {string} */
+            code: "profileMissing" | "inactive" | "serializerNotReleased" | "missingField" | "missingSourceMappings";
+            /** @description Profile field key for missingField, e.g. chart. */
+            field?: string;
+            /** @description Source categories without revenue account (missingSourceMappings). */
+            count?: number;
+        };
         AccountingExportReadinessProfileDto: {
             /** @description Whether the legal entity has an accounting export profile. */
             configured: boolean;
             /** @description Whether export preview and generation accept the profile (configured, enabled and supported). */
             canGenerate: boolean;
+            /** @description Every reason the profile cannot produce an export; the same gaps the settings panel shows. */
+            gaps: components["schemas"]["AccountingExportReadinessProfileGapDto"][];
         };
         AccountingExportReadinessDocumentKindDto: {
             /** @enum {string} */
@@ -10721,6 +10758,8 @@ export interface components {
             /** @description Whether the lock date covers the period end. Exports require a closed period. */
             periodClosed: boolean;
             lockDate: string | null;
+            /** @description First month (1-12) of the legal entity fiscal year; drives period quick picks. */
+            fiscalYearStartMonth: number;
             exportProfile: components["schemas"]["AccountingExportReadinessProfileDto"];
             summary: components["schemas"]["AccountingExportReadinessSummaryDto"];
             /** @description Blockers that apply to every export in the period but do not belong to a listed document, such as documents without a legal entity or site. */
@@ -18894,6 +18933,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InventoryTransactionResponseDto"][];
+                };
+            };
+        };
+    };
+    InventoryController_getStockByLocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryStockByLocationDto"][];
                 };
             };
         };
@@ -27152,6 +27212,7 @@ export interface operations {
             query?: {
                 originalInvoiceId?: string;
                 search?: string;
+                status?: "DRAFT" | "FINALIZED" | "VOID";
             };
             header: {
                 "X-ACP-Scope-Context": string;
@@ -27185,6 +27246,7 @@ export interface operations {
                 sortDirection?: "asc" | "desc";
                 /** @description Cursor mode only: `createdAt` (default) or `date`. */
                 sortField?: "createdAt" | "date";
+                status?: "DRAFT" | "FINALIZED" | "VOID";
             };
             header?: {
                 /** @description Required in cursor mode (ADR-0038). */

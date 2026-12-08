@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { PICK_NOW, dotted, monthEnd } from './utils/period-quick-select';
 import { DE_SETTINGS } from './helpers/de-settings';
 import { AutoCorePage } from './pom/AutoCorePage';
 import {
@@ -12,6 +13,7 @@ import {
 
 const RZL_OVERLAP_WARNING =
   'Vollständiger Neu-Export inkl. Bestandsveränderung. Import beider Dateien kann Buchungen in RZL doppelt anlegen. Importstatus unbekannt.';
+
 
 type ExportMocks = {
   mockEntity: ReturnType<typeof createMockLegalEntity>;
@@ -30,6 +32,8 @@ async function installAccountingExportMocks(
     downloadSha256?: string;
     downloadBody?: string;
     profileCode?: string;
+    profileFiscalMonth?: number | null;
+    tenantFiscalMonth?: number;
   } = {},
 ): Promise<ExportMocks> {
   const mockEntity = createMockLegalEntity({ id: 'legal-entity-de', name: 'Werkstatt GmbH' });
@@ -37,6 +41,7 @@ async function installAccountingExportMocks(
     legal_entity_id: mockEntity.id,
     is_enabled: true,
     profile_code: options.profileCode ?? 'ACP-DATEV-DE-EUR-1',
+    fiscal_year_start_month: options.profileFiscalMonth === undefined ? 1 : options.profileFiscalMonth,
     version: 2,
     mapping_readiness: {
       is_ready: true,
@@ -64,7 +69,10 @@ async function installAccountingExportMocks(
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(createMockFinanceSettings({ lock_date: '2026-01-31T00:00:00.000Z' })),
+      body: JSON.stringify(createMockFinanceSettings({
+        lock_date: '2026-01-31T00:00:00.000Z',
+        fiscal_year_start_month: options.tenantFiscalMonth ?? 1,
+      })),
     });
   });
 
@@ -207,6 +215,56 @@ test.describe('Accounting export settings', () => {
     await page.getByRole('button', { name: DE_SETTINGS.accountingExport.actions.downloadLatest }).click();
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toContain('.csv');
+  });
+
+  test('AUT-1293: quick select fills Von/Bis in the export panel', async ({ page }, testInfo) => {
+    await page.clock.setFixedTime(PICK_NOW);
+    const failedResponses: string[] = [];
+    page.on('response', (response) => {
+      if (response.url().includes('/api/') && response.status() >= 400) {
+        failedResponses.push(`${response.status()} ${response.url()}`);
+      }
+    });
+    await installAccountingExportMocks(page);
+    for (const path of ['/api/me/sites', '/api/saved-views']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+      );
+    }
+    const corePage = new AutoCorePage(page, DE_SETTINGS.page.title);
+    await corePage.navigate('/settings/finance');
+    await page.getByRole('tab', { name: DE_SETTINGS.finance.subTabs.accountingExport }).click();
+    const year = PICK_NOW.getFullYear();
+    const month = PICK_NOW.getMonth();
+
+    await expect(page.locator('#export-date-from')).toHaveValue('');
+    await page.getByRole('button', { name: 'Vormonat' }).click();
+    await expect(page.locator('#export-date-from')).toHaveValue(dotted(year, month - 1, 1));
+    await expect(page.locator('#export-date-to')).toHaveValue(dotted(year, month - 1, monthEnd(year, month - 1)));
+    await page.getByRole('button', { name: 'Einen Monat vor' }).click();
+    await expect(page.locator('#export-date-from')).toHaveValue(dotted(year, month, 1));
+    // Mocked accounting profile has fiscal_year_start_month 1.
+    await page.getByRole('button', { name: 'Geschäftsjahr bis heute' }).click();
+    await expect(page.locator('#export-date-from')).toHaveValue(dotted(year, 0, 1));
+    await expect(page.getByRole('button', { name: 'Geschäftsjahr bis heute' })).toHaveAttribute('aria-pressed', 'true');
+    expect(failedResponses, 'failed API responses').toEqual([]);
+    await testInfo.attach('period-quick-select-export-panel-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('AUT-1293: export panel falls back to the tenant fiscal year start when the profile has none', async ({ page }) => {
+    await page.clock.setFixedTime(PICK_NOW);
+    await installAccountingExportMocks(page, { profileFiscalMonth: null, tenantFiscalMonth: 4 });
+    const corePage = new AutoCorePage(page, DE_SETTINGS.page.title);
+    await corePage.navigate('/settings/finance');
+    await page.getByRole('tab', { name: DE_SETTINGS.finance.subTabs.accountingExport }).click();
+    const year = PICK_NOW.getFullYear();
+
+    await page.getByRole('button', { name: 'Geschäftsjahr bis heute' }).click();
+    await expect(page.locator('#export-date-from')).toHaveValue(dotted(year, 3, 1));
+    await expect(page.getByRole('button', { name: 'Geschäftsjahr bis heute' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('403 preview shows scope message without leaking totals', async ({ page }) => {
