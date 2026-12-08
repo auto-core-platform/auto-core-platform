@@ -105,7 +105,6 @@
   "e2e/date-field-placeholder-phone.spec.ts": 9,
   "e2e/email-wrap-phone.spec.ts": 9,
   "e2e/inventory-item-receive.spec.ts": 9,
-  "e2e/inventory-receive-default-bin.spec.ts": 4,
   "e2e/legacy-history.spec.ts": 9,
   "e2e/platform-tenants-self-lockout.spec.ts": 9,
   "e2e/vehicle-stock-open-recall.spec.ts": 9,
