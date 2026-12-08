@@ -4,7 +4,8 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { creditNoteDetailQueryOptions } from '@/api/useCreditNotes'
-import { useCreditNoteListState } from '@/api/credit-note-list'
+import { useCreditNoteDraftCount, useCreditNoteListState } from '@/api/credit-note-list'
+import { CREDIT_NOTE_STATUS_FILTERS, creditNoteStatusFilter } from '@/api/credit-note-status-filter'
 import type { CreditNoteResponseDto } from '@/api/useCreditNotes'
 import { useAccess } from '@/access/use-access'
 import { createCreditNoteListActions, createCreditNotePrintAction, creditNoteToActionRecord } from '@/features/actions/credit-note-row-actions'
@@ -18,6 +19,7 @@ import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { CreditNoteInvoicePickerDialog } from '@/components/finance/credit-note-invoice-picker-dialog'
 import { useActionDialogParam } from '@/features/actions/use-action-dialog-param'
 import { DataTable } from '@/components/data-table/DataTable'
+import { DataTableStatusQuickFilter } from '@/components/data-table/data-table-status-quick-filter'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
@@ -43,6 +45,7 @@ export default function CreditNotesPage() {
   })
 
   const list = useCreditNoteListState(queryParams)
+  const draftCount = useCreditNoteDraftCount()
   const data = list.notes
   const access = useAccess()
   const pdf = usePdfDownload()
@@ -59,6 +62,7 @@ export default function CreditNotesPage() {
     () => [
       {
         accessorKey: 'creditNumber',
+        meta: { mobile: 'title' },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('columns.creditNumber')} />
         ),
@@ -71,6 +75,7 @@ export default function CreditNotesPage() {
       },
       {
         accessorKey: 'date',
+        meta: { mobile: 'subtitle' },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('columns.date')} />
         ),
@@ -78,6 +83,7 @@ export default function CreditNotesPage() {
       },
       {
         accessorKey: 'reason',
+        meta: { mobile: 'details' },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('columns.reason')} />
         ),
@@ -87,17 +93,19 @@ export default function CreditNotesPage() {
       },
       {
         accessorKey: 'totalGross',
+        meta: { mobile: 'trailing', numeric: true },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('columns.total')} />
         ),
         cell: ({ row }) => (
-          <div className="text-right font-medium">
+          <div className="font-medium">
             {formatCurrency(Number(row.original.totalGross))}
           </div>
         ),
       },
       {
         accessorKey: 'status',
+        meta: { mobile: 'status' },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('columns.status')} />
         ),
@@ -137,6 +145,19 @@ export default function CreditNotesPage() {
         columns={columns}
         data={data}
         {...list.tableProps}
+        toolbarFilters={
+          <DataTableStatusQuickFilter
+            statuses={CREDIT_NOTE_STATUS_FILTERS}
+            active={creditNoteStatusFilter(queryParams)}
+            counts={draftCount === undefined ? undefined : { DRAFT: draftCount }}
+            onChange={(status) =>
+              tableState.setColumnFilters((previous) => [
+                ...previous.filter((filter) => filter.id !== 'status'),
+                ...(status ? [{ id: 'status', value: status }] : []),
+              ])
+            }
+          />
+        }
         rowBehaviour={{
           getRowContextActions: (row) => {
             const record = creditNoteToActionRecord(row, access)

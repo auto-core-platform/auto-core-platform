@@ -138,6 +138,8 @@ export const ENTITY_ACTION_IDS = {
   workshopTyrePrepareMark: 'workshopTyrePrepare.mark',
   workshopTyrePrepareUnmark: 'workshopTyrePrepare.unmark',
   workshopTyrePreparePrint: 'workshopTyrePrepare.print',
+  workshopTyreReceiptPrint: 'workshopTyreReceipt.print',
+  workshopTyreReceiptSign: 'workshopTyreReceipt.sign',
   workshopCommandApply: 'workshopCommand.apply',
   workshopCommandApplyNow: 'workshopCommand.applyNow',
   workshopCommandReview: 'workshopCommand.review',

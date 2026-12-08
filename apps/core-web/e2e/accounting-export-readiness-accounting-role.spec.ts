@@ -1,69 +1,15 @@
 import { test, expect, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake';
-import { createMockLegalEntity } from './utils/mock-factories';
+import { createMockInventoryItem, createMockLegalEntity } from './utils/mock-factories';
+import { mockAccountingReadinessPage } from './utils/accounting-readiness-mock';
+import { PICK_NOW, dotted, monthEnd } from './utils/period-quick-select';
 
-const ENTITY = createMockLegalEntity({ id: 'legal-entity-de', name: 'Werkstatt GmbH', country_iso: 'DE' });
 
-const READINESS = {
-  legalEntityId: ENTITY.id,
-  dateFrom: '2026-12-01',
-  dateTo: '2026-12-31',
-  periodClosed: true,
-  lockDate: '2026-12-31',
-  exportProfile: { configured: true, canGenerate: true, gaps: [] },
-  summary: { documentCount: 2, exportableCount: 1, blockedCount: 1, documentKinds: [], reasons: [] },
-  tenantWideBlockers: [],
-  data: [
-    { id: 'inv-1', kind: 'INVOICE', number: 'RE-2026-0001', date: '2026-12-02', site: null, status: 'EXPORTABLE', blockers: [], href: '/sales/invoices/inv-1' },
-    { id: 'inv-2', kind: 'INVOICE', number: 'RE-2026-0002', date: '2026-12-03', site: null, status: 'EXPORTABLE', blockers: [], href: '/sales/invoices/inv-2' },
-  ],
-  meta: { total: 2, page: 1, limit: 25, pageCount: 1 },
-};
 
 test.describe('Accounting export readiness as ACCOUNTING (AUT-1289)', () => {
   test('ACCOUNTING opens the page, sees the legal entity and documents, with no console or network errors', async ({ page }, testInfo) => {
-    const consoleErrors: string[] = [];
-    const failedResponses: string[] = [];
-    page.on('console', (message) => {
-      if (message.type() === 'error') consoleErrors.push(message.text());
-    });
-    page.on('response', (response) => {
-      if (response.url().includes('/api/') && response.status() >= 400) {
-        failedResponses.push(`${response.status()} ${response.url()}`);
-      }
-    });
-
-    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'ACCOUNTING'));
-    await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          userId: 'user-acct',
-          email: 'acct@example.com',
-          tenantId: 'tenant-1',
-          activeRole: 'ACCOUNTING',
-          activeSiteId: 'site-1',
-          defaultLocale: 'de',
-          preferredLocale: null,
-          customFieldsEnabled: false,
-          memberships: [{ tenantId: 'tenant-1', tenantName: 'Test', role: 'ACCOUNTING' }],
-        }),
-      }),
-    );
-    await ensureDefaultScopeContextHandshake(page);
-    for (const path of ['/api/me/sites', '/api/saved-views']) {
-      await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
-        route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
-      );
-    }
-    await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([ENTITY]) }),
-    );
-    await page.route(AutoCorePage.apiRouteMatcher(/\/api\/finance\/accounting-export-readiness.*/), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(READINESS) }),
-    );
+    const { consoleErrors, failedResponses } = await mockAccountingReadinessPage(page);
 
     await page.goto('/finance/accounting-export-readiness');
     await page.waitForLoadState('networkidle');
@@ -83,51 +29,12 @@ test.describe('Accounting export readiness as ACCOUNTING (AUT-1289)', () => {
   });
 
   async function openWithRoutes(page: Page) {
-    const consoleErrors: string[] = [];
-    const failedResponses: string[] = [];
-    page.on('console', (message) => {
-      if (message.type() === 'error') consoleErrors.push(message.text());
-    });
-    page.on('response', (response) => {
-      if (response.url().includes('/api/') && response.status() >= 400) {
-        failedResponses.push(`${response.status()} ${response.url()}`);
-      }
-    });
-    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'ACCOUNTING'));
-    await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          userId: 'user-acct',
-          email: 'acct@example.com',
-          tenantId: 'tenant-1',
-          activeRole: 'ACCOUNTING',
-          activeSiteId: 'site-1',
-          defaultLocale: 'de',
-          preferredLocale: null,
-          customFieldsEnabled: false,
-          memberships: [{ tenantId: 'tenant-1', tenantName: 'Test', role: 'ACCOUNTING' }],
-        }),
-      }),
-    );
-    await ensureDefaultScopeContextHandshake(page);
-    for (const path of ['/api/me/sites', '/api/saved-views']) {
-      await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
-        route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
-      );
-    }
-    await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([ENTITY]) }),
-    );
-    await page.route(AutoCorePage.apiRouteMatcher(/\/api\/finance\/accounting-export-readiness.*/), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(READINESS) }),
-    );
+    const errors = await mockAccountingReadinessPage(page);
     // The document the user opens: the invoice screen itself is out of scope, it only has to load without errors.
     await page.route(AutoCorePage.apiRouteMatcher(/\/api\/sales\/invoices\/.*/), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'inv-1', number: 'RE-2026-0001', lines: [] }) }),
     );
-    return { consoleErrors, failedResponses };
+    return errors;
   }
 
   test('filters survive opening a document and browser back, and reload (AUT-1291)', async ({ page }, testInfo) => {
@@ -240,10 +147,193 @@ test.describe('Accounting export readiness as ACCOUNTING (AUT-1289)', () => {
   }
 });
 
+const ENTITY = createMockLegalEntity({ id: 'legal-entity-de', name: 'Werkstatt GmbH', country_iso: 'DE' });
+
+/** Base response of the quick-select tests: they answer with the requested period and a fiscal year start. */
+const READINESS = {
+  legalEntityId: ENTITY.id,
+  periodClosed: true,
+  lockDate: '2026-12-31',
+  exportProfile: { configured: true, canGenerate: true, gaps: [] },
+  summary: { documentCount: 2, exportableCount: 2, blockedCount: 0, documentKinds: [], reasons: [] },
+  tenantWideBlockers: [],
+  data: [
+    { id: 'inv-1', kind: 'INVOICE', number: 'RE-2026-0001', date: '2026-12-02', site: null, status: 'EXPORTABLE', blockers: [], href: '/sales/invoices/inv-1' },
+    { id: 'inv-2', kind: 'INVOICE', number: 'RE-2026-0002', date: '2026-12-03', site: null, status: 'EXPORTABLE', blockers: [], href: '/sales/invoices/inv-2' },
+  ],
+  meta: { total: 2, page: 1, limit: 25, pageCount: 1 },
+};
+
+test.describe('Accounting export readiness period quick select (AUT-1293)', () => {
+  async function openReadiness(page: import('@playwright/test').Page, fiscalYearStartMonth: number) {
+    await page.clock.setFixedTime(PICK_NOW);
+    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'ACCOUNTING'));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          userId: 'user-acct',
+          email: 'acct@example.com',
+          tenantId: 'tenant-1',
+          activeRole: 'ACCOUNTING',
+          activeSiteId: 'site-1',
+          defaultLocale: 'de',
+          preferredLocale: null,
+          customFieldsEnabled: false,
+          memberships: [{ tenantId: 'tenant-1', tenantName: 'Test', role: 'ACCOUNTING' }],
+        }),
+      }),
+    );
+    await ensureDefaultScopeContextHandshake(page);
+    for (const path of ['/api/me/sites', '/api/saved-views']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+      );
+    }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([ENTITY]) }),
+    );
+    const requests: URL[] = [];
+    const failedResponses: string[] = [];
+    const state = { failing: false };
+    page.on('response', (response) => {
+      if (response.url().includes('/api/') && response.status() >= 400) {
+        failedResponses.push(`${response.status()} ${response.url()}`);
+      }
+    });
+    await page.route(AutoCorePage.apiRouteMatcher(/\/api\/finance\/accounting-export-readiness.*/), (route) => {
+      const url = new URL(route.request().url());
+      requests.push(url);
+      if (state.failing) {
+        return route.fulfill({
+          status: 400,
+          contentType: 'application/json',
+          body: JSON.stringify({ code: 'EXPORT_INVALID_RANGE', message: 'Invalid export date range.' }),
+        });
+      }
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ...READINESS,
+          dateFrom: url.searchParams.get('dateFrom'),
+          dateTo: url.searchParams.get('dateTo'),
+          fiscalYearStartMonth,
+        }),
+      });
+    });
+    await page.goto('/finance/accounting-export-readiness');
+    await expect(page.getByText('RE-2026-0001')).toBeVisible();
+    return { requests, failedResponses, state };
+  }
+
+  test('current month sets first and last day, arrows move one month', async ({ page }, testInfo) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (message) => {
+      if (message.type() === 'error') consoleErrors.push(message.text());
+    });
+    const { requests, failedResponses } = await openReadiness(page, 1);
+    const year = PICK_NOW.getFullYear();
+    const month = PICK_NOW.getMonth();
+
+    await page.getByRole('button', { name: 'Aktueller Monat' }).click();
+    await expect(page.locator('#readiness-from')).toHaveValue(dotted(year, month, 1));
+    await expect(page.locator('#readiness-to')).toHaveValue(dotted(year, month, monthEnd(year, month)));
+    await expect(page.getByRole('button', { name: 'Aktueller Monat' })).toHaveAttribute('aria-pressed', 'true');
+    await testInfo.attach('period-quick-select-current-month-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await page.getByRole('button', { name: 'Einen Monat zurück' }).click();
+    await expect(page.locator('#readiness-from')).toHaveValue(dotted(year, month - 1, 1));
+    await expect(page.locator('#readiness-to')).toHaveValue(dotted(year, month - 1, monthEnd(year, month - 1)));
+    await page.getByRole('button', { name: 'Einen Monat vor' }).click();
+    await page.getByRole('button', { name: 'Einen Monat vor' }).click();
+    await expect(page.locator('#readiness-from')).toHaveValue(dotted(year, month + 1, 1));
+    await expect(page.locator('#readiness-to')).toHaveValue(dotted(year, month + 1, monthEnd(year, month + 1)));
+    for (const name of ['Vormonat', 'Aktueller Monat']) {
+      await expect(page.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'false');
+    }
+    await testInfo.attach('period-quick-select-arrows-next-month-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+    expect(requests.at(-1)?.searchParams.get('dateFrom')).toBe(
+      `${year}-${String(month + 2).padStart(2, '0')}-01`,
+    );
+    expect(consoleErrors, 'console errors').toEqual([]);
+    expect(failedResponses, 'failed API responses').toEqual([]);
+  });
+
+  test('quarter and fiscal year follow the fiscal year start month', async ({ page }, testInfo) => {
+    await openReadiness(page, 4);
+    const year = PICK_NOW.getFullYear();
+
+    // June 2026 with an April fiscal year: Q1 = Apr-Jun, last quarter = Jan-Mar, fiscal year from 1 Apr.
+    await page.getByRole('button', { name: 'Aktuelles Quartal' }).click();
+    await expect(page.locator('#readiness-from')).toHaveValue(dotted(year, 3, 1));
+    await expect(page.locator('#readiness-to')).toHaveValue(dotted(year, 5, 30));
+    await page.getByRole('button', { name: 'Letztes Quartal' }).click();
+    await expect(page.locator('#readiness-from')).toHaveValue(dotted(year, 0, 1));
+    await expect(page.locator('#readiness-to')).toHaveValue(dotted(year, 2, 31));
+    await page.getByRole('button', { name: 'Geschäftsjahr bis heute' }).click();
+    await expect(page.locator('#readiness-from')).toHaveValue(dotted(year, 3, 1));
+    await expect(page.locator('#readiness-to')).toHaveValue(dotted(year, 5, PICK_NOW.getDate()));
+    await expect(page.getByRole('button', { name: 'Geschäftsjahr bis heute' })).toHaveAttribute('aria-pressed', 'true');
+    await testInfo.attach('period-quick-select-fiscal-year-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('keeps the fiscal year start after a failed readiness request', async ({ page }) => {
+    const { state } = await openReadiness(page, 11);
+    state.failing = true;
+    const failed = page.waitForResponse((response) => response.status() === 400);
+    await page.getByRole('button', { name: 'Einen Monat vor' }).click();
+    await failed;
+
+    // June 2026 with a November fiscal year: the quarter is May-Jul, not the calendar quarter Apr-Jun.
+    const year = PICK_NOW.getFullYear();
+    await page.getByRole('button', { name: 'Aktuelles Quartal' }).click();
+    await expect(page.locator('#readiness-from')).toHaveValue(dotted(year, 4, 1));
+    await expect(page.locator('#readiness-to')).toHaveValue(dotted(year, 6, 31));
+  });
+
+  test('is keyboard operable with 44px touch targets at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const { failedResponses } = await openReadiness(page, 1);
+    const previousMonth = page.getByRole('button', { name: 'Vormonat' });
+    await previousMonth.focus();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: 'Aktueller Monat' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#readiness-from')).toHaveValue(
+      dotted(PICK_NOW.getFullYear(), PICK_NOW.getMonth(), 1),
+    );
+    const group = page.getByRole('group', { name: 'Zeitraum-Schnellwahl' });
+    for (const button of await group.getByRole('button').all()) {
+      const box = await button.boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(43.5);
+    }
+    await expect(page.getByRole('button', { name: 'Aktueller Monat' })).toHaveAttribute('aria-pressed', 'true');
+    expect(failedResponses, 'failed API responses').toEqual([]);
+    await testInfo.attach('period-quick-select-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+});
+
 const AT_ENTITY = createMockLegalEntity({ id: 'legal-entity-at', name: 'Werkstatt Wien GmbH', country_iso: 'AT' });
 
 const PROFILE_MISMATCH_READINESS = {
-  ...READINESS,
+  dateFrom: '2026-12-01',
+  dateTo: '2026-12-31',
+  periodClosed: true,
+  lockDate: '2026-12-31',
   legalEntityId: AT_ENTITY.id,
   exportProfile: { configured: true, canGenerate: false, gaps: [{ code: 'inactive' }] },
   summary: {
@@ -339,7 +429,7 @@ test.describe('Accounting export readiness profile country mismatch (AUT-1294)',
         contentType: 'image/png',
       });
 
-      // The reason column is hidden at 375px, so the row chip is checked on desktop.
+      // The row chip is checked on the desktop table.
       await page.setViewportSize({ width: 1280, height: 900 });
       const row = page.getByRole('row', { name: /RE-2026-0101/ });
       await expect(row.getByText(chip)).toBeVisible();
@@ -353,4 +443,105 @@ test.describe('Accounting export readiness profile country mismatch (AUT-1294)',
       expect(consoleErrors, 'console errors').toEqual([]);
     });
   }
+});
+
+test.describe('Accounting export readiness stock adjustment link (AUT-1308)', () => {
+  test('AUT-1308: blocked stock adjustment row opens the item ledger with the movement highlighted (375px)', async ({ page }, testInfo) => {
+    const problems: string[] = [];
+    page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
+    page.on('console', (message) => {
+      if (message.type() === 'error') problems.push(`console: ${message.text()}`);
+    });
+    page.on('response', (response) => {
+      if (response.url().includes('/api/') && response.status() >= 400) problems.push(`${response.status()} ${response.url()}`);
+    });
+
+    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'ACCOUNTING'));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          userId: 'user-acct',
+          email: 'acct@example.com',
+          tenantId: 'tenant-1',
+          activeRole: 'ACCOUNTING',
+          activeSiteId: 'site-1',
+          defaultLocale: 'de',
+          preferredLocale: null,
+          customFieldsEnabled: false,
+          memberships: [{ tenantId: 'tenant-1', tenantName: 'Test', role: 'ACCOUNTING' }],
+        }),
+      }),
+    );
+    await ensureDefaultScopeContextHandshake(page);
+    for (const path of ['/api/me/sites', '/api/saved-views']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+      );
+    }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([ENTITY]) }),
+    );
+    const readiness = {
+      ...READINESS,
+      data: [
+        {
+          id: 'tx-1308',
+          kind: 'STOCK_ADJUSTMENT',
+          number: 'BV-42',
+          date: '2026-12-04',
+          site: null,
+          status: 'BLOCKED',
+          blockers: [{ code: 'MISSING_ACCOUNT', message: 'Konto fehlt' }],
+          href: '/inventory/item-1308/ledger?movement=tx-1308',
+        },
+      ],
+      meta: { total: 1, page: 1, limit: 25, pageCount: 1 },
+    };
+    await page.route(AutoCorePage.apiRouteMatcher(/\/api\/finance\/accounting-export-readiness.*/), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(readiness) }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-1308'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockInventoryItem({ id: 'item-1308', sku: 'BRK-1308' })) }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-1308/stock-by-location'), (route) => route.fulfill({ json: [] }));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-1308/history'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([
+          { id: 'tx-other', quantity: '4', type: 'PURCHASE_RECEIPT', reference_id: 'r-1', cost_basis: '5', extended_value: '20', createdAt: '2026-12-01T10:00:00.000Z', item: { sku: 'BRK-1308', name: 'Item' }, location: null },
+          { id: 'tx-1308', quantity: '-2', type: 'ADJUSTMENT', reference_id: 'adj-1', cost_basis: '5', extended_value: '-10', reason: 'BREAKAGE', createdAt: '2026-12-04T10:00:00.000Z', item: { sku: 'BRK-1308', name: 'Item' }, location: null },
+        ]),
+      }),
+    );
+
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto('/finance/accounting-export-readiness');
+    await page.getByText('BV-42').click();
+
+    await expect(page).toHaveURL(/\/inventory\/item-1308\/ledger\?movement=tx-1308$/);
+    const highlighted = page.locator('[data-highlighted="true"]:visible');
+    await expect(highlighted).toHaveCount(1);
+    await expect(highlighted).toContainText('adj-1');
+    await expect(highlighted).toBeInViewport();
+    // The page fades its cards in (opacity 0 -> 1); only screenshot once they are fully opaque.
+    await expect
+      .poll(() =>
+        highlighted.evaluate((node) => {
+          let opacity = 1;
+          for (let el: Element | null = node; el; el = el.parentElement) {
+            opacity = Math.min(opacity, Number(getComputedStyle(el).opacity));
+          }
+          return opacity;
+        }),
+      )
+      .toBe(1);
+    expect(problems).toEqual([]);
+    await testInfo.attach('aut-1308-blocked-stock-adjustment-ledger-highlight-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
 });

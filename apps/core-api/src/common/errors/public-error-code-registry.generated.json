@@ -93,6 +93,32 @@
       "public": true,
       "params": []
     },
+    "BANK_STATEMENT_ACCOUNT_AMBIGUOUS": {
+      "public": true,
+      "params": []
+    },
+    "BANK_STATEMENT_ACCOUNT_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "BANK_STATEMENT_EMPTY": {
+      "public": true,
+      "params": []
+    },
+    "BANK_STATEMENT_INVALID_ENTRY": {
+      "public": true,
+      "params": [
+        "entry"
+      ]
+    },
+    "BANK_STATEMENT_UNKNOWN_ACCOUNT": {
+      "public": true,
+      "params": []
+    },
+    "BANK_STATEMENT_UNSUPPORTED_FORMAT": {
+      "public": true,
+      "params": []
+    },
     "BLOCKED_SELLER_INCOMPLETE": {
       "public": false,
       "params": []
@@ -385,6 +411,10 @@
     },
     "COST_BEARER_PAYER_MISSING": {
       "public": false,
+      "params": []
+    },
+    "CREDIT_DATE_BEFORE_INVOICE": {
+      "public": true,
       "params": []
     },
     "CREDIT_DATE_IN_FUTURE": {

@@ -113,6 +113,7 @@ function InventoryLedgerDialogs({
   detailItem,
   canManage,
   receiveOpen,
+  receiveQuantity,
   onReceiveOpenChange,
   adjustOpen,
   onAdjustOpenChange,
@@ -124,6 +125,7 @@ function InventoryLedgerDialogs({
   detailItem: ReturnType<typeof useInventoryItem>['data']
   canManage: boolean
   receiveOpen: boolean
+  receiveQuantity?: string
   onReceiveOpenChange: (open: boolean) => void
   adjustOpen: boolean
   onAdjustOpenChange: (open: boolean) => void
@@ -134,13 +136,57 @@ function InventoryLedgerDialogs({
 
   return (
     <>
-      <ReceiveInventoryStockDialog itemId={itemId} open={receiveOpen} onOpenChange={onReceiveOpenChange} />
+      <ReceiveInventoryStockDialog itemId={itemId} open={receiveOpen} defaultQuantity={receiveQuantity} onOpenChange={onReceiveOpenChange} />
       <AdjustInventoryStockDialog itemId={itemId} open={adjustOpen} onOpenChange={onAdjustOpenChange} />
       {detailItem ? (
         <EditInventoryItemDialog item={detailItem} open={editOpen} onOpenChange={onEditOpenChange} />
       ) : null}
     </>
   )
+}
+
+/** Receive dialog state, optionally opened and prefilled by a deep link (`?receive=1&quantity=N`); the link params are consumed once. */
+function useReceiveDeepLink() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [initial] = React.useState(() => ({
+    open: searchParams.get('receive') === '1',
+    quantity: searchParams.get('quantity') ?? undefined,
+  }))
+  const [receiveOpen, setReceiveOpen] = React.useState(initial.open)
+  const [receiveQuantity, setReceiveQuantity] = React.useState(initial.quantity)
+
+  React.useEffect(() => {
+    if (!searchParams.has('receive') && !searchParams.has('quantity')) return
+    const next = new URLSearchParams(searchParams)
+    next.delete('receive')
+    next.delete('quantity')
+    setSearchParams(next, { replace: true })
+  }, [searchParams, setSearchParams])
+
+  const changeReceiveOpen = (open: boolean) => {
+    setReceiveOpen(open)
+    if (!open) setReceiveQuantity(undefined)
+  }
+  return { receiveOpen, setReceiveOpen: changeReceiveOpen, receiveQuantity }
+}
+
+function useInventoryLedgerData(itemId: string) {
+  const [searchParams] = useSearchParams()
+  const sku = searchParams.get('sku') ?? undefined
+  const movementId = searchParams.get('movement') ?? undefined
+  const { data: detailItem, isLoading: isDetailLoading, error: detailError } = useInventoryItem(itemId)
+  const { data: fetchedListItem, isLoading: isListItemLoading } = useInventoryItemBySku(sku, itemId)
+  const { data: transactions, isLoading: isLedgerLoading, error: ledgerError } = useInventoryHistory(itemId, movementId)
+  return {
+    movementId,
+    detailItem,
+    detailError,
+    item: detailItem ?? fetchedListItem ?? null,
+    transactions,
+    isLedgerLoading,
+    ledgerError,
+    isItemLoading: isDetailLoading || isListItemLoading,
+  }
 }
 
 export default function InventoryLedgerPage() {
@@ -150,20 +196,13 @@ export default function InventoryLedgerPage() {
   }, [])
 
   const { itemId = '' } = useParams<{ itemId: string }>()
-  const [searchParams] = useSearchParams()
-  const sku = searchParams.get('sku') ?? undefined
   const access = useAccess()
   const canManage = canManageInventoryItems(access)
-  const [receiveOpen, setReceiveOpen] = React.useState(false)
+  const { receiveOpen, setReceiveOpen, receiveQuantity } = useReceiveDeepLink()
   const [adjustOpen, setAdjustOpen] = React.useState(false)
   const [editOpen, setEditOpen] = React.useState(false)
-
-  const { data: detailItem, isLoading: isDetailLoading, error: detailError } = useInventoryItem(itemId)
-  const { data: fetchedListItem, isLoading: isListItemLoading } = useInventoryItemBySku(sku, itemId)
-  const item = detailItem ?? fetchedListItem ?? null
-
-  const { data: transactions, isLoading: isLedgerLoading, error: ledgerError } = useInventoryHistory(itemId)
-  const isItemLoading = isDetailLoading || isListItemLoading
+  const { movementId, detailItem, detailError, item, transactions, isLedgerLoading, ledgerError, isItemLoading } =
+    useInventoryLedgerData(itemId)
 
   if (!isItemLoading && getErrorStatus(detailError) === 404) {
     return <NotFoundCard />
@@ -185,7 +224,7 @@ export default function InventoryLedgerPage() {
         <InventoryLedgerHeaderActions
           canManage={canManage}
           item={item}
-          detailReady={Boolean(detailItem) && !isDetailLoading}
+          detailReady={Boolean(detailItem)}
           onReceive={() => setReceiveOpen(true)}
           onAdjust={() => setAdjustOpen(true)}
           onEdit={() => setEditOpen(true)}
@@ -211,6 +250,7 @@ export default function InventoryLedgerPage() {
               transactions={transactions}
               isLoading={isLedgerLoading}
               error={ledgerError}
+              highlightTransactionId={movementId}
             />
           </motion.div>
         </div>
@@ -222,6 +262,7 @@ export default function InventoryLedgerPage() {
         detailItem={detailItem}
         canManage={canManage}
         receiveOpen={receiveOpen}
+        receiveQuantity={receiveQuantity}
         onReceiveOpenChange={setReceiveOpen}
         adjustOpen={adjustOpen}
         onAdjustOpenChange={setAdjustOpen}
