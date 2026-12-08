@@ -2269,6 +2269,10 @@
       "public": true,
       "params": []
     },
+    "PLATFORM_TENANT_SLUG_INVALID": {
+      "public": true,
+      "params": []
+    },
     "PRICE_JUMP_EXCEEDED": {
       "public": true,
       "params": []

@@ -37,7 +37,7 @@ import {
 } from '@/components/ui/sheet'
 import { PageLoader } from '@/components/ui/PageLoader'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
-import { getErrorMessage } from '@/lib/error-utils'
+import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import { ensureNamespaceLoaded, translateEnum } from '@/lib/i18n'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { InfoHint } from '@/components/ui/info-hint'
@@ -48,6 +48,64 @@ type TenantFormState = {
   name: string
   slug: string
   adminEmail: string
+}
+
+const SLUG_INVALID_CODE = 'PLATFORM_TENANT_SLUG_INVALID'
+
+/** The field message when the API rejected the slug, otherwise null (caller shows a toast). */
+function getSlugFieldError(error: unknown): string | null {
+  return getErrorCode(error) === SLUG_INVALID_CODE ? getErrorMessage(error) : null
+}
+
+type SlugForm = 'create' | 'edit'
+type SlugErrors = Record<SlugForm, string | null>
+type SlugErrorState = { set: (form: SlugForm, message: string | null) => void }
+
+/** Slug rejections show at the slug field; every other failure is a toast with the given fallback. */
+function reportTenantError(error: unknown, state: SlugErrorState, form: SlugForm, fallback: string) {
+  const slugError = getSlugFieldError(error)
+  state.set(form, slugError)
+  if (slugError === null) toast.error(getErrorMessage(error, fallback))
+}
+
+function slugSetter(setForm: React.Dispatch<React.SetStateAction<TenantFormState>>) {
+  return (slug: string) => setForm((previous) => ({ ...previous, slug }))
+}
+
+type SlugFieldProps = {
+  id: string
+  value: string
+  error: string | null
+  placeholder?: string
+  onValueChange: (slug: string) => void
+  onClearError: () => void
+}
+
+function SlugField({ id, value, error, placeholder, onValueChange, onClearError }: SlugFieldProps) {
+  const { t } = useTranslation('platform')
+  const errorId = `${id}-error`
+  return (
+    <div className='space-y-2'>
+      <Label htmlFor={id}>{t('tenants.form.slug')}</Label>
+      <Input
+        id={id}
+        value={value}
+        onChange={(event) => {
+          onClearError()
+          onValueChange(event.target.value)
+        }}
+        placeholder={placeholder}
+        aria-invalid={error !== null}
+        aria-describedby={error ? errorId : undefined}
+        required
+      />
+      {error && (
+        <p id={errorId} role='alert' className='text-xs text-destructive'>
+          {error}
+        </p>
+      )}
+    </div>
+  )
 }
 
 const defaultTenantFormState: TenantFormState = {
@@ -238,6 +296,10 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
   const [selectedTenant, setSelectedTenant] = React.useState<PlatformTenant | null>(null)
   const [editFormState, setEditFormState] = React.useState<TenantFormState>(defaultTenantFormState)
   const [sheetOpen, setSheetOpen] = React.useState(false)
+  const [slugErrors, setSlugErrors] = React.useState<SlugErrors>({ create: null, edit: null })
+  const slugState: SlugErrorState = {
+    set: (form, message) => setSlugErrors((previous) => ({ ...previous, [form]: message })),
+  }
 
   const tenants = React.useMemo(() => responseData?.data ?? [], [responseData?.data])
   const detailTenant = resolveDetailTenant(tenants, selectedTenant)
@@ -290,6 +352,7 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
 
   const handleCreate = async (event: React.FormEvent) => {
     event.preventDefault()
+    slugState.set('create', null)
 
     try {
       const created = await createMutation.mutateAsync({
@@ -307,7 +370,7 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
         await inviteFirstAdmin(created.id, adminEmail)
       }
     } catch (createError: unknown) {
-      toast.error(getErrorMessage(createError, t('tenants.toast.createFailed')))
+      reportTenantError(createError, slugState, 'create', t('tenants.toast.createFailed'))
     }
   }
 
@@ -316,6 +379,7 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
     successMessage: string,
   ) => {
     if (!selectedTenant) return false
+    slugState.set('edit', null)
 
     try {
       const updatedTenant = await updateMutation.mutateAsync({ id: selectedTenant.id, data })
@@ -325,7 +389,7 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
       setEditFormState(toEditFormState(updatedTenant))
       return true
     } catch (updateError: unknown) {
-      toast.error(getErrorMessage(updateError, t('tenants.toast.updateFailed')))
+      reportTenantError(updateError, slugState, 'edit', t('tenants.toast.updateFailed'))
       return false
     }
   }
@@ -369,6 +433,7 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
           onRowClick: (tenant) => {
             setSelectedTenant(tenant)
             setEditFormState(toEditFormState(tenant))
+            slugState.set('edit', null)
             setSheetOpen(true)
           },
         }}
@@ -398,19 +463,14 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
               />
             </div>
 
-            <div className='space-y-2'>
-              <Label htmlFor='tenant-slug'>{t('tenants.form.slug')}</Label>
-              <Input
-                id='tenant-slug'
-                value={createFormState.slug}
-                onChange={(event) => setCreateFormState((previous) => ({
-                  ...previous,
-                  slug: event.target.value,
-                }))}
-                placeholder={t('tenants.createDialog.slugPlaceholder')}
-                required
-              />
-            </div>
+            <SlugField
+              id='tenant-slug'
+              value={createFormState.slug}
+              error={slugErrors.create}
+              placeholder={t('tenants.createDialog.slugPlaceholder')}
+              onClearError={() => slugState.set('create', null)}
+              onValueChange={slugSetter(setCreateFormState)}
+            />
 
             <div className='space-y-2'>
               <Label htmlFor='tenant-admin-email'>{t('tenants.createDialog.adminEmail')}</Label>
@@ -458,18 +518,13 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
                 />
               </div>
 
-              <div className='space-y-2'>
-                <Label htmlFor='tenant-edit-slug'>{t('tenants.form.slug')}</Label>
-                <Input
-                  id='tenant-edit-slug'
-                  value={editFormState.slug}
-                  onChange={(event) => setEditFormState((previous) => ({
-                    ...previous,
-                    slug: event.target.value,
-                  }))}
-                  required
-                />
-              </div>
+              <SlugField
+                id='tenant-edit-slug'
+                value={editFormState.slug}
+                error={slugErrors.edit}
+                onClearError={() => slugState.set('edit', null)}
+                onValueChange={slugSetter(setEditFormState)}
+              />
 
               <div className='rounded-md border border-border bg-muted/50 px-3 py-2 text-sm text-muted-foreground'>
                 {t('tenants.editSheet.currentMembers', { count: detailTenant.memberCount })}

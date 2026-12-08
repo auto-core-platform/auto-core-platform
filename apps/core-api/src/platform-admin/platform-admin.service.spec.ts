@@ -65,6 +65,37 @@ describe('PlatformAdminService', () => {
     );
   });
 
+  describe('slug validation (AUT-1507)', () => {
+    it.each(['Autohaus Gruber', 'Default Workshop', 'a--b', '-a', ''])(
+      'create rejects %p with PLATFORM_TENANT_SLUG_INVALID',
+      async (slug) => {
+        await expect(service.create({ name: 'X', slug })).rejects.toMatchObject(
+          { response: { code: 'PLATFORM_TENANT_SLUG_INVALID' } },
+        );
+        expect(mockSystemPrisma.$transaction).not.toHaveBeenCalled();
+      },
+    );
+
+    it('update rejects an invalid slug with PLATFORM_TENANT_SLUG_INVALID', async () => {
+      await expect(
+        service.update('tenant-1', { slug: 'Default Workshop' }),
+      ).rejects.toMatchObject({
+        response: { code: 'PLATFORM_TENANT_SLUG_INVALID' },
+      });
+      expect(mockSystemPrisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('DTO no longer answers with a generic regex message', async () => {
+      const pipe = new ValidationPipe({ whitelist: true, transform: true });
+      await expect(
+        pipe.transform(
+          { name: 'X', slug: 'Autohaus Gruber' },
+          { type: 'body', metatype: CreatePlatformTenantDto },
+        ),
+      ).resolves.toMatchObject({ slug: 'Autohaus Gruber' });
+    });
+  });
+
   describe('inviteAdmin', () => {
     const dto = { email: 'chef@example.com', role: 'ADMIN' as const };
     const caller = { userId: 'root' } as AuthenticatedUser;

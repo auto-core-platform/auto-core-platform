@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -6,6 +7,8 @@ import {
 import {
   PLATFORM_TENANT_INACTIVE_CODE,
   PLATFORM_TENANT_NOT_FOUND_CODE,
+  PLATFORM_TENANT_SLUG_INVALID_CODE,
+  isValidTenantSlug,
 } from './platform-admin.constants.js';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.js';
 import { TenantMemberService } from '../tenant-member/tenant-member.service.js';
@@ -72,6 +75,7 @@ export class PlatformAdminService {
   }
 
   async create(dto: CreatePlatformTenantDto) {
+    this.assertValidSlug(dto.slug);
     try {
       const tenant = await this.systemPrisma.$transaction(async (tx) => {
         const createdTenant = await tx.tenant.create({
@@ -136,6 +140,9 @@ export class PlatformAdminService {
     dto: UpdatePlatformTenantDto,
     actorTenantId?: string,
   ) {
+    if (dto.slug !== undefined) {
+      this.assertValidSlug(dto.slug);
+    }
     if (dto.isActive === false && actorTenantId === id) {
       throw new ConflictException({
         code: 'PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN',
@@ -176,6 +183,15 @@ export class PlatformAdminService {
       return this.mapTenant(updatedTenant);
     } catch (error) {
       throw this.mapPersistenceError(error);
+    }
+  }
+
+  private assertValidSlug(slug: string): void {
+    if (!isValidTenantSlug(slug.trim())) {
+      throw new BadRequestException({
+        code: PLATFORM_TENANT_SLUG_INVALID_CODE,
+        message: 'Tenant slug must be lowercase letters, digits and hyphens.',
+      });
     }
   }
 
