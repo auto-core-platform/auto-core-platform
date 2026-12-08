@@ -9,12 +9,10 @@ const header = deWorkshop.mechanic.taskDetail.header
 function makeState(overrides: Partial<TaskHeaderActionState> = {}): TaskHeaderActionState {
   return {
     canStart: true,
-    canSwitch: true,
     canPause: true,
     canComplete: true,
     isNotStarted: true,
     startPending: false,
-    switchPending: false,
     pausePending: false,
     completePending: false,
     completeBlocked: false,
@@ -25,7 +23,6 @@ function makeState(overrides: Partial<TaskHeaderActionState> = {}): TaskHeaderAc
 function makeHandlers() {
   return {
     onStart: vi.fn<() => void>(),
-    onOpenSwitch: vi.fn<() => void>(),
     onOpenPause: vi.fn<() => void>(),
     onComplete: vi.fn<() => void>(),
   } satisfies TaskHeaderActionHandlers
@@ -37,7 +34,7 @@ describe('TaskHeaderActions', () => {
       <TaskHeaderActions state={makeState()} handlers={makeHandlers()} />,
     )
     expect(screen.getByRole('button', { name: header.start })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: header.switchHere })).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: header.start })).toHaveLength(1)
     expect(screen.getByRole('button', { name: header.pause })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: header.complete })).toBeInTheDocument()
 
@@ -45,7 +42,6 @@ describe('TaskHeaderActions', () => {
       <TaskHeaderActions
         state={makeState({
           canStart: false,
-          canSwitch: false,
           canPause: false,
           canComplete: false,
         })}
@@ -54,7 +50,6 @@ describe('TaskHeaderActions', () => {
     )
     expect(screen.queryByRole('button', { name: header.start })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: header.resume })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: header.switchHere })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: header.pause })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: header.complete })).not.toBeInTheDocument()
   })
@@ -69,19 +64,6 @@ describe('TaskHeaderActions', () => {
       <TaskHeaderActions state={makeState({ isNotStarted: false })} handlers={makeHandlers()} />,
     )
     expect(screen.getByRole('button', { name: header.resume })).toBeInTheDocument()
-  })
-
-  it('disables Switch while start or switch is pending', () => {
-    const handlers = makeHandlers()
-    const { rerender } = render(
-      <TaskHeaderActions state={makeState({ switchPending: true })} handlers={handlers} />,
-    )
-    expect(screen.getByRole('button', { name: header.switchHere })).toBeDisabled()
-
-    rerender(
-      <TaskHeaderActions state={makeState({ startPending: true })} handlers={handlers} />,
-    )
-    expect(screen.getByRole('button', { name: header.switchHere })).toBeDisabled()
   })
 
   it('disables each button while its pending flag is set', () => {
@@ -116,12 +98,10 @@ describe('TaskHeaderActions', () => {
     render(<TaskHeaderActions state={makeState()} handlers={handlers} />)
 
     fireEvent.click(screen.getByRole('button', { name: header.start }))
-    fireEvent.click(screen.getByRole('button', { name: header.switchHere }))
     fireEvent.click(screen.getByRole('button', { name: header.pause }))
     fireEvent.click(screen.getByRole('button', { name: header.complete }))
 
     expect(handlers.onStart).toHaveBeenCalledOnce()
-    expect(handlers.onOpenSwitch).toHaveBeenCalledOnce()
     expect(handlers.onOpenPause).toHaveBeenCalledOnce()
     expect(handlers.onComplete).toHaveBeenCalledOnce()
   })

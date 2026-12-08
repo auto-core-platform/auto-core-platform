@@ -45478,6 +45478,15 @@
             "type": "string",
             "nullable": true
           },
+          "hasOpenLaborEntry": {
+            "type": "boolean",
+            "description": "True when the requesting mechanic has an open labor entry."
+          },
+          "laborStartedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
           "partLines": {
             "type": "array",
             "items": {
@@ -45497,6 +45506,7 @@
           "orderNumber",
           "vehicle",
           "sequence",
+          "hasOpenLaborEntry",
           "partLines",
           "updatedAt"
         ]
@@ -45513,6 +45523,34 @@
         },
         "required": [
           "data"
+        ]
+      },
+      "MechanicRunningTaskDto": {
+        "type": "object",
+        "properties": {
+          "taskId": {
+            "type": "string"
+          },
+          "taskTitle": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "taskId",
+          "taskTitle",
+          "orderNumber",
+          "startedAt"
         ]
       },
       "MechanicTaskVehicleDto": {
@@ -45632,6 +45670,16 @@
           "hasOpenLaborEntry": {
             "type": "boolean",
             "description": "Whether the signed-in mechanic has an open LaborEntry (ended_at IS NULL) on this task."
+          },
+          "runningTask": {
+            "nullable": true,
+            "description": "Another task the signed-in mechanic is currently clocked in on (open LaborEntry); null when none.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MechanicRunningTaskDto"
+              }
+            ]
           },
           "mechanicNotes": {
             "type": "string",
@@ -45871,11 +45919,13 @@
         "properties": {
           "itemNo": {
             "type": "string",
-            "description": "SKU / part number"
+            "description": "SKU / part number; trimmed, must not be blank",
+            "maxLength": 100
           },
           "description": {
             "type": "string",
-            "description": "Part description"
+            "description": "Part description; trimmed, must not be blank",
+            "maxLength": 500
           },
           "qty": {
             "type": "number",
