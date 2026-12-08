@@ -363,6 +363,29 @@ test.describe('Credit notes UI', () => {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
+
+    // The six-column table scrolls inside its wrapper at 375px: capture the credited line scrolled to both ends.
+    await row.scrollIntoViewIfNeeded();
+    const scrollWrapper = (end: boolean) =>
+      row.evaluate((el, toEnd) => {
+        for (let node: HTMLElement | null = el as HTMLElement; node; node = node.parentElement) {
+          if (node.scrollWidth > node.clientWidth && getComputedStyle(node).overflowX !== 'visible') {
+            node.scrollLeft = toEnd ? node.scrollWidth : 0;
+            return;
+          }
+        }
+      }, end);
+    await scrollWrapper(false);
+    await testInfo.attach('credit-note-detail-lines-table-start-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+    await scrollWrapper(true);
+    await expect(row.getByText('222,50')).toBeInViewport();
+    await testInfo.attach('credit-note-detail-lines-table-amount-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
   });
 
   test('AUT-705 opens the shared void confirmation from the current credit note', async ({ page }, testInfo) => {
