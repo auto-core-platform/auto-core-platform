@@ -239,7 +239,7 @@ function InventoryLedgerTable({
 
   return (
     <div className="hidden sm:block">
-      <Table scrollCue className="[&_th]:px-2 [&_td]:px-2" data-testid="inventory-ledger-table">
+      <Table scrollCue className="[&_th]:px-1.5 [&_td]:px-1.5" data-testid="inventory-ledger-table">
         <TableHeader>
           <TableRow>
             <TableHead>{t('ledger.columns.date')}</TableHead>
