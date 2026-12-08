@@ -1,4 +1,4 @@
-import { test, expect, type Page, type TestInfo } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 
 /**
@@ -81,16 +81,13 @@ async function openSchedule(page: Page, days: Day[], width: number) {
   return problems
 }
 
-const attach = async (page: Page, testInfo: TestInfo, name: string) =>
-  testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
-
 for (const width of [1280, 375]) {
   test(`AUT-1396: WHEN a day has more than 6 h and no break THEN the break hint lists the days (${width}px)`, async ({ page }, testInfo) => {
     const problems = await openSchedule(page, noBreak, width)
     const hint = page.getByTestId('schedule-break-hint').first()
     await expect(hint).toContainText('Über 6 h ohne 30 Min. Pause')
     await expect(page.locator('#schedule-site')).toHaveValue('site-1')
-    await attach(page, testInfo, `hr-work-schedule-break-hint-de-${width}`)
+    await testInfo.attach(`hr-work-schedule-break-hint-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     expect(problems).toEqual([])
   })
 
@@ -98,7 +95,7 @@ for (const width of [1280, 375]) {
     const problems = await openSchedule(page, standard, width)
     await expect(page.getByTestId('schedule-break-hint')).toHaveCount(0)
     await expect(page.locator('#schedule-site')).toHaveValue('site-1')
-    await attach(page, testInfo, `hr-work-schedule-standard-de-${width}`)
+    await testInfo.attach(`hr-work-schedule-standard-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     expect(problems).toEqual([])
   })
 }
