@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
-import { mockAccountingReadinessPage } from './utils/accounting-export-readiness-mocks';
+import { createMockLegalEntity } from './utils/mock-factories';
+import { READINESS_RESPONSE, mockAccountingReadinessPage } from './utils/accounting-export-readiness-mocks';
 
 test.describe('Accounting export readiness as ACCOUNTING (AUT-1289)', () => {
   test('ACCOUNTING opens the page, sees the legal entity and documents, with no console or network errors', async ({ page }, testInfo) => {
@@ -37,7 +38,7 @@ test.describe('Accounting export readiness as ACCOUNTING (AUT-1289)', () => {
 const AT_ENTITY = createMockLegalEntity({ id: 'legal-entity-at', name: 'Werkstatt Wien GmbH', country_iso: 'AT' });
 
 const PROFILE_MISMATCH_READINESS = {
-  ...READINESS,
+  ...READINESS_RESPONSE,
   legalEntityId: AT_ENTITY.id,
   exportProfile: { configured: true, canGenerate: false },
   summary: {
@@ -85,39 +86,7 @@ test.describe('Accounting export readiness profile country mismatch (AUT-1294)',
         }
       });
 
-      await page.addInitScript((lang) => {
-        window.localStorage.setItem('e2e-active-role', 'ACCOUNTING');
-        window.localStorage.setItem('acp:ui-language', lang);
-      }, locale);
-      await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
-        route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            userId: 'user-acct',
-            email: 'acct@example.com',
-            tenantId: 'tenant-1',
-            activeRole: 'ACCOUNTING',
-            activeSiteId: 'site-1',
-            defaultLocale: locale,
-            preferredLocale: locale,
-            customFieldsEnabled: false,
-            memberships: [{ tenantId: 'tenant-1', tenantName: 'Test', role: 'ACCOUNTING' }],
-          }),
-        }),
-      );
-      await ensureDefaultScopeContextHandshake(page);
-      for (const path of ['/api/me/sites', '/api/saved-views']) {
-        await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
-          route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
-        );
-      }
-      await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), (route) =>
-        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([AT_ENTITY]) }),
-      );
-      await page.route(AutoCorePage.apiRouteMatcher(/\/api\/finance\/accounting-export-readiness.*/), (route) =>
-        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(PROFILE_MISMATCH_READINESS) }),
-      );
+      await mockAccountingReadinessPage(page, { locale, entity: AT_ENTITY, readiness: PROFILE_MISMATCH_READINESS });
 
       await page.setViewportSize({ width: 375, height: 800 });
       await page.goto('/finance/accounting-export-readiness');

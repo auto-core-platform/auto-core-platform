@@ -22,8 +22,14 @@ export const READINESS_RESPONSE = {
 };
 
 /** Signs in as ACCOUNTING and mocks the legal entity and readiness APIs for `/finance/accounting-export-readiness`. */
-export async function mockAccountingReadinessPage(page: Page) {
-  await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'ACCOUNTING'));
+export async function mockAccountingReadinessPage(
+  page: Page,
+  { locale = 'de', entity = READINESS_ENTITY, readiness = READINESS_RESPONSE }: { locale?: string; entity?: typeof READINESS_ENTITY; readiness?: unknown } = {},
+) {
+  await page.addInitScript((lang) => {
+    window.localStorage.setItem('e2e-active-role', 'ACCOUNTING');
+    if (lang !== 'de') window.localStorage.setItem('acp:ui-language', lang);
+  }, locale);
   await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
     route.fulfill({
       status: 200,
@@ -34,8 +40,8 @@ export async function mockAccountingReadinessPage(page: Page) {
         tenantId: 'tenant-1',
         activeRole: 'ACCOUNTING',
         activeSiteId: 'site-1',
-        defaultLocale: 'de',
-        preferredLocale: null,
+        defaultLocale: locale,
+        preferredLocale: locale === 'de' ? null : locale,
         customFieldsEnabled: false,
         memberships: [{ tenantId: 'tenant-1', tenantName: 'Test', role: 'ACCOUNTING' }],
       }),
@@ -46,9 +52,9 @@ export async function mockAccountingReadinessPage(page: Page) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
   }
   await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([READINESS_ENTITY]) }),
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([entity]) }),
   );
   await page.route(AutoCorePage.apiRouteMatcher(/\/api\/finance\/accounting-export-readiness.*/), (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(READINESS_RESPONSE) }),
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(readiness) }),
   );
 }
