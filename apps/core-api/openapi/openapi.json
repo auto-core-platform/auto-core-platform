@@ -31702,6 +31702,11 @@
             "example": "120.00",
             "description": "Total of finalized credit notes (omitted on drafts and cancelled invoices). Equal to total_gross means fully credited."
           },
+          "customer_credit_amount": {
+            "type": "string",
+            "example": "161.40",
+            "description": "Customer credit: amount paid beyond gross minus finalized credit notes, to be refunded or offset outside ACP (omitted on drafts and cancelled invoices)."
+          },
           "rounding_amount": {
             "type": "string",
             "example": "0.01",
@@ -31940,6 +31945,11 @@
             "type": "string",
             "example": "120.00",
             "description": "Total of finalized credit notes (omitted on drafts and cancelled invoices). Equal to total_gross means fully credited."
+          },
+          "customer_credit_amount": {
+            "type": "string",
+            "example": "161.40",
+            "description": "Customer credit: amount paid beyond gross minus finalized credit notes, to be refunded or offset outside ACP (omitted on drafts and cancelled invoices)."
           },
           "rounding_amount": {
             "type": "string",
@@ -34976,6 +34986,11 @@
             "items": {
               "$ref": "#/components/schemas/ReceivableSummaryBucketDto"
             }
+          },
+          "customerCredit": {
+            "type": "string",
+            "example": "161.40",
+            "description": "Open customer credit (paid beyond gross minus finalized credit notes). Only with a customerId filter, limited to the caller sites."
           }
         },
         "required": [

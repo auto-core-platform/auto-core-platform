@@ -6,6 +6,7 @@ import {
 } from '@prisma/client';
 import {
   computeInvoiceBalance,
+  computeInvoiceCredit,
   type DecimalInput,
   type InvoiceBalanceCreditNote,
   type InvoiceBalancePayment,
@@ -159,6 +160,7 @@ export function omitInvoiceSnapshot<T extends InvoiceResponseWithPrivateFields>(
   paid_amount?: string;
   outstanding_amount?: string;
   credited_amount?: string;
+  customer_credit_amount?: string;
   tax_breakdown?: InvoiceSnapshotV2TaxBucket[];
   payment_terms?: PaymentTermsSummary;
 } {
@@ -233,6 +235,7 @@ export function omitInvoiceSnapshot<T extends InvoiceResponseWithPrivateFields>(
           paid_amount: balance.paid.toFixed(2),
           outstanding_amount: balance.outstanding.toFixed(2),
           credited_amount: balance.credited.toFixed(2),
+          customer_credit_amount: computeInvoiceCredit(balance).toFixed(2),
         }
       : {}),
     ...(taxBreakdown ? { tax_breakdown: taxBreakdown } : {}),
