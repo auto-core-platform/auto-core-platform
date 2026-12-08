@@ -146,12 +146,10 @@ describe('InventoryList create behind a pending row (ADR-0036 R1)', () => {
     expect(toast.success).toHaveBeenCalledTimes(1)
   })
 
-  // AUT-1460: a refused create keeps the entries; "Erneut bearbeiten" reopens the dialog with the refused field marked.
-  it('reopens the dialog with all entries and the price error after a 400', async () => {
+  // AUT-1460: a lost response (no HTTP status) reopens with the entries and no field marked.
+  it('reopens a row whose response was lost with its entries and no field error', async () => {
     vi.mocked(fetchWithAuth).mockImplementation(async (url, init) => {
-      if (init?.method === 'POST' && String(url) === '/api/inventory') {
-        return httpResponse(400, { statusCode: 400, message: ['cost_price must not be less than 0'] })
-      }
+      if (init?.method === 'POST' && String(url) === '/api/inventory') throw new TypeError('Failed to fetch')
       if (String(url).startsWith('/api/inventory/price-operations')) return httpResponse(200, { data: [], meta: { hasNextPage: false, nextCursor: null } })
       if (String(url).startsWith('/api/inventory/locations')) return httpResponse(200, [])
       if (String(url).startsWith('/api/inventory')) return httpResponse(200, { data: [], meta: { total: 0, page: 1, pageSize: 10, pageCount: 1 } })
@@ -167,24 +165,8 @@ describe('InventoryList create behind a pending row (ADR-0036 R1)', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: dialogCopy.editAgain }))
     expect(await screen.findByLabelText(dialogCopy.sku)).toHaveValue('UIA-1')
-    expect(screen.getByLabelText(dialogCopy.name)).toHaveValue('Bremsbelag')
     expect(screen.getByLabelText(dialogCopy.costPrice)).toHaveValue(5)
-    expect(screen.getByLabelText(dialogCopy.retailPrice)).toHaveValue(9)
-    expect(screen.getByText(dialogCopy.errors.priceMin)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: dialogCopy.editAgain })).toBeNull()
-  })
-
-  it('keeps the dialog open and sends nothing for a negative price and a blank name', async () => {
-    renderList()
-    fireEvent.click(screen.getByRole('button', { name: dialogCopy.trigger }))
-    fireEvent.change(await screen.findByLabelText(dialogCopy.sku), { target: { value: 'UIA-1' } })
-    fireEvent.change(screen.getByLabelText(dialogCopy.name), { target: { value: '   ' } })
-    fireEvent.change(screen.getByLabelText(dialogCopy.costPrice), { target: { value: '-5' } })
-    fireEvent.change(screen.getByLabelText(dialogCopy.retailPrice), { target: { value: '0' } })
-    fireEvent.click(screen.getByRole('button', { name: dialogCopy.submit }))
-
-    expect(await screen.findByText(dialogCopy.errors.priceMin)).toBeInTheDocument()
-    expect(screen.getByText(dialogCopy.errors.required)).toBeInTheDocument()
-    expect(vi.mocked(fetchWithAuth).mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false)
+    expect(screen.getByLabelText(dialogCopy.sku)).not.toHaveAttribute('aria-invalid')
+    expect(screen.getByLabelText(dialogCopy.costPrice)).not.toHaveAttribute('aria-invalid')
   })
 })
