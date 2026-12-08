@@ -3,7 +3,9 @@ import { AuthSessionRevokedRedirect } from '@/components/shell/AuthSessionRevoke
 import { ShellSessionLoadFailed } from '@/components/shell/ShellSessionLoadFailed'
 import type { AuthSession } from '@/api/auth-session'
 import { isLandingDemoSignInGrantInvalidError } from '@/auth/landing-demo-auth-session-error'
+import { isTenantInactiveError } from '@/auth/tenant-inactive-session-error'
 import LandingDemoSessionRejectedPage from '@/pages/LandingDemoSessionRejectedPage'
+import TenantInactiveNotice from '@/components/shell/TenantInactiveNotice'
 import { getHttpErrorStatus } from '@/lib/error-utils'
 
 type SessionQuerySnapshot = {
@@ -24,6 +26,10 @@ export function resolveAuthenticatedSessionGate(
     return (
       <LandingDemoSessionRejectedPage onSignOut={() => void signOutUser()} />
     )
+  }
+
+  if (isTenantInactiveError(sessionQuery.error)) {
+    return <TenantInactiveNotice onSignOut={() => void signOutUser()} />
   }
 
   if (getHttpErrorStatus(sessionQuery.error) === 401) {

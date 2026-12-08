@@ -100,9 +100,11 @@ describe('provider hydration persistence', () => {
     )
 
     render(
-      <DashboardWidgetsProvider userKey="test-user">
-        <DashboardWidgetsProbe />
-      </DashboardWidgetsProvider>,
+      <QueryClientProvider client={new QueryClient()}>
+        <DashboardWidgetsProvider userKey="test-user">
+          <DashboardWidgetsProbe />
+        </DashboardWidgetsProvider>
+      </QueryClientProvider>,
     )
 
     expect(screen.getByTestId('widget-count')).toHaveTextContent('1')
