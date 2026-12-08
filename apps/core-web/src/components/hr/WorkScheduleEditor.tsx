@@ -22,6 +22,7 @@ import {
   normalizeDaysForSubmit,
   type ScheduleDayFormState,
   validateDays,
+  weekdaysMissingBreak,
   weekdayLabel,
   DEFAULT_NON_WORKING_DAY,
   DEFAULT_WORKING_DAY,
@@ -125,7 +126,14 @@ function ScheduleDaysTable({
   onChange: (weekday: number, patch: Partial<ScheduleDayFormState>) => void
   t: TFunction<'hr'>
 }) {
+  const missingBreakDays = weekdaysMissingBreak(days).map(weekdayLabel)
   return (
+    <div className='space-y-2'>
+      {missingBreakDays.length > 0 ? (
+        <p role='status' data-testid='schedule-break-hint' className='text-sm text-warning'>
+          {t('workSchedule.breakHint', { days: missingBreakDays.join(', ') })}
+        </p>
+      ) : null}
     <div className='rounded-md border'>
       <Table>
         <TableHeader>
@@ -143,6 +151,7 @@ function ScheduleDaysTable({
           ))}
         </TableBody>
       </Table>
+    </div>
     </div>
   )
 }

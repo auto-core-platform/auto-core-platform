@@ -111,6 +111,31 @@ describe('WorkScheduleEditor', () => {
     expect(within(region).getByText(monday)).toBeInTheDocument()
   })
 
+  it('WHEN a working day exceeds 6 h without a 30 min break THEN the break hint names the days', () => {
+    setupEditor(true)
+
+    render(<WorkScheduleEditor employeeId='employee-1' canEdit />)
+
+    const hint = screen.getByTestId('schedule-break-hint')
+    expect(hint).toHaveTextContent(deHr.workSchedule.breakHint.replace('{{days}}', [1, 2, 3, 4, 5].map((d) => (deHr.workSchedule.weekdays as Record<string, string>)[String(d)]).join(', ')))
+  })
+
+  it('WHEN every long day has a 30 min break THEN no break hint is shown', () => {
+    setupEditor(true)
+    apiMocks.useEmployeeWorkSchedule.mockReturnValue({
+      data: {
+        current: { ...currentVersion, days: currentVersion.days.map((day) => ({ ...day, breakMinutes: day.weekday <= 5 ? 30 : 0 })) },
+        history: [],
+      },
+      isLoading: false,
+      error: null,
+    })
+
+    render(<WorkScheduleEditor employeeId='employee-1' canEdit />)
+
+    expect(screen.queryByTestId('schedule-break-hint')).not.toBeInTheDocument()
+  })
+
   it('patches the current schedule version on save correction', async () => {
     const { updateSchedule } = setupEditor(true)
 

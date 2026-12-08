@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
-import { WorkshopSettingsService } from '../workshop/workshop-settings.service.js';
-import { mapOpeningHoursToScheduleDays } from './hr-work-schedule.opening-hours.js';
+import { standardFullTimeScheduleDays } from './hr-work-schedule.opening-hours.js';
 import type {
   ScheduleDayInput,
   ScheduleWithDays,
@@ -9,38 +8,42 @@ import type {
 
 @Injectable()
 export class HrWorkScheduleSeeder {
-  constructor(private readonly settingsService: WorkshopSettingsService) {}
-
   async seedInitialSchedule(
     transaction: Prisma.TransactionClient,
     tenantId: string,
     employeeId: string,
     effectiveFrom: Date,
   ): Promise<ScheduleWithDays> {
-    const settings = await this.settingsService.getOrCreateSettings(tenantId);
-    const dayInputs = mapOpeningHoursToScheduleDays(settings.openingHours);
+    const site = await transaction.site.findFirst({
+      where: { tenant_id: tenantId, is_active: true },
+      orderBy: [{ code: 'asc' }, { id: 'asc' }],
+      select: { id: true },
+    });
 
     return this.createScheduleVersion(
       transaction,
       tenantId,
       employeeId,
       effectiveFrom,
-      dayInputs,
+      standardFullTimeScheduleDays(),
+      site?.id ?? null,
     );
   }
 
-  private async createScheduleVersion(
+  private createScheduleVersion(
     transaction: Prisma.TransactionClient,
     tenantId: string,
     employeeId: string,
     effectiveFrom: Date,
     days: ScheduleDayInput[],
+    siteId: string | null,
   ): Promise<ScheduleWithDays> {
     return transaction.employeeWorkSchedule.create({
       data: {
         tenant_id: tenantId,
         employee_id: employeeId,
         effective_from: effectiveFrom,
+        site_id: siteId,
         days: {
           create: days.map((day) => ({
             weekday: day.weekday,
