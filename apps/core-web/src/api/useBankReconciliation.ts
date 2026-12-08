@@ -37,6 +37,8 @@ export const bankReconciliationKeys = {
   all: ['bank-reconciliation'] as const,
   transactions: (scopeDigest: string | undefined, status: BankTransactionStatus = 'UNMATCHED') =>
     [...bankReconciliationKeys.all, 'transactions', status, scopeDigest ?? 'default'] as const,
+  importAccountsAll: () => [...bankReconciliationKeys.all, 'import-accounts'] as const,
+  importHistoryAll: () => [...bankReconciliationKeys.all, 'import-history'] as const,
   importAccounts: (scopeDigest: string | undefined) =>
     [...bankReconciliationKeys.all, 'import-accounts', scopeDigest ?? 'default'] as const,
   importHistory: (scopeDigest: string | undefined, iban: string | null) =>
@@ -233,8 +235,8 @@ export function useImportBankStatement() {
     onSuccess: async () => {
       await Promise.all([
         refreshInfiniteList(queryClient, bankReconciliationKeys.transactions(scopeDigest, 'UNMATCHED')),
-        queryClient.invalidateQueries({ queryKey: [...bankReconciliationKeys.all, 'import-accounts'] }),
-        queryClient.invalidateQueries({ queryKey: [...bankReconciliationKeys.all, 'import-history'] }),
+        queryClient.invalidateQueries({ queryKey: bankReconciliationKeys.importAccountsAll() }),
+        queryClient.invalidateQueries({ queryKey: bankReconciliationKeys.importHistoryAll() }),
       ])
     },
   })

@@ -35,6 +35,9 @@ export async function mockBankReconciliationApis(page: Page, options: MockOption
     contentType: 'application/json',
     body: JSON.stringify(body),
   })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/bank-reconciliation/imports/accounts'), (route) =>
+    route.fulfill(json({ data: [] })),
+  )
   await page.route(AutoCorePage.apiRouteMatcher('/api/bank-reconciliation/transactions'), (route) =>
     route.fulfill(json({ data: [transaction], meta: { nextCursor: null, hasNextPage: false } })),
   )

@@ -9,7 +9,7 @@ import {
 } from '@/api/useBankReconciliation'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatDateTime, formatIsoDateOnly } from '@/lib/format'
 
@@ -89,12 +89,12 @@ function ImportHistorySheet({ iban, onClose }: { iban: string | null; onClose: (
   const items = history.data?.pages.flatMap((page) => page.data) ?? []
   return (
     <Sheet open={iban !== null} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-md">
+      <SheetContent aria-describedby={undefined} className="w-full overflow-y-auto sm:max-w-md">
         <SheetHeader>
           <SheetTitle>{t('bankReconciliation.imports.historyTitle')}</SheetTitle>
-          <SheetDescription>
+          <p className="text-sm text-muted-foreground">
             {t('bankReconciliation.imports.account', { iban: iban ? shortIban(iban) : '' })}
-          </SheetDescription>
+          </p>
         </SheetHeader>
         <div className="mt-4 space-y-3">
           {history.isLoading ? <Skeleton className="h-16 w-full" /> : null}
