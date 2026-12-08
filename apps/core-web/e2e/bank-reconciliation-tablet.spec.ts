@@ -15,7 +15,7 @@ const tx = bankTransaction({
   unallocated_amount: "251.40",
   latest_allocation_amount: null,
   latest_allocation_invoice_number: null,
-}) as { id: string } & Record<string, unknown>;
+});
 
 test.use({ viewport: { width: 768, height: 1024 }, hasTouch: true });
 
@@ -35,6 +35,11 @@ test.describe("Bank reconciliation tablet layout (AUT-1329)", () => {
     await page.goto("/finance/bank-reconciliation");
     const row = page.getByRole("option", { name: /Andrea Leitner/i });
     await expect(row).toBeVisible();
+
+    await testInfo.attach("bank-reconciliation-tablet-detail-de-768", {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
 
     const overflow = await page.evaluate(
       () =>
@@ -71,10 +76,5 @@ test.describe("Bank reconciliation tablet layout (AUT-1329)", () => {
       (card?.x ?? 0) + (card?.width ?? 0),
     );
     expect(problems).toEqual([]);
-
-    await testInfo.attach("bank-reconciliation-tablet-detail-de-768", {
-      body: await page.screenshot(),
-      contentType: "image/png",
-    });
   });
 });
