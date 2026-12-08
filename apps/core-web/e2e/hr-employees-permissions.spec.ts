@@ -15,6 +15,9 @@ const employee = (id: string, name: string, isActive: boolean) => ({
 async function openAs(page: Page, role: 'ADMIN' | 'SALES' | 'DEMO' | 'ACCOUNTING', path: string) {
   const errors = { consoleErrors: [] as string[], employeeRequests: 0 }
   // No backend runs here: unmocked endpoints answer 502, so only page errors and failed employee calls count.
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !message.text().includes('status of 502')) errors.consoleErrors.push(message.text())
+  })
   page.on('pageerror', (error) => errors.consoleErrors.push(error.message))
   page.on('response', (response) => {
     if (response.url().includes('/api/employees') && response.status() >= 400) {
@@ -41,6 +44,19 @@ async function openAs(page: Page, role: 'ADMIN' | 'SALES' | 'DEMO' | 'ACCOUNTING
   return errors
 }
 
+// Desktop: right-click a plain cell; phone list: the row actions dropdown.
+async function openRowMenu(page: Page, name: string) {
+  const row = page.getByRole('row').filter({ hasText: name })
+  if (await row.count()) {
+    await row.getByRole('cell').last().click({ button: 'right' })
+    return
+  }
+  await page.getByRole('listitem').filter({ hasText: name }).getByRole('button', { name: /Zeilenaktionen/ }).click()
+}
+
+const menuItem = (page: Page, name: string) =>
+  page.getByRole('menuitem', { name, exact: true }).or(page.getByRole('button', { name, exact: true }))
+
 for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
   test.describe(`Employee permissions ${label}`, () => {
     test.use({ viewport: { width, height: 812 } })
@@ -61,6 +77,41 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       await expect(page.getByRole('button', { name: 'Umbenennen' })).toHaveCount(0)
       expect(errors.consoleErrors).toEqual([])
       await testInfo.attach(`hr-employees-readonly-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('DEMO has no delete item for an inactive employee', async ({ page }, testInfo) => {
+      const errors = await openAs(page, 'DEMO', '/hr/employees')
+      await expect(page.getByText('Ivo Inaktiv').first()).toBeVisible()
+      await openRowMenu(page, 'Ivo Inaktiv')
+      await expect(menuItem(page, 'Details')).toBeVisible()
+      await expect(menuItem(page, 'Endgültig löschen')).toHaveCount(0)
+      expect(errors.consoleErrors).toEqual([])
+      await testInfo.attach(`hr-employees-delete-hidden-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('SALES (employee.delete) sees the delete item for an inactive employee', async ({ page }, testInfo) => {
+      const errors = await openAs(page, 'SALES', '/hr/employees')
+      await expect(page.getByText('Ivo Inaktiv').first()).toBeVisible()
+      await openRowMenu(page, 'Ivo Inaktiv')
+      await expect(menuItem(page, 'Endgültig löschen')).toBeVisible()
+      expect(errors.consoleErrors).toEqual([])
+      await testInfo.attach(`hr-employees-delete-shown-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('settings: SALES (employee.create) sees "+ Mitarbeiter"', async ({ page }, testInfo) => {
+      const errors = await openAs(page, 'SALES', '/settings/employees')
+      await expect(page.getByTestId('employee-table')).toBeVisible()
+      await expect(page.getByRole('button', { name: '+ Mitarbeiter' })).toBeVisible()
+      await testInfo.attach(`settings-employees-create-shown-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors.consoleErrors).toEqual([])
+    })
+
+    test('settings: DEMO without employee.create sees no "+ Mitarbeiter"', async ({ page }, testInfo) => {
+      const errors = await openAs(page, 'DEMO', '/settings/employees')
+      await expect(page.getByTestId('employee-table')).toBeVisible()
+      await expect(page.getByRole('button', { name: '+ Mitarbeiter' })).toHaveCount(0)
+      expect(errors.consoleErrors).toEqual([])
+      await testInfo.attach(`settings-employees-create-hidden-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
     test('SALES (employee.create/update) sees create and rename on the HR page', async ({ page }, testInfo) => {
