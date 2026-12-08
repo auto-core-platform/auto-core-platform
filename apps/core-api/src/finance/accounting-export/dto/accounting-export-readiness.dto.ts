@@ -12,6 +12,10 @@ import {
   Min,
 } from 'class-validator';
 import {
+  ACCOUNTING_PROFILE_GAP_CODES,
+  type AccountingProfileGapCode,
+} from '../../accounting-profile/accounting-profile-gaps.js';
+import {
   ACCOUNTING_EXPORT_BLOCKER_CODES,
   ACCOUNTING_EXPORT_DOCUMENT_KINDS,
 } from '../accounting-export-codes.js';
@@ -118,6 +122,18 @@ export class AccountingExportReadinessSummaryDto {
   @ApiProperty()
   blockedCount!: number;
 
+  @ApiProperty({
+    example: '1250.00',
+    description: 'Signed gross sum of exportable documents (frozen snapshot).',
+  })
+  exportableGross!: string;
+
+  @ApiProperty({
+    example: '52340.00',
+    description: 'Signed gross sum of blocked documents (frozen snapshot).',
+  })
+  blockedGross!: string;
+
   @ApiProperty({ type: [AccountingExportReadinessDocumentKindDto] })
   documentKinds!: AccountingExportReadinessDocumentKindDto[];
 
@@ -160,6 +176,17 @@ export class AccountingExportReadinessDocumentDto {
   @ApiProperty({ type: AccountingExportReadinessSiteDto, nullable: true })
   site!: AccountingExportReadinessSiteDto | null;
 
+  @ApiProperty({ type: String, nullable: true })
+  partyName!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: '18900.00',
+    description: 'Gross total from the frozen snapshot; credit notes negative.',
+  })
+  grossTotal!: string | null;
+
   @ApiProperty({ enum: ['EXPORTABLE', 'BLOCKED'] })
   status!: 'EXPORTABLE' | 'BLOCKED';
 
@@ -188,6 +215,22 @@ export class AccountingExportReadinessMetaDto {
   pageCount!: number;
 }
 
+export class AccountingExportReadinessProfileGapDto {
+  @ApiProperty({ enum: ACCOUNTING_PROFILE_GAP_CODES })
+  code!: AccountingProfileGapCode;
+
+  @ApiPropertyOptional({
+    description: 'Profile field key for missingField, e.g. chart.',
+  })
+  field?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Source categories without revenue account (missingSourceMappings).',
+  })
+  count?: number;
+}
+
 export class AccountingExportReadinessProfileDto {
   @ApiProperty({
     description: 'Whether the legal entity has an accounting export profile.',
@@ -199,6 +242,13 @@ export class AccountingExportReadinessProfileDto {
       'Whether export preview and generation accept the profile (configured, enabled and supported).',
   })
   canGenerate!: boolean;
+
+  @ApiProperty({
+    type: [AccountingExportReadinessProfileGapDto],
+    description:
+      'Every reason the profile cannot produce an export; the same gaps the settings panel shows.',
+  })
+  gaps!: AccountingExportReadinessProfileGapDto[];
 }
 
 export class AccountingExportReadinessResponseDto {
@@ -219,6 +269,14 @@ export class AccountingExportReadinessResponseDto {
 
   @ApiProperty({ type: String, nullable: true })
   lockDate!: string | null;
+
+  @ApiProperty({
+    minimum: 1,
+    maximum: 12,
+    description:
+      'First month (1-12) of the legal entity fiscal year; drives period quick picks.',
+  })
+  fiscalYearStartMonth!: number;
 
   @ApiProperty({ type: AccountingExportReadinessProfileDto })
   exportProfile!: AccountingExportReadinessProfileDto;

@@ -90,7 +90,11 @@
     "subtitle": "Welche Belege in einem Zeitraum exportiert werden können und warum andere blockiert sind.",
     "legalEntity": "Rechtsträger",
     "chooseLegalEntity": "Rechtsträger wählen",
-    "chooseLegalEntityHint": "Wählen Sie einen Rechtsträger, um die Exportbereitschaft anzuzeigen.",
+    "noAccessTitle": "Kein Zugriff",
+    "noAccessDescription": "Kein Zugriff auf den Buchhaltungsexport. Wenden Sie sich an einen Administrator.",
+    "legalEntitiesLoadFailed": "Rechtsträger konnten nicht geladen werden.",
+    "noLegalEntities": "Keine Rechtsträger vorhanden. Legen Sie einen Rechtsträger an.",
+    "openLegalEntitySettings": "Rechtsträger-Einstellungen öffnen",
     "from": "Von",
     "to": "Bis",
     "reasonFilter": "Grund",
@@ -105,9 +109,13 @@
     "period": "Zeitraum",
     "periodClosed": "Geschlossen",
     "periodOpen": "Offen",
-    "searchPlaceholder": "Belege durchsuchen…",
+    "searchPlaceholder": "Belege, Kunden, Beträge durchsuchen…",
+    "partyColumn": "Kunde",
+    "grossColumn": "Brutto",
+    "grossSum": "Brutto {{amount}}",
     "emptyState": "Keine Belege entsprechen diesen Filtern.",
     "exportProfileDisabled": "Exportprofil inaktiv.",
+    "exportProfileIncomplete": "Exportprofil unvollständig.",
     "exportProfileMissing": "Exportprofil nicht konfiguriert.",
     "profileCountryMismatch": "Exportprofil passt nicht zum Land des Rechtsträgers. DE: DATEV, AT: RZL oder BMD.",
     "profileCountryMismatchLink": "Exportprofil öffnen",
@@ -127,6 +135,26 @@
       "INVOICE": "Rechnung",
       "CREDIT_NOTE": "Gutschrift",
       "STOCK_ADJUSTMENT": "Bestandsveränderung"
+    },
+    "profileGaps": {
+      "editProfile": "Profil bearbeiten",
+      "profileMissing": "Kein Buchhaltungsprofil angelegt",
+      "inactive": "Profil ist nicht aktiviert",
+      "serializerNotReleased": "Exportformat ist nicht freigegeben",
+      "missingSourceMappings_one": "{{count}} Quellkategorie ohne Erlöskonto",
+      "missingSourceMappings_other": "{{count}} Quellkategorien ohne Erlöskonto",
+      "fields": {
+        "advisor_number": "Beraternummer fehlt",
+        "client_number": "Mandantennummer fehlt",
+        "account_length": "Kontenlänge fehlt",
+        "default_debtor_account": "Standard-Debitorenkonto fehlt",
+        "firm_number": "Firmennummer fehlt",
+        "steuercode_vat20": "Steuercode 20 % fehlt",
+        "steuercode_vat13": "Steuercode 13 % fehlt",
+        "steuercode_vat10": "Steuercode 10 % fehlt",
+        "format_version": "Formatversion nicht fixiert",
+        "chart": "Kontenplan fehlt"
+      }
     }
   },
   "creditNotes": {
@@ -550,6 +578,13 @@
     "remainingInvoiceLabel": "Rest Rechnung: {{amount}}",
     "remainingTransferLabel": "Rest Überweisung: {{amount}}",
     "topSuggestionBadge": "Bester Treffer",
+    "combinedBadge": "Beste Kombination",
+    "selection": {
+      "summary": "Ausgewählt {{selected}} von {{total}}",
+      "remaining": "Rest {{amount}}",
+      "overflow": "Zu viele Rechnungen gewählt",
+      "check": "Rechnung {{number}} auswählen"
+    },
     "confidence": {
       "check": "Prüfen",
       "weak": "Schwach"
@@ -576,7 +611,10 @@
       "message": "Die Zahlung für {{remitter}} ({{amount}}) wird zurückgenommen und die Rechnung wieder als offen markiert.",
       "allocationMessage": "Die Zuordnung {{invoiceNumber}} ({{amount}}) von {{remitter}} wird zurückgenommen und die Rechnung wieder als offen markiert.",
       "ignoreMessage": "Der Umsatz von {{remitter}} ({{amount}}) wird wieder in die offenen Bankumsätze verschoben.",
-      "confirm": "Rückgängig machen"
+      "confirm": "Rückgängig machen",
+      "splitMessage": "Alle Zuordnungen von {{remitter}} (zusammen {{amount}}) zurücknehmen oder eine einzeln wählen.",
+      "confirmAll": "Alle rückgängig machen",
+      "allocationUndoLabel": "{{invoiceNumber}} rückgängig machen"
     },
     "cmdk": {
       "heading": "Bankabgleich"
@@ -595,6 +633,7 @@
     "shortcuts": {
       "navigate": "↑/↓ Umsatz wählen",
       "select": "1–3 Vorschlag",
+      "toggle": "Leertaste Markieren",
       "confirm": "Enter Bestätigen",
       "ignore": "I Ignorieren",
       "search": "/ Rechnung suchen"
