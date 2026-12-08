@@ -16,6 +16,7 @@ function build() {
     prisma as never,
     tenantContext as never,
     siteContext as never,
+    {} as never,
   );
   jest
     .spyOn(service, 'serializeListRows')
