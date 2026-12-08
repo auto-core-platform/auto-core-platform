@@ -725,6 +725,39 @@
         ]
       }
     },
+    "/api/inventory/{id}/stock-by-location": {
+      "get": {
+        "operationId": "InventoryController_getStockByLocation",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InventoryStockByLocationDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Inventory"
+        ]
+      }
+    },
     "/api/inventory/{id}": {
       "get": {
         "operationId": "InventoryController_findOne",
@@ -27794,6 +27827,41 @@
           "location"
         ]
       },
+      "InventoryStockByLocationDto": {
+        "type": "object",
+        "properties": {
+          "location_id": {
+            "type": "string"
+          },
+          "location_code": {
+            "type": "string"
+          },
+          "location_name": {
+            "type": "string"
+          },
+          "quantity_on_hand": {
+            "type": "number",
+            "description": "Quantity on hand in this bin"
+          },
+          "quantity_reserved": {
+            "type": "number",
+            "description": "Quantity reserved in this bin"
+          },
+          "last_movement_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "location_id",
+          "location_code",
+          "location_name",
+          "quantity_on_hand",
+          "quantity_reserved",
+          "last_movement_at"
+        ]
+      },
       "InventoryVendorCostDto": {
         "type": "object",
         "properties": {
@@ -35196,6 +35264,32 @@
           "siteIds"
         ]
       },
+      "AccountingExportReadinessProfileGapDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "profileMissing",
+              "inactive",
+              "serializerNotReleased",
+              "missingField",
+              "missingSourceMappings"
+            ]
+          },
+          "field": {
+            "type": "string",
+            "description": "Profile field key for missingField, e.g. chart."
+          },
+          "count": {
+            "type": "number",
+            "description": "Source categories without revenue account (missingSourceMappings)."
+          }
+        },
+        "required": [
+          "code"
+        ]
+      },
       "AccountingExportReadinessProfileDto": {
         "type": "object",
         "properties": {
@@ -35206,11 +35300,19 @@
           "canGenerate": {
             "type": "boolean",
             "description": "Whether export preview and generation accept the profile (configured, enabled and supported)."
+          },
+          "gaps": {
+            "description": "Every reason the profile cannot produce an export; the same gaps the settings panel shows.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountingExportReadinessProfileGapDto"
+            }
           }
         },
         "required": [
           "configured",
-          "canGenerate"
+          "canGenerate",
+          "gaps"
         ]
       },
       "AccountingExportReadinessDocumentKindDto": {
