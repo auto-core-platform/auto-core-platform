@@ -7381,6 +7381,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dashboard-widgets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DashboardWidgetsController_list"];
+        put?: never;
+        post: operations["DashboardWidgetsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dashboard-widgets/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DashboardWidgetsController_importWidgets"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dashboard-widgets/swap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DashboardWidgetsController_swap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dashboard-widgets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["DashboardWidgetsController_remove"];
+        options?: never;
+        head?: never;
+        patch: operations["DashboardWidgetsController_update"];
+        trace?: never;
+    };
     "/api/online-booking/settings": {
         parameters: {
             query?: never;
@@ -17556,6 +17620,82 @@ export interface components {
         CopySavedViewDto: {
             /** @example Kopie: Offene Rechnungen */
             name?: string;
+        };
+        DashboardWidgetDto: {
+            id: string;
+            name: string;
+            sourceKey: string;
+            sourceLabel: string;
+            href: string;
+            /** @enum {string} */
+            displayType: "list" | "donut" | "metric";
+            groupByField?: string;
+            /** @enum {string} */
+            metricCalculation?: "count" | "sum";
+            metricField?: string;
+            createdAt: string;
+        };
+        DashboardWidgetsListResponseDto: {
+            data: components["schemas"]["DashboardWidgetDto"][];
+        };
+        ImportDashboardWidgetItemDto: {
+            /** @example Offene Aufträge */
+            name: string;
+            /** @example workshop-orders */
+            sourceKey: string;
+            /** @example Werkstattaufträge */
+            sourceLabel: string;
+            /** @example /workshop/orders?filter_status=OPEN */
+            href: string;
+            /** @enum {string} */
+            displayType: "list" | "donut" | "metric";
+            groupByField?: string;
+            /** @enum {string} */
+            metricCalculation?: "count" | "sum";
+            metricField?: string;
+            /** @description Original creation time (ISO 8601). */
+            createdAt?: string;
+        };
+        ImportDashboardWidgetsDto: {
+            widgets: components["schemas"]["ImportDashboardWidgetItemDto"][];
+        };
+        ImportDashboardWidgetsResponseDto: {
+            imported: number;
+            skipped: number;
+        };
+        CreateDashboardWidgetDto: {
+            /** @example Offene Aufträge */
+            name: string;
+            /** @example workshop-orders */
+            sourceKey: string;
+            /** @example Werkstattaufträge */
+            sourceLabel: string;
+            /** @example /workshop/orders?filter_status=OPEN */
+            href: string;
+            /** @enum {string} */
+            displayType: "list" | "donut" | "metric";
+            groupByField?: string;
+            /** @enum {string} */
+            metricCalculation?: "count" | "sum";
+            metricField?: string;
+            /** @description Client-generated id; creating the same id again returns the existing widget. */
+            id: string;
+            /** @description Original creation time (ISO 8601, in the past); keeps the slot of a restored widget. */
+            createdAt?: string;
+        };
+        SwapDashboardWidgetsDto: {
+            firstId: string;
+            secondId: string;
+        };
+        UpdateDashboardWidgetDto: {
+            /** @example Offene Aufträge */
+            name: string;
+            /** @enum {string} */
+            displayType: "list" | "donut" | "metric";
+            groupByField?: string;
+            /** @enum {string} */
+            metricCalculation?: "count" | "sum";
+            metricField?: string;
         };
         OnlineBookingSettingsResponseDto: {
             enabled: boolean;
@@ -33065,6 +33205,136 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SavedViewDto"];
+                };
+            };
+        };
+    };
+    DashboardWidgetsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardWidgetsListResponseDto"];
+                };
+            };
+        };
+    };
+    DashboardWidgetsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateDashboardWidgetDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardWidgetDto"];
+                };
+            };
+        };
+    };
+    DashboardWidgetsController_importWidgets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportDashboardWidgetsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportDashboardWidgetsResponseDto"];
+                };
+            };
+        };
+    };
+    DashboardWidgetsController_swap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SwapDashboardWidgetsDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DashboardWidgetsController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DashboardWidgetsController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateDashboardWidgetDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardWidgetDto"];
                 };
             };
         };

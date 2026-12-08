@@ -149,6 +149,8 @@
     "CUSTOM_FIELD_SELECT_OPTIONS_REQUIRED": "Für ein Auswahlfeld muss mindestens eine Option angegeben werden.",
     "CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED": "Dieses eigene Feld ist unbekannt oder archiviert.",
     "CUSTOM_FIELD_VALUE_INVALID": "Der Wert für dieses eigene Feld ist ungültig.",
+    "DASHBOARD_WIDGET_INVALID": "Ungültiges Dashboard-Widget.",
+    "DASHBOARD_WIDGET_LIMIT": "Maximale Anzahl an Dashboard-Widgets erreicht.",
     "DEFAULT_LOCATION_HOLDS_STOCK": "Der Standardplatz enthält noch Bestand dieses Artikels.",
     "DEVICE_BINDING_MISMATCH": "Gerätebindung stimmt nicht überein.",
     "DRY_RUN_NOT_SUPPORTED": "Probelauf wird nicht unterstützt.",

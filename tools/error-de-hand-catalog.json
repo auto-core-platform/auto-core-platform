@@ -130,6 +130,8 @@
   "CUSTOM_FIELD_VALUE_INVALID": "Der Wert für dieses eigene Feld ist ungültig.",
   "CUSTOMER_VAT_ID_INVALID": "Die UID ist ungültig. Bitte prüfen Sie das Format für Österreich oder Deutschland.",
   "CUSTOMER_NAME_REQUIRED": "Bitte einen Namen eingeben: Nachname oder Vorname, bei Firmen den Firmennamen.",
+  "DASHBOARD_WIDGET_INVALID": "Ungültiges Dashboard-Widget.",
+  "DASHBOARD_WIDGET_LIMIT": "Maximale Anzahl an Dashboard-Widgets erreicht.",
   "DEFAULT_LOCATION_HOLDS_STOCK": "Der Standardplatz enthält noch Bestand dieses Artikels.",
   "DEVICE_BINDING_MISMATCH": "Gerätebindung stimmt nicht überein.",
   "DRY_RUN_NOT_SUPPORTED": "Probelauf wird nicht unterstützt.",

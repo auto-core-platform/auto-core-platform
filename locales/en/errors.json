@@ -149,6 +149,8 @@
     "CUSTOM_FIELD_SELECT_OPTIONS_REQUIRED": "Custom field select options required.",
     "CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED": "Custom field unknown or archived.",
     "CUSTOM_FIELD_VALUE_INVALID": "Custom field value invalid.",
+    "DASHBOARD_WIDGET_INVALID": "Invalid dashboard widget.",
+    "DASHBOARD_WIDGET_LIMIT": "Maximum number of dashboard widgets reached.",
     "DEFAULT_LOCATION_HOLDS_STOCK": "The default bin still holds stock of this item.",
     "DEVICE_BINDING_MISMATCH": "Device binding mismatch.",
     "DRY_RUN_NOT_SUPPORTED": "Dry run not supported.",
