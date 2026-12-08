@@ -76,7 +76,6 @@
       "title": "Members",
       "empty": "No members yet.",
       "loadFailed": "Could not load members.",
-      "retry": "Retry",
       "active": "Active",
       "inactive": "Inactive",
       "roles": {

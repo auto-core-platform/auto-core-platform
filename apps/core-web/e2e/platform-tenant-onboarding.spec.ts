@@ -281,7 +281,7 @@ for (const viewport of [
       })
     })
 
-    test('a failing members request shows an error with retry', async ({ page }, testInfo) => {
+    test('a failing members request shows an error', async ({ page }, testInfo) => {
       await mockPlatform(page, {
         platformRole: 'SUPER_ADMIN',
         initial: [tenantRow('tenant-7', 'Autohaus Fehler', 'autohaus-fehler', 2)],
@@ -293,7 +293,6 @@ for (const viewport of [
       await rowFor(page, 'Autohaus Fehler').click()
       const section = page.getByTestId('platform-tenant-members')
       await expect(section.getByText(T.members.loadFailed)).toBeVisible()
-      await expect(section.getByRole('button', { name: T.members.retry })).toBeVisible()
       await section.scrollIntoViewIfNeeded()
       await testInfo.attach(`platform-tenant-members-error-de-${viewport.name}`, {
         body: await page.screenshot(),

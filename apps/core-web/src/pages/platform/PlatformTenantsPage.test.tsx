@@ -42,7 +42,6 @@ vi.mock('@/api/platform-tenants', () => ({
     data: [{ id: 'm1', userId: 'u1', email: 'chef@north.example', displayName: null, role: 'ADMIN', isActive: true, createdAt: '2026-04-23T10:00:00.000Z' }],
     isLoading: false,
     isError: false,
-    refetch: vi.fn(),
   })),
   useInvitePlatformTenantAdmin: vi.fn(() => ({ mutateAsync: inviteMutateAsync, isPending: false })),
 }))

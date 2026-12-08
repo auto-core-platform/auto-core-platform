@@ -42,8 +42,7 @@ import { ensureNamespaceLoaded, translateEnum } from '@/lib/i18n'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { InfoHint } from '@/components/ui/info-hint'
 import { TenantStatusAction } from '@/components/platform/TenantStatusAction'
-import { PlatformTenantInviteSection } from './PlatformTenantInviteSection'
-import { PlatformTenantMembersSection } from './PlatformTenantMembersSection'
+import { PlatformTenantPeopleSections } from './PlatformTenantPeopleSections'
 
 type TenantFormState = {
   name: string
@@ -492,8 +491,7 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
               onConfirm={handleStatusChange}
             />
           ) : null}
-          {detailTenant ? <PlatformTenantMembersSection key={`${detailTenant.id}-${detailTenant.memberCount}`} tenantId={detailTenant.id} /> : null}
-          {detailTenant ? <PlatformTenantInviteSection tenant={detailTenant} /> : null}
+          {detailTenant ? <PlatformTenantPeopleSections tenant={detailTenant} /> : null}
         </SheetContent>
       </Sheet>
     </div>
