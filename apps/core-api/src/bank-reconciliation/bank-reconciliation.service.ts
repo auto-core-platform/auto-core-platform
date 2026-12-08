@@ -48,6 +48,23 @@ import {
 
 const DEFAULT_LIST_LIMIT = 50;
 
+/** Booking days the file covers: statement `FrToDt` plus every entry date (duplicates included). */
+function statementBookingPeriod(
+  statements: ParsedCamt053Statement[],
+): { from: Date; to: Date } | null {
+  const days = statements.flatMap((stmt) => [
+    ...(stmt.periodFrom ? [stmt.periodFrom] : []),
+    ...(stmt.periodTo ? [stmt.periodTo] : []),
+    ...stmt.entries.map((entry) => entry.bookingDate),
+  ]);
+  if (days.length === 0) return null;
+  days.sort();
+  return {
+    from: new Date(`${days[0]}T00:00:00.000Z`),
+    to: new Date(`${days[days.length - 1]}T00:00:00.000Z`),
+  };
+}
+
 function readIbanHmacSecret(): string {
   const secret = process.env.BANK_RECONCILIATION_IBAN_HMAC_SECRET?.trim();
   if (!secret) {
@@ -188,6 +205,7 @@ export class BankReconciliationService {
     const allEntries = parsed.statements.flatMap((s) => s.entries);
     const creditEntries = allEntries.filter((e) => e.isCredit).length;
     const debitEntries = allEntries.length - creditEntries;
+    const bookingPeriod = statementBookingPeriod(parsed.statements);
     const currentUser = await resolveCurrentUser(
       this.prisma,
       this.tenantContext,
@@ -241,6 +259,8 @@ export class BankReconciliationService {
           debit_entries: debitEntries,
           imported_count: newEntries.length,
           duplicate_count: allEntries.length - newEntries.length,
+          booking_from: bookingPeriod?.from ?? null,
+          booking_to: bookingPeriod?.to ?? null,
         },
       });
 
