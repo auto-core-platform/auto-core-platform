@@ -39,6 +39,11 @@ function firstMondayOfYear(year: number): string {
   return addDays(jan1, (8 - weekday) % 7);
 }
 
+/** Day offset before the seeded hire date (1 Jan of the fixture year). */
+function dayBeforeHire(offsetDays: number): string {
+  return new Date(Date.UTC(2026, 0, 1 - offsetDays)).toISOString().slice(0, 10);
+}
+
 describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
   // Bookings start on the first Monday of next year: the self-cancel guard rejects leave whose start
   // is already past, and that date is always ahead of today. Every window below stays inside that
@@ -368,9 +373,8 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
         })
         .expect(201);
 
-      expect(response.body.annualLeaveMinutes).toBe(
-        HR_TEST_ANNUAL_LEAVE_MINUTES,
-      );
+      // Standard full-time model: 38.5 h/week = 462 min per workday, 25 days.
+      expect(response.body.annualLeaveMinutes).toBe(25 * 462);
 
       const schedule = await runWithTenantContext(
         tenantId,
@@ -473,6 +477,21 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
         .expect(400);
 
       expect(res.body.code).toBe('LEAVE_END_BEFORE_START');
+    });
+
+    it('OWNER gets LEAVE_BEFORE_HIRE_DATE from POST /api/hr/leave for a start before the hire date', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/api/hr/leave')
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .send({
+          employeeId: deskEmployeeId,
+          startOn: dayBeforeHire(3),
+          endOn: dayBeforeHire(2),
+        })
+        .expect(400);
+
+      expect(res.body.code).toBe('LEAVE_BEFORE_HIRE_DATE');
+      expect(res.body.hiredOn).toBe(dayBeforeHire(0));
     });
 
     it('OWNER gets LEAVE_OVERLAP from PATCH /api/hr/leave/:id when the range hits another booking', async () => {

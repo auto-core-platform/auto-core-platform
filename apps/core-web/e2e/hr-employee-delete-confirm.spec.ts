@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { mockJson } from './helpers/quick-register'
 import { trackFlowErrors } from './helpers/flow-errors'
 
 /**
@@ -39,7 +40,7 @@ async function mockEmployees(page: Page, calls: string[], failDelete = false, co
   })
 }
 
-// Desktop: right-click a plain cell; the table's own context menu renders its items as buttons.
+// Desktop: right-click the row's last cell (the "..." cell; the click bubbles to the row); the table's own context menu renders its items as buttons.
 // Phone list: the row actions dropdown, whose items are menuitems.
 async function openRowMenu(page: Page, name: string) {
   const row = page.getByRole('row').filter({ hasText: name })
@@ -159,3 +160,49 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
     }
   })
 }
+
+/** AUT-1398: on a touch tablet the table has a visible "..." row menu; right-click stays as a shortcut. */
+function collectBrowserErrors(page: Page) {
+  const errors: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(`console: ${message.text()}`)
+  })
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+  page.on('requestfailed', (request) => errors.push(`requestfailed: ${request.url()}`))
+  page.on('response', (response) => {
+    if (response.status() >= 400) errors.push(`${response.status()}: ${response.url()}`)
+  })
+  return errors
+}
+
+test.describe('Employee row actions de-768-touch', () => {
+  test.use({ viewport: { width: 768, height: 1024 }, hasTouch: true })
+
+  test('tap on "..." opens the menu (44px target) and right-click still works, without browser errors', async ({ page }, testInfo) => {
+    const errors = collectBrowserErrors(page)
+    await mockEmployees(page, [])
+    // The smoke run has no backend: side requests of the page shell must answer, or they show up as errors.
+    await mockJson(page, '/api/me/sites', [])
+    await mockJson(page, '/api/saved-views', [])
+    await mockJson(page, '/api/tenant-members', { data: [], meta: { total: 0, page: 1, limit: 100, pageCount: 1 } })
+    await new AutoCorePage(page, '').navigate('/hr/employees')
+
+    const row = page.getByRole('row').filter({ hasText: 'Ivo Inaktiv' })
+    const trigger = row.getByRole('button', { name: /Zeilenaktionen/ })
+    await expect(trigger).toBeVisible()
+    const box = await trigger.boundingBox()
+    expect(box!.width).toBeGreaterThanOrEqual(44)
+    expect(box!.height).toBeGreaterThanOrEqual(44)
+
+    await trigger.tap()
+    await expect(page.getByRole('menuitem', { name: 'Endgültig löschen' })).toBeVisible()
+    expect(errors).toEqual([])
+    await testInfo.attach('employee-row-actions-menu-de-768-touch', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await page.keyboard.press('Escape')
+    await row.getByRole('cell').first().click({ button: 'right' })
+    await expect(page.getByRole('button', { name: 'Endgültig löschen', exact: true })).toBeVisible()
+    expect(errors).toEqual([])
+    await testInfo.attach('employee-row-context-menu-de-768', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})

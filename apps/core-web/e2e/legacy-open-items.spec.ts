@@ -438,6 +438,61 @@ test.describe('Legacy open items (AUT-630)', () => {
     await attach(page, testInfo, 'legacy-open-items-cmdk-de-1280')
   })
 
+  test('WHEN a document number is typed in Cmd+K THEN the item is found and Enter opens the list filtered on it', async ({ page }, testInfo) => {
+    const errors: string[] = []
+    page.on('console', (message) => message.type() === 'error' && !message.text().startsWith('Failed to load resource') && errors.push(message.text()))
+    page.on('pageerror', (error) => errors.push(error.message))
+    page.on(
+      'response',
+      (response) =>
+        response.status() >= 400 &&
+        /\/api\/(search|finance\/legacy-open-items)/.test(response.url()) &&
+        errors.push(`${response.status()} ${response.url()}`),
+    )
+    page.on('requestfailed', (request) => /\/api\/(search|finance\/legacy-open-items)/.test(request.url()) && errors.push(`failed ${request.url()}`))
+    await mockOpenItems(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/search/stream'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/x-ndjson',
+        body: `${JSON.stringify({
+          type: 'legacy_open_item',
+          results: [
+            {
+              type: 'legacy_open_item',
+              id: 'oi-1',
+              title: 'OLD-001',
+              subtitle: 'Muster GmbH · 1234.50 EUR',
+              href: '/finance/legacy-open-items?search=OLD-001',
+              score: 1,
+            },
+          ],
+        })}\n`,
+      }),
+    )
+    await page.goto('/dashboard')
+    await expect(page.locator('#main-content').getByRole('button', { name: 'Seitenleiste ein- oder ausblenden' })).toBeVisible()
+    await page.keyboard.press('ControlOrMeta+k')
+    await page.getByPlaceholder(deNav.globalSearch.placeholder).fill('OLD-001')
+    const option = page.getByRole('option', { name: /OLD-001.*Muster GmbH · €\s1\.234,50/ })
+    await expect(option).toBeVisible()
+    await expect(page.getByRole('listbox').getByText(deNav.globalSearch.groups.legacyOpenItem)).toBeVisible()
+    await attach(page, testInfo, 'legacy-open-items-cmdk-docno-hit-de-1280')
+
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(/\/finance\/legacy-open-items\?search=OLD-001$/)
+    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(1)
+    await expect(page.getByTestId('legacy-open-item-row')).toContainText('OLD-001')
+    await expect(page.getByTestId('legacy-open-items-total')).toContainText('70,00')
+    await attach(page, testInfo, 'legacy-open-items-docno-filtered-de-1280')
+
+    await expect(page.getByRole('searchbox', { name: deFinance.legacyOpenItems.search })).toHaveValue('OLD-001')
+    await page.getByRole('searchbox', { name: deFinance.legacyOpenItems.search }).fill('')
+    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(3)
+    expect(errors).toEqual([])
+  })
+
   test('offers the CSV export in Cmd+K on the page', async ({ page }) => {
     await mockOpenItems(page)
     await page.goto('/finance/legacy-open-items')

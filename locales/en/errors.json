@@ -411,6 +411,7 @@
     "LANDING_DEMO_RATE_LIMITED": "Zu viele Anfragen. Bitte versuchen Sie es später erneut.",
     "LANDING_DEMO_SIGN_IN_GRANT_INVALID": "Landing demo sign in grant invalid.",
     "LEASE_EXPIRED": "Lease expired.",
+    "LEAVE_BEFORE_HIRE_DATE": "Leave cannot start before the hire date ({{hiredOn}}).",
     "LEAVE_END_BEFORE_START": "The end is before the start.",
     "LEAVE_INSUFFICIENT_BALANCE": "Not enough leave: {{requestedHours}} h needed, {{remainingHours}} h left.",
     "LEAVE_NO_WORKDAYS": "No working days in this period.",

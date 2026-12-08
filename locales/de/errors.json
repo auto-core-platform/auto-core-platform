@@ -411,6 +411,7 @@
     "LANDING_DEMO_RATE_LIMITED": "Zu viele Anfragen – bitte später erneut versuchen.",
     "LANDING_DEMO_SIGN_IN_GRANT_INVALID": "Demo-Anmeldegrant ungültig.",
     "LEASE_EXPIRED": "Lease abgelaufen.",
+    "LEAVE_BEFORE_HIRE_DATE": "Urlaub kann nicht vor dem Eintrittsdatum ({{hiredOn}}) beginnen.",
     "LEAVE_END_BEFORE_START": "Ende liegt vor Beginn.",
     "LEAVE_INSUFFICIENT_BALANCE": "Zu wenig Resturlaub: {{requestedHours}} Std. nötig, {{remainingHours}} Std. frei.",
     "LEAVE_NO_WORKDAYS": "Keine Arbeitstage im Zeitraum.",

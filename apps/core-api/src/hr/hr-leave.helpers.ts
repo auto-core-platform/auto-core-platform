@@ -18,6 +18,7 @@ export interface CreateLeaveBookingInput {
   tenantId: string;
   employeeId: string;
   annualLeaveMinutes: number;
+  hiredOn?: Date | null;
   startOnStr: string;
   endOnStr: string;
   note?: string;
@@ -54,6 +55,7 @@ export const LEAVE_ERROR_CODES = {
   START_IN_PAST: 'LEAVE_START_IN_PAST',
   OVERLAP: 'LEAVE_OVERLAP',
   INSUFFICIENT_BALANCE: 'LEAVE_INSUFFICIENT_BALANCE',
+  BEFORE_HIRE_DATE: 'LEAVE_BEFORE_HIRE_DATE',
 } as const;
 
 export function validateDateRange(
@@ -100,6 +102,44 @@ export function calculateRemainingLeaveMinutes(
   bookedMinutes: number,
 ): number {
   return allowanceMinutes + carryoverMinutes - bookedMinutes;
+}
+
+/**
+ * Annual allowance by hire date. Rule: no entitlement before the hire year;
+ * in the hire year pro rata by full calendar months from the hire month on
+ * (the hire month counts in full); full entitlement afterwards. Without a
+ * hire date the full allowance applies.
+ */
+export function entitledAllowanceMinutes(
+  allowanceMinutes: number,
+  hiredOn: Date | null | undefined,
+  year: number,
+): number {
+  if (!hiredOn) {
+    return allowanceMinutes;
+  }
+  const hireYear = hiredOn.getUTCFullYear();
+  if (year < hireYear) {
+    return 0;
+  }
+  if (year > hireYear) {
+    return allowanceMinutes;
+  }
+  const monthsEmployed = 12 - hiredOn.getUTCMonth();
+  return Math.round((allowanceMinutes * monthsEmployed) / 12);
+}
+
+export function assertNotBeforeHireDate(
+  hiredOn: Date | null | undefined,
+  startOnStr: string,
+): void {
+  if (hiredOn && startOnStr < formatUtcDateOnly(hiredOn)) {
+    throw new BadRequestException({
+      code: LEAVE_ERROR_CODES.BEFORE_HIRE_DATE,
+      message: 'Leave cannot start before the hire date',
+      hiredOn: formatUtcDateOnly(hiredOn),
+    });
+  }
 }
 
 export function toLeaveRequestDto(
