@@ -719,8 +719,11 @@ describe('LedgerService', () => {
   });
 
   describe('getTransactionHistoryPage', () => {
+    const HISTORY_TENANT_ID = '11111111-1111-4111-8111-111111111111';
+    const rowId = (index: number) =>
+      `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`;
     const makeRow = (index: number) => ({
-      id: `tx-${index}`,
+      id: rowId(index),
       seq: BigInt(100 - index),
       quantity: new Prisma.Decimal('10'),
       type: TransactionType.PURCHASE_RECEIPT,
@@ -728,7 +731,11 @@ describe('LedgerService', () => {
       cost_basis: new Prisma.Decimal('12.5'),
       createdAt: new Date(Date.UTC(2026, 0, 1, 0, 0, 100 - index)),
       item: { sku: 'SKU-1', name: 'Item 1' },
-      location: { name: 'Bin A1' },
+      location: { name: 'Bin A1', code: 'A1' },
+    });
+
+    beforeEach(() => {
+      mockTenantContext.getTenantId.mockResolvedValue(HISTORY_TENANT_ID);
     });
 
     it('limits in the database query with tenant and site scope and maps rows', async () => {
@@ -740,7 +747,7 @@ describe('LedgerService', () => {
 
       expect(mockPrisma.inventoryTransaction.findMany).toHaveBeenCalledWith({
         where: {
-          tenant_id: TENANT_ID,
+          tenant_id: HISTORY_TENANT_ID,
           site_id: SITE_ID,
           item_id: ITEM_ID,
         },
@@ -748,9 +755,8 @@ describe('LedgerService', () => {
           id: true,
           seq: true,
           item: { select: { sku: true, name: true } },
-          location: { select: { name: true, code: true } },
         }),
-        orderBy: [{ createdAt: 'desc' }, { seq: 'desc' }],
+        orderBy: [{ createdAt: 'desc' }, { seq: 'desc' }, { id: 'desc' }],
         take: 21,
       });
       expect(result.meta).toEqual({
@@ -759,11 +765,11 @@ describe('LedgerService', () => {
         limit: 20,
       });
       expect(result.data).toEqual([
-        expect.objectContaining({ id: 'tx-0', extended_value: '125' }),
+        expect.objectContaining({ id: rowId(0), extended_value: '125' }),
       ]);
     });
 
-    it('returns a next cursor when more rows exist and continues after it', async () => {
+    it('returns a next cursor when more rows exist and continues after the last row', async () => {
       const rows = Array.from({ length: 3 }, (_, i) => makeRow(i));
       mockPrisma.inventoryTransaction.findMany.mockResolvedValue(rows);
 
@@ -771,39 +777,56 @@ describe('LedgerService', () => {
         limit: 2,
       });
 
-      expect(first.data.map((tx) => tx.id)).toEqual(['tx-0', 'tx-1']);
+      expect(first.data.map((tx) => tx.id)).toEqual([rowId(0), rowId(1)]);
       expect(first.meta.hasNextPage).toBe(true);
-      expect(first.meta.nextCursor).toEqual(expect.any(String));
 
       mockPrisma.inventoryTransaction.findMany.mockResolvedValue([rows[2]]);
-      await service.getTransactionHistoryPage(ITEM_ID, {
+      const second = await service.getTransactionHistoryPage(ITEM_ID, {
         limit: 2,
         cursor: first.meta.nextCursor!,
       });
 
-      expect(mockPrisma.inventoryTransaction.findMany).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          where: {
-            tenant_id: TENANT_ID,
-            site_id: SITE_ID,
-            item_id: ITEM_ID,
-            OR: [
-              { createdAt: { lt: rows[1].createdAt } },
-              { createdAt: rows[1].createdAt, seq: { lt: rows[1].seq } },
-            ],
-          },
-          take: 3,
-        }),
+      expect(second.meta).toEqual({
+        nextCursor: null,
+        hasNextPage: false,
+        limit: 2,
+      });
+      const lastCall = mockPrisma.inventoryTransaction.findMany.mock.calls.at(
+        -1,
+      )![0];
+      expect(JSON.stringify(lastCall.where)).toContain(
+        rows[1].createdAt.toISOString(),
       );
+      expect(lastCall.take).toBe(3);
     });
 
-    it('rejects a malformed cursor', async () => {
+    it('rejects a malformed cursor with LIST_CURSOR_INVALID', async () => {
       await expect(
         service.getTransactionHistoryPage(ITEM_ID, {
           limit: 20,
           cursor: 'not-a-cursor',
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toMatchObject({
+        response: { code: 'LIST_CURSOR_INVALID' },
+      });
+      expect(mockPrisma.inventoryTransaction.findMany).not.toHaveBeenCalled();
+    });
+
+    it('rejects a cursor issued for another item', async () => {
+      mockPrisma.inventoryTransaction.findMany.mockResolvedValue(
+        Array.from({ length: 3 }, (_, i) => makeRow(i)),
+      );
+      const first = await service.getTransactionHistoryPage('other-item', {
+        limit: 2,
+      });
+      mockPrisma.inventoryTransaction.findMany.mockClear();
+
+      await expect(
+        service.getTransactionHistoryPage(ITEM_ID, {
+          limit: 2,
+          cursor: first.meta.nextCursor!,
+        }),
+      ).rejects.toMatchObject({ response: { code: 'LIST_CURSOR_INVALID' } });
       expect(mockPrisma.inventoryTransaction.findMany).not.toHaveBeenCalled();
     });
   });

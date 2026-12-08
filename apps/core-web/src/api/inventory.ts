@@ -1,9 +1,10 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useInfiniteQuery, useQuery, useMutation, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query'
 import type { InventoryItem, InventoryResponse, InventoryStockByLocation, InventoryTransaction } from './types'
 import { throwApiResponseError } from './api-error'
 import { fetchWithAuth } from './client'
 import { useCursorList } from './cursor-list'
+import { isCursorListApiError, throwCursorListApiError } from './cursor-list-api-error'
 import { readOffsetPage } from './cursor-recovery'
 import { readScopedOffset, scopedOffsetKey } from './offset-scope-gate'
 import { withScopeContextHeader } from '@/auth/scope-context-client'
@@ -161,6 +162,10 @@ export function useInventoryItem(itemId: string) {
     })
 }
 
+function isInvalidHistoryCursor(error: unknown): boolean {
+    return isCursorListApiError(error) && error.code === 'LIST_CURSOR_INVALID'
+}
+
 type InventoryHistoryPage = {
     data: InventoryTransaction[]
     meta: { nextCursor: string | null; hasNextPage: boolean; limit: number }
@@ -184,13 +189,20 @@ export function useInventoryHistory(itemId: string, movementId?: string) {
             const suffix = params.size > 0 ? `?${params.toString()}` : ''
             const response = await fetchWithAuth(`/api/inventory/${itemId}/history${suffix}`)
             if (!response.ok) {
-                throw new Error('Failed to fetch inventory history')
+                return throwCursorListApiError(response, 'Failed to fetch inventory history')
             }
             return response.json() as Promise<InventoryHistoryPage>
         },
         getNextPageParam: (last) => last.meta.nextCursor ?? undefined,
+        retry: (failureCount, error) => !isInvalidHistoryCursor(error) && failureCount < 1,
         enabled: !!itemId,
     })
+    const queryClient = useQueryClient()
+    const cursorInvalid = isInvalidHistoryCursor(query.error)
+    // ADR-0035: a rejected cursor restarts the list at page one instead of retrying the same cursor.
+    useEffect(() => {
+        if (cursorInvalid) void queryClient.resetQueries({ queryKey: inventoryKeys.history(itemId) })
+    }, [cursorInvalid, itemId, queryClient])
     const transactions = useMemo(() => {
         if (!query.data) return undefined
         const seen = new Set<string>()

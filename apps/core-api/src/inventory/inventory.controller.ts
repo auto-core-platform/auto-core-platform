@@ -70,7 +70,7 @@ import {
   DEFAULT_HISTORY_LIMIT,
   MAX_HISTORY_LIMIT,
   resolveHistoryLimit,
-} from './inventory-history-cursor.js';
+} from './inventory-history-query.js';
 import { ApiListCursorModeQuery } from '../common/dto/list-cursor-query.decorator.js';
 
 @ApiExtraModels(

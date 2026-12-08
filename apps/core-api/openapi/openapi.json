@@ -47098,6 +47098,14 @@
           "pdfGenerationError": {
             "type": "string",
             "nullable": true
+          },
+          "customerName": {
+            "type": "string",
+            "nullable": true
+          },
+          "originalInvoiceNumber": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [

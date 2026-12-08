@@ -118,6 +118,142 @@ describe('Inventory item mutations (e2e)', () => {
     });
   });
 
+  describe('AUT-1454 ledger paging', () => {
+    const LEDGER_SIZE = 25;
+    const referenceOf = (n: number) => `REF-${String(n).padStart(2, '0')}`;
+
+    /** 25 bookings; every three of them share one createdAt so the seq tie-break is exercised. */
+    async function seedLedger(itemId: string) {
+      const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
+      const base = Date.UTC(2026, 0, 1, 10, 0, 0);
+      for (let n = 1; n <= LEDGER_SIZE; n += 1) {
+        await tenantPrisma.inventoryTransaction.create({
+          data: {
+            tenant_id: tenantId,
+            site_id: siteId,
+            item_id: itemId,
+            location_id: binLocationId,
+            quantity: 1,
+            type: TransactionType.PURCHASE_RECEIPT,
+            reference_id: referenceOf(n),
+            createdAt: new Date(base + Math.floor((n - 1) / 3) * 1000),
+          },
+        });
+      }
+    }
+
+    const expectedNewestFirst = Array.from({ length: LEDGER_SIZE }, (_, i) =>
+      referenceOf(LEDGER_SIZE - i),
+    );
+    const referencesOf = (body: { data: { reference_id: string }[] }) =>
+      body.data.map((tx) => tx.reference_id);
+
+    it('pages 25 bookings (with equal timestamps) as 20 + 5, each exactly once and newest first', async () => {
+      await seedLedger(catalogItemId);
+
+      const first = await readLedger();
+      expect(first.body.data).toHaveLength(20);
+      expect(first.body.meta).toMatchObject({ hasNextPage: true, limit: 20 });
+      expect(first.body.meta.nextCursor).toEqual(expect.any(String));
+
+      const second = await readLedger({ cursor: first.body.meta.nextCursor });
+      expect(second.body.data).toHaveLength(5);
+      expect(second.body.meta).toEqual({
+        hasNextPage: false,
+        nextCursor: null,
+        limit: 20,
+      });
+
+      expect([
+        ...referencesOf(first.body),
+        ...referencesOf(second.body),
+      ]).toEqual(expectedNewestFirst);
+    });
+
+    it('honours limit and walks a page size that splits a timestamp group', async () => {
+      await seedLedger(catalogItemId);
+      const collected: string[] = [];
+      let cursor: string | undefined;
+      let pages = 0;
+      do {
+        const page = await readLedger({
+          limit: '4',
+          ...(cursor ? { cursor } : {}),
+        });
+        collected.push(...referencesOf(page.body));
+        cursor = page.body.meta.nextCursor ?? undefined;
+        pages += 1;
+      } while (cursor);
+      expect(pages).toBe(7);
+      expect(collected).toEqual(expectedNewestFirst);
+    });
+
+    it('rejects an invalid limit and a cursor that was not issued for this item', async () => {
+      await seedLedger(catalogItemId);
+      await readLedger({ limit: '0' }, 400);
+      await readLedger({ limit: '101' }, 400);
+      const garbage = await readLedger({ cursor: 'garbage' }, 400);
+      expect(garbage.body.code).toBe('LIST_CURSOR_INVALID');
+
+      const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
+      const other = await tenantPrisma.catalogItem.create({
+        data: {
+          tenant_id: tenantId,
+          sku: 'DEMO-PART-002',
+          name: 'Other part',
+          cost_price: 1,
+          retail_price: 2,
+          unit: 'pcs',
+        },
+      });
+      await seedLedger(other.id);
+      const otherFirst = await request(app.getHttpServer())
+        .get(`/api/inventory/${other.id}/history`)
+        .query({ limit: '5' })
+        .set('Authorization', `Bearer ${authTokenAdmin}`)
+        .expect(200);
+      const reused = await readLedger(
+        { cursor: otherFirst.body.meta.nextCursor },
+        400,
+      );
+      expect(reused.body.code).toBe('LIST_CURSOR_INVALID');
+    });
+
+    it('never returns bookings of another item or another tenant', async () => {
+      await seedLedger(catalogItemId);
+      const foreign = await createTestTenant(prisma, 'inventory-history-foreign');
+      try {
+        const foreignToken = createTestAuthToken(app.get(AuthService), foreign);
+        const response = await request(app.getHttpServer())
+          .get(`/api/inventory/${catalogItemId}/history`)
+          .set('Authorization', `Bearer ${foreignToken}`);
+        expect(response.status).toBe(200);
+        expect(response.body.data).toEqual([]);
+        expect(response.body.meta.hasNextPage).toBe(false);
+      } finally {
+        await cleanupTestTenantGraph(prisma, foreign.tenantId);
+      }
+    });
+
+    it.each<{ role: TenantMemberRole; status: number }>([
+      { role: 'OWNER', status: 200 },
+      { role: 'ADMIN', status: 200 },
+      { role: 'SALES', status: 200 },
+      { role: 'ACCOUNTING', status: 200 },
+      { role: 'TECH', status: 403 },
+    ])('answers GET /inventory/:id/history with $status for role $role', async ({ role, status }) => {
+      await runWithTenantContext(tenantId, async () => {
+        await prisma.tenantMember.updateMany({ where: { tenant_id: tenantId }, data: { role } });
+      });
+      const token = createTestAuthToken(app.get(AuthService), { ...testTenant, role }, { role });
+
+      await request(app.getHttpServer())
+        .get(`/api/inventory/${catalogItemId}/history`)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(status);
+    });
+  });
+
   it('rejects adjustments that would drive stock negative', async () => {
     await request(app.getHttpServer())
       .post(`/api/inventory/${catalogItemId}/adjust`)

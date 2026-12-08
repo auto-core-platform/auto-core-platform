@@ -4,6 +4,7 @@ import { DE_INVENTORY } from './helpers/de-inventory'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockInventoryItem } from './utils/mock-factories'
 import { pageOverflow } from './utils/phone-layout'
+import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
 
 const ITEM_ID = 'item-ledger-25'
@@ -30,6 +31,7 @@ async function openLedger(page: Page, secondPage: 'ok' | 'fail') {
   const cursors: Array<string | null> = []
   // The query client retries a failed request once, so the page fails twice before it recovers.
   let failures = secondPage === 'fail' ? 2 : 0
+  await mockScopeContextHandshake(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
     route.fulfill({
       json: { user: { id: 'u1', email: 'user@example.invalid' }, tenant: { id: 't1', name: 'Demo' }, activeRole: 'ADMIN' },
@@ -38,6 +40,9 @@ async function openLedger(page: Page, secondPage: 'ok' | 'fail') {
   await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}`), (route) => route.fulfill({ json: item }))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/stock-by-location`), (route) => route.fulfill({ json: [] }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill({ json: [] }))
+  for (const path of ['/api/me/sites', '/api/saved-views']) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }))
+  }
   await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/history`), (route) => {
     const cursor = new URL(route.request().url()).searchParams.get('cursor')
     cursors.push(cursor)
@@ -48,7 +53,7 @@ async function openLedger(page: Page, secondPage: 'ok' | 'fail') {
     }
     return route.fulfill({ json: inventoryHistoryPage(transactions.slice(20), null) })
   })
-  await page.goto(`/inventory/${ITEM_ID}/ledger?sku=${encodeURIComponent(item.sku)}`)
+  await page.goto(`/inventory/${ITEM_ID}/ledger`)
   return cursors
 }
 
@@ -80,7 +85,7 @@ for (const viewport of [
       expect(cursors).toEqual([null, 'cursor-2'])
       expect(await pageOverflow(page)).toBe(0)
       await testInfo.attach(`ledger-all-25-loaded-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
-      expect(errors.filter((entry) => entry.startsWith('pageerror') || entry.includes('/history'))).toEqual([])
+      expect(errors).toEqual([])
     })
 
     test('WHEN loading more fails THEN an error with retry shows and the loaded entries stay', async ({ page }, testInfo) => {
@@ -91,7 +96,7 @@ for (const viewport of [
       await expect(page.getByRole('alert').filter({ hasText: ledger.loadMoreFailed })).toBeVisible()
       await expect(rows.getByText('REF-25', { exact: true })).toBeVisible()
       const retry = page.getByRole('button', { name: ledger.retryLoadMore })
-      await retry.scrollIntoViewIfNeeded()
+      await retry.evaluate((node) => node.scrollIntoView({ block: 'center' }))
       await testInfo.attach(`ledger-load-more-failed-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       await retry.click()

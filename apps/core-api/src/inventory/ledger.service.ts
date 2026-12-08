@@ -12,9 +12,10 @@ import { SiteContextService } from '../site/site-context.service.js';
 import { InventoryValuationService } from './inventory-valuation.service.js';
 import { computeExtendedValue } from './inventory-valuation.math.js';
 import {
-  decodeHistoryCursor,
-  encodeHistoryCursor,
-} from './inventory-history-cursor.js';
+  LIST_CURSOR_ENDPOINT,
+  fetchKeysetListPage,
+  type CursorSortConfig,
+} from '../common/list-cursor/index.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -48,6 +49,13 @@ const HISTORY_SELECT = {
     },
   },
 } satisfies Prisma.InventoryTransactionSelect;
+
+const HISTORY_SORT: CursorSortConfig = {
+  prismaField: 'createdAt',
+  valueKind: 'date',
+  nullable: false,
+  secondary: { prismaField: 'seq', valueKind: 'number', nullable: false },
+};
 
 type HistoryRow = Prisma.InventoryTransactionGetPayload<{
   select: typeof HISTORY_SELECT;
@@ -488,64 +496,69 @@ export class LedgerService {
   }
 
   /**
-   * One keyset page of an item's transactions, newest first (ADR-0035).
-   * The limit is applied in the database query; tenant and site scope always apply.
+   * One keyset page of an item's transactions, newest first (ADR-0035 cursor contract).
+   * The limit is applied in the database query; tenant and site scope always apply and
+   * the cursor is bound to endpoint, tenant, site and item.
    */
   async getTransactionHistoryPage(
     itemId: string,
     options: { limit: number; cursor?: string },
   ) {
-    const { limit, cursor } = options;
-    const after = decodeHistoryCursor(cursor);
-    const rows = await this.findHistoryRows(
-      itemId,
-      {
-        ...(after && {
-          OR: [
-            { createdAt: { lt: after.createdAt } },
-            { createdAt: after.createdAt, seq: { lt: after.seq } },
-          ],
-        }),
-      },
-      limit + 1,
-    );
-    const hasNextPage = rows.length > limit;
-    const page = hasNextPage ? rows.slice(0, limit) : rows;
-    const last = page.at(-1);
-    return {
-      data: page.map(mapHistoryRow),
-      meta: {
-        nextCursor: hasNextPage && last ? encodeHistoryCursor(last) : null,
-        hasNextPage,
-        limit,
-      },
-    };
-  }
-
-  /** A single transaction of the item (deep links); null when it is not part of this item and scope. */
-  async findTransactionHistoryEntry(itemId: string, transactionId: string) {
-    const [row] = await this.findHistoryRows(itemId, { id: transactionId }, 1);
-    return row ? mapHistoryRow(row) : null;
-  }
-
-  private async findHistoryRows(
-    itemId: string,
-    extraWhere: Prisma.InventoryTransactionWhereInput,
-    take: number,
-  ) {
     const [tenantId, siteId] = await Promise.all([
       this.tenantContext.getTenantId(),
       this.siteContext.getSiteId(),
     ]);
-    return await this.prisma.inventoryTransaction.findMany({
-      where: {
+    return await fetchKeysetListPage(
+      {
+        endpoint: LIST_CURSOR_ENDPOINT.inventoryHistory,
+        tenantId,
+        siteId,
+        filterHashInput: { itemId },
+        sortField: 'createdAt',
+        sortDirection: 'desc',
+        sortConfig: HISTORY_SORT,
+        cursor: options.cursor,
+        limit: options.limit,
+        baseWhere: { tenant_id: tenantId, site_id: siteId, item_id: itemId },
+      },
+      {
+        findMany: (where, orderBy, take) =>
+          this.findHistoryRows(where, orderBy, take),
+        mapRow: mapHistoryRow,
+        readSortValue: (row, field) =>
+          field === 'seq' ? Number(row.seq) : row[field as 'createdAt'],
+      },
+    );
+  }
+
+  /** A single transaction of the item (deep links); null when it is not part of this item and scope. */
+  async findTransactionHistoryEntry(itemId: string, transactionId: string) {
+    const [tenantId, siteId] = await Promise.all([
+      this.tenantContext.getTenantId(),
+      this.siteContext.getSiteId(),
+    ]);
+    const [row] = await this.findHistoryRows(
+      {
         tenant_id: tenantId,
         site_id: siteId,
         item_id: itemId,
-        ...extraWhere,
+        id: transactionId,
       },
+      [{ createdAt: 'desc' }],
+      1,
+    );
+    return row ? mapHistoryRow(row) : null;
+  }
+
+  private async findHistoryRows(
+    where: Record<string, unknown>,
+    orderBy: Record<string, unknown>[],
+    take: number,
+  ) {
+    return await this.prisma.inventoryTransaction.findMany({
+      where: where,
       select: HISTORY_SELECT,
-      orderBy: [{ createdAt: 'desc' }, { seq: 'desc' }],
+      orderBy: orderBy,
       take,
     });
   }
