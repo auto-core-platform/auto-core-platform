@@ -245,7 +245,13 @@
       "bay": "Bay: {{name}}",
       "scheduled": "Scheduled: {{date}}",
       "scanLabel": "Scan label",
-      "leaveLink": "My leave"
+      "leaveLink": "My leave",
+      "parts": {
+        "none": "No parts",
+        "ready": "Parts ready",
+        "open_one": "{{count}} part open",
+        "open_other": "{{count}} parts open"
+      }
     },
     "taskDetail": {
       "loading": "Loading task…",
