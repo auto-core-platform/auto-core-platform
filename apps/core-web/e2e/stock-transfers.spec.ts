@@ -1,5 +1,6 @@
 import { test, expect, type Locator, type Page } from '@playwright/test'
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
+import deInventory from '../../../locales/de/inventory.json' with { type: 'json' }
 import enEnums from '../../../locales/en/enums.json' with { type: 'json' }
 import enFinance from '../../../locales/en/finance.json' with { type: 'json' }
 import enInventory from '../../../locales/en/inventory.json' with { type: 'json' }
@@ -1296,4 +1297,88 @@ test.describe('Stock Transfer detail part labels (AUT-1679)', () => {
       })
     })
   }
+})
+
+test.describe('Stock Transfer list site columns (AUT-1282)', () => {
+  test('WHEN the active site is the source site THEN the source site name is shown instead of a dash at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const consoleErrors: string[] = []
+    const failedResponses: string[] = []
+    page.on('console', (msg) => {
+      if (msg.type() === 'error' && !msg.text().startsWith('Failed to load resource')) consoleErrors.push(msg.text())
+    })
+    page.on('pageerror', (error) => consoleErrors.push(error.message))
+    page.on('response', (res) => {
+      if ((res.url().includes('/api/stock-transfers') || res.url().includes('/api/me/sites')) && res.status() >= 400) {
+        failedResponses.push(`${res.request().method()} ${res.url()} ${res.status()}`)
+      }
+    })
+    await page.addInitScript((siteId) => window.localStorage.setItem('e2e-active-site-id', siteId), MAIN_SITE_ID)
+    const transfer = createMockStockTransfer({
+      id: 'transfer-list-1282',
+      transferNumber: 'TR-1282',
+      fromSiteId: MAIN_SITE_ID,
+      fromSiteName: 'Vienna Workshop',
+      toSiteId: GRZ_SITE_ID,
+      toSiteName: 'Graz Workshop',
+      status: 'REQUESTED',
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MAIN_GRZ_SITES) })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers'), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([transfer]) })
+    })
+
+    await new AutoCorePage(page, '').navigate('/stock-transfers')
+
+    await expect(page.locator('main').getByText('Vienna Workshop').first()).toBeVisible()
+    expect(consoleErrors).toEqual([])
+    expect(failedResponses).toEqual([])
+    await testInfo.attach('stock-transfer-list-from-to-names-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('WHEN searching for the source site name THEN only the matching transfer stays at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const vienna = createMockStockTransfer({
+      id: 'transfer-search-1',
+      transferNumber: 'TR-1282',
+      fromSiteId: MAIN_SITE_ID,
+      fromSiteName: 'Vienna Workshop',
+      toSiteId: GRZ_SITE_ID,
+      toSiteName: 'Graz Workshop',
+      status: 'REQUESTED',
+    })
+    const linz = createMockStockTransfer({
+      id: 'transfer-search-2',
+      transferNumber: 'TR-1283',
+      fromSiteId: 'site-linz',
+      fromSiteName: 'Linz Depot',
+      toSiteId: GRZ_SITE_ID,
+      toSiteName: 'Graz Workshop',
+      status: 'REQUESTED',
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MAIN_GRZ_SITES) })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers'), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([vienna, linz]) })
+    })
+
+    await new AutoCorePage(page, '').navigate('/stock-transfers')
+    const main = page.locator('main')
+    await expect(main.getByText('Linz Depot').first()).toBeVisible()
+
+    await main.getByPlaceholder(deInventory.stockTransfers.list.searchPlaceholder).fill('Vienna')
+
+    await expect(main.getByText('Vienna Workshop').first()).toBeVisible()
+    await expect(main.getByText('Linz Depot')).toHaveCount(0)
+    await testInfo.attach('stock-transfer-list-search-source-site-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
 })

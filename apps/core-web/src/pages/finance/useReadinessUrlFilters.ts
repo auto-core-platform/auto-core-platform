@@ -34,7 +34,8 @@ type FilterKey = 'legalEntityId' | 'dateFrom' | 'dateTo' | 'reason' | 'documentK
 
 /** Entity, period, reason and document kind of the readiness page, kept in the URL. */
 export function useReadinessUrlFilters() {
-  const legalEntities = useLegalEntities().data ?? []
+  const legalEntitiesQuery = useLegalEntities()
+  const legalEntities = legalEntitiesQuery.data ?? []
   const [searchParams, setSearchParams] = useSearchParams()
 
   const setFilterParams = useCallback(
@@ -74,6 +75,7 @@ export function useReadinessUrlFilters() {
   const setDocumentKind = (next: AccountingExportDocumentKind | '') => setFilterParams({ documentKind: next })
 
   return {
+    legalEntitiesQuery,
     legalEntities,
     legalEntityId,
     setSelectedEntityId,

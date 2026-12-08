@@ -18,7 +18,8 @@ const toSortDirection = (value: string | undefined) => (value === 'desc' || valu
 
 /** Filters, paging and the readiness query of the accounting export readiness page. */
 export function useAccountingExportReadinessState() {
-  const { setSelectedEntityId, setPeriod, setReason, setDocumentKind, ...urlFilters } = useReadinessUrlFilters()
+  const { setSelectedEntityId, setPeriod, setReason, setDocumentKind, legalEntitiesQuery, ...urlFilters } =
+    useReadinessUrlFilters()
   const { legalEntities, legalEntityId, period, reason, documentKind } = urlFilters
 
   const { queryParams, setPagination, setGlobalFilter, ...tableState } = useDataTableQuery({
@@ -52,6 +53,9 @@ export function useAccountingExportReadinessState() {
 
   return {
     legalEntities,
+    legalEntitiesError: legalEntitiesQuery.error,
+    isLoadingLegalEntities: legalEntitiesQuery.isLoading,
+    refetchLegalEntities: legalEntitiesQuery.refetch,
     legalEntityId,
     setSelectedEntityId,
     period,
