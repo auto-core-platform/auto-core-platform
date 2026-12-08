@@ -33,6 +33,7 @@ import {
   transformInventoryListItem,
   type CatalogItemWithStocksAndBrand,
 } from './inventory-item.transform.js';
+import { findStockAtOtherMemberSites } from './inventory-other-sites.js';
 import { toCatalogItemResponseDto } from './catalog-item-response.mapper.js';
 
 function buildCatalogItemInclude(tenantId: string, siteId: string) {
@@ -420,9 +421,7 @@ export class InventoryService {
     return transformInventoryDetailItem(item, this.atpService, context.siteId);
   }
 
-  /** Stock per bin of the active site (bins with stock only): two queries, tenant- and site-scoped, no N+1. */
-  async findStockByLocation(id: string) {
-    const { tenantId, siteId } = await this.getInventoryContext();
+  private async requireCatalogItem(id: string, tenantId: string) {
     const item = await this.prisma.catalogItem.findFirst({
       where: { id, tenant_id: tenantId },
       select: { id: true },
@@ -430,6 +429,12 @@ export class InventoryService {
     if (!item) {
       throw new NotFoundException(`Catalog item ${id} not found`);
     }
+  }
+
+  /** Stock per bin of the active site (bins with stock only): two queries, tenant- and site-scoped, no N+1. */
+  async findStockByLocation(id: string) {
+    const { tenantId, siteId } = await this.getInventoryContext();
+    await this.requireCatalogItem(id, tenantId);
     const [stocks, lastMovements] = await Promise.all([
       this.prisma.inventoryStock.findMany({
         where: {
@@ -464,6 +469,18 @@ export class InventoryService {
       last_movement_at:
         lastByLocation.get(stock.location_id)?.toISOString() ?? null,
     }));
+  }
+
+  /** Stock of one item at the user's other member sites (display only, tenant-scoped, no staging/transit). */
+  async findStockAtOtherSites(id: string) {
+    const { tenantId, siteId } = await this.getInventoryContext();
+    await this.requireCatalogItem(id, tenantId);
+    return findStockAtOtherMemberSites(this.prisma, this.atpService, {
+      tenantId,
+      activeSiteId: siteId,
+      firebaseUid: this.tenantContext.getAuthenticatedUser()?.userId,
+      itemId: id,
+    });
   }
 
   async createItem(data: {

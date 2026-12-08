@@ -31,6 +31,7 @@ describe('InventoryService', () => {
     },
     brand: { findFirst: jest.fn() },
     inventoryStock: { findMany: jest.fn() },
+    siteMembership: { findMany: jest.fn() },
     inventoryTransaction: { groupBy: jest.fn() },
   };
 
@@ -43,7 +44,12 @@ describe('InventoryService', () => {
         { provide: PrismaService, useValue: mockPrismaService },
         {
           provide: TenantContextService,
-          useValue: { getTenantId: jest.fn().mockResolvedValue('tenant-1') },
+          useValue: {
+            getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+            getAuthenticatedUser: jest
+              .fn()
+              .mockReturnValue({ userId: 'uid-1' }),
+          },
         },
         {
           provide: SiteContextService,
@@ -231,6 +237,48 @@ describe('InventoryService', () => {
       await expect(service.findStockByLocation('x')).rejects.toBeInstanceOf(
         NotFoundException,
       );
+    });
+  });
+
+  describe('findStockAtOtherSites', () => {
+    it('throws NotFound for an item of another tenant', async () => {
+      mockPrismaService.catalogItem.findFirst.mockResolvedValue(null);
+      await expect(service.findStockAtOtherSites('x')).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      expect(mockPrismaService.siteMembership.findMany).not.toHaveBeenCalled();
+    });
+
+    it('lists member-site stock for the item', async () => {
+      mockPrismaService.catalogItem.findFirst.mockResolvedValue({
+        id: 'item-1',
+      });
+      mockPrismaService.siteMembership.findMany.mockResolvedValue([
+        { site: { id: 'site-2', code: 'GRZ', name: 'Graz' } },
+      ]);
+      mockPrismaService.inventoryStock.findMany.mockResolvedValue([
+        {
+          id: 's1',
+          site_id: 'site-2',
+          location_id: 'l1',
+          quantity_on_hand: new Prisma.Decimal(12),
+          quantity_reserved: new Prisma.Decimal(0),
+        },
+      ]);
+      await expect(service.findStockAtOtherSites('item-1')).resolves.toEqual([
+        {
+          site_id: 'site-2',
+          site_code: 'GRZ',
+          site_name: 'Graz',
+          quantity_available: 12,
+        },
+      ]);
+      expect(
+        mockPrismaService.siteMembership.findMany.mock.calls[0][0].where,
+      ).toMatchObject({
+        tenant_id: 'tenant-1',
+        site_id: { not: 'site-1' },
+      });
     });
   });
 

@@ -180,6 +180,14 @@
     "moveInfo": "Umlagern verschiebt Bestand innerhalb des Standorts. Zwischen Standorten: Umlagerung unter Umlagerungen.",
     "moveInfoLabel": "Hinweis zu Umlagern"
   },
+  "otherSites": {
+    "title": "Bestand an anderen Standorten",
+    "siteQuantity": "{{site}}: {{count}} Stk.",
+    "request": "Umlagerung anfordern",
+    "requestAria": "Umlagerung aus {{site}} anfordern",
+    "failed": "Bestand anderer Standorte nicht ladbar",
+    "requestFailed": "Umlagerung konnte nicht angelegt werden"
+  },
   "moveStock": {
     "action": "Umlagern",
     "paletteDescription": "Bestand umlagern",

@@ -767,6 +767,39 @@
         ]
       }
     },
+    "/api/inventory/{id}/stock-other-sites": {
+      "get": {
+        "operationId": "InventoryController_getStockAtOtherSites",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InventoryOtherSiteStockDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Inventory"
+        ]
+      }
+    },
     "/api/inventory/{id}": {
       "get": {
         "operationId": "InventoryController_findOne",
@@ -28288,6 +28321,30 @@
           "quantity_on_hand",
           "quantity_reserved",
           "last_movement_at"
+        ]
+      },
+      "InventoryOtherSiteStockDto": {
+        "type": "object",
+        "properties": {
+          "site_id": {
+            "type": "string"
+          },
+          "site_code": {
+            "type": "string"
+          },
+          "site_name": {
+            "type": "string"
+          },
+          "quantity_available": {
+            "type": "number",
+            "description": "Available quantity at this site (staging/transit excluded)"
+          }
+        },
+        "required": [
+          "site_id",
+          "site_code",
+          "site_name",
+          "quantity_available"
         ]
       },
       "InventoryVendorCostDto": {

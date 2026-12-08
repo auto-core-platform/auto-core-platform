@@ -8,6 +8,8 @@ export type InventoryItem = OpenApiSchemas['InventoryItemResponseDto'] & {
 
 export type InventoryStockByLocation = OpenApiSchemas['InventoryStockByLocationDto']
 
+export type InventoryOtherSiteStock = OpenApiSchemas['InventoryOtherSiteStockDto']
+
 export type InventoryTransaction = OpenApiSchemas['InventoryTransactionResponseDto']
 
 /** Client-normalized inventory list. The query hook maps API `pageSize` onto `limit`. */

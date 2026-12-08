@@ -180,6 +180,14 @@
     "moveInfo": "Move shifts stock within the site. Between sites, use a transfer under Transfers.",
     "moveInfoLabel": "Move hint"
   },
+  "otherSites": {
+    "title": "Stock at other sites",
+    "siteQuantity": "{{site}}: {{count}} pcs",
+    "request": "Request transfer",
+    "requestAria": "Request transfer from {{site}}",
+    "failed": "Stock at other sites could not be loaded",
+    "requestFailed": "Transfer could not be created"
+  },
   "moveStock": {
     "action": "Move",
     "paletteDescription": "Move stock",
