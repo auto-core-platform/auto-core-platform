@@ -10,7 +10,7 @@ import { useCreditNoteDraftCount, useCreditNoteListState } from '@/api/credit-no
 import { CREDIT_NOTE_STATUS_FILTERS, creditNoteStatusFilter } from '@/api/credit-note-status-filter'
 import type { CreditNoteResponseDto } from '@/api/useCreditNotes'
 import { useAccess } from '@/access/use-access'
-import { createCreditNoteListActions, createCreditNotePrintAction, creditNoteToActionRecord } from '@/features/actions/credit-note-row-actions'
+import { createCreditNoteListActions, createCreditNotePrintAction, creditNoteToActionRecord, type CreditNoteRowActionContext } from '@/features/actions/credit-note-row-actions'
 import { ENTITY_ACTION_IDS, toDataTableContextActions } from '@/features/actions/entity-action'
 import { useRegistryRowShortcuts } from '@/features/shortcuts/use-registry-row-shortcuts'
 import { canReadCreditNotes } from '@/lib/credit-note-quantity'
@@ -102,6 +102,53 @@ function useCreditNoteColumns(t: TFunction<'finance'>) {
   )
 }
 
+type RowBehaviourInput = {
+  access: ReturnType<typeof useAccess>
+  definitions: ReturnType<typeof createCreditNotePrintAction>[]
+  runContext: CreditNoteRowActionContext
+}
+
+function useCreditNoteRowBehaviour({ access, definitions, runContext }: RowBehaviourInput) {
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  return {
+    getRowContextActions: (row: CreditNoteResponseDto) => {
+      const record = creditNoteToActionRecord(row, access)
+      return toDataTableContextActions(definitions, access, record, runContext)
+        .map(({ onClick, ...action }) => ({ ...action, onClick: () => onClick(record) }))
+    },
+    onRowClick: (row: CreditNoteResponseDto) => navigate(APP_ROUTE_PATHS.creditNoteDetail.replace(':id', row.id)),
+    onRowPrefetch: (row: CreditNoteResponseDto) => prefetchDetail(queryClient, access, row.id),
+  }
+}
+
+function CreditNoteListHeader({ t, createAction, access, onOpenCreate }: {
+  t: TFunction<'finance'>
+  createAction: ReturnType<typeof createCreditNoteListActions>['create']
+  access: ReturnType<typeof useAccess>
+  onOpenCreate: () => void
+}) {
+  return (
+    <div className={PAGE_HEADER_ROW}>
+      <div className="min-w-0 max-sm:w-full">
+        <h1 className="text-2xl font-semibold tracking-tight">{t('creditNotes.list.title')}</h1>
+      </div>
+      <div className="flex gap-2 max-sm:w-full max-sm:flex-col">
+        <Button variant="outline" asChild>
+          <Link to={APP_ROUTE_PATHS.salesInvoices}>{t('creditNotes.list.openSalesInvoices')}</Link>
+        </Button>
+        <RegistryActionButton
+          action={createAction}
+          record={{}}
+          runContext={{ onOpenCreate }}
+          access={access}
+          variant="default"
+        />
+      </div>
+    </div>
+  )
+}
+
 export default function CreditNotesPage() {
   const { t } = useTranslation('finance')
   useEffect(() => {
@@ -109,7 +156,6 @@ export default function CreditNotesPage() {
   }, [])
 
   const navigate = useNavigate()
-  const queryClient = useQueryClient()
   const { queryParams, ...tableState } = useDataTableQuery({
     defaultPageSize: 10,
     initialSorting: [{ id: 'date', desc: true }],
@@ -130,35 +176,16 @@ export default function CreditNotesPage() {
 
 
   const columns = useCreditNoteColumns(t)
-  const rowBehaviour = {
-    getRowContextActions: (row: CreditNoteResponseDto) => {
-      const record = creditNoteToActionRecord(row, access)
-      return toDataTableContextActions(enabledDefinitions, access, record, runContext)
-        .map(({ onClick, ...action }) => ({ ...action, onClick: () => onClick(record) }))
-    },
-    onRowClick: (row: CreditNoteResponseDto) => navigate(APP_ROUTE_PATHS.creditNoteDetail.replace(':id', row.id)),
-    onRowPrefetch: (row: CreditNoteResponseDto) => prefetchDetail(queryClient, access, row.id),
-  }
+  const rowBehaviour = useCreditNoteRowBehaviour({ access, definitions: enabledDefinitions, runContext })
 
   return (
     <>
-      <div className={PAGE_HEADER_ROW}>
-        <div className="min-w-0 max-sm:w-full">
-          <h1 className="text-2xl font-semibold tracking-tight">{t('creditNotes.list.title')}</h1>
-        </div>
-        <div className="flex gap-2 max-sm:w-full max-sm:flex-col">
-          <Button variant="outline" asChild>
-            <Link to={APP_ROUTE_PATHS.salesInvoices}>{t('creditNotes.list.openSalesInvoices')}</Link>
-          </Button>
-          <RegistryActionButton
-            action={listActions.create}
-            record={{}}
-            runContext={{ onOpenCreate: () => setCreateOpen(true) }}
-            access={access}
-            variant="default"
-          />
-        </div>
-      </div>
+      <CreditNoteListHeader
+        t={t}
+        createAction={listActions.create}
+        access={access}
+        onOpenCreate={() => setCreateOpen(true)}
+      />
 
       <CreditNoteInvoicePickerDialog
         open={isCreateOpen}
