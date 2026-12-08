@@ -148,7 +148,9 @@ export function buildAccountingExportReadiness(
 
 // With a profile of the wrong country every document fails the country rule.
 // That is one configuration problem, so the per-document country blocker is
-// replaced by a marker that names the profile as the cause.
+// replaced by a marker that names the profile as the cause. A document whose
+// allocation country is neither DE nor AT stays blocked after the profile is
+// fixed; the real cause shows then.
 function foldCountryBlockers(
   candidate: AccountingExportCandidate,
   mismatch: AccountingExportBlocker,

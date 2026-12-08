@@ -118,9 +118,9 @@ const PROFILE_MISMATCH_READINESS = {
 };
 
 test.describe('Accounting export readiness profile country mismatch (AUT-1294)', () => {
-  for (const [locale, notice, link] of [
-    ['de', 'Exportprofil passt nicht zum Land des Rechtsträgers.', 'Exportprofil öffnen'],
-    ['en', "Export profile does not match the legal entity's country.", 'Open export profile'],
+  for (const [locale, notice, link, chip] of [
+    ['de', 'Exportprofil passt nicht zum Land des Rechtsträgers.', 'Exportprofil öffnen', 'Exportprofil ≠ Land'],
+    ['en', "Export profile does not match the legal entity's country.", 'Open export profile', 'Profile ≠ country'],
   ] as const) {
     test(`AT legal entity with a DATEV profile shows one configuration notice (${locale})`, async ({ page }, testInfo) => {
       const consoleErrors: string[] = [];
@@ -177,13 +177,23 @@ test.describe('Accounting export readiness profile country mismatch (AUT-1294)',
       await expect(settingsLink).toHaveAttribute('href', '/settings/finance?subtab=accounting-export');
       expect((await settingsLink.boundingBox())?.height).toBeGreaterThanOrEqual(44);
 
-      expect(failedResponses, 'failed API responses').toEqual([]);
-      expect(consoleErrors, 'console errors').toEqual([]);
-
       await testInfo.attach(`accounting-export-readiness-profile-mismatch-${locale}-375`, {
-        body: await page.screenshot(),
+        body: await page.screenshot({ fullPage: true }),
         contentType: 'image/png',
       });
+
+      // The reason column is hidden at 375px, so the row chip is checked on desktop.
+      await page.setViewportSize({ width: 1280, height: 900 });
+      const row = page.getByRole('row', { name: /RE-2026-0101/ });
+      await expect(row.getByText(chip)).toBeVisible();
+      await expect(page.getByText(notice)).toHaveCount(1);
+      await testInfo.attach(`accounting-export-readiness-profile-mismatch-${locale}-desktop`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      });
+
+      expect(failedResponses, 'failed API responses').toEqual([]);
+      expect(consoleErrors, 'console errors').toEqual([]);
     });
   }
 });
