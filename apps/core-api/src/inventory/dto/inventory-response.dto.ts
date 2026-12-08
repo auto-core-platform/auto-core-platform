@@ -105,6 +105,9 @@ export class InventoryTransactionItemDto {
 export class InventoryTransactionLocationDto {
   @ApiProperty()
   name!: string;
+
+  @ApiProperty()
+  code!: string;
 }
 
 export class InventoryTransactionResponseDto {

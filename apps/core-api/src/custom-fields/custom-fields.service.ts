@@ -337,6 +337,60 @@ export class CustomFieldsService {
     );
   }
 
+  /**
+   * Update-path variant: locks the entity row (FOR UPDATE), reads the current
+   * custom_fields inside the transaction and merges against that, so parallel
+   * writers and GDPR erasure cannot be overwritten with a stale snapshot.
+   */
+  async prepareEntityCustomFieldsWriteInTx(
+    tx: Prisma.TransactionClient,
+    entity: CustomFieldEntity,
+    entityId: string,
+    incomingValues: Record<string, unknown>,
+  ): Promise<Record<string, CustomFieldScalar>> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const enabled = await this.isEnabledForTenant(tenantId);
+    if (!enabled) {
+      throw new ForbiddenException({
+        code: CUSTOM_FIELDS_DISABLED_CODE,
+        message: 'Custom fields are not enabled for this tenant.',
+      });
+    }
+
+    // A typed UPDATE holds the row lock until the transaction ends (like
+    // FOR UPDATE, without raw SQL); the read below then sees the latest commit.
+    const now = new Date();
+    const where = { id: entityId, tenant_id: tenantId };
+    const locked =
+      entity === CustomFieldEntity.CUSTOMER
+        ? await tx.customer.updateMany({ where, data: { updatedAt: now } })
+        : await tx.vehicle.updateMany({ where, data: { updatedAt: now } });
+    if (locked.count === 0) {
+      throw new NotFoundException(`${entity} with ID ${entityId} not found`);
+    }
+    const current =
+      entity === CustomFieldEntity.CUSTOMER
+        ? await tx.customer.findFirst({
+            where,
+            select: { custom_fields: true },
+          })
+        : await tx.vehicle.findFirst({
+            where,
+            select: { custom_fields: true },
+          });
+
+    const definitions = await tx.customFieldDefinition.findMany({
+      where: { tenant_id: tenantId, entity },
+      select: { key: true, type: true, options: true, archived: true },
+    });
+
+    return validateAndMergeCustomFieldValues(
+      definitions,
+      current?.custom_fields ?? {},
+      incomingValues,
+    );
+  }
+
   async loadVisibilityDefs(
     entity: CustomFieldEntity,
   ): Promise<CustomFieldDefinitionLike[] | null> {

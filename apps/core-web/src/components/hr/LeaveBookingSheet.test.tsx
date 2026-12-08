@@ -124,6 +124,42 @@ describe('LeaveBookingSheet', () => {
     expect(screen.getByLabelText(deHr.leave.bookingSheet.end)).toHaveValue('2026-08-24')
   })
 
+  it('moves the end to the new start when the start is set after the end', () => {
+    setupMutations()
+    session.role = 'SALES'
+    renderSheet({ initialStartOn: '2026-12-08', initialEndOn: '2026-12-08' })
+
+    fireEvent.change(screen.getByLabelText(deHr.leave.bookingSheet.start), { target: { value: '2026-12-10' } })
+
+    expect(screen.getByLabelText(deHr.leave.bookingSheet.end)).toHaveValue('2026-12-10')
+    expect(screen.getByLabelText(deHr.leave.bookingSheet.end)).toHaveAttribute('min', '2026-12-10')
+  })
+
+  it('keeps a later end when the start moves earlier', () => {
+    setupMutations()
+    session.role = 'SALES'
+    renderSheet({ initialStartOn: '2026-12-08', initialEndOn: '2026-12-15' })
+
+    fireEvent.change(screen.getByLabelText(deHr.leave.bookingSheet.start), { target: { value: '2026-12-10' } })
+
+    expect(screen.getByLabelText(deHr.leave.bookingSheet.end)).toHaveValue('2026-12-15')
+  })
+
+  it('blocks submit and flags the end field when the end is before the start', () => {
+    const { createLeave } = setupMutations()
+    session.role = 'SALES'
+    renderSheet({ initialStartOn: '2026-12-10', initialEndOn: '2026-12-10' })
+
+    fireEvent.change(screen.getByLabelText(deHr.leave.bookingSheet.end), { target: { value: '2026-12-08' } })
+
+    expect(screen.getByLabelText(deHr.leave.bookingSheet.end)).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('alert')).toHaveTextContent(deHr.leave.bookingSheet.endBeforeStart)
+    const submit = screen.getByRole('button', { name: deHr.leave.bookLeave })
+    expect(submit).toBeDisabled()
+    fireEvent.click(submit)
+    expect(createLeave).not.toHaveBeenCalled()
+  })
+
   it('sets today as the minimum start for self-booking and clamps a past initial range', () => {
     setupMutations()
 
