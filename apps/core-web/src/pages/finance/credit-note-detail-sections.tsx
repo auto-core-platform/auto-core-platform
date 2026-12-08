@@ -20,7 +20,7 @@ import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { isFutureDateInput, todayInputValue } from '@/lib/date-utils'
-import { formatDateShort, formatQuantity } from '@/lib/format'
+import { formatDateShort, formatQuantity, formatQuantityInput } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
 import type { CreditNoteDraft } from './useCreditNoteDraft'
 
@@ -151,7 +151,7 @@ function CreditedQuantityInput({
   const itemId = item.originalInvoiceItemId
   const lineError = draft.lineValidationErrors.get(itemId)
   const errorId = `credit-line-quantity-${itemId}-error`
-  const value = draft.lines.find((line) => line.originalItemId === itemId)?.quantity ?? item.quantity
+  const value = draft.lines.find((line) => line.originalItemId === itemId)?.quantity ?? formatQuantityInput(item.quantity)
 
   return (
     <div className="ml-auto max-w-[160px]">

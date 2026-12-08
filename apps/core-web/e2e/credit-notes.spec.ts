@@ -145,6 +145,88 @@ test.describe('Credit notes UI', () => {
     });
   });
 
+  for (const status of ['DRAFT', 'FINALIZED'] as const) {
+    test(`AUT-1338 ${status} credit note shows quantities as 0,25 / 0,75`, async ({ page }, testInfo) => {
+      await mockShellApis(page);
+      const problems = watchForErrors(page);
+      const note = createMockCreditNote({
+        id: CREDIT_NOTE_ID,
+        originalInvoiceId: INVOICE_ID,
+        status,
+        creditNumber: status === 'FINALIZED' ? 'CN-2026-0002' : null,
+        items: [
+          { id: 'credit-item-1', originalInvoiceItemId: INVOICE_ITEM_ID, quantity: '0.250', snapshot: null },
+        ],
+        remainingLines: [
+          {
+            originalItemId: INVOICE_ITEM_ID,
+            remainingQuantity: '0.750',
+            remainingNet: '1.00',
+            remainingTax: '0.20',
+            remainingGross: '1.20',
+          },
+        ],
+      });
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}`), (route) =>
+        route.fulfill({ json: note }),
+      );
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+        route.fulfill({ json: finalizedInvoice }),
+      );
+      await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
+
+      const main = page.getByRole('main');
+      const row = main.getByRole('row').filter({ hasText: '0,75' });
+      await expect(row).toBeVisible();
+      if (status === 'DRAFT') {
+        await expect(main.locator(`#credit-line-quantity-${INVOICE_ITEM_ID}`)).toHaveValue('0,25');
+      } else {
+        await expect(row).toContainText('0,25');
+      }
+      await expect(main).not.toContainText('0.250');
+      await expect(main).not.toContainText('0.750');
+      expect(problems).toEqual([]);
+      await testInfo.attach(`credit-note-${status.toLowerCase()}-quantities-de-AT`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+  }
+
+  test('AUT-1338 invoice detail: Rest column shows 0,75', async ({ page }, testInfo) => {
+    await mockShellApis(page);
+    const problems = watchForErrors(page);
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+      route.fulfill({ json: finalizedInvoice }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/credit-notes`), (route) =>
+      route.fulfill({
+        json: createMockInvoiceCreditContext({
+          coverageStatus: 'PARTIALLY_CREDITED',
+          remainingLines: [
+            {
+              originalItemId: INVOICE_ITEM_ID,
+              remainingQuantity: '0.750',
+              remainingNet: '1.00',
+              remainingTax: '0.20',
+              remainingGross: '1.20',
+            },
+          ],
+        }),
+      }),
+    );
+    await page.goto(`/sales/invoices/${INVOICE_ID}`);
+
+    const main = page.getByRole('main');
+    await expect(main.getByRole('cell', { name: '0,75', exact: true })).toBeVisible();
+    await expect(main).not.toContainText('0.75');
+    expect(problems).toEqual([]);
+    await testInfo.attach('invoice-detail-rest-quantity-de-AT', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
   test('AUT-705 opens the shared void confirmation from the current credit note', async ({ page }, testInfo) => {
     const draft = createMockCreditNote({ id: CREDIT_NOTE_ID, originalInvoiceId: INVOICE_ID, status: 'DRAFT' });
     await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}`), (route) =>

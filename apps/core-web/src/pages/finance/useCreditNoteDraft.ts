@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { useUpdateCreditNoteDraft, type CreditNoteResponseDto } from '@/api/useCreditNotes'
 import { useDebouncedAutoSave } from '@/hooks/useDebouncedAutoSave'
+import { formatQuantityInput } from '@/lib/format'
 import { toApiDecimalString } from '@/lib/decimal-input'
 import { validateCreditQuantity, type CreditQuantityValidation } from '@/lib/credit-note-quantity'
 
@@ -46,7 +47,7 @@ export function useCreditNoteDraft({
     setLines(
       current.items.map((item) => ({
         originalItemId: item.originalInvoiceItemId,
-        quantity: item.quantity,
+        quantity: formatQuantityInput(item.quantity),
       })),
     )
     lastSavedRef.current = null

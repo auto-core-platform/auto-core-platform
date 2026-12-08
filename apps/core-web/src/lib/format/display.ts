@@ -35,6 +35,11 @@ export function formatQuantity(value: number | string | null | undefined): strin
   return formatNumber(value, { maximumFractionDigits: 3 })
 }
 
+/** Editable quantity input value: de-AT decimal comma, no thousand grouping ("1.000" -> "1", never "1.000" for 1000). */
+export function formatQuantityInput(value: number | string | null | undefined): string {
+  return formatNumber(value, { maximumFractionDigits: 3, useGrouping: false })
+}
+
 export function formatCurrency(
   amount: number | string | null | undefined,
   currency = 'EUR',
