@@ -554,11 +554,14 @@ test.describe("Bank reconciliation allocation list (AUT-1319)", () => {
     await expect(
       page.getByRole("option", { name: "RE-2026-0008 aufheben" }),
     ).toBeVisible();
+    await expect(
+      page.getByRole("option", { name: "RE-2026-0006 aufheben" }),
+    ).toBeVisible();
+    await attach(page, testInfo, "bank-allocations-cmdk-undo-de-1280");
     await page.getByRole("option", { name: "RE-2026-0006 aufheben" }).click();
     const dialog = page.getByRole("alertdialog");
     await expect(dialog).toContainText("RE-2026-0006");
     await expect(dialog).toContainText(/204,00/);
-    await attach(page, testInfo, "bank-allocations-cmdk-undo-de-1280");
     await dialog
       .getByRole("button", {
         name: deFinance.bankReconciliation.undoDialog.confirm,
