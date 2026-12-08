@@ -103,24 +103,6 @@ async function attach(page: Page, testInfo: import('@playwright/test').TestInfo,
   await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
 }
 
-// Records page errors, console errors and failed or >= 400 legacy-open-items requests of the tested flow.
-// Unmocked shell endpoints answer 502 in this harness, so only this module's own requests count.
-function watchErrors(page: Page) {
-  const problems: string[] = []
-  const isOwn = (url: string) => url.includes('/api/finance/legacy-open-items')
-  page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
-  page.on('console', (msg) => {
-    if (msg.type() === 'error' && !msg.text().startsWith('Failed to load resource')) problems.push(`console: ${msg.text()}`)
-  })
-  page.on('requestfailed', (req) => {
-    if (isOwn(req.url())) problems.push(`failed: ${req.url()}`)
-  })
-  page.on('response', (res) => {
-    if (isOwn(res.url()) && res.status() >= 400) problems.push(`${res.status()}: ${res.url()}`)
-  })
-  return problems
-}
-
 test.describe('Legacy open items (AUT-630)', () => {
   test('lists the items, filters overdue and keeps the sum signed', async ({ page }, testInfo) => {
     await mockOpenItems(page)
