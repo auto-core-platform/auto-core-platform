@@ -18,10 +18,10 @@ import {
 } from '../src/prisma/ui-audit-seed/ui-audit-context.js';
 import { viennaDate } from '../src/prisma/ui-audit-seed/ui-audit-dates.js';
 import {
-  buildDeMappingRules,
   createAccountingExportInvoice,
   openAccountingExportFinancePeriod,
 } from './accounting-export-test-utils.js';
+import { buildDemoWorkshopAccountingMappingRules } from '../src/prisma/fixtures/demo-legal-entity-accounting-profile.fixture.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
 import { seedInvoiceReadyCustomer } from './invoice-snapshot-v2-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
@@ -113,7 +113,7 @@ describe('UI audit seed accounting export (AUT-1312, e2e)', () => {
         client_number: '1',
         fiscal_year_start_month: 1,
         default_debtor_account: '1000',
-        mapping_rules: buildDeMappingRules('20.00', revenueGroups),
+        mapping_rules: buildDemoWorkshopAccountingMappingRules(revenueGroups),
         is_enabled: false,
       },
     });
@@ -268,7 +268,11 @@ describe('UI audit seed accounting export (AUT-1312, e2e)', () => {
       ]),
     );
     expect(codes).not.toContain('UNSUPPORTED_EXPORT_COUNTRY');
-    expect(body.exportProfile).toEqual({ configured: true, canGenerate: true });
+    expect(body.exportProfile).toMatchObject({
+      configured: true,
+      canGenerate: true,
+    });
+    expect(body.exportProfile.gaps).toEqual([]);
     expect(body.periodClosed).toBe(false);
   });
 
@@ -336,6 +340,19 @@ describe('UI audit seed accounting export (AUT-1312, e2e)', () => {
       tenantPrisma.financeSettings.findFirstOrThrow({
         select: { lock_date: true },
       });
+    const adjustmentDates = async () =>
+      (
+        await tenantPrisma.inventoryTransaction.findMany({
+          where: {
+            tenant_id: tenant.tenantId,
+            site_id: ctx.sites.main,
+            note: { startsWith: 'UIA-AEX stock adjustment' },
+          },
+          select: { note: true, createdAt: true },
+          orderBy: { note: 'asc' },
+        })
+      ).map((row) => [row.note, row.createdAt.toISOString()]);
+    const datesBefore = await adjustmentDates();
     const before = await count();
     const lockBefore = (await settings()).lock_date;
 
@@ -345,6 +362,7 @@ describe('UI audit seed accounting export (AUT-1312, e2e)', () => {
     });
 
     expect(await count()).toEqual(before);
+    expect(await adjustmentDates()).toEqual(datesBefore);
     expect(before.orders).toBe(UI_AUDIT_BLOCKED_CASES.length);
     expect(before.adjustments).toBe(2);
     expect((await settings()).lock_date).toEqual(lockBefore);

@@ -304,7 +304,10 @@ async function backdateLastMonthAdjustment(
         site_id: ctx.sites.main,
         type: TransactionType.ADJUSTMENT,
         note: `${ADJUSTMENT_MARKER} (last month)`,
-        createdAt: { not: createdAt },
+        // Only a row still in this month moves; a re-run in a later month leaves it in its period.
+        createdAt: {
+          gte: new Date(`${viennaDate(0).slice(0, 8)}01T00:00:00.000Z`),
+        },
       },
       data: { createdAt },
     });
