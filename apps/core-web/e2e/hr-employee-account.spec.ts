@@ -181,19 +181,25 @@ test.describe('Employee login account (AUT-1391)', () => {
   })
 
   for (const width of [1280, 375]) {
-    test(`AUT-1392 list shows the account e-mail, search finds it, no UUID (${width}px)`, async ({ page }, testInfo) => {
+    test(`AUT-1392 list and detail show the account e-mail, search finds it, no UUID (${width}px)`, async ({ page }, testInfo) => {
+      const problems = watchForErrors(page)
+      // The member list has no entry for the linked login, so the e-mail can only come from the employee API.
       await mockEmployees(page, {
-        membersStatus: 403,
+        members: [member(TAKEN_USER_ID, 'Eva', 'Berger', 'eva.berger@example.com')],
         employee: { userId: USER_ID, userEmail: 'tablet-mechanic@auto.core.at' },
       })
       await page.setViewportSize({ width, height: 900 })
       await new AutoCorePage(page, '').navigate('/hr/employees')
-
-      // The 375px card list has no login column; the e-mail is only checked where the column exists.
-      if (width >= 1024) await expect(page.getByText('tablet-mechanic@auto.core.at').first()).toBeVisible()
       await expect(page.getByText('Markus Huber').first()).toBeVisible()
+
+      // The 375px card list has no login column; there the e-mail shows in the detail sheet.
+      if (width >= 1024) {
+        const cell = page.getByText('tablet-mechanic@auto.core.at').first()
+        await cell.scrollIntoViewIfNeeded()
+        await expect(cell).toBeInViewport()
+        await testInfo.attach(`account-email-in-list-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      }
       await expect(page.locator('body')).not.toContainText(USER_ID)
-      await testInfo.attach(`account-email-in-list-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       const search = page.getByPlaceholder(/such/i).first()
       await search.fill('tablet-mechanic')
@@ -203,6 +209,13 @@ test.describe('Employee login account (AUT-1391)', () => {
       await search.fill('22222222')
       await expect(page.getByText('Markus Huber')).toHaveCount(0)
       await testInfo.attach(`account-uuid-search-no-hit-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await search.fill('')
+      await openDetail(page, width)
+      await expect(page.getByTestId('employee-account-field')).toContainText('tablet-mechanic@auto.core.at')
+      await expect(page.getByTestId('employee-detail-sheet')).not.toContainText(USER_ID)
+      await testInfo.attach(`account-email-in-detail-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(problems, 'console/network errors').toEqual([])
     })
   }
 
