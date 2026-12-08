@@ -244,7 +244,13 @@
       "noPlate": "No plate",
       "bay": "Bay: {{name}}",
       "scheduled": "Scheduled: {{date}}",
-      "scanLabel": "Scan label"
+      "scanLabel": "Scan label",
+      "parts": {
+        "none": "No parts",
+        "ready": "Parts ready",
+        "open_one": "{{count}} part open",
+        "open_other": "{{count}} parts open"
+      }
     },
     "taskDetail": {
       "loading": "Loading task…",
@@ -275,8 +281,6 @@
         "order": "Order {{orderNumber}}",
         "start": "Start",
         "resume": "Resume",
-        "switchHere": "Switch Here",
-        "switchTitle": "Switch from another task to this one",
         "pause": "Pause",
         "complete": "Complete",
         "completeBlocked": "Parts must be issued first"
@@ -366,6 +370,7 @@
       "switch": {
         "title": "Switch to This Task",
         "description": "What is the status of the task you are leaving?",
+        "descriptionRunning": "“{{title}}” ({{orderNumber}}{{plate}}) is running since {{time}}. What happens there next?",
         "retrying": "No active task to switch from — trying start instead…",
         "confirm": "Confirm Switch",
         "reasons": {
