@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Locator, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 
 /**
@@ -161,27 +161,57 @@ test.describe('Leave booking errors (AUT-1415)', () => {
   })
 })
 
-test.describe('Leave booking date range (AUT-1435)', () => {
-  for (const viewport of [{ width: 1280, height: 800 }, { width: 375, height: 812 }]) {
-    test(`WHEN only the start is changed THEN the end follows and an end before the start is flagged at ${viewport.width}px`, async ({ page }, testInfo) => {
-      await page.setViewportSize(viewport)
-      const problems = watchForErrors(page)
-      await mockLeavePage(page, CASES[0])
-      await new AutoCorePage(page, '').navigate('/hr/leave')
-      await page.getByRole('button', { name: '+ Urlaub' }).first().click()
-      const dialog = page.getByRole('dialog')
-      await dialog.getByLabel('Beginn').fill('2099-12-10')
-      await expect(dialog.getByLabel('Ende')).toHaveValue('2099-12-10')
-      await testInfo.attach(`hr-leave-end-follows-start-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+async function openRangeDialog(page: Page, width: number, height: number) {
+  await page.setViewportSize({ width, height })
+  const problems = watchForErrors(page)
+  await mockLeavePage(page, CASES[0])
+  await new AutoCorePage(page, '').navigate('/hr/leave')
+  await page.getByRole('button', { name: '+ Urlaub' }).first().click()
+  return { problems, dialog: page.getByRole('dialog') }
+}
 
-      await dialog.getByLabel('Ende').fill('2099-12-08')
-      await expect(dialog.getByLabel('Ende')).toHaveAttribute('aria-invalid', 'true')
-      await expect(dialog.getByText('Ende liegt vor Beginn.')).toBeVisible()
-      await expect(dialog.getByRole('button', { name: '+ Urlaub' })).toBeDisabled()
-      await testInfo.attach(`hr-leave-end-before-start-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
-      expect(problems).toEqual([])
-    })
-  }
+async function changeOnlyStart(dialog: Locator) {
+  await dialog.getByLabel('Beginn').fill('2099-12-10')
+  await expect(dialog.getByLabel('Ende')).toHaveValue('2099-12-10')
+  await expect(dialog.getByLabel('Beginn')).toHaveValue('2099-12-10')
+}
+
+async function setEndBeforeStart(dialog: Locator) {
+  await changeOnlyStart(dialog)
+  await dialog.getByLabel('Ende').fill('2099-12-08')
+  await expect(dialog.getByLabel('Ende')).toHaveAttribute('aria-invalid', 'true')
+  await expect(dialog.getByText('Ende liegt vor Beginn.')).toBeVisible()
+  await expect(dialog.getByRole('button', { name: '+ Urlaub' })).toBeDisabled()
+}
+
+test.describe('Leave booking date range (AUT-1435)', () => {
+  test('WHEN only the start is changed THEN the end follows at 1280px', async ({ page }, testInfo) => {
+    const { problems, dialog } = await openRangeDialog(page, 1280, 800)
+    await changeOnlyStart(dialog)
+    await testInfo.attach('hr-leave-end-follows-start-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(problems).toEqual([])
+  })
+
+  test('WHEN only the start is changed THEN the end follows at 375px', async ({ page }, testInfo) => {
+    const { problems, dialog } = await openRangeDialog(page, 375, 812)
+    await changeOnlyStart(dialog)
+    await testInfo.attach('hr-leave-end-follows-start-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(problems).toEqual([])
+  })
+
+  test('WHEN the end lies before the start THEN the field is flagged and booking is disabled at 1280px', async ({ page }, testInfo) => {
+    const { problems, dialog } = await openRangeDialog(page, 1280, 800)
+    await setEndBeforeStart(dialog)
+    await testInfo.attach('hr-leave-end-before-start-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(problems).toEqual([])
+  })
+
+  test('WHEN the end lies before the start THEN the field is flagged and booking is disabled at 375px', async ({ page }, testInfo) => {
+    const { problems, dialog } = await openRangeDialog(page, 375, 812)
+    await setEndBeforeStart(dialog)
+    await testInfo.attach('hr-leave-end-before-start-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(problems).toEqual([])
+  })
 })
 
 /**
