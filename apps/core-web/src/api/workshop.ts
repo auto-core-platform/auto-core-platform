@@ -304,17 +304,18 @@ export function useImportWorkshopHolidays() {
   })
 }
 
-export function useWorkshopPlanner(from: string, to: string, bayId?: string) {
+export async function fetchWorkshopPlanner(from: string, to: string, bayId?: string): Promise<PlannerGridResponse> {
   const params = new URLSearchParams({ from, to })
   if (bayId) params.set('bayId', bayId)
+  const response = await fetchWithAuth(`${WORKSHOP_API}/planner?${params.toString()}`)
+  if (!response.ok) throw new Error('Failed to fetch workshop planner')
+  return response.json()
+}
 
+export function useWorkshopPlanner(from: string, to: string, bayId?: string) {
   return useQuery<PlannerGridResponse>({
     queryKey: workshopKeys.planner(from, to, bayId),
-    queryFn: async () => {
-      const response = await fetchWithAuth(`${WORKSHOP_API}/planner?${params.toString()}`)
-      if (!response.ok) throw new Error('Failed to fetch workshop planner')
-      return response.json()
-    },
+    queryFn: () => fetchWorkshopPlanner(from, to, bayId),
     enabled: Boolean(from && to),
   })
 }
@@ -1171,6 +1172,7 @@ export function useAssignBoard() {
     onSettled: (_response, _error, { orderId }) => {
       void queryClient.invalidateQueries({ queryKey: boardKeys.active() })
       void queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
+      void queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
       // A pending optimistic task-status patch on this detail settles it itself; a refetch now would overwrite that patch.
       const taskPatchPending = queryClient.isMutating({
         mutationKey: updateWorkshopTaskOptimistic.mutationKey,

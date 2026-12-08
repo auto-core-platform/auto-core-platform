@@ -401,7 +401,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         labelKey: 'modules.hr',
         to: APP_ROUTE_PATHS.hrEmployees,
         icon: Users,
-        isVisible: (context) => hasPermission(context, 'hr.leave.read'),
+        isVisible: (context) => hasPermission(context, 'employee.read'),
         isActive: prefixMatch('/hr'),
       },
       {

@@ -16,7 +16,13 @@
     "roles": {
       "MECHANIC": "Mechaniker",
       "SERVICE_ADVISOR": "Serviceberater",
-      "PARTS_CLERK": "Teileverkauf"
+      "PARTS_CLERK": "Teiledienst / Lager",
+      "WORKSHOP_MANAGER": "Werkstattleiter",
+      "SALES": "Verkauf",
+      "ACCOUNTING": "Buchhaltung / Büro",
+      "APPRENTICE": "Lehrling",
+      "DETAILER": "Aufbereitung",
+      "OTHER": "Sonstige"
     },
     "languageDefault": "Standard (Zielsprache)",
     "notSet": "Nicht gesetzt",
@@ -118,6 +124,23 @@
       "empty": "Keine aktiven Teammitglieder. Laden Sie zuerst jemanden ein.",
       "mechanicWithoutAccount": "Ohne Konto: keine Warteschlange, kein Stempeln.",
       "mechanicShort": "Ohne Konto: keine Warteschlange"
+    },
+    "activate": "Aktivieren",
+    "deactivateDialog": {
+      "title": "{{name}} deaktivieren?",
+      "noOpenOrders": "Keine offenen Aufträge.",
+      "openOrders_one": "{{count}} offener Auftrag",
+      "openOrders_other": "{{count}} offene Aufträge",
+      "loading": "Aufträge werden geladen …",
+      "loadFailed": "Offene Aufträge konnten nicht geladen werden.",
+      "handover": "Aufträge übergeben an",
+      "unassign": "Zuordnung entfernen",
+      "confirm": "Deaktivieren",
+      "status": {
+        "SCHEDULED": "Geplant",
+        "INTAKE": "Annahme",
+        "IN_PROGRESS": "In Arbeit"
+      }
     }
   },
   "clock": {
@@ -244,11 +267,13 @@
   "leave": {
     "pageTitle": "Urlaub",
     "pageDescription": "Teamurlaub buchen und prüfen.",
-    "remaining_one": "Rest: ≈ {{days}} Tag",
-    "remaining_other": "Rest: ≈ {{days}} Tage",
-    "remainingMinutes": "Rest: {{minutes}} Min.",
+    "remaining_one": "Rest {{year}}: ≈ {{days}} Tag",
+    "remaining_other": "Rest {{year}}: ≈ {{days}} Tage",
+    "remainingMinutes": "Rest {{year}}: {{minutes}} Min.",
     "bookLeave": "+ Urlaub",
-    "myLeave": "Mein Urlaub",
+    "myLeave": "Mein Urlaub {{year}}",
+    "previousYear": "Vorheriges Jahr",
+    "nextYear": "Nächstes Jahr",
     "myLeaveHint": "Ihre Urlaubsbuchungen für das gewählte Jahr.",
     "teamLeave": "Teamurlaub",
     "teamLeaveHint": "Monatsansicht gebuchter Abwesenheiten (Mandantenzeit).",
@@ -261,6 +286,7 @@
     "columns": {
       "dateRange": "Zeitraum",
       "chargedMin": "Verrechnet (Min.)",
+      "actions": "Aktionen",
       "status": "Status",
       "note": "Notiz"
     },
@@ -288,7 +314,17 @@
       "createFailed": "Urlaubsbuchung konnte nicht erstellt werden",
       "saving": "Speichern…",
       "holidaysMissing": "Für {{year}} sind keine Feiertage hinterlegt – sie werden als Urlaub gezählt.",
-      "holidaysSetup": "Feiertage einrichten"
+      "yearSplit": "Wird auf {{years}} aufgeteilt.",
+      "yearSplitAnd": "und",
+      "holidaysSetup": "Feiertage einrichten",
+      "plannedOrders": {
+        "title_one": "{{name}}: {{count}} geplanter Auftrag im Zeitraum",
+        "title_other": "{{name}}: {{count}} geplante Aufträge im Zeitraum",
+        "item": "{{orderNumber}}, {{date}} {{time}}",
+        "replan": "Im Planer umplanen",
+        "toast_one": "Gebucht. {{count}} geplanter Auftrag betroffen ({{orders}}).",
+        "toast_other": "Gebucht. {{count}} geplante Aufträge betroffen ({{orders}})."
+      }
     },
     "grid": {
       "employee": "Mitarbeiter",
@@ -358,6 +394,7 @@
     "startAria": "{{day}} Beginn",
     "endAria": "{{day}} Ende",
     "breakAria": "{{day}} Pausenminuten",
+    "breakHint": "Über 6 h ohne 30 Min. Pause: {{days}}",
     "toast": {
       "updated": "Arbeitszeitmodell aktualisiert",
       "updateFailed": "Arbeitszeitmodell konnte nicht aktualisiert werden",

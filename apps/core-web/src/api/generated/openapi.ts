@@ -5626,6 +5626,22 @@ export interface paths {
         patch: operations["EmployeeController_update"];
         trace?: never;
     };
+    "/api/employees/{id}/open-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["EmployeeController_openOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/hr/me": {
         parameters: {
             query?: never;
@@ -11704,7 +11720,7 @@ export interface components {
             id: string;
             name: string;
             /** @enum {string} */
-            role: "MECHANIC" | "SERVICE_ADVISOR" | "PARTS_CLERK";
+            role: "MECHANIC" | "SERVICE_ADVISOR" | "PARTS_CLERK" | "WORKSHOP_MANAGER" | "SALES" | "ACCOUNTING" | "APPRENTICE" | "DETAILER" | "OTHER";
             isActive: boolean;
             sortOrder: number;
         };
@@ -15270,7 +15286,7 @@ export interface components {
             channels: components["schemas"]["VehicleListingChannelValidationDto"][];
         };
         /** @enum {string} */
-        EmployeeRole: "MECHANIC" | "SERVICE_ADVISOR" | "PARTS_CLERK";
+        EmployeeRole: "MECHANIC" | "SERVICE_ADVISOR" | "PARTS_CLERK" | "WORKSHOP_MANAGER" | "SALES" | "ACCOUNTING" | "APPRENTICE" | "DETAILER" | "OTHER";
         EmployeeResponseDto: {
             /** Format: uuid */
             id: string;
@@ -15283,6 +15299,10 @@ export interface components {
              * @description The linked User.id for this employee, or null if not linked.
              */
             userId?: Record<string, never> | null;
+            /** @description E-mail of the linked login (same tenant only), or null. */
+            userEmail?: string | null;
+            /** @description Display name of the linked login, or null when it has none. */
+            userDisplayName?: string | null;
             /**
              * @description Preferred source language for this employee voice notes (BCP-47).
              * @example pl-PL
@@ -15309,6 +15329,16 @@ export interface components {
             data: components["schemas"]["EmployeeResponseDto"][];
             meta: components["schemas"]["EmployeesListMetaDto"];
         };
+        EmployeeOpenOrderDto: {
+            id: string;
+            orderNumber: string;
+            /** @enum {string} */
+            status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS";
+        };
+        EmployeeOpenOrdersResponseDto: {
+            count: number;
+            orders: components["schemas"]["EmployeeOpenOrderDto"][];
+        };
         CreateEmployeeDto: {
             name: string;
             role: components["schemas"]["EmployeeRole"];
@@ -15334,6 +15364,11 @@ export interface components {
             name?: string;
             role?: components["schemas"]["EmployeeRole"];
             isActive?: boolean;
+            /**
+             * Format: uuid
+             * @description Only with isActive=false: hand open workshop orders (SCHEDULED, INTAKE, IN_PROGRESS) to this active mechanic, or null to clear the mechanic assignment.
+             */
+            reassignOpenOrdersTo?: string | null;
             sortOrder?: number;
             /**
              * Format: uuid
@@ -15447,7 +15482,7 @@ export interface components {
             id: string;
             name: string;
             /** @enum {string} */
-            role: "MECHANIC" | "SERVICE_ADVISOR" | "PARTS_CLERK";
+            role: "MECHANIC" | "SERVICE_ADVISOR" | "PARTS_CLERK" | "WORKSHOP_MANAGER" | "SALES" | "ACCOUNTING" | "APPRENTICE" | "DETAILER" | "OTHER";
         };
         LeaveRequestResponseDto: {
             /** Format: uuid */
@@ -17381,7 +17416,7 @@ export interface components {
         };
         SearchResultDto: {
             /** @enum {string} */
-            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "appointment" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "employee" | "user" | "legal_entity" | "site";
+            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "appointment" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "legacy_open_item" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "employee" | "user" | "legal_entity" | "site";
             /** Format: uuid */
             id: string;
             title: string;
@@ -17398,7 +17433,7 @@ export interface components {
         };
         SearchGroupDto: {
             /** @enum {string} */
-            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "appointment" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "employee" | "user" | "legal_entity" | "site";
+            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "appointment" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "legacy_open_item" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "employee" | "user" | "legal_entity" | "site";
             results: components["schemas"]["SearchResultDto"][];
             /**
              * @description Set when this type failed; the other groups are still valid.
@@ -22484,7 +22519,10 @@ export interface operations {
                 /** @description Document number (prefix) or customer name (first name, last name or company) */
                 search?: string;
             };
-            header?: never;
+            header?: {
+                /** @description Export language (de or en); defaults to the user preference */
+                "Accept-Language"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -29655,6 +29693,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EmployeeResponseDto"];
+                };
+            };
+        };
+    };
+    EmployeeController_openOrders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmployeeOpenOrdersResponseDto"];
                 };
             };
         };
