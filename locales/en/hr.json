@@ -267,6 +267,7 @@
     "columns": {
       "dateRange": "Date range",
       "chargedMin": "Charged (min)",
+      "actions": "Actions",
       "status": "Status",
       "note": "Note"
     },

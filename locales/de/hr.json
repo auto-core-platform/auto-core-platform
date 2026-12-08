@@ -267,6 +267,7 @@
     "columns": {
       "dateRange": "Zeitraum",
       "chargedMin": "Verrechnet (Min.)",
+      "actions": "Aktionen",
       "status": "Status",
       "note": "Notiz"
     },
