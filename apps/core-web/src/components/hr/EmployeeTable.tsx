@@ -518,7 +518,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
                 )
               }}
             >
-              <SelectTrigger className='h-8 w-[180px]'>
+              <SelectTrigger className='h-8 w-[140px]'>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -534,6 +534,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
       },
       {
         accessorKey: 'motherLanguageCode',
+        meta: { defaultHidden: true },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.motherLanguage')} />,
         cell: ({ row }) => (
           <div
@@ -594,6 +595,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
       },
       {
         accessorKey: 'sortOrder',
+        meta: { defaultHidden: true },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.sortOrder')} />,
         cell: ({ row }) => (
           <div
@@ -623,6 +625,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
       },
       {
         accessorKey: 'hiredOn',
+        meta: { defaultHidden: true },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.hireDate')} />,
         cell: ({ row }) => (
           <EditableDateField
@@ -641,6 +644,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
       },
       {
         accessorKey: 'annualLeaveMinutes',
+        meta: { defaultHidden: true },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.leaveMin')} />,
         cell: ({ row }) => (
           <EditableLeaveMinutesField

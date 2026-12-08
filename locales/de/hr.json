@@ -39,7 +39,7 @@
       "role": "Rolle",
       "motherLanguage": "Muttersprache",
       "active": "Aktiv",
-      "sortOrder": "Sortierreihenfolge",
+      "sortOrder": "Reihenfolge im Planer",
       "hireDate": "Eintrittsdatum",
       "leaveMin": "Urlaub (Min.)",
       "remainingMin": "Rest (Min.)",

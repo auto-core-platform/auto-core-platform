@@ -39,7 +39,7 @@
       "role": "Role",
       "motherLanguage": "Mother Language",
       "active": "Active",
-      "sortOrder": "Sort Order",
+      "sortOrder": "Planner order",
       "hireDate": "Hire date",
       "leaveMin": "Leave (min)",
       "remainingMin": "Remaining (min)",
