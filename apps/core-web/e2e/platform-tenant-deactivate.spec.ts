@@ -1,4 +1,5 @@
 import { test, expect, type Page, type TestInfo } from "@playwright/test";
+import { mockOnboarding } from "./helpers/platform-onboarding";
 import { AutoCorePage } from "./pom/AutoCorePage";
 import { ensureDefaultScopeContextHandshake } from "./utils/scope-context-handshake";
 import dePlatform from "../../../locales/de/platform.json" with { type: "json" };
@@ -7,7 +8,7 @@ import dePlatform from "../../../locales/de/platform.json" with { type: "json" }
 
 const T = dePlatform.tenants;
 
-type MockTenant = { id: string; name: string; slug: string; isActive: boolean; memberCount: number };
+type MockTenant = { id: string; name: string; slug: string; isActive: boolean; memberCount: number; onboarding: ReturnType<typeof mockOnboarding> };
 
 /** Collects console errors, page errors and failed or 4xx/5xx responses of the flow. */
 function watchForErrors(page: Page) {
@@ -68,7 +69,7 @@ for (const viewport of [
     test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
     test("saving name/slug never sends isActive; cancel keeps the tenant active", async ({ page }, testInfo) => {
-      const tenant: MockTenant = { id: "t1", name: "Default Workshop", slug: "default-workshop", isActive: true, memberCount: 5 };
+      const tenant: MockTenant = { id: "t1", name: "Default Workshop", slug: "default-workshop", isActive: true, memberCount: 5, onboarding: mockOnboarding() };
       const problems = watchForErrors(page);
       const { patches } = await mockTenants(page, tenant);
 
@@ -93,7 +94,7 @@ for (const viewport of [
     });
 
     test("typing the tenant name enables deactivation, then reactivation is possible", async ({ page }, testInfo) => {
-      const tenant: MockTenant = { id: "t1", name: "Default Workshop", slug: "default-workshop", isActive: true, memberCount: 5 };
+      const tenant: MockTenant = { id: "t1", name: "Default Workshop", slug: "default-workshop", isActive: true, memberCount: 5, onboarding: mockOnboarding() };
       const problems = watchForErrors(page);
       const { patches } = await mockTenants(page, tenant);
 
@@ -115,7 +116,7 @@ for (const viewport of [
     });
 
     test("tenant without members needs no typed name", async ({ page }) => {
-      const tenant: MockTenant = { id: "t2", name: "Empty Shop", slug: "empty-shop", isActive: true, memberCount: 0 };
+      const tenant: MockTenant = { id: "t2", name: "Empty Shop", slug: "empty-shop", isActive: true, memberCount: 0, onboarding: mockOnboarding() };
       await mockTenants(page, tenant);
 
       const sheet = await openDetail(page, tenant.name);

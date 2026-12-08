@@ -17,12 +17,17 @@ import {
   ListPlatformTenantsQueryDto,
   UpdatePlatformTenantDto,
 } from './dto/platform-tenant.dto.js';
+import { PrismaService } from '../prisma/prisma.service.js';
 import { SystemPrismaService } from '../prisma/system-prisma.service.js';
 import { seedPickerlInspectionTemplate } from '../prisma/fixtures/pickerl-inspection-template.fixture.js';
 import { seedAnnahmeCheckInspectionTemplate } from '../prisma/fixtures/annahme-check-inspection-template.fixture.js';
 import { seedVehicleEquipmentOptions } from '../vehicle/equipment/seed-vehicle-equipment-options.js';
 import { advanceScopeEpoch } from '../auth/scope-epoch.js';
 import { ensureSystemRoles } from '../permissions/system-roles.js';
+import {
+  loadTenantOnboarding,
+  type PlatformTenantOnboarding,
+} from './platform-tenant-onboarding.js';
 
 type PlatformTenantRecord = PrismaTypes.TenantGetPayload<{
   include: {
@@ -36,6 +41,7 @@ type PlatformTenantRecord = PrismaTypes.TenantGetPayload<{
 export class PlatformAdminService {
   constructor(
     private readonly systemPrisma: SystemPrismaService,
+    private readonly prisma: PrismaService,
     private readonly tenantMembers: TenantMemberService,
   ) {}
 
@@ -60,8 +66,16 @@ export class PlatformAdminService {
       this.systemPrisma.tenant.count({ where }),
     ]);
 
+    const onboarding = await loadTenantOnboarding(
+      this.systemPrisma,
+      this.prisma,
+      tenants.map((tenant) => tenant.id),
+    );
+
     return {
-      data: tenants.map((tenant) => this.mapTenant(tenant)),
+      data: tenants.map((tenant) =>
+        this.mapTenant(tenant, onboarding.get(tenant.id)),
+      ),
       meta: {
         total,
         page,
@@ -97,7 +111,7 @@ export class PlatformAdminService {
         return createdTenant;
       });
 
-      return this.mapTenant(tenant);
+      return this.mapTenant(tenant, await this.loadOnboardingFor(tenant.id));
     } catch (error) {
       throw this.mapPersistenceError(error);
     }
@@ -173,7 +187,10 @@ export class PlatformAdminService {
         return row;
       });
 
-      return this.mapTenant(updatedTenant);
+      return this.mapTenant(
+        updatedTenant,
+        await this.loadOnboardingFor(updatedTenant.id),
+      );
     } catch (error) {
       throw this.mapPersistenceError(error);
     }
@@ -213,7 +230,16 @@ export class PlatformAdminService {
     };
   }
 
-  private mapTenant(tenant: PlatformTenantRecord) {
+  private async loadOnboardingFor(tenantId: string) {
+    return (
+      await loadTenantOnboarding(this.systemPrisma, this.prisma, [tenantId])
+    ).get(tenantId);
+  }
+
+  private mapTenant(
+    tenant: PlatformTenantRecord,
+    onboarding: PlatformTenantOnboarding | undefined,
+  ) {
     return {
       id: tenant.id,
       name: tenant.name,
@@ -222,6 +248,7 @@ export class PlatformAdminService {
       customFieldsEnabled: tenant.custom_fields_enabled,
       publicApiWriteEnabled: tenant.public_api_write_enabled,
       memberCount: tenant._count.memberships,
+      onboarding,
       createdAt: tenant.created_at,
       updatedAt: tenant.updated_at,
     };

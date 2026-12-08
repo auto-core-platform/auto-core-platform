@@ -19,6 +19,12 @@ const platformTenantsResult = {
         slug: 'north-branch',
         isActive: true,
         memberCount: 7,
+        onboarding: {
+          steps: { adminInvited: true, legalEntity: true, site: false, financeSettings: false, firstData: false },
+          doneCount: 2,
+          totalCount: 5,
+          nextStep: 'site',
+        },
         createdAt: '2026-04-23T10:00:00.000Z',
         updatedAt: '2026-04-23T10:00:00.000Z',
       },
@@ -66,6 +72,46 @@ describe('PlatformTenantsPage', () => {
       includeInactive: true,
       limit: 100,
     })
+  })
+
+  it('shows setup progress and created date in the list and the open steps in the detail', () => {
+    vi.mocked(useAuthSession).mockReturnValue({
+      data: { platformRole: 'SUPER_ADMIN' },
+      isLoading: false,
+    } as ReturnType<typeof useAuthSession>)
+
+    render(
+      <MemoryRouter initialEntries={['/platform/tenants']}>
+        <Routes>
+          <Route path='/platform/tenants' element={<PlatformTenantsPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText('2/5')).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: new RegExp(dePlatform.tenants.columns.createdAt) })).toBeInTheDocument()
+    fireEvent.click(screen.getByText('North Branch'))
+    expect(screen.getByTestId('tenant-onboarding-next')).toHaveTextContent(
+      dePlatform.tenants.onboarding.next.replace('{{step}}', dePlatform.tenants.onboarding.steps.site),
+    )
+  })
+
+  it('filters to tenants with open setup', () => {
+    vi.mocked(useAuthSession).mockReturnValue({
+      data: { platformRole: 'SUPER_ADMIN' },
+      isLoading: false,
+    } as ReturnType<typeof useAuthSession>)
+
+    render(
+      <MemoryRouter initialEntries={['/platform/tenants']}>
+        <Routes>
+          <Route path='/platform/tenants' element={<PlatformTenantsPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: dePlatform.tenants.onboarding.filterOpen }))
+    expect(screen.getByText('North Branch')).toBeInTheDocument()
   })
 
   it('redirects non-super-admin users to the dashboard', () => {

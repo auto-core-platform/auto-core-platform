@@ -9,7 +9,9 @@
     "columns": {
       "name": "Name",
       "members": "Members",
-      "status": "Status"
+      "status": "Status",
+      "onboarding": "Setup",
+      "createdAt": "Created"
     },
     "createDialog": {
       "title": "Create tenant",
@@ -71,6 +73,24 @@
     "statusDialog": {
       "cancel": "Cancel",
       "srDescription": "Confirmation for activating or deactivating the tenant."
+    },
+    "onboarding": {
+      "progressLabel": "{{done}} of {{total}} steps done",
+      "title": "Setup",
+      "hintLabel": "Setup hint",
+      "hint": "A tenant is ready when an admin, legal entity, site, finance settings and first customer data exist.",
+      "done": "done",
+      "open": "open",
+      "next": "Next step: {{step}}",
+      "complete": "Setup complete",
+      "filterOpen": "Setup open",
+      "steps": {
+        "adminInvited": "Admin invited",
+        "legalEntity": "Legal entity created",
+        "site": "Site created",
+        "financeSettings": "Finance settings in use",
+        "firstData": "First customer created"
+      }
     }
   }
 }

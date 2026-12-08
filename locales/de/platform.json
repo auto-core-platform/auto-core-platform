@@ -9,7 +9,9 @@
     "columns": {
       "name": "Name",
       "members": "Mitglieder",
-      "status": "Status"
+      "status": "Status",
+      "onboarding": "Einrichtung",
+      "createdAt": "Angelegt am"
     },
     "createDialog": {
       "title": "Mandant anlegen",
@@ -71,6 +73,24 @@
     "statusDialog": {
       "cancel": "Abbrechen",
       "srDescription": "Bestätigung für Aktivierung oder Deaktivierung des Mandanten."
+    },
+    "onboarding": {
+      "progressLabel": "{{done}} von {{total}} Schritten erledigt",
+      "title": "Einrichtung",
+      "hintLabel": "Hinweis zur Einrichtung",
+      "hint": "Ein Mandant ist startklar, wenn Admin, Rechtsträger, Standort, Finanzeinstellungen und erste Kundendaten vorhanden sind.",
+      "done": "erledigt",
+      "open": "offen",
+      "next": "Nächster Schritt: {{step}}",
+      "complete": "Einrichtung abgeschlossen",
+      "filterOpen": "Einrichtung offen",
+      "steps": {
+        "adminInvited": "Admin eingeladen",
+        "legalEntity": "Rechtsträger angelegt",
+        "site": "Standort angelegt",
+        "financeSettings": "Finanzeinstellungen genutzt",
+        "firstData": "Erster Kunde angelegt"
+      }
     }
   }
 }

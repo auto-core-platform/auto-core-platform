@@ -43,6 +43,13 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { InfoHint } from '@/components/ui/info-hint'
 import { TenantStatusAction } from '@/components/platform/TenantStatusAction'
 import { PlatformTenantInviteSection } from './PlatformTenantInviteSection'
+import {
+  isOnboardingOpen,
+  OnboardingChecklist,
+  OnboardingOpenFilter,
+  OnboardingProgressCell,
+} from './PlatformTenantOnboarding'
+import { formatDateUtcMedium } from '@/lib/format/display'
 
 type TenantFormState = {
   name: string
@@ -95,6 +102,14 @@ function sortTenants(
       return direction * (left.memberCount - right.memberCount)
     }
 
+    if (sortField === 'onboarding') {
+      return direction * (left.onboarding.doneCount - right.onboarding.doneCount)
+    }
+
+    if (sortField === 'createdAt') {
+      return direction * left.createdAt.localeCompare(right.createdAt)
+    }
+
     if (sortField === 'isActive') {
       return direction * (Number(left.isActive) - Number(right.isActive))
     }
@@ -120,10 +135,15 @@ type TenantTableQuery = {
 }
 
 function usePagedTenants(
-  tenants: PlatformTenant[],
+  allTenants: PlatformTenant[],
+  onlyOpenSetup: boolean,
   queryParams: TenantTableQuery,
   setPagination: React.Dispatch<React.SetStateAction<{ pageIndex: number; pageSize: number }>>,
 ) {
+  const tenants = React.useMemo(
+    () => (onlyOpenSetup ? allTenants.filter(isOnboardingOpen) : allTenants),
+    [allTenants, onlyOpenSetup],
+  )
   const filteredTenants = React.useMemo(() => {
     const term = normalizeSearch(queryParams.search ?? '')
     return tenants.filter((tenant) => matchesTenantSearch(tenant, term))
@@ -238,16 +258,18 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
   const [selectedTenant, setSelectedTenant] = React.useState<PlatformTenant | null>(null)
   const [editFormState, setEditFormState] = React.useState<TenantFormState>(defaultTenantFormState)
   const [sheetOpen, setSheetOpen] = React.useState(false)
+  const [onlyOpenSetup, setOnlyOpenSetup] = React.useState(false)
 
   const tenants = React.useMemo(() => responseData?.data ?? [], [responseData?.data])
   const detailTenant = resolveDetailTenant(tenants, selectedTenant)
 
-  const { pagedTenants, pageCount } = usePagedTenants(tenants, queryParams, setPagination)
+  const { pagedTenants, pageCount } = usePagedTenants(tenants, onlyOpenSetup, queryParams, setPagination)
 
   const columns = React.useMemo<ColumnDef<PlatformTenant>[]>(
     () => [
       {
         accessorKey: 'name',
+        meta: { mobile: 'title' },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('tenants.columns.name')} />,
         cell: ({ row }) => (
           <div>
@@ -258,10 +280,25 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
       },
       {
         accessorKey: 'memberCount',
+        meta: { mobile: 'trailing' },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('tenants.columns.members')} />,
       },
       {
+        id: 'onboarding',
+        meta: { mobile: 'status' },
+        accessorFn: (tenant) => tenant.onboarding.doneCount,
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('tenants.columns.onboarding')} />,
+        cell: ({ row }) => <OnboardingProgressCell onboarding={row.original.onboarding} />,
+      },
+      {
+        accessorKey: 'createdAt',
+        meta: { mobile: 'subtitle' },
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('tenants.columns.createdAt')} />,
+        cell: ({ row }) => formatDateUtcMedium(row.original.createdAt),
+      },
+      {
         accessorKey: 'isActive',
+        meta: { mobile: 'additional' },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('tenants.columns.status')} />,
         cell: ({ row }) => (
           <StatusBadge status={row.original.isActive ? 'ACTIVE' : 'INACTIVE'} />
@@ -364,6 +401,9 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
         pageCount={pageCount}
         isLoading={isLoading}
         searchPlaceholder={t('tenants.searchPlaceholder')}
+        toolbarFilters={
+          <OnboardingOpenFilter active={onlyOpenSetup} onToggle={() => setOnlyOpenSetup((previous) => !previous)} />
+        }
         setPagination={setPagination}
         rowBehaviour={{
           onRowClick: (tenant) => {
@@ -435,7 +475,7 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
       </Dialog>
 
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-        <SheetContent side='right' className='w-full sm:max-w-xl'>
+        <SheetContent side='right' className='w-full overflow-y-auto sm:max-w-xl'>
           <SheetHeader className='mb-6'>
             <SheetTitle>{t('tenants.editSheet.title')}</SheetTitle>
             <SheetDescription>
@@ -474,6 +514,8 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
               <div className='rounded-md border border-border bg-muted/50 px-3 py-2 text-sm text-muted-foreground'>
                 {t('tenants.editSheet.currentMembers', { count: detailTenant.memberCount })}
               </div>
+
+              <OnboardingChecklist onboarding={detailTenant.onboarding} />
 
               <SheetFooter>
                 <Button type='submit' disabled={updateMutation.isPending}>
