@@ -416,6 +416,21 @@ describe('AccountingExportReadinessPage', () => {
     expect(await screen.findByText('/settings/finance?subtab=accounting-export')).toBeInTheDocument()
   })
 
+  it('AUT-1298: Export erstellen carries entity and period to the export panel', async () => {
+    mockReadiness({ data: readinessResponse })
+    renderPage(
+      `${APP_ROUTE_PATHS.accountingExportReadiness}?legalEntityId=le-berlin&dateFrom=2026-12-01&dateTo=2026-12-31`,
+    )
+
+    fireEvent.click(await screen.findByRole('link', { name: deFinance.actions.createExport }))
+
+    expect(
+      await screen.findByText(
+        '/settings/finance?legalEntityId=le-berlin&dateFrom=2026-12-01&dateTo=2026-12-31&subtab=accounting-export&preview=1',
+      ),
+    ).toBeInTheDocument()
+  })
+
   it('lists every profile gap and links to the profile of the selected legal entity (AUT-1295)', async () => {
     mockReadiness({
       data: {
@@ -445,6 +460,15 @@ describe('AccountingExportReadinessPage', () => {
     expect(
       await screen.findByText('/settings/finance?subtab=accounting-export&legalEntityId=le-berlin'),
     ).toBeInTheDocument()
+  })
+
+  it.each([
+    ['nothing is exportable', { summary: { ...readinessResponse.summary, exportableCount: 0 } }],
+    ['the profile cannot generate', { exportProfile: { configured: true, canGenerate: false, gaps: [{ code: 'inactive' }] } }],
+  ])('AUT-1298: Export erstellen is disabled when %s', (_label, override) => {
+    mockReadiness({ data: { ...readinessResponse, ...override } })
+    renderPage()
+    expect(screen.getByRole('button', { name: deFinance.actions.createExport })).toBeDisabled()
   })
 
   it.each([

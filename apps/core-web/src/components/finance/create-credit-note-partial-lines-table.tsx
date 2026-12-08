@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/table'
 import { previewLineGross } from '@/lib/credit-note-amounts'
 import { formatCurrency } from '@/lib/utils'
+import { formatQuantity } from '@/lib/format'
 import type { CreditQuantityValidation } from '@/lib/credit-note-quantity'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -72,7 +73,7 @@ export function CreateCreditNotePartialLinesTable({
                 <TableRow key={line.originalItemId}>
                   <TableCell>{line.description}</TableCell>
                   <TableCell className="text-right text-muted-foreground">
-                    {line.remainingQuantity}
+                    {formatQuantity(line.remainingQuantity)}
                   </TableCell>
                   <TableCell className="text-right">
                     {formatCurrency(Number(line.unitPrice))}

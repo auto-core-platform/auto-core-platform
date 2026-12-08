@@ -56,25 +56,40 @@ function CreditNotePrintButton({
     [t, pdfDownload.download],
   )
 
+  const pdfFailed = !creditNote.pdfGeneratedAt && !!creditNote.pdfGenerationError
   if (!canManageCreditNotes(access) && !creditNote.pdfGeneratedAt) {
     return (
-      <p className="text-xs text-muted-foreground">
-        {t('creditNotes.detail.pdfNotGeneratedHint')}
+      <p
+        className={pdfFailed ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'}
+        role={pdfFailed ? 'alert' : undefined}
+      >
+        {t(
+          pdfFailed
+            ? 'creditNotes.detail.pdfFailedReadOnlyHint'
+            : 'creditNotes.detail.pdfNotGeneratedHint',
+        )}
       </p>
     )
   }
 
   return (
-    <RegistryActionButton
-      action={action}
-      record={record}
-      runContext={runContext}
-      access={access}
-      variant="default"
-      className="min-h-11"
-      loading={pdfDownload.isLoading}
-      label={pdfDownload.isLoading ? t('shared.generating') : undefined}
-    />
+    <div className="flex flex-col items-end gap-1">
+      {pdfFailed ? (
+        <p className="text-xs text-destructive" role="alert">
+          {t('creditNotes.detail.pdfFailedHint')}
+        </p>
+      ) : null}
+      <RegistryActionButton
+        action={action}
+        record={record}
+        runContext={runContext}
+        access={access}
+        variant="default"
+        className="min-h-11"
+        loading={pdfDownload.isLoading}
+        label={pdfDownload.isLoading ? t('shared.generating') : undefined}
+      />
+    </div>
   )
 }
 
