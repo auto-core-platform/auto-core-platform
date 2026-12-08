@@ -393,7 +393,7 @@
           "itemNoRequired": "Part number is required.",
           "descriptionRequired": "Description is required.",
           "quantityMin": "Quantity must be at least 0.01.",
-          "quantityMax": "Quantity too large (max. 999).",
+          "quantityMax": "Quantity too large (max. {{max}}).",
           "quantityDecimals": "Quantity: max. 3 decimal places."
         },
         "toast": {

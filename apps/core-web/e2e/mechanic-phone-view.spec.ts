@@ -227,10 +227,11 @@ test.describe('Mechanic phone view (AUT-739)', () => {
     await page.getByRole('button', { name: deWorkshop.mechanic.taskDetail.requestPart.submit }).click();
 
     const fieldError = page.locator('#part-qty-error');
-    await expect(fieldError).toHaveText(deWorkshop.mechanic.taskDetail.partRequest.validation.quantityMax);
+    await expect(fieldError).toHaveText(deWorkshop.mechanic.taskDetail.partRequest.validation.quantityMax.replace('{{max}}', '999'));
     await expect(page.getByLabel(deWorkshop.mechanic.taskDetail.requestPart.quantity)).toHaveAttribute('aria-invalid', 'true');
     expect(posted).toBe(false);
-    await testInfo.attach('mechanic-part-request-qty-too-large-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+    await expect(fieldError).toBeInViewport();
+    await testInfo.attach('mechanic-part-request-qty-too-large-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
   });
 
   for (const viewport of [PHONE, { width: 768, height: 1024 }]) {

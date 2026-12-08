@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { useRequestPart } from '@/api/mechanic'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import { EMPTY_PART_REQUEST_FORM } from '../constants'
-import { validatePartRequest } from '../part-request'
+import { MAX_PART_REQUEST_QTY, validatePartRequest } from '../part-request'
 import type { PartRequestForm } from '../types'
 
 export function useRequestPartForm(taskId: string) {
@@ -26,7 +26,9 @@ export function useRequestPartForm(taskId: string) {
     const validationError = validatePartRequest(partForm)
     if (validationError) {
       setPartFormError(
-        t(`mechanic.taskDetail.partRequest.validation.${validationError}`),
+        t(`mechanic.taskDetail.partRequest.validation.${validationError}`, {
+          max: MAX_PART_REQUEST_QTY,
+        }),
       )
       setPartFormErrorField(validationError.startsWith('quantity') ? 'qty' : null)
       return
@@ -47,7 +49,9 @@ export function useRequestPartForm(taskId: string) {
       setRequestPartOpen(false)
     } catch (error: unknown) {
       if (getErrorCode(error) === 'PART_REQUEST_QTY_TOO_LARGE') {
-        setPartFormError(getErrorMessage(error, t('mechanic.taskDetail.partRequest.validation.quantityMax')))
+        setPartFormError(getErrorMessage(error, t('mechanic.taskDetail.partRequest.validation.quantityMax', {
+            max: MAX_PART_REQUEST_QTY,
+          })))
         setPartFormErrorField('qty')
         return
       }
