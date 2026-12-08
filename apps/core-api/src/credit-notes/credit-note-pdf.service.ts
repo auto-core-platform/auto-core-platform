@@ -119,26 +119,20 @@ export class CreditNotePdfService {
    * (pdf_generation_error) and an admin can retry via POST :id/pdf.
    */
   async requestGenerationAfterFinalize(creditNoteId: string): Promise<void> {
+    const tenantId = await this.tenantContext.getTenantId();
     try {
-      const tenantId = await this.tenantContext.getTenantId();
       await this.dispatchGeneration(
         creditNoteId,
         tenantId,
         process.env.CLOUD_TASKS_TARGET_BASE_URL ?? '',
       );
     } catch (error) {
+      // generateNow / the enqueue path already report to Sentry; only log and persist here.
       const message = error instanceof Error ? error.message : String(error);
       this.logger.error(
         `Automatic credit note PDF generation failed (creditNoteId=${creditNoteId}): ${message}`,
       );
-      Sentry.captureException(error, {
-        tags: { creditNoteId, operation: 'pdf.generateAfterFinalize' },
-      });
-      await this.safeStoreGenerationError(
-        creditNoteId,
-        message,
-        await this.tenantContext.getTenantId(),
-      );
+      await this.safeStoreGenerationError(creditNoteId, message, tenantId);
     }
   }
 
