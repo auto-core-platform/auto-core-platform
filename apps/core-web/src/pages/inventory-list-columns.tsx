@@ -12,7 +12,7 @@ import {
     InventoryStatusCell,
 } from './inventory-list-cells'
 
-export function useInventoryColumns(onDismiss: (localId: string) => void): ColumnDef<InventoryItem>[] {
+export function useInventoryColumns(actions: { dismiss: (localId: string) => void; edit: (localId: string) => void }): ColumnDef<InventoryItem>[] {
     const { t } = useTranslation('inventory')
     return [
         {
@@ -40,7 +40,7 @@ export function useInventoryColumns(onDismiss: (localId: string) => void): Colum
             accessorKey: 'name',
             meta: { label: t('partsList.columns.description'), mobile: 'subtitle' },
             header: ({ column }) => <DataTableColumnHeader column={column} title={t('partsList.columns.description')} />,
-            cell: ({ row }) => <InventoryDescriptionCell item={row.original} onDismiss={onDismiss} />,
+            cell: ({ row }) => <InventoryDescriptionCell item={row.original} onDismiss={actions.dismiss} onEdit={actions.edit} />,
         },
         {
             accessorKey: 'warehouse_location',
