@@ -145,6 +145,12 @@ function InventoryLedgerDialogs({
   )
 }
 
+/** Receive dialog state, optionally opened and prefilled by a deep link (`?receive=1&quantity=N`). */
+function useReceiveDeepLink(searchParams: URLSearchParams) {
+  const [receiveOpen, setReceiveOpen] = React.useState(searchParams.get('receive') === '1')
+  return { receiveOpen, setReceiveOpen, receiveQuantity: searchParams.get('quantity') ?? undefined }
+}
+
 export default function InventoryLedgerPage() {
   const { t } = useTranslation('inventory')
   useEffect(() => {
@@ -156,8 +162,7 @@ export default function InventoryLedgerPage() {
   const sku = searchParams.get('sku') ?? undefined
   const access = useAccess()
   const canManage = canManageInventoryItems(access)
-  const receiveQuantity = searchParams.get('quantity') ?? undefined
-  const [receiveOpen, setReceiveOpen] = React.useState(searchParams.get('receive') === '1')
+  const { receiveOpen, setReceiveOpen, receiveQuantity } = useReceiveDeepLink(searchParams)
   const [adjustOpen, setAdjustOpen] = React.useState(false)
   const [editOpen, setEditOpen] = React.useState(false)
 
