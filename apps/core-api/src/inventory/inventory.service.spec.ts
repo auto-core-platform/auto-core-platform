@@ -6,7 +6,7 @@ import { AtpService } from './atp.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
-import { NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 
 const termMatch = (term: string) => ({
   OR: [
@@ -27,7 +27,9 @@ describe('InventoryService', () => {
       findUnique: jest.fn(),
       findMany: jest.fn(),
       count: jest.fn(),
+      create: jest.fn(),
     },
+    brand: { findFirst: jest.fn() },
     inventoryStock: { findMany: jest.fn() },
     inventoryTransaction: { groupBy: jest.fn() },
   };
@@ -56,6 +58,102 @@ describe('InventoryService', () => {
 
   afterEach(() => {
     jest.clearAllMocks();
+  });
+
+  describe('createItem (AUT-1461)', () => {
+    const base = { name: 'Dup', cost_price: 10, retail_price: 5 };
+    const created = {
+      id: 'i1',
+      sku: 'UIA-WS-01',
+      name: 'Dup',
+      cost_price: 10,
+      retail_price: 5,
+      unit: 'pcs',
+      revision: BigInt(1),
+    };
+
+    it('stores the trimmed SKU after a tenant-scoped check on upper(btrim(sku))', async () => {
+      mockPrismaService.catalogItem.findMany.mockResolvedValue([]);
+      mockPrismaService.catalogItem.create.mockResolvedValue(created);
+
+      await service.createItem({ ...base, sku: '  UIA-WS-01 ' });
+
+      expect(mockPrismaService.catalogItem.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            tenant_id: 'tenant-1',
+            sku: { contains: 'UIA-WS-01', mode: 'insensitive' },
+          },
+        }),
+      );
+      expect(mockPrismaService.catalogItem.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ sku: 'UIA-WS-01' }),
+        }),
+      );
+    });
+
+    it('treats _ and % as plain characters: AB_1007 is accepted while AB-1007 exists', async () => {
+      // The DB prefilter escapes `_`; even if it returned AB-1007, the key comparison differs.
+      mockPrismaService.catalogItem.findMany.mockResolvedValue([
+        { id: 'x', sku: 'AB-1007' },
+      ]);
+      mockPrismaService.catalogItem.create.mockResolvedValue({
+        ...created,
+        sku: 'AB_1007',
+      });
+
+      await expect(
+        service.createItem({ ...base, sku: 'AB_1007' }),
+      ).resolves.toBeDefined();
+      expect(mockPrismaService.catalogItem.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            sku: { contains: 'AB\\_1007', mode: 'insensitive' },
+          }),
+        }),
+      );
+    });
+
+    it('catches a stored value with edge whitespace', async () => {
+      mockPrismaService.catalogItem.findMany.mockResolvedValue([
+        { id: 'x', sku: ' ABC' },
+      ]);
+
+      await expect(
+        service.createItem({ ...base, sku: 'abc' }),
+      ).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it('rejects of-1007-mah when OF-1007-MAH exists with CATALOG_ITEM_SKU_TAKEN', async () => {
+      mockPrismaService.catalogItem.findMany.mockResolvedValue([
+        { id: 'x', sku: 'OF-1007-MAH' },
+      ]);
+
+      const error: unknown = await service
+        .createItem({ ...base, sku: 'of-1007-mah' })
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(ConflictException);
+      expect((error as ConflictException).getResponse()).toMatchObject({
+        code: 'CATALOG_ITEM_SKU_TAKEN',
+      });
+      expect(mockPrismaService.catalogItem.create).not.toHaveBeenCalled();
+    });
+
+    it('maps a unique-index race to CATALOG_ITEM_SKU_TAKEN', async () => {
+      mockPrismaService.catalogItem.findMany.mockResolvedValue([]);
+      mockPrismaService.catalogItem.create.mockRejectedValue({ code: 'P2002' });
+
+      const error: unknown = await service
+        .createItem({ ...base, sku: 'ABC' })
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(ConflictException);
+      expect((error as ConflictException).getResponse()).toMatchObject({
+        code: 'CATALOG_ITEM_SKU_TAKEN',
+      });
+    });
   });
 
   describe('findStockByLocation', () => {

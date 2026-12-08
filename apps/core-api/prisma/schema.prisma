@@ -1519,6 +1519,7 @@ model CatalogItem {
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, sku]) // tenant-scoped
+  // Case-insensitive uniqueness (AUT-1461): raw index catalog_items_tenant_id_sku_ci_key on (tenant_id, upper(btrim(sku))), see migration.
   @@index([tenant_id])
   @@index([tenant_id, sku, id])
   @@index([tenant_id, name, id])
