@@ -202,7 +202,7 @@ test.describe('Umlagern whole-number hint at 375px (AUT-1467)', () => {
     await dialog.getByLabel(move.quantity).fill('0,5');
     await dialog.getByRole('button', { name: move.submit }).click();
 
-    await expect(dialog.getByRole('alert')).toHaveText('Nur ganze Stückzahlen möglich.');
+    await expect(dialog.getByText('Nur ganze Stückzahlen möglich.')).toBeVisible();
     expect(bodies).toEqual([{ fromLocationId: 'bin-a', toLocationId: 'bin-b', quantity: 0.5, setAsDefault: false }]);
     expect(await pageOverflow(page)).toBe(0);
     expect(errors.filter((entry) => !/^400: |^console: Failed to load resource.*400/.test(entry))).toEqual([]);

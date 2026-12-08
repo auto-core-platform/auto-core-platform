@@ -126,6 +126,9 @@ async function mockLedgerSideRequests(page: Page, item: ReturnType<typeof create
   await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/stock-by-location`), (route) =>
     route.fulfill({ json: [] }),
   )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/stock-other-sites`), (route) =>
+    route.fulfill({ json: [] }),
+  )
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
     route.fulfill({ json: createMockListResponse([item]) }),
   )

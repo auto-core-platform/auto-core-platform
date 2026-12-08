@@ -141,12 +141,12 @@ describe('MoveInventoryStockDialog', () => {
       jsonResponse({ statusCode: 400, code: 'STOCK_QUANTITY_NOT_WHOLE', message: 'This item is counted in pieces' }, 400)
     const onDone = renderDialog()
 
-    await pick(move.from, 'A — Fach A')
+    await pick(move.from, 'A — Fach A – 8 frei')
     await pick(move.to, 'B — Fach B')
     fireEvent.change(screen.getByLabelText(move.quantity), { target: { value: '0,5' } })
     fireEvent.click(screen.getByRole('button', { name: move.submit }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Nur ganze Stückzahlen möglich.')
+    expect(await screen.findByText('Nur ganze Stückzahlen möglich.')).toBeInTheDocument()
     expect(onDone).not.toHaveBeenCalled()
   })
 })
