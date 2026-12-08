@@ -10,6 +10,8 @@ export const CANONICAL_EN_MESSAGES = {
     "The end is before the start.",
   LEAVE_SPANS_TWO_YEARS:
     "Spans two years – please split it.",
+  LEAVE_BEFORE_HIRE_DATE:
+    "Leave cannot start before the hire date ({{hiredOn}}).",
   LEAVE_NO_WORKDAYS:
     "No working days in this period.",
   SCHEDULE_START_IN_PAST:

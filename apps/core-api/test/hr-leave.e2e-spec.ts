@@ -464,6 +464,21 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
       expect(res.body.code).toBe('LEAVE_END_BEFORE_START');
     });
 
+    it('OWNER gets LEAVE_BEFORE_HIRE_DATE from POST /api/hr/leave for a start before the hire date', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/api/hr/leave')
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .send({
+          employeeId: deskEmployeeId,
+          startOn: '2025-12-29',
+          endOn: '2025-12-30',
+        })
+        .expect(400);
+
+      expect(res.body.code).toBe('LEAVE_BEFORE_HIRE_DATE');
+      expect(res.body.params).toEqual({ hiredOn: '2026-01-01' });
+    });
+
     it('OWNER gets LEAVE_OVERLAP from PATCH /api/hr/leave/:id when the range hits another booking', async () => {
       const other = await request(app.getHttpServer())
         .post('/api/hr/leave')
