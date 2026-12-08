@@ -658,7 +658,8 @@
       "amountInvalid": "Enter a valid amount.",
       "amountTooHigh": "Maximum {{max}} (transfer remainder or open amount)."
     },
-    "openSummary": "Open: {{count}} transactions · {{amount}}",
+    "openSummary_one": "Open: {{count}} transaction · {{amount}}",
+    "openSummary_other": "Open: {{count}} transactions · {{amount}}",
     "filter": {
       "searchLabel": "Search transactions",
       "searchPlaceholder": "Name, reference, bank ref or amount",

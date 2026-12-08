@@ -658,7 +658,8 @@
       "amountInvalid": "Gültigen Betrag eingeben.",
       "amountTooHigh": "Maximal {{max}} (Überweisungsrest oder offener Betrag)."
     },
-    "openSummary": "Offen: {{count}} Umsätze · {{amount}}",
+    "openSummary_one": "Offen: {{count}} Umsatz · {{amount}}",
+    "openSummary_other": "Offen: {{count}} Umsätze · {{amount}}",
     "filter": {
       "searchLabel": "Umsätze durchsuchen",
       "searchPlaceholder": "Name, Zweck, Bankref. oder Betrag",

@@ -1,143 +1,82 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
-import { AutoCorePage } from "./pom/AutoCorePage";
+import {
+  bankTransaction,
+  mockFilterableBankList,
+  watchBankErrors,
+} from "./pom/bank-reconciliation-mocks";
 
-type Row = {
-  id: string;
-  remitter_name: string;
-  amount: string;
-  booking_date: string;
-  reference_text: string;
-  bank_ref: string;
+const monthDay = (monthOffset: number, day: number) => {
+  const date = new Date(
+    new Date().getFullYear(),
+    new Date().getMonth() + monthOffset,
+    day,
+  );
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 };
 
-const ROWS: Row[] = [
-  {
-    id: "tx-huber",
-    remitter_name: "Johanna Huber",
-    amount: "250.00",
-    booking_date: "2026-11-03",
-    reference_text: "Anzahlung Auftrag",
-    bank_ref: "REF-S-1",
-  },
-  {
-    id: "tx-muster",
-    remitter_name: "Muster GmbH",
-    amount: "1250.50",
-    booking_date: "2026-11-10",
-    reference_text: "RE-2026-0001",
-    bank_ref: "REF-S-2",
-  },
-  {
-    id: "tx-bau",
-    remitter_name: "Huber Bau KG",
-    amount: "826.30",
-    booking_date: "2026-10-20",
-    reference_text: "Sammelzahlung",
-    bank_ref: "REF-S-3",
-  },
+const open = (
+  id: string,
+  name: string,
+  amount: string,
+  day: string,
+  ref: string,
+  bankRef: string,
+) =>
+  bankTransaction({
+    id,
+    remitter_name: name,
+    amount,
+    booking_date: day,
+    value_date: day,
+    reference_text: ref,
+    bank_ref: bankRef,
+    allocated_amount: "0.00",
+    unallocated_amount: amount,
+    latest_allocation_amount: null,
+    latest_allocation_invoice_number: null,
+  });
+
+// Booking days are relative to today so the "Vormonat" quick pick stays valid in every month.
+const ROWS = [
+  open(
+    "tx-huber",
+    "Johanna Huber",
+    "250.00",
+    monthDay(-1, 15),
+    "Anzahlung Auftrag",
+    "REF-S-1",
+  ),
+  open(
+    "tx-muster",
+    "Muster GmbH",
+    "1250.50",
+    monthDay(-1, 20),
+    "RE-2026-0001",
+    "REF-S-2",
+  ),
+  open(
+    "tx-bau",
+    "Huber Bau KG",
+    "826.30",
+    monthDay(-2, 20),
+    "Sammelzahlung",
+    "REF-S-3",
+  ),
 ];
 
-const toItem = (row: Row) => ({
-  ...row,
-  legal_entity_id: "le-1",
-  import_id: "imp-1",
-  receiving_iban: "AT611904300234573201",
-  value_date: row.booking_date,
-  currency: "EUR",
-  is_credit: true,
-  non_eur: false,
-  remitter_iban_last4: null,
-  status: "UNMATCHED",
-  version: 1,
-  allocated_amount: "0.00",
-  unallocated_amount: row.amount,
-  latest_allocation_amount: null,
-  latest_allocation_invoice_number: null,
-  createdAt: "2026-11-10T10:00:00.000Z",
-});
-
-function matches(row: Row, q: string): boolean {
-  const term = q.trim().toLowerCase();
-  if (!term) return true;
-  const amount = term.replace(",", ".");
-  return (
-    row.remitter_name.toLowerCase().includes(term) ||
-    row.reference_text.toLowerCase().includes(term) ||
-    row.bank_ref.toLowerCase().includes(term) ||
-    Number(row.amount) === Number(amount)
-  );
-}
-
 async function mockApis(page: Page, summaryStatus = 200) {
-  const seenQueries: string[] = [];
   await page.addInitScript(() => {
     window.localStorage.setItem("e2e-bank-reconciliation-enabled", "true");
   });
-  await page.route(
-    AutoCorePage.apiRouteMatcher("/api/bank-reconciliation/transactions"),
-    async (route) => {
-      const url = new URL(route.request().url());
-      const q = url.searchParams.get("q") ?? "";
-      seenQueries.push(q);
-      const status = url.searchParams.get("status") ?? "UNMATCHED";
-      const data =
-        status === "UNMATCHED"
-          ? ROWS.filter((r) => matches(r, q)).map(toItem)
-          : [];
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-          data,
-          meta: { nextCursor: null, hasNextPage: false },
-        }),
-      });
-    },
-  );
-  await page.route(
-    AutoCorePage.apiRouteMatcher(
-      "/api/bank-reconciliation/transactions/summary",
-    ),
-    async (route) => {
-      const q = new URL(route.request().url()).searchParams.get("q") ?? "";
-      const hits = ROWS.filter((r) => matches(r, q));
-      const sum = hits.reduce((acc, r) => acc + Number(r.amount), 0);
-      await route.fulfill({
-        status: summaryStatus,
-        contentType: "application/json",
-        body: JSON.stringify({
-          unmatchedCount: hits.length,
-          unmatchedOpenAmount: sum.toFixed(2),
-          matchedCount: 4,
-          ignoredCount: 1,
-        }),
-      });
-    },
-  );
-  await page.route(
-    /\/api\/bank-reconciliation\/transactions\/[^/]+\/suggestions$/,
-    (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({ data: [] }),
-      }),
-  );
-  return seenQueries;
-}
-
-function watchErrors(page: Page) {
-  const problems: string[] = [];
-  const isBank = (url: string) => url.includes("/api/bank-reconciliation");
-  page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
-  page.on("response", (res) => {
-    if (isBank(res.url()) && res.status() >= 400)
-      problems.push(`${res.status()}: ${res.url()}`);
-  });
-  return problems;
+  await mockFilterableBankList(page, ROWS, { summaryStatus });
 }
 
 async function attach(page: Page, testInfo: TestInfo, name: string) {
+  // Let the button colour transitions finish so the screenshot shows the settled state.
+  await page.evaluate(() =>
+    Promise.all(document.getAnimations().map((a) => a.finished)),
+  );
   await testInfo.attach(name, {
     body: await page.screenshot(),
     contentType: "image/png",
@@ -153,7 +92,7 @@ test.describe("Bank reconciliation search, filter and summary (AUT-1327)", () =>
   test("searching 'huber' and '250' finds Johanna Huber, the search survives a reload", async ({
     page,
   }, testInfo) => {
-    const problems = watchErrors(page);
+    const problems = watchBankErrors(page);
     await mockApis(page);
     await page.goto("/finance/bank-reconciliation");
 
@@ -180,6 +119,9 @@ test.describe("Bank reconciliation search, filter and summary (AUT-1327)", () =>
     await expect(page).toHaveURL(/q=250/);
     await expect(row(page, "Johanna Huber")).toBeVisible();
     await expect(row(page, "Huber Bau KG")).toHaveCount(0);
+    await expect(page.getByTestId("bank-open-summary")).toHaveText(
+      /Offen: 1 Umsatz ·\s*\D*250,00/,
+    );
     await attach(page, testInfo, "bank-search-amount-250-de");
 
     await page.reload();
@@ -193,7 +135,7 @@ test.describe("Bank reconciliation search, filter and summary (AUT-1327)", () =>
   test("quick period sets from/to in the URL and clearing resets everything", async ({
     page,
   }, testInfo) => {
-    const problems = watchErrors(page);
+    const problems = watchBankErrors(page);
     await mockApis(page);
     await page.goto("/finance/bank-reconciliation");
 
@@ -203,6 +145,13 @@ test.describe("Bank reconciliation search, filter and summary (AUT-1327)", () =>
     await expect(
       page.getByRole("button", { name: "Vormonat" }),
     ).toHaveAttribute("aria-pressed", "true");
+    // Only the two previous-month rows remain; the older row, the count and the sum follow the range.
+    await expect(row(page, "Johanna Huber")).toBeVisible();
+    await expect(row(page, "Muster GmbH")).toBeVisible();
+    await expect(row(page, "Huber Bau KG")).toHaveCount(0);
+    await expect(page.getByTestId("bank-open-summary")).toHaveText(
+      /Offen: 2 Umsätze ·\s*\D*1\.500,50/,
+    );
     await attach(page, testInfo, "bank-period-previous-month-de");
 
     await page.getByRole("button", { name: "Filter zurücksetzen" }).click();
@@ -225,11 +174,16 @@ test.describe("Bank reconciliation search, filter and summary (AUT-1327)", () =>
   test("a failing summary keeps the list usable, just without counts", async ({
     page,
   }, testInfo) => {
+    const problems = watchBankErrors(
+      page,
+      (url, status) => status === 500 && url.includes("/transactions/summary"),
+    );
     await mockApis(page, 500);
     await page.goto("/finance/bank-reconciliation");
     await expect(row(page, "Johanna Huber")).toBeVisible();
     await expect(page.getByTestId("bank-open-summary")).toHaveCount(0);
     await attach(page, testInfo, "bank-summary-error-list-usable-de");
+    expect(problems).toEqual([]);
   });
 
   test("filters and summary fit a 375px viewport with 44px targets", async ({

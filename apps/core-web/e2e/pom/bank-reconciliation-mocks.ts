@@ -125,3 +125,47 @@ export function watchBankErrors(page: Page, allow: (url: string, status: number)
   })
   return problems
 }
+
+const textMatches = (row: Record<string, unknown>, q: string) => {
+  const term = q.trim().toLowerCase()
+  if (!term) return true
+  const fields = [row.remitter_name, row.reference_text, row.bank_ref].map((value) => String(value ?? '').toLowerCase())
+  return fields.some((field) => field.includes(term)) || Number(row.amount) === Number(term.replace(',', '.'))
+}
+
+/** Rows that pass the `q`, `dateFrom` and `dateTo` query params, like the API does. */
+export function filterBankRows(rows: Record<string, unknown>[], params: URLSearchParams) {
+  const from = params.get('dateFrom') ?? ''
+  const to = params.get('dateTo') ?? ''
+  return rows.filter((row) => {
+    const day = String(row.booking_date)
+    return textMatches(row, params.get('q') ?? '') && (!from || day >= from) && (!to || day <= to)
+  })
+}
+
+/** Filter-aware open list and matching summary (count and sum); `summaryStatus` simulates a failing summary. */
+export async function mockFilterableBankList(
+  page: Page,
+  rows: Record<string, unknown>[],
+  { summaryStatus = 200 }: { summaryStatus?: number } = {},
+) {
+  const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/bank-reconciliation/transactions'), (route) => {
+    const params = new URL(route.request().url()).searchParams
+    const data = (params.get('status') ?? 'UNMATCHED') === 'UNMATCHED' ? filterBankRows(rows, params) : []
+    return route.fulfill(json({ data, meta: { nextCursor: null, hasNextPage: false } }))
+  })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/bank-reconciliation/transactions/summary'), (route) => {
+    const hits = filterBankRows(rows, new URL(route.request().url()).searchParams)
+    const sum = hits.reduce((total, row) => total + Number(row.amount), 0)
+    return route.fulfill(
+      json(
+        { unmatchedCount: hits.length, unmatchedOpenAmount: sum.toFixed(2), matchedCount: 4, ignoredCount: 1 },
+        summaryStatus,
+      ),
+    )
+  })
+  await page.route(/\/api\/bank-reconciliation\/transactions\/[^/]+\/suggestions$/, (route) =>
+    route.fulfill(json({ data: [] })),
+  )
+}

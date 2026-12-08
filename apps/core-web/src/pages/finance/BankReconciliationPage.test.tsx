@@ -421,35 +421,6 @@ describe('BankReconciliationPage (AUT-1004)', () => {
         expect(url).toContain('dateTo=2026-11-30')
       }
     })
-
-    it('shows a no-results state instead of the upload prompt when a filter matches nothing', async () => {
-      mockFetchWithAuth.mockImplementation(async (url: string) =>
-        String(url).includes('summary')
-          ? jsonResponse({ unmatchedCount: 0, unmatchedOpenAmount: '0.00', matchedCount: 0, ignoredCount: 0 })
-          : jsonResponse({ data: [], meta: { nextCursor: null, hasNextPage: false } }),
-      )
-      render(
-        <QueryClientProvider client={createTestQueryClient()}>
-          <MemoryRouter initialEntries={['/finance/bank-reconciliation?q=nobody']}>
-            <BankReconciliationPage />
-          </MemoryRouter>
-        </QueryClientProvider>,
-      )
-
-      expect(await screen.findByText(deFinance.bankReconciliation.filter.noResultsTitle)).toBeInTheDocument()
-      expect(screen.queryByText(deFinance.bankReconciliation.emptyTitle)).not.toBeInTheDocument()
-    })
-
-    it('keeps the list usable when the summary fails', async () => {
-      const base = mockFetchWithAuth.getMockImplementation()!
-      mockFetchWithAuth.mockImplementation(async (url: string, init?: RequestInit) =>
-        String(url).includes('summary') ? jsonResponse({ error: 'boom' }, 500) : base(url, init),
-      )
-      renderPage()
-
-      expect((await screen.findAllByText('Max Mustermann')).length).toBeGreaterThan(0)
-      expect(screen.queryByTestId('bank-open-summary')).not.toBeInTheDocument()
-    })
   })
 
   describe('multi-invoice split (AUT-1315)', () => {

@@ -187,10 +187,54 @@ describe('Bank Reconciliation search and summary (e2e)', () => {
     expect(empty.body).toMatchObject({ unmatchedCount: 0, unmatchedOpenAmount: '0.00' });
   });
 
+  it('counts a partially allocated credit as open and moves it to the matched tab', async () => {
+    const where = { tenant_id: tenantAId, bank_ref: 'REF-S-2' };
+    const setPartial = (partial: boolean) =>
+      runWithTenantContext(tenantAId, () =>
+        prismaA.bankTransaction.updateMany({
+          where,
+          data: partial
+            ? { status: 'MATCHED', has_open_remainder: true }
+            : { status: 'UNMATCHED', has_open_remainder: false },
+        }),
+      );
+    await setPartial(true);
+    try {
+      const res = await get('transactions/summary', ownerA).expect(200);
+      // No settled payment yet, so the whole amount is still open.
+      expect(res.body).toEqual({
+        unmatchedCount: 3,
+        unmatchedOpenAmount: '3577.30',
+        matchedCount: 1,
+        ignoredCount: 0,
+      });
+      const list = await get(
+        'transactions?status=UNMATCHED&includePartial=true',
+        ownerA,
+      ).expect(200);
+      expect(names(list.body)).toContain('Muster GmbH');
+    } finally {
+      await setPartial(false);
+    }
+  });
+
   it('is tenant scoped and admin only', async () => {
     await get('transactions/summary', salesA).expect(403);
     await get('transactions?q=huber', salesA).expect(403);
-    // tenant B has the module disabled and, regardless, sees none of tenant A
-    await get('transactions/summary', ownerB).expect(404);
+    // With the module on for tenant B, it still sees nothing of tenant A.
+    await request(app.getHttpServer())
+      .patch('/api/finance/settings')
+      .set('Authorization', ownerB)
+      .send({ bank_reconciliation_enabled: true })
+      .expect(200);
+    const summary = await get('transactions/summary?q=huber', ownerB).expect(200);
+    expect(summary.body).toEqual({
+      unmatchedCount: 0,
+      unmatchedOpenAmount: '0.00',
+      matchedCount: 0,
+      ignoredCount: 0,
+    });
+    const list = await get('transactions?q=huber', ownerB).expect(200);
+    expect(list.body.data).toEqual([]);
   });
 });
