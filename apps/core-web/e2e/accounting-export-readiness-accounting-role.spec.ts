@@ -81,4 +81,62 @@ test.describe('Accounting export readiness as ACCOUNTING (AUT-1289)', () => {
       contentType: 'image/png',
     });
   });
+
+  test('filters survive opening a document and browser back, and reload (AUT-1291)', async ({ page }, testInfo) => {
+    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'ACCOUNTING'));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          userId: 'user-acct',
+          email: 'acct@example.com',
+          tenantId: 'tenant-1',
+          activeRole: 'ACCOUNTING',
+          activeSiteId: 'site-1',
+          defaultLocale: 'de',
+          preferredLocale: null,
+          customFieldsEnabled: false,
+          memberships: [{ tenantId: 'tenant-1', tenantName: 'Test', role: 'ACCOUNTING' }],
+        }),
+      }),
+    );
+    await ensureDefaultScopeContextHandshake(page);
+    for (const path of ['/api/me/sites', '/api/saved-views']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+      );
+    }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([ENTITY]) }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(/\/api\/finance\/accounting-export-readiness.*/), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(READINESS) }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(/\/api\/sales\/invoices\/.*/), (route) =>
+      route.fulfill({ status: 404, contentType: 'application/json', body: '{}' }),
+    );
+
+    await page.goto('/finance/accounting-export-readiness?dateFrom=2026-12-01&dateTo=2026-12-31&reason=UNSUPPORTED_EXPORT_TAX_MODE&documentKind=INVOICE');
+    await expect(page.getByText('RE-2026-0001')).toBeVisible();
+    await expect(page.locator('#readiness-from')).toHaveValue('01.12.2026');
+
+    await page.getByText('RE-2026-0001').click();
+    await expect(page).toHaveURL(/\/sales\/invoices\/inv-1/);
+    await page.goBack();
+
+    await expect(page.getByText('RE-2026-0001')).toBeVisible();
+    await expect(page.locator('#readiness-from')).toHaveValue('01.12.2026');
+    await expect(page.locator('#readiness-to')).toHaveValue('31.12.2026');
+    await expect(page.locator('#readiness-reason')).toContainText('Nicht unterstützter Steuermodus');
+    await expect(page).toHaveURL(/reason=UNSUPPORTED_EXPORT_TAX_MODE/);
+    await testInfo.attach('accounting-export-readiness-filters-after-back-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await page.reload();
+    await expect(page.locator('#readiness-from')).toHaveValue('01.12.2026');
+    await expect(page.locator('#readiness-reason')).toContainText('Nicht unterstützter Steuermodus');
+  });
 });
