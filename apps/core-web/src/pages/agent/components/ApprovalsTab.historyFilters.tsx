@@ -51,14 +51,14 @@ function ChipGroup<T extends string>({
       }}
       className="flex flex-wrap items-center gap-2"
     >
-      <ToggleGroupItem value={ALL} className="max-sm:min-h-11" data-testid={`${testIdPrefix}-all`}>
+      <ToggleGroupItem value={ALL} className="max-sm:min-h-11 pointer-coarse:min-h-11" data-testid={`${testIdPrefix}-all`}>
         {allLabel}
       </ToggleGroupItem>
       {options.map((option) => (
         <ToggleGroupItem
           key={option.value}
           value={option.value}
-          className="max-sm:min-h-11"
+          className="max-sm:min-h-11 pointer-coarse:min-h-11"
           data-testid={`${testIdPrefix}-${option.value}`}
         >
           {option.label}

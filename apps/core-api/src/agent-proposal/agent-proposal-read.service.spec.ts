@@ -404,6 +404,54 @@ describe('AgentProposalReadService', () => {
       );
     });
 
+    it('matches a full customer name across first and last name', async () => {
+      h.mockPrisma.agentProposal.findMany.mockResolvedValue([]);
+
+      await h.reads.listProposals({ q: 'Max Mustermann' });
+
+      const orderWhere =
+        h.mockPrisma.workshopOrder.findMany.mock.calls[0][0].where;
+      expect(orderWhere.OR).toEqual(
+        expect.arrayContaining([
+          {
+            customer: {
+              AND: [
+                {
+                  OR: [
+                    { first_name: { contains: 'Max', mode: 'insensitive' } },
+                    { last_name: { contains: 'Max', mode: 'insensitive' } },
+                    { company_name: { contains: 'Max', mode: 'insensitive' } },
+                  ],
+                },
+                {
+                  OR: [
+                    {
+                      first_name: {
+                        contains: 'Mustermann',
+                        mode: 'insensitive',
+                      },
+                    },
+                    {
+                      last_name: {
+                        contains: 'Mustermann',
+                        mode: 'insensitive',
+                      },
+                    },
+                    {
+                      company_name: {
+                        contains: 'Mustermann',
+                        mode: 'insensitive',
+                      },
+                    },
+                  ],
+                },
+              ],
+            },
+          },
+        ]),
+      );
+    });
+
     it('does not search orders without authorized sites but still matches proposal text', async () => {
       h.mockSiteContext.listAuthorizedSiteIds.mockResolvedValue([]);
       h.mockPrisma.agentProposal.findMany.mockResolvedValue([]);

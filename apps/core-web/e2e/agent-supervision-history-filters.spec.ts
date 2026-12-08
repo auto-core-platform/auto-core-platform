@@ -75,7 +75,7 @@ async function open(page: Page, url: string, header: string, requests: string[] 
     const data = ALL.filter(
       (item) =>
         (!status || item.status === status || (status === 'APPROVED' && item.status === 'EXECUTED')) &&
-        (!q || [item.workshop_order_summary.order_number, item.workshop_order_summary.customer_name, item.reason ?? ''].join(' ').toLowerCase().includes(q)),
+        (!q || q.split(/\s+/).every((term) => [item.workshop_order_summary.order_number, item.workshop_order_summary.customer_name, item.reason ?? ''].join(' ').toLowerCase().includes(term))),
     )
     return route.fulfill(json({ data }))
   })

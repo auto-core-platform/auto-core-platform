@@ -1323,7 +1323,7 @@ describe('ApprovalsTab history filters (AUT-1246)', () => {
 
     fireEvent.click(screen.getByTestId('filter-pending-btn'))
 
-    expect(screen.getByTestId('location')).toHaveTextContent('')
+    expect(screen.getByTestId('location').textContent).toBe('')
     expect(screen.queryByTestId('approvals-history-filters')).not.toBeInTheDocument()
   })
 })

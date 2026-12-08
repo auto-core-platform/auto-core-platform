@@ -1,4 +1,8 @@
 import { AgentProposalStatus, type Prisma } from '@prisma/client';
+import {
+  customerNameTermWhere,
+  splitSearchTerms,
+} from '../workshop/workshop-customer-name-search.helpers.js';
 import type { QueryAgentProposalsDto } from './dto/agent-proposal.dto.js';
 
 /** Order id keys the executor reads; the search matches proposals on these. */
@@ -16,17 +20,21 @@ const TEXT_PATHS: string[][] = [
   ['finding'],
 ];
 
-/** Order search conditions: order number, customer name or plate (case-insensitive). */
+/**
+ * Order search conditions: order number, plate or customer name. Every word of
+ * the query must hit a name column, so a full name like "Max Mustermann" matches.
+ */
 export function buildOrderSearchWhere(
   q: string,
 ): Prisma.WorkshopOrderWhereInput[] {
   const contains = { contains: q, mode: 'insensitive' as const };
+  const terms = splitSearchTerms(q);
   return [
     { order_number: contains },
-    { customer: { first_name: contains } },
-    { customer: { last_name: contains } },
-    { customer: { company_name: contains } },
     { vehicle: { plate: contains } },
+    ...(terms.length > 0
+      ? [{ customer: { AND: terms.map(customerNameTermWhere) } }]
+      : []),
   ];
 }
 
