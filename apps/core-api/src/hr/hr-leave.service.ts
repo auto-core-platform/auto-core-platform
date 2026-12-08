@@ -186,13 +186,11 @@ export class HrLeaveService {
       calendar.holidays,
     );
 
-    const balance = await this.prisma.employeeLeaveBalance.findUnique({
+    const balance = await this.prisma.employeeLeaveBalance.findFirst({
       where: {
-        tenant_id_employee_id_year: {
-          tenant_id: tenantId,
-          employee_id: target.id,
-          year: range.year,
-        },
+        tenant_id: tenantId,
+        employee_id: target.id,
+        year: range.year,
       },
     });
     const alreadyBooked = await this.sumBookedMinutes(

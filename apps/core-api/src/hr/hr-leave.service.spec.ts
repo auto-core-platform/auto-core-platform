@@ -15,7 +15,7 @@ describe('HrLeaveService', () => {
       updateMany: jest.fn(),
     },
     employeeLeaveBalance: {
-      findUnique: jest.fn(),
+      findFirst: jest.fn(),
       upsert: jest.fn(),
       updateMany: jest.fn(),
     },
@@ -315,7 +315,7 @@ describe('HrLeaveService', () => {
         id: 'emp-2',
         annual_leave_minutes: 12000,
       });
-      mockPrisma.employeeLeaveBalance.findUnique.mockResolvedValue(null);
+      mockPrisma.employeeLeaveBalance.findFirst.mockResolvedValue(null);
       mockPrisma.leaveRequest.aggregate.mockResolvedValue({
         _sum: { minutes_charged: 2000 },
       });
@@ -344,7 +344,7 @@ describe('HrLeaveService', () => {
     });
 
     it('uses the stored balance with carryover and scopes bookings to the tenant', async () => {
-      mockPrisma.employeeLeaveBalance.findUnique.mockResolvedValue({
+      mockPrisma.employeeLeaveBalance.findFirst.mockResolvedValue({
         allowance_minutes: 5000,
         carryover_minutes: 1000,
       });
