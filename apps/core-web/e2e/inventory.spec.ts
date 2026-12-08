@@ -202,6 +202,20 @@ test.describe('Inventory — duplicate SKU (AUT-1459)', () => {
     en: { addTrigger: 'Item', exists: 'OF-1007-MAH already exists.', open: 'Open item' },
   } as const;
 
+  /** AUT-1459 AC4: console errors, page errors and failed or refused requests of the flow. */
+  function collectProblems(page: Page) {
+    const problems: string[] = [];
+    page.on('console', (message) => {
+      if (message.type() === 'error') problems.push(`console: ${message.text()}`);
+    });
+    page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
+    page.on('requestfailed', (request) => problems.push(`requestfailed: ${request.url()}`));
+    page.on('response', (response) => {
+      if (response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`);
+    });
+    return problems;
+  }
+
   async function openAddDialog(page: Page, language: 'de' | 'en', lookup: { exists: boolean; itemId: string | null }) {
     await page.addInitScript((lng) => window.localStorage.setItem('acp:ui-language', lng), language);
     await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) =>
@@ -234,6 +248,7 @@ test.describe('Inventory — duplicate SKU (AUT-1459)', () => {
       page,
     }, testInfo) => {
       await page.setViewportSize(viewport);
+      const problems = collectProblems(page);
       const dialog = await openAddDialog(page, language, { exists: true, itemId: 'item-0042' });
       await dialog.getByLabel(/SKU/).fill('OF-1007-MAH');
       await dialog.getByLabel(/SKU/).blur();
@@ -244,6 +259,7 @@ test.describe('Inventory — duplicate SKU (AUT-1459)', () => {
       await expect(link).toHaveAttribute('href', /\/inventory\/item-0042\/ledger\?sku=OF-1007-MAH$/);
       expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
       await expect(dialog).not.toContainText('skuExists');
+      expect(problems).toEqual([]);
       await testInfo.attach(`aut-1459-sku-exists-${language}-${viewport.width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -252,11 +268,13 @@ test.describe('Inventory — duplicate SKU (AUT-1459)', () => {
   }
 
   test('WHEN the SKU field is left with a free SKU THEN no duplicate hint shows', async ({ page }, testInfo) => {
+    const problems = collectProblems(page);
     const dialog = await openAddDialog(page, 'de', { exists: false, itemId: null });
     await dialog.getByLabel(/SKU/).fill('OF-1007-MAH');
     await dialog.getByLabel(/SKU/).blur();
     await expect(dialog.getByLabel(/SKU/)).toHaveValue('OF-1007-MAH');
     await expect(dialog.getByRole('alert')).toHaveCount(0);
+    expect(problems).toEqual([]);
     await testInfo.attach('aut-1459-sku-free-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
   });
 

@@ -20,16 +20,23 @@ import { lookupInventorySku, type CreateInventoryItemInput } from "@/api/invento
 /** Looks the SKU up when the field is left; a failed lookup stays silent (the create still answers). */
 function useSkuDuplicate() {
     const [duplicate, setDuplicate] = React.useState<{ sku: string; itemId: string } | null>(null)
+    const latest = React.useRef(0)
+    const clear = React.useCallback(() => {
+        latest.current += 1
+        setDuplicate(null)
+    }, [])
     const check = React.useCallback(async (raw: string) => {
         const sku = raw.trim()
         if (!sku) {
-            setDuplicate(null)
+            clear()
             return
         }
+        const request = ++latest.current
         const itemId = await lookupInventorySku(sku).catch(() => null)
-        setDuplicate(itemId ? { sku, itemId } : null)
-    }, [])
-    return { duplicate, check, clear: () => setDuplicate(null) }
+        // A newer edit, check or close supersedes this answer.
+        if (request === latest.current) setDuplicate(itemId ? { sku, itemId } : null)
+    }, [clear])
+    return { duplicate, check, clear }
 }
 
 export function AddItemDialog({ onCreate }: { onCreate: (input: CreateInventoryItemInput) => void }) {
@@ -37,6 +44,11 @@ export function AddItemDialog({ onCreate }: { onCreate: (input: CreateInventoryI
     const [open, setOpen] = React.useState(false)
     const [selectedBrandId, setSelectedBrandId] = React.useState<number | undefined>()
     const skuDuplicate = useSkuDuplicate()
+
+    const changeOpen = (next: boolean) => {
+        setOpen(next)
+        if (!next) skuDuplicate.clear()
+    }
 
     const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault()
@@ -54,7 +66,7 @@ export function AddItemDialog({ onCreate }: { onCreate: (input: CreateInventoryI
     }
 
     return (
-        <Dialog open={open} onOpenChange={setOpen}>
+        <Dialog open={open} onOpenChange={changeOpen}>
             <DialogTrigger asChild>
                 <Button className="max-sm:min-h-11">
                     <Plus className="mr-2 h-4 w-4" /> {t('inventory:addItemDialog.trigger')}
@@ -85,7 +97,7 @@ export function AddItemDialog({ onCreate }: { onCreate: (input: CreateInventoryI
                                         <Link
                                             className="inline-flex min-h-11 items-center font-medium underline"
                                             to={`/inventory/${skuDuplicate.duplicate.itemId}/ledger?sku=${encodeURIComponent(skuDuplicate.duplicate.sku)}`}
-                                            onClick={() => setOpen(false)}
+                                            onClick={() => changeOpen(false)}
                                         >
                                             {t('inventory:addItemDialog.skuExistsOpen')}
                                         </Link>
@@ -113,7 +125,7 @@ export function AddItemDialog({ onCreate }: { onCreate: (input: CreateInventoryI
                         </div>
                     </div>
                     <DialogFooter>
-                        <Button type="button" variant="outline" className="max-sm:min-h-11" onClick={() => setOpen(false)}>{t('common:actions.cancel')}</Button>
+                        <Button type="button" variant="outline" className="max-sm:min-h-11" onClick={() => changeOpen(false)}>{t('common:actions.cancel')}</Button>
                         <Button type="submit" className="max-sm:min-h-11">{t('inventory:addItemDialog.submit')}</Button>
                     </DialogFooter>
                 </form>
