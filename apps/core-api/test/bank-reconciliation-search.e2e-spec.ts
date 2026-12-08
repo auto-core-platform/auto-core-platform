@@ -16,10 +16,17 @@ import { teardownTestApp } from './test-lifecycle.js';
 
 const RECEIVING_IBAN = 'AT611904300234573201';
 
+/** Booking day relative to the test clock, so the date range test is time-stable. */
+function daysAgo(days: number): string {
+  const day = new Date();
+  day.setUTCDate(day.getUTCDate() - days);
+  return day.toISOString().slice(0, 10);
+}
+
 const ENTRIES = [
-  ['250.00', '2026-11-03', 'REF-S-1', 'Johanna Huber', 'Anzahlung Auftrag'],
-  ['1250.50', '2026-11-10', 'REF-S-2', 'Muster GmbH', 'RE-2026-0001'],
-  ['2076.80', '2026-10-20', 'REF-S-3', 'Huber Bau KG', 'Sammelzahlung'],
+  ['250.00', daysAgo(1), 'REF-S-1', 'Johanna Huber', 'Anzahlung Auftrag'],
+  ['1250.50', daysAgo(10), 'REF-S-2', 'Muster GmbH', 'RE-2026-0001'],
+  ['2076.80', daysAgo(40), 'REF-S-3', 'Huber Bau KG', 'Sammelzahlung'],
 ] as const;
 
 function buildStatement(): Buffer {
@@ -67,19 +74,24 @@ describe('Bank Reconciliation search and summary (e2e)', () => {
       imports: [AppModule],
     }).compile();
     app = moduleFixture.createNestApplication();
-    app.setGlobalPrefix('api');
-    app.useGlobalPipes(createGlobalValidationPipe());
+    app.useGlobalPipes(createGlobalValidationPipe()).setGlobalPrefix('api');
     await app.init();
 
     basePrisma = app.get(PrismaService);
     const authService = app.get(AuthService);
     const suffix = Date.now();
-    const tenantA = await createTestTenant(basePrisma, `bank-srch-a-${suffix}`);
-    const tenantB = await createTestTenant(basePrisma, `bank-srch-b-${suffix}`);
+    const [tenantA, tenantB] = await Promise.all(
+      ['a', 'b'].map((tag) =>
+        createTestTenant(basePrisma, `bank-srch-${tag}-${suffix}`),
+      ),
+    );
     tenantAId = tenantA.tenantId;
     prismaA = createTenantAwarePrisma(basePrisma, tenantAId);
-    ownerA = await createMemberBearer(basePrisma, authService, tenantA, 'OWNER');
-    salesA = await createMemberBearer(basePrisma, authService, tenantA, 'SALES');
+    [ownerA, salesA] = await Promise.all(
+      (['OWNER', 'SALES'] as const).map((role) =>
+        createMemberBearer(basePrisma, authService, tenantA, role),
+      ),
+    );
     ownerB = `Bearer ${createTestAuthToken(authService, tenantB)}`;
 
     await runWithTenantContext(tenantAId, async () => {
@@ -91,6 +103,20 @@ describe('Bank Reconciliation search and summary (e2e)', () => {
         data: { iban: RECEIVING_IBAN },
       });
     });
+    for (const tenantId of [tenantA.tenantId, tenantB.tenantId]) {
+      const tenantPrisma = createTenantAwarePrisma(basePrisma, tenantId);
+      await runWithTenantContext(tenantId, () =>
+        tenantPrisma.financeSettings.upsert({
+          where: { tenant_id: tenantId },
+          update: { bank_reconciliation_enabled: false },
+          create: {
+            tenant_id: tenantId,
+            workshop_order_prefix: 'WO-2026-',
+            bank_reconciliation_enabled: false,
+          },
+        }),
+      );
+    }
     await request(app.getHttpServer())
       .patch('/api/finance/settings')
       .set('Authorization', ownerA)
@@ -105,13 +131,10 @@ describe('Bank Reconciliation search and summary (e2e)', () => {
 
   afterAll(async () => {
     if (prismaA) {
+      const where = { tenant_id: tenantAId };
       await runWithTenantContext(tenantAId, async () => {
-        await prismaA.bankTransaction.deleteMany({
-          where: { tenant_id: tenantAId },
-        });
-        await prismaA.bankStatementImport.deleteMany({
-          where: { tenant_id: tenantAId },
-        });
+        await prismaA.bankTransaction.deleteMany({ where });
+        await prismaA.bankStatementImport.deleteMany({ where });
       });
     }
     await teardownTestApp(app);
@@ -137,8 +160,13 @@ describe('Bank Reconciliation search and summary (e2e)', () => {
   });
 
   it('filters by booking date range', async () => {
-    const res = await get('transactions?dateFrom=2026-11-01&dateTo=2026-11-30', ownerA).expect(200);
+    const range = `dateFrom=${daysAgo(15)}&dateTo=${daysAgo(0)}`;
+    const res = await get(`transactions?${range}`, ownerA).expect(200);
     expect(names(res.body)).toEqual(['Johanna Huber', 'Muster GmbH']);
+    const summary = await get(`transactions/summary?${range}`, ownerA).expect(
+      200,
+    );
+    expect(summary.body).toMatchObject({ unmatchedCount: 2 });
     await get('transactions?dateFrom=11.2026', ownerA).expect(400);
   });
 
