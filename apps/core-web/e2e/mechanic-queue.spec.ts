@@ -120,7 +120,17 @@ test.describe('Mechanic queue card navigation', () => {
   test('queue card shows relative appointment time and ready-by time (AUT-1491)', async ({ page }, testInfo) => {
     const problems = watchForErrors(page)
     await mockShellCalls(page)
-    await page.clock.setFixedTime(new Date('2026-12-06T08:00:00.000Z'))
+    // The browser runs in Europe/Vienna (playwright.config), so "today 10:00" is derived from its own clock.
+    const [start, end, today] = await page.evaluate(() => {
+      const at = (hour: number) => {
+        const d = new Date()
+        d.setHours(hour, 0, 0, 0)
+        return d
+      }
+      const now = new Date()
+      const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+      return [at(10).toISOString(), at(16).toISOString(), day]
+    })
     const card = (taskId: string, orderNumber: string, start: string | null, end: string | null) => ({
       taskId,
       taskTitle: `Aufgabe ${orderNumber}`,
@@ -131,11 +141,11 @@ test.describe('Mechanic queue card navigation', () => {
       vehicle: { id: 'v1', make: 'VW', model: 'Golf VII', year: 2018, plate: 'W-12345AB' },
       bay: null,
       sequence: 1,
-      scheduledDate: '2026-12-06',
+      scheduledDate: today,
       orderScheduledStartAt: start,
       orderScheduledEndAt: end,
       partLines: [],
-      updatedAt: '2026-12-06T07:00:00.000Z',
+      updatedAt: '2026-08-27T10:00:00.000Z',
     })
     await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) =>
       route.fulfill({
@@ -143,7 +153,7 @@ test.describe('Mechanic queue card navigation', () => {
         contentType: 'application/json',
         body: JSON.stringify({
           data: [
-            card('t-1', 'WO-2026-0004', '2026-12-06T09:00:00.000Z', '2026-12-06T15:00:00.000Z'),
+            card('t-1', 'WO-2026-0004', start, end),
             card('t-2', 'WO-2026-0005', null, null),
           ],
         }),
