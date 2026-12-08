@@ -69,18 +69,25 @@ function getToday(timezone: string): string {
   return formatLocalDateInZone(new Date(), timezone)
 }
 
+/** Self-booking starts today at the earliest (tenant timezone); managers may back-date. */
+function getMinStartOn(isManager: boolean, timezone: string): string | undefined {
+  return isManager ? undefined : getToday(timezone)
+}
+
 function getInitialFormState(
   employee: LeaveEmployee,
   initialEmployeeId?: string,
   initialStartOn?: string,
   initialEndOn?: string,
   timezone = DEFAULT_TIMEZONE,
+  minStartOn?: string,
 ): LeaveFormState {
-  const startOn = initialStartOn ?? getToday(timezone)
+  const requestedStartOn = initialStartOn ?? getToday(timezone)
+  const startOn = minStartOn && requestedStartOn < minStartOn ? minStartOn : requestedStartOn
   return {
     employeeId: initialEmployeeId ?? employee.id,
     startOn,
-    endOn: initialEndOn ?? startOn,
+    endOn: initialEndOn && initialEndOn >= startOn ? initialEndOn : startOn,
     note: '',
   }
 }
@@ -185,16 +192,17 @@ export function LeaveBookingSheet({
   const isManager = can(access, 'hr.leave.create')
   const createLeave = useCreateLeave()
   const createEmployeeLeave = useCreateEmployeeLeave()
+  const minStartOn = getMinStartOn(isManager, timezone)
   const [formState, setFormState] = useState(() =>
-    getInitialFormState(employee, initialEmployeeId, initialStartOn, initialEndOn, timezone),
+    getInitialFormState(employee, initialEmployeeId, initialStartOn, initialEndOn, timezone, minStartOn),
   )
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
   useEffect(() => {
     if (!open) return
-    setFormState(getInitialFormState(employee, initialEmployeeId, initialStartOn, initialEndOn, timezone))
+    setFormState(getInitialFormState(employee, initialEmployeeId, initialStartOn, initialEndOn, timezone, minStartOn))
     setErrorMessage(null)
-  }, [employee, initialEmployeeId, initialStartOn, initialEndOn, open, timezone])
+  }, [employee, initialEmployeeId, initialStartOn, initialEndOn, open, timezone, minStartOn])
 
   const planned = useLeavePlannedOrders(formState.employeeId, formState.startOn, formState.endOn, timezone, open && !booking)
 
@@ -273,6 +281,7 @@ export function LeaveBookingSheet({
                 <Input
                   id='leave-start'
                   type='date'
+                  min={minStartOn}
                   value={formState.startOn}
                   onChange={(event) => {
                     setFormState((current) => ({ ...current, startOn: event.target.value }))

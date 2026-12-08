@@ -448,6 +448,20 @@ describe('useEmployeeTableActions handleDeactivate', () => {
     expect(mutateAsync).toHaveBeenLastCalledWith({ id: 'emp-1', data: { isActive: true } })
   })
 
+  it.each([
+    ['hands open orders to a mechanic', 'emp-2', { isActive: false, reassignOpenOrdersTo: 'emp-2' }],
+    ['clears the assignment', null, { isActive: false, reassignOpenOrdersTo: null }],
+  ])('%s when deactivating', async (_label, reassignTo, data) => {
+    const mutateAsync = vi.fn().mockResolvedValue({})
+    const { result } = setup(mutateAsync)
+
+    await act(async () => {
+      await result.current.handleDeactivate('emp-1', reassignTo)
+    })
+
+    expect(mutateAsync).toHaveBeenCalledWith({ id: 'emp-1', data })
+  })
+
   it('shows an error toast and no undo when deactivating fails', async () => {
     vi.mocked(toast.success).mockClear()
     vi.mocked(toast.error).mockClear()
