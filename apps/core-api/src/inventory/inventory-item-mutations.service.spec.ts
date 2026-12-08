@@ -280,6 +280,25 @@ describe('InventoryItemMutationsService', () => {
       expect(ledgerService.recordTransactions).not.toHaveBeenCalled();
     });
 
+    it('names the bin in the 409 even when the bin has no stock row yet', async () => {
+      prisma.catalogItem.findFirst.mockResolvedValue({ id: 'item-1' });
+      tx.inventoryStock.findFirst.mockResolvedValue(null);
+
+      const error = await service
+        .adjustStock('item-1', {
+          ...base,
+          countedQuantity: 2,
+          expectedQuantity: 8,
+        })
+        .catch((e: unknown) => e);
+
+      expect((error as ConflictException).getResponse()).toMatchObject({
+        code: 'STOCK_ADJUST_COUNT_CONFLICT',
+        locationName: 'Bin 1',
+        available: '0',
+      });
+    });
+
     it('rolls back with 409 when a booking slips in after the check', async () => {
       prisma.catalogItem.findFirst.mockResolvedValue({ id: 'item-1' });
       tx.inventoryStock.findFirst

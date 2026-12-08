@@ -631,6 +631,26 @@ export class InventoryItemMutationsService {
     });
   }
 
+  /** The bin name, from the stock row when present, else from the (site-scoped) location. */
+  private async resolveBinName(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    locationId: string,
+    authorizedSiteIds: readonly string[],
+    stock: { location: { name: string } } | null,
+  ): Promise<string> {
+    if (stock) return stock.location.name;
+    const location = await tx.storageLocation.findFirst({
+      where: {
+        tenant_id: tenantId,
+        id: locationId,
+        site_id: { in: [...authorizedSiteIds] },
+      },
+      select: { name: true },
+    });
+    return location?.name ?? '';
+  }
+
   private countConflict(
     locationName: string,
     onHand: Decimal,
@@ -660,7 +680,16 @@ export class InventoryItemMutationsService {
     );
     const onHand = new Decimal(stock?.quantity_on_hand ?? 0);
     if (!onHand.equals(new Decimal(dto.expectedQuantity as number))) {
-      throw this.countConflict(stock?.location.name ?? '', onHand);
+      throw this.countConflict(
+        await this.resolveBinName(
+          tx,
+          tenantId,
+          dto.locationId,
+          authorizedSiteIds,
+          stock,
+        ),
+        onHand,
+      );
     }
     const delta = new Decimal(dto.countedQuantity as number).sub(onHand);
     if (delta.isZero()) throw this.zeroAdjustment();
@@ -684,7 +713,16 @@ export class InventoryItemMutationsService {
     );
     const onHand = new Decimal(stock?.quantity_on_hand ?? 0);
     if (!onHand.equals(new Decimal(dto.countedQuantity as number))) {
-      throw this.countConflict(stock?.location.name ?? '', onHand);
+      throw this.countConflict(
+        await this.resolveBinName(
+          tx,
+          tenantId,
+          dto.locationId,
+          authorizedSiteIds,
+          stock,
+        ),
+        onHand,
+      );
     }
   }
 
