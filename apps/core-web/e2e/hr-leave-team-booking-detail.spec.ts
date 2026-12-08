@@ -176,7 +176,7 @@ test('AUT-1417: WHEN the update is rejected THEN the error shows and the form st
   await page.getByRole('button', { name: 'Bearbeiten' }).click()
   await page.getByRole('button', { name: 'Speichern' }).click()
 
-  await expect(page.getByRole('alert')).toContainText('Ende liegt vor Beginn.')
+  await expect(page.getByRole('alert').filter({ hasText: 'Ende liegt vor Beginn.' })).toBeVisible()
   await expect(page.getByTestId('leave-booking-edit-form')).toBeVisible()
   await testInfo.attach('hr-leave-edit-error-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 })
