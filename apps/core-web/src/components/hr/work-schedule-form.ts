@@ -134,6 +134,40 @@ export function validateDays(days: ScheduleDayFormState[]): string | null {
   return null
 }
 
+function sameDays(left: ScheduleDayFormState[], right: ScheduleDayFormState[]): boolean {
+  return JSON.stringify(normalizeDaysForSubmit(left)) === JSON.stringify(normalizeDaysForSubmit(right))
+}
+
+export type ScheduleDirtyInput = {
+  /** False while the form still mirrors nothing (loading) or the user cannot edit. */
+  active: boolean
+  savedDays: ScheduleDayFormState[] | null
+  savedSiteId: string
+  correctionDays: ScheduleDayFormState[]
+  siteId: string
+  versionOpen: boolean
+  newVersionDays: ScheduleDayFormState[]
+  effectiveFrom: string
+  defaultEffectiveFrom: string
+}
+
+/** True when the editor holds input that no save button has stored yet. */
+export function isScheduleFormDirty(input: ScheduleDirtyInput): boolean {
+  if (!input.active) return false
+  if (!input.savedDays) {
+    return (
+      !sameDays(input.newVersionDays, buildDefaultDays()) ||
+      input.effectiveFrom !== input.defaultEffectiveFrom
+    )
+  }
+  const correctionDirty =
+    !sameDays(input.correctionDays, input.savedDays) || input.siteId !== input.savedSiteId
+  const versionDirty =
+    input.versionOpen &&
+    (input.effectiveFrom !== '' || !sameDays(input.newVersionDays, input.savedDays))
+  return correctionDirty || versionDirty
+}
+
 const BREAK_REQUIRED_AFTER_MINUTES = 360
 const MIN_BREAK_MINUTES = 30
 

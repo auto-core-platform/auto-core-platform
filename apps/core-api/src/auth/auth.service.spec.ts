@@ -19,6 +19,7 @@ describe('AuthService Firebase verification', () => {
   const authSessionService = {
     resolveTenantUser: jest.fn<AuthSessionService['resolveTenantUser']>(),
     resolvePlatformAdmin: jest.fn<AuthSessionService['resolvePlatformAdmin']>(),
+    noTenantSessionError: jest.fn<AuthSessionService['noTenantSessionError']>(),
   };
 
   beforeEach(() => {
@@ -28,6 +29,12 @@ describe('AuthService Firebase verification', () => {
     authSessionService.resolveTenantUser.mockReset();
     authSessionService.resolvePlatformAdmin.mockReset();
     authSessionService.resolvePlatformAdmin.mockResolvedValue(null);
+    authSessionService.noTenantSessionError.mockReset();
+    authSessionService.noTenantSessionError.mockResolvedValue(
+      new UnauthorizedException(
+        'No tenant membership found for authenticated user.',
+      ),
+    );
   });
 
   afterEach(() => {
@@ -190,6 +197,25 @@ describe('AuthService Firebase verification', () => {
     ).rejects.toBeInstanceOf(UnauthorizedException);
 
     expect(authSessionService.resolveTenantUser).toHaveBeenCalled();
+  });
+
+  it('rejects with the error from noTenantSessionError (TENANT_INACTIVE) when no tenant session exists', async () => {
+    authSessionService.resolveTenantUser.mockResolvedValue(null);
+    authSessionService.noTenantSessionError.mockResolvedValue(
+      new UnauthorizedException({ statusCode: 401, code: 'TENANT_INACTIVE' }),
+    );
+
+    const authService = createAuthService();
+    const token = authService.createTestToken({
+      sub: 'firebase-user-id',
+      email: 'member@auto.core.at',
+    });
+
+    await expect(
+      authService.authenticateBearerToken(`Bearer ${token}`),
+    ).rejects.toMatchObject({
+      response: { code: 'TENANT_INACTIVE' },
+    });
   });
 
   it('rejects a deactivated membership even when stale tenantId and role claims remain', async () => {

@@ -14,6 +14,7 @@ import { MechanicMcpModule } from './mechanic-mcp.module.js';
 import { MechanicExecutionService } from './mechanic-execution.service.js';
 import { MechanicIdentityService } from './mechanic-identity.service.js';
 import { MechanicPartHandoverService } from './mechanic-part-handover.service.js';
+import { MechanicPartSuggestionService } from './mechanic-part-suggestion.service.js';
 import { MechanicMediaService } from './mechanic-media.service.js';
 import { MechanicSchedulerService } from './mechanic-scheduler.service.js';
 import { MechanicVoiceNoteService } from './mechanic-voice-note.service.js';
@@ -39,6 +40,7 @@ import { RateLimitStore } from './rate-limit/rate-limit.store.js';
     MechanicIdentityService,
     MechanicExecutionService,
     MechanicPartHandoverService,
+    MechanicPartSuggestionService,
     MechanicMediaService,
     MechanicVoiceNoteService,
     WorkshopInspectionService,
