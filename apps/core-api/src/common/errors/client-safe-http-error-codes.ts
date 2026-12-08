@@ -62,6 +62,18 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'SCHEDULE_START_IN_PAST',
   'VEHICLE_PURCHASE_STOCK_DATA_DIFFERS',
   'HUMAN_ONLY_EXCLUDED',
+  'WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED',
+  'WORKSHOP_PICK_STAGING_INCOMPLETE',
+  'WORKSHOP_PICK_LINE_NOT_CATALOG_BACKED',
+  'WORKSHOP_PICK_SOURCE_LOCATION_UNAVAILABLE',
+  'WORKSHOP_PICK_SOURCE_BIN_MISSING',
+  'WORKSHOP_PICK_STOCK_MISSING',
+  'WORKSHOP_PICK_INSUFFICIENT_STOCK',
+  'WORKSHOP_PICK_SOURCE_STOCK_UNAVAILABLE',
+  'WORKSHOP_PICK_ORDER_NOT_ELIGIBLE',
+  'WORKSHOP_PICK_DESTINATION_NOT_TOTE',
+  'WORKSHOP_PICK_TOTE_MISMATCH',
+  'WORKSHOP_PICK_CHANGED_CONCURRENTLY',
   'INTENT_INCOMPLETE',
   'LOANER_NOT_PERMITTED',
   // Loaner booking and fleet gates (AUT-1995). The loaner screens show the message inline.
@@ -721,7 +733,14 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   ],
   // Names the customer of the same tenant that already uses the email (AUT-1238).
   CUSTOMER_EMAIL_TAKEN: ['existingCustomerId', 'existingCustomerName'],
-  PICK_STOCK_SHORTAGE: ['missing', 'available'],
+  PICK_STOCK_SHORTAGE: [
+    'lineId',
+    'itemNo',
+    'requested',
+    'missing',
+    'available',
+    'pickable',
+  ],
   // Receiving a purchase would change year, make or model of the known vehicle: current vs. incoming values.
   VEHICLE_PURCHASE_STOCK_DATA_DIFFERS: [
     'currentYear',
@@ -731,6 +750,17 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'currentModel',
     'newModel',
   ],
+  // Parts pick: names the part and the requested/available quantity; lineId marks the drawer row.
+  WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED: [
+    'lineId',
+    'itemNo',
+    'requested',
+    'available',
+  ],
+  WORKSHOP_PICK_STAGING_INCOMPLETE: ['lineId', 'itemNo'],
+  WORKSHOP_PICK_SOURCE_BIN_MISSING: ['itemNo'],
+  WORKSHOP_PICK_STOCK_MISSING: ['itemNo'],
+  WORKSHOP_PICK_INSUFFICIENT_STOCK: ['itemNo', 'requested', 'available'],
   // Lets the client open the invoice that already belongs to the sales order.
   SALES_ORDER_HAS_INVOICE: ['invoiceId'],
   // Counts of records that block deleting a vendor (tenant-wide).

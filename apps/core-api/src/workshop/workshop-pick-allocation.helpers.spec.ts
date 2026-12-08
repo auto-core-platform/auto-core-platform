@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  type HttpException,
   InternalServerErrorException,
   NotFoundException,
   UnprocessableEntityException,
@@ -36,6 +37,15 @@ import type {
 } from './workshop-pick-allocation.helpers.js';
 
 const Decimal = Prisma.Decimal;
+
+function thrownResponse(fn: () => unknown): unknown {
+  try {
+    fn();
+  } catch (error) {
+    return (error as HttpException).getResponse();
+  }
+  throw new Error('Expected the call to throw');
+}
 
 describe('workshop-pick-allocation.helpers', () => {
   const mockTx = mockPrisma as unknown as Prisma.TransactionClient;
@@ -94,6 +104,7 @@ describe('workshop-pick-allocation.helpers', () => {
     const line1: PickLine = {
       id: 'line-1',
       workshop_task_id: 'task-1',
+      item_no: 'OIL-1',
       catalog_item_id: 'item-1',
       quantity: new Decimal(5),
       part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
@@ -180,6 +191,15 @@ describe('workshop-pick-allocation.helpers', () => {
       expect(() =>
         calculatePickAllocations(lines, reservationsByLine, requestedPicks),
       ).toThrow(UnprocessableEntityException);
+      expect(
+        thrownResponse(() =>
+          calculatePickAllocations(lines, reservationsByLine, requestedPicks),
+        ),
+      ).toEqual(
+        expect.objectContaining({
+          code: 'WORKSHOP_PICK_LINE_NOT_CATALOG_BACKED',
+        }),
+      );
     });
 
     it('throws UnprocessableEntityException if requested quantity exceeds available reservations', () => {
@@ -197,6 +217,19 @@ describe('workshop-pick-allocation.helpers', () => {
       expect(() =>
         calculatePickAllocations(lines, reservationsByLine, requestedPicks),
       ).toThrow(UnprocessableEntityException);
+      expect(
+        thrownResponse(() =>
+          calculatePickAllocations(lines, reservationsByLine, requestedPicks),
+        ),
+      ).toEqual(
+        expect.objectContaining({
+          code: 'WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED',
+          lineId: 'line-1',
+          itemNo: 'OIL-1',
+          requested: '5',
+          available: '2',
+        }),
+      );
     });
 
     it('ignores non-OPEN reservations', () => {
@@ -232,6 +265,7 @@ describe('workshop-pick-allocation.helpers', () => {
           line: {
             id: 'line-1',
             workshop_task_id: 't-1',
+            item_no: 'OIL-1',
             catalog_item_id: 'item-1',
             quantity: new Decimal(1),
             part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
@@ -270,6 +304,7 @@ describe('workshop-pick-allocation.helpers', () => {
           line: {
             id: 'line-1',
             workshop_task_id: 't-1',
+            item_no: 'OIL-1',
             catalog_item_id: 'item-1',
             quantity: new Decimal(1),
             part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
@@ -342,6 +377,7 @@ describe('workshop-pick-allocation.helpers', () => {
       const lineRow = {
         id: 'line-1',
         workshop_task_id: 'task-1',
+        item_no: 'OIL-1',
         catalog_item_id: 'item-1',
         quantity: new Decimal(2),
         part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
@@ -408,6 +444,7 @@ describe('workshop-pick-allocation.helpers', () => {
       line: {
         id: 'line-1',
         workshop_task_id: 'task-1',
+        item_no: 'OIL-1',
         catalog_item_id: 'item-1',
         quantity: new Decimal(2),
         part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
@@ -441,7 +478,11 @@ describe('workshop-pick-allocation.helpers', () => {
           [preliminaryPlan],
           mockLockRows,
         ),
-      ).rejects.toThrow(UnprocessableEntityException);
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({
+          code: 'WORKSHOP_PICK_SOURCE_LOCATION_UNAVAILABLE',
+        }),
+      });
     });
 
     it('throws UnprocessableEntityException if reservation location_id is null', async () => {
@@ -459,7 +500,12 @@ describe('workshop-pick-allocation.helpers', () => {
           [planWithNullLoc],
           mockLockRows,
         ),
-      ).rejects.toThrow(UnprocessableEntityException);
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({
+          code: 'WORKSHOP_PICK_SOURCE_BIN_MISSING',
+          itemNo: 'OIL-1',
+        }),
+      });
     });
 
     it('throws UnprocessableEntityException if stock is missing for item and location', async () => {
@@ -482,7 +528,12 @@ describe('workshop-pick-allocation.helpers', () => {
           [preliminaryPlan],
           mockLockRows,
         ),
-      ).rejects.toThrow(UnprocessableEntityException);
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({
+          code: 'WORKSHOP_PICK_STOCK_MISSING',
+          itemNo: 'OIL-1',
+        }),
+      });
     });
 
     it('loads locations and stocks and acquires lock on inventory_stocks', async () => {
@@ -527,6 +578,7 @@ describe('workshop-pick-allocation.helpers', () => {
     const line: PickLine = {
       id: 'line-1',
       workshop_task_id: 'task-1',
+      item_no: 'OIL-1',
       catalog_item_id: 'item-1',
       quantity: new Decimal(2),
       part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
@@ -627,7 +679,14 @@ describe('workshop-pick-allocation.helpers', () => {
           requestedPicks,
           mockLockRows,
         ),
-      ).rejects.toThrow(UnprocessableEntityException);
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({
+          code: 'WORKSHOP_PICK_INSUFFICIENT_STOCK',
+          itemNo: 'OIL-1',
+          requested: '2',
+          available: '1',
+        }),
+      });
     });
 
     it('builds stage plans successfully with resolved cost basis', async () => {
@@ -689,6 +748,7 @@ describe('workshop-pick-allocation.helpers', () => {
         line: {
           id: 'line-1',
           workshop_task_id: 'task-1',
+          item_no: 'OIL-1',
           catalog_item_id: 'item-1',
           quantity: new Decimal(2),
           part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
@@ -747,6 +807,7 @@ describe('workshop-pick-allocation.helpers', () => {
       const line1: PickLine = {
         id: 'line-1',
         workshop_task_id: 'task-1',
+        item_no: 'OIL-1',
         catalog_item_id: 'item-1',
         quantity: new Decimal(4),
         part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
@@ -754,6 +815,7 @@ describe('workshop-pick-allocation.helpers', () => {
       const line2: PickLine = {
         id: 'line-2',
         workshop_task_id: 'task-1',
+        item_no: 'OIL-1',
         catalog_item_id: 'item-2',
         quantity: new Decimal(5),
         part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
@@ -836,6 +898,7 @@ describe('workshop-pick-allocation.helpers', () => {
       const line1: PickLine = {
         id: 'line-1',
         workshop_task_id: 'task-1',
+        item_no: 'OIL-1',
         catalog_item_id: 'item-1',
         quantity: new Decimal(5),
         part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,

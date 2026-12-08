@@ -252,7 +252,32 @@ describe('WorkshopPickPartsService', () => {
           },
         ],
       }),
-    ).rejects.toThrow(UnprocessableEntityException);
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({
+        code: 'WORKSHOP_PICK_ORDER_NOT_ELIGIBLE',
+      }),
+    });
+  });
+
+  it('rejects a different staging tote with a coded conflict', async () => {
+    mockPrisma.workshopOrder.findFirst.mockResolvedValue({
+      id: 'wo-1',
+      site_id: 'site-1',
+      status: WorkshopOrderStatus.IN_PROGRESS,
+      staging_location_id: 'tote-other',
+    });
+
+    await expect(
+      service.pickParts('wo-1', {
+        destinationLocationId: 'tote-1',
+        items: [{ workshopTaskLineItemId: 'line-1', quantity: 1 }],
+      }),
+    ).rejects.toMatchObject({
+      status: 409,
+      response: expect.objectContaining({
+        code: 'WORKSHOP_PICK_TOTE_MISMATCH',
+      }),
+    });
   });
 
   it('rejects cancelled workshop lines before reservation or ledger side effects', async () => {
@@ -357,6 +382,11 @@ describe('WorkshopPickPartsService', () => {
     await expect(pick).rejects.toThrow(
       'Destination location is not a staging tote.',
     );
+    await expect(pick).rejects.toMatchObject({
+      response: expect.objectContaining({
+        code: 'WORKSHOP_PICK_DESTINATION_NOT_TOTE',
+      }),
+    });
     // The lookup must not filter on type, or a real bin would come back as missing (404).
     expect(mockPrisma.storageLocation.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -768,9 +798,17 @@ describe('WorkshopPickPartsService', () => {
         freeStock,
       });
 
-      await expect(pickLine1(pickQuantity)).rejects.toThrow(
-        `Shortage for line line-1: ${missing} more needed than available in stock (${available} available).`,
-      );
+      await expect(pickLine1(pickQuantity)).rejects.toMatchObject({
+        response: expect.objectContaining({
+          code: 'PICK_STOCK_SHORTAGE',
+          message: `Shortage for line line-1: ${missing} more needed than available in stock (${available} available).`,
+          lineId: 'line-1',
+          requested: String(pickQuantity),
+          missing: String(missing),
+          available: String(available),
+          pickable: String(pickQuantity - missing),
+        }),
+      });
 
       expect(mockAtpService.reserveOnHand).not.toHaveBeenCalled();
       expect(mockPrisma.partsReservation.create).not.toHaveBeenCalled();
@@ -1303,7 +1341,14 @@ describe('WorkshopPickPartsService', () => {
         destinationLocationId: 'tote-1',
         items: [{ workshopTaskLineItemId: 'line-1', quantity: 1 }],
       }),
-    ).rejects.toThrow(/Inventory ATP changed before staging stock/);
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({
+        code: 'WORKSHOP_PICK_CHANGED_CONCURRENTLY',
+        message: expect.stringMatching(
+          /Inventory ATP changed before staging stock/,
+        ),
+      }),
+    });
 
     expect(mockLedgerService.recordTransactions).not.toHaveBeenCalled();
   });
