@@ -7,6 +7,7 @@ import type { FixtureRole } from '@/access/role-permissions'
 import { fetchWithAuth } from '@/api/client'
 import deFinance from '../../../../../locales/de/finance.json'
 import LegacyOpenItemsPage from './LegacyOpenItemsPage'
+import { LegacyOpenItemCustomerCombobox } from '@/components/finance/legacy-open-items-inputs'
 
 const session = vi.hoisted(() => ({ role: 'ADMIN' as FixtureRole }))
 
@@ -101,6 +102,72 @@ describe('LegacyOpenItemsPage', () => {
     )
   })
 
+  it('sends the trimmed search once typing pauses and returns to page 1', async () => {
+    vi.mocked(fetchWithAuth).mockImplementation((url) =>
+      Promise.resolve(new Response(JSON.stringify(listPage(String(url).includes('page=2') ? 2 : 1)))),
+    )
+    renderPage()
+    await screen.findByTestId('legacy-open-items-page')
+    fireEvent.click(screen.getByRole('button', { name: deFinance.legacyOpenItems.nextPage }))
+    await waitFor(() => expect(screen.getByTestId('legacy-open-items-page')).toHaveTextContent('Seite 2 von 2'))
+    fireEvent.change(screen.getByRole('searchbox', { name: deFinance.legacyOpenItems.search }), {
+      target: { value: ' RE-A-1001 ' },
+    })
+    await waitFor(() =>
+      expect(fetchWithAuth).toHaveBeenLastCalledWith('/api/finance/legacy-open-items?page=1&pageSize=50&search=RE-A-1001'),
+    )
+  })
+
+  it('narrows the customer filter by typing a name part and filters by the pick', async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(listPage(1, 1))))
+    renderPage()
+    await screen.findAllByTestId('legacy-open-item-row')
+    fireEvent.click(screen.getByRole('combobox', { name: deFinance.legacyOpenItems.customerFilter }))
+    fireEvent.change(screen.getByPlaceholderText(deFinance.legacyOpenItems.customerSearchPlaceholder), {
+      target: { value: 'eta' },
+    })
+    expect(screen.queryByRole('option', { name: 'Muster GmbH' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('option', { name: 'Beta GmbH' }))
+    await waitFor(() =>
+      expect(fetchWithAuth).toHaveBeenLastCalledWith(`/api/finance/legacy-open-items?page=1&pageSize=50&customerId=${C2}`),
+    )
+  })
+
+  it('ignores UUID-shaped customer ids while typing in the customer filter', () => {
+    render(
+      <LegacyOpenItemCustomerCombobox
+        value='all'
+        onChange={vi.fn()}
+        customers={[
+          { customer_id: 'beefcafe-dead-4bee-abcd-0123456789ab', customer_name: 'Franz Huber' },
+          { customer_id: 'face0fed-bead-4cab-bede-fedcba987654', customer_name: 'Muster GmbH' },
+        ]}
+      />,
+    )
+    fireEvent.click(screen.getByRole('combobox', { name: deFinance.legacyOpenItems.customerFilter }))
+    fireEvent.change(screen.getByPlaceholderText(deFinance.legacyOpenItems.customerSearchPlaceholder), {
+      target: { value: 'Hub' },
+    })
+    expect(screen.getByRole('option', { name: 'Franz Huber' })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: 'Muster GmbH' })).not.toBeInTheDocument()
+    fireEvent.change(screen.getByPlaceholderText(deFinance.legacyOpenItems.customerSearchPlaceholder), {
+      target: { value: 'dead' },
+    })
+    expect(screen.queryByRole('option', { name: 'Franz Huber' })).not.toBeInTheDocument()
+    expect(screen.getByText(deFinance.legacyOpenItems.customerEmpty)).toBeInTheDocument()
+  })
+
+  it('shows the empty customer hint when no customer matches', async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(listPage(1, 1))))
+    renderPage()
+    await screen.findAllByTestId('legacy-open-item-row')
+    fireEvent.click(screen.getByRole('combobox', { name: deFinance.legacyOpenItems.customerFilter }))
+    fireEvent.change(screen.getByPlaceholderText(deFinance.legacyOpenItems.customerSearchPlaceholder), {
+      target: { value: 'zzz' },
+    })
+    expect(screen.getByText(deFinance.legacyOpenItems.customerEmpty)).toBeInTheDocument()
+  })
+
   it('reads customer, overdue and page from the URL and writes changes back', async () => {
     vi.mocked(fetchWithAuth).mockImplementation((url) =>
       Promise.resolve(new Response(JSON.stringify(listPage(String(url).includes('page=2') ? 2 : 1)))),
@@ -169,5 +236,15 @@ describe('LegacyOpenItemsPage', () => {
     vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(listPage(1))))
     renderPage()
     expect(screen.getByText(deFinance.legacyOpenItems.forbidden)).toBeInTheDocument()
+  })
+
+  it('shows the name of a row without customer_id as plain text', async () => {
+    const orphan = { ...ITEM, id: 'oi-2', customer_id: null, customer_name: 'Ohne Kunde' }
+    vi.mocked(fetchWithAuth).mockImplementation(() =>
+      Promise.resolve(new Response(JSON.stringify({ ...listPage(1), items: [orphan] }))),
+    )
+    renderPage()
+    expect(await screen.findAllByText('Ohne Kunde')).toHaveLength(2)
+    expect(screen.queryByRole('link', { name: 'Ohne Kunde' })).toBeNull()
   })
 })
