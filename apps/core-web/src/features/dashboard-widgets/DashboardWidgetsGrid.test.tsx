@@ -367,8 +367,8 @@ describe('DashboardWidgetsGrid empty state and role defaults (AUT-1260)', () => 
     mocks.access = accessWith('workshop.order.read')
     renderGrid()
     const added = mocks.addWidget.mock.calls.map(([added]) => (added as DashboardWidget).templateKey)
-    // addWidget prepends, so the template order ends up reversed in the call order.
-    expect(added).toEqual(['workshopOverdue', 'workshopReady', 'workshopToday'])
+    // addWidget appends, so the defaults go in in template order.
+    expect(added).toEqual(['workshopToday', 'workshopReady', 'workshopOverdue'])
     expect(window.localStorage.getItem(MARKER)).toBe('1')
   })
 

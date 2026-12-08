@@ -32,6 +32,11 @@ async function mockStepLists(page: Page, filled: readonly string[] = [], failing
   for (const path of STEP_PATHS) {
     await page.route(AutoCorePage.apiRouteMatcher(path), async (route) => {
       const params = new URL(route.request().url()).searchParams;
+      // The role-default dashboard widgets also read the order list, bounded at pageSize=100.
+      if (path === '/api/workshop/orders' && params.get('page') === '1' && params.get('pageSize') === '100') {
+        await route.fulfill(json(e2eCursorPageBody([])));
+        return;
+      }
       // A list read without a one-row page would download the whole table; fail the flow loudly.
       if (params.get('page') !== '1' || params.get('pageSize') !== '1') {
         await route.fulfill(json({ message: `unbounded step check ${path}` }, 400));
@@ -58,6 +63,9 @@ async function mockDashboardChrome(page: Page) {
   );
   await page.route(AutoCorePage.apiRouteMatcher('/api/reports/workshop-kpis'), (route) => route.fulfill(json(null)));
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) => route.fulfill(json({ mechanics: [], bays: [] })));
+  await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-invoices'), (route) =>
+    route.fulfill(json({ data: [], meta: { total: 0 } })),
+  );
 }
 
 /** Opens the dashboard and resolves once all four step checks have been answered. */
