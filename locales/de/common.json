@@ -622,5 +622,18 @@
   "vehicleIncomplete": {
     "title": "Fahrzeugdaten unvollständig",
     "action": "Ergänzen"
+  },
+  "period": {
+    "quickSelect": "Zeitraum-Schnellwahl",
+    "previousMonthShift": "Einen Monat zurück",
+    "nextMonthShift": "Einen Monat vor",
+    "custom": "Benutzerdefiniert",
+    "presets": {
+      "previousMonth": "Vormonat",
+      "currentMonth": "Aktueller Monat",
+      "lastQuarter": "Letztes Quartal",
+      "currentQuarter": "Aktuelles Quartal",
+      "fiscalYearToDate": "Geschäftsjahr bis heute"
+    }
   }
 }
