@@ -206,7 +206,9 @@
         "voidFailed": "Failed to void credit note",
         "pdfSuccess": "Credit note PDF downloaded successfully",
         "pdfFailed": "Failed to generate credit note PDF"
-      }
+      },
+      "customer": "Customer",
+      "lineNet": "Net amount"
     },
     "createDialog": {
       "title": "Credit note",
@@ -228,7 +230,9 @@
         "fixQuantities": "Fix invalid credited quantities before creating the draft.",
         "created": "Credit note draft created",
         "createFailed": "Failed to create credit note"
-      }
+      },
+      "lineGross": "Gross",
+      "previewGross": "Credit note approx. {{amount}} gross"
     },
     "validation": {
       "invalidQuantity": "Enter a valid quantity greater than zero.",
