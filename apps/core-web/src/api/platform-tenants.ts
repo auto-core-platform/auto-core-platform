@@ -1,5 +1,5 @@
 import { fetchJsonWithAuth } from "./api-error";
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { components } from './generated/openapi'
 import { isE2EAuthBypassEnabled, isE2ETestTokenAuthEnabled } from '@/lib/runtime-flags'
 
@@ -16,6 +16,8 @@ export type ListPlatformTenantsOptions = {
   includeInactive?: boolean
   page?: number
   limit?: number
+  sortField?: string
+  sortDirection?: 'asc' | 'desc'
 }
 
 export const platformTenantKeys = {
@@ -25,27 +27,28 @@ export const platformTenantKeys = {
   detail: (id: string) => [...platformTenantKeys.all, 'detail', id] as const,
 }
 
+function buildTenantListParams(options?: ListPlatformTenantsOptions) {
+  const params = new URLSearchParams()
+  const entries: [string, string | number | boolean | undefined][] = [
+    ['search', options?.search || undefined],
+    ['includeInactive', options?.includeInactive],
+    ['page', options?.page],
+    ['limit', options?.limit],
+    ['sortField', options?.sortField],
+    ['sortDirection', options?.sortField ? (options.sortDirection ?? 'asc') : undefined],
+  ]
+  for (const [key, value] of entries) {
+    if (value !== undefined) params.append(key, String(value))
+  }
+  return params
+}
+
 export function usePlatformTenants(options?: ListPlatformTenantsOptions) {
   return useQuery<PlatformTenantsListResponse>({
     queryKey: platformTenantKeys.list(options),
+    placeholderData: keepPreviousData,
     queryFn: async () => {
-      const params = new URLSearchParams()
-
-      if (options?.search) {
-        params.append('search', options.search)
-      }
-
-      if (options?.includeInactive !== undefined) {
-        params.append('includeInactive', String(options.includeInactive))
-      }
-
-      if (options?.page !== undefined) {
-        params.append('page', String(options.page))
-      }
-
-      if (options?.limit !== undefined) {
-        params.append('limit', String(options.limit))
-      }
+      const params = buildTenantListParams(options)
 
       const query = params.toString()
       return fetchJsonWithAuth(

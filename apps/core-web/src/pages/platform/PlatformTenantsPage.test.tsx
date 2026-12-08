@@ -23,7 +23,7 @@ const platformTenantsResult = {
         updatedAt: '2026-04-23T10:00:00.000Z',
       },
     ],
-    meta: { total: 1, page: 1, limit: 100, totalPages: 1 },
+    meta: { total: 1, page: 1, limit: 10, totalPages: 1 },
   },
   error: null,
   isLoading: false,
@@ -64,8 +64,42 @@ describe('PlatformTenantsPage', () => {
     expect(screen.queryByText('Tarif')).not.toBeInTheDocument()
     expect(vi.mocked(usePlatformTenants)).toHaveBeenCalledWith({
       includeInactive: true,
-      limit: 100,
+      search: undefined,
+      page: 1,
+      limit: 10,
+      sortField: undefined,
+      sortDirection: undefined,
     })
+  })
+
+  it('asks the server for the searched page and takes the page count from meta.totalPages', () => {
+    vi.mocked(useAuthSession).mockReturnValue({
+      data: { platformRole: 'SUPER_ADMIN' },
+      isLoading: false,
+    } as ReturnType<typeof useAuthSession>)
+    vi.mocked(usePlatformTenants).mockReturnValue({
+      ...platformTenantsResult,
+      data: { ...platformTenantsResult.data, meta: { total: 150, page: 2, limit: 10, totalPages: 15 } },
+    } as unknown as ReturnType<typeof usePlatformTenants>)
+
+    render(
+      <MemoryRouter initialEntries={['/platform/tenants?page=2&search=tenant-150&sortField=name&sortDirection=desc']}>
+        <Routes>
+          <Route path='/platform/tenants' element={<PlatformTenantsPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(vi.mocked(usePlatformTenants)).toHaveBeenLastCalledWith({
+      includeInactive: true,
+      search: 'tenant-150',
+      page: 2,
+      limit: 10,
+      sortField: 'name',
+      sortDirection: 'desc',
+    })
+    expect(screen.getByText(/15/)).toBeInTheDocument()
+    vi.mocked(usePlatformTenants).mockReturnValue(platformTenantsResult as unknown as ReturnType<typeof usePlatformTenants>)
   })
 
   it('redirects non-super-admin users to the dashboard', () => {

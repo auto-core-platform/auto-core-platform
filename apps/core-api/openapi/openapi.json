@@ -20948,6 +20948,33 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "sortDirection",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "sortField",
+            "required": false,
+            "in": "query",
+            "description": "Sort field; default is creation order",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "name",
+                "slug",
+                "memberCount",
+                "isActive"
+              ]
+            }
           }
         ],
         "responses": {
