@@ -305,6 +305,12 @@ function ManagerAttendanceSection({
         }}
       />
 
+      {employeeNames.get(selectedEmployeeId) ? (
+        <h3 className='text-base font-semibold' data-testid='attendance-employee-heading'>
+          {t('clock.attendanceOf', { name: employeeNames.get(selectedEmployeeId) })}
+        </h3>
+      ) : null}
+
       <div className='space-y-1'>
         <label htmlFor='attendance-day' className='text-sm font-medium'>{t('clock.attendanceDay')}</label>
         <Input
@@ -632,7 +638,7 @@ function ClockPageBody({
 
   return (
     <>
-      {hasOwnClock ? <TodayTimelineSection events={todayEvents} timezone={timezone} t={t} /> : null}
+      {hasOwnClock && !managerEmployeeId ? <TodayTimelineSection events={todayEvents} timezone={timezone} t={t} /> : null}
 
       {managerEmployeeId ? (
         <ManagerAttendanceSection
