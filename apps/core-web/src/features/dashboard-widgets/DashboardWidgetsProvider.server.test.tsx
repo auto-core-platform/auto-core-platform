@@ -57,6 +57,11 @@ function installServer(initial: Record<string, Stored[]>, options: { importFails
     calls.push({ method, url, body })
     const list = byTenant.get(activeTenant) ?? []
     if (method === 'GET') return jsonResponse({ data: list })
+    if (method === 'PATCH') {
+      byTenant.set(activeTenant, list.map((w) => (url.endsWith(w.id) ? { ...w, ...body } : w)))
+      return jsonResponse(body)
+    }
+    if (method === 'POST' && url.endsWith('/swap')) return jsonResponse(undefined, 204)
     if (method === 'POST' && url.endsWith('/import')) {
       if (options.importFails) return jsonResponse({ statusCode: 500 }, 500)
       byTenant.set(activeTenant, [...list, ...body.widgets.map((w: Stored, i: number) => ({ ...w, id: `imp-${i}` }))])
@@ -76,7 +81,7 @@ function installServer(initial: Record<string, Stored[]>, options: { importFails
 }
 
 function Probe({ load = true }: { load?: boolean }) {
-  const { widgets, addWidget, removeWidget, isLoading, isError } = useDashboardWidgets({ load })
+  const { widgets, addWidget, removeWidget, updateWidget, swapWidgets, restoreWidget, isLoading, isError } = useDashboardWidgets({ load })
   return (
     <div>
       <span data-testid="state">{isLoading ? 'loading' : isError ? 'error' : 'ready'}</span>
@@ -85,9 +90,14 @@ function Probe({ load = true }: { load?: boolean }) {
           <li key={w.id}>
             {w.name}
             <button type="button" onClick={() => removeWidget(w.id)}>{`remove ${w.name}`}</button>
+            <button type="button" onClick={() => updateWidget(w.id, { name: 'Umbenannt', displayType: 'donut', groupByField: 'status' })}>{`edit ${w.name}`}</button>
+            <button type="button" onClick={() => swapWidgets(w.id, widgets.find((o) => o.id !== w.id)?.id ?? w.id)}>{`swap ${w.name}`}</button>
           </li>
         ))}
       </ul>
+      <button type="button" onClick={() => restoreWidget(widget('w9', 'Zurück'), 0)}>
+        restore
+      </button>
       <button
         type="button"
         onClick={() =>
@@ -168,6 +178,53 @@ describe('DashboardWidgetsProvider on the server (AUT-1256)', () => {
     fireEvent.click(screen.getByText('remove Neu'))
     await waitFor(() => expect(screen.queryByText('Neu')).toBeNull())
     await waitFor(() => expect(server.calls.some((c) => c.method === 'DELETE')).toBe(true))
+  })
+
+  it('edits a widget with PATCH on its own id and never through the import', async () => {
+    const server = installServer({ 'tenant-a': [widget('w1', 'Erstes'), widget('w2', 'Zweites')] })
+    renderProvider('tenant-a')
+    expect(await screen.findByText('Erstes')).toBeTruthy()
+
+    fireEvent.click(screen.getByText('edit Erstes'))
+
+    expect(await screen.findByText('Umbenannt')).toBeTruthy()
+    await waitFor(() => expect(server.calls.some((c) => c.method === 'PATCH')).toBe(true))
+    const patch = server.calls.find((c) => c.method === 'PATCH')
+    expect(patch?.url).toBe('/api/dashboard-widgets/w1')
+    expect(patch?.body).toMatchObject({ name: 'Umbenannt', displayType: 'donut', groupByField: 'status' })
+    expect(server.calls.some((c) => c.method === 'DELETE' || c.url.endsWith('/import'))).toBe(false)
+  })
+
+  it('moves a widget with one swap request and rolls the order back when it fails', async () => {
+    const server = installServer({ 'tenant-a': [widget('w1', 'Erstes'), widget('w2', 'Zweites')] })
+    renderProvider('tenant-a')
+    expect(await screen.findByText('Erstes')).toBeTruthy()
+
+    fireEvent.click(screen.getByText('swap Zweites'))
+
+    await waitFor(() => expect(server.calls.some((c) => c.url === '/api/dashboard-widgets/swap')).toBe(true))
+    expect(server.calls.find((c) => c.url === '/api/dashboard-widgets/swap')?.body).toEqual({ firstId: 'w2', secondId: 'w1' })
+    expect(server.calls.some((c) => c.method === 'DELETE' || c.url.endsWith('/import'))).toBe(false)
+
+    vi.mocked(fetchWithAuth).mockImplementation(async (input) =>
+      String(input).endsWith('/swap') ? jsonResponse({ statusCode: 500 }, 500) : jsonResponse({ data: [widget('w1', 'Erstes'), widget('w2', 'Zweites')] }),
+    )
+    fireEvent.click(screen.getByText('swap Erstes'))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Ein unerwarteter Fehler ist aufgetreten. Bitte versuchen Sie es erneut.'))
+  })
+
+  it('restores a removed widget through create with its id and original position', async () => {
+    const server = installServer({ 'tenant-a': [widget('w1', 'Erstes')] })
+    renderProvider('tenant-a')
+    expect(await screen.findByText('Erstes')).toBeTruthy()
+
+    fireEvent.click(screen.getByText('restore'))
+
+    await waitFor(() => expect(server.calls.some((c) => c.method === 'POST')).toBe(true))
+    const post = server.calls.find((c) => c.method === 'POST')
+    expect(post?.url).toBe('/api/dashboard-widgets')
+    expect(post?.body).toMatchObject({ id: 'w9', name: 'Zurück', createdAt: '2026-11-01T10:00:00.000Z' })
+    expect(server.calls.some((c) => c.url.endsWith('/import'))).toBe(false)
   })
 
   it('takes over the widgets of this browser once and clears the local copy', async () => {

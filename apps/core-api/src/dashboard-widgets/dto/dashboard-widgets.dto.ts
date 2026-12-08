@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, PickType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -79,6 +79,36 @@ export class CreateDashboardWidgetDto extends DashboardWidgetFieldsDto {
   })
   @IsUUID()
   id!: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Original creation time (ISO 8601, in the past); keeps the slot of a restored widget.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  createdAt?: string;
+}
+
+export class UpdateDashboardWidgetDto extends PickType(
+  DashboardWidgetFieldsDto,
+  [
+    'name',
+    'displayType',
+    'groupByField',
+    'metricCalculation',
+    'metricField',
+  ] as const,
+) {}
+
+export class SwapDashboardWidgetsDto {
+  @ApiProperty()
+  @IsUUID()
+  firstId!: string;
+
+  @ApiProperty()
+  @IsUUID()
+  secondId!: string;
 }
 
 export class ImportDashboardWidgetItemDto extends DashboardWidgetFieldsDto {

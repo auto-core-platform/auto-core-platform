@@ -7348,6 +7348,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dashboard-widgets/swap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DashboardWidgetsController_swap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dashboard-widgets/{id}": {
         parameters: {
             query?: never;
@@ -7361,7 +7377,7 @@ export interface paths {
         delete: operations["DashboardWidgetsController_remove"];
         options?: never;
         head?: never;
-        patch?: never;
+        patch: operations["DashboardWidgetsController_update"];
         trace?: never;
     };
     "/api/online-booking/settings": {
@@ -17402,6 +17418,22 @@ export interface components {
             metricField?: string;
             /** @description Client-generated id; creating the same id again returns the existing widget. */
             id: string;
+            /** @description Original creation time (ISO 8601, in the past); keeps the slot of a restored widget. */
+            createdAt?: string;
+        };
+        SwapDashboardWidgetsDto: {
+            firstId: string;
+            secondId: string;
+        };
+        UpdateDashboardWidgetDto: {
+            /** @example Offene Aufträge */
+            name: string;
+            /** @enum {string} */
+            displayType: "list" | "donut" | "metric";
+            groupByField?: string;
+            /** @enum {string} */
+            metricCalculation?: "count" | "sum";
+            metricField?: string;
         };
         OnlineBookingSettingsResponseDto: {
             enabled: boolean;
@@ -32860,6 +32892,27 @@ export interface operations {
             };
         };
     };
+    DashboardWidgetsController_swap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SwapDashboardWidgetsDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     DashboardWidgetsController_remove: {
         parameters: {
             query?: never;
@@ -32876,6 +32929,31 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    DashboardWidgetsController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateDashboardWidgetDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardWidgetDto"];
+                };
             };
         };
     };

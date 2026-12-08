@@ -304,6 +304,181 @@ describe('Dashboard widgets (AUT-1256)', () => {
     expect((await listWidgets(member.token)).body.data).toHaveLength(30);
   });
 
+  describe('edit and reorder', () => {
+    const patchWidget = (
+      token: string,
+      id: string,
+      body: object,
+      status = 200,
+    ) =>
+      request(app.getHttpServer())
+        .patch(`/api/dashboard-widgets/${id}`)
+        .set(auth(token))
+        .send(body)
+        .expect(status);
+    const swapWidgets = (
+      token: string,
+      firstId: string,
+      secondId: string,
+      status = 204,
+    ) =>
+      request(app.getHttpServer())
+        .post('/api/dashboard-widgets/swap')
+        .set(auth(token))
+        .send({ firstId, secondId })
+        .expect(status);
+    const donut = (name: string, groupByField: string) => ({
+      ...widgetBody(name),
+      displayType: 'donut',
+      groupByField,
+    });
+    const names = async (token: string) =>
+      (
+        (await listWidgets(token)).body.data as Array<{ groupByField?: string }>
+      ).map((widget) => widget.groupByField);
+
+    it('edits a widget in place, keeping id, link and position, even when it ends up identical to another', async () => {
+      const tenant = await createTestTenant(prisma, 'dw-patch');
+      tenantIds.push(tenant.tenantId);
+      const member = await createMember(tenant.tenantId, 'ADMIN', 'dw-patch');
+      const status = donut('Donut', 'status');
+      const technician = donut('Donut', 'technician');
+      await postWidget(member.token, status);
+      await postWidget(member.token, technician);
+
+      const edited = await patchWidget(member.token, technician.id, {
+        name: ' Donut ',
+        displayType: 'donut',
+        groupByField: 'status',
+      });
+
+      expect(edited.body).toMatchObject({
+        id: technician.id,
+        name: 'Donut',
+        href: technician.href,
+      });
+      const list = (await listWidgets(member.token)).body.data;
+      expect(list.map((widget: { id: string }) => widget.id)).toEqual([
+        status.id,
+        technician.id,
+      ]);
+      expect(await names(member.token)).toEqual(['status', 'status']);
+
+      await patchWidget(member.token, technician.id, {
+        name: 'Summe',
+        displayType: 'metric',
+        metricCalculation: 'sum',
+        metricField: 'total_amount',
+      });
+      const metric = (await listWidgets(member.token)).body.data[1];
+      expect(metric).toMatchObject({
+        displayType: 'metric',
+        metricCalculation: 'sum',
+        metricField: 'total_amount',
+      });
+      expect(metric.groupByField).toBeUndefined();
+    });
+
+    it('swaps two widgets that look identical without losing either', async () => {
+      const tenant = await createTestTenant(prisma, 'dw-swap');
+      tenantIds.push(tenant.tenantId);
+      const member = await createMember(tenant.tenantId, 'ADMIN', 'dw-swap');
+      const first = donut('Donut', 'status');
+      const second = donut('Donut', 'technician');
+      await postWidget(member.token, first);
+      await postWidget(member.token, second);
+
+      await swapWidgets(member.token, second.id, first.id);
+      expect(await names(member.token)).toEqual(['technician', 'status']);
+
+      await swapWidgets(member.token, first.id, second.id);
+      expect(await names(member.token)).toEqual(['status', 'technician']);
+    });
+
+    it('swaps widgets that share the same creation time', async () => {
+      const tenant = await createTestTenant(prisma, 'dw-swap-tie');
+      tenantIds.push(tenant.tenantId);
+      const member = await createMember(
+        tenant.tenantId,
+        'ADMIN',
+        'dw-swap-tie',
+      );
+      const createdAt = daysAgo(3);
+      const first = { ...donut('Eins', 'status'), createdAt };
+      const second = { ...donut('Zwei', 'technician'), createdAt };
+      await postWidget(member.token, first);
+      await postWidget(member.token, second);
+      const before = (await names(member.token)).join();
+
+      await swapWidgets(member.token, first.id, second.id);
+
+      const after = await names(member.token);
+      expect(after.join()).not.toBe(before);
+      expect([...after].sort()).toEqual(['status', 'technician']);
+    });
+
+    it('restores a deleted widget into its old slot even when an identical one exists', async () => {
+      const tenant = await createTestTenant(prisma, 'dw-restore');
+      tenantIds.push(tenant.tenantId);
+      const member = await createMember(tenant.tenantId, 'ADMIN', 'dw-restore');
+      const early = { ...donut('Donut', 'status'), createdAt: daysAgo(5) };
+      const late = donut('Donut', 'technician');
+      await postWidget(member.token, early);
+      await postWidget(member.token, late);
+      await request(app.getHttpServer())
+        .delete(`/api/dashboard-widgets/${early.id}`)
+        .set(auth(member.token))
+        .expect(204);
+
+      await postWidget(member.token, early);
+
+      expect(await names(member.token)).toEqual(['status', 'technician']);
+    });
+
+    it('answers 404 for widgets of another user and leaves them untouched', async () => {
+      const tenant = await createTestTenant(prisma, 'dw-patch-other');
+      tenantIds.push(tenant.tenantId);
+      const owner = await createMember(tenant.tenantId, 'ADMIN', 'dw-po-a');
+      const other = await createMember(tenant.tenantId, 'ADMIN', 'dw-po-b');
+      const mine = donut('Meins', 'status');
+      const mine2 = donut('Meins zwei', 'technician');
+      await postWidget(owner.token, mine);
+      await postWidget(owner.token, mine2);
+
+      await patchWidget(
+        other.token,
+        mine.id,
+        { name: 'Fremd', displayType: 'list' },
+        404,
+      );
+      await swapWidgets(other.token, mine.id, mine2.id, 404);
+
+      expect(await names(owner.token)).toEqual(['status', 'technician']);
+      expect((await listWidgets(owner.token)).body.data[0].name).toBe('Meins');
+    });
+
+    it('rejects an invalid edit with 400', async () => {
+      const tenant = await createTestTenant(prisma, 'dw-patch-bad');
+      tenantIds.push(tenant.tenantId);
+      const member = await createMember(tenant.tenantId, 'ADMIN', 'dw-pb');
+      const widget = donut('Gut', 'status');
+      await postWidget(member.token, widget);
+
+      await patchWidget(
+        member.token,
+        widget.id,
+        { name: 'X', displayType: 'pie' },
+        400,
+      );
+      await patchWidget(
+        member.token,
+        widget.id,
+        { name: '   ', displayType: 'list' },
+        422,
+      );
+    });
+  });
+
   it.each(ROLES)('lets role %s manage its own widgets ', async (role) => {
     const tenant = await createTestTenant(prisma, `dw-role-${role}`);
     tenantIds.push(tenant.tenantId);
@@ -342,6 +517,8 @@ describe('Dashboard widgets (AUT-1256)', () => {
       'delete',
       '/api/dashboard-widgets/:id',
     ],
+    ['PATCH /api/dashboard-widgets/:id', 'patch', '/api/dashboard-widgets/:id'],
+    ['POST /api/dashboard-widgets/swap', 'post', '/api/dashboard-widgets/swap'],
   ] as const)(
     'answers 403 to the read-only DEMO role on %s',
     async (_label, method, path) => {
@@ -363,14 +540,19 @@ describe('Dashboard widgets (AUT-1256)', () => {
         demo.user.firebaseUid ?? '',
       );
       try {
-        const body =
-          path === '/api/dashboard-widgets/import'
-            ? { widgets: [importItem('Demo')] }
-            : widgetBody('Demo');
+        const bodies: Record<string, object> = {
+          '/api/dashboard-widgets': widgetBody('Demo'),
+          '/api/dashboard-widgets/import': { widgets: [importItem('Demo')] },
+          '/api/dashboard-widgets/:id': { name: 'Demo', displayType: 'list' },
+          '/api/dashboard-widgets/swap': {
+            firstId: seeded.id,
+            secondId: randomUUID(),
+          },
+        };
         await request(app.getHttpServer())
           [method](path.replace(':id', seeded.id))
           .set(auth(demo.token))
-          .send(method === 'post' ? body : undefined)
+          .send(method === 'delete' ? undefined : bodies[path])
           .expect(403);
         expect((await listWidgets(owner.token)).body.data).toHaveLength(1);
       } finally {

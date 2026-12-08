@@ -107,12 +107,21 @@ async function deleteWidget(id: string): Promise<void> {
   }
 }
 
-/** Additive and idempotent on the server; keeps each widget's createdAt, so its slot in the list survives. */
+/** Additive and idempotent on the server (duplicates are skipped): only for taking over a browser's old widgets. */
 function postImport(widgets: DashboardWidget[]): Promise<ImportResult> {
   return fetchJsonWithAuth<ImportResult>('/api/dashboard-widgets/import', 'Failed to import dashboard widgets', {
     method: 'POST',
     headers: JSON_HEADERS,
     body: JSON.stringify({ widgets: widgets.map((widget) => ({ ...widgetFields(widget), createdAt: widget.createdAt })) }),
+  })
+}
+
+/** Idempotent per id. `keepPosition` sends the original createdAt, so a restored widget returns to its old slot. */
+function postWidget(widget: DashboardWidget, keepPosition = false): Promise<DashboardWidgetDto> {
+  return fetchJsonWithAuth<DashboardWidgetDto>('/api/dashboard-widgets', 'Failed to create dashboard widget', {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ id: widget.id, ...widgetFields(widget), ...(keepPosition ? { createdAt: widget.createdAt } : {}) }),
   })
 }
 
@@ -161,6 +170,14 @@ export function useDashboardWidgets({ load = true }: { load?: boolean } = {}): D
     [queryClient, queryKey, tenantId, storageKey],
   )
 
+  /** Runs a server write: on failure `onError` undoes the optimistic change; the list is refetched either way. */
+  const settle = React.useCallback(
+    (request: Promise<unknown>, onError: (error: unknown) => void) => {
+      void request.catch(onError).finally(() => queryClient.invalidateQueries({ queryKey }))
+    },
+    [queryClient, queryKey],
+  )
+
   const rollbackWidget = React.useCallback(
     (id: string, error: unknown) => {
       patchList((list) => list.filter((entry) => entry.id !== id))
@@ -174,28 +191,18 @@ export function useDashboardWidgets({ load = true }: { load?: boolean } = {}): D
       const widget: DashboardWidget = { ...input, id: generateId(), createdAt: new Date().toISOString() }
       patchList((list) => [...list, widget].slice(-MAX_WIDGETS))
       if (!tenantId) return
-      void fetchJsonWithAuth<DashboardWidgetDto>('/api/dashboard-widgets', 'Failed to create dashboard widget', {
-        method: 'POST',
-        headers: JSON_HEADERS,
-        body: JSON.stringify({ id: widget.id, ...widgetFields(widget) }),
-      })
-        .catch((error) => rollbackWidget(widget.id, error))
-        .finally(() => queryClient.invalidateQueries({ queryKey }))
+      settle(postWidget(widget), (error) => rollbackWidget(widget.id, error))
     },
-    [patchList, rollbackWidget, queryClient, queryKey, tenantId],
+    [patchList, rollbackWidget, settle, tenantId],
   )
 
   const removeWidget = React.useCallback(
     (id: string) => {
       patchList((list) => list.filter((widget) => widget.id !== id))
       if (!tenantId) return
-      void deleteWidget(id)
-        .catch((error) => {
-          toast.error(getErrorMessage(error, i18n.t('common:dashboard.widgetRemoveFailed')))
-        })
-        .finally(() => queryClient.invalidateQueries({ queryKey }))
+      settle(deleteWidget(id), (error) => toast.error(getErrorMessage(error, i18n.t('common:dashboard.widgetRemoveFailed'))))
     },
-    [patchList, queryClient, queryKey, tenantId],
+    [patchList, settle, tenantId],
   )
 
   const restoreWidget = React.useCallback(
@@ -209,15 +216,12 @@ export function useDashboardWidgets({ load = true }: { load?: boolean } = {}): D
         return next
       })
       if (!restored || !tenantId) return
-      // The import keeps the original createdAt, so the widget lands in its old slot of the createdAt-ordered list.
-      void postImport([widget])
-        .catch((error) => rollbackWidget(widget.id, error))
-        .finally(() => queryClient.invalidateQueries({ queryKey }))
+      settle(postWidget(widget, true), (error) => rollbackWidget(widget.id, error))
     },
-    [patchList, rollbackWidget, queryClient, queryKey, tenantId],
+    [patchList, rollbackWidget, settle, tenantId],
   )
 
-  /** The API has no update: replace the row via delete + import, keeping createdAt so the position survives. */
+  /** Edits in place on the server: the widget keeps its id, link and slot. */
   const updateWidget = React.useCallback(
     (id: string, changes: DashboardWidgetChanges) => {
       const original = (queryClient.getQueryData<DashboardWidgetsListResponseDto>(queryKey)?.data ?? []).find((widget) => widget.id === id)
@@ -225,22 +229,23 @@ export function useDashboardWidgets({ load = true }: { load?: boolean } = {}): D
       const updated = { ...original, ...changes }
       patchList((list) => list.map((widget) => (widget.id === id ? updated : widget)))
       if (!tenantId) return
-      void (async () => {
-        try {
-          await deleteWidget(id)
-          await postImport([updated])
-        } catch (error) {
-          // The import is idempotent: it restores the original only if the delete went through.
-          await postImport([original]).catch(() => undefined)
+      const { name, displayType, groupByField, metricCalculation, metricField } = updated
+      settle(
+        fetchJsonWithAuth<DashboardWidgetDto>(`/api/dashboard-widgets/${encodeURIComponent(id)}`, 'Failed to update dashboard widget', {
+          method: 'PATCH',
+          headers: JSON_HEADERS,
+          body: JSON.stringify({ name, displayType, groupByField, metricCalculation, metricField }),
+        }),
+        (error) => {
           patchList((list) => list.map((widget) => (widget.id === id ? original : widget)))
           toast.error(getErrorMessage(error, i18n.t('common:dashboard.widgetSaveFailed')))
-        }
-      })().finally(() => queryClient.invalidateQueries({ queryKey }))
+        },
+      )
     },
-    [patchList, queryClient, queryKey, tenantId],
+    [patchList, settle, queryClient, queryKey, tenantId],
   )
 
-  /** Order is createdAt on the server, so a swap exchanges the two timestamps (delete both, import crossed). */
+  /** The server exchanges the positions of the two widgets in one step, so a move never loses a widget. */
   const swapWidgets = React.useCallback(
     (idA: string, idB: string) => {
       const swapIn = (list: DashboardWidgetDto[]) => {
@@ -251,25 +256,21 @@ export function useDashboardWidgets({ load = true }: { load?: boolean } = {}): D
         ;[next[a], next[b]] = [next[b], next[a]]
         return next
       }
-      const cached = queryClient.getQueryData<DashboardWidgetsListResponseDto>(queryKey)?.data ?? []
-      const a = cached.find((widget) => widget.id === idA)
-      const b = cached.find((widget) => widget.id === idB)
-      if (!a || !b || idA === idB) return
       patchList(swapIn)
       if (!tenantId) return
-      void (async () => {
-        try {
-          await deleteWidget(idA)
-          await deleteWidget(idB)
-          await postImport([{ ...a, createdAt: b.createdAt }, { ...b, createdAt: a.createdAt }])
-        } catch (error) {
-          await postImport([a, b]).catch(() => undefined)
+      settle(
+        fetchJsonWithAuth<void>('/api/dashboard-widgets/swap', 'Failed to move dashboard widget', {
+          method: 'POST',
+          headers: JSON_HEADERS,
+          body: JSON.stringify({ firstId: idA, secondId: idB }),
+        }),
+        (error) => {
           patchList(swapIn)
           toast.error(getErrorMessage(error, i18n.t('common:dashboard.widgetSaveFailed')))
-        }
-      })().finally(() => queryClient.invalidateQueries({ queryKey }))
+        },
+      )
     },
-    [patchList, queryClient, queryKey, tenantId],
+    [patchList, settle, tenantId],
   )
 
   const loaded = load && query.isSuccess && Boolean(tenantId)

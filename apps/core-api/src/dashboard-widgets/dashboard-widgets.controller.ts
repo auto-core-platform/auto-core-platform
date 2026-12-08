@@ -6,6 +6,7 @@ import {
   HttpCode,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
 } from '@nestjs/common';
 import {
@@ -21,6 +22,8 @@ import {
   DashboardWidgetsListResponseDto,
   ImportDashboardWidgetsDto,
   ImportDashboardWidgetsResponseDto,
+  SwapDashboardWidgetsDto,
+  UpdateDashboardWidgetDto,
 } from './dto/dashboard-widgets.dto.js';
 import { DashboardWidgetsService } from './dashboard-widgets.service.js';
 
@@ -49,6 +52,22 @@ export class DashboardWidgetsController {
   @ApiCreatedResponse({ type: DashboardWidgetDto })
   create(@Body() dto: CreateDashboardWidgetDto): Promise<DashboardWidgetDto> {
     return this.widgetsService.create(dto);
+  }
+
+  @Post('swap')
+  @HttpCode(204)
+  @ApiNoContentResponse()
+  swap(@Body() dto: SwapDashboardWidgetsDto): Promise<void> {
+    return this.widgetsService.swap(dto);
+  }
+
+  @Patch(':id')
+  @ApiOkResponse({ type: DashboardWidgetDto })
+  update(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateDashboardWidgetDto,
+  ): Promise<DashboardWidgetDto> {
+    return this.widgetsService.update(id, dto);
   }
 
   @Delete(':id')

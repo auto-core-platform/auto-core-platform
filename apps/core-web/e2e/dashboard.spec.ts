@@ -406,6 +406,25 @@ async function seedWidgetsForApp(page: import('@playwright/test').Page, widgets:
       await route.fulfill({ status: 204 });
       return;
     }
+    if (request.method() === 'PATCH') {
+      const id = decodeURIComponent(path.split('/').pop() ?? '');
+      stored = stored.map((widget) => (widget.id === id ? { ...widget, ...(request.postDataJSON() as Partial<MockWidget>) } : widget));
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(stored.find((widget) => widget.id === id)) });
+      return;
+    }
+    if (request.method() === 'POST' && path.endsWith('/swap')) {
+      const { firstId, secondId } = request.postDataJSON() as { firstId: string; secondId: string };
+      const first = stored.find((widget) => widget.id === firstId);
+      const second = stored.find((widget) => widget.id === secondId);
+      if (first && second) {
+        const [firstTime, secondTime] = [first.createdAt, second.createdAt];
+        stored = stored.map((widget) =>
+          widget.id === firstId ? { ...widget, createdAt: secondTime } : widget.id === secondId ? { ...widget, createdAt: firstTime } : widget,
+        );
+      }
+      await route.fulfill({ status: 204 });
+      return;
+    }
     if (request.method() === 'POST' && path.endsWith('/import')) {
       const body = request.postDataJSON() as { widgets: Array<Omit<MockWidget, 'id'> & { id?: string }> };
       const imported = body.widgets.map((widget) => ({ ...widget, id: widget.id ?? `imported-${importCount++}` } as MockWidget));
@@ -414,7 +433,8 @@ async function seedWidgetsForApp(page: import('@playwright/test').Page, widgets:
       return;
     }
     if (request.method() === 'POST') {
-      const created = { ...request.postDataJSON(), createdAt: new Date().toISOString() } as MockWidget;
+      const body = request.postDataJSON() as MockWidget;
+      const created = { ...body, createdAt: body.createdAt ?? new Date().toISOString() } as MockWidget;
       stored = [...stored, created];
       await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(created) });
       return;
@@ -508,6 +528,30 @@ test.describe('Dashboard widget edit and order (AUT-1258)', () => {
     });
   });
 
+  test('WHEN two widgets look identical and one is moved up THEN both stay and keep their ids (AUT-1256)', async ({ page }, testInfo) => {
+    const errors = watchErrors(page);
+    const getStored = await seedWidgetsForApp(page, [
+      createListWidget({ id: 'w-status', name: 'Aufträge Donut', displayType: 'donut', groupByField: 'status', createdAt: '2026-01-01T00:00:00Z' }),
+      createListWidget({ id: 'w-brand', name: 'Aufträge Donut', displayType: 'donut', groupByField: 'brand', createdAt: '2026-01-02T00:00:00Z' }),
+    ]);
+    await emptyInventory(page);
+    await page.goto('/dashboard');
+
+    await page.getByRole('button', { name: 'Menü für Widget Aufträge Donut' }).nth(1).click();
+    await page.getByRole('menuitem', { name: 'Nach oben' }).click();
+
+    await expect.poll(() => getStored().map((widget) => widget.id)).toEqual(['w-brand', 'w-status']);
+    await page.reload();
+    await expect(page.locator('.dashboard-widgets-grid button[title]')).toHaveText(['Aufträge Donut', 'Aufträge Donut']);
+    expectNoErrors(errors);
+    const grid = page.locator('.dashboard-widgets-grid');
+    await grid.scrollIntoViewIfNeeded();
+    await testInfo.attach('aut-1256-identical-widgets-moved-de-1280', {
+      body: await grid.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
   test('WHEN display type, grouping and sum column are edited THEN the card shows the new display', async ({ page }, testInfo) => {
     const errors = watchErrors(page);
     const getStored = await seedWidgetsForApp(page, [
@@ -564,7 +608,7 @@ test.describe('Dashboard widget edit and order (AUT-1258)', () => {
     await dialog.getByRole('button', { name: 'Speichern' }).click();
     await expect(dialog).toBeHidden();
 
-    // The replace via delete + import keeps name, display and position; the server row gets a fresh id.
+    // The edit keeps the widget's id, name and position on the server.
     expect(getStored()).toMatchObject([
       { name: 'Umsatz', displayType: 'metric', metricCalculation: 'sum', metricField: 'total_amount' },
       { name: 'Teile nach Marke', displayType: 'donut', groupByField: 'brand' },

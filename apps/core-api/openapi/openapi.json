@@ -24260,7 +24260,69 @@
         ]
       }
     },
+    "/api/dashboard-widgets/swap": {
+      "post": {
+        "operationId": "DashboardWidgetsController_swap",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SwapDashboardWidgetsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "dashboard-widgets"
+        ]
+      }
+    },
     "/api/dashboard-widgets/{id}": {
+      "patch": {
+        "operationId": "DashboardWidgetsController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateDashboardWidgetDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardWidgetDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "dashboard-widgets"
+        ]
+      },
       "delete": {
         "operationId": "DashboardWidgetsController_remove",
         "parameters": [
@@ -57658,6 +57720,10 @@
           "id": {
             "type": "string",
             "description": "Client-generated id; creating the same id again returns the existing widget."
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "Original creation time (ISO 8601, in the past); keeps the slot of a restored widget."
           }
         },
         "required": [
@@ -57667,6 +57733,55 @@
           "href",
           "displayType",
           "id"
+        ]
+      },
+      "SwapDashboardWidgetsDto": {
+        "type": "object",
+        "properties": {
+          "firstId": {
+            "type": "string"
+          },
+          "secondId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "firstId",
+          "secondId"
+        ]
+      },
+      "UpdateDashboardWidgetDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Offene Aufträge"
+          },
+          "displayType": {
+            "type": "string",
+            "enum": [
+              "list",
+              "donut",
+              "metric"
+            ]
+          },
+          "groupByField": {
+            "type": "string"
+          },
+          "metricCalculation": {
+            "type": "string",
+            "enum": [
+              "count",
+              "sum"
+            ]
+          },
+          "metricField": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "displayType"
         ]
       },
       "OnlineBookingSettingsResponseDto": {

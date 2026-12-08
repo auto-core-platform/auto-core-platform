@@ -66,6 +66,16 @@ export const ADMIN_OPERATIONS: OperationTable = {
     "Create one of the caller's own dashboard widgets (tenant and user scoped).",
     BACK_OFFICE_TECH_ACCOUNTING,
   ),
+  'DashboardWidgetsController.update': classified(
+    'session',
+    "Edit the display of one of the caller's own dashboard widgets (tenant and user scoped).",
+    BACK_OFFICE_TECH_ACCOUNTING,
+  ),
+  'DashboardWidgetsController.swap': classified(
+    'session',
+    "Swap the positions of two of the caller's own dashboard widgets (tenant and user scoped).",
+    BACK_OFFICE_TECH_ACCOUNTING,
+  ),
   'DashboardWidgetsController.remove': classified(
     'session',
     "Delete one of the caller's own dashboard widgets (tenant and user scoped).",
