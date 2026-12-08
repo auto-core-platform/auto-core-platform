@@ -355,7 +355,7 @@ describe('MechanicQueuePage', () => {
       expect(screen.getByRole('button', { name: 'Come to work' })).toBeInTheDocument()
     })
 
-    it('shows a status chip that opens the punch sheet (AUT-1494)', () => {
+    it('shows the clock state as a status chip (AUT-1494)', () => {
       setupDefaultMocks()
       asMock(hrApi.useHrMeClock).mockReturnValue(createClockQueryMock(linkedClock))
 

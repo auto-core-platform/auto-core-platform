@@ -1,7 +1,4 @@
-import { useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import { AttendancePunchBar } from '@/components/hr/AttendancePunchBar'
-import { PhonePunchSheet } from '@/components/navigation/PhonePunchSheet'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import type { HrClockResponse } from '@/api/hr'
 import type { PunchClockPayload } from '@/api/hr'
@@ -16,7 +13,7 @@ type MechanicQueuePunchProps = {
 
 /**
  * Below lg the bottom bar is the one place to punch; the queue head only shows the current state as a chip
- * that opens the same sheet. From lg up the full punch bar stays in the head.
+ * (punching happens in the bar). From lg up the full punch bar stays in the head.
  */
 export function MechanicQueuePunch({
   clockResponse,
@@ -24,21 +21,13 @@ export function MechanicQueuePunch({
   isPunchPending,
   onPunch,
 }: MechanicQueuePunchProps) {
-  const { t } = useTranslation('nav')
-  const [sheetOpen, setSheetOpen] = useState(false)
   if (!clockResponse || getErrorStatus(clockError) === 403) return null
 
   return (
     <>
-      <button
-        type="button"
-        className="flex min-h-11 items-center lg:hidden"
-        data-testid="mechanic-queue-punch-chip"
-        onClick={() => setSheetOpen(true)}
-      >
-        <span className="sr-only">{t('phoneNav.punchTitle')}</span>
+      <div className="flex min-h-11 items-center lg:hidden" data-testid="mechanic-queue-punch-chip">
         <StatusBadge status={clockResponse.state} />
-      </button>
+      </div>
       <div className="max-lg:hidden">
         <AttendancePunchBar
           state={clockResponse.state}
@@ -47,7 +36,6 @@ export function MechanicQueuePunch({
           onPunch={onPunch}
         />
       </div>
-      {sheetOpen ? <PhonePunchSheet open onOpenChange={setSheetOpen} /> : null}
     </>
   )
 }

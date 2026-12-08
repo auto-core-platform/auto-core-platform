@@ -130,9 +130,10 @@ test.describe('Mechanic phone view (AUT-739)', () => {
     await expect(page.getByRole('button', { name: 'Stempeln' })).toHaveCount(1);
     await testInfo.attach('mechanic-queue-compact-head-de-390x844', { body: await page.screenshot(), contentType: 'image/png' });
 
-    await page.getByTestId('mechanic-queue-punch-chip').click();
+    await expect(page.getByTestId('mechanic-queue-punch-chip')).toContainText('Eingestempelt');
+    await page.getByRole('button', { name: 'Stempeln' }).click();
     await expect(page.getByRole('dialog').getByRole('button', { name: 'Pause' })).toBeVisible();
-    await testInfo.attach('mechanic-queue-chip-sheet-de-390x844', { body: await page.screenshot(), contentType: 'image/png' });
+    await testInfo.attach('mechanic-queue-punch-sheet-de-390x844', { body: await page.screenshot(), contentType: 'image/png' });
     expect(errors).toEqual([]);
   });
 
