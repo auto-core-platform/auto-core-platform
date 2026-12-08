@@ -267,68 +267,65 @@ describe('Credit notes cursor list (AUT-960 e2e)', () => {
   it.each([
     ['TECH', 403],
     ['ACCOUNTING', 200],
-  ] as const)(
-    'list and count for %s answer %i',
-    async (role, status) => {
-      // Members hold an active site, so the Scope Context snapshot passes and only the role gate can refuse.
-      const firebaseUid = `cn-${role.toLowerCase()}-${tenant.tenantId}`;
-      const user = await prisma.user.create({
-        data: {
-          firebaseUid,
-          email: `${firebaseUid}@example.com`,
-          active_site_id: siteId,
-          active_tenant_id: tenant.tenantId,
-        },
-      });
-      await prisma.tenantMember.create({
-        data: {
-          tenant_id: tenant.tenantId,
-          user_id: user.id,
-          role,
-          is_active: true,
-        },
-      });
-      await prisma.siteMembership.create({
-        data: {
-          tenant_id: tenant.tenantId,
-          user_id: user.id,
-          site_id: siteId,
-          is_active: true,
-        },
-      });
-      const memberBearer = `Bearer ${createTestAuthToken(
-        app.get(AuthService),
-        tenant,
-        {
-          sub: firebaseUid,
-          email: user.email,
-          role,
-          auth_time: 1_700_000_000,
-        },
-      )}`;
-      const memberContext = (
-        await request(app.getHttpServer())
-          .post('/api/auth/scope-context')
-          .set('Authorization', memberBearer)
-          .expect(200)
-      ).body.scopeContext as string;
+  ] as const)('list and count for %s answer %i', async (role, status) => {
+    // Members hold an active site, so the Scope Context snapshot passes and only the role gate can refuse.
+    const firebaseUid = `cn-${role.toLowerCase()}-${tenant.tenantId}`;
+    const user = await prisma.user.create({
+      data: {
+        firebaseUid,
+        email: `${firebaseUid}@example.com`,
+        active_site_id: siteId,
+        active_tenant_id: tenant.tenantId,
+      },
+    });
+    await prisma.tenantMember.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        user_id: user.id,
+        role,
+        is_active: true,
+      },
+    });
+    await prisma.siteMembership.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        user_id: user.id,
+        site_id: siteId,
+        is_active: true,
+      },
+    });
+    const memberBearer = `Bearer ${createTestAuthToken(
+      app.get(AuthService),
+      tenant,
+      {
+        sub: firebaseUid,
+        email: user.email,
+        role,
+        auth_time: 1_700_000_000,
+      },
+    )}`;
+    const memberContext = (
       await request(app.getHttpServer())
-        .get(NOTES)
+        .post('/api/auth/scope-context')
         .set('Authorization', memberBearer)
-        .expect(status);
-      await request(app.getHttpServer())
-        .get(NOTES)
-        .query({ pagination: 'cursor' })
-        .set('Authorization', memberBearer)
-        .set(SCOPE_CONTEXT_HEADER, memberContext)
-        .expect(status);
-      await request(app.getHttpServer())
-        .get(COUNT)
-        .set('Authorization', memberBearer)
-        .set(SCOPE_CONTEXT_HEADER, memberContext)
-        .expect(status);
-    },
-  );
+        .expect(200)
+    ).body.scopeContext as string;
+    await request(app.getHttpServer())
+      .get(NOTES)
+      .set('Authorization', memberBearer)
+      .expect(status);
+    await request(app.getHttpServer())
+      .get(NOTES)
+      .query({ pagination: 'cursor' })
+      .set('Authorization', memberBearer)
+      .set(SCOPE_CONTEXT_HEADER, memberContext)
+      .expect(status);
+    await request(app.getHttpServer())
+      .get(COUNT)
+      .set('Authorization', memberBearer)
+      .set(SCOPE_CONTEXT_HEADER, memberContext)
+      .expect(status);
+  });
 
   // Regression: another site's credit notes visible in list or count (visibility widened).
   it('never lists or counts another site', async () => {
@@ -344,25 +341,59 @@ describe('Credit notes cursor list (AUT-960 e2e)', () => {
     expect(counted.body).toMatchObject({ count: 1, isCapped: false });
   });
 
+  // AUT-1341: search finds a note by the original invoice number and the invoice customer's name; list and count agree.
+  it.each(['re-cn-cursor-1', 'Meier', 'erika meier', 'meier erika'])(
+    'finds the note by invoice number or customer name "%s" in list and count',
+    async (search) => {
+      await seedNotes([{ reason: 'Unrelated reason' }]);
+      const page = await list({ search }).expect(200);
+      const rows = page.body.data as {
+        customerName: string;
+        originalInvoiceNumber: string;
+      }[];
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        customerName: 'Erika Meier',
+        originalInvoiceNumber: 'RE-CN-CURSOR-1',
+      });
+      const counted = await count({ search }).expect(200);
+      expect(counted.body).toMatchObject({ count: 1, isCapped: false });
+    },
+  );
+
+  it('does not match a search that hits neither the invoice nor the customer', async () => {
+    await seedNotes([{ reason: 'Unrelated reason' }]);
+    const page = await list({ search: 'Nobody-Here' }).expect(200);
+    expect(page.body.data).toEqual([]);
+    const counted = await count({ search: 'Nobody-Here' }).expect(200);
+    expect(counted.body).toMatchObject({ count: 0 });
+  });
+
   it('filters list and count by status, in this site only, and binds the cursor to it', async () => {
     await seedNotes([
-      { reason: 'S draft 1', status: 'DRAFT' },
-      { reason: 'S draft 2', status: 'DRAFT' },
-      { reason: 'S void', status: 'VOID' },
-      { reason: 'S draft elsewhere', status: 'DRAFT', site_id: otherSiteId },
+      { reason: 'Zq draft 1', status: 'DRAFT' },
+      { reason: 'Zq draft 2', status: 'DRAFT' },
+      { reason: 'Zq void', status: 'VOID' },
+      { reason: 'Zq draft elsewhere', status: 'DRAFT', site_id: otherSiteId },
     ]);
-    const drafts = await list({ status: 'DRAFT', search: 'S ' }).expect(200);
+    const drafts = await list({ status: 'DRAFT', search: 'Zq ' }).expect(200);
     expect(
-      (drafts.body.data as { reason: string }[]).map((row) => row.reason).sort(),
-    ).toEqual(['S draft 1', 'S draft 2']);
-    const counted = await count({ status: 'DRAFT', search: 'S ' }).expect(200);
+      (drafts.body.data as { reason: string }[])
+        .map((row) => row.reason)
+        .sort(),
+    ).toEqual(['Zq draft 1', 'Zq draft 2']);
+    const counted = await count({ status: 'DRAFT', search: 'Zq ' }).expect(200);
     expect(counted.body).toMatchObject({ count: 2, isCapped: false });
-    const voided = await count({ status: 'VOID', search: 'S ' }).expect(200);
+    const voided = await count({ status: 'VOID', search: 'Zq ' }).expect(200);
     expect(voided.body).toMatchObject({ count: 1 });
     await list({ status: 'BOGUS' }).expect(400);
     const first = await list({ limit: '1', status: 'DRAFT' }).expect(200);
     const cursor = first.body.meta.nextCursor as string;
-    const otherStatus = await list({ limit: '1', status: 'VOID', cursor }).expect(400);
+    const otherStatus = await list({
+      limit: '1',
+      status: 'VOID',
+      cursor,
+    }).expect(400);
     expect(otherStatus.body.code).toBe('LIST_CURSOR_INVALID');
   });
 

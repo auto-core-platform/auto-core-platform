@@ -869,6 +869,8 @@ export const createMockLegalEntity = (
 
 type MockCreditNote = {
   id: string;
+  customerName?: string | null;
+  originalInvoiceNumber?: string | null;
   originalInvoiceId: string;
   status: 'DRAFT' | 'FINALIZED' | 'VOID';
   creditNumber: string | null;

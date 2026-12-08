@@ -16,6 +16,8 @@ interface DataTableColumnHeaderProps<TData extends object, TValue>
   extends React.HTMLAttributes<HTMLDivElement> {
   column: Column<TData, TValue>
   title: string
+  /** Hides the column menu below lg so narrow tables fit; the "Spalten" menu still hides columns. */
+  compact?: boolean
 }
 
 // Title last rendered for each column, so the CSV export and the Columns menu can use the on-screen name.
@@ -41,6 +43,7 @@ export function DataTableColumnHeader<TData extends object, TValue>({
   column,
   title,
   className,
+  compact,
 }: DataTableColumnHeaderProps<TData, TValue>) {
   const { t } = useTranslation('common')
   useLayoutEffect(() => {
@@ -71,7 +74,7 @@ export function DataTableColumnHeader<TData extends object, TValue>({
             <Button
               variant="ghost"
               size="icon"
-              className="h-8 w-8 data-[state=open]:bg-accent"
+              className={cn("h-8 w-8 data-[state=open]:bg-accent", compact && "max-lg:hidden")}
               aria-label={t('dataTable.columnOptions', { title })}
             >
               <EllipsisVertical className="h-4 w-4" />
