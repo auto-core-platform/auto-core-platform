@@ -21,6 +21,17 @@ describe('credit-note stock return', () => {
     expect(getStockReturnLines(note([['l2', '1']]), invoice)).toEqual([])
     expect(getStockReturnLines(note([['l1', '1']]), undefined)).toEqual([])
   })
+  it('sums several lines of one item without float noise', () => {
+    const twoLines = {
+      items: [
+        { id: 'l1', description: 'Kindersitz', quantity: '1', unit_price: '50', tax_rate: 20, catalog_item_id: 'cat-1' },
+        { id: 'l3', description: 'Kindersitz', quantity: '1', unit_price: '50', tax_rate: 20, catalog_item_id: 'cat-1' },
+      ],
+    }
+    expect(getStockReturnLines(note([['l1', '0.1'], ['l3', '0.2']]), twoLines)).toEqual([
+      { itemId: 'cat-1', description: 'Kindersitz', quantity: '0.3' },
+    ])
+  })
   it('builds a prefilled ledger path', () => {
     expect(buildStockReturnPath({ itemId: 'cat-1', quantity: '2' })).toBe('/inventory/cat-1/ledger?receive=1&quantity=2')
   })

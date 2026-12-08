@@ -145,30 +145,29 @@ function InventoryLedgerDialogs({
   )
 }
 
-/** Receive dialog state, optionally opened and prefilled by a deep link (`?receive=1&quantity=N`). */
+/** Receive dialog state, optionally opened and prefilled by a deep link (`?receive=1&quantity=N`); the link params are consumed once. */
 function useReceiveDeepLink() {
-  const [searchParams] = useSearchParams()
-  const [receiveOpen, setReceiveOpen] = React.useState(searchParams.get('receive') === '1')
-  return { receiveOpen, setReceiveOpen, receiveQuantity: searchParams.get('quantity') ?? undefined }
-}
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [initial] = React.useState(() => ({
+    open: searchParams.get('receive') === '1',
+    quantity: searchParams.get('quantity') ?? undefined,
+  }))
+  const [receiveOpen, setReceiveOpen] = React.useState(initial.open)
+  const [receiveQuantity, setReceiveQuantity] = React.useState(initial.quantity)
 
-function useInventoryLedgerData(itemId: string) {
-  const [searchParams] = useSearchParams()
-  const sku = searchParams.get('sku') ?? undefined
-  const movementId = searchParams.get('movement') ?? undefined
-  const { data: detailItem, isLoading: isDetailLoading, error: detailError } = useInventoryItem(itemId)
-  const { data: fetchedListItem, isLoading: isListItemLoading } = useInventoryItemBySku(sku, itemId)
-  const { data: transactions, isLoading: isLedgerLoading, error: ledgerError } = useInventoryHistory(itemId, movementId)
-  return {
-    movementId,
-    detailItem,
-    detailError,
-    item: detailItem ?? fetchedListItem ?? null,
-    transactions,
-    isLedgerLoading,
-    ledgerError,
-    isItemLoading: isDetailLoading || isListItemLoading,
+  React.useEffect(() => {
+    if (!searchParams.has('receive') && !searchParams.has('quantity')) return
+    const next = new URLSearchParams(searchParams)
+    next.delete('receive')
+    next.delete('quantity')
+    setSearchParams(next, { replace: true })
+  }, [searchParams, setSearchParams])
+
+  const changeReceiveOpen = (open: boolean) => {
+    setReceiveOpen(open)
+    if (!open) setReceiveQuantity(undefined)
   }
+  return { receiveOpen, setReceiveOpen: changeReceiveOpen, receiveQuantity }
 }
 
 export default function InventoryLedgerPage() {

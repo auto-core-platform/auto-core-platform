@@ -25,7 +25,7 @@ export function getStockReturnLines(
   return [...byItem].map(([itemId, { description, quantity }]) => ({
     itemId,
     description,
-    quantity: String(quantity),
+    quantity: String(Number(quantity.toFixed(3))),
   }))
 }
 
