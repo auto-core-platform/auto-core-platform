@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { Check, EyeOff, Undo2, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import { can } from '@/access/access'
@@ -19,7 +20,7 @@ import {
   type BankTransactionStatus,
 } from '@/api/useBankReconciliation'
 import { getClientSessionGeneration } from '@/auth/client-session-reset'
-import type { BankUndoDialogTarget } from '@/components/finance/bank-reconciliation-parts'
+import type { BankUndoAllocation, BankUndoDialogTarget } from '@/components/finance/bank-reconciliation-parts'
 import { assessBankSuggestion, canConfirmWithEnter } from '@/components/finance/bank-suggestion-confidence'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { publishSelectionPaletteSection } from '@/features/actions/selection-palette-store'
@@ -33,6 +34,7 @@ import {
   useBankUndoEligibleEntry,
 } from '@/features/interaction/undo-eligible-entry-store'
 import { useBankManualMatch, type ConfirmTarget } from './useBankManualMatch'
+import { useBankSuggestionPicking } from './useBankSuggestionChecks'
 import { useShortcutHandler } from '@/features/shortcuts/shortcut-dispatcher'
 import { formatCurrency } from '@/lib/format'
 import { getErrorCode, getErrorMessage, getHttpErrorStatus } from '@/lib/error-utils'
@@ -157,12 +159,25 @@ function resolveUndoDialogTarget(
   return current ? buildFallbackUndoTarget(current, lastMeta) : null
 }
 
+function forgetUndoneAllocation(
+  splits: Map<string, BankUndoAllocation[]>,
+  target: { transactionId: string; allocationId?: string },
+) {
+  const remaining = splits.get(target.transactionId)?.filter((a) => a.id !== target.allocationId)
+  if (target.allocationId && remaining && remaining.length > 1) {
+    splits.set(target.transactionId, remaining)
+  } else {
+    splits.delete(target.transactionId)
+  }
+}
+
 function useBankReconciliationUndo(onRestored: (id: string) => void) {
   const { t } = useTranslation('finance')
   const undoMutation = useUndoBankTransaction()
   const undoEntry = useBankUndoEligibleEntry()
   const undoToastIdRef = useRef<string | number | null>(null)
   const lastUndoMetaRef = useRef<UndoMeta | null>(null)
+  const splitAllocationsRef = useRef(new Map<string, BankUndoAllocation[]>())
   const [undoDialogTarget, setUndoDialogTarget] = useState<BankUndoDialogTarget | null>(null)
 
   const dismissUndoToast = useCallback(() => {
@@ -185,6 +200,7 @@ function useBankReconciliationUndo(onRestored: (id: string) => void) {
         const restored = await runUndoInFlight(() => undoMutation.mutateAsync(target))
         if (!restored) return
         clearMatchingUndoEntry(target.transactionId)
+        forgetUndoneAllocation(splitAllocationsRef.current, target)
         onRestored(restored.id)
         toast.success(
           target.status === 'IGNORED'
@@ -235,10 +251,17 @@ function useBankReconciliationUndo(onRestored: (id: string) => void) {
         status: 'MATCHED' | 'IGNORED'
         remitterName: string | null
         amount: string
+        allocations?: BankUndoAllocation[]
       },
       message: string,
     ) => {
       dismissUndoToast()
+      if (entry.allocations && entry.allocations.length > 1) {
+        splitAllocationsRef.current.set(entry.transactionId, entry.allocations)
+      } else {
+        // A newer confirmation replaces any earlier split list, so it can never go stale.
+        splitAllocationsRef.current.delete(entry.transactionId)
+      }
       lastUndoMetaRef.current = {
         remitterName: entry.remitterName,
         amount: entry.amount,
@@ -269,7 +292,8 @@ function useBankReconciliationUndo(onRestored: (id: string) => void) {
     if (isUndoInFlight()) return
     const target = resolveUndoDialogTarget(selectedTx, lastUndoMetaRef.current)
     if (target) {
-      setUndoDialogTarget(target)
+      const allocations = splitAllocationsRef.current.get(target.transactionId)
+      setUndoDialogTarget(allocations && target.status === 'MATCHED' ? { ...target, allocations } : target)
     }
   }, [])
 
@@ -330,6 +354,45 @@ function useBankReconciliationPalette(params: {
   }, [canUndo, hasSuggestion, isOpenTx, canIgnore, canManageReconciliation, onConfirm, onIgnore, onUndo, onUpload, t])
 }
 
+function stripAllocationNumbers(target: ConfirmTarget) {
+  return target.allocations?.map(({ invoiceId, amount }) => ({ invoiceId, amount }))
+}
+
+function confirmToastMessage(t: TFunction<'finance'>, target: ConfirmTarget, remaining: number): string {
+  const invoiceNumber = target.invoiceNumber
+  return remaining > 0
+    ? t('bankReconciliation.toast.confirmedPartial', { invoiceNumber, remaining: formatCurrency(remaining) })
+    : t('bankReconciliation.toast.confirmed', { invoiceNumber })
+}
+
+function confirmUndoEntry(
+  tx: BankTransactionItem,
+  target: ConfirmTarget,
+  result: { id: string; version: number; allocations: readonly { id: string; invoiceId: string; amount: string }[] },
+) {
+  return {
+    transactionId: result.id,
+    expectedVersion: result.version,
+    // A multi-invoice confirmation has no single allocationId; its dialog offers one per allocation.
+    allocationId: target.allocations ? undefined : result.allocations.find((a) => a.invoiceId === target.invoiceId)?.id,
+    label: target.invoiceNumber,
+    status: 'MATCHED' as const,
+    remitterName: tx.remitter_name,
+    amount: tx.amount,
+    allocations: splitUndoAllocations(target, result.allocations),
+  }
+}
+
+function splitUndoAllocations(
+  target: ConfirmTarget,
+  results: readonly { id: string; invoiceId: string; amount: string }[],
+): BankUndoAllocation[] | undefined {
+  return target.allocations?.flatMap(({ invoiceId, invoiceNumber }) => {
+    const done = results.find((r) => r.invoiceId === invoiceId)
+    return done ? [{ id: done.id, invoiceNumber, amount: done.amount }] : []
+  })
+}
+
 function useBankReconciliationMutations(params: {
   transactions: readonly BankTransactionItem[]
   selectedTx: BankTransactionItem | null
@@ -344,6 +407,7 @@ function useBankReconciliationMutations(params: {
       status: 'MATCHED' | 'IGNORED'
       remitterName: string | null
       amount: string
+      allocations?: BankUndoAllocation[]
     },
     message: string,
   ) => void
@@ -363,25 +427,13 @@ function useBankReconciliationMutations(params: {
         transactionVersion: selectedTx.version,
         invoiceId: confirmTarget.invoiceId,
         amount: confirmTarget.amount ?? undefined,
+        allocations: stripAllocationNumbers(confirmTarget),
       })
       const remaining = Number(result.unallocatedAmount)
       setSelectedTxId(remaining > 0 ? selectedTx.id : nextTxId)
       recordUndoAndNotify(
-        {
-          transactionId: result.id,
-          expectedVersion: result.version,
-          allocationId: result.allocations.find((a) => a.invoiceId === confirmTarget.invoiceId)?.id,
-          label: confirmTarget.invoiceNumber,
-          status: 'MATCHED',
-          remitterName: selectedTx.remitter_name,
-          amount: selectedTx.amount,
-        },
-        remaining > 0
-          ? t('bankReconciliation.toast.confirmedPartial', {
-              invoiceNumber: confirmTarget.invoiceNumber,
-              remaining: formatCurrency(remaining),
-            })
-          : t('bankReconciliation.toast.confirmed', { invoiceNumber: confirmTarget.invoiceNumber }),
+        confirmUndoEntry(selectedTx, confirmTarget, result),
+        confirmToastMessage(t, confirmTarget, remaining),
       )
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t('bankReconciliation.toast.confirmFailed')))
@@ -612,30 +664,27 @@ function useBankTransactionData(
   }
 }
 
+function transferRemainder(tx: BankTransactionItem | null): string {
+  return tx?.unallocated_amount ?? tx?.amount ?? '0'
+}
+
 function useBankConfirmTarget(data: ReturnType<typeof useBankTransactionData>) {
   const manual = useBankManualMatch(data.selectedTx?.id ?? null)
-  const { clear: clearManualPick } = manual
-  const { setSelectedSuggestionIndex, selectedSuggestion } = data
-  const selectSuggestion = useCallback(
-    (index: number) => {
-      clearManualPick()
-      setSelectedSuggestionIndex(index)
-    },
-    [clearManualPick, setSelectedSuggestionIndex],
-  )
-  const suggestionTarget: ConfirmTarget | null = selectedSuggestion
-    ? {
-        invoiceId: selectedSuggestion.invoiceId,
-        invoiceNumber: selectedSuggestion.invoiceNumber,
-        amount: null,
-      }
-    : null
+  const picking = useBankSuggestionPicking({
+    selectedTx: data.selectedTx,
+    suggestions: data.suggestions,
+    selectedSuggestion: data.selectedSuggestion,
+    selectSuggestionIndex: data.setSelectedSuggestionIndex,
+    clearManualPick: manual.clear,
+  })
   return {
     manual,
-    selectSuggestion,
-    confirmTarget: manual.pick ? manual.target : suggestionTarget,
-    // A manual pick is always an explicit choice, so the weak-suggestion Enter gate does not apply.
-    canEnterConfirm: manual.pick ? true : data.canEnterConfirm,
+    checks: picking.checks,
+    selectSuggestion: picking.selectSuggestion,
+    toggleSuggestion: picking.toggleSuggestion,
+    confirmTarget: manual.pick ? manual.target : picking.target,
+    // A manual pick or checked invoices (incl. the pre-checked exact-sum combination) skip the weak-suggestion Enter gate.
+    canEnterConfirm: manual.pick || picking.isMulti ? true : data.canEnterConfirm,
   }
 }
 
@@ -656,7 +705,8 @@ export function useBankReconciliationReview(onTriggerUpload: () => void) {
   const data = useBankTransactionData(statusFilter, selectedTxId, resetSelection)
   const { isOpenTx, canIgnore } = openTransactionFlags(data.selectedTx)
   const undo = useBankReconciliationUndo(setSelectedTxId)
-  const { manual, selectSuggestion, confirmTarget, canEnterConfirm } = useBankConfirmTarget(data)
+  const { manual, checks, selectSuggestion, toggleSuggestion, confirmTarget, canEnterConfirm } =
+    useBankConfirmTarget(data)
   const mutations = useBankReconciliationMutations({
     transactions: data.transactions,
     selectedTx: data.selectedTx,
@@ -690,12 +740,15 @@ export function useBankReconciliationReview(onTriggerUpload: () => void) {
     }
   }, [data.selectedTx, canManageReconciliation, undo])
 
-  const confirmUndoDialog = useCallback(() => {
-    const target = undo.undoDialogTarget
-    if (target) {
-      void undo.executeUndo(target)
-    }
-  }, [undo])
+  const confirmUndoDialog = useCallback(
+    (allocationId?: string) => {
+      const target = undo.undoDialogTarget
+      if (target) {
+        void undo.executeUndo({ ...target, allocationId: allocationId ?? target.allocationId })
+      }
+    },
+    [undo],
+  )
 
   useBankReconciliationPalette({
     canManageReconciliation,
@@ -715,6 +768,9 @@ export function useBankReconciliationReview(onTriggerUpload: () => void) {
     setSelectedTxId,
     ...data,
     selectSuggestion,
+    toggleSuggestion,
+    checks,
+    availableAmount: transferRemainder(data.selectedTx),
     manual,
     canConfirm: Boolean(confirmTarget),
     canUndoTransaction,
