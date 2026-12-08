@@ -10,7 +10,7 @@ const PALETTE_INPUT = 'Teile, Kunden, Fahrzeuge, Aufträge oder Befehle suchen'
 const bookedCell = (page: Page, state: HrLeaveMockState) => page.getByTestId(`leave-cell-${OTHER_ID}-${state.from}`)
 
 /** Below lg the calendar shows one week (AUT-1431): page back to the week that holds the booking. */
-async function showBookedWeek(page: Page, state: MockState) {
+async function showBookedWeek(page: Page, state: HrLeaveMockState) {
   await expect(page.getByTestId('team-leave-week-range')).toBeVisible()
   await expect(page.getByText('Florian Brandl').first()).toBeVisible()
   const previousWeek = page.getByRole('button', { name: 'Vorherige Woche' })
