@@ -387,6 +387,10 @@
       "public": false,
       "params": []
     },
+    "CREDIT_DATE_BEFORE_INVOICE": {
+      "public": true,
+      "params": []
+    },
     "CREDIT_DATE_IN_FUTURE": {
       "public": false,
       "params": []

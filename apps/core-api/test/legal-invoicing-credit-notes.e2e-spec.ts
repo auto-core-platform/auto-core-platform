@@ -134,7 +134,10 @@ describe('Legal invoicing credit notes (e2e)', () => {
   });
 
   /** Fakes only the wall clock (Date) so finalize sees `instant` as "now"; timers stay real. */
-  async function withClock<T>(instant: Date, run: () => Promise<T>): Promise<T> {
+  async function withClock<T>(
+    instant: Date,
+    run: () => Promise<T>,
+  ): Promise<T> {
     jest.useFakeTimers({
       now: instant,
       doNotFake: [
@@ -324,7 +327,8 @@ describe('Legal invoicing credit notes (e2e)', () => {
       tax_breakdown: [
         {
           rate:
-            typeof item.tax_rate === 'string' || typeof item.tax_rate === 'number'
+            typeof item.tax_rate === 'string' ||
+            typeof item.tax_rate === 'number'
               ? item.tax_rate
               : String(item.tax_rate),
           net: '0.05',
@@ -445,11 +449,15 @@ describe('Legal invoicing credit notes (e2e)', () => {
       mode: 'FULL',
     }).expect(201);
 
-    const first = await finalizeCredit(draft.body.id, 'cn-finalize-1').expect(201);
+    const first = await finalizeCredit(draft.body.id, 'cn-finalize-1').expect(
+      201,
+    );
 
     expect(first.body.creditNumber).toMatch(/^CN-2026-\d{4}$/);
 
-    const replay = await finalizeCredit(draft.body.id, 'cn-finalize-1').expect(201);
+    const replay = await finalizeCredit(draft.body.id, 'cn-finalize-1').expect(
+      201,
+    );
 
     expect(replay.body.creditNumber).toBe(first.body.creditNumber);
 
@@ -470,9 +478,10 @@ describe('Legal invoicing credit notes (e2e)', () => {
       lines: [{ originalItemId: invoice.items[0].id, quantity: '1.000' }],
     }).expect(201);
 
-    const firstFinal = await finalizeCredit(firstDraft.body.id, 'partial-1').expect(
-      201,
-    );
+    const firstFinal = await finalizeCredit(
+      firstDraft.body.id,
+      'partial-1',
+    ).expect(201);
 
     const secondDraft = await createDraftCredit(invoice.id, {
       date: '2026-09-21',
@@ -481,9 +490,10 @@ describe('Legal invoicing credit notes (e2e)', () => {
       lines: [{ originalItemId: invoice.items[0].id, quantity: '2.000' }],
     }).expect(201);
 
-    const secondFinal = await finalizeCredit(secondDraft.body.id, 'partial-2').expect(
-      201,
-    );
+    const secondFinal = await finalizeCredit(
+      secondDraft.body.id,
+      'partial-2',
+    ).expect(201);
 
     const invoiceSnapshot = await tenantPrisma.invoice.findFirstOrThrow({
       where: { id: invoice.id },
@@ -575,7 +585,9 @@ describe('Legal invoicing credit notes (e2e)', () => {
     expect(failed.body.code).toBe('CREDIT_LIMIT_EXCEEDED');
 
     const succeeded = firstResult.status === 201 ? firstResult : secondResult;
-    expect(Number(succeeded.body.totalGross)).toBeLessThanOrEqual(originalGross);
+    expect(Number(succeeded.body.totalGross)).toBeLessThanOrEqual(
+      originalGross,
+    );
   });
 
   it('AUT-1336: rejects finalizing a credit note dated after today without assigning a number', async () => {
@@ -1003,16 +1015,17 @@ describe('Legal invoicing credit notes (e2e)', () => {
         `write-${operation.split(' ').join('-')}`,
       );
 
-      const attempts: Record<typeof operation, { path: string; body: object }> = {
-        finalize: {
-          path: `/api/credit-notes/${draft.body.id}/finalize`,
-          body: { expectedVersion: 1, idempotencyKey: randomUUID() },
-        },
-        'create from invoice': {
-          path: `/api/invoices/${invoice.id}/credit-notes`,
-          body: { date: '2026-09-23', reason: 'SALES attempt', mode: 'FULL' },
-        },
-      };
+      const attempts: Record<typeof operation, { path: string; body: object }> =
+        {
+          finalize: {
+            path: `/api/credit-notes/${draft.body.id}/finalize`,
+            body: { expectedVersion: 1, idempotencyKey: randomUUID() },
+          },
+          'create from invoice': {
+            path: `/api/invoices/${invoice.id}/credit-notes`,
+            body: { date: '2026-09-23', reason: 'SALES attempt', mode: 'FULL' },
+          },
+        };
       const attempt = attempts[operation];
 
       await request(app.getHttpServer())
@@ -1093,7 +1106,11 @@ describe('Legal invoicing credit notes (e2e)', () => {
           reason: 'Negative line',
           mode,
           ...(mode === 'PARTIAL'
-            ? { lines: [{ originalItemId: invoice.items[0].id, quantity: '1.000' }] }
+            ? {
+                lines: [
+                  { originalItemId: invoice.items[0].id, quantity: '1.000' },
+                ],
+              }
             : {}),
         }).expect(422);
 
@@ -1182,7 +1199,9 @@ describe('Legal invoicing credit notes (e2e)', () => {
       mode: 'FULL',
     }).expect(201);
 
-    await finalizeCredit(finalizedDraft.body.id, 'finalized-mutation').expect(201);
+    await finalizeCredit(finalizedDraft.body.id, 'finalized-mutation').expect(
+      201,
+    );
 
     await request(app.getHttpServer())
       .patch(`/api/credit-notes/${finalizedDraft.body.id}`)
@@ -1230,12 +1249,7 @@ describe('Legal invoicing credit notes (e2e)', () => {
 
   it('AUT-1068 S1-S3: uses Europe/Vienna calendar for invoice snapshot, CN number year, CN snapshot and CN API at 2027-01-01 00:30 Vienna', async () => {
     const viennaNewYearInstant = new Date('2026-12-31T23:30:00.000Z');
-    const invoice = await finalizeSalesInvoice(
-      2,
-      50,
-      1,
-      viennaNewYearInstant,
-    );
+    const invoice = await finalizeSalesInvoice(2, 50, 1, viennaNewYearInstant);
 
     const storedInvoice = await tenantPrisma.invoice.findFirstOrThrow({
       where: { id: invoice.id },
@@ -1250,7 +1264,9 @@ describe('Legal invoicing credit notes (e2e)', () => {
     expect(invoiceSnapshot.due_date).toBe('2027-01-15');
     expect(invoiceSnapshot.supply_date_from).toBe('2027-01-01');
     expect(invoiceSnapshot.supply_date_to).toBe('2027-01-01');
-    const storedInvoiceDateSlice = storedInvoice.date.toISOString().slice(0, 10);
+    const storedInvoiceDateSlice = storedInvoice.date
+      .toISOString()
+      .slice(0, 10);
     expect(storedInvoiceDateSlice).toBe('2027-01-01');
     expect(storedInvoice.supply_date_from?.toISOString().slice(0, 10)).toBe(
       '2027-01-01',
@@ -1264,7 +1280,11 @@ describe('Legal invoicing credit notes (e2e)', () => {
       date: '2026-12-31',
       reason: 'Before Vienna invoice day',
       mode: 'FULL',
-    }).expect(400);
+    })
+      .expect(400)
+      .expect((res) => {
+        expect(res.body.code).toBe('CREDIT_DATE_BEFORE_INVOICE');
+      });
 
     const draft = await createDraftCredit(invoice.id, {
       date: storedInvoiceDateSlice,

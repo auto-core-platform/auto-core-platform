@@ -74,6 +74,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'WORKSHOP_PICK_DESTINATION_NOT_TOTE',
   'WORKSHOP_PICK_TOTE_MISMATCH',
   'WORKSHOP_PICK_CHANGED_CONCURRENTLY',
+  'CREDIT_DATE_BEFORE_INVOICE',
   'INTENT_INCOMPLETE',
   'LOANER_NOT_PERMITTED',
   // Loaner booking and fleet gates (AUT-1995). The loaner screens show the message inline.

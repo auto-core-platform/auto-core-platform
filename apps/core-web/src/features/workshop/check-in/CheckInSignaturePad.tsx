@@ -20,6 +20,8 @@ type Props = {
   padRef: React.RefObject<CheckInSignaturePadHandle | null>
   signaturePreviewUrl?: string | null
   onSignatureCanvasClear?: () => void
+  /** Receipt use: replaces the check-in title, notice and acknowledgement checkbox. */
+  intro?: React.ReactNode
 }
 
 function clientPoint(
@@ -35,6 +37,48 @@ function clientPoint(
   }
 }
 
+function CheckInIntro(props: Pick<Props, 'readOnly' | 'acknowledged' | 'onAcknowledgedChange'>) {
+  const { t } = useTranslation('workshop')
+  return (
+    <>
+      <h3 className="text-lg font-medium">{t('checkIn.review.signatureTitle')}</h3>
+      <CheckInAcknowledgement {...props} />
+    </>
+  )
+}
+
+function CheckInAcknowledgement({
+  readOnly,
+  acknowledged,
+  onAcknowledgedChange,
+}: Pick<Props, 'readOnly' | 'acknowledged' | 'onAcknowledgedChange'>) {
+  const { t } = useTranslation('workshop')
+  return (
+    <>
+      <p className="mt-1 text-sm text-muted-foreground">{t('checkIn.review.signatureSimpleEsignNotice')}</p>
+      <p
+        className="mt-3 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning"
+        data-testid="check-in-signature-legal-placeholder"
+      >
+        {t('checkIn.review.signatureAcknowledgementLegal')}
+      </p>
+      <div className="mt-4 flex items-start gap-3">
+        <Checkbox
+          id="check-in-acknowledged"
+          className="mt-1 min-h-11 min-w-11"
+          checked={acknowledged}
+          disabled={readOnly}
+          onCheckedChange={(value) => onAcknowledgedChange(value === true)}
+          aria-label={t('checkIn.review.signatureAcknowledgementAria')}
+        />
+        <Label htmlFor="check-in-acknowledged" className="text-sm leading-snug">
+          {t('checkIn.review.signatureAcknowledgementLabel')}
+        </Label>
+      </div>
+    </>
+  )
+}
+
 export function CheckInSignaturePad({
   readOnly,
   signedByName,
@@ -44,6 +88,7 @@ export function CheckInSignaturePad({
   padRef,
   signaturePreviewUrl,
   onSignatureCanvasClear,
+  intro,
 }: Props) {
   const { t } = useTranslation('workshop')
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
@@ -178,30 +223,9 @@ export function CheckInSignaturePad({
       data-testid="check-in-signature-slot"
       aria-label={t('checkIn.review.signatureSectionAria')}
     >
-      <h3 className="text-lg font-medium">{t('checkIn.review.signatureTitle')}</h3>
-      <p className="mt-1 text-sm text-muted-foreground">
-        {t('checkIn.review.signatureSimpleEsignNotice')}
-      </p>
-      <p
-        className="mt-3 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning"
-        data-testid="check-in-signature-legal-placeholder"
-      >
-        {t('checkIn.review.signatureAcknowledgementLegal')}
-      </p>
-
-      <div className="mt-4 flex items-start gap-3">
-        <Checkbox
-          id="check-in-acknowledged"
-          className="mt-1 min-h-11 min-w-11"
-          checked={acknowledged}
-          disabled={readOnly}
-          onCheckedChange={(value) => onAcknowledgedChange(value === true)}
-          aria-label={t('checkIn.review.signatureAcknowledgementAria')}
-        />
-        <Label htmlFor="check-in-acknowledged" className="text-sm leading-snug">
-          {t('checkIn.review.signatureAcknowledgementLabel')}
-        </Label>
-      </div>
+      {intro ?? (
+        <CheckInIntro readOnly={readOnly} acknowledged={acknowledged} onAcknowledgedChange={onAcknowledgedChange} />
+      )}
 
       <div className="mt-4 space-y-2">
         <Label htmlFor="check-in-signed-by-name">{t('checkIn.review.signedByName')}</Label>
