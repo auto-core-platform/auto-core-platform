@@ -24,6 +24,14 @@
     "yes": "Yes",
     "no": "No",
     "minSuffix": "{{count}} min",
+    "filters": {
+      "status": "Status",
+      "statusActive": "Active",
+      "statusInactive": "Inactive",
+      "statusAll": "All",
+      "role": "Role",
+      "roleAll": "All roles"
+    },
     "searchPlaceholder": "Search employees...",
     "deactivate": "Deactivate",
     "deletePermanently": "Delete permanently",

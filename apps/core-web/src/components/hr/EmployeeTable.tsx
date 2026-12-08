@@ -18,6 +18,8 @@ import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { EmployeeAccountCell, EmployeeAccountField } from '@/components/hr/EmployeeAccountField'
 import { useEmployeeAccounts } from '@/components/hr/employee-account'
+import { EmployeeListFilters } from '@/components/hr/EmployeeListFilters'
+import { matchesStatusFilter, readEmployeeFilters, withEmployeeFilter } from '@/components/hr/employee-list-filters'
 import { InspectorEvidenceSection } from '@/components/hr/InspectorEvidenceSection'
 import { WorkScheduleEditor } from '@/components/hr/WorkScheduleEditor'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
@@ -378,10 +380,21 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
   React.useEffect(() => { void ensureNamespaceLoaded('hr') }, [])
 
   const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
+  const { status: statusFilter, role: roleFilter } = readEmployeeFilters(queryParams.filters)
   const { data: responseData, isLoading } = useEmployees({
-    includeInactive: true,
+    includeInactive: statusFilter !== 'active',
+    role: roleFilter,
     limit: 100,
+    fetchAll: true,
   })
+  const { columnFilters, setColumnFilters } = tableState
+  const changeFilter = React.useCallback(
+    (id: 'status' | 'role', value: string | undefined) => {
+      setColumnFilters(withEmployeeFilter(columnFilters, id, value))
+      setPagination((previous) => ({ ...previous, pageIndex: 0 }))
+    },
+    [columnFilters, setColumnFilters, setPagination],
+  )
   const createMutation = useCreateEmployee()
   const updateMutation = useUpdateEmployee()
   const deleteMutation = useDeleteEmployee()
@@ -407,7 +420,10 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
   const hasHrEditAccess = canEditHr
   const accounts = useEmployeeAccounts(canEditHr)
   const accountLabels = accounts.labels
-  const employees = React.useMemo(() => responseData?.data ?? [], [responseData?.data])
+  const employees = React.useMemo(
+    () => (responseData?.data ?? []).filter((employee) => matchesStatusFilter(employee, statusFilter)),
+    [responseData?.data, statusFilter],
+  )
 
   const filteredEmployees = React.useMemo(() => {
     const term = normalizeSearch(queryParams.search ?? '')
@@ -684,6 +700,14 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
         pageCount={pageCount}
         isLoading={isLoading}
         searchPlaceholder={t('employees.searchPlaceholder')}
+        toolbarFilters={
+          <EmployeeListFilters
+            status={statusFilter}
+            role={roleFilter}
+            onStatusChange={(next) => changeFilter('status', next)}
+            onRoleChange={(next) => changeFilter('role', next)}
+          />
+        }
         setPagination={setPagination}
         rowBehaviour={{
           onRowClick: openDetails,
