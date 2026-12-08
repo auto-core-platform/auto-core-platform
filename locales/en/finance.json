@@ -162,7 +162,8 @@
     "list": {
       "title": "Credit notes",
       "subtitle": "Commercial corrections and storno documents for finalized invoices",
-      "openSalesInvoices": "Open sales invoices"
+      "openSalesInvoices": "Open sales invoices",
+      "create": "Create credit note"
     },
     "detail": {
       "loading": "Loading credit note…",
@@ -233,7 +234,16 @@
       "invalidQuantity": "Enter a valid quantity greater than zero.",
       "exceedsRemaining": "Cannot exceed remaining quantity ({{remaining}})."
     },
-    "quantityInputAria": "Credited quantity for {{description}}"
+    "quantityInputAria": "Credited quantity for {{description}}",
+    "picker": {
+      "title": "Choose invoice",
+      "searchPlaceholder": "Search number or customer",
+      "searchLabel": "Search invoices",
+      "empty": "No matching invoice found",
+      "error": "Invoices could not be loaded",
+      "fullyCredited": "Fully credited",
+      "loadFailed": "Invoice could not be loaded"
+    }
   },
   "settlement": {
     "title": "Settlement",

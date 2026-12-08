@@ -31766,6 +31766,11 @@
             "example": "70.00",
             "description": "Remaining outstanding receivable amount after finalized credit notes and settled payments (omitted on drafts and cancelled invoices)."
           },
+          "credited_amount": {
+            "type": "string",
+            "example": "120.00",
+            "description": "Total of finalized credit notes (omitted on drafts and cancelled invoices). Equal to total_gross means fully credited."
+          },
           "customer_credit_amount": {
             "type": "string",
             "example": "161.40",
@@ -32004,6 +32009,11 @@
             "type": "string",
             "example": "70.00",
             "description": "Remaining outstanding receivable amount after finalized credit notes and settled payments (omitted on drafts and cancelled invoices)."
+          },
+          "credited_amount": {
+            "type": "string",
+            "example": "120.00",
+            "description": "Total of finalized credit notes (omitted on drafts and cancelled invoices). Equal to total_gross means fully credited."
           },
           "customer_credit_amount": {
             "type": "string",
