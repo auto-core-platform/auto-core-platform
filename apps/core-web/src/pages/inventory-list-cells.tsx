@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 
 import type { InventoryItem } from '@/api/types'
 import { DataTablePendingIcon, InteractionErrorMarker, isDataTablePendingRow } from '@/components/data-table/data-table-states'
+import { SupersededByLink } from '@/components/inventory/SupersededByLink'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import type { PendingCreateRow } from '@/features/interaction/use-list-pending-create'
 import { formatCurrency } from '@/lib/format'
@@ -9,7 +10,12 @@ import { useQuantityWithUnit } from '@/lib/inventory-unit'
 
 export function InventoryStatusCell({ item }: { item: InventoryItem }) {
   if (isDataTablePendingRow(item) || item.status === 'IN_STOCK') return null
-  return <StatusBadge status={item.status} />
+  return (
+    <div className="flex flex-col items-start">
+      <StatusBadge status={item.status} />
+      <SupersededByLink item={item} />
+    </div>
+  )
 }
 
 /** Pending rows show the entered name and a pending icon, never the article number. */

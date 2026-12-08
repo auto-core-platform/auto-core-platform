@@ -26,6 +26,10 @@
     "allSets": "All sets",
     "dueForSwap": "Due for swap"
   },
+  "supersession": {
+    "supersededBy": "Replaced by {{sku}}",
+    "availableNow": "Currently available:"
+  },
   "shared": {
     "loading": "Loading…",
     "searching": "Searching…",
@@ -178,6 +182,14 @@
     "moveInfo": "Move shifts stock within the site. Between sites, use a transfer under Transfers.",
     "moveInfoLabel": "Move hint"
   },
+  "otherSites": {
+    "title": "Stock at other sites",
+    "siteQuantity": "{{site}}: {{count}} pcs",
+    "request": "Request transfer",
+    "requestAria": "Request transfer from {{site}}",
+    "failed": "Stock at other sites could not be loaded",
+    "requestFailed": "Transfer could not be created"
+  },
   "moveStock": {
     "action": "Move",
     "paletteDescription": "Move stock",
@@ -242,6 +254,12 @@
       "validationManualValueRequired": "Please enter a unit value and an override reason.",
       "success": "Stock adjusted",
       "failed": "Failed to adjust stock",
+      "modeLabel": "Correction type",
+      "modeCount": "Counted quantity",
+      "modeDelta": "Add or remove",
+      "countedQuantity": "Counted quantity",
+      "countedQuantityHint": "Actual quantity in the bin. The difference is booked.",
+      "countSummary": "Current: {{current}} pcs → Counted: {{counted}} → Difference {{difference}}",
       "currentStock": "Current stock: {{onHand}}"
     },
     "receiveStock": {
