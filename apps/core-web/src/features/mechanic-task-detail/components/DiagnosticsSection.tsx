@@ -26,6 +26,47 @@ type DiagnosticsSectionProps = {
   onSubmitFinding?: () => void
 }
 
+type SentFinding = NonNullable<DiagnosticsSectionProps['sentFinding']>
+
+function SentFindingNote({ sentFinding }: { sentFinding: SentFinding }) {
+  const { t } = useTranslation('workshop')
+  const time = formatTimeInZone(sentFinding.sentAt, DEFAULT_TIME_ZONE) ?? ''
+  const status = t(`mechanic.taskDetail.finding.status.${sentFinding.status}`, {
+    defaultValue: t('mechanic.taskDetail.finding.status.PENDING'),
+  })
+  return (
+    <p className="text-sm text-muted-foreground" role="status">
+      {t('mechanic.taskDetail.finding.sentAt', { time })} – {status}
+    </p>
+  )
+}
+
+function FindingSubmitRow({
+  canSubmit,
+  pending,
+  sentFinding,
+  onSubmit,
+}: {
+  canSubmit: boolean
+  pending: boolean
+  sentFinding: SentFinding | null
+  onSubmit: () => void
+}) {
+  const { t } = useTranslation('workshop')
+  let label = t('mechanic.taskDetail.diagnostics.sendFinding')
+  if (pending) label = t('mechanic.taskDetail.diagnostics.sending')
+  else if (sentFinding) label = t('mechanic.taskDetail.diagnostics.sendAddition')
+
+  return (
+    <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
+      {sentFinding && <SentFindingNote sentFinding={sentFinding} />}
+      <Button type="button" className="min-h-11" disabled={!canSubmit || pending} onClick={onSubmit}>
+        {label}
+      </Button>
+    </div>
+  )
+}
+
 export function DiagnosticsSection({
   notesValue,
   saveState,
@@ -75,30 +116,12 @@ export function DiagnosticsSection({
           disabled={disabled}
         />
         {onSubmitFinding && (
-          <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
-            {sentFinding && (
-              <p className="text-sm text-muted-foreground" role="status">
-                {t('mechanic.taskDetail.finding.sentAt', {
-                  time: formatTimeInZone(sentFinding.sentAt, DEFAULT_TIME_ZONE) ?? '',
-                })}{' – '}
-                {t(`mechanic.taskDetail.finding.status.${sentFinding.status}`, {
-                  defaultValue: t('mechanic.taskDetail.finding.status.PENDING'),
-                })}
-              </p>
-            )}
-            <Button
-              type="button"
-              className="min-h-11"
-              disabled={!canSubmitFinding || submitFindingPending}
-              onClick={onSubmitFinding}
-            >
-              {submitFindingPending
-                ? t('mechanic.taskDetail.diagnostics.sending')
-                : sentFinding
-                  ? t('mechanic.taskDetail.diagnostics.sendAddition')
-                  : t('mechanic.taskDetail.diagnostics.sendFinding')}
-            </Button>
-          </div>
+          <FindingSubmitRow
+            canSubmit={canSubmitFinding}
+            pending={submitFindingPending}
+            sentFinding={sentFinding}
+            onSubmit={onSubmitFinding}
+          />
         )}
       </CardContent>
     </Card>

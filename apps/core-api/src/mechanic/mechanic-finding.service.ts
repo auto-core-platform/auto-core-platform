@@ -46,6 +46,103 @@ function toResponse(row: ProposalRow): SubmitMechanicFindingResponseDto {
   };
 }
 
+function assertReplayCompatible(
+  existing: {
+    payload_json: unknown;
+    preview_json: unknown;
+    status: AgentProposalStatus;
+  },
+  commandId: string,
+  expectedFingerprint: string | null,
+): void {
+  const payload = existing.payload_json as Record<string, unknown> | null;
+  const storedCommandId =
+    payload && typeof payload.command_id === 'string'
+      ? payload.command_id
+      : null;
+  if (storedCommandId && storedCommandId !== commandId) {
+    throw new ConflictException(
+      'This command_id was already used for a different mechanic finding',
+    );
+  }
+
+  const storedFingerprint = readIdempotencyFingerprint(existing.preview_json);
+  if (
+    expectedFingerprint &&
+    storedFingerprint &&
+    storedFingerprint !== expectedFingerprint
+  ) {
+    throw new ConflictException(
+      'This command_id was already used with different mechanic finding arguments',
+    );
+  }
+
+  if (existing.status === AgentProposalStatus.FAILED) {
+    throw new ConflictException(
+      'A previous mechanic finding with this command_id failed',
+    );
+  }
+}
+
+function buildFindingPayload(input: {
+  task: { workshop_order_id: string };
+  taskId: string;
+  siteId: string;
+  mechanicId: string;
+  dto: SubmitMechanicFindingDto;
+  findingText: string;
+  mediaRefs: FindingMediaRef[];
+}) {
+  const { task, taskId, siteId, mechanicId, dto, findingText, mediaRefs } =
+    input;
+  return {
+    workshop_order_id: task.workshop_order_id,
+    workshop_task_id: taskId,
+    site_id: siteId,
+    command_id: dto.command_id ?? null,
+    mechanic_employee_id: mechanicId,
+    finding: {
+      text: findingText,
+      text_sha256: createHash('sha256')
+        .update(findingText, 'utf8')
+        .digest('hex'),
+      summary: dto.summary ?? null,
+      media: mediaRefs,
+      voice_note_draft_id: dto.voice_note_draft_id ?? null,
+    },
+  };
+}
+
+function buildFindingPreview(input: {
+  findingText: string;
+  mediaCount: number;
+  taskId: string;
+  orderId: string;
+  siteId: string;
+  commandId: string | undefined;
+  argsFingerprint: string | null;
+}) {
+  return {
+    finding_evidence: {
+      text: input.findingText,
+      media_count: input.mediaCount,
+      task_id: input.taskId,
+      order_id: input.orderId,
+    },
+    would_change: [],
+    provisional: true,
+    execution_context: { site_id: input.siteId },
+    ...(input.commandId
+      ? {
+          mcp_command_idempotency: {
+            command_id: input.commandId,
+            args_fingerprint: input.argsFingerprint,
+          },
+        }
+      : {}),
+  };
+}
+
 function isUniqueConstraintError(error: unknown): boolean {
   return (
     typeof error === 'object' &&
@@ -85,44 +182,12 @@ export class MechanicFindingService {
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
 
-    const task = await this.prisma.workshopTask.findFirst({
-      where: { id: taskId, tenant_id: tenantId },
-      select: {
-        id: true,
-        status: true,
-        bay_id: true,
-        mechanic_id: true,
-        mechanic_notes: true,
-        workshop_order_id: true,
-        workshop_order: {
-          select: {
-            id: true,
-            site_id: true,
-            status: true,
-            purpose: true,
-            mechanic_id: true,
-            bay_id: true,
-          },
-        },
-      },
-    });
-
-    assertTaskAccessibleAndNotDone(
-      task,
-      taskId,
+    const task = await this.loadAccessibleTask(
+      tenantId,
+      siteId,
       mechanicId,
-      `Cannot submit findings for completed task ${taskId}.`,
+      taskId,
     );
-
-    if (!task) {
-      throw new NotFoundException(`Task ${taskId} not found`);
-    }
-
-    if (task.workshop_order.site_id !== siteId) {
-      throw new NotFoundException(`Task ${taskId} not found`);
-    }
-
-    assertOrderEditable(task.workshop_order);
 
     const findingText = await this.resolveFindingText(
       tenantId,
@@ -142,22 +207,15 @@ export class MechanicFindingService {
     );
 
     const traceId = dto.command_id ?? randomUUID();
-    const payload = {
-      workshop_order_id: task.workshop_order_id,
-      workshop_task_id: taskId,
-      site_id: siteId,
-      command_id: dto.command_id ?? null,
-      mechanic_employee_id: mechanicId,
-      finding: {
-        text: findingText,
-        text_sha256: createHash('sha256')
-          .update(findingText, 'utf8')
-          .digest('hex'),
-        summary: dto.summary ?? null,
-        media: mediaRefs,
-        voice_note_draft_id: dto.voice_note_draft_id ?? null,
-      },
-    };
+    const payload = buildFindingPayload({
+      task,
+      taskId,
+      siteId,
+      mechanicId,
+      dto,
+      findingText,
+      mediaRefs,
+    });
 
     const argsFingerprint = dto.command_id
       ? fingerprintMcpWriteArgs(MECHANIC_FINDING_ACTION_TYPE, payload)
@@ -174,25 +232,15 @@ export class MechanicFindingService {
       return existing;
     }
 
-    const preview = {
-      finding_evidence: {
-        text: findingText,
-        media_count: mediaRefs.length,
-        task_id: taskId,
-        order_id: task.workshop_order_id,
-      },
-      would_change: [],
-      provisional: true,
-      execution_context: { site_id: siteId },
-      ...(dto.command_id
-        ? {
-            mcp_command_idempotency: {
-              command_id: dto.command_id,
-              args_fingerprint: argsFingerprint,
-            },
-          }
-        : {}),
-    };
+    const preview = buildFindingPreview({
+      findingText,
+      mediaCount: mediaRefs.length,
+      taskId,
+      orderId: task.workshop_order_id,
+      siteId,
+      commandId: dto.command_id,
+      argsFingerprint,
+    });
 
     try {
       const created = await this.agentProposals.persistPendingAction({
@@ -242,35 +290,52 @@ export class MechanicFindingService {
       return null;
     }
 
-    const payload = existing.payload_json as Record<string, unknown> | null;
-    const storedCommandId =
-      payload && typeof payload.command_id === 'string'
-        ? payload.command_id
-        : null;
-    if (storedCommandId && storedCommandId !== commandId) {
-      throw new ConflictException(
-        'This command_id was already used for a different mechanic finding',
-      );
-    }
-
-    const storedFingerprint = readIdempotencyFingerprint(existing.preview_json);
-    if (
-      expectedFingerprint &&
-      storedFingerprint &&
-      storedFingerprint !== expectedFingerprint
-    ) {
-      throw new ConflictException(
-        'This command_id was already used with different mechanic finding arguments',
-      );
-    }
-
-    if (existing.status === AgentProposalStatus.FAILED) {
-      throw new ConflictException(
-        'A previous mechanic finding with this command_id failed',
-      );
-    }
+    assertReplayCompatible(existing, commandId, expectedFingerprint);
 
     return toResponse(existing);
+  }
+
+  private async loadAccessibleTask(
+    tenantId: string,
+    siteId: string,
+    mechanicId: string,
+    taskId: string,
+  ) {
+    const task = await this.prisma.workshopTask.findFirst({
+      where: { id: taskId, tenant_id: tenantId },
+      select: {
+        id: true,
+        status: true,
+        bay_id: true,
+        mechanic_id: true,
+        mechanic_notes: true,
+        workshop_order_id: true,
+        workshop_order: {
+          select: {
+            id: true,
+            site_id: true,
+            status: true,
+            purpose: true,
+            mechanic_id: true,
+            bay_id: true,
+          },
+        },
+      },
+    });
+
+    assertTaskAccessibleAndNotDone(
+      task,
+      taskId,
+      mechanicId,
+      `Cannot submit findings for completed task ${taskId}.`,
+    );
+
+    if (!task || task.workshop_order.site_id !== siteId) {
+      throw new NotFoundException(`Task ${taskId} not found`);
+    }
+
+    assertOrderEditable(task.workshop_order);
+    return task;
   }
 
   private async findExistingFinding(
