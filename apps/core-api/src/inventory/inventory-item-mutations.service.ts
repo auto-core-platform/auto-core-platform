@@ -24,6 +24,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { assertCanMutateInventoryStock } from './inventory-access.guards.js';
+import { assertQuantityMatchesUnit } from './stock-quantity-unit.js';
 import {
   computeExtendedValue,
   roundUnitCost,
@@ -70,6 +71,7 @@ export class InventoryItemMutationsService {
     );
     const tenantId = await this.tenantContext.getTenantId();
     const item = await this.requireCatalogItem(tenantId, itemId);
+    assertQuantityMatchesUnit(item.unit, dto.quantity);
     const costBasis = item.cost_price ? Number(item.cost_price) : null;
 
     await this.prisma.$transaction(async (tx) => {
@@ -160,7 +162,8 @@ export class InventoryItemMutationsService {
       );
     }
 
-    await this.requireCatalogItem(tenantId, itemId);
+    const adjustItem = await this.requireCatalogItem(tenantId, itemId);
+    assertQuantityMatchesUnit(adjustItem.unit, dto.quantity);
     const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
     const createdByUserId = await this.resolveInternalUserId();
 

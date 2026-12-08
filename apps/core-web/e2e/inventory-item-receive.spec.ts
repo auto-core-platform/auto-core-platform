@@ -114,6 +114,68 @@ test.describe('Inventory item detail — receive flow (mocked)', () => {
   })
 })
 
+const WHOLE_NUMBER_ERROR = 'Dieser Artikel wird in Stück geführt. Bitte eine ganze Zahl eingeben.'
+
+for (const width of [375, 1280]) {
+  test.describe(`Receive fractional piece quantity at ${width}px (AUT-1467, mocked)`, () => {
+    test.use({ viewport: { width, height: 800 } })
+
+    test('shows the whole-number error at the quantity field', async ({ page }, testInfo) => {
+      const item = createMockInventoryItem({ id: ITEM_ID, sku: 'OF-1007-MAH', name: 'Ölfilter', quantity_available: 17 })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            user: { id: 'admin-user', email: 'admin@example.invalid' },
+            tenant: { id: 'tenant-demo', name: 'Demo tenant' },
+            activeRole: 'ADMIN',
+          }),
+        })
+      })
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}`), async (route) => {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...item, cost_price: 4.5 }) })
+      })
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/history`), async (route) => {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
+      })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify([{ id: BIN_ID, name: 'Demo bin A1', code: 'BIN-A1', type: 'bin' }]),
+        })
+      })
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/receive`), async (route) => {
+        await route.fulfill({
+          status: 400,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            statusCode: 400,
+            code: 'STOCK_QUANTITY_NOT_WHOLE',
+            message: 'This item is counted in pieces; enter a whole number.',
+          }),
+        })
+      })
+
+      await page.goto(`/inventory/${ITEM_ID}/ledger?sku=${encodeURIComponent(item.sku)}`)
+      await page.waitForLoadState('networkidle')
+      await page.getByRole('button', { name: DE_INVENTORY.actions.receive }).click()
+      await page.getByRole('combobox').click()
+      await page.getByRole('option', { name: 'Demo bin A1' }).click()
+      await page.getByRole('spinbutton', { name: DE_INVENTORY.dialogs.receiveStock.quantity }).fill('0.5')
+      await page.getByRole('button', { name: DE_INVENTORY.dialogs.receiveStock.submit, exact: true }).click()
+
+      const dialog = page.getByRole('dialog')
+      await expect(dialog.getByRole('alert')).toHaveText(WHOLE_NUMBER_ERROR)
+      await testInfo.attach(`receive-fraction-piece-error-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  })
+}
+
 test.describe('Inventory stock adjustments and Bestandsbuch (AUT-1048, mocked)', () => {
   async function setupLedgerMocks(page: Parameters<typeof test>[1] extends never ? never : import('@playwright/test').Page, opts: { canOverrideValue: boolean }) {
     const item = createMockInventoryItem({

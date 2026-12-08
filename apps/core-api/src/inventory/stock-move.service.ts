@@ -9,6 +9,7 @@ import { Prisma, TransactionType } from '@prisma/client';
 import { SiteContextService } from '../site/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { assertQuantityMatchesUnit } from './stock-quantity-unit.js';
 import { CatalogItemDefaultLocationService } from './catalog-item-default-location.service.js';
 import {
   LedgerService,
@@ -109,9 +110,10 @@ export class StockMoveService {
     const siteId = await this.assertLocationsInOneSite(tx, tenantId, params);
     const item = await tx.catalogItem.findFirst({
       where: { id: params.itemId, tenant_id: tenantId },
-      select: { id: true },
+      select: { id: true, unit: true },
     });
     if (!item) throw new NotFoundException('Inventory item not found');
+    assertQuantityMatchesUnit(item.unit, quantity.toString());
 
     await lockStockRowsSorted(tx, tenantId, params.itemId, [
       params.fromLocationId,

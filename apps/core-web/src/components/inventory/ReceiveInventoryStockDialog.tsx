@@ -21,7 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { getErrorMessage } from '@/lib/error-utils'
+import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 
 type ReceiveInventoryStockDialogProps = {
@@ -49,10 +49,12 @@ export function ReceiveInventoryStockDialog({
     [locations],
   )
   const [locationId, setLocationId] = React.useState('')
+  const [quantityError, setQuantityError] = React.useState<string | null>(null)
 
   React.useEffect(() => {
     if (!open) {
       setLocationId('')
+      setQuantityError(null)
     }
   }, [open])
 
@@ -65,12 +67,15 @@ export function ReceiveInventoryStockDialog({
       return
     }
 
+    setQuantityError(null)
     try {
       await receiveMutation.mutateAsync({ locationId, quantity })
       toast.success(t('dialogs.receiveStock.success'))
       onOpenChange(false)
     } catch (error: unknown) {
-      toast.error(getErrorMessage(error, t('dialogs.receiveStock.failed')))
+      const message = getErrorMessage(error, t('dialogs.receiveStock.failed'))
+      if (getErrorCode(error) === 'STOCK_QUANTITY_NOT_WHOLE') setQuantityError(message)
+      else toast.error(message)
     }
   }
 
@@ -107,7 +112,15 @@ export function ReceiveInventoryStockDialog({
                 min="0.001"
                 step="0.001"
                 required
+                onChange={() => setQuantityError(null)}
+                aria-invalid={quantityError ? true : undefined}
+                aria-describedby={quantityError ? 'receive-quantity-error' : undefined}
               />
+              {quantityError ? (
+                <p id="receive-quantity-error" role="alert" className="text-xs text-destructive">
+                  {quantityError}
+                </p>
+              ) : null}
             </div>
           </div>
           <DialogFooter>

@@ -1,0 +1,71 @@
+import { StockMoveService } from './stock-move.service.js';
+
+describe('StockMoveService unit check (AUT-1467)', () => {
+  const tx = {
+    storageLocation: {
+      findMany: jest.fn().mockResolvedValue([
+        { id: 'bin-a', site_id: 'site-1', type: 'bin' },
+        { id: 'bin-b', site_id: 'site-1', type: 'bin' },
+      ]),
+    },
+    catalogItem: { findFirst: jest.fn() },
+    $queryRaw: jest.fn().mockResolvedValue([]),
+    inventoryStock: {
+      findFirst: jest.fn().mockResolvedValue({
+        quantity_on_hand: '10',
+        quantity_reserved: '0',
+      }),
+    },
+    site: { findFirst: jest.fn().mockResolvedValue(null) },
+    averageCostValuation: { findFirst: jest.fn().mockResolvedValue(null) },
+  };
+  const ledger = { recordTransactions: jest.fn() };
+  const tenantContext = { getTenantId: jest.fn().mockResolvedValue('t-1') };
+  const siteContext = {
+    listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+  };
+  const service = new StockMoveService(
+    { $transaction: jest.fn() } as never,
+    ledger as never,
+    tenantContext as never,
+    siteContext as never,
+    { setForLocation: jest.fn() } as never,
+  );
+  const params = {
+    itemId: 'i-1',
+    fromLocationId: 'bin-a',
+    toLocationId: 'bin-b',
+  };
+
+  beforeEach(() => jest.clearAllMocks());
+
+  it('rejects a fractional move of a piece item, scoped to the tenant', async () => {
+    tx.catalogItem.findFirst.mockResolvedValue({ id: 'i-1', unit: 'pcs' });
+
+    await expect(
+      service.moveWithinSite({ ...params, quantity: 0.5 }, tx as never),
+    ).rejects.toMatchObject({ response: { code: 'STOCK_QUANTITY_NOT_WHOLE' } });
+    expect(tx.catalogItem.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'i-1', tenant_id: 't-1' } }),
+    );
+    expect(ledger.recordTransactions).not.toHaveBeenCalled();
+  });
+
+  it('still moves fractional litres', async () => {
+    tx.catalogItem.findFirst.mockResolvedValue({ id: 'i-1', unit: 'l' });
+
+    const result = await service.moveWithinSite(
+      { ...params, quantity: 0.5 },
+      tx as never,
+    );
+
+    expect(result.quantity).toBe('0.5');
+    expect(ledger.recordTransactions).toHaveBeenCalledWith(
+      [
+        expect.objectContaining({ type: 'TRANSFER_OUT' }),
+        expect.objectContaining({ type: 'TRANSFER_IN' }),
+      ],
+      tx,
+    );
+  });
+});
