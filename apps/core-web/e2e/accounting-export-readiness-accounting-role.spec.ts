@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake';
-import { createMockLegalEntity } from './utils/mock-factories';
+import { createMockInventoryItem, createMockLegalEntity } from './utils/mock-factories';
 
 const ENTITY = createMockLegalEntity({ id: 'legal-entity-de', name: 'Werkstatt GmbH', country_iso: 'DE' });
 
@@ -415,6 +415,7 @@ test.describe('Accounting export readiness stock adjustment link (AUT-1308)', ()
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-1308'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockInventoryItem({ id: 'item-1308', sku: 'BRK-1308' })) }),
     );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-1308/stock-by-location'), (route) => route.fulfill({ json: [] }));
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-1308/history'), (route) =>
       route.fulfill({
         status: 200,
