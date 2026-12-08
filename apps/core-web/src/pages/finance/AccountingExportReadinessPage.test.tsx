@@ -222,7 +222,7 @@ describe('AccountingExportReadinessPage', () => {
     )
     expect(
       screen.getByRole('link', { name: deFinance.accountingExportReadiness.openLegalEntitySettings }),
-    ).toHaveAttribute('href', `${APP_ROUTE_PATHS.settings}/finance?subtab=legal-entities`)
+    ).toHaveAttribute('href', '/settings/legal-entities')
   })
 
   it('WHEN loading legal entities returns 403 THEN a no-access state replaces the legal entity hint', () => {

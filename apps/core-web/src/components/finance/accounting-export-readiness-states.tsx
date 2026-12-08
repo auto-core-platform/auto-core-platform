@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
-import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { getSettingsSectionPath } from '@/pages/settings-page-tabs'
 import { getErrorStatus } from '@/lib/error-utils'
 
 type LegalEntitiesStateProps = {
@@ -46,7 +46,7 @@ export function NoLegalEntities({ loading }: { loading: boolean }) {
       <EmptyDescription>{t('accountingExportReadiness.noLegalEntities')}</EmptyDescription>
       <EmptyContent>
         <Button variant="outline" className="min-h-11" asChild>
-          <Link to={`${APP_ROUTE_PATHS.settings}/finance?subtab=legal-entities`}>
+          <Link to={getSettingsSectionPath('legal-entities')}>
             {t('accountingExportReadiness.openLegalEntitySettings')}
           </Link>
         </Button>
