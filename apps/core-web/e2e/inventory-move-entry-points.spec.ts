@@ -115,13 +115,20 @@ for (const viewport of [
 
     test('WHEN Strg+K is pressed on the detail without a selection THEN Umlagern opens the move dialog', async ({ page }, testInfo) => {
       const bodies: unknown[] = [];
+      const errors = trackErrors(page);
       await mockBackend(page, 'SALES', bodies);
+      // The palette preloads the workshop resources.
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) => route.fulfill({ json: [] }));
       await page.goto(`/inventory/${ITEM_ID}/ledger?sku=${encodeURIComponent(item.sku)}`);
       await expect(page.getByText('Regal A, Fach 01').locator('visible=true').first()).toBeVisible();
       await page.keyboard.press('ControlOrMeta+k');
+      const option = page.getByRole('option', { name: new RegExp(move.action) }).first();
+      await expect(option).toBeVisible();
       await testInfo.attach(`umlagern-cmdk-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' });
-      await page.getByRole('option', { name: new RegExp(move.action) }).first().click();
+      await option.click();
       await expect(page.getByRole('dialog', { name: move.title })).toBeVisible();
+      await testInfo.attach(`umlagern-cmdk-dialog-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' });
+      expect(errors).toEqual([]);
     });
   });
 }
