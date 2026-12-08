@@ -42,6 +42,7 @@ export interface CreditNotesListParams {
   limit?: number
   search?: string
   originalInvoiceId?: string
+  status?: string
 }
 
 export interface CreditNotesListResponse {
@@ -74,6 +75,7 @@ export function useCreditNotes(
       if (params.page) searchParams.set('page', String(params.page))
       if (params.limit) searchParams.set('limit', String(params.limit))
       if (params.search) searchParams.set('search', params.search)
+      if (params.status) searchParams.set('status', params.status)
       if (params.originalInvoiceId) {
         searchParams.set('originalInvoiceId', params.originalInvoiceId)
       }

@@ -16,14 +16,14 @@ vi.mock('@/api/credit-note-list')
 const asMock = <T extends (...args: never[]) => unknown>(fn: T) =>
   fn as unknown as ReturnType<typeof vi.fn>
 
-function renderPage() {
+function renderPage(entry: string = APP_ROUTE_PATHS.creditNotes) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
 
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={[APP_ROUTE_PATHS.creditNotes]}>
+      <MemoryRouter initialEntries={[entry]}>
         <Routes>
           <Route path={APP_ROUTE_PATHS.creditNotes} element={<CreditNotesPage />} />
           <Route path={APP_ROUTE_PATHS.salesInvoices} element={<div>Sales invoices list</div>} />
@@ -39,6 +39,7 @@ describe('CreditNotesPage', () => {
       notes: [],
       tableProps: { pageCount: 1, isLoading: false },
     })
+    asMock(creditNoteListApi.useCreditNoteDraftCount).mockReturnValue(2)
   })
 
   afterEach(() => {
@@ -54,5 +55,34 @@ describe('CreditNotesPage', () => {
     )
 
     expect(screen.getByText('Sales invoices list')).toBeInTheDocument()
+  })
+
+  it('WHEN the page opens THEN the status chips show the open draft count and none is pressed', () => {
+    renderPage()
+
+    expect(screen.getByTestId('status-quick-filter-DRAFT')).toHaveTextContent('Entwurf (2)')
+    expect(screen.getByTestId('status-quick-filter-FINALIZED')).toHaveTextContent(/^Abgeschlossen$/)
+    expect(screen.getByTestId('status-quick-filter-VOID')).toHaveTextContent(/^Ungültig$/)
+    expect(screen.getByTestId('status-quick-filter-DRAFT')).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('WHEN a status chip is clicked THEN it is pressed and the list state gets the status; a second click clears it', () => {
+    renderPage()
+
+    fireEvent.click(screen.getByTestId('status-quick-filter-DRAFT'))
+    expect(screen.getByTestId('status-quick-filter-DRAFT')).toHaveAttribute('aria-pressed', 'true')
+    const withStatus = asMock(creditNoteListApi.useCreditNoteListState).mock.calls.at(-1)?.[0] as {
+      filters: { field: string; value: string }[]
+    }
+    expect(withStatus.filters).toEqual([{ field: 'status', value: 'DRAFT' }])
+
+    fireEvent.click(screen.getByTestId('status-quick-filter-DRAFT'))
+    expect(screen.getByTestId('status-quick-filter-DRAFT')).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('WHEN the URL carries filter_status=VOID THEN that chip is pressed', () => {
+    renderPage(`${APP_ROUTE_PATHS.creditNotes}?filter_status=VOID`)
+
+    expect(screen.getByTestId('status-quick-filter-VOID')).toHaveAttribute('aria-pressed', 'true')
   })
 })
