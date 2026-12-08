@@ -23,6 +23,7 @@ import {
   assertCompleteAccountingExportScope,
   listAccountingExportSites,
 } from './accounting-export-scope.js';
+import { exportProfileCountryMismatch } from './accounting-export-profile-country.js';
 import type { AccountingExportReadinessQueryDto } from './dto/accounting-export-readiness.dto.js';
 
 const DEFAULT_PAGE_SIZE = 25;
@@ -59,7 +60,11 @@ export class AccountingExportReadinessService {
       this.tenantContext,
       tenantId,
     );
-    await assertLegalEntity(this.prisma, tenantId, query.legalEntityId);
+    const entityCountryIso = await assertLegalEntity(
+      this.prisma,
+      tenantId,
+      query.legalEntityId,
+    );
 
     const settings = await loadPeriodSettings(
       this.prisma,
@@ -118,6 +123,10 @@ export class AccountingExportReadinessService {
     const view = buildAccountingExportReadiness({
       candidates,
       ownershipBlockers,
+      profileCountryMismatch: exportProfileCountryMismatch(
+        settings.profile?.profile_code ?? null,
+        entityCountryIso,
+      ),
       sites,
       filters: {
         reason: query.reason,
@@ -144,14 +153,15 @@ async function assertLegalEntity(
   prisma: PrismaService,
   tenantId: string,
   legalEntityId: string,
-): Promise<void> {
+): Promise<string> {
   const entity = await prisma.legalEntity.findFirst({
     where: { id: legalEntityId, tenant_id: tenantId },
-    select: { id: true },
+    select: { id: true, country_iso: true },
   });
   if (!entity) {
     throw new NotFoundException('Legal entity not found');
   }
+  return entity.country_iso;
 }
 
 async function loadPeriodSettings(

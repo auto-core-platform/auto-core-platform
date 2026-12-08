@@ -5,6 +5,7 @@ export type AccountingExportBlockerCode =
   | 'LEGACY_DOCUMENT_UNSUPPORTED'
   | 'UNSUPPORTED_EXPORT_TAX_MODE'
   | 'UNSUPPORTED_EXPORT_COUNTRY'
+  | 'EXPORT_PROFILE_COUNTRY_MISMATCH'
   | 'ACCOUNTING_MAPPING_INCOMPLETE'
   | 'MISSING_OWNERSHIP_EVIDENCE'
   | 'CANCELLED_DOCUMENT'
@@ -24,8 +25,6 @@ export type AccountingExportManifestDocument = {
   number: string | null;
   date: string;
   siteId: string;
-  // Catalog item of a STOCK_ADJUSTMENT; used for the deep link (AUT-1308).
-  inventoryItemId?: string;
   snapshotHash: string;
   lineIds: string[];
 };
@@ -69,6 +68,8 @@ export type AccountingExportCandidate = {
   number: string | null;
   date: string;
   siteId: string;
+  // Catalog item of a STOCK_ADJUSTMENT; used for the deep link (AUT-1308).
+  inventoryItemId?: string;
   snapshotHash: string;
   rows: AccountingExportBookingRow[];
   blockers: AccountingExportBlocker[];
