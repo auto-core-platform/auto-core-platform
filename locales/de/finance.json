@@ -591,6 +591,13 @@
     "remainingInvoiceLabel": "Rest Rechnung: {{amount}}",
     "remainingTransferLabel": "Rest Überweisung: {{amount}}",
     "topSuggestionBadge": "Bester Treffer",
+    "combinedBadge": "Beste Kombination",
+    "selection": {
+      "summary": "Ausgewählt {{selected}} von {{total}}",
+      "remaining": "Rest {{amount}}",
+      "overflow": "Zu viele Rechnungen gewählt",
+      "check": "Rechnung {{number}} auswählen"
+    },
     "confidence": {
       "check": "Prüfen",
       "weak": "Schwach"
@@ -617,7 +624,10 @@
       "message": "Die Zahlung für {{remitter}} ({{amount}}) wird zurückgenommen und die Rechnung wieder als offen markiert.",
       "allocationMessage": "Die Zuordnung {{invoiceNumber}} ({{amount}}) von {{remitter}} wird zurückgenommen und die Rechnung wieder als offen markiert.",
       "ignoreMessage": "Der Umsatz von {{remitter}} ({{amount}}) wird wieder in die offenen Bankumsätze verschoben.",
-      "confirm": "Rückgängig machen"
+      "confirm": "Rückgängig machen",
+      "splitMessage": "Alle Zuordnungen von {{remitter}} (zusammen {{amount}}) zurücknehmen oder eine einzeln wählen.",
+      "confirmAll": "Alle rückgängig machen",
+      "allocationUndoLabel": "{{invoiceNumber}} rückgängig machen"
     },
     "cmdk": {
       "heading": "Bankabgleich"
@@ -636,6 +646,7 @@
     "shortcuts": {
       "navigate": "↑/↓ Umsatz wählen",
       "select": "1–3 Vorschlag",
+      "toggle": "Leertaste Markieren",
       "confirm": "Enter Bestätigen",
       "ignore": "I Ignorieren",
       "search": "/ Rechnung suchen"
