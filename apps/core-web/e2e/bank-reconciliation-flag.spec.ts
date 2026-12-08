@@ -3,7 +3,7 @@ import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
-import { bankTransaction, mockBankReconciliationApis, trackBankErrors } from './pom/bank-reconciliation-mocks'
+import { bankTransaction, mockBankReconciliationApis, watchBankErrors } from './pom/bank-reconciliation-mocks'
 
 async function mockFlagApis(page: Page) {
   await mockBankReconciliationApis(page, {
@@ -897,7 +897,7 @@ test.describe('Bank reconciliation manual invoice search (AUT-1314)', () => {
   })
 
   test('picks another invoice despite an existing suggestion, confirms with Enter and undoes it', async ({ page }, testInfo) => {
-    const errors = trackBankErrors(page)
+    const errors = watchBankErrors(page)
     await mockFlagApis(page)
     await page.goto('/finance/bank-reconciliation')
     await expect(page.getByText('RE-2026-0042').first()).toBeVisible()

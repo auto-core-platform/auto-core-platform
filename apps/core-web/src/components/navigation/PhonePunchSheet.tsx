@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 
 import { useHrMeClock, usePunchClock } from '@/api/hr'
 import { AttendancePunchBar } from '@/components/hr/AttendancePunchBar'
+import { usePunchConfirmation } from '@/components/hr/usePunchConfirmation'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { getErrorMessage } from '@/lib/error-utils'
 
@@ -17,6 +18,7 @@ export function PhonePunchSheet({ open, onOpenChange }: PhonePunchSheetProps) {
   const { t: tWorkshop } = useTranslation('workshop')
   const { data: clock, error: clockError } = useHrMeClock()
   const { mutate: punch, isPending } = usePunchClock()
+  const confirmPunch = usePunchConfirmation(clock?.timezone)
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -32,7 +34,7 @@ export function PhonePunchSheet({ open, onOpenChange }: PhonePunchSheetProps) {
               pending={isPending}
               touchFriendly
               onPunch={(type) =>
-                punch({ type }, { onError: (error) => toast.error(getErrorMessage(error, tWorkshop('mechanic.queue.punchError'))) })
+                punch({ type }, { onSuccess: (response) => confirmPunch(response), onError: (error) => toast.error(getErrorMessage(error, tWorkshop('mechanic.queue.punchError'))) })
               }
             />
           ) : (

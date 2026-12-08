@@ -24,6 +24,7 @@ export const DE_FULLSTACK_FINANCE = {
   finalizeAction: financeDe.actions.finalize,
   finalizeCredit: financeDe.creditNotes.detail.finalizeDialog.confirm,
   print: financeDe.actions.print,
+  creditNotePdfSuccess: financeDe.creditNotes.detail.toast.pdfSuccess,
   finalizedToast: financeDe.creditNotes.detail.toast.finalized,
   vendorsTitle: financeDe.vendors.list.title,
   vendorSearchPlaceholder: financeDe.vendors.list.searchPlaceholder,

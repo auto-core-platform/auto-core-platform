@@ -3,7 +3,7 @@ import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import enFinance from '../../../locales/en/finance.json' with { type: 'json' }
 import { DE_SHELL } from './helpers/de-shell'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { bankTransaction, mockBankReconciliationApis, trackBankErrors } from './pom/bank-reconciliation-mocks'
+import { bankTransaction, mockBankReconciliationApis, watchBankErrors } from './pom/bank-reconciliation-mocks'
 
 const TX = bankTransaction({
   id: 'tx-ignore-1',
@@ -14,7 +14,7 @@ const TX = bankTransaction({
 })
 
 async function openPage(page: import('@playwright/test').Page, bodies: Array<{ reason?: string }>) {
-  const errors = trackBankErrors(page)
+  const errors = watchBankErrors(page)
   await page.addInitScript(() => {
     window.localStorage.setItem('e2e-bank-reconciliation-enabled', 'true')
   })

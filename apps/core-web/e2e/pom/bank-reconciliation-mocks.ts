@@ -38,6 +38,7 @@ export function bankSuggestion(invoiceId: string, invoiceNumber: string, amount:
 type MockOptions = {
   transaction: { id: string } & Record<string, unknown>
   suggestions: unknown[]
+  referencedInvoices?: unknown[]
   onConfirm?: (url: string, body: unknown) => void
   /** Status code for the confirm call; defaults to a fully allocating 200. */
   confirmStatus?: number
@@ -49,7 +50,7 @@ type MockOptions = {
 }
 
 export async function mockBankReconciliationApis(page: Page, options: MockOptions) {
-  const { transaction, suggestions, onConfirm, onUndo } = options
+  const { transaction, suggestions, referencedInvoices = [], onConfirm, onUndo } = options
   const json = (body: unknown, status = 200) => ({
     status,
     contentType: 'application/json',
@@ -62,7 +63,7 @@ export async function mockBankReconciliationApis(page: Page, options: MockOption
   })
   await page.route(
     AutoCorePage.apiRouteMatcher(`/api/bank-reconciliation/transactions/${transaction.id}/suggestions`),
-    (route) => route.fulfill(json({ data: suggestions })),
+    (route) => route.fulfill(json({ data: suggestions, referencedInvoices })),
   )
   await page.route(
     AutoCorePage.apiRouteMatcher(`/api/bank-reconciliation/transactions/${transaction.id}/confirm`),
@@ -114,15 +115,21 @@ export function watchBankErrors(page: Page, allow: (url: string, status: number)
   return problems
 }
 
-/** Console/page errors and failing bank API responses ("Failed to load resource" is noise from unmocked endpoints). */
-export function trackBankErrors(page: Page) {
+// UI smoke runs without a backend, so unmocked app-shell endpoints answer 502. Only the
+// bank reconciliation API, uncaught page errors and app console errors count here.
+export function watchErrors(page: Page) {
   const errors: string[] = []
-  page.on('console', (message) => {
-    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.push(message.text())
-  })
   page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
+      errors.push(message.text())
+    }
+  })
+  page.on('requestfailed', (request) => {
+    if (request.url().includes('/api/bank-reconciliation')) errors.push(`failed ${request.url()}`)
+  })
   page.on('response', (response) => {
-    if (response.url().includes('/api/bank-reconciliation/') && response.status() >= 400) {
+    if (response.url().includes('/api/bank-reconciliation') && response.status() >= 400) {
       errors.push(`${response.status()} ${response.url()}`)
     }
   })
