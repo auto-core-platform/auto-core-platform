@@ -254,7 +254,13 @@
         "readyByTime": "Fertig bis {{time}}",
         "readyByDateTime": "Fertig bis {{date}}, {{time}}"
       },
-      "scanLabel": "Etikett scannen"
+      "scanLabel": "Etikett scannen",
+      "parts": {
+        "none": "Keine Teile",
+        "ready": "Teile bereit",
+        "open_one": "{{count}} Teil offen",
+        "open_other": "{{count}} Teile offen"
+      }
     },
     "taskDetail": {
       "loading": "Aufgabe wird geladen…",

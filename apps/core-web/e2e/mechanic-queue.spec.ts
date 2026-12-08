@@ -262,4 +262,62 @@ test.describe('Mechanic queue card navigation', () => {
     })
     expect(problems).toEqual([])
   })
+
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 768, height: 1024 },
+  ]) {
+    test(`queue card shows parts readiness at ${viewport.width}px (AUT-1490)`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport)
+      const problems = watchForErrors(page)
+      await mockShellCalls(page)
+      const task = (id: string, title: string, partLines: unknown[]) => ({
+        taskId: id,
+        taskTitle: title,
+        taskStatus: 'NOT_STARTED',
+        orderId: 'order-1',
+        orderNumber: 'WO-2026-0004',
+        reportedComplaint: null,
+        vehicle: { id: 'v1', make: 'VW', model: 'Golf VII', year: 2018, plate: 'W-12345AB' },
+        bay: null,
+        sequence: 1,
+        scheduledDate: null,
+        partLines,
+        updatedAt: '2026-08-27T10:00:00.000Z',
+      })
+      const line = (id: string, status: string | null) => ({ id, description: 'Brake Pads', qty: 2, partExecutionStatus: status })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            data: [
+              task('t1', 'Bremsbeläge vorne erneuern', [line('l1', 'PENDING_PICK'), line('l2', 'STAGED')]),
+              task('t2', 'Ölwechsel', [line('l3', 'STAGED')]),
+              task('t3', 'Scheiben tauschen', []),
+            ],
+          }),
+        }),
+      )
+
+      await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ state: 'CLOCKED_OUT', timezone: 'Europe/Vienna', lastEvent: null, todayEvents: [] }),
+        }),
+      )
+
+      await new AutoCorePage(page, 'Mechanic').navigate('/mechanic/queue')
+
+      await expect(page.getByText('1 Teil offen')).toBeVisible()
+      await expect(page.getByText('Teile bereit')).toBeVisible()
+      await expect(page.getByText('Keine Teile')).toBeVisible()
+      await testInfo.attach(`mechanic-queue-parts-readiness-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(problems).toEqual([])
+    })
+  }
 })
