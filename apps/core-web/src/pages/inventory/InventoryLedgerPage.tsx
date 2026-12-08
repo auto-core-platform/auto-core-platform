@@ -20,6 +20,7 @@ import { InventoryLedgerCard } from './InventoryLedgerCard'
 import { NotFoundCard } from '@/pages/not-found/NotFoundCard'
 import { getErrorStatus } from '@/lib/error-utils'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { useActionParamOpen } from '@/features/actions/use-action-dialog-param'
 import { canMoveStock } from '@/features/actions/action-role-predicates'
 
 type LedgerItem = NonNullable<ReturnType<typeof useInventoryItem>['data']> | NonNullable<ReturnType<typeof useInventoryItemBySku>['data']>
@@ -200,6 +201,8 @@ export default function InventoryLedgerPage() {
   const canManage = canManageInventoryItems(access)
   const { receiveOpen, setReceiveOpen, receiveQuantity } = useReceiveDeepLink()
   const [adjustOpen, setAdjustOpen] = React.useState(false)
+  useActionParamOpen(ENTITY_ACTION_IDS.inventoryItemReceive, () => setReceiveOpen(true))
+  useActionParamOpen(ENTITY_ACTION_IDS.inventoryItemAdjust, () => setAdjustOpen(true))
   const [editOpen, setEditOpen] = React.useState(false)
   const { movementId, detailItem, detailError, item, history, isItemLoading } =
     useInventoryLedgerData(itemId)

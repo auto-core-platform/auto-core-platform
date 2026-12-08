@@ -269,6 +269,7 @@ function PaletteResultsOrRecent({
   sites,
   recent,
   openItem,
+  openHref,
 }: {
   query: string
   searchResults: ReturnType<typeof useGlobalSearch>
@@ -277,6 +278,7 @@ function PaletteResultsOrRecent({
   sites: NonNullable<ReturnType<typeof useMySites>['data']>
   recent: ReturnType<typeof useRecentItems>
   openItem: (item: RecentSearchItem) => void
+  openHref: (href: string) => void
 }) {
   if (!query) {
     return (
@@ -294,6 +296,7 @@ function PaletteResultsOrRecent({
       sites={sites}
       query={truncate(query)}
       onSelect={openItem}
+      onNavigate={openHref}
     />
   )
 }
@@ -364,6 +367,7 @@ function SearchPaletteBody({
             sites={sites}
             recent={recent}
             openItem={openItem}
+            openHref={openHref}
           />
           <PaletteActionGroups
             sections={sections}
