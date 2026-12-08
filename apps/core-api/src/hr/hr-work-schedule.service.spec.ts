@@ -122,7 +122,7 @@ describe('HrWorkScheduleService', () => {
           tenantContext as never,
           siteContext as never,
         ),
-        new HrWorkScheduleSeeder(settingsService as never),
+        new HrWorkScheduleSeeder(siteContext as never),
       );
     });
 

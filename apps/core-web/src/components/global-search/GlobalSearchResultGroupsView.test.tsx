@@ -47,6 +47,20 @@ describe('SearchResults', () => {
     vi.useRealTimers()
   })
 
+  it('shows the remaining amount of a legacy open item in the number format of the language', () => {
+    renderResults({
+      groups: [
+        {
+          type: 'legacy_open_item',
+          results: [result('legacy_open_item', 'o1', 'RE-A-1001', { subtitle: 'Muster GmbH · 1234.50 EUR' })],
+        },
+      ],
+    })
+    const subtitle = screen.getByText(/^Muster GmbH · /)
+    expect(subtitle).toHaveTextContent(/^Muster GmbH · €\s1\.234,50$/)
+    expect(subtitle).not.toHaveTextContent('1234.50')
+  })
+
   it('renders streamed groups in palette order, each with its label', () => {
     renderResults({
       groups: [

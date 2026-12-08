@@ -513,6 +513,18 @@
       "urgent": "Urgent",
       "open": "Open tyre set {{label}}"
     },
+    "bookingMenu": {
+      "open": "Actions for {{orderNumber}}",
+      "openOrder": "Open order",
+      "changeMechanic": "Change mechanic",
+      "noMechanics": "No mechanics",
+      "away": "Away",
+      "orders_one": "{{count}} order",
+      "orders_other": "{{count}} orders",
+      "free_one": "{{hours}} h free · {{count}} order",
+      "free_other": "{{hours}} h free · {{count}} orders",
+      "unassign": "Remove assignment"
+    },
     "extend": {
       "trigger": "Change end of {{order}}",
       "plus30": "+30 min",

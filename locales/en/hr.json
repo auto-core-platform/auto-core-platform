@@ -16,7 +16,13 @@
     "roles": {
       "MECHANIC": "Mechanic",
       "SERVICE_ADVISOR": "Service Advisor",
-      "PARTS_CLERK": "Parts Clerk"
+      "PARTS_CLERK": "Parts / Stock",
+      "WORKSHOP_MANAGER": "Workshop Manager",
+      "SALES": "Sales",
+      "ACCOUNTING": "Accounting / Office",
+      "APPRENTICE": "Apprentice",
+      "DETAILER": "Detailing",
+      "OTHER": "Other"
     },
     "languageDefault": "Default (target language)",
     "notSet": "Not set",
@@ -118,6 +124,23 @@
       "empty": "No active team members. Invite someone first.",
       "mechanicWithoutAccount": "No account: no queue, no clocking in.",
       "mechanicShort": "No account: no queue"
+    },
+    "activate": "Activate",
+    "deactivateDialog": {
+      "title": "Deactivate {{name}}?",
+      "noOpenOrders": "No open orders.",
+      "openOrders_one": "{{count}} open order",
+      "openOrders_other": "{{count}} open orders",
+      "loading": "Loading orders …",
+      "loadFailed": "Could not load open orders.",
+      "handover": "Hand orders over to",
+      "unassign": "Remove assignment",
+      "confirm": "Deactivate",
+      "status": {
+        "SCHEDULED": "Scheduled",
+        "INTAKE": "Intake",
+        "IN_PROGRESS": "In progress"
+      }
     }
   },
   "clock": {
@@ -244,11 +267,13 @@
   "leave": {
     "pageTitle": "Leave",
     "pageDescription": "Book and review team leave.",
-    "remaining_one": "Remaining: ≈ {{days}} day",
-    "remaining_other": "Remaining: ≈ {{days}} days",
-    "remainingMinutes": "Remaining: {{minutes}} min",
+    "remaining_one": "Remaining {{year}}: ≈ {{days}} day",
+    "remaining_other": "Remaining {{year}}: ≈ {{days}} days",
+    "remainingMinutes": "Remaining {{year}}: {{minutes}} min",
     "bookLeave": "+ Leave",
-    "myLeave": "My leave",
+    "myLeave": "My leave {{year}}",
+    "previousYear": "Previous year",
+    "nextYear": "Next year",
     "myLeaveHint": "Your leave bookings for the selected year.",
     "teamLeave": "Team leave",
     "teamLeaveHint": "Tenant-local month view of booked leave.",
@@ -261,6 +286,7 @@
     "columns": {
       "dateRange": "Date range",
       "chargedMin": "Charged (min)",
+      "actions": "Actions",
       "status": "Status",
       "note": "Note"
     },
@@ -288,7 +314,17 @@
       "createFailed": "Failed to create leave booking",
       "saving": "Saving...",
       "holidaysMissing": "No holidays set for {{year}} – they count as leave.",
-      "holidaysSetup": "Set up holidays"
+      "yearSplit": "Split across {{years}}.",
+      "yearSplitAnd": "and",
+      "holidaysSetup": "Set up holidays",
+      "plannedOrders": {
+        "title_one": "{{name}}: {{count}} planned order in this period",
+        "title_other": "{{name}}: {{count}} planned orders in this period",
+        "item": "{{orderNumber}}, {{date}} {{time}}",
+        "replan": "Reschedule in planner",
+        "toast_one": "Booked. {{count}} planned order affected ({{orders}}).",
+        "toast_other": "Booked. {{count}} planned orders affected ({{orders}})."
+      }
     },
     "grid": {
       "employee": "Employee",
@@ -366,6 +402,7 @@
     "startAria": "{{day}} start",
     "endAria": "{{day}} end",
     "breakAria": "{{day}} break minutes",
+    "breakHint": "Over 6 h without 30 min break: {{days}}",
     "toast": {
       "updated": "Work schedule updated",
       "updateFailed": "Failed to update work schedule",
