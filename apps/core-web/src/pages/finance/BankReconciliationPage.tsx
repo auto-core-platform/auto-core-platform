@@ -43,6 +43,25 @@ function OpenSummary({ summary }: { summary: BankTransactionSummary | undefined 
   )
 }
 
+type IgnoredKindProps = React.ComponentProps<typeof IgnoredKindFilter>
+
+/** Open sum above the Offen list, kind switch above the Ignoriert list. */
+function TabIntro({
+  status,
+  summary,
+  ignoredKind,
+  onIgnoredKindChange,
+}: {
+  status: BankTransactionStatus
+  summary: BankTransactionSummary | undefined
+  ignoredKind: IgnoredKindProps['value']
+  onIgnoredKindChange: IgnoredKindProps['onChange']
+}) {
+  if (status === 'UNMATCHED') return <OpenSummary summary={summary} />
+  if (status === 'IGNORED') return <IgnoredKindFilter value={ignoredKind} onChange={onIgnoredKindChange} />
+  return null
+}
+
 function StatusTabs({ summary }: { summary: BankTransactionSummary | undefined }) {
   const { t } = useTranslation('finance')
   return (
@@ -128,14 +147,14 @@ export default function BankReconciliationPage() {
 
         {STATUS_TABS.map((status) => (
           <TabsContent key={status} value={status} className="mt-6">
-            {review.statusFilter === status && status === 'UNMATCHED' ? (
-              <OpenSummary summary={review.summary} />
-            ) : null}
             {review.statusFilter === status ? (
               <>
-              {status === 'IGNORED' ? (
-                <IgnoredKindFilter value={review.ignoredKind} onChange={review.setIgnoredKind} />
-              ) : null}
+              <TabIntro
+                status={status}
+                summary={review.summary}
+                ignoredKind={review.ignoredKind}
+                onIgnoredKindChange={review.setIgnoredKind}
+              />
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
                 <div className="min-w-0 lg:col-span-5">
                   <TransactionListPane
