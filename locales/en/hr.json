@@ -134,6 +134,8 @@
     "attendanceUnavailable": "Attendance unavailable",
     "searchPlaceholder": "Search attendance...",
     "columns": {
+      "employee": "Employee",
+      "day": "Date",
       "time": "Time",
       "event": "Event",
       "source": "Source",

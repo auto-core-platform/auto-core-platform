@@ -134,6 +134,8 @@
     "attendanceUnavailable": "Anwesenheit nicht verfügbar",
     "searchPlaceholder": "Anwesenheit suchen…",
     "columns": {
+      "employee": "Mitarbeiter",
+      "day": "Datum",
       "time": "Zeit",
       "event": "Ereignis",
       "source": "Quelle",

@@ -28,6 +28,7 @@ import { AttendanceEntryDialog, type AttendanceEntryTarget } from '@/components/
 import { AttendancePunchBar } from '@/components/hr/AttendancePunchBar'
 import { AutoClosedReviewPanel } from '@/components/hr/AutoClosedReviewPanel'
 import { DataTable } from '@/components/data-table/DataTable'
+import { getAttendanceCsvFileName } from './attendance-csv-file-name'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -55,6 +56,8 @@ type EmployeeOption = {
 
 type AttendanceTableRow = {
   id: string
+  employee: string
+  day: string
   time: string
   event: AttendanceEventType
   source: AttendanceEvent['source']
@@ -192,13 +195,15 @@ function ManagerAttendanceSection({
   const attendanceRows = useMemo<AttendanceTableRow[]>(
     () => selectedEmployeeEvents.map((event) => ({
       id: event.id,
+      employee: employeeNames.get(event.employeeId) ?? '',
+      day: getEventDay(event.occurredAt, timezone) ?? selectedDay,
       time: formatEventTime(event.occurredAt, timezone),
       event: event.type,
       source: event.source,
       note: event.note ?? '',
       record: event,
     })),
-    [selectedEmployeeEvents, timezone],
+    [selectedEmployeeEvents, timezone, employeeNames, selectedDay],
   )
 
   const filteredRows = useMemo(() => {
@@ -206,7 +211,7 @@ function ManagerAttendanceSection({
     if (!search) return attendanceRows
 
     return attendanceRows.filter((row) =>
-      [row.time, formatAttendanceEventType(row.event), row.event, formatAttendanceSource(row.source), row.note]
+      [row.employee, row.day, row.time, formatAttendanceEventType(row.event), row.event, formatAttendanceSource(row.source), row.note]
         .some((value) => value.toLowerCase().includes(search)),
     )
   }, [attendanceRows, queryParams.search])
@@ -234,6 +239,19 @@ function ManagerAttendanceSection({
 
   const columns = useMemo<ColumnDef<AttendanceTableRow>[]>(
     () => [
+      {
+        accessorKey: 'employee',
+        meta: { mobile: 'hidden' },
+        enableHiding: false,
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('clock.columns.employee')} />,
+      },
+      {
+        accessorKey: 'day',
+        meta: { mobile: 'hidden' },
+        enableHiding: false,
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('clock.columns.day')} />,
+        cell: ({ row }) => <span className='font-mono text-sm'>{row.original.day}</span>,
+      },
       {
         accessorKey: 'time',
         meta: { mobile: 'title' },
@@ -323,6 +341,7 @@ function ManagerAttendanceSection({
         pageCount={pageCount}
         isLoading={isAttendanceLoading}
         searchPlaceholder={t('clock.searchPlaceholder')}
+        csvFileName={getAttendanceCsvFileName(employeeNames.get(selectedEmployeeId), selectedDay)}
         setPagination={setPagination}
         {...tableState}
       />
