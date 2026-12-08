@@ -92,11 +92,10 @@ function getBookingEmployeeName(booking: LeaveRequest, employees: LeaveEmployee[
   return booking.employee?.name ?? employees.find((employee) => employee.id === booking.employeeId)?.name ?? hrT('leave.bookingSheet.employeeFallback')
 }
 
-function LeaveSheetTitles({ isView, t }: { isView: boolean; t: TFunction<'hr'> }) {
-  const scope = isView ? 'view' : 'book'
+function LeaveSheetTitles({ scope, t }: { scope: 'view' | 'book' | 'edit'; t: TFunction<'hr'> }) {
   return (
     <div className='space-y-2'>
-      <SheetTitle>{t(`leave.bookingSheet.${scope}Title`)}</SheetTitle>
+      <SheetTitle>{t(`leave.bookingSheet.${scope === 'edit' ? 'view' : scope}Title`)}</SheetTitle>
       <SheetDescription>{t(`leave.bookingSheet.${scope}Description`)}</SheetDescription>
     </div>
   )
@@ -110,37 +109,25 @@ function LeaveSheetAction({ isPending, t }: { isPending: boolean; t: TFunction<'
   )
 }
 
-function LeaveBookingActions({
-  booking,
-  cancel,
-  onEdit,
-  t,
-}: {
-  booking: LeaveRequest
-  cancel?: HrLeaveSheetCancel
-  onEdit: () => void
-  t: TFunction<'hr'>
-}) {
+function LeaveBookingActions({ cancel }: { cancel?: HrLeaveSheetCancel }) {
   const access = useAccess()
-  const canEdit = booking.status === 'BOOKED' && can(access, 'hr.leave.update')
+  const edit = cancel?.edit
   return (
     <div className='flex gap-2'>
-      {canEdit ? (
-        <Button type='button' variant='outline' onClick={onEdit} className='max-sm:min-h-11'>
-          {t('leave.bookingSheet.edit')}
-        </Button>
-      ) : null}
-      {cancel ? (
-        <RegistryActionButton
-          action={cancel.action}
-          record={cancel.record}
-          runContext={cancel.context}
-          access={access}
-          variant='destructive'
-          showIcon={false}
-          className='max-sm:min-h-11'
-        />
-      ) : null}
+      {[edit, cancel].map((item) =>
+        item ? (
+          <RegistryActionButton
+            key={item.action.id}
+            action={item.action}
+            record={item.record}
+            runContext={item.context}
+            access={access}
+            variant={item === cancel ? 'destructive' : 'outline'}
+            showIcon={false}
+            className='max-sm:min-h-11'
+          />
+        ) : null,
+      )}
     </div>
   )
 }
@@ -187,21 +174,22 @@ function LeaveBookingView({
   onClose: () => void
   t: TFunction<'hr'>
 }) {
-  const [editing, setEditing] = useState(false)
+  const edit = cancel?.edit
+  const editing = Boolean(edit?.editing)
   return (
     <>
       <SheetHeader className='mb-6 flex-row items-start justify-between text-left'>
-        <LeaveSheetTitles isView t={t} />
+        <LeaveSheetTitles scope={editing ? 'edit' : 'view'} t={t} />
       </SheetHeader>
-      {editing ? null : (
-        <div className='mb-6'>
-          <LeaveBookingActions booking={booking} cancel={cancel} onEdit={() => setEditing(true)} t={t} />
-        </div>
-      )}
       {editing ? (
-        <LeaveBookingEditForm key={booking.id} booking={booking} t={t} onCancel={() => setEditing(false)} onSaved={onClose} />
+        <LeaveBookingEditForm key={booking.id} booking={booking} t={t} onCancel={() => edit?.onEditingChange(false)} onSaved={onClose} />
       ) : (
-        <LeaveBookingDetails booking={booking} employeeName={employeeName} t={t} />
+        <>
+          <div className='mb-6'>
+            <LeaveBookingActions cancel={cancel} />
+          </div>
+          <LeaveBookingDetails booking={booking} employeeName={employeeName} t={t} />
+        </>
       )}
     </>
   )
@@ -283,11 +271,13 @@ export function LeaveBookingSheet({
             t={t}
           />
         ) : (
-          <>
           <SheetHeader className='mb-6 flex-row items-start justify-between text-left'>
-            <LeaveSheetTitles isView={false} t={t} />
+            <LeaveSheetTitles scope='book' t={t} />
             <LeaveSheetAction isPending={isPending} t={t} />
           </SheetHeader>
+        )}
+
+        {booking ? null : (
           <form id='leave-booking-form' onSubmit={handleSubmit} className='space-y-5'>
             <div className='space-y-2'>
               <Label htmlFor='leave-employee'>{t('leave.bookingSheet.employee')}</Label>
@@ -360,7 +350,6 @@ export function LeaveBookingSheet({
             ) : null}
 
           </form>
-          </>
         )}
       </SheetContent>
     </Sheet>

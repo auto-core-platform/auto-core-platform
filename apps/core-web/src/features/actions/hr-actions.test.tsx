@@ -97,7 +97,7 @@ describe('HR registry actions (AUT-708)', () => {
     render(<EntityActionConfirmHost />)
 
     act(() => {
-      executeEntityAction(cancelAction, { id: 'leave-1', canCancel: true }, { onCancel })
+      executeEntityAction(cancelAction, { id: 'leave-1', canCancel: true, canEdit: true }, { onCancel, onEdit: vi.fn() })
     })
 
     expect(onCancel).not.toHaveBeenCalled()

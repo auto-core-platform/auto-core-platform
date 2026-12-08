@@ -283,7 +283,8 @@
       "edit": "Edit",
       "save": "Save",
       "cancelEdit": "Cancel",
-      "updateFailed": "Failed to update leave booking"
+      "updateFailed": "Failed to update leave booking",
+      "editDescription": "Change the leave booking."
     },
     "grid": {
       "employee": "Employee",

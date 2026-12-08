@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { TFunction } from 'i18next'
 import { useNavigate } from 'react-router-dom'
 import { CalendarPlus, ChevronLeft, ChevronRight, UserPlus } from 'lucide-react'
@@ -33,6 +33,8 @@ export type HrPageActionContext = RecordActionNavigation & {
 export type HrLeaveCancelRecord = {
   id: string
   canCancel: boolean
+  /** BOOKED leave only (the backend rejects updates of cancelled leave). */
+  canEdit: boolean
 }
 
 type CancelableLeaveBooking = {
@@ -62,6 +64,7 @@ function withSelectedBooking(
 
 export type HrLeaveCancelContext = {
   onCancel: (bookingId: string) => void | Promise<void>
+  onEdit: (bookingId: string) => void
 }
 
 export function createHrEmployeeActions(t: TFunction<'hr'>) {
@@ -141,6 +144,27 @@ export type HrLeaveSheetCancel = {
   action: EntityActionDefinition<HrLeaveCancelRecord, HrLeaveCancelContext>
   record: HrLeaveCancelRecord
   context: HrLeaveCancelContext
+  /** The registry edit action of the same booking (rides along so the page passes one prop). */
+  edit?: HrLeaveSheetEdit
+}
+
+/** The registry edit action with its record and context, for the booking detail sheet. */
+export type HrLeaveSheetEdit = Omit<HrLeaveSheetCancel, 'edit'> & {
+  editing: boolean
+  onEditingChange: (editing: boolean) => void
+}
+
+export function createHrLeaveEditAction(
+  t: TFunction<'hr'>,
+): EntityActionDefinition<HrLeaveCancelRecord, HrLeaveCancelContext> {
+  return {
+    id: ENTITY_ACTION_IDS.hrLeaveEdit,
+    kind: 'run',
+    label: t('leave.bookingSheet.edit'),
+    isAllowed: canManageHr,
+    isEnabled: (record) => record.canEdit,
+    run: (record, { onEdit }) => onEdit(record.id),
+  }
 }
 
 export function createHrLeaveCancelAction(
@@ -162,6 +186,19 @@ export function createHrLeaveCancelAction(
   }
 }
 
+type LeaveRegistryParams = {
+  t: TFunction<'hr'>
+  isMissingEmployee: boolean
+  access: Access
+  bookings: readonly CancelableLeaveBooking[]
+  selectedBooking: CancelableLeaveBooking | null
+  isManager: boolean
+  employeeId: string | undefined
+  today: string
+  cancelLeave: (bookingId: string, options: { onSuccess: () => void; onError: (error: unknown) => void }) => void
+  onCancelled: () => void
+}
+
 function useLeaveCancelActions({
   t,
   isMissingEmployee,
@@ -173,18 +210,7 @@ function useLeaveCancelActions({
   today,
   cancelLeave,
   onCancelled,
-}: {
-  t: TFunction<'hr'>
-  isMissingEmployee: boolean
-  access: Access
-  bookings: readonly CancelableLeaveBooking[]
-  selectedBooking: CancelableLeaveBooking | null
-  isManager: boolean
-  employeeId: string | undefined
-  today: string
-  cancelLeave: (bookingId: string, options: { onSuccess: () => void; onError: (error: unknown) => void }) => void
-  onCancelled: () => void
-}) {
+}: LeaveRegistryParams) {
   const onCancel = useCallback((bookingId: string) => {
     cancelLeave(bookingId, {
       onSuccess: onCancelled,
@@ -194,18 +220,26 @@ function useLeaveCancelActions({
     })
   }, [cancelLeave, onCancelled, t])
   const cancelAction = useMemo(() => createHrLeaveCancelAction(t), [t])
-  const cancelDefinitions = useMemo(() => [cancelAction], [cancelAction])
-  const cancelContext = useMemo(() => ({ onCancel }), [onCancel])
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const selectedId = selectedBooking?.id ?? null
+  useEffect(() => {
+    setEditingId(null)
+  }, [selectedId])
+  const onEdit = useCallback((bookingId: string) => setEditingId(bookingId), [])
+  const editAction = useMemo(() => createHrLeaveEditAction(t), [t])
+  const cancelDefinitions = useMemo(() => [editAction, cancelAction], [editAction, cancelAction])
+  const cancelContext = useMemo(() => ({ onCancel, onEdit }), [onCancel, onEdit])
   const cancelRecords = useMemo(
     () => (isMissingEmployee ? [] : withSelectedBooking(bookings, selectedBooking)).map((booking) => ({
       id: booking.id,
       canCancel: canCancelLeaveBooking(booking, isManager, employeeId, today),
+      canEdit: booking.status === 'BOOKED' && booking.id === selectedId,
     })),
-    [bookings, employeeId, isManager, isMissingEmployee, selectedBooking, today],
+    [bookings, employeeId, isManager, isMissingEmployee, selectedBooking, selectedId, today],
   )
   usePublishMountedRecordActions('hr_leave', cancelRecords, cancelDefinitions, cancelContext, access, t('leave.cancel'))
   const leaveCancelActions = (row: { id: string }) => {
-    const record = cancelRecords.find((candidate) => candidate.id === row.id) ?? { id: row.id, canCancel: false }
+    const record = cancelRecords.find((candidate) => candidate.id === row.id) ?? { id: row.id, canCancel: false, canEdit: false }
     return toDataTableContextActions([cancelAction], access, record, cancelContext).map((action) => ({
       id: action.id,
       label: action.label,
@@ -215,9 +249,16 @@ function useLeaveCancelActions({
   }
 
   const selectedRecord = selectedBooking ? cancelRecords.find((record) => record.id === selectedBooking.id) : undefined
-  const sheetCancel: HrLeaveSheetCancel | undefined = selectedRecord
-    ? { action: cancelAction, record: selectedRecord, context: cancelContext }
-    : undefined
+  const base = selectedRecord && { action: cancelAction, record: selectedRecord, context: cancelContext }
+  const sheetCancel: HrLeaveSheetCancel | undefined = base && {
+    ...base,
+    edit: {
+      ...base,
+      action: editAction,
+      editing: editingId === selectedId,
+      onEditingChange: (editing) => setEditingId(editing ? selectedId : null),
+    },
+  }
 
   return { leaveCancelActions, sheetCancel }
 }
@@ -236,21 +277,10 @@ export function useHrLeaveRegistryActions({
   today,
   cancelLeave,
   onCancelled,
-}: {
-  t: TFunction<'hr'>
-  isMissingEmployee: boolean
+}: LeaveRegistryParams & {
   showsTeamLeave: boolean
   openCreateSheet: () => void
   shiftMonthBy: (offset: number) => void
-  access: Access
-  bookings: readonly CancelableLeaveBooking[]
-  /** The booking open in the detail sheet; published for Cmd+K like the visible rows. */
-  selectedBooking: CancelableLeaveBooking | null
-  isManager: boolean
-  employeeId: string | undefined
-  today: string
-  cancelLeave: (bookingId: string, options: { onSuccess: () => void; onError: (error: unknown) => void }) => void
-  onCancelled: () => void
 }) {
   const navigate = useNavigate()
   const leaveActions = useMemo(() => createHrLeavePageActions(t), [t])

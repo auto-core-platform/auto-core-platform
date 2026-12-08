@@ -283,7 +283,8 @@
       "edit": "Bearbeiten",
       "save": "Speichern",
       "cancelEdit": "Abbrechen",
-      "updateFailed": "Urlaubsbuchung konnte nicht geändert werden"
+      "updateFailed": "Urlaubsbuchung konnte nicht geändert werden",
+      "editDescription": "Urlaubsbuchung ändern."
     },
     "grid": {
       "employee": "Mitarbeiter",

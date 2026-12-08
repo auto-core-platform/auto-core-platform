@@ -37,10 +37,10 @@ function sheetCancelFor(selected: ReturnType<typeof booking>, isManager: boolean
       }),
     { wrapper },
   )
-  return result.current.sheetCancel
+  return result.current
 }
 
-describe('sheet cancel for the open booking', () => {
+describe('sheet cancel and edit for the open booking', () => {
   it.each([
     ['manager, foreign booking', booking({ employeeId: 'other' }), true, true],
     ['manager, past booking', booking({ employeeId: 'other', startOn: '2026-08-01' }), true, true],
@@ -49,6 +49,18 @@ describe('sheet cancel for the open booking', () => {
     ['foreign booking without manager right', booking({ employeeId: 'other' }), false, false],
     ['already cancelled booking', booking({ status: 'CANCELLED' }), true, false],
   ])('%s', (_name, selected, isManager, canCancel) => {
-    expect(sheetCancelFor(selected, isManager)?.record).toEqual({ id: 'leave-1', canCancel })
+    expect(sheetCancelFor(selected, isManager).sheetCancel?.record).toEqual({
+      id: 'leave-1',
+      canCancel,
+      canEdit: selected.status === 'BOOKED',
+    })
+  })
+})
+
+describe('sheet edit for the open booking', () => {
+  it('is the registry edit action, enabled for a booked leave only', () => {
+    expect(sheetCancelFor(booking({}), true).sheetCancel?.edit?.action.id).toBe('hrLeave.edit')
+    expect(sheetCancelFor(booking({}), true).sheetCancel?.edit?.record.canEdit).toBe(true)
+    expect(sheetCancelFor(booking({ status: 'CANCELLED' }), true).sheetCancel?.edit?.record.canEdit).toBe(false)
   })
 })
