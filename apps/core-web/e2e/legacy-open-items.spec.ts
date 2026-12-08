@@ -142,6 +142,36 @@ test.describe('Legacy open items (AUT-630)', () => {
     await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(3)
   })
 
+  test('keeps customer and overdue in the URL: reload, shared link, back and invalid id', async ({ page }, testInfo) => {
+    await mockOpenItems(page)
+    await page.goto('/finance/legacy-open-items')
+    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(3)
+    const filter = page.getByRole('combobox', { name: deFinance.legacyOpenItems.customerFilter })
+    await filter.click()
+    await page.getByRole('option', { name: 'Beta GmbH' }).click()
+    await expect(page).toHaveURL(new RegExp(`customerId=${OTHER_CUSTOMER_ID}`))
+
+    await page.reload()
+    await expect(filter).toContainText('Beta GmbH')
+    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(1)
+    await attach(page, testInfo, 'legacy-open-items-url-reload-de-1280')
+
+    await page.goBack()
+    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(3)
+    await expect(filter).toContainText(deFinance.legacyOpenItems.allCustomers)
+
+    await page.goto(`/finance/legacy-open-items?customerId=${CUSTOMER_ID}&overdue=true`)
+    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(1)
+    await expect(page.getByRole('button', { name: deFinance.legacyOpenItems.overdueOnly })).toHaveAttribute('aria-pressed', 'true')
+    await attach(page, testInfo, 'legacy-open-items-url-shared-link-de-1280')
+
+    await page.goto('/finance/legacy-open-items?customerId=foreign-id')
+    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(3)
+    await expect(filter).toContainText(deFinance.legacyOpenItems.allCustomers)
+    await expect(page).not.toHaveURL(/customerId/)
+    await attach(page, testInfo, 'legacy-open-items-url-invalid-id-de-1280')
+  })
+
   test('is usable at 375px with 44px targets and no horizontal scroll', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     await mockOpenItems(page)

@@ -1,6 +1,7 @@
 import type { Access } from '@/access/access'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { fetchLegacyOpenItemsCsv, type LegacyOpenItemFilter } from '@/api/useLegacyOpenItems'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
@@ -17,10 +18,28 @@ import { formatCurrency } from '@/lib/utils'
 
 export const ALL_CUSTOMERS = 'all'
 
+const SAFE_ID = /^[\w-]{1,64}$/
+
+function readPage(raw: string | null) {
+  const page = Number(raw)
+  return Number.isInteger(page) && page > 1 ? page : 1
+}
+
+/** Filter, overdue switch and page live in the URL (`?customerId=…&overdue=true&page=2`), so reload, back and shared links keep them. */
 export function useLegacyOpenItemFilter() {
-  const [overdueOnly, setOverdueOnlyState] = useState(false)
-  const [customerId, setCustomerIdState] = useState(ALL_CUSTOMERS)
-  const [page, setPage] = useState(1)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const rawCustomer = searchParams.get('customerId')
+  const customerId = rawCustomer && SAFE_ID.test(rawCustomer) ? rawCustomer : ALL_CUSTOMERS
+  const overdueOnly = searchParams.get('overdue') === 'true'
+  const page = readPage(searchParams.get('page'))
+  const update = (changes: Record<string, string | null>, options?: { replace?: boolean }) => {
+    const next = new URLSearchParams(searchParams)
+    for (const [key, value] of Object.entries(changes)) {
+      if (value === null) next.delete(key)
+      else next.set(key, value)
+    }
+    setSearchParams(next, options)
+  }
   const filter: LegacyOpenItemFilter = {
     overdue: overdueOnly,
     customerId: customerId === ALL_CUSTOMERS ? undefined : customerId,
@@ -28,18 +47,32 @@ export function useLegacyOpenItemFilter() {
   return {
     filter,
     page,
-    setPage,
+    setPage: (value: number) => update({ page: value > 1 ? String(value) : null }),
     overdueOnly,
-    setOverdueOnly: (update: (value: boolean) => boolean) => {
-      setOverdueOnlyState(update)
-      setPage(1)
-    },
+    setOverdueOnly: (toggle: (value: boolean) => boolean) =>
+      update({ overdue: toggle(overdueOnly) ? 'true' : null, page: null }),
     customerId,
-    setCustomerId: (value: string) => {
-      setCustomerIdState(value)
-      setPage(1)
-    },
+    setCustomerId: (value: string) =>
+      update({ customerId: value === ALL_CUSTOMERS ? null : value, page: null }),
   }
+}
+
+/** Unknown (foreign or stale) customer ids fall back to "all customers" once the options are loaded. */
+export function useDropUnknownCustomer(customerId: string, customers: LegacyOpenItemList['customers'] | undefined) {
+  const [, setSearchParams] = useSearchParams()
+  useEffect(() => {
+    if (!customers || customers.length === 0 || customerId === ALL_CUSTOMERS) return
+    if (customers.some((customer) => customer.customer_id === customerId)) return
+    setSearchParams(
+      (previous) => {
+        const next = new URLSearchParams(previous)
+        next.delete('customerId')
+        next.delete('page')
+        return next
+      },
+      { replace: true },
+    )
+  }, [customers, customerId, setSearchParams])
 }
 
 /** Runs the CSV download of the whole filtered snapshot (not just the visible page). */

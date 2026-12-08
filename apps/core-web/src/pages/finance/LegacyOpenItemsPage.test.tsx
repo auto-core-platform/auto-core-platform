@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 import type { FixtureRole } from '@/access/role-permissions'
@@ -46,14 +46,20 @@ function listPage(page: number, total = 3) {
   }
 }
 
-function renderPage() {
+function LocationProbe() {
+  const location = useLocation()
+  return <output data-testid='location'>{location.search}</output>
+}
+
+function renderPage(entry = '/finance/legacy-open-items') {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[entry]}>
         <LegacyOpenItemsPage />
+        <LocationProbe />
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -84,6 +90,27 @@ describe('LegacyOpenItemsPage', () => {
     await waitFor(() =>
       expect(fetchWithAuth).toHaveBeenLastCalledWith('/api/finance/legacy-open-items?page=1&pageSize=50&overdue=true'),
     )
+  })
+
+  it('reads customer, overdue and page from the URL and writes changes back', async () => {
+    vi.mocked(fetchWithAuth).mockImplementation((url) =>
+      Promise.resolve(new Response(JSON.stringify(listPage(String(url).includes('page=2') ? 2 : 1)))),
+    )
+    renderPage('/finance/legacy-open-items?customerId=c1&overdue=true&page=2')
+    await screen.findAllByTestId('legacy-open-item-row')
+    expect(fetchWithAuth).toHaveBeenCalledWith(
+      '/api/finance/legacy-open-items?page=2&pageSize=50&overdue=true&customerId=c1',
+    )
+    fireEvent.click(screen.getByRole('button', { name: deFinance.legacyOpenItems.overdueOnly }))
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('?customerId=c1'))
+  })
+
+  it('falls back to all customers for an unknown or broken customer id', async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(listPage(1, 1))))
+    renderPage('/finance/legacy-open-items?customerId=foreign&page=abc')
+    await screen.findAllByTestId('legacy-open-item-row')
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^$/))
+    expect(screen.queryByText(deFinance.legacyOpenItems.loadFailed)).not.toBeInTheDocument()
   })
 
   it('hides the pager when everything fits on one page', async () => {
