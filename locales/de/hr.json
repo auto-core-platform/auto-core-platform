@@ -30,6 +30,7 @@
     "yes": "Ja",
     "no": "Nein",
     "minSuffix": "{{count}} Min.",
+    "loadFailed": "Mitarbeiter konnten nicht geladen werden",
     "searchPlaceholder": "Mitarbeiter suchen…",
     "deactivate": "Deaktivieren",
     "deletePermanently": "Endgültig löschen",
@@ -45,10 +46,10 @@
       "role": "Rolle",
       "motherLanguage": "Muttersprache",
       "active": "Aktiv",
-      "sortOrder": "Sortierreihenfolge",
+      "sortOrder": "Reihenfolge im Planer",
       "hireDate": "Eintrittsdatum",
       "leaveMin": "Urlaub (Min.)",
-      "remainingMin": "Rest (Min.)",
+      "remainingMin": "Rest",
       "login": "Anmeldung"
     },
     "createDialog": {
@@ -57,7 +58,7 @@
       "name": "Name",
       "namePlaceholder": "Name des Mitarbeiters",
       "role": "Rolle",
-      "sortOrder": "Sortierreihenfolge",
+      "sortOrder": "Reihenfolge im Planer",
       "motherLanguage": "Muttersprache",
       "hireDate": "Eintrittsdatum",
       "leaveDays": "Urlaub (Tage)",
@@ -92,7 +93,7 @@
     },
     "validation": {
       "nameRequired": "Name des Mitarbeiters ist erforderlich",
-      "sortOrderNonNegative": "Sortierreihenfolge muss eine nicht negative Ganzzahl sein",
+      "sortOrderNonNegative": "Reihenfolge im Planer muss eine nicht negative Ganzzahl sein",
       "leaveMinutesNonNegative": "Urlaubsminuten müssen eine nicht negative Ganzzahl sein",
       "leaveDaysNonNegative": "Urlaubstage müssen eine nicht negative Zahl sein",
       "carryoverNonNegative": "Übertragsminuten müssen eine nicht negative Ganzzahl sein"

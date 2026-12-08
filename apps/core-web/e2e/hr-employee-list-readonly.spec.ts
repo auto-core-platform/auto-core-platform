@@ -50,7 +50,8 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       const calls: string[] = []
       const problems = watchForErrors(page)
       await mockEmployees(page, calls)
-      await new AutoCorePage(page, '').navigate('/hr/employees')
+      // hire date and leave minutes are hidden by default (AUT-1404): show them for this read-only check
+      await new AutoCorePage(page, '').navigate('/hr/employees?cols=hiredOn,annualLeaveMinutes')
 
       await expect(page.getByText('Anna Berger').first()).toBeVisible()
       if (width >= 768) await expect(page.getByText('Mechaniker', { exact: true }).first()).toBeVisible()
@@ -109,11 +110,11 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       await new AutoCorePage(page, '').navigate('/hr/employees')
 
       await page.getByRole('button', { name: 'Anna Berger' }).first().click({ position: { x: 4, y: 4 } })
-      await page.getByRole('spinbutton', { name: 'Sortierreihenfolge' }).fill('7')
+      await page.getByRole('spinbutton', { name: 'Reihenfolge im Planer' }).fill('7')
       await page.getByRole('button', { name: 'Stammdaten speichern' }).click()
 
       await expect.poll(() => calls.length).toBe(1)
-      await expect(page.getByRole('spinbutton', { name: 'Sortierreihenfolge' })).toHaveValue('7')
+      await expect(page.getByRole('spinbutton', { name: 'Reihenfolge im Planer' })).toHaveValue('7')
       await expect(page.locator('[data-sonner-toast]').first()).toBeVisible()
       // only the mocked 500 of the failed save is expected
       expect(problems.filter((entry) => !/\/api\/employees\/e1/.test(entry) && !entry.startsWith('console: Failed to load resource'))).toEqual([])

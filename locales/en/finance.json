@@ -50,6 +50,8 @@
     "status": "Status",
     "reasons": "Reasons",
     "creditNumber": "Credit #",
+    "creditCustomer": "Customer",
+    "creditInvoice": "Invoice",
     "reason": "Reason",
     "total": "Total",
     "orderNumber": "Order #",
