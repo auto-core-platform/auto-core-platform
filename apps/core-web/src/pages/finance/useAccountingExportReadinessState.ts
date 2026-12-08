@@ -9,7 +9,7 @@ import {
 import { useLegalEntities } from '@/api/site-admin'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 
-const SORT_FIELDS: readonly AccountingExportReadinessSortField[] = ['number', 'kind', 'date', 'site', 'status']
+const SORT_FIELDS: readonly AccountingExportReadinessSortField[] = ['number', 'kind', 'date', 'site', 'status', 'party', 'gross']
 
 const toSortField = (value: string | undefined) => SORT_FIELDS.find((field) => field === value)
 
@@ -31,7 +31,8 @@ const toSortDirection = (value: string | undefined) => (value === 'desc' || valu
 
 /** Filters, paging and the readiness query of the accounting export readiness page. */
 export function useAccountingExportReadinessState() {
-  const legalEntities = useLegalEntities().data ?? []
+  const legalEntitiesQuery = useLegalEntities()
+  const legalEntities = legalEntitiesQuery.data ?? []
   const [selectedEntityId, setSelectedEntityId] = useState('')
   const legalEntityId =
     selectedEntityId || legalEntities.find((entity) => entity.is_active)?.id || legalEntities[0]?.id || ''
@@ -71,6 +72,9 @@ export function useAccountingExportReadinessState() {
 
   return {
     legalEntities,
+    legalEntitiesError: legalEntitiesQuery.error,
+    isLoadingLegalEntities: legalEntitiesQuery.isLoading,
+    refetchLegalEntities: legalEntitiesQuery.refetch,
     legalEntityId,
     setSelectedEntityId,
     period,

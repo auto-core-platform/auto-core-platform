@@ -97,9 +97,10 @@ test.describe('Accounting export readiness: what to do per blocker (AUT-1296)', 
       expect(linkBox?.height ?? 0).toBeGreaterThanOrEqual(44);
       await card.getByText('Was tun?').tap();
       await expect(card.getByText(MARGIN_TEXT)).toBeVisible();
-      await card.scrollIntoViewIfNeeded();
+      await settingsLink.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      await expect(settingsLink).toBeInViewport({ ratio: 1 });
       await testInfo.attach('what-to-do-margin-row-de-375', {
-        body: await card.screenshot(),
+        body: await page.screenshot(),
         contentType: 'image/png',
       });
     });

@@ -71,6 +71,10 @@ export type AccountingExportCandidate = {
   snapshotHash: string;
   rows: AccountingExportBookingRow[];
   blockers: AccountingExportBlocker[];
+  /** Customer name from the frozen snapshot (readiness list only). */
+  partyName?: string | null;
+  /** Signed gross total from the frozen snapshot; credit notes are negative. */
+  grossTotal?: string | null;
 };
 
 export type AccountingExportTotalsBucket = {

@@ -34,6 +34,8 @@ const readinessResponse = {
     documentCount: 5,
     exportableCount: 3,
     blockedCount: 2,
+    exportableGross: '1250.50',
+    blockedGross: '52340.00',
     reasons: [
       { code: 'LEGACY_DOCUMENT_UNSUPPORTED', documentCount: 1 },
       { code: 'UNSUPPORTED_EXPORT_COUNTRY', documentCount: 1 },
@@ -55,6 +57,8 @@ const readinessResponse = {
       number: 'RE-2026-0002',
       date: '2026-03-12',
       site: { id: 'site-berlin', code: 'DE-BER', name: 'Berlin Branch' },
+      partyName: 'Gewaehrleistung GmbH',
+      grossTotal: '18900.00',
       status: 'BLOCKED',
       blockers: [
         {
@@ -70,6 +74,8 @@ const readinessResponse = {
       number: 'CN-2026-0001',
       date: '2026-03-25',
       site: { id: 'site-berlin', code: 'DE-BER', name: 'Berlin Branch' },
+      partyName: null,
+      grossTotal: '-100.00',
       status: 'EXPORTABLE',
       blockers: [],
       href: '/finance/credit-notes/cn-de',
@@ -153,6 +159,22 @@ describe('AccountingExportReadinessPage', () => {
     ).toBeInTheDocument()
   })
 
+  it('WHEN a document has no customer or gross THEN the placeholder shows, and a credit note keeps its minus sign', () => {
+    mockReadiness({
+      data: {
+        ...readinessResponse,
+        data: [
+          { ...readinessResponse.data[0], partyName: null, grossTotal: null },
+          readinessResponse.data[1],
+        ],
+      },
+    })
+    renderPage()
+
+    expect(screen.queryByText('Gewaehrleistung GmbH')).not.toBeInTheDocument()
+    expect(screen.getByText(/[-\u2212].*100,00|100,00.*[-\u2212]/)).toBeInTheDocument()
+  })
+
   it('filters the document list by a reason chosen from the breakdown', () => {
     renderPage()
 
@@ -204,13 +226,12 @@ describe('AccountingExportReadinessPage', () => {
     renderPage()
 
     expect(
-      screen.getByText(deFinance.accountingExportReadiness.chooseLegalEntityHint),
+      screen.getByText(deFinance.accountingExportReadiness.noLegalEntities),
     ).toBeInTheDocument()
     expect(readinessApi.useAccountingExportReadiness).toHaveBeenLastCalledWith(null)
   })
 
-  // Regression: the "choose a legal entity" hint was a bare muted paragraph, not the shared Empty.
-  it('WHEN no legal entity is available THEN the shared Empty is shown with the German hint', () => {
+  it('WHEN no legal entity exists THEN the shared Empty is shown with a link to the legal entity settings', () => {
     asMock(siteAdminApi.useLegalEntities).mockReturnValue({
       data: [],
       isLoading: false,
@@ -219,8 +240,43 @@ describe('AccountingExportReadinessPage', () => {
     const { container } = renderPage()
 
     expect(container.querySelector('[data-slot="empty"]')).toHaveTextContent(
-      deFinance.accountingExportReadiness.chooseLegalEntityHint,
+      deFinance.accountingExportReadiness.noLegalEntities,
     )
+    expect(
+      screen.getByRole('link', { name: deFinance.accountingExportReadiness.openLegalEntitySettings }),
+    ).toHaveAttribute('href', '/settings/legal-entities')
+  })
+
+  it('WHEN loading legal entities returns 403 THEN a no-access state replaces the legal entity hint', () => {
+    asMock(siteAdminApi.useLegalEntities).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      error: Object.assign(new Error('Forbidden'), { status: 403 }),
+      refetch: vi.fn(),
+    })
+
+    renderPage()
+
+    expect(screen.getByText(deFinance.accountingExportReadiness.noAccessTitle)).toBeInTheDocument()
+    expect(screen.getByText(deFinance.accountingExportReadiness.noAccessDescription)).toBeInTheDocument()
+    expect(screen.queryByText(deFinance.accountingExportReadiness.noLegalEntities)).not.toBeInTheDocument()
+    expect(readinessApi.useAccountingExportReadiness).toHaveBeenLastCalledWith(null)
+  })
+
+  it('WHEN loading legal entities fails with a server error THEN an error with retry is shown', () => {
+    const refetch = vi.fn()
+    asMock(siteAdminApi.useLegalEntities).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      error: Object.assign(new Error('Boom'), { status: 500 }),
+      refetch,
+    })
+
+    renderPage()
+
+    expect(screen.getByText(deFinance.accountingExportReadiness.legalEntitiesLoadFailed)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
+    expect(refetch).toHaveBeenCalledTimes(1)
   })
 
   it('shows only the refusal when the readiness request fails', () => {
