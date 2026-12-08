@@ -23,8 +23,10 @@ import {
 import {
   CreateHrAttendanceDto,
   QueryHrAttendanceDto,
+  QueryHrAttendanceSummaryDto,
 } from './dto/hr-attendance.dto.js';
 import {
+  AttendanceDaySummaryDto,
   AttendanceEventResponseDto,
   ClockResponseDto,
   HrMeResponseDto,
@@ -40,6 +42,7 @@ import {
   requireNote,
   sequenceInvalid,
 } from './hr-attendance-sequence.js';
+import { summarizeAttendanceDay } from './hr-attendance-summary.js';
 import { HrIdentityService } from './hr-identity.service.js';
 
 const STOPS_LABOR_TIME: AttendanceEventType[] = [
@@ -152,6 +155,12 @@ export class HrAttendanceService {
       state,
       lastEvent: lastEvent ? mapAttendanceEvent(lastEvent) : null,
       todayEvents: todayEvents.map(mapAttendanceEvent),
+      summary: summarizeAttendanceDay(
+        todayEvents.map((e) => ({ type: e.type, occurredAt: e.occurred_at })),
+        new Date(),
+        startOfToday,
+        startOfTomorrow,
+      ),
     };
   }
 
@@ -345,6 +354,34 @@ export class HrAttendanceService {
 
     const timezone = await this.getTenantTimezone(tenantId);
     return this.getClockForEmployee(employee.id, tenantId, timezone);
+  }
+
+  async getAttendanceSummary(
+    query: QueryHrAttendanceSummaryDto,
+  ): Promise<AttendanceDaySummaryDto> {
+    this.identity.assertOwnerAdmin();
+    const tenantId = await this.tenantContext.getTenantId();
+    const timezone = await this.getTenantTimezone(tenantId);
+    const { year, month, day } = parseLocalDate(query.day);
+    const dayStart = zonedWallClockToUtc(timezone, year, month, day, 0, 0);
+    const dayEnd = zonedWallClockToUtc(timezone, year, month, day + 1, 0, 0);
+
+    const events = await this.prisma.attendanceEvent.findMany({
+      where: {
+        tenant_id: tenantId,
+        employee_id: query.employeeId,
+        occurred_at: { gte: dayStart, lt: dayEnd },
+        ...EFFECTIVE_ATTENDANCE_WHERE,
+      },
+      orderBy: [{ occurred_at: 'asc' }, { createdAt: 'asc' }],
+    });
+
+    return summarizeAttendanceDay(
+      events.map((e) => ({ type: e.type, occurredAt: e.occurred_at })),
+      new Date(),
+      dayStart,
+      dayEnd,
+    );
   }
 
   async getAttendance(

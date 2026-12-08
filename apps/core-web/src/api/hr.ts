@@ -14,6 +14,7 @@ export type HrMeResponse = components['schemas']['HrMeResponseDto']
 export type HrClockResponse = components['schemas']['ClockResponseDto']
 export type PunchClockPayload = components['schemas']['PunchClockDto']
 export type PunchResponse = components['schemas']['PunchResponseDto']
+export type AttendanceDaySummary = components['schemas']['AttendanceDaySummaryDto']
 export type AttendanceEvent = components['schemas']['AttendanceEventResponseDto']
 export type CreateHrAttendancePayload = components['schemas']['CreateHrAttendanceDto']
 export type CancelAttendancePayload = components['schemas']['CancelHrAttendanceDto']
@@ -44,6 +45,8 @@ export const hrKeys = {
   clock: () => [...hrKeys.all, 'clock'] as const,
   attendance: (from: string, to: string, employeeId?: string) =>
     [...hrKeys.all, 'attendance', from, to, normalizeOptionalEmployeeId(employeeId) ?? 'all'] as const,
+  attendanceSummary: (day: string, employeeId: string) =>
+    [...hrKeys.all, 'attendance-summary', day, employeeId] as const,
   employeeClock: (employeeId: string | null) =>
     [...hrKeys.all, 'employee-clock', employeeId ?? 'none'] as const,
   myLeave: (year: number) => [...hrKeys.all, 'me-leave', year] as const,
@@ -152,6 +155,18 @@ export function useHrAttendance(from: string, to: string, employeeId?: string) {
       const response = await fetchWithAuth(withQuery(`${HR_API}/attendance`, params))
       return parseHrResponse<AttendanceEvent[]>(response)
     },
+  })
+}
+
+export function useHrAttendanceSummary(day: string, employeeId: string) {
+  return useQuery<AttendanceDaySummary, HrApiError>({
+    queryKey: hrKeys.attendanceSummary(day, employeeId),
+    queryFn: async () => {
+      const params = new URLSearchParams({ day, employeeId })
+      const response = await fetchWithAuth(withQuery(`${HR_API}/attendance/summary`, params))
+      return parseHrResponse<AttendanceDaySummary>(response)
+    },
+    enabled: Boolean(day && employeeId),
   })
 }
 

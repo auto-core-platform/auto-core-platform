@@ -16,6 +16,7 @@ import {
   type HrClockResponse,
   type HrMeResponse,
   useHrAttendance,
+  useHrAttendanceSummary,
   useHrEmployeeClock,
   useHrMe,
   useHrMeClock,
@@ -26,6 +27,7 @@ import { useEmployees } from '@/api/employees'
 import { AddEntryButton, EntryRowActions } from '@/components/hr/AttendanceEntryActions'
 import { AttendanceEntryDialog, type AttendanceEntryTarget } from '@/components/hr/AttendanceEntryDialog'
 import { AttendancePunchBar } from '@/components/hr/AttendancePunchBar'
+import { AttendanceDaySummary } from '@/components/hr/AttendanceDaySummary'
 import { AutoClosedReviewPanel } from '@/components/hr/AutoClosedReviewPanel'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
@@ -161,6 +163,18 @@ function EventNote({ row, t }: { row: AttendanceTableRow; t: TFunction<'hr'> }) 
         </span>
       ) : null}
     </span>
+  )
+}
+
+function SelectedDaySummary({ day, employeeId, timezone, t }: { day: string; employeeId: string; timezone: string; t: TFunction<'hr'> }) {
+  const { data, error } = useHrAttendanceSummary(day, employeeId)
+  return (
+    <>
+      <AttendanceDaySummary summary={data} timezone={timezone} t={t} />
+      {error ? (
+        <p className='text-sm text-muted-foreground' data-testid='summary-unavailable'>{t('clock.summary.unavailable')}</p>
+      ) : null}
+    </>
   )
 }
 
@@ -310,6 +324,8 @@ function ManagerAttendanceSection({
         />
       </div>
 
+      <SelectedDaySummary day={selectedDay} employeeId={selectedEmployeeId} timezone={timezone} t={t} />
+
       {attendanceError ? (
         <Alert variant='destructive'>
           <AlertTitle>{t('clock.attendanceUnavailable')}</AlertTitle>
@@ -442,6 +458,7 @@ function useOwnClock(t: TFunction<'hr'>) {
     view: resolveClockView(canManageAttendance, isMissingEmployee, meQuery, clockQuery),
     loadError: meQuery.error ?? clockQuery.error,
     todayEvents: clockQuery.data?.todayEvents ?? [],
+    todaySummary: clockQuery.data?.summary,
     hasOwnClock: Boolean(meQuery.data && clockQuery.data),
   }
 }
@@ -556,13 +573,14 @@ function ClockHeaderActions({ t, view, canManageAttendance, ownClock, selection,
   ) : null
 }
 
-function TodayTimelineSection({ events, timezone, t }: { events: readonly AttendanceEvent[]; timezone: string; t: TFunction<'hr'> }) {
+function TodayTimelineSection({ events, summary, timezone, t }: { events: readonly AttendanceEvent[]; summary: HrClockResponse['summary'] | undefined; timezone: string; t: TFunction<'hr'> }) {
   return (
     <section className='space-y-3 rounded-lg border bg-card p-4' aria-labelledby='today-timeline-heading'>
       <div>
         <h2 id='today-timeline-heading' className='text-lg font-semibold'>{t('clock.todayTimeline')}</h2>
         <p className='text-sm text-muted-foreground'>{t('clock.todayTimelineHint')}</p>
       </div>
+      <AttendanceDaySummary summary={summary} timezone={timezone} t={t} />
       <TodayTimeline events={events} timezone={timezone} t={t} />
     </section>
   )
@@ -574,6 +592,7 @@ type ClockPageBodyProps = {
   loadError: unknown
   hasOwnClock: boolean
   todayEvents: readonly AttendanceEvent[]
+  todaySummary: HrClockResponse['summary'] | undefined
   timezone: string
   managerEmployeeId: string
   employeeNames: ReadonlyMap<string, string>
@@ -586,6 +605,7 @@ function ClockPageBody({
   loadError,
   hasOwnClock,
   todayEvents,
+  todaySummary,
   timezone,
   managerEmployeeId,
   employeeNames,
@@ -606,7 +626,7 @@ function ClockPageBody({
 
   return (
     <>
-      {hasOwnClock ? <TodayTimelineSection events={todayEvents} timezone={timezone} t={t} /> : null}
+      {hasOwnClock ? <TodayTimelineSection events={todayEvents} summary={todaySummary} timezone={timezone} t={t} /> : null}
 
       {managerEmployeeId ? (
         <ManagerAttendanceSection
@@ -657,6 +677,7 @@ export default function HrClockPage() {
         loadError={own.loadError}
         hasOwnClock={own.hasOwnClock}
         todayEvents={own.todayEvents}
+        todaySummary={own.todaySummary}
         timezone={resolveClockTimezone(selection.response, own.me)}
         managerEmployeeId={own.canManageAttendance ? selection.selectedEmployeeId : ''}
         employeeNames={employeeNames}

@@ -189,6 +189,15 @@
       "title": "Automatisch beendete Schichten ({{count}})",
       "open": "Prüfen",
       "none": "Keine automatisch beendeten Schichten zu prüfen."
+    },
+    "summary": {
+      "title": "Tagessummen",
+      "work": "Arbeitszeit",
+      "pause": "Pause",
+      "doctor": "Arzt",
+      "running": "Läuft seit {{time}} ({{duration}})",
+      "breakMissing": "Keine Pause nach 6 h erfasst.",
+      "unavailable": "Tagessummen nicht verfügbar."
     }
   },
   "punchBar": {

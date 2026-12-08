@@ -614,6 +614,51 @@ describe('HrAttendanceService', () => {
     });
   });
 
+  describe('getAttendanceSummary', () => {
+    it('scopes the query to tenant, employee and the tenant-local day and returns totals', async () => {
+      prisma.site.findFirst.mockResolvedValue({ timezone: 'Europe/Vienna' });
+      prisma.attendanceEvent.findMany.mockResolvedValue([
+        {
+          type: AttendanceEventType.CLOCK_IN,
+          occurred_at: new Date('2026-12-05T06:20:00Z'),
+        },
+        {
+          type: AttendanceEventType.PAUSE,
+          occurred_at: new Date('2026-12-05T11:00:00Z'),
+        },
+        {
+          type: AttendanceEventType.CLOCK_IN,
+          occurred_at: new Date('2026-12-05T11:30:00Z'),
+        },
+        {
+          type: AttendanceEventType.CLOCK_OUT,
+          occurred_at: new Date('2026-12-05T16:00:00Z'),
+        },
+      ]);
+
+      const result = await service.getAttendanceSummary({
+        employeeId: 'emp-1',
+        day: '2026-12-05',
+      });
+
+      expect(identity.assertOwnerAdmin).toHaveBeenCalled();
+      expect(prisma.attendanceEvent.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: 'tenant-1',
+            employee_id: 'emp-1',
+            occurred_at: {
+              gte: new Date('2026-12-04T23:00:00Z'),
+              lt: new Date('2026-12-05T23:00:00Z'),
+            },
+          }),
+        }),
+      );
+      expect(result.workMinutes).toBe(550);
+      expect(result.pauseMinutes).toBe(30);
+    });
+  });
+
   describe('getAttendance', () => {
     it('returns attendance events in range for OWNER/ADMIN', async () => {
       const events = [
