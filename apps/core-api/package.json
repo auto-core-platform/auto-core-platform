@@ -89,7 +89,7 @@
     "i18next": "^26.5.2",
     "iconv-lite": "^0.7.3",
     "ioredis": "^6.0.0",
-    "pdfjs-dist": "6.4.299",
+    "pdfjs-dist": "6.5.438",
     "pg": "^8.17.2",
     "playwright": "^1.65.1",
     "reflect-metadata": "^0.2.2",
