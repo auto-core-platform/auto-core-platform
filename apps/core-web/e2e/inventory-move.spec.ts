@@ -11,6 +11,18 @@ import { trackErrors } from './utils/track-errors';
 const move = DE_INVENTORY.moveStock;
 const MIN_TARGET = 44;
 
+const stockRows = [
+  { location_id: 'bin-a', location_code: 'A1', location_name: 'Fach A1', quantity_on_hand: 8, quantity_reserved: 0, last_movement_at: null },
+  { location_id: 'bin-b', location_code: 'B2', location_name: 'Fach B2', quantity_on_hand: 5, quantity_reserved: 2, last_movement_at: null },
+];
+
+const binLocations = [
+  { id: 'wh-1', name: 'Hauptlager', code: 'W1', type: 'warehouse', parent_id: null },
+  { id: 'bin-a', name: 'Fach A1', code: 'A1', type: 'bin', parent_id: 'wh-1' },
+  { id: 'bin-b', name: 'Fach B2', code: 'B2', type: 'bin', parent_id: 'wh-1' },
+  { id: 'bin-c', name: 'General Bin', code: 'GB', type: 'bin', parent_id: 'wh-1' },
+];
+
 const items = [
   { ...createMockInventoryItem({ id: 'item-0001', sku: 'SKU-0001', name: 'Bremsscheibe vorn' }), default_location: 'Fach A1', default_locations: [{ warehouse_root_id: null, location_id: 'bin-b' }] },
   createMockInventoryItem({ id: 'item-0002', sku: 'SKU-0002', name: 'Bremsscheibe hinten' }),
@@ -18,14 +30,9 @@ const items = [
 
 async function openParts(page: Page, moveBodies: unknown[], moveStatus = 201) {
   await mockCursorList(page, { path: '/api/inventory', rows: items });
-  await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
-    route.fulfill({
-      json: [
-        { id: 'wh-1', name: 'Lager 1', code: 'W1', type: 'warehouse', parent_id: null },
-        { id: 'bin-a', name: 'Fach A1', code: 'A1', type: 'bin', parent_id: 'wh-1' },
-        { id: 'bin-b', name: 'Fach B2', code: 'B2', type: 'bin', parent_id: 'wh-1' },
-      ],
-    }),
+  await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill({ json: binLocations }));
+  await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001/stock-by-location'), (route) =>
+    route.fulfill({ json: stockRows }),
   );
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001/move'), async (route) => {
     moveBodies.push(route.request().postDataJSON());
@@ -72,6 +79,19 @@ for (const viewport of [
   test.describe(`Umlagern at ${viewport.name}px`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
+    test('WHEN the source list opens THEN only bins with stock are offered, each with its free quantity', async ({ page }, testInfo) => {
+      await openParts(page, []);
+      const dialog = await selectFirstRow(page, viewport.phone);
+      await dialog.getByRole('combobox', { name: move.from }).click();
+
+      await expect(page.getByRole('option', { name: 'A1 — Fach A1 – 8 frei' })).toBeVisible();
+      await expect(page.getByRole('option', { name: 'B2 — Fach B2 – 3 frei, 2 reserviert' })).toBeVisible();
+      await expect(page.getByRole('option', { name: /General Bin/ })).toHaveCount(0);
+      await expect(page.getByText('W1 — Hauptlager', { exact: true })).toBeVisible();
+      await expect(page.getByText('Ohne Lager', { exact: true })).toHaveCount(0);
+      await testInfo.attach(`umlagern-source-with-stock-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' });
+    });
+
     test('WHEN Umlagern is used THEN the dialog fits and posts the move', async ({ page }, testInfo) => {
       const bodies: unknown[] = [];
       await openParts(page, bodies);
@@ -83,7 +103,7 @@ for (const viewport of [
 
       const dialog = await selectFirstRow(page, viewport.phone);
       await expect(dialog).toBeVisible();
-      await pickBin(page, move.from, 'A1 — Fach A1');
+      await pickBin(page, move.from, 'A1 — Fach A1 – 8 frei');
       await pickBin(page, move.to, 'B2 — Fach B2');
       await dialog.getByLabel(move.quantity).fill('3');
       await dialog.getByRole('checkbox', { name: move.setDefault }).click();
@@ -117,21 +137,52 @@ test.describe('Umlagern states at 375px', () => {
     await testInfo.attach('umlagern-empty-validation-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
-  test('ERROR: WHEN the quantity exceeds the free stock THEN the refusal stays in the dialog', async ({ page }, testInfo) => {
+  test('WHEN the quantity exceeds the free stock THEN the field reports it before submit and nothing is posted', async ({ page }, testInfo) => {
     const bodies: unknown[] = [];
-    await openParts(page, bodies, 422);
+    await openParts(page, bodies);
 
     const dialog = await selectFirstRow(page, true);
-    await pickBin(page, move.from, 'A1 — Fach A1');
+    await pickBin(page, move.from, 'A1 — Fach A1 – 8 frei');
     await pickBin(page, move.to, 'B2 — Fach B2');
     await dialog.getByLabel(move.quantity).fill('99');
-    await dialog.getByRole('button', { name: move.submit }).click();
 
-    await expect(dialog.getByRole('alert')).toBeVisible();
-    await expect(dialog).toBeVisible();
-    expect(bodies).toHaveLength(1);
+    await expect(dialog.getByRole('alert')).toHaveText('Nur 8 frei an diesem Platz.');
+    await expect(dialog.getByRole('button', { name: move.submit })).toBeDisabled();
+    expect(bodies).toHaveLength(0);
     expect(await pageOverflow(page)).toBe(0);
-    await testInfo.attach('umlagern-refused-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+    await testInfo.attach('umlagern-exceeds-free-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+
+    await dialog.getByRole('button', { name: move.all }).click();
+    await expect(dialog.getByLabel(move.quantity)).toHaveValue('8');
+    await expect(dialog.getByRole('button', { name: move.submit })).toBeEnabled();
+    await testInfo.attach('umlagern-all-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+});
+
+test.describe('Korrigieren at 375px', () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  test('WHEN a bin is chosen THEN the dialog shows its current stock', async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
+    await mockInventoryPageChrome(page);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001'), (route) => route.fulfill({ json: items[0] }));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001/history'), (route) => route.fulfill({ json: [] }));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001/stock-by-location'), (route) => route.fulfill({ json: stockRows }));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill({ json: binLocations }));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001/adjustment-valuation'), (route) =>
+      route.fulfill({ json: { unitCost: '5', valueSource: 'AVG', canOverrideValue: false } }),
+    );
+    await new AutoCorePage(page, '').navigate('/inventory/item-0001/ledger');
+    await page.getByRole('button', { name: DE_INVENTORY.actions.adjust, exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: DE_INVENTORY.dialogs.adjustStock.title });
+
+    await dialog.getByRole('combobox').first().click();
+    await page.getByRole('option', { name: 'B2 — Fach B2' }).click();
+
+    await expect(dialog.getByTestId('adjust-current-stock')).toHaveText('Aktueller Bestand: 5');
+    expect(await pageOverflow(page)).toBe(0);
+    expect(errors).toEqual([]);
+    await testInfo.attach('korrigieren-current-stock-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });
 
@@ -199,7 +250,7 @@ test.describe('Umlagern list refresh at 1280px', () => {
     await expect(firstRow).toContainText('Fach A1');
 
     const dialog = await selectFirstRow(page, false);
-    await pickBin(page, move.from, 'A1 — Fach A1');
+    await pickBin(page, move.from, 'A1 — Fach A1 – 8 frei');
     await pickBin(page, move.to, 'B2 — Fach B2');
     await dialog.getByLabel(move.quantity).fill('3');
     await dialog.getByRole('checkbox', { name: move.setDefault }).click();
