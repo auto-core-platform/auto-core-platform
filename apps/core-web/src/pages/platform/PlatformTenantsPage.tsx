@@ -17,14 +17,6 @@ import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -43,8 +35,7 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { InfoHint } from '@/components/ui/info-hint'
 import { TenantStatusAction } from '@/components/platform/TenantStatusAction'
 import { PlatformTenantInviteSection } from './PlatformTenantInviteSection'
-import { PlatformTenantSimilarWarning } from './PlatformTenantSimilarWarning'
-import { findSimilarTenants } from './similar-tenants'
+import { PlatformTenantCreateDialog } from './PlatformTenantCreateDialog'
 
 type TenantFormState = {
   name: string
@@ -237,7 +228,6 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
 
   const [createOpen, setCreateOpen] = React.useState(false)
   const [createFormState, setCreateFormState] = React.useState<TenantFormState>(defaultTenantFormState)
-  const [similarTenants, setSimilarTenants] = React.useState<PlatformTenant[]>([])
   const [selectedTenant, setSelectedTenant] = React.useState<PlatformTenant | null>(null)
   const [editFormState, setEditFormState] = React.useState<TenantFormState>(defaultTenantFormState)
   const [sheetOpen, setSheetOpen] = React.useState(false)
@@ -291,20 +281,7 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
     }
   }
 
-  const handleCreate = async (event: React.FormEvent) => {
-    event.preventDefault()
-    if (similarTenants.length === 0) {
-      const similar = findSimilarTenants(tenants, createFormState.name)
-      if (similar.length > 0) {
-        setSimilarTenants(similar)
-        return
-      }
-    }
-    await createTenant()
-  }
-
   const createTenant = async () => {
-    setSimilarTenants([])
     try {
       const created = await createMutation.mutateAsync({
         name: createFormState.name.trim(),
@@ -326,7 +303,6 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
   }
 
   const openSimilarTenant = (tenant: PlatformTenant) => {
-    setSimilarTenants([])
     setCreateOpen(false)
     setSelectedTenant(tenant)
     setEditFormState(toEditFormState(tenant))
@@ -397,74 +373,16 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
         {...tableState}
       />
 
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t('tenants.createDialog.title')}</DialogTitle>
-            <DialogDescription>
-              {t('tenants.createDialog.description')}
-            </DialogDescription>
-          </DialogHeader>
-
-          <form onSubmit={handleCreate} className='space-y-4'>
-            <div className='space-y-2'>
-              <Label htmlFor='tenant-name'>{t('tenants.form.name')}</Label>
-              <Input
-                id='tenant-name'
-                value={createFormState.name}
-                onChange={(event) => {
-                  setSimilarTenants([])
-                  setCreateFormState((previous) => ({ ...previous, name: event.target.value }))
-                }}
-                required
-              />
-            </div>
-
-            <div className='space-y-2'>
-              <Label htmlFor='tenant-slug'>{t('tenants.form.slug')}</Label>
-              <Input
-                id='tenant-slug'
-                value={createFormState.slug}
-                onChange={(event) => setCreateFormState((previous) => ({
-                  ...previous,
-                  slug: event.target.value,
-                }))}
-                placeholder={t('tenants.createDialog.slugPlaceholder')}
-                required
-              />
-            </div>
-
-            <div className='space-y-2'>
-              <Label htmlFor='tenant-admin-email'>{t('tenants.createDialog.adminEmail')}</Label>
-              <Input
-                id='tenant-admin-email'
-                type='email'
-                value={createFormState.adminEmail}
-                onChange={(event) => setCreateFormState((previous) => ({
-                  ...previous,
-                  adminEmail: event.target.value,
-                }))}
-              />
-            </div>
-
-            {similarTenants.length > 0 ? (
-              <PlatformTenantSimilarWarning
-                similar={similarTenants}
-                isPending={createMutation.isPending}
-                onOpenTenant={openSimilarTenant}
-                onConfirm={() => void createTenant()}
-                onCancel={() => setSimilarTenants([])}
-              />
-            ) : (
-              <DialogFooter>
-                <Button type='submit' disabled={createMutation.isPending}>
-                  {t('tenants.createDialog.submit')}
-                </Button>
-              </DialogFooter>
-            )}
-          </form>
-        </DialogContent>
-      </Dialog>
+      <PlatformTenantCreateDialog
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        form={createFormState}
+        onFormChange={(patch) => setCreateFormState((previous) => ({ ...previous, ...patch }))}
+        isPending={createMutation.isPending}
+        tenants={tenants}
+        onCreate={createTenant}
+        onOpenSimilar={openSimilarTenant}
+      />
 
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
         <SheetContent side='right' className='w-full sm:max-w-xl'>

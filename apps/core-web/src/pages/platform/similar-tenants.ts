@@ -1,3 +1,5 @@
+import * as React from 'react'
+
 import type { PlatformTenant } from '@/api/platform-tenants'
 
 const LEGAL_FORMS = new Set(['gmbh', 'ag', 'kg', 'ug', 'ohg', 'gbr', 'mbh', 'ek', 'co', 'und', 'ltd', 'llc', 'inc'])
@@ -15,8 +17,21 @@ function normalizeTenantName(name: string) {
   return words.join(' ')
 }
 
-export function findSimilarTenants(tenants: PlatformTenant[], name: string) {
+function findSimilarTenants(tenants: PlatformTenant[], name: string) {
   const wanted = normalizeTenantName(name)
   if (!wanted) return []
   return tenants.filter((tenant) => normalizeTenantName(tenant.name) === wanted)
+}
+
+/** Holds the similar tenants found for the checked name; `confirmThen` runs the action unless similar tenants need a confirmation first. */
+export function useSimilarTenantGuard(tenants: PlatformTenant[], currentName: string) {
+  const [found, setFound] = React.useState<{ name: string; tenants: PlatformTenant[] }>({ name: '', tenants: [] })
+  const similarTenants = found.name === currentName ? found.tenants : []
+  const clear = React.useCallback(() => setFound({ name: '', tenants: [] }), [])
+  const confirmThen = async (action: () => Promise<void>) => {
+    const similar = similarTenants.length > 0 ? [] : findSimilarTenants(tenants, currentName)
+    if (similar.length === 0) return action()
+    setFound({ name: currentName, tenants: similar })
+  }
+  return { similarTenants, clear, confirmThen }
 }
