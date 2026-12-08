@@ -1,7 +1,8 @@
 import { useEffect, useMemo } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import type { ColumnFiltersState } from '@tanstack/react-table'
 import type { TFunction } from 'i18next'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { creditNoteDetailQueryOptions } from '@/api/useCreditNotes'
@@ -31,6 +32,16 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 
 const formatDate = (value: string) => formatDateShort(value)
+
+function withStatusFilter(previous: ColumnFiltersState, status: string | undefined): ColumnFiltersState {
+  const rest = previous.filter((filter) => filter.id !== 'status')
+  return status ? [...rest, { id: 'status', value: status }] : rest
+}
+
+function prefetchDetail(queryClient: QueryClient, access: ReturnType<typeof useAccess>, id: string) {
+  if (!canReadCreditNotes(access)) return
+  scheduleDetailPrefetch(queryClient, creditNoteDetailQueryOptions(id))
+}
 
 function useCreditNoteColumns(t: TFunction<'finance'>) {
   return useMemo<ColumnDef<CreditNoteResponseDto>[]>(
@@ -119,6 +130,15 @@ export default function CreditNotesPage() {
 
 
   const columns = useCreditNoteColumns(t)
+  const rowBehaviour = {
+    getRowContextActions: (row: CreditNoteResponseDto) => {
+      const record = creditNoteToActionRecord(row, access)
+      return toDataTableContextActions(enabledDefinitions, access, record, runContext)
+        .map(({ onClick, ...action }) => ({ ...action, onClick: () => onClick(record) }))
+    },
+    onRowClick: (row: CreditNoteResponseDto) => navigate(APP_ROUTE_PATHS.creditNoteDetail.replace(':id', row.id)),
+    onRowPrefetch: (row: CreditNoteResponseDto) => prefetchDetail(queryClient, access, row.id),
+  }
 
   return (
     <>
@@ -155,27 +175,10 @@ export default function CreditNotesPage() {
             statuses={CREDIT_NOTE_STATUS_FILTERS}
             active={creditNoteStatusFilter(queryParams)}
             counts={draftCount === undefined ? undefined : { DRAFT: draftCount }}
-            onChange={(status) =>
-              tableState.setColumnFilters((previous) => [
-                ...previous.filter((filter) => filter.id !== 'status'),
-                ...(status ? [{ id: 'status', value: status }] : []),
-              ])
-            }
+            onChange={(status) => tableState.setColumnFilters((previous) => withStatusFilter(previous, status))}
           />
         }
-        rowBehaviour={{
-          getRowContextActions: (row) => {
-            const record = creditNoteToActionRecord(row, access)
-            return toDataTableContextActions(enabledDefinitions, access, record, runContext)
-              .map(({ onClick, ...action }) => ({ ...action, onClick: () => onClick(record) }))
-          },
-          onRowClick: (row) => navigate(APP_ROUTE_PATHS.creditNoteDetail.replace(':id', row.id)),
-          onRowPrefetch: (row) => {
-            if (canReadCreditNotes(access)) {
-              scheduleDetailPrefetch(queryClient, creditNoteDetailQueryOptions(row.id))
-            }
-          },
-        }}
+        rowBehaviour={rowBehaviour}
         {...tableState}
       />
     </>
