@@ -32,6 +32,11 @@
     "units": "{{count}} Stk.",
     "noVehicle": "Kein Fahrzeug",
     "locationCodeName": "{{code}} — {{name}}",
+    "binPicker": {
+      "search": "Code oder Name suchen…",
+      "empty": "Kein Lagerplatz gefunden",
+      "noWarehouse": "Ohne Lager"
+    },
     "emDash": "—"
   },
   "ledger": {
@@ -60,7 +65,8 @@
     "reverseConfirmTitle": "Korrektur gegenbuchen?",
     "reverseConfirmDescription": "Es wird eine unveränderliche Gegenbuchung mit entgegengesetzter Menge und entgegengesetztem Wert erstellt.",
     "reverseSuccess": "Gegenbuchung gebucht",
-    "reverseFailed": "Gegenbuchung konnte nicht gebucht werden"
+    "reverseFailed": "Gegenbuchung konnte nicht gebucht werden",
+    "movementNotFound": "Bewegung nicht in der Liste (anderer Standort?)."
   },
   "itemInfoCard": {
     "title": "Artikelinfo",

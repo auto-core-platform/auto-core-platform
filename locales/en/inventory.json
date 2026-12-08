@@ -32,6 +32,11 @@
     "units": "{{count}} units",
     "noVehicle": "No vehicle",
     "locationCodeName": "{{code}} — {{name}}",
+    "binPicker": {
+      "search": "Search code or name…",
+      "empty": "No bin found",
+      "noWarehouse": "No warehouse"
+    },
     "emDash": "—"
   },
   "ledger": {
@@ -60,7 +65,8 @@
     "reverseConfirmTitle": "Reverse stock adjustment?",
     "reverseConfirmDescription": "This creates an immutable counter-booking with opposite quantity and opposite value.",
     "reverseSuccess": "Counter-booking posted",
-    "reverseFailed": "Failed to post counter-booking"
+    "reverseFailed": "Failed to post counter-booking",
+    "movementNotFound": "Movement not in the list (other site?)."
   },
   "itemInfoCard": {
     "title": "Item Info",

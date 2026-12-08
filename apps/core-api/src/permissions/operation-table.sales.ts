@@ -475,4 +475,14 @@ export const SALES_OPERATIONS: OperationTable = {
     ADMINS,
     'tenant',
   ),
+  'BankReconciliationController.listImports': op(
+    'bank_reconciliation.read',
+    ADMINS,
+    'tenant',
+  ),
+  'BankReconciliationController.listImportAccounts': op(
+    'bank_reconciliation.read',
+    ADMINS,
+    'tenant',
+  ),
 };

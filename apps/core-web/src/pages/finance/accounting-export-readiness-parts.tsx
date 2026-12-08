@@ -86,6 +86,7 @@ export function ReadinessFilters({
   fiscalYearStartMonth,
   reason,
   documentKind,
+  periodReversed,
   onEntityChange,
   onPeriodChange,
   onReasonChange,
@@ -97,6 +98,7 @@ export function ReadinessFilters({
   fiscalYearStartMonth?: number
   reason: AccountingExportBlockerCode | ''
   documentKind: AccountingExportDocumentKind | ''
+  periodReversed: boolean
   onEntityChange: (id: string) => void
   onPeriodChange: (patch: Partial<Period>) => void
   onReasonChange: (reason: AccountingExportBlockerCode | '') => void
@@ -129,7 +131,17 @@ export function ReadinessFilters({
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="readiness-to">{t('accountingExportReadiness.to')}</Label>
-          <DateField id="readiness-to" value={period.dateTo} onChange={(next) => onPeriodChange({ dateTo: next })} />
+          <DateField
+            id="readiness-to"
+            value={period.dateTo}
+            minDate={period.dateFrom || undefined}
+            onChange={(next) => onPeriodChange({ dateTo: next })}
+          />
+          {periodReversed ? (
+            <p id="readiness-to-error" role="alert" className="text-sm text-destructive">
+              {t('accountingExportReadiness.toBeforeFrom')}
+            </p>
+          ) : null}
         </div>
         <AllOptionSelect
           id="readiness-reason"

@@ -13,6 +13,7 @@ export type LegacyOpenItemCustomerSummary = components['schemas']['LegacyOpenIte
 export interface LegacyOpenItemFilter {
   overdue?: boolean
   customerId?: string
+  search?: string
 }
 
 export const LEGACY_OPEN_ITEMS_PAGE_SIZE = 50
@@ -31,6 +32,7 @@ export function buildLegacyOpenItemQuery(filter: LegacyOpenItemFilter, page?: nu
   }
   if (filter.overdue) params.set('overdue', 'true')
   if (filter.customerId) params.set('customerId', filter.customerId)
+  if (filter.search) params.set('search', filter.search)
   return params.toString()
 }
 
@@ -66,7 +68,7 @@ export function useLegacyOpenItemCustomerSummary(customerId: string, enabled: bo
 
 export async function fetchLegacyOpenItemsCsv(filter: LegacyOpenItemFilter): Promise<Blob> {
   const response = await fetchWithAuth(`${LEGACY_OPEN_ITEMS_API}/export?${buildLegacyOpenItemQuery(filter)}`, {
-    headers: { Accept: 'text/csv' },
+    headers: { Accept: 'text/csv', 'Accept-Language': i18n.language.startsWith('en') ? 'en' : 'de' },
   })
   if (!response.ok) {
     await throwHttpError(response, i18n.t('finance:legacyOpenItems.exportFailed'))

@@ -1,4 +1,5 @@
 import retry from 'async-retry';
+import { PdfStorageConfigurationError } from './pdf-bucket.js';
 
 export type PdfUploadResult = {
   bucket: string;
@@ -24,7 +25,10 @@ export async function renderAndUploadPdf(params: {
         const pdf = await params.render();
         return await params.upload(pdf);
       } catch (error) {
-        if (isClientError(error)) {
+        if (
+          isClientError(error) ||
+          error instanceof PdfStorageConfigurationError
+        ) {
           // async-retry still schedules another attempt when the callback
           // throws after bail(), so return instead of rethrowing.
           bail(error instanceof Error ? error : new Error(String(error)));

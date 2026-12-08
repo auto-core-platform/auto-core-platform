@@ -289,6 +289,7 @@ describe('MechanicQueuePage', () => {
           timezone: 'Europe/Vienna',
           lastEvent: null,
           todayEvents: [],
+          summary: { workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, runningSince: null, breakMissing: false },
         }),
       )
 
@@ -342,6 +343,7 @@ describe('MechanicQueuePage', () => {
       timezone: 'Europe/Vienna',
       lastEvent: null,
       todayEvents: [],
+      summary: { workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, runningSince: null, breakMissing: false },
     }
 
     it('renders punch controls when linked employee clock data is available', () => {
@@ -367,6 +369,26 @@ describe('MechanicQueuePage', () => {
         { type: 'CLOCK_IN' },
         expect.objectContaining({ onError: expect.any(Function) }),
       )
+    })
+
+    it('shows a success toast with the punch time after a successful punch (AUT-1381)', () => {
+      const mutate = vi.fn(
+        (_payload: unknown, options?: { onSuccess?: (response: unknown) => void }) => {
+          options?.onSuccess?.({
+            state: 'CLOCKED_IN',
+            event: { type: 'CLOCK_IN', occurredAt: '2026-08-27T05:12:00.000Z' },
+          })
+        },
+      )
+      setupDefaultMocks()
+      asMock(hrApi.useHrMeClock).mockReturnValue(createClockQueryMock(linkedClock))
+      asMock(hrApi.usePunchClock).mockReturnValue(createPunchMutationMock({ mutate }))
+
+      renderQueuePage()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Come to work' }))
+
+      expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/^Clocked in at 07:12$/))
     })
 
     it('disables punch controls while a clock mutation is pending', () => {

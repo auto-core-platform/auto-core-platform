@@ -433,7 +433,7 @@
   "scanner": {
     "infoLabel": "Notes on autoscan",
     "infoAvv": "A data processing agreement (AVV) with AUTOSCAN GmbH is required before enabling (cloud service).",
-    "infoEndpoint": "Endpoint in autoscan: <Cloud Run URL>/api/integrations/autoscan/soap",
+    "endpointLabel": "Endpoint URL in autoscan",
     "createButton": "+ Integration",
     "loadFailed": "Failed to load scanner integrations",
     "retry": "Retry",
@@ -1374,6 +1374,7 @@
     },
     "actions": {
       "preview": "Preview",
+      "backToReadiness": "Export readiness for this period",
       "generate": "Generate",
       "downloadLatest": "Download latest",
       "download": "Download",
