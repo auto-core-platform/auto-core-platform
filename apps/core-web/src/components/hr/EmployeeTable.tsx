@@ -518,7 +518,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
                 )
               }}
             >
-              <SelectTrigger className='h-8 w-[100px]'>
+              <SelectTrigger className='h-8 w-[100px] lg:w-[180px]'>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -688,6 +688,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
         pageCount={pageCount}
         isLoading={isLoading}
         isError={isError}
+        hasUsableData={responseData !== undefined}
         onRetry={() => void refetch()}
         fetchErrorMessage={t('employees.loadFailed')}
         searchPlaceholder={t('employees.searchPlaceholder')}

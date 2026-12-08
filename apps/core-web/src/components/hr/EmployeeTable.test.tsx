@@ -208,7 +208,7 @@ describe('EmployeeTable', () => {
 
     expect(screen.getByText(deHr.employees.columns.name)).toBeInTheDocument()
     expect(screen.getByText(deHr.employees.columns.role)).toBeInTheDocument()
-    expect(screen.getAllByText(deHr.employees.columns.active).length).toBeGreaterThan(0)
+    expect(screen.getByRole('columnheader', { name: new RegExp(deHr.employees.columns.active) })).toBeInTheDocument()
     expect(screen.getByText(deHr.employees.columns.remainingMin)).toBeInTheDocument()
     expect(screen.getByText(deHr.employees.columns.login)).toBeInTheDocument()
     expect(screen.queryByText(deHr.employees.columns.motherLanguage)).not.toBeInTheDocument()

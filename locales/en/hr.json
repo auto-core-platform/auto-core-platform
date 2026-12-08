@@ -43,7 +43,7 @@
       "sortOrder": "Planner order",
       "hireDate": "Hire date",
       "leaveMin": "Leave (min)",
-      "remainingMin": "Left",
+      "remainingMin": "Remaining",
       "login": "Login"
     },
     "createDialog": {
@@ -89,7 +89,7 @@
       "activated": "Employee activated",
       "undo": "Undo",
       "deactivated": "Employee deactivated",
-      "sortOrderUpdated": "Employee sort order updated",
+      "sortOrderUpdated": "Planner order updated",
       "hireDateUpdated": "Employee hire date updated",
       "leaveAllowanceUpdated": "Employee leave allowance updated",
       "created": "Employee created",
