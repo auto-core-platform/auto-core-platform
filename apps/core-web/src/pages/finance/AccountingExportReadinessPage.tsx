@@ -52,6 +52,7 @@ export default function AccountingExportReadinessPage() {
         legalEntities={state.legalEntities}
         legalEntityId={state.legalEntityId}
         period={state.period}
+        fiscalYearStartMonth={response?.fiscalYearStartMonth}
         reason={state.reason}
         documentKind={state.documentKind}
         onEntityChange={(id) => {

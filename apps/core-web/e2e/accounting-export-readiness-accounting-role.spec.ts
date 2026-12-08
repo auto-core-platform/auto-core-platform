@@ -21,6 +21,13 @@ const READINESS = {
   meta: { total: 2, page: 1, limit: 25, pageCount: 1 },
 };
 
+
+// Fixed browser clock so quick picks never depend on the real "today" (AUT-1293).
+const PICK_NOW = new Date(2026, 5, 15, 12, 0, 0);
+const dotted = (year: number, monthIndex: number, day: number) =>
+  `${String(day).padStart(2, '0')}.${String(monthIndex + 1).padStart(2, '0')}.${year}`;
+const monthEnd = (year: number, monthIndex: number) => new Date(year, monthIndex + 1, 0).getDate();
+
 test.describe('Accounting export readiness as ACCOUNTING (AUT-1289)', () => {
   test('ACCOUNTING opens the page, sees the legal entity and documents, with no console or network errors', async ({ page }, testInfo) => {
     const consoleErrors: string[] = [];
@@ -77,6 +84,129 @@ test.describe('Accounting export readiness as ACCOUNTING (AUT-1289)', () => {
     expect(consoleErrors, 'console errors').toEqual([]);
 
     await testInfo.attach('accounting-export-readiness-accounting-role-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+});
+
+test.describe('Accounting export readiness period quick select (AUT-1293)', () => {
+  async function openReadiness(page: import('@playwright/test').Page, fiscalYearStartMonth: number) {
+    await page.clock.setFixedTime(PICK_NOW);
+    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'ACCOUNTING'));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          userId: 'user-acct',
+          email: 'acct@example.com',
+          tenantId: 'tenant-1',
+          activeRole: 'ACCOUNTING',
+          activeSiteId: 'site-1',
+          defaultLocale: 'de',
+          preferredLocale: null,
+          customFieldsEnabled: false,
+          memberships: [{ tenantId: 'tenant-1', tenantName: 'Test', role: 'ACCOUNTING' }],
+        }),
+      }),
+    );
+    await ensureDefaultScopeContextHandshake(page);
+    for (const path of ['/api/me/sites', '/api/saved-views']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+      );
+    }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([ENTITY]) }),
+    );
+    const requests: URL[] = [];
+    await page.route(AutoCorePage.apiRouteMatcher(/\/api\/finance\/accounting-export-readiness.*/), (route) => {
+      const url = new URL(route.request().url());
+      requests.push(url);
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ...READINESS,
+          dateFrom: url.searchParams.get('dateFrom'),
+          dateTo: url.searchParams.get('dateTo'),
+          fiscalYearStartMonth,
+        }),
+      });
+    });
+    await page.goto('/finance/accounting-export-readiness');
+    await expect(page.getByText('RE-2026-0001')).toBeVisible();
+    return requests;
+  }
+
+  test('current month sets first and last day, arrows move one month', async ({ page }, testInfo) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (message) => {
+      if (message.type() === 'error') consoleErrors.push(message.text());
+    });
+    const requests = await openReadiness(page, 1);
+    const year = PICK_NOW.getFullYear();
+    const month = PICK_NOW.getMonth();
+
+    await page.getByRole('button', { name: 'Aktueller Monat' }).click();
+    await expect(page.locator('#readiness-from')).toHaveValue(dotted(year, month, 1));
+    await expect(page.locator('#readiness-to')).toHaveValue(dotted(year, month, monthEnd(year, month)));
+    await expect(page.getByRole('button', { name: 'Aktueller Monat' })).toHaveAttribute('aria-pressed', 'true');
+    await testInfo.attach('period-quick-select-current-month-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await page.getByRole('button', { name: 'Einen Monat zurück' }).click();
+    await expect(page.locator('#readiness-from')).toHaveValue(dotted(year, month - 1, 1));
+    await expect(page.locator('#readiness-to')).toHaveValue(dotted(year, month - 1, monthEnd(year, month - 1)));
+    await page.getByRole('button', { name: 'Einen Monat vor' }).click();
+    await page.getByRole('button', { name: 'Einen Monat vor' }).click();
+    await expect(page.locator('#readiness-from')).toHaveValue(dotted(year, month + 1, 1));
+    expect(requests.at(-1)?.searchParams.get('dateFrom')).toBe(
+      `${year}-${String(month + 2).padStart(2, '0')}-01`,
+    );
+    expect(consoleErrors, 'console errors').toEqual([]);
+  });
+
+  test('quarter and fiscal year follow the fiscal year start month', async ({ page }, testInfo) => {
+    await openReadiness(page, 4);
+    const year = PICK_NOW.getFullYear();
+
+    // June 2026 with an April fiscal year: Q1 = Apr-Jun, last quarter = Jan-Mar, fiscal year from 1 Apr.
+    await page.getByRole('button', { name: 'Aktuelles Quartal' }).click();
+    await expect(page.locator('#readiness-from')).toHaveValue(dotted(year, 3, 1));
+    await expect(page.locator('#readiness-to')).toHaveValue(dotted(year, 5, 30));
+    await page.getByRole('button', { name: 'Letztes Quartal' }).click();
+    await expect(page.locator('#readiness-from')).toHaveValue(dotted(year, 0, 1));
+    await expect(page.locator('#readiness-to')).toHaveValue(dotted(year, 2, 31));
+    await page.getByRole('button', { name: 'Geschäftsjahr bis heute' }).click();
+    await expect(page.locator('#readiness-from')).toHaveValue(dotted(year, 3, 1));
+    await expect(page.locator('#readiness-to')).toHaveValue(dotted(year, 5, PICK_NOW.getDate()));
+    await testInfo.attach('period-quick-select-fiscal-year-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('is keyboard operable with 44px touch targets at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await openReadiness(page, 1);
+    const previousMonth = page.getByRole('button', { name: 'Vormonat' });
+    await previousMonth.focus();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: 'Aktueller Monat' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#readiness-from')).toHaveValue(
+      dotted(PICK_NOW.getFullYear(), PICK_NOW.getMonth(), 1),
+    );
+    const group = page.getByRole('group', { name: 'Zeitraum-Schnellwahl' });
+    for (const button of await group.getByRole('button').all()) {
+      const box = await button.boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(43.5);
+    }
+    await testInfo.attach('period-quick-select-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });

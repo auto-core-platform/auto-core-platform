@@ -9,6 +9,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { DateField } from '@/components/ui/date-field'
 import { Label } from '@/components/ui/label'
+import { PeriodQuickSelect } from '@/components/period-quick-select'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 
@@ -75,6 +76,7 @@ export function ReadinessFilters({
   legalEntities,
   legalEntityId,
   period,
+  fiscalYearStartMonth,
   reason,
   documentKind,
   onEntityChange,
@@ -85,6 +87,7 @@ export function ReadinessFilters({
   legalEntities: Array<{ id: string; name: string }>
   legalEntityId: string
   period: Period
+  fiscalYearStartMonth?: number
   reason: AccountingExportBlockerCode | ''
   documentKind: AccountingExportDocumentKind | ''
   onEntityChange: (id: string) => void
@@ -95,6 +98,8 @@ export function ReadinessFilters({
   const { t } = useTranslation('finance')
 
   return (
+    <>
+    <PeriodQuickSelect period={period} fiscalYearStartMonth={fiscalYearStartMonth} onChange={onPeriodChange} />
     <div className="grid gap-4 md:grid-cols-5 mb-6">
       <div className="space-y-1.5">
         <Label htmlFor="readiness-entity">{t('accountingExportReadiness.legalEntity')}</Label>
@@ -138,6 +143,7 @@ export function ReadinessFilters({
         onChange={onDocumentKindChange}
       />
     </div>
+    </>
   )
 }
 

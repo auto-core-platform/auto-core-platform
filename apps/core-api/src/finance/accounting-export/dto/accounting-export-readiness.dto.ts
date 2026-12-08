@@ -220,6 +220,14 @@ export class AccountingExportReadinessResponseDto {
   @ApiProperty({ type: String, nullable: true })
   lockDate!: string | null;
 
+  @ApiProperty({
+    minimum: 1,
+    maximum: 12,
+    description:
+      'First month (1-12) of the legal entity fiscal year; drives period quick picks.',
+  })
+  fiscalYearStartMonth!: number;
+
   @ApiProperty({ type: AccountingExportReadinessProfileDto })
   exportProfile!: AccountingExportReadinessProfileDto;
 

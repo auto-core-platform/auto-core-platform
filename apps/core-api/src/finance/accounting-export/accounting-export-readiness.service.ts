@@ -40,6 +40,7 @@ export type AccountingExportReadinessResponse =
     dateTo: string;
     periodClosed: boolean;
     lockDate: string | null;
+    fiscalYearStartMonth: number;
     exportProfile: { configured: boolean; canGenerate: boolean };
   };
 
@@ -240,6 +241,10 @@ function toReadinessResponse(
     dateTo: period.dateTo.toISOString().slice(0, 10),
     periodClosed: isExportPeriodClosed(period.dateTo, lockDate),
     lockDate: lockDate ? lockDate.toISOString() : null,
+    fiscalYearStartMonth:
+      profile?.fiscal_year_start_month ??
+      period.settings.fiscal_year_start_month ??
+      1,
     exportProfile: {
       configured: Boolean(profile),
       canGenerate: profile

@@ -25,7 +25,7 @@ import {
   usePreviewAccountingExport,
 } from '@/api/useAccountingExports'
 import type { components } from '@/api/generated/openapi'
-import { useAccountingProfile, useLegalEntities } from '@/api/site-admin'
+import { useAccountingProfile, useLegalEntities, type AccountingProfileRecord } from '@/api/site-admin'
 import { useTenantMembers } from '@/api/tenant-members'
 import { SettingsSectionHeading, SettingsSubsectionIntro } from '@/components/settings/SettingsSectionHeading'
 import {
@@ -48,6 +48,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DateField } from '@/components/ui/date-field'
+import { PeriodQuickSelect } from '@/components/period-quick-select'
 import { Label } from '@/components/ui/label'
 import {
   Select,
@@ -147,6 +148,26 @@ function formatTenantMemberDisplayName(member: {
 
 type AccountingExportSettingsTabProps = {
   canManageExports: boolean
+}
+
+function ExportPeriodQuickSelect({
+  profile,
+  dateFrom,
+  dateTo,
+  onChange,
+}: {
+  profile: AccountingProfileRecord | undefined
+  dateFrom: string
+  dateTo: string
+  onChange: (period: { dateFrom: string; dateTo: string }) => void
+}) {
+  return (
+    <PeriodQuickSelect
+      period={{ dateFrom, dateTo }}
+      fiscalYearStartMonth={profile?.fiscal_year_start_month}
+      onChange={onChange}
+    />
+  )
 }
 
 export function AccountingExportSettingsPanel({
@@ -540,6 +561,17 @@ export function AccountingExportSettingsPanel({
       </div>
 
       <div className="grid gap-4 rounded-lg border bg-card p-6 shadow-sm md:grid-cols-3">
+        <div className="md:col-span-3">
+          <ExportPeriodQuickSelect
+            profile={accountingProfile}
+            dateFrom={dateFrom}
+            dateTo={dateTo}
+            onChange={(next) => {
+              setDateFrom(next.dateFrom)
+              setDateTo(next.dateTo)
+            }}
+          />
+        </div>
         <div className="grid gap-2 md:col-span-1">
           <Label htmlFor="export-legal-entity">{t('accountingExport.filters.legalEntity')}</Label>
           <Select value={legalEntityId} onValueChange={setLegalEntityId}>

@@ -13,6 +13,13 @@ import {
 const RZL_OVERLAP_WARNING =
   'Vollständiger Neu-Export inkl. Bestandsveränderung. Import beider Dateien kann Buchungen in RZL doppelt anlegen. Importstatus unbekannt.';
 
+
+// Fixed browser clock so quick picks never depend on the real "today" (AUT-1293).
+const PICK_NOW = new Date(2026, 5, 15, 12, 0, 0);
+const dotted = (year: number, monthIndex: number, day: number) =>
+  `${String(day).padStart(2, '0')}.${String(monthIndex + 1).padStart(2, '0')}.${year}`;
+const monthEnd = (year: number, monthIndex: number) => new Date(year, monthIndex + 1, 0).getDate();
+
 type ExportMocks = {
   mockEntity: ReturnType<typeof createMockLegalEntity>;
   preview: ReturnType<typeof createMockAccountingExportPreview>;
@@ -207,6 +214,30 @@ test.describe('Accounting export settings', () => {
     await page.getByRole('button', { name: DE_SETTINGS.accountingExport.actions.downloadLatest }).click();
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toContain('.csv');
+  });
+
+  test('AUT-1293: quick select fills Von/Bis in the export panel and the preview request uses them', async ({ page }, testInfo) => {
+    await page.clock.setFixedTime(PICK_NOW);
+    await installAccountingExportMocks(page);
+    const corePage = new AutoCorePage(page, DE_SETTINGS.page.title);
+    await corePage.navigate('/settings/finance');
+    await page.getByRole('tab', { name: DE_SETTINGS.finance.subTabs.accountingExport }).click();
+    const year = PICK_NOW.getFullYear();
+    const month = PICK_NOW.getMonth();
+
+    await expect(page.locator('#export-date-from')).toHaveValue('');
+    await page.getByRole('button', { name: 'Vormonat' }).click();
+    await expect(page.locator('#export-date-from')).toHaveValue(dotted(year, month - 1, 1));
+    await expect(page.locator('#export-date-to')).toHaveValue(dotted(year, month - 1, monthEnd(year, month - 1)));
+    await page.getByRole('button', { name: 'Einen Monat vor' }).click();
+    await expect(page.locator('#export-date-from')).toHaveValue(dotted(year, month, 1));
+    // Mocked accounting profile has fiscal_year_start_month 1.
+    await page.getByRole('button', { name: 'Geschäftsjahr bis heute' }).click();
+    await expect(page.locator('#export-date-from')).toHaveValue(dotted(year, 0, 1));
+    await testInfo.attach('period-quick-select-export-panel-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
   });
 
   test('403 preview shows scope message without leaking totals', async ({ page }) => {

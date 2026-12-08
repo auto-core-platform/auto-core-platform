@@ -441,6 +441,7 @@ describe('Accounting export readiness (e2e)', () => {
     expect(response.body).toMatchObject({
       periodClosed: false,
       lockDate: null,
+      fiscalYearStartMonth: expect.any(Number),
       exportProfile: { configured: true, canGenerate: true },
     });
   });
