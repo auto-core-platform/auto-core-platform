@@ -18,6 +18,7 @@ import {
   resolveLockedRowBehaviour,
   shouldOpenBodyRowContextMenu,
 } from './data-table-body-row-presentation'
+import { DataTableRowActionsCell } from './data-table-row-actions'
 import { DataTableRowDetailLink, isDataTableRowLinkColumn } from './data-table-row-link'
 import type { DataTableRowBehaviour } from './data-table-row-behaviour'
 import { noteDataTableRowFromElement } from '@/features/shortcuts/shortcut-guard'
@@ -28,7 +29,7 @@ function isInteractiveTarget(target: EventTarget | null): boolean {
   }
 
   return Boolean(
-    target.closest('button, a, input, select, textarea, [role="button"], [data-column-id="select"]'),
+    target.closest('button, a, input, select, textarea, [role="button"], [role="menuitem"], [data-column-id="select"]'),
   )
 }
 
@@ -368,6 +369,7 @@ export function DataTableBodyRow<TData extends object>({
           </TableCell>
         )
       })}
+      <DataTableRowActionsCell row={rowData} rowBehaviour={rowBehaviour} enabled={canOpenContextMenu} />
     </TableRow>
   )
 }

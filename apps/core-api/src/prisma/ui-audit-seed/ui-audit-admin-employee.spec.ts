@@ -95,7 +95,7 @@ describe('seedUiAuditAdminEmployee', () => {
           tenant_id: TENANT,
           user_id: ADMIN_USER_ID,
           name: UI_AUDIT_ADMIN_EMPLOYEE.name,
-          role: EmployeeRole.SERVICE_ADVISOR,
+          role: EmployeeRole.WORKSHOP_MANAGER,
         }),
       }),
     );
