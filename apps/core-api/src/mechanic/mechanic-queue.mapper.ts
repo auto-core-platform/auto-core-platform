@@ -225,7 +225,8 @@ function compareDateStrings(a?: string | null, b?: string | null): number {
 /**
  * Orders queue items for the mechanic (AUT-1489):
  *  1. running tasks (open labor entry) first, newest start first;
- *  2. remaining tasks grouped per order; orders ranked by their most urgent
+ *  2. remaining tasks grouped per order; the order of a running task first,
+ *     then orders ranked by their most urgent
  *     task (interrupted before open), then planned date, then input order;
  *  3. inside an order by task sequence.
  */
@@ -244,6 +245,16 @@ export function sortMechanicQueueItems(
     string,
     { tier: number; date: string | null; pos: number }
   >();
+  // An order holding the running task stays right behind the running block.
+  running.forEach((item, pos) => {
+    if (!rank.has(item.orderId)) {
+      rank.set(item.orderId, {
+        tier: -1,
+        date: null,
+        pos: pos - running.length,
+      });
+    }
+  });
   rest.forEach((item, pos) => {
     const tier = queueTier(item);
     const date = item.scheduledDate ?? null;
