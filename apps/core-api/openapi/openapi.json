@@ -703,6 +703,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "movement",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
         "responses": {
@@ -7342,6 +7351,19 @@
             "in": "query",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "direction",
+            "required": false,
+            "in": "query",
+            "description": "Only credits (incoming) or only debits (outgoing, skipped on import).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "CREDIT",
+                "DEBIT"
+              ]
             }
           },
           {
@@ -15062,6 +15084,19 @@
             }
           },
           {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DRAFT",
+                "FINALIZED",
+                "VOID"
+              ]
+            }
+          },
+          {
             "name": "X-ACP-Scope-Context",
             "required": true,
             "in": "header",
@@ -15170,6 +15205,19 @@
               "enum": [
                 "createdAt",
                 "date"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DRAFT",
+                "FINALIZED",
+                "VOID"
               ]
             }
           },
@@ -36226,6 +36274,21 @@
           },
           "createdAt": {
             "type": "string"
+          },
+          "ignored_reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Reason given when a credit was manually ignored."
+          },
+          "ignored_by": {
+            "type": "string",
+            "nullable": true,
+            "description": "Email of the user who ignored the credit."
+          },
+          "ignored_at": {
+            "type": "string",
+            "nullable": true,
+            "description": "When the credit was ignored (ISO timestamp)."
           }
         },
         "required": [
@@ -36249,7 +36312,10 @@
           "unallocated_amount",
           "latest_allocation_amount",
           "latest_allocation_invoice_number",
-          "createdAt"
+          "createdAt",
+          "ignored_reason",
+          "ignored_by",
+          "ignored_at"
         ]
       },
       "ListBankTransactionsResponseDto": {

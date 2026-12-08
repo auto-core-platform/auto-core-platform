@@ -10939,6 +10939,12 @@ export interface components {
             latest_allocation_amount: string | null;
             latest_allocation_invoice_number: string | null;
             createdAt: string;
+            /** @description Reason given when a credit was manually ignored. */
+            ignored_reason: string | null;
+            /** @description Email of the user who ignored the credit. */
+            ignored_by: string | null;
+            /** @description When the credit was ignored (ISO timestamp). */
+            ignored_at: string | null;
         };
         ListBankTransactionsResponseDto: {
             data: components["schemas"]["BankTransactionItemDto"][];
@@ -18918,7 +18924,9 @@ export interface operations {
     };
     InventoryController_getHistory: {
         parameters: {
-            query?: never;
+            query?: {
+                movement?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -22530,6 +22538,8 @@ export interface operations {
         parameters: {
             query?: {
                 cursor?: string;
+                /** @description Only credits (incoming) or only debits (outgoing, skipped on import). */
+                direction?: "CREDIT" | "DEBIT";
                 /** @description With status UNMATCHED: also list MATCHED credits that still have an unallocated remainder. */
                 includePartial?: boolean;
                 legal_entity_id?: string;
@@ -27215,6 +27225,7 @@ export interface operations {
             query?: {
                 originalInvoiceId?: string;
                 search?: string;
+                status?: "DRAFT" | "FINALIZED" | "VOID";
             };
             header: {
                 "X-ACP-Scope-Context": string;
@@ -27248,6 +27259,7 @@ export interface operations {
                 sortDirection?: "asc" | "desc";
                 /** @description Cursor mode only: `createdAt` (default) or `date`. */
                 sortField?: "createdAt" | "date";
+                status?: "DRAFT" | "FINALIZED" | "VOID";
             };
             header?: {
                 /** @description Required in cursor mode (ADR-0038). */

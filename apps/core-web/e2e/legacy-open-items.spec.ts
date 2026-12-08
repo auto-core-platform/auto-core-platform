@@ -81,6 +81,21 @@ async function mockOpenItems(page: Page, items = ITEMS, status = 200) {
   })
 }
 
+// UI smoke has no backend: only page errors, console errors and the open-items API count.
+function watchErrors(page: Page) {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.push(message.text())
+  })
+  page.on('response', (response) => {
+    if (response.url().includes('/api/finance/legacy-open-items') && response.status() >= 400) {
+      errors.push(`${response.status()} ${response.url()}`)
+    }
+  })
+  return errors
+}
+
 async function attach(page: Page, testInfo: import('@playwright/test').TestInfo, name: string) {
   await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
 }
@@ -157,6 +172,48 @@ test.describe('Legacy open items (AUT-630)', () => {
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
     }
     await attach(page, testInfo, 'legacy-open-items-list-de-375')
+  })
+
+  test('keeps remaining visible and doc numbers on one line at 768px with the sidebar open', async ({ page }, testInfo) => {
+    const errors = watchErrors(page)
+    await page.setViewportSize({ width: 768, height: 1024 })
+    await mockOpenItems(page, ITEMS.map((item) => ({ ...item, doc_no: 'RE-A-3002', customer_name: 'Autohaus Mustermann GmbH' })))
+    await page.goto('/finance/legacy-open-items')
+    const cards = page.getByTestId('legacy-open-item-card')
+    await expect(cards).toHaveCount(3)
+    await expect(page.getByTestId('legacy-open-item-row').first()).toBeHidden()
+    await expect(page.getByRole('navigation').first()).toBeVisible()
+    await expect(cards.first().getByText('70,00')).toBeVisible()
+    const overflow = await page.evaluate(() => ({
+      page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      main: (document.querySelector('main')?.scrollWidth ?? 0) - (document.querySelector('main')?.clientWidth ?? 0),
+    }))
+    expect(overflow).toEqual({ page: 0, main: 0 })
+    const height = (await cards.first().getByText('RE-A-3002').boundingBox())?.height ?? 0
+    expect(height).toBeLessThan(30)
+    expect(errors).toEqual([])
+    await attach(page, testInfo, 'legacy-open-items-list-de-768')
+  })
+
+  test('shows the table without overflow at 1024px', async ({ page }, testInfo) => {
+    const errors = watchErrors(page)
+    await page.setViewportSize({ width: 1024, height: 768 })
+    await mockOpenItems(page)
+    await page.goto('/finance/legacy-open-items')
+    const rows = page.getByTestId('legacy-open-item-row')
+    await expect(rows).toHaveCount(3)
+    await expect(rows.first()).toBeVisible()
+    await expect(page.getByTestId('legacy-open-item-card').first()).toBeHidden()
+    const overflow = await page.evaluate(() => {
+      const el = document.querySelector('table')?.parentElement
+      return el ? el.scrollWidth - el.clientWidth : -1
+    })
+    expect(overflow).toBe(0)
+    await expect(rows.first().getByText('70,00')).toBeVisible()
+    const height = (await rows.first().getByText('OLD-001').boundingBox())?.height ?? 0
+    expect(height).toBeLessThan(60)
+    expect(errors).toEqual([])
+    await attach(page, testInfo, 'legacy-open-items-list-de-1024')
   })
 
   test('shows the empty and the error state', async ({ page }, testInfo) => {
