@@ -58,6 +58,11 @@ export const INVENTORY_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO,
     'site',
   ),
+  'InventoryController.getStockAtOtherSites': op(
+    'stock.read',
+    BACK_OFFICE_DEMO,
+    'site',
+  ),
   'InventoryController.findOne': op('stock.read', BACK_OFFICE_DEMO, 'site'),
   'InventoryController.receiveStock': op('stock.receive', ADMINS, 'site', [
     'fiscal_lock',

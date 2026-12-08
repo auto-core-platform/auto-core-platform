@@ -28,29 +28,25 @@ describe('useRequestPartForm', () => {
       response: { status: 400, data: { code: 'PART_REQUEST_QTY_TOO_LARGE', max: 999 } },
     })
     const { result } = renderHook(() => useRequestPartForm('task-1'))
-    act(() => result.current.setPartForm({ itemNo: 'x', description: 'y', qty: '5' }))
+    act(() => result.current.updatePartForm({ description: 'y', qty: '5' }))
 
     await act(async () => {
       await result.current.handleRequestPartSubmit()
     })
 
-    expect(result.current.partFormErrorField).toBe('qty')
-    expect(result.current.partFormError).not.toBe('')
+    expect(result.current.partFormErrors).toEqual({ qty: 'quantityMax' })
     expect(toast.error).not.toHaveBeenCalled()
   })
 
   it('blocks an oversized quantity client-side and sends nothing', async () => {
     const { result } = renderHook(() => useRequestPartForm('task-1'))
-    act(() => result.current.setPartForm({ itemNo: 'x', description: 'y', qty: '100000000' }))
+    act(() => result.current.updatePartForm({ description: 'y', qty: '100000000' }))
 
     await act(async () => {
       await result.current.handleRequestPartSubmit()
     })
 
     expect(mutateAsync).not.toHaveBeenCalled()
-    expect(result.current.partFormErrorField).toBe('qty')
-    expect(result.current.partFormError).toBe(
-      'mechanic.taskDetail.partRequest.validation.quantityMax|999',
-    )
+    expect(result.current.partFormErrors).toEqual({ qty: 'quantityMax' })
   })
 })

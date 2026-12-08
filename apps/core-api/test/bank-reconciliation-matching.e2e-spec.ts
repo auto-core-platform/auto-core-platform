@@ -672,6 +672,36 @@ describe('Bank reconciliation matching (e2e)', () => {
       expect(find(unscoped.body, foreign.id)).toBeUndefined();
     });
 
+    it('lists allocations with invoice number and amount in the MATCHED list (AUT-1319)', async () => {
+      const first = await fixture.invoice('RE-ALLOC-A', 80);
+      const second = await fixture.invoice('RE-ALLOC-B', 40);
+      const transfer = await fixture.transfer('RE-ALLOC-A RE-ALLOC-B', 120);
+      await confirm(transfer.id, first.id).expect(200);
+      await confirm(transfer.id, second.id, 2).expect(200);
+      const matched = await request(app.getHttpServer())
+        .get(
+          `/api/bank-reconciliation/transactions?status=MATCHED&limit=100&legal_entity_id=${fixture.ownership.legal_entity_id}`,
+        )
+        .set('Authorization', admin)
+        .expect(200);
+      const row = (matched.body as { data: { id: string }[] }).data.find(
+        ({ id }) => id === transfer.id,
+      ) as unknown as {
+        allocations: {
+          id: string;
+          invoice_id: string;
+          invoice_number: string;
+          amount: string;
+          confirmed_at: string;
+        }[];
+      };
+      expect(row.allocations).toMatchObject([
+        { invoice_id: first.id, invoice_number: 'RE-ALLOC-A', amount: '80.00' },
+        { invoice_id: second.id, invoice_number: 'RE-ALLOC-B', amount: '40.00' },
+      ]);
+      expect(row.allocations[0].confirmed_at).toEqual(expect.any(String));
+    });
+
     it('undoes only the latest allocation of a partially allocated credit', async () => {
       const first = await fixture.invoice('RE-PUNDO-A', 80);
       const second = await fixture.invoice('RE-PUNDO-B', 40);

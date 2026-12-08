@@ -590,6 +590,38 @@ describe('Mechanic Execution Engine (e2e)', () => {
     expect(lines).toBe(0);
   });
 
+  it('POST /tasks/:taskId/parts accepts a description-only request as a free-text line (AUT-1484)', async () => {
+    const description = `Ölfilter ohne Nummer ${Date.now()}`;
+    const res = await request(app.getHttpServer())
+      .post(`/api/mechanic/tasks/${taskCId}/parts`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ description, qty: 1 })
+      .expect(201);
+    expect(res.body).not.toHaveProperty('unitPrice');
+    const line = await prisma.workshopTaskLineItem.findFirstOrThrow({
+      where: { tenant_id: tenantId, description },
+    });
+    expect(line.catalog_item_id).toBeNull();
+    expect(line.item_no).toBe('');
+  });
+
+  it('GET /tasks/:taskId/part-suggestions returns no prices and rejects non-TECH with 403 (AUT-1484)', async () => {
+    const res = await request(app.getHttpServer())
+      .get(`/api/mechanic/tasks/${taskCId}/part-suggestions`)
+      .query({ q: 'oil' })
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(Array.isArray(res.body.data)).toBe(true);
+    expect(JSON.stringify(res.body)).not.toMatch(/price/i);
+
+    const adminToken = createTestAuthToken(app.get(AuthService), fixtureTenant);
+    await request(app.getHttpServer())
+      .get(`/api/mechanic/tasks/${taskCId}/part-suggestions`)
+      .query({ q: 'oil' })
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(403);
+  });
+
   // ─── Parts handover (AUT-2039) ────────────────────────────────────────────
 
   /** A task of the assigned mechanic with one catalog part line, fully STAGED in the order's job tote. */
@@ -766,7 +798,7 @@ describe('Mechanic Execution Engine (e2e)', () => {
     await request(app.getHttpServer())
       .post(`/api/mechanic/tasks/${taskCId}/parts`)
       .set('Authorization', `Bearer ${authToken}`)
-      .send({ description: 'Missing itemNo', qty: 1 })
+      .send({ itemNo: 'NO-DESCRIPTION', qty: 1 })
       .expect(400);
   });
 

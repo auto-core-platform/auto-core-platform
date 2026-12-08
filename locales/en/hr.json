@@ -322,6 +322,11 @@
       "yearSplit": "Split across {{years}}.",
       "yearSplitAnd": "and",
       "holidaysSetup": "Set up holidays",
+      "edit": "Edit",
+      "save": "Save",
+      "cancelEdit": "Cancel",
+      "updateFailed": "Failed to update leave booking",
+      "editDescription": "Change the leave booking.",
       "plannedOrders": {
         "title_one": "{{name}}: {{count}} planned order in this period",
         "title_other": "{{name}}: {{count}} planned orders in this period",
@@ -337,6 +342,17 @@
       "bookFor": "Book leave for {{name}} on {{date}}",
       "cellAria": "{{name}}, {{date}}, status {{status}}",
       "weekdays": {"0": "Mon", "1": "Tue", "2": "Wed", "3": "Thu", "4": "Fri", "5": "Sat", "6": "Sun"}
+    },
+    "mechanic": {
+      "title": "My leave",
+      "back": "Back to queue",
+      "book": "Book leave",
+      "empty": "No bookings yet.",
+      "loadError": "Could not load leave",
+      "retry": "Retry",
+      "cancelled": "Leave cancelled",
+      "bookingsAria": "My leave bookings",
+      "keep": "Keep"
     }
   },
   "mechanicAway": {

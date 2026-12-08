@@ -5,6 +5,7 @@ import { Transform } from 'class-transformer';
 import {
   IsNotEmpty,
   IsNumber,
+  IsOptional,
   IsString,
   MaxLength,
   Min,
@@ -28,14 +29,16 @@ const trimString = ({ value }: { value: unknown }): unknown =>
  */
 export class RequestPartDto {
   @ApiProperty({
-    description: 'SKU / part number; trimmed, must not be blank',
+    required: false,
+    description:
+      'SKU / part number; optional, trimmed. Parts staff resolve it when the mechanic does not know it.',
     maxLength: REQUEST_PART_ITEM_NO_MAX_LENGTH,
   })
+  @IsOptional()
   @Transform(trimString)
   @IsString()
-  @IsNotEmpty({ message: 'itemNo must not be blank' })
   @MaxLength(REQUEST_PART_ITEM_NO_MAX_LENGTH)
-  itemNo!: string;
+  itemNo?: string;
 
   @ApiProperty({
     description: 'Part description; trimmed, must not be blank',
@@ -72,4 +75,26 @@ export class RequestPartResponseDto {
 
   @ApiProperty({ enum: WorkshopPartLineExecutionStatus, nullable: true })
   partExecutionStatus!: WorkshopPartLineExecutionStatus | null;
+}
+
+export class MechanicPartSuggestionDto {
+  @ApiProperty({ description: 'SKU / part number of the catalog article' })
+  sku!: string;
+
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  ean!: string | null;
+
+  @ApiProperty({
+    description:
+      'True when the active site has available stock (no prices or quantities exposed)',
+  })
+  inStock!: boolean;
+}
+
+export class MechanicPartSuggestionListDto {
+  @ApiProperty({ type: [MechanicPartSuggestionDto] })
+  data!: MechanicPartSuggestionDto[];
 }

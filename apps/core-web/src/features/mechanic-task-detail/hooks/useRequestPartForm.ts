@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { useRequestPart } from '@/api/mechanic'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import { EMPTY_PART_REQUEST_FORM } from '../constants'
-import { MAX_PART_REQUEST_QTY, validatePartRequest } from '../part-request'
+import { validatePartRequest, type PartRequestFieldErrors } from '../part-request'
 import type { PartRequestForm } from '../types'
 
 export function useRequestPartForm(taskId: string) {
@@ -12,34 +12,35 @@ export function useRequestPartForm(taskId: string) {
   const requestPart = useRequestPart()
   const [requestPartOpen, setRequestPartOpen] = useState(false)
   const [partForm, setPartForm] = useState<PartRequestForm>(EMPTY_PART_REQUEST_FORM)
-  const [partFormError, setPartFormError] = useState('')
-  const [partFormErrorField, setPartFormErrorField] = useState<'qty' | null>(null)
+  const [partFormErrors, setPartFormErrors] = useState<PartRequestFieldErrors>({})
 
   const openRequestPart = () => {
     setPartForm(EMPTY_PART_REQUEST_FORM)
-    setPartFormError('')
-    setPartFormErrorField(null)
+    setPartFormErrors({})
     setRequestPartOpen(true)
   }
 
+  const updatePartForm = (updates: Partial<PartRequestForm>) => {
+    setPartForm((previous) => ({ ...previous, ...updates }))
+    setPartFormErrors((previous) => {
+      const next = { ...previous }
+      if ('description' in updates) delete next.description
+      if ('qty' in updates) delete next.qty
+      return next
+    })
+  }
+
   const handleRequestPartSubmit = async () => {
-    const validationError = validatePartRequest(partForm)
-    if (validationError) {
-      setPartFormError(
-        t(`mechanic.taskDetail.partRequest.validation.${validationError}`, {
-          max: MAX_PART_REQUEST_QTY,
-        }),
-      )
-      setPartFormErrorField(validationError.startsWith('quantity') ? 'qty' : null)
+    const errors = validatePartRequest(partForm)
+    setPartFormErrors(errors)
+    if (Object.keys(errors).length > 0) {
       return
     }
-    setPartFormError('')
-    setPartFormErrorField(null)
     try {
       await requestPart.mutateAsync({
         taskId,
         payload: {
-          itemNo: partForm.itemNo.trim(),
+          ...(partForm.itemNo.trim() ? { itemNo: partForm.itemNo.trim() } : {}),
           description: partForm.description.trim(),
           qty: parseFloat(partForm.qty),
         },
@@ -49,10 +50,7 @@ export function useRequestPartForm(taskId: string) {
       setRequestPartOpen(false)
     } catch (error: unknown) {
       if (getErrorCode(error) === 'PART_REQUEST_QTY_TOO_LARGE') {
-        setPartFormError(getErrorMessage(error, t('mechanic.taskDetail.partRequest.validation.quantityMax', {
-            max: MAX_PART_REQUEST_QTY,
-          })))
-        setPartFormErrorField('qty')
+        setPartFormErrors({ qty: 'quantityMax' })
         return
       }
       toast.error(
@@ -66,9 +64,8 @@ export function useRequestPartForm(taskId: string) {
     requestPartOpen,
     setRequestPartOpen,
     partForm,
-    setPartForm,
-    partFormError,
-    partFormErrorField,
+    updatePartForm,
+    partFormErrors,
     openRequestPart,
     handleRequestPartSubmit,
   }

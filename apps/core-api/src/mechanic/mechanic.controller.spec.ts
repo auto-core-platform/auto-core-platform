@@ -20,6 +20,7 @@ import { MechanicIdentityService } from './mechanic-identity.service.js';
 import { MechanicMediaService } from './mechanic-media.service.js';
 import { MechanicVoiceNoteService } from './mechanic-voice-note.service.js';
 import { WorkshopInspectionService } from '../workshop/workshop-inspection.service.js';
+import { MechanicPartSuggestionService } from './mechanic-part-suggestion.service.js';
 import { MechanicFindingService } from './mechanic-finding.service.js';
 import { MechanicPartHandoverService } from './mechanic-part-handover.service.js';
 
@@ -68,6 +69,7 @@ describe('MechanicController', () => {
     getTaskChecklist: jest.fn(),
     updateTaskChecklistForMechanic: jest.fn(),
   };
+  const mockPartSuggestions = { search: jest.fn() };
   const mockFindingService = {
     submitFinding: jest.fn(),
   };
@@ -84,6 +86,7 @@ describe('MechanicController', () => {
         { provide: WorkshopInspectionService, useValue: mockInspectionService },
         { provide: MechanicFindingService, useValue: mockFindingService },
         { provide: MechanicPartHandoverService, useValue: mockPartHandover },
+        { provide: MechanicPartSuggestionService, useValue: mockPartSuggestions },
       ],
     }).compile();
 
@@ -252,6 +255,16 @@ describe('MechanicController', () => {
       dto,
     );
     expect(result).toBe(expected);
+  });
+
+  it('suggestParts resolves the mechanic and returns the suggestions', async () => {
+    const data = [{ sku: 'OF-1', name: 'Ölfilter', ean: null, inStock: true }];
+    mockPartSuggestions.search.mockResolvedValue(data);
+
+    const result = await controller.suggestParts(TASK_ID, 'öl');
+
+    expect(mockPartSuggestions.search).toHaveBeenCalledWith(MECHANIC_ID, TASK_ID, 'öl');
+    expect(result).toEqual({ data });
   });
 
   it('receivePart books the staged line out, then returns the refreshed detail', async () => {
