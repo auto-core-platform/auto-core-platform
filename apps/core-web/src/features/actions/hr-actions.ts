@@ -28,6 +28,8 @@ export type HrPageActionContext = RecordActionNavigation & {
   onOpenCreate?: () => void
   onPreviousMonth?: () => void
   onNextMonth?: () => void
+  onPreviousYear?: () => void
+  onNextYear?: () => void
 }
 
 export type HrLeaveCancelRecord = {
@@ -133,7 +135,39 @@ export function createHrLeavePageActions(t: TFunction<'hr'>) {
     },
   }
 
-  return { book, previousMonth, nextMonth }
+  const previousYear: EntityActionDefinition<object, HrPageActionContext> = {
+    id: ENTITY_ACTION_IDS.hrLeavePreviousYear,
+    kind: 'run',
+    label: t('leave.previousYear'),
+    icon: ChevronLeft,
+    isAllowed: canBookLeave,
+    isEnabled: () => true,
+    run: (_record, context) => {
+      if (context.onPreviousYear) {
+        context.onPreviousYear()
+        return
+      }
+      openRecordActionDialog(APP_ROUTE_PATHS.hrLeave, ENTITY_ACTION_IDS.hrLeavePreviousYear, context)
+    },
+  }
+
+  const nextYear: EntityActionDefinition<object, HrPageActionContext> = {
+    id: ENTITY_ACTION_IDS.hrLeaveNextYear,
+    kind: 'run',
+    label: t('leave.nextYear'),
+    icon: ChevronRight,
+    isAllowed: canBookLeave,
+    isEnabled: () => true,
+    run: (_record, context) => {
+      if (context.onNextYear) {
+        context.onNextYear()
+        return
+      }
+      openRecordActionDialog(APP_ROUTE_PATHS.hrLeave, ENTITY_ACTION_IDS.hrLeaveNextYear, context)
+    },
+  }
+
+  return { book, previousMonth, nextMonth, previousYear, nextYear }
 }
 
 /** The registry cancel action with its record and context, for the booking detail sheet. */
@@ -204,7 +238,7 @@ function useLeaveCancelActions({
     [bookings, employeeId, isManager, isMissingEmployee, selectedBooking, today],
   )
   usePublishMountedRecordActions('hr_leave', cancelRecords, cancelDefinitions, cancelContext, access, t('leave.cancel'))
-  const leaveCancelActions = (row: { id: string }) => {
+  const leaveCancelActions = useCallback((row: { id: string }) => {
     const record = cancelRecords.find((candidate) => candidate.id === row.id) ?? { id: row.id, canCancel: false }
     return toDataTableContextActions([cancelAction], access, record, cancelContext).map((action) => ({
       id: action.id,
@@ -212,7 +246,7 @@ function useLeaveCancelActions({
       destructive: action.destructive,
       onClick: () => action.onClick(record),
     }))
-  }
+  }, [access, cancelAction, cancelContext, cancelRecords])
 
   const selectedRecord = selectedBooking ? cancelRecords.find((record) => record.id === selectedBooking.id) : undefined
   const sheetCancel: HrLeaveSheetCancel | undefined = selectedRecord
@@ -228,6 +262,7 @@ export function useHrLeaveRegistryActions({
   showsTeamLeave,
   openCreateSheet,
   shiftMonthBy,
+  shiftYearBy,
   access,
   bookings,
   selectedBooking,
@@ -242,6 +277,7 @@ export function useHrLeaveRegistryActions({
   showsTeamLeave: boolean
   openCreateSheet: () => void
   shiftMonthBy: (offset: number) => void
+  shiftYearBy: (offset: number) => void
   access: Access
   bookings: readonly CancelableLeaveBooking[]
   /** The booking open in the detail sheet; published for Cmd+K like the visible rows. */
@@ -256,14 +292,18 @@ export function useHrLeaveRegistryActions({
   const leaveActions = useMemo(() => createHrLeavePageActions(t), [t])
   const onPreviousMonth = useCallback(() => shiftMonthBy(-1), [shiftMonthBy])
   const onNextMonth = useCallback(() => shiftMonthBy(1), [shiftMonthBy])
+  const onPreviousYear = useCallback(() => shiftYearBy(-1), [shiftYearBy])
+  const onNextYear = useCallback(() => shiftYearBy(1), [shiftYearBy])
   const leaveRunContext = useMemo<HrPageActionContext>(
     () => ({
       navigate,
       onOpenCreate: openCreateSheet,
       onPreviousMonth,
       onNextMonth,
+      onPreviousYear,
+      onNextYear,
     }),
-    [navigate, onNextMonth, onPreviousMonth, openCreateSheet],
+    [navigate, onNextMonth, onNextYear, onPreviousMonth, onPreviousYear, openCreateSheet],
   )
   const dispatchLeaveAction = useCallback(
     (actionId: string) => {
@@ -280,9 +320,17 @@ export function useHrLeaveRegistryActions({
         onNextMonth()
         return true
       }
+      if (actionId === ENTITY_ACTION_IDS.hrLeavePreviousYear) {
+        onPreviousYear()
+        return true
+      }
+      if (actionId === ENTITY_ACTION_IDS.hrLeaveNextYear) {
+        onNextYear()
+        return true
+      }
       return false
     },
-    [isMissingEmployee, onNextMonth, onPreviousMonth, openCreateSheet, showsTeamLeave],
+    [isMissingEmployee, onNextMonth, onNextYear, onPreviousMonth, onPreviousYear, openCreateSheet, showsTeamLeave],
   )
   useActionParamDispatch(dispatchLeaveAction)
   useEffect(() => {

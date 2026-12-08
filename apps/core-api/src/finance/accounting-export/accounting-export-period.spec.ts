@@ -26,10 +26,28 @@ describe('accounting-export-period', () => {
   it('rejects reversed and cross-year ranges', () => {
     expect(() =>
       assertValidExportDateRange('2026-02-01', '2026-01-31'),
-    ).toThrow();
+    ).toThrow(
+      expect.objectContaining({
+        response: expect.objectContaining({ code: 'EXPORT_RANGE_REVERSED' }),
+      }),
+    );
     expect(() =>
       assertValidExportDateRange('2026-12-01', '2027-01-31'),
-    ).toThrow();
+    ).toThrow(
+      expect.objectContaining({
+        response: expect.objectContaining({
+          code: 'EXPORT_RANGE_CROSSES_FISCAL_YEAR',
+          fiscalYearStartMonth: '1',
+        }),
+      }),
+    );
+    expect(() =>
+      assertValidExportDateRange('2026-06-30', '2026-07-01', 7),
+    ).toThrow(
+      expect.objectContaining({
+        response: expect.objectContaining({ fiscalYearStartMonth: '7' }),
+      }),
+    );
   });
 
   it('uses exclusive UTC end for inclusive date-only ranges', () => {
