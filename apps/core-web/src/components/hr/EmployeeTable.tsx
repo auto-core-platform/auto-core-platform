@@ -17,10 +17,10 @@ import { usePatchLeaveBalance, useEmployeeWorkSchedule } from '@/api/hr'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { EmployeeAccountCell, EmployeeAccountField } from '@/components/hr/EmployeeAccountField'
-import { useEmployeeAccounts } from '@/components/hr/employee-account'
+import { EMPLOYEE_ROLE_OPTIONS, EmployeeMasterSection, formatRoleLabel, getLanguageLabel } from '@/components/hr/EmployeeMasterForm'
+import { employeeAccountLabel, useEmployeeAccounts } from '@/components/hr/employee-account'
 import { InspectorEvidenceSection } from '@/components/hr/InspectorEvidenceSection'
 import { WorkScheduleEditor } from '@/components/hr/WorkScheduleEditor'
-import { InlineEdit } from '@/components/inline-edit/InlineEdit'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import {
   AlertDialog,
@@ -54,6 +54,8 @@ import {
 } from '@/components/ui/sheet'
 import { SOURCE_LANGUAGE_CODES, formatSourceLanguage } from '@/constants/voice-languages'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
+import { getEmployeeRowActions } from '@/components/hr/employee-row-actions'
+import { EmployeeDeactivateDialog } from '@/components/hr/EmployeeDeactivateDialog'
 import { LeaveMinutesSummary } from '@/components/hr/LeaveMinutesSummary'
 import {
   defaultFormState,
@@ -69,33 +71,14 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 
-const EMPLOYEE_ROLE_OPTIONS: EmployeeRole[] = ['MECHANIC', 'SERVICE_ADVISOR', 'PARTS_CLERK']
-
 type EmployeeTableProps = {
   canEditHr: boolean
   createOpen: boolean
   onCreateOpenChange: (open: boolean) => void
 }
 
-type EditableFieldProps = {
-  ariaLabel: string
-  canEdit: boolean
-  initialValue: string
-  onSave: (value: string) => Promise<void>
-}
-
-function formatRoleLabel(role: EmployeeRole, t: TFunction<'hr'>) {
-  const roleKey = `employees.roles.${role}` as 'employees.roles.MECHANIC'
-  return t(roleKey)
-}
-
 function normalizeSearch(value: string) {
   return value.trim().toLowerCase()
-}
-
-function getLanguageLabel(code: string | null | undefined, t: TFunction<'hr'>) {
-  if (!code) return t('employees.languageDefault')
-  return formatSourceLanguage(code)
 }
 
 function matchesEmployeeSearch(
@@ -117,7 +100,7 @@ function matchesEmployeeSearch(
     employee.hiredOn ?? t('employees.notSet'),
     String(employee.annualLeaveMinutes),
     String(employee.remainingLeaveMinutes),
-    employee.userId ? (accountLabels.get(employee.userId) ?? t('employees.columns.login')) : t('employees.notLinked'),
+    employee.userId ? (employeeAccountLabel(employee, accountLabels) ?? t('employees.account.linked')) : t('employees.notLinked'),
   ]
 
   return haystack.some((entry) => entry.toLowerCase().includes(term))
@@ -149,7 +132,11 @@ function sortEmployees(
       return direction * (left.sortOrder - right.sortOrder)
     }
 
-    if (sortField === 'motherLanguageCode' || sortField === 'userId' || sortField === 'hiredOn') {
+    if (sortField === 'userId') {
+      return direction * (left.userEmail ?? '').localeCompare(right.userEmail ?? '')
+    }
+
+    if (sortField === 'motherLanguageCode' || sortField === 'hiredOn') {
       const leftValue = left[sortField] ?? ''
       const rightValue = right[sortField] ?? ''
       return direction * leftValue.localeCompare(rightValue)
@@ -254,127 +241,6 @@ function EmployeeNameCell({
   )
 }
 
-function EditableDateField({ ariaLabel, canEdit, initialValue, onSave }: EditableFieldProps) {
-  const { t } = useTranslation('hr')
-  const [value, setValue] = React.useState(initialValue)
-  const [isEditing, setIsEditing] = React.useState(Boolean(initialValue))
-  const [isSaving, setIsSaving] = React.useState(false)
-
-  React.useEffect(() => {
-    setValue(initialValue)
-    setIsEditing(Boolean(initialValue))
-  }, [initialValue])
-
-  const commit = async () => {
-    if (value === initialValue || isSaving) {
-      if (!value) setIsEditing(false)
-      return
-    }
-
-    setIsSaving(true)
-    try {
-      await onSave(value)
-      if (!value) setIsEditing(false)
-    } catch {
-      setValue(initialValue)
-    } finally {
-      setIsSaving(false)
-    }
-  }
-
-  if (!canEdit) {
-    return <span>{initialValue || t('employees.notSet')}</span>
-  }
-
-  if (!isEditing) {
-    return (
-      <button
-        type='button'
-        onClick={(event) => {
-          event.stopPropagation()
-          setIsEditing(true)
-        }}
-        className='group/inline-edit relative -mx-2 w-full rounded-md px-2 py-1 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
-      >
-        <span className='block pr-5 text-sm text-muted-foreground italic'>{t('employees.notSet')}</span>
-        <Pencil className='pointer-events-none absolute right-1.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground opacity-0 transition-opacity pointer-coarse:opacity-70 hover-capable:group-hover/inline-edit:opacity-70' />
-      </button>
-    )
-  }
-
-  return (
-    <div
-      role='presentation'
-      onClick={(event) => event.stopPropagation()}
-      onKeyDown={(event) => event.stopPropagation()}
-    >
-      <Input
-        type='date'
-        value={value}
-        aria-label={ariaLabel}
-        onChange={(event) => setValue(event.target.value)}
-        onBlur={() => void commit()}
-        disabled={isSaving}
-        className='h-8 min-w-[145px]'
-      />
-    </div>
-  )
-}
-
-function EditableLeaveMinutesField({ ariaLabel, canEdit, initialValue, onSave }: EditableFieldProps) {
-  const { t } = useTranslation('hr')
-  const [value, setValue] = React.useState(initialValue)
-  const [isSaving, setIsSaving] = React.useState(false)
-
-  React.useEffect(() => {
-    setValue(initialValue)
-  }, [initialValue])
-
-  const commit = async () => {
-    if (value === initialValue || isSaving) return
-
-    const parsedValue = Number(value)
-    if (!Number.isInteger(parsedValue) || parsedValue < MIN_LEAVE_MINUTES) {
-      toast.error(t('employees.validation.leaveMinutesNonNegative'))
-      setValue(initialValue)
-      return
-    }
-
-    setIsSaving(true)
-    try {
-      await onSave(String(parsedValue))
-    } catch {
-      setValue(initialValue)
-    } finally {
-      setIsSaving(false)
-    }
-  }
-
-  if (!canEdit) {
-    return <span>{initialValue}</span>
-  }
-
-  return (
-    <div
-      role='presentation'
-      onClick={(event) => event.stopPropagation()}
-      onKeyDown={(event) => event.stopPropagation()}
-    >
-      <Input
-        type='number'
-        min={MIN_LEAVE_MINUTES}
-        step={1}
-        value={value}
-        aria-label={ariaLabel}
-        onChange={(event) => setValue(event.target.value)}
-        onBlur={() => void commit()}
-        disabled={isSaving}
-        className='h-8 w-[105px]'
-      />
-    </div>
-  )
-}
-
 export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: EmployeeTableProps) {
   const { t } = useTranslation(['hr', 'common'])
   React.useEffect(() => { void ensureNamespaceLoaded('hr') }, [])
@@ -392,6 +258,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
   const [selectedSnapshot, setSelectedEmployee] = React.useState<Employee | null>(null)
   const [sheetOpen, setSheetOpen] = React.useState(false)
   const [deleteTarget, setDeleteTarget] = React.useState<Employee | null>(null)
+  const [deactivateTarget, setDeactivateTarget] = React.useState<Employee | null>(null)
   // Open state is separate so the employee name stays in the text while the dialog animates closed.
   const [deleteOpen, setDeleteOpen] = React.useState(false)
   const [carryoverMinutes, setCarryoverMinutes] = React.useState('0')
@@ -449,9 +316,11 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
     runUpdate,
     handleCreate,
     handleDelete,
-    handleDeactivate,
     handleSaveAllowanceDays,
     handleSaveCarryover,
+    handleSaveMasterOrDeactivate,
+    confirmDeactivate,
+    cancelDeactivate,
     handleAccountChange,
     accountError,
   } = useEmployeeTableActions({
@@ -511,171 +380,33 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
       {
         accessorKey: 'role',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.role')} />,
-        cell: ({ row }) =>
-          !canUpdateEmployee ? (
-            <span>{formatRoleLabel(row.original.role, t)}</span>
-          ) : (
-          <div
-            role='presentation'
-            onClick={(event) => event.stopPropagation()}
-            onKeyDown={(event) => event.stopPropagation()}
-          >
-            <Select
-              value={row.original.role}
-              onValueChange={(nextRole) => {
-                void runUpdate(
-                  row.original.id,
-                  { role: nextRole as EmployeeRole },
-                  t('employees.toast.roleUpdated'),
-                  t('employees.toast.updateRoleFailed'),
-                )
-              }}
-            >
-              <SelectTrigger className='h-8 w-[180px]'>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {EMPLOYEE_ROLE_OPTIONS.map((role) => (
-                  <SelectItem key={role} value={role}>
-                    {formatRoleLabel(role, t)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          ),
+        cell: ({ row }) => <span>{formatRoleLabel(row.original.role, t)}</span>,
       },
       {
         accessorKey: 'motherLanguageCode',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.motherLanguage')} />,
-        cell: ({ row }) =>
-          !canUpdateEmployee ? (
-            <span>{getLanguageLabel(row.original.motherLanguageCode, t)}</span>
-          ) : (
-          <div
-            role='presentation'
-            onClick={(event) => event.stopPropagation()}
-            onKeyDown={(event) => event.stopPropagation()}
-          >
-            <Select
-              value={row.original.motherLanguageCode ?? '__DEFAULT__'}
-              onValueChange={(nextLanguageCode) => {
-                void runUpdate(
-                  row.original.id,
-                  {
-                    motherLanguageCode:
-                      nextLanguageCode === '__DEFAULT__' ? null : nextLanguageCode,
-                  },
-                  t('employees.toast.languageUpdated'),
-                  t('employees.toast.updateLanguageFailed'),
-                )
-              }}
-            >
-              <SelectTrigger className='h-8 w-[250px]'>
-                <SelectValue>{getLanguageLabel(row.original.motherLanguageCode, t)}</SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value='__DEFAULT__'>{t('employees.languageDefault')}</SelectItem>
-                {SOURCE_LANGUAGE_CODES.map((code) => (
-                  <SelectItem key={code} value={code}>
-                    {formatSourceLanguage(code)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          ),
+        cell: ({ row }) => <span>{getLanguageLabel(row.original.motherLanguageCode, t)}</span>,
       },
       {
         accessorKey: 'isActive',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.active')} />,
-        cell: ({ row }) =>
-          !canUpdateEmployee ? (
-            <StatusBadge status={row.original.isActive ? 'ACTIVE' : 'INACTIVE'} />
-          ) : (
-          // eslint-disable-next-line jsx-a11y/control-has-associated-label -- accessible name is the StatusBadge text
-          <Button
-            variant='outline'
-            size='sm'
-            onClick={(event) => {
-              event.stopPropagation()
-              void runUpdate(
-                row.original.id,
-                { isActive: !row.original.isActive },
-                row.original.isActive ? t('employees.toast.deactivated') : t('employees.toast.activated'),
-                t('employees.toast.updateStatusFailed'),
-              )
-            }}
-          >
-            <StatusBadge status={row.original.isActive ? 'ACTIVE' : 'INACTIVE'} />
-          </Button>
-        ),
+        cell: ({ row }) => <StatusBadge status={row.original.isActive ? 'ACTIVE' : 'INACTIVE'} />,
+        meta: { mobile: 'status' },
       },
       {
         accessorKey: 'sortOrder',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.sortOrder')} />,
-        cell: ({ row }) => (
-          <div
-            role='presentation'
-            onClick={(event) => event.stopPropagation()}
-            onKeyDown={(event) => event.stopPropagation()}
-          >
-            <InlineEdit
-              readOnly={!canUpdateEmployee}
-              value={String(row.original.sortOrder)}
-              onSave={async (nextSortOrder) => {
-                const parsedSortOrder = Number(nextSortOrder.trim())
-                if (!Number.isInteger(parsedSortOrder) || parsedSortOrder < 0) {
-                  toast.error(t('employees.validation.sortOrderNonNegative'))
-                  throw new Error('Sort order must be a non-negative integer')
-                }
-
-                await runUpdate(
-                  row.original.id,
-                  { sortOrder: parsedSortOrder },
-                  t('employees.toast.sortOrderUpdated'),
-                  t('employees.toast.updateSortOrderFailed'),
-                )
-              }}
-            />
-          </div>
-        ),
+        cell: ({ row }) => <span>{row.original.sortOrder}</span>,
       },
       {
         accessorKey: 'hiredOn',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.hireDate')} />,
-        cell: ({ row }) => (
-          <EditableDateField
-            ariaLabel={t('employees.columns.hireDate') + ' ' + row.original.name}
-            canEdit={hasHrEditAccess && canUpdateEmployee}
-            initialValue={row.original.hiredOn ?? ''}
-            onSave={(hiredOn) =>
-              runUpdate(
-                row.original.id,
-                { hiredOn: hiredOn || null },
-                t('employees.toast.hireDateUpdated'),
-                t('employees.toast.updateHireDateFailed'),
-              )}
-          />
-        ),
+        cell: ({ row }) => <span>{row.original.hiredOn ?? t('employees.notSet')}</span>,
       },
       {
         accessorKey: 'annualLeaveMinutes',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.leaveMin')} />,
-        cell: ({ row }) => (
-          <EditableLeaveMinutesField
-            ariaLabel={t('employees.columns.leaveMin') + ' ' + row.original.name}
-            canEdit={hasHrEditAccess && canUpdateEmployee}
-            initialValue={String(row.original.annualLeaveMinutes)}
-            onSave={(annualLeaveMinutes) =>
-              runUpdate(
-                row.original.id,
-                { annualLeaveMinutes: Number(annualLeaveMinutes) },
-                t('employees.toast.leaveAllowanceUpdated'),
-                t('employees.toast.updateLeaveAllowanceFailed'),
-              )}
-          />
-        ),
+        cell: ({ row }) => <span>{row.original.annualLeaveMinutes}</span>,
       },
       {
         accessorKey: 'remainingLeaveMinutes',
@@ -693,7 +424,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
         ),
       },
     ],
-    [accountLabels, canUpdateEmployee, hasHrEditAccess, openDetails, runUpdate, t],
+    [accountLabels, canUpdateEmployee, openDetails, runUpdate, t],
   )
 
   return (
@@ -707,33 +438,39 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
         setPagination={setPagination}
         rowBehaviour={{
           onRowClick: openDetails,
-          getRowContextActions: (row) => [
-            { label: t('employees.details'), onClick: () => openDetails(row) },
-            ...(row.isActive && canUpdateEmployee
-              ? [
-                  {
-                    label: t('employees.deactivate'),
-                    onClick: () => {
-                      void handleDeactivate(row.id)
-                    },
-                  },
-                ]
-              : []),
-            ...(!row.isActive && canDeleteEmployee
-              ? [
-                  {
-                    label: t('employees.deletePermanently'),
-                    destructive: true,
-                    onClick: () => {
-                      setDeleteTarget(row)
-                      setDeleteOpen(true)
-                    },
-                  },
-                ]
-              : []),
-          ],
+          getRowContextActions: (row) =>
+            getEmployeeRowActions(row, t, {
+              canUpdate: canUpdateEmployee,
+              canDelete: canDeleteEmployee,
+              openDetails,
+              deactivate: setDeactivateTarget,
+              activate: (employee) => {
+                void runUpdate(
+                  employee.id,
+                  { isActive: true },
+                  t('employees.toast.activated'),
+                  t('employees.toast.updateStatusFailed'),
+                ).catch(() => undefined)
+              },
+              remove: (employee) => {
+                setDeleteTarget(employee)
+                setDeleteOpen(true)
+              },
+            }),
         }}
         {...tableState}
+      />
+
+      <EmployeeDeactivateDialog
+        employee={deactivateTarget}
+        onCancel={() => {
+          cancelDeactivate()
+          setDeactivateTarget(null)
+        }}
+        onConfirm={(id, reassignTo) => {
+          void confirmDeactivate(id, reassignTo)
+          setDeactivateTarget(null)
+        }}
       />
 
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
@@ -899,11 +636,9 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
                 <p className='text-sm text-muted-foreground'>{formatRoleLabel(selectedEmployee.role, t)}</p>
               </div>
 
+              <EmployeeMasterSection employee={selectedEmployee} canEdit={hasHrEditAccess && canUpdateEmployee} onSave={(patch) => handleSaveMasterOrDeactivate(patch, setDeactivateTarget)} />
+
               <div className='grid gap-4 sm:grid-cols-2'>
-                <div className='space-y-1'>
-                  <Label>{t('employees.detailSheet.hireDate')}</Label>
-                  <p className='text-sm'>{selectedEmployee.hiredOn ?? t('employees.notSet')}</p>
-                </div>
                 <div className='space-y-1'>
                   <Label>{t('employees.detailSheet.leaveAllowance')}</Label>
                   <p className='text-sm'>
