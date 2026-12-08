@@ -1,6 +1,6 @@
-import { CalendarPlus, CalendarSearch, CircleDot, ClipboardList, ReceiptText, Truck, Wrench } from 'lucide-react'
+import { CalendarPlus, CalendarSearch, CircleDot, ClipboardList, Package, ReceiptText, Truck, Wrench } from 'lucide-react'
 import type { Access } from '@/access/access'
-import { canCreateTyreSet, canCreateWorkshopEntry } from '@/features/actions/action-role-predicates'
+import { canCreateTyreSet, canCreateWorkshopEntry, canEditInventoryItems } from '@/features/actions/action-role-predicates'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { buildActionDialogHref } from '@/features/actions/use-action-dialog-param'
 import { i18n } from '@/lib/i18n'
@@ -44,6 +44,13 @@ export function getGlobalSearchQuickActionSections(
       label: i18n.t('nav:globalSearch.quickActions.createTyreSet.label'),
       description: i18n.t('nav:globalSearch.quickActions.createTyreSet.description'),
       isAllowed: canCreateTyreSet,
+    },
+    {
+      href: buildActionDialogHref(APP_ROUTE_PATHS.inventory, ENTITY_ACTION_IDS.inventoryItemCreate),
+      icon: Package,
+      label: i18n.t('nav:globalSearch.quickActions.createInventoryItem.label'),
+      description: i18n.t('nav:globalSearch.quickActions.createInventoryItem.description'),
+      isAllowed: canEditInventoryItems,
     },
     {
       href: '/sales-orders/new',

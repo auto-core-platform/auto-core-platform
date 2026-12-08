@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { accessForRole } from '@/access/test-access'
 import { getNavigationSection, getPaletteSections, getSettingsSection } from './global-search-navigation'
+import { filterQuickActionSections } from './global-search-quick-actions'
 import { getGlobalSearchQuickActionSections } from './global-search-quick-actions-data'
 
 type Role = Parameters<typeof accessForRole>[0]
@@ -146,6 +147,15 @@ describe('palette create entries (shared with the phone Create button)', () => {
       const items = getGlobalSearchQuickActionSections(null, accessForRole(role)).flatMap((section) => hrefs(section))
       expect(items).not.toContain(href)
     }
+  })
+
+  it('offers Artikel anlegen to roles that manage inventory items, with the create dialog deep link (AUT-1446)', () => {
+    const href = '/inventory?action=inventoryItem.create'
+    expect(createHrefs('ADMIN')).toContain(href)
+    const tech = getGlobalSearchQuickActionSections(null, accessForRole('TECH')).flatMap((section) => hrefs(section))
+    expect(tech).not.toContain(href)
+    const found = filterQuickActionSections(getGlobalSearchQuickActionSections(null, accessForRole('ADMIN')), 'Artikel anlegen')
+    expect(found.flatMap((section) => hrefs(section))).toEqual([href])
   })
 
   it('keeps the intake prefill for the work order entry', () => {

@@ -1130,7 +1130,10 @@ describe('invoice and part providers', () => {
       .fn()
       .mockResolvedValue([{ id: 'p1', sku: 'BP 1/2', name: 'Brake pad' }]);
     const [result] = await provider(
-      createSearchProviders({ catalogItem: { findMany } } as never),
+      createSearchProviders({
+        catalogItem: { findMany },
+        inventoryStock: { findMany: jest.fn().mockResolvedValue([]) },
+      } as never),
       'part',
     ).search(ctx('brake'));
     expect(result).toMatchObject({
@@ -1140,6 +1143,75 @@ describe('invoice and part providers', () => {
       href: '/inventory/p1/ledger?sku=BP%201%2F2',
     });
     expect(result.siteId).toBeUndefined();
+  });
+
+  describe('part stock of the active site', () => {
+    const dec = (n: number) => new Prisma.Decimal(n);
+    function partProvider(stocks: unknown[]) {
+      const stockFindMany = jest.fn().mockResolvedValue(stocks);
+      const catalogFindMany = jest
+        .fn()
+        .mockResolvedValue([
+          { id: 'p1', sku: 'OF-1007', name: 'Oil Filter' },
+          { id: 'p2', sku: 'OF-1008', name: 'Oil Filter 2' },
+        ]);
+      const part = provider(
+        createSearchProviders({
+          catalogItem: { findMany: catalogFindMany },
+          inventoryStock: { findMany: stockFindMany },
+        } as never),
+        'part',
+      );
+      return { part, stockFindMany };
+    }
+
+    it('reports available quantity and the fullest bin, excluding staging and transit', async () => {
+      const { part, stockFindMany } = partProvider([
+        {
+          catalog_item_id: 'p1',
+          quantity_on_hand: dec(10),
+          quantity_reserved: dec(2),
+          location: { name: 'Regal A, Fach 01' },
+        },
+        {
+          catalog_item_id: 'p1',
+          quantity_on_hand: dec(6),
+          quantity_reserved: dec(0),
+          location: { name: 'Regal B, Fach 02' },
+        },
+      ]);
+      const results = await part.search(ctx('oil filter'));
+
+      expect(results.find((r) => r.id === 'p1')).toMatchObject({
+        availableQuantity: 14,
+        binLocation: 'Regal A, Fach 01',
+      });
+      expect(stockFindMany.mock.calls[0][0].where).toMatchObject({
+        tenant_id: 'tenant-a',
+        site_id: 'site-a',
+        location: { type: { notIn: ['staging_tote', 'in_transit'] } },
+      });
+    });
+
+    it('shows zero for a part without stock at the site', async () => {
+      const { part } = partProvider([]);
+      const results = await part.search(ctx('oil filter'));
+
+      expect(results.find((r) => r.id === 'p2')).toMatchObject({
+        availableQuantity: 0,
+        binLocation: null,
+      });
+    });
+
+    it('omits quantity and bin without an active site', async () => {
+      const { part, stockFindMany } = partProvider([]);
+      const results = await part.search(
+        ctx('oil filter', { siteScope: { activeSiteId: null, siteIds: [] } }),
+      );
+
+      expect(stockFindMany).not.toHaveBeenCalled();
+      expect(results[0].availableQuantity).toBeUndefined();
+    });
   });
 });
 

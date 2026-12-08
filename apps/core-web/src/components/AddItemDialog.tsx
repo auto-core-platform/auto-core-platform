@@ -13,12 +13,15 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { ENTITY_ACTION_IDS } from "@/features/actions/entity-action"
+import { useActionParamOpen } from "@/features/actions/use-action-dialog-param"
 import { BrandCombobox } from "@/components/BrandCombobox"
 import type { CreateInventoryItemInput } from "@/api/inventory"
 
 export function AddItemDialog({ onCreate }: { onCreate: (input: CreateInventoryItemInput) => void }) {
     const { t } = useTranslation(['inventory', 'common'])
     const [open, setOpen] = React.useState(false)
+    useActionParamOpen(ENTITY_ACTION_IDS.inventoryItemCreate, () => setOpen(true))
     const [selectedBrandId, setSelectedBrandId] = React.useState<number | undefined>()
 
     const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {

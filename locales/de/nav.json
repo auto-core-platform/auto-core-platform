@@ -129,6 +129,13 @@
     "emptyHint": "Vollständigen Namen (Vor- und Nachname), Kennzeichen, FIN oder Auftragsnummer versuchen.",
     "unavailable": "Suche vorübergehend nicht verfügbar.",
     "groupUnavailable": "Diese Ergebnisse sind vorübergehend nicht verfügbar.",
+    "part": {
+      "quantity": "{{quantity}} Stk.",
+      "noBin": "Kein Platz",
+      "receive": "Einbuchen",
+      "move": "Umlagern",
+      "adjust": "Korrigieren"
+    },
     "otherSite": "Anderer Standort",
     "recent": "Zuletzt geöffnet",
     "removeRecent": "„{{title}}“ aus den zuletzt geöffneten Einträgen entfernen",
@@ -201,6 +208,10 @@
       "createPurchaseBill": {
         "label": "Eingangsrechnung anlegen",
         "description": "Lieferantenrechnung mit Wareneingängen abgleichen."
+      },
+      "createInventoryItem": {
+        "label": "Artikel anlegen",
+        "description": "Neuen Lagerartikel erfassen."
       },
       "createTyreSet": {
         "label": "Reifensatz einlagern",

@@ -29,6 +29,20 @@ export class SearchResultDto {
     description: 'Owning site for site-scoped types.',
   })
   siteId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Parts only: available quantity at the active site, without staging totes and transit.',
+  })
+  availableQuantity?: number;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'Parts only: bin with the most available stock at the active site.',
+  })
+  binLocation?: string | null;
 }
 
 export class SearchGroupDto {

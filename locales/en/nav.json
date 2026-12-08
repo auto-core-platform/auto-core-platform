@@ -129,6 +129,13 @@
     "emptyHint": "Try a full name (first and last), a plate, a VIN or an order number.",
     "unavailable": "Search is temporarily unavailable.",
     "groupUnavailable": "These results are temporarily unavailable.",
+    "part": {
+      "quantity": "{{quantity}} pcs",
+      "noBin": "No bin",
+      "receive": "Receive",
+      "move": "Move",
+      "adjust": "Adjust"
+    },
     "otherSite": "Other site",
     "recent": "Recently opened",
     "removeRecent": "Remove “{{title}}” from recently opened",
@@ -201,6 +208,10 @@
       "createPurchaseBill": {
         "label": "Create Purchase Bill",
         "description": "Match a vendor invoice to receipts."
+      },
+      "createInventoryItem": {
+        "label": "Create item",
+        "description": "Add a new stock item."
       },
       "createTyreSet": {
         "label": "Store tyre set",
