@@ -220,7 +220,14 @@
       "quantity": "Menge",
       "incomplete": "Lagerplatz und Menge angeben"
     },
-    "open": "Öffnen"
+    "open": "Öffnen",
+    "editAgain": "Erneut bearbeiten",
+    "errors": {
+      "required": "Pflichtfeld",
+      "priceMin": "Mindestens 0",
+      "skuTaken": "SKU existiert bereits",
+      "invalid": "Ungültiger Wert"
+    }
   },
   "dialogs": {
     "adjustStock": {

@@ -220,7 +220,14 @@
       "quantity": "Quantity",
       "incomplete": "Enter bin and quantity"
     },
-    "open": "Open"
+    "open": "Open",
+    "editAgain": "Edit again",
+    "errors": {
+      "required": "Required",
+      "priceMin": "Must be 0 or more",
+      "skuTaken": "SKU already exists",
+      "invalid": "Invalid value"
+    }
   },
   "dialogs": {
     "adjustStock": {

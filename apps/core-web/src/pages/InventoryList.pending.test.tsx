@@ -210,4 +210,54 @@ describe('InventoryList create behind a pending row (ADR-0036 R1)', () => {
     expect(toast.error).toHaveBeenCalledWith(dialogCopy.initialStock.incomplete)
     expect(vi.mocked(fetchWithAuth).mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false)
   })
+
+  // AUT-1460: a lost response (no HTTP status) reopens with the entries and no field marked.
+  it('reopens a row whose response was lost with its entries and no field error', async () => {
+    vi.mocked(fetchWithAuth).mockImplementation(async (url, init) => {
+      if (init?.method === 'POST' && String(url) === '/api/inventory') throw new TypeError('Failed to fetch')
+      if (String(url).startsWith('/api/inventory/price-operations')) return httpResponse(200, { data: [], meta: { hasNextPage: false, nextCursor: null } })
+      if (String(url).startsWith('/api/inventory/locations')) return httpResponse(200, [])
+      if (String(url).startsWith('/api/inventory')) return httpResponse(200, { data: [], meta: { total: 0, page: 1, pageSize: 10, pageCount: 1 } })
+      return httpResponse(200, { data: [] })
+    })
+    renderList()
+    fireEvent.click(screen.getByRole('button', { name: dialogCopy.trigger }))
+    fireEvent.change(await screen.findByLabelText(dialogCopy.sku), { target: { value: 'UIA-1' } })
+    fireEvent.change(screen.getByLabelText(dialogCopy.name), { target: { value: 'Bremsbelag' } })
+    fireEvent.change(screen.getByLabelText(dialogCopy.costPrice), { target: { value: '5' } })
+    fireEvent.change(screen.getByLabelText(dialogCopy.retailPrice), { target: { value: '9' } })
+    fireEvent.click(screen.getByRole('button', { name: dialogCopy.submit }))
+
+    fireEvent.click(await screen.findByRole('button', { name: dialogCopy.editAgain }))
+    expect(await screen.findByLabelText(dialogCopy.sku)).toHaveValue('UIA-1')
+    expect(screen.getByLabelText(dialogCopy.costPrice)).toHaveValue(5)
+    expect(screen.getByLabelText(dialogCopy.sku)).not.toHaveAttribute('aria-invalid')
+    expect(screen.getByLabelText(dialogCopy.costPrice)).not.toHaveAttribute('aria-invalid')
+  })
+
+  // AUT-1460: the brand chosen before the refusal is restored on reopen.
+  it('restores the chosen brand when a refused create is edited again', async () => {
+    vi.mocked(fetchWithAuth).mockImplementation(async (url, init) => {
+      const path = String(url)
+      if (init?.method === 'POST' && path === '/api/inventory') return httpResponse(409, { statusCode: 409, message: 'Conflict' })
+      if (path.startsWith('/api/brands')) return httpResponse(200, { data: [{ id: 7, name: 'Bosch', isVehicleMake: false, isPartManufacturer: true }], meta: { total: 1, page: 1, limit: 100, totalPages: 1 } })
+      if (path.startsWith('/api/inventory/price-operations')) return httpResponse(200, { data: [], meta: { hasNextPage: false, nextCursor: null } })
+      if (path.startsWith('/api/inventory/locations')) return httpResponse(200, [])
+      if (path.startsWith('/api/inventory')) return httpResponse(200, { data: [], meta: { total: 0, page: 1, pageSize: 10, pageCount: 1 } })
+      return httpResponse(200, { data: [] })
+    })
+    renderList()
+    fireEvent.click(screen.getByRole('button', { name: dialogCopy.trigger }))
+    fireEvent.change(await screen.findByLabelText(dialogCopy.sku), { target: { value: 'UIA-1' } })
+    fireEvent.change(screen.getByLabelText(dialogCopy.name), { target: { value: 'Bremsbelag' } })
+    fireEvent.change(screen.getByLabelText(dialogCopy.costPrice), { target: { value: '5' } })
+    fireEvent.change(screen.getByLabelText(dialogCopy.retailPrice), { target: { value: '9' } })
+    fireEvent.click((await screen.findAllByRole('combobox'))[0]!)
+    fireEvent.click(await screen.findByText('Bosch'))
+    fireEvent.click(screen.getByRole('button', { name: dialogCopy.submit }))
+
+    fireEvent.click(await screen.findByRole('button', { name: dialogCopy.editAgain }))
+    expect((await screen.findAllByRole('combobox'))[0]).toHaveTextContent('Bosch')
+    expect(screen.getByText(dialogCopy.errors.skuTaken)).toBeInTheDocument()
+  })
 })
