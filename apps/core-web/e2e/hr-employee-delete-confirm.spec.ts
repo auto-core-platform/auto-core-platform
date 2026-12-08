@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { trackFlowErrors } from './helpers/flow-errors'
 
 /**
  * AUT-1397: Mitarbeiter context menu — "Deaktivieren" (with undo) for active employees,
@@ -22,7 +23,7 @@ const employee = (id: string, name: string, isActive: boolean) => ({
   updatedAt: '2026-01-01T00:00:00.000Z',
 })
 
-async function mockEmployees(page: Page, calls: string[], failDelete = false) {
+async function mockEmployees(page: Page, calls: string[], failDelete = false, conflictBody: unknown = { message: 'Conflict' }) {
   const rows = [employee('e1', 'Anna Aktiv', true), employee('e2', 'Ivo Inaktiv', false)]
   await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>
     route.fulfill(json({ data: rows, meta: { total: 2, page: 1, limit: 100, pageCount: 1 } })),
@@ -31,7 +32,7 @@ async function mockEmployees(page: Page, calls: string[], failDelete = false) {
     const request = route.request()
     calls.push(`${request.method()} ${new URL(request.url()).pathname} ${request.postData() ?? ''}`.trim())
     if (request.method() === 'DELETE' && failDelete) {
-      return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ message: 'Conflict' }) })
+      return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify(conflictBody) })
     }
     if (request.method() === 'DELETE') return route.fulfill(json({ id: 'e2', deleted: true }))
     return route.fulfill(json(rows[0]))
@@ -111,5 +112,50 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       await expect(page.getByText('Mitarbeiter hat verknüpfte Datensätze und bleibt deaktiviert').first()).toBeVisible()
       await testInfo.attach(`employee-delete-failed-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
+
+    for (const [state, text] of [
+      ['inactive', 'Ivo Inaktiv hat Werkstattaufträge (4) und kann nicht gelöscht werden.'],
+      ['active', 'Ivo Inaktiv hat Werkstattaufträge (4) und kann nicht gelöscht werden.'],
+    ] as const) {
+      test(`${state} per server, workshop orders (AUT-1399): toast names the person and the count${state === 'active' ? ' and offers Deaktivieren' : ''}`, async ({ page }, testInfo) => {
+        const calls: string[] = []
+        const flowErrors = trackFlowErrors(page)
+        const pageErrors: string[] = []
+        page.on('pageerror', (error) => pageErrors.push(error.message))
+        await mockEmployees(page, calls, true, {
+          code: 'EMPLOYEE_HAS_WORKSHOP_ORDERS',
+          message: 'Cannot delete employee with 4 linked workshop orders',
+          employeeName: 'Ivo Inaktiv',
+          count: '4',
+          isActive: state === 'active' ? 'true' : 'false',
+        })
+        await new AutoCorePage(page, '').navigate('/hr/employees')
+
+        await openRowMenu(page, 'Ivo Inaktiv')
+        await menuItem(page, 'Endgültig löschen').click()
+        await page.getByRole('alertdialog').getByRole('button', { name: 'Endgültig löschen' }).click()
+
+        const toast = page.locator('[data-sonner-toast]').filter({ hasText: text })
+        await expect(toast).toBeVisible()
+        await expect.poll(() => toast.evaluate((el) => getComputedStyle(el).opacity)).toBe('1')
+        const deactivate = toast.getByRole('button', { name: 'Deaktivieren' })
+        if (state === 'active') {
+          await expect(deactivate).toBeVisible()
+        } else {
+          await expect(deactivate).toHaveCount(0)
+        }
+        await testInfo.attach(`employee-delete-blocked-orders-${state}-${label}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+
+        if (state === 'active') {
+          await deactivate.click()
+          await expect.poll(() => calls.some((c) => c.includes('PATCH /api/employees/e2') && c.includes('"isActive":false'))).toBe(true)
+        }
+        expect(flowErrors.consoleErrors).toEqual([])
+        expect(pageErrors).toEqual([])
+      })
+    }
   })
 }

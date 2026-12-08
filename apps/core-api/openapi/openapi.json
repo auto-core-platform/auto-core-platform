@@ -19166,6 +19166,48 @@
         ]
       }
     },
+    "/api/hr/attendance/summary": {
+      "get": {
+        "operationId": "HrController_attendanceSummary",
+        "parameters": [
+          {
+            "name": "day",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-08-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "employeeId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceDaySummaryDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get work, break and doctor totals of one employee day (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
     "/api/hr/attendance/{employeeId}/clock": {
       "get": {
         "operationId": "HrController_employeeClock",
@@ -31766,6 +31808,11 @@
             "example": "70.00",
             "description": "Remaining outstanding receivable amount after finalized credit notes and settled payments (omitted on drafts and cancelled invoices)."
           },
+          "credited_amount": {
+            "type": "string",
+            "example": "120.00",
+            "description": "Total of finalized credit notes (omitted on drafts and cancelled invoices). Equal to total_gross means fully credited."
+          },
           "customer_credit_amount": {
             "type": "string",
             "example": "161.40",
@@ -32004,6 +32051,11 @@
             "type": "string",
             "example": "70.00",
             "description": "Remaining outstanding receivable amount after finalized credit notes and settled payments (omitted on drafts and cancelled invoices)."
+          },
+          "credited_amount": {
+            "type": "string",
+            "example": "120.00",
+            "description": "Total of finalized credit notes (omitted on drafts and cancelled invoices). Equal to total_gross means fully credited."
           },
           "customer_credit_amount": {
             "type": "string",
@@ -51672,6 +51724,39 @@
           "needsReview"
         ]
       },
+      "AttendanceDaySummaryDto": {
+        "type": "object",
+        "properties": {
+          "workMinutes": {
+            "type": "number",
+            "description": "Minutes worked (CLOCK_IN intervals)"
+          },
+          "pauseMinutes": {
+            "type": "number",
+            "description": "Minutes on break (PAUSE intervals)"
+          },
+          "doctorMinutes": {
+            "type": "number",
+            "description": "Minutes at the doctor (DOCTOR intervals), shown separately"
+          },
+          "runningSince": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Start of the running work interval when clocked in today"
+          },
+          "breakMissing": {
+            "type": "boolean",
+            "description": "More than 6 h worked and no break recorded"
+          }
+        },
+        "required": [
+          "workMinutes",
+          "pauseMinutes",
+          "doctorMinutes",
+          "breakMissing"
+        ]
+      },
       "ClockResponseDto": {
         "type": "object",
         "properties": {
@@ -51699,12 +51784,16 @@
             "items": {
               "$ref": "#/components/schemas/AttendanceEventResponseDto"
             }
+          },
+          "summary": {
+            "$ref": "#/components/schemas/AttendanceDaySummaryDto"
           }
         },
         "required": [
           "timezone",
           "state",
-          "todayEvents"
+          "todayEvents",
+          "summary"
         ]
       },
       "PunchClockDto": {
