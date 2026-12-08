@@ -340,7 +340,7 @@ describe('InventoryService', () => {
       );
     });
 
-    it.each(['Mahle Oil', 'Oil Filter Mahle'])(
+    it.each(['Mahle Oil', 'Oil Filter Mahle', 'Bosch Wiper'])(
       'should require every word of "%s" to match sku, name or brand',
       async (search) => {
         await service.findAll({ page: 1, limit: 10, search });
