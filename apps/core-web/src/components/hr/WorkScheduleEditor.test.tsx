@@ -370,4 +370,34 @@ describe('WorkScheduleEditor', () => {
       })
     })
   })
+  it('keeps the new version closed and shows only one save button at a time', async () => {
+    setupEditor(true)
+    const onDirtyChange = vi.fn()
+
+    render(<WorkScheduleEditor employeeId='employee-1' canEdit onDirtyChange={onDirtyChange} />)
+
+    expect(screen.queryByTestId('new-schedule-version')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: deHr.workSchedule.saveCorrection })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deHr.workSchedule.createVersion })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: deHr.workSchedule.newVersion }))
+
+    expect(screen.getByTestId('new-schedule-version')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: deHr.workSchedule.createVersion })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deHr.workSchedule.saveCorrection })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: deHr.workSchedule.hideNewVersion }))
+    expect(screen.getByRole('button', { name: deHr.workSchedule.saveCorrection })).toBeInTheDocument()
+    expect(onDirtyChange).not.toHaveBeenCalledWith(true)
+  })
+
+  it('reports unsaved input of the correction form', async () => {
+    setupEditor(true)
+    const onDirtyChange = vi.fn()
+
+    render(<WorkScheduleEditor employeeId='employee-1' canEdit onDirtyChange={onDirtyChange} />)
+    fireEvent.change(screen.getByLabelText(mondayBreakAria), { target: { value: '45' } })
+
+    await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(true))
+  })
 })
