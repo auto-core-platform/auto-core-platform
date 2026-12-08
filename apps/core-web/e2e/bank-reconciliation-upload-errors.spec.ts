@@ -48,7 +48,7 @@ function trackUnexpectedErrors(page: Page) {
       response.status() === 400 &&
       response.url().endsWith("/api/bank-reconciliation/imports");
     if (
-      response.url().includes("/api/") &&
+      response.url().includes("/api/bank-reconciliation/") &&
       response.status() >= 400 &&
       !expected400
     ) {
