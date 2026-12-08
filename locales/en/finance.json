@@ -556,6 +556,7 @@
     "uploadStatement": "Upload statement",
     "uploading": "Uploading…",
     "uploadSuccess": "{{imported}} transactions imported ({{duplicates}} duplicates skipped).",
+    "openLegalEntitySettings": "Open settings",
     "uploadFailed": "Failed to upload bank statement.",
     "loadFailed": "Failed to load bank transactions.",
     "suggestionsLoadFailed": "Failed to load suggestions.",
@@ -608,6 +609,19 @@
       "weak": "Weak"
     },
     "referenceConflictWarning": "Reference mentions {{number}}",
+    "referenced": {
+      "heading": "Named invoice cannot be matched",
+      "refundHint": "Possible overpayment – check refund.",
+      "open": "Open invoice",
+      "reasons": {
+        "PAID": "{{number}} is already paid.",
+        "CREDITED": "{{number}} is settled (credit note {{creditNotes}}).",
+        "CANCELLED": "{{number}} is cancelled. Clarify the payment.",
+        "OTHER_ENTITY": "{{number}} belongs to another legal entity.",
+        "FOREIGN_CURRENCY": "{{number}} is not in EUR.",
+        "PAYMENT_PENDING": "{{number}} has a payment under review."
+      }
+    },
     "weakNeedsSelection": "Weak suggestion: press 1–3 to pick, then Enter",
     "reasons": {
       "AMOUNT_EXACT": "Amount {{value}}",
