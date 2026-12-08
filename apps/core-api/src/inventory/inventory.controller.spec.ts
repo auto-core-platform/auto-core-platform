@@ -99,7 +99,9 @@ describe('InventoryController', () => {
   });
 
   describe('getHistory (AUT-1308)', () => {
-    const rows = Array.from({ length: 30 }, (_, index) => ({ id: `tx-${index}` }));
+    const ID_25 = '00000000-0000-4000-8000-000000000025';
+    const ID_3 = '00000000-0000-4000-8000-000000000003';
+    const rows = Array.from({ length: 30 }, (_, index) => ({ id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}` }));
 
     beforeEach(() => {
       mockLedgerService.getTransactionHistory.mockResolvedValue(rows);
@@ -111,18 +113,23 @@ describe('InventoryController', () => {
     });
 
     it('appends the linked movement when it is older than the 20 newest', async () => {
-      const result = await controller.getHistory('item-1', 'tx-25');
+      const result = await controller.getHistory('item-1', ID_25);
       expect(result).toHaveLength(21);
-      expect(result[20]).toEqual({ id: 'tx-25' });
+      expect(result[20]).toEqual({ id: ID_25 });
     });
 
     it('does not duplicate a linked movement that is already in the newest 20', async () => {
-      const result = await controller.getHistory('item-1', 'tx-3');
+      const result = await controller.getHistory('item-1', ID_3);
+      expect(result).toHaveLength(20);
+    });
+
+    it('ignores a malformed movement id instead of failing', async () => {
+      const result = await controller.getHistory('item-1', 'not-a-uuid');
       expect(result).toHaveLength(20);
     });
 
     it('ignores an unknown movement', async () => {
-      const result = await controller.getHistory('item-1', 'tx-unknown');
+      const result = await controller.getHistory('item-1', '00000000-0000-4000-8000-999999999999');
       expect(result).toHaveLength(20);
     });
   });

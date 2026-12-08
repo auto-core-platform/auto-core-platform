@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 import deInventory from '../../../../../locales/de/inventory.json'
 import { registerGermanUiForTests } from '@/test/german-ui'
@@ -143,7 +143,11 @@ describe('InventoryLedgerPage', () => {
 
   it('scrolls to the highlighted movement once, not on every re-render (AUT-1308)', () => {
     const scrollIntoView = vi.fn()
+    const original = Element.prototype.scrollIntoView
     Element.prototype.scrollIntoView = scrollIntoView
+    onTestFinished(() => {
+      Element.prototype.scrollIntoView = original
+    })
     renderPage('?movement=tx-adj')
     const callsAfterMount = scrollIntoView.mock.calls.length
     expect(callsAfterMount).toBeGreaterThanOrEqual(1)
