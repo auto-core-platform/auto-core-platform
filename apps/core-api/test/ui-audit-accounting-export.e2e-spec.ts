@@ -288,7 +288,8 @@ describe('UI audit seed accounting export (AUT-1312, e2e)', () => {
   it('previews and creates the export for last month, and refuses this month', async () => {
     const preview = await previewLastMonth().expect(200);
     expect(preview.body.blockers).toEqual([]);
-    expect(preview.body.bookingRows.length).toBeGreaterThan(0);
+    expect(preview.body.rowCount).toBeGreaterThan(0);
+    expect(preview.body.canGenerate).toBe(true);
 
     const created = await request(app.getHttpServer())
       .post('/api/finance/accounting-exports')
@@ -317,13 +318,13 @@ describe('UI audit seed accounting export (AUT-1312, e2e)', () => {
 
   it('adds nothing on a second run and keeps all rows in the demo tenant', async () => {
     const count = async () => ({
-      invoices: await prisma.invoice.count({
+      invoices: await tenantPrisma.invoice.count({
         where: { tenant_id: tenant.tenantId },
       }),
-      orders: await prisma.salesOrder.count({
+      orders: await tenantPrisma.salesOrder.count({
         where: { tenant_id: tenant.tenantId, notes: { startsWith: 'UIA-AEX' } },
       }),
-      adjustments: await prisma.inventoryTransaction.count({
+      adjustments: await tenantPrisma.inventoryTransaction.count({
         where: {
           tenant_id: tenant.tenantId,
           site_id: ctx.sites.main,
@@ -349,12 +350,9 @@ describe('UI audit seed accounting export (AUT-1312, e2e)', () => {
     expect((await settings()).lock_date).toEqual(lockBefore);
 
     // Rows of the demo keys exist in no other tenant.
-    const strays = await prisma.salesOrder.count({
-      where: {
-        notes: { startsWith: 'UIA-AEX' },
-        tenant_id: { not: tenant.tenantId },
-      },
-    });
-    expect(strays).toBe(0);
+    const strays = await prisma.$queryRaw<{ total: bigint }[]>`
+      SELECT COUNT(*) AS total FROM sales_orders
+      WHERE notes LIKE 'UIA-AEX%' AND tenant_id <> ${tenant.tenantId}`;
+    expect(Number(strays[0].total)).toBe(0);
   });
 });
