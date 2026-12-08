@@ -11,6 +11,12 @@ const CUSTOMER_ID = '11111111-1111-4111-8111-111111111111'
 const OTHER_CUSTOMER_ID = '22222222-2222-4222-8222-222222222222'
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
+const NO_INSTALMENTS = {
+  instalments: [] as { due_date: string; remaining_amount: string; overdue: boolean }[],
+  overdue_instalment_count: 0,
+  overdue_amount: '0.00',
+}
+
 const ITEMS = [
   {
     id: 'oi-1',
@@ -23,6 +29,8 @@ const ITEMS = [
     currency: 'EUR',
     original_amount: '120.00',
     remaining_amount: '70.00',
+    ...NO_INSTALMENTS,
+    next_due_date: '2026-10-14',
     overdue: true,
   },
   {
@@ -36,6 +44,8 @@ const ITEMS = [
     currency: 'EUR',
     original_amount: '-12.00',
     remaining_amount: '-12.00',
+    ...NO_INSTALMENTS,
+    next_due_date: null,
     overdue: false,
   },
   {
@@ -49,6 +59,8 @@ const ITEMS = [
     currency: 'EUR',
     original_amount: '30.00',
     remaining_amount: '30.00',
+    ...NO_INSTALMENTS,
+    next_due_date: '2026-12-31',
     overdue: false,
   },
 ]
@@ -103,6 +115,9 @@ function watchErrors(page: Page) {
       errors.push(`${response.status()} ${response.url()}`)
     }
   })
+  page.on('requestfailed', (request) => {
+    if (request.url().includes('/api/finance/legacy-open-items')) errors.push(`failed: ${request.url()}`)
+  })
   return errors
 }
 
@@ -148,6 +163,47 @@ test.describe('Legacy open items (AUT-630)', () => {
     await expect(rows.getByText('OLD-001')).toBeVisible()
     await expect(page.getByTestId('legacy-open-items-total')).toContainText('70,00')
     await attach(page, testInfo, 'legacy-open-items-credit-overdue-filter-de-1280')
+  })
+
+  test('shows the overdue instalment, the next rate and the expandable rates', async ({ page }, testInfo) => {
+    const split = {
+      ...ITEMS[0],
+      id: 'oi-5',
+      doc_no: 'RE-A-2001',
+      due_date: '2026-12-15',
+      next_due_date: '2026-12-15',
+      original_amount: '900.00',
+      remaining_amount: '600.00',
+      instalments: [
+        { due_date: '2026-11-15', remaining_amount: '300.00', overdue: true },
+        { due_date: '2026-12-15', remaining_amount: '300.00', overdue: false },
+      ],
+      overdue_instalment_count: 1,
+      overdue_amount: '300.00',
+    }
+    const problems = watchErrors(page)
+    await mockOpenItems(page, [split, ITEMS[2]])
+    await page.goto('/finance/legacy-open-items')
+    await page.getByRole('button', { name: deFinance.legacyOpenItems.overdueOnly }).click()
+    const row = page.getByTestId('legacy-open-item-row')
+    await expect(row).toHaveCount(1)
+    await expect(row.getByText(deFinance.legacyOpenItems.overdue, { exact: true }).first()).toBeVisible()
+    await expect(row.getByTestId('legacy-open-item-overdue-part')).toContainText('1/2')
+    await expect(row.getByTestId('legacy-open-item-overdue-part')).toContainText('300,00')
+    await attach(page, testInfo, 'legacy-open-items-instalments-overdue-filter-de-1280')
+    await row.getByRole('button', { name: 'Raten (2)' }).click()
+    await expect(row.getByTestId('legacy-open-item-instalments')).toContainText('Rate 2')
+    await attach(page, testInfo, 'legacy-open-items-instalments-expanded-de-1280')
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    const card = page.getByTestId('legacy-open-item-card')
+    await expect(card.getByTestId('legacy-open-item-overdue-part')).toBeVisible()
+    const toggle = card.getByRole('button', { name: 'Raten (2)' })
+    expect((await toggle.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await toggle.click()
+    await expect(card.getByTestId('legacy-open-item-instalments')).toBeVisible()
+    await attach(page, testInfo, 'legacy-open-items-instalments-expanded-de-375')
+    expect(problems).toEqual([])
   })
 
   test('filters by customer while the options keep listing every customer', async ({ page }, testInfo) => {

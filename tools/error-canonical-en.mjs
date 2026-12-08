@@ -61,6 +61,7 @@ export const CANONICAL_EN_MESSAGES = {
   LOANER_VEHICLE_OVERDUE: "This loaner vehicle is overdue and not yet returned. It cannot be reserved until it is back.",
   PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN: "Your own tenant cannot be deactivated. You would lock yourself out.",
   PLATFORM_TENANT_SLUG_TAKEN: "This short name is already taken (tenant \"{{existingTenantName}}\").",
+  TENANT_INACTIVE: "Your workshop access is currently deactivated. Please contact your workshop administrator or support.",
   DURATION_REQUIRED: "A duration is required for this service.",
   CONTRACT_VERSION_UNSUPPORTED: "This command schema version is not supported.",
   AUDIO_UNSUPPORTED_TYPE: "This audio format is not supported.",
@@ -442,6 +443,8 @@ export const CANONICAL_EN_MESSAGES = {
     'The current stocktake status does not allow this action.',
   STOCK_ADJUST_INSUFFICIENT_ON_HAND:
     'Only {{available}} pcs at {{locationName}}.',
+  STOCK_ADJUST_COUNT_CONFLICT:
+    'Stock at {{locationName}} now {{available}} pcs. Count again.',
   STOCK_ADJUST_ZERO_QUANTITY: 'The correction quantity must not be zero.',
   STOCK_LOCATION_NOT_STOCKABLE: 'Stock can only be booked to a storage bin.',
   INVENTORY_COUNT_POSTING_BELOW_RESERVED:

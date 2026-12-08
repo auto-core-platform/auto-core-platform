@@ -1,17 +1,17 @@
 import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import type { MechanicQueueItem } from '@/api/mechanic'
+import { matchesSearchFields } from '@/lib/search-normalize'
 import { getErrorStatus } from '@/lib/error-utils'
 
 export function filterMechanicQueue(items: MechanicQueueItem[], search: string): MechanicQueueItem[] {
-  const needle = search.trim().toLowerCase()
-  if (!needle) return items
+  if (!search.trim()) return items
 
-  return items.filter((item) => {
-    const vehicle = formatVehicleLabel(item.vehicle)
-    return [item.taskTitle, item.orderNumber, item.vehicle.plate ?? '', vehicle].some((field) =>
-      field.toLowerCase().includes(needle),
-    )
-  })
+  return items.filter((item) =>
+    matchesSearchFields(
+      [item.taskTitle, item.orderNumber, item.vehicle.plate ?? '', formatVehicleLabel(item.vehicle)],
+      search,
+    ),
+  )
 }
 
 export type MechanicQueueView =
