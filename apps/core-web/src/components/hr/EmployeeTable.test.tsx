@@ -349,7 +349,9 @@ describe('EmployeeTable', () => {
     fireEvent.change(sortOrder, { target: { value: '7' } })
     fireEvent.click(screen.getByRole('button', { name: deHr.employees.detailSheet.saveMaster }))
 
-    await waitFor(() => expect(updateEmployee).toHaveBeenCalled())
+    await waitFor(() =>
+      expect(updateEmployee).toHaveBeenCalledWith({ id: employeeFixture.id, data: { sortOrder: 7 } }),
+    )
     expect(sortOrder).toHaveValue(7)
   })
 

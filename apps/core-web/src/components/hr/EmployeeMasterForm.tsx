@@ -40,10 +40,6 @@ export function EmployeeMasterForm({ employee, onSave }: EmployeeMasterFormProps
   const [form, setForm] = React.useState<EmployeeMasterFormState>(() => toMasterFormState(employee))
   const [saving, setSaving] = React.useState(false)
 
-  React.useEffect(() => {
-    setForm(toMasterFormState(employee))
-  }, [employee])
-
   const patch = buildMasterPatch(employee, form)
   const dirty = Object.keys(patch).length > 0
   const valid = isSortOrderValid(form.sortOrder)
@@ -174,7 +170,8 @@ type EmployeeMasterSectionProps = EmployeeMasterFormProps & { canEdit: boolean }
 /** Editable form for HR editors; everyone else only reads the hire date. */
 export function EmployeeMasterSection({ employee, canEdit, onSave }: EmployeeMasterSectionProps) {
   const { t } = useTranslation('hr')
-  if (canEdit) return <EmployeeMasterForm employee={employee} onSave={onSave} />
+  // keyed: other sheet actions replace the employee object but must keep unsaved edits
+  if (canEdit) return <EmployeeMasterForm key={employee.id} employee={employee} onSave={onSave} />
   return (
     <div className='space-y-1'>
       <Label>{t('employees.detailSheet.hireDate')}</Label>
