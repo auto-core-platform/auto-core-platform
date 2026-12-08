@@ -802,6 +802,10 @@ describe('Global search (e2e)', () => {
       },
     });
     umlautIds.site = umlautSite.id;
+    umlautIds.legacy_open_item = await legacyItem(
+      'APPLIED',
+      `Müller${SUFFIX}-OP`,
+    );
   });
 
   afterAll(async () => {
