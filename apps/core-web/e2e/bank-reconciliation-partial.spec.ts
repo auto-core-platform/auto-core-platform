@@ -1,6 +1,7 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import deFinance from "../../../locales/de/finance.json" with { type: "json" };
 import { AutoCorePage } from "./pom/AutoCorePage";
+import { mockBankTransactionSummary } from "./pom/bank-reconciliation-mocks";
 
 const TX_ID = "tx-partial-1";
 
@@ -87,6 +88,7 @@ async function mockApis(
   await page.addInitScript(() => {
     window.localStorage.setItem("e2e-bank-reconciliation-enabled", "true");
   });
+  await mockBankTransactionSummary(page);
   await page.route(
     AutoCorePage.apiRouteMatcher("/api/bank-reconciliation/transactions"),
     async (route) => {

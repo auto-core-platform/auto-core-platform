@@ -370,7 +370,11 @@
       "selectVendorFirst": "Select a vendor first",
       "noMatchingItems": "No matching items.",
       "addFreeLine": "Add “{{text}}” as free line (Enter)",
-      "quickCost": {"freight": "Freight", "packaging": "Packaging", "deposit": "Deposit"},
+      "quickCost": {
+        "freight": "Freight",
+        "packaging": "Packaging",
+        "deposit": "Deposit"
+      },
       "suggestionCost": "Cost {{amount}}",
       "suggestionCostUnknown": "Cost unknown",
       "unitCostRequired": "Enter the purchase cost for manually added lines",
@@ -621,6 +625,22 @@
       "amountLabel": "Amount (€)",
       "amountInvalid": "Enter a valid amount.",
       "amountTooHigh": "Maximum {{max}} (transfer remainder or open amount)."
+    },
+    "openSummary": "Open: {{count}} transactions · {{amount}}",
+    "filter": {
+      "searchLabel": "Search transactions",
+      "searchPlaceholder": "Name, reference, bank ref or amount",
+      "dateFrom": "Booking date from",
+      "dateTo": "Booking date to",
+      "clear": "Reset filters",
+      "noResultsTitle": "No matches",
+      "noResultsDescription": "Adjust the search or the period.",
+      "preset": {
+        "month": "This month",
+        "previousMonth": "Last month",
+        "quarter": "Quarter",
+        "all": "All"
+      }
     }
   },
   "legacyOpenItems": {

@@ -14,6 +14,7 @@ import {
   useImportBankStatement,
   useUndoBankTransaction,
   type BankSuggestion,
+  type BankTransactionFilters,
   type BankTransactionItem,
   type BankTransactionStatus,
 } from '@/api/useBankReconciliation'
@@ -31,6 +32,7 @@ import {
   setBankUndoRunner,
   useBankUndoEligibleEntry,
 } from '@/features/interaction/undo-eligible-entry-store'
+import { useBankFilteredSummary } from './useBankTransactionFilters'
 import { useBankManualMatch, type ConfirmTarget } from './useBankManualMatch'
 import { useShortcutHandler } from '@/features/shortcuts/shortcut-dispatcher'
 import { formatCurrency } from '@/lib/format'
@@ -540,6 +542,7 @@ function useBankRowShortcuts(params: {
 
 function useBankTransactionData(
   statusFilter: BankTransactionStatus,
+  filters: BankTransactionFilters,
   selectedTxId: string | null,
 ) {
   const [selectedSuggestionIndex, setSelectedSuggestionIndex] = useState(0)
@@ -549,7 +552,7 @@ function useBankTransactionData(
     setIsSelectionExplicit(true)
   }, [])
 
-  const transactionsQuery = useBankTransactions(statusFilter)
+  const transactionsQuery = useBankTransactions(statusFilter, filters)
   const transactions = useMemo(
     () =>
       transactionsQuery.isPlaceholderData
@@ -636,7 +639,8 @@ export function useBankReconciliationReview(onTriggerUpload: () => void) {
   const access = useAccess()
   const canManageReconciliation = can(access, 'bank_reconciliation.manage')
 
-  const data = useBankTransactionData(statusFilter, selectedTxId)
+  const { filterState, summary } = useBankFilteredSummary()
+  const data = useBankTransactionData(statusFilter, filterState.filters, selectedTxId)
   const { isOpenTx, canIgnore } = openTransactionFlags(data.selectedTx)
   const undo = useBankReconciliationUndo(setSelectedTxId)
   const { manual, selectSuggestion, confirmTarget, canEnterConfirm } = useBankConfirmTarget(data)
@@ -695,6 +699,8 @@ export function useBankReconciliationReview(onTriggerUpload: () => void) {
   return {
     statusFilter,
     setStatusFilter,
+    filterState,
+    summary,
     setSelectedTxId,
     ...data,
     selectSuggestion,

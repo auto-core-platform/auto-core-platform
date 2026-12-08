@@ -8,6 +8,8 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  Matches,
+  MaxLength,
   IsUUID,
   Max,
   Min,
@@ -121,7 +123,54 @@ export class BankTransactionItemDto {
   createdAt!: string;
 }
 
-export class ListBankTransactionsQueryDto {
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Filters shared by the transaction list and its summary. */
+export class BankTransactionFilterQueryDto {
+  @ApiPropertyOptional({
+    maxLength: 200,
+    description:
+      'Name, reference, bank reference or exact amount; terms are ANDed.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  q?: string;
+
+  @ApiPropertyOptional({ example: '2026-11-01' })
+  @IsOptional()
+  @Matches(ISO_DATE)
+  dateFrom?: string;
+
+  @ApiPropertyOptional({ example: '2026-11-30' })
+  @IsOptional()
+  @Matches(ISO_DATE)
+  dateTo?: string;
+
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IsOptional()
+  @IsUUID()
+  legal_entity_id?: string;
+}
+
+export class BankTransactionSummaryDto {
+  @ApiProperty()
+  unmatchedCount!: number;
+
+  @ApiProperty({
+    example: '2326.80',
+    description: 'Sum of the credit amounts not yet allocated.',
+  })
+  unmatchedOpenAmount!: string;
+
+  @ApiProperty()
+  matchedCount!: number;
+
+  @ApiProperty()
+  ignoredCount!: number;
+}
+
+export class ListBankTransactionsQueryDto extends BankTransactionFilterQueryDto {
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
@@ -144,11 +193,6 @@ export class ListBankTransactionsQueryDto {
   @IsOptional()
   @IsEnum(BankTransactionStatus)
   status?: BankTransactionStatus;
-
-  @ApiPropertyOptional({ format: 'uuid' })
-  @IsOptional()
-  @IsUUID()
-  legal_entity_id?: string;
 
   @ApiPropertyOptional({
     description:

@@ -28,6 +28,17 @@ type MockOptions = {
   onConfirm?: (url: string) => void
 }
 
+/** Tab counts and open sum; every bank page load requests them next to the list. */
+export async function mockBankTransactionSummary(page: Page, unmatchedCount = 1, unmatchedOpenAmount = '0.00') {
+  await page.route(AutoCorePage.apiRouteMatcher('/api/bank-reconciliation/transactions/summary'), (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ unmatchedCount, unmatchedOpenAmount, matchedCount: 0, ignoredCount: 0 }),
+    }),
+  )
+}
+
 export async function mockBankReconciliationApis(page: Page, options: MockOptions) {
   const { transaction, suggestions, onConfirm } = options
   const json = (body: unknown) => ({
@@ -35,6 +46,7 @@ export async function mockBankReconciliationApis(page: Page, options: MockOption
     contentType: 'application/json',
     body: JSON.stringify(body),
   })
+  await mockBankTransactionSummary(page, 1, String(transaction.amount))
   await page.route(AutoCorePage.apiRouteMatcher('/api/bank-reconciliation/transactions'), (route) =>
     route.fulfill(json({ data: [transaction], meta: { nextCursor: null, hasNextPage: false } })),
   )
