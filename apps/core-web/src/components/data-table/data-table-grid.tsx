@@ -1,6 +1,7 @@
 import type { LegacyReactTable as LegacyTable } from '@tanstack/react-table/legacy'
 import { flexRender } from '@tanstack/react-table'
 import { useRef } from 'react'
+import { useTranslation } from 'react-i18next'
 
 import { Table, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
@@ -59,7 +60,9 @@ export function DataTableGrid<TData extends object>({
   const tableBodyRef = useRef<HTMLTableSectionElement | null>(null)
   const tableRef = useRef<HTMLTableElement | null>(null)
   const { pagination } = table.getState()
-  const visibleColumnCount = table.getVisibleLeafColumns().length
+  const { t } = useTranslation('common')
+  const hasRowActions = Boolean(rowBehaviour?.getRowContextActions)
+  const visibleColumnCount = table.getVisibleLeafColumns().length + (hasRowActions ? 1 : 0)
   const { virtual, moveFocusFrom, tabIndexForRow, onRowFocus } = useDataTableGridRows({
     table,
     rowBehaviour,
@@ -95,6 +98,11 @@ export function DataTableGrid<TData extends object>({
                   </TableHead>
                 )
               })}
+              {hasRowActions ? (
+                <TableHead className="w-11 p-0">
+                  <span className="sr-only">{t('dataTable.rowActions')}</span>
+                </TableHead>
+              ) : null}
             </TableRow>
           ))}
         </TableHeader>
