@@ -7021,6 +7021,16 @@
               "default": 50,
               "type": "number"
             }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Document number (prefix) or customer name (first name, last name or company)",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -7060,6 +7070,16 @@
             "description": "Only items past their due date",
             "schema": {
               "type": "boolean"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Document number (prefix) or customer name (first name, last name or company)",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
             }
           }
         ],
