@@ -146,7 +146,7 @@ describe('AccountingExportReadinessPage', () => {
       deFinance.accountingExportReadiness.blockers.UNSUPPORTED_EXPORT_COUNTRY,
     ]) {
       const escaped = reason.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-      expect(screen.getByRole('button', { name: new RegExp(escaped) })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: new RegExp(`^${escaped} \\d`) })).toBeInTheDocument()
     }
     expect(
       screen.getByText(deErrors.codes.MISSING_OWNERSHIP_EVIDENCE),
@@ -157,7 +157,7 @@ describe('AccountingExportReadinessPage', () => {
     renderPage()
 
     const chip = screen.getByRole('button', {
-      name: new RegExp(deFinance.accountingExportReadiness.blockers.UNSUPPORTED_EXPORT_COUNTRY),
+      name: new RegExp(`^${deFinance.accountingExportReadiness.blockers.UNSUPPORTED_EXPORT_COUNTRY} \\d`),
     })
     fireEvent.click(chip)
 
@@ -261,7 +261,7 @@ describe('AccountingExportReadinessPage', () => {
 
     fireEvent.click(
       screen.getByRole('button', {
-        name: new RegExp(deFinance.accountingExportReadiness.blockers.UNSUPPORTED_EXPORT_COUNTRY),
+        name: new RegExp(`^${deFinance.accountingExportReadiness.blockers.UNSUPPORTED_EXPORT_COUNTRY} \\d`),
       }),
     )
 
@@ -313,5 +313,76 @@ describe('AccountingExportReadinessPage', () => {
     fireEvent.click(await screen.findByRole('link', { name: deFinance.actions.openSettings }))
 
     expect(await screen.findByText('/settings/finance?subtab=accounting-export')).toBeInTheDocument()
+  })
+
+  describe('what to do per blocker (AUT-1296)', () => {
+    const texts = deFinance.accountingExportReadiness.whatToDo
+
+    function blockedDoc(id: string, code: string) {
+      return {
+        id,
+        kind: 'INVOICE',
+        number: `RE-${id}`,
+        date: '2026-03-12',
+        site: null,
+        status: 'BLOCKED',
+        blockers: [{ code, message: 'internal english message' }],
+        href: `/sales/invoices/${id}`,
+      }
+    }
+
+    it('WHEN a configuration reason is blocked THEN the row says what to do and links to the export profile', async () => {
+      mockReadiness({
+        data: { ...readinessResponse, data: [blockedDoc('tax', 'UNSUPPORTED_EXPORT_TAX_MODE')] },
+      })
+      renderPage()
+
+      expect(screen.getByText(texts.UNSUPPORTED_EXPORT_TAX_MODE)).toBeInTheDocument()
+      expect(screen.queryByText('internal english message')).not.toBeInTheDocument()
+      fireEvent.click(
+        screen.getByRole('link', { name: deFinance.accountingExportReadiness.actionSettings }),
+      )
+      expect(await screen.findByText('/settings/finance?subtab=accounting-export')).toBeInTheDocument()
+    })
+
+    it('WHEN a reason sits on the document THEN the row link opens the document', () => {
+      mockReadiness({
+        data: { ...readinessResponse, data: [blockedDoc('own', 'MISSING_OWNERSHIP_EVIDENCE')] },
+      })
+      renderPage()
+
+      expect(screen.getByText(texts.MISSING_OWNERSHIP_EVIDENCE)).toBeInTheDocument()
+      fireEvent.click(
+        screen.getByRole('link', { name: deFinance.accountingExportReadiness.actionDocument }),
+      )
+      expect(screen.getByText('Invoice detail page')).toBeInTheDocument()
+    })
+
+    it('WHEN a reason needs no action THEN the row shows the note and no link', () => {
+      mockReadiness({
+        data: { ...readinessResponse, data: [blockedDoc('can', 'CANCELLED_DOCUMENT')] },
+      })
+      renderPage()
+
+      expect(screen.getByText(texts.CANCELLED_DOCUMENT)).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: deFinance.accountingExportReadiness.actionSettings })).not.toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: deFinance.accountingExportReadiness.actionDocument })).not.toBeInTheDocument()
+    })
+
+    it('WHEN the keyboard focuses the hint next to a chip THEN the text opens and every code has a DE text', () => {
+      renderPage()
+
+      const hint = screen.getByRole('button', {
+        name: deFinance.accountingExportReadiness.whatToDoHint.replace(
+          '{{reason}}',
+          deFinance.accountingExportReadiness.blockers.UNSUPPORTED_EXPORT_COUNTRY,
+        ),
+      })
+      fireEvent.click(hint)
+      expect(screen.getAllByText(texts.UNSUPPORTED_EXPORT_COUNTRY).length).toBeGreaterThan(0)
+      expect(Object.keys(texts).sort()).toEqual(
+        Object.keys(deFinance.accountingExportReadiness.blockers).sort(),
+      )
+    })
   })
 })

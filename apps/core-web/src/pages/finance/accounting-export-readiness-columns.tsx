@@ -5,6 +5,7 @@ import type { AccountingExportReadinessDocument } from '@/api/useAccountingExpor
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { formatDateShort } from '@/lib/format'
+import { BlockerActionLink, useWhatToDoTexts } from './accounting-export-readiness-actions'
 
 const formatDate = (value: string) => formatDateShort(value, { timeZone: 'UTC' })
 
@@ -12,6 +13,7 @@ const formatDate = (value: string) => formatDateShort(value, { timeZone: 'UTC' }
 export function useReadinessColumns(): ColumnDef<AccountingExportReadinessDocument>[] {
   const { t } = useTranslation('finance')
   const missing = t('placeholders.missing', { ns: 'common' })
+  const whatToDo = useWhatToDoTexts()
 
   return useMemo(
     () => [
@@ -50,15 +52,22 @@ export function useReadinessColumns(): ColumnDef<AccountingExportReadinessDocume
         enableSorting: false,
         accessorFn: (row) => row.blockers.map((blocker) => blocker.code).join(' '),
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('columns.reasons')} />,
-        cell: ({ row }) => (
-          <div className="max-w-[360px] truncate">
-            {row.original.blockers
-              .map((blocker) => t(`accountingExportReadiness.blockers.${blocker.code}`))
-              .join(', ') || missing}
-          </div>
-        ),
+        cell: ({ row }) =>
+          row.original.blockers.length === 0 ? (
+            <div>{missing}</div>
+          ) : (
+            <ul className="max-w-[360px] space-y-2">
+              {row.original.blockers.map((blocker) => (
+                <li key={blocker.code} className="text-sm">
+                  <span className="font-medium">{t(`accountingExportReadiness.blockers.${blocker.code}`)}</span>
+                  <p className="text-xs text-muted-foreground whitespace-normal">{whatToDo[blocker.code]}</p>
+                  <BlockerActionLink code={blocker.code} documentHref={row.original.href} />
+                </li>
+              ))}
+            </ul>
+          ),
       },
     ],
-    [t, missing],
+    [t, missing, whatToDo],
   )
 }
