@@ -35,6 +35,7 @@ import {
   AvailabilityCheckResultDto,
   CatalogItemResponseDto,
   InventoryItemDetailResponseDto,
+  InventoryStockByLocationDto,
   InventoryItemResponseDto,
   InventoryTransactionResponseDto,
 } from './dto/inventory-response.dto.js';
@@ -133,6 +134,12 @@ export class InventoryController {
       if (linked) newest.push(linked);
     }
     return newest;
+  }
+
+  @Get(':id/stock-by-location')
+  @ApiOkResponse({ type: [InventoryStockByLocationDto] })
+  async getStockByLocation(@Param('id', ParseUUIDPipe) id: string) {
+    return await this.inventoryService.findStockByLocation(id);
   }
 
   @Get(':id')

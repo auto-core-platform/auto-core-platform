@@ -1,7 +1,7 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake';
-import { createMockInventoryItem, createMockLegalEntity } from './utils/mock-factories';
+import { createMockLegalEntity } from './utils/mock-factories';
 
 const ENTITY = createMockLegalEntity({ id: 'legal-entity-de', name: 'Werkstatt GmbH', country_iso: 'DE' });
 
@@ -82,16 +82,17 @@ test.describe('Accounting export readiness as ACCOUNTING (AUT-1289)', () => {
     });
   });
 
-  test('AUT-1308: blocked stock adjustment row opens the item ledger with the movement highlighted (375px)', async ({ page }, testInfo) => {
-    const problems: string[] = [];
-    page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
+  async function openWithRoutes(page: Page) {
+    const consoleErrors: string[] = [];
+    const failedResponses: string[] = [];
     page.on('console', (message) => {
-      if (message.type() === 'error') problems.push(`console: ${message.text()}`);
+      if (message.type() === 'error') consoleErrors.push(message.text());
     });
     page.on('response', (response) => {
-      if (response.url().includes('/api/') && response.status() >= 400) problems.push(`${response.status()} ${response.url()}`);
+      if (response.url().includes('/api/') && response.status() >= 400) {
+        failedResponses.push(`${response.status()} ${response.url()}`);
+      }
     });
-
     await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'ACCOUNTING'));
     await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
       route.fulfill({
@@ -119,65 +120,69 @@ test.describe('Accounting export readiness as ACCOUNTING (AUT-1289)', () => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([ENTITY]) }),
     );
-    const readiness = {
-      ...READINESS,
-      data: [
-        {
-          id: 'tx-1308',
-          kind: 'STOCK_ADJUSTMENT',
-          number: 'BV-42',
-          date: '2026-12-04',
-          site: null,
-          status: 'BLOCKED',
-          blockers: [{ code: 'MISSING_ACCOUNT', message: 'Konto fehlt' }],
-          href: '/inventory/item-1308/ledger?movement=tx-1308',
-        },
-      ],
-      meta: { total: 1, page: 1, limit: 25, pageCount: 1 },
-    };
     await page.route(AutoCorePage.apiRouteMatcher(/\/api\/finance\/accounting-export-readiness.*/), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(readiness) }),
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(READINESS) }),
     );
-    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-1308'), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockInventoryItem({ id: 'item-1308', sku: 'BRK-1308' })) }),
+    // The document the user opens: the invoice screen itself is out of scope, it only has to load without errors.
+    await page.route(AutoCorePage.apiRouteMatcher(/\/api\/sales\/invoices\/.*/), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'inv-1', number: 'RE-2026-0001', lines: [] }) }),
     );
-    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-1308/history'), (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify([
-          { id: 'tx-other', quantity: '4', type: 'PURCHASE_RECEIPT', reference_id: 'r-1', cost_basis: '5', extended_value: '20', createdAt: '2026-12-01T10:00:00.000Z', item: { sku: 'BRK-1308', name: 'Item' }, location: null },
-          { id: 'tx-1308', quantity: '-2', type: 'ADJUSTMENT', reference_id: 'adj-1', cost_basis: '5', extended_value: '-10', reason: 'BREAKAGE', createdAt: '2026-12-04T10:00:00.000Z', item: { sku: 'BRK-1308', name: 'Item' }, location: null },
-        ]),
-      }),
-    );
+    return { consoleErrors, failedResponses };
+  }
 
-    await page.setViewportSize({ width: 375, height: 800 });
-    await page.goto('/finance/accounting-export-readiness');
-    await page.getByText('BV-42').click();
+  test('filters survive opening a document and browser back, and reload (AUT-1291)', async ({ page }, testInfo) => {
+    const { consoleErrors, failedResponses } = await openWithRoutes(page);
 
-    await expect(page).toHaveURL(/\/inventory\/item-1308\/ledger\?movement=tx-1308$/);
-    const highlighted = page.locator('[data-highlighted="true"]:visible');
-    await expect(highlighted).toHaveCount(1);
-    await expect(highlighted).toContainText('adj-1');
-    await expect(highlighted).toBeInViewport();
-    // The page fades its cards in (opacity 0 -> 1); only screenshot once they are fully opaque.
-    await expect
-      .poll(() =>
-        highlighted.evaluate((node) => {
-          let opacity = 1;
-          for (let el: Element | null = node; el; el = el.parentElement) {
-            opacity = Math.min(opacity, Number(getComputedStyle(el).opacity));
-          }
-          return opacity;
-        }),
-      )
-      .toBe(1);
-    expect(problems).toEqual([]);
-    await testInfo.attach('aut-1308-blocked-stock-adjustment-ledger-highlight-de-375', {
+    await page.goto('/finance/accounting-export-readiness?dateFrom=2026-12-01&dateTo=2026-12-31&reason=UNSUPPORTED_EXPORT_TAX_MODE&documentKind=INVOICE');
+    await expect(page.getByText('RE-2026-0001')).toBeVisible();
+    await expect(page.locator('#readiness-from')).toHaveValue('01.12.2026');
+
+    await page.getByText('RE-2026-0001').click();
+    await expect(page).toHaveURL(/\/sales\/invoices\/inv-1/);
+    await page.goBack();
+
+    await expect(page.getByText('RE-2026-0001')).toBeVisible();
+    await expect(page.locator('#readiness-from')).toHaveValue('01.12.2026');
+    await expect(page.locator('#readiness-to')).toHaveValue('31.12.2026');
+    await expect(page.locator('#readiness-reason')).toContainText('Nicht unterstützter Steuermodus');
+    await expect(page).toHaveURL(/reason=UNSUPPORTED_EXPORT_TAX_MODE/);
+    await testInfo.attach('accounting-export-readiness-filters-after-back-de', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
+
+    await page.reload();
+    await expect(page.getByText('RE-2026-0001')).toBeVisible();
+    await expect(page.locator('#readiness-from')).toHaveValue('01.12.2026');
+    await expect(page.locator('#readiness-to')).toHaveValue('31.12.2026');
+    await expect(page.locator('#readiness-reason')).toContainText('Nicht unterstützter Steuermodus');
+    await expect(page.locator('#readiness-kind')).toContainText('Rechnung');
+    await testInfo.attach('accounting-export-readiness-filters-after-reload-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    expect(failedResponses, 'failed API responses').toEqual([]);
+    expect(consoleErrors, 'console errors').toEqual([]);
+  });
+
+  test('invalid URL values fall back to the defaults without an error (AUT-1291)', async ({ page }, testInfo) => {
+    const { consoleErrors, failedResponses } = await openWithRoutes(page);
+
+    await page.goto('/finance/accounting-export-readiness?dateFrom=2026-13-45&dateTo=nonsense&reason=NOPE&documentKind=NOPE&legalEntityId=unknown');
+    await expect(page.getByText('RE-2026-0001')).toBeVisible();
+    await expect(page.locator('#readiness-reason')).toContainText('Alle Gründe');
+    await expect(page.locator('#readiness-kind')).toContainText('Alle Arten');
+    await expect(page.locator('#readiness-entity')).toContainText('Werkstatt GmbH');
+    await expect(page.locator('#readiness-from')).toHaveValue(/^01\.\d{2}\.\d{4}$/);
+    await expect(page.getByText('Export-Bereitschaft konnte nicht geladen werden')).toHaveCount(0);
+    await testInfo.attach('accounting-export-readiness-invalid-url-defaults-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    expect(failedResponses, 'failed API responses').toEqual([]);
+    expect(consoleErrors, 'console errors').toEqual([]);
   });
 
   for (const scenario of [
@@ -348,4 +353,104 @@ test.describe('Accounting export readiness profile country mismatch (AUT-1294)',
       expect(consoleErrors, 'console errors').toEqual([]);
     });
   }
+});
+
+test.describe('Accounting export readiness stock adjustment link (AUT-1308)', () => {
+  test('AUT-1308: blocked stock adjustment row opens the item ledger with the movement highlighted (375px)', async ({ page }, testInfo) => {
+    const problems: string[] = [];
+    page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
+    page.on('console', (message) => {
+      if (message.type() === 'error') problems.push(`console: ${message.text()}`);
+    });
+    page.on('response', (response) => {
+      if (response.url().includes('/api/') && response.status() >= 400) problems.push(`${response.status()} ${response.url()}`);
+    });
+
+    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'ACCOUNTING'));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          userId: 'user-acct',
+          email: 'acct@example.com',
+          tenantId: 'tenant-1',
+          activeRole: 'ACCOUNTING',
+          activeSiteId: 'site-1',
+          defaultLocale: 'de',
+          preferredLocale: null,
+          customFieldsEnabled: false,
+          memberships: [{ tenantId: 'tenant-1', tenantName: 'Test', role: 'ACCOUNTING' }],
+        }),
+      }),
+    );
+    await ensureDefaultScopeContextHandshake(page);
+    for (const path of ['/api/me/sites', '/api/saved-views']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+      );
+    }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([ENTITY]) }),
+    );
+    const readiness = {
+      ...READINESS,
+      data: [
+        {
+          id: 'tx-1308',
+          kind: 'STOCK_ADJUSTMENT',
+          number: 'BV-42',
+          date: '2026-12-04',
+          site: null,
+          status: 'BLOCKED',
+          blockers: [{ code: 'MISSING_ACCOUNT', message: 'Konto fehlt' }],
+          href: '/inventory/item-1308/ledger?movement=tx-1308',
+        },
+      ],
+      meta: { total: 1, page: 1, limit: 25, pageCount: 1 },
+    };
+    await page.route(AutoCorePage.apiRouteMatcher(/\/api\/finance\/accounting-export-readiness.*/), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(readiness) }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-1308'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockInventoryItem({ id: 'item-1308', sku: 'BRK-1308' })) }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-1308/history'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([
+          { id: 'tx-other', quantity: '4', type: 'PURCHASE_RECEIPT', reference_id: 'r-1', cost_basis: '5', extended_value: '20', createdAt: '2026-12-01T10:00:00.000Z', item: { sku: 'BRK-1308', name: 'Item' }, location: null },
+          { id: 'tx-1308', quantity: '-2', type: 'ADJUSTMENT', reference_id: 'adj-1', cost_basis: '5', extended_value: '-10', reason: 'BREAKAGE', createdAt: '2026-12-04T10:00:00.000Z', item: { sku: 'BRK-1308', name: 'Item' }, location: null },
+        ]),
+      }),
+    );
+
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto('/finance/accounting-export-readiness');
+    await page.getByText('BV-42').click();
+
+    await expect(page).toHaveURL(/\/inventory\/item-1308\/ledger\?movement=tx-1308$/);
+    const highlighted = page.locator('[data-highlighted="true"]:visible');
+    await expect(highlighted).toHaveCount(1);
+    await expect(highlighted).toContainText('adj-1');
+    await expect(highlighted).toBeInViewport();
+    // The page fades its cards in (opacity 0 -> 1); only screenshot once they are fully opaque.
+    await expect
+      .poll(() =>
+        highlighted.evaluate((node) => {
+          let opacity = 1;
+          for (let el: Element | null = node; el; el = el.parentElement) {
+            opacity = Math.min(opacity, Number(getComputedStyle(el).opacity));
+          }
+          return opacity;
+        }),
+      )
+      .toBe(1);
+    expect(problems).toEqual([]);
+    await testInfo.attach('aut-1308-blocked-stock-adjustment-ledger-highlight-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
 });
