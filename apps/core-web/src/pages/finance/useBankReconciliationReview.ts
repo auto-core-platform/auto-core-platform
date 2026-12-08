@@ -680,6 +680,14 @@ function openTransactionFlags(tx: BankTransactionItem | null) {
   return { isOpenTx, canIgnore: isOpenTx && tx?.status === 'UNMATCHED' }
 }
 
+function undoPermissions(canManage: boolean, selectedTx: BankTransactionItem | null, hasUndoEntry: boolean) {
+  const canUndoTransaction = canManage && isBankTransactionUndoEligible(selectedTx)
+  return {
+    canUndoTransaction,
+    canUndoInPalette: canManage && !isUndoInFlight() && (canUndoTransaction || hasUndoEntry),
+  }
+}
+
 export function useBankReconciliationReview(onTriggerUpload: () => void) {
   const [selectedTxId, setSelectedTxId] = useState<string | null>(null)
   const resetSelection = useCallback(() => setSelectedTxId(null), [])
@@ -717,9 +725,11 @@ export function useBankReconciliationReview(onTriggerUpload: () => void) {
     onIgnore: mutations.handleIgnore,
   })
 
-  const canUndoTransaction = canManageReconciliation && isBankTransactionUndoEligible(data.selectedTx)
-  const canUndoInPalette =
-    canManageReconciliation && !isUndoInFlight() && (canUndoTransaction || Boolean(undo.undoEntry))
+  const { canUndoTransaction, canUndoInPalette } = undoPermissions(
+    canManageReconciliation,
+    data.selectedTx,
+    Boolean(undo.undoEntry),
+  )
 
   const requestUndoConfirmation = useCallback(() => {
     if (canManageReconciliation) {
