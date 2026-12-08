@@ -17,36 +17,96 @@ import { INVENTORY_ITEM_CREATE_DIALOG_ACTION_ID } from "@/components/global-sear
 import { useActionParamOpen } from "@/features/actions/use-action-dialog-param"
 import { BrandCombobox } from "@/components/BrandCombobox"
 import type { CreateInventoryItemInput } from "@/api/inventory"
+import { validateAddItem, type AddItemDraft, type AddItemField, type AddItemFieldErrors } from "@/components/add-item-form"
 
-export function AddItemDialog({ onCreate }: { onCreate: (input: CreateInventoryItemInput) => void }) {
+type Values = { sku: string; name: string; cost_price: string; retail_price: string }
+const EMPTY: Values = { sku: '', name: '', cost_price: '', retail_price: '' }
+
+export function AddItemDialog({
+    onCreate,
+    draft,
+    onDraftConsumed,
+}: {
+    onCreate: (input: CreateInventoryItemInput) => void
+    /** A refused create to edit again: opens the dialog with its entries and the refused fields marked. */
+    draft?: AddItemDraft | null
+    onDraftConsumed?: () => void
+}) {
     const { t } = useTranslation(['inventory', 'common'])
     const [open, setOpen] = React.useState(false)
     useActionParamOpen(INVENTORY_ITEM_CREATE_DIALOG_ACTION_ID, () => setOpen(true))
     const [selectedBrandId, setSelectedBrandId] = React.useState<number | undefined>()
+    const [values, setValues] = React.useState<Values>(EMPTY)
+    const [errors, setErrors] = React.useState<AddItemFieldErrors>({})
+
+    React.useEffect(() => {
+        if (!draft) return
+        const { payload } = draft
+        setValues({
+            sku: payload.sku,
+            name: payload.name,
+            cost_price: String(payload.cost_price),
+            retail_price: String(payload.retail_price),
+        })
+        setSelectedBrandId(payload.brandId)
+        setErrors(draft.errors)
+        setOpen(true)
+        onDraftConsumed?.()
+    }, [draft, onDraftConsumed])
+
+    const handleOpenChange = (next: boolean) => {
+        setOpen(next)
+        if (!next) {
+            setValues(EMPTY)
+            setErrors({})
+            setSelectedBrandId(undefined)
+        }
+    }
 
     const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault()
         const formData = new FormData(e.currentTarget)
-        onCreate({
-            sku: formData.get("sku") as string,
-            name: formData.get("name") as string,
-            cost_price: parseFloat(formData.get("cost_price") as string),
-            retail_price: parseFloat(formData.get("retail_price") as string),
-            brandId: selectedBrandId,
+        const read = (name: keyof Values) => String(formData.get(name) ?? '')
+        const result = validateAddItem({
+            sku: read('sku'),
+            name: read('name'),
+            cost_price: read('cost_price'),
+            retail_price: read('retail_price'),
         })
-        setOpen(false)
-        setSelectedBrandId(undefined)
+        if (!result.input) {
+            setValues({ sku: read('sku'), name: read('name'), cost_price: read('cost_price'), retail_price: read('retail_price') })
+            setErrors(result.errors)
+            return
+        }
+        onCreate({ ...result.input, brandId: selectedBrandId })
+        handleOpenChange(false)
     }
 
+    const fieldError = (field: AddItemField) => {
+        const kind = errors[field]
+        return kind ? t(`inventory:addItemDialog.errors.${kind}`) : undefined
+    }
+    const fieldProps = (field: AddItemField) => ({
+        defaultValue: values[field],
+        'aria-invalid': errors[field] ? true : undefined,
+        'aria-describedby': errors[field] ? `${field}-error` : undefined,
+    })
+    const renderError = (field: AddItemField) =>
+        errors[field] ? (
+            <p id={`${field}-error`} role="alert" className="text-sm text-destructive">
+                {fieldError(field)}
+            </p>
+        ) : null
+
     return (
-        <Dialog open={open} onOpenChange={setOpen}>
+        <Dialog open={open} onOpenChange={handleOpenChange}>
             <DialogTrigger asChild>
                 <Button className="max-sm:min-h-11">
                     <Plus className="mr-2 h-4 w-4" /> {t('inventory:addItemDialog.trigger')}
                 </Button>
             </DialogTrigger>
             <DialogContent className="sm:max-w-[425px]">
-                <form onSubmit={handleSubmit}>
+                <form onSubmit={handleSubmit} noValidate>
                     <DialogHeader>
                         <DialogTitle>{t('inventory:addItemDialog.title')}</DialogTitle>
                     </DialogHeader>
@@ -54,7 +114,8 @@ export function AddItemDialog({ onCreate }: { onCreate: (input: CreateInventoryI
                         <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
                             <div className="grid min-w-0 gap-2">
                                 <Label htmlFor="sku">{t('inventory:addItemDialog.sku')}</Label>
-                                <Input id="sku" name="sku" placeholder={t('inventory:addItemDialog.skuPlaceholder')} required />
+                                <Input id="sku" name="sku" placeholder={t('inventory:addItemDialog.skuPlaceholder')} required {...fieldProps('sku')} />
+                                {renderError("sku")}
                             </div>
                             <div className="grid min-w-0 gap-2">
                                 <Label>{t('inventory:addItemDialog.brand')}</Label>
@@ -63,21 +124,24 @@ export function AddItemDialog({ onCreate }: { onCreate: (input: CreateInventoryI
                         </div>
                         <div className="grid gap-2">
                             <Label htmlFor="name">{t('inventory:addItemDialog.name')}</Label>
-                            <Input id="name" name="name" placeholder={t('inventory:addItemDialog.namePlaceholder')} required />
+                            <Input id="name" name="name" placeholder={t('inventory:addItemDialog.namePlaceholder')} required {...fieldProps('name')} />
+                            {renderError("name")}
                         </div>
                         <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
                             <div className="grid min-w-0 gap-2">
                                 <Label htmlFor="cost_price">{t('inventory:addItemDialog.costPrice')}</Label>
-                                <Input id="cost_price" name="cost_price" type="number" step="0.01" required />
+                                <Input id="cost_price" name="cost_price" type="number" step="0.01" min="0" required {...fieldProps('cost_price')} />
+                                {renderError("cost_price")}
                             </div>
                             <div className="grid min-w-0 gap-2">
                                 <Label htmlFor="retail_price">{t('inventory:addItemDialog.retailPrice')}</Label>
-                                <Input id="retail_price" name="retail_price" type="number" step="0.01" required />
+                                <Input id="retail_price" name="retail_price" type="number" step="0.01" min="0" required {...fieldProps('retail_price')} />
+                                {renderError("retail_price")}
                             </div>
                         </div>
                     </div>
                     <DialogFooter>
-                        <Button type="button" variant="outline" className="max-sm:min-h-11" onClick={() => setOpen(false)}>{t('common:actions.cancel')}</Button>
+                        <Button type="button" variant="outline" className="max-sm:min-h-11" onClick={() => handleOpenChange(false)}>{t('common:actions.cancel')}</Button>
                         <Button type="submit" className="max-sm:min-h-11">{t('inventory:addItemDialog.submit')}</Button>
                     </DialogFooter>
                 </form>
