@@ -74,6 +74,27 @@ describe('resolveAuthenticatedSessionGate', () => {
     expect(screen.getByRole('heading', { name: 'Demo-Zugang nicht verfügbar' })).toBeInTheDocument()
   })
 
+  it('shows the tenant-inactive notice for a TENANT_INACTIVE 401 instead of revoking the session', () => {
+    const signOutUser = vi.fn()
+    const gate = resolveAuthenticatedSessionGate(
+      {
+        isError: true,
+        error: createHttpError('The tenant of this account is deactivated.', 401, {
+          code: 'TENANT_INACTIVE',
+        }),
+        data: undefined,
+      },
+      signOutUser,
+    )
+
+    render(<>{gate}</>)
+
+    expect(screen.getByRole('heading', { name: 'Zugang deaktiviert' })).toBeInTheDocument()
+    expect(screen.queryByTestId('session-revoked-redirect')).not.toBeInTheDocument()
+    screen.getByRole('button', { name: 'Abmelden' }).click()
+    expect(signOutUser).toHaveBeenCalledTimes(1)
+  })
+
   it('routes a plain 401 to session revocation instead of the demo rejection screen', () => {
     const gate = resolveAuthenticatedSessionGate(
       {

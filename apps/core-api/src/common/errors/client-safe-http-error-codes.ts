@@ -92,6 +92,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LOANER_FLEET_NOT_BOOKABLE',
   'LOANER_VEHICLE_OVERDUE',
   'PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN',
+  // AUT-1505: the login screen explains a deactivated tenant.
+  'TENANT_INACTIVE',
   'LOCALE_UNSUPPORTED',
   'PLAN_STALE',
   'STAGING_TOTE_OCCUPIED',
@@ -215,6 +217,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // AUT-1444: bin corrections. The adjust dialog shows the message at the quantity field.
   'STOCK_ADJUST_INSUFFICIENT_ON_HAND',
   'STOCK_ADJUST_ZERO_QUANTITY',
+  'STOCK_ADJUST_COUNT_CONFLICT',
   'STOCK_LOCATION_NOT_STOCKABLE',
   // AS-5c sales picks (AUT-1203). The sales order screen shows the message inline.
   'SALES_PICK_INVALID_QUANTITY',
@@ -632,6 +635,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'SAVED_VIEW_DUPLICATE',
   'SAVED_VIEW_INVALID',
   'ALREADY_IMPORTED',
+  // Server-backed dashboard widgets (AUT-1256).
+  'DASHBOARD_WIDGET_LIMIT',
+  'DASHBOARD_WIDGET_INVALID',
   // Duplicate vendor bill number on a purchase invoice (AUT-1524). The bill form shows it at the number field.
   'PURCHASE_INVOICE_DUPLICATE_NUMBER',
   // Legal entity master data (AUT-1638). The settings form shows each field issue at its field.
@@ -826,6 +832,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   WORKSHOP_ESTIMATE_NOT_APPROVED: ['estimateNumber', 'estimateStatus'],
   // Names the bin and its on-hand quantity so the client can say how much is left.
   STOCK_ADJUST_INSUFFICIENT_ON_HAND: ['locationName', 'available'],
+  // Count-mode correction: names the bin and its current on-hand quantity.
+  STOCK_ADJUST_COUNT_CONFLICT: ['locationName', 'available'],
   // Names the first line, and all lines (comma-joined), whose posting would take on-hand below reserved.
   INVENTORY_COUNT_POSTING_BELOW_RESERVED: [
     'sku',

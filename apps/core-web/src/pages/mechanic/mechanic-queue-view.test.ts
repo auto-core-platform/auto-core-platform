@@ -48,6 +48,13 @@ describe('filterMechanicQueue', () => {
     expect(filterMechanicQueue(items, '2019 audi a4')).toEqual([items[1]])
   })
 
+  it('finds a plate regardless of spaces, hyphens and case', () => {
+    const withPlate = [{ ...baseItem, vehicle: { ...baseItem.vehicle, plate: 'W-7741UA' } }]
+    for (const q of ['W 7741 UA', 'w7741ua', 'W-7741-UA', '7741']) {
+      expect(filterMechanicQueue(withPlate, q)).toEqual(withPlate)
+    }
+  })
+
   it('handles a null plate safely', () => {
     expect(filterMechanicQueue(items, 'audi')).toEqual([items[1]])
   })
