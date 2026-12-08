@@ -65,7 +65,7 @@ test.describe('Full-stack workshop mechanic queue flow', () => {
     await startButton.click()
     // AUT-1492: the fixture mechanic is not clocked in, so the start offers "Kommen und starten".
     await page
-      .getByRole('dialog')
+      .getByRole('alertdialog')
       .getByRole('button', { name: DE_FULLSTACK_WORKSHOP.mechanicClockInStart.confirm })
       .click()
     await page
