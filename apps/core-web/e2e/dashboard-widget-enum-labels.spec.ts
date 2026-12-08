@@ -26,9 +26,9 @@ function ordersResponse(page: Page) {
 
 async function openDashboardWithOrders(page: Page) {
   const errors = trackErrors(page)
-  await page.addInitScript((widgets) => {
-    window.localStorage.setItem('acp:dashboard-widgets:e2e-test-user', JSON.stringify(widgets))
-  }, WIDGETS)
+  await page.route(AutoCorePage.apiRouteMatcher('/api/dashboard-widgets'), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: WIDGETS }) }),
+  )
   // The other dashboard tiles and the shell call these endpoints; answer them so the flow has no unrelated network errors.
   await mockScopeContextHandshake(page)
   for (const path of ['/api/me/sites', '/api/saved-views']) {

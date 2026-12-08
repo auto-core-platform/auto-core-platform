@@ -631,6 +631,14 @@
     "suggestedLabel": "Vorschlag: {{amount}}",
     "partialBadge": "Teilweise",
     "partialSummary": "Zugeordnet {{allocated}} · Rest {{remaining}}",
+    "allocations": {
+      "heading": "Zugeordnete Rechnungen",
+      "paletteUndo": "{{invoice}} aufheben",
+      "invoiceFallback": "Rechnung",
+      "confirmedBy": "Bestätigt von {{name}} am {{date}}",
+      "confirmedAt": "Bestätigt am {{date}}",
+      "undo": "Aufheben"
+    },
     "remainingInvoiceLabel": "Rest Rechnung: {{amount}}",
     "remainingTransferLabel": "Rest Überweisung: {{amount}}",
     "topSuggestionBadge": "Bester Treffer",
@@ -796,11 +804,19 @@
     "csv": {
       "currency": "Währung",
       "yes": "Ja",
-      "no": "Nein"
+      "no": "Nein",
+      "nextDue": "Nächste Fälligkeit",
+      "overdueInstalments": "Überfällige Raten",
+      "overdueAmount": "Überfälliger Betrag"
     },
     "pageOf": "Seite {{page}} von {{pages}}",
     "previousPage": "Vorherige Seite",
-    "nextPage": "Nächste Seite"
+    "nextPage": "Nächste Seite",
+    "instalments": {
+      "overdueSummary": "{{count}}/{{total}} Raten überfällig: {{amount}}",
+      "toggle": "Raten ({{count}})",
+      "number": "Rate {{n}}"
+    }
   },
   "receivables": {
     "title": "Offene Posten",

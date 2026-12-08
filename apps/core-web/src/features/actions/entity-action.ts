@@ -186,6 +186,7 @@ export const ENTITY_ACTION_IDS = {
   hrLeaveBook: 'hrLeave.book',
   hrLeavePreviousMonth: 'hrLeave.previousMonth',
   hrLeaveNextMonth: 'hrLeave.nextMonth',
+  hrLeaveEdit: 'hrLeave.edit',
   hrLeavePreviousYear: 'hrLeave.previousYear',
   hrLeaveNextYear: 'hrLeave.nextYear',
   hrLeaveCancel: 'hrLeave.cancel',

@@ -614,3 +614,59 @@ describe('AuthSessionService.switchTenant', () => {
     expect(realtime.emitClaimsUpdated).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('AuthSessionService noTenantSessionError (AUT-1505)', () => {
+  function createService(
+    inactiveMembership: { tenant_id: string } | null,
+  ): {
+    service: AuthSessionServiceType;
+    findFirst: ReturnType<typeof asyncMock>;
+  } {
+    const findFirst = asyncMock().mockResolvedValue(inactiveMembership);
+    const systemPrisma = {
+      tenantMember: { findFirst },
+    } as unknown as SystemPrismaService;
+    return {
+      service: new AuthSessionService(
+        systemPrisma,
+        createLandingDemoGrantMock(),
+      ),
+      findFirst,
+    };
+  }
+
+  it('returns TENANT_INACTIVE when an active membership belongs to a deactivated tenant', async () => {
+    const { service, findFirst } = createService({ tenant_id: 'tenant-off' });
+
+    const error = await service.noTenantSessionError({
+      sub: 'firebase-user-1',
+      email: 'user@example.com',
+    });
+
+    expect(error.getStatus()).toBe(401);
+    expect(error.getResponse()).toMatchObject({ code: 'TENANT_INACTIVE' });
+    expect(findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          is_active: true,
+          user: { firebaseUid: 'firebase-user-1' },
+          tenant: { is_active: false },
+        },
+      }),
+    );
+  });
+
+  it('keeps the generic 401 when the user has no membership in a deactivated tenant', async () => {
+    const { service } = createService(null);
+
+    const error = await service.noTenantSessionError({
+      sub: 'firebase-user-1',
+      email: 'user@example.com',
+    });
+
+    expect(error.getStatus()).toBe(401);
+    expect(error.getResponse()).toMatchObject({
+      message: 'No tenant membership found for authenticated user.',
+    });
+  });
+});

@@ -15,10 +15,25 @@ export class AdjustInventoryStockDto {
   @IsUUID()
   locationId!: string;
 
-  /** Signed correction: positive adds stock, negative removes stock. */
-  @ApiProperty()
+  /** Signed correction: positive adds stock, negative removes stock. Exclusive with `countedQuantity`. */
+  @ApiPropertyOptional()
+  @IsOptional()
   @IsNumber()
-  quantity!: number;
+  quantity?: number;
+
+  /** Counted bin stock; the delta is derived server-side. Requires `expectedQuantity`. */
+  @ApiPropertyOptional({ minimum: 0 })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  countedQuantity?: number;
+
+  /** Bin stock the user saw; a different current stock answers 409 STOCK_ADJUST_COUNT_CONFLICT. */
+  @ApiPropertyOptional({ minimum: 0 })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  expectedQuantity?: number;
 
   @ApiProperty({
     enum: StockAdjustmentReason,
