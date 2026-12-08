@@ -5,6 +5,7 @@ import { getErrorMessageFromResponse, throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import { cancelInfiniteList, infiniteListQueryOptions, refreshInfiniteList } from '@/lib/infinite-list-query'
 import { fetchWithAuth } from './client'
+import { throwApiResponseError } from './api-error'
 import type { components } from './generated/openapi'
 
 export type BankTransactionItem = components['schemas']['BankTransactionItemDto']
@@ -208,10 +209,9 @@ export function useImportBankStatement() {
         method: 'POST',
         body,
       })
-      return parseJsonOrThrow<BankStatementImportResponse>(
-        response,
-        i18n.t('finance:bankReconciliation.uploadFailed'),
-      )
+      const failedMessage = i18n.t('finance:bankReconciliation.uploadFailed')
+      if (!response.ok) return throwApiResponseError(response, failedMessage)
+      return parseJsonOrThrow<BankStatementImportResponse>(response, failedMessage)
     },
     onSuccess: async () => {
       await refreshInfiniteList(queryClient, bankReconciliationKeys.transactions(scopeDigest, 'UNMATCHED'))

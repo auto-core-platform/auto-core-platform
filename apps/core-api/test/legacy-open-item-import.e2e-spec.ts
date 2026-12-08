@@ -455,6 +455,31 @@ describe('Legacy open item import (e2e)', () => {
     expect(perCustomer / 100).toBe(Number(declared));
   });
 
+  it('searches by document number prefix and customer name, and totals and CSV follow the search', async () => {
+    await importSnapshot(SNAPSHOT());
+    const docNos = (body: { items: { doc_no: string }[] }) =>
+      body.items.map((entry) => entry.doc_no);
+
+    const byDocNo = (await get('?search=old-002').expect(200)).body;
+    expect(docNos(byDocNo)).toEqual(['OLD-002']);
+    expect(byDocNo.totals.remaining_amount).toBe('30.00');
+
+    const byName = (await get('?search=alph').expect(200)).body;
+    expect(docNos(byName)).toEqual(['OLD-001', 'OLD-C01']);
+    expect(byName.totals.remaining_amount).toBe('58.00');
+    expect(byName.customers).toHaveLength(2);
+
+    const none = (await get('?search=zzz').expect(200)).body;
+    expect(none.items).toEqual([]);
+    expect(none.totals.remaining_amount).toBe('0.00');
+
+    const csv = await get('/export?search=OLD-002').expect(200);
+    expect(csv.text.trim().split('\n')).toHaveLength(2);
+    expect(csv.text).toContain('OLD-002');
+
+    await get(`?search=${'x'.repeat(101)}`).expect(400);
+  });
+
   it('is limited to admins and accountants and isolated per tenant', async () => {
     await importSnapshot(SNAPSHOT());
     const salesUid = `e2e-sales-${suite.tenant.tenantId}`;
