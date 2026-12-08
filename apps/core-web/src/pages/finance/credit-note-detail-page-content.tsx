@@ -150,7 +150,12 @@ export default function CreditNoteDetailPage() {
   useDocumentTitle(creditNote?.creditNumber)
   const { data: originalInvoice } = useInvoice(creditNote?.originalInvoiceId ?? '')
   const { access, canEditDraft } = useCreditNoteAccess(creditNote)
-  const draft = useCreditNoteDraft({ id, creditNote, canEditDraft })
+  const draft = useCreditNoteDraft({
+    id,
+    creditNote,
+    canEditDraft,
+    minDate: originalInvoice?.date?.slice(0, 10),
+  })
   const actions = useCreditNoteActions(creditNote, draft)
 
   const stockReturnLines = React.useMemo(
