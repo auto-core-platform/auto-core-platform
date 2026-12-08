@@ -15,6 +15,7 @@ import {
   useImportBankStatement,
   useUndoBankTransaction,
   type BankSuggestion,
+  type BankTransactionAllocation,
   type BankTransactionItem,
   type BankTransactionDirection,
   type BankTransactionStatus,
@@ -40,6 +41,12 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatCurrency } from '@/lib/format'
 import { getErrorCode, getErrorMessage, getHttpErrorStatus } from '@/lib/error-utils'
 
+const NO_ALLOCATIONS: readonly BankTransactionAllocation[] = []
+
+function allocationsOf(tx: BankTransactionItem | null): readonly BankTransactionAllocation[] {
+  return tx?.allocations ?? NO_ALLOCATIONS
+}
+
 const UNDO_TOAST_DURATION_MS = 6000
 
 function parseStatusFilter(raw: string | null): BankTransactionStatus {
@@ -64,6 +71,21 @@ function toUndoDialogTarget(tx: BankTransactionItem): BankUndoDialogTarget | nul
       tx.status === 'MATCHED' && tx.latest_allocation_amount
         ? (tx.latest_allocation_invoice_number ?? undefined)
         : undefined,
+  }
+}
+
+function toAllocationUndoTarget(
+  tx: BankTransactionItem,
+  allocation: BankTransactionAllocation,
+): BankUndoDialogTarget {
+  return {
+    transactionId: tx.id,
+    expectedVersion: tx.version,
+    allocationId: allocation.id,
+    status: 'MATCHED',
+    remitterName: tx.remitter_name,
+    amount: allocation.amount,
+    invoiceNumber: allocation.invoice_number ?? undefined,
   }
 }
 
@@ -172,7 +194,11 @@ function forgetUndoneAllocation(
   }
 }
 
-function useBankReconciliationUndo(onRestored: (id: string) => void) {
+function useBankReconciliationUndo(
+  onRestored: (id: string) => void,
+  selectedTx: BankTransactionItem | null,
+  canManage: boolean,
+) {
   const { t } = useTranslation('finance')
   const undoMutation = useUndoBankTransaction()
   const undoEntry = useBankUndoEligibleEntry()
@@ -298,8 +324,18 @@ function useBankReconciliationUndo(onRestored: (id: string) => void) {
     }
   }, [])
 
+  const requestAllocationUndo = useCallback(
+    (allocation: BankTransactionAllocation) => {
+      if (canManage && selectedTx && !isUndoInFlight()) {
+        setUndoDialogTarget(toAllocationUndoTarget(selectedTx, allocation))
+      }
+    },
+    [canManage, selectedTx],
+  )
+
   return {
     undoEntry,
+    requestAllocationUndo,
     undoDialogTarget,
     setUndoDialogTarget,
     isUndoing: undoMutation.isPending,
@@ -315,9 +351,11 @@ function useBankReconciliationPalette(params: {
   canIgnore: boolean
   hasSuggestion: boolean
   canUndo: boolean
+  allocations: readonly BankTransactionAllocation[]
   onConfirm: () => void
   onIgnore: () => void
   onUndo: () => void
+  onUndoAllocation: (allocation: BankTransactionAllocation) => void
   onUpload: () => void
 }) {
   const { t } = useTranslation('finance')
@@ -327,9 +365,11 @@ function useBankReconciliationPalette(params: {
     canIgnore,
     hasSuggestion,
     canUndo,
+    allocations,
     onConfirm,
     onIgnore,
     onUndo,
+    onUndoAllocation,
     onUpload,
   } = params
 
@@ -348,11 +388,20 @@ function useBankReconciliationPalette(params: {
       ...(canUndo
         ? [{ id: ENTITY_ACTION_IDS.bankTransactionUndo, label: t('bankReconciliation.actions.undo'), description: '', icon: Undo2, onSelect: onUndo }]
         : []),
+      ...allocations.map((allocation) => ({
+        id: `${ENTITY_ACTION_IDS.bankTransactionUndo}:${allocation.id}`,
+        label: t('bankReconciliation.allocations.paletteUndo', {
+          invoice: allocation.invoice_number ?? t('bankReconciliation.allocations.invoiceFallback'),
+        }),
+        description: '',
+        icon: Undo2,
+        onSelect: () => onUndoAllocation(allocation),
+      })),
       { id: ENTITY_ACTION_IDS.bankStatementUpload, label: t('bankReconciliation.uploadStatement'), description: '', icon: Upload, onSelect: onUpload },
     ]
     publishSelectionPaletteSection({ heading: t('bankReconciliation.cmdk.heading'), items })
     return () => publishSelectionPaletteSection(null)
-  }, [canUndo, hasSuggestion, isOpenTx, canIgnore, canManageReconciliation, onConfirm, onIgnore, onUndo, onUpload, t])
+  }, [canUndo, allocations, onUndoAllocation, hasSuggestion, isOpenTx, canIgnore, canManageReconciliation, onConfirm, onIgnore, onUndo, onUpload, t])
 }
 
 function useBankIgnoreDialog(canManage: boolean, canIgnore: boolean, ignore: (reason: string) => Promise<void>) {
@@ -736,7 +785,7 @@ export function useBankReconciliationReview(onTriggerUpload: () => void) {
 
   const data = useBankTransactionData(statusFilter, selectedTxId, resetSelection)
   const { isOpenTx, canIgnore } = openTransactionFlags(data.selectedTx)
-  const undo = useBankReconciliationUndo(setSelectedTxId)
+  const undo = useBankReconciliationUndo(setSelectedTxId, data.selectedTx, canManageReconciliation)
   const { manual, checks, selectSuggestion, toggleSuggestion, confirmTarget, canEnterConfirm } =
     useBankConfirmTarget(data)
   const mutations = useBankReconciliationMutations({
@@ -790,6 +839,8 @@ export function useBankReconciliationReview(onTriggerUpload: () => void) {
     canIgnore,
     hasSuggestion: Boolean(confirmTarget),
     canUndo: canUndoInPalette,
+    allocations: allocationsOf(data.selectedTx),
+    onUndoAllocation: undo.requestAllocationUndo,
     onConfirm: () => void mutations.handleConfirm(),
     onIgnore: mutations.requestIgnore,
     onUndo: requestUndoConfirmation,
@@ -809,6 +860,7 @@ export function useBankReconciliationReview(onTriggerUpload: () => void) {
     canConfirm: Boolean(confirmTarget),
     canUndoTransaction,
     requestUndoConfirmation,
+    requestAllocationUndo: undo.requestAllocationUndo,
     undoDialogTarget: undo.undoDialogTarget,
     setUndoDialogTarget: undo.setUndoDialogTarget,
     confirmUndoDialog,

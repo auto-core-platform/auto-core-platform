@@ -88,6 +88,9 @@ describe('Bearer auth (e2e)', () => {
     financeSettings: {
       findFirst: jest.fn(),
     },
+    tenantMember: {
+      findFirst: jest.fn(),
+    },
   };
 
   beforeAll(async () => {
@@ -128,6 +131,7 @@ describe('Bearer auth (e2e)', () => {
     // No last site and no site in the target tenant: a tenant change leaves the session site empty.
     systemPrismaMock.user.findUnique.mockReset().mockResolvedValue(null);
     systemPrismaMock.siteMembership.findFirst.mockReset().mockResolvedValue(null);
+    systemPrismaMock.tenantMember.findFirst.mockReset().mockResolvedValue(null);
     systemPrismaMock.siteMembership.findMany.mockReset().mockResolvedValue([]);
     systemPrismaMock.financeSettings.findFirst
       .mockReset()
@@ -176,6 +180,28 @@ describe('Bearer auth (e2e)', () => {
       .get('/protected')
       .set('Authorization', `Bearer ${token}`)
       .expect(401);
+  });
+
+  it('answers 401 TENANT_INACTIVE when the membership belongs to a deactivated tenant (AUT-1505)', async () => {
+    systemPrismaMock.user.findFirst.mockResolvedValue({
+      id: 'user-1',
+      firebaseUid: 'e2e-user-id',
+      email: 'e2e@example.com',
+      active_tenant_id: 'tenant-off',
+      platformAdmin: null,
+      memberships: [],
+    });
+    systemPrismaMock.tenantMember.findFirst.mockResolvedValue({
+      tenant_id: 'tenant-off',
+    });
+
+    const token = authService.createTestToken({ iss: 'firebase' });
+
+    const response = await request(app.getHttpServer())
+      .get('/protected')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(401);
+    expect((response.body as { code?: string }).code).toBe('TENANT_INACTIVE');
   });
 
   it('accepts platform-admin tokens only when an active PlatformAdmin row exists', async () => {
