@@ -4,6 +4,8 @@ import {
   IsBoolean,
   IsInt,
   IsOptional,
+  IsString,
+  MaxLength,
   IsUUID,
   Max,
   Min,
@@ -20,6 +22,12 @@ export class LegacyOpenItemQueryDto {
   @IsOptional()
   @IsUUID()
   customerId?: string;
+
+  @ApiPropertyOptional({ description: 'Exact document number' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  docNo?: string;
 }
 
 export class LegacyOpenItemListQueryDto extends LegacyOpenItemQueryDto {

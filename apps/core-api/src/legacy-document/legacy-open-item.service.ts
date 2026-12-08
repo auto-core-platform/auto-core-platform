@@ -13,7 +13,11 @@ import {
   type LegacyOpenItemView,
 } from './legacy-open-item.view.js';
 
-export type LegacyOpenItemFilter = { overdue?: boolean; customerId?: string };
+export type LegacyOpenItemFilter = {
+  overdue?: boolean;
+  customerId?: string;
+  docNo?: string;
+};
 export type LegacyOpenItemPage = { page: number; pageSize: number };
 
 const EXPORT_CHUNK = 1000;
@@ -57,6 +61,7 @@ export class LegacyOpenItemService {
       superseded_by_run_id: null,
       migration_run: { status: MigrationRunStatus.APPLIED },
       ...(filter.customerId ? { customer_id: filter.customerId } : {}),
+      ...(filter.docNo ? { doc_no: filter.docNo } : {}),
       ...(filter.overdue
         ? {
             due_date: { lt: new Date(`${today}T00:00:00.000Z`) },

@@ -663,6 +663,8 @@
     "overdueOnly": "Nur überfällig",
     "customerFilter": "Kunde filtern",
     "allCustomers": "Alle Kunden",
+    "docNoFilter": "Beleg {{docNo}}",
+    "clearDocNo": "Belegfilter entfernen",
     "overdue": "Überfällig",
     "dueUnknown": "Unbekannt",
     "loading": "Wird geladen…",

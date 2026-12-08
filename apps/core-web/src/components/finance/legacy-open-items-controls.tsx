@@ -1,5 +1,7 @@
 import type { Access } from '@/access/access'
 import { useState } from 'react'
+import { X } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { fetchLegacyOpenItemsCsv, type LegacyOpenItemFilter } from '@/api/useLegacyOpenItems'
@@ -16,16 +18,32 @@ import { triggerBlobDownload } from '@/lib/download'
 import { formatCurrency } from '@/lib/utils'
 
 export const ALL_CUSTOMERS = 'all'
+const DOC_NO_PARAM = 'docNo'
 
 export function useLegacyOpenItemFilter() {
   const [overdueOnly, setOverdueOnlyState] = useState(false)
   const [customerId, setCustomerIdState] = useState(ALL_CUSTOMERS)
   const [page, setPage] = useState(1)
+  // The global search opens the list with `?docNo=<doc_no>`.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const docNo = searchParams.get(DOC_NO_PARAM) ?? undefined
   const filter: LegacyOpenItemFilter = {
     overdue: overdueOnly,
     customerId: customerId === ALL_CUSTOMERS ? undefined : customerId,
+    docNo,
   }
   return {
+    docNo,
+    clearDocNo: () => {
+      setSearchParams(
+        (params) => {
+          params.delete(DOC_NO_PARAM)
+          return params
+        },
+        { replace: true },
+      )
+      setPage(1)
+    },
     filter,
     page,
     setPage,
@@ -119,6 +137,17 @@ export function LegacyOpenItemFilters({
           ))}
         </SelectContent>
       </Select>
+      {state.docNo ? (
+        <Button
+          variant='secondary'
+          className='min-h-11 max-w-full'
+          aria-label={t('legacyOpenItems.clearDocNo')}
+          onClick={state.clearDocNo}
+        >
+          <span className='truncate'>{t('legacyOpenItems.docNoFilter', { docNo: state.docNo })}</span>
+          <X className='ml-2 h-4 w-4 shrink-0' aria-hidden />
+        </Button>
+      ) : null}
     </div>
   )
 }

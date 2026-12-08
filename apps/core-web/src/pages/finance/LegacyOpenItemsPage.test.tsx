@@ -46,13 +46,13 @@ function listPage(page: number, total = 3) {
   }
 }
 
-function renderPage() {
+function renderPage(initialEntry = '/') {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[initialEntry]}>
         <LegacyOpenItemsPage />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -84,6 +84,21 @@ describe('LegacyOpenItemsPage', () => {
     await waitFor(() =>
       expect(fetchWithAuth).toHaveBeenLastCalledWith('/api/finance/legacy-open-items?page=1&pageSize=50&overdue=true'),
     )
+  })
+
+  it('filters on the document number of the URL and clears it again', async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(listPage(1, 1))))
+    renderPage('/finance/legacy-open-items?docNo=OLD-001')
+    await screen.findAllByTestId('legacy-open-item-row')
+    expect(fetchWithAuth).toHaveBeenLastCalledWith('/api/finance/legacy-open-items?page=1&pageSize=50&docNo=OLD-001')
+    expect(screen.getByRole('button', { name: deFinance.legacyOpenItems.clearDocNo })).toHaveTextContent('Beleg OLD-001')
+
+    vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(listPage(1, 3))))
+    fireEvent.click(screen.getByRole('button', { name: deFinance.legacyOpenItems.clearDocNo }))
+    await waitFor(() =>
+      expect(fetchWithAuth).toHaveBeenLastCalledWith('/api/finance/legacy-open-items?page=1&pageSize=50'),
+    )
+    expect(screen.queryByRole('button', { name: deFinance.legacyOpenItems.clearDocNo })).not.toBeInTheDocument()
   })
 
   it('hides the pager when everything fits on one page', async () => {

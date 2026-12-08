@@ -663,6 +663,8 @@
     "overdueOnly": "Overdue only",
     "customerFilter": "Filter customer",
     "allCustomers": "All customers",
+    "docNoFilter": "Document {{docNo}}",
+    "clearDocNo": "Clear document filter",
     "overdue": "Overdue",
     "dueUnknown": "Unknown",
     "loading": "Loading…",

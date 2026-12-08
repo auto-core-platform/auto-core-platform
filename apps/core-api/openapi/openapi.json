@@ -6984,6 +6984,15 @@
             }
           },
           {
+            "name": "docNo",
+            "required": false,
+            "in": "query",
+            "description": "Exact document number",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "overdue",
             "required": false,
             "in": "query",
@@ -7041,6 +7050,15 @@
             "in": "query",
             "schema": {
               "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "docNo",
+            "required": false,
+            "in": "query",
+            "description": "Exact document number",
+            "schema": {
               "type": "string"
             }
           },
@@ -57166,6 +57184,7 @@
               "vehicle_sale",
               "invoice",
               "credit_note",
+              "legacy_open_item",
               "part",
               "labor_operation",
               "vendor",
@@ -57230,6 +57249,7 @@
               "vehicle_sale",
               "invoice",
               "credit_note",
+              "legacy_open_item",
               "part",
               "labor_operation",
               "vendor",

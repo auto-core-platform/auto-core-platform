@@ -55,7 +55,8 @@ function list(all: typeof ITEMS, params: URLSearchParams) {
   const items = all.filter(
     (item) =>
       (params.get('overdue') !== 'true' || item.overdue) &&
-      (!params.get('customerId') || item.customer_id === params.get('customerId')),
+      (!params.get('customerId') || item.customer_id === params.get('customerId')) &&
+      (!params.get('docNo') || item.doc_no === params.get('docNo')),
   )
   const sum = items.reduce((total, item) => total + Number(item.remaining_amount), 0)
   const customers = [...new Map(all.map((item) => [item.customer_id, item.customer_name]))]
@@ -183,6 +184,65 @@ test.describe('Legacy open items (AUT-630)', () => {
     await page.getByRole('option', { name: new RegExp(deNav.modules.legacyOpenItems) }).click()
     await expect(page.getByRole('heading', { level: 1, name: deFinance.legacyOpenItems.title })).toBeVisible()
     await attach(page, testInfo, 'legacy-open-items-cmdk-de-1280')
+  })
+
+  test('WHEN a document number is typed in Cmd+K THEN the item is found and Enter opens the list filtered on it', async ({ page }, testInfo) => {
+    const errors: string[] = []
+    page.on('console', (message) => message.type() === 'error' && !message.text().startsWith('Failed to load resource') && errors.push(message.text()))
+    page.on('pageerror', (error) => errors.push(error.message))
+    await mockOpenItems(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/search/stream'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/x-ndjson',
+        body: `${JSON.stringify({
+          type: 'legacy_open_item',
+          results: [
+            {
+              type: 'legacy_open_item',
+              id: 'oi-1',
+              title: 'OLD-001',
+              subtitle: 'Muster GmbH · 70.00 EUR',
+              href: '/finance/legacy-open-items?docNo=OLD-001',
+              score: 1,
+            },
+          ],
+        })}\n`,
+      }),
+    )
+    await page.goto('/dashboard')
+    await expect(page.locator('#main-content').getByRole('button', { name: 'Seitenleiste ein- oder ausblenden' })).toBeVisible()
+    await page.keyboard.press('ControlOrMeta+k')
+    await page.getByPlaceholder(deNav.globalSearch.placeholder).fill('OLD-001')
+    const option = page.getByRole('option', { name: /OLD-001.*Muster GmbH/ })
+    await expect(option).toBeVisible()
+    await expect(page.getByRole('listbox').getByText(deNav.globalSearch.groups.legacyOpenItem)).toBeVisible()
+    await attach(page, testInfo, 'legacy-open-items-cmdk-docno-hit-de-1280')
+
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(/\/finance\/legacy-open-items\?docNo=OLD-001$/)
+    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(1)
+    await expect(page.getByTestId('legacy-open-item-row')).toContainText('OLD-001')
+    await expect(page.getByTestId('legacy-open-items-total')).toContainText('70,00')
+    await attach(page, testInfo, 'legacy-open-items-docno-filtered-de-1280')
+
+    await page.getByRole('button', { name: deFinance.legacyOpenItems.clearDocNo }).click()
+    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(3)
+    await expect(page).not.toHaveURL(/docNo/)
+    expect(errors).toEqual([])
+  })
+
+  test('shows the document filter chip at 375px with a 44px target', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await mockOpenItems(page)
+    await page.goto('/finance/legacy-open-items?docNo=OLD-001')
+    await expect(page.getByTestId('legacy-open-item-card')).toHaveCount(1)
+    const chip = page.getByRole('button', { name: deFinance.legacyOpenItems.clearDocNo })
+    expect((await chip.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    const scroll = await page.evaluate(() => ({ width: document.body.scrollWidth, client: document.body.clientWidth }))
+    expect(scroll.width).toBeLessThanOrEqual(scroll.client + 1)
+    await attach(page, testInfo, 'legacy-open-items-docno-filtered-de-375')
   })
 
   test('offers the CSV export in Cmd+K on the page', async ({ page }) => {
