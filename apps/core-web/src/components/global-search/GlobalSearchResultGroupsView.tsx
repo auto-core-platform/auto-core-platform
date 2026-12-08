@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next'
 
 import type { SearchGroup, SearchResult } from '@/api/search'
 import type { MeSite } from '@/api/sites'
+import { isMechanicProfile } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import { Badge } from '@/components/ui/badge'
 import { CommandEmpty, CommandGroup, CommandItem, CommandSeparator } from '@/components/ui/command'
 import { Spinner } from '@/components/ui/spinner'
@@ -165,6 +167,21 @@ export function PrefixHelp() {
   )
 }
 
+/** "No match" text; a mechanic is pointed at their own tasks, since that is all the search offers them. */
+function SearchEmptyState({ query }: { query: string }) {
+  const { t } = useTranslation('nav')
+  const mechanic = isMechanicProfile(useAccess())
+
+  return (
+    <CommandEmpty>
+      <p>{t(mechanic ? 'globalSearch.emptyMechanic' : 'globalSearch.emptyNoMatch', { query })}</p>
+      <p className="mt-1 text-xs text-muted-foreground">
+        {t(mechanic ? 'globalSearch.emptyMechanicHint' : 'globalSearch.emptyHint')}
+      </p>
+    </CommandEmpty>
+  )
+}
+
 /** Everything under the input once the user has typed: loading, a failed request, per-type groups or "no match". */
 export function SearchResults({
   groups,
@@ -200,10 +217,7 @@ export function SearchResults({
   return (
     <>
       {isEmpty ? (
-        <CommandEmpty>
-          <p>{t('globalSearch.emptyNoMatch', { query })}</p>
-          <p className="mt-1 text-xs text-muted-foreground">{t('globalSearch.emptyHint')}</p>
-        </CommandEmpty>
+        <SearchEmptyState query={query} />
       ) : null}
       {error ? <div className="px-2 py-6 text-sm text-destructive">{t('globalSearch.unavailable')}</div> : null}
       {showSpinner ? <Spinner className="mx-3 my-2 text-muted-foreground" /> : null}

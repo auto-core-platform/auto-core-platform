@@ -4,6 +4,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { SearchGroup } from '@/api/search'
 import { PrefixHelp, RecentItemsGroup, SearchResults } from './GlobalSearchResultGroupsView'
 
+const mocks = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'TECH' }))
+vi.mock('@/access/use-access', async () => {
+  const { accessForRole: forRole } = await import('@/access/test-access')
+  return { useAccess: () => forRole(mocks.role) }
+})
+
 const ACTIVE_SITE = 'site-active'
 const result = (type: SearchGroup['type'], id: string, title: string, extra: object = {}) => ({
   type,
@@ -186,6 +192,37 @@ describe('SearchResults', () => {
     cleanup()
     renderResults({ hasSections: true })
     expect(screen.queryByText(/passen zu/)).not.toBeInTheDocument()
+  })
+
+  it('words the empty state for a mechanic around their own tasks', () => {
+    mocks.role = 'TECH'
+    try {
+      renderResults({ query: 'Bremsbeläge', groups: [{ type: 'mechanic_task', results: [] }] })
+      expect(screen.getByText('Keine Ihrer Aufgaben passt zu „Bremsbeläge“.')).toBeInTheDocument()
+      expect(screen.getByText('Aufgabentitel, Kennzeichen oder Auftragsnummer versuchen.')).toBeInTheDocument()
+      expect(screen.queryByText(/Vollständigen Namen/)).not.toBeInTheDocument()
+    } finally {
+      mocks.role = 'ADMIN'
+    }
+  })
+
+  it('shows a task hit that opens the mechanic task', () => {
+    const onSelect = renderResults({
+      groups: [
+        {
+          type: 'mechanic_task',
+          results: [
+            result('mechanic_task', 't1', 'Ölservice', {
+              subtitle: 'WO-2026-0004 · Renault Clio · W-90UA',
+              href: '/mechanic/tasks/t1',
+            }),
+          ],
+        },
+      ],
+    })
+    expect(screen.getByText('Meine Aufgaben')).toBeInTheDocument()
+    screen.getByText('Ölservice').click()
+    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ href: '/mechanic/tasks/t1' }))
   })
 
   it('selects the result that was clicked', () => {

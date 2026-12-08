@@ -560,6 +560,43 @@ describe('Global search (e2e)', () => {
     });
     ids.employee = employee.id;
 
+    const techUser = await prismaA.user.findFirstOrThrow({
+      where: { firebaseUid: `e2e-search-tech-${SUFFIX}` },
+      select: { id: true },
+    });
+    const techEmployee = await prismaA.employee.upsert({
+      where: {
+        tenant_id_user_id: {
+          tenant_id: tenantA.tenantId,
+          user_id: techUser.id,
+        },
+      },
+      create: {
+        tenant_id: tenantA.tenantId,
+        user_id: techUser.id,
+        name: `Tech Mechanic ${SUFFIX}`,
+        role: 'MECHANIC',
+      },
+      update: { role: 'MECHANIC', is_active: true },
+    });
+    const ownTask = await prismaA.workshopTask.create({
+      data: {
+        tenant_id: tenantA.tenantId,
+        workshop_order_id: ids.orderMain,
+        title: `Ölservice ${SUFFIX}`,
+        mechanic_id: techEmployee.id,
+      },
+    });
+    ids.mechanic_task = ownTask.id;
+    await prismaA.workshopTask.create({
+      data: {
+        tenant_id: tenantA.tenantId,
+        workshop_order_id: ids.orderBranch,
+        title: `Ölservice fremd ${SUFFIX}`,
+        mechanic_id: employee.id,
+      },
+    });
+
     const extraLegalEntity = await prismaA.legalEntity.create({
       data: {
         tenant_id: tenantA.tenantId,
@@ -1000,6 +1037,7 @@ describe('Global search (e2e)', () => {
         stock_vehicle: `Lot${SUFFIX}`,
         tyre_set: 'W-1130QA',
         workshop_order: `WO-SRCH-${SUFFIX}-1`,
+        mechanic_task: `Ölservice ${SUFFIX}`,
         appointment: `WO-APP-${SUFFIX}`,
         estimate: `KV-SRCH-${SUFFIX}`,
         sales_order: `SO-SRCH-${SUFFIX}`,
@@ -1020,6 +1058,13 @@ describe('Global search (e2e)', () => {
       for (const p of providers) {
         const q = fixtureByType[p.type];
         expect(q).toBeDefined();
+        if (p.type === 'mechanic_task') {
+          // TECH-only type: a tenant B ADMIN never receives the group at all.
+          expect(await groupsFor(tenantBToken, q, { types: p.type })).toEqual(
+            [],
+          );
+          continue;
+        }
         const tenantAHits = await groupsFor(adminToken, q, { types: p.type });
         expect(tenantAHits[0].results.length).toBeGreaterThan(0);
 
@@ -1082,37 +1127,44 @@ describe('Global search (e2e)', () => {
       }
     });
 
-    it('TECH customer results carry no email or phone', async () => {
-      const groups = await groupsFor(techToken, `Searchable${SUFFIX}`, {
-        types: 'customer',
-      });
-      const hit = groups[0].results.find((r) => r.id === ids.customer)!;
-      expect(hit.title).toBe(`Hubertus Searchable${SUFFIX}`);
-      expect(hit.subtitle).toBeNull();
-      expect(JSON.stringify(groups)).not.toContain('@searchable.example.test');
-      expect(JSON.stringify(groups)).not.toContain('+43 660');
-    });
-
-    it('TECH cannot find a customer by email or phone', async () => {
+    it('TECH receives no customer, vehicle, order or appointment hit that opens a blocked page', async () => {
       for (const q of [
+        `Searchable${SUFFIX}`,
+        PLATE,
+        `WO-SRCH-${SUFFIX}-1`,
         `hubertus.${SUFFIX}@searchable.example.test`,
         `+43 660 ${SUFFIX}`,
       ]) {
-        const groups = await groupsFor(techToken, q, { types: 'customer' });
-        expect(groups[0].results).toEqual([]);
+        const groups = await groupsFor(techToken, q);
+        expect(groups.map((g) => g.type)).toEqual(['mechanic_task']);
+        expect(JSON.stringify(groups)).not.toContain('@searchable.example');
+      }
+      for (const types of [
+        'customer',
+        'vehicle',
+        'workshop_order',
+        'appointment',
+      ]) {
+        expect(await groupsFor(techToken, PLATE, { types })).toEqual([]);
       }
     });
 
-    it('TECH cannot probe customer contact data through workshop orders', async () => {
-      for (const q of [
-        `hubertus.${SUFFIX}@searchable.example.test`,
-        `+43 660 ${SUFFIX}`,
-      ]) {
-        const groups = await groupsFor(techToken, q, {
-          types: 'workshop_order',
-        });
-        expect(groups[0].results).toEqual([]);
+    it('TECH finds only their own open tasks by title, plate and order number, and each hit opens the task', async () => {
+      for (const q of [`Ölservice ${SUFFIX}`, PLATE, `WO-SRCH-${SUFFIX}-1`]) {
+        const groups = await groupsFor(techToken, q);
+        expect(groups).toHaveLength(1);
+        expect(groups[0].results.map((r) => r.id)).toEqual([ids.mechanic_task]);
+        expect(groups[0].results[0].href).toBe(
+          `/mechanic/tasks/${ids.mechanic_task}`,
+        );
       }
+      const foreign = await groupsFor(techToken, `Ölservice fremd ${SUFFIX}`);
+      expect(foreign[0].results).toEqual([]);
+    });
+
+    it('ADMIN never receives the mechanic task group', async () => {
+      const groups = await groupsFor(adminToken, `Ölservice ${SUFFIX}`);
+      expect(groups.map((g) => g.type)).not.toContain('mechanic_task');
     });
 
     it('ADMIN finds orders by customer email, which TECH cannot', async () => {
