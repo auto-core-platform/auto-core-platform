@@ -223,4 +223,19 @@ describe('StockTransferList create behind a pending row (ADR-0036 R1)', () => {
       authSession.activeSiteId = null
     }
   })
+
+  it('finds transfers by the source site name in the list search', async () => {
+    transfers = [
+      confirmed,
+      { ...confirmed, id: 'transfer-2', transferNumber: 'TR-10', fromSiteId: 'site-l', fromSiteName: 'Linz' },
+    ]
+    renderList()
+    await screen.findByText('TR-9')
+    await screen.findByText('TR-10')
+
+    fireEvent.change(screen.getByPlaceholderText(copy.list.searchPlaceholder), { target: { value: 'Wien' } })
+
+    await waitFor(() => expect(screen.queryByText('TR-10')).not.toBeInTheDocument())
+    expect(screen.getByText('TR-9')).toBeInTheDocument()
+  })
 })
