@@ -16,8 +16,10 @@ const api = vi.hoisted(() => ({
   uploadTyreReceiptSignature: vi.fn(),
   downloadTyreReceiptPdf: vi.fn(),
 }))
+const download = vi.hoisted(() => vi.fn())
 const toasts = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }))
 
+vi.mock('@/lib/download', () => ({ triggerBlobDownload: download }))
 vi.mock('sonner', () => ({ toast: toasts }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(state.role) }))
 vi.mock('@/api/sites', () => ({ useMySites: () => ({ data: [] }) }))
@@ -57,6 +59,7 @@ const open = vi.fn()
 beforeEach(() => {
   Object.values(api).forEach((mock) => mock.mockReset())
   toasts.error.mockReset()
+  download.mockReset()
   toasts.success.mockReset()
   open.mockReset().mockReturnValue({})
   vi.stubGlobal('open', open)
@@ -206,6 +209,25 @@ describe('Einlagerungsschein on the set page', () => {
     expect(api.requestTyreReceipt).not.toHaveBeenCalled()
   })
 
+  it('does not also download when the PDF tab opened, and detaches the opener', async () => {
+    const tab = { opener: 'parent' as unknown }
+    open.mockReturnValue(tab)
+    api.requestTyreReceipt.mockResolvedValue(ready)
+    renderPage()
+    fireEvent.click(await card().findByRole('button', { name: 'Drucken / PDF' }))
+    await waitFor(() => expect(open).toHaveBeenCalledOnce())
+    expect(tab.opener).toBeNull()
+    expect(download).not.toHaveBeenCalled()
+  })
+
+  it('falls back to a download when the PDF tab is blocked', async () => {
+    open.mockReturnValue(null)
+    api.requestTyreReceipt.mockResolvedValue(ready)
+    renderPage()
+    fireEvent.click(await card().findByRole('button', { name: 'Drucken / PDF' }))
+    await waitFor(() => expect(download).toHaveBeenCalledWith(expect.any(Blob), 'einlagerungsschein-ev-in.pdf'))
+  })
+
   it('starts the same flow from Cmd+K and sends no email or share request', async () => {
     api.requestTyreReceipt.mockResolvedValue(ready)
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
@@ -219,7 +241,7 @@ describe('Einlagerungsschein on the set page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }))
     await waitFor(() => expect(screen.queryByTestId('tyre-receipt-sheet')).not.toBeInTheDocument())
     fireEvent.click(screen.getByRole('button', { name: 'Einlagerungsschein drucken' }))
-    await waitFor(() => expect(open).toHaveBeenCalledWith('blob:receipt', '_blank', 'noopener'))
+    await waitFor(() => expect(open).toHaveBeenCalledWith('blob:receipt', '_blank'))
     expect(api.requestTyreReceipt).toHaveBeenCalledWith('set-1', 'ev-in')
     expect(fetchSpy).not.toHaveBeenCalled()
   })

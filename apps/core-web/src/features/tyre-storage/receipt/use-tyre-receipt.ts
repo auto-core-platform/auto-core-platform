@@ -38,9 +38,11 @@ async function generateUntilReady(tyreSetId: string, eventId: string, pollMs: nu
 
 function openPdf(blob: Blob, fileName: string) {
   const url = window.URL.createObjectURL(blob)
-  const opened = window.open(url, '_blank', 'noopener')
+  // Not 'noopener': that feature makes window.open always return null. A blob URL is same-origin, so detach manually.
+  const opened = window.open(url, '_blank')
   window.setTimeout(() => window.URL.revokeObjectURL(url), 60_000)
-  if (!opened) triggerBlobDownload(blob, fileName)
+  if (opened) opened.opener = null
+  else triggerBlobDownload(blob, fileName)
 }
 
 type Options = {
