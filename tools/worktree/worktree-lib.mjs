@@ -184,6 +184,7 @@ export const SECRET_ENV_KEYS = new Set([
 export const LOCAL_BOOT_SECRET_GENERATORS = {
   SECRET_ENCRYPTION_KEY: () => crypto.randomBytes(32).toString('base64'),
   CATALOG_HIT_HMAC_SECRET: () => crypto.randomBytes(32).toString('hex'),
+  BANK_RECONCILIATION_IBAN_HMAC_SECRET: () => crypto.randomBytes(32).toString('hex'),
 }
 
 /**
