@@ -15097,6 +15097,7 @@
             "required": false,
             "in": "query",
             "schema": {
+              "maximum": 100,
               "default": 25,
               "type": "number"
             }
