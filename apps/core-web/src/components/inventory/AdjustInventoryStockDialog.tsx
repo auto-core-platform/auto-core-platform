@@ -295,6 +295,18 @@ type AdjustInventoryStockDialogProps = {
   onOpenChange: (open: boolean) => void
 }
 
+/** Bins of the active site plus the current on-hand quantity of the chosen bin (0 when it holds none). */
+function useAdjustBinData(itemId: string, open: boolean, locationId: string) {
+  const { data: locations } = useLocations({ enabled: open })
+  const { data: stockRows } = useInventoryStockByLocation(open ? itemId : '')
+  const bins = (locations ?? []).filter((location) => location.type === 'bin')
+  const onHand = stockRows?.find((row) => row.location_id === locationId)?.quantity_on_hand ?? 0
+  return {
+    binLocations: bins,
+    currentOnHand: locationId && stockRows ? onHand : null,
+  }
+}
+
 export function AdjustInventoryStockDialog({
   itemId,
   open,
@@ -306,17 +318,8 @@ export function AdjustInventoryStockDialog({
   }, [])
 
   const adjustMutation = useAdjustInventoryStock(itemId)
-  const { data: locations } = useLocations({ enabled: open })
-  const binLocations = React.useMemo(
-    () => (locations ?? []).filter((location) => location.type === 'bin'),
-    [locations],
-  )
-
-  const { data: stockRows } = useInventoryStockByLocation(open ? itemId : '')
   const [locationId, setLocationId] = React.useState('')
-  const currentOnHand = locationId
-    ? (stockRows?.find((row) => row.location_id === locationId)?.quantity_on_hand ?? 0)
-    : null
+  const { binLocations, currentOnHand } = useAdjustBinData(itemId, open, locationId)
   const [quantityText, setQuantityText] = React.useState('')
   const [reason, setReason] = React.useState<StockAdjustmentReason | ''>('')
   const [note, setNote] = React.useState('')
@@ -399,7 +402,7 @@ export function AdjustInventoryStockDialog({
                   ))}
                 </SelectContent>
               </Select>
-              {currentOnHand !== null && stockRows ? (
+              {currentOnHand !== null ? (
                 <p className="text-xs text-muted-foreground" data-testid="adjust-current-stock">
                   {t('dialogs.adjustStock.currentStock', { onHand: formatNumber(currentOnHand) })}
                 </p>
