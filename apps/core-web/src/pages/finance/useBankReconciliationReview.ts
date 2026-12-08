@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { Check, EyeOff, Undo2, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import { can } from '@/access/access'
@@ -352,6 +353,35 @@ function useBankReconciliationPalette(params: {
   }, [canUndo, hasSuggestion, isOpenTx, canIgnore, canManageReconciliation, onConfirm, onIgnore, onUndo, onUpload, t])
 }
 
+function stripAllocationNumbers(target: ConfirmTarget) {
+  return target.allocations?.map(({ invoiceId, amount }) => ({ invoiceId, amount }))
+}
+
+function confirmToastMessage(t: TFunction<'finance'>, target: ConfirmTarget, remaining: number): string {
+  const invoiceNumber = target.invoiceNumber
+  return remaining > 0
+    ? t('bankReconciliation.toast.confirmedPartial', { invoiceNumber, remaining: formatCurrency(remaining) })
+    : t('bankReconciliation.toast.confirmed', { invoiceNumber })
+}
+
+function confirmUndoEntry(
+  tx: BankTransactionItem,
+  target: ConfirmTarget,
+  result: { id: string; version: number; allocations: readonly { id: string; invoiceId: string; amount: string }[] },
+) {
+  return {
+    transactionId: result.id,
+    expectedVersion: result.version,
+    // A multi-invoice confirmation has no single allocationId; its dialog offers one per allocation.
+    allocationId: target.allocations ? undefined : result.allocations.find((a) => a.invoiceId === target.invoiceId)?.id,
+    label: target.invoiceNumber,
+    status: 'MATCHED' as const,
+    remitterName: tx.remitter_name,
+    amount: tx.amount,
+    allocations: splitUndoAllocations(target, result.allocations),
+  }
+}
+
 function splitUndoAllocations(
   target: ConfirmTarget,
   results: readonly { id: string; invoiceId: string; amount: string }[],
@@ -396,30 +426,13 @@ function useBankReconciliationMutations(params: {
         transactionVersion: selectedTx.version,
         invoiceId: confirmTarget.invoiceId,
         amount: confirmTarget.amount ?? undefined,
-        allocations: confirmTarget.allocations?.map(({ invoiceId, amount }) => ({ invoiceId, amount })),
+        allocations: stripAllocationNumbers(confirmTarget),
       })
       const remaining = Number(result.unallocatedAmount)
       setSelectedTxId(remaining > 0 ? selectedTx.id : nextTxId)
       recordUndoAndNotify(
-        {
-          transactionId: result.id,
-          expectedVersion: result.version,
-          // A multi-invoice confirmation is undone as one step (no single allocationId).
-          allocationId: confirmTarget.allocations
-            ? undefined
-            : result.allocations.find((a) => a.invoiceId === confirmTarget.invoiceId)?.id,
-          label: confirmTarget.invoiceNumber,
-          status: 'MATCHED',
-          remitterName: selectedTx.remitter_name,
-          amount: selectedTx.amount,
-          allocations: splitUndoAllocations(confirmTarget, result.allocations),
-        },
-        remaining > 0
-          ? t('bankReconciliation.toast.confirmedPartial', {
-              invoiceNumber: confirmTarget.invoiceNumber,
-              remaining: formatCurrency(remaining),
-            })
-          : t('bankReconciliation.toast.confirmed', { invoiceNumber: confirmTarget.invoiceNumber }),
+        confirmUndoEntry(selectedTx, confirmTarget, result),
+        confirmToastMessage(t, confirmTarget, remaining),
       )
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t('bankReconciliation.toast.confirmFailed')))
@@ -634,6 +647,10 @@ function useBankTransactionData(
   }
 }
 
+function transferRemainder(tx: BankTransactionItem | null): string {
+  return tx?.unallocated_amount ?? tx?.amount ?? '0'
+}
+
 function useBankConfirmTarget(data: ReturnType<typeof useBankTransactionData>) {
   const manual = useBankManualMatch(data.selectedTx?.id ?? null)
   const picking = useBankSuggestionPicking({
@@ -736,6 +753,7 @@ export function useBankReconciliationReview(onTriggerUpload: () => void) {
     selectSuggestion,
     toggleSuggestion,
     checks,
+    availableAmount: transferRemainder(data.selectedTx),
     manual,
     canConfirm: Boolean(confirmTarget),
     canUndoTransaction,

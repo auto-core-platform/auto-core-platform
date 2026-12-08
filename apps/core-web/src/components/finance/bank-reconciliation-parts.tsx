@@ -686,6 +686,46 @@ function UndoAllocationList({
   )
 }
 
+type UndoCopy = { title: string; message: string; confirmLabel: string }
+type FinanceT = ReturnType<typeof useTranslation<'finance'>>['t']
+
+function ignoredUndoCopy(t: FinanceT, remitter: string, amount: string): UndoCopy {
+  return {
+    title: t('bankReconciliation.undoDialog.ignoreTitle'),
+    message: t('bankReconciliation.undoDialog.ignoreMessage', { remitter, amount }),
+    confirmLabel: t('bankReconciliation.undoDialog.confirm'),
+  }
+}
+
+function splitUndoCopy(t: FinanceT, remitter: string, allocations: readonly BankUndoAllocation[]): UndoCopy {
+  const total = formatCurrency(allocations.reduce((sum, a) => sum + Number(a.amount), 0))
+  return {
+    title: t('bankReconciliation.undoDialog.title'),
+    message: t('bankReconciliation.undoDialog.splitMessage', { remitter, amount: total }),
+    confirmLabel: t('bankReconciliation.undoDialog.confirmAll'),
+  }
+}
+
+function matchedUndoCopy(t: FinanceT, target: BankUndoDialogTarget | null, remitter: string, amount: string): UndoCopy {
+  const invoiceNumber = target?.invoiceNumber
+  return {
+    title: t('bankReconciliation.undoDialog.title'),
+    message: invoiceNumber
+      ? t('bankReconciliation.undoDialog.allocationMessage', { remitter, amount, invoiceNumber })
+      : t('bankReconciliation.undoDialog.message', { remitter, amount }),
+    confirmLabel: t('bankReconciliation.undoDialog.confirm'),
+  }
+}
+
+function useUndoDialogCopy(target: BankUndoDialogTarget | null): UndoCopy {
+  const { t } = useTranslation('finance')
+  const remitter = target?.remitterName ?? t('bankReconciliation.unknownRemitter')
+  const amount = target ? formatCurrency(Number(target.amount)) : ''
+  if (target?.status === 'IGNORED') return ignoredUndoCopy(t, remitter, amount)
+  if (target?.allocations) return splitUndoCopy(t, remitter, target.allocations)
+  return matchedUndoCopy(t, target, remitter, amount)
+}
+
 export function UndoBankTransactionDialog({
   target,
   isUndoing,
@@ -698,35 +738,14 @@ export function UndoBankTransactionDialog({
   onOpenChange: (open: boolean) => void
 }) {
   const { t } = useTranslation(['finance', 'common'])
-  const isIgnored = target?.status === 'IGNORED'
-  const remitter = target?.remitterName ?? t('finance:bankReconciliation.unknownRemitter')
-  const amount = target ? formatCurrency(Number(target.amount)) : ''
-  const splitTotal = target?.allocations
-    ? formatCurrency(target.allocations.reduce((sum, a) => sum + Number(a.amount), 0))
-    : ''
+  const copy = useUndoDialogCopy(target)
 
   return (
     <AlertDialog open={Boolean(target)} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>
-            {isIgnored
-              ? t('finance:bankReconciliation.undoDialog.ignoreTitle')
-              : t('finance:bankReconciliation.undoDialog.title')}
-          </AlertDialogTitle>
-          <AlertDialogDescription>
-            {isIgnored
-              ? t('finance:bankReconciliation.undoDialog.ignoreMessage', { remitter, amount })
-              : target?.allocations
-                ? t('finance:bankReconciliation.undoDialog.splitMessage', { remitter, amount: splitTotal })
-                : target?.invoiceNumber
-                ? t('finance:bankReconciliation.undoDialog.allocationMessage', {
-                    remitter,
-                    amount,
-                    invoiceNumber: target.invoiceNumber,
-                  })
-                : t('finance:bankReconciliation.undoDialog.message', { remitter, amount })}
-          </AlertDialogDescription>
+          <AlertDialogTitle>{copy.title}</AlertDialogTitle>
+          <AlertDialogDescription>{copy.message}</AlertDialogDescription>
         </AlertDialogHeader>
         {target?.allocations ? (
           <UndoAllocationList allocations={target.allocations} disabled={isUndoing} onUndo={onConfirm} />
@@ -746,9 +765,7 @@ export function UndoBankTransactionDialog({
             {isUndoing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
             {isUndoing
               ? t('finance:bankReconciliation.actions.undoing')
-              : target?.allocations
-                ? t('finance:bankReconciliation.undoDialog.confirmAll')
-                : t('finance:bankReconciliation.undoDialog.confirm')}
+              : copy.confirmLabel}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
