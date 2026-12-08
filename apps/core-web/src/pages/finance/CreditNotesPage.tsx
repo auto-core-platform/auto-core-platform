@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { creditNoteDetailQueryOptions } from '@/api/useCreditNotes'
 import { useCreditNoteDraftCount, useCreditNoteListState } from '@/api/credit-note-list'
@@ -31,34 +32,8 @@ import { PAGE_HEADER_ROW } from '@/lib/page-header'
 
 const formatDate = (value: string) => formatDateShort(value)
 
-export default function CreditNotesPage() {
-  const { t } = useTranslation('finance')
-  useEffect(() => {
-    void ensureNamespaceLoaded('finance')
-  }, [])
-
-  const navigate = useNavigate()
-  const queryClient = useQueryClient()
-  const { queryParams, ...tableState } = useDataTableQuery({
-    defaultPageSize: 10,
-    initialSorting: [{ id: 'date', desc: true }],
-  })
-
-  const list = useCreditNoteListState(queryParams)
-  const draftCount = useCreditNoteDraftCount()
-  const data = list.notes
-  const access = useAccess()
-  const pdf = usePdfDownload()
-  const listActions = useMemo(() => createCreditNoteListActions(t), [t])
-  const { open: isCreateOpen, onOpenChange: setCreateOpen } = useActionDialogParam(ENTITY_ACTION_IDS.creditNoteCreate)
-  const definitions = useMemo(() => [createCreditNotePrintAction(t)], [t])
-  const records = useMemo(() => data.map((note) => creditNoteToActionRecord(note, access)), [data, access])
-  const runContext = { t, generateAndDownload: pdf.download }
-  const enabledDefinitions = pdf.isLoading ? [] : definitions
-  useRegistryRowShortcuts({ access, definitions: enabledDefinitions, runContext, records })
-
-
-  const columns: ColumnDef<CreditNoteResponseDto>[] = useMemo(
+function useCreditNoteColumns(t: TFunction<'finance'>) {
+  return useMemo<ColumnDef<CreditNoteResponseDto>[]>(
     () => [
       {
         accessorKey: 'creditNumber',
@@ -114,6 +89,36 @@ export default function CreditNotesPage() {
     ],
     [t],
   )
+}
+
+export default function CreditNotesPage() {
+  const { t } = useTranslation('finance')
+  useEffect(() => {
+    void ensureNamespaceLoaded('finance')
+  }, [])
+
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const { queryParams, ...tableState } = useDataTableQuery({
+    defaultPageSize: 10,
+    initialSorting: [{ id: 'date', desc: true }],
+  })
+
+  const list = useCreditNoteListState(queryParams)
+  const draftCount = useCreditNoteDraftCount()
+  const data = list.notes
+  const access = useAccess()
+  const pdf = usePdfDownload()
+  const listActions = useMemo(() => createCreditNoteListActions(t), [t])
+  const { open: isCreateOpen, onOpenChange: setCreateOpen } = useActionDialogParam(ENTITY_ACTION_IDS.creditNoteCreate)
+  const definitions = useMemo(() => [createCreditNotePrintAction(t)], [t])
+  const records = useMemo(() => data.map((note) => creditNoteToActionRecord(note, access)), [data, access])
+  const runContext = { t, generateAndDownload: pdf.download }
+  const enabledDefinitions = pdf.isLoading ? [] : definitions
+  useRegistryRowShortcuts({ access, definitions: enabledDefinitions, runContext, records })
+
+
+  const columns = useCreditNoteColumns(t)
 
   return (
     <>
