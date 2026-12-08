@@ -391,6 +391,60 @@ describe('Bank reconciliation matching (e2e)', () => {
     });
   });
 
+  it('lists ignored credits with reason, actor and time, apart from skipped debits', async () => {
+    const credit = await fixture.transfer('RE-IGNORED-LIST');
+    const debit = await prisma.bankTransaction.create({
+      data: {
+        ...fixture.ownership,
+        import_id: credit.import_id,
+        receiving_iban: fixture.receivingIban,
+        booking_date: fixture.date,
+        amount: 55,
+        currency: 'EUR',
+        is_credit: false,
+        bank_ref: randomUUID(),
+        status: 'IGNORED',
+      },
+    });
+    await request(app.getHttpServer())
+      .post(`${path(credit.id)}/ignore`)
+      .set('Authorization', admin)
+      .send({ expectedVersion: 1, reason: 'Private Einzahlung' })
+      .expect(200);
+    const list = (direction: string, header = admin) =>
+      request(app.getHttpServer())
+        .get(
+          `/api/bank-reconciliation/transactions?status=IGNORED&direction=${direction}&limit=100`,
+        )
+        .set('Authorization', header);
+    const credits = await list('CREDIT').expect(200);
+    const ids = credits.body.data.map((row: { id: string }) => row.id);
+    expect(ids).toContain(credit.id);
+    expect(ids).not.toContain(debit.id);
+    const row = credits.body.data.find(
+      (item: { id: string }) => item.id === credit.id,
+    );
+    expect(row).toMatchObject({
+      ignored_reason: 'Private Einzahlung',
+      ignored_by: expect.any(String),
+    });
+    expect(new Date(row.ignored_at).getTime()).not.toBeNaN();
+    const debits = await list('DEBIT').expect(200);
+    const debitRow = debits.body.data.find(
+      (item: { id: string }) => item.id === debit.id,
+    );
+    expect(debitRow).toMatchObject({
+      ignored_reason: null,
+      ignored_by: null,
+      ignored_at: null,
+    });
+    expect(debits.body.data.map((r: { id: string }) => r.id)).not.toContain(
+      credit.id,
+    );
+    await list('SIDEWAYS').expect(400);
+    await list('CREDIT', sales).expect(403);
+  });
+
   it('splits one transfer against net outstanding and leaves the partial invoice issued', async () => {
     const first = await fixture.invoice('RE-SPLIT-A');
     const second = await fixture.invoice('RE-SPLIT-B');

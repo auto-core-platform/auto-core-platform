@@ -7301,6 +7301,19 @@
             }
           },
           {
+            "name": "direction",
+            "required": false,
+            "in": "query",
+            "description": "Only credits (incoming) or only debits (outgoing, skipped on import).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "CREDIT",
+                "DEBIT"
+              ]
+            }
+          },
+          {
             "name": "includePartial",
             "required": false,
             "in": "query",
@@ -36082,6 +36095,19 @@
           },
           "createdAt": {
             "type": "string"
+          },
+          "ignored_reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Reason given when a credit was manually ignored."
+          },
+          "ignored_by": {
+            "type": "string",
+            "nullable": true
+          },
+          "ignored_at": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -36105,7 +36131,10 @@
           "unallocated_amount",
           "latest_allocation_amount",
           "latest_allocation_invoice_number",
-          "createdAt"
+          "createdAt",
+          "ignored_reason",
+          "ignored_by",
+          "ignored_at"
         ]
       },
       "ListBankTransactionsResponseDto": {

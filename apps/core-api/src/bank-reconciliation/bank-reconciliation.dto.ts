@@ -119,6 +119,19 @@ export class BankTransactionItemDto {
 
   @ApiProperty()
   createdAt!: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Reason given when a credit was manually ignored.',
+  })
+  ignored_reason!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  ignored_by!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  ignored_at!: string | null;
 }
 
 export class ListBankTransactionsQueryDto {
@@ -158,6 +171,15 @@ export class ListBankTransactionsQueryDto {
   @Transform(({ value }) => value === true || value === 'true')
   @IsBoolean()
   includePartial?: boolean;
+
+  @ApiPropertyOptional({
+    enum: ['CREDIT', 'DEBIT'],
+    description:
+      'Only credits (incoming) or only debits (outgoing, skipped on import).',
+  })
+  @IsOptional()
+  @IsIn(['CREDIT', 'DEBIT'])
+  direction?: 'CREDIT' | 'DEBIT';
 
   @ApiPropertyOptional({ enum: ['asc', 'desc'], default: 'desc' })
   @IsOptional()
