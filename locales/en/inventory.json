@@ -29,7 +29,6 @@
   "shared": {
     "loading": "Loading…",
     "searching": "Searching…",
-    "units": "{{count}} units",
     "noVehicle": "No vehicle",
     "locationCodeName": "{{code}} — {{name}}",
     "emDash": "—"
@@ -95,7 +94,6 @@
       "price": "Price",
       "defaultLocation": "Default bin"
     },
-    "quantityPieces": "{{qty}} pcs",
     "lowStock": "Low stock",
     "notAvailable": "N/A"
   },
@@ -202,7 +200,8 @@
     "submit": "Create",
     "createFailed": "Failed to create item",
     "createUnconfirmed": "Item not confirmed. Check the parts list before creating it again.",
-    "created": "Inventory item created"
+    "created": "Inventory item created",
+    "unit": "Unit"
   },
   "dialogs": {
     "adjustStock": {
@@ -246,7 +245,8 @@
       "costPrice": "Cost price (€)",
       "retailPrice": "Retail price (€)",
       "success": "Item updated",
-      "failed": "Failed to update item"
+      "failed": "Failed to update item",
+      "unit": "Unit"
     }
   },
   "inventoryCounts": {
@@ -751,6 +751,24 @@
       "inkRequired": "Please sign",
       "cmdPrint": "Print storage receipt",
       "cmdSign": "Sign storage receipt"
+    }
+  },
+  "unit": {
+    "label": "Unit",
+    "quantity": "{{qty}} {{unit}}",
+    "short": {
+      "pcs": "pcs",
+      "l": "l",
+      "m": "m",
+      "kg": "kg",
+      "set": "set"
+    },
+    "option": {
+      "pcs": "Pieces (pcs)",
+      "l": "Litres (l)",
+      "m": "Metres (m)",
+      "kg": "Kilograms (kg)",
+      "set": "Set"
     }
   }
 }

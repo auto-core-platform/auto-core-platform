@@ -19,6 +19,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency, formatDateTime, formatNumber } from '@/lib/format'
+import { useQuantityWithUnit } from '@/lib/inventory-unit'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import {
   formatInventoryTransactionType,
@@ -130,6 +131,7 @@ function InventoryLedgerMobileList({
   onReverseClick: (id: string) => void
 }) {
   const { t } = useTranslation('inventory')
+  const formatQuantity = useQuantityWithUnit()
   return (
     <ul data-testid="inventory-ledger-mobile-list" className="divide-y divide-border sm:hidden">
       {transactions.map((transaction) => {
@@ -150,7 +152,7 @@ function InventoryLedgerMobileList({
               </div>
               <span className="font-semibold tabular-nums">
                 {quantity > 0 ? '+' : ''}
-                {quantity}
+                {formatQuantity(quantity, transaction.item?.unit)}
               </span>
             </div>
             <div className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
@@ -213,6 +215,7 @@ function InventoryLedgerTable({
   onReverseClick: (id: string) => void
 }) {
   const { t } = useTranslation('inventory')
+  const formatQuantity = useQuantityWithUnit()
   const showActions = Boolean(canManage && itemId)
 
   return (
@@ -255,7 +258,7 @@ function InventoryLedgerTable({
                   <TableCell>{transaction.location?.name ?? emDash}</TableCell>
                   <TableCell className="text-right tabular-nums">
                     {quantity > 0 ? '+' : ''}
-                    {quantity}
+                    {formatQuantity(quantity, transaction.item?.unit)}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">
                     {formatUnitCost(transaction.cost_basis, emDash)}

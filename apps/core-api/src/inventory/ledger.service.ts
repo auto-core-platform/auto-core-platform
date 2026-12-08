@@ -456,6 +456,7 @@ export class LedgerService {
           select: {
             sku: true,
             name: true,
+            unit: true,
           },
         },
         location: {

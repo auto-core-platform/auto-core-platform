@@ -8,6 +8,8 @@ import {
   Min,
 } from 'class-validator';
 
+import { INVENTORY_UNITS } from '../inventory-unit.js';
+
 export class UpdateInventoryItemDto {
   @ApiProperty()
   @IsString()
@@ -28,6 +30,14 @@ export class UpdateInventoryItemDto {
   @IsNumber()
   @Min(0)
   retail_price!: number;
+
+  @ApiPropertyOptional({
+    enum: INVENTORY_UNITS,
+    description: 'Unit of measure; omitted keeps the current unit.',
+  })
+  @IsString()
+  @IsOptional()
+  unit?: string;
 
   @ApiPropertyOptional({ type: 'integer' })
   @IsInt()

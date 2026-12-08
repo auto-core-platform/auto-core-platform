@@ -102,6 +102,7 @@ export function transformInventoryListItem(
     vendor_costs: toVendorCosts(item.vendorArticles),
     status,
     quantity_available: available,
+    unit: item.unit,
     warehouse_location: eligibleStocks[0]?.location?.name || 'N/A',
     default_location: pickListDefaultLocationName(item.defaultLocations),
     revision: catalogItemRevisionToJsonInteger(item.revision),

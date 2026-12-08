@@ -1579,6 +1579,10 @@
       "public": true,
       "params": []
     },
+    "INVENTORY_UNIT_INVALID": {
+      "public": true,
+      "params": []
+    },
     "INVOICE_BILL_TO_CHANGED": {
       "public": false,
       "params": []

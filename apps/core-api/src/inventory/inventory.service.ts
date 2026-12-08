@@ -1,3 +1,4 @@
+import { assertInventoryUnit } from './inventory-unit.js';
 import {
   Injectable,
   NotFoundException,
@@ -450,6 +451,7 @@ export class InventoryService {
     brandId?: number;
     revenue_group_id?: number;
   }) {
+    const unit = assertInventoryUnit(data.unit ?? 'pcs');
     const tenantId = await this.tenantContext.getTenantId();
     if (data.brandId) {
       const brand = await this.prisma.brand.findFirst({
@@ -480,7 +482,7 @@ export class InventoryService {
         name: data.name,
         cost_price: data.cost_price,
         retail_price: data.retail_price,
-        unit: data.unit || 'pcs',
+        unit,
         brand_id: data.brandId,
         revenue_group_id: data.revenue_group_id,
       },

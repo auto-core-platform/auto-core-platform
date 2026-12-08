@@ -29,7 +29,6 @@
   "shared": {
     "loading": "Laden…",
     "searching": "Suche…",
-    "units": "{{count}} Stk.",
     "noVehicle": "Kein Fahrzeug",
     "locationCodeName": "{{code}} — {{name}}",
     "emDash": "—"
@@ -95,7 +94,6 @@
       "price": "Preis",
       "defaultLocation": "Standardplatz"
     },
-    "quantityPieces": "{{qty}} Stk.",
     "lowStock": "Niedriger Bestand",
     "notAvailable": "k. A."
   },
@@ -202,7 +200,8 @@
     "submit": "Anlegen",
     "createFailed": "Artikel konnte nicht angelegt werden",
     "createUnconfirmed": "Artikel nicht bestätigt. Bitte prüfen Sie die Artikelliste, bevor Sie ihn erneut anlegen.",
-    "created": "Lagerartikel angelegt"
+    "created": "Lagerartikel angelegt",
+    "unit": "Einheit"
   },
   "dialogs": {
     "adjustStock": {
@@ -246,7 +245,8 @@
       "costPrice": "Einkaufspreis (€)",
       "retailPrice": "Verkaufspreis (€)",
       "success": "Artikel aktualisiert",
-      "failed": "Artikel konnte nicht aktualisiert werden"
+      "failed": "Artikel konnte nicht aktualisiert werden",
+      "unit": "Einheit"
     }
   },
   "inventoryCounts": {
@@ -751,6 +751,24 @@
       "inkRequired": "Bitte unterschreiben",
       "cmdPrint": "Einlagerungsschein drucken",
       "cmdSign": "Einlagerungsschein unterschreiben"
+    }
+  },
+  "unit": {
+    "label": "Einheit",
+    "quantity": "{{qty}} {{unit}}",
+    "short": {
+      "pcs": "Stk.",
+      "l": "l",
+      "m": "m",
+      "kg": "kg",
+      "set": "Satz"
+    },
+    "option": {
+      "pcs": "Stück (Stk.)",
+      "l": "Liter (l)",
+      "m": "Meter (m)",
+      "kg": "Kilogramm (kg)",
+      "set": "Satz"
     }
   }
 }

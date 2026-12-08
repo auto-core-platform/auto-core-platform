@@ -33,6 +33,7 @@ function makeItem(id: string, sku: string, price: number, revision = 1): Invento
     price,
     status: 'IN_STOCK',
     quantity_available: 5,
+    unit: 'pcs',
     warehouse_location: 'A-1',
     revision,
   }

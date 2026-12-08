@@ -15,11 +15,14 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { BrandCombobox } from "@/components/BrandCombobox"
 import type { CreateInventoryItemInput } from "@/api/inventory"
+import { InventoryUnitSelect } from "@/components/inventory/InventoryUnitSelect"
+import { DEFAULT_INVENTORY_UNIT, type InventoryUnit } from "@/lib/inventory-unit"
 
 export function AddItemDialog({ onCreate }: { onCreate: (input: CreateInventoryItemInput) => void }) {
     const { t } = useTranslation(['inventory', 'common'])
     const [open, setOpen] = React.useState(false)
     const [selectedBrandId, setSelectedBrandId] = React.useState<number | undefined>()
+    const [unit, setUnit] = React.useState<InventoryUnit>(DEFAULT_INVENTORY_UNIT)
 
     const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault()
@@ -30,9 +33,11 @@ export function AddItemDialog({ onCreate }: { onCreate: (input: CreateInventoryI
             cost_price: parseFloat(formData.get("cost_price") as string),
             retail_price: parseFloat(formData.get("retail_price") as string),
             brandId: selectedBrandId,
+            unit,
         })
         setOpen(false)
         setSelectedBrandId(undefined)
+        setUnit(DEFAULT_INVENTORY_UNIT)
     }
 
     return (
@@ -62,6 +67,7 @@ export function AddItemDialog({ onCreate }: { onCreate: (input: CreateInventoryI
                             <Label htmlFor="name">{t('inventory:addItemDialog.name')}</Label>
                             <Input id="name" name="name" placeholder={t('inventory:addItemDialog.namePlaceholder')} required />
                         </div>
+                        <InventoryUnitSelect id="unit" value={unit} onChange={setUnit} />
                         <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
                             <div className="grid min-w-0 gap-2">
                                 <Label htmlFor="cost_price">{t('inventory:addItemDialog.costPrice')}</Label>

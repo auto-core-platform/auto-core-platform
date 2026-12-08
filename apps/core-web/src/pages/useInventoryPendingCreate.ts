@@ -15,6 +15,7 @@ function buildPendingItem(localId: string, payload: CreateInventoryItemInput): I
     price: Number.NaN,
     status: 'IN_STOCK',
     quantity_available: 0,
+    unit: 'pcs',
     warehouse_location: '',
     revision: 0,
   }

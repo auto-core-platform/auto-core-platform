@@ -11,6 +11,7 @@ function row(overrides: Record<string, unknown> = {}) {
     id: 'c1',
     sku: 'OF-1007-MAH',
     name: 'Ölfilter',
+    unit: 'pcs',
     tenant_id: 't1',
     brand: { name: 'Mahle' },
     brand_id: 1,
@@ -55,5 +56,13 @@ describe('transformInventoryListItem purchase cost', () => {
     );
     expect(out.cost_price).toBeNull();
     expect(out.vendor_costs).toEqual([{ vendor_id: 'v1', last_cost: 16.5 }]);
+  });
+});
+
+describe('transformInventoryListItem unit (AUT-1466)', () => {
+  it('exposes the item unit so quantities render with it', () => {
+    expect(transformInventoryListItem(row({ unit: 'l' }), atp, 's1').unit).toBe(
+      'l',
+    );
   });
 });

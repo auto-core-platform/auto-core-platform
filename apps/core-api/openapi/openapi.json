@@ -27837,6 +27837,17 @@
           "retail_price": {
             "type": "number"
           },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "pcs",
+              "l",
+              "m",
+              "kg",
+              "set"
+            ],
+            "description": "Unit of measure; omitted keeps the current unit."
+          },
           "brandId": {
             "type": "integer"
           }
@@ -27944,11 +27955,16 @@
           },
           "name": {
             "type": "string"
+          },
+          "unit": {
+            "type": "string",
+            "description": "Unit of measure (pcs, l, m, kg, set)"
           }
         },
         "required": [
           "sku",
-          "name"
+          "name",
+          "unit"
         ]
       },
       "InventoryTransactionLocationDto": {
@@ -28140,6 +28156,10 @@
           "quantity_available": {
             "type": "number"
           },
+          "unit": {
+            "type": "string",
+            "description": "Unit of measure (pcs, l, m, kg, set)"
+          },
           "warehouse_location": {
             "type": "string"
           },
@@ -28160,6 +28180,7 @@
           "price",
           "status",
           "quantity_available",
+          "unit",
           "warehouse_location",
           "revision"
         ]
@@ -28408,6 +28429,10 @@
           "quantity_available": {
             "type": "number"
           },
+          "unit": {
+            "type": "string",
+            "description": "Unit of measure (pcs, l, m, kg, set)"
+          },
           "warehouse_location": {
             "type": "string"
           },
@@ -28428,13 +28453,27 @@
           "price",
           "status",
           "quantity_available",
+          "unit",
           "warehouse_location",
           "revision"
         ]
       },
       "CreateInventoryItemDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "unit": {
+            "type": "string",
+            "enum": [
+              "pcs",
+              "l",
+              "m",
+              "kg",
+              "set"
+            ],
+            "default": "pcs",
+            "description": "Unit of measure; defaults to pcs."
+          }
+        }
       },
       "AuditLogResponseDto": {
         "type": "object",

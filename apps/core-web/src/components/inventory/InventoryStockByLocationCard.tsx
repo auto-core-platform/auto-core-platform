@@ -6,17 +6,19 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { InfoHint } from '@/components/ui/info-hint'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
-import { formatDateTime, formatNumber } from '@/lib/format'
+import { formatDateTime } from '@/lib/format'
+import { useQuantityWithUnit } from '@/lib/inventory-unit'
 import { MoveInventoryStockDialog } from './MoveInventoryStockDialog'
 
 type Props = {
-  item: Pick<InventoryItem, 'id' | 'sku' | 'name'>
+  item: Pick<InventoryItem, 'id' | 'sku' | 'name' | 'unit'>
   canMove: boolean
 }
 
 /** "Bestand je Lagerplatz": every bin of the active site that holds stock, with a direct "Umlagern" from that bin. */
 export function InventoryStockByLocationCard({ item, canMove }: Props) {
   const { t } = useTranslation('inventory')
+  const formatQuantity = useQuantityWithUnit()
   const { data, isLoading, error } = useInventoryStockByLocation(item.id)
   const [fromId, setFromId] = React.useState<string | null>(null)
   const emDash = t('partsList.notAvailable')
@@ -45,9 +47,9 @@ export function InventoryStockByLocationCard({ item, canMove }: Props) {
                   <p className="font-medium text-foreground">{row.location_name}</p>
                   <p className="truncate text-xs text-muted-foreground">{row.location_code}</p>
                   <p className="tabular-nums text-muted-foreground">
-                    {t('stockByLocation.columns.onHand')}: <span className="font-medium text-foreground">{formatNumber(row.quantity_on_hand)}</span>
+                    {t('stockByLocation.columns.onHand')}: <span className="font-medium text-foreground">{formatQuantity(row.quantity_on_hand, item.unit)}</span>
                     {' · '}
-                    {t('stockByLocation.columns.reserved')}: <span className="font-medium text-foreground">{formatNumber(row.quantity_reserved)}</span>
+                    {t('stockByLocation.columns.reserved')}: <span className="font-medium text-foreground">{formatQuantity(row.quantity_reserved, item.unit)}</span>
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {t('stockByLocation.columns.lastMovement')}: {row.last_movement_at ? formatDateTime(row.last_movement_at) : emDash}

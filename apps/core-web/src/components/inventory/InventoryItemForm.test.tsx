@@ -41,6 +41,7 @@ describe('InventoryItemForm', () => {
           cost_price: 6,
           status: 'IN_STOCK',
           quantity_available: 3,
+          unit: 'pcs',
           warehouse_location: 'Bin A',
           revision: 42,
         }}
@@ -56,6 +57,7 @@ describe('InventoryItemForm', () => {
         cost_price: 6,
         retail_price: 12.5,
         brandId: undefined,
+        unit: 'pcs',
       })
     })
     expect(mutateAsync.mock.calls[0]?.[0]).not.toHaveProperty('revision')

@@ -386,6 +386,7 @@
     "INVENTORY_COUNT_POSTING_NO_VALUATION": "Buchen nicht möglich: Für {{sku}} in {{locationCode}} gibt es keinen Durchschnitts- oder letzten Einkaufspreis. Bitte zuerst einen Zugang buchen oder einen Preis erfassen.",
     "INVENTORY_COUNT_UNCOUNTED_LINES": "Abschließen nicht möglich: {{uncountedCount}} ungezählt.",
     "INVENTORY_REVISION_CONFLICT": "Der Teilstand hat sich geändert. Bitte Vorschau aktualisieren.",
+    "INVENTORY_UNIT_INVALID": "Wähle eine gültige Einheit: Stk, l, m, kg oder Satz.",
     "INVOICE_BILL_TO_CHANGED": "Der Rechnungsempfänger des Auftrags wurde nach dem Entwurf geändert. Bitte erstellen Sie den Entwurf neu.",
     "INVOICE_BRANDING_WRITER_DISABLED": "Rechnungen mit Briefpapier sind in dieser Umgebung noch nicht aktiviert. Das Ausstellen ist möglich, sobald die Funktion freigeschaltet ist.",
     "INVOICE_DISCOUNT_INVALID": "Der Rabatt-Typ oder Rabattwert ist ungültig.",

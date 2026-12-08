@@ -23,7 +23,7 @@ vi.mock('@/api/locations', () => ({
 }))
 
 const text = deInventory.stockByLocation
-const item = { id: 'item-1', sku: 'OF-1007-MAH', name: 'Ölfilter' }
+const item = { id: 'item-1', sku: 'OF-1007-MAH', name: 'Ölfilter', unit: 'pcs' }
 const rows = [
   { location_id: 'bin-1', location_code: 'A01', location_name: 'Fach A01', quantity_on_hand: 3, quantity_reserved: 1, last_movement_at: '2026-11-21T10:00:00.000Z' },
   { location_id: 'bin-2', location_code: 'A02', location_name: 'Fach A02', quantity_on_hand: 10, quantity_reserved: 0, last_movement_at: null },

@@ -1,3 +1,5 @@
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { INVENTORY_UNITS } from '../inventory-unit.js';
 import {
   IsString,
   IsNotEmpty,
@@ -24,6 +26,11 @@ export class CreateInventoryItemDto {
   @Min(0)
   retail_price!: number;
 
+  @ApiPropertyOptional({
+    enum: INVENTORY_UNITS,
+    default: 'pcs',
+    description: 'Unit of measure; defaults to pcs.',
+  })
   @IsString()
   @IsOptional()
   unit?: string;

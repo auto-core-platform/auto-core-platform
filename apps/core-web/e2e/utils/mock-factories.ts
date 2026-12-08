@@ -278,6 +278,7 @@ type MockInventoryItem = {
   price: number;
   stock_quantity: number;
   quantity_available: number;
+  unit?: string;
 };
 
 export const createMockInventoryItem = (

@@ -265,4 +265,19 @@ describe('InventoryItemMutationsService', () => {
       tx,
     );
   });
+
+  it('rejects an unknown unit on update before touching the database', async () => {
+    await expect(
+      service.updateItem('item-1', {
+        sku: 'NEW',
+        name: 'New name',
+        cost_price: 3,
+        retail_price: 4,
+        unit: 'banane',
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'INVENTORY_UNIT_INVALID' },
+    });
+    expect(tx.catalogItem.update).not.toHaveBeenCalled();
+  });
 });

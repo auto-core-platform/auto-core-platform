@@ -49,6 +49,16 @@ describe('InventoryService', () => {
     jest.clearAllMocks();
   });
 
+  describe('createItem unit (AUT-1466)', () => {
+    const base = { sku: 'OIL-1', name: 'Motoröl', cost_price: 1, retail_price: 2 };
+
+    it('rejects an unknown unit with INVENTORY_UNIT_INVALID', async () => {
+      await expect(
+        service.createItem({ ...base, unit: 'banane' }),
+      ).rejects.toMatchObject({ response: { code: 'INVENTORY_UNIT_INVALID' } });
+    });
+  });
+
   describe('findStockByLocation', () => {
     it('lists every bin with stock, scoped by tenant and site, in two queries', async () => {
       mockPrismaService.catalogItem.findFirst.mockResolvedValue({

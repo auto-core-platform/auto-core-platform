@@ -1426,3 +1426,60 @@ test.describe('Inventory — available quantity (AUT-1439)', () => {
     await testInfo.attach('aut1439-inventory-quantity-de-390', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });
+
+/** AUT-1466: the unit is selectable when creating an article and quantities show it. */
+test.describe('Inventory — unit of measure (AUT-1466)', () => {
+  async function openUnitList(page: Page, rows: ReturnType<typeof createMockInventoryItem>[]) {
+    for (const path of ['/api/me/sites', '/api/saved-views']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }));
+    }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/price-operations'), (route) =>
+      route.fulfill({ json: priceDiscoveryPage([]) }),
+    );
+    await mockCursorList(page, { path: '/api/inventory', rows });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    );
+    await new AutoCorePage(page, 'Artikel').navigate('/inventory');
+    await expect(page.getByRole('heading', { name: DE_INVENTORY.partsList.title })).toBeVisible();
+  }
+
+  test('WHEN an article has unit l THEN the list shows litres, not pieces', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await openUnitList(page, [
+      createMockInventoryItem({ id: 'oil-1', sku: 'OIL-5W30', name: 'Motoröl 5W-30', quantity_available: 20, unit: 'l' }),
+      createMockInventoryItem({ id: 'flt-1', sku: 'OF-1007-MAH', name: 'Ölfilter', quantity_available: 14, unit: 'pcs' }),
+    ]);
+    const oil = page.locator('li[data-table-row="true"]').filter({ hasText: 'OIL-5W30' });
+    await expect(oil.getByText('20 l')).toBeVisible();
+    await expect(oil.getByText('20 Stk.')).toHaveCount(0);
+    await expect(page.locator('li[data-table-row="true"]').filter({ hasText: 'OF-1007-MAH' }).getByText('14 Stk.')).toBeVisible();
+    await expectNoPageScroll(page);
+    await testInfo.attach('aut1466-inventory-list-unit-l-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('WHEN Liter is chosen in the add dialog THEN the article is posted with unit l', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await openUnitList(page, []);
+    let posted: Record<string, unknown> | null = null;
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      posted = route.request().postDataJSON() as Record<string, unknown>;
+      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 'oil-new' }) });
+    });
+    await page.getByRole('button', { name: DE_INVENTORY.addItemDialog.trigger }).click();
+    const unit = page.getByTestId('inventory-unit-select');
+    await expect(unit).toContainText(DE_INVENTORY.unit.option.pcs);
+    await expect.poll(async () => (await unit.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await page.getByLabel(DE_INVENTORY.addItemDialog.sku).fill('OIL-5W30');
+    await page.getByLabel(DE_INVENTORY.addItemDialog.name).fill('Motoröl 5W-30');
+    await page.getByLabel(DE_INVENTORY.addItemDialog.costPrice).fill('4');
+    await page.getByLabel(DE_INVENTORY.addItemDialog.retailPrice).fill('9');
+    await unit.click();
+    await page.getByRole('option', { name: DE_INVENTORY.unit.option.l }).click();
+    await expect(unit).toContainText(DE_INVENTORY.unit.option.l);
+    await testInfo.attach('aut1466-inventory-add-dialog-unit-l-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+    await page.getByRole('button', { name: DE_INVENTORY.addItemDialog.submit }).click();
+    await expect.poll(() => posted).toMatchObject({ sku: 'OIL-5W30', unit: 'l' });
+  });
+});

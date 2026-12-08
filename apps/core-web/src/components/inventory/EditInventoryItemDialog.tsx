@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import type { InventoryItemDetail } from '@/api/inventory'
 import { useUpdateInventoryItem } from '@/api/inventory'
 import { BrandCombobox } from '@/components/BrandCombobox'
+import { InventoryUnitSelect } from '@/components/inventory/InventoryUnitSelect'
 import { SubmitButtonPending } from '@/components/data-table/data-table-states'
 import {
   Dialog,
@@ -17,6 +18,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { getErrorMessage } from '@/lib/error-utils'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { DEFAULT_INVENTORY_UNIT, INVENTORY_UNITS, type InventoryUnit } from '@/lib/inventory-unit'
 
 type EditInventoryItemDialogProps = {
   item: InventoryItemDetail
@@ -33,11 +35,15 @@ export function EditInventoryItemDialog({ item, open, onOpenChange }: EditInvent
   const updateMutation = useUpdateInventoryItem(item.id)
   const [brandId, setBrandId] = React.useState<number | undefined>(item.brand_id ?? undefined)
 
+  const itemUnit = INVENTORY_UNITS.find((unit) => unit === item.unit) ?? DEFAULT_INVENTORY_UNIT
+  const [unit, setUnit] = React.useState<InventoryUnit>(itemUnit)
+
   React.useEffect(() => {
     if (open) {
       setBrandId(item.brand_id ?? undefined)
+      setUnit(itemUnit)
     }
-  }, [item.brand_id, open])
+  }, [item.brand_id, itemUnit, open])
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -50,6 +56,7 @@ export function EditInventoryItemDialog({ item, open, onOpenChange }: EditInvent
         cost_price: Number(formData.get('cost_price')),
         retail_price: Number(formData.get('retail_price')),
         brandId,
+        unit,
       })
       toast.success(t('dialogs.editItem.success'))
       onOpenChange(false)
@@ -80,6 +87,7 @@ export function EditInventoryItemDialog({ item, open, onOpenChange }: EditInvent
               <Label htmlFor="edit-name">{t('dialogs.editItem.name')}</Label>
               <Input id="edit-name" name="name" defaultValue={item.name} required />
             </div>
+            <InventoryUnitSelect id="edit-unit" value={unit} onChange={setUnit} />
             <div className="grid grid-cols-2 gap-4">
               <div className="grid gap-2">
                 <Label htmlFor="edit-cost">{t('dialogs.editItem.costPrice')}</Label>

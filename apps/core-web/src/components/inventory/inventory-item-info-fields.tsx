@@ -6,6 +6,7 @@ import { StatusBadge } from '@/components/status/StatusBadge'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { formatCurrency } from '@/lib/format'
+import { useQuantityWithUnit } from '@/lib/inventory-unit'
 
 export type ItemFieldProps = {
   item: InventoryItem
@@ -127,13 +128,14 @@ export function PriceField({ item, editable, onChange }: ItemFieldProps) {
 
 export function AvailabilityField({ item, editable }: Pick<ItemFieldProps, 'item' | 'editable'>) {
   const { t } = useTranslation('inventory')
+  const formatQuantity = useQuantityWithUnit()
 
   return (
     <div className="space-y-1">
       <FieldLabel>{t('itemInfoCard.availability')}</FieldLabel>
       <div className="mt-1 flex flex-nowrap items-center gap-2 whitespace-nowrap">
         <StatusBadge status={item.status} />
-        <span className="text-sm font-medium">({t('shared.units', { count: item.quantity_available })})</span>
+        <span className="text-sm font-medium">({formatQuantity(item.quantity_available, item.unit)})</span>
       </div>
       <Hint show={editable}>{t('itemInfoCard.availabilityReadOnlyHint')}</Hint>
     </div>

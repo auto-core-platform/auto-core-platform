@@ -728,7 +728,7 @@ describe('LedgerService', () => {
           reference_id: 'ref-1',
           cost_basis: new Prisma.Decimal('12.5'),
           createdAt: new Date(),
-          item: { sku: 'SKU-1', name: 'Item 1' },
+          item: { sku: 'SKU-1', name: 'Item 1', unit: 'l' },
           location: { name: 'Bin A1' },
         },
       ];
@@ -750,7 +750,7 @@ describe('LedgerService', () => {
           reference_id: true,
           cost_basis: true,
           createdAt: true,
-          item: { select: { sku: true, name: true } },
+          item: { select: { sku: true, name: true, unit: true } },
           location: { select: { name: true } },
         }),
         orderBy: [{ createdAt: 'desc' }, { seq: 'desc' }],
