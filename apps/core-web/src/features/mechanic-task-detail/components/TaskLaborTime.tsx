@@ -63,7 +63,7 @@ export function TaskLaborTime({ task, isDone }: { task: MechanicTaskDetail; isDo
       data-testid="task-labor-time"
       className={
         overrun
-          ? 'rounded-md border border-warning/30 bg-warning/10 text-warning px-3 py-2 text-sm'
+          ? 'rounded-md border border-warning text-foreground px-3 py-2 text-sm'
           : 'text-sm text-muted-foreground'
       }
     >

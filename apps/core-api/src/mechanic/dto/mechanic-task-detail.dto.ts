@@ -84,7 +84,7 @@ export class MechanicTaskDetailDto {
     required: false,
     nullable: true,
     description:
-      'Start time (ISO) of the signed-in mechanic\'s open LaborEntry on this task, if any.',
+      "Start time (ISO) of the signed-in mechanic's open LaborEntry on this task, if any.",
   })
   laborStartedAt?: string | null;
 
