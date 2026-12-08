@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { AvailableSuccessorLink, SupersededByLink } from './SupersededByLink'
 import { formatCurrency } from '@/lib/format'
 
 export type ItemFieldProps = {
@@ -135,6 +136,8 @@ export function AvailabilityField({ item, editable }: Pick<ItemFieldProps, 'item
         <StatusBadge status={item.status} />
         <span className="text-sm font-medium">({t('shared.units', { count: item.quantity_available })})</span>
       </div>
+      <SupersededByLink item={item} />
+      <AvailableSuccessorLink item={item} />
       <Hint show={editable}>{t('itemInfoCard.availabilityReadOnlyHint')}</Hint>
     </div>
   )

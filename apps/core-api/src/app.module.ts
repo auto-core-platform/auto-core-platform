@@ -85,6 +85,7 @@ import { DryRunModule } from './dry-run/dry-run.module.js';
 import { MarginRuleModule } from './margin-rule/margin-rule.module.js';
 import { SettlementModule } from './settlement/settlement.module.js';
 import { SearchModule } from './search/search.module.js';
+import { DashboardWidgetsModule } from './dashboard-widgets/dashboard-widgets.module.js';
 import { SavedViewsModule } from './saved-views/saved-views.module.js';
 import { CustomFieldsModule } from './custom-fields/custom-fields.module.js';
 import { OnlineBookingModule } from './online-booking/online-booking.module.js';
@@ -159,6 +160,7 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     SettlementModule,
     SearchModule,
     SavedViewsModule,
+    DashboardWidgetsModule,
     CustomFieldsModule,
     OnlineBookingModule,
     AgentPolicyModule,

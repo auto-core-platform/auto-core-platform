@@ -8,7 +8,7 @@ import type { FixtureRole } from '@/access/role-permissions'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import type { TFunction } from 'i18next'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
-import { createHrLeaveCancelAction } from '@/features/actions/hr-actions'
+import { createHrLeaveCancelAction, createHrLeaveEditAction } from '@/features/actions/hr-actions'
 import { i18n } from '@/lib/i18n'
 import { LeaveBookingSheet } from './LeaveBookingSheet'
 
@@ -17,6 +17,7 @@ registerGermanUiForTests()
 const apiMocks = vi.hoisted(() => ({
   useCreateLeave: vi.fn(),
   useCreateEmployeeLeave: vi.fn(),
+  useUpdateLeave: vi.fn(),
 }))
 
 const holidayMocks = vi.hoisted(() => ({ useWorkshopHolidays: vi.fn() }))
@@ -33,6 +34,7 @@ vi.mock('@/access/use-access', () => ({
 vi.mock('@/api/hr', () => ({
   useCreateLeave: apiMocks.useCreateLeave,
   useCreateEmployeeLeave: apiMocks.useCreateEmployeeLeave,
+  useUpdateLeave: apiMocks.useUpdateLeave,
 }))
 
 vi.mock('@/api/workshop', () => ({
@@ -331,7 +333,7 @@ describe('LeaveBookingSheet', () => {
           employee={employees[0]}
           employees={employees}
           booking={foreignBooking}
-          cancel={{ action, record: { id: foreignBooking.id, canCancel: true }, context: { onCancel } }}
+          cancel={{ action, record: { id: foreignBooking.id, canCancel: true, canEdit: true }, context: { onCancel, onEdit: vi.fn() } }}
         />
         <EntityActionConfirmHost />
       </MemoryRouter>,
@@ -365,6 +367,41 @@ describe('LeaveBookingSheet', () => {
     fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookLeave }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(expectedMessage)
+  })
+
+  it('leaves the edit form through cancel without saving', () => {
+    setupMutations()
+    apiMocks.useUpdateLeave.mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    session.role = 'ADMIN'
+    const onEditingChange = vi.fn()
+    render(
+      <MemoryRouter>
+        <LeaveBookingSheet
+          open
+          onOpenChange={vi.fn()}
+          employee={employees[0]}
+          employees={employees}
+          booking={foreignBooking}
+          cancel={{
+            action: createHrLeaveCancelAction(i18n.getFixedT('de', 'hr') as TFunction<'hr'>),
+            record: { id: foreignBooking.id, canCancel: true, canEdit: true },
+            context: { onCancel: vi.fn(), onEdit: vi.fn() },
+            edit: {
+              action: createHrLeaveEditAction(i18n.getFixedT('de', 'hr') as TFunction<'hr'>),
+              record: { id: foreignBooking.id, canCancel: true, canEdit: true },
+              context: { onCancel: vi.fn(), onEdit: vi.fn() },
+              editing: true,
+              onEditingChange,
+            },
+          }}
+        />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText(deHr.leave.bookingSheet.editDescription)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookingSheet.cancelEdit }))
+
+    expect(onEditingChange).toHaveBeenCalledWith(false)
   })
 
   describe('planned orders warning', () => {
