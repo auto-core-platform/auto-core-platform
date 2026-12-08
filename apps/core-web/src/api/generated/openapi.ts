@@ -2123,7 +2123,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["BankReconciliationController_listImports"];
         put?: never;
         post: operations["BankReconciliationController_importStatement"];
         delete?: never;
@@ -2140,6 +2140,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["BankReconciliationController_listTransactions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bank-reconciliation/imports/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BankReconciliationController_listImportAccounts"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10904,6 +10920,52 @@ export interface components {
         ListBankTransactionsResponseDto: {
             data: components["schemas"]["BankTransactionItemDto"][];
             meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
+        BankStatementImportItemDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            legal_entity_id: string;
+            receiving_iban: string;
+            file_name: string;
+            statement_id: string | null;
+            uploaded_by: string | null;
+            imported_count: number;
+            duplicate_count: number;
+            total_entries: number;
+            /**
+             * @description Earliest booking date of the import; null without entries.
+             * @example 2026-12-01
+             */
+            booking_from: string | null;
+            /** @example 2026-12-05 */
+            booking_to: string | null;
+            createdAt: string;
+        };
+        ListBankStatementImportsResponseDto: {
+            data: components["schemas"]["BankStatementImportItemDto"][];
+            meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
+        BookingPeriodDto: {
+            /** @example 2026-12-01 */
+            from: string;
+            /** @example 2026-12-05 */
+            to: string;
+        };
+        BankImportAccountDto: {
+            /** Format: uuid */
+            legal_entity_id: string;
+            receiving_iban: string;
+            last_import: components["schemas"]["BankStatementImportItemDto"];
+            /**
+             * @description Latest booking date across all imports of the account.
+             * @example 2026-12-05
+             */
+            booked_until: string | null;
+            gaps: components["schemas"]["BookingPeriodDto"][];
+        };
+        BankImportAccountsResponseDto: {
+            data: components["schemas"]["BankImportAccountDto"][];
         };
         /** @enum {string} */
         DunningBlockReason: "COMPLAINT" | "INSTALMENT_AGREEMENT" | "OTHER";
@@ -22437,6 +22499,30 @@ export interface operations {
             };
         };
     };
+    BankReconciliationController_listImports: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+                /** @description Normalized receiving IBAN. */
+                receiving_iban?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListBankStatementImportsResponseDto"];
+                };
+            };
+        };
+    };
     BankReconciliationController_importStatement: {
         parameters: {
             query?: never;
@@ -22486,6 +22572,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ListBankTransactionsResponseDto"];
+                };
+            };
+        };
+    };
+    BankReconciliationController_listImportAccounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankImportAccountsResponseDto"];
                 };
             };
         };

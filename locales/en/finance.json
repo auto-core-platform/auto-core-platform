@@ -621,6 +621,27 @@
       "amountLabel": "Amount (€)",
       "amountInvalid": "Enter a valid amount.",
       "amountTooHigh": "Maximum {{max}} (transfer remainder or open amount)."
+    },
+    "imports": {
+      "title": "Statements",
+      "empty": "No statement uploaded yet.",
+      "loadFailed": "Could not load import history.",
+      "retry": "Try again",
+      "last": "Latest statement",
+      "bookedUntil": "Bookings until {{date}}",
+      "uploadedBy": "by {{user}} on {{date}}",
+      "noEntries": "No new bookings",
+      "history": "History",
+      "historyTitle": "Import history",
+      "historyEmpty": "No imports yet.",
+      "period": "Period",
+      "entries": "{{imported}} new, {{duplicates}} duplicates",
+      "gap": "Gap: {{from}} – {{to}}",
+      "gapSingle": "Gap: {{date}}",
+      "gapHint": "Booking days are missing between statements.",
+      "loadMore": "Load more",
+      "unknownUser": "Unknown",
+      "account": "Account {{iban}}"
     }
   },
   "legacyOpenItems": {
