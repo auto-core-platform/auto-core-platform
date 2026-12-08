@@ -45,8 +45,18 @@ export function useLegacyOpenItemFilter() {
     }
     setSearchParams(next, options)
   }
-  const [searchInput, setSearchInput] = useState('')
-  const [search, setSearch] = useState('')
+  // A Cmd+K hit opens the list with `?search=<doc no>`; the box shows it and the list is filtered at once.
+  const urlSearch = (searchParams.get('search') ?? '').trim()
+  const [searchInput, setSearchInput] = useState(urlSearch)
+  const [search, setSearch] = useState(urlSearch)
+  const [seenUrlSearch, setSeenUrlSearch] = useState(urlSearch)
+  if (urlSearch !== seenUrlSearch) {
+    setSeenUrlSearch(urlSearch)
+    if (urlSearch) {
+      setSearchInput(urlSearch)
+      setSearch(urlSearch)
+    }
+  }
   useEffect(() => {
     if (searchInput.trim() === search) return
     const timer = setTimeout(() => {
@@ -55,6 +65,7 @@ export function useLegacyOpenItemFilter() {
         (previous) => {
           const next = new URLSearchParams(previous)
           next.delete('page')
+          next.delete('search')
           return next
         },
         { replace: true },
