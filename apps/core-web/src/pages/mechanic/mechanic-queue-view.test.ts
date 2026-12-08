@@ -14,6 +14,8 @@ const baseItem: MechanicQueueItem = {
   bay: null,
   sequence: 1,
   scheduledDate: null,
+  hasOpenLaborEntry: false,
+  laborStartedAt: null,
   partLines: [],
   updatedAt: '2026-04-28T10:00:00.000Z',
 }
