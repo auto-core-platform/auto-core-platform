@@ -662,6 +662,23 @@ describe('Inventory count (e2e)', () => {
     await enter(created.id, opened.lines[0].id, -1, 400);
   });
 
+  it('refuses an oversized count entry with 400 STOCK_QUANTITY_TOO_LARGE, not 500', async () => {
+    await receive(10);
+    const created = await createCount();
+    const opened = await act(created.id, 'open', 200);
+    const res = await http()
+      .post(
+        `/api/inventory-counts/${created.id}/lines/${opened.lines[0].id}/entries`,
+      )
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ quantity: 99_999_999 })
+      .expect(400);
+    expect(res.body).toMatchObject({
+      code: 'STOCK_QUANTITY_TOO_LARGE',
+      max: 100_000,
+    });
+  });
+
   it('guards transitions: posting an open count answers 409 INVENTORY_COUNT_INVALID_STATE', async () => {
     const created = await createCount();
     await act(created.id, 'open', 200);

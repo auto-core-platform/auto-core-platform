@@ -13,12 +13,11 @@ import {
   IsOptional,
   IsString,
   IsUUID,
-  Max,
   MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
-import { MAX_STOCK_QUANTITY_PER_BOOKING } from '../../inventory/dto/stock-quantity-limit.js';
+import { MAX_STOCK_QUANTITY_PER_BOOKING } from '../../inventory/stock-quantity-limit.js';
 
 export class CreateInventoryCountDto {
   @ApiProperty({ enum: InventoryCountScope })
@@ -89,10 +88,13 @@ export class AddInventoryCountLinesDto {
 }
 
 export class WriteInventoryCountEntryDto {
-  @ApiProperty({ example: 8, minimum: 0 })
+  @ApiProperty({
+    example: 8,
+    minimum: 0,
+    maximum: MAX_STOCK_QUANTITY_PER_BOOKING,
+  })
   @IsNumber({ maxDecimalPlaces: 3 })
   @Min(0)
-  @Max(MAX_STOCK_QUANTITY_PER_BOOKING)
   quantity!: number;
 
   @ApiPropertyOptional({

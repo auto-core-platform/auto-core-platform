@@ -7,6 +7,7 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
+import { assertStockQuantityWithinLimit } from './stock-quantity-limit.js';
 import {
   AuditLogAction,
   Prisma,
@@ -68,6 +69,7 @@ export class InventoryItemMutationsService {
     assertCanMutateInventoryStock(
       this.tenantContext.getAuthenticatedUser()?.role,
     );
+    assertStockQuantityWithinLimit(dto.quantity);
     const tenantId = await this.tenantContext.getTenantId();
     const item = await this.requireCatalogItem(tenantId, itemId);
     const costBasis = item.cost_price ? Number(item.cost_price) : null;
@@ -147,6 +149,7 @@ export class InventoryItemMutationsService {
         'Only OWNER or ADMIN can receive, adjust, or edit inventory items.',
       );
     }
+    assertStockQuantityWithinLimit(dto.quantity);
     if (dto.quantity === 0) {
       throw new BadRequestException({
         code: 'STOCK_ADJUST_ZERO_QUANTITY',

@@ -242,6 +242,21 @@ describe('Stock move within a site (AUT-1187, e2e)', () => {
     await resetStock();
   });
 
+  it.each([99_999_999, 100_000.001])(
+    'refuses move quantity %s with 400 STOCK_QUANTITY_TOO_LARGE, not 500',
+    async (quantity) => {
+      const res = await move({
+        fromLocationId: binA,
+        toLocationId: binB,
+        quantity,
+      }).expect(400);
+      expect(res.body).toMatchObject({
+        code: 'STOCK_QUANTITY_TOO_LARGE',
+        max: 100_000,
+      });
+    },
+  );
+
   it('refuses a target in another site with 422 (scenario 3)', async () => {
     await seedStock(2);
 

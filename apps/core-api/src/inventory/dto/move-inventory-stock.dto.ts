@@ -1,13 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import {
-  IsBoolean,
-  IsNumber,
-  IsOptional,
-  IsUUID,
-  Max,
-  Min,
-} from 'class-validator';
-import { MAX_STOCK_QUANTITY_PER_BOOKING } from './stock-quantity-limit.js';
+import { IsBoolean, IsNumber, IsOptional, IsUUID, Min } from 'class-validator';
+import { MAX_STOCK_QUANTITY_PER_BOOKING } from '../stock-quantity-limit.js';
 
 export class MoveInventoryStockDto {
   @ApiProperty({ format: 'uuid' })
@@ -18,10 +11,9 @@ export class MoveInventoryStockDto {
   @IsUUID()
   toLocationId!: string;
 
-  @ApiProperty({ minimum: 0.001 })
+  @ApiProperty({ minimum: 0.001, maximum: MAX_STOCK_QUANTITY_PER_BOOKING })
   @IsNumber({ maxDecimalPlaces: 3 })
   @Min(0.001)
-  @Max(MAX_STOCK_QUANTITY_PER_BOOKING)
   quantity!: number;
 
   @ApiPropertyOptional({ description: 'Make the target bin the default bin.' })

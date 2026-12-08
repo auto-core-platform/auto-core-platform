@@ -8595,7 +8595,9 @@ export interface components {
             /** Format: int64 */
             revision: number;
         };
-        ReceiveInventoryStockDto: Record<string, never>;
+        ReceiveInventoryStockDto: {
+            quantity: number;
+        };
         AdjustmentValuationResponseDto: {
             unitCost: string | null;
             valueSource: components["schemas"]["StockAdjustmentValueSource"];

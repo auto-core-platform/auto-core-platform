@@ -107,6 +107,36 @@ describe('Inventory item mutations (e2e)', () => {
     });
   });
 
+  it.each([
+    ['receive', 99_999_999, { quantity: 99_999_999 }],
+    ['receive', 100_000.001, { quantity: 100_000.001 }],
+    [
+      'adjust',
+      99_999_999,
+      { quantity: 99_999_999, reason: StockAdjustmentReason.FOUND },
+    ],
+    [
+      'adjust',
+      -99_999_999,
+      { quantity: -99_999_999, reason: StockAdjustmentReason.SHRINKAGE },
+    ],
+  ])(
+    'answers %s with quantity %s with 400 STOCK_QUANTITY_TOO_LARGE, not 500',
+    async (route, _quantity, body) => {
+      await request(app.getHttpServer())
+        .post(`/api/inventory/${catalogItemId}/${route}`)
+        .set('Authorization', `Bearer ${authTokenAdmin}`)
+        .send({ locationId: binLocationId, ...body })
+        .expect(400)
+        .expect((res) => {
+          expect(res.body).toMatchObject({
+            code: 'STOCK_QUANTITY_TOO_LARGE',
+            max: 100_000,
+          });
+        });
+    },
+  );
+
   it('rejects adjustments that would drive stock negative', async () => {
     await request(app.getHttpServer())
       .post(`/api/inventory/${catalogItemId}/adjust`)

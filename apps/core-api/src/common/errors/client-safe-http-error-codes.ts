@@ -212,6 +212,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // AUT-1444: bin corrections. The adjust dialog shows the message at the quantity field.
   'STOCK_ADJUST_INSUFFICIENT_ON_HAND',
   'STOCK_ADJUST_ZERO_QUANTITY',
+  'STOCK_QUANTITY_TOO_LARGE',
   'STOCK_LOCATION_NOT_STOCKABLE',
   // AS-5c sales picks (AUT-1203). The sales order screen shows the message inline.
   'SALES_PICK_INVALID_QUANTITY',
@@ -784,6 +785,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'requested',
     'available',
   ],
+  STOCK_QUANTITY_TOO_LARGE: ['max'],
   WORKSHOP_PICK_STAGING_INCOMPLETE: ['lineId', 'itemNo'],
   WORKSHOP_PICK_SOURCE_BIN_MISSING: ['itemNo'],
   WORKSHOP_PICK_STOCK_MISSING: ['itemNo'],
