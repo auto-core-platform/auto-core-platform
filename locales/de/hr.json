@@ -298,7 +298,6 @@
     },
     "mechanic": {
       "title": "Mein Urlaub",
-      "description": "Rest und eigene Buchungen.",
       "back": "Zur Warteschlange",
       "book": "Urlaub eintragen",
       "empty": "Noch keine Buchungen.",

@@ -298,7 +298,6 @@
     },
     "mechanic": {
       "title": "My leave",
-      "description": "Balance and your bookings.",
       "back": "Back to queue",
       "book": "Book leave",
       "empty": "No bookings yet.",

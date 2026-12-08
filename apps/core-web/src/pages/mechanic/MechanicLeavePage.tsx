@@ -101,9 +101,7 @@ function LoadErrorAlert({ error, onRetry, t }: { error: unknown; onRetry: () => 
     <Alert variant='destructive'>
       <AlertTitle>{forbidden ? t('leave.missingEmployee.title') : t('leave.mechanic.loadError')}</AlertTitle>
       <AlertDescription className='flex flex-col items-start gap-2'>
-        <span>
-          {forbidden ? t('leave.missingEmployee.description') : getErrorMessage(error, t('leave.toast.loadProfileFailed'))}
-        </span>
+        {forbidden ? null : <span>{getErrorMessage(error, t('leave.toast.loadProfileFailed'))}</span>}
         <Button variant='outline' className='min-h-11' onClick={onRetry}>
           {t('leave.mechanic.retry')}
         </Button>
@@ -192,7 +190,6 @@ function MechanicLeaveContent() {
       <div className='flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
         <div>
           <h1 className='text-2xl font-semibold tracking-tight'>{t('leave.mechanic.title')}</h1>
-          <p className='text-muted-foreground'>{t('leave.mechanic.description')}</p>
         </div>
         <div className='flex flex-wrap items-center gap-3'>
           <RemainingLeaveBadge hrMe={hrMe} myLeave={myLeave} schedule={NO_SCHEDULE} />
