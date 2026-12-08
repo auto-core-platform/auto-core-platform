@@ -34,6 +34,8 @@ const readinessResponse = {
     documentCount: 5,
     exportableCount: 3,
     blockedCount: 2,
+    exportableGross: '1250.50',
+    blockedGross: '52340.00',
     reasons: [
       { code: 'LEGACY_DOCUMENT_UNSUPPORTED', documentCount: 1 },
       { code: 'UNSUPPORTED_EXPORT_COUNTRY', documentCount: 1 },
@@ -55,6 +57,8 @@ const readinessResponse = {
       number: 'RE-2026-0002',
       date: '2026-03-12',
       site: { id: 'site-berlin', code: 'DE-BER', name: 'Berlin Branch' },
+      partyName: 'Gewaehrleistung GmbH',
+      grossTotal: '18900.00',
       status: 'BLOCKED',
       blockers: [
         {
@@ -70,6 +74,8 @@ const readinessResponse = {
       number: 'CN-2026-0001',
       date: '2026-03-25',
       site: { id: 'site-berlin', code: 'DE-BER', name: 'Berlin Branch' },
+      partyName: null,
+      grossTotal: '-100.00',
       status: 'EXPORTABLE',
       blockers: [],
       href: '/finance/credit-notes/cn-de',
@@ -151,6 +157,22 @@ describe('AccountingExportReadinessPage', () => {
     expect(
       screen.getByText(deErrors.codes.MISSING_OWNERSHIP_EVIDENCE),
     ).toBeInTheDocument()
+  })
+
+  it('WHEN a document has no customer or gross THEN the placeholder shows, and a credit note keeps its minus sign', () => {
+    mockReadiness({
+      data: {
+        ...readinessResponse,
+        data: [
+          { ...readinessResponse.data[0], partyName: null, grossTotal: null },
+          readinessResponse.data[1],
+        ],
+      },
+    })
+    renderPage()
+
+    expect(screen.queryByText('Gewaehrleistung GmbH')).not.toBeInTheDocument()
+    expect(screen.getByText(/[-\u2212].*100,00|100,00.*[-\u2212]/)).toBeInTheDocument()
   })
 
   it('filters the document list by a reason chosen from the breakdown', () => {
