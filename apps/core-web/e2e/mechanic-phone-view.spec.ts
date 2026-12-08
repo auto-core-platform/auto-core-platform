@@ -120,9 +120,11 @@ test.describe('Mechanic phone view (AUT-739)', () => {
       if (response.url().includes('/api/') && response.status() >= 400) errors.push(`${response.status()}: ${response.url()}`);
     });
     await mockMechanicApis(page);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json({ data: [] })));
     await new AutoCorePage(page, '').navigate('/mechanic/queue');
 
-    const card = page.getByText('Demo task');
+    const card = page.getByRole('link', { name: /Demo task/ });
     await expect(card).toBeVisible();
     expect((await card.boundingBox())?.y).toBeLessThan(250);
     // The head has no punch buttons; only the status chip and the bottom bar "Stempeln".

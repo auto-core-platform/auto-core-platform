@@ -13,7 +13,7 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { scheduleDetailPrefetch } from '@/lib/intent-prefetch'
 import { MechanicNotificationsSheet } from './MechanicNotificationsSheet'
 import { filterMechanicQueue, getMechanicQueueView } from './mechanic-queue-view'
-import { MechanicQueuePunch } from './MechanicQueuePunch'
+import { MechanicQueuePunch, MechanicQueuePunchChip } from './MechanicQueuePunch'
 import { MechanicQueueStatus } from './MechanicQueueStatus'
 import { useClockErrorToast } from './useClockErrorToast'
 import { openTyreLabelScanner } from '@/features/tyre-qr/tyre-label-scan-store'
@@ -66,13 +66,20 @@ export default function MechanicQueuePage() {
   })
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-3 p-4 sm:space-y-6 sm:p-6">
+    <div className="mx-auto w-full max-w-5xl space-y-2 p-3 sm:space-y-6 sm:p-6">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-tight">{t('mechanic.queue.title')}</h1>
           <p className="text-muted-foreground max-sm:hidden">{t('mechanic.queue.description')}</p>
+          <MechanicQueuePunchChip clockResponse={clockResponse} clockError={clockError} />
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          <MechanicQueuePunch
+            clockResponse={clockResponse}
+            clockError={clockError}
+            isPunchPending={isPunchPending}
+            onPunch={handlePunch}
+          />
           {scanEnabled ? (
             <Button
               variant="outline"
@@ -102,13 +109,6 @@ export default function MechanicQueuePage() {
           </Button>
         </div>
       </div>
-
-      <MechanicQueuePunch
-        clockResponse={clockResponse}
-        clockError={clockError}
-        isPunchPending={isPunchPending}
-        onPunch={handlePunch}
-      />
 
       <Input
         type="search"
