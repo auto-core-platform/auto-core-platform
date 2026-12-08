@@ -483,8 +483,8 @@ export class InventoryService {
       throw skuTakenError(sku);
     }
 
-    const catalogItem = await this.prisma.catalogItem
-      .create({
+    try {
+      const catalogItem = await this.prisma.catalogItem.create({
         data: {
           tenant_id: tenantId,
           sku,
@@ -495,12 +495,11 @@ export class InventoryService {
           brand_id: data.brandId,
           revenue_group_id: data.revenue_group_id,
         },
-      })
-      .catch((error: unknown) => {
-        if (isUniqueViolation(error)) throw skuTakenError(sku);
-        throw error;
       });
-
-    return toCatalogItemResponseDto(catalogItem);
+      return toCatalogItemResponseDto(catalogItem);
+    } catch (error: unknown) {
+      if (isUniqueViolation(error)) throw skuTakenError(sku);
+      throw error;
+    }
   }
 }
