@@ -3,9 +3,9 @@ import type { TFunction } from 'i18next'
 import { formatQueueReadyBy, formatQueueSchedule } from './mechanic-queue-schedule'
 
 const t = ((key: string, opts?: Record<string, string>) =>
-  `${key.replace('mechanic.queue.schedule.', '')}${opts ? ':' + Object.values(opts).join('|') : ''}`) as unknown as TFunction<'workshop'>
+  `${key.replace('mechanic.queue.schedule.', '')}${opts ? `:${Object.keys(opts).join(',')}` : ''}`) as unknown as TFunction<'workshop'>
 
-const now = new Date(2026, 11, 6, 9, 0)
+const now = new Date(2026, 11, 6, 12, 0)
 const at = (day: number, h: number) => new Date(2026, 11, day, h, 0).toISOString()
 const base = { scheduledDate: null, orderScheduledStartAt: null, orderScheduledEndAt: null }
 
@@ -13,17 +13,25 @@ describe('formatQueueSchedule', () => {
   it('returns null without any date', () => {
     expect(formatQueueSchedule(base, t, now)).toBeNull()
   })
-  it('shows today with time', () => {
-    expect(formatQueueSchedule({ ...base, orderScheduledStartAt: at(6, 10) }, t, now)).toMatch(/^todayAt:\d{2}:\d{2}$/)
-  })
-  it('shows tomorrow, yesterday and older overdue', () => {
-    expect(formatQueueSchedule({ ...base, orderScheduledStartAt: at(7, 10) }, t, now)).toMatch(/^tomorrowAt/)
-    expect(formatQueueSchedule({ ...base, orderScheduledStartAt: at(5, 10) }, t, now)).toBe('overdueYesterday')
-    expect(formatQueueSchedule({ ...base, orderScheduledStartAt: at(1, 10) }, t, now)).toMatch(/^overdueSince/)
-  })
-  it('falls back to the task date without time', () => {
-    expect(formatQueueSchedule({ ...base, scheduledDate: '2026-12-06' }, t, now)).toBe('today')
-    expect(formatQueueSchedule({ ...base, scheduledDate: '2026-12-07' }, t, now)).toBe('tomorrow')
+
+  it.each([
+    ['order start today', { orderScheduledStartAt: at(6, 10) }, 'todayAt:time'],
+    ['order start tomorrow', { orderScheduledStartAt: at(7, 10) }, 'tomorrowAt:time'],
+    ['start yesterday, no end', { orderScheduledStartAt: at(5, 10) }, 'overdueYesterday'],
+    ['start long ago, no end', { orderScheduledStartAt: at(1, 10) }, 'overdueSince:date'],
+    ['task date today, no time', { scheduledDate: '2026-12-06' }, 'today'],
+    ['task date tomorrow, no time', { scheduledDate: '2026-12-07' }, 'tomorrow'],
+    ['task today, order start in the past', { scheduledDate: '2026-12-06', orderScheduledStartAt: at(4, 10) }, 'today'],
+    ['task today, start earlier today, end ahead', { scheduledDate: '2026-12-06', orderScheduledStartAt: at(6, 8), orderScheduledEndAt: at(7, 16) }, 'todayAt:time'],
+    ['start yesterday, end still ahead', { orderScheduledStartAt: at(5, 10), orderScheduledEndAt: at(7, 16) }, 'date:'],
+    ['start yesterday, end passed', { orderScheduledStartAt: at(5, 10), orderScheduledEndAt: at(5, 16) }, 'overdueYesterday'],
+  ])('%s', (_name, fields, expected) => {
+    const label = formatQueueSchedule({ ...base, ...fields }, t, now)
+    if (expected.startsWith('date:')) {
+      expect(label).not.toMatch(/overdue|today|tomorrow/)
+    } else {
+      expect(label).toBe(expected)
+    }
   })
 })
 
@@ -31,8 +39,11 @@ describe('formatQueueReadyBy', () => {
   it('is null without end', () => {
     expect(formatQueueReadyBy(base, t, now)).toBeNull()
   })
-  it('shows time only for today, date+time otherwise', () => {
-    expect(formatQueueReadyBy({ ...base, orderScheduledEndAt: at(6, 16) }, t, now)).toMatch(/^readyByTime/)
-    expect(formatQueueReadyBy({ ...base, orderScheduledEndAt: at(8, 16) }, t, now)).toMatch(/^readyByDateTime/)
+
+  it.each([
+    ['today', at(6, 16), 'readyByTime:time'],
+    ['another day', at(8, 16), 'readyByDateTime:date,time'],
+  ])('end %s', (_name, end, expected) => {
+    expect(formatQueueReadyBy({ ...base, orderScheduledEndAt: end }, t, now)).toBe(expected)
   })
 })

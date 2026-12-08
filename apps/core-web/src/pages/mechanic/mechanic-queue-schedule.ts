@@ -21,17 +21,23 @@ function parseDateOnly(value: string): Date {
   return new Date(y, m - 1, d)
 }
 
-/** Relative appointment label: "Heute 10:00", "Morgen", "Überfällig seit gestern". */
+/**
+ * Relative label: "Heute 10:00", "Morgen", "Überfällig seit gestern". The day is the task's own date (order start
+ * as fallback); the order start only adds a time on that same day. Overdue means the relevant end has passed:
+ * the promised end when set, otherwise the day itself.
+ */
 export function formatQueueSchedule(item: ScheduleFields, t: TFunction<'workshop'>, now: Date = new Date()): string | null {
   const zone = resolvedSystemTimeZone()
   const start = item.orderScheduledStartAt ? new Date(item.orderScheduledStartAt) : null
-  const target = start ?? (item.scheduledDate ? parseDateOnly(item.scheduledDate) : null)
-  if (!target) return null
-  const time = start ? formatTimeInZone(item.orderScheduledStartAt, zone) : null
-  const diff = dayDiff(target, now)
-  const date = formatDateShort(target.toISOString())
-  if (diff < -1) return t('mechanic.queue.schedule.overdueSince', { date })
-  if (diff === -1) return t('mechanic.queue.schedule.overdueYesterday')
+  const day = item.scheduledDate ? parseDateOnly(item.scheduledDate) : start
+  if (!day) return null
+  const time = start && dayDiff(start, now) === dayDiff(day, now) ? formatTimeInZone(item.orderScheduledStartAt, zone) : null
+  const diff = dayDiff(day, now)
+  const date = formatDateShort(day.toISOString(), { timeZone: zone })
+  const end = item.orderScheduledEndAt ? new Date(item.orderScheduledEndAt) : null
+  const endPassed = end ? end.getTime() < now.getTime() : diff < 0
+  if (endPassed && diff < -1) return t('mechanic.queue.schedule.overdueSince', { date })
+  if (endPassed && diff === -1) return t('mechanic.queue.schedule.overdueYesterday')
   if (diff === 0) return time ? t('mechanic.queue.schedule.todayAt', { time }) : t('mechanic.queue.schedule.today')
   if (diff === 1) return time ? t('mechanic.queue.schedule.tomorrowAt', { time }) : t('mechanic.queue.schedule.tomorrow')
   return time ? t('mechanic.queue.schedule.dateAt', { date, time }) : date
@@ -44,5 +50,5 @@ export function formatQueueReadyBy(item: ScheduleFields, t: TFunction<'workshop'
   const time = formatTimeInZone(item.orderScheduledEndAt, resolvedSystemTimeZone())
   if (!time) return null
   if (dayDiff(end, now) === 0) return t('mechanic.queue.schedule.readyByTime', { time })
-  return t('mechanic.queue.schedule.readyByDateTime', { date: formatDateShort(end.toISOString()), time })
+  return t('mechanic.queue.schedule.readyByDateTime', { date: formatDateShort(end.toISOString(), { timeZone: resolvedSystemTimeZone() }), time })
 }

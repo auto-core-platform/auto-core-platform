@@ -117,10 +117,15 @@ test.describe('Mechanic queue card navigation', () => {
     }).toPass({ timeout: 5000 })
   })
 
-  test('queue card shows relative appointment time and ready-by time (AUT-1491)', async ({ page }, testInfo) => {
+  for (const viewport of [
+    { width: 768, height: 1024 },
+    { width: 375, height: 812 },
+  ]) {
+  test(`queue card shows relative appointment time and ready-by time at ${viewport.width}px (AUT-1491)`, async ({ page }, testInfo) => {
+    await page.setViewportSize(viewport)
     const problems = watchForErrors(page)
     await mockShellCalls(page)
-    // The browser runs in Europe/Vienna (playwright.config), so "today 10:00" is derived from its own clock.
+    // "Today 10:00" is derived from the browser's own clock and time zone, so labels match on any runner.
     const [start, end, today] = await page.evaluate(() => {
       const at = (hour: number) => {
         const d = new Date()
@@ -173,12 +178,13 @@ test.describe('Mechanic queue card navigation', () => {
     await expect(first.getByText('Fertig bis 16:00')).toBeVisible()
     await expect(page.getByText(/Geplant:/)).toHaveCount(0)
     await expect(page.getByRole('link', { name: /WO-2026-0005/ }).getByText('Heute', { exact: true })).toBeVisible()
-    await testInfo.attach('mechanic-queue-relative-time-de-768', {
+    await testInfo.attach(`mechanic-queue-relative-time-de-${viewport.width}`, {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
     expect(problems).toEqual([])
   })
+  }
 
   test('Gehen with running task time: queue shows no running task afterwards (AUT-1478)', async ({ page }, testInfo) => {
     const problems = watchForErrors(page)
