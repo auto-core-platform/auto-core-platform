@@ -6,8 +6,36 @@ const json = (body: unknown) => ({ status: 200, contentType: 'application/json',
 const ME_ID = '11111111-1111-4111-8111-111111111111'
 const NOW = new Date('2026-12-14T09:00:00+01:00')
 
+/** Console errors, uncaught errors, failed requests and 4xx/5xx responses of the flow. */
+function collectErrors(page: Page): string[] {
+  const errors: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(`console: ${message.text()}`)
+  })
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+  page.on('requestfailed', (request) => errors.push(`requestfailed: ${request.url()}`))
+  page.on('response', (response) => {
+    if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`)
+  })
+  return errors
+}
+
+/** Scrolls the grid so that the day column sits just right of the sticky employee column (or at the end). */
+async function scrollDayIntoView(page: Page, date: string) {
+  await page.getByTestId('team-leave-month-grid').evaluate((container, headTestId) => {
+    const head = container.querySelector(`[data-testid="${headTestId}"]`)!
+    const sticky = container.firstElementChild!.firstElementChild!
+    container.scrollLeft += head.getBoundingClientRect().left - container.getBoundingClientRect().left - sticky.getBoundingClientRect().width - 60
+  }, `leave-head-${date}`)
+}
+
 async function mockHr(page: Page, holidays: unknown[]) {
   await page.clock.setFixedTime(NOW)
+  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
+  await page.route(new RegExp(`/api/hr/employees/${ME_ID}/work-schedule`), (route) =>
+    route.fulfill(json({ current: null, history: [] })),
+  )
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me'), (route) =>
     route.fulfill(
       json({
@@ -32,8 +60,7 @@ const christtag = { id: 'h-1', name: 'Christtag', observedOn: '2026-12-25', repe
 
 for (const width of [1280, 375]) {
   test(`AUT-1422: WHEN the team calendar shows December 2026 THEN weekdays, weekends, holiday and today are marked (${width}px)`, async ({ page }, testInfo) => {
-    const errors: string[] = []
-    page.on('pageerror', (error) => errors.push(error.message))
+    const errors = collectErrors(page)
     await page.setViewportSize({ width, height: 812 })
     await mockHr(page, [christtag])
     await new AutoCorePage(page, '').navigate('/hr/leave')
@@ -49,13 +76,19 @@ for (const width of [1280, 375]) {
       'Urlaub buchen für Werner Leiter am Montag, 14. Dezember 2026',
     )
     expect((await page.getByTestId(`leave-cell-${ME_ID}-2026-12-15`).boundingBox())!.height).toBeGreaterThanOrEqual(40)
-    await page.getByTestId('leave-head-2026-12-14').scrollIntoViewIfNeeded()
+    await scrollDayIntoView(page, '2026-12-14')
+    const stickyRight = (await grid.locator('> div > div').first().boundingBox())!.x + (await grid.locator('> div > div').first().boundingBox())!.width
+    expect((await page.getByTestId('leave-head-2026-12-14').boundingBox())!.x, 'today column right of the sticky column').toBeGreaterThanOrEqual(stickyRight)
     await testInfo.attach(`hr-leave-team-calendar-header-de-${width}`, { body: await grid.screenshot(), contentType: 'image/png' })
+    await scrollDayIntoView(page, '2026-12-25')
+    await expect(page.getByTestId('leave-head-2026-12-25')).toBeInViewport({ ratio: 1 })
+    await testInfo.attach(`hr-leave-team-calendar-header-holiday-de-${width}`, { body: await grid.screenshot(), contentType: 'image/png' })
     expect(errors).toEqual([])
   })
 }
 
 test('AUT-1422: WHEN no holidays exist THEN weekends are still marked and no tooltip is set', async ({ page }, testInfo) => {
+  const errors = collectErrors(page)
   await page.setViewportSize({ width: 1280, height: 800 })
   await mockHr(page, [])
   await new AutoCorePage(page, '').navigate('/hr/leave')
@@ -63,5 +96,7 @@ test('AUT-1422: WHEN no holidays exist THEN weekends are still marked and no too
   await expect(page.getByTestId('leave-head-2026-12-13')).toHaveAttribute('data-off', 'true')
   await expect(page.getByTestId('leave-head-2026-12-25')).not.toHaveAttribute('data-off', 'true')
   await expect(page.getByTestId('leave-head-2026-12-25')).not.toHaveAttribute('title')
+  await scrollDayIntoView(page, '2026-12-25')
   await testInfo.attach('hr-leave-team-calendar-header-no-holidays-de-1280', { body: await page.getByTestId('team-leave-month-grid').screenshot(), contentType: 'image/png' })
+  expect(errors).toEqual([])
 })

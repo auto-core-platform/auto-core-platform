@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import deHr from '../../../../../locales/de/hr.json'
+import { changeUiLanguage } from '@/lib/i18n'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { TeamLeaveMonthGrid } from './TeamLeaveMonthGrid'
 
@@ -143,5 +144,46 @@ describe('TeamLeaveMonthGrid', () => {
     expect(screen.getByTestId('leave-head-2026-12-01')).toHaveTextContent('Di1')
     expect(screen.getByTestId('leave-head-2026-12-01')).not.toHaveAttribute('data-today')
     expect(screen.getByTestId('leave-cell-employee-1-2026-12-05')).not.toHaveAttribute('title')
+  })
+
+  it.each([
+    ['de', 'Mo14', /Urlaub buchen für Ada Lovelace am Montag, 14\. Dezember 2026/],
+    ['en', 'Mon14', /Book leave for Ada Lovelace on Monday,? 14 December 2026/],
+  ])('localizes the weekday label and the cell aria-label (%s)', async (language, headText, ariaPattern) => {
+    await changeUiLanguage(language as 'de' | 'en')
+    render(
+      <TeamLeaveMonthGrid
+        month='2026-12'
+        employees={employees}
+        leaveRequests={[]}
+        canBook
+        onEmptyCellClick={vi.fn()}
+        onBookedCellClick={vi.fn()}
+      />,
+    )
+
+    expect(await screen.findByTestId('leave-head-2026-12-14')).toHaveTextContent(headText)
+    expect(screen.getByTestId('leave-cell-employee-1-2026-12-14').getAttribute('aria-label')).toMatch(ariaPattern)
+  })
+
+  it('greys out closed holidays but not holidays on which the workshop stays open', () => {
+    render(
+      <TeamLeaveMonthGrid
+        month='2026-12'
+        employees={employees}
+        leaveRequests={[]}
+        canBook
+        holidays={[
+          { name: 'Christtag', observedOn: '2026-12-25', repeatsAnnually: false, isClosed: true },
+          { name: 'Halber Tag', observedOn: '2026-12-24', repeatsAnnually: false, isClosed: false },
+        ]}
+        onEmptyCellClick={vi.fn()}
+        onBookedCellClick={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByTestId('leave-head-2026-12-25')).toHaveAttribute('data-off', 'true')
+    expect(screen.getByTestId('leave-head-2026-12-24')).not.toHaveAttribute('data-off')
+    expect(screen.getByTestId('leave-head-2026-12-24')).toHaveAttribute('title', 'Halber Tag')
   })
 })

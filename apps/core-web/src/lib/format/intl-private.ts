@@ -58,3 +58,11 @@ export function localeCompareDisplay(a: string, b: string): number {
 export function normalizeForSearch(value: string): string {
   return value.toLocaleLowerCase(FORMAT_LOCALE)
 }
+
+export function formatWithIntlDateTimeInLocale(
+  date: Date,
+  locale: string,
+  options: Intl.DateTimeFormatOptions,
+): string {
+  return new Intl.DateTimeFormat(locale, options).format(date)
+}
