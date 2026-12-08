@@ -5,6 +5,7 @@ import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { EmployeeTable } from '@/components/hr/EmployeeTable'
 import { Button } from '@/components/ui/button'
+import { canCreateEmployee } from '@/features/actions/action-role-predicates'
 
 export function EmployeeSettingsTab() {
   const { t } = useTranslation('settings')
@@ -12,9 +13,11 @@ export function EmployeeSettingsTab() {
   const access = useAccess()
   return (
     <div className='space-y-4'>
-      <div className='flex justify-end'>
-        <Button type='button' onClick={() => setCreateOpen(true)}>{t('employees.createButton')}</Button>
-      </div>
+      {canCreateEmployee(access) ? (
+        <div className='flex justify-end'>
+          <Button type='button' onClick={() => setCreateOpen(true)}>{t('employees.createButton')}</Button>
+        </div>
+      ) : null}
 
       <EmployeeTable
         canEditHr={can(access, 'hr.leave_balance.update')}

@@ -118,7 +118,7 @@ vi.mock('@/components/hr/WorkScheduleEditor', () => ({
   WorkScheduleEditor: () => <div data-testid='work-schedule-editor' />,
 }))
 
-function renderEmployeeTable(role: 'OWNER' | 'ADMIN' | 'SALES') {
+function renderEmployeeTable(role: 'OWNER' | 'ADMIN' | 'SALES' | 'DEMO') {
   session.role = role
   return render(
     <MemoryRouter>
@@ -268,11 +268,34 @@ describe('EmployeeTable', () => {
     expect(screen.queryByLabelText(deHr.employees.detailSheet.carryoverAria)).not.toBeInTheDocument()
   })
 
-  it('SALES sees the name as detail link without rename', () => {
+  it('SALES (employee.update) can rename via the pencil', () => {
     renderEmployeeTable('SALES')
+
+    expect(screen.getByRole('button', { name: deHr.employees.rename })).toBeInTheDocument()
+  })
+
+  it('DEMO (read only) sees name, role, language, status and sort order as plain text', () => {
+    renderEmployeeTable('DEMO')
 
     expect(screen.getByRole('button', { name: 'Ada Lovelace' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: deHr.employees.rename })).not.toBeInTheDocument()
+    const row = screen.getByText('Ada Lovelace').closest('tr') as HTMLElement
+    expect(within(row).queryByRole('combobox')).not.toBeInTheDocument()
+    expect(screen.getByText(deHr.employees.roles.MECHANIC)).toBeInTheDocument()
+    expect(within(row).queryByRole('button', { name: /Aktiv/ })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(hireDateAria('Ada Lovelace'))).not.toBeInTheDocument()
+  })
+
+  it('DEMO has no deactivate or delete row actions, SALES has deactivate', () => {
+    renderEmployeeTable('DEMO')
+    fireEvent.contextMenu(screen.getByText('Ada Lovelace'))
+    expect(screen.queryByText(deHr.employees.deactivate)).not.toBeInTheDocument()
+    expect(screen.queryByText(deHr.employees.deletePermanently)).not.toBeInTheDocument()
+    cleanup()
+
+    renderEmployeeTable('SALES')
+    fireEvent.contextMenu(screen.getByText('Ada Lovelace'))
+    expect(screen.getByText(deHr.employees.deactivate)).toBeInTheDocument()
   })
 
   it.each(['OWNER', 'ADMIN'] as const)('%s can edit hire date and allowance', (role) => {

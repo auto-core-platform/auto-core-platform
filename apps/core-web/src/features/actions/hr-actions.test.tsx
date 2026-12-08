@@ -48,7 +48,7 @@ describe('HR registry actions (AUT-708)', () => {
   it.each([
     { role: 'OWNER', expected: ['hrEmployee.create', 'hrLeave.book', 'hrLeave.previousMonth', 'hrLeave.nextMonth'] },
     { role: 'ADMIN', expected: ['hrEmployee.create', 'hrLeave.book', 'hrLeave.previousMonth', 'hrLeave.nextMonth'] },
-    { role: 'SALES', expected: ['hrLeave.book', 'hrLeave.previousMonth', 'hrLeave.nextMonth'] },
+    { role: 'SALES', expected: ['hrEmployee.create', 'hrLeave.book', 'hrLeave.previousMonth', 'hrLeave.nextMonth'] },
     { role: 'TECH', expected: ['hrLeave.book'] },
     { role: null, expected: [] },
   ] as { role: FixtureRole | null; expected: string[] }[])('gates HR actions by role ($role)', ({ role, expected }) => {
