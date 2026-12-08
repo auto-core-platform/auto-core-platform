@@ -314,4 +314,34 @@ describe('AccountingExportReadinessPage', () => {
 
     expect(await screen.findByText('/settings/finance?subtab=accounting-export')).toBeInTheDocument()
   })
+
+  it('AUT-1298: Export erstellen carries entity and period to the export panel', async () => {
+    mockReadiness({ data: readinessResponse })
+    renderPage(
+      `${APP_ROUTE_PATHS.accountingExportReadiness}?legalEntityId=le-berlin&dateFrom=2026-12-01&dateTo=2026-12-31`,
+    )
+
+    fireEvent.click(await screen.findByRole('link', { name: deFinance.actions.createExport }))
+
+    expect(
+      await screen.findByText(
+        '/settings/finance?legalEntityId=le-berlin&dateFrom=2026-12-01&dateTo=2026-12-31&subtab=accounting-export&preview=1',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('AUT-1298: Export erstellen is disabled when nothing is exportable or the profile cannot generate', () => {
+    mockReadiness({
+      data: { ...readinessResponse, summary: { ...readinessResponse.summary, exportableCount: 0 } },
+    })
+    const { unmount } = renderPage()
+    expect(screen.getByRole('button', { name: deFinance.actions.createExport })).toBeDisabled()
+    unmount()
+
+    mockReadiness({
+      data: { ...readinessResponse, exportProfile: { configured: true, canGenerate: false } },
+    })
+    renderPage()
+    expect(screen.getByRole('button', { name: deFinance.actions.createExport })).toBeDisabled()
+  })
 })

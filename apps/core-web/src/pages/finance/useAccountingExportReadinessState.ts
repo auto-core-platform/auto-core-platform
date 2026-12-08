@@ -6,6 +6,8 @@ import {
   type AccountingExportDocumentKind,
   type AccountingExportReadinessSortField,
 } from '@/api/useAccountingExportReadiness'
+import { useSearchParams } from 'react-router-dom'
+import { readAccountingExportScope } from './accounting-export-links'
 import { useLegalEntities } from '@/api/site-admin'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 
@@ -32,11 +34,17 @@ const toSortDirection = (value: string | undefined) => (value === 'desc' || valu
 /** Filters, paging and the readiness query of the accounting export readiness page. */
 export function useAccountingExportReadinessState() {
   const legalEntities = useLegalEntities().data ?? []
-  const [selectedEntityId, setSelectedEntityId] = useState('')
+  const [urlParams] = useSearchParams()
+  const [initialScope] = useState(() => readAccountingExportScope(urlParams))
+  const [selectedEntityId, setSelectedEntityId] = useState(initialScope.legalEntityId)
   const legalEntityId =
     selectedEntityId || legalEntities.find((entity) => entity.is_active)?.id || legalEntities[0]?.id || ''
 
-  const [period, setPeriod] = useState(() => previousMonthRange(new Date()))
+  const [period, setPeriod] = useState(() =>
+    initialScope.dateFrom && initialScope.dateTo
+      ? { dateFrom: initialScope.dateFrom, dateTo: initialScope.dateTo }
+      : previousMonthRange(new Date()),
+  )
   const [reason, setReason] = useState<AccountingExportBlockerCode | ''>('')
   const [documentKind, setDocumentKind] = useState<AccountingExportDocumentKind | ''>('')
 

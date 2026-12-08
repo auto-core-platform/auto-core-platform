@@ -12,7 +12,11 @@ import {
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { SafeTrans } from '@/lib/i18n'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
+import {
+  buildAccountingExportReadinessLink,
+  readAccountingExportScope,
+} from '@/pages/finance/accounting-export-links'
 import { toast } from 'sonner'
 
 import {
@@ -153,18 +157,22 @@ export function AccountingExportSettingsPanel({
   canManageExports,
 }: AccountingExportSettingsTabProps) {
   const { t } = useTranslation(['settings', 'common'])
-  const [, setSearchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [initialScope] = React.useState(() => readAccountingExportScope(searchParams))
+  const [autoPreviewPending, setAutoPreviewPending] = React.useState(
+    () => searchParams.get('preview') === '1',
+  )
   const { data: legalEntities = [], isLoading: isLoadingEntities } = useLegalEntities()
   const { data: tenantMembersResponse } = useTenantMembers({
     includeInactive: true,
     limit: 100,
   })
 
-  const [legalEntityId, setLegalEntityId] = React.useState('')
+  const [legalEntityId, setLegalEntityId] = React.useState(initialScope.legalEntityId)
   const { data: accountingProfile } = useAccountingProfile(legalEntityId)
   const exportSystem = exportSystemLabel(accountingProfile, t)
-  const [dateFrom, setDateFrom] = React.useState('')
-  const [dateTo, setDateTo] = React.useState('')
+  const [dateFrom, setDateFrom] = React.useState(initialScope.dateFrom)
+  const [dateTo, setDateTo] = React.useState(initialScope.dateTo)
   const [preview, setPreview] = React.useState<AccountingExportPreviewResponseDto | null>(
     null,
   )
@@ -288,7 +296,8 @@ export function AccountingExportSettingsPanel({
     setSearchParams({ tab })
   }
 
-  const handlePreview = async () => {
+  const { mutateAsync: runPreview } = previewMutation
+  const handlePreview = React.useCallback(async () => {
     if (!periodReady) {
       toast.error(t('accountingExport.toast.selectPeriod'))
       return
@@ -296,7 +305,7 @@ export function AccountingExportSettingsPanel({
 
     setPreviewForbidden(false)
     try {
-      const result = await previewMutation.mutateAsync({
+      const result = await runPreview({
         legalEntityId,
         dateFrom,
         dateTo,
@@ -319,7 +328,13 @@ export function AccountingExportSettingsPanel({
       }
       toast.error(getErrorMessage(error, t('accountingExport.toast.previewFailed')))
     }
-  }
+  }, [periodReady, runPreview, legalEntityId, dateFrom, dateTo, exportSystem, t])
+
+  React.useEffect(() => {
+    if (!autoPreviewPending || !canManageExports || !periodReady) return
+    setAutoPreviewPending(false)
+    void handlePreview()
+  }, [autoPreviewPending, canManageExports, periodReady, handlePreview])
 
   const runGenerate = async (withOverlapAck: boolean) => {
     if (!preview || !periodReady) {
@@ -508,6 +523,13 @@ export function AccountingExportSettingsPanel({
           ) : null}
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
+          <Button variant="link" asChild className="min-h-11">
+            <Link
+              to={buildAccountingExportReadinessLink({ legalEntityId, dateFrom, dateTo })}
+            >
+              {t('accountingExport.actions.backToReadiness')}
+            </Link>
+          </Button>
           <SettingsIconActionButton
             variant="outline"
             pending={previewMutation.isPending}
