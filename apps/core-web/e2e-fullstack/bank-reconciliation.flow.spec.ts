@@ -301,7 +301,7 @@ test.describe('Bank reconciliation free-form invoice reference (AUT-1318)', () =
     })
 
     await gotoWithReadySession(page, '/finance/bank-reconciliation')
-    await page.getByRole('option', { name: /Max Muster/i }).click()
+    await page.getByRole('option', { name: /Max Muster.*Re\.Nr\./ }).click()
     await expect(
       page.getByText(
         deFinance.bankReconciliation.reasons.INVOICE_NO_IN_REFERENCE.replace('{{value}}', scenario.invoiceNumber),
