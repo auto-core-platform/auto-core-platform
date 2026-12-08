@@ -283,6 +283,25 @@ describe('Legacy open item import (e2e)', () => {
     ]);
     await importSnapshot([
       item({
+        external_id: 'OI202',
+        doc_no: 'RE-A-2003',
+        original_amount: '600.00',
+        remaining_amount: '600.00',
+        due_date: day(10),
+        instalments: JSON.stringify([
+          { due_date: day(-20), remaining_amount: '0.00' },
+          { due_date: day(10), remaining_amount: '600.00' },
+        ]),
+      }),
+    ]);
+    expect((await get('?overdue=true').expect(200)).body.total).toBe(0);
+    expect(
+      (await get(`/customers/${customerIds.C001}/summary`).expect(200)).body
+        .overdue_count,
+    ).toBe(0);
+
+    await importSnapshot([
+      item({
         external_id: 'OI200',
         doc_no: 'RE-A-2001',
         original_amount: '900.00',
@@ -302,7 +321,6 @@ describe('Legacy open item import (e2e)', () => {
         ]),
       }),
     ]);
-
     const overdue = (await get('?overdue=true').expect(200)).body;
     expect(overdue.total).toBe(1);
     expect(overdue.totals.remaining_amount).toBe('600.00');

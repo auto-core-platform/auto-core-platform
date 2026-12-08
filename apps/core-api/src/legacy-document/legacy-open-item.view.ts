@@ -98,7 +98,8 @@ function readInstalments(payload: { instalments?: unknown }): Instalment[] {
   return payload.instalments
     .flatMap((entry: Partial<Instalment> | null) =>
       typeof entry?.due_date === 'string' &&
-      typeof entry.remaining_amount === 'string'
+      typeof entry.remaining_amount === 'string' &&
+      parseMoneyToCents(entry.remaining_amount) !== 0n
         ? [
             {
               due_date: entry.due_date,
@@ -110,7 +111,7 @@ function readInstalments(payload: { instalments?: unknown }): Instalment[] {
     .sort((a, b) => a.due_date.localeCompare(b.due_date));
 }
 
-/** The earliest open instalment decides: a receivable is overdue when it lies before today. */
+/** Paid instalments (remaining 0.00) are dropped when reading. The earliest open instalment decides: a receivable is overdue when it lies before today. */
 export function instalmentOverdueState(
   instalments: Instalment[],
   today: string,

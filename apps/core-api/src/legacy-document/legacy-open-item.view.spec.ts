@@ -80,6 +80,25 @@ describe('legacy open item view', () => {
     expect(view.next_due_date).toBe('2026-12-20');
   });
 
+  it('ignores a paid instalment (remaining 0.00) for overdue, count and next date', () => {
+    const view = toLegacyOpenItemView(
+      row({
+        remaining_amount: new Prisma.Decimal('600.00'),
+        payload_json: {
+          instalments: [
+            { due_date: '2026-11-15', remaining_amount: '0.00' },
+            { due_date: '2026-12-15', remaining_amount: '600.00' },
+          ],
+        },
+      }),
+      TODAY,
+    );
+    expect(view.overdue).toBe(false);
+    expect(view.overdue_instalment_count).toBe(0);
+    expect(view.instalments).toHaveLength(1);
+    expect(view.next_due_date).toBe('2026-12-15');
+  });
+
   it('never marks instalments of a credit overdue', () => {
     const view = toLegacyOpenItemView(
       row({

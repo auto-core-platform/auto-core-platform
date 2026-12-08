@@ -28,11 +28,14 @@ export function openItemRetainUntil(docDate: string): Date {
   return new Date(`${Number(docDate.slice(0, 4)) + 7}-12-31T00:00:00.000Z`);
 }
 
-/** Earliest instalment due date; the SQL overdue filter reads it instead of the JSON payload. */
+/** Earliest open (remaining > 0) instalment due date; the SQL overdue filter reads it instead of the JSON payload. */
 export function firstInstalmentDate(
   instalments: NormalizedOpenItemRow['instalments'],
 ): Date | null {
-  const first = instalments.map((entry) => entry.due_date).sort()[0];
+  const first = instalments
+    .filter((entry) => Number(entry.remaining_amount) > 0)
+    .map((entry) => entry.due_date)
+    .sort()[0];
   return first ? new Date(`${first}T00:00:00.000Z`) : null;
 }
 

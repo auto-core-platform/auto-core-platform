@@ -220,4 +220,10 @@ it('stores the earliest instalment due date, null without instalments', () => {
     ]),
   ).toEqual(new Date('2026-11-15T00:00:00.000Z'));
   expect(firstInstalmentDate([])).toBeNull();
+  expect(
+    firstInstalmentDate([
+      { due_date: '2026-11-15', remaining_amount: '0.00' },
+      { due_date: '2026-12-15', remaining_amount: '600.00' },
+    ]),
+  ).toEqual(new Date('2026-12-15T00:00:00.000Z'));
 });

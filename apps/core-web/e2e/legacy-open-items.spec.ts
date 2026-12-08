@@ -153,6 +153,20 @@ test.describe('Legacy open items (AUT-630)', () => {
       overdue_instalment_count: 1,
       overdue_amount: '300.00',
     }
+    const problems: string[] = []
+    page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
+    page.on('console', (message) => {
+      // Resource-load noise from the unmocked shell APIs is covered by the endpoint checks below.
+      if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) problems.push(`console: ${message.text()}`)
+    })
+    page.on('response', (response) => {
+      if (response.url().includes('/api/finance/legacy-open-items') && response.status() >= 400) {
+        problems.push(`http ${response.status()}: ${response.url()}`)
+      }
+    })
+    page.on('requestfailed', (request) => {
+      if (request.url().includes('/api/finance/legacy-open-items')) problems.push(`failed: ${request.url()}`)
+    })
     await mockOpenItems(page, [split, ITEMS[2]])
     await page.goto('/finance/legacy-open-items')
     await page.getByRole('button', { name: deFinance.legacyOpenItems.overdueOnly }).click()
@@ -161,6 +175,7 @@ test.describe('Legacy open items (AUT-630)', () => {
     await expect(row.getByText(deFinance.legacyOpenItems.overdue, { exact: true }).first()).toBeVisible()
     await expect(row.getByTestId('legacy-open-item-overdue-part')).toContainText('1/2')
     await expect(row.getByTestId('legacy-open-item-overdue-part')).toContainText('300,00')
+    await attach(page, testInfo, 'legacy-open-items-instalments-overdue-filter-de-1280')
     await row.getByRole('button', { name: 'Raten (2)' }).click()
     await expect(row.getByTestId('legacy-open-item-instalments')).toContainText('Rate 2')
     await attach(page, testInfo, 'legacy-open-items-instalments-expanded-de-1280')
@@ -173,6 +188,7 @@ test.describe('Legacy open items (AUT-630)', () => {
     await toggle.click()
     await expect(card.getByTestId('legacy-open-item-instalments')).toBeVisible()
     await attach(page, testInfo, 'legacy-open-items-instalments-expanded-de-375')
+    expect(problems).toEqual([])
   })
 
   test('filters by customer while the options keep listing every customer', async ({ page }, testInfo) => {
