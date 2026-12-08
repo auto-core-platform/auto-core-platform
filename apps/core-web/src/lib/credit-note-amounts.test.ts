@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { previewLineGross, readCreditLineAmounts, sumGross } from './credit-note-amounts'
+import { previewLineGross, readCreditLineAmounts, sumGross, sumPartialPreview } from './credit-note-amounts'
 
 describe('credit-note-amounts (AUT-1347)', () => {
   it('WHEN a snapshot has price, rate and net THEN they are read as numbers', () => {
@@ -29,5 +29,12 @@ describe('credit-note-amounts (AUT-1347)', () => {
 
   it('WHEN summing remaining lines THEN gross values add up', () => {
     expect(sumGross([{ remainingGross: '10.50' }, { remainingGross: '5.25' }])).toBe(15.75)
+  })
+
+  it('WHEN a line has a quantity error THEN it is left out of the partial preview', () => {
+    const base = { remainingQuantity: '1.000', remainingGross: '10.00', quantity: '1' }
+    expect(
+      sumPartialPreview([{ ...base, originalItemId: 'a' }, { ...base, originalItemId: 'b' }], new Map([['b', true]])),
+    ).toBe(10)
   })
 })

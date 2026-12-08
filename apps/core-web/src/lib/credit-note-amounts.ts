@@ -34,3 +34,14 @@ export function previewLineGross(quantity: string, remaining: RemainingBalance):
 export function sumGross(lines: ReadonlyArray<{ remainingGross: string }>): number {
   return lines.reduce((sum, line) => sum + (toFiniteNumber(line.remainingGross) ?? 0), 0)
 }
+
+/** Expected gross of all typed partial lines; lines with a quantity error count as 0. */
+export function sumPartialPreview(
+  lines: ReadonlyArray<RemainingBalance & { originalItemId: string; quantity: string }>,
+  errors: ReadonlyMap<string, unknown>,
+): number {
+  return lines.reduce(
+    (sum, line) => (errors.has(line.originalItemId) ? sum : sum + previewLineGross(line.quantity, line)),
+    0,
+  )
+}

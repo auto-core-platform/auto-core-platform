@@ -27,7 +27,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { isBeforeDateInput, isFutureDateInput, todayInputValue } from '@/lib/date-utils'
-import { previewLineGross, sumGross } from '@/lib/credit-note-amounts'
+import { sumGross, sumPartialPreview } from '@/lib/credit-note-amounts'
 import { formatDateShort } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
 import { toApiDecimalString } from '@/lib/decimal-input'
@@ -53,6 +53,29 @@ type PartialLineState = {
   quantity: string
   unitPrice: string
   remainingGross: string
+}
+
+/** Expected gross credit shown before the draft is created; hidden until the credit context is loaded. */
+function CreditPreview({
+  mode,
+  remainingLines,
+  partialLines,
+  partialLineErrors,
+}: {
+  mode: 'FULL' | 'PARTIAL'
+  remainingLines: Array<{ remainingGross: string }> | undefined
+  partialLines: PartialLineState[]
+  partialLineErrors: Map<string, CreditQuantityValidation>
+}) {
+  const { t } = useTranslation('finance')
+  if (!remainingLines) return null
+  const gross = mode === 'FULL' ? sumGross(remainingLines) : sumPartialPreview(partialLines, partialLineErrors)
+
+  return (
+    <p className="text-sm font-semibold" data-testid="credit-note-preview-gross">
+      {t('creditNotes.createDialog.previewGross', { amount: formatCurrency(gross) })}
+    </p>
+  )
 }
 
 export function CreateCreditNoteDialog({
@@ -135,20 +158,6 @@ export function CreateCreditNoteDialog({
   const invoiceDate = invoice.date.slice(0, 10)
   const dateBeforeInvoice = isBeforeDateInput(date, invoiceDate)
   const dateInvalid = isFutureDateInput(date) || dateBeforeInvoice
-  const previewGross =
-    mode === 'FULL'
-      ? sumGross(creditContext?.remainingLines ?? [])
-      : partialLines.reduce(
-          (sum, line) =>
-            partialLineErrors.has(line.originalItemId)
-              ? sum
-              : sum +
-                previewLineGross(line.quantity, {
-                  remainingQuantity: line.remainingQuantity,
-                  remainingGross: line.remainingGross,
-                }),
-          0,
-        )
 
   const handleCreate = async () => {
     if (dateInvalid) return
@@ -267,11 +276,12 @@ export function CreateCreditNoteDialog({
               onPartialLinesChange={setPartialLines}
             />
           ) : null}
-          {creditContext ? (
-            <p className="text-sm font-semibold" data-testid="credit-note-preview-gross">
-              {t('creditNotes.createDialog.previewGross', { amount: formatCurrency(previewGross) })}
-            </p>
-          ) : null}
+          <CreditPreview
+            mode={mode}
+            remainingLines={creditContext?.remainingLines}
+            partialLines={partialLines}
+            partialLineErrors={partialLineErrors}
+          />
         </div>
 
         <DialogFooter>
