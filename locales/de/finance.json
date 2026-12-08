@@ -176,6 +176,10 @@
       "creditedLines": "Gutgeschriebene Positionen",
       "draftEditHint": "Nur Eigentümer oder Administratoren können diesen Gutschrift-Entwurf bearbeiten oder ungültig stellen.",
       "finalizedHint": "Abgeschlossene Gutschriften können hier nicht geändert werden. Wenden Sie sich an Support und Ihre Buchhaltung, wenn der Beleg irrtümlich ausgestellt wurde.",
+      "stockReturn": {
+        "title": "Artikel zurück ins Lager buchen?",
+        "action": "Ins Lager buchen"
+      },
       "pdfNotGeneratedHint": "PDF noch nicht verfügbar – Admin kann es erzeugen.",
       "pdfFailedHint": "PDF-Erzeugung fehlgeschlagen – erneut versuchen.",
       "pdfFailedReadOnlyHint": "PDF-Erzeugung fehlgeschlagen – Admin kann neu erzeugen.",
@@ -713,6 +717,10 @@
     "overdueOnly": "Nur überfällig",
     "customerFilter": "Kunde filtern",
     "allCustomers": "Alle Kunden",
+    "search": "Suchen",
+    "searchPlaceholder": "Beleg oder Kunde suchen",
+    "customerSearchPlaceholder": "Kunde suchen…",
+    "customerEmpty": "Kein Kunde gefunden.",
     "overdue": "Überfällig",
     "dueUnknown": "Unbekannt",
     "loading": "Wird geladen…",

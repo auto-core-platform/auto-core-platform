@@ -176,6 +176,10 @@
       "creditedLines": "Credited lines",
       "draftEditHint": "Only owners or administrators can edit or void this draft credit note.",
       "finalizedHint": "Finalized credits cannot be changed here. Contact support and your accountant for external corrective handling if this document was issued in error.",
+      "stockReturn": {
+        "title": "Book items back into stock?",
+        "action": "Book into stock"
+      },
       "pdfNotGeneratedHint": "PDF not available yet – an admin can generate it.",
       "pdfFailedHint": "PDF generation failed – try again.",
       "pdfFailedReadOnlyHint": "PDF generation failed – an admin can regenerate it.",
@@ -713,6 +717,10 @@
     "overdueOnly": "Overdue only",
     "customerFilter": "Filter customer",
     "allCustomers": "All customers",
+    "search": "Search",
+    "searchPlaceholder": "Search document or customer",
+    "customerSearchPlaceholder": "Search customer…",
+    "customerEmpty": "No customer found.",
     "overdue": "Overdue",
     "dueUnknown": "Unknown",
     "loading": "Loading…",

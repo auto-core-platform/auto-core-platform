@@ -113,6 +113,7 @@ function makeInvoice(): Invoice {
 function renderPage(
   creditNote: CreditNoteResponseDto = makeCreditNote(),
   query: Record<string, unknown> = { data: creditNote, isLoading: false, isError: false, error: null },
+  invoice: Invoice = makeInvoice(),
 ) {
   asMock(creditNotesApi.useCreditNote).mockReturnValue(query)
   asMock(creditNotesApi.useUpdateCreditNoteDraft).mockReturnValue({
@@ -128,7 +129,7 @@ function renderPage(
     isPending: false,
   })
   asMock(salesApi.useInvoice).mockReturnValue({
-    data: makeInvoice(),
+    data: invoice,
     isLoading: false,
     isError: false,
     error: null,
@@ -396,5 +397,40 @@ describe('CreditNoteDetailPage PDF for SALES (AUT-911)', () => {
     expect(
       screen.queryByText(deFinance.creditNotes.detail.draftEditHint),
     ).not.toBeInTheDocument()
+  })
+
+  describe('stock return hint', () => {
+    beforeEach(() => {
+      mockActiveRole = 'OWNER'
+    })
+    const stockInvoice = (catalogItemId: string | null): Invoice => {
+      const invoice = makeInvoice()
+      return { ...invoice, items: invoice.items.map((item) => ({ ...item, catalog_item_id: catalogItemId })) }
+    }
+    const finalized = () =>
+      makeCreditNote({ status: 'FINALIZED', creditNumber: 'CN-2026-0001', pdfGeneratedAt: '2026-03-02T00:00:00.000Z' })
+
+    it('WHEN a credited quantity is fractional THEN the hint shows it in de-AT format and the link keeps the dot format', () => {
+      renderPage(
+        { ...finalized(), items: [{ id: 'cn-item-1', originalInvoiceItemId: lineItemId, quantity: '0.500', snapshot: null }] },
+        undefined,
+        stockInvoice('cat-1'),
+      )
+
+      expect(screen.getByTestId('credit-note-stock-return-hint')).toHaveTextContent(`0,5 × ${lineDescription}`)
+      expect(screen.getByRole('link', { name: deFinance.creditNotes.detail.stockReturn.action })).toHaveAttribute(
+        'href',
+        '/inventory/cat-1/ledger?receive=1&quantity=0.5',
+      )
+    })
+
+    it.each([
+      ['the note is still a draft', 'OWNER', () => makeCreditNote({ status: 'DRAFT' })],
+      ['the role cannot manage stock', 'SALES', finalized],
+    ] as const)('WHEN %s THEN no hint is shown', (_name, role, makeNote) => {
+      mockActiveRole = role
+      renderPage(makeNote(), undefined, stockInvoice('cat-1'))
+      expect(screen.queryByTestId('credit-note-stock-return-hint')).not.toBeInTheDocument()
+    })
   })
 })
