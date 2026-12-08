@@ -11,15 +11,14 @@ import {
     InventoryQuantityCell,
     InventoryStatusCell,
 } from './inventory-list-cells'
-import { useTabletColumns } from './inventory-tablet-columns'
 
 export function useInventoryColumns(onDismiss: (localId: string) => void): ColumnDef<InventoryItem>[] {
     const { t } = useTranslation('inventory')
-    return useTabletColumns<InventoryItem>([
+    return [
         {
             accessorKey: 'status',
             enableSorting: false,
-            meta: { label: t('partsList.columns.status'), mobile: 'status' },
+            meta: { label: t('partsList.columns.status'), mobile: 'status', hideOnTablet: true },
             header: ({ column }) => <DataTableColumnHeader column={column} title={t('partsList.columns.status')} />,
             cell: ({ row }) => <InventoryStatusCell item={row.original} />,
         },
@@ -27,7 +26,7 @@ export function useInventoryColumns(onDismiss: (localId: string) => void): Colum
             // Derived stock sum: not a cursor/server sort field, so sorting is deliberately off.
             accessorKey: 'quantity_available',
             enableSorting: false,
-            meta: { label: t('partsList.columns.available'), mobile: 'details', numeric: true },
+            meta: { label: t('partsList.columns.available'), mobile: 'details', numeric: true, hideOnTablet: true },
             header: ({ column }) => <DataTableColumnHeader column={column} title={t('partsList.columns.available')} />,
             cell: ({ row }) => <InventoryQuantityCell item={row.original} />,
         },
@@ -53,7 +52,7 @@ export function useInventoryColumns(onDismiss: (localId: string) => void): Colum
         {
             accessorKey: 'default_location',
             enableSorting: false,
-            meta: { label: t('partsList.columns.defaultLocation') },
+            meta: { label: t('partsList.columns.defaultLocation'), hideOnTablet: true },
             header: ({ column }) => <DataTableColumnHeader column={column} title={t('partsList.columns.defaultLocation')} />,
             cell: ({ row }) => <InventoryDefaultLocationCell item={row.original} />,
         },
@@ -63,5 +62,5 @@ export function useInventoryColumns(onDismiss: (localId: string) => void): Colum
             header: ({ column }) => <DataTableColumnHeader column={column} title={t('partsList.columns.price')} />,
             cell: ({ row }) => <InventoryPriceCell item={row.original} />,
         },
-    ])
+    ]
 }

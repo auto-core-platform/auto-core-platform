@@ -16,14 +16,14 @@ function iconRail(page: Page) {
   return page.locator('[data-slot="sidebar"]');
 }
 
-async function openParts(page: Page) {
+async function openParts(page: Page, path = '/inventory') {
   await mockInventoryPageChrome(page);
   const rows = Array.from({ length: 8 }, (_, index) =>
     createMockInventoryItem({ id: `item-${index}`, sku: `SKU-000${index}`, name: `Bremsscheibe 000${index}` }),
   );
   await mockCursorList(page, { path: '/api/inventory', rows });
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill({ json: [] }));
-  await page.goto('/inventory');
+  await page.goto(path);
   await expect(page.getByRole('heading', { name: DE_INVENTORY.partsList.title })).toBeVisible();
   await expect(page.getByText('SKU-0000').first()).toBeVisible();
 }
@@ -106,6 +106,22 @@ test.describe('AUT-1457: icon rail on touch', () => {
     // The nav list is the rail's scroll area: it must not scroll sideways.
     const content = rail.locator('[data-sidebar="content"]');
     expect(await content.evaluate((node) => node.scrollWidth - node.clientWidth), 'rail horizontal overflow').toBeLessThanOrEqual(0);
+    // Icon-only rail: no label text may be left next to an icon (a visible span is wider than 1 px).
+    const visibleLabels = await buttons.evaluateAll((nodes) =>
+      nodes.flatMap((node) => [...node.querySelectorAll('span')].filter((span) => span.textContent?.trim() && span.getBoundingClientRect().width > 1).map((span) => span.textContent)),
+    );
+    expect(visibleLabels, 'label text visible in the icon rail').toEqual([]);
     await testInfo.attach('sidebar-touch-rail-de-768', { body: await page.screenshot(), contentType: 'image/png' });
   });
+});
+
+test.describe('AUT-1457: ?cols= means the same on every width', () => {
+  for (const { width, height } of [{ width: 768, height: 1024 }, { width: 1280, height: 800 }]) {
+    test(`WHEN /inventory?cols=status loads at ${width} px THEN the column menu shows Status as toggled the same way`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await openParts(page, '/inventory?cols=status');
+      // `cols=status` toggles Status away from its default (visible), so it is hidden at every width.
+      await expect(page.getByRole('columnheader', { name: new RegExp(DE_INVENTORY.partsList.columns.status) })).toHaveCount(0);
+    });
+  }
 });

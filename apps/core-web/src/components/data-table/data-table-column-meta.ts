@@ -23,6 +23,8 @@ type DataTableColumnMeta = {
   filter?: DataTableFilterMeta
   /** Right-aligned with tabular figures. */
   numeric?: boolean
+  /** Hidden in the table from 768 to 1023 px (tablets) by CSS only, so `?cols=` keeps the same meaning on every width. The column menu is not affected. */
+  hideOnTablet?: boolean
 }
 
 export function getDataTableColumnMeta(columnDef: { meta?: unknown }): DataTableColumnMeta {
@@ -35,11 +37,12 @@ export function splitFilterValue(value: unknown): string[] {
 }
 
 export function getDataTableHeadClassName(columnDef: { meta?: unknown }): string | undefined {
-  return getDataTableColumnMeta(columnDef).numeric ? 'text-right [&>div]:justify-end' : undefined
+  const meta = getDataTableColumnMeta(columnDef)
+  return cn(meta.numeric && 'text-right [&>div]:justify-end', meta.hideOnTablet && 'md:max-lg:hidden') || undefined
 }
 
 export function getDataTableCellClassName(columnDef: { meta?: unknown }, clickable: boolean): string | undefined {
-  return cn(clickable && 'cursor-pointer', getDataTableColumnMeta(columnDef).numeric && 'text-right tabular-nums') || undefined
+  return cn(clickable && 'cursor-pointer', getDataTableColumnMeta(columnDef).numeric && 'text-right tabular-nums', getDataTableColumnMeta(columnDef).hideOnTablet && 'md:max-lg:hidden') || undefined
 }
 
 /** Maps column ids to list-mode slots: the first column per `meta.mobile` role wins; without any role the first two data columns become title and subtitle. */
