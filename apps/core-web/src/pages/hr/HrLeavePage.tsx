@@ -24,6 +24,7 @@ import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 import { formatLocalDateInZone, formatMonthYear } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { LeaveYearSwitcher } from './LeaveYearSwitcher'
 import { RemainingLeaveBadge } from './RemainingLeaveBadge'
 import { useLeaveBookingDetail } from './useLeaveBookingDetail'
 import { ownAverageWorkday, toLeaveEmployees, withOwnAverage } from './leave-employees'
@@ -86,6 +87,7 @@ export default function HrLeavePage() {
   const showsTeamLeave = canViewTeamLeave(access)
   const tenantToday = getTenantDate(timezone)
   const [month, setMonth] = useState(() => getTenantMonth(DEFAULT_TIMEZONE))
+  const [leaveYear, setLeaveYear] = useState<number | null>(null)
   const [sheetOpen, setSheetOpen] = useState(false)
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string | undefined>()
   const [selectedStartOn, setSelectedStartOn] = useState<string | undefined>()
@@ -102,7 +104,7 @@ export default function HrLeavePage() {
     toast.error(getErrorMessage(hrMeQuery.error, t('leave.toast.loadProfileFailed')))
   }, [hrMeQuery.error])
 
-  const year = Number(month.slice(0, 4))
+  const year = leaveYear ?? Number(tenantToday.slice(0, 4))
   const monthRange = getMonthRange(month)
   const myLeaveQuery = useMyLeave(year)
   const teamLeaveQuery = useTeamLeave(monthRange.from, monthRange.to)
@@ -137,12 +139,17 @@ export default function HrLeavePage() {
   const handleBookLeave = useCallback(() => openCreateSheet(), [openCreateSheet])
   const closeSheet = useCallback(() => setSheetOpen(false), [])
   const shiftMonthBy = useCallback((offset: number) => setMonth((current) => shiftMonth(current, offset)), [])
+  const shiftYearBy = useCallback((offset: number) => {
+    setLeaveYear((current) => (current ?? year) + offset)
+    setPagination((current) => ({ ...current, pageIndex: 0 }))
+  }, [setPagination, year])
   const { leaveActions, leaveRunContext, leaveCancelActions, sheetCancel } = useHrLeaveRegistryActions({
     t,
     isMissingEmployee,
     showsTeamLeave,
     openCreateSheet: handleBookLeave,
     shiftMonthBy,
+    shiftYearBy,
     access,
     bookings: pagedBookings,
     selectedBooking: sheetOpen ? selectedBooking : null,
@@ -175,7 +182,7 @@ export default function HrLeavePage() {
           <p className='text-muted-foreground'>{t('leave.pageDescription')}</p>
         </div>
         <div className='flex items-center gap-3 max-sm:flex-wrap max-sm:[&_button]:min-h-11'>
-          <RemainingLeaveBadge hrMe={hrMeQuery} myLeave={myLeaveQuery} schedule={meScheduleQuery} />
+          <RemainingLeaveBadge year={year} hrMe={hrMeQuery} myLeave={myLeaveQuery} schedule={meScheduleQuery} />
           <RegistryActionButton
             action={leaveActions.book}
             record={{}}
@@ -188,9 +195,18 @@ export default function HrLeavePage() {
       </div>
 
       <section className='space-y-4' aria-labelledby='my-leave-heading'>
-        <div>
-          <h3 id='my-leave-heading' className='text-lg font-semibold'>{t('leave.myLeave')}</h3>
-          <p className='text-sm text-muted-foreground'>{t('leave.myLeaveHint')}</p>
+        <div className='flex items-center justify-between max-sm:flex-wrap max-sm:gap-3'>
+          <div>
+            <h3 id='my-leave-heading' className='text-lg font-semibold'>{t('leave.myLeave', { year })}</h3>
+            <p className='text-sm text-muted-foreground'>{t('leave.myLeaveHint')}</p>
+          </div>
+          <LeaveYearSwitcher
+            year={year}
+            previous={leaveActions.previousYear}
+            next={leaveActions.nextYear}
+            runContext={leaveRunContext}
+            access={access}
+          />
         </div>
         <DataTable
           columns={tableColumns}

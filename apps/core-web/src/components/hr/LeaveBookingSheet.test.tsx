@@ -285,7 +285,7 @@ describe('LeaveBookingSheet', () => {
   it('shows the charged leave of a booking in days with the minutes as tooltip', () => {
     setupMutations()
     session.role = 'SALES'
-    render(<LeaveBookingSheet open onOpenChange={vi.fn()} employee={employees[0]} employees={employees} booking={foreignBooking} />)
+    render(<MemoryRouter><LeaveBookingSheet open onOpenChange={vi.fn()} employee={employees[0]} employees={employees} booking={foreignBooking} /></MemoryRouter>)
 
     const details = screen.getByTestId('leave-booking-details')
     expect(within(details).getByText(deHr.leave.bookingSheet.chargedDays)).toBeInTheDocument()
@@ -297,7 +297,7 @@ describe('LeaveBookingSheet', () => {
     setupMutations()
     session.role = 'ACCOUNTING'
     const unknown = employees.map(({ averageWorkdayMinutes: _ignored, ...rest }) => rest)
-    render(<LeaveBookingSheet open onOpenChange={vi.fn()} employee={unknown[0]} employees={unknown} booking={foreignBooking} />)
+    render(<MemoryRouter><LeaveBookingSheet open onOpenChange={vi.fn()} employee={unknown[0]} employees={unknown} booking={foreignBooking} /></MemoryRouter>)
 
     expect(within(screen.getByTestId('leave-booking-details')).getByText('5000 Min.')).toBeInTheDocument()
   })
