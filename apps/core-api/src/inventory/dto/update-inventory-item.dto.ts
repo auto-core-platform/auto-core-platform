@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import {
   IsInt,
   IsNotEmpty,
@@ -7,11 +8,13 @@ import {
   IsString,
   Min,
 } from 'class-validator';
+import { trimSku } from '../catalog-item-sku.js';
 
 import { INVENTORY_UNITS } from '../inventory-unit.js';
 
 export class UpdateInventoryItemDto {
   @ApiProperty()
+  @Transform(({ value }: { value: unknown }) => trimSku(value))
   @IsString()
   @IsNotEmpty()
   sku!: string;

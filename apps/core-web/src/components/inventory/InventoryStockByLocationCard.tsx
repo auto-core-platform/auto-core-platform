@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { InfoHint } from '@/components/ui/info-hint'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { useActionParamOpen } from '@/features/actions/use-action-dialog-param'
 import { formatDateTime } from '@/lib/format'
 import { useQuantityWithUnit } from '@/lib/inventory-unit'
 import { MoveInventoryStockDialog } from './MoveInventoryStockDialog'
@@ -21,6 +22,9 @@ export function InventoryStockByLocationCard({ item, canMove }: Props) {
   const formatQuantity = useQuantityWithUnit()
   const { data, isLoading, error } = useInventoryStockByLocation(item.id)
   const [fromId, setFromId] = React.useState<string | null>(null)
+  useActionParamOpen(ENTITY_ACTION_IDS.inventoryItemMove, () => {
+    if (canMove) setFromId('')
+  })
   const emDash = t('partsList.notAvailable')
 
   return (
@@ -73,7 +77,7 @@ export function InventoryStockByLocationCard({ item, canMove }: Props) {
           </ul>
         ) : null}
       </CardContent>
-      {fromId ? (
+      {fromId !== null ? (
         <MoveInventoryStockDialog
           key={fromId}
           item={item}

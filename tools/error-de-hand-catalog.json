@@ -743,6 +743,7 @@
   "WORKSHOP_TASK_CHANGED": "Die Aufgaben wurden beim Fortsetzen geändert. Laden Sie den Auftrag neu und versuchen Sie es erneut.",
   "ZERO_UNIT_PRICE": "Stückpreis null.",
   "CUSTOMER_IS_BILL_TO": "Dieser Kunde ist bei Aufträgen als Rechnungsempfänger eingetragen. Entfernen Sie ihn dort zuerst.",
+  "CATALOG_ITEM_SKU_TAKEN": "Diese Teilenummer ist bereits vergeben.",
   "CUSTOMER_EMAIL_TAKEN": "Diese E-Mail gehört bereits zu {{existingCustomerName}}.",
   "CUSTOMER_BILL_TO_SELF": "Der Kunde kann nicht sein eigener Rechnungsempfänger sein.",
   "CUSTOMER_BILL_TO_CHAIN": "Der Rechnungsempfänger hat selbst einen Rechnungsempfänger oder ist schon Rechnungsempfänger.",

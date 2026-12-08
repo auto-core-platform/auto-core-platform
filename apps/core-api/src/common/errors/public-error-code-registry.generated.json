@@ -345,6 +345,10 @@
       "public": true,
       "params": []
     },
+    "CATALOG_ITEM_SKU_TAKEN": {
+      "public": true,
+      "params": []
+    },
     "CHECK_IN_COMPLETED": {
       "public": true,
       "params": []

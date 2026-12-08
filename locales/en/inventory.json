@@ -190,7 +190,12 @@
     "submit": "Move",
     "validation": "Pick two different bins and a quantity above 0.",
     "success": "Stock moved",
-    "failed": "Move failed"
+    "failed": "Move failed",
+    "fromDetail": "{{free}} free",
+    "fromDetailReserved": "{{free}} free, {{reserved}} reserved",
+    "noSource": "No bin holds stock of this part.",
+    "exceedsFree": "Only {{free}} free in this bin.",
+    "all": "All"
   },
   "addItemDialog": {
     "trigger": "Item",
@@ -229,7 +234,8 @@
       "validationNoteRequired": "Please enter a note for Other.",
       "validationManualValueRequired": "Please enter a unit value and an override reason.",
       "success": "Stock adjusted",
-      "failed": "Failed to adjust stock"
+      "failed": "Failed to adjust stock",
+      "currentStock": "Current stock: {{onHand}}"
     },
     "receiveStock": {
       "title": "Receive stock",

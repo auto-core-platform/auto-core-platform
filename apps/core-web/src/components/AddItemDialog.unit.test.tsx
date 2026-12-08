@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import type { CreateInventoryItemInput } from '@/api/inventory'
@@ -19,9 +20,11 @@ if (!Element.prototype.hasPointerCapture) {
 
 async function fillAndOpen(onCreate: (input: CreateInventoryItemInput) => void) {
   render(
-    <QueryClientProvider client={new QueryClient()}>
-      <AddItemDialog onCreate={onCreate} />
-    </QueryClientProvider>,
+    <MemoryRouter>
+      <QueryClientProvider client={new QueryClient()}>
+        <AddItemDialog onCreate={onCreate} />
+      </QueryClientProvider>
+    </MemoryRouter>,
   )
   fireEvent.click(screen.getByRole('button', { name: /Artikel/ }))
   fireEvent.change(await screen.findByLabelText('SKU / MPN'), { target: { value: 'OIL-5W30' } })
