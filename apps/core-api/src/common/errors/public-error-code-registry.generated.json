@@ -848,6 +848,16 @@
       "public": true,
       "params": []
     },
+    "EXPORT_RANGE_CROSSES_FISCAL_YEAR": {
+      "public": true,
+      "params": [
+        "fiscalYearStartMonth"
+      ]
+    },
+    "EXPORT_RANGE_REVERSED": {
+      "public": true,
+      "params": []
+    },
     "EXPORT_RANGE_TOO_LARGE": {
       "public": true,
       "params": []
@@ -1706,6 +1716,10 @@
       ]
     },
     "LEAVE_SPANS_TWO_YEARS": {
+      "public": true,
+      "params": []
+    },
+    "LEAVE_START_IN_PAST": {
       "public": true,
       "params": []
     },

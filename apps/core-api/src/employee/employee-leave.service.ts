@@ -8,7 +8,13 @@ import {
 } from '../hr/hr-work-schedule.time.js';
 import { entitledAllowanceMinutes } from '../hr/hr-leave.helpers.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { mapEmployee, RawEmployee, toDateOnly } from './employee.helpers.js';
+import {
+  accountDisplayName,
+  EmployeeAccount,
+  mapEmployee,
+  RawEmployee,
+  toDateOnly,
+} from './employee.helpers.js';
 
 const DEFAULT_TIME_ZONE = 'Europe/Vienna';
 
@@ -36,6 +42,35 @@ export class EmployeeLeaveService {
     return formatLocalDate(new Date(), settings?.timezone ?? DEFAULT_TIME_ZONE);
   }
 
+  /** E-mail/name of the linked logins, read only through this tenant's memberships. */
+  private async loadAccounts(
+    tenantId: string,
+    employees: RawEmployee[],
+  ): Promise<Map<string, EmployeeAccount>> {
+    const userIds = employees
+      .map((employee) => employee.user_id)
+      .filter((id): id is string => Boolean(id));
+    if (userIds.length === 0) {
+      return new Map();
+    }
+    const members = await this.prisma.tenantMember.findMany({
+      where: { tenant_id: tenantId, user_id: { in: userIds } },
+      select: {
+        user_id: true,
+        user: { select: { email: true, firstName: true, lastName: true } },
+      },
+    });
+    return new Map(
+      members.map((member) => [
+        member.user_id,
+        {
+          email: member.user.email,
+          displayName: accountDisplayName(member.user),
+        },
+      ]),
+    );
+  }
+
   async attachRemaining(tenantId: string, employees: RawEmployee[]) {
     if (employees.length === 0) {
       return [];
@@ -44,6 +79,7 @@ export class EmployeeLeaveService {
     const localDate = await this.getCurrentLocalDateString(tenantId);
     const year = Number(localDate.slice(0, 4));
     const employeeIds = employees.map((employee) => employee.id);
+    const accountByUser = await this.loadAccounts(tenantId, employees);
     const [balances, bookedMinutes, schedules] = await Promise.all([
       this.prisma.employeeLeaveBalance.findMany({
         where: {
@@ -120,14 +156,18 @@ export class EmployeeLeaveService {
       const carryoverMinutes = balance?.carryover_minutes ?? 0;
       const booked = bookedMinutesByEmployee.get(employee.id) ?? 0;
 
-      return mapEmployee(employee, {
-        remainingLeaveMinutes: allowanceMinutes + carryoverMinutes - booked,
-        carryoverMinutes,
-        leaveBalanceYear: balance?.year ?? year,
-        averageWorkdayMinutes:
-          averageWorkdayByEmployee.get(employee.id) ??
-          FALLBACK_AVG_WORKDAY_MINUTES,
-      });
+      return mapEmployee(
+        employee,
+        {
+          remainingLeaveMinutes: allowanceMinutes + carryoverMinutes - booked,
+          carryoverMinutes,
+          leaveBalanceYear: balance?.year ?? year,
+          averageWorkdayMinutes:
+            averageWorkdayByEmployee.get(employee.id) ??
+            FALLBACK_AVG_WORKDAY_MINUTES,
+        },
+        employee.user_id ? accountByUser.get(employee.user_id) : undefined,
+      );
     });
   }
 

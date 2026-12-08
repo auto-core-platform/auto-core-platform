@@ -98,6 +98,8 @@ describe('employee.helpers', () => {
         isActive: true,
         sortOrder: 2,
         userId: 'user-1',
+        userEmail: null,
+        userDisplayName: null,
         motherLanguageCode: 'en',
         hiredOn: '2024-05-10',
         annualLeaveMinutes: 12000,

@@ -208,6 +208,7 @@ export default function HrLeavePage() {
           rowBehaviour={{
             onRowClick: openBookingDetail,
             getRowContextActions: leaveCancelActions,
+            hasOwnActionsColumn: true,
           }}
         />
       </section>

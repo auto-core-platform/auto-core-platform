@@ -13,6 +13,9 @@ describe('EmployeeLeaveService', () => {
       findMany: jest.fn(),
       upsert: jest.fn(),
     },
+    tenantMember: {
+      findMany: jest.fn(),
+    },
     leaveRequest: {
       groupBy: jest.fn(),
     },
@@ -48,6 +51,7 @@ describe('EmployeeLeaveService', () => {
     mockPrisma.employeeLeaveBalance.findMany.mockResolvedValue([]);
     mockPrisma.leaveRequest.groupBy.mockResolvedValue([]);
     mockPrisma.employeeWorkSchedule.findMany.mockResolvedValue([]);
+    mockPrisma.tenantMember.findMany.mockResolvedValue([]);
     service = new EmployeeLeaveService(
       mockPrisma as unknown as PrismaService,
       mockScheduleService as unknown as HrWorkScheduleService,
@@ -112,6 +116,42 @@ describe('EmployeeLeaveService', () => {
 
     expect(result[0].averageWorkdayMinutes).toBe(240);
     expect(result[1].averageWorkdayMinutes).toBe(480);
+  });
+
+  it('attaches e-mail and name of the linked login, scoped to the tenant', async () => {
+    mockPrisma.tenantMember.findMany.mockResolvedValue([
+      {
+        user_id: 'user-1',
+        user: {
+          email: 'lukas@auto.core.at',
+          firstName: 'Lukas',
+          lastName: 'Hofer',
+        },
+      },
+    ]);
+
+    const [linked, unlinked] = await service.attachRemaining('tenant-1', [
+      { ...baseEmployee, user_id: 'user-1' },
+      { ...baseEmployee, id: 'emp-2', user_id: null },
+    ]);
+
+    expect(mockPrisma.tenantMember.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { tenant_id: 'tenant-1', user_id: { in: ['user-1'] } },
+      }),
+    );
+    expect(linked.userEmail).toBe('lukas@auto.core.at');
+    expect(linked.userDisplayName).toBe('Lukas Hofer');
+    expect(unlinked.userEmail).toBeNull();
+    expect(unlinked.userDisplayName).toBeNull();
+  });
+
+  it('returns no account when the login is not a member of the tenant', async () => {
+    const [result] = await service.attachRemaining('tenant-1', [
+      { ...baseEmployee, user_id: 'foreign-user' },
+    ]);
+    expect(result.userEmail).toBeNull();
+    expect(result.userId).toBe('foreign-user');
   });
 
   it('reports zero remaining leave before the hire year', async () => {
