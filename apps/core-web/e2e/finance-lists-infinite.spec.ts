@@ -98,7 +98,8 @@ for (const list of LISTS) {
         expect(url.searchParams.has('pagination')).toBe(false)
         expect(url.searchParams.get('page')).toBe('1')
       }
-      expect(requests.count).toHaveLength(0)
+      // The draft chip of the credit note list asks its own scoped count (AUT-1342); the list itself sends none.
+      expect(requests.count.filter((url) => !url.searchParams.has('status'))).toHaveLength(0)
       await expect(page.getByRole('combobox', { name: deCommon.dataTable.rowsPerPageAria })).toBeVisible()
       await attach(testInfo, `${list.name}-offset-sort-unchanged-de-1280`, page)
     })

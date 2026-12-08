@@ -50,6 +50,9 @@ export function CreditNoteInfoCard({
   const { t } = useTranslation('finance')
   const originalInvoiceLabel = originalInvoice?.invoice_number ?? creditNote.originalInvoiceId.slice(0, 8)
   const dateInFuture = isFutureDateInput(draft.date)
+  const invoiceDate = originalInvoice?.date?.slice(0, 10)
+  const dateBeforeInvoice = draft.dateBeforeInvoice
+  const dateHintId = dateInFuture || dateBeforeInvoice ? 'credit-note-date-hint' : undefined
 
   return (
     <Card>
@@ -72,10 +75,11 @@ export function CreditNoteInfoCard({
             <Input
               id="credit-note-date"
               type="date"
+              min={invoiceDate}
               max={todayInputValue()}
               value={draft.date}
-              aria-invalid={dateInFuture}
-              aria-describedby={dateInFuture ? 'credit-note-date-hint' : undefined}
+              aria-invalid={dateInFuture || dateBeforeInvoice}
+              aria-describedby={dateHintId}
               onChange={(event) => {
                 draft.setDate(event.target.value)
                 draft.queueAutoSave({ date: event.target.value })
@@ -84,7 +88,11 @@ export function CreditNoteInfoCard({
           ) : (
             <div className="font-medium">{formatDateShort(creditNote.date)}</div>
           )}
-          {canEditDraft && dateInFuture ? (
+          {canEditDraft && dateBeforeInvoice ? (
+            <p id="credit-note-date-hint" role="alert" className="text-xs text-destructive">
+              {t('creditNotes.createDialog.beforeInvoiceDateHint', { date: formatDateShort(invoiceDate) })}
+            </p>
+          ) : canEditDraft && dateInFuture ? (
             <p id="credit-note-date-hint" role="alert" className="text-xs text-destructive">
               {t('creditNotes.createDialog.futureDateHint')}
             </p>
