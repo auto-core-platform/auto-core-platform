@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
+import { AutoCorePage } from './pom/AutoCorePage';
 import { createMockLegalEntity } from './utils/mock-factories';
-import { READINESS_RESPONSE, mockAccountingReadinessPage } from './utils/accounting-export-readiness-mocks';
+import { READINESS_RESPONSE, mockAccountingReadinessPage } from './utils/accounting-export-readiness-role-mocks';
 
 test.describe('Accounting export readiness as ACCOUNTING (AUT-1289)', () => {
   test('ACCOUNTING opens the page, sees the legal entity and documents, with no console or network errors', async ({ page }, testInfo) => {
@@ -33,6 +34,38 @@ test.describe('Accounting export readiness as ACCOUNTING (AUT-1289)', () => {
       contentType: 'image/png',
     });
   });
+
+  for (const scenario of [
+    { status: 403, body: '{}', name: 'no-access', heading: 'Kein Zugriff', retry: false, link: false },
+    { status: 500, body: '{}', name: 'load-error', heading: 'Rechtsträger konnten nicht geladen werden.', retry: true, link: false },
+    { status: 200, body: '[]', name: 'no-legal-entities', heading: 'Keine Rechtsträger vorhanden. Legen Sie einen Rechtsträger an.', retry: false, link: true },
+  ]) {
+    test(`legal entities answer ${scenario.status}${scenario.link ? ' with an empty list' : ''}: the page shows ${scenario.name} instead of a locked picker (AUT-1290)`, async ({ page }, testInfo) => {
+      await mockAccountingReadinessPage(page);
+      // Registered last, so it wins over the helper's legal-entities mock.
+      await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), (route) =>
+        route.fulfill({ status: scenario.status, contentType: 'application/json', body: scenario.body }),
+      );
+
+      await page.goto('/finance/accounting-export-readiness');
+
+      await expect(page.getByText(scenario.heading, { exact: true })).toBeVisible();
+      await expect(page.getByText('Wählen Sie einen Rechtsträger')).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Erneut versuchen' })).toHaveCount(scenario.retry ? 1 : 0);
+
+      if (scenario.link) {
+        await expect(page.getByRole('link', { name: 'Rechtsträger-Einstellungen öffnen' })).toHaveAttribute(
+          'href',
+          '/settings/legal-entities',
+        );
+      }
+
+      await testInfo.attach(`accounting-export-readiness-legal-entities-${scenario.link ? 'empty' : scenario.status}-de`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+  }
 });
 
 const AT_ENTITY = createMockLegalEntity({ id: 'legal-entity-at', name: 'Werkstatt Wien GmbH', country_iso: 'AT' });

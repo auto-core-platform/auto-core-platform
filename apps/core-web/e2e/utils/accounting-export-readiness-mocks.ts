@@ -1,60 +1,100 @@
 import type { Page } from '@playwright/test';
 import { AutoCorePage } from '../pom/AutoCorePage';
-import { ensureDefaultScopeContextHandshake } from './scope-context-handshake';
-import { createMockLegalEntity } from './mock-factories';
+import { createMockLegalEntity, createMockListResponse } from './mock-factories';
 
-export const READINESS_ENTITY = createMockLegalEntity({ id: 'legal-entity-de', name: 'Werkstatt GmbH', country_iso: 'DE' });
-
-export const READINESS_RESPONSE = {
-  legalEntityId: READINESS_ENTITY.id,
-  dateFrom: '2026-12-01',
-  dateTo: '2026-12-31',
-  periodClosed: true,
-  lockDate: '2026-12-31',
-  exportProfile: { configured: true, canGenerate: true },
-  summary: { documentCount: 2, exportableCount: 1, blockedCount: 1, documentKinds: [], reasons: [] },
-  tenantWideBlockers: [],
-  data: [
-    { id: 'inv-1', kind: 'INVOICE', number: 'RE-2026-0001', date: '2026-12-02', site: null, status: 'EXPORTABLE', blockers: [], href: '/sales/invoices/inv-1' },
-    { id: 'inv-2', kind: 'INVOICE', number: 'RE-2026-0002', date: '2026-12-03', site: null, status: 'EXPORTABLE', blockers: [], href: '/sales/invoices/inv-2' },
-  ],
-  meta: { total: 2, page: 1, limit: 25, pageCount: 1 },
+export type MockReadinessDocument = {
+  id: string;
+  number: string;
+  kind?: string;
+  date?: string;
+  partyName?: string | null;
+  grossTotal?: string | null;
+  status?: 'EXPORTABLE' | 'BLOCKED';
 };
 
-/** Signs in as ACCOUNTING and mocks the legal entity and readiness APIs for `/finance/accounting-export-readiness`. */
-export async function mockAccountingReadinessPage(
-  page: Page,
-  { locale = 'de', entity = READINESS_ENTITY, readiness = READINESS_RESPONSE }: { locale?: string; entity?: typeof READINESS_ENTITY; readiness?: unknown } = {},
-) {
-  await page.addInitScript((lang) => {
-    window.localStorage.setItem('e2e-active-role', 'ACCOUNTING');
-    if (lang !== 'de') window.localStorage.setItem('acp:ui-language', lang);
-  }, locale);
-  await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        userId: 'user-acct',
-        email: 'acct@example.com',
-        tenantId: 'tenant-1',
-        activeRole: 'ACCOUNTING',
-        activeSiteId: 'site-1',
-        defaultLocale: locale,
-        preferredLocale: locale === 'de' ? null : locale,
-        customFieldsEnabled: false,
-        memberships: [{ tenantId: 'tenant-1', tenantName: 'Test', role: 'ACCOUNTING' }],
-      }),
-    }),
-  );
-  await ensureDefaultScopeContextHandshake(page);
-  for (const path of ['/api/me/sites', '/api/saved-views']) {
-    await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
-  }
+export type MockReadinessOptions = {
+  /** Every document of the period, before search and paging. */
+  documents: MockReadinessDocument[];
+  summary?: Record<string, unknown>;
+  /** Called with the query of every readiness request. */
+  onRequest?: (params: URLSearchParams) => void;
+  /** Serves the documents filtered/sorted/paged like the API; default true. */
+  applyQuery?: boolean;
+};
+
+function toRow(doc: MockReadinessDocument) {
+  const status = doc.status ?? 'EXPORTABLE';
+  return {
+    id: doc.id,
+    number: doc.number,
+    kind: doc.kind ?? 'INVOICE',
+    date: doc.date ?? '2026-11-10',
+    site: null,
+    partyName: doc.partyName ?? null,
+    grossTotal: doc.grossTotal ?? null,
+    status,
+    blockers: status === 'BLOCKED' ? [{ code: 'CANCELLED_DOCUMENT', message: 'x' }] : [],
+    href: `/sales/invoices/${doc.id}`,
+  };
+}
+
+function applyQuery(rows: ReturnType<typeof toRow>[], params: URLSearchParams) {
+  const term = (params.get('search') ?? '').toLowerCase();
+  const direction = params.get('sortDirection') === 'desc' ? -1 : 1;
+  const filtered = rows.filter((row) => !term || (row.partyName ?? '').toLowerCase().includes(term));
+  if (params.get('sortField') !== 'gross') return filtered;
+  return [...filtered].sort((a, b) => (Number(a.grossTotal ?? 0) - Number(b.grossTotal ?? 0)) * direction);
+}
+
+/** Mocks the readiness page's API calls (legal entity, readiness list, sites, saved views, settings). */
+export async function mockAccountingExportReadiness(page: Page, options: MockReadinessOptions) {
+  const entity = createMockLegalEntity({ id: 'le-1', name: 'Werkstatt GmbH' });
+  const rows = options.documents.map(toRow);
+  const sum = (status: string) =>
+    rows.filter((row) => row.status === status).reduce((total, row) => total + Number(row.grossTotal ?? 0), 0).toFixed(2);
   await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([entity]) }),
   );
-  await page.route(AutoCorePage.apiRouteMatcher(/\/api\/finance\/accounting-export-readiness.*/), (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(readiness) }),
-  );
+  await page.route(AutoCorePage.apiRouteMatcher('/api/finance/accounting-export-readiness'), (route) => {
+    const url = new URL(route.request().url());
+    options.onRequest?.(url.searchParams);
+    const limit = Number(url.searchParams.get('limit') ?? 25);
+    const current = Number(url.searchParams.get('page') ?? 1);
+    const matching = options.applyQuery === false ? rows : applyQuery(rows, url.searchParams);
+    const blocked = rows.filter((row) => row.status === 'BLOCKED').length;
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        legalEntityId: entity.id,
+        dateFrom: url.searchParams.get('dateFrom'),
+        dateTo: url.searchParams.get('dateTo'),
+        periodClosed: true,
+        lockDate: null,
+        exportProfile: { configured: true, canGenerate: true },
+        summary: {
+          documentCount: rows.length,
+          exportableCount: rows.length - blocked,
+          blockedCount: blocked,
+          exportableGross: sum('EXPORTABLE'),
+          blockedGross: sum('BLOCKED'),
+          documentKinds: [],
+          reasons: [],
+          ...options.summary,
+        },
+        tenantWideBlockers: [],
+        data: matching.slice((current - 1) * limit, current * limit),
+        meta: { total: matching.length, page: current, limit, pageCount: Math.max(1, Math.ceil(matching.length / limit)) },
+      }),
+    });
+  });
+  for (const [path, body] of [
+    ['/api/me/sites', '[]'],
+    ['/api/saved-views', JSON.stringify({ data: [] })],
+    ['/api/finance/settings', JSON.stringify(createMockListResponse([]))],
+  ] as const) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body }),
+    );
+  }
 }

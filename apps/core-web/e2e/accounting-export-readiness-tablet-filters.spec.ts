@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { DE_SHELL } from './helpers/de-shell';
-import { mockAccountingReadinessPage } from './utils/accounting-export-readiness-mocks';
+import { mockAccountingReadinessPage } from './utils/accounting-export-readiness-role-mocks';
 import { trackErrors } from './utils/track-errors';
 
 const FILTER_IDS = ['readiness-entity', 'readiness-from', 'readiness-to', 'readiness-reason', 'readiness-kind'];
