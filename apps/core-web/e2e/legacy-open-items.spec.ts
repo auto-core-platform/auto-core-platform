@@ -185,6 +185,40 @@ test.describe('Legacy open items (AUT-630)', () => {
     await attach(page, testInfo, 'legacy-open-items-cmdk-de-1280')
   })
 
+  test('exports the CSV in the UI language without console or network errors', async ({ page }, testInfo) => {
+    const problems: string[] = []
+    const isOpenItems = (url: string) => url.includes('/api/finance/legacy-open-items')
+    page.on('console', (message) => {
+      if (message.type() === 'error' && (!message.location().url || isOpenItems(message.location().url)))
+        problems.push(`console: ${message.text()}`)
+    })
+    page.on('requestfailed', (request) => {
+      if (isOpenItems(request.url())) problems.push(`failed: ${request.url()}`)
+    })
+    page.on('response', (response) => {
+      if (isOpenItems(response.url()) && response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`)
+    })
+    await mockOpenItems(page)
+    let acceptLanguage: string | undefined
+    await page.route(AutoCorePage.apiRouteMatcher('/api/finance/legacy-open-items/export'), async (route) => {
+      acceptLanguage = route.request().headers()['accept-language']
+      await route.fulfill({
+        status: 200,
+        contentType: 'text/csv; charset=utf-8',
+        body: '\uFEFFKunde;Art;Beleg\r\nMuster GmbH;Rechnung;OLD-001\r\n',
+      })
+    })
+    await page.goto('/finance/legacy-open-items')
+    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(3)
+    const downloadPromise = page.waitForEvent('download')
+    await page.getByRole('button', { name: deFinance.legacyOpenItems.export }).click()
+    await downloadPromise
+    expect(acceptLanguage).toBe('de')
+    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(3)
+    expect(problems).toEqual([])
+    await attach(page, testInfo, 'legacy-open-items-export-de-1280')
+  })
+
   test('offers the CSV export in Cmd+K on the page', async ({ page }) => {
     await mockOpenItems(page)
     await page.goto('/finance/legacy-open-items')

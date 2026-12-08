@@ -65,13 +65,11 @@ describe('legacy open item view', () => {
     ).trimEnd();
 
   it('marks a positive past-due item as overdue in the CSV and a credit as not', () => {
-    expect(csvLine({}).endsWith(';Ja')).toBe(true);
-    expect(
-      csvLine({ remaining_amount: new Prisma.Decimal('-70.00') }).endsWith(
-        ';Nein',
-      ),
-    ).toBe(true);
-    expect(csvLine({}, 'en').endsWith(';Yes')).toBe(true);
+    expect(csvLine({})).toMatch(/;Ja$/);
+    expect(csvLine({ remaining_amount: new Prisma.Decimal('-70.00') })).toMatch(
+      /;Nein$/,
+    );
+    expect(csvLine({}, 'en')).toMatch(/;Yes$/);
   });
 
   it('writes a German header with BOM, semicolons and translated columns', () => {
