@@ -5,6 +5,7 @@ import { A11Y_SMOKE_IDS, A11Y_SMOKE_PATHS_BY_NAME } from './a11y-smoke-route-pat
 import inventoryDe from '../../../../locales/de/inventory.json' with { type: 'json' };
 import workshopDe from '../../../../locales/de/workshop.json' with { type: 'json' };
 import financeDe from '../../../../locales/de/finance.json' with { type: 'json' };
+import hrDe from '../../../../locales/de/hr.json' with { type: 'json' };
 import {
   createMockBay,
   createMockBrand,
@@ -589,6 +590,32 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     mock: mockTyrePrepare,
     ready: async (page) => {
       await expect(page.getByTestId('prepare-row-ws-a11y-1:set-a11y-1')).toBeVisible();
+    },
+  },
+  {
+    name: 'mechanic leave',
+    path: A11Y_SMOKE_PATHS_BY_NAME['mechanic leave'],
+    mock: async (page) => {
+      await mockShellApis(page);
+      await mockApi(page, '/api/mechanic/queue', { data: [] });
+      await mockApi(page, '/api/hr/me/clock', { state: 'CLOCKED_OUT', timezone: 'Europe/Vienna', lastEvent: null, todayEvents: [] });
+      await mockApi(page, '/api/hr/me/leave', {
+        year: 2026,
+        allowanceMinutes: 12000,
+        carryoverMinutes: 0,
+        remainingMinutes: 12000,
+        bookings: [],
+      });
+      await mockApi(page, '/api/hr/me', {
+        employee: { id: 'emp-a11y-1', name: 'Lukas Hofer', role: 'MECHANIC', annualLeaveMinutes: 12000 },
+        clockState: 'CLOCKED_OUT',
+        remainingLeaveMinutes: 12000,
+        timezone: 'Europe/Vienna',
+      });
+    },
+    ready: async (page) => {
+      await expect(page.getByRole('heading', { name: hrDe.leave.mechanic.title })).toBeVisible();
+      await expect(page.getByText(hrDe.leave.mechanic.empty)).toBeVisible();
     },
   },
   {
