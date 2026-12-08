@@ -1374,6 +1374,7 @@
     },
     "actions": {
       "preview": "Vorschau",
+      "backToReadiness": "Exportbereitschaft für diesen Zeitraum",
       "generate": "Erstellen",
       "downloadLatest": "Neuesten herunterladen",
       "download": "Herunterladen",

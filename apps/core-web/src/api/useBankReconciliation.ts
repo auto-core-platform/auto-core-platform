@@ -16,6 +16,15 @@ export type BankCandidate = components['schemas']['BankCandidatesDto']['data'][n
 export type BankTransactionActionResult = components['schemas']['BankTransactionActionDto']
 export type BankStatementImportResponse = components['schemas']['BankStatementImportResponseDto']
 export type BankTransactionStatus = components['schemas']['BankTransactionStatus']
+export type BankTransactionDirection = 'CREDIT' | 'DEBIT'
+
+/** The Ignored tab lists manually ignored credits; debits skipped on import are a separate view. */
+function listDirection(
+  status: BankTransactionStatus,
+  direction?: BankTransactionDirection,
+): BankTransactionDirection | undefined {
+  return status === 'IGNORED' ? (direction ?? 'CREDIT') : undefined
+}
 
 export function bankRemainder(tx: BankTransactionItem): number {
   return Number(tx.unallocated_amount)
@@ -33,8 +42,18 @@ export function isPartiallyAllocated(tx: BankTransactionItem): boolean {
 
 export const bankReconciliationKeys = {
   all: ['bank-reconciliation'] as const,
-  transactions: (scopeDigest: string | undefined, status: BankTransactionStatus = 'UNMATCHED') =>
-    [...bankReconciliationKeys.all, 'transactions', status, scopeDigest ?? 'default'] as const,
+  transactions: (
+    scopeDigest: string | undefined,
+    status: BankTransactionStatus = 'UNMATCHED',
+    direction?: BankTransactionDirection,
+  ) =>
+    [
+      ...bankReconciliationKeys.all,
+      'transactions',
+      status,
+      scopeDigest ?? 'default',
+      listDirection(status, direction) ?? 'ALL',
+    ] as const,
   suggestions: (scopeDigest: string | undefined, transactionId: string | null) =>
     [...bankReconciliationKeys.all, 'suggestions', transactionId ?? 'none', scopeDigest ?? 'default'] as const,
   candidates: (scopeDigest: string | undefined, transactionId: string | null, query: string) =>
@@ -83,12 +102,13 @@ async function parseJsonOrThrow<T>(response: Response, fallbackMessage: string):
 export function useBankTransactions(
   status: BankTransactionStatus = 'UNMATCHED',
   enabled = true,
+  direction?: BankTransactionDirection,
 ) {
   const queryClient = useQueryClient()
   const scopeDigest = useScopeContextDigest()
   const queryKey = useMemo(
-    () => bankReconciliationKeys.transactions(scopeDigest, status),
-    [scopeDigest, status],
+    () => bankReconciliationKeys.transactions(scopeDigest, status, direction),
+    [scopeDigest, status, direction],
   )
   const previousKeyRef = useRef(queryKey)
 
@@ -115,6 +135,10 @@ export function useBankTransactions(
       })
       if (status === 'UNMATCHED') {
         params.set('includePartial', 'true')
+      }
+      const listedDirection = listDirection(status, direction)
+      if (listedDirection) {
+        params.set('direction', listedDirection)
       }
       if (pageParam) {
         params.set('cursor', pageParam)

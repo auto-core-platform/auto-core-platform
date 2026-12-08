@@ -19,6 +19,7 @@ describe('InventoryController', () => {
     findAllWithCursor: jest.fn(),
     findOne: jest.fn(),
   };
+  const mockLedgerService = { getTransactionHistory: jest.fn() };
   const mockMutationsService = {
     receiveStock: jest.fn(),
     adjustStock: jest.fn(),
@@ -33,10 +34,7 @@ describe('InventoryController', () => {
       controllers: [InventoryController],
       providers: [
         { provide: InventoryService, useValue: mockInventoryService },
-        {
-          provide: LedgerService,
-          useValue: { getTransactionHistory: jest.fn() },
-        },
+        { provide: LedgerService, useValue: mockLedgerService },
         { provide: InventoryItemMutationsService, useValue: mockMutationsService },
         { provide: GuardedPriceService, useValue: mockGuardedPrice },
         { provide: PermissionResolver, useValue: { resolveUser: jest.fn() } },
@@ -97,6 +95,42 @@ describe('InventoryController', () => {
         brand: undefined,
         brandId: undefined,
       });
+    });
+  });
+
+  describe('getHistory (AUT-1308)', () => {
+    const ID_25 = '00000000-0000-4000-8000-000000000025';
+    const ID_3 = '00000000-0000-4000-8000-000000000003';
+    const rows = Array.from({ length: 30 }, (_, index) => ({ id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}` }));
+
+    beforeEach(() => {
+      mockLedgerService.getTransactionHistory.mockResolvedValue(rows);
+    });
+
+    it('returns the 20 newest movements without a movement parameter', async () => {
+      const result = await controller.getHistory('item-1');
+      expect(result).toHaveLength(20);
+    });
+
+    it('appends the linked movement when it is older than the 20 newest', async () => {
+      const result = await controller.getHistory('item-1', ID_25);
+      expect(result).toHaveLength(21);
+      expect(result[20]).toEqual({ id: ID_25 });
+    });
+
+    it('does not duplicate a linked movement that is already in the newest 20', async () => {
+      const result = await controller.getHistory('item-1', ID_3);
+      expect(result).toHaveLength(20);
+    });
+
+    it('ignores a malformed movement id instead of failing', async () => {
+      const result = await controller.getHistory('item-1', 'not-a-uuid');
+      expect(result).toHaveLength(20);
+    });
+
+    it('ignores an unknown movement', async () => {
+      const result = await controller.getHistory('item-1', '00000000-0000-4000-8000-999999999999');
+      expect(result).toHaveLength(20);
     });
   });
 });
