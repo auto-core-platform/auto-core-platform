@@ -140,6 +140,20 @@
       "CREDIT_NOTE": "Credit note",
       "STOCK_ADJUSTMENT": "Stock adjustment"
     },
+    "whatToDoLabel": "What to do?",
+    "whatToDoHint": "What to do? Hint for reason {{reason}}",
+    "actionSettings": "Open export profile",
+    "actionDocument": "Open document",
+    "whatToDo": {
+      "LEGACY_DOCUMENT_UNSUPPORTED": "Not exported, no action needed.",
+      "UNSUPPORTED_EXPORT_TAX_MODE": "Cannot be exported with this profile. Post manually or enable margin scheme in the profile (DATEV only).",
+      "EXPORT_PROFILE_COUNTRY_MISMATCH": "Switch the export profile to the legal entity's country (DE: DATEV, AT: RZL or BMD).",
+      "UNSUPPORTED_EXPORT_COUNTRY": "Check the document's country against the export profile.",
+      "ACCOUNTING_MAPPING_INCOMPLETE": "Set the revenue account for the category in the export profile.",
+      "MISSING_OWNERSHIP_EVIDENCE": "Check and complete legal entity, site and number in the document.",
+      "CANCELLED_DOCUMENT": "Not exported, no action needed.",
+      "INACTIVE_SITE_BLOCKED": "Assign the document to an active site."
+    },
     "profileGaps": {
       "editProfile": "Edit profile",
       "profileMissing": "No accounting profile created",
