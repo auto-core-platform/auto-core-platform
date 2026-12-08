@@ -28,6 +28,7 @@ import { AttendanceEntryDialog, type AttendanceEntryTarget } from '@/components/
 import { AttendancePunchBar } from '@/components/hr/AttendancePunchBar'
 import { usePunchConfirmation } from '@/components/hr/usePunchConfirmation'
 import { AutoClosedReviewPanel } from '@/components/hr/AutoClosedReviewPanel'
+import { TeamAttendanceOverview } from '@/components/hr/TeamAttendanceOverview'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { StatusBadge } from '@/components/status/StatusBadge'
@@ -165,6 +166,10 @@ function EventNote({ row, t }: { row: AttendanceTableRow; t: TFunction<'hr'> }) 
   )
 }
 
+function AttendanceDetailHeading({ t, name }: { t: TFunction<'hr'>; name: string | undefined }) {
+  return <h3 className='text-base font-semibold'>{name ? `${t('clock.team.detailTitle')}: ${name}` : t('clock.team.detailTitle')}</h3>
+}
+
 function ManagerAttendanceSection({
   t,
 
@@ -178,7 +183,7 @@ function ManagerAttendanceSection({
   const [entryTarget, setEntryTarget] = useState<AttendanceEntryTarget | null>(null)
   const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 25 })
   const { data: attendanceEvents = [], isLoading: isAttendanceLoading, error: attendanceError } =
-    useHrAttendance(selectedDay, selectedDay, selectedEmployeeId)
+    useHrAttendance(selectedDay, selectedDay)
 
   useEffect(() => {
     if (!attendanceError) return
@@ -317,6 +322,20 @@ function ManagerAttendanceSection({
           <AlertDescription>{getErrorMessage(attendanceError, t('clock.toast.loadAttendanceFailed'))}</AlertDescription>
         </Alert>
       ) : null}
+
+      <TeamAttendanceOverview
+        day={selectedDay}
+        today={today}
+        timezone={timezone}
+        employeeNames={employeeNames}
+        events={attendanceEvents}
+        isLoading={isAttendanceLoading}
+        hasError={Boolean(attendanceError)}
+        selectedEmployeeId={selectedEmployeeId}
+        onSelectEmployee={onSelectEmployee}
+      />
+
+      <AttendanceDetailHeading t={t} name={employeeNames.get(selectedEmployeeId)} />
 
       <DataTable
         columns={columns}
