@@ -56,7 +56,11 @@ function formatExtendedValue(extendedValue: string | null | undefined, emDash: s
 }
 
 function formatReasonCell(transaction: InventoryTransaction, emDash: string): string {
-  return transaction.reason ? formatStockAdjustmentReason(transaction.reason) : emDash
+  if (!transaction.reason) {
+    return transaction.note ? transaction.note : emDash
+  }
+  const label = formatStockAdjustmentReason(transaction.reason)
+  return transaction.note ? `${label} — ${transaction.note}` : label
 }
 
 function formatBalanceAfter(transaction: InventoryTransaction, emDash: string): string {
@@ -166,10 +170,6 @@ function InventoryLedgerMobileList({
                 <span className="text-foreground">{formatReasonCell(transaction, emDash)}</span>
               </span>
               <span>
-                {t('ledger.columns.note')}:{' '}
-                <span className="text-foreground">{transaction.note ?? emDash}</span>
-              </span>
-              <span>
                 {t('ledger.columns.by')}:{' '}
                 <span className="text-foreground">{transaction.created_by_name ?? t('ledger.systemUser')}</span>
               </span>
@@ -239,9 +239,8 @@ function InventoryLedgerTable({
             <TableHead className="text-right">{t('ledger.columns.qty')}</TableHead>
             <TableHead className="text-right">{t('ledger.columns.cost')}</TableHead>
             <TableHead className="text-right">{t('ledger.columns.value')}</TableHead>
-            <TableHead className="text-right">{t('ledger.columns.balanceAfter')}</TableHead>
+            <TableHead className="max-w-20 whitespace-normal text-right">{t('ledger.columns.balanceAfter')}</TableHead>
             <TableHead>{t('ledger.columns.reason')}</TableHead>
-            <TableHead>{t('ledger.columns.note')}</TableHead>
             <TableHead>{t('ledger.columns.by')}</TableHead>
             {showActions ? <TableHead className="text-right">{t('ledger.columns.actions')}</TableHead> : null}
           </TableRow>
@@ -249,7 +248,7 @@ function InventoryLedgerTable({
         <TableBody>
           {emptyOrStatusMessage ? (
             <TableRow>
-              <TableCell colSpan={showActions ? 12 : 11} className="py-6 text-center text-muted-foreground">
+              <TableCell colSpan={showActions ? 11 : 10} className="py-6 text-center text-muted-foreground">
                 {emptyOrStatusMessage}
               </TableCell>
             </TableRow>
@@ -266,8 +265,8 @@ function InventoryLedgerTable({
                       <TransactionBadges transaction={transaction} />
                     </div>
                   </TableCell>
-                  <TableCell>{transaction.reference_id ?? emDash}</TableCell>
-                  <TableCell>{transaction.location?.name ?? emDash}</TableCell>
+                  <TableCell className="max-w-32 whitespace-normal break-words">{transaction.reference_id ?? emDash}</TableCell>
+                  <TableCell className="max-w-32 whitespace-normal break-words">{transaction.location?.name ?? emDash}</TableCell>
                   <TableCell className="text-right tabular-nums">
                     {quantity > 0 ? '+' : ''}
                     {quantity}
@@ -279,9 +278,10 @@ function InventoryLedgerTable({
                     {formatExtendedValue(transaction.extended_value, emDash)}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">{formatBalanceAfter(transaction, emDash)}</TableCell>
-                  <TableCell>{formatReasonCell(transaction, emDash)}</TableCell>
-                  <TableCell className="max-w-48 whitespace-normal break-words">{transaction.note ?? emDash}</TableCell>
-                  <TableCell>{transaction.created_by_name ?? t('ledger.systemUser')}</TableCell>
+                  <TableCell className="max-w-40 whitespace-normal break-words">{formatReasonCell(transaction, emDash)}</TableCell>
+                  <TableCell className="max-w-28 whitespace-normal break-words">
+                    {transaction.created_by_name ?? t('ledger.systemUser')}
+                  </TableCell>
                   {showActions ? (
                     <TableCell className="text-right">
                       {reversible ? (

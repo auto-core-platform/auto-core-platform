@@ -148,12 +148,12 @@ describe('InventoryLedgerPage', () => {
   it('shows author, note and balance after each booking (AUT-1455)', () => {
     renderPage()
     const table = screen.getByTestId('inventory-ledger-table')
-    for (const key of ['by', 'note', 'balanceAfter'] as const) {
+    for (const key of ['by', 'balanceAfter'] as const) {
       expect(screen.getByRole('columnheader', { name: deInventory.ledger.columns[key] })).toBeInTheDocument()
     }
     const adjRow = screen.getAllByRole('row').find((r) => r.textContent?.includes('Heruntergefallen'))!
     expect(adjRow).toHaveTextContent('Anna Lager')
-    expect(adjRow).toHaveTextContent(/Bruch\/Beschädigung/)
+    expect(adjRow).toHaveTextContent(/Bruch\/Beschädigung — Heruntergefallen/)
     const receiptRow = screen.getAllByRole('row').find((r) => r.textContent?.includes('manual-receipt'))!
     expect(receiptRow).toHaveTextContent(deInventory.ledger.systemUser)
     expect(table).toBeInTheDocument()
