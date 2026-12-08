@@ -101,6 +101,7 @@ for (const width of [1280, 375]) {
       : page.getByRole('cell', { name: /^\d+ Min\.$/ })
     ).click({ position: { x: 6, y: 6 } })
     const sheet = page.getByRole('dialog')
+    await sheet.getByRole('button', { name: 'Urlaub', exact: true }).click()
     await expect(sheet.getByText(/≈ 25 Tage/).first()).toBeVisible()
     await testInfo.attach(`hr-employee-create-leave-days-detail-de-${width}`, {
       body: await page.screenshot(),

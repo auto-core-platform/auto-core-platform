@@ -50,6 +50,19 @@ export class InventoryDefaultLocationDto {
   location_id!: string;
 }
 
+export class InventorySuccessorRefDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  sku!: string;
+}
+
+export class InventoryAvailableSuccessorDto extends InventorySuccessorRefDto {
+  @ApiProperty({ description: 'Available quantity at the active site' })
+  quantity_available!: number;
+}
+
 export class InventoryItemResponseDto {
   @ApiProperty()
   id!: string;
@@ -92,10 +105,26 @@ export class InventoryItemResponseDto {
 
   @ApiProperty({ type: 'integer', format: 'int64' })
   revision!: number;
+
+  @ApiProperty({
+    type: InventorySuccessorRefDto,
+    required: false,
+    nullable: true,
+    description: 'Direct successor (only set for superseded items)',
+  })
+  superseded_by?: InventorySuccessorRefDto | null;
 }
 
 /** Detail always carries `cost_price` (0 when unset); the list returns null when unset. */
-export class InventoryItemDetailResponseDto extends InventoryItemResponseDto {}
+export class InventoryItemDetailResponseDto extends InventoryItemResponseDto {
+  @ApiProperty({
+    type: InventoryAvailableSuccessorDto,
+    required: false,
+    nullable: true,
+    description: 'End of the supersession chain with its available quantity',
+  })
+  available_successor?: InventoryAvailableSuccessorDto | null;
+}
 
 export class InventoryTransactionItemDto {
   @ApiProperty()
@@ -174,6 +203,10 @@ export class InventoryTransactionResponseDto {
 }
 
 export class AdjustmentValuationResponseDto {
+  /** On-hand quantity of the item at the requested bin (0 when no stock row exists). */
+  @ApiProperty()
+  quantityOnHand!: string;
+
   @ApiProperty({ type: String, nullable: true })
   unitCost!: string | null;
 
@@ -234,4 +267,20 @@ export class InventoryStockByLocationDto {
 
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   last_movement_at!: string | null;
+}
+
+export class InventoryOtherSiteStockDto {
+  @ApiProperty()
+  site_id!: string;
+
+  @ApiProperty()
+  site_code!: string;
+
+  @ApiProperty()
+  site_name!: string;
+
+  @ApiProperty({
+    description: 'Available quantity at this site (staging/transit excluded)',
+  })
+  quantity_available!: number;
 }

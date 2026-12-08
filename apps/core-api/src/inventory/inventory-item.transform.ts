@@ -117,6 +117,9 @@ export function transformInventoryListItem(
     default_location: pickListDefaultLocationName(item.defaultLocations),
     default_locations: toDefaultLocations(item.defaultLocations),
     revision: catalogItemRevisionToJsonInteger(item.revision),
+    superseded_by: item.superseded_by
+      ? { id: item.superseded_by.id, sku: item.superseded_by.sku }
+      : null,
   };
 }
 
@@ -124,10 +127,16 @@ export function transformInventoryDetailItem(
   item: CatalogItemWithStocksAndBrand,
   atpService: AtpService,
   siteId: string,
+  availableSuccessor: {
+    id: string;
+    sku: string;
+    quantity_available: number;
+  } | null = null,
 ) {
   return {
     ...transformInventoryListItem(item, atpService, siteId),
     cost_price: Number(item.cost_price ?? 0),
+    available_successor: availableSuccessor,
   };
 }
 

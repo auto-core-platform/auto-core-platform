@@ -26,6 +26,10 @@
     "allSets": "Alle Sätze",
     "dueForSwap": "Fällig zum Wechsel"
   },
+  "supersession": {
+    "supersededBy": "Ersetzt durch {{sku}}",
+    "availableNow": "Aktuell verfügbar:"
+  },
   "shared": {
     "loading": "Laden…",
     "searching": "Suche…",
@@ -180,6 +184,14 @@
     "moveInfo": "Umlagern verschiebt Bestand innerhalb des Standorts. Zwischen Standorten: Umlagerung unter Umlagerungen.",
     "moveInfoLabel": "Hinweis zu Umlagern"
   },
+  "otherSites": {
+    "title": "Bestand an anderen Standorten",
+    "siteQuantity": "{{site}}: {{count}} Stk.",
+    "request": "Umlagerung anfordern",
+    "requestAria": "Umlagerung aus {{site}} anfordern",
+    "failed": "Bestand anderer Standorte nicht ladbar",
+    "requestFailed": "Umlagerung konnte nicht angelegt werden"
+  },
   "moveStock": {
     "action": "Umlagern",
     "paletteDescription": "Bestand umlagern",
@@ -213,7 +225,14 @@
     "submit": "Anlegen",
     "createFailed": "Artikel konnte nicht angelegt werden",
     "createUnconfirmed": "Artikel nicht bestätigt. Bitte prüfen Sie die Artikelliste, bevor Sie ihn erneut anlegen.",
-    "created": "Lagerartikel angelegt"
+    "created": "Lagerartikel angelegt",
+    "editAgain": "Erneut bearbeiten",
+    "errors": {
+      "required": "Pflichtfeld",
+      "priceMin": "Mindestens 0",
+      "skuTaken": "SKU existiert bereits",
+      "invalid": "Ungültiger Wert"
+    }
   },
   "dialogs": {
     "adjustStock": {
@@ -238,6 +257,12 @@
       "validationManualValueRequired": "Bitte geben Sie einen Stückwert und eine Begründung für die Überschreibung ein.",
       "success": "Bestand korrigiert",
       "failed": "Bestand konnte nicht korrigiert werden",
+      "modeLabel": "Art der Korrektur",
+      "modeCount": "Gezählte Menge",
+      "modeDelta": "Zu- oder Abgang",
+      "countedQuantity": "Gezählte Menge",
+      "countedQuantityHint": "Ist-Menge am Lagerplatz. Die Differenz wird gebucht.",
+      "countSummary": "Aktuell: {{current}} Stk. → Gezählt: {{counted}} → Differenz {{difference}}",
       "currentStock": "Aktueller Bestand: {{onHand}}"
     },
     "receiveStock": {
