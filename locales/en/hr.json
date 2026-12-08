@@ -30,6 +30,7 @@
     "yes": "Yes",
     "no": "No",
     "minSuffix": "{{count}} min",
+    "loadFailed": "Employees could not be loaded",
     "searchPlaceholder": "Search employees...",
     "deactivate": "Deactivate",
     "deletePermanently": "Delete permanently",
@@ -45,10 +46,10 @@
       "role": "Role",
       "motherLanguage": "Mother Language",
       "active": "Active",
-      "sortOrder": "Sort Order",
+      "sortOrder": "Planner order",
       "hireDate": "Hire date",
       "leaveMin": "Leave (min)",
-      "remainingMin": "Remaining (min)",
+      "remainingMin": "Remaining",
       "login": "Login"
     },
     "createDialog": {
@@ -57,7 +58,7 @@
       "name": "Name",
       "namePlaceholder": "Employee name",
       "role": "Role",
-      "sortOrder": "Sort Order",
+      "sortOrder": "Planner order",
       "motherLanguage": "Mother Language",
       "hireDate": "Hire date",
       "leaveDays": "Leave (days)",
@@ -84,7 +85,7 @@
     },
     "validation": {
       "nameRequired": "Employee name is required",
-      "sortOrderNonNegative": "Sort order must be a non-negative integer",
+      "sortOrderNonNegative": "Planner order must be a non-negative integer",
       "leaveMinutesNonNegative": "Leave minutes must be a non-negative integer",
       "leaveDaysNonNegative": "Leave days must be a non-negative number",
       "carryoverNonNegative": "Carryover minutes must be a non-negative integer"
