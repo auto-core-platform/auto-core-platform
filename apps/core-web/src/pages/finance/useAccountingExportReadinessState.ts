@@ -32,7 +32,8 @@ const toSortDirection = (value: string | undefined) => (value === 'desc' || valu
 
 /** Filters, paging and the readiness query of the accounting export readiness page. */
 export function useAccountingExportReadinessState() {
-  const legalEntities = useLegalEntities().data ?? []
+  const legalEntitiesQuery = useLegalEntities()
+  const legalEntities = legalEntitiesQuery.data ?? []
   const [selectedEntityId, setSelectedEntityId] = useState('')
   const legalEntityId =
     selectedEntityId || legalEntities.find((entity) => entity.is_active)?.id || legalEntities[0]?.id || ''
@@ -76,6 +77,9 @@ export function useAccountingExportReadinessState() {
   return {
     fiscalYearStartMonth,
     legalEntities,
+    legalEntitiesError: legalEntitiesQuery.error,
+    isLoadingLegalEntities: legalEntitiesQuery.isLoading,
+    refetchLegalEntities: legalEntitiesQuery.refetch,
     legalEntityId,
     setSelectedEntityId,
     period,
