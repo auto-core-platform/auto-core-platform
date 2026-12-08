@@ -111,7 +111,7 @@ test.describe('Mechanic queue card navigation', () => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), async (route) => {
       if (route.request().method() === 'POST') {
         punched = true
-        await route.fulfill(json({ state: 'CLOCKED_OUT', event: { id: 'evt-1', type: 'CLOCK_OUT' } }))
+        await route.fulfill(json({ state: 'CLOCKED_OUT', event: { id: 'evt-1', type: 'CLOCK_OUT', occurredAt: '2026-08-27T10:02:00.000Z' } }))
         return
       }
       await route.fulfill(
@@ -132,6 +132,13 @@ test.describe('Mechanic queue card navigation', () => {
 
     await expect(page.getByText('Batterie testen')).toBeVisible()
     await expect(page.getByText('In Bearbeitung')).toHaveCount(0)
+    // AUT-1381: receipt with the punch time (12:02 Vienna) and a polite live region for the badge.
+    await expect(page.locator('[data-sonner-toast]').getByText('Ausgestempelt um 12:02')).toBeVisible()
+    await expect(page.getByRole('status').filter({ hasText: 'Ausgestempelt' })).toHaveCount(1)
+    await testInfo.attach('mechanic-queue-punch-confirmation-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
     await testInfo.attach('mechanic-queue-after-gehen-de', {
       body: await page.screenshot(),
       contentType: 'image/png',

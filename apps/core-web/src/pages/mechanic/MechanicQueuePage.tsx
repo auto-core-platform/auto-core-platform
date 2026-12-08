@@ -12,6 +12,7 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { scheduleDetailPrefetch } from '@/lib/intent-prefetch'
 import { MechanicNotificationsSheet } from './MechanicNotificationsSheet'
 import { filterMechanicQueue, getMechanicQueueView } from './mechanic-queue-view'
+import { usePunchConfirmation } from '@/components/hr/usePunchConfirmation'
 import { MechanicQueuePunch } from './MechanicQueuePunch'
 import { MechanicQueueStatus } from './MechanicQueueStatus'
 import { useClockErrorToast } from './useClockErrorToast'
@@ -28,12 +29,15 @@ export default function MechanicQueuePage() {
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const scanEnabled = useTyreQrScanEnabled()
 
+  const confirmPunch = usePunchConfirmation(clockResponse?.timezone)
+
   useClockErrorToast(clockError)
 
   const handlePunch = (type: PunchClockPayload['type']) => {
     punchClock(
       { type },
       {
+        onSuccess: (response) => confirmPunch(response),
         onError: (error) => {
           toast.error(getErrorMessage(error, t('mechanic.queue.punchError')))
         },
