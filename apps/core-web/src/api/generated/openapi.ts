@@ -13682,9 +13682,9 @@ export interface components {
             actionType: string;
         };
         RequestPartDto: {
-            /** @description SKU / part number */
+            /** @description SKU / part number; trimmed, must not be blank */
             itemNo: string;
-            /** @description Part description */
+            /** @description Part description; trimmed, must not be blank */
             description: string;
             /** @description Quantity requested */
             qty: number;
