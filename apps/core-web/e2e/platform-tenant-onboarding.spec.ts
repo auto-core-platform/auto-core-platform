@@ -119,14 +119,14 @@ for (const viewport of [
 
       await page.getByRole('button', { name: T.createButton }).click()
       const dialog = page.getByRole('dialog', { name: T.createDialog.title })
-      await dialog.getByLabel(T.form.name).fill('Autohaus Gruber GmbH')
-      await dialog.getByLabel(T.form.slug).fill('autohaus-gruber')
+      await dialog.getByLabel(T.form.name, { exact: true }).fill('Autohaus Gruber GmbH')
+      await dialog.getByLabel(T.form.slug, { exact: true }).fill('autohaus-gruber')
       await dialog.getByLabel(T.createDialog.adminEmail).fill('chef@gruber.example')
       await dialog.getByRole('button', { name: T.createDialog.submit }).click()
 
       const sheet = page.getByRole('dialog', { name: T.editSheet.title })
       await expect(sheet).toBeVisible()
-      await expect(sheet.getByLabel(T.form.name)).toHaveValue('Autohaus Gruber GmbH')
+      await expect(sheet.getByLabel(T.form.name, { exact: true })).toHaveValue('Autohaus Gruber GmbH')
       await expect(sheet.getByText(T.editSheet.currentMembers.replace('{{count}}', '1'))).toBeVisible()
       expect(invites).toEqual([{ id: 'tenant-new', body: { email: 'chef@gruber.example', role: 'ADMIN' } }])
       await testInfo.attach(`platform-tenant-created-detail-members-1-de-${viewport.name}`, {
@@ -152,10 +152,10 @@ for (const viewport of [
 
       await page.getByRole('button', { name: T.createButton }).click()
       const dialog = page.getByRole('dialog', { name: T.createDialog.title })
-      const slug = dialog.getByLabel(T.form.slug)
-      await dialog.getByLabel(T.form.name).fill('Autohaus Müller')
+      const slug = dialog.getByLabel(T.form.slug, { exact: true })
+      await dialog.getByLabel(T.form.name, { exact: true }).fill('Autohaus Müller')
       await expect(slug).toHaveValue('autohaus-mueller')
-      await dialog.getByLabel(T.form.name).fill('Autohaus Gruber GmbH')
+      await dialog.getByLabel(T.form.name, { exact: true }).fill('Autohaus Gruber GmbH')
       await expect(slug).toHaveValue('autohaus-gruber-gmbh')
       await testInfo.attach(`platform-tenant-slug-suggested-de-${viewport.name}`, {
         body: await page.screenshot(),
