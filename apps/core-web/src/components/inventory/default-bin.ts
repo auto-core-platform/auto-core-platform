@@ -28,8 +28,10 @@ export function presetTargetBin(
   const rows = defaults ?? []
   const root = fromId ? warehouseRootOf(fromId, locations) : null
   const forRoot = root ? rows.find((row) => row.warehouse_root_id === root) : undefined
-  const chosen = forRoot ?? rows.find((row) => row.warehouse_root_id === null)
-  const id = chosen?.location_id ?? ''
+  const siteWide = rows.find((row) => row.warehouse_root_id === null)
+  // Like the backend (`inScope`): a site-wide default only counts when its bin lies in the source warehouse.
+  const siteWideInScope = siteWide && (!root || warehouseRootOf(siteWide.location_id, locations) === root) ? siteWide : undefined
+  const id = (forRoot ?? siteWideInScope)?.location_id ?? ''
   return id && id !== fromId && locations.some((location) => location.id === id) ? id : ''
 }
 

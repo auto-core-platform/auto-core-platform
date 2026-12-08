@@ -20,6 +20,7 @@ describe('presetTargetBin (backend rule: warehouse default before site-wide)', (
     ['source warehouse has its own default', [inWh2, siteWide], 'bin-2a', 'bin-2b'],
     ['source warehouse has none: site-wide default', [inWh2, siteWide], 'bin-1a', 'bin-1b'],
     ['defaults of other warehouses are ignored without a site-wide one', [inWh2], 'bin-1a', ''],
+    ['site-wide default in another warehouse is ignored', [siteWide], 'bin-2a', ''],
     ['default equals the source bin', [inWh1], 'bin-1b', ''],
     ['default bin no longer exists', [{ warehouse_root_id: null, location_id: 'gone' }], 'bin-1a', ''],
     ['no defaults', [], 'bin-1a', ''],
