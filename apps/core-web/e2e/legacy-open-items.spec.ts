@@ -86,11 +86,14 @@ async function mockOpenItems(page: Page, items = ITEMS, status = 200, pageSize =
   })
 }
 
-/** Console errors, page errors and failed or 4xx/5xx responses of the open-items API during the flow. */
+/** Resource-load messages of unmocked, unrelated endpoints (no backend in this suite); the open-items API is checked via its response status below. */
+const UNRELATED_NETWORK_NOISE = /^Failed to load resource: the server responded with a status of (502|504)\b/
+
+/** Every console error, page error and 4xx/5xx response of the open-items API during the flow. */
 function watchForErrors(page: Page) {
   const problems: string[] = []
   page.on('console', (message) => {
-    if (message.type() === 'error' && message.location().url.includes('legacy-open-items')) {
+    if (message.type() === 'error' && !UNRELATED_NETWORK_NOISE.test(message.text())) {
       problems.push(`console: ${message.text()}`)
     }
   })

@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter, useLocation } from 'react-router-dom'
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 import type { FixtureRole } from '@/access/role-permissions'
@@ -54,6 +54,11 @@ function LocationProbe() {
   return <output data-testid='location'>{location.search}</output>
 }
 
+function GoToPage3() {
+  const navigate = useNavigate()
+  return <button onClick={() => navigate('/finance/legacy-open-items?page=3')}>go-page-3</button>
+}
+
 function renderPage(entry = '/finance/legacy-open-items') {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -63,6 +68,7 @@ function renderPage(entry = '/finance/legacy-open-items') {
       <MemoryRouter initialEntries={[entry]}>
         <LegacyOpenItemsPage />
         <LocationProbe />
+        <GoToPage3 />
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -105,7 +111,19 @@ describe('LegacyOpenItemsPage', () => {
       `/api/finance/legacy-open-items?page=2&pageSize=50&overdue=true&customerId=${C1}`,
     )
     fireEvent.click(screen.getByRole('button', { name: deFinance.legacyOpenItems.overdueOnly }))
-    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(`?customerId=${C1}`))
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(new RegExp(`^\\?customerId=${C1}$`)))
+  })
+
+  it('keeps the URL page while the response for it is pending and old data has fewer pages', async () => {
+    const pending = new Promise<Response>(() => undefined)
+    vi.mocked(fetchWithAuth).mockImplementation((url) =>
+      String(url).includes('page=3') ? pending : Promise.resolve(new Response(JSON.stringify(listPage(2)))),
+    )
+    renderPage('/finance/legacy-open-items?page=2')
+    await screen.findAllByTestId('legacy-open-item-row')
+    fireEvent.click(screen.getByRole('button', { name: 'go-page-3' }))
+    await waitFor(() => expect(fetchWithAuth).toHaveBeenCalledWith('/api/finance/legacy-open-items?page=3&pageSize=50'))
+    expect(screen.getByTestId('location')).toHaveTextContent('?page=3')
   })
 
   it.each([

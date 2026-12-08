@@ -26,7 +26,7 @@ export default function LegacyOpenItemsPage() {
   const list = useLegacyOpenItems(state.filter, state.page)
   const asOf = list.data?.as_of
   useDropUnknownCustomer(state.customerId, list.data?.customers)
-  useClampPage(state.page, list.data)
+  useClampPage(state.page, list.isPlaceholderData ? undefined : list.data)
 
   if (access.ready && !canReadLegacyOpenItems(access)) {
     return (
