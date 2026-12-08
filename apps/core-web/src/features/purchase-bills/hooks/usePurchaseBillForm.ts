@@ -337,6 +337,13 @@ export async function executePostPurchaseBill(params: {
   }
 }
 
+/** Articles of the vendor's brands first; every other hit stays findable in its own group. */
+export function splitInventoryByBrand(items: InventoryItem[], vendorBrandNames: string[]) {
+  const vendorBrandItems = items.filter((item) => vendorBrandNames.includes(item.brand))
+  const otherItems = items.filter((item) => !vendorBrandNames.includes(item.brand))
+  return { vendorBrandItems, otherItems }
+}
+
 export function usePurchaseBillVendorData(
   vendorId: string,
   initialDataId: string | undefined,
@@ -352,8 +359,7 @@ export function usePurchaseBillVendorData(
     () => selectedVendor?.supportedBrands?.map((brand) => brand.name) ?? [],
     [selectedVendor?.supportedBrands],
   )
-  const shouldSearchInventory =
-    debouncedSearchQuery.length > 0 && vendorBrandNames.length > 0
+  const shouldSearchInventory = debouncedSearchQuery.length > 0
   const { data: inventoryResponse, isFetching: isInventoryFetching } = useInventory(
     {
       search: debouncedSearchQuery || undefined,
@@ -372,10 +378,10 @@ export function usePurchaseBillVendorData(
     return receiptSummaries.filter((receipt) => receipt.number.toLowerCase().includes(query))
   }, [receiptFilter, receiptSummaries])
 
-  const filteredInventory = useMemo<InventoryItem[]>(() => {
-    if (!shouldSearchInventory) return []
-    return (inventoryResponse?.data ?? []).filter((item) => vendorBrandNames.includes(item.brand))
-  }, [inventoryResponse?.data, shouldSearchInventory, vendorBrandNames])
+  const { vendorBrandItems: filteredInventory, otherItems: otherInventory } = useMemo(
+    () => splitInventoryByBrand(shouldSearchInventory ? inventoryResponse?.data ?? [] : [], vendorBrandNames),
+    [inventoryResponse?.data, shouldSearchInventory, vendorBrandNames],
+  )
 
   return {
     unbilledItems,
@@ -383,6 +389,7 @@ export function usePurchaseBillVendorData(
     receiptSummaries,
     filteredReceiptSummaries,
     filteredInventory,
+    otherInventory,
     isInventoryFetching: shouldSearchInventory && isInventoryFetching,
   }
 }
@@ -616,7 +623,7 @@ export function usePurchaseBillForm({ initialData, onSuccess, onCancel }: Purcha
     searchQuery: quickEntry.searchQuery,
     debouncedSearchQuery: quickEntry.debouncedSearchQuery,
     isInventoryFetching: vendorData.isInventoryFetching,
-    matchCount: vendorData.filteredInventory.length,
+    matchCount: vendorData.filteredInventory.length + vendorData.otherInventory.length,
     hasStagedItem: Boolean(quickEntry.stagedItem),
   })
 
@@ -701,6 +708,7 @@ export function usePurchaseBillForm({ initialData, onSuccess, onCancel }: Purcha
     setShowSuggestions: quickEntry.setShowSuggestions,
     isUnbilledLoading: vendorData.isUnbilledLoading,
     filteredInventory: vendorData.filteredInventory,
+    otherInventory: vendorData.otherInventory,
     filteredReceiptSummaries: vendorData.filteredReceiptSummaries,
     receiptSummaries: vendorData.receiptSummaries,
     selectedReceiptIds: linesManager.selectedReceiptIds,

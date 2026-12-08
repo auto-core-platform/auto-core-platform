@@ -430,6 +430,8 @@
       "searchPartsPlaceholder": "Search part number or name…",
       "selectVendorFirst": "Select a vendor first",
       "noMatchingItems": "No matching items.",
+      "vendorBrandGroup": "Vendor brand items",
+      "otherPartsGroup": "Other items",
       "addFreeLine": "Add “{{text}}” as free line (Enter)",
       "quickCost": {
         "freight": "Freight",

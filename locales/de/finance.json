@@ -430,6 +430,8 @@
       "searchPartsPlaceholder": "Teilenummer oder Bezeichnung suchen…",
       "selectVendorFirst": "Zuerst einen Lieferanten wählen",
       "noMatchingItems": "Keine passenden Artikel.",
+      "vendorBrandGroup": "Artikel der Lieferantenmarken",
+      "otherPartsGroup": "Weitere Artikel",
       "addFreeLine": "„{{text}}“ als freie Position hinzufügen (Enter)",
       "quickCost": {
         "freight": "Fracht",

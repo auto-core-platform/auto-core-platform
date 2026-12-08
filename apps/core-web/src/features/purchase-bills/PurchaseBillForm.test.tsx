@@ -7,7 +7,7 @@ registerGermanUiForTests()
 import { useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { MemoryRouter } from 'react-router-dom'
 import { PurchaseBillForm } from './PurchaseBillForm'
-import { getFreeTextCandidate } from './hooks/usePurchaseBillForm'
+import { getFreeTextCandidate, splitInventoryByBrand } from './hooks/usePurchaseBillForm'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import * as purchaseApi from '@/api/usePurchaseInvoices'
 import * as vendorApi from '@/api/vendors'
@@ -130,6 +130,44 @@ describe('PurchaseBillForm Characterization', () => {
     expect(updateMutation).not.toHaveBeenCalled()
   })
 
+  it('lists other-brand and brandless-vendor articles in separate groups (AUT-1528)', () => {
+    asMock(vendorApi.useVendor).mockReturnValue({
+      data: { id: 'vendor-1', name: 'Vendor One', supportedBrands: [{ id: 1, name: 'Bosch' }] },
+      isLoading: false,
+    })
+    const part = (id: string, brand: string) => ({
+      id, sku: `SKU-${id}`, name: `Teil ${id}`, brand, quantity_available: 3, price: 10,
+    })
+    asMock(inventoryApi.useInventory).mockReturnValue({
+      data: { data: [part('1', 'Bosch'), part('2', 'Mahle')] },
+      isFetching: false,
+    })
+    renderComponent()
+    fireEvent.change(screen.getByPlaceholderText(deFinance.purchaseBills.form.searchPartsPlaceholder), {
+      target: { value: 'Mahle' },
+    })
+    return waitFor(() => {
+      expect(screen.getByText(deFinance.purchaseBills.form.vendorBrandGroup)).toBeInTheDocument()
+      expect(screen.getByText(deFinance.purchaseBills.form.otherPartsGroup)).toBeInTheDocument()
+      expect(screen.getByText('SKU-2')).toBeInTheDocument()
+      expect(screen.queryByText(deFinance.purchaseBills.form.noMatchingItems)).toBeNull()
+    })
+  })
+
+  it('searches for a vendor without brands and shows the empty state with free line (AUT-1528)', async () => {
+    asMock(vendorApi.useVendor).mockReturnValue({
+      data: { id: 'vendor-1', name: 'Vendor One', supportedBrands: [] },
+      isLoading: false,
+    })
+    asMock(inventoryApi.useInventory).mockReturnValue({ data: { data: [] }, isFetching: false })
+    renderComponent()
+    fireEvent.change(screen.getByPlaceholderText(deFinance.purchaseBills.form.searchPartsPlaceholder), {
+      target: { value: 'Nichts' },
+    })
+    expect(await screen.findByText(deFinance.purchaseBills.form.noMatchingItems)).toBeInTheDocument()
+    expect(asMock(inventoryApi.useInventory).mock.calls.at(-1)?.[1]).toMatchObject({ enabled: true })
+  })
+
   it('adds no free line while the article search is loading', async () => {
     asMock(vendorApi.useVendor).mockReturnValue({
       data: { id: 'vendor-1', name: 'Vendor One', supportedBrands: [{ id: 1, name: 'Bosch' }] },
@@ -208,5 +246,19 @@ describe('getFreeTextCandidate', () => {
     ['blank text', { searchQuery: '  ', debouncedSearchQuery: '' }],
   ])('returns null while %s', (_name, override) => {
     expect(getFreeTextCandidate({ ...settled, ...override })).toBeNull()
+  })
+})
+
+describe('splitInventoryByBrand (AUT-1528)', () => {
+  const item = (id: string, brand: string) => ({ id, brand }) as never
+  it('puts vendor brands first and keeps every other hit', () => {
+    const result = splitInventoryByBrand([item('a', 'Mahle'), item('b', 'Bosch')], ['Bosch'])
+    expect(result.vendorBrandItems).toHaveLength(1)
+    expect(result.otherItems).toHaveLength(1)
+  })
+  it('treats all hits as other items for a vendor without brands', () => {
+    const result = splitInventoryByBrand([item('a', 'Mahle')], [])
+    expect(result.vendorBrandItems).toHaveLength(0)
+    expect(result.otherItems).toHaveLength(1)
   })
 })

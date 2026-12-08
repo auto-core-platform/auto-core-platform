@@ -24,24 +24,24 @@ function FreeTextOffer({ form }: { form: PurchaseBillFormModel }) {
   )
 }
 
-/** Article suggestions of the quick entry; opens upward on phones so the fixed bottom nav never covers it. */
-export function PurchaseBillSuggestionList({
+function PartsGroup({
   form,
+  items,
+  heading,
   onStaged,
 }: {
   form: PurchaseBillFormModel
+  items: PurchaseBillFormModel['filteredInventory']
+  heading: string
   onStaged: () => void
 }) {
   const { t } = useTranslation('finance')
+  if (items.length === 0) return null
   return (
-    <div className="absolute left-0 right-0 top-full z-[5] mt-1 rounded-md border bg-popover shadow-md max-sm:bottom-full max-sm:top-auto max-sm:mb-1 max-sm:mt-0">
-      <Command shouldFilter={false}>
-        <CommandList className="max-h-64">
-          <FreeTextOffer form={form} />
-          {form.filteredInventory.length > 0 && (
-            <CommandGroup heading={t('purchaseOrders.detail.partsGroup')}>
-              {form.filteredInventory.map((item) => (
+    <CommandGroup heading={heading}>
+              {items.map((item) => (
                 <CommandItem
+                  className="max-sm:min-h-11"
                   key={item.id}
                   onSelect={() => {
                     form.stagePart(item)
@@ -64,8 +64,36 @@ export function PurchaseBillSuggestionList({
                   </div>
                 </CommandItem>
               ))}
-            </CommandGroup>
-          )}
+    </CommandGroup>
+  )
+}
+
+/** Article suggestions of the quick entry; opens upward on phones so the fixed bottom nav never covers it. */
+export function PurchaseBillSuggestionList({
+  form,
+  onStaged,
+}: {
+  form: PurchaseBillFormModel
+  onStaged: () => void
+}) {
+  const { t } = useTranslation('finance')
+  return (
+    <div className="absolute left-0 right-0 top-full z-[5] mt-1 rounded-md border bg-popover shadow-md max-sm:bottom-full max-sm:top-auto max-sm:mb-1 max-sm:mt-0">
+      <Command shouldFilter={false}>
+        <CommandList className="max-h-64">
+          <FreeTextOffer form={form} />
+          <PartsGroup
+            form={form}
+            items={form.filteredInventory}
+            heading={t('purchaseBills.form.vendorBrandGroup')}
+            onStaged={onStaged}
+          />
+          <PartsGroup
+            form={form}
+            items={form.otherInventory}
+            heading={t('purchaseBills.form.otherPartsGroup')}
+            onStaged={onStaged}
+          />
         </CommandList>
       </Command>
     </div>
