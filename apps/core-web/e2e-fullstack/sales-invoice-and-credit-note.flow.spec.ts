@@ -44,7 +44,7 @@ test.describe('Full-stack sales invoice and credit note flows', () => {
 
   test('flow 2: create and finalize a full credit note, then print PDF', async ({ page, request }, testInfo) => {
     const fixture = loadE2eFullstackFixture()
-    expect(finalizedInvoiceId).toBeTruthy()
+    expect(finalizedInvoiceId).toMatch(/^[0-9a-f-]{36}$/)
     await createAndFinalizeCreditNote(page, finalizedInvoiceId, finalizedInvoiceNumber)
     const creditNoteId = await downloadFinalizedCreditNotePdf(page)
     await assertCreditNotePdfViaApi(request, fixture, creditNoteId)
