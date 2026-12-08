@@ -172,12 +172,14 @@ export default function HrLeavePage() {
   const handleBookLeave = useCallback(() => openCreateSheet(), [openCreateSheet])
   const closeSheet = useCallback(() => setSheetOpen(false), [])
   const shiftMonthBy = useCallback((offset: number) => setMonth((current) => shiftMonth(current, offset)), [])
+  const shiftYearBy = useCallback((offset: number) => setLeaveYear((current) => (current ?? year) + offset), [year])
   const { leaveActions, leaveRunContext, leaveCancelActions, sheetCancel } = useHrLeaveRegistryActions({
     t,
     isMissingEmployee,
     showsTeamLeave,
     openCreateSheet: handleBookLeave,
     shiftMonthBy,
+    shiftYearBy,
     access,
     bookings: pagedBookings,
     selectedBooking: sheetOpen ? selectedBooking : null,
@@ -226,7 +228,13 @@ export default function HrLeavePage() {
             <h3 id='my-leave-heading' className='text-lg font-semibold'>{t('leave.myLeave', { year })}</h3>
             <p className='text-sm text-muted-foreground'>{t('leave.myLeaveHint')}</p>
           </div>
-          <LeaveYearSwitcher year={year} onChange={setLeaveYear} />
+          <LeaveYearSwitcher
+            year={year}
+            previous={leaveActions.previousYear}
+            next={leaveActions.nextYear}
+            runContext={leaveRunContext}
+            access={access}
+          />
         </div>
         <DataTable
           columns={tableColumns}
