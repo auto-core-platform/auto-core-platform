@@ -243,6 +243,20 @@ export class EmployeeResponseDto {
 
   @ApiPropertyOptional({
     nullable: true,
+    type: String,
+    description: 'E-mail of the linked login (same tenant only), or null.',
+  })
+  userEmail!: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    description: 'Display name of the linked login, or null when it has none.',
+  })
+  userDisplayName!: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
     description:
       'Preferred source language for this employee voice notes (BCP-47).',
     example: 'pl-PL',

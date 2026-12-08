@@ -17,7 +17,7 @@ import { usePatchLeaveBalance, useEmployeeWorkSchedule } from '@/api/hr'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { EmployeeAccountCell, EmployeeAccountField } from '@/components/hr/EmployeeAccountField'
-import { useEmployeeAccounts } from '@/components/hr/employee-account'
+import { employeeAccountLabel, useEmployeeAccounts } from '@/components/hr/employee-account'
 import { InspectorEvidenceSection } from '@/components/hr/InspectorEvidenceSection'
 import { WorkScheduleEditor } from '@/components/hr/WorkScheduleEditor'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
@@ -129,7 +129,7 @@ function matchesEmployeeSearch(
     employee.hiredOn ?? t('employees.notSet'),
     String(employee.annualLeaveMinutes),
     String(employee.remainingLeaveMinutes),
-    employee.userId ? (accountLabels.get(employee.userId) ?? t('employees.columns.login')) : t('employees.notLinked'),
+    employee.userId ? (employeeAccountLabel(employee, accountLabels) ?? t('employees.account.linked')) : t('employees.notLinked'),
   ]
 
   return haystack.some((entry) => entry.toLowerCase().includes(term))
@@ -161,7 +161,11 @@ function sortEmployees(
       return direction * (left.sortOrder - right.sortOrder)
     }
 
-    if (sortField === 'motherLanguageCode' || sortField === 'userId' || sortField === 'hiredOn') {
+    if (sortField === 'userId') {
+      return direction * (left.userEmail ?? '').localeCompare(right.userEmail ?? '')
+    }
+
+    if (sortField === 'motherLanguageCode' || sortField === 'hiredOn') {
       const leftValue = left[sortField] ?? ''
       const rightValue = right[sortField] ?? ''
       return direction * leftValue.localeCompare(rightValue)
