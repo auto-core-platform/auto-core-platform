@@ -109,6 +109,34 @@ describe('Inventory item mutations (e2e)', () => {
     expect(JSON.stringify(history.body)).not.toContain('@');
   });
 
+  // AUT-1455: the ledger history is readable by every tenant role (no PermissionGuard); this pins that contract.
+  it.each<TenantMemberRole>(['OWNER', 'ADMIN', 'TECH', 'SALES', 'ACCOUNTING', 'DEMO'])(
+    'answers GET /inventory/:id/history with 200 and the author name for role %s',
+    async (role) => {
+      await request(app.getHttpServer())
+        .post(`/api/inventory/${catalogItemId}/receive`)
+        .set('Authorization', `Bearer ${authTokenAdmin}`)
+        .send({ locationId: binLocationId, quantity: 2 })
+        .expect(204);
+      await runWithTenantContext(tenantId, async () => {
+        await prisma.tenantMember.updateMany({ where: { tenant_id: tenantId }, data: { role } });
+      });
+      const token = createTestAuthToken(app.get(AuthService), { ...testTenant, role }, { role });
+
+      const response = await request(app.getHttpServer())
+        .get(`/api/inventory/${catalogItemId}/history`)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+
+      expect(response.body[0]).toMatchObject({ balance_after: '2' });
+      expect(JSON.stringify(response.body)).not.toContain('@');
+    },
+  );
+
+  it('answers GET /inventory/:id/history with 401 without a session', async () => {
+    await request(app.getHttpServer()).get(`/api/inventory/${catalogItemId}/history`).expect(401);
+  });
+
   it('rejects adjustments that would drive stock negative', async () => {
     await request(app.getHttpServer())
       .post(`/api/inventory/${catalogItemId}/adjust`)
