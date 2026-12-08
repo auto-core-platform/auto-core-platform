@@ -781,6 +781,7 @@ model BankStatementImport {
   @@unique([tenant_id, legal_entity_id, file_sha256])
   @@index([tenant_id, createdAt])
   @@index([tenant_id, receiving_iban, createdAt])
+  @@index([tenant_id, receiving_iban, booking_to])
   @@map("bank_statement_imports")
 }
 

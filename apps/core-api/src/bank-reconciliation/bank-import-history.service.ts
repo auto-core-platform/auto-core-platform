@@ -18,7 +18,7 @@ import type {
 } from './bank-reconciliation.dto.js';
 
 const DEFAULT_LIST_LIMIT = 50;
-/** Newest imports per account that the header looks at for booked-until and gaps. */
+/** Imports with the latest booking period per account that the header looks at for booked-until and gaps. */
 const GAP_WINDOW_IMPORTS = 12;
 
 type ImportRow = {
@@ -103,12 +103,24 @@ export class BankImportHistoryService {
     const data = await Promise.all(
       accounts.map(
         async ({ receiving_iban }): Promise<BankImportAccountDto> => {
-          const recent = await this.prisma.bankStatementImport.findMany({
-            where: { tenant_id: tenantId, receiving_iban },
-            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-            take: GAP_WINDOW_IMPORTS,
-            select: IMPORT_SELECT,
-          });
+          const [latest, recent] = await Promise.all([
+            this.prisma.bankStatementImport.findFirstOrThrow({
+              where: { tenant_id: tenantId, receiving_iban },
+              orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+              select: IMPORT_SELECT,
+            }),
+            // Window by booking period, so a late upload of an older statement cannot push newer days out.
+            this.prisma.bankStatementImport.findMany({
+              where: {
+                tenant_id: tenantId,
+                receiving_iban,
+                booking_to: { not: null },
+              },
+              orderBy: [{ booking_to: 'desc' }, { id: 'desc' }],
+              take: GAP_WINDOW_IMPORTS,
+              select: IMPORT_SELECT,
+            }),
+          ]);
           const covered: BookingPeriod[] = [];
           let bookedUntil: Date | null = null;
           for (const row of recent) {
@@ -122,9 +134,9 @@ export class BankImportHistoryService {
             }
           }
           return {
-            legal_entity_id: recent[0].legal_entity_id,
+            legal_entity_id: latest.legal_entity_id,
             receiving_iban,
-            last_import: toImportDto(recent[0]),
+            last_import: toImportDto(latest),
             booked_until: bookedUntil ? isoDate(bookedUntil) : null,
             gaps: findBookingGaps(covered),
           };

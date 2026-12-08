@@ -212,6 +212,26 @@ describe('Bank statement import history (e2e)', () => {
     expect(tenantB.body.data[0].statement_id).toBe('H-B');
   });
 
+  it('keeps booked-until and gaps stable when an older statement is uploaded late', async () => {
+    // Tenant B starts with one import on day(28); day(29) is the missing statement.
+    for (let offset = 30; offset <= 41; offset += 1) {
+      await importFile(
+        ownerHeaderB,
+        camt053(ibanB, `LATE-${offset}`, [day(offset)]),
+      );
+    }
+    await importFile(ownerHeaderB, camt053(ibanB, 'LATE-29', [day(29)]));
+
+    const accounts = await request(app.getHttpServer())
+      .get('/api/bank-reconciliation/imports/accounts')
+      .set('Authorization', ownerHeaderB)
+      .expect(200);
+    const account = accounts.body.data[0];
+    expect(account.last_import.statement_id).toBe('LATE-29');
+    expect(account.booked_until).toBe(day(41));
+    expect(account.gaps).toEqual([]);
+  });
+
   it('rejects non-admin members with 403 on both endpoints', async () => {
     for (const path of ['imports', 'imports/accounts']) {
       await request(app.getHttpServer())
