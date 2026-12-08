@@ -81,8 +81,6 @@
       "hintText": "A tenant is ready when an admin, legal entity, site, finance settings and first customer data exist.",
       "done": "done",
       "open": "open",
-      "next": "Next step: {{step}}",
-      "complete": "Setup complete",
       "filterOpen": "Setup open",
       "steps": {
         "adminInvited": "Admin invited",
@@ -90,7 +88,8 @@
         "site": "Site created",
         "financeSettings": "Finance settings in use",
         "firstData": "First customer created"
-      }
+      },
+      "upNext": "Up next"
     }
   }
 }

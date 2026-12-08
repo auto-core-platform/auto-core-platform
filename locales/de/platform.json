@@ -81,8 +81,6 @@
       "hintText": "Ein Mandant ist startklar, wenn Admin, Rechtsträger, Standort, Finanzeinstellungen und erste Kundendaten vorhanden sind.",
       "done": "erledigt",
       "open": "offen",
-      "next": "Nächster Schritt: {{step}}",
-      "complete": "Einrichtung abgeschlossen",
       "filterOpen": "Einrichtung offen",
       "steps": {
         "adminInvited": "Admin eingeladen",
@@ -90,7 +88,8 @@
         "site": "Standort angelegt",
         "financeSettings": "Finanzeinstellungen genutzt",
         "firstData": "Erster Kunde angelegt"
-      }
+      },
+      "upNext": "Als Nächstes"
     }
   }
 }

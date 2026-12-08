@@ -227,7 +227,7 @@ for (const viewport of [
       expect(errors).toEqual([])
     })
 
-    test('detail lists the open steps and the next step', async ({ page }, testInfo) => {
+    test('detail lists the open steps and marks the next one', async ({ page }, testInfo) => {
       const errors = trackErrors(page)
       await mockPlatform(page, {
         platformRole: 'SUPER_ADMIN',
@@ -242,9 +242,8 @@ for (const viewport of [
       await expect(checklist).toBeVisible()
       await expect(checklist.locator('[data-step-done="true"]')).toHaveCount(2)
       await expect(checklist.locator('[data-step-done="false"]')).toHaveCount(3)
-      await expect(checklist.getByTestId('tenant-onboarding-next')).toHaveText(
-        T.onboarding.next.replace('{{step}}', T.onboarding.steps.site),
-      )
+      await expect(checklist.getByTestId('tenant-onboarding-next')).toHaveText(T.onboarding.upNext)
+      await expect(checklist.locator('li', { hasText: T.onboarding.steps.site })).toContainText(T.onboarding.upNext)
       await checklist.scrollIntoViewIfNeeded()
       await testInfo.attach(`platform-tenant-detail-open-steps-de-${viewport.name}`, {
         body: await page.screenshot(),
@@ -269,9 +268,7 @@ for (const viewport of [
       await dialog.getByRole('button', { name: T.createDialog.submit }).click()
 
       const sheet = page.getByRole('dialog', { name: T.editSheet.title })
-      await expect(sheet.getByTestId('tenant-onboarding-next')).toHaveText(
-        T.onboarding.next.replace('{{step}}', T.onboarding.steps.adminInvited),
-      )
+      await expect(sheet.locator('li', { hasText: T.onboarding.steps.adminInvited })).toContainText(T.onboarding.upNext)
       await sheet.getByTestId('tenant-onboarding-next').scrollIntoViewIfNeeded()
       await testInfo.attach(`platform-tenant-created-next-step-admin-de-${viewport.name}`, {
         body: await page.screenshot(),
@@ -284,6 +281,7 @@ for (const viewport of [
     })
 
     test('the open filter shows an empty list when every tenant is set up', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
       await mockPlatform(page, {
         platformRole: 'SUPER_ADMIN',
         initial: [
@@ -306,6 +304,7 @@ for (const viewport of [
         body: await page.screenshot(),
         contentType: 'image/png',
       })
+      expect(errors).toEqual([])
     })
 
     test('a rejected invite shows the translated error code and keeps the count', async ({ page }, testInfo) => {

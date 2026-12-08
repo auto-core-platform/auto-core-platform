@@ -25,7 +25,9 @@ import { seedVehicleEquipmentOptions } from '../vehicle/equipment/seed-vehicle-e
 import { advanceScopeEpoch } from '../auth/scope-epoch.js';
 import { ensureSystemRoles } from '../permissions/system-roles.js';
 import {
+  buildOnboarding,
   loadTenantOnboarding,
+  NEW_TENANT_STEPS,
   type PlatformTenantOnboarding,
 } from './platform-tenant-onboarding.js';
 
@@ -111,7 +113,8 @@ export class PlatformAdminService {
         return createdTenant;
       });
 
-      return this.mapTenant(tenant, await this.loadOnboardingFor(tenant.id));
+      // A tenant that was just created has no members, legal entities, sites or customers yet.
+      return this.mapTenant(tenant, buildOnboarding(NEW_TENANT_STEPS));
     } catch (error) {
       throw this.mapPersistenceError(error);
     }

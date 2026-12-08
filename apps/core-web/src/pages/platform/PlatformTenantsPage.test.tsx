@@ -2,9 +2,10 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { useAuthSession } from '@/api/auth-session'
-import { usePlatformTenants } from '@/api/platform-tenants'
+import { type PlatformTenant, usePlatformTenants } from '@/api/platform-tenants'
 import dePlatform from '../../../../../locales/de/platform.json'
 import PlatformTenantsPage from './PlatformTenantsPage'
+import { isOnboardingOpen } from './PlatformTenantOnboarding'
 
 const createMutateAsync = vi.fn()
 const updateMutateAsync = vi.fn()
@@ -72,48 +73,6 @@ describe('PlatformTenantsPage', () => {
       includeInactive: true,
       limit: 100,
     })
-  })
-
-  it('shows setup progress and created date in the list and the open steps in the detail', () => {
-    vi.mocked(useAuthSession).mockReturnValue({
-      data: { platformRole: 'SUPER_ADMIN' },
-      isLoading: false,
-    } as ReturnType<typeof useAuthSession>)
-
-    render(
-      <MemoryRouter initialEntries={['/platform/tenants']}>
-        <Routes>
-          <Route path='/platform/tenants' element={<PlatformTenantsPage />} />
-        </Routes>
-      </MemoryRouter>,
-    )
-
-    expect(screen.getByText('2/5')).toBeInTheDocument()
-    expect(screen.getByRole('columnheader', { name: new RegExp(dePlatform.tenants.columns.createdAt) })).toBeInTheDocument()
-    fireEvent.click(screen.getByText('North Branch'))
-    expect(screen.getByTestId('tenant-onboarding-next')).toHaveTextContent(
-      dePlatform.tenants.onboarding.next.replace('{{step}}', dePlatform.tenants.onboarding.steps.site),
-    )
-  })
-
-  it('filters to tenants with open setup', () => {
-    vi.mocked(useAuthSession).mockReturnValue({
-      data: { platformRole: 'SUPER_ADMIN' },
-      isLoading: false,
-    } as ReturnType<typeof useAuthSession>)
-
-    render(
-      <MemoryRouter initialEntries={['/platform/tenants']}>
-        <Routes>
-          <Route path='/platform/tenants' element={<PlatformTenantsPage />} />
-        </Routes>
-      </MemoryRouter>,
-    )
-
-    const filter = screen.getByRole('checkbox', { name: dePlatform.tenants.onboarding.filterOpen })
-    fireEvent.click(filter)
-    expect(filter).toBeChecked()
-    expect(screen.getByText('North Branch')).toBeInTheDocument()
   })
 
   it('redirects non-super-admin users to the dashboard', () => {
@@ -303,5 +262,24 @@ describe('PlatformTenantsPage', () => {
     const deactivate = screen.getByRole('button', { name: dePlatform.tenants.deactivate.button })
     if (locked) expect(deactivate).toBeDisabled()
     else expect(deactivate).toBeEnabled()
+  })
+})
+
+describe('isOnboardingOpen', () => {
+  const base = platformTenantsResult.data.data[0]
+  const withDone = (doneCount: number): PlatformTenant => ({
+    ...base,
+    customFieldsEnabled: false,
+    publicApiWriteEnabled: false,
+    onboarding: { ...base.onboarding, doneCount, nextStep: null },
+  })
+
+  it.each([
+    [0, true],
+    [4, true],
+    [5, false],
+  ])('treats %i of 5 steps done as open=%s, so the filter keeps only open tenants', (doneCount, open) => {
+    expect(isOnboardingOpen(withDone(doneCount))).toBe(open)
+    expect([withDone(doneCount)].filter(isOnboardingOpen)).toHaveLength(open ? 1 : 0)
   })
 })

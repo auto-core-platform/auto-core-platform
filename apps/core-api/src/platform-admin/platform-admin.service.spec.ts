@@ -6,6 +6,7 @@ import {
   InvitePlatformTenantAdminDto,
   UpdatePlatformTenantDto,
 } from './dto/platform-tenant.dto.js';
+import { TENANT_READ_CONCURRENCY } from './platform-tenant-onboarding.js';
 import { PlatformAdminService } from './platform-admin.service.js';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.js';
 import type { TenantMemberService } from '../tenant-member/tenant-member.service.js';
@@ -278,6 +279,27 @@ describe('PlatformAdminService', () => {
         doneCount: 2,
         nextStep: 'legalEntity',
       });
+    });
+
+    it('reads tenant-scoped rows with bounded concurrency', async () => {
+      const ids = Array.from({ length: 10 }, (_, i) => `t-${i}`);
+      mockSystemPrisma.tenant.findMany.mockResolvedValue(ids.map(row));
+      mockSystemPrisma.tenant.count.mockResolvedValue(ids.length);
+      let inFlight = 0;
+      let maxInFlight = 0;
+      mockPrisma.legalEntity.findFirst.mockImplementation(async () => {
+        inFlight += 1;
+        maxInFlight = Math.max(maxInFlight, inFlight);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        inFlight -= 1;
+        return null;
+      });
+
+      await service.findAll({ page: 1, limit: 25 });
+
+      expect(mockPrisma.legalEntity.findFirst).toHaveBeenCalledTimes(10);
+      expect(maxInFlight).toBeLessThanOrEqual(TENANT_READ_CONCURRENCY);
+      mockPrisma.legalEntity.findFirst.mockReset().mockResolvedValue(null);
     });
 
     it('does not query onboarding data for an empty page', async () => {

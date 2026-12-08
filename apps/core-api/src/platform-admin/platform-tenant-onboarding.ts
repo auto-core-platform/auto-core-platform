@@ -26,6 +26,14 @@ function toIdSet(rows: CountRow[]): Set<string> {
   return new Set(rows.map((row) => row.tenant_id));
 }
 
+export const NEW_TENANT_STEPS: Record<PlatformOnboardingStepId, boolean> = {
+  adminInvited: false,
+  legalEntity: false,
+  site: false,
+  financeSettings: false,
+  firstData: false,
+};
+
 export function buildOnboarding(
   steps: Record<PlatformOnboardingStepId, boolean>,
 ): PlatformTenantOnboarding {
@@ -64,6 +72,31 @@ async function tenantHasRows(
 }
 
 /**
+ * Tenant-scoped tables cannot be read across tenants (the system-client allowlist may not grow), so
+ * each tenant costs 2 reads. At most TENANT_READ_CONCURRENCY tenants are read at once, so a page of
+ * 100 tenants holds at most 2 * TENANT_READ_CONCURRENCY connections of the shared pool.
+ */
+export const TENANT_READ_CONCURRENCY = 4;
+
+async function tenantRowsInBatches(
+  prisma: PrismaService,
+  tenantIds: string[],
+): Promise<{ legalEntity: boolean; customer: boolean }[]> {
+  const rows: { legalEntity: boolean; customer: boolean }[] = [];
+  for (
+    let start = 0;
+    start < tenantIds.length;
+    start += TENANT_READ_CONCURRENCY
+  ) {
+    const batch = tenantIds.slice(start, start + TENANT_READ_CONCURRENCY);
+    rows.push(
+      ...(await Promise.all(batch.map((id) => tenantHasRows(prisma, id)))),
+    );
+  }
+  return rows;
+}
+
+/**
  * Setup progress per tenant. Members, sites and finance settings come from the system client
  * (filtered by `tenant_id`, SUPER_ADMIN endpoints only); legal entities and customers per tenant context.
  */
@@ -96,7 +129,7 @@ export async function loadTenantOnboarding(
         next_workshop_order_number: true,
       },
     }),
-    Promise.all(tenantIds.map((id) => tenantHasRows(tenantPrisma, id))),
+    tenantRowsInBatches(tenantPrisma, tenantIds),
   ]);
 
   const adminIds = toIdSet(admins);

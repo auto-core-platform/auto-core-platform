@@ -48,7 +48,14 @@ export function OnboardingChecklist({ onboarding }: { onboarding: Onboarding }) 
               ) : (
                 <Circle className='h-4 w-4 text-muted-foreground' aria-hidden />
               )}
-              <span className={done ? 'text-muted-foreground' : undefined}>{t(`tenants.onboarding.steps.${step}`)}</span>
+              <span className={done ? 'text-muted-foreground' : step === onboarding.nextStep ? 'font-medium' : undefined}>
+                {t(`tenants.onboarding.steps.${step}`)}
+              </span>
+              {step === onboarding.nextStep ? (
+                <span className='rounded bg-muted px-1.5 py-0.5 text-xs' data-testid='tenant-onboarding-next'>
+                  {t('tenants.onboarding.upNext')}
+                </span>
+              ) : null}
               <span className='sr-only'>
                 {done ? t('tenants.onboarding.done') : t('tenants.onboarding.open')}
               </span>
@@ -56,11 +63,6 @@ export function OnboardingChecklist({ onboarding }: { onboarding: Onboarding }) 
           )
         })}
       </ul>
-      <p className='text-sm text-muted-foreground' data-testid='tenant-onboarding-next'>
-        {onboarding.nextStep
-          ? t('tenants.onboarding.next', { step: t(`tenants.onboarding.steps.${onboarding.nextStep}`) })
-          : t('tenants.onboarding.complete')}
-      </p>
     </section>
   )
 }
