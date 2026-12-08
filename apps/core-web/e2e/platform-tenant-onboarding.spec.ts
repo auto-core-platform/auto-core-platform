@@ -155,6 +155,10 @@ for (const viewport of [
       const slug = dialog.getByLabel(T.form.slug, { exact: true })
       await dialog.getByLabel(T.form.name, { exact: true }).fill('Autohaus Müller')
       await expect(slug).toHaveValue('autohaus-mueller')
+      await testInfo.attach(`platform-tenant-slug-suggested-umlaut-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
       await dialog.getByLabel(T.form.name, { exact: true }).fill('Autohaus Gruber GmbH')
       await expect(slug).toHaveValue('autohaus-gruber-gmbh')
       await testInfo.attach(`platform-tenant-slug-suggested-de-${viewport.name}`, {

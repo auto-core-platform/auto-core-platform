@@ -143,8 +143,6 @@ describe('PlatformTenantsPage', () => {
     const name = within(dialog).getByLabelText(dePlatform.tenants.form.name)
     const slug = within(dialog).getByLabelText(dePlatform.tenants.form.slug)
 
-    fireEvent.change(name, { target: { value: 'Autohaus Müller' } })
-    expect(slug).toHaveValue('autohaus-mueller')
     fireEvent.change(name, { target: { value: 'Autohaus Gruber GmbH' } })
     expect(slug).toHaveValue('autohaus-gruber-gmbh')
 

@@ -17,7 +17,7 @@ export function TenantSlugField({ name, value, onChange }: TenantSlugFieldProps)
   const { t } = useTranslation('platform')
   const [touched, setTouched] = React.useState(false)
   const suggestion = slugifyTenantName(name)
-  const invalid = value.trim() !== '' && !isValidTenantSlug(value.trim())
+  const invalid = value !== '' && !isValidTenantSlug(value)
 
   React.useEffect(() => {
     if (!touched && suggestion !== value) onChange(suggestion)
