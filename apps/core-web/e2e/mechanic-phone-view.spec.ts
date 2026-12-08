@@ -43,6 +43,23 @@ async function mockMechanicApis(page: Page) {
   );
 }
 
+/** Collects page, console, failed-request and API >= 400 errors of a flow; assert `toEqual([])` at the end. */
+function collectFlowErrors(page: Page) {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
+  page.on('console', (message) => {
+    // Resource-load failures are covered by the response/requestfailed listeners below.
+    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.push(`console: ${message.text()}`);
+  });
+  page.on('requestfailed', (request) => {
+    if (request.url().includes('/api/')) errors.push(`requestfailed: ${request.url()}`);
+  });
+  page.on('response', (response) => {
+    if (response.url().includes('/api/') && response.status() >= 400) errors.push(`${response.status()}: ${response.url()}`);
+  });
+  return errors;
+}
+
 async function expectPhoneLayout(page: Page) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
@@ -77,18 +94,7 @@ test.describe('Mechanic phone view (AUT-739)', () => {
     test.use({ hasTouch: true });
     test(`tablet ${viewport.width}x${viewport.height}: nav is visible, 44px, search opens by tap (AUT-1493)`, async ({ page }, testInfo) => {
       await page.setViewportSize(viewport);
-      const errors: string[] = [];
-      page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
-      page.on('console', (message) => {
-        // Resource-load failures are covered by the response/requestfailed listeners below.
-        if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.push(`console: ${message.text()}`);
-      });
-      page.on('requestfailed', (request) => {
-        if (request.url().includes('/api/')) errors.push(`requestfailed: ${request.url()}`);
-      });
-      page.on('response', (response) => {
-        if (response.url().includes('/api/') && response.status() >= 400) errors.push(`${response.status()}: ${response.url()}`);
-      });
+      const errors = collectFlowErrors(page);
       await mockMechanicApis(page);
       await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])));
       await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json({ data: [] })));
@@ -114,11 +120,7 @@ test.describe('Mechanic phone view (AUT-739)', () => {
 
   test('queue: first card in the upper third, punching only in the bottom bar at 390x844 (AUT-1494)', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    const errors: string[] = [];
-    page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
-    page.on('response', (response) => {
-      if (response.url().includes('/api/') && response.status() >= 400) errors.push(`${response.status()}: ${response.url()}`);
-    });
+    const errors = collectFlowErrors(page);
     await mockMechanicApis(page);
     await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])));
     await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json({ data: [] })));
@@ -136,6 +138,26 @@ test.describe('Mechanic phone view (AUT-739)', () => {
     await page.getByRole('button', { name: 'Stempeln' }).click();
     await expect(page.getByRole('dialog').getByRole('button', { name: 'Pause' })).toBeVisible();
     await testInfo.attach('mechanic-queue-punch-sheet-de-390x844', { body: await page.screenshot(), contentType: 'image/png' });
+    expect(errors).toEqual([]);
+  });
+
+  test('queue: with the tyre scan button the title stays on one line and the card above 250 px at 390x844 (AUT-1494)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript(() => window.localStorage.setItem('e2e-tyre-qr-scan-enabled', 'true'));
+    const errors = collectFlowErrors(page);
+    await mockMechanicApis(page);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json({ data: [] })));
+    await new AutoCorePage(page, '').navigate('/mechanic/queue');
+
+    await expect(page.getByRole('button', { name: deWorkshop.mechanic.queue.scanLabel })).toBeVisible();
+    const heading = page.getByRole('heading', { name: deWorkshop.mechanic.queue.title });
+    expect((await heading.boundingBox())?.height).toBeLessThan(40);
+    const card = page.getByRole('link', { name: /Demo task/ });
+    await expect(card).toBeVisible();
+    expect((await card.boundingBox())?.y).toBeLessThan(250);
+    await expectPhoneLayout(page);
+    await testInfo.attach('mechanic-queue-scan-head-de-390x844', { body: await page.screenshot(), contentType: 'image/png' });
     expect(errors).toEqual([]);
   });
 

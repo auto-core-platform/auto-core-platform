@@ -69,7 +69,7 @@ export default function MechanicQueuePage() {
     <div className="mx-auto w-full max-w-5xl space-y-2 p-3 sm:space-y-6 sm:p-6">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight">{t('mechanic.queue.title')}</h1>
+          <h1 className="truncate whitespace-nowrap text-xl font-semibold tracking-tight sm:text-2xl">{t('mechanic.queue.title')}</h1>
           <p className="text-muted-foreground max-sm:hidden">{t('mechanic.queue.description')}</p>
           <MechanicQueuePunchChip clockResponse={clockResponse} clockError={clockError} />
         </div>
@@ -83,7 +83,7 @@ export default function MechanicQueuePage() {
           {scanEnabled ? (
             <Button
               variant="outline"
-              className="min-h-11 gap-2"
+              className="min-h-11 min-w-11 gap-2"
               data-action-id="workshop.scanTyreLabel"
               onClick={() => openTyreLabelScanner()}
             >

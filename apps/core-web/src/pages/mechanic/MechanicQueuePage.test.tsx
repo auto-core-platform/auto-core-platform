@@ -361,7 +361,7 @@ describe('MechanicQueuePage', () => {
 
       renderQueuePage()
 
-      expect(screen.getByTestId('mechanic-queue-punch-chip')).toBeInTheDocument()
+      expect(screen.getByTestId('mechanic-queue-punch-chip')).toHaveTextContent(/clocked out/i)
     })
 
     it('punches CLOCK_IN when Come to work is clicked', () => {
@@ -425,6 +425,7 @@ describe('MechanicQueuePage', () => {
 
       expect(screen.queryByRole('button', { name: 'Come to work' })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Pause' })).not.toBeInTheDocument()
+      expect(screen.queryByTestId('mechanic-queue-punch-chip')).not.toBeInTheDocument()
       expect(toast.error).toHaveBeenCalledTimes(0)
     })
 
