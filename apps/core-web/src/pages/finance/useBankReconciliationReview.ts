@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Check, EyeOff, Undo2, Upload } from 'lucide-react'
 import { toast } from 'sonner'
@@ -36,6 +36,7 @@ import { useShortcutHandler } from '@/features/shortcuts/shortcut-dispatcher'
 import { formatCurrency } from '@/lib/format'
 import { getErrorCode, getErrorMessage, getHttpErrorStatus } from '@/lib/error-utils'
 
+const LEGAL_ENTITY_SETTINGS_PATH = '/settings/legal-entities'
 const UNDO_TOAST_DURATION_MS = 6000
 
 function parseStatusFilter(raw: string | null): BankTransactionStatus {
@@ -349,6 +350,7 @@ function useBankReconciliationMutations(params: {
 }) {
   const { t } = useTranslation('finance')
   const { transactions, selectedTx, confirmTarget, setSelectedTxId, recordUndoAndNotify } = params
+  const navigate = useNavigate()
   const importMutation = useImportBankStatement()
   const confirmMutation = useConfirmBankTransaction()
   const ignoreMutation = useIgnoreBankTransaction()
@@ -424,10 +426,20 @@ function useBankReconciliationMutations(params: {
           }),
         )
       } catch (error: unknown) {
-        toast.error(getErrorMessage(error, t('bankReconciliation.uploadFailed')))
+        const message = getErrorMessage(error, t('bankReconciliation.uploadFailed'))
+        if (getErrorCode(error) === 'BANK_STATEMENT_UNKNOWN_ACCOUNT') {
+          toast.error(message, {
+            action: {
+              label: t('bankReconciliation.openLegalEntitySettings'),
+              onClick: () => navigate(LEGAL_ENTITY_SETTINGS_PATH),
+            },
+          })
+        } else {
+          toast.error(message)
+        }
       }
     },
-    [importMutation, t],
+    [importMutation, navigate, t],
   )
 
   return {

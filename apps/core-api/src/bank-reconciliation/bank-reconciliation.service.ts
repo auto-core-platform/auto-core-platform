@@ -4,6 +4,12 @@ import {
   InternalServerErrorException,
 } from '@nestjs/common';
 import {
+  bankStatementAmbiguousAccount,
+  bankStatementEmpty,
+  bankStatementUnknownAccount,
+  bankStatementUnsupportedFormat,
+} from './bank-matching.errors.js';
+import {
   BankTransactionStatus,
   PaymentMethod,
   PaymentStatus,
@@ -132,20 +138,29 @@ export class BankReconciliationService {
     private readonly siteContext: SiteContextService,
   ) {}
 
+  private parseStatementFile(buffer: Buffer) {
+    try {
+      return parseCamt053(buffer);
+    } catch (error) {
+      if (error instanceof BadRequestException) {
+        throw bankStatementUnsupportedFormat();
+      }
+      throw error;
+    }
+  }
+
   async importStatement(
     file: Express.Multer.File | undefined,
   ): Promise<BankStatementImportResponseDto> {
     assertTenantAdmin(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
     if (!file?.buffer || file.buffer.length === 0) {
-      throw new BadRequestException(
-        'A non-empty camt.053 XML file is required.',
-      );
+      throw bankStatementEmpty();
     }
 
     const ibanHmacSecret = readIbanHmacSecret();
     const fileSha256 = createHash('sha256').update(file.buffer).digest('hex');
-    const parsed = parseCamt053(file.buffer);
+    const parsed = this.parseStatementFile(file.buffer);
     const { legalEntityId, receivingIban, statementId } =
       await this.resolveStatementOwnership(tenantId, parsed.statements);
 
@@ -371,20 +386,16 @@ export class BankReconciliationService {
     for (const stmt of statements) {
       const matches = byIban.get(stmt.receivingIban) ?? [];
       if (matches.length !== 1) {
-        const reason =
-          matches.length === 0
-            ? `Unknown receiving bank account IBAN "${stmt.receivingIban}".`
-            : `Receiving IBAN "${stmt.receivingIban}" matches multiple active legal entities.`;
-        throw new BadRequestException(reason);
+        throw matches.length === 0
+          ? bankStatementUnknownAccount()
+          : bankStatementAmbiguousAccount();
       }
       resolvedEntityIds.add(matches[0]);
       receivingIbans.add(stmt.receivingIban);
     }
 
     if (resolvedEntityIds.size !== 1 || receivingIbans.size !== 1) {
-      throw new BadRequestException(
-        'Bank statement file must belong to a single receiving account and legal entity.',
-      );
+      throw bankStatementAmbiguousAccount();
     }
 
     return {

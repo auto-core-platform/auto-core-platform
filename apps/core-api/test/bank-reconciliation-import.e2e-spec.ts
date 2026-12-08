@@ -488,7 +488,39 @@ describe('Bank Reconciliation Import (e2e)', () => {
       .post('/api/bank-reconciliation/imports')
       .set('Authorization', ownerHeaderA)
       .attach('file', unknownIbanFixture, 'unknown.xml')
-      .expect(400);
+      .expect(400)
+      .expect((res) => {
+        expect(res.body.code).toBe('BANK_STATEMENT_UNKNOWN_ACCOUNT');
+        expect(JSON.stringify(res.body)).not.toContain('AT000000000000000000');
+      });
+  });
+
+  it('rejects non-XML and empty files with specific error codes', async () => {
+    await request(app.getHttpServer())
+      .patch('/api/finance/settings')
+      .set('Authorization', ownerHeaderA)
+      .send({ bank_reconciliation_enabled: true })
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .post('/api/bank-reconciliation/imports')
+      .set('Authorization', ownerHeaderA)
+      .attach(
+        'file',
+        Buffer.from('Datum;Betrag\n2026-11-10;50,00'),
+        'export.csv',
+      )
+      .expect(400)
+      .expect((res) =>
+        expect(res.body.code).toBe('BANK_STATEMENT_UNSUPPORTED_FORMAT'),
+      );
+
+    await request(app.getHttpServer())
+      .post('/api/bank-reconciliation/imports')
+      .set('Authorization', ownerHeaderA)
+      .attach('file', Buffer.alloc(0), 'empty.xml')
+      .expect(400)
+      .expect((res) => expect(res.body.code).toBe('BANK_STATEMENT_EMPTY'));
   });
 
   it('fails import when BANK_RECONCILIATION_IBAN_HMAC_SECRET is unset', async () => {

@@ -519,6 +519,7 @@
     "uploadStatement": "Upload statement",
     "uploading": "Uploading…",
     "uploadSuccess": "{{imported}} transactions imported ({{duplicates}} duplicates skipped).",
+    "openLegalEntitySettings": "Open settings",
     "uploadFailed": "Failed to upload bank statement.",
     "loadFailed": "Failed to load bank transactions.",
     "suggestionsLoadFailed": "Failed to load suggestions.",

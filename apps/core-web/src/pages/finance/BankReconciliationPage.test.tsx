@@ -1117,3 +1117,41 @@ describe('BankReconciliationPage undo wording (AUT-1105)', () => {
     expect(await screen.findByRole('option', { name: /Erika Musterfrau/i })).toBeInTheDocument()
   })
 })
+
+describe('BankReconciliationPage upload errors (AUT-1323)', () => {
+  const CASES = [
+    ['BANK_STATEMENT_UNKNOWN_ACCOUNT', 'foreign.xml'],
+    ['BANK_STATEMENT_UNSUPPORTED_FORMAT', 'export.csv'],
+    ['BANK_STATEMENT_EMPTY', 'empty.xml'],
+  ] as const
+
+  beforeEach(() => {
+    mockActiveRole = 'OWNER'
+    mockFetchWithAuth.mockReset()
+  })
+
+  afterEach(() => cleanup())
+
+  it.each(CASES)('shows the specific message for %s', async (code, fileName) => {
+    mockFetchWithAuth.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === '/api/bank-reconciliation/imports' && init?.method === 'POST') {
+        return jsonResponse({ statusCode: 400, code }, 400)
+      }
+      return jsonResponse({ data: [], meta: { nextCursor: null, hasNextPage: false } })
+    })
+    const errorSpy = vi.spyOn(toast, 'error')
+    renderPage()
+    const input = await screen.findByLabelText(deFinance.bankReconciliation.aria.uploadInput)
+    fireEvent.change(input, { target: { files: [new File(['x'], fileName)] } })
+
+    await waitFor(() => expect(errorSpy).toHaveBeenCalled())
+    const [message, options] = errorSpy.mock.calls.at(-1) as [string, { action?: { label: string } } | undefined]
+    expect(message).toContain(deErrors.codes[code])
+    expect(message).not.toBe(deFinance.bankReconciliation.uploadFailed)
+    if (code === 'BANK_STATEMENT_UNKNOWN_ACCOUNT') {
+      expect(options?.action?.label).toBe(deFinance.bankReconciliation.openLegalEntitySettings)
+    } else {
+      expect(options).toBeUndefined()
+    }
+  })
+})

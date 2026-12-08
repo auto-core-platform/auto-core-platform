@@ -93,6 +93,22 @@
       "public": true,
       "params": []
     },
+    "BANK_STATEMENT_ACCOUNT_AMBIGUOUS": {
+      "public": true,
+      "params": []
+    },
+    "BANK_STATEMENT_EMPTY": {
+      "public": true,
+      "params": []
+    },
+    "BANK_STATEMENT_UNKNOWN_ACCOUNT": {
+      "public": true,
+      "params": []
+    },
+    "BANK_STATEMENT_UNSUPPORTED_FORMAT": {
+      "public": true,
+      "params": []
+    },
     "BLOCKED_SELLER_INCOMPLETE": {
       "public": false,
       "params": []
