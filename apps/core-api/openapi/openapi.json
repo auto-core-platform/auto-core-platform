@@ -28097,6 +28097,41 @@
           "last_cost"
         ]
       },
+      "InventorySuccessorRefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "sku"
+        ]
+      },
+      "InventoryAvailableSuccessorDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "quantity_available": {
+            "type": "number",
+            "description": "Available quantity at the active site"
+          }
+        },
+        "required": [
+          "id",
+          "sku",
+          "quantity_available"
+        ]
+      },
       "InventoryItemDetailResponseDto": {
         "type": "object",
         "properties": {
@@ -28150,6 +28185,26 @@
           "revision": {
             "type": "integer",
             "format": "int64"
+          },
+          "superseded_by": {
+            "nullable": true,
+            "description": "Direct successor (only set for superseded items)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InventorySuccessorRefDto"
+              }
+            ]
+          },
+          "available_successor": {
+            "nullable": true,
+            "description": "End of the supersession chain with its available quantity",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InventoryAvailableSuccessorDto"
+              }
+            ]
           }
         },
         "required": [
@@ -28418,6 +28473,16 @@
           "revision": {
             "type": "integer",
             "format": "int64"
+          },
+          "superseded_by": {
+            "nullable": true,
+            "description": "Direct successor (only set for superseded items)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InventorySuccessorRefDto"
+              }
+            ]
           }
         },
         "required": [

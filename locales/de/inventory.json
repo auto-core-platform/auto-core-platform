@@ -26,6 +26,10 @@
     "allSets": "Alle Sätze",
     "dueForSwap": "Fällig zum Wechsel"
   },
+  "supersession": {
+    "supersededBy": "Ersetzt durch {{sku}}",
+    "availableNow": "Aktuell verfügbar:"
+  },
   "shared": {
     "loading": "Laden…",
     "searching": "Suche…",
