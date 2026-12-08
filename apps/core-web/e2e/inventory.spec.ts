@@ -9,7 +9,6 @@ import { e2eCappedCountBody, e2eCursorPageBody, mockCursorList, requestedBlocks 
 import { createMockInventoryItem, createMockListResponse } from './utils/mock-factories';
 import { trackErrors } from './utils/track-errors';
 import { expectNoPageScroll, pageOverflow } from './utils/phone-layout';
-import { trackErrors } from './utils/track-errors';
 import { REALTIME_RESYNC_MIN_INTERVAL_MS } from '../src/features/realtime/resync-interval';
 import type { InventoryPriceOperationDto } from '../src/api/inventory-price-operations';
 
@@ -1049,7 +1048,7 @@ test.describe('Inventory ledger on a phone (AUT-973)', () => {
     const list = page.getByTestId('inventory-ledger-mobile-list');
     await expect(list).toBeVisible();
     await expect(page.getByTestId('inventory-ledger-table')).toBeHidden();
-    const qty = list.getByText('+12', { exact: true });
+    const qty = list.getByText('+12 Stk.', { exact: true });
     await expect(qty).toBeVisible();
     const box = (await qty.boundingBox())!;
     const listBox = (await list.boundingBox())!;
