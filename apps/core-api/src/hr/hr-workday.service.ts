@@ -86,9 +86,31 @@ export class HrWorkdayService {
     hours: WorkshopOpeningHour[],
     holidays: WorkshopHoliday[],
   ): Promise<number> {
+    const { minutes } = await this.countChargeable(
+      tenantId,
+      employeeId,
+      from,
+      to,
+      timezone,
+      hours,
+      holidays,
+    );
+    return minutes;
+  }
+
+  /** Chargeable minutes and the number of days that contribute minutes. */
+  async countChargeable(
+    tenantId: string,
+    employeeId: string,
+    from: string,
+    to: string,
+    timezone: string,
+    hours: WorkshopOpeningHour[],
+    holidays: WorkshopHoliday[],
+  ): Promise<{ minutes: number; workdays: number }> {
     const dates = enumerateIsoDates(from, to);
     if (dates.length === 0) {
-      return 0;
+      return { minutes: 0, workdays: 0 };
     }
 
     const schedules = (await this.prisma.employeeWorkSchedule.findMany({
@@ -110,16 +132,19 @@ export class HrWorkdayService {
       }>;
     }>;
 
-    let total = 0;
+    let minutes = 0;
+    let workdays = 0;
     for (const dateStr of dates) {
-      total += this.chargeableMinutesForDate(
+      const dayMinutes = this.chargeableMinutesForDate(
         dateStr,
         schedules,
         hours,
         holidays,
       );
+      minutes += dayMinutes;
+      if (dayMinutes > 0) workdays += 1;
     }
-    return total;
+    return { minutes, workdays };
   }
 
   private chargeableMinutesForDate(

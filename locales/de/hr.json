@@ -281,6 +281,14 @@
       "holidaysMissing": "Für {{year}} sind keine Feiertage hinterlegt – sie werden als Urlaub gezählt.",
       "holidaysSetup": "Feiertage einrichten"
     },
+    "preview": {
+      "unavailable": "Vorschau nicht verfügbar",
+      "noWorkdays": "Keine Arbeitstage im Zeitraum",
+      "insufficient": "Nicht genug Resturlaub",
+      "days_one": "{{count}} Arbeitstag",
+      "days_other": "{{count}} Arbeitstage",
+      "rest": "Rest {{year}}: {{before}} → {{after}} Tage"
+    },
     "grid": {
       "employee": "Mitarbeiter",
       "bookedLeave": "Gebuchter Urlaub",

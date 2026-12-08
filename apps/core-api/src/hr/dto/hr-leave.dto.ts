@@ -151,6 +151,50 @@ export class QueryHrLeaveDto {
   employeeId?: string;
 }
 
+export class QueryLeavePreviewDto {
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    description:
+      'Employee to preview for (OWNER/ADMIN only); defaults to the linked employee',
+  })
+  @IsOptional()
+  @IsUUID()
+  employeeId?: string;
+
+  @ApiProperty({ type: String, format: 'date', example: '2026-12-21' })
+  @IsDateString({ strict: true })
+  startOn!: string;
+
+  @ApiProperty({ type: String, format: 'date', example: '2026-12-31' })
+  @IsDateString({ strict: true })
+  endOn!: string;
+}
+
+export class LeavePreviewResponseDto {
+  @ApiProperty({ example: 2026 })
+  year!: number;
+
+  @ApiProperty({ example: 8, description: 'Days in range that are charged' })
+  workdays!: number;
+
+  @ApiProperty({ example: 3840 })
+  minutesCharged!: number;
+
+  @ApiProperty({ example: 12000 })
+  remainingBeforeMinutes!: number;
+
+  @ApiProperty({ example: 8160 })
+  remainingAfterMinutes!: number;
+
+  @ApiProperty({
+    example: true,
+    description:
+      'False when the range has no chargeable day or exceeds the remaining leave',
+  })
+  bookable!: boolean;
+}
+
 export class QueryMyLeaveDto {
   @ApiPropertyOptional({
     type: Number,

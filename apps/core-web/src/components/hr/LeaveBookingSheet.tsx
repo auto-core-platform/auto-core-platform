@@ -26,6 +26,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
+import { LeaveBookingPreview, useLeaveBookingPreview } from '@/components/hr/LeaveBookingPreview'
 import { LeaveMissingHolidaysHint } from '@/components/hr/LeaveMissingHolidaysHint'
 import { formatIsoDateOnly, formatLocalDateInZone } from '@/lib/format'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -104,11 +105,13 @@ function LeaveSheetTitles({ isView, t }: { isView: boolean; t: TFunction<'hr'> }
 function LeaveSheetAction({
   booking,
   isPending,
+  blocked,
   cancel,
   t,
 }: {
   booking?: LeaveRequest | null
   isPending: boolean
+  blocked: boolean
   cancel?: HrLeaveSheetCancel
   t: TFunction<'hr'>
 }) {
@@ -128,7 +131,7 @@ function LeaveSheetAction({
     )
   }
   return (
-    <Button type='submit' form='leave-booking-form' disabled={isPending}>
+    <Button type='submit' form='leave-booking-form' disabled={isPending || blocked}>
       {isPending ? t('leave.bookingSheet.saving') : t('leave.bookLeave')}
     </Button>
   )
@@ -193,6 +196,7 @@ export function LeaveBookingSheet({
     setErrorMessage(null)
   }, [employee, initialEmployeeId, initialStartOn, initialEndOn, open, timezone])
 
+  const previewState = useLeaveBookingPreview(formState, { isManager, active: open && !booking })
   const isPending = createLeave.isPending || createEmployeeLeave.isPending
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -232,7 +236,7 @@ export function LeaveBookingSheet({
       >
         <SheetHeader className='mb-6 flex-row items-start justify-between text-left'>
           <LeaveSheetTitles isView={Boolean(booking)} t={t} />
-          <LeaveSheetAction booking={booking} isPending={isPending} cancel={cancel} t={t} />
+          <LeaveSheetAction booking={booking} isPending={isPending} blocked={previewState.blocked} cancel={cancel} t={t} />
         </SheetHeader>
 
         {booking ? (
@@ -287,6 +291,8 @@ export function LeaveBookingSheet({
                 />
               </div>
             </div>
+
+            <LeaveBookingPreview state={previewState} />
 
             <LeaveMissingHolidaysHint startOn={formState.startOn} endOn={formState.endOn} />
 

@@ -306,6 +306,50 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
       expect(res.body.message).toContain('Not enough remaining leave time');
     });
 
+    it('GET /api/hr/leave/preview reports workdays and remaining leave for the own employee without writing', async () => {
+      const startOn = bookingStart;
+      const endOn = addDays(bookingStart, 4);
+      const res = await request(app.getHttpServer())
+        .get(`/api/hr/leave/preview?startOn=${startOn}&endOn=${endOn}`)
+        .set('Authorization', `Bearer ${techAuthToken}`)
+        .expect(200);
+
+      expect(res.body.year).toBe(bookingYear);
+      expect(res.body.workdays).toBeGreaterThan(0);
+      expect(res.body.minutesCharged).toBeGreaterThan(0);
+      expect(res.body.remainingAfterMinutes).toBe(
+        res.body.remainingBeforeMinutes - res.body.minutesCharged,
+      );
+      expect(res.body.bookable).toBe(true);
+
+      const booked = await request(app.getHttpServer())
+        .get(`/api/hr/me/leave?year=${bookingYear}`)
+        .set('Authorization', `Bearer ${techAuthToken}`)
+        .expect(200);
+      expect(booked.body.bookings).toEqual([]);
+    });
+
+    it('GET /api/hr/leave/preview is not bookable when the range exceeds the remaining allowance', async () => {
+      const res = await request(app.getHttpServer())
+        .get(
+          `/api/hr/leave/preview?startOn=${addDays(bookingStart, 21)}&endOn=${addDays(bookingStart, 53)}`,
+        )
+        .set('Authorization', `Bearer ${techAuthToken}`)
+        .expect(200);
+
+      expect(res.body.bookable).toBe(false);
+      expect(res.body.remainingAfterMinutes).toBeLessThan(0);
+    });
+
+    it('GET /api/hr/leave/preview rejects a range spanning two years with 400', async () => {
+      await request(app.getHttpServer())
+        .get(
+          `/api/hr/leave/preview?startOn=${bookingYear}-12-28&endOn=${bookingYear + 1}-01-02`,
+        )
+        .set('Authorization', `Bearer ${techAuthToken}`)
+        .expect(400);
+    });
+
     it('cancels leave booking and restores remaining minutes', async () => {
       const cancelRes = await request(app.getHttpServer())
         .post(`/api/hr/leave/${createdBookingId}/cancel`)
@@ -516,6 +560,38 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
       expect(empRes.body.annualLeaveMinutes).toBe(HR_TEST_ALLOWANCE_30_MINUTES);
       expect(empRes.body.carryoverMinutes).toBe(HR_TEST_CARRYOVER_5_MINUTES);
       expect(empRes.body.leaveBalanceYear).toBe(currentYear);
+    });
+
+    it('GET /api/hr/leave/preview for another employee works for OWNER and returns 403 for SALES', async () => {
+      const query = `employeeId=${deskEmployeeId}&startOn=2026-10-12&endOn=2026-10-16`;
+      const res = await request(app.getHttpServer())
+        .get(`/api/hr/leave/preview?${query}`)
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .expect(200);
+
+      expect(res.body.minutesCharged).toBe(HR_TEST_WEEK_LEAVE_MINUTES);
+      expect(res.body.workdays).toBe(5);
+      expect(res.body.remainingAfterMinutes).toBe(
+        res.body.remainingBeforeMinutes - HR_TEST_WEEK_LEAVE_MINUTES,
+      );
+
+      await request(app.getHttpServer())
+        .get(`/api/hr/leave/preview?${query}`)
+        .set('Authorization', `Bearer ${salesAuthToken}`)
+        .expect(403);
+      await request(app.getHttpServer())
+        .get(`/api/hr/leave/preview?${query}`)
+        .set('Authorization', `Bearer ${techAuthToken}`)
+        .expect(403);
+    });
+
+    it('GET /api/hr/leave/preview returns 404 for an employee outside the tenant', async () => {
+      await request(app.getHttpServer())
+        .get(
+          '/api/hr/leave/preview?employeeId=00000000-0000-4000-8000-000000000000&startOn=2026-10-12&endOn=2026-10-16',
+        )
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .expect(404);
     });
 
     it('GET /api/hr/leave is accessible by SALES and OWNER, but returns 403 for TECH', async () => {

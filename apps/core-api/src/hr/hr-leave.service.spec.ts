@@ -50,6 +50,7 @@ describe('HrLeaveService', () => {
       holidays: [],
     }),
     countChargeableMinutes: jest.fn(),
+    countChargeable: jest.fn(),
     countChargeableMinutesForTenant: jest.fn(),
   };
 
@@ -300,6 +301,139 @@ describe('HrLeaveService', () => {
   });
 
   // ── getMyLeave ────────────────────────────────────────────────────────────
+
+  describe('previewLeave', () => {
+    const query = {
+      employeeId: 'emp-2',
+      startOn: '2026-12-21',
+      endOn: '2026-12-31',
+    };
+
+    beforeEach(() => {
+      mockIdentityService.assertOwnerAdmin.mockReset();
+      mockPrisma.employee.findFirst.mockResolvedValue({
+        id: 'emp-2',
+        annual_leave_minutes: 12000,
+      });
+      mockPrisma.employeeLeaveBalance.findUnique.mockResolvedValue(null);
+      mockPrisma.leaveRequest.aggregate.mockResolvedValue({
+        _sum: { minutes_charged: 2000 },
+      });
+      mockWorkdayService.countChargeable.mockResolvedValue({
+        minutes: 4320,
+        workdays: 8,
+      });
+    });
+
+    it('returns workdays and remaining before/after for an employee', async () => {
+      const result = await service.previewLeave(query);
+
+      expect(mockIdentityService.assertOwnerAdmin).toHaveBeenCalled();
+      expect(mockPrisma.employee.findFirst).toHaveBeenCalledWith({
+        where: { id: 'emp-2', tenant_id: 'tenant-1' },
+      });
+      expect(result).toEqual({
+        year: 2026,
+        workdays: 8,
+        minutesCharged: 4320,
+        remainingBeforeMinutes: 10000,
+        remainingAfterMinutes: 5680,
+        bookable: true,
+      });
+      expect(mockPrisma.employeeLeaveBalance.upsert).not.toHaveBeenCalled();
+    });
+
+    it('uses the stored balance with carryover and scopes bookings to the tenant', async () => {
+      mockPrisma.employeeLeaveBalance.findUnique.mockResolvedValue({
+        allowance_minutes: 5000,
+        carryover_minutes: 1000,
+      });
+
+      const result = await service.previewLeave(query);
+
+      expect(result.remainingBeforeMinutes).toBe(4000);
+      expect(mockPrisma.leaveRequest.aggregate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: 'tenant-1',
+            employee_id: 'emp-2',
+          }),
+        }),
+      );
+    });
+
+    it('is not bookable when the remaining leave is too small', async () => {
+      mockWorkdayService.countChargeable.mockResolvedValue({
+        minutes: 11000,
+        workdays: 20,
+      });
+
+      const result = await service.previewLeave(query);
+
+      expect(result.remainingAfterMinutes).toBe(-1000);
+      expect(result.bookable).toBe(false);
+    });
+
+    it('is not bookable when the range has no chargeable day', async () => {
+      mockWorkdayService.countChargeable.mockResolvedValue({
+        minutes: 0,
+        workdays: 0,
+      });
+
+      const result = await service.previewLeave(query);
+
+      expect(result.workdays).toBe(0);
+      expect(result.bookable).toBe(false);
+    });
+
+    it('previews for the linked employee without employeeId', async () => {
+      mockIdentityService.resolveMe.mockResolvedValue({
+        id: 'emp-1',
+        annual_leave_minutes: 12000,
+      });
+
+      await service.previewLeave({
+        startOn: query.startOn,
+        endOn: query.endOn,
+      });
+
+      expect(mockIdentityService.assertOwnerAdmin).not.toHaveBeenCalled();
+      expect(mockWorkdayService.countChargeable).toHaveBeenCalledWith(
+        'tenant-1',
+        'emp-1',
+        '2026-12-21',
+        '2026-12-31',
+        'Europe/Vienna',
+        [],
+        [],
+      );
+    });
+
+    it('rejects previewing another employee for non-admins', async () => {
+      mockIdentityService.assertOwnerAdmin.mockImplementation(() => {
+        throw new ForbiddenException('Tenant admin access is required.');
+      });
+
+      await expect(service.previewLeave(query)).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+      expect(mockWorkdayService.countChargeable).not.toHaveBeenCalled();
+    });
+
+    it('rejects an employee of another tenant with 404', async () => {
+      mockPrisma.employee.findFirst.mockResolvedValue(null);
+
+      await expect(service.previewLeave(query)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+    });
+
+    it('rejects ranges spanning two years like the booking', async () => {
+      await expect(
+        service.previewLeave({ ...query, endOn: '2027-01-02' }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+  });
 
   describe('getMyLeave', () => {
     it('returns yearly balance, remaining minutes, and bookings list', async () => {

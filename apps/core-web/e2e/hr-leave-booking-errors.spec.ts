@@ -107,6 +107,10 @@ async function mockLeavePage(page: Page, refused: RefusedCase) {
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
   await page.route(new RegExp(`/api/hr/employees/${EMPLOYEE_ID}/work-schedule`), (route) => route.fulfill(json(schedule)))
+  // AUT-1421: the dialog previews the range first; a bookable preview lets the server refusal under test happen.
+  await page.route(/\/api\/hr\/leave\/preview/, (route) =>
+    route.fulfill(json({ year: 2026, workdays: 2, minutesCharged: 1080, remainingBeforeMinutes: 12875, remainingAfterMinutes: 11795, bookable: true })),
+  )
   await page.route(LEAVE_URL, (route) => {
     if (route.request().method() !== 'POST') return route.fulfill(json([]))
     return route.fulfill({

@@ -51,6 +51,10 @@ async function mockLeave(page: Page, holidays: unknown[]) {
     route.fulfill(json({ year: 2026, allowanceMinutes: 12875, carryoverMinutes: 0, remainingMinutes: 12875, bookings: [] })),
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/leave'), (route) => route.fulfill(json([])))
+  // AUT-1421: the sheet previews the range; a bookable preview keeps this flow unchanged.
+  await page.route(/\/api\/hr\/leave\/preview/, (route) =>
+    route.fulfill(json({ year: 2026, workdays: 8, minutesCharged: 4320, remainingBeforeMinutes: 12875, remainingAfterMinutes: 8555, bookable: true })),
+  )
   await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>
     route.fulfill(json({ data: [{ id: EMPLOYEE_ID, name: 'Max Mechaniker', role: 'MECHANIC', isActive: true }], meta: { total: 1, page: 1, limit: 100, pageCount: 1 } })),
   )
