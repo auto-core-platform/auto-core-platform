@@ -65,6 +65,8 @@ describe('invoice number recognition', () => {
     'Re.Nr. 2026/0006 Service',
     'Rechnung 2026 0006',
     '2026-0006',
+    'Rg. 2026-0006',
+    'Zahlung RE2026/0006 danke',
   ])('recognizes %s', (reference) => {
     expect(hasInvoiceReference(reference, number)).toBe(true);
   });
@@ -74,6 +76,9 @@ describe('invoice number recognition', () => {
     'RE-2026-0060',
     'RE-2026-006',
     'RE 12026 0006',
+    'Kaufvertrag VS-2026-0006',
+    'SO-2026-0006',
+    'GS 2026/0006',
     'Zahlung ohne Nummer',
     '',
   ])('does not recognize %s', (reference) => {
