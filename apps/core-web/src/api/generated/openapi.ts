@@ -13598,6 +13598,8 @@ export interface components {
             scheduledDate?: string | null;
             /** @description True while open part lines or reservations block completing the task (same gate as the complete endpoint). */
             blockedByParts: boolean;
+            /** @description Ids of the media this mechanic uploaded for the task; a finding without explicit media_ids carries all of them. */
+            mediaIds?: string[];
             lineItems: components["schemas"]["MechanicTaskLineItemDto"][];
             /** Format: date-time */
             createdAt: string;

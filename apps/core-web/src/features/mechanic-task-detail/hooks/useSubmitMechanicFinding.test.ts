@@ -53,6 +53,24 @@ describe('useSubmitMechanicFinding', () => {
     })
   })
 
+  it('calls onSent after a successful send only', async () => {
+    const onSent = vi.fn()
+    mutateAsync.mockRejectedValueOnce(new Error('post failed'))
+    const { result } = renderHook(() =>
+      useSubmitMechanicFinding({ taskId: 'task-1', disabled: false, hasNotes: true, onSent, flushAndSaveNotes }),
+    )
+
+    await act(async () => {
+      await result.current.submitFinding()
+    })
+    expect(onSent).not.toHaveBeenCalled()
+
+    await act(async () => {
+      await result.current.submitFinding()
+    })
+    expect(onSent).toHaveBeenCalledTimes(1)
+  })
+
   it('omits media_ids so the server attaches all authorized task media', async () => {
     const { result } = renderHook(() =>
       useSubmitMechanicFinding({

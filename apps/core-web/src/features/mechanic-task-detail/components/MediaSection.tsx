@@ -12,6 +12,7 @@ type MediaSectionProps = {
   onPickPhoto: () => void
   onFileSelected: (file: File) => void
   attachments?: MediaAttachment[]
+  attachedCount?: number
 }
 
 export function MediaSection({
@@ -22,6 +23,7 @@ export function MediaSection({
   onPickPhoto,
   onFileSelected,
   attachments = [],
+  attachedCount = attachments.length,
 }: MediaSectionProps) {
   const { t } = useTranslation('workshop')
   const uploading = uploadState === 'uploading'
@@ -60,11 +62,12 @@ export function MediaSection({
           )}
         </div>
         <p className="mt-2 text-xs text-muted-foreground">{t('mechanic.taskDetail.media.acceptedTypes')}</p>
-        {attachments.length > 0 && (
+        {attachedCount > 0 && (
           <div className="mt-3">
             <p className="text-sm text-muted-foreground">
-              {t('mechanic.taskDetail.media.attached', { count: attachments.length })}
+              {t('mechanic.taskDetail.media.attached', { count: attachedCount })}
             </p>
+            {attachments.length > 0 && (
             <ul className="mt-2 flex flex-wrap gap-2" aria-label={t('mechanic.taskDetail.media.attachedList')}>
               {attachments.map((item) => (
                 <li key={item.id} className="h-16 w-16 overflow-hidden rounded-md border border-border bg-muted">
@@ -76,6 +79,7 @@ export function MediaSection({
                 </li>
               ))}
             </ul>
+            )}
           </div>
         )}
         <input

@@ -10,12 +10,13 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { ALLOWED_MEDIA_TYPES, MEDIA_UPLOAD_DONE_RESET_MS } from '../constants'
 import type { MediaAttachment, UploadState } from '../types'
 
-export function useMediaUpload(taskId: string) {
+export function useMediaUpload(taskId: string, existingMediaIds: string[] = []) {
   const { t } = useTranslation('workshop')
   const createUploadPolicy = useCreateMediaUploadPolicy()
   const saveMediaMeta = useSaveMediaMetadata()
   const [uploadState, setUploadState] = useState<UploadState>('idle')
   const [attachments, setAttachments] = useState<MediaAttachment[]>([])
+  const [sentIds, setSentIds] = useState<string[]>([])
   const previewUrlsRef = useRef<string[]>([])
   const fileInputRef = useRef<HTMLInputElement>(null)
   const photoInputRef = useRef<HTMLInputElement>(null)
@@ -93,6 +94,18 @@ export function useMediaUpload(taskId: string) {
     }
   }
 
+  const attachedMediaIds = [...new Set([...existingMediaIds, ...attachments.map((item) => item.id)])].filter(
+    (id) => !sentIds.includes(id),
+  )
+
+  /** After a finding went out: its photos are not attached to the next one. */
+  const markSent = () => {
+    setSentIds((previous) => [...previous, ...attachedMediaIds])
+    for (const url of previewUrlsRef.current) URL.revokeObjectURL(url)
+    previewUrlsRef.current = []
+    setAttachments([])
+  }
+
   return {
     uploadState,
     setUploadState,
@@ -100,6 +113,7 @@ export function useMediaUpload(taskId: string) {
     photoInputRef,
     handleFileSelected,
     attachments,
-    attachedMediaIds: attachments.map((item) => item.id),
+    attachedMediaIds,
+    markSent,
   }
 }

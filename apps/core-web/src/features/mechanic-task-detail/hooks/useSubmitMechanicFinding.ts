@@ -10,6 +10,7 @@ type UseSubmitMechanicFindingOptions = {
   disabled: boolean
   hasNotes: boolean
   mediaIds?: string[]
+  onSent?: () => void
   flushAndSaveNotes: () => Promise<void>
 }
 
@@ -18,6 +19,7 @@ export function useSubmitMechanicFinding({
   disabled,
   hasNotes,
   mediaIds = [],
+  onSent,
   flushAndSaveNotes,
 }: UseSubmitMechanicFindingOptions) {
   const { t } = useTranslation('workshop')
@@ -51,6 +53,7 @@ export function useSubmitMechanicFinding({
         },
       })
       commandIdRef.current = null
+      onSent?.()
       toast.success(t('mechanic.taskDetail.finding.toast.sentToAdvisor'))
     } catch (error) {
       toast.error(

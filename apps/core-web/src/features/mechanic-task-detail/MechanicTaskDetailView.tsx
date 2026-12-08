@@ -54,7 +54,7 @@ export function MechanicTaskDetailView({
     notesValue: diagnostics.notesValue,
     onAcceptDraft: diagnostics.handleNotesChange,
   });
-  const mediaUpload = useMediaUpload(task.taskId);
+  const mediaUpload = useMediaUpload(task.taskId, task.mediaIds);
   const lifecycle = useTaskLifecycle({
     taskId: task.taskId,
     refetch,
@@ -68,6 +68,7 @@ export function MechanicTaskDetailView({
     disabled: capabilities.isDone,
     hasNotes: diagnostics.notesValue.trim().length > 0,
     mediaIds: mediaUpload.attachedMediaIds,
+    onSent: mediaUpload.markSent,
     flushAndSaveNotes: diagnostics.flushAndSaveNotes,
   });
 
@@ -123,6 +124,7 @@ export function MechanicTaskDetailView({
           capabilities.isDone ? null : (
             <MediaSection
           attachments={mediaUpload.attachments}
+          attachedCount={mediaUpload.attachedMediaIds.length}
           uploadState={mediaUpload.uploadState}
           fileInputRef={mediaUpload.fileInputRef}
           photoInputRef={mediaUpload.photoInputRef}

@@ -75,4 +75,11 @@ describe('MediaSection photo finding', () => {
 
     expect(screen.queryByRole('list', { name: 'Attached files' })).not.toBeInTheDocument()
   })
+
+  it('counts earlier task photos that have no preview', () => {
+    renderSection({ attachedCount: 2 })
+
+    expect(screen.getByText('2 files are sent with the finding')).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Attached files' })).not.toBeInTheDocument()
+  })
 })

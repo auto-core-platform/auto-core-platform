@@ -45634,6 +45634,13 @@
             "type": "boolean",
             "description": "True while open part lines or reservations block completing the task (same gate as the complete endpoint)."
           },
+          "mediaIds": {
+            "description": "Ids of the media this mechanic uploaded for the task; a finding without explicit media_ids carries all of them.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "lineItems": {
             "type": "array",
             "items": {
