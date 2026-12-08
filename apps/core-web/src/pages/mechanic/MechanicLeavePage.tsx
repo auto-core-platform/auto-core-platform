@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ComponentProps } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft, Plus } from 'lucide-react'
@@ -26,7 +26,7 @@ import { getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 import { formatIsoDateOnly, formatLocalDateInZone } from '@/lib/format'
 import { LocaleBundleLoadFailed, useLazyNamespaceBundleReady } from '@/lib/i18n'
 import { RemainingLeaveBadge } from '@/pages/hr/RemainingLeaveBadge'
-import { canCancelOwnLeave, sortLeaveNewestFirst } from './mechanic-leave'
+import { canCancelOwnLeave, mergeLeaveBookings, sortLeaveNewestFirst } from './mechanic-leave'
 
 /** Mechanics have no access to the work schedule: the badge falls back to its default workday. */
 const NO_SCHEDULE = { isLoading: false, isSuccess: true, data: { current: null } } as const
@@ -95,6 +95,23 @@ function CancelDialog({
   )
 }
 
+function YearBalance({
+  year,
+  hrMe,
+  myLeave,
+}: {
+  year: number
+  hrMe: ComponentProps<typeof RemainingLeaveBadge>['hrMe']
+  myLeave: ComponentProps<typeof RemainingLeaveBadge>['myLeave']
+}) {
+  return (
+    <span className='inline-flex items-center gap-1.5' data-testid={`mechanic-leave-balance-${year}`}>
+      <span className='text-sm font-medium text-muted-foreground'>{year}</span>
+      <RemainingLeaveBadge hrMe={hrMe} myLeave={myLeave} schedule={NO_SCHEDULE} />
+    </span>
+  )
+}
+
 function LoadErrorAlert({ error, onRetry, t }: { error: unknown; onRetry: () => void; t: TFunction<'hr'> }) {
   const forbidden = getErrorStatus(error) === 403
   return (
@@ -137,7 +154,9 @@ function useMechanicLeave(t: TFunction<'hr'>) {
   const hrMe = useHrMe()
   const timezone = hrMe.data?.timezone ?? 'UTC'
   const today = formatLocalDateInZone(new Date(), timezone)
-  const myLeave = useMyLeave(Number(today.slice(0, 4)))
+  const year = Number(today.slice(0, 4))
+  const myLeave = useMyLeave(year)
+  const nextYearLeave = useMyLeave(year + 1)
   const cancelLeave = useCancelLeave()
   const [toCancel, setToCancel] = useState<LeaveRequest | null>(null)
 
@@ -155,11 +174,14 @@ function useMechanicLeave(t: TFunction<'hr'>) {
   const retry = () => {
     void hrMe.refetch()
     void myLeave.refetch()
+    void nextYearLeave.refetch()
   }
 
   return {
     hrMe,
     myLeave,
+    nextYearLeave,
+    year,
     timezone,
     today,
     toCancel,
@@ -167,9 +189,9 @@ function useMechanicLeave(t: TFunction<'hr'>) {
     confirmCancel,
     retry,
     isCancelling: cancelLeave.isPending,
-    loadError: hrMe.error ?? myLeave.error,
-    isLoading: hrMe.isLoading || myLeave.isLoading,
-    bookings: sortLeaveNewestFirst(myLeave.data?.bookings ?? []),
+    loadError: hrMe.error ?? myLeave.error ?? nextYearLeave.error,
+    isLoading: hrMe.isLoading || myLeave.isLoading || nextYearLeave.isLoading,
+    bookings: sortLeaveNewestFirst(mergeLeaveBookings(myLeave.data?.bookings, nextYearLeave.data?.bookings)),
   }
 }
 
@@ -192,7 +214,8 @@ function MechanicLeaveContent() {
           <h1 className='text-2xl font-semibold tracking-tight'>{t('leave.mechanic.title')}</h1>
         </div>
         <div className='flex flex-wrap items-center gap-3'>
-          <RemainingLeaveBadge hrMe={hrMe} myLeave={myLeave} schedule={NO_SCHEDULE} />
+          <YearBalance year={leave.year} hrMe={hrMe} myLeave={myLeave} />
+          <YearBalance year={leave.year + 1} hrMe={hrMe} myLeave={leave.nextYearLeave} />
           <Button className='min-h-11 gap-2' disabled={!hrMe.data} onClick={() => setSheetOpen(true)}>
             <Plus className='h-4 w-4' aria-hidden='true' />
             {t('leave.mechanic.book')}

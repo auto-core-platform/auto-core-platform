@@ -36,12 +36,17 @@ async function mockApis(page: Page, bookings: Booking[], options: { leaveStatus?
       bookings.push({ id: 'new-1', employeeId: EMPLOYEE_ID, ...payload, status: 'BOOKED', minutesCharged: 480, note: null })
       return route.fulfill(json(bookings.at(-1), 201))
     }
-    return route.fulfill(json({ year: YEAR, allowanceMinutes: 12000, carryoverMinutes: 0, remainingMinutes: 12000, bookings }))
+    // Like the backend: only the bookings that start in the requested year.
+    const year = Number(new URL(request.url()).searchParams.get('year') ?? YEAR)
+    const inYear = bookings.filter((booking) => Number(booking.startOn.slice(0, 4)) === year)
+    return route.fulfill(json({ year, allowanceMinutes: 12000, carryoverMinutes: 0, remainingMinutes: 12000, bookings: inYear }))
   })
   await page.route(/\/api\/hr\/leave\/[^/]+\/cancel$/, async (route) => {
-    requests.push(`${route.request().method()} cancel`)
-    bookings.forEach((booking) => { booking.status = 'CANCELLED' })
-    return route.fulfill(json(bookings[0]))
+    const id = new URL(route.request().url()).pathname.split('/').at(-2)
+    requests.push(`${route.request().method()} cancel ${id}`)
+    const cancelled = bookings.find((booking) => booking.id === id)
+    if (cancelled) cancelled.status = 'CANCELLED'
+    return route.fulfill(json(cancelled))
   })
   for (const path of ['/api/me/sites', '/api/saved-views']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json([])))
@@ -85,7 +90,8 @@ for (const viewport of [
       await page.getByTestId('mechanic-leave-link').click()
 
       await expect(page.getByRole('heading', { name: deHr.leave.mechanic.title })).toBeVisible()
-      await expect(page.getByText(/Rest: ≈ 25 Tage/)).toBeVisible()
+      await expect(page.getByTestId(`mechanic-leave-balance-${YEAR}`)).toContainText(/Rest: ≈ 25 Tage/)
+      await expect(page.getByTestId(`mechanic-leave-balance-${YEAR + 1}`)).toContainText(/Rest: ≈ 25 Tage/)
       await expect(page.getByTestId('mechanic-leave-booking')).toHaveCount(1)
       await expectTouchTargets(page)
       await testInfo.attach(`mechanic-leave-overview-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
@@ -101,7 +107,9 @@ for (const viewport of [
       await page.getByRole('button', { name: deHr.leave.cancel }).first().click()
       await page.getByRole('alertdialog').getByRole('button', { name: deHr.leave.cancel }).click()
       await expect(page.getByText(deHr.leave.mechanic.cancelled).first()).toBeVisible()
-      expect(requests).toContain('POST cancel')
+      expect(requests).toContain('POST cancel new-1')
+      expect(requests.filter((entry) => entry.startsWith('POST cancel'))).toHaveLength(1)
+      await expect(page.getByRole('button', { name: deHr.leave.cancel })).toHaveCount(1)
       await testInfo.attach(`mechanic-leave-cancelled-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(problems).toEqual([])
     })

@@ -43,6 +43,15 @@ function query<T>(data: T | undefined, overrides: Record<string, unknown> = {}) 
   return { data, isLoading: false, error: null, refetch: vi.fn(), ...overrides }
 }
 
+const CURRENT_YEAR = Number(tenantDay(0).slice(0, 4))
+
+/** Like the backend: each year only returns the bookings that start in that year. */
+function mockLeaveByYear({ current, next }: { current: ReturnType<typeof booking>[]; next: ReturnType<typeof booking>[] }) {
+  apiMocks.useMyLeave.mockImplementation((year: number) =>
+    query({ year, remainingMinutes: 12000, bookings: year === CURRENT_YEAR ? current : year === CURRENT_YEAR + 1 ? next : [] }),
+  )
+}
+
 function renderPage() {
   return render(
     <MemoryRouter>
@@ -56,13 +65,10 @@ describe('MechanicLeavePage', () => {
     apiMocks.useHrMe.mockReturnValue(
       query({ employee: { id: 'emp-1', name: 'Lukas Hofer', role: 'MECHANIC' }, remainingLeaveMinutes: 12000, timezone: TIMEZONE }),
     )
-    apiMocks.useMyLeave.mockReturnValue(
-      query({
-        year: 2030,
-        remainingMinutes: 12000,
-        bookings: [booking('past', tenantDay(-10)), booking('future', tenantDay(10)), booking('gone', tenantDay(20), 'CANCELLED')],
-      }),
-    )
+    mockLeaveByYear({
+      current: [booking('past', tenantDay(-10)), booking('future', tenantDay(10)), booking('gone', tenantDay(20), 'CANCELLED')],
+      next: [],
+    })
     apiMocks.useCancelLeave.mockReturnValue({ mutate: apiMocks.cancel, isPending: false })
   })
 
@@ -74,7 +80,9 @@ describe('MechanicLeavePage', () => {
   it('shows the remaining leave in days and the own bookings with 44px targets', async () => {
     renderPage()
     expect(await screen.findByText('Mein Urlaub')).toBeTruthy()
-    expect(screen.getByText(/Rest: ≈ 25 Tage/)).toBeTruthy()
+    expect(screen.getAllByText(/Rest: ≈ 25 Tage/)).toHaveLength(2)
+    expect(screen.getByTestId(`mechanic-leave-balance-${CURRENT_YEAR}`).textContent).toContain(String(CURRENT_YEAR))
+    expect(screen.getByTestId(`mechanic-leave-balance-${CURRENT_YEAR + 1}`).textContent).toContain(String(CURRENT_YEAR + 1))
     expect(screen.getAllByTestId('mechanic-leave-booking')).toHaveLength(3)
     expect(findSmallTouchTargets(document.body)).toEqual([])
   })
@@ -97,8 +105,18 @@ describe('MechanicLeavePage', () => {
     expect(toast.success).toHaveBeenCalledWith('Urlaub storniert')
   })
 
+  it('lists and cancels leave booked for next year', async () => {
+    apiMocks.cancel.mockImplementation((_id: string, options: { onSuccess: () => void }) => options.onSuccess())
+    mockLeaveByYear({ current: [], next: [booking('next-year', `${CURRENT_YEAR + 1}-03-02`)] })
+    renderPage()
+    expect(await screen.findAllByTestId('mechanic-leave-booking')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Stornieren' }))
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Stornieren' }))
+    await waitFor(() => expect(apiMocks.cancel).toHaveBeenCalledWith('next-year', expect.any(Object)))
+  })
+
   it('shows the empty state without bookings', async () => {
-    apiMocks.useMyLeave.mockReturnValue(query({ year: 2030, remainingMinutes: 12000, bookings: [] }))
+    mockLeaveByYear({ current: [], next: [] })
     renderPage()
     expect((await screen.findByText('Noch keine Buchungen.')).textContent).toBe('Noch keine Buchungen.')
     expect(screen.queryAllByTestId('mechanic-leave-booking')).toHaveLength(0)
@@ -107,10 +125,19 @@ describe('MechanicLeavePage', () => {
 
   it('shows an error with retry when the balance cannot be loaded', async () => {
     const refetch = vi.fn()
-    apiMocks.useMyLeave.mockReturnValue(query(undefined, { error: new Error('boom'), refetch }))
+    const nextRefetch = vi.fn()
+    const meRefetch = vi.fn()
+    apiMocks.useHrMe.mockReturnValue(
+      query({ employee: { id: 'emp-1', name: 'Lukas Hofer', role: 'MECHANIC' }, remainingLeaveMinutes: 12000, timezone: TIMEZONE }, { refetch: meRefetch }),
+    )
+    apiMocks.useMyLeave.mockImplementation((year: number) =>
+      query(undefined, { error: new Error('boom'), refetch: year === CURRENT_YEAR ? refetch : nextRefetch }),
+    )
     renderPage()
     expect(await screen.findByText('Urlaub konnte nicht geladen werden')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
-    expect(refetch).toHaveBeenCalled()
+    expect(refetch).toHaveBeenCalledTimes(1)
+    expect(nextRefetch).toHaveBeenCalledTimes(1)
+    expect(meRefetch).toHaveBeenCalledTimes(1)
   })
 })

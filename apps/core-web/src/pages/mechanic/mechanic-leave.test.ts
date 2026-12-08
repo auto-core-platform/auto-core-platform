@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canCancelOwnLeave, sortLeaveNewestFirst } from './mechanic-leave'
+import { canCancelOwnLeave, mergeLeaveBookings, sortLeaveNewestFirst } from './mechanic-leave'
 import type { LeaveRequest } from '@/api/hr'
 
 describe('canCancelOwnLeave', () => {
@@ -19,5 +19,13 @@ describe('sortLeaveNewestFirst', () => {
     const input = [{ startOn: '2030-01-01' }, { startOn: '2030-03-01' }] as LeaveRequest[]
     expect(sortLeaveNewestFirst(input).map((row) => row.startOn)).toEqual(['2030-03-01', '2030-01-01'])
     expect(input[0]?.startOn).toBe('2030-01-01')
+  })
+})
+
+describe('mergeLeaveBookings', () => {
+  it('joins the years and keeps each booking once', () => {
+    const current = [{ id: 'a' }, { id: 'b' }] as LeaveRequest[]
+    const next = [{ id: 'b' }, { id: 'c' }] as LeaveRequest[]
+    expect(mergeLeaveBookings(current, undefined, next).map((row) => row.id)).toEqual(['a', 'b', 'c'])
   })
 })
