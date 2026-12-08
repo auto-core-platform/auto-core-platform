@@ -92,6 +92,7 @@
   "CONTRACT_VERSION_UNSUPPORTED": "Diese Version des Befehlsschemas wird nicht unterstützt.",
   "CONTEXT_MISMATCH": "Der Gültigkeitskontext passt nicht mehr zu Ihrem Zugriff.",
   "CONTEXT_REQUIRED": "Diese Liste erfordert einen aktuellen Gültigkeitskontext.",
+  "CREDIT_DATE_BEFORE_INVOICE": "Das Gutschriftsdatum darf nicht vor dem Rechnungsdatum liegen.",
   "CREDIT_DATE_IN_FUTURE": "Das Gutschriftsdatum darf nicht in der Zukunft liegen.",
   "CREDIT_LIMIT_EXCEEDED": "Für diese Position ist kein gutschreibbarer Betrag mehr verfügbar.",
   "CREDIT_NOTE_REASON_REQUIRED": "Für die Gutschrift ist ein Grund erforderlich.",
