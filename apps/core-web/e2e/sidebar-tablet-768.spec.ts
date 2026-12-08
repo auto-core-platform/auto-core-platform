@@ -117,11 +117,12 @@ test.describe('AUT-1457: icon rail on touch', () => {
 
 test.describe('AUT-1457: ?cols= means the same on every width', () => {
   for (const { width, height } of [{ width: 768, height: 1024 }, { width: 1280, height: 800 }]) {
-    test(`WHEN /inventory?cols=status loads at ${width} px THEN the column menu shows Status as toggled the same way`, async ({ page }) => {
+    test(`WHEN /inventory?cols=status loads at ${width} px THEN Status is toggled away at every width`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height });
       await openParts(page, '/inventory?cols=status');
       // `cols=status` toggles Status away from its default (visible), so it is hidden at every width.
       await expect(page.getByRole('columnheader', { name: new RegExp(DE_INVENTORY.partsList.columns.status) })).toHaveCount(0);
+      await testInfo.attach(`inventory-cols-status-hidden-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
     });
   }
 });
