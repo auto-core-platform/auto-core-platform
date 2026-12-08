@@ -104,6 +104,14 @@ describe('AttendancePunchBar', () => {
     expect(getActionButton(deHr.punchBar.clockIn)).toHaveClass('h-8')
   })
 
+  it('announces the state badge through a polite live region (AUT-1381)', () => {
+    renderPunchBar('PAUSED')
+
+    const region = screen.getByRole('status')
+    expect(region).toHaveAttribute('aria-live', 'polite')
+    expect(region).toHaveTextContent(formatStatusLabel('PAUSED'))
+  })
+
   it('passes the selected attendance event type to onPunch', () => {
     const { onPunch } = renderPunchBar('CLOCKED_IN')
 

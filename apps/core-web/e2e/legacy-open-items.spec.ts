@@ -58,7 +58,10 @@ function list(all: typeof ITEMS, params: URLSearchParams, pageSize = 50) {
   const items = all.filter(
     (item) =>
       (params.get('overdue') !== 'true' || item.overdue) &&
-      (!params.get('customerId') || item.customer_id === params.get('customerId')),
+      (!params.get('customerId') || item.customer_id === params.get('customerId')) &&
+      (!params.get('search') ||
+        item.doc_no.toLowerCase().startsWith(params.get('search')!.toLowerCase()) ||
+        item.customer_name.toLowerCase().includes(params.get('search')!.toLowerCase())),
   )
   const sum = items.reduce((total, item) => total + Number(item.remaining_amount), 0)
   const pageNumber = Number(params.get('page') ?? 1)
@@ -148,11 +151,15 @@ test.describe('Legacy open items (AUT-630)', () => {
   })
 
   test('filters by customer while the options keep listing every customer', async ({ page }, testInfo) => {
+    const problems = watchErrors(page)
     await mockOpenItems(page)
     await page.goto('/finance/legacy-open-items')
     await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(3)
     const filter = page.getByRole('combobox', { name: deFinance.legacyOpenItems.customerFilter })
     await filter.click()
+    await page.keyboard.type('eta')
+    await expect(page.getByRole('option', { name: 'Muster GmbH' })).toHaveCount(0)
+    await attach(page, testInfo, 'legacy-open-items-customer-combobox-typed-de-1280')
     await page.getByRole('option', { name: 'Beta GmbH' }).click()
     await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(1)
     await expect(page.getByTestId('legacy-open-items-total')).toContainText('30,00')
@@ -162,6 +169,44 @@ test.describe('Legacy open items (AUT-630)', () => {
     await expect(page.getByRole('option', { name: 'Muster GmbH' })).toBeVisible()
     await page.getByRole('option', { name: deFinance.legacyOpenItems.allCustomers }).click()
     await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(3)
+    expect(problems).toEqual([])
+  })
+
+  test('finds an item by document number or customer name with one input, totals follow', async ({ page }, testInfo) => {
+    const problems = watchErrors(page)
+    await mockOpenItems(page)
+    await page.goto('/finance/legacy-open-items')
+    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(3)
+    const search = page.getByRole('searchbox', { name: deFinance.legacyOpenItems.search })
+    await search.fill('OLD-002')
+    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(1)
+    await expect(page.getByTestId('legacy-open-items-total')).toContainText('30,00')
+    await attach(page, testInfo, 'legacy-open-items-search-docno-de-1280')
+
+    await search.fill('must')
+    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(2)
+    await expect(page.getByTestId('legacy-open-items-total')).toContainText('58,00')
+    await attach(page, testInfo, 'legacy-open-items-search-customer-de-1280')
+
+    await search.fill('nothing-matches')
+    await expect(page.getByText(deFinance.legacyOpenItems.empty)).toBeVisible()
+    await attach(page, testInfo, 'legacy-open-items-search-empty-de-1280')
+    expect(problems).toEqual([])
+  })
+
+  test('the CSV export carries the search', async ({ page }) => {
+    await mockOpenItems(page)
+    const exportRequest = page.waitForRequest(
+      (request) => request.url().includes('/legacy-open-items/export') && request.url().includes('search=OLD-002'),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/finance/legacy-open-items/export'), (route) =>
+      route.fulfill({ status: 200, contentType: 'text/csv', body: 'doc_no\nOLD-002\n' }),
+    )
+    await page.goto('/finance/legacy-open-items')
+    await page.getByRole('searchbox', { name: deFinance.legacyOpenItems.search }).fill('OLD-002')
+    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(1)
+    await page.getByRole('button', { name: deFinance.legacyOpenItems.export }).click()
+    await exportRequest
   })
 
   test('keeps customer and overdue in the URL: reload, shared link, back and invalid id', async ({ page }, testInfo) => {
@@ -316,10 +361,12 @@ test.describe('Legacy open items (AUT-630)', () => {
       client: document.body.clientWidth,
     }))
     expect(scroll.width).toBeLessThanOrEqual(scroll.client + 1)
-    for (const name of [deFinance.legacyOpenItems.overdueOnly, deFinance.legacyOpenItems.export]) {
-      const box = await page.getByRole('button', { name }).boundingBox()
+    for (const name of [deFinance.legacyOpenItems.overdueOnly, deFinance.legacyOpenItems.export, deFinance.legacyOpenItems.customerFilter]) {
+      const box = await page.getByRole(name === deFinance.legacyOpenItems.customerFilter ? 'combobox' : 'button', { name }).boundingBox()
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
     }
+    const searchBox = await page.getByRole('searchbox', { name: deFinance.legacyOpenItems.search }).boundingBox()
+    expect(searchBox?.height ?? 0).toBeGreaterThanOrEqual(44)
     await attach(page, testInfo, 'legacy-open-items-list-de-375')
   })
 

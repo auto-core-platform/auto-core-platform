@@ -44,7 +44,7 @@ vi.mock('@/api/employees', () => ({
 }))
 
 vi.mock('sonner', () => ({
-  toast: { error: vi.fn() },
+  toast: { error: vi.fn(), success: vi.fn() },
 }))
 
 vi.mock('@/components/data-table/DataTable', () => ({
@@ -563,6 +563,33 @@ describe('HrClockPage page states and side effects', () => {
       )
     },
   )
+
+  it('confirms a self punch with the time (AUT-1381)', () => {
+    const { punchClock } = setupMocks('SALES')
+    punchClock.mockImplementation((_payload, options) =>
+      options.onSuccess({ state: 'PAUSED', event: { type: 'PAUSE', occurredAt: '2026-12-08T11:01:00.000Z' } }),
+    )
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: punch.pause }))
+
+    expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/^Pause ab \d{2}:\d{2}$/))
+  })
+
+  it('confirms a punch for another employee with their name (AUT-1381)', () => {
+    const { punchEmployeeClock } = setupMocks('ADMIN')
+    punchEmployeeClock.mockImplementation((_payload, options) =>
+      options.onSuccess({ state: 'CLOCKED_IN', event: { type: 'CLOCK_IN', occurredAt: '2026-12-08T11:01:00.000Z' } }),
+    )
+    renderPage()
+
+    fireEvent.change(screen.getByLabelText(deHr.clock.employee), { target: { value: secondEmployee.id } })
+    fireEvent.click(screen.getByRole('button', { name: punch.clockIn }))
+
+    expect(toast.success).toHaveBeenCalledWith(
+      expect.stringMatching(new RegExp(`^${secondEmployee.name}: Eingestempelt um \\d{2}:\\d{2}$`)),
+    )
+  })
 
   it('toasts the employee punch failure with the employee punch fallback', () => {
     const { punchEmployeeClock } = setupMocks('ADMIN')
