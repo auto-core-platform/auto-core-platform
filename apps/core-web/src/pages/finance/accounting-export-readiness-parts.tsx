@@ -184,7 +184,7 @@ function SummaryCard({
       <CardContent>
         <p
           className={cn(
-            'text-2xl font-semibold tabular-nums',
+            'text-lg font-semibold tabular-nums md:text-2xl',
             tone === 'positive' && 'text-success',
             tone === 'negative' && 'text-destructive',
           )}
@@ -210,7 +210,7 @@ export function ReadinessSummary({ response }: { response: AccountingExportReadi
     amount === undefined ? undefined : t('accountingExportReadiness.grossSum', { amount: formatCurrency(amount) })
 
   return (
-    <section aria-label={t('accountingExportReadiness.summaryRegion')} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4 mb-6">
+    <section aria-label={t('accountingExportReadiness.summaryRegion')} className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4 mb-6">
       <SummaryCard label={t('accountingExportReadiness.documents')} value={summary?.documentCount} />
       <SummaryCard
         label={t('accountingExportReadiness.exportable')} value={summary?.exportableCount}

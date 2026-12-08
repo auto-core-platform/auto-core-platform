@@ -1,71 +1,15 @@
-import { test, expect, type Page, type Route, type Request } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake';
 import { createMockLegalEntity } from './utils/mock-factories';
+import { mockAccountingReadinessPage } from './utils/accounting-readiness-mock';
 import { PICK_NOW, dotted, monthEnd } from './utils/period-quick-select';
 
-const ENTITY = createMockLegalEntity({ id: 'legal-entity-de', name: 'Werkstatt GmbH', country_iso: 'DE' });
-
-const READINESS = {
-  legalEntityId: ENTITY.id,
-  dateFrom: '2026-12-01',
-  dateTo: '2026-12-31',
-  periodClosed: true,
-  lockDate: '2026-12-31',
-  exportProfile: { configured: true, canGenerate: true, gaps: [] },
-  summary: { documentCount: 2, exportableCount: 1, blockedCount: 1, documentKinds: [], reasons: [] },
-  tenantWideBlockers: [],
-  data: [
-    { id: 'inv-1', kind: 'INVOICE', number: 'RE-2026-0001', date: '2026-12-02', site: null, status: 'EXPORTABLE', blockers: [], href: '/sales/invoices/inv-1' },
-    { id: 'inv-2', kind: 'INVOICE', number: 'RE-2026-0002', date: '2026-12-03', site: null, status: 'EXPORTABLE', blockers: [], href: '/sales/invoices/inv-2' },
-  ],
-  meta: { total: 2, page: 1, limit: 25, pageCount: 1 },
-};
 
 
 test.describe('Accounting export readiness as ACCOUNTING (AUT-1289)', () => {
   test('ACCOUNTING opens the page, sees the legal entity and documents, with no console or network errors', async ({ page }, testInfo) => {
-    const consoleErrors: string[] = [];
-    const failedResponses: string[] = [];
-    page.on('console', (message) => {
-      if (message.type() === 'error') consoleErrors.push(message.text());
-    });
-    page.on('response', (response) => {
-      if (response.url().includes('/api/') && response.status() >= 400) {
-        failedResponses.push(`${response.status()} ${response.url()}`);
-      }
-    });
-
-    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'ACCOUNTING'));
-    await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          userId: 'user-acct',
-          email: 'acct@example.com',
-          tenantId: 'tenant-1',
-          activeRole: 'ACCOUNTING',
-          activeSiteId: 'site-1',
-          defaultLocale: 'de',
-          preferredLocale: null,
-          customFieldsEnabled: false,
-          memberships: [{ tenantId: 'tenant-1', tenantName: 'Test', role: 'ACCOUNTING' }],
-        }),
-      }),
-    );
-    await ensureDefaultScopeContextHandshake(page);
-    for (const path of ['/api/me/sites', '/api/saved-views']) {
-      await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
-        route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
-      );
-    }
-    await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([ENTITY]) }),
-    );
-    await page.route(AutoCorePage.apiRouteMatcher(/\/api\/finance\/accounting-export-readiness.*/), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(READINESS) }),
-    );
+    const { consoleErrors, failedResponses } = await mockAccountingReadinessPage(page);
 
     await page.goto('/finance/accounting-export-readiness');
     await page.waitForLoadState('networkidle');
@@ -84,61 +28,22 @@ test.describe('Accounting export readiness as ACCOUNTING (AUT-1289)', () => {
     });
   });
 
-  async function openWithRoutes(page: Page, readinessRoute?: (route: Route, request: Request) => Promise<void>) {
-    const consoleErrors: string[] = [];
-    const failedResponses: string[] = [];
-    page.on('console', (message) => {
-      if (message.type() === 'error') consoleErrors.push(message.text());
-    });
-    page.on('response', (response) => {
-      if (response.url().includes('/api/') && response.status() >= 400) {
-        failedResponses.push(`${response.status()} ${response.url()}`);
-      }
-    });
-    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'ACCOUNTING'));
-    await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          userId: 'user-acct',
-          email: 'acct@example.com',
-          tenantId: 'tenant-1',
-          activeRole: 'ACCOUNTING',
-          activeSiteId: 'site-1',
-          defaultLocale: 'de',
-          preferredLocale: null,
-          customFieldsEnabled: false,
-          memberships: [{ tenantId: 'tenant-1', tenantName: 'Test', role: 'ACCOUNTING' }],
-        }),
-      }),
-    );
-    await ensureDefaultScopeContextHandshake(page);
-    for (const path of ['/api/me/sites', '/api/saved-views']) {
-      await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
-        route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
-      );
-    }
-    await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([ENTITY]) }),
-    );
-    await page.route(AutoCorePage.apiRouteMatcher(/\/api\/finance\/accounting-export-readiness.*/), (route, request) =>
-      readinessRoute
-        ? readinessRoute(route, request)
-        : route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(READINESS) }),
-    );
+  async function openWithRoutes(page: Page) {
+    const errors = await mockAccountingReadinessPage(page);
     // The document the user opens: the invoice screen itself is out of scope, it only has to load without errors.
     await page.route(AutoCorePage.apiRouteMatcher(/\/api\/sales\/invoices\/.*/), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'inv-1', number: 'RE-2026-0001', lines: [] }) }),
     );
-    return { consoleErrors, failedResponses };
+    return errors;
   }
 
   test('AUT-1292: a Bis before Von marks the field and sends no request; a cross-year period names the fiscal year', async ({ page }, testInfo) => {
     const requested: string[] = [];
     // Fiscal year starts in July: the mock answers like the real API for a period over that boundary.
     const fiscalYear = (iso: string) => Number(iso.slice(0, 4)) - (Number(iso.slice(5, 7)) < 7 ? 1 : 0);
-    const { consoleErrors } = await openWithRoutes(page, (route, request) => {
+    const { consoleErrors } = await openWithRoutes(page);
+    // Registered last, so it answers first; everything else falls through to the shared readiness mock.
+    await page.route(AutoCorePage.apiRouteMatcher(/\/api\/finance\/accounting-export-readiness.*/), (route, request) => {
       const url = new URL(request.url());
       const dateFrom = url.searchParams.get('dateFrom') ?? '';
       const dateTo = url.searchParams.get('dateTo') ?? '';
@@ -154,7 +59,7 @@ test.describe('Accounting export readiness as ACCOUNTING (AUT-1289)', () => {
           }),
         });
       }
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(READINESS) });
+      return route.fallback();
     });
     await page.goto('/finance/accounting-export-readiness');
     await expect(page.getByText('RE-2026-0001')).toBeVisible();
@@ -303,6 +208,23 @@ test.describe('Accounting export readiness as ACCOUNTING (AUT-1289)', () => {
     });
   }
 });
+
+const ENTITY = createMockLegalEntity({ id: 'legal-entity-de', name: 'Werkstatt GmbH', country_iso: 'DE' });
+
+/** Base response of the quick-select tests: they answer with the requested period and a fiscal year start. */
+const READINESS = {
+  legalEntityId: ENTITY.id,
+  periodClosed: true,
+  lockDate: '2026-12-31',
+  exportProfile: { configured: true, canGenerate: true, gaps: [] },
+  summary: { documentCount: 2, exportableCount: 2, blockedCount: 0, documentKinds: [], reasons: [] },
+  tenantWideBlockers: [],
+  data: [
+    { id: 'inv-1', kind: 'INVOICE', number: 'RE-2026-0001', date: '2026-12-02', site: null, status: 'EXPORTABLE', blockers: [], href: '/sales/invoices/inv-1' },
+    { id: 'inv-2', kind: 'INVOICE', number: 'RE-2026-0002', date: '2026-12-03', site: null, status: 'EXPORTABLE', blockers: [], href: '/sales/invoices/inv-2' },
+  ],
+  meta: { total: 2, page: 1, limit: 25, pageCount: 1 },
+};
 
 test.describe('Accounting export readiness period quick select (AUT-1293)', () => {
   async function openReadiness(page: import('@playwright/test').Page, fiscalYearStartMonth: number) {
@@ -470,7 +392,10 @@ test.describe('Accounting export readiness period quick select (AUT-1293)', () =
 const AT_ENTITY = createMockLegalEntity({ id: 'legal-entity-at', name: 'Werkstatt Wien GmbH', country_iso: 'AT' });
 
 const PROFILE_MISMATCH_READINESS = {
-  ...READINESS,
+  dateFrom: '2026-12-01',
+  dateTo: '2026-12-31',
+  periodClosed: true,
+  lockDate: '2026-12-31',
   legalEntityId: AT_ENTITY.id,
   exportProfile: { configured: true, canGenerate: false, gaps: [{ code: 'inactive' }] },
   summary: {
@@ -566,7 +491,7 @@ test.describe('Accounting export readiness profile country mismatch (AUT-1294)',
         contentType: 'image/png',
       });
 
-      // The reason column is hidden at 375px, so the row chip is checked on desktop.
+      // The row chip is checked on the desktop table.
       await page.setViewportSize({ width: 1280, height: 900 });
       const row = page.getByRole('row', { name: /RE-2026-0101/ });
       await expect(row.getByText(chip)).toBeVisible();

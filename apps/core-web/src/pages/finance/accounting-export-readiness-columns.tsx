@@ -18,6 +18,7 @@ export function useReadinessColumns(): ColumnDef<AccountingExportReadinessDocume
       {
         accessorKey: 'number',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('columns.document')} />,
+        meta: { mobile: 'title' },
         cell: ({ row }) => (
           <div className="font-medium">
             {row.original.number ?? t('shared.draftLabel', { id: row.original.id.slice(0, 8) })}
@@ -27,17 +28,20 @@ export function useReadinessColumns(): ColumnDef<AccountingExportReadinessDocume
       {
         accessorKey: 'kind',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('columns.type')} />,
+        meta: { mobile: 'subtitle' },
         cell: ({ row }) => <div>{t(`accountingExportReadiness.documentKind.${row.original.kind}`)}</div>,
       },
       {
         accessorKey: 'date',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('columns.date')} />,
+        meta: { mobile: 'trailing' },
         cell: ({ row }) => <div>{formatDate(row.original.date)}</div>,
       },
       {
         id: 'site',
         accessorFn: (row) => row.site?.code ?? '',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('columns.site')} />,
+        meta: { mobile: 'hidden' },
         cell: ({ row }) => <div>{row.original.site?.code ?? missing}</div>,
       },
       {
@@ -65,6 +69,7 @@ export function useReadinessColumns(): ColumnDef<AccountingExportReadinessDocume
       {
         accessorKey: 'status',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('columns.status')} />,
+        meta: { mobile: 'status' },
         cell: ({ row }) => <StatusBadge status={row.original.status} />,
       },
       {
@@ -72,8 +77,9 @@ export function useReadinessColumns(): ColumnDef<AccountingExportReadinessDocume
         enableSorting: false,
         accessorFn: (row) => row.blockers.map((blocker) => blocker.code).join(' '),
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('columns.reasons')} />,
+        meta: { mobile: 'details' },
         cell: ({ row }) => (
-          <div className="max-w-[360px] truncate">
+          <div className="max-w-[360px] md:truncate">
             {row.original.blockers
               .map((blocker) => t(`accountingExportReadiness.blockers.${blocker.code}`))
               .join(', ') || missing}
