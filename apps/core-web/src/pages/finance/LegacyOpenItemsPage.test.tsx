@@ -86,6 +86,48 @@ describe('LegacyOpenItemsPage', () => {
     )
   })
 
+  it('sends the trimmed search once typing pauses and returns to page 1', async () => {
+    vi.mocked(fetchWithAuth).mockImplementation((url) =>
+      Promise.resolve(new Response(JSON.stringify(listPage(String(url).includes('page=2') ? 2 : 1)))),
+    )
+    renderPage()
+    await screen.findByTestId('legacy-open-items-page')
+    fireEvent.click(screen.getByRole('button', { name: deFinance.legacyOpenItems.nextPage }))
+    await waitFor(() => expect(screen.getByTestId('legacy-open-items-page')).toHaveTextContent('Seite 2 von 2'))
+    fireEvent.change(screen.getByRole('searchbox', { name: deFinance.legacyOpenItems.search }), {
+      target: { value: ' RE-A-1001 ' },
+    })
+    await waitFor(() =>
+      expect(fetchWithAuth).toHaveBeenLastCalledWith('/api/finance/legacy-open-items?page=1&pageSize=50&search=RE-A-1001'),
+    )
+  })
+
+  it('narrows the customer filter by typing a name part and filters by the pick', async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(listPage(1, 1))))
+    renderPage()
+    await screen.findAllByTestId('legacy-open-item-row')
+    fireEvent.click(screen.getByRole('combobox', { name: deFinance.legacyOpenItems.customerFilter }))
+    fireEvent.change(screen.getByPlaceholderText(deFinance.legacyOpenItems.customerSearchPlaceholder), {
+      target: { value: 'eta' },
+    })
+    expect(screen.queryByRole('option', { name: 'Muster GmbH' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('option', { name: 'Beta GmbH' }))
+    await waitFor(() =>
+      expect(fetchWithAuth).toHaveBeenLastCalledWith('/api/finance/legacy-open-items?page=1&pageSize=50&customerId=c2'),
+    )
+  })
+
+  it('shows the empty customer hint when no customer matches', async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(listPage(1, 1))))
+    renderPage()
+    await screen.findAllByTestId('legacy-open-item-row')
+    fireEvent.click(screen.getByRole('combobox', { name: deFinance.legacyOpenItems.customerFilter }))
+    fireEvent.change(screen.getByPlaceholderText(deFinance.legacyOpenItems.customerSearchPlaceholder), {
+      target: { value: 'zzz' },
+    })
+    expect(screen.getByText(deFinance.legacyOpenItems.customerEmpty)).toBeInTheDocument()
+  })
+
   it('hides the pager when everything fits on one page', async () => {
     vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(listPage(1, 1))))
     renderPage()
