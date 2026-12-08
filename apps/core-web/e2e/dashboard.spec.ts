@@ -480,8 +480,8 @@ test.describe('Dashboard widget edit and order (AUT-1258)', () => {
   test('WHEN a widget is renamed and moved up THEN name and order survive a reload', async ({ page }, testInfo) => {
     const errors = watchErrors(page);
     await seedWidgetsForApp(page, [
-      createListWidget({ id: 'w-a', name: 'Erstes Widget', createdAt: '2026-01-02T00:00:00Z' }),
-      createListWidget({ id: 'w-b', name: 'Zweites Widget', createdAt: '2026-01-01T00:00:00Z' }),
+      createListWidget({ id: 'w-a', name: 'Erstes Widget', createdAt: '2026-01-01T00:00:00Z' }),
+      createListWidget({ id: 'w-b', name: 'Zweites Widget', createdAt: '2026-01-02T00:00:00Z' }),
     ]);
     await emptyInventory(page);
     await page.goto('/dashboard');
@@ -511,8 +511,8 @@ test.describe('Dashboard widget edit and order (AUT-1258)', () => {
   test('WHEN display type, grouping and sum column are edited THEN the card shows the new display', async ({ page }, testInfo) => {
     const errors = watchErrors(page);
     const getStored = await seedWidgetsForApp(page, [
-      createListWidget({ id: 'w-sum', name: 'Umsatz', sourceKey: 'sales-orders', sourceLabel: 'Kundenaufträge', href: '/sales-orders', createdAt: '2026-01-02T00:00:00Z' }),
-      createListWidget({ id: 'w-donut', name: 'Teile nach Marke', createdAt: '2026-01-01T00:00:00Z' }),
+      createListWidget({ id: 'w-sum', name: 'Umsatz', sourceKey: 'sales-orders', sourceLabel: 'Kundenaufträge', href: '/sales-orders', createdAt: '2026-01-01T00:00:00Z' }),
+      createListWidget({ id: 'w-donut', name: 'Teile nach Marke', createdAt: '2026-01-02T00:00:00Z' }),
     ]);
     await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders'), async (route) => {
       await route.fulfill({
