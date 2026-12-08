@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { CheckCircle, Pause, Play, Zap } from 'lucide-react'
+import { CheckCircle, Pause, Play } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { TaskHeaderActionHandlers, TaskHeaderActionState } from '../task-capabilities'
 
@@ -12,17 +12,15 @@ export function TaskHeaderActions({ state, handlers }: TaskHeaderActionsProps) {
   const { t } = useTranslation('workshop')
   const {
     canStart,
-    canSwitch,
     canPause,
     canComplete,
     isNotStarted,
     startPending,
-    switchPending,
     pausePending,
     completePending,
     completeBlocked,
   } = state
-  const { onStart, onOpenSwitch, onOpenPause, onComplete } = handlers
+  const { onStart, onOpenPause, onComplete } = handlers
 
   return (
     <div className="flex shrink-0 items-center gap-4 flex-wrap justify-start sm:justify-end sm:flex-nowrap">
@@ -34,18 +32,6 @@ export function TaskHeaderActions({ state, handlers }: TaskHeaderActionsProps) {
         >
           <Play className="h-4 w-4" />
           {isNotStarted ? t('mechanic.taskDetail.header.start') : t('mechanic.taskDetail.header.resume')}
-        </Button>
-      ) : null}
-      {canSwitch ? (
-        <Button
-          variant="outline"
-          onClick={onOpenSwitch}
-          disabled={switchPending || startPending}
-          className="min-h-11 gap-2"
-          title={t('mechanic.taskDetail.header.switchTitle')}
-        >
-          <Zap className="h-4 w-4" />
-          {t('mechanic.taskDetail.header.switchHere')}
         </Button>
       ) : null}
       {canPause ? (

@@ -147,6 +147,18 @@ export function mapToMechanicQueueItem(
   } satisfies MechanicQueueItemDto;
 }
 
+export type RunningTaskRecord = {
+  started_at: Date;
+  workshop_task: {
+    id: string;
+    title: string;
+    workshop_order: {
+      order_number: string;
+      vehicle: { plate: string | null };
+    };
+  };
+};
+
 /**
  * Maps a raw Prisma workshop task record to MechanicTaskDetailDto.
  */
@@ -154,6 +166,7 @@ export function mapToMechanicTaskDetail(
   task: RawTaskDetailRecord,
   hasOpenLaborEntry: boolean,
   blockingLineIds: ReadonlySet<string> = new Set(),
+  runningElsewhere: RunningTaskRecord | null = null,
 ): MechanicTaskDetailDto {
   const order = task.workshop_order;
   const vehicle = order.vehicle;
@@ -164,6 +177,17 @@ export function mapToMechanicTaskDetail(
     taskTitle: task.title,
     taskStatus: task.status,
     hasOpenLaborEntry,
+    runningTask: runningElsewhere
+      ? {
+          taskId: runningElsewhere.workshop_task.id,
+          taskTitle: runningElsewhere.workshop_task.title,
+          orderNumber:
+            runningElsewhere.workshop_task.workshop_order.order_number,
+          plate:
+            runningElsewhere.workshop_task.workshop_order.vehicle.plate ?? null,
+          startedAt: runningElsewhere.started_at,
+        }
+      : null,
     mechanicNotes: task.mechanic_notes ?? null,
     orderId: order.id,
     orderNumber: order.order_number,

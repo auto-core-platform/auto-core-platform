@@ -24,6 +24,14 @@ const VOICE_NOTE_AUTOSAVE_TIMEOUT_MS = 3000
 
 // ─── Fixtures ─────────────────────────────────────────────────────────────────
 
+const runningTask = {
+  taskId: 'task-running',
+  taskTitle: 'Front brake pads',
+  orderNumber: 'WO-2026-0003',
+  plate: 'W-7741UA',
+  startedAt: '2026-03-01T08:12:00.000Z',
+}
+
 const baseTask: MechanicTaskDetail = {
   taskId: TASK_ID,
   taskTitle: 'Oil Change',
@@ -287,12 +295,13 @@ describe('MechanicTaskDetailPage', () => {
       expect(screen.queryByRole('button', { name: /^Complete$/i })).not.toBeInTheDocument()
     })
 
-    it('renders "Switch Here" button for NOT_STARTED task', () => {
-      setupDefaultMocks(makeTask({ taskStatus: 'NOT_STARTED' }))
+    it('renders exactly one start button and no separate switch button for NOT_STARTED task', () => {
+      setupDefaultMocks(makeTask({ taskStatus: 'NOT_STARTED', runningTask }))
 
       renderDetailPage()
 
-      expect(screen.getByRole('button', { name: /Switch Here/i })).toBeInTheDocument()
+      expect(screen.getAllByRole('button', { name: /^Start$/i })).toHaveLength(1)
+      expect(screen.queryByRole('button', { name: /Switch Here/i })).not.toBeInTheDocument()
     })
 
     it('action buttons appear before the diagnostics section (top-right placement)', () => {
@@ -827,13 +836,14 @@ describe('MechanicTaskDetailPage', () => {
 
   describe('switch 409 → start fallback', () => {
     it('opens the switch dialog on "Switch Here" click', () => {
-      setupDefaultMocks(makeTask({ taskStatus: 'NOT_STARTED' }))
+      setupDefaultMocks(makeTask({ taskStatus: 'NOT_STARTED', runningTask }))
 
       renderDetailPage()
 
-      fireEvent.click(screen.getByRole('button', { name: /Switch Here/i }))
+      fireEvent.click(screen.getByRole('button', { name: /^Start$/i }))
 
       expect(screen.getByText('Switch to This Task')).toBeInTheDocument()
+      expect(screen.getByText(/“Front brake pads” \(WO-2026-0003, W-7741UA\) is running since/)).toBeInTheDocument()
     })
 
     it('calls switchTask when confirming the switch dialog', async () => {
@@ -841,7 +851,7 @@ describe('MechanicTaskDetailPage', () => {
       asMock(mechanicApi.useSwitchTask).mockReturnValue(
         createMutationMock({ mutateAsync: switchMock }),
       )
-      setupDefaultMocks(makeTask({ taskStatus: 'NOT_STARTED' }))
+      setupDefaultMocks(makeTask({ taskStatus: 'NOT_STARTED', runningTask }))
       // Overwrite the switch mock after setupDefaultMocks
       asMock(mechanicApi.useSwitchTask).mockReturnValue(
         createMutationMock({ mutateAsync: switchMock }),
@@ -849,7 +859,7 @@ describe('MechanicTaskDetailPage', () => {
 
       renderDetailPage()
 
-      fireEvent.click(screen.getByRole('button', { name: /Switch Here/i }))
+      fireEvent.click(screen.getByRole('button', { name: /^Start$/i }))
       fireEvent.click(screen.getByRole('button', { name: /Confirm Switch/i }))
 
       await waitFor(() => {
@@ -868,7 +878,7 @@ describe('MechanicTaskDetailPage', () => {
       const refetchMock = vi.fn().mockResolvedValue({ data: makeTask({ taskStatus: 'NOT_STARTED' }) })
 
       asMock(mechanicApi.useMechanicTaskDetail).mockReturnValue({
-        data: makeTask({ taskStatus: 'NOT_STARTED' }),
+        data: makeTask({ taskStatus: 'NOT_STARTED', runningTask }),
         isLoading: false,
         refetch: refetchMock,
       })
@@ -888,7 +898,7 @@ describe('MechanicTaskDetailPage', () => {
 
       renderDetailPage()
 
-      fireEvent.click(screen.getByRole('button', { name: /Switch Here/i }))
+      fireEvent.click(screen.getByRole('button', { name: /^Start$/i }))
       fireEvent.click(screen.getByRole('button', { name: /Confirm Switch/i }))
 
       await waitFor(() => {
@@ -908,7 +918,7 @@ describe('MechanicTaskDetailPage', () => {
       const refetchMock = vi.fn().mockResolvedValue({})
 
       asMock(mechanicApi.useMechanicTaskDetail).mockReturnValue({
-        data: makeTask({ taskStatus: 'NOT_STARTED' }),
+        data: makeTask({ taskStatus: 'NOT_STARTED', runningTask }),
         isLoading: false,
         refetch: refetchMock,
       })
@@ -928,7 +938,7 @@ describe('MechanicTaskDetailPage', () => {
 
       renderDetailPage()
 
-      fireEvent.click(screen.getByRole('button', { name: /Switch Here/i }))
+      fireEvent.click(screen.getByRole('button', { name: /^Start$/i }))
       fireEvent.click(screen.getByRole('button', { name: /Confirm Switch/i }))
 
       await waitFor(() => {
@@ -943,7 +953,7 @@ describe('MechanicTaskDetailPage', () => {
       const refetchMock = vi.fn().mockResolvedValue({})
 
       asMock(mechanicApi.useMechanicTaskDetail).mockReturnValue({
-        data: makeTask({ taskStatus: 'NOT_STARTED' }),
+        data: makeTask({ taskStatus: 'NOT_STARTED', runningTask }),
         isLoading: false,
         refetch: refetchMock,
       })
@@ -963,7 +973,7 @@ describe('MechanicTaskDetailPage', () => {
 
       renderDetailPage()
 
-      fireEvent.click(screen.getByRole('button', { name: /Switch Here/i }))
+      fireEvent.click(screen.getByRole('button', { name: /^Start$/i }))
       fireEvent.click(screen.getByRole('button', { name: /Confirm Switch/i }))
 
       await waitFor(() => {
@@ -1146,10 +1156,10 @@ describe('MechanicTaskDetailPage', () => {
     })
 
     it('has no small controls in the switch dialog', () => {
-      setupDefaultMocks(makeTask({ taskStatus: 'NOT_STARTED' }))
+      setupDefaultMocks(makeTask({ taskStatus: 'NOT_STARTED', runningTask }))
       renderDetailPage()
 
-      fireEvent.click(screen.getByRole('button', { name: /Switch Here/i }))
+      fireEvent.click(screen.getByRole('button', { name: /^Start$/i }))
       expect(findSmallTouchTargets(screen.getByRole('alertdialog'))).toEqual([])
     })
   })
