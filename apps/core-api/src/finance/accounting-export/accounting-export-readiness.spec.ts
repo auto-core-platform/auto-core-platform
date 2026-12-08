@@ -315,6 +315,91 @@ describe('buildAccountingExportReadiness', () => {
 
     expect(view.data[0].site).toBeNull();
   });
+
+  describe('customer and gross total (AUT-1299)', () => {
+    const documents = () => [
+      candidate('0001', {
+        number: 'RE-2026-0001',
+        partyName: 'Gewaehrleistung GmbH',
+        grossTotal: '18900.00',
+        blockers: [blocker('MISSING_OWNERSHIP_EVIDENCE', '0001')],
+      }),
+      candidate('0005', {
+        number: 'RE-2026-0005',
+        partyName: 'Erika Mustermann',
+        grossTotal: '50.00',
+        blockers: [blocker('CANCELLED_DOCUMENT', '0005')],
+      }),
+      candidate('0006', {
+        number: 'RE-2026-0006',
+        partyName: 'Hans Beispiel',
+        grossTotal: '1250.50',
+      }),
+      candidate('cn', {
+        kind: 'CREDIT_NOTE',
+        number: 'GS-2026-0001',
+        partyName: null,
+        grossTotal: '-100.00',
+      }),
+    ];
+
+    it('lists customer and gross total per document', () => {
+      const view = build(documents());
+
+      expect(view.data.find((d) => d.id === '0001')).toMatchObject({
+        partyName: 'Gewaehrleistung GmbH',
+        grossTotal: '18900.00',
+      });
+      expect(view.data.find((d) => d.id === 'cn')).toMatchObject({
+        partyName: null,
+        grossTotal: '-100.00',
+      });
+    });
+
+    it('sums gross for exportable and blocked documents, before filters', () => {
+      const view = build(documents(), { filters: { search: '0001' } });
+
+      expect(view.summary.blockedGross).toBe('18950.00');
+      expect(view.summary.exportableGross).toBe('1150.50');
+    });
+
+    it('sorts by gross amount numerically and by customer', () => {
+      const ids = (field: 'gross' | 'party', direction: 'asc' | 'desc') =>
+        build(documents(), {
+          sortField: field,
+          sortDirection: direction,
+        }).data.map((d) => d.id);
+
+      expect(ids('gross', 'desc')).toEqual(['0001', '0006', '0005', 'cn']);
+      expect(ids('party', 'asc')).toEqual(['cn', '0005', '0001', '0006']);
+    });
+
+    it('finds a document by customer name, case-insensitively', () => {
+      const view = build(documents(), {
+        filters: { search: 'gewaehrleistung' },
+      });
+
+      expect(view.data.map((d) => d.id)).toEqual(['0001']);
+    });
+
+    it('finds a document by amount in both spellings', () => {
+      const ids = (search: string) =>
+        build(documents(), { filters: { search } }).data.map((d) => d.id);
+
+      expect(ids('18900.00')).toEqual(['0001']);
+      expect(ids('18.900,00')).toEqual(['0001']);
+      expect(ids('1.250,50')).toEqual(['0006']);
+    });
+
+    it('ignores separators in the document number but stays exact', () => {
+      const ids = (search: string) =>
+        build(documents(), { filters: { search } }).data.map((d) => d.id);
+
+      expect(ids('RE 2026 0005')).toEqual(['0005']);
+      expect(ids('re20260005')).toEqual(['0005']);
+      expect(ids('RE 2026 0055')).toEqual([]);
+    });
+  });
 });
 
 describe('buildAccountingExportReadiness with a profile of the wrong country', () => {

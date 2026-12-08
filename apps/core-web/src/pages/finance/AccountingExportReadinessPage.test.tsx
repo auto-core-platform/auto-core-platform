@@ -34,6 +34,8 @@ const readinessResponse = {
     documentCount: 5,
     exportableCount: 3,
     blockedCount: 2,
+    exportableGross: '1250.50',
+    blockedGross: '52340.00',
     reasons: [
       { code: 'LEGACY_DOCUMENT_UNSUPPORTED', documentCount: 1 },
       { code: 'UNSUPPORTED_EXPORT_COUNTRY', documentCount: 1 },
@@ -55,6 +57,8 @@ const readinessResponse = {
       number: 'RE-2026-0002',
       date: '2026-03-12',
       site: { id: 'site-berlin', code: 'DE-BER', name: 'Berlin Branch' },
+      partyName: 'Gewaehrleistung GmbH',
+      grossTotal: '18900.00',
       status: 'BLOCKED',
       blockers: [
         {
@@ -70,6 +74,8 @@ const readinessResponse = {
       number: 'CN-2026-0001',
       date: '2026-03-25',
       site: { id: 'site-berlin', code: 'DE-BER', name: 'Berlin Branch' },
+      partyName: null,
+      grossTotal: '-100.00',
       status: 'EXPORTABLE',
       blockers: [],
       href: '/finance/credit-notes/cn-de',
@@ -151,6 +157,22 @@ describe('AccountingExportReadinessPage', () => {
     expect(
       screen.getByText(deErrors.codes.MISSING_OWNERSHIP_EVIDENCE),
     ).toBeInTheDocument()
+  })
+
+  it('WHEN a document has no customer or gross THEN the placeholder shows, and a credit note keeps its minus sign', () => {
+    mockReadiness({
+      data: {
+        ...readinessResponse,
+        data: [
+          { ...readinessResponse.data[0], partyName: null, grossTotal: null },
+          readinessResponse.data[1],
+        ],
+      },
+    })
+    renderPage()
+
+    expect(screen.queryByText('Gewaehrleistung GmbH')).not.toBeInTheDocument()
+    expect(screen.getByText(/[-\u2212].*100,00|100,00.*[-\u2212]/)).toBeInTheDocument()
   })
 
   it('filters the document list by a reason chosen from the breakdown', () => {
@@ -304,6 +326,51 @@ describe('AccountingExportReadinessPage', () => {
         page: 1,
         reason: 'UNSUPPORTED_EXPORT_COUNTRY',
       }),
+    )
+  })
+
+  it('WHEN the URL carries entity, period, reason, kind, search and page THEN the list is queried with them (AUT-1291)', () => {
+    renderPage(
+      `${APP_ROUTE_PATHS.accountingExportReadiness}?legalEntityId=le-berlin&dateFrom=2026-12-01&dateTo=2026-12-31&reason=UNSUPPORTED_EXPORT_TAX_MODE&documentKind=CREDIT_NOTE&search=RE-2026&page=2`,
+    )
+
+    expect(readinessApi.useAccountingExportReadiness).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        legalEntityId: 'le-berlin',
+        dateFrom: '2026-12-01',
+        dateTo: '2026-12-31',
+        reason: 'UNSUPPORTED_EXPORT_TAX_MODE',
+        documentKind: 'CREDIT_NOTE',
+        search: 'RE-2026',
+        page: 2,
+      }),
+    )
+    expect((screen.getByLabelText(deFinance.accountingExportReadiness.from) as HTMLInputElement).value).toBe('01.12.2026')
+  })
+
+  it('WHEN the URL carries an invalid date, reason, kind or entity THEN the defaults apply without an error (AUT-1291)', () => {
+    renderPage(
+      `${APP_ROUTE_PATHS.accountingExportReadiness}?legalEntityId=unknown&dateFrom=2026-13-45&dateTo=nonsense&reason=NOPE&documentKind=NOPE`,
+    )
+
+    const lastCall = asMock(readinessApi.useAccountingExportReadiness).mock.lastCall?.[0] as Record<string, unknown>
+    expect(lastCall.legalEntityId).toBe('le-berlin')
+    expect(lastCall.reason).toBeUndefined()
+    expect(lastCall.documentKind).toBeUndefined()
+    expect(lastCall.dateFrom).toMatch(/^\d{4}-\d{2}-01$/)
+    expect(lastCall.dateTo).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(screen.queryByText('Export-Bereitschaft konnte nicht geladen werden')).not.toBeInTheDocument()
+  })
+
+  it('WHEN a period field is cleared THEN it stays empty and the list keeps the last valid period (AUT-1291)', () => {
+    renderPage(`${APP_ROUTE_PATHS.accountingExportReadiness}?dateFrom=2026-12-01&dateTo=2026-12-31`)
+    const from = screen.getByLabelText(deFinance.accountingExportReadiness.from) as HTMLInputElement
+
+    fireEvent.change(from, { target: { value: '' } })
+
+    expect(from.value).toBe('')
+    expect(readinessApi.useAccountingExportReadiness).toHaveBeenLastCalledWith(
+      expect.objectContaining({ dateFrom: '2026-12-01', dateTo: '2026-12-31' }),
     )
   })
 
