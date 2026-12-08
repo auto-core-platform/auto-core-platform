@@ -24,6 +24,7 @@ const apiMocks = vi.hoisted(() => ({
   usePunchClock: vi.fn(),
   usePunchEmployeeClock: vi.fn(),
   useHrAttendance: vi.fn(),
+  useTeamLeave: vi.fn(),
   useHrEmployeeClock: vi.fn(),
   useEmployees: vi.fn(),
 }))
@@ -36,6 +37,7 @@ vi.mock('@/api/hr', () => ({
   usePunchClock: apiMocks.usePunchClock,
   usePunchEmployeeClock: apiMocks.usePunchEmployeeClock,
   useHrAttendance: apiMocks.useHrAttendance,
+  useTeamLeave: apiMocks.useTeamLeave,
   useHrEmployeeClock: apiMocks.useHrEmployeeClock,
 }))
 
@@ -148,6 +150,7 @@ function setupMocks(role: 'OWNER' | 'ADMIN' | 'SALES' = 'SALES') {
   apiMocks.usePunchClock.mockReturnValue({ mutate: punchClock, isPending: false })
   apiMocks.usePunchEmployeeClock.mockReturnValue({ mutate: punchEmployeeClock, isPending: false })
   apiMocks.useHrAttendance.mockReturnValue(createQueryResult(todayEvents))
+  apiMocks.useTeamLeave.mockReturnValue(createQueryResult([]))
   apiMocks.useHrEmployeeClock.mockReturnValue(
     createQueryResult({ state: 'CLOCKED_OUT', lastEvent: null, todayEvents: [] }),
   )
@@ -211,12 +214,11 @@ describe('HrClockPage', () => {
 
     renderPage()
 
-    expect(screen.getAllByText('08:05')).toHaveLength(2)
+    expect(screen.getAllByText('08:05')).toHaveLength(3)
     expect(screen.getByLabelText(deHr.clock.attendanceDay)).toHaveValue('2026-08-24')
     expect(apiMocks.useHrAttendance).toHaveBeenCalledWith(
       '2026-08-24',
       '2026-08-24',
-      linkedEmployee.id,
     )
   })
 
@@ -364,7 +366,7 @@ describe('HrClockPage', () => {
 
     renderPage()
 
-    expect(screen.getByText('23:05')).toBeInTheDocument()
+    expect(within(screen.getByTestId('attendance-table')).getByText('23:05')).toBeInTheDocument()
   })
 
   it('uses the self clock mutation with only the event type', () => {
@@ -718,15 +720,13 @@ describe('HrClockPage page states and side effects', () => {
     }
   })
 
-  it('reloads attendance for the selected day and employee', () => {
+  it('reloads team attendance and leave for the selected day', () => {
     setupMocks('ADMIN')
     renderPage()
 
     fireEvent.change(screen.getByLabelText(deHr.clock.attendanceDay), { target: { value: '2026-08-20' } })
-    expect(apiMocks.useHrAttendance).toHaveBeenCalledWith('2026-08-20', '2026-08-20', linkedEmployee.id)
-
-    fireEvent.change(screen.getByLabelText(deHr.clock.employee), { target: { value: secondEmployee.id } })
-    expect(apiMocks.useHrAttendance).toHaveBeenCalledWith('2026-08-20', '2026-08-20', secondEmployee.id)
+    expect(apiMocks.useHrAttendance).toHaveBeenCalledWith('2026-08-20', '2026-08-20')
+    expect(apiMocks.useTeamLeave).toHaveBeenCalledWith('2026-08-20', '2026-08-20')
   })
 
   it('shows only events of the selected employee in the attendance table', () => {
@@ -740,8 +740,89 @@ describe('HrClockPage page states and side effects', () => {
 
     renderPage()
 
-    expect(screen.getByText('10:15')).toBeInTheDocument()
-    expect(screen.queryByText('09:30')).not.toBeInTheDocument()
+    const table = within(screen.getByTestId('attendance-table'))
+    expect(table.getByText('10:15')).toBeInTheDocument()
+    expect(table.queryByText('09:30')).not.toBeInTheDocument()
+  })
+
+  describe('team overview', () => {
+    const graceIn = { ...todayEvents[0], id: 'grace-in', employeeId: secondEmployee.id, occurredAt: '2026-08-23T07:30:00+02:00' }
+    const adaOut = { ...todayEvents[2], id: 'ada-out' }
+
+    function setupTeam(leave: unknown[] = []) {
+      setupMocks('ADMIN')
+      apiMocks.useHrAttendance.mockReturnValue(createQueryResult([todayEvents[0], adaOut, graceIn]))
+      apiMocks.useTeamLeave.mockReturnValue(createQueryResult(leave))
+    }
+
+    it('WHEN the page opens THEN every active employee shows status, in and out', () => {
+      setupTeam()
+      renderPage()
+
+      const overview = within(screen.getByTestId('team-attendance-overview'))
+      const ada = within(overview.getByTestId(`team-attendance-row-${linkedEmployee.id}`))
+      expect(ada.getByText(deHr.clock.team.status.CLOCKED_OUT)).toBeInTheDocument()
+      expect(ada.getByText('08:05')).toBeInTheDocument()
+      expect(ada.getByText('17:35')).toBeInTheDocument()
+      const grace = within(overview.getByTestId(`team-attendance-row-${secondEmployee.id}`))
+      expect(grace.getByText(deHr.clock.team.status.CLOCKED_IN)).toBeInTheDocument()
+      expect(grace.getByText('07:30')).toBeInTheDocument()
+    })
+
+    it('WHEN a row is clicked THEN that employee is selected for punching and details', () => {
+      setupTeam()
+      renderPage()
+
+      fireEvent.click(screen.getByTestId(`team-attendance-row-${secondEmployee.id}`))
+
+      expect(screen.getByLabelText(deHr.clock.employee)).toHaveValue(secondEmployee.id)
+      expect(screen.getByTestId(`team-attendance-row-${secondEmployee.id}`)).toHaveAttribute('aria-pressed', 'true')
+      expect(apiMocks.useHrEmployeeClock).toHaveBeenLastCalledWith(secondEmployee.id)
+    })
+
+    it('WHEN an employee is on booked leave THEN the row says so', () => {
+      setupTeam([{
+        id: 'leave-1', employeeId: secondEmployee.id, status: 'BOOKED', startOn: '2026-08-20', endOn: '2026-08-25',
+      }])
+      apiMocks.useHrAttendance.mockReturnValue(createQueryResult([todayEvents[0]]))
+      renderPage()
+
+      const grace = within(screen.getByTestId(`team-attendance-row-${secondEmployee.id}`))
+      expect(grace.getByText(deHr.clock.team.status.ON_LEAVE)).toBeInTheDocument()
+    })
+
+    it('does not mark cancelled leave', () => {
+      setupTeam([{
+        id: 'leave-1', employeeId: secondEmployee.id, status: 'CANCELLED', startOn: '2026-08-20', endOn: '2026-08-25',
+      }])
+      apiMocks.useHrAttendance.mockReturnValue(createQueryResult([todayEvents[0]]))
+      renderPage()
+
+      const grace = within(screen.getByTestId(`team-attendance-row-${secondEmployee.id}`))
+      expect(grace.getByText(deHr.clock.team.status.NOT_PUNCHED)).toBeInTheDocument()
+    })
+
+    it('WHEN filtering present or absent THEN only matching employees remain', () => {
+      setupTeam()
+      renderPage()
+
+      fireEvent.click(screen.getByRole('button', { name: deHr.clock.team.filter.present }))
+      expect(screen.getByTestId(`team-attendance-row-${secondEmployee.id}`)).toBeInTheDocument()
+      expect(screen.queryByTestId(`team-attendance-row-${linkedEmployee.id}`)).not.toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('button', { name: deHr.clock.team.filter.absent }))
+      expect(screen.getByTestId(`team-attendance-row-${linkedEmployee.id}`)).toBeInTheDocument()
+      expect(screen.queryByTestId(`team-attendance-row-${secondEmployee.id}`)).not.toBeInTheDocument()
+    })
+
+    it('WHEN nobody is present THEN the filtered empty state is shown', () => {
+      setupTeam()
+      apiMocks.useHrAttendance.mockReturnValue(createQueryResult([]))
+      renderPage()
+
+      fireEvent.click(screen.getByRole('button', { name: deHr.clock.team.filter.present }))
+      expect(screen.getByText(deHr.clock.team.empty)).toBeInTheDocument()
+    })
   })
 
   it('shows an alert and a toast when attendance fails to load', () => {
