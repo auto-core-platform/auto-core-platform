@@ -438,6 +438,32 @@ test.describe('Legacy open items (AUT-630)', () => {
     await attach(page, testInfo, 'legacy-open-items-cmdk-de-1280')
   })
 
+  test('exports the CSV in the UI language without console or network errors', async ({ page }, testInfo) => {
+    const problems = watchErrors(page)
+    page.on('requestfailed', (request) => {
+      if (request.url().includes('/api/finance/legacy-open-items')) problems.push(`failed ${request.url()}`)
+    })
+    await mockOpenItems(page)
+    let acceptLanguage: string | undefined
+    await page.route(AutoCorePage.apiRouteMatcher('/api/finance/legacy-open-items/export'), async (route) => {
+      acceptLanguage = route.request().headers()['accept-language']
+      await route.fulfill({
+        status: 200,
+        contentType: 'text/csv; charset=utf-8',
+        body: '\uFEFFKunde;Art;Beleg\r\nMuster GmbH;Rechnung;OLD-001\r\n',
+      })
+    })
+    await page.goto('/finance/legacy-open-items')
+    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(3)
+    const downloadPromise = page.waitForEvent('download')
+    await page.getByRole('button', { name: deFinance.legacyOpenItems.export }).click()
+    await downloadPromise
+    expect(acceptLanguage).toBe('de')
+    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(3)
+    expect(problems).toEqual([])
+    await attach(page, testInfo, 'legacy-open-items-export-de-1280')
+  })
+
   test('WHEN a document number is typed in Cmd+K THEN the item is found and Enter opens the list filtered on it', async ({ page }, testInfo) => {
     const errors: string[] = []
     page.on('console', (message) => message.type() === 'error' && !message.text().startsWith('Failed to load resource') && errors.push(message.text()))

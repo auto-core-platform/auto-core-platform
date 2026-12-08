@@ -7055,6 +7055,15 @@
         "operationId": "LegacyOpenItemController_exportCsv",
         "parameters": [
           {
+            "name": "Accept-Language",
+            "in": "header",
+            "description": "Export language (de or en); defaults to the user preference",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "customerId",
             "required": false,
             "in": "query",
