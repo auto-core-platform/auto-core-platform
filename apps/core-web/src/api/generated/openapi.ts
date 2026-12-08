@@ -10991,6 +10991,21 @@ export interface components {
         };
         /** @enum {string} */
         BankTransactionStatus: "UNMATCHED" | "MATCHED" | "IGNORED";
+        BankTransactionAllocationDto: {
+            /**
+             * Format: uuid
+             * @description Payment id; pass as allocationId to undo.
+             */
+            id: string;
+            /** Format: uuid */
+            invoice_id: string;
+            invoice_number: string | null;
+            customer_name: string | null;
+            /** @example 204.00 */
+            amount: string;
+            confirmed_by_name: string | null;
+            confirmed_at: string;
+        };
         BankTransactionItemDto: {
             /** Format: uuid */
             id: string;
@@ -11022,6 +11037,7 @@ export interface components {
             /** @description Amount of the allocation an undo would reverse. */
             latest_allocation_amount: string | null;
             latest_allocation_invoice_number: string | null;
+            allocations: components["schemas"]["BankTransactionAllocationDto"][];
             createdAt: string;
             /** @description Reason given when a credit was manually ignored. */
             ignored_reason: string | null;
