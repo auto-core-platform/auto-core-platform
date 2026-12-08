@@ -73,7 +73,8 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
         await expect(table.getByRole('switch')).toHaveCount(0)
         await expect(table.locator('input[type="date"]')).toHaveCount(0)
       } else {
-        await expect(page.getByRole('combobox', { name: /Rolle|Muttersprache/ })).toHaveCount(0)
+        // The list rows stay text only; the toolbar filters (status, role) are comboboxes by design (AUT-1410).
+        await expect(page.getByRole('listitem').getByRole('combobox', { name: /Rolle|Muttersprache/ })).toHaveCount(0)
       }
       expect(calls).toEqual([])
       expect(problems, 'console/network errors').toEqual([])
