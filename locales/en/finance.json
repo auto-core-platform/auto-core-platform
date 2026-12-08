@@ -551,7 +551,7 @@
       "invoiceFallback": "Invoice",
       "confirmedBy": "Confirmed by {{name}} on {{date}}",
       "confirmedAt": "Confirmed on {{date}}",
-      "undo": "Undo"
+      "undo": "Revert"
     },
     "remainingInvoiceLabel": "Invoice left: {{amount}}",
     "remainingTransferLabel": "Transfer left: {{amount}}",

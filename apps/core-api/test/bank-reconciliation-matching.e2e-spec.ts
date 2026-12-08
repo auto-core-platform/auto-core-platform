@@ -565,7 +565,9 @@ describe('Bank reconciliation matching (e2e)', () => {
         )
         .set('Authorization', admin)
         .expect(200);
-      const row = find(matched.body, transfer.id) as {
+      const row = (matched.body as { data: { id: string }[] }).data.find(
+        ({ id }) => id === transfer.id,
+      ) as unknown as {
         allocations: {
           id: string;
           invoice_id: string;

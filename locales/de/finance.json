@@ -551,7 +551,7 @@
       "invoiceFallback": "Rechnung",
       "confirmedBy": "Bestätigt von {{name}} am {{date}}",
       "confirmedAt": "Bestätigt am {{date}}",
-      "undo": "Rückgängig"
+      "undo": "Aufheben"
     },
     "remainingInvoiceLabel": "Rest Rechnung: {{amount}}",
     "remainingTransferLabel": "Rest Überweisung: {{amount}}",
