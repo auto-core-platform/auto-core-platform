@@ -4,6 +4,7 @@ import { formatInvoiceCustomerName } from '@/api/invoice-list'
 import type { Invoice } from '@/api/types'
 import { DataTablePendingIcon, InteractionErrorMarker, isDataTablePendingRow } from '@/components/data-table/data-table-states'
 import { StatusBadge } from '@/components/status/StatusBadge'
+import { InvoiceStatusBadge, isStatusImpliedByFilter } from './InvoiceStatusBadge'
 import type { PendingCreateRow } from '@/features/interaction/use-list-pending-create'
 import { formatCurrency, formatDateShort, formatInvoiceNumber } from '@/lib/format'
 import { hasInvoiceBalance, isInvoicePartiallyPaid } from './invoice-balance-display'
@@ -53,16 +54,16 @@ export function InvoiceCustomerCell({
 export function InvoiceStatusCell({ invoice, filteredStatus }: { invoice: Invoice; filteredStatus?: string }) {
   const { t } = useTranslation('sales')
   if (isDataTablePendingRow(invoice)) return null
-  const showPrimaryStatus = !filteredStatus || invoice.status !== filteredStatus
+  const showPrimaryStatus = !isStatusImpliedByFilter(invoice, filteredStatus)
   const showPartial = isInvoicePartiallyPaid(invoice)
   const showOverdue = getInvoiceOverdueDays(invoice) > 0
   if (!showPrimaryStatus && !showPartial && !showOverdue) return null
   if (!showPartial && !showOverdue) {
-    return <StatusBadge status={invoice.status} />
+    return <InvoiceStatusBadge invoice={invoice} />
   }
   return (
     <div className="flex flex-wrap items-center gap-1.5 sm:flex-col sm:items-start sm:gap-1">
-      {showPrimaryStatus ? <StatusBadge status={invoice.status} /> : null}
+      {showPrimaryStatus ? <InvoiceStatusBadge invoice={invoice} /> : null}
       {showPartial ? <StatusBadge status="PARTIAL" label={t('invoices.paymentState.partiallyPaid')} /> : null}
       <InvoiceOverdueBadge invoice={invoice} />
     </div>

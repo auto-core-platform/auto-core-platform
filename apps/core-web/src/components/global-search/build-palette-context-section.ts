@@ -26,6 +26,7 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import type { WorkshopEstimate, WorkshopEstimateVersionDetail } from '@/api/workshop-estimates'
 import type { EstimateRowActionContext } from '@/features/actions/estimate-row-actions'
 import { createEstimateRowActions } from '@/features/actions/estimate-row-actions'
+import type { NavigateFunction } from 'react-router-dom'
 import type { Invoice, SalesOrder, Vendor, WarrantyClaim, WorkshopOrder } from '@/api/types'
 import type { CustomerRowActionContext } from '@/features/actions/customer-row-actions'
 import { createCustomerRowActions } from '@/features/actions/customer-row-actions'
@@ -41,7 +42,7 @@ import {
 } from '@/features/actions/purchasing-vendor-actions'
 import type { VehicleRowActionContext } from '@/features/actions/vehicle-row-actions'
 import { createVehicleRowActions } from '@/features/actions/vehicle-row-actions'
-import { createInvoiceDownloadAction } from '@/features/actions/invoice-actions'
+import { createInvoiceDownloadAction, invoiceOpenWorkshopOrderAction } from '@/features/actions/invoice-actions'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import type { WorkshopOrderRowActionContext } from '@/features/actions/work-order-row-actions'
 import { createWorkshopOrderRowActions, createWorkshopOrderTyreMeasurementAction } from '@/features/actions/work-order-row-actions'
@@ -83,7 +84,7 @@ type PaletteContextRunContexts = {
   salesOrder: SalesOrderRowActionContext
   purchaseOrder?: PurchaseOrderActionContext
   vendor?: VendorDetailActionContext
-  invoice?: { onDownloadPdf: (invoice: Invoice) => Promise<unknown> }
+  invoice?: { onDownloadPdf: (invoice: Invoice) => Promise<unknown>; navigate: NavigateFunction }
   vehicleStock?: VehicleStockDetailActionContext
 }
 
@@ -513,7 +514,7 @@ const PALETTE_ITEMS: Record<
   invoice: ({ records, access, translations, runContexts }) => {
     if (!records.invoice || !runContexts.invoice) return []
     return mapRegistryActionsToPalette(
-      [createInvoiceDownloadAction(translations.sales)],
+      [createInvoiceDownloadAction(translations.sales), invoiceOpenWorkshopOrderAction(translations.sales)],
       access,
       records.invoice,
       runContexts.invoice,

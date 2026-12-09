@@ -43,7 +43,7 @@ describe('overdue list cells (AUT-1587)', () => {
     const row = invoice({ due_date: daysAgo(14) })
     render(<InvoiceStatusCell invoice={row} />)
     expect(screen.getByText('Überfällig · 14 Tage')).toBeInTheDocument()
-    expect(screen.getByText('Abgeschlossen')).toBeInTheDocument()
+    expect(screen.getByText('Offen')).toBeInTheDocument()
     cleanup()
     render(<InvoiceDueDateCell invoice={row} />)
     expect(screen.getByText(/\d{1,2}\. \p{L}+\.? \d{4}/u)).toHaveClass('text-destructive')
