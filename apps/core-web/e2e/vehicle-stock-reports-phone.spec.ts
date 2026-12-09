@@ -63,7 +63,7 @@ test('Standzeit: card shows vehicle, days and cost basis and opens the vehicle (
   expect(errors).toEqual([]);
 });
 
-test('Rohertrag: card shows vehicle, gross margin EUR and percent, date and opens the vehicle (390)', async ({ page }, testInfo) => {
+test('Rohertrag: card shows vehicle, gross margin EUR and percent, date and opens the sale (390)', async ({ page }, testInfo) => {
   const errors = trackErrors(page);
   await mockApi(page);
   await page.goto('/vehicle-stock/reports');
@@ -76,7 +76,7 @@ test('Rohertrag: card shows vehicle, gross margin EUR and percent, date and open
   await expectNoPageScroll(page);
   await testInfo.attach('vehicle-stock-reports-margin-cards-de-390', { body: await page.screenshot(), contentType: 'image/png' });
   await card.tap();
-  await expect(page).toHaveURL(/\/vehicle-stock\/veh-peugeot$/);
+  await expect(page).toHaveURL(/\/vehicle-stock\/sales\/sale-1$/);
   expect(errors).toEqual([]);
 });
 
