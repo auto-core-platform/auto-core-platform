@@ -1,7 +1,9 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockSalesOrder } from './utils/mock-factories'
+import { mockCursorList } from './utils/cursor-list-mock'
 import { pageOverflow } from './utils/phone-layout'
+import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import enSales from '../../../locales/en/sales.json' with { type: 'json' }
 
@@ -128,4 +130,32 @@ test('WHEN the member is a mechanic THEN the office area, and with it the status
   await expect(page.getByRole('heading', { name: 'Bürozugang eingeschränkt' })).toBeVisible()
   await expect(page.locator('[data-action-id="salesOrder.advanceStatus"]')).toHaveCount(0)
   await testInfo.attach('sales-order-status-no-action-tech-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+})
+
+test('WHEN a row is advanced from the list menu THEN the list shows the new status', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await setSession(page, 'de')
+  const rows = [createMockSalesOrder({ id: ORDER_ID, order_number: 'SO-2026-21', status: 'CONFIRMED' })]
+  const patches: unknown[] = []
+  await mockCursorList(page, { path: '/api/sales-orders', rows })
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${ORDER_ID}`), async (route) => {
+    patches.push(route.request().postDataJSON())
+    rows[0] = { ...rows[0], status: 'IN_PROGRESS' }
+    await route.fulfill({ json: rows[0] })
+  })
+
+  await new AutoCorePage(page, deSales.orders.list.title).navigate('/sales-orders')
+  const row = page.locator('[data-table-row="true"]').filter({ hasText: 'SO-2026-21' })
+  await expect(row).toContainText('Bestätigt')
+  await row.getByRole('button', { name: deCommon.dataTable.rowActions }).click()
+  await expect(page.getByRole('menuitem', { name: deSales.orders.detail.advance.confirm, exact: true })).toHaveCount(0)
+  await testInfo.attach('sales-order-status-row-menu-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  await page.getByRole('menuitem', { name: deSales.orders.detail.advance.start, exact: true }).click()
+
+  await expect.poll(() => patches.length).toBe(1)
+  // ADR-0035: an invalidated cursor list offers a refresh instead of reloading under the user.
+  await page.getByRole('button', { name: deCommon.dataTable.refreshList }).click()
+  await expect(row).toContainText('In Bearbeitung')
+  expect(patches).toEqual([{ status: 'IN_PROGRESS' }])
+  await testInfo.attach('sales-order-status-list-updated-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 })

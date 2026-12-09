@@ -427,7 +427,7 @@ export function toDataTableContextActions<TRecord extends object, TRunContext>(
     .filter((definition) => !definition.children)
     .map((definition) => ({
       id: definition.id,
-      label: definition.label,
+      label: definition.labelFor?.(record) ?? definition.label,
       destructive: definition.destructive,
       onClick: () => {
         executeEntityAction(definition, record, runContext)

@@ -26,11 +26,16 @@ export type SalesOrderRowActionContext = {
 }
 
 /** Manual steps of the order workflow; INVOICED is reached through the invoice, not here. */
-type AdvanceLabelKey = 'orders.detail.advance.confirm' | 'orders.detail.advance.start' | 'orders.detail.advance.complete'
-const SALES_ORDER_ADVANCE: Partial<Record<SalesOrder['status'], { next: SalesOrder['status']; labelKey: AdvanceLabelKey }>> = {
-  DRAFT: { next: 'CONFIRMED', labelKey: 'orders.detail.advance.confirm' },
-  CONFIRMED: { next: 'IN_PROGRESS', labelKey: 'orders.detail.advance.start' },
-  IN_PROGRESS: { next: 'COMPLETED', labelKey: 'orders.detail.advance.complete' },
+const SALES_ORDER_ADVANCE: Partial<Record<SalesOrder['status'], { next: SalesOrder['status'] }>> = {
+  DRAFT: { next: 'CONFIRMED' },
+  CONFIRMED: { next: 'IN_PROGRESS' },
+  IN_PROGRESS: { next: 'COMPLETED' },
+}
+
+function advanceLabel(t: TFunction<'sales'>, status: SalesOrder['status']): string {
+  if (status === 'CONFIRMED') return t('orders.detail.advance.start')
+  if (status === 'IN_PROGRESS') return t('orders.detail.advance.complete')
+  return t('orders.detail.advance.confirm')
 }
 
 /** One button for the next allowed status; no way back, no skipping steps. */
@@ -41,7 +46,7 @@ export function createSalesOrderAdvanceStatusAction(
     id: ENTITY_ACTION_IDS.salesOrderAdvanceStatus,
     kind: 'run',
     label: t('orders.detail.advance.confirm'),
-    labelFor: (order) => t(SALES_ORDER_ADVANCE[order.status]?.labelKey ?? 'orders.detail.advance.confirm'),
+    labelFor: (order) => advanceLabel(t, order.status),
     icon: ArrowRight,
     isAllowed: canUpdateSalesOrder,
     isEnabled: (order) => SALES_ORDER_ADVANCE[order.status] !== undefined,

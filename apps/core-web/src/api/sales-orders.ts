@@ -129,11 +129,13 @@ export function useUpdateSalesOrder() {
     })
 }
 
+export const ADVANCE_STATUS_MUTATION_KEY = [...salesOrderKeys.all, 'advance-status'] as const
+
 export function useAdvanceSalesOrderStatus() {
     const queryClient = useQueryClient()
 
     return useMutation({
-        mutationKey: [...salesOrderKeys.all, 'advance-status'],
+        mutationKey: ADVANCE_STATUS_MUTATION_KEY,
         mutationFn: async ({ orderId, status }: { orderId: string; status: SalesOrder['status'] }) => {
             const response = await fetchWithAuth(`/api/sales-orders/${orderId}`, {
                 method: 'PATCH',
@@ -143,9 +145,9 @@ export function useAdvanceSalesOrderStatus() {
             await throwIfSalesResponseNotOk(response, 'Failed to change sales order status')
             return orderId
         },
-        onSuccess: (orderId) => {
-            queryClient.invalidateQueries({ queryKey: salesOrderKeys.detail(orderId) })
-            queryClient.invalidateQueries({ queryKey: salesOrderKeys.lists() })
+        onSuccess: () => {
+            // Offset and cursor lists both show the status.
+            queryClient.invalidateQueries({ queryKey: salesOrderKeys.all })
         },
     })
 }

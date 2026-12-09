@@ -8,7 +8,7 @@ import {
 } from './action-role-predicates'
 import { mapRegistryActionsToPalette } from '@/components/global-search/global-search-context-actions'
 import { createSalesOrderRowActions } from './sales-order-row-actions'
-import { ENTITY_ACTION_IDS, filterEntityActions } from './entity-action'
+import { ENTITY_ACTION_IDS, filterEntityActions, toDataTableContextActions } from './entity-action'
 
 const t = ((key: string) => key) as import('i18next').TFunction<'sales'>
 
@@ -176,6 +176,20 @@ describe('sales order row actions', () => {
         ['so-2', 'IN_PROGRESS'],
         ['so-2', 'COMPLETED'],
       ])
+    })
+
+    it('shows the step label per status in the row menu and sends the next status on click', () => {
+      const onAdvanceStatus = vi.fn()
+      const admin = accessForRole('ADMIN')
+      const labelAt = (status: string) =>
+        toDataTableContextActions(definitions, admin, at(status), { navigate: vi.fn(), onDelete: vi.fn(), onAdvanceStatus, t })
+          .find(({ id }) => id === advanceId)
+      expect(labelAt('DRAFT')?.label).toBe('orders.detail.advance.confirm')
+      expect(labelAt('CONFIRMED')?.label).toBe('orders.detail.advance.start')
+      expect(labelAt('IN_PROGRESS')?.label).toBe('orders.detail.advance.complete')
+      expect(labelAt('COMPLETED')).toBeUndefined()
+      labelAt('CONFIRMED')?.onClick(at('CONFIRMED'))
+      expect(onAdvanceStatus).toHaveBeenCalledWith('so-2', 'IN_PROGRESS')
     })
 
     it('needs sales.order.update and is in Cmd+K exactly like on the page', () => {
