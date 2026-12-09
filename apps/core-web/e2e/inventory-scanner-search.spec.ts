@@ -3,6 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_INVENTORY } from './helpers/de-inventory'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { createMockInventoryItem } from './utils/mock-factories'
+import { inventoryHistoryPage } from './helpers/inventory-history-page'
 import { watchForErrors } from './helpers/quick-register'
 
 /**
@@ -40,12 +41,13 @@ async function openParts(page: Page, rows = [FILTER, PADS], searchDelayMs = 0) {
     await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${item.id}/stock-by-location`), (route) =>
       route.fulfill({ json: [] }),
     )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${item.id}/stock-other-sites`), (route) =>
+      route.fulfill({ json: [] }),
+    )
     await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${item.id}`), async (route) => {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(item) })
     })
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${item.id}/history`), async (route) => {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
-    })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${item.id}/history`), (route) => route.fulfill({ json: inventoryHistoryPage([]) }))
   }
   if (searchDelayMs > 0) {
     // Registered last, so it runs first: a search request waits like a slow network, then reaches the list mock.
