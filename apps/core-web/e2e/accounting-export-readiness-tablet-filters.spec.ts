@@ -1,5 +1,4 @@
 import { test, expect } from '@playwright/test';
-import { DE_SHELL } from './helpers/de-shell';
 import { mockAccountingExportReadiness } from './utils/accounting-export-readiness-mocks';
 import { trackErrors } from './utils/track-errors';
 
@@ -20,6 +19,8 @@ test.describe('Accounting export readiness filters on tablet and phone (AUT-1300
     test(`${label}px: all five filters readable, nothing overlaps or overflows`, async ({ page }, testInfo) => {
       const errors = trackErrors(page);
       await page.setViewportSize({ width, height });
+      // The sidebar starts collapsed below 1024 px (AUT-1457), so each case stores its choice explicitly.
+      await page.addInitScript((isCollapsed) => window.localStorage.setItem('acp:sidebar-collapsed', String(isCollapsed)), collapsed);
       await mockAccountingExportReadiness(page, {
         documents: [
           { id: 'inv-1', number: 'RE-2026-0001', date: '2026-12-02' },
@@ -31,9 +32,6 @@ test.describe('Accounting export readiness filters on tablet and phone (AUT-1300
       await page.waitForLoadState('networkidle');
       await page.locator('#readiness-from').fill('01.12.2026');
       await page.locator('#readiness-to').fill('31.12.2026');
-      if (collapsed) {
-        await page.getByRole('button', { name: DE_SHELL.sidebar.toggle }).first().click();
-      }
 
       // Polled so the sidebar transition has settled before the layout is judged.
       const layoutProblems = async () => {

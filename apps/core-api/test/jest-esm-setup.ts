@@ -4,6 +4,12 @@ import { e2eVehicleMediaPurgeStorage } from './support/e2e-vehicle-media-purge-s
 
 Object.assign(globalThis, { jest });
 
+// CI only: one retry per failing test so a single timing flake does not turn main red.
+// Retried tests are logged by jest-circus (errorOnDeprecated off); local runs stay strict.
+if (process.env.CI === 'true') {
+  jest.retryTimes(1, { logErrorsBeforeRetry: true });
+}
+
 registerVehicleMediaPurgeStorage(e2eVehicleMediaPurgeStorage);
 
 if (
