@@ -17,6 +17,13 @@ export function formatPlate<T extends string | null | undefined>(value: T): T {
   return value.replace(/\s+/g, ' ').trim().toUpperCase() as T;
 }
 
+/** Like `formatPlate`, but an empty result is null. */
+export function formatPlateOrNull(
+  value: string | null | undefined,
+): string | null {
+  return formatPlate(value) || null;
+}
+
 /**
  * Every vehicle write that sets `plate` runs its data through this: the plate is stored in canonical form and
  * `plate_normalized` (the search column) cannot drift. Data that does not write the plate is returned as is.
