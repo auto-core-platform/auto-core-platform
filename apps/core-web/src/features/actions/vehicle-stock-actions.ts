@@ -13,14 +13,13 @@ import {
   Trash2,
   Wrench,
 } from 'lucide-react'
-import { toast } from 'sonner'
 
 import type { VehicleStockDetail, VehicleStockRow } from '@/api/vehicle-stock'
-import { useCreateWorkshopOrder } from '@/api/workshop'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
-import { getErrorMessage } from '@/lib/error-utils'
 import { canOpenVehicleStock } from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
+
+export const STOCK_PREP_PARAM = 'prep'
 
 export type VehicleStockListActionContext = {
   navigate: NavigateFunction
@@ -259,23 +258,16 @@ export function createVehicleSaleActions(t: TFunction<'vehicleStock'>) {
   return { back, downloadKaufvertrag, finalize }
 }
 
-export function useStartVehicleStockPrep(t: TFunction<'vehicleStock'>) {
+/**
+ * Stock prep opens the scope dialog on the vehicle page (`?prep=1`); nothing is created until it is confirmed.
+ * Works from the page button and from Cmd+K on any page.
+ */
+export function useStartVehicleStockPrep() {
   const navigate = useNavigate()
-  const createPrep = useCreateWorkshopOrder()
   return useCallback(
-    async (record: VehicleStockDetailRecord) => {
-      try {
-        const order = await createPrep.mutateAsync({
-          vehicleId: record.id,
-          purpose: 'STOCK_PREP',
-          odometer: record.mileage ?? 0,
-          fuelLevel: 50,
-        })
-        navigate(`/workshop/orders/${order.id}`)
-      } catch (err) {
-        toast.error(getErrorMessage(err, t('stockDetail.prepFailed')))
-      }
+    (record: VehicleStockDetailRecord) => {
+      navigate(`${APP_ROUTE_PATHS.vehicleStockDetail.replace(':vehicleId', record.id)}?${STOCK_PREP_PARAM}=1`)
     },
-    [createPrep, navigate, t],
+    [navigate],
   )
 }

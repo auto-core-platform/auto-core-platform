@@ -469,5 +469,21 @@
         "confirmLabel": "Deaktivieren"
       }
     }
+  },
+  "stockPrepDialog": {
+    "title": "Bestandsaufbereitung",
+    "scope": "Umfang",
+    "budget": "Budget (€)",
+    "dueDate": "Fertig bis",
+    "note": "Notiz",
+    "submit": "Auftrag anlegen",
+    "budgetNote": "Budget: {{budget}} €",
+    "tasksFailed": "Aufgaben konnten nicht angelegt werden",
+    "scopes": {
+      "prep": "Aufbereitung",
+      "service": "Service",
+      "pickerl": "§57a-Begutachtung",
+      "repairs": "Reparaturen laut Ankaufsprotokoll"
+    }
   }
 }
