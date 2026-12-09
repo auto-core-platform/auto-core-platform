@@ -203,6 +203,21 @@ describe('PurchaseInvoice (e2e)', () => {
       .expect(400);
   });
 
+  it('/purchase-invoices (POST) - Rejects a huge quantity with 400 instead of 500 (AUT-1543)', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/purchase-invoices')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        vendorId: vendorId,
+        vendorInvoiceNumber: 'INV-HUGE-QTY',
+        invoiceDate: new Date().toISOString(),
+        dueDate: new Date().toISOString(),
+        items: [{ description: 'Huge', quantity: 100000000, unitPrice: 1 }],
+      })
+      .expect(400);
+    expect(res.body.code).toBe('PURCHASE_INVOICE_QTY_TOO_LARGE');
+  });
+
   it('/purchase-invoices (POST) - Rejects negative quantity and keeps quantity_invoiced', async () => {
     await prisma.purchaseOrderItem.updateMany({
       where: { id: purchaseOrderItemId },
