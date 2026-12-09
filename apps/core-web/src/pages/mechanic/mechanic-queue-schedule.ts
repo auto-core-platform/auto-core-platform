@@ -1,0 +1,67 @@
+import type { TFunction } from 'i18next'
+import { formatDateShort, formatTimeInZone, resolvedSystemTimeZone } from '@/lib/format'
+import type { MechanicQueueItem } from '@/api/mechanic'
+
+type ScheduleFields = Pick<
+  MechanicQueueItem,
+  'scheduledDate' | 'orderScheduledStartAt' | 'orderScheduledEndAt'
+>
+
+function dayKey(date: Date): number {
+  return Math.floor(new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime() / 86_400_000)
+}
+
+/** Whole local calendar days from `now` to `target` (negative = past). */
+function dayDiff(target: Date, now: Date): number {
+  return dayKey(target) - dayKey(now)
+}
+
+function parseDateOnly(value: string): Date {
+  const [y, m, d] = value.split('-').map(Number)
+  return new Date(y, m - 1, d)
+}
+
+type Translate = TFunction<'workshop'>
+
+/** Overdue label once the relevant end (promised end, else the day) has passed; null otherwise. */
+function overdueLabel(day: Date, end: Date | null, now: Date, t: Translate, zone: string): string | null {
+  const diff = dayDiff(day, now)
+  const endPassed = end ? end.getTime() < now.getTime() : diff < 0
+  if (!endPassed || diff >= 0) return null
+  if (diff === -1) return t('mechanic.queue.schedule.overdueYesterday')
+  return t('mechanic.queue.schedule.overdueSince', { date: formatDateShort(day.toISOString(), { timeZone: zone }) })
+}
+
+function relativeLabel(day: Date, time: string | null, now: Date, t: Translate, zone: string): string {
+  const diff = dayDiff(day, now)
+  if (diff === 0) return time ? t('mechanic.queue.schedule.todayAt', { time }) : t('mechanic.queue.schedule.today')
+  if (diff === 1) return time ? t('mechanic.queue.schedule.tomorrowAt', { time }) : t('mechanic.queue.schedule.tomorrow')
+  const date = formatDateShort(day.toISOString(), { timeZone: zone })
+  return time ? t('mechanic.queue.schedule.dateAt', { date, time }) : date
+}
+
+/**
+ * Relative label: "Heute 10:00", "Morgen", "Überfällig seit gestern". The day is the task's own date (order start
+ * as fallback); the order start only adds a time on that same day. Overdue means the relevant end has passed.
+ */
+export function formatQueueSchedule(item: ScheduleFields, t: Translate, now: Date = new Date()): string | null {
+  const zone = resolvedSystemTimeZone()
+  const start = item.orderScheduledStartAt ? new Date(item.orderScheduledStartAt) : null
+  const day = item.scheduledDate ? parseDateOnly(item.scheduledDate) : start
+  if (!day) return null
+  const end = item.orderScheduledEndAt ? new Date(item.orderScheduledEndAt) : null
+  const overdue = overdueLabel(day, end, now, t, zone)
+  if (overdue) return overdue
+  const sameDay = start !== null && dayDiff(start, now) === dayDiff(day, now)
+  return relativeLabel(day, sameDay ? formatTimeInZone(item.orderScheduledStartAt, zone) : null, now, t, zone)
+}
+
+/** "Fertig bis 16:00" (time only when the promised end is today). */
+export function formatQueueReadyBy(item: ScheduleFields, t: Translate, now: Date = new Date()): string | null {
+  if (!item.orderScheduledEndAt) return null
+  const end = new Date(item.orderScheduledEndAt)
+  const time = formatTimeInZone(item.orderScheduledEndAt, resolvedSystemTimeZone())
+  if (!time) return null
+  if (dayDiff(end, now) === 0) return t('mechanic.queue.schedule.readyByTime', { time })
+  return t('mechanic.queue.schedule.readyByDateTime', { date: formatDateShort(end.toISOString(), { timeZone: resolvedSystemTimeZone() }), time })
+}
