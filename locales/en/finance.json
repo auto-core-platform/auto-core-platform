@@ -391,7 +391,10 @@
         "maxRemaining": "At most {{remaining}} open",
         "warehouse": "Target warehouse",
         "warehousePlaceholder": "Select warehouse"
-      }
+      },
+      "onOrderSuggestion": "{{qty}} on order",
+      "alreadyOrderedPurchaseOrder": "Already {{qty}} pcs ordered from {{partner}} ({{number}})",
+      "alreadyOrderedTransfer": "Already {{qty}} pcs in transit from {{partner}} ({{number}})"
     }
   },
   "purchaseBills": {
