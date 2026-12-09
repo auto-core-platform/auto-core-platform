@@ -821,13 +821,17 @@ test.describe('Stock Transfer detail with long labels (AUT-914)', () => {
     expect(pageWidth).toBe(screen)
   })
 
-  test('WHEN the page opens at 1400px THEN all position columns are visible', async ({ page }) => {
+  test('WHEN the page opens at 1400px THEN all position columns are visible', async ({ page }, testInfo) => {
     await openLongTransfer(page, { width: 1400, height: 900 })
     const headers = page.getByRole('columnheader')
     await expect(headers).toHaveCount(9)
     const rights = await headers.evaluateAll((cells) => cells.map((cell) => cell.getBoundingClientRect().right))
     for (const right of rights) expect(right).toBeLessThanOrEqual(1400)
     await expectNoPageScroll(page)
+    await testInfo.attach('stock-transfer-detail-columns-de-1400', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
   })
 
   // 40 is past the table's page size of 25: the hidden pagination must not cut positions off.
