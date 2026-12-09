@@ -377,7 +377,11 @@ export class VehicleStockReportsService {
       }),
       this.prisma.vehicleSale.count({ where: saleWhere }),
       this.prisma.vehicleSale.count({
-        where: knownSnapshotWhere,
+        where: {
+          ...knownSnapshotWhere,
+          tenant_id: tenantId,
+          site_id: siteId,
+        },
       }),
       this.prisma.vehicleSale.aggregate({
         where: saleWhere,

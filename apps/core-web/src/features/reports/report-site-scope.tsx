@@ -23,11 +23,22 @@ export function useReportSiteScope() {
     /** Only sent when the user picked a scope; the API defaults to the active site. */
     siteId: choice ?? undefined,
     select: setChoice,
-    isAll: value === ALL_REPORT_SITES,
     /** Name of the selected site, or null for all sites. */
     selectedName: value === ALL_REPORT_SITES ? null : siteName(value),
-    siteName,
+    /** Extra table column naming each row's site; empty unless all sites are shown. */
+    columnHeader: (label: string) => (value === ALL_REPORT_SITES ? [label] : []),
+    columnCell: (siteId: string | null | undefined, fallback: string) =>
+      value === ALL_REPORT_SITES ? [siteName(siteId) ?? fallback] : [],
   }
+}
+
+/** Header line naming the site scope of a report. */
+export function ReportSiteScopeLabel({ name, allLabel, siteLabel }: { name: string | null; allLabel: string; siteLabel: string }) {
+  return (
+    <p className="text-sm font-medium" data-testid="reports-site-scope">
+      {name ? siteLabel : allLabel}
+    </p>
+  )
 }
 
 /** Site picker for reports; hidden when the user has only one site. */

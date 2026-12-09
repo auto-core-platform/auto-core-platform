@@ -13,7 +13,7 @@ import { downloadCsv, serializeCsv } from '@/lib/csv'
 import { formatCurrency, formatDate, formatPercent } from '@/lib/format'
 import type { TFunction } from 'i18next'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
-import { ReportSiteSelect, useReportSiteScope } from '@/features/reports/report-site-scope'
+import { ReportSiteScopeLabel, ReportSiteSelect, useReportSiteScope } from '@/features/reports/report-site-scope'
 import { usePublishVehicleStockReportsRecord } from '@/features/actions/vehicle-stock-reports-palette-state'
 import { useVehicleStockReportsActions } from '@/features/actions/use-vehicle-stock-reports-actions'
 import {
@@ -183,8 +183,8 @@ export default function VehicleStockReportsPage() {
   const { access, actions: reportActions } = useVehicleStockReportsActions(t, actionRecord, actionContext, !isLoading)
   usePublishVehicleStockReportsRecord(tab, page, totalPages)
 
-  const siteHeader = scope.isAll ? [t('reports.site')] : []
-  const siteCell = (siteId: string | null) => (scope.isAll ? [scope.siteName(siteId) ?? emDash] : [])
+  const siteHeader = scope.columnHeader(t('reports.site'))
+  const siteCell = (siteId: string | null) => scope.columnCell(siteId, emDash)
 
   const ageHeaders = [
     t('reports.ageTable.vehicle'),
@@ -219,9 +219,7 @@ export default function VehicleStockReportsPage() {
         <div className="min-w-0 max-sm:w-full">
           <h1 className="text-2xl font-semibold tracking-tight">{t('reports.title')}</h1>
           <p className="text-muted-foreground">{t('reports.description')}</p>
-          <p className="text-sm font-medium" data-testid="reports-site-scope">
-            {scope.selectedName ? t('reports.scopeSite', { name: scope.selectedName }) : t('reports.scopeAll')}
-          </p>
+          <ReportSiteScopeLabel name={scope.selectedName} allLabel={t('reports.scopeAll')} siteLabel={t('reports.scopeSite', { name: scope.selectedName })} />
         </div>
         <div className="flex gap-2 max-sm:flex-wrap">
           <RegistryActionButton action={reportActions.stock} record={actionRecord} runContext={actionContext} access={access} showIcon={false} variant="outline" />
