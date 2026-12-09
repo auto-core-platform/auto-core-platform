@@ -449,6 +449,11 @@
       "suggestionCostUnknown": "Cost unknown",
       "unitCostRequired": "Enter the purchase cost for manually added lines",
       "dueBeforeInvoiceDate": "Due date is before the bill date",
+      "lineLimit": {
+        "qty": "Quantity too large (max. {{max}})",
+        "unitCost": "Price too high (max. {{max}})",
+        "total": "Total too high (max. {{max}})"
+      },
       "importedFrom": "Imported from {{number}}",
       "orderUnitCost": "Order {{amount}}",
       "priceDeviation": "{{delta}} ({{percent}}) vs. order",
