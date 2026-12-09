@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useDebouncedAutoSave } from '@/hooks/useDebouncedAutoSave'
 import { queuePurchaseOrderCreate } from './usePurchaseOrderPendingCreate'
@@ -8,8 +8,8 @@ type PurchaseOrderDraftSnapshot = {
   vendorName: string
 }
 
-/** Hands the picked vendor to the order list, which shows the pending row and creates once. */
-export function usePurchaseOrderDraft(selectedVendorId: string, vendorName: string) {
+/** Hands the confirmed vendor to the order list, which shows the pending row and creates once. */
+export function usePurchaseOrderDraft() {
   const navigate = useNavigate()
   const handedOff = useRef(false)
   const [isPending, setIsPending] = useState(false)
@@ -29,11 +29,6 @@ export function usePurchaseOrderDraft(selectedVendorId: string, vendorName: stri
     save: saveDraft,
     shouldSave: (snapshot) => Boolean(snapshot.vendorId),
   })
-
-  useEffect(() => {
-    if (!selectedVendorId) return
-    triggerAutoSave({ vendorId: selectedVendorId, vendorName })
-  }, [selectedVendorId, vendorName, triggerAutoSave])
 
   return { saveStatus, triggerAutoSave, clearPendingSave, isPending }
 }
