@@ -37,6 +37,9 @@ for (const [width, height] of [[1280, 800], [375, 812]] as const) {
     const detail = page.getByTestId('leave-booking-details')
     await expect(detail).toContainText('Florian Brandl')
     await expect(detail).toContainText('Reise')
+    // 1030 Min. at the 480 min fallback workday: shown in days, exact minutes only as tooltip.
+    await expect(detail.getByText('Verrechnet (Tage)')).toBeVisible()
+    await expect(detail.getByText('2,1 Tage')).toHaveAttribute('title', '1030 Min.')
     await testInfo.attach(`hr-leave-team-booking-detail-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
     await page.getByRole('button', { name: 'Stornieren' }).click()

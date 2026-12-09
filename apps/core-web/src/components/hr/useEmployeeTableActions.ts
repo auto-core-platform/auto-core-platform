@@ -10,11 +10,9 @@ import type {
 } from '@/api/employees'
 import type { usePatchLeaveBalance } from '@/api/hr'
 import { getErrorBody, getErrorCode, getErrorMessage, getErrorStatus } from '@/lib/error-utils'
-import { daysToMinutes } from '@/lib/hr-leave-minutes'
+import { approxLeaveDays, daysToMinutes } from '@/lib/hr-leave-minutes'
 import { i18n } from '@/lib/i18n'
 import { buildMasterPatch, isAccountOnlyPatch, isSortOrderValid, type MasterDraft } from '@/components/hr/employee-detail-drafts'
-
-export const MIN_LEAVE_MINUTES = 0
 
 function hrT(key: string, options?: Record<string, unknown>): string {
   const t = i18n.getFixedT(i18n.language, 'hr') as (k: string, o?: Record<string, unknown>) => string
@@ -59,12 +57,18 @@ export function parseAllowanceDays(allowanceDays: string): number {
   return parsed
 }
 
-export function parseCarryoverMinutes(carryover: string): number {
+export function parseCarryoverDays(carryover: string): number {
   const parsed = Number(carryover.trim())
-  if (!Number.isInteger(parsed) || parsed < MIN_LEAVE_MINUTES) {
+  if (!carryover.trim() || !Number.isFinite(parsed) || parsed < 0) {
     throw new Error(hrT('employees.validation.carryoverNonNegative'))
   }
   return parsed
+}
+
+/** Leave minutes as the text of a days input (one decimal, dot as separator); '' while the workday is unknown. */
+export function leaveDaysInputValue(minutes: number, avgMinutesPerWorkday: number): string {
+  const days = approxLeaveDays(minutes, avgMinutesPerWorkday)
+  return days === null ? '' : String(days)
 }
 
 export function applyCarryoverBalanceUpdate(
@@ -164,8 +168,8 @@ export type UseEmployeeTableActionsOptions = {
   onCreateOpenChange: (open: boolean) => void
   sheetAllowanceDays: string
   sheetAvgMinutes: number
-  carryoverMinutes: string
-  setCarryoverMinutes: React.Dispatch<React.SetStateAction<string>>
+  carryoverDays: string
+  setCarryoverDays: React.Dispatch<React.SetStateAction<string>>
 }
 
 export function useEmployeeTableActions({
@@ -181,8 +185,8 @@ export function useEmployeeTableActions({
   onCreateOpenChange,
   sheetAllowanceDays,
   sheetAvgMinutes,
-  carryoverMinutes,
-  setCarryoverMinutes,
+  carryoverDays,
+  setCarryoverDays,
 }: UseEmployeeTableActionsOptions) {
   const runUpdate = React.useCallback(
     async (
@@ -338,16 +342,21 @@ export function useEmployeeTableActions({
   ])
 
   const handleSaveCarryover = React.useCallback(async (): Promise<boolean> => {
-    if (!selectedEmployee || !hasHrEditAccess || !carryoverMinutes.trim()) return true
+    if (!selectedEmployee || !hasHrEditAccess || !carryoverDays.trim()) return true
 
-    let parsedCarryoverMinutes: number
+    let parsedCarryoverDays: number
     try {
-      parsedCarryoverMinutes = parseCarryoverMinutes(carryoverMinutes)
+      parsedCarryoverDays = parseCarryoverDays(carryoverDays)
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, hrT('employees.validation.carryoverNonNegative')))
       return false
     }
 
+    // The input shows rounded days: an untouched value must not rewrite the exact minutes.
+    const avgMinutes = selectedEmployee.averageWorkdayMinutes
+    const shownDays = leaveDaysInputValue(selectedEmployee.carryoverMinutes, avgMinutes)
+    if (carryoverDays.trim() === shownDays) return true
+    const parsedCarryoverMinutes = daysToMinutes(parsedCarryoverDays, avgMinutes)
     if (parsedCarryoverMinutes === selectedEmployee.carryoverMinutes) return true
 
     try {
@@ -364,7 +373,7 @@ export function useEmployeeTableActions({
           ? applyCarryoverBalanceUpdate(current, updatedBalance)
           : current,
       )
-      setCarryoverMinutes(String(updatedBalance.carryoverMinutes))
+      setCarryoverDays(leaveDaysInputValue(updatedBalance.carryoverMinutes, avgMinutes))
       toast.success(hrT('employees.toast.carryoverUpdated'))
       return true
     } catch (error: unknown) {
@@ -372,11 +381,11 @@ export function useEmployeeTableActions({
       return false
     }
   }, [
-    carryoverMinutes,
+    carryoverDays,
     hasHrEditAccess,
     patchLeaveBalanceMutation,
     selectedEmployee,
-    setCarryoverMinutes,
+    setCarryoverDays,
     setSelectedEmployee,
   ])
 

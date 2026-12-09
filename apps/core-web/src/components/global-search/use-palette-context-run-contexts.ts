@@ -23,7 +23,7 @@ import { useSalesOrderPaletteRunContext } from '@/pages/sales-orders/use-sales-o
 import type { PaletteContextTranslations } from './use-palette-context-translations'
 
 export function usePaletteContextRunContexts(
-  { customers: tCustomers, vehicles: tVehicles, finance: tFinance, sales: tSales, vehicleStock: tVehicleStock }: PaletteContextTranslations,
+  { customers: tCustomers, vehicles: tVehicles, finance: tFinance, sales: tSales }: PaletteContextTranslations,
   vehicleId: string,
   customerId: string,
 ) {
@@ -40,7 +40,7 @@ export function usePaletteContextRunContexts(
   const workshop = useWorkOrderActionRunContext()
   const creditNotePdf = usePdfDownload()
   const { runContext: invoice, isLoading: isDownloadingInvoice } = useInvoicePdfActionContext()
-  const startPrep = useStartVehicleStockPrep(tVehicleStock)
+  const startPrep = useStartVehicleStockPrep()
 
   return {
     customer: { navigate, location, onDelete: handleCustomerDelete, t: tCustomers, notes },

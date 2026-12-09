@@ -16,6 +16,7 @@ import {
   useStartVehicleStockPrep,
 } from '@/features/actions/vehicle-stock-actions'
 import { VehicleNoticeBanner } from '@/components/vehicles/VehicleNoticeBanner'
+import { StockPrepHost } from './StockPrepDialog'
 import { StockDetailsPanel, StockLedgerPanel } from './stock-detail-panels'
 import { StockKeyFigures, StockOriginPanel } from './stock-key-figures'
 
@@ -30,7 +31,7 @@ export default function VehicleStockDetail() {
   }, [])
   const { data: vehicle, isLoading, error } = useVehicleStockDetail(vehicleId)
   const detailActions = useMemo(() => createVehicleStockDetailActions(t), [t])
-  const startPrep = useStartVehicleStockPrep(t)
+  const startPrep = useStartVehicleStockPrep()
 
   const runContext = useMemo(
     () => ({ navigate, startPrep }),
@@ -108,6 +109,8 @@ export default function VehicleStockDetail() {
           </>
         }
       />
+
+      <StockPrepHost vehicle={vehicle} />
 
       <VehicleNoticeBanner vehicleId={vehicleId} />
 

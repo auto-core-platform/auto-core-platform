@@ -53,7 +53,11 @@ import { createWorkshopOrderRowActions } from './work-order-row-actions'
 import { createWorkshopOrderUndoNotesAction } from './work-order-undo-notes-action'
 import { createTyreSetDetailActions, createTyreSetTyreMeasurementAction, createTyreStorageListActions } from './tyre-set-row-actions'
 import { createInventoryCountCreateAction, createInventoryCountDetailActions, createInventoryCountLineRecountAction } from './inventory-count-actions'
-import { createStockTransferCreateAction, createStockTransferDetailActions } from './stock-transfer-actions'
+import {
+  createStockTransferCreateAction,
+  createStockTransferDetailActions,
+  createStockTransferSwitchSiteAction,
+} from './stock-transfer-actions'
 import { createTyrePrepareActions, createTyreReceiptActions, createWorkshopCommandActions, createWorkshopScanLabelAction } from './workshop-command-actions'
 import { createInvoiceListActions, invoiceDetailActions, invoiceFinalizeAction, invoiceOpenWorkshopOrderAction } from './invoice-actions'
 import { createInvoiceSettlementActions } from './invoice-settlement-actions'
@@ -192,6 +196,7 @@ describe('entity action registry helpers', () => {
       ...createInventoryCountDetailActions(passthroughT as TFunction<'inventory'>),
       createInventoryCountLineRecountAction(passthroughT as TFunction<'inventory'>),
       createStockTransferCreateAction(passthroughT as TFunction<'inventory'>),
+      createStockTransferSwitchSiteAction(passthroughT as TFunction<'inventory'>, null),
       ...createStockTransferDetailActions(passthroughT as TFunction<['inventory', 'common']>),
       ...createImportJobRowActions(passthroughT as TFunction<'settings'>),
       ...createWorkshopCommandActions(passthroughT as TFunction<'workshop'>),
@@ -227,6 +232,7 @@ describe('entity action registry helpers', () => {
       ...listVehicleStockReportsActions(passthroughT as TFunction<'vehicleStock'>),
       createPurchaseOrderListActions(passthroughT as TFunction<'finance'>).create,
       createPurchaseOrderListActions(passthroughT as TFunction<'finance'>).remove,
+      createPurchaseOrderListActions(passthroughT as TFunction<'finance'>).filterOverdue,
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).markAsSent,
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).createBill,
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).receive,

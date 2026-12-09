@@ -1434,6 +1434,23 @@
         "capNet": {
           "range": "Wert ab 0 angeben"
         }
+      },
+      "state": {
+        "saved": "Gespeichert",
+        "unsaved": "Nicht gespeichert"
+      }
+    },
+    "detail": {
+      "navAria": "Bereiche des Rechtsträgers",
+      "sections": {
+        "invoice-data": "Rechnungsdaten",
+        "shop-supplies": "Kleinmaterial",
+        "accounting": "Buchhaltung",
+        "branding": "Briefpapier"
+      },
+      "accounting": {
+        "open": "Im Buchhaltungsexport bearbeiten",
+        "loadFailed": "Status nicht ladbar"
       }
     },
     "deactivateDialog": {

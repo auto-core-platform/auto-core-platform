@@ -41,6 +41,8 @@ import {
   GewaehrleistungDueListQueryDto,
   GewaehrleistungDueListResponseDto,
 } from './dto/gewaehrleistung-due-list.dto.js';
+import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { GewaehrleistungDueContactService } from './gewaehrleistung/gewaehrleistung-due-contact.service.js';
 import { GewaehrleistungDueCursorListService } from './gewaehrleistung/gewaehrleistung-due-cursor-list.service.js';
 import { SCOPE_CONTEXT_HEADER } from '../auth/scope-context/scope-context.constants.js';
 import { CappedListCountResponseDto } from '../common/dto/list-cursor-response.dto.js';
@@ -66,6 +68,8 @@ export class VehicleStockController {
     private readonly costs: VehicleCostService,
     private readonly reports: VehicleStockReportsService,
     private readonly gewaehrleistungDueCursorList: GewaehrleistungDueCursorListService,
+    private readonly gewaehrleistungDueContact: GewaehrleistungDueContactService,
+    private readonly tenantContext: TenantContextService,
   ) {}
 
   @Get('capped-count')
@@ -197,7 +201,7 @@ export class VehicleStockController {
     required: false,
     description: 'Required in cursor mode (ADR-0038).',
   })
-  gewaehrleistungDue(
+  async gewaehrleistungDue(
     @Query() query: GewaehrleistungDueListQueryDto,
     @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
   ) {
@@ -207,7 +211,14 @@ export class VehicleStockController {
         scopeContext,
       );
     }
-    return this.stock.listGewaehrleistungDue(query);
+    const list = await this.stock.listGewaehrleistungDue(query);
+    return {
+      ...list,
+      data: await this.gewaehrleistungDueContact.withPhoneConsent(
+        await this.tenantContext.getTenantId(),
+        list.data,
+      ),
+    };
   }
 
   @Get(':vehicleId')

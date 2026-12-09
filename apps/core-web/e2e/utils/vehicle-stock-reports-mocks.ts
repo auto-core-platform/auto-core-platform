@@ -19,10 +19,10 @@ const MARGIN_REPORT = {
   totals: { count: 0, gross_margin_total: '0.00', gross_margin_average: null, gross_margin_known_count: 0, gross_margin_unknown_count: 0, by_inventory_role: {} },
 };
 
-/** Mocks the vehicle-stock reports page APIs (sites, stock-age, margin). `onMarginRequest` receives each margin URL. */
+/** Mocks the vehicle-stock reports page APIs (sites, stock-age, margin). `marginReport` overrides the margin body; `onMarginRequest` receives each margin URL. */
 export async function mockVehicleStockReports(
   page: Page,
-  options: { ageTotal?: number; onMarginRequest?: (url: string) => void } = {},
+  options: { ageTotal?: number; marginReport?: unknown; onMarginRequest?: (url: string) => void } = {},
 ): Promise<void> {
   const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])));
@@ -31,6 +31,6 @@ export async function mockVehicleStockReports(
   );
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/margin'), (route) => {
     options.onMarginRequest?.(route.request().url());
-    return route.fulfill(json(MARGIN_REPORT));
+    return route.fulfill(json(options.marginReport ?? MARGIN_REPORT));
   });
 }
