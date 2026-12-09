@@ -1185,6 +1185,8 @@ describe('invoice and part providers', () => {
       createSearchProviders({
         catalogItem: { findMany },
         inventoryStock: { findMany: jest.fn().mockResolvedValue([]) },
+        purchaseOrderItem: { findMany: jest.fn().mockResolvedValue([]) },
+        stockTransferLine: { findMany: jest.fn().mockResolvedValue([]) },
       } as never),
       'part',
     ).search(ctx('brake'));
@@ -1199,7 +1201,7 @@ describe('invoice and part providers', () => {
 
   describe('part stock of the active site', () => {
     const dec = (n: number) => new Prisma.Decimal(n);
-    function partProvider(stocks: unknown[]) {
+    function partProvider(stocks: unknown[], poLines: unknown[] = []) {
       const stockFindMany = jest.fn().mockResolvedValue(stocks);
       const catalogFindMany = jest.fn().mockResolvedValue([
         { id: 'p1', sku: 'OF-1007', name: 'Oil Filter' },
@@ -1209,6 +1211,8 @@ describe('invoice and part providers', () => {
         createSearchProviders({
           catalogItem: { findMany: catalogFindMany },
           inventoryStock: { findMany: stockFindMany },
+          purchaseOrderItem: { findMany: jest.fn().mockResolvedValue(poLines) },
+          stockTransferLine: { findMany: jest.fn().mockResolvedValue([]) },
         } as never),
         'part',
       );
@@ -1241,6 +1245,28 @@ describe('invoice and part providers', () => {
         site_id: 'site-a',
         location: { type: { notIn: ['staging_tote', 'in_transit'] } },
       });
+    });
+
+    it('reports the open on-order quantity of the part, zero otherwise', async () => {
+      const { part } = partProvider(
+        [],
+        [
+          {
+            catalog_item_id: 'p1',
+            quantity: dec(6),
+            quantity_received: dec(2),
+            purchase_order: {
+              id: 'po1',
+              order_number: 'PO-2026-0002',
+              vendor: { name: 'Mahle' },
+            },
+          },
+        ],
+      );
+      const results = await part.search(ctx('oil filter'));
+
+      expect(results.find((r) => r.id === 'p1')?.onOrderQuantity).toBe(4);
+      expect(results.find((r) => r.id === 'p2')?.onOrderQuantity).toBe(0);
     });
 
     it('shows zero for a part without stock at the site', async () => {

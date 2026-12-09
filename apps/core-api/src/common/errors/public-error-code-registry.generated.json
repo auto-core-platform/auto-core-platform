@@ -2294,6 +2294,10 @@
       "public": true,
       "params": []
     },
+    "PLATFORM_TENANT_SLUG_INVALID": {
+      "public": true,
+      "params": []
+    },
     "PLATFORM_TENANT_SLUG_TAKEN": {
       "public": true,
       "params": [
@@ -2390,6 +2394,22 @@
     "PURCHASE_ORDER_COMPLETED_READ_ONLY": {
       "public": true,
       "params": []
+    },
+    "PURCHASE_ORDER_NO_ITEMS": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_ORDER_QTY_TOO_LARGE": {
+      "public": true,
+      "params": [
+        "max"
+      ]
+    },
+    "PURCHASE_ORDER_UNIT_COST_TOO_LARGE": {
+      "public": true,
+      "params": [
+        "max"
+      ]
     },
     "PURCHASE_PAYMENT_ALREADY_CANCELLED": {
       "public": true,

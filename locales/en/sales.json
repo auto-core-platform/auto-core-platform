@@ -16,6 +16,13 @@
       "description": "Finalized and draft customer invoices across sales channels.",
       "newInvoice": "Invoice",
       "saveViewTitle": "Invoices",
+      "quickFilters": {
+        "label": "Status filter",
+        "draft": "Drafts",
+        "open": "Open",
+        "overdue": "Overdue",
+        "paid": "Paid"
+      },
       "unknownStatusFilter": "Unknown status filter ignored: {{values}}",
       "searchPlaceholder": "Search invoices...",
       "balanceSummary": "Paid: {{paid}} · Outstanding: {{outstanding}}",
@@ -60,6 +67,8 @@
       "taskSubtotal": "Task Subtotal",
       "creditFully": "Fully credited",
       "creditPartially": "Partially credited",
+      "workshopOrder": "Workshop order",
+      "issueInOrder": "Issue in workshop order",
       "creditNoteGuidance": "Credit notes can only be issued by OWNER or ADMIN.",
       "creditNote": "Credit Note",
       "generatingPdf": "Generating...",
@@ -71,6 +80,7 @@
       "customer": "Customer",
       "date": "Date",
       "dueDate": "Due Date",
+      "supplyDate": "Supply date",
       "paymentTerms": "Payment terms",
       "lineItems": "Line Items",
       "columns": {
@@ -112,6 +122,9 @@
       "emailLabel": "Email: {{email}}",
       "invoiceDate": "Invoice Date",
       "dueDate": "Due Date",
+      "supplyDate": "Supply date",
+      "supplyDateTo": "Supply end (optional)",
+      "supplyRangeInvalid": "End before start",
       "dateRequired": "Date required",
       "subtotal": "Subtotal",
       "taxVat": "Tax (VAT)",
@@ -199,6 +212,8 @@
       "addLine": "Add line",
       "searchParts": "Search parts...",
       "noParts": "No parts found.",
+      "freeLine": "Add free line",
+      "freeLineNamed": "Add free line “{{text}}”",
       "lineLabel": "line {{index}}",
       "lineNamed": "{{description}} (line {{index}})",
       "columns": {
@@ -213,6 +228,7 @@
       "total": "Total",
       "internalNotes": "Internal Notes",
       "addItem": "Add Item",
+      "stock": {"available": "{{count}} available", "none": "out of stock", "location": "Bin {{location}}"},
       "searchPartsBySku": "Search parts by SKU or Name...",
       "noItemsAddItem": "No items added. Click \"Add Item\" to start.",
       "removeLineAria": "Remove {{label}}",
@@ -234,6 +250,7 @@
   },
   "invoiceEditor": {
     "lineItemsTable": {
+      "tableAria": "Line items",
       "description": "Item / description",
       "qty": "Qty",
       "price": "Price (€)",
