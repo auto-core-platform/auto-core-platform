@@ -1,6 +1,6 @@
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Loader2, Scale } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -10,15 +10,14 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
 import { cn, formatCurrency } from '@/lib/utils'
 import type { PurchaseBillFormModel } from '../form-model'
 
 function differenceTone(difference: number | null) {
   if (difference === null) return 'bg-muted/40'
-  if (difference === 0) return 'border-success/30 bg-success/10 text-success'
-  return 'border-destructive/30 bg-destructive/10 text-destructive'
+  if (difference === 0) return 'border-success/40 text-success'
+  return 'border-destructive/40 text-destructive'
 }
 
 export function PurchaseBillDifferenceTile({ difference }: { difference: number | null }) {
@@ -39,20 +38,21 @@ export function PurchaseBillDifferenceTile({ difference }: { difference: number 
   )
 }
 
-export function PurchaseBillPostDialog({ form }: { form: PurchaseBillFormModel }) {
+export function PurchaseBillPostDialog({
+  form,
+  children,
+}: {
+  form: PurchaseBillFormModel
+  children: ReactNode
+}) {
   const { t } = useTranslation('finance')
-  const { totalDifference, isPending, isPosting } = form
+  const { totalDifference, isPosting } = form
   const hasDifference = totalDifference !== null && totalDifference !== 0
   const spinner = isPosting ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null
 
   return (
     <AlertDialog>
-      <AlertDialogTrigger asChild>
-        <Button variant="default" className="bg-info hover:bg-info/90 max-md:min-h-11" disabled={isPending} aria-busy={isPosting}>
-          {spinner}
-          {t('actions.postBill')}
-        </Button>
-      </AlertDialogTrigger>
+      {children}
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t('purchaseBills.form.postConfirmTitle')}</AlertDialogTitle>

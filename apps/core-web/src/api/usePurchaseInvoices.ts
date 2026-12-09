@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { 
     UnbilledReceiptItem, 
     CreatePurchaseInvoiceDto, 
@@ -130,19 +130,17 @@ async function patchInvoiceJson(path: string, body: unknown, failedMessage: stri
     return response.json() as Promise<PurchaseInvoice>
 }
 
-function useInvoiceMutation<TVariables>(
-    action: string,
+function invoiceMutationOptions<TVariables>(
+    queryClient: QueryClient,
     run: (variables: TVariables) => Promise<PurchaseInvoice>,
 ) {
-    const queryClient = useQueryClient()
-    return useMutation({
-        mutationKey: [...purchaseInvoiceKeys.all, action],
+    return {
         mutationFn: run,
-        onSuccess: (data) => {
+        onSuccess: (data: PurchaseInvoice) => {
             queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.all })
             queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.detail(data.id) })
         },
-    })
+    }
 }
 
 export function useCreatePurchaseInvoice() {
@@ -186,39 +184,48 @@ export function useUpdatePurchaseInvoice() {
 }
 
 export function usePostPurchaseInvoice() {
-    return useInvoiceMutation(
-        'post',
+    const queryClient = useQueryClient()
+    return useMutation({
+        mutationKey: [...purchaseInvoiceKeys.all, 'post'],
+        ...invoiceMutationOptions(queryClient,
         ({ id, acknowledgeTotalDifference }: { id: string; acknowledgeTotalDifference: boolean }) =>
             patchInvoiceJson(
                 `/api/purchase-invoices/${id}/post`,
                 { acknowledgeTotalDifference },
                 i18n.t('common:apiErrors.purchaseInvoices.postFailed'),
             ),
-    )
+        ),
+    })
 }
 
 export function usePayPurchaseInvoice() {
-    return useInvoiceMutation(
-        'pay',
+    const queryClient = useQueryClient()
+    return useMutation({
+        mutationKey: [...purchaseInvoiceKeys.all, 'pay'],
+        ...invoiceMutationOptions(queryClient,
         ({ id, payload }: { id: string; payload: RecordPurchaseInvoicePaymentDto }) =>
             patchInvoiceJson(
                 `/api/purchase-invoices/${id}/pay`,
                 payload,
                 i18n.t('finance:purchaseBills.payment.recordFailed'),
             ),
-    )
+        ),
+    })
 }
 
 export function useCancelPurchaseInvoicePayment() {
-    return useInvoiceMutation(
-        'cancel-payment',
+    const queryClient = useQueryClient()
+    return useMutation({
+        mutationKey: [...purchaseInvoiceKeys.all, 'cancel-payment'],
+        ...invoiceMutationOptions(queryClient,
         ({ id, paymentId, reason }: { id: string; paymentId: string; reason: string }) =>
             patchInvoiceJson(
                 `/api/purchase-invoices/${id}/payments/${paymentId}/cancel`,
                 { reason },
                 i18n.t('finance:purchaseBills.payment.cancelFailed'),
             ),
-    )
+        ),
+    })
 }
 
 export function useDeletePurchaseInvoice() {

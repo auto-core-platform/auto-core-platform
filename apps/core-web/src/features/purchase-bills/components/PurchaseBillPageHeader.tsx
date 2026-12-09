@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { ArrowLeft, CircleDollarSign, Loader2, Package, ReceiptText } from 'lucide-react'
 import { DocumentSaveIndicator } from '@/components/document-save/DocumentSaveIndicator'
 import { Button } from '@/components/ui/button'
+import { AlertDialogTrigger } from '@/components/ui/alert-dialog'
 import { formatCurrency } from '@/lib/utils'
 import { PurchaseBillDifferenceTile, PurchaseBillPostDialog } from './PurchaseBillPostControls'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
@@ -14,7 +15,7 @@ export function PurchaseBillPageHeader({ form }: { form: PurchaseBillFormModel }
     void ensureNamespaceLoaded('finance')
   }, [])
 
-  const { isEdit, initialData, onCancel, totals, totalDifference, saveStatus, isCreating } = form
+  const { isEdit, initialData, onCancel, totals, totalDifference, saveStatus, isPending, isCreating, isPosting } = form
 
   return (
     <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
@@ -67,7 +68,14 @@ export function PurchaseBillPageHeader({ form }: { form: PurchaseBillFormModel }
             <div className="flex items-center gap-6">
               <DocumentSaveIndicator status={saveStatus} />
 
-              <PurchaseBillPostDialog form={form} />
+              <PurchaseBillPostDialog form={form}>
+                <AlertDialogTrigger asChild>
+                  <Button variant="default" className="bg-info hover:bg-info/90 max-md:min-h-11" disabled={isPending} aria-busy={isPosting}>
+                    {isPosting ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
+                    {t('actions.postBill')}
+                  </Button>
+                </AlertDialogTrigger>
+              </PurchaseBillPostDialog>
             </div>
           ) : (
             <div className="flex gap-2">
