@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { SheetFooter } from '@/components/ui/sheet'
 import { formatTenantMemberRole } from '@/lib/i18n'
 
+import { MemberSitesSection } from './MemberSitesSection'
 import { getDisplayName, getSelectableRoles, type TeamMemberAccess } from '@/access/team-member-access'
 
 export function isInvitePending(member: TenantMember) {
@@ -68,6 +69,8 @@ export function TeamMemberSheetContent({
           </p>
         ) : null}
       </div>
+
+      <MemberSitesSection member={member} />
 
       <div className='space-y-2'>
         <Label>{t('team.sheet.status')}</Label>

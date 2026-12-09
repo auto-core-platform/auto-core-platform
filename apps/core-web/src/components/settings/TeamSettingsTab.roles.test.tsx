@@ -9,7 +9,12 @@ const members = [
   { id: 'm-2', email: 'ann@autocore.test', firstName: 'Ann', lastName: 'Admin', role: 'ADMIN', isActive: true },
 ]
 
+vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ data: { activeSiteId: null } }) }))
+vi.mock('@/api/sites', () => ({ useSiteDirectory: () => ({ data: [], error: null, isLoading: false }) }))
+
 vi.mock('@/api/tenant-members', () => ({
+  useTenantMemberSites: () => ({ data: { siteIds: [] }, error: null, isLoading: false }),
+  useSetTenantMemberSites: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useResendTenantMemberInvite: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useTenantMembers: () => ({
     data: { data: members, meta: { total: 2, page: 1, limit: 100, totalPages: 1 } },

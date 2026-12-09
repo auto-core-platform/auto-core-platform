@@ -631,6 +631,13 @@
       "serverConfirmedReason": "Resending creates a fresh sign-in link and sends an e-mail on the server, so the client shows the result only after the server reports whether the mail went out."
     },
     {
+      "operationId": "tenant-member.setSites",
+      "owningHook": "useSetTenantMemberSites",
+      "sourceFile": "api/tenant-members.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Replacing a member's site memberships revokes access scopes and clears an active site on the server, so the checkboxes show the saved selection only after the server confirms."
+    },
+    {
       "operationId": "custom-field.create",
       "owningHook": "useCreateCustomFieldDefinition",
       "sourceFile": "api/custom-fields.ts",

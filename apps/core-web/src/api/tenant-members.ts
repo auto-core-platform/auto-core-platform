@@ -7,6 +7,7 @@ export type TenantMember = components['schemas']['TenantMemberResponseDto']
 export type TenantMemberInvite = components['schemas']['TenantMemberInviteResponseDto']
 export type TenantMembersListResponse = components['schemas']['TenantMembersListResponseDto']
 export type InviteTenantMemberPayload = components['schemas']['InviteTenantMemberDto']
+export type TenantMemberSites = components['schemas']['TenantMemberSitesDto']
 export type UpdateTenantMemberPayload = components['schemas']['UpdateTenantMemberDto']
 
 export type ListTenantMembersOptions = {
@@ -20,6 +21,7 @@ export const tenantMemberKeys = {
   all: ['tenant-members'] as const,
   list: (options?: ListTenantMembersOptions) => [...tenantMemberKeys.all, 'list', options] as const,
   detail: (id: string) => [...tenantMemberKeys.all, 'detail', id] as const,
+  sites: (id: string) => [...tenantMemberKeys.all, 'sites', id] as const,
 }
 
 function buildListPath(options?: ListTenantMembersOptions) {
@@ -104,6 +106,40 @@ export function useResendTenantMemberInvite() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: tenantMemberKeys.all })
+    },
+  });
+}
+
+export function useTenantMemberSites(id: string | null) {
+  return useQuery<TenantMemberSites>({
+    queryKey: tenantMemberKeys.sites(id ?? ''),
+    enabled: Boolean(id),
+    queryFn: async () =>
+      fetchJsonWithAuth(`/api/tenant-members/${id}/sites`, "Failed to load member sites"),
+  });
+}
+
+export function useSetTenantMemberSites() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationKey: [...tenantMemberKeys.all, 'set-sites'],
+    mutationFn: async ({ id, siteIds }: { id: string; siteIds: string[] }) => {
+      return fetchJsonWithAuth<TenantMemberSites>(
+        `/api/tenant-members/${id}/sites`,
+        "Failed to update member sites",
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ siteIds }),
+        },
+      );
+    },
+    onSuccess: (sites, variables) => {
+      queryClient.setQueryData(tenantMemberKeys.sites(variables.id), sites)
+      // Site memberships are also listed per site under "Standorte".
+      queryClient.invalidateQueries({ queryKey: ['site-admin'] })
+      queryClient.invalidateQueries({ queryKey: ['sites'] })
     },
   });
 }

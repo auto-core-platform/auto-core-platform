@@ -21629,6 +21629,74 @@
         ]
       }
     },
+    "/api/tenant-members/{id}/sites": {
+      "get": {
+        "operationId": "TenantMemberController_getSites",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantMemberSitesDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-members"
+        ]
+      },
+      "put": {
+        "operationId": "TenantMemberController_setSites",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantMemberSitesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantMemberSitesDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-members"
+        ]
+      }
+    },
     "/api/tenant-members/{id}": {
       "patch": {
         "operationId": "TenantMemberController_update",
@@ -55509,11 +55577,32 @@
                 "$ref": "#/components/schemas/TenantMemberRole"
               }
             ]
+          },
+          "siteIds": {
+            "description": "Sites the member gets access to; the first one becomes the active site of a new account.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
           "email",
           "role"
+        ]
+      },
+      "TenantMemberSitesDto": {
+        "type": "object",
+        "properties": {
+          "siteIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "siteIds"
         ]
       },
       "UpdateTenantMemberDto": {

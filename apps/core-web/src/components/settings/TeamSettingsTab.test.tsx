@@ -15,7 +15,22 @@ vi.mock('@/auth/AuthProvider', () => ({
   useAuth: () => ({ user: { email: authState.email }, claims: { role: authState.role } }),
 }))
 
+const siteState = vi.hoisted(() => ({
+  sites: [
+    { id: 'site-wien', name: 'Wien' },
+    { id: 'site-graz', name: 'Graz' },
+  ] as Array<{ id: string; name: string }>,
+  memberSiteIds: ['site-wien'] as string[],
+  loadError: null as Error | null,
+}))
+
+vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ data: { activeSiteId: 'site-wien' } }) }))
+vi.mock('@/api/sites', () => ({
+  useSiteDirectory: () => ({ data: siteState.sites, error: siteState.loadError, isLoading: false }),
+}))
+
 const updateMutateAsync = vi.fn()
+const setSitesMutateAsync = vi.fn()
 const inviteMutateAsync = vi.fn()
 const resendMutateAsync = vi.fn()
 
@@ -39,6 +54,8 @@ const tenantMembersResult = {
 }
 
 vi.mock('@/api/tenant-members', () => ({
+  useTenantMemberSites: () => ({ data: { siteIds: siteState.memberSiteIds }, error: null, isLoading: false }),
+  useSetTenantMemberSites: () => ({ mutateAsync: setSitesMutateAsync, isPending: false }),
   useTenantMembers: vi.fn(() => tenantMembersResult),
   useResendTenantMemberInvite: () => ({ mutateAsync: resendMutateAsync, isPending: false }),
   useInviteTenantMember: () => ({ mutateAsync: inviteMutateAsync, isPending: false }),
@@ -80,6 +97,13 @@ describe('TeamSettingsTab', () => {
     updateMutateAsync.mockReset()
     inviteMutateAsync.mockReset()
     resendMutateAsync.mockReset()
+    setSitesMutateAsync.mockReset()
+    siteState.sites = [
+      { id: 'site-wien', name: 'Wien' },
+      { id: 'site-graz', name: 'Graz' },
+    ]
+    siteState.memberSiteIds = ['site-wien']
+    siteState.loadError = null
     authState.email = 'admin@autocore.test'
     authState.role = 'ADMIN'
     tenantMembersResult.data.data[0].role = 'TECH'
@@ -241,5 +265,74 @@ describe('TeamSettingsTab', () => {
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deSettings.team.toast.inviteFailed))
     expect(screen.getByLabelText(deSettings.team.inviteDialog.email)).toBeInTheDocument()
+  })
+  it('invites with the active site preselected and both chosen sites in one request (AUT-1647)', async () => {
+    inviteMutateAsync.mockResolvedValueOnce({ ...invited, emailSent: true, inviteLink: null })
+    render(
+      <MemoryRouter>
+        <TeamSettingsTab />
+      </MemoryRouter>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: deSettings.team.inviteButton }))
+    fireEvent.change(await screen.findByLabelText(deSettings.team.inviteDialog.email), {
+      target: { value: 'neu@autocore.test' },
+    })
+    expect(screen.getByRole('checkbox', { name: 'Wien' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Graz' })).not.toBeChecked()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Graz' }))
+    fireEvent.click(screen.getByRole('button', { name: deSettings.team.inviteDialog.submit }))
+
+    await waitFor(() =>
+      expect(inviteMutateAsync).toHaveBeenCalledWith({
+        email: 'neu@autocore.test',
+        role: 'TECH',
+        siteIds: ['site-wien', 'site-graz'],
+      }),
+    )
+  })
+
+  it('shows an empty state in the invite dialog when the tenant has no sites (AUT-1647)', async () => {
+    siteState.sites = []
+    render(
+      <MemoryRouter>
+        <TeamSettingsTab />
+      </MemoryRouter>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: deSettings.team.inviteButton }))
+    expect(await screen.findByText(deSettings.team.sites.empty)).toBeInTheDocument()
+  })
+
+  it('shows the member sites in the details sheet and saves the new selection (AUT-1647)', async () => {
+    setSitesMutateAsync.mockResolvedValueOnce({ siteIds: ['site-wien', 'site-graz'] })
+    openSheet()
+
+    expect(await screen.findByRole('checkbox', { name: 'Wien' })).toBeChecked()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Graz' }))
+
+    await waitFor(() =>
+      expect(setSitesMutateAsync).toHaveBeenCalledWith({
+        id: 'member-1',
+        siteIds: ['site-wien', 'site-graz'],
+      }),
+    )
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(deSettings.team.toast.sitesUpdated))
+  })
+
+  it('removes a site from the member and reports a failed save (AUT-1647)', async () => {
+    setSitesMutateAsync.mockRejectedValueOnce(new Error('boom'))
+    openSheet()
+
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Wien' }))
+
+    await waitFor(() =>
+      expect(setSitesMutateAsync).toHaveBeenCalledWith({ id: 'member-1', siteIds: [] }),
+    )
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deSettings.team.toast.sitesFailed))
+  })
+
+  it('shows the load error for the sites in the details sheet (AUT-1647)', async () => {
+    siteState.loadError = new Error('down')
+    openSheet()
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
   })
 })

@@ -30,6 +30,8 @@ async function openTeam(page: Page, width = 375) {
     route.fulfill(json({ data: members, meta: { total: 3, page: 1, limit: 100, pageCount: 1 } })),
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/sites'), (route) => route.fulfill(json([])))
+  await page.route(/\/api\/tenant-members\/[^/]+\/sites$/, (route) => route.fulfill(json({ siteIds: [] })))
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json({ data: [] })))
   await new AutoCorePage(page, '').navigate('/settings/team')
 }

@@ -1146,7 +1146,8 @@
       "email": "E-Mail",
       "emailPlaceholder": "techniker@autocore.com",
       "role": "Rolle",
-      "submit": "Mitglied einladen"
+      "submit": "Mitglied einladen",
+      "sites": "Standorte"
     },
     "sheet": {
       "title": "Mitgliedsdetails",
@@ -1160,7 +1161,8 @@
       "lock": {
         "self": "Eigene Rolle kann nur ein anderer Admin ändern.",
         "ownerOnly": "Nur ein Inhaber ändert einen Inhaber."
-      }
+      },
+      "sites": "Standorte"
     },
     "toast": {
       "invited": "Mitglied eingeladen",
@@ -1172,7 +1174,9 @@
       "roleFailed": "Rolle des Mitglieds konnte nicht aktualisiert werden",
       "resent": "Einladung erneut gesendet",
       "resentNoEmail": "Einladung erstellt, aber keine E-Mail versendet",
-      "resendFailed": "Einladung konnte nicht erneut gesendet werden"
+      "resendFailed": "Einladung konnte nicht erneut gesendet werden",
+      "sitesUpdated": "Standorte aktualisiert",
+      "sitesFailed": "Standorte konnten nicht aktualisiert werden"
     },
     "status": {
       "invited": "Eingeladen"
@@ -1186,6 +1190,11 @@
       "close": "Schließen",
       "added": "{{email}} wurde hinzugefügt.",
       "noLink": "Keine E-Mail an {{email}} versendet. Bitte die Einladung erneut senden."
+    },
+    "sites": {
+      "empty": "Keine Standorte vorhanden",
+      "loadFailed": "Standorte konnten nicht geladen werden",
+      "loading": "Standorte werden geladen …"
     }
   },
   "legalEntities": {
