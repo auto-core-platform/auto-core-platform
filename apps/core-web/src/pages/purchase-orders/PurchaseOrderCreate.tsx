@@ -194,11 +194,7 @@ export default function PurchaseOrderCreate() {
     const selectedVendorId = chosenVendorId || presetVendor?.id || ''
 
     const selectedVendor = vendors.find((vendor) => vendor.id === selectedVendorId)
-    // Only an explicit pick auto-hands off; a preset vendor waits for the create click.
-    const { saveStatus, triggerAutoSave, clearPendingSave, isPending } = usePurchaseOrderDraft(
-        chosenVendorId,
-        selectedVendor?.name ?? '',
-    )
+    const { saveStatus, triggerAutoSave, clearPendingSave, isPending } = usePurchaseOrderDraft()
 
     const leaveVendorStep = () => {
         dismissPreset()
