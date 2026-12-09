@@ -31728,6 +31728,9 @@ export interface operations {
                 page?: number;
                 /** @description Search by tenant name or slug */
                 search?: string;
+                sortDirection?: "asc" | "desc";
+                /** @description Sort field; default is creation order */
+                sortField?: "name" | "slug" | "memberCount" | "isActive";
             };
             header?: never;
             path?: never;
