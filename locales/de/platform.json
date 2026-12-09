@@ -95,6 +95,13 @@
       "confirm": "Bestätigen",
       "scopeInfo": "Gilt nur für diesen Mandanten und wirkt sofort für alle seine Nutzer.",
       "srDescription": "Bestätigung für die Änderung der Mandanten-Funktion."
+    },
+    "members": {
+      "title": "Mitglieder",
+      "empty": "Noch keine Mitglieder.",
+      "loadFailed": "Mitglieder konnten nicht geladen werden.",
+      "active": "Aktiv",
+      "inactive": "Inaktiv"
     }
   }
 }

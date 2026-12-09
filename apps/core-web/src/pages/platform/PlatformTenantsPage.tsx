@@ -35,7 +35,7 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { InfoHint } from '@/components/ui/info-hint'
 import { TenantStatusAction } from '@/components/platform/TenantStatusAction'
 import { TenantFeaturesSection, type TenantFeatureKey } from '@/components/platform/TenantFeaturesSection'
-import { PlatformTenantInviteSection } from './PlatformTenantInviteSection'
+import { PlatformTenantPeopleSections } from './PlatformTenantPeopleSections'
 import { PlatformTenantCreateDialog } from './PlatformTenantCreateDialog'
 
 type TenantFormState = {
@@ -447,7 +447,7 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
           ) : null}
           {detailTenant ? (
             <>
-              <PlatformTenantInviteSection tenant={detailTenant} />
+              <PlatformTenantPeopleSections tenant={detailTenant} />
               <TenantFeaturesSection
                 tenant={detailTenant}
                 isPending={updateMutation.isPending}

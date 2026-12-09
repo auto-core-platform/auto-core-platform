@@ -95,6 +95,13 @@
       "confirm": "Confirm",
       "scopeInfo": "Applies to this tenant only and takes effect immediately for all its users.",
       "srDescription": "Confirmation for changing the tenant feature."
+    },
+    "members": {
+      "title": "Members",
+      "empty": "No members yet.",
+      "loadFailed": "Could not load members.",
+      "active": "Active",
+      "inactive": "Inactive"
     }
   }
 }
