@@ -976,7 +976,7 @@ test.describe('Stock Transfer receive settlement (AUT-964)', () => {
 
   test('WHEN the same transfer and PO flows run at 375px in EN THEN pending, settled state and toasts remain usable', async ({
     page,
-  }) => {
+  }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     await setupShippedTransfer(page, { receiveDelayMs: 150, uiLanguage: 'en' })
 
@@ -1076,6 +1076,7 @@ test.describe('Stock Transfer receive settlement (AUT-964)', () => {
     expect((await poToast.boundingBox())!.x).toBeGreaterThanOrEqual(0)
     await expect(page.getByText(enEnums.status.COMPLETED, { exact: true })).toBeVisible()
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    await testInfo.attach('po-receive-completed-en-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })
 

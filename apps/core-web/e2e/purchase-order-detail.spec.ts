@@ -361,7 +361,7 @@ test.describe("Blueprint: Purchase Order Detail", () => {
   // AUT-964 scenario 4: PO receive updates confirmed quantities and shows a success toast.
   test("WHEN a remaining quantity is received on a SENT/PARTIAL purchase order THEN the confirmed quantities appear and a success toast is shown", async ({
     page,
-  }) => {
+  }, testInfo) => {
     const corePage = new AutoCorePage(page, DE_FINANCE.purchaseOrders.list.create);
     const mockVendor = createMockVendor({
       id: VENDOR_ID,
@@ -463,6 +463,7 @@ test.describe("Blueprint: Purchase Order Detail", () => {
     const row = page.locator("tbody tr").first();
     await expect(row.locator("td").nth(3)).toHaveText("10");
     await expect(row.locator("td").nth(4)).toHaveText("0");
+    await testInfo.attach("po-receive-completed-de-1280", { body: await page.screenshot(), contentType: "image/png" });
   });
 
   // AUT-1563: every goods receipt is its own document (delivery note, date, note, user).
