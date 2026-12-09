@@ -542,7 +542,8 @@
     "vendors": {
       "articlesLoadFailed": "Lieferantenartikel konnten nicht geladen werden",
       "invoicesLoadFailed": "Rechnungen konnten nicht geladen werden",
-      "payablesLoadFailed": "Verbindlichkeiten konnten nicht geladen werden"
+      "payablesLoadFailed": "Verbindlichkeiten konnten nicht geladen werden",
+      "bankHistoryLoadFailed": "Änderungsverlauf der Bankdaten konnte nicht geladen werden"
     },
     "workshop": {
       "deleteTaskFailed": "Aufgabe konnte nicht gelöscht werden",

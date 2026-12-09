@@ -18,6 +18,7 @@ vi.mock('@/api/vendors', () => ({
   useVendor: vi.fn(),
   useUpdateVendor: vi.fn(),
   useVendorArticles: vi.fn(),
+  useVendorBankHistory: vi.fn(),
 }))
 
 vi.mock('@/api/brands', () => ({
@@ -155,6 +156,11 @@ describe('VendorDetail Price List & Articles integration', () => {
     ;(vendorsApi.useVendorArticles as ReturnType<typeof vi.fn>).mockReturnValue({
       data: mockArticles,
       isLoading: false,
+    })
+    ;(vendorsApi.useVendorBankHistory as ReturnType<typeof vi.fn>).mockReturnValue({
+      data: [],
+      isLoading: false,
+      isError: false,
     })
   })
 

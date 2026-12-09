@@ -185,6 +185,11 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
   'VendorController.getPayables': op('vendor.read', BACK_OFFICE_DEMO, 'tenant'),
   'VendorController.getInvoices': op('vendor.read', BACK_OFFICE_DEMO, 'tenant'),
   'VendorController.getArticles': op('vendor.read', BACK_OFFICE_DEMO, 'tenant'),
+  'VendorController.getBankHistory': op(
+    'vendor.read',
+    BACK_OFFICE_DEMO,
+    'tenant',
+  ),
   'VendorController.remove': op('vendor.delete', BACK_OFFICE, 'tenant', [
     'business_state',
   ]),
