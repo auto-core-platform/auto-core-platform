@@ -57,6 +57,9 @@ async function openPlatformTenants(page: Page) {
     }
     await route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify(SLUG_INVALID) });
   });
+  await page.route(/\/api\/platform\/tenants\/[^/?]+\/members$/, (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
+  );
   for (const path of ["/api/me/sites", "/api/saved-views"]) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
       route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
