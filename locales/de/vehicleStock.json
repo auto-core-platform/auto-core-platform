@@ -15,7 +15,7 @@
     "sales": "Verkäufe",
     "addVehicle": "Fahrzeug",
     "saveViewTitle": "Fahrzeugbestand",
-    "searchPlaceholder": "FIN, Kennzeichen, Fahrzeug, Farbe",
+    "searchPlaceholder": "FIN, Kennzeichen, Fahrzeug, Kunde",
     "statusFilterAria": "Status filtern",
     "allStatuses": "Alle Status",
     "deleteDraftTitle": "Ankauf-Entwurf löschen",
@@ -29,9 +29,23 @@
       "plate": "Kennzeichen",
       "color": "Farbe",
       "status": "Status",
-      "rowIndicator": "Fahrzeug"
+      "rowIndicator": "Fahrzeug",
+      "standingDays": "Standtage",
+      "price": "Preis",
+      "mileage": "km",
+      "kind": "Art",
+      "reservedFor": "Reserviert für",
+      "location": "Standort"
     },
     "openRecallBadge": "Rückruf offen",
+    "standingDaysUnit": "{{count}} T.",
+    "standingDaysLong": "Langsteher: {{count}} Tage",
+    "standingDaysAria": "{{count}} Tage im Bestand",
+    "kind": {
+      "USED": "Gebraucht",
+      "NEW": "Neu",
+      "DEMO": "Vorführwagen"
+    },
     "draftAge_one": "angelegt vor {{count}} Tag",
     "draftAge_other": "angelegt vor {{count}} Tagen",
     "draftAgeToday": "heute angelegt",

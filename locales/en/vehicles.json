@@ -434,13 +434,16 @@
       "save": "Save",
       "cancel": "Cancel"
     },
-    "dismissConfirmTitle": "Dismiss this notice?",
-    "dismissConfirmDescription": "The notice stops showing as open. It is not marked as done.",
     "resolveDialog": {
       "title": "Close notice",
       "order": "Order",
       "noOrder": "No order",
       "confirm": "Done",
+      "dismissTitle": "Dismiss notice",
+      "dismissConfirm": "Dismiss",
+      "reason": "Reason",
+      "reasonPlaceholder": "Select reason",
+      "note": "Note (optional)",
       "cancel": "Cancel"
     }
   },
