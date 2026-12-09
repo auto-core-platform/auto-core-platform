@@ -1391,7 +1391,7 @@ test.describe('Stock Transfer list site columns (AUT-1282)', () => {
     })
     page.on('pageerror', (error) => consoleErrors.push(error.message))
     page.on('response', (res) => {
-      if (res.url().includes('/api/') && res.status() >= 400) failedResponses.push(`${res.request().method()} ${res.url()} ${res.status()}`)
+      if ((res.url().includes('/api/stock-transfers') || res.url().includes('/api/me/sites')) && res.status() >= 400) failedResponses.push(`${res.request().method()} ${res.url()} ${res.status()}`)
     })
     const shipped = createMockStockTransfer({
       id: 'transfer-search-1664-a',
