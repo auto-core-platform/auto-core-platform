@@ -99,6 +99,11 @@ function exportReportCsv(
   else downloadCsv(serializeMarginCsv(marginRows, t), t('reports.csvMarginFilename'))
 }
 
+/** `?tab=margin` opens the sales list (AUT-1696); everything else starts on the age report. */
+function initialReportTab(searchParams: URLSearchParams): ReportTab {
+  return searchParams.get('tab') === 'margin' ? 'margin' : 'age'
+}
+
 type ReportActions = ReturnType<typeof useVehicleStockReportsActions>['actions']
 
 function AgeBucketButtons({ actions, record, runContext, access, bucket, summary }: {
@@ -126,7 +131,7 @@ export default function VehicleStockReportsPage() {
 
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const [tab, setTab] = useState<ReportTab>(searchParams.get('tab') === 'margin' ? 'margin' : 'age')
+  const [tab, setTab] = useState<ReportTab>(initialReportTab(searchParams))
   const [bucket, setBucket] = useState(searchParams.get('bucket') ?? 'ALL')
   const [inventoryRole, setInventoryRole] = useState('ALL')
   const [stockStatus, setStockStatus] = useState('ALL')
