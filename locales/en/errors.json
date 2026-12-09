@@ -562,7 +562,7 @@
     "PART_REQUEST_QTY_TOO_LARGE": "Quantity too large (max. {{max}}).",
     "PICKERL_57A_PREP": "Pickerl 57a prep.",
     "PICKERL_NO_CONSENT_REASON_REQUIRED": "A reason is required when logging a phone contact without active phone consent.",
-    "PICKERL_ORDER_AT_OTHER_SITE": "A §57a order for this vehicle is already open at another site. Confirm to create another one.",
+    "PICKERL_ORDER_AT_OTHER_SITE": "A §57a order is already open for this vehicle ({{orderNumber}}, {{siteName}}).",
     "PICK_STOCK_SHORTAGE": "{{itemNo}}: {{requested}} needed, {{pickable}} available.",
     "PLAN_STALE": "The plan was not reviewed or has changed since review. Please review it again.",
     "PLATFORM_TENANT_INACTIVE": "The tenant is inactive. Activate it first.",

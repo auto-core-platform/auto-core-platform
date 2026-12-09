@@ -151,7 +151,7 @@ describe('VehiclePickerlDueService', () => {
       const result = await service.findDuePage(
         rows,
         { page: 2, pageSize: 2 },
-        { tenantId, authorizedSiteIds: [siteId, 'site-vienna'] },
+        { tenantId, authorizedSiteIds: [siteId, 'site-vienna'], activeSiteId: siteId },
       );
 
       expect(persistence.findOpenPickerlOrders).toHaveBeenCalledWith(
@@ -168,6 +168,7 @@ describe('VehiclePickerlDueService', () => {
               order_number: 'WO-2',
               site_id: 'site-vienna',
               site_name: 'Wien',
+              is_active_site: false,
             },
           },
         ],
@@ -179,7 +180,7 @@ describe('VehiclePickerlDueService', () => {
       const result = await service.findDuePage(
         rows,
         { page: 1, pageSize: 2 },
-        { tenantId, authorizedSiteIds: [] },
+        { tenantId, authorizedSiteIds: [], activeSiteId: null },
       );
 
       expect(persistence.findOpenPickerlOrders).not.toHaveBeenCalled();
@@ -193,7 +194,7 @@ describe('VehiclePickerlDueService', () => {
       const result = await service.findDuePage(
         rows,
         { page: 5, pageSize: 2 },
-        { tenantId, authorizedSiteIds: [siteId, 'site-vienna'] },
+        { tenantId, authorizedSiteIds: [siteId, 'site-vienna'], activeSiteId: siteId },
       );
 
       expect(persistence.findOpenPickerlOrders).not.toHaveBeenCalled();

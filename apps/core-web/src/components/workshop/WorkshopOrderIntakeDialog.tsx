@@ -17,6 +17,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { PickerlOtherSiteConfirm } from './PickerlOtherSiteConfirm'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
   canSubmitOrder,
@@ -30,6 +31,7 @@ import type {
   IntakeTab,
   NewCustomerForm,
   NewVehicleForm,
+  OtherSitePickerlOrder,
 } from '@/features/workshop/intake-form'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
@@ -93,6 +95,7 @@ export function WorkshopOrderIntakeDialog({
   const [odometer, setOdometer] = useState('')
   const [fuelLevel, setFuelLevel] = useState('50')
   const [notes, setNotes] = useState('')
+  const [otherSiteOrder, setOtherSiteOrder] = useState<OtherSitePickerlOrder | null>(null)
   const [customerMatch, setCustomerMatch] = useState<CustomerMatchCandidate | null>(null)
   const [existingOrderConflict, setExistingOrderConflict] = useState<ExistingOrderConflict | null>(
     null,
@@ -194,8 +197,9 @@ export function WorkshopOrderIntakeDialog({
   // Editing the form drops the email-match prompt, so a retry never resends stale values.
   useEffect(() => setCustomerMatch(null), [formSignature])
 
-  async function handleCreateOrder(customerChoice?: CustomerMatchChoice) {
+  async function handleCreateOrder(customerChoice?: CustomerMatchChoice, confirmPickerlOtherSite = false) {
     setExistingOrderConflict(null)
+    setOtherSiteOrder(null)
     setCustomerMatch(null)
     attemptRef.current += 1
     const attempt = attemptRef.current
@@ -211,6 +215,7 @@ export function WorkshopOrderIntakeDialog({
       isCurrentAttempt: () => attempt === attemptRef.current,
       formSignature,
       customerChoice,
+      confirmPickerlOtherSite,
       messages: {
         selectVehicle: t('orderIntake.toastSelectVehicle'),
         selectCustomer: t('orderIntake.toastSelectCustomer'),
@@ -228,6 +233,7 @@ export function WorkshopOrderIntakeDialog({
         toastError: (message) => toast.error(message),
         onVehicleExists: setFoundVehicleId,
         onConflict: setExistingOrderConflict,
+        onOtherSitePickerlOrder: setOtherSiteOrder,
         onCustomerMatch: setCustomerMatch,
         onPendingFailed: (localId, failure) => onPendingOrderFailed?.(localId, failure),
       },
@@ -352,6 +358,13 @@ export function WorkshopOrderIntakeDialog({
             candidate={customerMatch}
             disabled={createOrder.isPending || registerIntake.isPending}
             onChoose={handleCreateOrder}
+          />
+
+          <PickerlOtherSiteConfirm
+            order={otherSiteOrder}
+            vehicleId={selectedVehicle?.id}
+            pending={createOrder.isPending}
+            onConfirm={() => handleCreateOrder(undefined, true)}
           />
 
           {activeConflict ? (

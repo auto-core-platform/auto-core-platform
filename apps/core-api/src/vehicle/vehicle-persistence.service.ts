@@ -378,18 +378,23 @@ export class VehiclePersistenceService {
   async findOpenPickerlOrder(
     vehicleId: string,
     tenantId: string,
-    siteId: string,
+    siteIds: readonly string[],
   ) {
     return this.prisma.workshopOrder.findFirst({
       where: {
         tenant_id: tenantId,
-        site_id: siteId,
+        site_id: { in: [...siteIds] },
         vehicle_id: vehicleId,
         status: { in: OPEN_PICKERL_ORDER_STATUSES },
         ...pickerlOrderMatch(tenantId),
       },
       orderBy: { createdAt: 'desc' },
-      select: { id: true, order_number: true },
+      select: {
+        id: true,
+        order_number: true,
+        site_id: true,
+        site: { select: { name: true } },
+      },
     });
   }
 

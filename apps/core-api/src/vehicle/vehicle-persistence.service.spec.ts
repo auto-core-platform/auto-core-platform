@@ -296,13 +296,13 @@ describe('VehiclePersistenceService', () => {
     });
   });
 
-  it('finds the newest open Pickerl order for one vehicle in the active tenant and site', async () => {
-    await service.findOpenPickerlOrder('vehicle-1', tenantId, siteId);
+  it('finds the newest open Pickerl order for one vehicle in the authorized sites of the tenant', async () => {
+    await service.findOpenPickerlOrder('vehicle-1', tenantId, [siteId, 'site-2']);
 
     expect(prisma.workshopOrder.findFirst).toHaveBeenCalledWith({
       where: {
         tenant_id: tenantId,
-        site_id: siteId,
+        site_id: { in: [siteId, 'site-2'] },
         vehicle_id: 'vehicle-1',
         status: { in: ['SCHEDULED', 'INTAKE', 'IN_PROGRESS'] },
         inspections: {
@@ -315,7 +315,12 @@ describe('VehiclePersistenceService', () => {
         },
       },
       orderBy: { createdAt: 'desc' },
-      select: { id: true, order_number: true },
+      select: {
+        id: true,
+        order_number: true,
+        site_id: true,
+        site: { select: { name: true } },
+      },
     });
   });
 

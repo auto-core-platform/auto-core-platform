@@ -32830,13 +32830,18 @@
           "site_name": {
             "type": "string",
             "nullable": true
+          },
+          "is_active_site": {
+            "type": "boolean",
+            "description": "True when the order belongs to the caller's active site."
           }
         },
         "required": [
           "id",
           "order_number",
           "site_id",
-          "site_name"
+          "site_name",
+          "is_active_site"
         ]
       },
       "PickerlDueStatus": {

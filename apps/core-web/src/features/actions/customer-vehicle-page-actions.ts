@@ -158,7 +158,7 @@ export function createVehiclePageActions(t: TFunction<'vehicles'>) {
 
 type VehicleInspectionTarget = RecordTarget & {
   connectionId?: string
-  openOrder?: { id: string } | null
+  openOrder?: { id: string; is_active_site?: boolean } | null
 }
 
 export function createVehicleInspectionActions(t: TFunction<'vehicles'>) {
@@ -167,7 +167,7 @@ export function createVehicleInspectionActions(t: TFunction<'vehicles'>) {
     kind: 'navigate',
     label: t('pickerlSection.openOrder'),
     isAllowed: canRecordVehicleInspection,
-    isEnabled: (record) => Boolean(record.openOrder),
+    isEnabled: (record) => Boolean(record.openOrder) && record.openOrder?.is_active_site !== false,
     run: ({ openOrder }, { navigate }) => {
       if (openOrder) navigate(APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', openOrder.id))
     },

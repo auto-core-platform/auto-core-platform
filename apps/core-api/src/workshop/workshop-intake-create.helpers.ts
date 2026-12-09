@@ -195,13 +195,10 @@ export async function assertNoPickerlOrderAtOtherSite(
   if (other) {
     throw new ConflictException({
       code: 'PICKERL_ORDER_AT_OTHER_SITE',
-      message:
-        'A §57a order for this vehicle is already open at another site. Confirm to create another one.',
-      existing_order: {
-        id: other.id,
-        order_number: other.order_number,
-        site_name: other.site?.name ?? null,
-      },
+      message: 'A §57a order for this vehicle is already open at another site.',
+      orderId: other.id,
+      orderNumber: other.order_number,
+      siteName: other.site?.name ?? '',
     });
   }
 }

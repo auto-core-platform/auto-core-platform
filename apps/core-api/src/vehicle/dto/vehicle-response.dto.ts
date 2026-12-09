@@ -23,6 +23,11 @@ export class OpenPickerlOrderDto {
 
   @ApiProperty({ nullable: true, type: String })
   site_name!: string | null;
+
+  @ApiProperty({
+    description: "True when the order belongs to the caller's active site.",
+  })
+  is_active_site!: boolean;
 }
 
 export class VehicleResponseDto extends DryRunMetaDto {

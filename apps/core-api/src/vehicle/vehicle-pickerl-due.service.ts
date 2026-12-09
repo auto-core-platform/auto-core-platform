@@ -14,6 +14,7 @@ import type {
   RecordPickerlContactDto,
 } from './dto/pickerl-contact.dto.js';
 import type { PickerlDueListQueryDto } from './dto/pickerl-due-list.dto.js';
+import { toOpenPickerlOrder } from './pickerl/open-pickerl-order.js';
 import { attachPickerlDue } from './pickerl/attach-pickerl-due.js';
 import { stripVehicleIdentityResolutionState } from './vehicle-identity.util.js';
 import { VehiclePersistenceService } from './vehicle-persistence.service.js';
@@ -31,6 +32,7 @@ export interface VehiclePickerlScope {
 export interface VehiclePickerlOpenOrderScope {
   tenantId: string;
   authorizedSiteIds: readonly string[];
+  activeSiteId: string | null;
 }
 
 export interface VehiclePickerlContactScope {
@@ -160,12 +162,7 @@ export class VehiclePickerlDueService {
       return {
         ...vehicle,
         open_pickerl_order: openOrder
-          ? {
-              id: openOrder.id,
-              order_number: openOrder.order_number,
-              site_id: openOrder.site_id,
-              site_name: openOrder.site?.name ?? null,
-            }
+          ? toOpenPickerlOrder(openOrder, scope.activeSiteId)
           : null,
       };
     });

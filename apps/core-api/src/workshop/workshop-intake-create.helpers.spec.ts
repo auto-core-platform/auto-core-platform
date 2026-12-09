@@ -480,11 +480,9 @@ describe('executeCreateWorkshopOrder §57a order at another site', () => {
     ).rejects.toMatchObject({
       response: {
         code: 'PICKERL_ORDER_AT_OTHER_SITE',
-        existing_order: {
-          id: 'wo-11',
-          order_number: 'WO-2026-0011',
-          site_name: 'Wien',
-        },
+        orderId: 'wo-11',
+        orderNumber: 'WO-2026-0011',
+        siteName: 'Wien',
       },
     });
     expect(services.prisma.$transaction).not.toHaveBeenCalled();
@@ -499,27 +497,31 @@ describe('executeCreateWorkshopOrder §57a order at another site', () => {
     );
   });
 
-  it('creates the order when the other-site order was confirmed', async () => {
-    const services = servicesWithOtherSite(otherSiteOrder);
-    services.prisma.$transaction.mockRejectedValueOnce(new Error('stop'));
+  it.each([
+    ['the order was confirmed', true, ['site-1', 'site-2']],
+    ['the caller has only the active site', undefined, ['site-1']],
+  ])(
+    'skips the other-site lookup and creates the order when %s',
+    async (_label, confirm, authorizedSiteIds) => {
+      const services = buildServices();
+      services.siteContext.listAuthorizedSiteIds.mockResolvedValue(
+        authorizedSiteIds,
+      );
+      services.prisma.workshopOrder.findFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValue(otherSiteOrder);
+      services.prisma.$transaction.mockRejectedValueOnce(new Error('stop'));
 
-    await expect(
-      executeCreateWorkshopOrder(
-        services,
-        { ...pickerlDto, confirmPickerlOtherSite: true },
-        jest.fn(),
-      ),
-    ).rejects.toThrow('stop');
-    expect(services.prisma.$transaction).toHaveBeenCalled();
-  });
-
-  it('does not look at other sites when the caller has only the active site', async () => {
-    const services = buildServices();
-    services.prisma.$transaction.mockRejectedValueOnce(new Error('stop'));
-
-    await expect(
-      executeCreateWorkshopOrder(services, pickerlDto, jest.fn()),
-    ).rejects.toThrow('stop');
-    expect(services.prisma.workshopOrder.findFirst).toHaveBeenCalledTimes(1);
-  });
+      await expect(
+        executeCreateWorkshopOrder(
+          services,
+          { ...pickerlDto, confirmPickerlOtherSite: confirm },
+          jest.fn(),
+        ),
+      ).rejects.toThrow('stop');
+      expect(services.prisma.$transaction).toHaveBeenCalledTimes(1);
+      // Only the same-site duplicate lookup ran; the other-site query was skipped.
+      expect(services.prisma.workshopOrder.findFirst).toHaveBeenCalledTimes(1);
+    },
+  );
 });

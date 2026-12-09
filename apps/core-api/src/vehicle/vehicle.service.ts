@@ -1,3 +1,4 @@
+import { toOpenPickerlOrder } from './pickerl/open-pickerl-order.js';
 import {
   Inject,
   Injectable,
@@ -96,24 +97,32 @@ export class VehicleService {
 
   async findPickerlDue(query: PickerlDueListQueryDto) {
     const allData = await this.getPickerlDueData(query);
-    const [tenantId, authorizedSiteIds] = await Promise.all([
+    const [tenantId, authorizedSiteIds, activeSiteId] = await Promise.all([
       this.tenantContext.getTenantId(),
       this.siteContext.listAuthorizedSiteIds(),
+      this.siteContext.resolveSiteId(),
     ]);
 
     return this.pickerlDue.findDuePage(allData, query, {
       tenantId,
       authorizedSiteIds,
+      activeSiteId,
     });
   }
 
   async findOpenPickerlWorkshopOrder(vehicleId: string) {
-    const [tenantId, siteId] = await Promise.all([
+    const [tenantId, authorizedSiteIds, activeSiteId] = await Promise.all([
       this.tenantContext.getTenantId(),
+      this.siteContext.listAuthorizedSiteIds(),
       this.siteContext.getSiteId(),
     ]);
 
-    return this.persistence.findOpenPickerlOrder(vehicleId, tenantId, siteId);
+    const order = await this.persistence.findOpenPickerlOrder(
+      vehicleId,
+      tenantId,
+      authorizedSiteIds,
+    );
+    return order ? toOpenPickerlOrder(order, activeSiteId) : null;
   }
 
   async exportPickerlDueCsv(query: PickerlDueListExportQueryDto) {

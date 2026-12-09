@@ -10,6 +10,7 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { DataTable } from '@/components/data-table/DataTable'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { usePickerlDueList } from '@/api/vehicles'
+import { PickerlOtherSiteOrderDialog, useOpenPickerlOrder } from '@/components/vehicles/PickerlOtherSiteOrderDialog'
 import { triggerBlobDownload } from '@/lib/download'
 import { fetchWithAuth } from '@/api/client'
 import { RecordPickerlDialog } from '@/components/vehicles/RecordPickerlDialog'
@@ -110,6 +111,7 @@ export default function PickerlDueList() {
 
   const [recordPickerlVehicleId, setRecordPickerlVehicleId] = useState<string | null>(null)
   const [intakeVehicleId, setIntakeVehicleId] = useState<string | null>(null)
+  const openOrder = useOpenPickerlOrder()
   const [contactVehicle, setContactVehicle] = useState<PickerlDueRow | null>(null)
 
   const rows = useMemo<PickerlDueRow[]>(
@@ -126,10 +128,10 @@ export default function PickerlDueList() {
         canManagePickerl,
         onRecordContact: setContactVehicle,
         onRecordPickerl: setRecordPickerlVehicleId,
-        onOpenOrder: (orderId) => navigate(`/workshop/orders/${orderId}`),
+        onOpenOrder: openOrder.request,
         onCreateOrder: setIntakeVehicleId,
       }),
-    [canManagePickerl, emDash, navigate, t],
+    [canManagePickerl, emDash, openOrder.request, t],
   )
 
   return (
@@ -199,6 +201,13 @@ export default function PickerlDueList() {
           pickerlMode
         />
       )}
+
+      <PickerlOtherSiteOrderDialog
+        order={openOrder.switchOrder}
+        pending={openOrder.pending}
+        onCancel={openOrder.cancel}
+        onConfirm={openOrder.confirm}
+      />
 
       {contactVehicle && (
         <RecordPickerlContactDialog

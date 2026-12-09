@@ -32,7 +32,9 @@ export type PickerlDueRow = {
   openPickerlOrder: {
     id: string
     order_number: string
+    site_id?: string | null
     site_name?: string | null
+    is_active_site?: boolean
   } | null
 }
 
@@ -134,7 +136,7 @@ export function buildPickerlDueColumns({
   canManagePickerl: boolean
   onRecordContact: (row: PickerlDueRow) => void
   onRecordPickerl: (vehicleId: string) => void
-  onOpenOrder: (orderId: string) => void
+  onOpenOrder: (order: NonNullable<PickerlDueRow['openPickerlOrder']>) => void
   onCreateOrder: (vehicleId: string) => void
 }): ColumnDef<PickerlDueRow>[] {
   const dim = (row: PickerlDueRow) =>
@@ -272,13 +274,13 @@ export function buildPickerlDueColumns({
                     variant="outline"
                     size="sm"
                     className="max-sm:min-h-11"
-                    onClick={() => onOpenOrder(row.original.openPickerlOrder!.id)}
+                    onClick={() => onOpenOrder(row.original.openPickerlOrder!)}
                   >
                     {t('pickerlDue.openOrder')}
                   </Button>
-                  {row.original.openPickerlOrder.site_name ? (
+                  {row.original.openPickerlOrder.is_active_site === false && row.original.openPickerlOrder.site_name ? (
                     <span
-                      className="w-full text-right text-xs text-muted-foreground max-sm:text-left"
+                      className="w-full whitespace-nowrap text-right text-xs text-muted-foreground max-sm:text-left"
                       data-testid="pickerl-open-order-site"
                     >
                       {t('pickerlDue.openOrderSite', {

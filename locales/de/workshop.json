@@ -1678,7 +1678,9 @@
     "toastCreateFailed": "Werkstattauftrag konnte nicht erstellt werden",
     "activeOrderConflict": "Für dieses Fahrzeug existiert bereits ein offener Werkstattauftrag ({{orderNumber}}).",
     "activeOrderConflictNoNumber": "Für dieses Fahrzeug existiert bereits ein offener Werkstattauftrag.",
-    "na": "k. A."
+    "na": "k. A.",
+    "pickerlOtherSite": "{{orderNumber}} · {{site}}: bereits ein §57a-Auftrag offen.",
+    "pickerlOtherSiteConfirm": "Trotzdem anlegen"
   },
   "registrationIntake": {
     "frontLabel": "Vorderseite (Pflicht)",

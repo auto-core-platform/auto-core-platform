@@ -708,6 +708,7 @@ export const PUBLIC_API_ERROR_CODE_PARAMS: Partial<Record<PublicApiErrorCode, re
   MECHANIC_TASK_PARTS_OPEN: ["parts"],
   PART_REQUEST_QTY_TOO_LARGE: ["max"],
   PICK_STOCK_SHORTAGE: ["lineId","itemNo","requested","missing","available","pickable"],
+  PICKERL_ORDER_AT_OTHER_SITE: ["orderId","orderNumber","siteName"],
   PLATFORM_TENANT_SLUG_TAKEN: ["existingTenantName","suggestedSlug"],
   PURCHASE_INVOICE_QTY_TOO_LARGE: ["max"],
   PURCHASE_INVOICE_TOTAL_TOO_LARGE: ["max"],

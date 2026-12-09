@@ -7,6 +7,7 @@ import { useActionParamOpen } from '@/features/actions/use-action-dialog-param'
 import { useRecordActionNavigation } from '@/features/actions/use-record-action-navigation'
 import { useTranslation } from 'react-i18next'
 import type { components } from '@/api/generated/openapi'
+import { PickerlOpenOrderOtherSiteNote } from './PickerlOpenOrderOtherSiteNote'
 import { useOpenPickerlWorkshopOrder } from '@/api/vehicles'
 import { useAccess } from '@/access/use-access'
 import { useVehicleInspectionRecords } from '@/api/vehicle-inspection-records'
@@ -151,6 +152,8 @@ export function VehiclePickerlSection({
           ) : null}
         </div>
       </div>
+
+      <PickerlOpenOrderOtherSiteNote order={openOrderQuery.data} />
 
       <div className='flex flex-wrap items-center gap-2 text-sm'>
         <span className='text-muted-foreground'>{t('pickerlSection.dueLabel')}</span>

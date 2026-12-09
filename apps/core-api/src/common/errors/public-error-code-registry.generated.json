@@ -2310,7 +2310,11 @@
     },
     "PICKERL_ORDER_AT_OTHER_SITE": {
       "public": true,
-      "params": []
+      "params": [
+        "orderId",
+        "orderNumber",
+        "siteName"
+      ]
     },
     "PICK_STOCK_SHORTAGE": {
       "public": true,

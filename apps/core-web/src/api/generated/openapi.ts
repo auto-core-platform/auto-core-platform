@@ -10117,6 +10117,8 @@ export interface components {
             /** Format: uuid */
             site_id: string | null;
             site_name: string | null;
+            /** @description True when the order belongs to the caller's active site. */
+            is_active_site: boolean;
         };
         /** @enum {string} */
         PickerlDueStatus: "OK" | "DUE_SOON" | "OVERDUE" | "UNKNOWN";

@@ -130,7 +130,7 @@
     "searchPlaceholder": "Kennzeichen, Fahrzeug, Kunde, Telefon oder E-Mail suchen…",
     "recordPickerl": "Pickerl erfasst",
     "openOrder": "§57a-Auftrag öffnen",
-    "openOrderSite": "§57a-Auftrag {{orderNumber}} · {{site}}",
+    "openOrderSite": "{{orderNumber}} · {{site}}",
     "createOrder": "§57a-Auftrag anlegen",
     "recordContact": "Kontakt erfassen",
     "callPhone": "Anrufen",
@@ -189,6 +189,13 @@
         "ACTIVE_ORDER": "Laufender Auftrag",
         "MARKETING_CALL_WITHOUT_CONSENT": "Werbeanruf ohne Einwilligung"
       }
+    },
+    "switchSite": {
+      "title": "Standort wechseln?",
+      "description": "Der Auftrag {{orderNumber}} liegt am Standort {{site}}. Zum Öffnen wird dieser Standort aktiv.",
+      "confirm": "Wechseln und öffnen",
+      "cancel": "Abbrechen",
+      "failed": "Standort konnte nicht gewechselt werden."
     }
   },
   "gewaehrleistungDue": {
@@ -301,7 +308,8 @@
     "sourceEbv": "EBV importiert",
     "sourceManual": "Manuell",
     "sourceLegacy": "Altdaten-Import",
-    "warningsInfoAria": "Hinweise zur §57a-Berechnung anzeigen"
+    "warningsInfoAria": "Hinweise zur §57a-Berechnung anzeigen",
+    "openOrderOtherSite": "{{orderNumber}} · {{site}}: bereits ein §57a-Auftrag offen."
   },
   "recordPickerlDialog": {
     "title": "Pickerl erfasst",
