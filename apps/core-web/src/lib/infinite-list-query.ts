@@ -325,3 +325,35 @@ export function settleInfiniteListAfterMutation(
   markInfiniteListStale(client, queryKey)
   return 'stale'
 }
+
+function infiniteListQueryKeys(client: QueryClient, prefix: QueryKey): QueryKey[] {
+  return client
+    .getQueryCache()
+    .findAll({ queryKey: prefix })
+    .filter((query) => isInfiniteDataShape(query.state.data))
+    .map((query) => query.queryKey)
+}
+
+/** Drops a deleted row from every loaded cursor list under `prefix`, so it disappears without a refetch. */
+export function removeRowFromInfiniteLists(client: QueryClient, prefix: QueryKey, id: string) {
+  for (const queryKey of infiniteListQueryKeys(client, prefix)) {
+    client.setQueryData(queryKey, (data: unknown) =>
+      isInfiniteDataShape(data)
+        ? {
+            ...data,
+            pages: data.pages.map((page) => {
+              const rows = extractRowArray(page)
+              return rows && typeof page === 'object' && page !== null
+                ? { ...page, data: rows.filter((row) => row.id !== id) }
+                : page
+            }),
+          }
+        : data,
+    )
+  }
+}
+
+/** Explicit refresh (page one plus count) of every loaded cursor list under `prefix`, e.g. after a create. */
+export async function refreshInfiniteLists(client: QueryClient, prefix: QueryKey) {
+  await Promise.allSettled(infiniteListQueryKeys(client, prefix).map((queryKey) => refreshInfiniteList(client, queryKey)))
+}

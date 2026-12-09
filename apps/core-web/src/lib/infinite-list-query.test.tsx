@@ -10,6 +10,7 @@ import {
   listRowIdsFromCache,
   markInfiniteListStale,
   refreshInfiniteList,
+  removeRowFromInfiniteLists,
 } from '@/lib/infinite-list-query'
 
 vi.mock('@/api/client', () => ({ API_BASE_URL: 'http://127.0.0.1:3000', fetchWithAuth: vi.fn() }))
@@ -22,6 +23,18 @@ describe('infinite-list-query helpers', () => {
     }
     expect(isInfiniteDataShape(cache)).toBe(true)
     expect(listRowIdsFromCache(cache)).toEqual(['a', 'b', 'c'])
+  })
+
+  it('removeRowFromInfiniteLists drops the row from every loaded list under the prefix only', () => {
+    const client = new QueryClient()
+    const data = (ids: string[]) => ({ pages: [{ data: ids.map((id) => ({ id })), meta: { nextCursor: null } }], pageParams: [undefined] })
+    client.setQueryData(['t', 'cursor', 'a'], data(['x', 'y']))
+    client.setQueryData(['t', 'cursor', 'b'], data(['y']))
+    client.setQueryData(['t', 'other'], data(['y']))
+    removeRowFromInfiniteLists(client, ['t', 'cursor'], 'y')
+    expect(listRowIdsFromCache(client.getQueryData(['t', 'cursor', 'a']))).toEqual(['x'])
+    expect(listRowIdsFromCache(client.getQueryData(['t', 'cursor', 'b']))).toEqual([])
+    expect(listRowIdsFromCache(client.getQueryData(['t', 'other']))).toEqual(['y'])
   })
 
   it('refreshInfiniteList loads page one and count', async () => {
