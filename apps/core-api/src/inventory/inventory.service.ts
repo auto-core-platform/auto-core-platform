@@ -33,6 +33,7 @@ import {
   transformInventoryListItem,
   type CatalogItemWithStocksAndBrand,
 } from './inventory-item.transform.js';
+import { findStockAtOtherMemberSites } from './inventory-other-sites.js';
 import { toCatalogItemResponseDto } from './catalog-item-response.mapper.js';
 
 function buildCatalogItemInclude(tenantId: string, siteId: string) {
@@ -53,7 +54,16 @@ function buildCatalogItemInclude(tenantId: string, siteId: string) {
     },
     defaultLocations: {
       where: { tenant_id: tenantId, site_id: siteId },
-      select: { warehouse_root_id: true, location: { select: { name: true } } },
+      select: {
+        warehouse_root_id: true,
+        location_id: true,
+        location: { select: { name: true } },
+      },
+      orderBy: [
+        { warehouse_root_id: 'asc' },
+        { createdAt: 'asc' },
+        { id: 'asc' },
+      ],
     },
     superseded_by: {
       select: { id: true, sku: true },
@@ -64,6 +74,8 @@ function buildCatalogItemInclude(tenantId: string, siteId: string) {
     },
   } satisfies Prisma.CatalogItemInclude;
 }
+
+const MAX_SUPERSESSION_HOPS = 10;
 
 export interface AvailabilityCheckResult {
   sku: string;
@@ -417,12 +429,53 @@ export class InventoryService {
     if (!item) {
       throw new NotFoundException(`Catalog item ${id} not found`);
     }
-    return transformInventoryDetailItem(item, this.atpService, context.siteId);
+    const successor = item.superseded_by
+      ? await this.resolveAvailableSuccessor(item, context)
+      : null;
+    return transformInventoryDetailItem(
+      item,
+      this.atpService,
+      context.siteId,
+      successor,
+    );
   }
 
-  /** Stock per bin of the active site (bins with stock only): two queries, tenant- and site-scoped, no N+1. */
-  async findStockByLocation(id: string) {
-    const { tenantId, siteId } = await this.getInventoryContext();
+  /** Walks the supersession chain (tenant-scoped, one row per hop, cycle-safe) to its end. */
+  private async resolveAvailableSuccessor(
+    start: CatalogItemWithStocksAndBrand,
+    context: InventoryContext,
+  ) {
+    const seen = new Set<string>([start.id]);
+    let current: CatalogItemWithStocksAndBrand = start;
+    while (current.superseded_by && seen.size <= MAX_SUPERSESSION_HOPS) {
+      const nextId: string = current.superseded_by.id;
+      if (seen.has(nextId)) return null;
+      seen.add(nextId);
+      const next: CatalogItemWithStocksAndBrand | null =
+        await this.prisma.catalogItem.findFirst({
+          where: { id: nextId, tenant_id: context.tenantId },
+          include: buildCatalogItemInclude(context.tenantId, context.siteId),
+        });
+      if (!next) return null;
+      current = next;
+    }
+    if (current.superseded_by) return null;
+    const totals = this.atpService.sumAtp(
+      filterAtpStocks(current.stocks, context.siteId).map(toAtpStockInput),
+      {
+        operation: 'inventory_availability',
+        tenantId: context.tenantId,
+        siteId: context.siteId,
+      },
+    );
+    return {
+      id: current.id,
+      sku: current.sku,
+      quantity_available: totals.quantityAvailable.toNumber(),
+    };
+  }
+
+  private async requireCatalogItem(id: string, tenantId: string) {
     const item = await this.prisma.catalogItem.findFirst({
       where: { id, tenant_id: tenantId },
       select: { id: true },
@@ -430,6 +483,12 @@ export class InventoryService {
     if (!item) {
       throw new NotFoundException(`Catalog item ${id} not found`);
     }
+  }
+
+  /** Stock per bin of the active site (bins with stock only): two queries, tenant- and site-scoped, no N+1. */
+  async findStockByLocation(id: string) {
+    const { tenantId, siteId } = await this.getInventoryContext();
+    await this.requireCatalogItem(id, tenantId);
     const [stocks, lastMovements] = await Promise.all([
       this.prisma.inventoryStock.findMany({
         where: {
@@ -464,6 +523,18 @@ export class InventoryService {
       last_movement_at:
         lastByLocation.get(stock.location_id)?.toISOString() ?? null,
     }));
+  }
+
+  /** Stock of one item at the user's other member sites (display only, tenant-scoped, no staging/transit). */
+  async findStockAtOtherSites(id: string) {
+    const { tenantId, siteId } = await this.getInventoryContext();
+    await this.requireCatalogItem(id, tenantId);
+    return findStockAtOtherMemberSites(this.prisma, this.atpService, {
+      tenantId,
+      activeSiteId: siteId,
+      firebaseUid: this.tenantContext.getAuthenticatedUser()?.userId,
+      itemId: id,
+    });
   }
 
   async createItem(data: {

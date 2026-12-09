@@ -767,6 +767,39 @@
         ]
       }
     },
+    "/api/inventory/{id}/stock-other-sites": {
+      "get": {
+        "operationId": "InventoryController_getStockAtOtherSites",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InventoryOtherSiteStockDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Inventory"
+        ]
+      }
+    },
     "/api/inventory/{id}": {
       "get": {
         "operationId": "InventoryController_findOne",
@@ -14252,6 +14285,45 @@
           }
         },
         "summary": "Submit accepted diagnostic notes and media to the service advisor as a structured finding",
+        "tags": [
+          "mechanic"
+        ]
+      }
+    },
+    "/api/mechanic/tasks/{taskId}/part-suggestions": {
+      "get": {
+        "operationId": "MechanicController_suggestParts",
+        "parameters": [
+          {
+            "name": "q",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MechanicPartSuggestionListDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Catalog suggestions for a part request (tenant and site scoped, no prices)",
         "tags": [
           "mechanic"
         ]
@@ -28281,6 +28353,30 @@
           "last_movement_at"
         ]
       },
+      "InventoryOtherSiteStockDto": {
+        "type": "object",
+        "properties": {
+          "site_id": {
+            "type": "string"
+          },
+          "site_code": {
+            "type": "string"
+          },
+          "site_name": {
+            "type": "string"
+          },
+          "quantity_available": {
+            "type": "number",
+            "description": "Available quantity at this site (staging/transit excluded)"
+          }
+        },
+        "required": [
+          "site_id",
+          "site_code",
+          "site_name",
+          "quantity_available"
+        ]
+      },
       "InventoryVendorCostDto": {
         "type": "object",
         "properties": {
@@ -28295,6 +28391,57 @@
         "required": [
           "vendor_id",
           "last_cost"
+        ]
+      },
+      "InventoryDefaultLocationDto": {
+        "type": "object",
+        "properties": {
+          "warehouse_root_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "location_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "warehouse_root_id",
+          "location_id"
+        ]
+      },
+      "InventorySuccessorRefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "sku"
+        ]
+      },
+      "InventoryAvailableSuccessorDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "quantity_available": {
+            "type": "number",
+            "description": "Available quantity at the active site"
+          }
+        },
+        "required": [
+          "id",
+          "sku",
+          "quantity_available"
         ]
       },
       "InventoryItemDetailResponseDto": {
@@ -28347,9 +28494,35 @@
             "type": "string",
             "nullable": true
           },
+          "default_locations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryDefaultLocationDto"
+            }
+          },
           "revision": {
             "type": "integer",
             "format": "int64"
+          },
+          "superseded_by": {
+            "nullable": true,
+            "description": "Direct successor (only set for superseded items)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InventorySuccessorRefDto"
+              }
+            ]
+          },
+          "available_successor": {
+            "nullable": true,
+            "description": "End of the supersession chain with its available quantity",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InventoryAvailableSuccessorDto"
+              }
+            ]
           }
         },
         "required": [
@@ -28371,6 +28544,9 @@
       "AdjustmentValuationResponseDto": {
         "type": "object",
         "properties": {
+          "quantityOnHand": {
+            "type": "string"
+          },
           "unitCost": {
             "type": "string",
             "nullable": true
@@ -28387,6 +28563,7 @@
           }
         },
         "required": [
+          "quantityOnHand",
           "unitCost",
           "valueSource",
           "canOverrideValue"
@@ -28401,6 +28578,14 @@
           },
           "quantity": {
             "type": "number"
+          },
+          "countedQuantity": {
+            "type": "number",
+            "minimum": 0
+          },
+          "expectedQuantity": {
+            "type": "number",
+            "minimum": 0
           },
           "reason": {
             "allOf": [
@@ -28424,7 +28609,6 @@
         },
         "required": [
           "locationId",
-          "quantity",
           "reason"
         ]
       },
@@ -28615,9 +28799,25 @@
             "type": "string",
             "nullable": true
           },
+          "default_locations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryDefaultLocationDto"
+            }
+          },
           "revision": {
             "type": "integer",
             "format": "int64"
+          },
+          "superseded_by": {
+            "nullable": true,
+            "description": "Direct successor (only set for superseded items)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InventorySuccessorRefDto"
+              }
+            ]
           }
         },
         "required": [
@@ -36079,6 +36279,25 @@
           "customer_name"
         ]
       },
+      "LegacyOpenItemInstalmentDto": {
+        "type": "object",
+        "properties": {
+          "due_date": {
+            "type": "string"
+          },
+          "remaining_amount": {
+            "type": "string"
+          },
+          "overdue": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "due_date",
+          "remaining_amount",
+          "overdue"
+        ]
+      },
       "LegacyOpenItemResponseDto": {
         "type": "object",
         "properties": {
@@ -36116,6 +36335,22 @@
           },
           "overdue": {
             "type": "boolean"
+          },
+          "next_due_date": {
+            "type": "string",
+            "nullable": true
+          },
+          "instalments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyOpenItemInstalmentDto"
+            }
+          },
+          "overdue_instalment_count": {
+            "type": "number"
+          },
+          "overdue_amount": {
+            "type": "string"
           }
         },
         "required": [
@@ -36129,7 +36364,11 @@
           "currency",
           "original_amount",
           "remaining_amount",
-          "overdue"
+          "overdue",
+          "next_due_date",
+          "instalments",
+          "overdue_instalment_count",
+          "overdue_amount"
         ]
       },
       "LegacyOpenItemCustomerTotalDto": {
@@ -46120,12 +46359,52 @@
           "actionType"
         ]
       },
+      "MechanicPartSuggestionDto": {
+        "type": "object",
+        "properties": {
+          "sku": {
+            "type": "string",
+            "description": "SKU / part number of the catalog article"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ean": {
+            "type": "string",
+            "nullable": true
+          },
+          "inStock": {
+            "type": "boolean",
+            "description": "True when the active site has available stock (no prices or quantities exposed)"
+          }
+        },
+        "required": [
+          "sku",
+          "name",
+          "ean",
+          "inStock"
+        ]
+      },
+      "MechanicPartSuggestionListDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MechanicPartSuggestionDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "RequestPartDto": {
         "type": "object",
         "properties": {
           "itemNo": {
             "type": "string",
-            "description": "SKU / part number; trimmed, must not be blank",
+            "description": "SKU / part number; optional, trimmed. Parts staff resolve it when the mechanic does not know it.",
             "maxLength": 100
           },
           "description": {
@@ -46135,12 +46414,12 @@
           },
           "qty": {
             "type": "number",
-            "description": "Quantity requested",
-            "minimum": 0.01
+            "description": "Quantity requested (max 3 decimal places)",
+            "minimum": 0.01,
+            "maximum": 999
           }
         },
         "required": [
-          "itemNo",
           "description",
           "qty"
         ]

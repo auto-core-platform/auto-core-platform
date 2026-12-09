@@ -31,6 +31,7 @@ describe('InventoryService', () => {
     },
     brand: { findFirst: jest.fn() },
     inventoryStock: { findMany: jest.fn() },
+    siteMembership: { findMany: jest.fn() },
     inventoryTransaction: { groupBy: jest.fn() },
   };
 
@@ -43,7 +44,12 @@ describe('InventoryService', () => {
         { provide: PrismaService, useValue: mockPrismaService },
         {
           provide: TenantContextService,
-          useValue: { getTenantId: jest.fn().mockResolvedValue('tenant-1') },
+          useValue: {
+            getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+            getAuthenticatedUser: jest
+              .fn()
+              .mockReturnValue({ userId: 'uid-1' }),
+          },
         },
         {
           provide: SiteContextService,
@@ -234,6 +240,48 @@ describe('InventoryService', () => {
     });
   });
 
+  describe('findStockAtOtherSites', () => {
+    it('throws NotFound for an item of another tenant', async () => {
+      mockPrismaService.catalogItem.findFirst.mockResolvedValue(null);
+      await expect(service.findStockAtOtherSites('x')).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      expect(mockPrismaService.siteMembership.findMany).not.toHaveBeenCalled();
+    });
+
+    it('lists member-site stock for the item', async () => {
+      mockPrismaService.catalogItem.findFirst.mockResolvedValue({
+        id: 'item-1',
+      });
+      mockPrismaService.siteMembership.findMany.mockResolvedValue([
+        { site: { id: 'site-2', code: 'GRZ', name: 'Graz' } },
+      ]);
+      mockPrismaService.inventoryStock.findMany.mockResolvedValue([
+        {
+          id: 's1',
+          site_id: 'site-2',
+          location_id: 'l1',
+          quantity_on_hand: new Prisma.Decimal(12),
+          quantity_reserved: new Prisma.Decimal(0),
+        },
+      ]);
+      await expect(service.findStockAtOtherSites('item-1')).resolves.toEqual([
+        {
+          site_id: 'site-2',
+          site_code: 'GRZ',
+          site_name: 'Graz',
+          quantity_available: 12,
+        },
+      ]);
+      expect(
+        mockPrismaService.siteMembership.findMany.mock.calls[0][0].where,
+      ).toMatchObject({
+        tenant_id: 'tenant-1',
+        site_id: { not: 'site-1' },
+      });
+    });
+  });
+
   describe('checkAvailability', () => {
     it('should return stock for a part that is not superseded', async () => {
       mockPrismaService.catalogItem.findFirst.mockResolvedValue({
@@ -340,6 +388,65 @@ describe('InventoryService', () => {
     });
   });
 
+  describe('findOne supersession (AUT-1472)', () => {
+    const stock = (qty: number) => ({
+      quantity_on_hand: new Prisma.Decimal(qty),
+      quantity_reserved: new Prisma.Decimal(0),
+      location: { name: 'A1', site_id: 'site-1', type: 'bin' },
+    });
+    const row = (id: string, sku: string, next: string | null, qty = 0) => ({
+      id,
+      sku,
+      name: sku,
+      brand: { name: 'VW' },
+      brand_id: 1,
+      retail_price: 10,
+      cost_price: 5,
+      defaultLocations: [],
+      stocks: qty ? [stock(qty)] : [],
+      superseded_by: next ? { id: next, sku: `sku-${next}` } : null,
+      revision: BigInt(1),
+    });
+
+    it('WHEN the item is superseded THEN detail names the direct successor and the available end of the chain with quantity, tenant-scoped', async () => {
+      const fm = mockPrismaService.catalogItem.findFirst;
+      fm.mockResolvedValueOnce(row('a', '06J-C', 'b'))
+        .mockResolvedValueOnce(row('b', '06J-Q', 'c'))
+        .mockResolvedValueOnce(row('c', '06J-B', null, 23));
+
+      const result = await service.findOne('a');
+
+      expect(result.superseded_by).toEqual({ id: 'b', sku: 'sku-b' });
+      expect(result.available_successor).toEqual({
+        id: 'c',
+        sku: '06J-B',
+        quantity_available: 23,
+      });
+      expect(fm).toHaveBeenCalledTimes(3);
+      for (const call of fm.mock.calls) {
+        expect(call[0].where.tenant_id).toBe('tenant-1');
+      }
+    });
+
+    it('WHEN the item is not superseded THEN no successor is returned and no extra query runs', async () => {
+      mockPrismaService.catalogItem.findFirst.mockResolvedValueOnce(
+        row('a', 'X', null, 3),
+      );
+      const result = await service.findOne('a');
+      expect(result.superseded_by).toBeNull();
+      expect(result.available_successor).toBeNull();
+      expect(mockPrismaService.catalogItem.findFirst).toHaveBeenCalledTimes(1);
+    });
+
+    it('WHEN the chain is a cycle THEN it terminates without a successor', async () => {
+      mockPrismaService.catalogItem.findFirst
+        .mockResolvedValueOnce(row('a', 'A', 'b'))
+        .mockResolvedValueOnce(row('b', 'B', 'a'));
+      const result = await service.findOne('a');
+      expect(result.available_successor).toBeNull();
+    });
+  });
+
   describe('findAll', () => {
     it('should return paginated items with meta data', async () => {
       const mockItems = [
@@ -371,7 +478,7 @@ describe('InventoryService', () => {
           retail_price: 200,
           defaultLocations: [],
           stocks: [],
-          superseded_by: { id: '3' },
+          superseded_by: { id: '3', sku: 'SKU-3' },
           revision: BigInt(20),
         },
       ];
@@ -396,6 +503,8 @@ describe('InventoryService', () => {
             warehouse_location: 'Loc 1',
             revision: 10,
             default_location: null,
+            default_locations: [],
+            superseded_by: null,
           },
           {
             id: '2',
@@ -411,6 +520,8 @@ describe('InventoryService', () => {
             warehouse_location: 'N/A',
             revision: 20,
             default_location: null,
+            default_locations: [],
+            superseded_by: { id: '3', sku: 'SKU-3' },
           },
         ],
         meta: {

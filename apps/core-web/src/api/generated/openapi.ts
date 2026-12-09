@@ -345,6 +345,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory/{id}/stock-other-sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["InventoryController_getStockAtOtherSites"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inventory/{id}": {
         parameters: {
             query?: never;
@@ -4252,6 +4268,23 @@ export interface paths {
         put?: never;
         /** Submit accepted diagnostic notes and media to the service advisor as a structured finding */
         post: operations["MechanicController_submitFinding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mechanic/tasks/{taskId}/part-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Catalog suggestions for a part request (tenant and site scoped, no prices) */
+        get: operations["MechanicController_suggestParts"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -8654,10 +8687,31 @@ export interface components {
             /** Format: date-time */
             last_movement_at: string | null;
         };
+        InventoryOtherSiteStockDto: {
+            site_id: string;
+            site_code: string;
+            site_name: string;
+            /** @description Available quantity at this site (staging/transit excluded) */
+            quantity_available: number;
+        };
         InventoryVendorCostDto: {
             vendor_id: string;
             /** @description Latest supplier unit cost (net) */
             last_cost: number;
+        };
+        InventoryDefaultLocationDto: {
+            warehouse_root_id: string | null;
+            location_id: string;
+        };
+        InventorySuccessorRefDto: {
+            id: string;
+            sku: string;
+        };
+        InventoryAvailableSuccessorDto: {
+            id: string;
+            sku: string;
+            /** @description Available quantity at the active site */
+            quantity_available: number;
         };
         InventoryItemDetailResponseDto: {
             id: string;
@@ -8673,11 +8727,17 @@ export interface components {
             quantity_available: number;
             warehouse_location: string;
             default_location?: string | null;
+            default_locations?: components["schemas"]["InventoryDefaultLocationDto"][];
             /** Format: int64 */
             revision: number;
+            /** @description Direct successor (only set for superseded items) */
+            superseded_by?: components["schemas"]["InventorySuccessorRefDto"] | null;
+            /** @description End of the supersession chain with its available quantity */
+            available_successor?: components["schemas"]["InventoryAvailableSuccessorDto"] | null;
         };
         ReceiveInventoryStockDto: Record<string, never>;
         AdjustmentValuationResponseDto: {
+            quantityOnHand: string;
             unitCost: string | null;
             valueSource: components["schemas"]["StockAdjustmentValueSource"];
             canOverrideValue: boolean;
@@ -8685,7 +8745,9 @@ export interface components {
         AdjustInventoryStockDto: {
             /** Format: uuid */
             locationId: string;
-            quantity: number;
+            quantity?: number;
+            countedQuantity?: number;
+            expectedQuantity?: number;
             reason: components["schemas"]["StockAdjustmentReason"];
             note?: string;
             unitCost?: number;
@@ -8745,8 +8807,11 @@ export interface components {
             quantity_available: number;
             warehouse_location: string;
             default_location?: string | null;
+            default_locations?: components["schemas"]["InventoryDefaultLocationDto"][];
             /** Format: int64 */
             revision: number;
+            /** @description Direct successor (only set for superseded items) */
+            superseded_by?: components["schemas"]["InventorySuccessorRefDto"] | null;
         };
         CreateInventoryItemDto: Record<string, never>;
         AuditLogResponseDto: {
@@ -10926,6 +10991,11 @@ export interface components {
             customer_id: string;
             customer_name: string;
         };
+        LegacyOpenItemInstalmentDto: {
+            due_date: string;
+            remaining_amount: string;
+            overdue: boolean;
+        };
         LegacyOpenItemResponseDto: {
             id: string;
             customer_id: string | null;
@@ -10938,6 +11008,10 @@ export interface components {
             original_amount: string;
             remaining_amount: string;
             overdue: boolean;
+            next_due_date: string | null;
+            instalments: components["schemas"]["LegacyOpenItemInstalmentDto"][];
+            overdue_instalment_count: number;
+            overdue_amount: string;
         };
         LegacyOpenItemCustomerTotalDto: {
             customer_id: string | null;
@@ -13781,12 +13855,23 @@ export interface components {
             /** @example workshop_order.mechanic_finding */
             actionType: string;
         };
+        MechanicPartSuggestionDto: {
+            /** @description SKU / part number of the catalog article */
+            sku: string;
+            name: string;
+            ean: string | null;
+            /** @description True when the active site has available stock (no prices or quantities exposed) */
+            inStock: boolean;
+        };
+        MechanicPartSuggestionListDto: {
+            data: components["schemas"]["MechanicPartSuggestionDto"][];
+        };
         RequestPartDto: {
-            /** @description SKU / part number; trimmed, must not be blank */
-            itemNo: string;
+            /** @description SKU / part number; optional, trimmed. Parts staff resolve it when the mechanic does not know it. */
+            itemNo?: string;
             /** @description Part description; trimmed, must not be blank */
             description: string;
-            /** @description Quantity requested */
+            /** @description Quantity requested (max 3 decimal places) */
             qty: number;
         };
         RequestPartResponseDto: {
@@ -19341,6 +19426,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InventoryStockByLocationDto"][];
+                };
+            };
+        };
+    };
+    InventoryController_getStockAtOtherSites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryOtherSiteStockDto"][];
                 };
             };
         };
@@ -27078,6 +27184,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SubmitMechanicFindingResponseDto"];
+                };
+            };
+        };
+    };
+    MechanicController_suggestParts: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path: {
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MechanicPartSuggestionListDto"];
                 };
             };
         };
