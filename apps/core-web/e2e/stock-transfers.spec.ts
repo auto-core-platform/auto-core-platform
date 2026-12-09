@@ -947,6 +947,66 @@ test.describe('Stock Transfer ship source bins (AUT-1673)', () => {
   })
 })
 
+/** AUT-1680: the site hint carries a button that switches the active site without leaving the page. */
+test.describe('Stock Transfer site switch hint (AUT-1680)', () => {
+  for (const { width, height } of PHONE_SIZES) {
+    test(`WHEN the receiving site is not active THEN the hint button switches there and the receive controls appear at ${width}x${height}`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width, height })
+      const errors = trackErrors(page)
+      for (const path of ['/api/saved-views', '/api/workshop/resources']) {
+        await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }))
+      }
+      let patchedSiteId: string | null = null
+      await page.route(AutoCorePage.apiRouteMatcher('/api/me/active-site'), async (route) => {
+        patchedSiteId = (route.request().postDataJSON() as { siteId: string }).siteId
+        await page.evaluate((siteId) => window.localStorage.setItem('e2e-active-site-id', siteId), patchedSiteId)
+        await route.fulfill({ json: { siteId: patchedSiteId } })
+      })
+      await routeTransferDetail(
+        page,
+        binTransfer('SHIPPED', { approved: '4.000', shipped: '4.000', received: '0.000' }),
+        { locations: QA_BINS, activeSiteId: MAIN_SITE_ID },
+      )
+
+      const switchButton = page.getByRole('button', {
+        name: detailCopy.switchSiteAction.replace('{{site}}', 'Graz Workshop'),
+      })
+      await expect(switchButton).toBeVisible()
+      await expect(page.getByPlaceholder(detailCopy.receiveQtyPlaceholder)).toHaveCount(0)
+      expect((await switchButton.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await expectNoPageScroll(page)
+
+      // Cmd+K offers the same switch while the hint is shown.
+      await page.keyboard.press('ControlOrMeta+k')
+      await expect(
+        page
+          .getByRole('dialog')
+          .getByRole('option', { name: detailCopy.switchSiteAction.replace('{{site}}', 'Graz Workshop') }),
+      ).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog')).toBeHidden()
+      await testInfo.attach(`transfer-site-switch-hint-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+
+      await switchButton.click()
+
+      await expect(page.getByPlaceholder(detailCopy.receiveQtyPlaceholder)).toBeVisible()
+      await expect(switchButton).toHaveCount(0)
+      expect(patchedSiteId).toBe(GRZ_SITE_ID)
+      await expect(page).toHaveURL(new RegExp(`/stock-transfers/${BIN_DETAIL_ID}$`))
+      await testInfo.attach(`transfer-site-switched-receive-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(errors).toEqual([])
+    })
+  }
+})
+
 test.describe('Stock Transfer detail at desktop width (AUT-909)', () => {
   test.use({ viewport: { width: 1400, height: 900 } })
 

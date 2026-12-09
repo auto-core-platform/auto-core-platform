@@ -518,6 +518,8 @@
       "switchToSourceSiteFallback": "the source site",
       "switchToDestSite": "Switch your active site to {{site}} to receive stock.",
       "switchToDestSiteFallback": "the destination site",
+      "switchSiteAction": "Switch to {{site}}",
+      "switchSiteActionFallback": "Switch site",
       "rejectDialog": {
         "title": "Reject transfer request?",
         "description": "The destination site will be notified that this request was rejected.",

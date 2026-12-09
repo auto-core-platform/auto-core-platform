@@ -518,6 +518,8 @@
       "switchToSourceSiteFallback": "dem Quellstandort",
       "switchToDestSite": "Wechseln Sie den aktiven Standort zu {{site}}, um Ware zu empfangen.",
       "switchToDestSiteFallback": "dem Zielstandort",
+      "switchSiteAction": "Zu {{site}} wechseln",
+      "switchSiteActionFallback": "Standort wechseln",
       "rejectDialog": {
         "title": "Umlagerungsanfrage ablehnen?",
         "description": "Der Zielstandort wird informiert, dass diese Anfrage abgelehnt wurde.",

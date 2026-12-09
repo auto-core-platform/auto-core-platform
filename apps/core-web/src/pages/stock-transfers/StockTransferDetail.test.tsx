@@ -22,6 +22,7 @@ const apiMocks = vi.hoisted(() => ({
   useAuth: vi.fn(),
   useAuthSession: vi.fn(),
   useMySites: vi.fn(),
+  switchSite: vi.fn(),
   useInventory: vi.fn(),
   useInventoryStockByLocation: vi.fn(),
   useInventoryItem: vi.fn(),
@@ -40,7 +41,10 @@ const apiMocks = vi.hoisted(() => ({
 vi.mock('@/access/use-access', () => ({ useAccess: apiMocks.useAccess }))
 vi.mock('@/auth/AuthProvider', () => ({ useAuth: apiMocks.useAuth }))
 vi.mock('@/api/auth-session', () => ({ useAuthSession: apiMocks.useAuthSession }))
-vi.mock('@/api/sites', () => ({ useMySites: apiMocks.useMySites }))
+vi.mock('@/api/sites', () => ({
+  useMySites: apiMocks.useMySites,
+  useSetActiveSite: () => ({ isPending: false, mutateAsync: apiMocks.switchSite }),
+}))
 vi.mock('@/api/inventory', () => ({
   useInventory: apiMocks.useInventory,
   useInventoryStockByLocation: apiMocks.useInventoryStockByLocation,
@@ -551,6 +555,37 @@ describe('StockTransferDetail', () => {
   })
 
   describe('site switch hints', () => {
+    it.each([
+      { status: 'APPROVED', active: TO_SITE, name: 'Werkstatt Nord', expected: FROM_SITE },
+      { status: 'SHIPPED', active: FROM_SITE, name: 'Werkstatt Süd', expected: TO_SITE },
+    ] as const)(
+      'WHEN the $status hint button is clicked THEN it switches to $expected',
+      ({ status, active, name, expected }) => {
+        apiMocks.switchSite.mockResolvedValue({})
+        setup({ transfer: { status }, activeSiteId: active })
+        renderPage()
+
+        fireEvent.click(screen.getByRole('button', { name: detail.switchSiteAction.replace('{{site}}', name) }))
+        expect(apiMocks.switchSite).toHaveBeenCalledWith(expected)
+      },
+    )
+
+    it('WHEN the switch fails THEN an error toast is shown', async () => {
+      apiMocks.switchSite.mockRejectedValue(new Error('boom'))
+      setup({ transfer: { status: 'SHIPPED' }, activeSiteId: FROM_SITE })
+      renderPage()
+
+      fireEvent.click(screen.getByRole('button', { name: detail.switchSiteAction.replace('{{site}}', 'Werkstatt Süd') }))
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.any(String)))
+    })
+
+    it('uses the generic button label when the site has no name', () => {
+      setup({ transfer: { status: 'SHIPPED', toSiteName: null }, activeSiteId: FROM_SITE })
+      renderPage()
+
+      expect(screen.getByRole('button', { name: detail.switchSiteActionFallback })).toBeInTheDocument()
+    })
+
     it('asks to switch to the source site before shipping, with the site name', () => {
       setup({ transfer: { status: 'APPROVED' }, activeSiteId: TO_SITE })
       renderPage()
@@ -593,6 +628,7 @@ describe('StockTransferDetail', () => {
       setup({ transfer: { status: 'APPROVED' }, activeSiteId: FROM_SITE })
       renderPage()
       expect(screen.queryByText(/Wechseln Sie den aktiven Standort/)).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /wechseln/ })).not.toBeInTheDocument()
 
       cleanup()
       setup({ transfer: { status: 'APPROVED' }, activeSiteId: TO_SITE, memberSiteIds: [TO_SITE] })
