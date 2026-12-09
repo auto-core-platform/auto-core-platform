@@ -59,6 +59,9 @@ export function usePaletteContextRunContexts(
           error: tFinance('purchaseOrders.detail.toast.markSentFailed'),
         })
       },
+      onSend: (po: PurchaseOrderDetailActionRecord) => {
+        openPurchaseOrderDialogParam(navigate, po.id, ENTITY_ACTION_IDS.purchaseOrderSend, location.pathname)
+      },
       onReceive: (po: PurchaseOrderDetailActionRecord) => {
         openPurchaseOrderDialogParam(navigate, po.id, ENTITY_ACTION_IDS.purchaseOrderReceive, location.pathname)
       },

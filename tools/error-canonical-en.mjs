@@ -516,6 +516,12 @@ export const CANONICAL_EN_MESSAGES = {
     'This site has several warehouses. Please choose the target warehouse for the goods receipt.',
   PURCHASE_ORDER_COMPLETED_READ_ONLY:
     'This purchase order is completed and can no longer be changed. Create a new order for the vendor instead.',
+  PURCHASE_ORDER_RECIPIENT_INVALID:
+    'The recipient e-mail address is missing or invalid.',
+  PURCHASE_ORDER_EMAIL_NOT_DELIVERED:
+    'The purchase order could not be e-mailed and stays a draft. Try again or just mark it as sent.',
+  PURCHASE_ORDER_PDF_UNAVAILABLE:
+    'The purchase order PDF could not be generated. Please try again later.',
   ACP_RKSV_UNAVAILABLE:
     'ACP RKSV (fiskaly) is not yet available in this environment.',
   VEHICLE_NOTICE_DISMISS_WITH_ORDER: 'A dismissed notice cannot be linked to a workshop order.',

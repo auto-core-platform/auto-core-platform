@@ -103,6 +103,36 @@ export function usePurchaseOrder(id: string) {
   });
 }
 
+export function useSendPurchaseOrder() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: [...purchaseOrderKeys.all, "send"],
+    mutationFn: async (input: { id: string; recipientEmail: string; language: "de" | "en" }) => {
+      const res = await fetchWithAuth(`${PO_API}/${input.id}/send`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ recipientEmail: input.recipientEmail, language: input.language }),
+      });
+      if (!res.ok) {
+        await throwHttpError(res, i18n.t("common:apiErrors.purchaseOrders.sendFailed"));
+      }
+      return res.json();
+    },
+    onSuccess: (_, { id }) => {
+      queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.detail(id) });
+      queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all });
+    },
+  });
+}
+
+export async function fetchPurchaseOrderPdf(id: string, language: "de" | "en"): Promise<Blob> {
+  const res = await fetchWithAuth(`${PO_API}/${id}/pdf?language=${language}`);
+  if (!res.ok) {
+    await throwHttpError(res, i18n.t("common:apiErrors.purchaseOrders.pdfFailed"));
+  }
+  return res.blob();
+}
+
 export function useMarkPOSent() {
   const queryClient = useQueryClient();
   return useMutation({

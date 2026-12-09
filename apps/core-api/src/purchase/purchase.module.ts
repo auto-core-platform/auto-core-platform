@@ -17,6 +17,10 @@ import { PurchaseReceiptService } from './purchase-receipt.service.js';
 import { PurchaseProposeDraftService } from './purchase-propose-draft.service.js';
 import { PartsRequisitionModule } from '../parts-requisition/parts-requisition.module.js';
 import { SiteModule } from '../site/site.module.js';
+import { NotificationSenderModule } from '../notifications/notification-sender.module.js';
+import { AuditModule } from '../audit/audit.module.js';
+import { CommonModule } from '../common/common.module.js';
+import { PurchaseOrderDispatchService } from './purchase-order-dispatch.service.js';
 
 @Module({
   imports: [
@@ -26,6 +30,9 @@ import { SiteModule } from '../site/site.module.js';
     PartsRequisitionModule,
     SiteModule,
     ScopeContextModule,
+    NotificationSenderModule,
+    AuditModule,
+    CommonModule,
   ],
   controllers: [
     PurchaseController,
@@ -34,6 +41,7 @@ import { SiteModule } from '../site/site.module.js';
   ],
   providers: [
     PurchaseService,
+    PurchaseOrderDispatchService,
     PurchaseReceiptService,
     PurchaseInvoiceService,
     PurchaseInvoiceListService,

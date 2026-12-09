@@ -12,6 +12,8 @@ const HANDLERS = {
   createPurchaseOrder: { method: 'POST', path: '/api/purchase-orders' },
   receiveItems: { method: 'POST', path: '/api/purchase-orders/p1/receive' },
   markAsSent: { method: 'POST', path: '/api/purchase-orders/p1/mark-as-sent' },
+  send: { method: 'POST', path: '/api/purchase-orders/p1/send' },
+  getPdf: { method: 'GET', path: '/api/purchase-orders/p1/pdf' },
   cappedCount: { method: 'GET', path: '/api/purchase-orders/capped-count' },
   findAll: { method: 'GET', path: '/api/purchase-orders' },
   findOne: { method: 'GET', path: '/api/purchase-orders/p1' },
@@ -84,6 +86,7 @@ describe('PurchaseController permissions (AUT-1553)', () => {
   it('lets DEMO read but not write', async () => {
     await expect(canActivate('DEMO', 'findAll')).resolves.toBe(true);
     await expect(canActivate('DEMO', 'findOne')).resolves.toBe(true);
+    await expect(canActivate('DEMO', 'getPdf')).resolves.toBe(true);
     for (const name of WRITES) {
       await expect(canActivate('DEMO', name)).rejects.toThrow(
         ForbiddenException,

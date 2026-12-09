@@ -513,7 +513,9 @@
       "addItemsFailed": "Failed to add items to PO",
       "updateItemFailed": "Failed to update PO item",
       "deleteItemFailed": "Failed to delete PO item",
-      "deleteFailed": "Failed to delete purchase order"
+      "deleteFailed": "Failed to delete purchase order",
+      "sendFailed": "Purchase order could not be e-mailed",
+      "pdfFailed": "Purchase order PDF could not be loaded"
     },
     "sales": {
       "fetchInvoiceFailed": "Failed to fetch invoice"

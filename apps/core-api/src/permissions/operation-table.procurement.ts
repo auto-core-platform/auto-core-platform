@@ -19,6 +19,14 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
     'site',
     ['business_state'],
   ),
+  'PurchaseController.send': op('purchase.order.send', BACK_OFFICE, 'site', [
+    'business_state',
+  ]),
+  'PurchaseController.getPdf': op(
+    'purchase.order.read',
+    BACK_OFFICE_DEMO,
+    'site',
+  ),
   'PurchaseController.findAll': op(
     'purchase.order.read',
     BACK_OFFICE_DEMO,

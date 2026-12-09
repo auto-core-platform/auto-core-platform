@@ -35,6 +35,7 @@ import { ensureNamespaceLoaded } from "@/lib/i18n";
 import { ENTITY_ACTION_IDS } from "@/features/actions/entity-action";
 import { useActionParamDispatch } from "@/features/actions/use-action-dialog-param";
 import { PurchaseOrderHeader } from "./PurchaseOrderHeader";
+import { PurchaseOrderSendDialog } from "./PurchaseOrderSendDialog";
 import { PurchaseOrderSummaryCards } from "./PurchaseOrderSummaryCards";
 import { QuickAddBar } from "./PurchaseOrderQuickAdd";
 import { PurchaseOrderEditGate } from "./PurchaseOrderEditGate";
@@ -49,6 +50,7 @@ import { Empty, EmptyDescription } from '@/components/ui/empty'
 function usePurchaseOrderActionParams(
   po: PurchaseOrder | undefined,
   setReceiveOpen: (open: boolean) => void,
+  setSendOpen: (open: boolean) => void,
   itemInputRef: React.RefObject<HTMLInputElement | null>,
 ) {
   const poLoaded = Boolean(po);
@@ -57,6 +59,11 @@ function usePurchaseOrderActionParams(
   const dispatch = useCallback((actionId: string) => {
     if (actionId === ENTITY_ACTION_IDS.purchaseOrderReceive) {
       setReceiveOpen(true);
+      return true;
+    }
+    if (actionId === ENTITY_ACTION_IDS.purchaseOrderSend) {
+      if (!poLoaded) return false;
+      setSendOpen(true);
       return true;
     }
     if (actionId === ENTITY_ACTION_IDS.purchaseOrderEdit) {
@@ -69,7 +76,7 @@ function usePurchaseOrderActionParams(
     if (!poLoaded || !itemInputRef.current) return false;
     itemInputRef.current.focus();
     return true;
-  }, [canUnlock, itemInputRef, poLoaded, setConfirmOpen, setReceiveOpen]);
+  }, [canUnlock, itemInputRef, poLoaded, setConfirmOpen, setReceiveOpen, setSendOpen]);
 
   useActionParamDispatch(dispatch);
   return editAccess;
@@ -93,6 +100,7 @@ export default function PurchaseOrderDetail() {
   const { data: po, isLoading, error } = usePurchaseOrder(id!);
   useDocumentTitle(po?.order_number);
   const [isReceiveDialogOpen, setIsReceiveDialogOpen] = useState(false);
+  const [isSendDialogOpen, setIsSendDialogOpen] = useState(false);
 
   const mergeFeedback = useMergeFeedback();
   const quickAdd = usePurchaseOrderQuickAdd({
@@ -101,7 +109,7 @@ export default function PurchaseOrderDetail() {
     onMerged: mergeFeedback.triggerMergeFeedback,
   });
   const lineEditing = usePurchaseOrderLineEditing(po, id);
-  const editAccess = usePurchaseOrderActionParams(po, setIsReceiveDialogOpen, quickAdd.itemInputRef);
+  const editAccess = usePurchaseOrderActionParams(po, setIsReceiveDialogOpen, setIsSendDialogOpen, quickAdd.itemInputRef);
 
   const poUnbilledCount = usePurchaseOrderUnbilledCount(po);
 
@@ -139,6 +147,7 @@ export default function PurchaseOrderDetail() {
         unbilledCount={poUnbilledCount}
         isMarkingSent={markAsSent.isPending}
         onMarkAsSent={handleMarkAsSent}
+        onSend={() => setIsSendDialogOpen(true)}
         onReceive={() => setIsReceiveDialogOpen(true)}
       />
 
@@ -155,6 +164,14 @@ export default function PurchaseOrderDetail() {
           />
         </div>
       </div>
+
+      <PurchaseOrderSendDialog
+        open={isSendDialogOpen}
+        onOpenChange={setIsSendDialogOpen}
+        po={po}
+        beforeSend={lineEditing.flushPendingEdit}
+        onMarkOnly={handleMarkAsSent}
+      />
 
       <ReceiveGoodsDialog
         open={isReceiveDialogOpen}

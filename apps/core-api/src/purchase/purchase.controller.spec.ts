@@ -9,6 +9,7 @@ const SWAGGER_API_RESPONSE = 'swagger/apiResponse';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { PurchaseController } from './purchase.controller.js';
 import { PurchaseOrderListService } from './purchase-order-list.service.js';
+import { PurchaseOrderDispatchService } from './purchase-order-dispatch.service.js';
 import { PurchaseService } from './purchase.service.js';
 import type { PurchaseOrderWithRelations } from './purchase.service.js';
 import { PurchaseOrderResponseDto } from './dto/purchase-order-response.dto.js';
@@ -73,6 +74,7 @@ describe('PurchaseController', () => {
       providers: [
         { provide: PurchaseService, useValue: service },
         { provide: PurchaseOrderListService, useValue: {} },
+        { provide: PurchaseOrderDispatchService, useValue: {} },
       ],
     })
       .overrideGuard(PermissionGuard)

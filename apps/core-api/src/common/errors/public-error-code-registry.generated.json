@@ -2346,6 +2346,18 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_ORDER_EMAIL_NOT_DELIVERED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_ORDER_PDF_UNAVAILABLE": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_ORDER_RECIPIENT_INVALID": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_PAYMENT_ALREADY_CANCELLED": {
       "public": true,
       "params": []

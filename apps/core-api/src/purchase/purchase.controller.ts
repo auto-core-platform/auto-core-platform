@@ -10,6 +10,8 @@ import {
   Patch,
   Headers,
   UseGuards,
+  StreamableFile,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
@@ -39,6 +41,8 @@ import { ApiListCursorModeQuery } from '../common/dto/list-cursor-query.decorato
 import { CappedListCountResponseDto } from '../common/dto/list-cursor-response.dto.js';
 import { SCOPE_CONTEXT_HEADER } from '../auth/scope-context/scope-context.constants.js';
 import { PurchaseOrderListService } from './purchase-order-list.service.js';
+import { PurchaseOrderDispatchService } from './purchase-order-dispatch.service.js';
+import { SendPurchaseOrderDto } from './dto/send-purchase-order.dto.js';
 
 @Controller('purchase-orders')
 @UseGuards(PermissionGuard)
@@ -46,6 +50,7 @@ export class PurchaseController {
   constructor(
     private readonly purchaseService: PurchaseService,
     private readonly purchaseOrderList: PurchaseOrderListService,
+    private readonly dispatch: PurchaseOrderDispatchService,
   ) {}
 
   @Post()
@@ -76,6 +81,38 @@ export class PurchaseController {
   @ApiOkResponse({ type: PurchaseOrderResponseDto })
   markAsSent(@Param('id') id: string) {
     return this.purchaseService.markAsSent(id);
+  }
+
+  @Post(':id/send')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'E-mail the purchase order PDF to the vendor and mark it sent',
+  })
+  @ApiOkResponse({ type: PurchaseOrderResponseDto })
+  send(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SendPurchaseOrderDto,
+  ) {
+    return this.dispatch.send(id, dto);
+  }
+
+  @Get(':id/pdf')
+  @ApiOperation({ summary: 'Purchase order PDF (letterhead, lines, totals)' })
+  @ApiQuery({ name: 'language', required: false, enum: ['de', 'en'] })
+  @ApiOkResponse({ schema: { type: 'string', format: 'binary' } })
+  async getPdf(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query('language') language?: string,
+  ) {
+    const { pdf, filename } = await this.dispatch.renderPdf(
+      id,
+      language === 'en' ? 'en' : 'de',
+    );
+    return new StreamableFile(pdf, {
+      type: 'application/pdf',
+      disposition: `inline; filename="${filename.replace(/["\r\n]+/g, '_')}"`,
+      length: pdf.length,
+    });
   }
 
   @Get('capped-count')

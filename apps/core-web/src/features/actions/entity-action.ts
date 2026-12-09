@@ -229,6 +229,7 @@ export const ENTITY_ACTION_IDS = {
   vehicleListingChannelActive: 'vehicleListing.channelActive',
   purchaseOrderCreate: 'purchaseOrder.create',
   purchaseOrderMarkAsSent: 'purchaseOrder.markAsSent',
+  purchaseOrderSend: 'purchaseOrder.send',
   purchaseOrderCreateBill: 'purchaseOrder.createBill',
   purchaseOrderReceive: 'purchaseOrder.receive',
   purchaseOrderQuickAdd: 'purchaseOrder.quickAdd',

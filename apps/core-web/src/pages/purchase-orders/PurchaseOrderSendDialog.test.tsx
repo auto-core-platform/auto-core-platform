@@ -1,0 +1,93 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
+import { toast } from 'sonner'
+import deFinance from '../../../../../locales/de/finance.json'
+import { registerGermanUiForTests } from '@/test/german-ui'
+import * as purchaseOrderApi from '@/api/purchase-orders'
+import * as download from '@/lib/download'
+import type { PurchaseOrder } from '@/api/types'
+import { PurchaseOrderSendDialog } from './PurchaseOrderSendDialog'
+
+registerGermanUiForTests()
+
+vi.mock('@/api/purchase-orders')
+vi.mock('@/lib/download', () => ({ triggerBlobDownload: vi.fn() }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+
+const asMock = <T extends (...args: never[]) => unknown>(fn: T) => fn as unknown as ReturnType<typeof vi.fn>
+const copy = deFinance.purchaseOrders.detail.send
+
+const po = {
+  id: 'po-1',
+  order_number: 'PO-2026-0006',
+  vendor: { id: 'v1', name: 'Mahle', email: 'sales@mahle-parts.example' },
+} as unknown as PurchaseOrder
+
+describe('PurchaseOrderSendDialog (AUT-1568)', () => {
+  let sendAsync: ReturnType<typeof vi.fn>
+  let onOpenChange: Mock<(open: boolean) => void>
+  let onMarkOnly: Mock<() => void>
+  let beforeSend: Mock<() => Promise<unknown> | undefined>
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    sendAsync = vi.fn().mockResolvedValue({})
+    onOpenChange = vi.fn<(open: boolean) => void>()
+    onMarkOnly = vi.fn<() => void>()
+    beforeSend = vi.fn<() => Promise<unknown> | undefined>().mockResolvedValue(undefined)
+    asMock(purchaseOrderApi.useSendPurchaseOrder).mockReturnValue({ mutateAsync: sendAsync, isPending: false })
+    asMock(purchaseOrderApi.fetchPurchaseOrderPdf).mockResolvedValue(new Blob(['%PDF']))
+  })
+  afterEach(cleanup)
+
+  const renderDialog = () =>
+    render(
+      <PurchaseOrderSendDialog open onOpenChange={onOpenChange} po={po} beforeSend={beforeSend} onMarkOnly={onMarkOnly} />,
+    )
+
+  it('prefills the vendor e-mail and sends to it', async () => {
+    renderDialog()
+    expect(screen.getByLabelText(copy.recipient)).toHaveValue('sales@mahle-parts.example')
+    fireEvent.click(screen.getByRole('button', { name: copy.submit }))
+    await waitFor(() =>
+      expect(sendAsync).toHaveBeenCalledWith({ id: 'po-1', recipientEmail: 'sales@mahle-parts.example', language: 'de' }),
+    )
+    expect(beforeSend).toHaveBeenCalled()
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(toast.success).toHaveBeenCalled()
+  })
+
+  it('sends to an edited recipient and blocks an empty one', async () => {
+    renderDialog()
+    const input = screen.getByLabelText(copy.recipient)
+    fireEvent.change(input, { target: { value: '' } })
+    expect(screen.getByRole('button', { name: copy.submit })).toBeDisabled()
+    fireEvent.change(input, { target: { value: 'other@mahle-parts.example' } })
+    fireEvent.click(screen.getByRole('button', { name: copy.submit }))
+    await waitFor(() =>
+      expect(sendAsync).toHaveBeenCalledWith(expect.objectContaining({ recipientEmail: 'other@mahle-parts.example' })),
+    )
+  })
+
+  it('keeps the dialog open and shows the error when sending fails', async () => {
+    sendAsync.mockRejectedValue(new Error('boom'))
+    renderDialog()
+    fireEvent.click(screen.getByRole('button', { name: copy.submit }))
+    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    expect(onOpenChange).not.toHaveBeenCalled()
+  })
+
+  it('downloads the PDF preview', async () => {
+    renderDialog()
+    fireEvent.click(screen.getByRole('button', { name: copy.preview }))
+    await waitFor(() => expect(download.triggerBlobDownload).toHaveBeenCalledWith(expect.any(Blob), 'PO-2026-0006.pdf'))
+    expect(purchaseOrderApi.fetchPurchaseOrderPdf).toHaveBeenCalledWith('po-1', 'de')
+  })
+
+  it('offers "only mark as sent" without e-mailing', () => {
+    renderDialog()
+    fireEvent.click(screen.getByRole('button', { name: copy.markOnly }))
+    expect(onMarkOnly).toHaveBeenCalled()
+    expect(sendAsync).not.toHaveBeenCalled()
+  })
+})

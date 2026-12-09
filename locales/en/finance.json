@@ -22,7 +22,8 @@
     "addLine": "Add line",
     "confirmReceipt": "Confirm receipt",
     "saveVendor": "Save vendor",
-    "saveAsDraft": "Save as draft"
+    "saveAsDraft": "Save as draft",
+    "send": "Send by e-mail"
   },
   "shared": {
     "draftLabel": "Draft {{id}}",
@@ -379,6 +380,17 @@
         "receiveNow": "Receive now",
         "warehouse": "Target warehouse",
         "warehousePlaceholder": "Select warehouse"
+      },
+      "send": {
+        "title": "Send order {{orderNumber}}",
+        "recipient": "Recipient (e-mail)",
+        "preview": "View PDF",
+        "submit": "Send",
+        "markOnly": "Only mark as sent",
+        "previewFailed": "PDF could not be generated",
+        "sending": "Sending order…",
+        "sent": "Order sent to {{email}}",
+        "sendFailed": "Order could not be sent"
       }
     }
   },

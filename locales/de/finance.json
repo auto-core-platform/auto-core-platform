@@ -22,7 +22,8 @@
     "addLine": "Position hinzufügen",
     "confirmReceipt": "Wareneingang bestätigen",
     "saveVendor": "Lieferant speichern",
-    "saveAsDraft": "Als Entwurf speichern"
+    "saveAsDraft": "Als Entwurf speichern",
+    "send": "Per E-Mail senden"
   },
   "shared": {
     "draftLabel": "Entwurf {{id}}",
@@ -379,6 +380,17 @@
         "receiveNow": "Jetzt empfangen",
         "warehouse": "Ziellager",
         "warehousePlaceholder": "Lager wählen"
+      },
+      "send": {
+        "title": "Bestellung {{orderNumber}} senden",
+        "recipient": "Empfänger (E-Mail)",
+        "preview": "PDF ansehen",
+        "submit": "Senden",
+        "markOnly": "Nur als gesendet markieren",
+        "previewFailed": "PDF konnte nicht erstellt werden",
+        "sending": "Bestellung wird gesendet…",
+        "sent": "Bestellung an {{email}} gesendet",
+        "sendFailed": "Bestellung konnte nicht gesendet werden"
       }
     }
   },
