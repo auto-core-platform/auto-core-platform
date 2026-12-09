@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { LocationType, Prisma } from '@prisma/client';
 import { NotFoundError } from '../../../common/errors/application-errors.js';
 import { TenantContextService } from '../../../common/services/tenant-context.service.js';
 import { CatalogItemDefaultLocationService } from '../../../inventory/catalog-item-default-location.service.js';
@@ -100,7 +100,8 @@ export class ScannerAcceptingWriteService {
               locationId,
             },
           ],
-          target.warehouseLocationId ?? undefined,
+          target.warehouseLocationId ??
+            (await warehouseRootOf(tx, tenantId, locationId)),
         );
         const posted = rows.find((row) => row.poItemId === line.id);
         if (!posted) {
@@ -235,4 +236,28 @@ export class ScannerAcceptingWriteService {
     );
     return generalBin.id;
   }
+}
+
+/**
+ * The warehouse root above a bin. A mapping without a warehouse root covers the whole site; the receipt service
+ * refuses to guess between several warehouses, but the scanner already resolved the target bin, so its warehouse
+ * is the receipt's. Undefined when the bin hangs under no warehouse (the receipt then decides as before).
+ */
+async function warehouseRootOf(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  locationId: string,
+): Promise<string | undefined> {
+  let id: string | null = locationId;
+  for (let depth = 0; id && depth < 16; depth += 1) {
+    const location: { id: string; type: LocationType; parent_id: string | null } | null =
+      await tx.storageLocation.findFirst({
+        where: { id, tenant_id: tenantId, deletedAt: null },
+        select: { id: true, type: true, parent_id: true },
+      });
+    if (!location) return undefined;
+    if (location.type === LocationType.warehouse) return location.id;
+    id = location.parent_id;
+  }
+  return undefined;
 }

@@ -100,7 +100,7 @@ describe('article serializers (WSDL types)', () => {
       article.CustomerOrderReservations.CustomerOrderReservation,
       'CustomerOrderReservation',
     );
-    conforms(article.LotTracking, 'LotTracking');
+    expect(article.LotTracking).toBeUndefined();
     expect(article.AvailableQuantity).toBe('4.235');
     expect(article.Codes.Code.map((c: any) => c.Value)).toEqual([
       '4012345678901',

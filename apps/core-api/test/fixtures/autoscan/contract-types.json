@@ -462,7 +462,6 @@
         "Unit",
         "Id",
         "Number",
-        "CustomerOrderJob",
         "ReferenceNumber",
         "AdditionalInfo"
       ],
@@ -492,7 +491,6 @@
         "Unit",
         "Id",
         "Number",
-        "CustomerOrderJob",
         "ReferenceNumber",
         "AdditionalInfo",
         "ActualStorageCodes",
