@@ -315,6 +315,7 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
   const openSimilarTenant = (tenant: PlatformTenant) => {
     setCreateOpen(false)
     setSelectedTenant(tenant)
+    setEditSlugTaken(null)
     setEditFormState(toEditFormState(tenant))
     setSheetOpen(true)
   }
@@ -382,6 +383,7 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
         rowBehaviour={{
           onRowClick: (tenant) => {
             setSelectedTenant(tenant)
+            setEditSlugTaken(null)
             setEditFormState(toEditFormState(tenant))
             setSheetOpen(true)
           },
@@ -402,7 +404,13 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
         onOpenSimilar={openSimilarTenant}
       />
 
-      <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
+      <Sheet
+        open={sheetOpen}
+        onOpenChange={(open) => {
+          setSheetOpen(open)
+          if (!open) setEditSlugTaken(null)
+        }}
+      >
         <SheetContent side='right' className='w-full sm:max-w-xl'>
           <SheetHeader className='mb-6'>
             <SheetTitle>{t('tenants.editSheet.title')}</SheetTitle>

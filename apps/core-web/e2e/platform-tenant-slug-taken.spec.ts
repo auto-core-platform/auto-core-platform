@@ -130,6 +130,12 @@ for (const viewport of [
         body: await page.screenshot(),
         contentType: "image/png",
       });
+      // Closing the sheet and reopening the tenant must not keep the stale slug error.
+      await page.keyboard.press("Escape");
+      await expect(sheet).toBeHidden();
+      await page.getByText("Default Workshop").first().click();
+      await expect(sheet.getByLabel(T.form.slug)).toHaveValue("default-workshop");
+      await expect(sheet.getByRole("alert")).toHaveCount(0);
       expect(consoleErrors).toEqual([]);
     });
   });
