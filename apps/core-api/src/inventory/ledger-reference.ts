@@ -53,10 +53,7 @@ const none = (kind: LedgerReferenceKind): LedgerReference => ({
   document_id: null,
 });
 
-export function classifyLedgerReference(
-  row: LedgerReferenceRow,
-  lookups: LedgerReferenceLookups,
-): LedgerReference {
+function classifyByRelation(row: LedgerReferenceRow): LedgerReference | null {
   if (row.stock_transfer) {
     return {
       kind: 'STOCK_TRANSFER',
@@ -71,32 +68,51 @@ export function classifyLedgerReference(
       document_id: row.workOrder.id,
     };
   }
+  return null;
+}
+
+function classifyByCode(row: LedgerReferenceRow): LedgerReference | null {
   const ref = row.reference_id;
-  const fixed = ref ? FIXED_KINDS[ref] : undefined;
+  if (!ref) return null;
+  const fixed = FIXED_KINDS[ref];
   if (fixed) return none(fixed);
-  if (
-    ref &&
-    (ref.startsWith('SEED_SCRIPT') || ref.startsWith('migration-opening:'))
-  ) {
+  if (ref.startsWith('SEED_SCRIPT') || ref.startsWith('migration-opening:')) {
     return none('OPENING_STOCK');
   }
-  if (row.movement_group_id && row.movement_group_id === ref) {
-    return none('TRANSFER');
+  if (row.movement_group_id === ref) return none('TRANSFER');
+  return null;
+}
+
+function classifyByNumber(
+  row: LedgerReferenceRow,
+  ref: string,
+  lookups: LedgerReferenceLookups,
+): LedgerReference | null {
+  const documents = [
+    ['PURCHASE_ORDER', lookups.purchaseOrders],
+    ['INVENTORY_COUNT', lookups.inventoryCounts],
+    ['INVOICE', lookups.invoices],
+  ] as const;
+  for (const [kind, ids] of documents) {
+    const id = ids.get(ref);
+    if (id) return { kind, number: ref, document_id: id };
   }
-  if (ref) {
-    const poId = lookups.purchaseOrders.get(ref);
-    if (poId) return { kind: 'PURCHASE_ORDER', number: ref, document_id: poId };
-    const countId = lookups.inventoryCounts.get(ref);
-    if (countId)
-      return { kind: 'INVENTORY_COUNT', number: ref, document_id: countId };
-    const invoiceId = lookups.invoices.get(ref);
-    if (invoiceId)
-      return { kind: 'INVOICE', number: ref, document_id: invoiceId };
-    // Free text the user typed when receiving stock ("Referenz / Lieferschein").
-    if (row.type === 'PURCHASE_RECEIPT' && !UUID_PATTERN.test(ref)) {
-      return { kind: 'DELIVERY_NOTE', number: ref, document_id: null };
-    }
+  // Free text the user typed when receiving stock ("Referenz / Lieferschein").
+  if (row.type === 'PURCHASE_RECEIPT' && !UUID_PATTERN.test(ref)) {
+    return { kind: 'DELIVERY_NOTE', number: ref, document_id: null };
   }
-  if (row.type === 'INITIAL_BALANCE') return none('OPENING_STOCK');
-  return none('OTHER');
+  return null;
+}
+
+export function classifyLedgerReference(
+  row: LedgerReferenceRow,
+  lookups: LedgerReferenceLookups,
+): LedgerReference {
+  const ref = row.reference_id;
+  return (
+    classifyByRelation(row) ??
+    classifyByCode(row) ??
+    (ref ? classifyByNumber(row, ref, lookups) : null) ??
+    none(row.type === 'INITIAL_BALANCE' ? 'OPENING_STOCK' : 'OTHER')
+  );
 }

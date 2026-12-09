@@ -16,14 +16,14 @@ const draftOrder = {
   id: 'so-1',
   status: 'DRAFT',
   invoice: null,
-  items: [],
+  items: [{ id: 'line-1' }],
 } as unknown as SalesOrder
 
 const confirmedOrder = {
   id: 'so-2',
   status: 'CONFIRMED',
   invoice: null,
-  items: [],
+  items: [{ id: 'line-1' }],
 } as unknown as SalesOrder
 
 describe('sales order row actions', () => {
@@ -34,6 +34,15 @@ describe('sales order row actions', () => {
     expect(typeof action?.confirm === 'function' && action.confirm(draftOrder)).toMatchObject({
       description: 'orders.detail.createInvoiceDraftConfirm',
     })
+  })
+
+  it('disables invoice creation for an order without items (AUT-1630)', () => {
+    const empty = { ...draftOrder, items: [] } as unknown as SalesOrder
+    const action = createSalesOrderRowActions(t).find(({ id }) => id === 'salesOrder.createInvoice')!
+    expect(action.isEnabled(empty)).toBe(false)
+    expect(action.whenUnavailable).toEqual(expect.any(Function))
+    expect(typeof action.whenUnavailable === 'function' && action.whenUnavailable(empty)).toBe('disable')
+    expect(action.isEnabled(draftOrder)).toBe(true)
   })
 
   it('opens the existing invoice instead of creating one, without a confirmation', () => {

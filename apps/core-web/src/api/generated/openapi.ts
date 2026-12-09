@@ -8785,6 +8785,8 @@ export interface components {
             value_source?: components["schemas"]["StockAdjustmentValueSource"] | null;
             override_reason?: string | null;
             created_by_user_id?: string | null;
+            created_by_name?: string | null;
+            balance_after?: string | null;
             reversal_of_transaction_id?: string | null;
             reversed_by_transaction_id?: string | null;
             /** Format: date-time */

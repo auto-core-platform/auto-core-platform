@@ -43,6 +43,7 @@ describe('LedgerService', () => {
         createMany: jest.fn(),
         createManyAndReturn: jest.fn((_, ..._rest) => Promise.resolve([])),
         findMany: jest.fn(),
+        aggregate: jest.fn().mockResolvedValue({ _sum: { quantity: null } }),
       },
       inventoryStock: {
         findMany: jest.fn(),
@@ -728,6 +729,8 @@ describe('LedgerService', () => {
     const makeRow = (index: number) => ({
       id: rowId(index),
       seq: BigInt(100 - index),
+      location_id: 'loc-1',
+      created_by: null,
       quantity: new Prisma.Decimal('10'),
       type: TransactionType.PURCHASE_RECEIPT,
       reference_id: `ref-${index}`,
@@ -803,6 +806,68 @@ describe('LedgerService', () => {
       });
     });
 
+    it('returns author name and balance after each booking per location', async () => {
+      const at = (sec: number) => new Date(Date.UTC(2026, 0, 1, 0, 0, sec));
+      const row = (
+        id: string,
+        seq: number,
+        qty: string,
+        loc: string,
+        user: { firstName: string | null; lastName: string | null } | null,
+      ) => ({
+        ...makeRow(0),
+        id,
+        seq: BigInt(seq),
+        quantity: new Prisma.Decimal(qty),
+        location_id: loc,
+        created_by: user,
+        created_by_user_id: user ? 'u1' : null,
+        createdAt: at(seq),
+      });
+      const page = [
+        row('tx-3', 3, '-1', 'A', { firstName: 'Anna', lastName: 'Lager' }),
+        row('tx-2', 2, '4', 'B', null),
+        row('tx-1', 1, '10', 'A', { firstName: null, lastName: null }),
+      ];
+      mockPrisma.inventoryTransaction.findMany.mockImplementation(
+        (args: { take?: number; where: { location_id?: string } }) =>
+          Promise.resolve(
+            args.take !== undefined
+              ? page
+              : page
+                  .filter((r) => r.location_id === args.where.location_id)
+                  .reverse(),
+          ),
+      );
+      // 5 pieces were on hand at A before tx-1; nothing before at B.
+      mockPrisma.inventoryTransaction.aggregate.mockImplementation(
+        (args: { where: { location_id: string } }) =>
+          Promise.resolve({
+            _sum: {
+              quantity:
+                args.where.location_id === 'A' ? new Prisma.Decimal('5') : null,
+            },
+          }),
+      );
+
+      const result = await service.getTransactionHistoryPage(ITEM_ID, {
+        limit: 20,
+      });
+
+      expect(result.data.map((r) => r.balance_after)).toEqual([
+        '14',
+        '4',
+        '15',
+      ]);
+      expect(result.data.map((r) => r.created_by_name)).toEqual([
+        'Anna Lager',
+        null,
+        null,
+      ]);
+      expect(result.data[0]).not.toHaveProperty('seq');
+      expect(result.data[0]).not.toHaveProperty('location_id');
+    });
+
     it('returns a next cursor when more rows exist and continues after the last row', async () => {
       const rows = Array.from({ length: 3 }, (_, i) => makeRow(i));
       mockPrisma.inventoryTransaction.findMany.mockResolvedValue(rows);
@@ -825,8 +890,10 @@ describe('LedgerService', () => {
         hasNextPage: false,
         limit: 2,
       });
-      const lastCall =
-        mockPrisma.inventoryTransaction.findMany.mock.calls.at(-1)![0];
+      const lastCall = mockPrisma.inventoryTransaction.findMany.mock.calls
+        .map((call: unknown[]) => call[0] as { take?: number; where: unknown })
+        .filter((args: { take?: number }) => args.take !== undefined)
+        .at(-1)!;
       expect(JSON.stringify(lastCall.where)).toContain(
         rows[1].createdAt.toISOString(),
       );

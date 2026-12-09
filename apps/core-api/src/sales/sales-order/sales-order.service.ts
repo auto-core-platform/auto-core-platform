@@ -63,6 +63,13 @@ function orderAlreadyHasInvoice(invoiceId?: string) {
   });
 }
 
+function orderHasNoItems() {
+  return new UnprocessableEntityException({
+    code: 'SALES_ORDER_NO_ITEMS',
+    message: 'Order has no items',
+  });
+}
+
 @Injectable()
 export class SalesOrderService {
   constructor(
@@ -437,6 +444,10 @@ export class SalesOrderService {
 
     if (order.invoice) {
       throw orderAlreadyHasInvoice(order.invoice.id);
+    }
+
+    if (order.items.length === 0) {
+      throw orderHasNoItems();
     }
 
     // 1. Calculate Invoice Totals using the shared snapshot-parity calculation
