@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
+import { trackErrors } from './utils/track-errors';
 import { createMockListResponse } from './utils/mock-factories';
 import { deVehicleStock } from '../src/test/de-vehicleStock';
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' };
@@ -7,7 +8,7 @@ import deErrors from '../../../locales/de/errors.json' with { type: 'json' };
 /** AUT-1692: the purchase form flags VIN, make, model and year at the field and never saves invalid values. */
 const PURCHASE_ID = 'purchase-aut1692';
 const purchaseUrl = `/api/vehicle-purchases/${PURCHASE_ID}`;
-const nextYear = new Date().getFullYear() + 1;
+const nextYear = new Date().getUTCFullYear() + 1;
 const p = deVehicleStock.purchase;
 
 test.use({ viewport: { width: 375, height: 812 } });
@@ -73,6 +74,7 @@ test.describe('Vehicle purchase identity validation (AUT-1692)', () => {
     page,
   }, testInfo) => {
     await mockBase(page);
+    const problems = trackErrors(page);
     const posts = await recordPosts(page);
     await openNewAndFill(page, { vin: '123', make: '   ', model: 'Golf VII', year: '2099' });
 
@@ -85,6 +87,7 @@ test.describe('Vehicle purchase identity validation (AUT-1692)', () => {
     // Negative check: wait past the 750 ms autosave debounce.
     await page.waitForTimeout(1500);
     expect(posts).toHaveLength(0);
+    expect(problems).toEqual([]);
     await testInfo.attach('aut1692-purchase-field-errors-de-375', {
       body: await page.screenshot({ fullPage: true }),
       contentType: 'image/png',
@@ -95,12 +98,14 @@ test.describe('Vehicle purchase identity validation (AUT-1692)', () => {
     page,
   }, testInfo) => {
     await mockBase(page);
+    const problems = trackErrors(page);
     const posts = await recordPosts(page);
     await openNewAndFill(page, { vin: 'WVWZZZ1JZXW000001', make: 'Volkswagen', model: '   ', year: '2018' });
 
     await expect(page.getByRole('alert').filter({ hasText: p.modelRequired })).toBeVisible();
     await page.waitForTimeout(1500);
     expect(posts).toHaveLength(0);
+    expect(problems).toEqual([]);
     await testInfo.attach('aut1692-purchase-model-blank-de-375', {
       body: await page.screenshot({ fullPage: true }),
       contentType: 'image/png',
@@ -111,9 +116,10 @@ test.describe('Vehicle purchase identity validation (AUT-1692)', () => {
     page,
   }, testInfo) => {
     await mockBase(page);
+    const problems = trackErrors(page);
     const posts = await recordPosts(page);
     await page.route(AutoCorePage.apiRouteMatcher(purchaseUrl), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(draftPurchase()) }),
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(draftPurchase({ year: nextYear })) }),
     );
     await openNewAndFill(page, {
       vin: ' wvwzzz1jzxw000001 ',
@@ -130,6 +136,7 @@ test.describe('Vehicle purchase identity validation (AUT-1692)', () => {
       year: nextYear,
     });
     await expect(page.getByRole('alert')).toHaveCount(0);
+    expect(problems).toEqual([]);
     await testInfo.attach('aut1692-purchase-valid-saved-de-375', {
       body: await page.screenshot({ fullPage: true }),
       contentType: 'image/png',
@@ -140,6 +147,7 @@ test.describe('Vehicle purchase identity validation (AUT-1692)', () => {
     page,
   }, testInfo) => {
     await mockBase(page);
+    const problems = trackErrors(page, { status: 422, urlSuffix: `${PURCHASE_ID}/receive` });
     await page.route(AutoCorePage.apiRouteMatcher(purchaseUrl), (route) =>
       route.fulfill({
         status: 200,
@@ -163,7 +171,11 @@ test.describe('Vehicle purchase identity validation (AUT-1692)', () => {
 
     await expect(page.getByRole('alert').filter({ hasText: p.vinInvalid })).toBeVisible();
     await page.getByRole('button', { name: p.receive }).click();
-    await expect(page.getByText(deErrors.codes.VEHICLE_PURCHASE_VIN_INVALID).first()).toBeVisible();
+    const toast = page.getByText(deErrors.codes.VEHICLE_PURCHASE_VIN_INVALID).first();
+    await expect(toast).toBeVisible();
+    // Let the toast finish fading in so the screenshot shows it fully opaque.
+    await expect(toast).toHaveCSS('opacity', '1');
+    expect(problems).toEqual([]);
     await testInfo.attach('aut1692-purchase-receive-422-de-375', {
       body: await page.screenshot({ fullPage: true }),
       contentType: 'image/png',

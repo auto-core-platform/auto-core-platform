@@ -11,7 +11,7 @@ export function normalizePurchaseVin(value: string): string {
 }
 
 export function maxPurchaseYear(now: Date = new Date()): number {
-  return now.getFullYear() + 1
+  return now.getUTCFullYear() + 1
 }
 
 /** Only fields the user typed into are flagged; an untouched empty field keeps the existing required hint. */

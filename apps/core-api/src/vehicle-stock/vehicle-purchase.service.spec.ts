@@ -6,6 +6,7 @@ import {
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   Prisma,
+  VehicleAcquisitionKind,
   VehicleInventoryRole,
   VehicleLedgerEntryType,
   VehiclePurchaseSellerType,
@@ -567,6 +568,26 @@ describe('VehiclePurchaseService', () => {
         expect(ledger.append).not.toHaveBeenCalled();
       },
     );
+
+    it('still receives a trade-in purchase without a VIN as a VIN-less vehicle', async () => {
+      const purchase = {
+        ...defaultDraftPurchase,
+        acquisition_kind: VehicleAcquisitionKind.TRADE_IN,
+        vin: null,
+      };
+      prisma.vehiclePurchase.updateMany.mockResolvedValue({ count: 1 });
+      prisma.vehiclePurchase.findFirst
+        .mockResolvedValueOnce(purchase)
+        .mockResolvedValueOnce({ ...purchase, vehicle_id: vehicleId });
+      prisma.vehicle.create.mockResolvedValue({ id: vehicleId, vin: null });
+
+      await service.receive(purchaseId);
+
+      expect(prisma.vehicle.findFirst).not.toHaveBeenCalled();
+      expect(prisma.vehicle.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ vin: null }),
+      });
+    });
 
     it('rejects receiving a reused vehicle after identity resolution advances the generation', async () => {
       prisma.vehiclePurchase.updateMany.mockResolvedValue({ count: 1 });
