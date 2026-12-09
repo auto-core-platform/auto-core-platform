@@ -255,10 +255,19 @@ export class VendorService {
         tenant_id: tenantId,
         entity_type: 'Vendor',
         entity_id: vendorId,
-        action: 'UPDATE',
+        OR: [
+          { action: 'CREATE' },
+          {
+            action: 'UPDATE',
+            OR: [
+              { changed_fields: { array_contains: 'iban' } },
+              { changed_fields: { array_contains: 'bic' } },
+            ],
+          },
+        ],
       },
       orderBy: { occurred_at: 'desc' },
-      take: 200,
+      take: 50,
       select: {
         before: true,
         after: true,
@@ -266,7 +275,7 @@ export class VendorService {
         occurred_at: true,
       },
     });
-    return toVendorBankChanges(rows).slice(0, 50);
+    return toVendorBankChanges(rows);
   }
 
   async remove(id: string): Promise<Vendor> {

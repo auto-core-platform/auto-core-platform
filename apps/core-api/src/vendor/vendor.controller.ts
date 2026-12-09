@@ -8,6 +8,7 @@ import {
   Put,
   Query,
   Headers,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
@@ -40,6 +41,7 @@ import {
   ApiListOffsetPaginationQueries,
 } from '../common/dto/list-cursor-query.decorator.js';
 import { CappedListCountResponseDto } from '../common/dto/list-cursor-response.dto.js';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { SCOPE_CONTEXT_HEADER } from '../auth/scope-context/scope-context.constants.js';
 
 function positiveInt(value?: string): number | undefined {
@@ -214,6 +216,7 @@ export class VendorController {
   }
 
   @Get(':id/bank-history')
+  @UseGuards(PermissionGuard)
   @ApiOkResponse({ type: [VendorBankChangeResponseDto] })
   async getBankHistory(@Param('id') id: string) {
     return this.vendorService.getBankHistory(id);

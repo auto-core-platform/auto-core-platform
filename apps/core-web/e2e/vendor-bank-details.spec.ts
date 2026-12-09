@@ -1,4 +1,4 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockVendor } from './utils/mock-factories'
 import { trackFlowErrors } from './helpers/flow-errors'
@@ -41,6 +41,15 @@ async function mockVendor(page: Page, state: { iban: string | null; bic: string 
   return puts
 }
 
+/** Vendor API calls that answer 4xx/5xx; trackFlowErrors does not watch /api/vendors. */
+function trackVendorFailures(page: Page) {
+  const failed: string[] = []
+  page.on('response', (res) => {
+    if (res.url().includes('/api/vendors') && res.status() >= 400) failed.push(`${res.request().method()} ${res.url()} ${res.status()}`)
+  })
+  return failed
+}
+
 async function open(page: Page) {
   await new AutoCorePage(page, 'Mahle Filter').navigate(`/vendors/${VENDOR_ID}`)
   await expect(page.getByTestId('vendor-bank-form')).toBeVisible()
@@ -55,19 +64,16 @@ async function expectCardUsableOnPhone(page: Page) {
   expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(375)
 }
 
-async function shot(page: Page, testInfo: TestInfo, name: string) {
-  await testInfo.attach(name, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
-}
-
 test.describe('Vendor bank details (AUT-1828)', () => {
   for (const width of [375, 1280]) {
     test(`${width}px DE: IBAN and BIC are saved, survive a reload and show who changed them`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 900 })
       const errors = trackFlowErrors(page)
+      const vendorFailures = trackVendorFailures(page)
       const puts = await mockVendor(page, { iban: null, bic: null }, [])
       await open(page)
       await expect(page.getByText(bank.historyEmpty)).toBeVisible()
-      await shot(page, testInfo, `vendor-bank-empty-de-${width}`)
+      await testInfo.attach(`vendor-bank-empty-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 
       await page.getByLabel(bank.iban, { exact: true }).fill(IBAN_INPUT)
       await page.getByLabel(bank.bic, { exact: true }).fill('bkauatww')
@@ -81,14 +87,17 @@ test.describe('Vendor bank details (AUT-1828)', () => {
       await expect(page.getByLabel(bank.iban, { exact: true })).toHaveValue('AT61 1904 3002 3457 3201')
       await expect(page.getByLabel(bank.bic, { exact: true })).toHaveValue('BKAUATWW')
       if (width < 600) await expectCardUsableOnPhone(page)
-      await shot(page, testInfo, `vendor-bank-saved-history-de-${width}`)
+      await testInfo.attach(`vendor-bank-saved-history-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
       expect(errors.consoleErrors).toEqual([])
+      expect(errors.failedResponses).toEqual([])
+      expect(vendorFailures).toEqual([])
     })
   }
 
   test('375px DE: an invalid IBAN shows the error at the field and is not sent', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 900 })
     const errors = trackFlowErrors(page)
+      const vendorFailures = trackVendorFailures(page)
     const puts = await mockVendor(page, { iban: null, bic: null }, [])
     await open(page)
 
@@ -100,8 +109,10 @@ test.describe('Vendor bank details (AUT-1828)', () => {
     await expect(page.getByLabel(bank.iban, { exact: true })).toHaveAttribute('aria-invalid', 'true')
     expect(puts).toEqual([])
     await expectCardUsableOnPhone(page)
-    await shot(page, testInfo, 'vendor-bank-invalid-iban-de-375')
+    await testInfo.attach('vendor-bank-invalid-iban-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
     expect(errors.consoleErrors).toEqual([])
+      expect(errors.failedResponses).toEqual([])
+      expect(vendorFailures).toEqual([])
   })
 
   test('1280px DE: existing bank details are shown in blocks with the change history', async ({ page }, testInfo) => {
@@ -113,6 +124,6 @@ test.describe('Vendor bank details (AUT-1828)', () => {
 
     await expect(page.getByLabel(bank.iban, { exact: true })).toHaveValue('AT61 1904 3002 3457 3201')
     await expect(page.getByTestId('vendor-bank-history')).toContainText('AT00************0000 → AT61************3201')
-    await shot(page, testInfo, 'vendor-bank-existing-history-de-1280')
+    await testInfo.attach('vendor-bank-existing-history-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 })
