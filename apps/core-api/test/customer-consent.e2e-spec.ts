@@ -309,6 +309,123 @@ describe('Customer consent ledger (e2e)', () => {
     expect(marketing.allowed).toBe(false);
   });
 
+  describe('recordCommunicationEvent guards (AUT-1643)', () => {
+    const grantBody = () => ({
+      controller_legal_entity_id: controllerId,
+      channel: 'EMAIL',
+      purpose: 'NEWSLETTER',
+      status: 'GRANTED',
+      basis: 'CONSENT',
+      source: 'PROFILE',
+      contact_address: 'guard.customer@example.com',
+      text_version: 'mkt-v1',
+      text_snapshot: 'Marketing consent wording.',
+    });
+
+    async function createFreshCustomer(label: string) {
+      return prisma.customer.create({
+        data: {
+          tenant_id: tenantId,
+          first_name: label,
+          last_name: 'Guard',
+          email: `aut1643-${label}-${Date.now()}@example.com`,
+          type: 'PRIVATE',
+        },
+      });
+    }
+
+    async function readState(id: string) {
+      const rows = await prisma.customerConsent.count({
+        where: { tenant_id: tenantId, customer_id: id },
+      });
+      const state = await prisma.customerCommunicationState.findFirst({
+        where: { tenant_id: tenantId, customer_id: id },
+        select: { revision: true },
+      });
+      return { rows, revision: state?.revision };
+    }
+
+    it('rejects a stale expected_revision with 409 and leaves ledger and revision unchanged', async () => {
+      const fresh = await createFreshCustomer('stale');
+      const prefs = await request(app.getHttpServer())
+        .get(`/api/customers/${fresh.id}/communication-preferences`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+
+      await request(app.getHttpServer())
+        .post(`/api/customers/${fresh.id}/communication-events`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          ...grantBody(),
+          expected_revision: prefs.body.revision,
+          idempotency_key: `stale-grant-${Date.now()}`,
+        })
+        .expect(201);
+
+      const before = await readState(fresh.id);
+      expect(before.rows).toBe(1);
+      expect(before.revision).toBe(prefs.body.revision + 1);
+
+      // current revision - 1 (outdated client)
+      await request(app.getHttpServer())
+        .post(`/api/customers/${fresh.id}/communication-events`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          ...grantBody(),
+          expected_revision: before.revision! - 1,
+          idempotency_key: `stale-minus-${Date.now()}`,
+        })
+        .expect(409);
+
+      // current revision + 1 (revision from the future)
+      await request(app.getHttpServer())
+        .post(`/api/customers/${fresh.id}/communication-events`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          ...grantBody(),
+          expected_revision: before.revision! + 1,
+          idempotency_key: `stale-plus-${Date.now()}`,
+        })
+        .expect(409);
+
+      expect(await readState(fresh.id)).toEqual(before);
+    });
+
+    it('replays an identical request with the same idempotency_key without a second ledger row', async () => {
+      const fresh = await createFreshCustomer('idem');
+      const prefs = await request(app.getHttpServer())
+        .get(`/api/customers/${fresh.id}/communication-preferences`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+
+      const body = {
+        ...grantBody(),
+        expected_revision: prefs.body.revision,
+        idempotency_key: `idem-${Date.now()}`,
+      };
+
+      const first = await request(app.getHttpServer())
+        .post(`/api/customers/${fresh.id}/communication-events`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send(body)
+        .expect(201);
+      const second = await request(app.getHttpServer())
+        .post(`/api/customers/${fresh.id}/communication-events`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send(body)
+        .expect(201);
+
+      expect(second.body.id).toBe(first.body.id);
+      expect(second.body.sequence).toBe(first.body.sequence);
+      expect(second.body.revision).toBe(first.body.revision);
+      expect(first.body.revision).toBe(prefs.body.revision + 1);
+
+      const after = await readState(fresh.id);
+      expect(after.rows).toBe(1);
+      expect(after.revision).toBe(prefs.body.revision + 1);
+    });
+  });
+
   it('records audit log entries for consent changes', async () => {
     const audit = await prisma.auditLog.findFirst({
       where: {

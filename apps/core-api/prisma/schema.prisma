@@ -402,6 +402,7 @@ model User {
   paymentsRecorded                  Payment[]                    @relation("PaymentRecordedBy")
   purchasePaymentsRecorded          PurchaseInvoicePayment[]     @relation("PurchaseInvoicePaymentRecordedBy")
   purchasePaymentsCancelled         PurchaseInvoicePayment[]     @relation("PurchaseInvoicePaymentCancelledBy")
+  purchaseInvoicesCancelled         PurchaseInvoice[]            @relation("PurchaseInvoiceCancelledBy")
   bankStatementImportsUploaded      BankStatementImport[]        @relation("BankStatementImportUploadedBy")
   landingDemoSignInGrants           LandingDemoSignInGrant[]
   tyreMeasurements                  TyreMeasurement[]
@@ -1219,15 +1220,15 @@ model FinanceSettings {
   next_invoice_number            Int       @default(1)
   invoice_prefix                 String    @default("RE-{YYYY}-")
   next_sales_order_number        Int       @default(1001)
-  sales_order_prefix             String    @default("SO-2026-")
+  sales_order_prefix             String    @default("SO-{YYYY}-")
   next_workshop_order_number     Int       @default(1)
   workshop_order_prefix          String
   next_vehicle_purchase_number   Int       @default(1)
-  vehicle_purchase_prefix        String    @default("VP-2026-")
+  vehicle_purchase_prefix        String    @default("VP-{YYYY}-")
   next_vehicle_sale_number       Int       @default(1)
-  vehicle_sale_prefix            String    @default("VS-2026-")
+  vehicle_sale_prefix            String    @default("VS-{YYYY}-")
   next_stock_transfer_number     Int       @default(1)
-  stock_transfer_prefix          String    @default("TR-2026-")
+  stock_transfer_prefix          String    @default("TR-{YYYY}-")
   price_jump_threshold_percent   Decimal?  @default(20) @db.Decimal(5, 2)
   estimate_overrun_threshold_pct Decimal   @default(15) @db.Decimal(5, 2)
   bank_reconciliation_enabled    Boolean   @default(false)
@@ -1491,6 +1492,8 @@ model CatalogItem {
   external_article_id      String?
   ean                      String?
   oem_numbers              Json?
+  // Trigger-maintained (catalog_items_oem_normalized_trg): oem_numbers upper-cased, letters and digits only.
+  oem_normalized           String[]                     @default([])
   specs                    Json?
   superseded_by_id         String?
   superseded_by            CatalogItem?                 @relation("Supersession", fields: [superseded_by_id], references: [id])
@@ -1527,6 +1530,8 @@ model CatalogItem {
   @@index([tenant_id, sku, id])
   @@index([tenant_id, name, id])
   @@index([tenant_id, retail_price, id])
+  @@index([tenant_id, ean], map: "catalog_items_tenant_ean_idx")
+  @@index([oem_normalized], type: Gin, map: "catalog_items_oem_normalized_idx")
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "catalog_items_name_trgm_idx")
   @@index([sku(ops: raw("gin_trgm_ops"))], type: Gin, map: "catalog_items_sku_trgm_idx")
   @@index([sku_search(ops: raw("gin_trgm_ops"))], type: Gin, map: "catalog_items_sku_search_trgm_idx")
@@ -2279,13 +2284,17 @@ model DecisionShadowLog {
 }
 
 model Vendor {
-  id              String  @id @default(uuid())
-  tenant_id       String
-  tenant          Tenant  @relation(fields: [tenant_id], references: [id])
-  name            String
-  email           String
-  account_number  String
-  supportedBrands Brand[] @relation("VendorBrands")
+  id                String   @id @default(uuid())
+  tenant_id         String
+  tenant            Tenant   @relation(fields: [tenant_id], references: [id])
+  name              String
+  email             String
+  account_number    String
+  /// AUT-1537 payment terms: net days, Skonto days and Skonto percent. All null = default 30 days, no Skonto.
+  payment_term_days Int?
+  skonto_days       Int?
+  skonto_percent    Decimal? @db.Decimal(5, 2)
+  supportedBrands   Brand[]  @relation("VendorBrands")
 
   purchase_orders   PurchaseOrder[]
   purchase_invoices PurchaseInvoice[]
@@ -4068,6 +4077,8 @@ model SalesOrderItem {
   unit_price  Decimal @db.Decimal(10, 2)
   total       Decimal @db.Decimal(10, 2) // quantity * unit_price
   tax_rate    Decimal @default(20) @db.Decimal(5, 2)
+  /// Line position on the document (0-based); ties fall back to createdAt, id (AUT-1629).
+  position    Int     @default(0)
 
   picks SalesOrderItemPick[]
 
@@ -4269,6 +4280,8 @@ model InvoiceItem {
   revenue_group_name  String? // Snapshot for accounting export
   accounting_snapshot Json?
   is_shop_supplies    Boolean       @default(false)
+  /// Line position on the document (0-based); ties fall back to createdAt, id (AUT-1629).
+  position            Int           @default(0)
 
   credit_note_items CreditNoteItem[]
 
@@ -4358,6 +4371,8 @@ enum PurchaseInvoiceStatus {
   DRAFT
   POSTED
   PAID
+  /// Posted, unpaid bill reversed with a reason (AUT-1539): order quantities are released again.
+  CANCELLED
 }
 
 /// ER-YYYY-NNNN counter per tenant and calendar year, assigned when a purchase invoice is posted (AUT-1540).
@@ -4386,7 +4401,14 @@ model PurchaseInvoice {
   status                           PurchaseInvoiceStatus @default(DRAFT)
   invoice_date                     DateTime
   due_date                         DateTime
+  /// AUT-1537 snapshot of the vendor's Skonto when the bill was saved: last day and percent. Null = no Skonto.
+  skonto_deadline                  DateTime?             @db.Date
+  skonto_percent                   Decimal?              @db.Decimal(5, 2)
   total_amount                     Decimal               @db.Decimal(10, 2)
+  cancelled_at                     DateTime?
+  cancelled_by_user_id             String?
+  cancelled_by_user                User?                 @relation("PurchaseInvoiceCancelledBy", fields: [cancelled_by_user_id], references: [id], onDelete: SetNull)
+  cancel_reason                    String?
   /// Gross amount printed on the paper bill (AUT-1534). Null = not entered; posting compares it with total_amount.
   document_total                   Decimal?              @db.Decimal(10, 2)
 

@@ -1,4 +1,8 @@
 import { LocationType, type Prisma } from '@prisma/client';
+import {
+  catalogCodeWhere,
+  describeCodeMatch,
+} from '../../inventory/catalog-code-match.js';
 import { normalizeIdentifier } from '../../common/utils/identifier-search.util.js';
 import { loadOnOrder } from '../../inventory/inventory-on-order.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
@@ -22,13 +26,25 @@ import type {
 } from '../search.types.js';
 
 const NAME_OR_SKU_KINDS = new Set(['number', 'plate', 'name']);
-const SELECT = { id: true, sku: true, name: true } as const;
+const SELECT = {
+  id: true,
+  sku: true,
+  name: true,
+  ean: true,
+  oem_normalized: true,
+} as const;
 const ORDER_BY: Prisma.CatalogItemOrderByWithRelationInput[] = [
   { name: 'asc' },
   { id: 'asc' },
 ];
 
-type PartRow = { id: string; sku: string; name: string };
+type PartRow = {
+  id: string;
+  sku: string;
+  name: string;
+  ean: string | null;
+  oem_normalized: string[];
+};
 
 /** Contains-tier names match word by word ("brake pad" finds "Pad, brake"); exact and prefix match the phrase. */
 function nameWhere(
@@ -45,13 +61,19 @@ function matchWhere(
   tier: MatchTier,
 ): Prisma.CatalogItemWhereInput | null {
   if (query.kind === 'uuid') return { id: query.text.toLowerCase() };
-  if (!NAME_OR_SKU_KINDS.has(query.kind)) return null;
+  if (query.kind === 'email') return null;
+  // Exact tier only; digits-only or VIN-like scanner input is not a name/SKU kind but may be an EAN/OEM number.
+  const byCode = tier === 'exact' ? catalogCodeWhere(query.text) : [];
+  if (!NAME_OR_SKU_KINDS.has(query.kind)) {
+    return byCode.length > 0 ? { OR: byCode } : null;
+  }
   const normalized = normalizeIdentifier(query.text);
   return {
     OR: [
       { sku: tierFilter(tier, query.text) },
       ...(normalized ? [{ sku_search: tierFilter(tier, normalized) }] : []),
       nameWhere(query, tier),
+      ...byCode,
     ],
   };
 }
@@ -108,13 +130,15 @@ function summarizeStocks(rows: readonly StockRow[]): Map<string, PartStock> {
 function toResult(
   { row, score, fuzzy }: ScoredRow<PartRow>,
   stock: PartStock | undefined,
+  text: string,
 ): SearchResult {
+  const via = describeCodeMatch(row, text);
   return {
     ...(stock ?? {}),
     type: 'part',
     id: row.id,
     title: row.name,
-    subtitle: row.sku,
+    subtitle: via ? `${row.sku} · ${via.toUpperCase()} ${text}` : row.sku,
     href: `/inventory/${row.id}/ledger?sku=${encodeURIComponent(row.sku)}`,
     score,
     ...fuzzyFlag({ fuzzy }),
@@ -159,7 +183,9 @@ export class PartSearchProvider implements SearchProvider {
         }),
     });
     const stocks = await this.loadStocks(ctx, rows);
-    return rows.map((scored) => toResult(scored, stocks.get(scored.row.id)));
+    return rows.map((scored) =>
+      toResult(scored, stocks.get(scored.row.id), ctx.query.text),
+    );
   }
 
   /** Stock is site-scoped; without an active site the hit carries no quantity at all. */

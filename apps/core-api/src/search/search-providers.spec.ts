@@ -263,7 +263,13 @@ const PROVIDER_FIXTURES: Record<SearchResultType, ProviderFixture> = {
   part: {
     model: 'catalogItem',
     q: 'brake pad',
-    row: { id: 'p1', sku: 'BP-1', name: 'Brake pad' },
+    row: {
+      id: 'p1',
+      sku: 'BP-1',
+      name: 'Brake pad',
+      ean: null,
+      oem_normalized: [],
+    },
   },
   labor_operation: {
     model: 'laborOperation',
@@ -1188,16 +1194,31 @@ describe('invoice and part providers', () => {
     });
   });
 
-  it('skips the query for input a part cannot match (email, phone, VIN)', async () => {
+  it('skips the query for an email address', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     const part = provider(
       createSearchProviders({ catalogItem: { findMany } } as never),
       'part',
     );
     await part.search(ctx('max@example.com'));
-    await part.search(ctx('+43 664 1234567'));
-    await part.search(ctx('WVWZZZ1KZAW123456'));
     expect(findMany).not.toHaveBeenCalled();
+  });
+
+  it('matches phone- or VIN-shaped scanner input by EAN/OEM only (exact tier)', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const part = provider(
+      createSearchProviders({ catalogItem: { findMany } } as never),
+      'part',
+    );
+    await part.search(ctx('04009026100071'));
+    await part.search(ctx('WVWZZZ1KZAW123456'));
+    expect(findMany).toHaveBeenCalledTimes(2);
+    for (const [args] of findMany.mock.calls) {
+      expect(args.where.OR).toEqual(
+        expect.arrayContaining([{ ean: expect.any(String) }]),
+      );
+      expect(args.where.tenant_id).toBe('tenant-a');
+    }
   });
 
   it('matches a part SKU on its separator-free form and keeps the tenant scope', async () => {
@@ -1215,9 +1236,15 @@ describe('invoice and part providers', () => {
   });
 
   it('links a part to its ledger with an encoded SKU and no siteId', async () => {
-    const findMany = jest
-      .fn()
-      .mockResolvedValue([{ id: 'p1', sku: 'BP 1/2', name: 'Brake pad' }]);
+    const findMany = jest.fn().mockResolvedValue([
+      {
+        id: 'p1',
+        sku: 'BP 1/2',
+        name: 'Brake pad',
+        ean: null,
+        oem_normalized: [],
+      },
+    ]);
     const [result] = await provider(
       createSearchProviders({
         catalogItem: { findMany },
@@ -1241,8 +1268,20 @@ describe('invoice and part providers', () => {
     function partProvider(stocks: unknown[], poLines: unknown[] = []) {
       const stockFindMany = jest.fn().mockResolvedValue(stocks);
       const catalogFindMany = jest.fn().mockResolvedValue([
-        { id: 'p1', sku: 'OF-1007', name: 'Oil Filter' },
-        { id: 'p2', sku: 'OF-1008', name: 'Oil Filter 2' },
+        {
+          id: 'p1',
+          sku: 'OF-1007',
+          name: 'Oil Filter',
+          ean: null,
+          oem_normalized: [],
+        },
+        {
+          id: 'p2',
+          sku: 'OF-1008',
+          name: 'Oil Filter 2',
+          ean: null,
+          oem_normalized: [],
+        },
       ]);
       const part = provider(
         createSearchProviders({
@@ -1624,6 +1663,57 @@ describe('legacy open item provider', () => {
     for (const role of ['SALES', 'TECH', 'DEMO', 'API_KEY']) {
       expect(p.allowedRoles).not.toContain(role);
     }
+  });
+
+  it('finds a part by EAN and shows how it matched', async () => {
+    const findMany = jest.fn().mockResolvedValue([
+      {
+        id: 'p9',
+        sku: 'OF-1',
+        name: 'Oil filter',
+        ean: '4009026100071',
+        oem_normalized: [],
+      },
+    ]);
+    const [result] = await provider(
+      createSearchProviders({
+        catalogItem: { findMany },
+        inventoryStock: { findMany: jest.fn().mockResolvedValue([]) },
+        purchaseOrderItem: { findMany: jest.fn().mockResolvedValue([]) },
+        stockTransferLine: { findMany: jest.fn().mockResolvedValue([]) },
+      } as never),
+      'part',
+    ).search(ctx('4009026100071'));
+    expect(findMany.mock.calls[0][0].where).toMatchObject({
+      tenant_id: 'tenant-a',
+      OR: expect.arrayContaining([{ ean: '4009026100071' }]),
+    });
+    expect(result.subtitle).toBe('OF-1 · EAN 4009026100071');
+  });
+
+  it('finds a part by OEM number with separators and labels the hit', async () => {
+    const findMany = jest.fn().mockResolvedValue([
+      {
+        id: 'p9',
+        sku: 'OF-1',
+        name: 'Oil',
+        ean: null,
+        oem_normalized: ['04E115561'],
+      },
+    ]);
+    const [result] = await provider(
+      createSearchProviders({
+        catalogItem: { findMany },
+        inventoryStock: { findMany: jest.fn().mockResolvedValue([]) },
+        purchaseOrderItem: { findMany: jest.fn().mockResolvedValue([]) },
+        stockTransferLine: { findMany: jest.fn().mockResolvedValue([]) },
+      } as never),
+      'part',
+    ).search(ctx('04E-115 561'));
+    expect(findMany.mock.calls[0][0].where.OR).toEqual(
+      expect.arrayContaining([{ oem_normalized: { has: '04E115561' } }]),
+    );
+    expect(result.subtitle).toBe('OF-1 · OEM 04E-115 561');
   });
 });
 
