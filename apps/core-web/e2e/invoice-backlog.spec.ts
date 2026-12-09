@@ -47,8 +47,28 @@ test.describe('Invoice backlog "Abzurechnen" (AUT-1594)', () => {
     });
   }
 
-  test('WHEN Rechnung erstellen is clicked on a sales order THEN the invoice draft opens', async ({ page }) => {
+  test('WHEN Rechnung erstellen is clicked on a sales order THEN the invoice draft opens', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
     await openList(page, backlog);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales/invoices/inv-new'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 'inv-new',
+          status: 'DRAFT',
+          sales_order_id: 'so-4',
+          customer_id: 'cust-1',
+          customer: { id: 'cust-1', type: 'COMPANY', company_name: 'Muster GmbH', first_name: 'Max', last_name: 'Muster' },
+          date: '2026-03-01T00:00:00.000Z',
+          due_date: '2026-03-15T00:00:00.000Z',
+          total_net: '50.00',
+          total_tax: '10.00',
+          total_gross: '60.00',
+          items: [{ id: 'line-1', description: 'Bremsbeläge', quantity: '1', unit_price: '50', tax_rate: '20', line_total: '50' }],
+        }),
+      });
+    });
     const created: string[] = [];
     await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders/so-4/create-invoice'), async (route) => {
       created.push(route.request().method());
@@ -57,6 +77,8 @@ test.describe('Invoice backlog "Abzurechnen" (AUT-1594)', () => {
     await page.getByTestId('invoice-backlog-row-SO-2026-4').getByRole('button', { name: copy.createInvoice }).click();
     await page.waitForURL('**/sales/invoices/inv-new/edit');
     expect(created).toEqual(['POST']);
+    await expect(page.getByRole('heading', { name: 'Rechnungsentwurf bearbeiten' })).toBeVisible();
+    await testInfo.attach('invoice-backlog-draft-opened-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
   test('WHEN nothing is waiting for an invoice THEN no Abzurechnen panel is shown', async ({ page }, testInfo) => {
