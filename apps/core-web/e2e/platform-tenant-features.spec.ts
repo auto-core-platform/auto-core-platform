@@ -166,6 +166,9 @@ test("enabling custom fields for the tenant makes the customer file show the Zus
     }),
   );
   await page.goto("/customers/cust-1");
-  await expect(page.getByTestId("custom-fields-section-customer")).toBeVisible();
+  const customFieldsSection = page.getByTestId("custom-fields-section-customer");
+  await expect(customFieldsSection).toBeVisible();
+  await expect(customFieldsSection).toContainText("Flottennummer");
+  await customFieldsSection.scrollIntoViewIfNeeded();
   await shot(page, testInfo, "tenant-features-customer-form-custom-fields-de-desktop");
 });
