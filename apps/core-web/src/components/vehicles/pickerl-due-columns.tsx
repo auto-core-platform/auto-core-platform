@@ -12,6 +12,7 @@ import {
   PickerlContactCell,
   PickerlPhoneCell,
   type PickerlContactChannel,
+  type PickerlContactOutcome,
 } from './PickerlContactCell'
 import { DEFAULT_OLDER_THAN_DAYS, type ContactedFilter } from './PickerlDueFilters'
 
@@ -26,6 +27,7 @@ export type PickerlDueRow = {
   lastContactedAt: string | null
   lastContactChannel: PickerlContactChannel | null
   lastContactBy: string | null
+  lastContactOutcome: PickerlContactOutcome | null
   phoneConsentAllowed: boolean
   phone: string
   email: string
@@ -109,6 +111,7 @@ export function mapPickerlDueRow(
     lastContactChannel:
       (vehicle.last_contact_channel as PickerlContactChannel | null | undefined) ?? null,
     lastContactBy: vehicle.last_contact_by ?? null,
+    lastContactOutcome: vehicle.last_contact_outcome ?? null,
     phoneConsentAllowed: Boolean(vehicle.phone_consent_allowed),
     phone: vehicle.customer?.phone || '',
     email: vehicle.customer?.email || '',
@@ -206,6 +209,7 @@ export function buildPickerlDueColumns({
           contactedAt={row.original.lastContactedAt}
           channel={row.original.lastContactChannel}
           actorName={row.original.lastContactBy}
+          outcome={row.original.lastContactOutcome}
           emDash={emDash}
           dimmed={!row.original.phoneConsentAllowed}
         />

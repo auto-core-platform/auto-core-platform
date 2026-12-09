@@ -149,6 +149,8 @@
     "contactedYes": "Kontaktiert: Ja",
     "contactedNo": "Kontaktiert: Nein",
     "contactedOlderThan": "Vor mehr als N Tagen",
+    "contactedNoAnswer": "Nicht erreicht",
+    "contactedDeclined": "Abgelehnt",
     "contactedDaysAria": "Tage seit letztem Kontakt",
     "noPhoneConsentHint": "Keine Telefon-Einwilligung – nicht zu Werbezwecken anrufen",
     "obtainConsentHint": "Einwilligung beim nächsten Kontakt einholen",

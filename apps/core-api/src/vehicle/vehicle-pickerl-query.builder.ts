@@ -145,9 +145,16 @@ export class VehiclePickerlQueryBuilder {
     lastContactedAt: string | Date | null | undefined,
     query: VehiclePickerlQuery,
     today: Date,
+    lastContactOutcome?: string | null,
   ): boolean {
     if (!query.contacted) {
       return true;
+    }
+    if (query.contacted === 'no_answer') {
+      return lastContactOutcome === 'NO_ANSWER';
+    }
+    if (query.contacted === 'declined') {
+      return lastContactOutcome === 'DECLINED';
     }
     if (query.contacted === 'yes') {
       return Boolean(lastContactedAt);

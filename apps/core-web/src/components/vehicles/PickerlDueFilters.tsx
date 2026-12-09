@@ -9,7 +9,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 
-export type ContactedFilter = 'yes' | 'no' | 'older_than'
+export type ContactedFilter = 'yes' | 'no' | 'older_than' | 'no_answer' | 'declined'
 
 const WINDOW_ALL = 'ALL'
 const STATUS_ALL = 'ALL'
@@ -116,6 +116,8 @@ export function PickerlDueFilters({
           <SelectItem value="yes">{t('pickerlDue.contactedYes')}</SelectItem>
           <SelectItem value="no">{t('pickerlDue.contactedNo')}</SelectItem>
           <SelectItem value="older_than">{t('pickerlDue.contactedOlderThan')}</SelectItem>
+          <SelectItem value="no_answer">{t('pickerlDue.contactedNoAnswer')}</SelectItem>
+          <SelectItem value="declined">{t('pickerlDue.contactedDeclined')}</SelectItem>
         </SelectContent>
       </Select>
 

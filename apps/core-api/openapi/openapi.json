@@ -17562,7 +17562,9 @@
               "enum": [
                 "yes",
                 "no",
-                "older_than"
+                "older_than",
+                "no_answer",
+                "declined"
               ]
             }
           },
@@ -17663,7 +17665,9 @@
               "enum": [
                 "yes",
                 "no",
-                "older_than"
+                "older_than",
+                "no_answer",
+                "declined"
               ]
             }
           },
