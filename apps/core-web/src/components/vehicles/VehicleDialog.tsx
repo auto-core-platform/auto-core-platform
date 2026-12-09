@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import type { ReactNode } from 'react'
 import { useForm, type Control } from 'react-hook-form'
 import { Button } from '@/components/ui/button'
@@ -42,7 +42,7 @@ import {
     type VehicleCreateDraft,
     type VehicleFormValues,
 } from './vehicle-dialog-values'
-import { maxVehicleYear, useYearSuggestion, vehicleYearMessage, VEHICLE_YEAR_MIN } from './vehicle-year'
+import { maxVehicleYear, vehicleYearMessage, VEHICLE_YEAR_MIN, yearFromFirstRegistration } from './vehicle-year'
 import { VinDuplicateNotice, parseVinDuplicate } from './vehicle-vin-duplicate'
 
 interface VehicleDialogProps {
@@ -196,11 +196,12 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
         required: t('vehicles:dialog.yearRequired'),
         range: t('vehicles:dialog.yearRange', { min: VEHICLE_YEAR_MIN, max: maxVehicleYear() }),
     }
-    const yearField = useMemo(() => ({
-        isTouched: () => form.getFieldState('year').isDirty,
-        fill: (year: string) => form.setValue('year', year, { shouldValidate: form.formState.isSubmitted }),
-    }), [form])
-    useYearSuggestion(regulatoryValues.first_registration_date, !isEdit, yearField)
+    /** Only an edit of the first registration suggests a year, so a reopened refused create keeps its typed year. */
+    const suggestYear = (date: string | null | undefined) => {
+        const suggestion = yearFromFirstRegistration(date)
+        if (isEdit || !suggestion || form.getFieldState('year').isDirty) return
+        form.setValue('year', suggestion, { shouldValidate: form.formState.isSubmitted })
+    }
 
     const isOpen = controlledOpen ?? open
     const { submit, isPending } = useVehicleDialogSubmit({
@@ -323,7 +324,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                                         <FormControl>
                                             <Input type="number" inputMode="numeric" {...field} aria-required />
                                         </FormControl>
-                                        {String(field.value).trim() === '' && (
+                                        {String(field.value).trim() === '' && !form.formState.errors.year && (
                                             <FormDescription>{t('vehicles:dialog.yearHint')}</FormDescription>
                                         )}
                                         <FormMessage />
@@ -354,6 +355,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                                 onChange={(patch) => {
                                     setCo2Errors({})
                                     setRegulatoryValues((current) => ({ ...current, ...patch }))
+                                    if ('first_registration_date' in patch) suggestYear(patch.first_registration_date)
                                 }}
                             />
                         </VehicleMoreDetails>

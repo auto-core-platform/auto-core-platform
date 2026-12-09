@@ -1,5 +1,3 @@
-import { useEffect } from 'react'
-
 export const VEHICLE_YEAR_MIN = 1900
 
 /** Newest accepted build year, kept in step with the API (current year + 1). */
@@ -30,20 +28,4 @@ export function vehicleYearMessage(
 ): true | string {
     const problem = vehicleYearProblem(value, now)
     return problem === null || messages[problem]
-}
-
-/**
- * Create only: fills the empty or still untouched year from the first registration. A year the user
- * typed is never overwritten.
- */
-export function useYearSuggestion(
-    firstRegistrationDate: string | null | undefined,
-    enabled: boolean,
-    field: { isTouched: () => boolean; fill: (year: string) => void },
-) {
-    const { isTouched, fill } = field
-    useEffect(() => {
-        const suggestion = yearFromFirstRegistration(firstRegistrationDate)
-        if (enabled && suggestion && !isTouched()) fill(suggestion)
-    }, [enabled, firstRegistrationDate, isTouched, fill])
 }
