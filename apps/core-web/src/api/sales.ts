@@ -84,6 +84,9 @@ export interface CreateInvoicePayload {
     }[]
     notes?: string
     internalNotes?: string
+    /** Supply date (period start) as yyyy-MM-dd; null clears it. */
+    supplyDateFrom?: string | null
+    supplyDateTo?: string | null
 }
 
 type UpdateInvoiceVariables = {

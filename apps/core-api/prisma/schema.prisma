@@ -1837,6 +1837,9 @@ model StockTransferCommand {
   @@map("stock_transfer_commands")
 }
 
+/// SQL-only construct in migration SQL — do not drop via Prisma drift: partial expression index
+/// `audit_logs_po_item_delete_order_idx` on (tenant_id, before #> '{purchase_order_id}') for DELETE rows of
+/// PurchaseOrderItem (AUT-1577, removed lines of the purchase order history).
 model AuditLog {
   id              String         @id @default(uuid())
   tenant_id       String

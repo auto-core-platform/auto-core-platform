@@ -63,6 +63,16 @@ export function canDeleteCustomerFromList(access: Access | null | undefined): bo
   return isSignedInMember(access)
 }
 
+/** Mirrors backend `sales.order.create`: reading orders alone offers no "new order" entry (AUT-1615). */
+export function canCreateSalesOrder(access: Access | null | undefined): boolean {
+  return can(access, 'sales.order.create')
+}
+
+/** Mirrors backend `sales.order.invoice`: creating or opening the invoice draft from an order (AUT-1615). */
+export function canInvoiceSalesOrder(access: Access | null | undefined): boolean {
+  return can(access, 'sales.order.invoice')
+}
+
 /** Mirrors backend `sales.order.delete` (BACK_OFFICE: OWNER, ADMIN, SALES). */
 export function canDeleteSalesOrder(access: Access | null | undefined): boolean {
   return can(access, 'sales.order.delete')

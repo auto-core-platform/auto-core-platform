@@ -456,6 +456,9 @@
     "outOfRange": "Das Datum liegt außerhalb des erlaubten Bereichs."
   },
   "pdf": {
+    "preparing": "PDF wird erstellt …",
+    "generating": "PDF wird im Hintergrund erstellt …",
+    "downloaded": "PDF erfolgreich heruntergeladen",
     "generationFailed": "PDF-Erstellung fehlgeschlagen",
     "downloadFailed": "PDF-Download fehlgeschlagen"
   },
@@ -510,6 +513,7 @@
       "createFailed": "Bestellung konnte nicht erstellt werden",
       "fetchFailed": "Bestellung konnte nicht geladen werden",
       "markSentFailed": "Bestellung konnte nicht als versendet markiert werden",
+      "historyFailed": "Verlauf konnte nicht geladen werden",
       "receiveFailed": "Wareneingang konnte nicht gebucht werden",
       "addItemsFailed": "Positionen konnten nicht hinzugefügt werden",
       "updateItemFailed": "Bestellposition konnte nicht aktualisiert werden",
@@ -518,7 +522,8 @@
       "updateDeliveryFailed": "Liefertermin konnte nicht gespeichert werden"
     },
     "sales": {
-      "fetchInvoiceFailed": "Rechnung konnte nicht geladen werden"
+      "fetchInvoiceFailed": "Rechnung konnte nicht geladen werden",
+      "fetchBillableOrdersFailed": "Abzurechnende Aufträge konnten nicht geladen werden"
     },
     "vehicles": {
       "createFailed": "Fahrzeug konnte nicht erstellt werden",
