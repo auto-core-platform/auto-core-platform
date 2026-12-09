@@ -58,7 +58,7 @@ export function PurchaseBillSummaryCard({ invoice }: { invoice: PurchaseInvoice 
                 <BillDate label={t('columns.dueDate')} value={invoice.due_date} />
             </div>
 
-            <PurchaseBillLinesTable lines={invoice.lines} />
+            <PurchaseBillLinesTable lines={invoice.lines} totalAmount={invoice.total_amount} />
         </div>
     )
 }
