@@ -81,19 +81,23 @@ test.describe('Invoice list search (AUT-1590)', () => {
     expect(problems).toEqual([]);
   });
 
-  for (const { search, found, other, name } of [
-    { search: 'SO-2026-6', found: 'RE-2026-0006', other: 'RE-2026-0007', name: 'invoice-search-order-de-1280' },
-    { search: 'WO-2026-0006', found: 'RE-2026-0007', other: 'RE-2026-0006', name: 'invoice-search-order-wo-de-1280' },
-  ]) {
-    test(`WHEN the search is the origin order number ${search} THEN the invoice ${found} is listed`, async ({ page }, testInfo) => {
-      const problems = await openSearch(page, search);
-      await expect(page.getByText(found)).toBeVisible();
-      await expect(page.getByText(other)).toHaveCount(0);
-      await expect(page.getByText('RE-2026-0008')).toHaveCount(0);
-      await attach(page, testInfo, name);
-      expect(problems).toEqual([]);
-    });
-  }
+  test('WHEN the search is the origin order number SO-2026-6 THEN the invoice RE-2026-0006 is listed', async ({ page }, testInfo) => {
+    const problems = await openSearch(page, 'SO-2026-6');
+    await expect(page.getByText('RE-2026-0006')).toBeVisible();
+    await expect(page.getByText('RE-2026-0007')).toHaveCount(0);
+    await expect(page.getByText('RE-2026-0008')).toHaveCount(0);
+    await testInfo.attach('invoice-search-order-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+    expect(problems).toEqual([]);
+  });
+
+  test('WHEN the search is the origin order number WO-2026-0006 THEN the invoice RE-2026-0007 is listed', async ({ page }, testInfo) => {
+    const problems = await openSearch(page, 'WO-2026-0006');
+    await expect(page.getByText('RE-2026-0007')).toBeVisible();
+    await expect(page.getByText('RE-2026-0006')).toHaveCount(0);
+    await expect(page.getByText('RE-2026-0008')).toHaveCount(0);
+    await testInfo.attach('invoice-search-order-wo-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+    expect(problems).toEqual([]);
+  });
 
   test('WHEN the search is 1.068,00 THEN the invoice with that gross total is listed', async ({ page }, testInfo) => {
     const problems = await openSearch(page, '1.068,00');
