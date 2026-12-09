@@ -42,7 +42,7 @@ export function ApproveShortfallDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>{t('inventory:stockTransfers.detail.approveShortfall.title')}</AlertDialogTitle>
           <AlertDialogDescription>
-            {t('inventory:stockTransfers.detail.approveShortfall.description')}
+            {t('inventory:stockTransfers.detail.approveShortfall.lead')}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <ul className="space-y-1 text-sm">

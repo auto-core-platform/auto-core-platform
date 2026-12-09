@@ -529,11 +529,11 @@
       },
       "approveShortfall": {
         "title": "Not enough stock",
-        "description": "The source site has less available than requested.",
         "line": "{{sku}}: {{available}} of {{requested}} available",
         "partial": "Approve available only",
         "force": "Approve anyway",
-        "back": "Back"
+        "back": "Back",
+        "lead": "Less available than requested."
       }
     },
     "create": {

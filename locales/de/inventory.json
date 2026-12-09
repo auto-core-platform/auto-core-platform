@@ -529,11 +529,11 @@
       },
       "approveShortfall": {
         "title": "Bestand reicht nicht aus",
-        "description": "Am Quellstandort ist weniger verfügbar als angefragt.",
         "line": "{{sku}}: {{available}} von {{requested}} verfügbar",
         "partial": "Nur Verfügbares freigeben",
         "force": "Trotzdem freigeben",
-        "back": "Zurück"
+        "back": "Zurück",
+        "lead": "Weniger verfügbar als angefragt."
       }
     },
     "create": {
