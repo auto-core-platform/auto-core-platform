@@ -113,7 +113,7 @@ for (const viewport of [
         contentType: "image/png",
       });
 
-      const accept = ctx.dialog.getByRole("button", { name: overDelivery.accept });
+      const accept = ctx.dialog.getByRole("radio", { name: overDelivery.accept });
       await accept.click();
       await expect(confirm).toBeEnabled();
       if (viewport.width === 375) {
@@ -148,7 +148,7 @@ for (const viewport of [
       });
 
       await ctx.dialog.getByRole("spinbutton").fill("12");
-      await ctx.dialog.getByRole("button", { name: overDelivery.reject }).click();
+      await ctx.dialog.getByRole("radio", { name: overDelivery.reject }).click();
       await ctx.dialog.getByRole("button", { name: DE_FINANCE.actions.confirmReceipt }).click();
 
       await expect(page.getByText(detail.toast.received)).toBeVisible();
@@ -178,7 +178,7 @@ test("WHEN the API refuses the accepted over-delivery THEN the German error is s
   });
 
   await ctx.dialog.getByRole("spinbutton").fill("12");
-  await ctx.dialog.getByRole("button", { name: overDelivery.accept }).click();
+  await ctx.dialog.getByRole("radio", { name: overDelivery.accept }).click();
   await ctx.dialog.getByRole("button", { name: DE_FINANCE.actions.confirmReceipt }).click();
 
   await expect(page.getByText(deErrorCode("PURCHASE_RECEIPT_ACCEPT_RESERVED"))).toBeVisible();
