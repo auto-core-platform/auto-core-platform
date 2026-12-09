@@ -1,4 +1,5 @@
 import { findLatestMechanicFinding } from './mechanic-latest-finding.js';
+import { assertPartRequestQtyWithinLimit } from './part-request-quantity.js';
 import { AtpService } from '../inventory/atp.service.js';
 import { lockReservationRows } from '../workshop/workshop-task.helpers.js';
 import { reserveNewPartLines } from '../workshop/workshop-line-reservation.helpers.js';
@@ -802,6 +803,7 @@ export class MechanicExecutionService {
     taskId: string,
     dto: RequestPartDto,
   ): Promise<RequestPartResponseDto> {
+    assertPartRequestQtyWithinLimit(dto.qty);
     const tenantId = await this.tenantContext.getTenantId();
 
     const task = await this.prisma.workshopTask.findFirst({
@@ -825,17 +827,19 @@ export class MechanicExecutionService {
       `Cannot add parts to completed task ${taskId}.`,
     );
 
-    const itemNo = dto.itemNo.trim();
+    const itemNo = (dto.itemNo ?? '').trim();
     // Tenant-scoped lookup: a part number that is a catalog article links the line, so price, stock
     // and picking run as for any catalog line. Anything else stays a requested free-text line.
-    const catalogItem = await this.prisma.catalogItem.findFirst({
-      where: {
-        tenant_id: tenantId,
-        sku: { equals: itemNo, mode: 'insensitive' },
-        superseded_by_id: null,
-      },
-      select: { id: true, sku: true, name: true, retail_price: true },
-    });
+    const catalogItem = itemNo
+      ? await this.prisma.catalogItem.findFirst({
+          where: {
+            tenant_id: tenantId,
+            sku: { equals: itemNo, mode: 'insensitive' },
+            superseded_by_id: null,
+          },
+          select: { id: true, sku: true, name: true, retail_price: true },
+        })
+      : null;
 
     let pushRowIds: string[] = [];
     const lineItem = await this.prisma.$transaction(async (tx) => {
