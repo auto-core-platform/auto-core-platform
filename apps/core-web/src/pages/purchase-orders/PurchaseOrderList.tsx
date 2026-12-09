@@ -108,7 +108,7 @@ export default function PurchaseOrderList() {
         {
             accessorKey: 'expected_delivery_date',
             id: 'expected_delivery_date',
-            meta: { mobile: 'trailing' },
+            meta: { mobile: 'details' },
             header: ({ column }) => <PurchaseOrderDeliveryHeader column={column} />,
             cell: ({ row }) => (isDataTablePendingRow(row.original) ? null : <PurchaseOrderDeliveryCell po={row.original} />),
         },
