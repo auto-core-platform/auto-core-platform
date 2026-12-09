@@ -58,14 +58,14 @@ function collectFlowErrors(page: Page): string[] {
 }
 
 for (const width of [375, 1280]) {
-  test(`WHEN a workshop draft opens at ${width}px THEN the source order is linked and the next step is offered`, async ({ page }, testInfo) => {
+  test(`WHEN a workshop draft opens at ${width}px THEN the source order is shown and the next step opens it`, async ({ page }, testInfo) => {
     const errors = collectFlowErrors(page)
     await page.setViewportSize({ width, height: 812 })
     await openDraft(page)
 
     const card = page.getByTestId('invoice-workshop-order-card')
-    await expect(card.getByRole('link', { name: 'WO-2026-0005' })).toHaveAttribute('href', `/workshop/orders/${ORDER_ID}`)
-    const next = card.getByRole('link', { name: deSales.invoices.detail.issueInOrder })
+    await expect(card.getByText('WO-2026-0005')).toBeVisible()
+    const next = card.getByRole('button', { name: deSales.invoices.detail.issueInOrder })
     await expect(next).toBeVisible()
     const box = (await next.boundingBox())!
     expect(box.x + box.width).toBeLessThanOrEqual(width)
@@ -77,5 +77,8 @@ for (const width of [375, 1280]) {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
+
+    await next.click()
+    await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}$`))
   })
 }
