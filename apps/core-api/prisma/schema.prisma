@@ -2304,6 +2304,8 @@ model Vendor {
   payment_term_days Int?
   skonto_days       Int?
   skonto_percent    Decimal? @db.Decimal(5, 2)
+  /// AUT-1835: inactive suppliers are hidden from pickers for new documents; existing documents keep them.
+  is_active         Boolean  @default(true)
   supportedBrands   Brand[]  @relation("VendorBrands")
 
   purchase_orders   PurchaseOrder[]

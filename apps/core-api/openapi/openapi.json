@@ -3787,6 +3787,15 @@
             }
           },
           {
+            "name": "includeInactive",
+            "required": false,
+            "in": "query",
+            "description": "true also lists deactivated suppliers (default: active only).",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "limit",
             "required": false,
             "in": "query",
@@ -3893,6 +3902,14 @@
       "get": {
         "operationId": "VendorController_cappedCount",
         "parameters": [
+          {
+            "name": "includeInactive",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
           {
             "name": "page",
             "required": true,
@@ -30298,6 +30315,10 @@
             "nullable": true,
             "description": "Decimal string"
           },
+          "is_active": {
+            "type": "boolean",
+            "description": "false = deactivated (AUT-1835)"
+          },
           "supportedBrands": {
             "type": "array",
             "items": {
@@ -30318,6 +30339,7 @@
           "name",
           "email",
           "account_number",
+          "is_active",
           "createdAt",
           "updatedAt"
         ]

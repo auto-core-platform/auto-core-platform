@@ -24,7 +24,13 @@ const VENDOR_CURSOR_SORTS: Record<'name' | 'createdAt', CursorSortConfig> = {
 
 type VendorCursorSortField = keyof typeof VENDOR_CURSOR_SORTS;
 
-export type VendorListFilters = { search?: string };
+/** `includeInactive` shows deactivated suppliers too (AUT-1835); the default list hides them. */
+export type VendorListFilters = { search?: string; includeInactive?: boolean };
+
+/** Query string flag: only the literal `true` opts in. */
+export function parseIncludeInactive(value?: string): boolean {
+  return value === 'true';
+}
 
 export type VendorCursorQuery = VendorListFilters & {
   sortField?: string;
@@ -79,19 +85,25 @@ export function resolveVendorCursorLimit(limit?: string): number {
 
 /** Exactly the filters the resolver applies; any change resets the cursor chain. */
 export function vendorListFilterContext(query: VendorListFilters) {
-  return { search: query.search ?? '' };
+  return {
+    search: query.search ?? '',
+    includeInactive: query.includeInactive === true,
+  };
 }
 
-/** Same visibility as the offset list: the tenant's suppliers; search covers name, email and account number. */
+/** Same visibility as the offset list: the tenant's active suppliers (all with `includeInactive`); search covers name, email and account number. */
 export function buildVendorCursorWhere(
   tenantId: string,
   query: VendorListFilters,
 ): Prisma.VendorWhereInput {
+  const visibility: Prisma.VendorWhereInput = query.includeInactive
+    ? { tenant_id: tenantId }
+    : { tenant_id: tenantId, is_active: true };
   if (!query.search) {
-    return { tenant_id: tenantId };
+    return visibility;
   }
   return {
-    tenant_id: tenantId,
+    ...visibility,
     OR: (['name', 'email', 'account_number'] as const).map((field) => ({
       [field]: { contains: query.search, mode: 'insensitive' as const },
     })),

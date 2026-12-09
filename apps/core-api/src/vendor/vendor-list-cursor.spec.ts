@@ -54,10 +54,19 @@ describe('supplier list cursor helpers', () => {
   });
 
   it('WHEN a search is set THEN it covers name, email and account number inside the tenant', () => {
-    expect(buildVendorCursorWhere('t', {})).toEqual({ tenant_id: 't' });
+    expect(buildVendorCursorWhere('t', {})).toEqual({
+      tenant_id: 't',
+      is_active: true,
+    });
+    expect(buildVendorCursorWhere('t', { includeInactive: true })).toEqual({
+      tenant_id: 't',
+    });
     const where = buildVendorCursorWhere('t', { search: 'a' });
     expect(where.tenant_id).toBe('t');
     expect(where.OR).toHaveLength(3);
-    expect(vendorListFilterContext({ search: 'a' })).toEqual({ search: 'a' });
+    expect(vendorListFilterContext({ search: 'a' })).toEqual({
+      search: 'a',
+      includeInactive: false,
+    });
   });
 });

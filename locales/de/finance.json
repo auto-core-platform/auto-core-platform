@@ -658,7 +658,12 @@
       "deleteConfirmTitle": "Lieferant löschen",
       "deleteConfirm": "Diesen Lieferanten wirklich löschen?",
       "deleted": "Lieferant gelöscht",
-      "deleteFailed": "Lieferant konnte nicht gelöscht werden"
+      "deleteFailed": "Lieferant konnte nicht gelöscht werden",
+      "showInactive": "Inaktive anzeigen",
+      "statusInactive": "Inaktiv",
+      "deactivateInstead": "Stattdessen deaktivieren",
+      "deactivated": "Lieferant deaktiviert",
+      "deactivateFailed": "Lieferant konnte nicht deaktiviert werden"
     },
     "detail": {
       "loading": "Lieferantendetails werden geladen…",
@@ -705,7 +710,10 @@
         "updated": "Lieferant aktualisiert",
         "updateFailed": "Lieferant konnte nicht aktualisiert werden",
         "brandsUpdated": "Unterstützte Marken aktualisiert",
-        "brandsUpdateFailed": "Marken konnten nicht aktualisiert werden"
+        "brandsUpdateFailed": "Marken konnten nicht aktualisiert werden",
+        "deactivated": "Lieferant deaktiviert",
+        "activated": "Lieferant aktiviert",
+        "statusFailed": "Status konnte nicht geändert werden"
       },
       "paymentTerms": {
         "title": "Zahlungsbedingungen",
@@ -722,7 +730,12 @@
           "skontoPair": "Skontotage und Skonto % zusammen",
           "skontoWindow": "Skontotage kürzer als Zahlungsziel"
         }
-      }
+      },
+      "deactivate": "Deaktivieren",
+      "activate": "Aktivieren",
+      "inactiveBadge": "Inaktiv",
+      "inactiveHintLabel": "Hinweis zu inaktiven Lieferanten",
+      "inactiveHint": "Inaktive Lieferanten fehlen in der Auswahl für neue Bestellungen, Rechnungen und Ankäufe. Bestehende Belege bleiben unverändert."
     },
     "dialog": {
       "title": "Lieferant anlegen",

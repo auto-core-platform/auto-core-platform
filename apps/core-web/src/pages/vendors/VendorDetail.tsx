@@ -13,6 +13,7 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { VendorPaymentTermsCard } from './VendorPaymentTermsCard'
+import { VendorInactiveBadge, VendorStatusToggle } from './VendorStatusControls'
 import {
   VendorArticlesTab,
   VendorBrandsTab,
@@ -41,7 +42,7 @@ export default function VendorDetail() {
   const { id } = useParams<{ id: string }>()
   const { data: vendor, isLoading, error } = useVendor<VendorDetailResponse>(id ?? '')
   const { data: articles = [], isLoading: isLoadingArticles } = useVendorArticles(vendor?.id)
-  const { brandIds, saveField, changeBrands, isUpdating, failures, retryField, dismissField } = useVendorDetailActions(vendor)
+  const { setActive, brandIds, saveField, changeBrands, isUpdating, failures, retryField, dismissField } = useVendorDetailActions(vendor)
 
   if (isLoading) {
     return <DetailSkeleton label={t('vendors.detail.loading', { ns: 'finance' })} />
@@ -53,6 +54,7 @@ export default function VendorDetail() {
     return <VendorMessage>{t('vendors.detail.notFound', { ns: 'finance' })}</VendorMessage>
   }
 
+  const isInactive = vendor.is_active === false
   const activeOrders = (vendor.purchase_orders ?? [])
     .filter((order) => order.status !== 'COMPLETED')
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
@@ -68,7 +70,12 @@ export default function VendorDetail() {
           </Button>
         }
         title={vendor.name}
-        description={t('vendors.detail.idLabel', { ns: 'finance', idShort: vendor.id.substring(0, 8) })}
+        description={
+          <span className='inline-flex flex-wrap items-center gap-2'>
+            {t('vendors.detail.idLabel', { ns: 'finance', idShort: vendor.id.substring(0, 8) })}
+            <VendorInactiveBadge isInactive={isInactive} />
+          </span>
+        }
         actions={
           <>
           <Button variant='outline' className='max-sm:min-h-11' asChild>
@@ -79,7 +86,8 @@ export default function VendorDetail() {
               <FileUp className='mr-2 h-4 w-4' /> {t('vendors.detail.importPriceList', { ns: 'finance' })}
             </Link>
           </Button>
-          {canCreatePurchaseOrder(access) && (
+          <VendorStatusToggle isInactive={isInactive} disabled={isUpdating} onChange={(isActive) => void setActive(isActive)} />
+          {canCreatePurchaseOrder(access) && !isInactive && (
             <Button className='max-sm:min-h-11' asChild>
               <Link
                 to={`/purchase-orders/new?vendorId=${vendor.id}`}

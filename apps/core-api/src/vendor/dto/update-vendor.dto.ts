@@ -3,6 +3,7 @@ import {
   IsNotEmpty,
   IsEmail,
   IsArray,
+  IsBoolean,
   IsInt,
   IsOptional,
   IsNumber,
@@ -48,4 +49,8 @@ export class UpdateVendorDto {
   @Max(100)
   @IsOptional()
   skontoPercent?: number | null;
+
+  @IsBoolean()
+  @IsOptional()
+  isActive?: boolean;
 }

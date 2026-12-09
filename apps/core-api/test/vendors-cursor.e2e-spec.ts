@@ -270,6 +270,51 @@ describe('Suppliers cursor list (AUT-961 e2e)', () => {
     });
   });
 
+  // AUT-1835: a deactivated supplier leaves the default list and count, shows with includeInactive, and returns on reactivation.
+  it('hides inactive suppliers by default, shows them with includeInactive and reactivates', async () => {
+    await seedVendors([{ name: 'Aktiv GmbH' }, { name: 'Ehemalig GmbH' }]);
+    const former = await prisma.vendor.findFirstOrThrow({
+      where: { name: 'Ehemalig GmbH' },
+    });
+    await request(app.getHttpServer())
+      .put(`${VENDORS}/${former.id}`)
+      .set('Authorization', bearer)
+      .send({ isActive: false })
+      .expect(200);
+
+    const names = (body: { data: { name: string }[] }) =>
+      body.data.map((row) => row.name);
+    expect(names((await list({}).expect(200)).body)).toEqual(['Aktiv GmbH']);
+    expect((await count().expect(200)).body).toMatchObject({ count: 1 });
+    expect(
+      names((await list({ includeInactive: 'true' }).expect(200)).body),
+    ).toEqual(['Aktiv GmbH', 'Ehemalig GmbH']);
+    expect(
+      (await count({ includeInactive: 'true' }).expect(200)).body,
+    ).toMatchObject({ count: 2 });
+
+    const offset = await request(app.getHttpServer())
+      .get(VENDORS)
+      .set('Authorization', bearer)
+      .expect(200);
+    expect(names(offset.body)).toEqual(['Aktiv GmbH']);
+    const detail = await request(app.getHttpServer())
+      .get(`${VENDORS}/${former.id}`)
+      .set('Authorization', bearer)
+      .expect(200);
+    expect(detail.body.is_active).toBe(false);
+
+    await request(app.getHttpServer())
+      .put(`${VENDORS}/${former.id}`)
+      .set('Authorization', bearer)
+      .send({ isActive: true })
+      .expect(200);
+    expect(names((await list({}).expect(200)).body)).toEqual([
+      'Aktiv GmbH',
+      'Ehemalig GmbH',
+    ]);
+  });
+
   // Regression: search ignored in cursor mode or count; offset paging mixed into a cursor chain; unsupported sort.
   it('applies search, rejects bad input and binds the cursor to the search', async () => {
     await seedVendors([

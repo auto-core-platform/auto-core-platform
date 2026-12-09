@@ -9331,6 +9331,8 @@ export interface components {
             skonto_days?: number | null;
             /** @description Decimal string */
             skonto_percent?: string | null;
+            /** @description false = deactivated (AUT-1835) */
+            is_active: boolean;
             supportedBrands?: components["schemas"]["BrandResponseDto"][];
             /** Format: date-time */
             createdAt: string;
@@ -21937,6 +21939,8 @@ export interface operations {
             query?: {
                 /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
                 cursor?: string;
+                /** @description true also lists deactivated suppliers (default: active only). */
+                includeInactive?: boolean;
                 /** @description Cursor mode only. Default 50, maximum 100. */
                 limit?: number;
                 page?: number;
@@ -21992,6 +21996,7 @@ export interface operations {
     VendorController_cappedCount: {
         parameters: {
             query: {
+                includeInactive?: boolean;
                 page: string;
                 pageSize: string;
                 search?: string;

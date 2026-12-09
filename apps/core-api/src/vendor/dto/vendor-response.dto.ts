@@ -30,6 +30,9 @@ export class VendorResponseDto {
   })
   skonto_percent?: string | null;
 
+  @ApiProperty({ description: 'false = deactivated (AUT-1835)' })
+  is_active!: boolean;
+
   @ApiProperty({ type: [BrandResponseDto], required: false })
   supportedBrands?: BrandResponseDto[];
 

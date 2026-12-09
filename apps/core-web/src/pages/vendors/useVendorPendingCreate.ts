@@ -19,6 +19,7 @@ function buildPendingVendor(localId: string, payload: VendorCreateRequest): Vend
     name: payload.name,
     email: payload.email,
     account_number: '',
+    is_active: true,
     supportedBrands: [],
     createdAt: '',
     updatedAt: '',

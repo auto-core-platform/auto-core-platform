@@ -38,11 +38,13 @@ export function VendorCombobox({ value, onChange, clearLabel, onClear }: VendorC
 
   const [open, setOpen] = React.useState(false)
   // As a list filter the vendors load once the picker opens or a vendor is applied, not on every list visit.
-  const { data: responseData } = useVendors(undefined, { enabled: !onClear || open || Boolean(value) })
-  
-  const vendors = (Array.isArray(responseData) ? responseData : responseData?.data || []) as Vendor[]
+  // AUT-1835: inactive vendors are not offered for new documents; the one already selected stays visible.
+  const { data: responseData } = useVendors(undefined, { enabled: !onClear || open || Boolean(value), includeInactive: true })
 
-  const selectedVendor = vendors?.find((v) => v.id === value)
+  const allVendors = (Array.isArray(responseData) ? responseData : responseData?.data || []) as Vendor[]
+  const vendors = allVendors.filter((v) => v.is_active !== false || v.id === value)
+
+  const selectedVendor = allVendors.find((v) => v.id === value)
 
   return (
     <Popover open={open} onOpenChange={setOpen}>

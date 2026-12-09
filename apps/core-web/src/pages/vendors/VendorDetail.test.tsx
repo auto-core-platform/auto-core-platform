@@ -171,6 +171,29 @@ describe('VendorDetail Price List & Articles integration', () => {
     }
   })
 
+  it('AUT-1835: deactivates an active vendor through the status button', () => {
+    const mutateAsync = vi.fn().mockResolvedValue({})
+    ;(vendorsApi.useUpdateVendor as ReturnType<typeof vi.fn>).mockReturnValue({ mutateAsync, isPending: false })
+    renderComponent()
+    expect(screen.queryByTestId('vendor-inactive-badge')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Deaktivieren' }))
+    expect(mutateAsync).toHaveBeenCalledWith({ id: 'vendor-1', data: { isActive: false } })
+  })
+
+  it('AUT-1835: shows an inactive vendor with a badge, reactivates it and offers no new purchase order', () => {
+    const mutateAsync = vi.fn().mockResolvedValue({})
+    ;(vendorsApi.useUpdateVendor as ReturnType<typeof vi.fn>).mockReturnValue({ mutateAsync, isPending: false })
+    ;(vendorsApi.useVendor as ReturnType<typeof vi.fn>).mockReturnValue({
+      data: { ...mockVendor, is_active: false },
+      isLoading: false,
+    })
+    renderComponent()
+    expect(screen.getByTestId('vendor-inactive-badge')).toBeInTheDocument()
+    expect(document.querySelector('[data-action-id="vendor.newPurchaseOrder"]')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Aktivieren' }))
+    expect(mutateAsync).toHaveBeenCalledWith({ id: 'vendor-1', data: { isActive: true } })
+  })
+
   it('renders "+ Preisliste importieren" action button with preselected vendorId link', () => {
     renderComponent()
 

@@ -32,7 +32,10 @@ import {
   VendorResponseDto,
 } from './dto/vendor-response.dto.js';
 import { VendorListService } from './vendor-list.service.js';
-import { parseVendorSortDirection } from './vendor-list-cursor.js';
+import {
+  parseIncludeInactive,
+  parseVendorSortDirection,
+} from './vendor-list-cursor.js';
 import { VendorArticleResponseDto } from './dto/vendor-article-response.dto.js';
 import {
   ApiListCursorModeQuery,
@@ -87,22 +90,40 @@ export class VendorController {
     summary: 'Bounded match count for the supplier list (ADR-0035)',
   })
   @ApiQuery({ name: 'search', required: false, schema: { type: 'string' } })
+  @ApiQuery({
+    name: 'includeInactive',
+    required: false,
+    schema: { type: 'boolean' },
+  })
   @ApiHeader({ name: SCOPE_CONTEXT_HEADER, required: true })
   @ApiOkResponse({ type: CappedListCountResponseDto })
   cappedCount(
     @Query('search') search?: string,
     @Query('page') page?: string,
     @Query('pageSize') pageSize?: string,
+    @Query('includeInactive') includeInactive?: string,
     @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
   ) {
     return this.vendorList.cappedListCount(
-      { search: search || undefined, page, pageSize },
+      {
+        search: search || undefined,
+        includeInactive: parseIncludeInactive(includeInactive),
+        page,
+        pageSize,
+      },
       scopeContext,
     );
   }
 
   @Get()
   @ApiQuery({ name: 'search', required: false, schema: { type: 'string' } })
+  @ApiQuery({
+    name: 'includeInactive',
+    required: false,
+    description:
+      'true also lists deactivated suppliers (default: active only).',
+    schema: { type: 'boolean' },
+  })
   @ApiListOffsetPaginationQueries()
   @ApiListCursorModeQuery()
   @ApiQuery({
@@ -134,12 +155,15 @@ export class VendorController {
     @Query('pagination') pagination?: string,
     @Query('cursor') cursor?: string,
     @Query('limit') limit?: string,
+    @Query('includeInactive') includeInactive?: string,
     @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
   ) {
+    const withInactive = parseIncludeInactive(includeInactive);
     if (pagination === 'cursor' || cursor) {
       return this.vendorList.findAllWithCursor(
         {
           search: search || undefined,
+          includeInactive: withInactive,
           page,
           pageSize,
           sortField,
@@ -158,12 +182,19 @@ export class VendorController {
         sortField,
         sortDirection,
       }),
+      withInactive,
     );
   }
 
-  private async findAllOffset(queryParams: QueryParams) {
+  private async findAllOffset(
+    queryParams: QueryParams,
+    includeInactive: boolean,
+  ) {
     if (Object.keys(queryParams).length === 0) {
-      const result = await this.vendorService.findAll();
+      const result = await this.vendorService.findAll(
+        undefined,
+        includeInactive,
+      );
       return {
         data: result.data,
         meta: {
@@ -179,7 +210,10 @@ export class VendorController {
       ['name', 'email', 'account_number', 'createdAt'],
       ['name', 'email', 'account_number'],
     );
-    const result = await this.vendorService.findAll(prismaQuery);
+    const result = await this.vendorService.findAll(
+      prismaQuery,
+      includeInactive,
+    );
     return {
       data: result.data,
       meta: {
