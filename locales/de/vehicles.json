@@ -198,7 +198,7 @@
     "windowDays": "{{count}} Tage",
     "loadError": "Gewährleistungsfälligkeiten konnten nicht geladen werden.",
     "empty": "Keine fälligen Fahrzeuge im gewählten Zeitraum.",
-    "searchPlaceholder": "Fahrzeug, Kunde oder Frist",
+    "searchPlaceholder": "Fahrzeug, Verkauf, Kunde oder Frist",
     "columns": {
       "sale": "Verkauf",
       "vehicle": "Fahrzeug",
@@ -349,7 +349,8 @@
     "basisfrist": "Basisfrist bis {{date}}",
     "presumption": "Vermutungsfrist bis {{date}}",
     "shortened": "Verkürzt auf 1 Jahr (vereinbart)",
-    "warranty": "Garantie {{months}} Monate",
+    "warranty_one": "Garantie {{count}} Monat",
+    "warranty_other": "Garantie {{count}} Monate",
     "expired": "Abgelaufen"
   },
   "dashboardWidgets": {

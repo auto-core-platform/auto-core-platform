@@ -198,7 +198,7 @@
     "windowDays": "{{count}} days",
     "loadError": "Could not load warranty due list.",
     "empty": "No due vehicles in the selected window.",
-    "searchPlaceholder": "Vehicle, customer or deadline",
+    "searchPlaceholder": "Vehicle, sale, customer or deadline",
     "columns": {
       "sale": "Sale",
       "vehicle": "Vehicle",
@@ -349,7 +349,8 @@
     "basisfrist": "Base period until {{date}}",
     "presumption": "Presumption period until {{date}}",
     "shortened": "Shortened to 1 year (agreed)",
-    "warranty": "Warranty {{months}} months",
+    "warranty_one": "Warranty {{count}} month",
+    "warranty_other": "Warranty {{count}} months",
     "expired": "Expired"
   },
   "dashboardWidgets": {

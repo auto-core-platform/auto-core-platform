@@ -3,6 +3,8 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { expectNoPageScroll } from './utils/phone-layout'
 import deVehicles from '../../../locales/de/vehicles.json' with { type: 'json' }
+import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
+import { trackErrors } from './utils/track-errors'
 import { createMockCustomer, createMockVehicleListItem } from './utils/mock-factories'
 
 /** AUT-1778: the warranty-due list and the vehicle's warranty section link to the sale and its invoice. */
@@ -53,9 +55,17 @@ async function mockJson(page: Page, path: string, body: unknown) {
   })
 }
 
+async function mockShell(page: Page) {
+  await ensureDefaultScopeContextHandshake(page)
+  await mockJson(page, '/api/me/sites', [])
+  await mockJson(page, '/api/saved-views', { data: [] })
+}
+
 test.describe('Gewährleistung sale links (AUT-1778)', () => {
   for (const width of [1280, 375]) {
     test(`list shows the sale number as a real link at ${width}px`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await mockShell(page)
       await mockCursorList(page, { path: LIST_API, rows: [dueRow] })
       await page.setViewportSize({ width, height: 812 })
       await new AutoCorePage(page, deVehicles.gewaehrleistungDue.title).navigate('/vehicles/gewaehrleistung-due')
@@ -65,6 +75,7 @@ test.describe('Gewährleistung sale links (AUT-1778)', () => {
       await expect(link).toHaveAttribute('href', `/vehicle-stock/sales/${SALE.id}`)
       expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44)
       await expectNoPageScroll(page)
+      expect(errors).toEqual([])
       await testInfo.attach(`gewaehrleistung-due-sale-link-de-${width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -73,12 +84,17 @@ test.describe('Gewährleistung sale links (AUT-1778)', () => {
   }
 
   test('vehicle detail links sale and invoice and shows the agreed shortening', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await mockShell(page)
     await page.setViewportSize({ width: 375, height: 844 })
     await mockJson(page, `/api/vehicles/${vehicle.id}`, vehicle)
     await mockJson(page, `/api/vehicles/${vehicle.id}/parties`, { data: [], suggested_bill_to: null })
     await mockJson(page, `/api/vehicles/${vehicle.id}/inspection-records`, [])
     await mockJson(page, `/api/vehicles/${vehicle.id}/pickerl-open-order`, null)
     await mockJson(page, '/api/inspection-source-connections', { data: [{ id: 'conn-1' }] })
+    await mockJson(page, `/api/vehicles/${vehicle.id}/notices`, { data: [] })
+    await mockJson(page, `/api/tyre-sets/by-vehicle/${vehicle.id}`, [])
+    await mockJson(page, `/api/tyre-sets/by-customer/${vehicle.customer.id}`, [])
     await page.goto(`/vehicles/${vehicle.id}`)
 
     const section = page.getByRole('region', { name: deVehicles.gewaehrleistungSection.title })
@@ -91,6 +107,7 @@ test.describe('Gewährleistung sale links (AUT-1778)', () => {
       `/sales/invoices/${INVOICE.id}`,
     )
     await expect(section.getByText(deVehicles.gewaehrleistungFristen.shortened)).toBeVisible()
+    expect(errors).toEqual([])
     await section.scrollIntoViewIfNeeded()
     await testInfo.attach('vehicle-gewaehrleistung-sale-links-de-375', {
       body: await section.screenshot(),

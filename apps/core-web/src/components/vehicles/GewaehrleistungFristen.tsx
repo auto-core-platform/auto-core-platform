@@ -34,7 +34,7 @@ export function GewaehrleistungFristen({ sale }: { sale: GewaehrleistungFristenS
         <ExpiredMarker expired={sale.presumption_ends_on_expired} />
       </p>
       {sale.gewaehrleistung_shortened_negotiated ? <p>{t('gewaehrleistungFristen.shortened')}</p> : null}
-      {sale.garantie_months ? <p>{t('gewaehrleistungFristen.warranty', { months: sale.garantie_months })}</p> : null}
+      {sale.garantie_months ? <p>{t('gewaehrleistungFristen.warranty', { count: sale.garantie_months })}</p> : null}
     </div>
   )
 }

@@ -145,4 +145,14 @@ describe('VehicleGewaehrleistungSection', () => {
     expect(screen.queryByRole('link', { name: /Rechnung/ })).not.toBeInTheDocument()
     expect(screen.queryByText(/Verkürzt/)).not.toBeInTheDocument()
   })
+
+  it.each([[1, 'Garantie 1 Monat'], [12, 'Garantie 12 Monate']])('shows the Garantie term for %i months', (months, text) => {
+    render(<VehicleGewaehrleistungSection sales={[sale({
+      buyer_is_consumer: true,
+      gewaehrleistung_ends_on: '2027-10-08',
+      presumption_ends_on: '2027-10-08',
+      garantie_months: months,
+    })]} />)
+    expect(screen.getByText(text)).toBeInTheDocument()
+  })
 })
