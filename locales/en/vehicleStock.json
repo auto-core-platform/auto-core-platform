@@ -278,7 +278,10 @@
     "marginTotals": {
       "sales": "Sales",
       "grossTotal": "Total gross margin ({{known}}/{{total}} known)",
-      "grossAverage": "Avg. gross margin"
+      "grossAverage": "Avg. gross margin",
+      "netRevenue": "Net revenue",
+      "grossAveragePercent": "Avg. gross margin %",
+      "daysToSell": "Avg. days to sell"
     },
     "ageTable": {
       "vehicle": "Vehicle",
@@ -474,5 +477,21 @@
     "customerVehicles": "Customer's vehicles",
     "applied": "Vehicle taken from record",
     "failed": "Vehicle search failed"
+  },
+  "stockPrepDialog": {
+    "title": "Stock prep",
+    "scope": "Scope",
+    "budget": "Budget (€)",
+    "dueDate": "Ready by",
+    "note": "Note",
+    "submit": "Create order",
+    "budgetNote": "Budget: €{{budget}}",
+    "tasksFailed": "Tasks could not be created",
+    "scopes": {
+      "prep": "Reconditioning",
+      "service": "Service",
+      "pickerl": "§57a inspection",
+      "repairs": "Repairs per purchase report"
+    }
   }
 }
