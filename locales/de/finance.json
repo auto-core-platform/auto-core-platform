@@ -425,6 +425,9 @@
         "receiveNow": "Jetzt empfangen",
         "warehouse": "Ziellager",
         "warehousePlaceholder": "Lager wählen",
+        "receiveAll": "Alles erhalten",
+        "takeRest": "Rest übernehmen",
+        "quantityRequired": "Mindestens eine Menge eintragen",
         "overDelivery": {
           "title": "Mehrlieferung",
           "hintLabel": "Hinweis zur Mehrlieferung",

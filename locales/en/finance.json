@@ -425,6 +425,9 @@
         "receiveNow": "Receive now",
         "warehouse": "Target warehouse",
         "warehousePlaceholder": "Select warehouse",
+        "receiveAll": "Receive all",
+        "takeRest": "Take remaining",
+        "quantityRequired": "Enter at least one quantity",
         "overDelivery": {
           "title": "Over-delivery",
           "hintLabel": "Over-delivery hint",
