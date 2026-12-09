@@ -64,7 +64,7 @@ for (const { name, width, height } of [
     const alert = page.getByRole('alert').filter({ hasText: 'Bericht konnte nicht geladen werden' });
     await expect(alert).toBeVisible();
     await expect(alert.getByRole('button', { name: 'Erneut versuchen' })).toBeVisible();
-    await expect(page.getByText('Über 90 Tage: — Fahrzeuge · Kostenbasis —')).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Kennzahlen Standzeit' }).getByText('—')).toHaveCount(4);
     await expect(page.getByText('Keine Fahrzeuge für diese Auswahl.')).toHaveCount(0);
     await testInfo.attach(`vehicle-stock-reports-age-error-de-${name}`, { body: await page.screenshot(), contentType: 'image/png' });
 

@@ -11,7 +11,7 @@ import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { TableSkeleton } from '@/components/ui/skeleton-presets'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { fetchAllVehicleStockAgeRows, fetchAllVehicleStockMarginRows, useVehicleStockAgeReport, useVehicleStockMarginReport, type VehicleStockAgeBucket, type VehicleStockAgeReportResponse, type VehicleStockMarginReportResponse, type VehicleStockAgeReportFilters, type VehicleStockMarginReportFilters, type VehicleStockAgeReportRow, type VehicleStockMarginReportRow } from '@/api/vehicle-stock'
+import { fetchAllVehicleStockAgeRows, fetchAllVehicleStockMarginRows, useVehicleStockAgeReport, useVehicleStockMarginReport, type VehicleStockAgeBucket, type VehicleStockMarginReportResponse, type VehicleStockAgeReportFilters, type VehicleStockMarginReportFilters, type VehicleStockAgeReportRow, type VehicleStockMarginReportRow } from '@/api/vehicle-stock'
 import { downloadCsv, serializeCsv } from '@/lib/csv'
 import { INFINITE_LIST_ROW_CAP } from '@/lib/infinite-list-query'
 import { toast } from 'sonner'
@@ -139,6 +139,33 @@ function AgeBucketButtons({ actions, record, runContext, access, bucket, summary
       <RegistryActionButton key={value} action={action} record={record} runContext={runContext} access={access} showIcon={false} size="sm" variant={bucket === value ? 'default' : 'outline'} label={`${action.label} (${count})`} />
     )
   })
+}
+
+type AgeTotals = NonNullable<ReturnType<typeof useVehicleStockAgeReport>['data']>['summary']['totals']
+
+function AgeTotalsCard({ totals, t, formatMoney, emDash }: {
+  totals: AgeTotals | undefined
+  t: ReportsTranslate
+  formatMoney: (value: string | null) => string
+  emDash: string
+}) {
+  const share = totals?.over_90_share_percent
+  const over90 = totals
+    ? t('reports.ageTotals.over90Detail', {
+        count: totals.over_90_count,
+        cost: formatMoney(totals.over_90_cost_basis),
+        share: share === null || share === undefined ? emDash : formatPercent(share, { maximumFractionDigits: 1 }),
+      })
+    : emDash
+  const avg = totals?.average_days_in_stock
+  return (
+    <Card><CardContent role="group" aria-label={t('reports.ageTotals.aria')} className="flex flex-wrap gap-x-8 gap-y-2 py-4 text-sm">
+      <span>{t('reports.ageTotals.vehicles')}: <strong>{totals ? totals.count : emDash}</strong></span>
+      <span>{t('reports.ageTotals.stockValue')}: <strong>{formatMoney(totals?.cost_basis ?? null)}</strong></span>
+      <span>{t('reports.ageTotals.avgDays')}: <strong>{avg === null || avg === undefined ? emDash : t('reports.daysUnit', { count: Math.round(avg) })}</strong></span>
+      <span>{t('reports.ageTotals.over90')}: <strong>{over90}</strong></span>
+    </CardContent></Card>
+  )
 }
 
 export default function VehicleStockReportsPage() {
@@ -272,6 +299,7 @@ export default function VehicleStockReportsPage() {
               </SelectContent>
             </Select>
           </div>
+          <AgeTotalsCard totals={ageReport.isError ? undefined : ageReport.data?.summary.totals} t={t} formatMoney={formatMoney} emDash={emDash} />
           <ReportTable
             query={ageReport}
             loading={isLoading}
@@ -290,7 +318,6 @@ export default function VehicleStockReportsPage() {
             }))}
             onRowClick={(index) => navigate(`/vehicle-stock/${ageRows[index].id}`)}
           />
-          <Over90Summary report={ageReport} formatMoney={formatMoney} emDash={emDash} />
         </>
       ) : (
         <>
@@ -338,19 +365,6 @@ type MoneyFormatter = (value: string | null) => string
 
 function pageTotalLabel(failed: boolean, totalPages: number, emDash: string) {
   return failed ? emDash : totalPages
-}
-
-function Over90Summary({ report, formatMoney, emDash }: { report: UseQueryResult<VehicleStockAgeReportResponse>; formatMoney: MoneyFormatter; emDash: string }) {
-  const { t } = useTranslation('vehicleStock')
-  const summary = report.data?.summary
-  return (
-    <p className="text-sm text-muted-foreground">
-      {t('reports.over90Summary', {
-        count: report.isError ? emDash : summary?.over_90_count ?? 0,
-        cost: report.isError ? emDash : formatMoney(summary?.over_90_cost_basis ?? '0.00'),
-      })}
-    </p>
-  )
 }
 
 function marginTotalsView(report: UseQueryResult<VehicleStockMarginReportResponse>, formatMoney: MoneyFormatter, emDash: string) {

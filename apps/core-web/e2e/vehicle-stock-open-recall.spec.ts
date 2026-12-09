@@ -52,6 +52,7 @@ async function mockApi(page: Page, notices: unknown[]) {
   )
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}`), (route) => json(route, stockVehicle))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-sales/${SALE_ID}`), (route) => json(route, sale))
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}/listing`), (route) => json(route, {}))
 }
 
 async function shot(page: Page, testInfo: import('@playwright/test').TestInfo, name: string) {
