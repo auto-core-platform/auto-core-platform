@@ -758,6 +758,12 @@ test.describe('Sales order net / VAT / gross (AUT-1625)', () => {
       await expect(page.getByTestId('order-total-tax-20')).toContainText('19,80')
       await expect(page.getByTestId('order-total-gross')).toContainText('118,80')
       await expect(page.getByRole('cell').filter({ hasText: /^USt\.\s*20 %$/ }).or(page.getByRole('cell', { name: '20 %', exact: true }))).toHaveCount(2)
+      if (label === '1280') {
+        const description = (await page.getByRole('columnheader', { name: deSales.orders.detail.columns.description }).boundingBox())!
+        const qty = (await page.getByRole('columnheader', { name: deSales.orders.detail.columns.qty, exact: true }).boundingBox())!
+        expect(description.width).toBeGreaterThanOrEqual(128)
+        expect(description.x + description.width).toBeLessThanOrEqual(qty.x)
+      }
       await totals.scrollIntoViewIfNeeded()
       await testInfo.attach(`sales-order-detail-net-vat-gross-de-${label}`, {
         body: await page.screenshot(),
