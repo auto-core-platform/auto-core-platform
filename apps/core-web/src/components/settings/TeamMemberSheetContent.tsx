@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { MemberRoleField, MemberStatusToggle } from './team-member-confirm'
 
+import { MemberSitesSection } from './MemberSitesSection'
 import { getDisplayName, type TeamMemberAccess } from '@/access/team-member-access'
 
 export function isInvitePending(member: TenantMember) {
@@ -49,6 +50,8 @@ export function TeamMemberSheetContent({
         isPending={isPending}
         onRoleChange={onRoleChange}
       />
+
+      <MemberSitesSection member={member} locked={access.locked} />
 
       <div className='space-y-2'>
         <Label>{t('team.sheet.status')}</Label>

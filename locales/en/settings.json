@@ -1200,7 +1200,8 @@
       "email": "Email",
       "emailPlaceholder": "tech@autocore.com",
       "role": "Role",
-      "submit": "Invite Member"
+      "submit": "Invite Member",
+      "sites": "Sites"
     },
     "sheet": {
       "title": "Member Details",
@@ -1226,7 +1227,8 @@
         "title": "Deactivate {{name}}?",
         "body": "The person is signed out and can no longer sign in. Assigned tasks stay in place.",
         "confirm": "Deactivate"
-      }
+      },
+      "sites": "Sites"
     },
     "toast": {
       "invited": "Member invited",
@@ -1238,7 +1240,9 @@
       "roleFailed": "Failed to update member role",
       "resent": "Invitation resent",
       "resentNoEmail": "Invitation created, but no email sent",
-      "resendFailed": "Could not resend the invitation"
+      "resendFailed": "Could not resend the invitation",
+      "sitesUpdated": "Sites updated",
+      "sitesFailed": "Sites could not be updated"
     },
     "status": {
       "invited": "Invited"
@@ -1252,6 +1256,11 @@
       "close": "Close",
       "added": "{{email}} was added.",
       "noLink": "No email sent to {{email}}. Please resend the invitation."
+    },
+    "sites": {
+      "empty": "No sites available",
+      "loadFailed": "Sites could not be loaded",
+      "loading": "Loading sites …"
     }
   },
   "legalEntities": {

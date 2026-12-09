@@ -3,19 +3,9 @@ import { AutoCorePage } from './pom/AutoCorePage';
 import { pageOverflow } from './utils/phone-layout';
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake';
 import { trackErrors } from './utils/track-errors';
+import { mockVehicleStockReports } from './utils/vehicle-stock-reports-mocks';
 
 /** AUT-1167: the reports page actions are registry actions; Cmd+K runs the same ones. */
-
-const AGE_REPORT = {
-  data: [],
-  meta: { total: 75, page: 1, limit: 25, pageSize: 25, totalPages: 3, pageCount: 3 },
-  summary: { over_90_count: 0, over_90_cost_basis: '0.00', bucket_counts: {} },
-};
-const MARGIN_REPORT = {
-  data: [],
-  meta: { total: 0, page: 1, limit: 25, pageSize: 25, totalPages: 0, pageCount: 0 },
-  totals: { count: 0, gross_margin_total: '0.00', gross_margin_average: null, gross_margin_known_count: 0, gross_margin_unknown_count: 0, by_inventory_role: {} },
-};
 
 for (const { name, width, height } of [
   { name: '375', width: 375, height: 800 },
@@ -23,15 +13,7 @@ for (const { name, width, height } of [
 ]) {
   test(`reports page: Cmd+K switches to the margin report (${name})`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height });
-    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
-    );
-    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/stock-age'), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(AGE_REPORT) }),
-    );
-    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/margin'), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MARGIN_REPORT) }),
-    );
+    await mockVehicleStockReports(page, { ageTotal: 75 });
     await page.goto('/vehicle-stock/reports');
 
     const ageTab = page.getByRole('tab', { name: 'Standzeit' });
@@ -53,6 +35,11 @@ for (const { name, width, height } of [
   });
 }
 
+const AGE_REPORT = {
+  data: [],
+  meta: { total: 0, page: 1, limit: 25, pageSize: 25, totalPages: 0, pageCount: 0 },
+  summary: { over_90_count: 0, over_90_cost_basis: '0.00', bucket_counts: {} },
+};
 const MARGIN_ROW_REPORT = {
   data: [{
     id: 'sale-1', sale_number: 'VS-2026-0001', vehicle_id: 'vehicle-1', invoice_id: 'inv-1', invoice_number: 'RE-2026-0001',
@@ -110,17 +97,25 @@ for (const { name, width, height } of [
     await page.goto('/vehicle-stock/reports');
     await page.getByRole('tab', { name: 'Rohertrag' }).click();
 
-    const saleLink = page.getByRole('link', { name: 'VS-2026-0001' });
-    await expect(saleLink).toHaveAttribute('href', '/vehicle-stock/sales/sale-1');
-    await expect(page.getByRole('link', { name: /Peugeot 3008/ })).toHaveAttribute('href', '/vehicle-stock/vehicle-1');
-    await expect(page.getByRole('link', { name: 'RE-2026-0001' })).toHaveAttribute('href', '/sales/invoices/inv-1');
-    const box = await saleLink.boundingBox();
-    expect(box?.height ?? 0, 'link target height').toBeGreaterThanOrEqual(44);
-    expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0);
-    await page.getByRole('link', { name: 'RE-2026-0001' }).scrollIntoViewIfNeeded();
-    await testInfo.attach(`vehicle-stock-reports-margin-links-de-${name}`, { body: await page.screenshot(), contentType: 'image/png' });
-
-    await page.getByRole('cell', { name: /2\.985,00/ }).first().click();
+    if (width >= 768) {
+      const saleLink = page.getByRole('link', { name: 'VS-2026-0001' });
+      await expect(saleLink).toHaveAttribute('href', '/vehicle-stock/sales/sale-1');
+      await expect(page.getByRole('link', { name: /Peugeot 3008/ })).toHaveAttribute('href', '/vehicle-stock/vehicle-1');
+      await expect(page.getByRole('link', { name: 'RE-2026-0001' })).toHaveAttribute('href', '/sales/invoices/inv-1');
+      const box = await saleLink.boundingBox();
+      expect(box?.height ?? 0, 'link target height').toBeGreaterThanOrEqual(44);
+      expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0);
+      await testInfo.attach(`vehicle-stock-reports-margin-links-de-${name}`, { body: await page.screenshot(), contentType: 'image/png' });
+      await page.getByRole('cell', { name: /2\.985,00/ }).first().click();
+    } else {
+      // Phone: the report renders one tappable card per sale instead of the table.
+      const card = page.getByRole('button', { name: /Peugeot 3008/ });
+      await expect(card).toBeVisible();
+      expect((await card.boundingBox())?.height ?? 0, 'card target height').toBeGreaterThanOrEqual(44);
+      expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0);
+      await testInfo.attach(`vehicle-stock-reports-margin-cards-de-${name}`, { body: await page.screenshot(), contentType: 'image/png' });
+      await card.click();
+    }
     await expect(page).toHaveURL(/\/vehicle-stock\/sales\/sale-1$/);
     await expect(page.getByRole('heading', { name: 'Fahrzeugverkauf', level: 1 })).toBeVisible();
     await expect(page.getByRole('textbox', { name: 'Vertragsdatum' })).toHaveValue('2026-10-01');

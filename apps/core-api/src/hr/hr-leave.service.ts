@@ -13,10 +13,13 @@ import type {
   CreateEmployeeLeaveDto,
   CreateMyLeaveDto,
   LeaveBalanceResponseDto,
+  LeavePreviewPartDto,
+  LeavePreviewResponseDto,
   LeaveRequestResponseDto,
   MyLeaveResponseDto,
   PatchLeaveBalanceDto,
   QueryHrLeaveDto,
+  QueryLeavePreviewDto,
   UpdateLeaveRequestDto,
 } from './dto/hr-leave.dto.js';
 import { HrIdentityService } from './hr-identity.service.js';
@@ -189,6 +192,94 @@ export class HrLeaveService {
       note: dto.note,
       createdByUserId,
     });
+  }
+
+  /**
+   * Read-only dry run of a booking: same range validation, chargeable-minute
+   * calculation and balance arithmetic as createLeaveBooking, without writes.
+   */
+  async previewLeave(
+    query: QueryLeavePreviewDto,
+  ): Promise<LeavePreviewResponseDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    let target: {
+      id: string;
+      annual_leave_minutes: number;
+      hired_on: Date | null;
+    };
+    if (query.employeeId) {
+      this.identityService.assertOwnerAdmin();
+      const employee = await this.prisma.employee.findFirst({
+        where: { id: query.employeeId, tenant_id: tenantId },
+      });
+      if (!employee) {
+        throw new NotFoundException(`Employee ${query.employeeId} not found`);
+      }
+      target = employee;
+    } else {
+      target = await this.identityService.resolveMe();
+    }
+
+    const ranges = splitDateRangeByYear(query.startOn, query.endOn);
+    assertNotBeforeHireDate(target.hired_on, query.startOn);
+    const calendar = await this.workdayService.loadTenantCalendar(tenantId);
+
+    const parts: LeavePreviewPartDto[] = [];
+    for (const range of ranges) {
+      const { minutes, workdays } = await this.workdayService.countChargeable(
+        tenantId,
+        target.id,
+        range.startOnStr,
+        range.endOnStr,
+        calendar.timezone,
+        calendar.openingHours,
+        calendar.holidays,
+      );
+      if (minutes === 0) continue;
+
+      const balance = await this.prisma.employeeLeaveBalance.findFirst({
+        where: {
+          tenant_id: tenantId,
+          employee_id: target.id,
+          year: range.year,
+        },
+      });
+      const alreadyBooked = await this.sumBookedMinutes(
+        this.prisma,
+        tenantId,
+        target.id,
+        range.year,
+      );
+      const entitled = entitledBalance(
+        {
+          allowance_minutes:
+            balance?.allowance_minutes ?? target.annual_leave_minutes,
+          carryover_minutes: balance?.carryover_minutes ?? 0,
+        },
+        target.hired_on,
+        range.year,
+      );
+      const remainingBeforeMinutes = calculateRemainingLeaveMinutes(
+        entitled.allowance_minutes,
+        entitled.carryover_minutes,
+        alreadyBooked,
+      );
+      parts.push({
+        year: range.year,
+        workdays,
+        minutesCharged: minutes,
+        remainingBeforeMinutes,
+        remainingAfterMinutes: remainingBeforeMinutes - minutes,
+        bookable: minutes <= remainingBeforeMinutes,
+      });
+    }
+
+    return {
+      workdays: parts.reduce((sum, part) => sum + part.workdays, 0),
+      minutesCharged: parts.reduce((sum, part) => sum + part.minutesCharged, 0),
+      bookable: parts.length > 0 && parts.every((part) => part.bookable),
+      parts,
+    };
   }
 
   async cancelLeave(id: string): Promise<LeaveRequestResponseDto> {
@@ -612,6 +703,36 @@ export class HrLeaveService {
     minutesCharged: number,
     excludeId?: string,
   ): Promise<void> {
+    const alreadyBooked = await this.sumBookedMinutes(
+      db,
+      tenantId,
+      employeeId,
+      year,
+      excludeId,
+    );
+    const remaining = calculateRemainingLeaveMinutes(
+      balance.allowance_minutes,
+      balance.carryover_minutes,
+      alreadyBooked,
+    );
+
+    if (minutesCharged > remaining) {
+      throw new ConflictException({
+        code: LEAVE_ERROR_CODES.INSUFFICIENT_BALANCE,
+        message: 'Not enough remaining leave time',
+        requestedHours: minutesToHours(minutesCharged),
+        remainingHours: minutesToHours(Math.max(remaining, 0)),
+      });
+    }
+  }
+
+  private async sumBookedMinutes(
+    db: LeaveDb,
+    tenantId: string,
+    employeeId: string,
+    year: number,
+    excludeId?: string,
+  ): Promise<number> {
     const aggregate = await db.leaveRequest.aggregate({
       where: {
         tenant_id: tenantId,
@@ -625,19 +746,7 @@ export class HrLeaveService {
       },
       _sum: { minutes_charged: true },
     });
-
-    const alreadyBooked = aggregate._sum.minutes_charged ?? 0;
-    const remaining =
-      balance.allowance_minutes + balance.carryover_minutes - alreadyBooked;
-
-    if (minutesCharged > remaining) {
-      throw new ConflictException({
-        code: LEAVE_ERROR_CODES.INSUFFICIENT_BALANCE,
-        message: 'Not enough remaining leave time',
-        requestedHours: minutesToHours(minutesCharged),
-        remainingHours: minutesToHours(Math.max(remaining, 0)),
-      });
-    }
+    return aggregate._sum.minutes_charged ?? 0;
   }
 
   private async createLeaveBooking(

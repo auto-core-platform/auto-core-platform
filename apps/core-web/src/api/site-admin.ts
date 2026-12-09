@@ -1,6 +1,7 @@
 import { fetchJsonWithAuth } from "./api-error";
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { siteKeys } from './sites'
+import { tenantMemberKeys } from './tenant-members'
 
 export type LegalEntitySellerReadiness = {
   is_ready: boolean
@@ -377,6 +378,7 @@ export function useAddSiteMembership() {
       })
       queryClient.invalidateQueries({ queryKey: siteAdminKeys.sites(true) })
       queryClient.invalidateQueries({ queryKey: siteKeys.me() })
+      queryClient.invalidateQueries({ queryKey: tenantMemberKeys.all })
     },
   });
 }
@@ -398,6 +400,7 @@ export function useRemoveSiteMembership() {
       })
       queryClient.invalidateQueries({ queryKey: siteAdminKeys.sites(true) })
       queryClient.invalidateQueries({ queryKey: siteKeys.me() })
+      queryClient.invalidateQueries({ queryKey: tenantMemberKeys.all })
     },
   });
 }

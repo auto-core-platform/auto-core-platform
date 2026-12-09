@@ -9,19 +9,24 @@ import {
   useInviteTenantMember,
   useResendTenantMemberInvite,
 } from '@/api/tenant-members'
+import { useAuthSession } from '@/api/auth-session'
 import { getErrorMessage } from '@/lib/error-utils'
 
-type InviteForm = { email: string; role: TenantMemberRole }
+type InviteForm = { email: string; role: TenantMemberRole; siteIds: string[] }
 
-const EMPTY_FORM: InviteForm = { email: '', role: 'TECH' }
+/** New form; the inviter's active site is preselected. */
+function emptyForm(defaultSiteId: string | null | undefined): InviteForm {
+  return { email: '', role: 'TECH', siteIds: defaultSiteId ? [defaultSiteId] : [] }
+}
 
 /** State and actions of the invite dialog: form, result with copyable link, and "resend invitation". */
 export function useTeamInviteFlow({ onResent }: { onResent: () => void }) {
   const { t } = useTranslation('settings')
+  const defaultSiteId = useAuthSession().data?.activeSiteId
   const inviteMutation = useInviteTenantMember()
   const resendMutation = useResendTenantMemberInvite()
   const [open, setOpen] = React.useState(false)
-  const [form, setForm] = React.useState<InviteForm>(EMPTY_FORM)
+  const [form, setForm] = React.useState<InviteForm>(() => emptyForm(defaultSiteId))
   const [result, setResult] = React.useState<TenantMemberInvite | null>(null)
 
   const closeDialog = () => {
@@ -35,9 +40,10 @@ export function useTeamInviteFlow({ onResent }: { onResent: () => void }) {
       const invite = await inviteMutation.mutateAsync({
         email: form.email.trim().toLowerCase(),
         role: form.role,
+        siteIds: form.siteIds,
       })
       toast.success(t('team.toast.invited'))
-      setForm(EMPTY_FORM)
+      setForm(emptyForm(defaultSiteId))
       setResult(invite)
     } catch (inviteError: unknown) {
       toast.error(getErrorMessage(inviteError, t('team.toast.inviteFailed')))
@@ -62,10 +68,14 @@ export function useTeamInviteFlow({ onResent }: { onResent: () => void }) {
     result,
     isInviting: inviteMutation.isPending,
     isResending: resendMutation.isPending,
-    openDialog: () => setOpen(true),
+    openDialog: () => {
+      setForm(emptyForm(defaultSiteId))
+      setOpen(true)
+    },
     closeDialog,
     onOpenChange: (next: boolean) => (next ? setOpen(true) : closeDialog()),
     setEmail: (email: string) => setForm((previous) => ({ ...previous, email })),
+    setSiteIds: (siteIds: string[]) => setForm((previous) => ({ ...previous, siteIds })),
     setRole: (role: TenantMemberRole) => setForm((previous) => ({ ...previous, role })),
     submit,
     resend,
