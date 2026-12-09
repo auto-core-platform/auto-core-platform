@@ -2,7 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { formatLocalDate } from '../workshop/workshop-planner.time.js';
 import { HrWorkScheduleService } from '../hr/hr-work-schedule.service.js';
-import { averageExpectedMinutesPerWorkday } from '../hr/hr-work-schedule.time.js';
+import {
+  averageExpectedMinutesPerWorkday,
+  FALLBACK_AVG_WORKDAY_MINUTES,
+} from '../hr/hr-work-schedule.time.js';
 import { entitledAllowanceMinutes } from '../hr/hr-leave.helpers.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
@@ -73,10 +76,11 @@ export class EmployeeLeaveService {
       return [];
     }
 
-    const year = await this.getCurrentLocalYear(tenantId);
+    const localDate = await this.getCurrentLocalDateString(tenantId);
+    const year = Number(localDate.slice(0, 4));
     const employeeIds = employees.map((employee) => employee.id);
     const accountByUser = await this.loadAccounts(tenantId, employees);
-    const [balances, bookedMinutes] = await Promise.all([
+    const [balances, bookedMinutes, schedules] = await Promise.all([
       this.prisma.employeeLeaveBalance.findMany({
         where: {
           tenant_id: tenantId,
@@ -103,7 +107,34 @@ export class EmployeeLeaveService {
         },
         _sum: { minutes_charged: true },
       }),
+      this.prisma.employeeWorkSchedule.findMany({
+        where: {
+          tenant_id: tenantId,
+          employee_id: { in: employeeIds },
+          effective_from: { lte: toDateOnly(localDate) },
+        },
+        orderBy: { effective_from: 'asc' },
+        select: {
+          employee_id: true,
+          days: {
+            select: {
+              is_working: true,
+              start_time: true,
+              end_time: true,
+              break_minutes: true,
+            },
+          },
+        },
+      }),
     ]);
+
+    // Ascending by effective_from, so the last version per employee is the current one.
+    const averageWorkdayByEmployee = new Map(
+      schedules.map((schedule) => [
+        schedule.employee_id,
+        averageExpectedMinutesPerWorkday(schedule.days),
+      ]),
+    );
 
     const balanceByEmployee = new Map(
       balances.map((balance) => [balance.employee_id, balance]),
@@ -131,6 +162,9 @@ export class EmployeeLeaveService {
           remainingLeaveMinutes: allowanceMinutes + carryoverMinutes - booked,
           carryoverMinutes,
           leaveBalanceYear: balance?.year ?? year,
+          averageWorkdayMinutes:
+            averageWorkdayByEmployee.get(employee.id) ??
+            FALLBACK_AVG_WORKDAY_MINUTES,
         },
         employee.user_id ? accountByUser.get(employee.user_id) : undefined,
       );
