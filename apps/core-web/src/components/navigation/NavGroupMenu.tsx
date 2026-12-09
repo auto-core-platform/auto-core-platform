@@ -129,7 +129,7 @@ export function NavGroupMenu({ group, accessContext, activeSiteId = null }: NavG
               label={t(item.labelKey)}
               active={isItemActive(item)}
               icon={<Icon />}
-              badge={item.id === 'stock-transfers' ? <StockTransferNavBadge activeSiteId={activeSiteId} /> : undefined}
+              badge={item.id === 'stock-transfers' && activeSiteId ? <StockTransferNavBadge activeSiteId={activeSiteId} /> : undefined}
               onPrefetch={accessContext ? () => prefetchMainListRoute(item.to, accessContext) : undefined}
             />
           )

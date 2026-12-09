@@ -7,6 +7,15 @@ const ACTIVE_SITE_ID = 'e2e-site-id'
 const OTHER_SITE_ID = 'site-other'
 
 async function mockTransfers(page: Page, transfers: ReturnType<typeof createMockStockTransfer>[]) {
+  // The counter only loads transfers for a user with more than one site.
+  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), async (route) => {
+    const site = (id: string, code: string, name: string) => ({ id, code, name, legalEntityId: 'entity-1', legalEntityName: 'DE GmbH' })
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([site(ACTIVE_SITE_ID, 'VIE', 'Wien'), site(OTHER_SITE_ID, 'GRZ', 'Graz')]),
+    })
+  })
   await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers'), async (route) => {
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(transfers) })
   })

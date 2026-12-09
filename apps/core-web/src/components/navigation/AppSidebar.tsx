@@ -151,7 +151,8 @@ export function AppSidebar({
           groups={groups}
           accessContext={accessContext}
           showPickerl={Boolean(capabilities?.pickerl57a)}
-          activeSiteId={activeSiteId}
+          // A transfer needs two sites: a single-site user has none, so no list request for the counter.
+          activeSiteId={sites.length > 1 ? activeSiteId : null}
         />
 
         <ShellGlossaryHints />

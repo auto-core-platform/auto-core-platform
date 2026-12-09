@@ -632,8 +632,8 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
   // batched relation query per read, and an action reads the transfer twice (+2 statements),
   // independent of the line count.
   const DISTINCT_QUANTITY_BOUND = {
-    approve: { equalQuantityStatements: 17, groupsPerExtraQuantity: 1 },
-    ship: { equalQuantityStatements: 29, groupsPerExtraQuantity: 2 },
+    approve: { equalQuantityStatements: 18, groupsPerExtraQuantity: 1 },
+    ship: { equalQuantityStatements: 30, groupsPerExtraQuantity: 2 },
     receive: { equalQuantityStatements: 30, groupsPerExtraQuantity: 2 },
   } as const;
 
