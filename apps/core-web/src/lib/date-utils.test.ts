@@ -23,15 +23,19 @@ describe('todayInputValue', () => {
 })
 
 describe('yearToDateInputRange', () => {
-  it('uses the same local day for from and to just after local midnight', () => {
+  it('uses the same local day for from and to just after local midnight (Europe/Vienna)', () => {
+    const originalTz = process.env.TZ
+    process.env.TZ = 'Europe/Vienna'
     vi.useFakeTimers()
-    // 00:30 local on 1 Jan: the UTC date is still the previous day in zones ahead of UTC (e.g. Europe/Vienna).
-    vi.setSystemTime(new Date(2027, 0, 1, 0, 30))
+    // 00:30 Vienna on 1 Jan 2027 is still 31 Dec 2026 in UTC: a UTC-based "to" would be before "from".
+    vi.setSystemTime(new Date('2026-12-31T23:30:00Z'))
     try {
       expect(yearToDateInputRange()).toEqual({ from: '2027-01-01', to: '2027-01-01' })
       expect(todayInputValue()).toBe('2027-01-01')
     } finally {
       vi.useRealTimers()
+      if (originalTz === undefined) delete process.env.TZ
+      else process.env.TZ = originalTz
     }
   })
 
