@@ -83,6 +83,23 @@
     "selectVendor": "Select vendor...",
     "receivedSuccess": "Vehicle received into stock",
     "yearRequired": "Enter the year",
+    "registration": {
+      "title": "Registration",
+      "firstRegistration": "First registration",
+      "fuel": "Fuel",
+      "fuelPlaceholder": "Select fuel...",
+      "powerKw": "Power (kW)",
+      "certificateNo": "Registration certificate part I",
+      "keyNumber": "Key number",
+      "fuelTypes": {
+        "petrol": "Petrol",
+        "diesel": "Diesel",
+        "electric": "Electric",
+        "hybrid": "Hybrid",
+        "hydrogen": "Hydrogen",
+        "lpg": "LPG"
+      }
+    },
     "diff": {
       "title": "Known vehicle will be overwritten",
       "change": "{{current}} → {{incoming}}",

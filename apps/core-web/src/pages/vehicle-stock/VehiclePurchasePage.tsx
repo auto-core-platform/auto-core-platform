@@ -25,11 +25,18 @@ import { createVehiclePurchaseActions } from '@/features/actions/vehicle-stock-a
 import { getErrorMessage } from '@/lib/error-utils'
 import { StockDataDiffDialog } from './StockDataDiffDialog'
 import { PurchaseYearField } from './PurchaseYearField'
+import {
+  PurchaseRegistrationFields,
+  emptyRegistration,
+  registrationFromExisting,
+  registrationToPayload,
+  type PurchaseRegistrationForm,
+} from './PurchaseRegistrationFields'
 import { useReceiveWithStockDiff } from './useReceiveWithStockDiff'
 
 const AUTO_SAVE_DEBOUNCE_MS = 750
 
-type PurchaseForm = {
+type PurchaseForm = PurchaseRegistrationForm & {
   seller_type: 'VENDOR' | 'CUSTOMER'
   vendor_id: string
   customer_id: string
@@ -55,6 +62,7 @@ const emptyForm: PurchaseForm = {
   color: '',
   mileage: '',
   purchase_price: '',
+  ...emptyRegistration,
 }
 
 function toPayload(form: PurchaseForm): CreateVehiclePurchaseInput | null {
@@ -77,6 +85,7 @@ function toPayload(form: PurchaseForm): CreateVehiclePurchaseInput | null {
     color: form.color || undefined,
     mileage: form.mileage ? Number(form.mileage) : undefined,
     purchase_price,
+    ...registrationToPayload(form),
   }
 }
 
@@ -95,6 +104,7 @@ function buildPurchaseFormFromExisting(existing: ExistingVehiclePurchase): Purch
     color: existing.color ?? '',
     mileage: existing.mileage != null ? String(existing.mileage) : '',
     purchase_price: String(existing.purchase_price),
+    ...registrationFromExisting(existing),
   }
 }
 
@@ -348,6 +358,11 @@ export default function VehiclePurchasePage() {
             }
           />
         </label>
+        <PurchaseRegistrationFields
+          form={form}
+          disabled={!isDraft}
+          onChange={(patch) => setForm((current) => ({ ...current, ...patch }))}
+        />
       </div>
       <StockDataDiffDialog
         diffs={stockDiffs}

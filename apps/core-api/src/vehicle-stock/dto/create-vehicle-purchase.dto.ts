@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  IsDateString,
   IsEnum,
   IsInt,
   IsNotEmpty,
@@ -82,6 +83,24 @@ export class CreateVehiclePurchaseDto {
   @IsOptional()
   @IsString()
   registration_certificate_no?: string;
+
+  @ApiPropertyOptional({ type: String, format: 'date' })
+  @IsOptional()
+  @IsDateString()
+  first_registration_date?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  fuel_type?: string;
+
+  @ApiPropertyOptional()
+  @Type(() => Number)
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(2000)
+  power_kw?: number;
 
   @ApiProperty()
   @Type(() => Number)

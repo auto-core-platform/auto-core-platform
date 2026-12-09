@@ -188,6 +188,33 @@ describe('vehicle-purchase.helpers', () => {
       expect(stockData).not.toHaveProperty('identity_resolution_generation');
     });
 
+    it('hands first registration, fuel and power to the vehicle on receipt', () => {
+      const firstRegistration = new Date('2019-03-15T00:00:00.000Z');
+      const stockData = buildLotStockPayload(
+        {
+          ...basePurchase,
+          first_registration_date: firstRegistration,
+          fuel_type: 'Diesel',
+          power_kw: 110,
+        },
+        null,
+      );
+
+      expect(stockData).toMatchObject({
+        first_registration_date: firstRegistration,
+        fuel_type: 'Diesel',
+        power_kw: 110,
+      });
+    });
+
+    it('never clears the vehicle registration data when the purchase has none', () => {
+      const stockData = buildLotStockPayload(basePurchase, null);
+
+      expect(stockData).not.toHaveProperty('first_registration_date');
+      expect(stockData).not.toHaveProperty('fuel_type');
+      expect(stockData).not.toHaveProperty('power_kw');
+    });
+
     it('re-derives plate_normalized for a reused vehicle with another plate', () => {
       const stockData = buildLotStockPayload(
         { ...basePurchase, plate: 'x 9.9' },
@@ -510,6 +537,26 @@ describe('vehicle-purchase.helpers', () => {
       expect(data.vendor_id).toBe('v1');
       expect(data.customer_id).toBeNull();
       expect(data.make).toBe('VW');
+    });
+
+    it('stores first registration, fuel and power from the purchase form', () => {
+      const data = buildVehiclePurchaseCreateData('t1', 's1', 'VP-2026-0003', {
+        seller_type: VehiclePurchaseSellerType.VENDOR,
+        vendor_id: 'v1',
+        vin: '12345678901234567',
+        make: 'VW',
+        model: 'Golf',
+        year: 2019,
+        purchase_price: 15000,
+        first_registration_date: '2019-03-15',
+        fuel_type: 'Diesel',
+        power_kw: 110,
+      });
+      expect(data.first_registration_date).toEqual(
+        new Date('2019-03-15T00:00:00.000Z'),
+      );
+      expect(data.fuel_type).toBe('Diesel');
+      expect(data.power_kw).toBe(110);
     });
 
     it('constructs prisma create input for customer seller', () => {

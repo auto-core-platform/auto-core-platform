@@ -13628,6 +13628,10 @@ export interface components {
             mileage?: number;
             key_number?: string;
             registration_certificate_no?: string;
+            /** Format: date */
+            first_registration_date?: string;
+            fuel_type?: string;
+            power_kw?: number;
             purchase_price: number;
             location_id?: string;
         };
@@ -13646,6 +13650,10 @@ export interface components {
             mileage?: number;
             key_number?: string;
             registration_certificate_no?: string;
+            /** Format: date */
+            first_registration_date?: string;
+            fuel_type?: string;
+            power_kw?: number;
             purchase_price?: number;
             location_id?: Record<string, never>;
             /** @description Target site ID to retarget vehicle purchase to (DRAFT only) */
