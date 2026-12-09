@@ -23,6 +23,8 @@ const apiMocks = vi.hoisted(() => ({
   useAuthSession: vi.fn(),
   useMySites: vi.fn(),
   useInventory: vi.fn(),
+  useInventoryStockByLocation: vi.fn(),
+  useInventoryItem: vi.fn(),
   useLocations: vi.fn(),
   useStockTransfer: vi.fn(),
   useApproveStockTransfer: vi.fn(),
@@ -38,7 +40,11 @@ vi.mock('@/access/use-access', () => ({ useAccess: apiMocks.useAccess }))
 vi.mock('@/auth/AuthProvider', () => ({ useAuth: apiMocks.useAuth }))
 vi.mock('@/api/auth-session', () => ({ useAuthSession: apiMocks.useAuthSession }))
 vi.mock('@/api/sites', () => ({ useMySites: apiMocks.useMySites }))
-vi.mock('@/api/inventory', () => ({ useInventory: apiMocks.useInventory }))
+vi.mock('@/api/inventory', () => ({
+  useInventory: apiMocks.useInventory,
+  useInventoryStockByLocation: apiMocks.useInventoryStockByLocation,
+  useInventoryItem: apiMocks.useInventoryItem,
+}))
 vi.mock('@/api/locations', () => ({ useLocations: apiMocks.useLocations }))
 vi.mock('@/api/stock-transfers', () => ({
   useStockTransfer: apiMocks.useStockTransfer,
@@ -105,6 +111,22 @@ const locations = [
 
 const inventoryItems = [{ id: 'cat-1', sku: 'BRK-001', name: 'Bremsbelag' }]
 
+function stockRow(id: string, code: string, name: string, onHand: number, reserved = 0) {
+  return {
+    location_id: id,
+    location_code: code,
+    location_name: name,
+    quantity_on_hand: onHand,
+    quantity_reserved: reserved,
+    last_movement_at: null,
+  }
+}
+
+const defaultStocks = [
+  stockRow('bin-1', 'A-1', 'Regal 1', 8),
+  stockRow('bin-2', 'A-2', 'Regal 2', 3),
+]
+
 interface Scenario {
   transfer?: Partial<StockTransfer>
   lines?: TransferLine[]
@@ -113,6 +135,8 @@ interface Scenario {
   memberSiteIds?: string[]
   userId?: string
   catalog?: typeof inventoryItems
+  stocks?: ReturnType<typeof stockRow>[]
+  defaultLocationIds?: string[]
 }
 
 function createMutation() {
@@ -151,6 +175,18 @@ function setup(scenario: Scenario = {}) {
     data: (scenario.memberSiteIds ?? [FROM_SITE, TO_SITE]).map((id) => ({ id })),
   })
   apiMocks.useLocations.mockReturnValue({ data: locations })
+  apiMocks.useInventoryStockByLocation.mockImplementation(() => ({
+    data: scenario.stocks ?? defaultStocks,
+    isError: false,
+  }))
+  apiMocks.useInventoryItem.mockReturnValue({
+    data: {
+      default_locations: (scenario.defaultLocationIds ?? []).map((id) => ({
+        warehouse_root_id: null,
+        location_id: id,
+      })),
+    },
+  })
   apiMocks.useStockTransfer.mockReturnValue({ data: transfer, isLoading: false, error: null })
   apiMocks.useApproveStockTransfer.mockReturnValue(mutations.approve)
   apiMocks.useRejectStockTransfer.mockReturnValue(mutations.reject)
@@ -674,7 +710,7 @@ describe('StockTransferDetail', () => {
     ]
 
     it('blocks shipping until every approved line has a source bin', () => {
-      setup({ transfer: { status: 'APPROVED' }, lines: approvedLines, catalog })
+      setup({ transfer: { status: 'APPROVED' }, lines: approvedLines, catalog, stocks: [] })
       renderPage()
 
       expect(screen.getByRole('button', { name: actions.ship })).toBeDisabled()
@@ -690,18 +726,33 @@ describe('StockTransferDetail', () => {
       expect(screen.getByRole('button', { name: actions.ship })).toBeDisabled()
     })
 
-    it('shows the bin selector only for lines with an approved quantity, listing bins only', () => {
+    it('shows the bin selector only for lines with an approved quantity, listing bins with stock only', async () => {
       setup({ transfer: { status: 'APPROVED' }, lines: approvedLines, catalog })
       renderPage()
 
       expect(within(lineRow('SKU-1')).getByRole('combobox')).toBeInTheDocument()
       expect(within(lineRow('SKU-2')).queryByRole('combobox')).not.toBeInTheDocument()
-      expect(within(lineRow('SKU-3')).getByText(detail.confirmSourceBin)).toBeInTheDocument()
+      await waitFor(() =>
+        expect(within(lineRow('SKU-3')).getByRole('combobox')).toHaveTextContent('A-1 — Regal 1 · 8 Stk.'),
+      )
 
       fireEvent.click(within(lineRow('SKU-3')).getByRole('combobox'))
-      expect(screen.getByRole('option', { name: 'A-1 — Regal 1' })).toBeInTheDocument()
-      expect(screen.getByRole('option', { name: 'A-2 — Regal 2' })).toBeInTheDocument()
+      expect(screen.getByRole('option', { name: 'A-1 — Regal 1 · 8 Stk.' })).toBeInTheDocument()
+      expect(screen.getByRole('option', { name: 'A-2 — Regal 2 · 3 Stk.' })).toBeInTheDocument()
       expect(screen.queryByRole('option', { name: 'W-1 — Hauptlager' })).not.toBeInTheDocument()
+    })
+
+    it('offers only bins that hold the article', () => {
+      setup({
+        transfer: { status: 'APPROVED' },
+        lines: [{ ...baseLine }],
+        stocks: [stockRow('bin-2', 'A-2', 'Regal 2', 3)],
+      })
+      renderPage()
+
+      fireEvent.click(within(lineRow()).getByRole('combobox'))
+      expect(screen.getByRole('option', { name: 'A-2 — Regal 2 · 3 Stk.' })).toBeInTheDocument()
+      expect(screen.queryByRole('option', { name: /A-1/ })).not.toBeInTheDocument()
     })
 
     it('ships approved lines with the chosen and the preset source bins', async () => {
@@ -712,7 +763,7 @@ describe('StockTransferDetail', () => {
       })
       renderPage()
 
-      pickOption(within(lineRow('SKU-3')).getByRole('combobox'), 'A-2 — Regal 2')
+      pickOption(within(lineRow('SKU-3')).getByRole('combobox'), 'A-2 — Regal 2 · 3 Stk.')
       expect(screen.getByRole('button', { name: actions.ship })).not.toBeDisabled()
       fireEvent.click(screen.getByRole('button', { name: actions.ship }))
 
@@ -726,6 +777,46 @@ describe('StockTransferDetail', () => {
       })
     })
 
+    it('preselects the only bin with stock so shipping needs no pick', async () => {
+      const mutations = setup({
+        transfer: { status: 'APPROVED' },
+        lines: [{ ...baseLine }],
+        stocks: [stockRow('bin-1', 'A-1', 'Regal 1', 8)],
+      })
+      renderPage()
+
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: actions.ship })).not.toBeDisabled(),
+      )
+      fireEvent.click(screen.getByRole('button', { name: actions.ship }))
+      await waitFor(() => expect(mutations.ship.mutateAsync).toHaveBeenCalled())
+      expect(mutations.ship.mutateAsync).toHaveBeenCalledWith({
+        expectedVersion: 7,
+        lines: [{ id: 'line-1', sourceLocationId: 'bin-1' }],
+      })
+    })
+
+    it('preselects the default bin of the article over a larger bin', async () => {
+      setup({
+        transfer: { status: 'APPROVED' },
+        lines: [{ ...baseLine }],
+        defaultLocationIds: ['bin-2'],
+      })
+      renderPage()
+
+      await waitFor(() =>
+        expect(within(lineRow()).getByRole('combobox')).toHaveTextContent('A-2 — Regal 2 · 3 Stk.'),
+      )
+    })
+
+    it('shows an empty hint and keeps shipping blocked when the article has no stock', () => {
+      setup({ transfer: { status: 'APPROVED' }, lines: [{ ...baseLine }], stocks: [] })
+      renderPage()
+
+      expect(within(lineRow()).getByText(detail.noSourceStock)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: actions.ship })).toBeDisabled()
+    })
+
     it('lets the chosen bin override the preset source bin', async () => {
       const mutations = setup({
         transfer: { status: 'APPROVED' },
@@ -733,7 +824,7 @@ describe('StockTransferDetail', () => {
       })
       renderPage()
 
-      pickOption(within(lineRow()).getByRole('combobox'), 'A-2 — Regal 2')
+      pickOption(within(lineRow()).getByRole('combobox'), 'A-2 — Regal 2 · 3 Stk.')
       fireEvent.click(screen.getByRole('button', { name: actions.ship }))
 
       await waitFor(() => expect(mutations.ship.mutateAsync).toHaveBeenCalled())
@@ -1016,7 +1107,7 @@ describe('StockTransferDetail', () => {
     }
 
     it('publishes every header action to Cmd+K with matching data-action-id on APPROVED transfer', async () => {
-      setup({ transfer: { status: 'APPROVED' } })
+      setup({ transfer: { status: 'APPROVED' }, stocks: [] })
       const { container } = renderWithPalette()
 
       await waitFor(() => {

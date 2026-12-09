@@ -714,6 +714,78 @@ test.describe('Stock Transfer fulfilment controls on a phone (AUT-909)', () => {
   }
 })
 
+/** AUT-1673: the ship source picker offers only bins that hold the article, with their quantity, preselected. */
+test.describe('Stock Transfer ship source bins (AUT-1673)', () => {
+  const STOCKED_BIN_ID = '5814c62c-3333-4000-8000-000000000003'
+  const EMPTY_BIN_ID = '5814c62c-4444-4000-8000-000000000004'
+  const SHIP_BINS = [
+    { id: STOCKED_BIN_ID, code: 'WH-VIE-01-A01', name: 'Regal A, Fach 01', type: 'bin', siteId: MAIN_SITE_ID },
+    { id: EMPTY_BIN_ID, code: 'WH-TIRE-01-GEN', name: 'General Bin', type: 'bin', siteId: MAIN_SITE_ID },
+  ]
+
+  async function routeShipTransfer(page: Page, stocks: unknown[]) {
+    await page.route(
+      AutoCorePage.apiRouteMatcher(`/api/inventory/${CATALOG_ITEM_ID}/stock-by-location`),
+      async (route) => {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(stocks) })
+      },
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${CATALOG_ITEM_ID}`), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(
+          createMockInventoryItem({ id: CATALOG_ITEM_ID, sku: 'FILTER-01', name: 'Oil Filter' }),
+        ),
+      })
+    })
+    const transfer = binTransfer('APPROVED', { approved: '3.000', shipped: '0.000', received: '0.000' })
+    transfer.lines[0] = { ...transfer.lines[0], sourceLocationId: null, fromBinCode: null, fromBinName: null }
+    await routeTransferDetail(page, transfer, { locations: SHIP_BINS, activeSiteId: MAIN_SITE_ID })
+  }
+
+  const stockedRow = {
+    location_id: STOCKED_BIN_ID,
+    location_code: 'WH-VIE-01-A01',
+    location_name: 'Regal A, Fach 01',
+    quantity_on_hand: 8,
+    quantity_reserved: 0,
+    last_movement_at: null,
+  }
+
+  for (const { width, height } of PHONE_SIZES) {
+    test(`offers only the bin with stock, preselected and ready to ship at ${width}x${height}`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width, height })
+      await routeShipTransfer(page, [stockedRow])
+
+      const combobox = page.locator('main [role=combobox]').first()
+      await expect(combobox).toContainText('WH-VIE-01-A01')
+      await expect(combobox).toContainText('8')
+      await expect(page.getByRole('button', { name: DE_INVENTORY.actions.ship })).toBeEnabled()
+      await combobox.click()
+      await expect(page.getByRole('option')).toHaveCount(1)
+      await expect(page.getByRole('option', { name: /General Bin/ })).toHaveCount(0)
+      await testInfo.attach(`ship-source-bin-with-stock-preselected-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  }
+
+  test('shows an empty hint and blocks shipping when the article has no stock', async ({ page }, testInfo) => {
+    await routeShipTransfer(page, [])
+
+    await expect(page.locator('main [role=combobox]').first()).toContainText(detailCopy.noSourceStock)
+    await expect(page.getByRole('button', { name: DE_INVENTORY.actions.ship })).toBeDisabled()
+    await testInfo.attach('ship-source-bin-no-stock-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+})
+
 test.describe('Stock Transfer detail at desktop width (AUT-909)', () => {
   test.use({ viewport: { width: 1400, height: 900 } })
 

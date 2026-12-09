@@ -486,6 +486,8 @@
         "destBin": "Dest bin"
       },
       "confirmSourceBin": "Confirm source bin",
+      "noSourceStock": "No stock at this site",
+      "sourceBinOption": "{{code}} — {{name}} · {{qty}} pcs",
       "receiveQtyPlaceholder": "Receive qty",
       "destinationBin": "Destination bin",
       "returnQtyPlaceholder": "Return qty",
