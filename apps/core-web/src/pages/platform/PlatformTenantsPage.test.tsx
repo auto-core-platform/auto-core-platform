@@ -38,6 +38,11 @@ vi.mock('@/api/platform-tenants', () => ({
   usePlatformTenants: vi.fn(() => platformTenantsResult),
   useCreatePlatformTenant: vi.fn(() => ({ mutateAsync: createMutateAsync, isPending: false })),
   useUpdatePlatformTenant: vi.fn(() => ({ mutateAsync: updateMutateAsync, isPending: false })),
+  usePlatformTenantMembers: vi.fn(() => ({
+    data: [{ id: 'm1', userId: 'u1', email: 'chef@north.example', displayName: null, role: 'ADMIN', isActive: true, createdAt: '2026-04-23T10:00:00.000Z' }],
+    isLoading: false,
+    isError: false,
+  })),
   useInvitePlatformTenantAdmin: vi.fn(() => ({ mutateAsync: inviteMutateAsync, isPending: false })),
 }))
 

@@ -34,7 +34,7 @@ import { ensureNamespaceLoaded, translateEnum } from '@/lib/i18n'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { InfoHint } from '@/components/ui/info-hint'
 import { TenantStatusAction } from '@/components/platform/TenantStatusAction'
-import { PlatformTenantInviteSection } from './PlatformTenantInviteSection'
+import { PlatformTenantPeopleSections } from './PlatformTenantPeopleSections'
 import { TenantSlugField } from './TenantSlugField'
 import { parseSlugTaken, type SlugTaken } from './tenant-slug-taken'
 import { PlatformTenantCreateDialog } from './PlatformTenantCreateDialog'
@@ -411,7 +411,7 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
           if (!open) setEditSlugTaken(null)
         }}
       >
-        <SheetContent side='right' className='w-full sm:max-w-xl'>
+        <SheetContent side='right' className='w-full overflow-y-auto sm:max-w-xl'>
           <SheetHeader className='mb-6'>
             <SheetTitle>{t('tenants.editSheet.title')}</SheetTitle>
             <SheetDescription>
@@ -464,7 +464,7 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
               onConfirm={handleStatusChange}
             />
           ) : null}
-          {detailTenant ? <PlatformTenantInviteSection tenant={detailTenant} /> : null}
+          {detailTenant ? <PlatformTenantPeopleSections tenant={detailTenant} /> : null}
         </SheetContent>
       </Sheet>
     </div>

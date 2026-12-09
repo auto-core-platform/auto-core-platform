@@ -1591,6 +1591,13 @@
         "uncountedCount"
       ]
     },
+    "INVENTORY_ITEM_SKU_EXISTS": {
+      "public": true,
+      "params": [
+        "sku",
+        "itemId"
+      ]
+    },
     "INVENTORY_REVISION_CONFLICT": {
       "public": true,
       "params": []
