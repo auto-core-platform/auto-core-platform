@@ -97,6 +97,13 @@
     "viewStock": "View stock",
     "buyer": "Buyer",
     "salePriceGross": "Sale price (gross)",
+    "priceInsight": {
+      "fromListing": "From listing",
+      "listingPrice": "Listing price",
+      "discount": "Discount",
+      "markup": "Markup",
+      "margin": "Margin"
+    },
     "gewaehrleistung": "Warranty",
     "contractDate": "Contract date",
     "handoverDate": "Handover date",

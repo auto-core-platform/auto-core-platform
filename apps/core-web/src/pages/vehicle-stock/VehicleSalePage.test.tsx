@@ -22,7 +22,9 @@ const {
   downloadKaufvertrag,
   usePdfDownloadMock,
   sessionCapabilities,
+  listingState,
 } = vi.hoisted(() => ({
+  listingState: { value: null as unknown },
   createSale: vi.fn(),
   updateSale: vi.fn(),
   finalizeSale: vi.fn(),
@@ -41,6 +43,7 @@ vi.mock('@/api/auth-session', async (importOriginal) => ({
   useAuthSession: () => ({ data: { effectiveCapabilities: sessionCapabilities.value } }),
 }))
 vi.mock('@/api/vehicle-stock')
+vi.mock('@/api/vehicle-listing', () => ({ useVehicleListing: () => ({ data: listingState.value }) }))
 vi.mock('@/api/vehicle-notices', () => ({
   useVehicleNotices: vi.fn(() => ({ data: { data: [], open_count: 0 } })),
   useAddNoticeTask: () => ({ mutateAsync: vi.fn(), isPending: false }),
@@ -112,6 +115,7 @@ function clickFinalizeAndConfirm() {
 describe('VehicleSalePage NoVA preview boundary', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    listingState.value = null
     sessionCapabilities.value = { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true }
     vi.useFakeTimers()
     asMock(vehicleStockApi.useVehicleSale).mockReturnValue({ data: existingSale })
@@ -1130,5 +1134,70 @@ describe('VehicleSalePage Gewährleistung save feedback', () => {
     expect(toast.error).toHaveBeenCalledWith('Für Verträge vor dem 01.01.2022 ist keine Regel hinterlegt.')
     expectFieldValid(screen.getByRole('checkbox', { name: shorteningCheckboxName }))
     expect(screen.getByText(deVehicleStock.sale.saveStatus.error)).toBeInTheDocument()
+  })
+})
+
+describe('VehicleSalePage listing price prefill', () => {
+  const listing = { price_display: { price_gross_eur: 24990 } }
+
+  function renderNewSale() {
+    render(
+      <MemoryRouter initialEntries={['/vehicle-stock/sales/new?vehicleId=vehicle-1']}>
+        <EntityActionConfirmHost />
+        <Routes><Route path="/vehicle-stock/sales/:id" element={<VehicleSalePage />} /></Routes>
+      </MemoryRouter>,
+    )
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    listingState.value = null
+    asMock(vehicleStockApi.useVehicleSale).mockReturnValue({ data: undefined })
+    asMock(vehicleStockApi.useVehicleStockDetail).mockReturnValue({ data: stockVehicle })
+    asMock(vehicleStockApi.useCreateVehicleSale).mockReturnValue({ mutateAsync: createSale })
+    asMock(vehicleStockApi.useUpdateVehicleSale).mockReturnValue({ mutateAsync: updateSale })
+    asMock(vehicleStockApi.useFinalizeVehicleSale).mockReturnValue({ mutateAsync: finalizeSale })
+    asMock(vehicleStockApi.useUpsertVehicleSaleTradeIn).mockReturnValue({ mutateAsync: upsertTradeIn })
+    asMock(vehicleStockApi.useRemoveVehicleSaleTradeIn).mockReturnValue({ mutateAsync: removeTradeIn })
+  })
+
+  afterEach(cleanup)
+
+  it('prefills the sale price from the listing and shows discount and margin live', () => {
+    listingState.value = listing
+    renderNewSale()
+    const price = screen.getByLabelText(deVehicleStock.sale.salePriceGross)
+    expect(price).toHaveValue(24990)
+    expect(screen.getByText(deVehicleStock.sale.priceInsight.fromListing)).toBeInTheDocument()
+    const insight = screen.getByTestId('sale-price-insight')
+    expect(within(insight).getByText(formattedCurrencyPattern(24990))).toBeInTheDocument()
+    expect(within(insight).getByText(formattedCurrencyPattern(14990))).toBeInTheDocument()
+
+    fireEvent.change(price, { target: { value: '23990' } })
+    expect(screen.queryByText(deVehicleStock.sale.priceInsight.fromListing)).not.toBeInTheDocument()
+    expect(within(screen.getByTestId('sale-price-insight')).getByText(deVehicleStock.sale.priceInsight.discount)).toBeInTheDocument()
+    expect(within(screen.getByTestId('sale-price-insight')).getByText(formattedCurrencyPattern(13990))).toBeInTheDocument()
+  })
+
+  it('leaves the price empty and hides the insight without a listing', () => {
+    renderNewSale()
+    expect(screen.getByLabelText(deVehicleStock.sale.salePriceGross)).toHaveValue(null)
+    expect(screen.queryByTestId('sale-price-insight')).not.toBeInTheDocument()
+  })
+
+  it('keeps a typed price when the listing arrives later', () => {
+    const view = render(
+      <MemoryRouter initialEntries={['/vehicle-stock/sales/new?vehicleId=vehicle-1']}>
+        <Routes><Route path="/vehicle-stock/sales/:id" element={<VehicleSalePage />} /></Routes>
+      </MemoryRouter>,
+    )
+    fireEvent.change(screen.getByLabelText(deVehicleStock.sale.salePriceGross), { target: { value: '20000' } })
+    listingState.value = listing
+    view.rerender(
+      <MemoryRouter initialEntries={['/vehicle-stock/sales/new?vehicleId=vehicle-1']}>
+        <Routes><Route path="/vehicle-stock/sales/:id" element={<VehicleSalePage />} /></Routes>
+      </MemoryRouter>,
+    )
+    expect(screen.getByLabelText(deVehicleStock.sale.salePriceGross)).toHaveValue(20000)
   })
 })

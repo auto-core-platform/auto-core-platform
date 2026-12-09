@@ -13,6 +13,7 @@ import { VehicleNoticeBanner } from '@/components/vehicles/VehicleNoticeBanner'
 import { useVehicleNotices } from '@/api/vehicle-notices'
 import { selectOpenRecalls } from '@/pages/vehicles/vehicle-notice-model'
 import { useVehicleSale, useVehicleStockDetail } from '@/api/vehicle-stock'
+import { useVehicleListing } from '@/api/vehicle-listing'
 import { CapabilityGate } from '@/components/CapabilityGate'
 import { selectEffectiveCapabilities, useAuthSession } from '@/api/auth-session'
 import type { Customer } from '@/api/types'
@@ -24,6 +25,8 @@ import { useVehicleSaleAutosave } from './useVehicleSaleAutosave'
 import { useVehicleSaleInvoicing } from './useVehicleSaleInvoicing'
 import { useKaufvertragDownload } from './useKaufvertragDownload'
 import { buildVehicleSaleConfirmSummary } from './vehicle-sale-confirm'
+import { VehicleSalePriceInsight } from './VehicleSalePriceInsight'
+import { computeSalePriceInsight, listingGrossPrice } from './vehicle-sale-price-insight'
 import { VehicleSaleActions, VehicleSaleTitle } from './VehicleSaleHeader'
 import { VehicleSaleWarrantySection } from './VehicleSaleWarrantySection'
 import {
@@ -125,7 +128,11 @@ export default function VehicleSalePage() {
     void ensureNamespaceLoaded('vehicleStock')
   }, [])
   const { id, existing, vehicleId, vehicle, hasOpenRecall } = useVehicleSaleRecord()
-  const form = useVehicleSaleForm(existing, vehicleId)
+  const { data: listing } = useVehicleListing(vehicleId)
+  const listingPrice = listingGrossPrice(listing)
+  // Only a new sale is prefilled; a stored sale keeps its own price.
+  const form = useVehicleSaleForm(existing, vehicleId, id === 'new' ? listingPrice : null)
+  const priceInsight = computeSalePriceInsight(form.priceNumber, listingPrice, vehicle?.cost_basis)
   const invoicing = useVehicleSaleInvoicing()
   const { isDraft, isCancelled, locked, tradeInPurchase } = getSaleStatusFlags(
     existing,
@@ -222,6 +229,10 @@ export default function VehicleSalePage() {
               onChange={(event) => form.setSalePrice(event.target.value)}
             />
           </label>
+          {form.priceFromListing && (
+            <p className="text-xs text-muted-foreground">{t('sale.priceInsight.fromListing')}</p>
+          )}
+          {priceInsight && <VehicleSalePriceInsight insight={priceInsight} />}
           <VehicleSaleWarrantySection
             form={form}
             sale={existing}

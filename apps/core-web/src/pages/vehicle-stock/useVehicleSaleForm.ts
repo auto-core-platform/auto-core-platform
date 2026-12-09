@@ -11,9 +11,14 @@ import {
 export type VehicleSaleForm = ReturnType<typeof useVehicleSaleForm>
 
 /** Form state of a vehicle sale: the fields, their hydration from the stored sale and the buyer rules between them. */
-export function useVehicleSaleForm(existing: VehicleSale | undefined, vehicleId: string) {
+export function useVehicleSaleForm(
+  existing: VehicleSale | undefined,
+  vehicleId: string,
+  listingPrice: number | null = null,
+) {
   const [customer, setCustomer] = useState<Customer | null>(null)
-  const [salePrice, setSalePrice] = useState('')
+  const [salePrice, setSalePriceValue] = useState('')
+  const [priceFromListing, setPriceFromListing] = useState(false)
   const [contractDate, setContractDate] = useState(() => new Date().toISOString().slice(0, 10))
   const [handoverDate, setHandoverDate] = useState('')
   const [buyerIsConsumer, setBuyerIsConsumer] = useState(true)
@@ -23,12 +28,29 @@ export function useVehicleSaleForm(existing: VehicleSale | undefined, vehicleId:
   const [garantieTerms, setGarantieTerms] = useState('')
   const garantie = parseGarantieMonths(garantieMonthsInput)
   const hydratedSaleId = useRef<string | null>(null)
+  const listingPriceApplied = useRef(false)
+
+  const setSalePrice = (value: string) => {
+    listingPriceApplied.current = true
+    setPriceFromListing(false)
+    setSalePriceValue(value)
+  }
+
+  // A new sale starts at the listing price; typing or a stored sale wins over it.
+  useEffect(() => {
+    if (existing || listingPrice == null || listingPriceApplied.current) return
+    listingPriceApplied.current = true
+    setPriceFromListing(true)
+    setSalePriceValue(String(listingPrice))
+  }, [existing, listingPrice])
 
   useEffect(() => {
     if (!existing || hydratedSaleId.current === existing.id) return
     hydratedSaleId.current = existing.id
+    listingPriceApplied.current = true
+    setPriceFromListing(false)
     const stored = storedSaleFormValues(existing)
-    setSalePrice(stored.salePrice)
+    setSalePriceValue(stored.salePrice)
     setContractDate(stored.contractDate)
     setHandoverDate(stored.handoverDate)
     setBuyerIsConsumer(stored.buyerIsConsumer)
@@ -76,6 +98,7 @@ export function useVehicleSaleForm(existing: VehicleSale | undefined, vehicleId:
     selectCustomer,
     salePrice,
     setSalePrice,
+    priceFromListing,
     priceNumber,
     contractDate,
     setContractDate,
