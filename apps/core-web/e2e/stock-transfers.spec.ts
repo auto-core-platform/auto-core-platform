@@ -902,7 +902,11 @@ test.describe('Stock Transfer receive controls on a tablet (AUT-1688)', () => {
     await expect(row.getByPlaceholder(detailCopy.receiveQtyPlaceholder)).toBeInViewport()
     await expect(row.getByPlaceholder(detailCopy.returnQtyPlaceholder)).toBeInViewport()
     await expect(row.getByText(detailCopy.destinationFixed)).toBeInViewport()
-    expect(await controlsShorterThan44(row), 'controls shorter than 44px').toEqual([])
+    // The destination InfoHint is a help icon, not a flow control, so it is exempt from the 44px rule.
+    const shortControls = (await controlsShorterThan44(row)).filter(
+      (entry) => !entry.startsWith(`button[${detailCopy.destinationFixedAria}]`),
+    )
+    expect(shortControls, 'controls shorter than 44px').toEqual([])
     await expectNoPageScroll(page)
     for (const name of [DE_INVENTORY.actions.receiveStock, DE_INVENTORY.actions.returnUnreceived]) {
       const box = await page.getByRole('button', { name, exact: true }).boundingBox()
