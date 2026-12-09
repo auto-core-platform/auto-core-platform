@@ -7,6 +7,7 @@ import { normalizePurchaseOrderDecimals } from "./purchase-order-decimals";
 import type { DataTableQueryParams } from "@/hooks/useDataTableQuery";
 import { buildDataTableUrl } from "./data-table-query";
 import { inventoryKeys } from "./inventory";
+import { purchaseInvoiceKeys } from "./usePurchaseInvoices";
 import type { CursorListQueryParams } from "./cursor-list";
 import { readOffsetPage } from "./cursor-recovery";
 import { readScopedOffset, scopedOffsetKey } from "./offset-scope-gate";
@@ -133,7 +134,12 @@ export function useReceiveGoods() {
       warehouseRootId,
     }: {
       orderId: string;
-      items: { itemId: string; quantity: number; locationId?: string }[];
+      items: {
+        itemId: string;
+        quantity: number;
+        locationId?: string;
+        overDelivery?: "ACCEPT" | "REJECT";
+      }[];
       warehouseRootId?: string;
     }) => {
       const res = await fetchWithAuth(`${PO_API}/${orderId}/receive`, {
@@ -152,6 +158,7 @@ export function useReceiveGoods() {
           queryKey: purchaseOrderKeys.detail(variables.orderId),
         }),
         queryClient.invalidateQueries({ queryKey: inventoryKeys.all }),
+        queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.unbilledAll() }),
       ]),
   });
 }

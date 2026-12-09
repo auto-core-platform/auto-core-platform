@@ -1,6 +1,8 @@
 import type { Prisma } from '@prisma/client';
-import { parseMoneyToCents } from '../import/migration-money.util.js';
-import { csvEscape } from '../common/utils/csv-export.util.js';
+import {
+  formatMoneyFromCents,
+  parseMoneyToCents,
+} from '../import/migration-money.util.js';
 
 export type LegacyOpenItemRow = {
   id: string;
@@ -21,6 +23,12 @@ export type LegacyOpenItemRow = {
   legal_hold: boolean;
 };
 
+export type LegacyOpenItemInstalmentView = {
+  due_date: string;
+  remaining_amount: string;
+  overdue: boolean;
+};
+
 export type LegacyOpenItemView = {
   id: string;
   customer_id: string | null;
@@ -33,6 +41,11 @@ export type LegacyOpenItemView = {
   original_amount: string;
   remaining_amount: string;
   overdue: boolean;
+  /** Next instalment still to come; the earliest one when all are past. Falls back to due_date. */
+  next_due_date: string | null;
+  instalments: LegacyOpenItemInstalmentView[];
+  overdue_instalment_count: number;
+  overdue_amount: string;
 };
 
 export type LegacyOpenItemCustomerTotal = {
@@ -75,13 +88,69 @@ export function isOpenItemOverdue(
   );
 }
 
+type Instalment = { due_date: string; remaining_amount: string };
+
+function readInstalments(payload: { instalments?: unknown }): Instalment[] {
+  if (!Array.isArray(payload.instalments)) {
+    return [];
+  }
+  return payload.instalments
+    .flatMap((entry: Partial<Instalment> | null) =>
+      typeof entry?.due_date === 'string' &&
+      typeof entry.remaining_amount === 'string' &&
+      parseMoneyToCents(entry.remaining_amount) !== 0n
+        ? [
+            {
+              due_date: entry.due_date,
+              remaining_amount: entry.remaining_amount,
+            },
+          ]
+        : [],
+    )
+    .sort((a, b) => a.due_date.localeCompare(b.due_date));
+}
+
+/** Paid instalments (remaining 0.00) are dropped when reading. The earliest open instalment decides: a receivable is overdue when it lies before today. */
+export function instalmentOverdueState(
+  instalments: Instalment[],
+  today: string,
+): { next: string | null; overdue: LegacyOpenItemInstalmentView[] } {
+  const views = instalments.map((entry) => ({
+    ...entry,
+    overdue: entry.due_date < today,
+  }));
+  const upcoming = views.find((entry) => !entry.overdue);
+  return {
+    next: (upcoming ?? views[0])?.due_date ?? null,
+    overdue: views.filter((entry) => entry.overdue),
+  };
+}
+
 export function toLegacyOpenItemView(
   row: LegacyOpenItemRow,
   today: string,
 ): LegacyOpenItemView {
-  const payload = (row.payload_json ?? {}) as { item_type?: string };
+  const payload = (row.payload_json ?? {}) as {
+    item_type?: string;
+    instalments?: unknown;
+  };
   const remaining = money(row.remaining_amount);
   const due = day(row.due_date);
+  const instalments = readInstalments(payload);
+  const receivable = parseMoneyToCents(remaining) > 0n;
+  // Same rule as the SQL column: a receivable counts only instalments with an open amount.
+  const deciding = receivable
+    ? instalments.filter(
+        (entry) => parseMoneyToCents(entry.remaining_amount) > 0n,
+      )
+    : instalments;
+  const state = instalmentOverdueState(deciding, today);
+  const overdueCents = receivable
+    ? state.overdue.reduce(
+        (total, entry) => total + parseMoneyToCents(entry.remaining_amount),
+        0n,
+      )
+    : 0n;
   return {
     id: row.id,
     customer_id: row.customer_id,
@@ -93,42 +162,25 @@ export function toLegacyOpenItemView(
     currency: row.currency,
     original_amount: money(row.gross_total),
     remaining_amount: remaining,
-    overdue: isOpenItemOverdue(due, remaining, today),
+    overdue: isOpenItemOverdue(
+      state.overdue[0]?.due_date ?? (deciding.length ? null : due),
+      remaining,
+      today,
+    ),
+    next_due_date: deciding.length ? state.next : due,
+    instalments: instalments.map((entry) => ({
+      ...entry,
+      overdue:
+        receivable &&
+        parseMoneyToCents(entry.remaining_amount) > 0n &&
+        entry.due_date < today,
+    })),
+    overdue_instalment_count: receivable ? state.overdue.length : 0,
+    overdue_amount: formatMoneyFromCents(overdueCents),
   };
 }
 
 /** Decimal sum from the database as a two-decimal string; no rows sum to zero. */
 export function sumToMoney(value: Prisma.Decimal | null): string {
   return value ? value.toFixed(2) : '0.00';
-}
-
-const CSV_HEADER = [
-  'customer',
-  'doc_type',
-  'doc_no',
-  'doc_date',
-  'due_date',
-  'currency',
-  'original_amount',
-  'remaining_amount',
-  'overdue',
-];
-
-export const LEGACY_OPEN_ITEMS_CSV_HEADER = CSV_HEADER.join(',') + '\n';
-
-/** Text cells are escaped against formula injection; amounts are written as generated. */
-export function legacyOpenItemCsvLine(item: LegacyOpenItemView): string {
-  return (
-    [
-      csvEscape(item.customer_name),
-      item.doc_type,
-      csvEscape(item.doc_no),
-      item.doc_date,
-      item.due_date ?? '',
-      item.currency,
-      item.original_amount,
-      item.remaining_amount,
-      item.overdue ? 'true' : 'false',
-    ].join(',') + '\n'
-  );
 }

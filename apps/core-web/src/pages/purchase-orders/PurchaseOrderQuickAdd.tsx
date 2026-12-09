@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { Button } from "@/components/ui/button";
@@ -11,8 +12,37 @@ import {
 } from "@/components/ui/command";
 import { ENTITY_ACTION_IDS } from "@/features/actions/entity-action";
 import { formatCurrency } from "@/lib/utils";
+import { formatNumber } from "@/lib/format";
 import { resolvePurchaseUnitCost } from "./purchase-unit-cost";
-import type { InventoryItem, PurchaseOrderQuickAdd as QuickAdd } from "./usePurchaseOrderQuickAdd";
+import type { OtherBrandSuggestion } from "./usePartSuggestions";
+import type { InventoryItem, OnOrderSource, PurchaseOrderQuickAdd as QuickAdd } from "./usePurchaseOrderQuickAdd";
+
+/** Already ordered or in transit: one line per open order or shipped transfer, linked to the document. */
+function AlreadyOrderedHint({ sources }: { sources: OnOrderSource[] }) {
+  const { t } = useTranslation("finance");
+  if (sources.length === 0) return null;
+  return (
+    <ul role="status" data-testid="po-already-ordered-hint" className="mt-2 space-y-1 text-xs text-warning">
+      {sources.map((source) => {
+        const isOrder = source.kind === "PURCHASE_ORDER";
+        return (
+          <li key={`${source.kind}-${source.id}`}>
+            <Link
+              to={isOrder ? `/purchase-orders/${source.id}` : `/stock-transfers/${source.id}`}
+              className="underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center"
+            >
+              {t(isOrder ? "purchaseOrders.detail.alreadyOrderedPurchaseOrder" : "purchaseOrders.detail.alreadyOrderedTransfer", {
+                qty: formatNumber(source.quantity),
+                partner: source.partner_name ?? "",
+                number: source.number,
+              })}
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 function unitCostText(t: TFunction<"finance">, cost: number | null) {
   return cost === null
@@ -20,13 +50,55 @@ function unitCostText(t: TFunction<"finance">, cost: number | null) {
     : t("purchaseOrders.detail.unitCostLabel", { price: formatCurrency(cost) });
 }
 
+function OtherBrandGroup({
+  suggestions,
+  vendorName,
+}: {
+  suggestions: OtherBrandSuggestion[];
+  vendorName: string | undefined;
+}) {
+  const { t } = useTranslation("finance");
+  return (
+    <CommandGroup heading={t("purchaseOrders.detail.otherBrandsGroup", { vendor: vendorName })}>
+      {suggestions.map(({ item, vendorNames }) => (
+        <CommandItem
+          key={item.id}
+          value={`other ${item.sku} ${item.name}`}
+          disabled
+          data-testid="po-other-brand-suggestion"
+          className="min-h-11 opacity-100 text-muted-foreground"
+        >
+          <div className="min-w-0">
+            <div className="text-xs font-medium">{item.sku}</div>
+            <div className="truncate text-xs">{item.name}</div>
+            <div className="text-xs">
+              {vendorNames.length > 0
+                ? t("purchaseOrders.detail.otherBrandHint", {
+                    vendors:
+                      vendorNames.length > 1
+                        ? `${vendorNames[0]} +${vendorNames.length - 1}`
+                        : vendorNames[0],
+                  })
+                : t("purchaseOrders.detail.otherBrandNoVendor", { brand: item.brand })}
+            </div>
+          </div>
+        </CommandItem>
+      ))}
+    </CommandGroup>
+  );
+}
+
 function PartSuggestions({
   items,
+  otherBrandSuggestions,
+  vendorName,
   vendorId,
   hasVendorBrands,
   onSelect,
 }: {
   items: InventoryItem[];
+  otherBrandSuggestions: OtherBrandSuggestion[];
+  vendorName: string | undefined;
   vendorId: string | undefined;
   hasVendorBrands: boolean;
   onSelect: (item: InventoryItem) => void;
@@ -34,10 +106,10 @@ function PartSuggestions({
   const { t } = useTranslation("finance");
 
   return (
-    <div className="absolute left-0 right-0 top-full z-20 mt-1 rounded-md border bg-popover shadow-md">
+    <div className="absolute left-0 top-full z-20 mt-1 w-[calc(100vw-4rem)] rounded-md sm:w-full border bg-popover shadow-md">
       <Command shouldFilter={false}>
         <CommandList className="max-h-64">
-          {items.length === 0 && (
+          {items.length === 0 && otherBrandSuggestions.length === 0 && (
             <CommandEmpty>
               {hasVendorBrands
                 ? t("purchaseOrders.detail.noPartsForBrands")
@@ -50,6 +122,7 @@ function PartSuggestions({
                 <CommandItem
                   key={item.id}
                   value={`${item.sku} ${item.name}`}
+                  className="min-h-11"
                   onSelect={() => onSelect(item)}
                 >
                   <div className="flex w-full items-center justify-between gap-2">
@@ -64,11 +137,19 @@ function PartSuggestions({
                     <div className="shrink-0 text-right text-xs text-muted-foreground">
                       <div>{unitCostText(t, resolvePurchaseUnitCost(item, vendorId))}</div>
                       <div>{t("shared.stock", { count: item.quantity_available })}</div>
+                      {(item.quantity_on_order ?? 0) > 0 && (
+                        <div className="font-medium text-foreground">
+                          {t("purchaseOrders.detail.onOrderSuggestion", { qty: formatNumber(item.quantity_on_order ?? 0) })}
+                        </div>
+                      )}
                     </div>
                   </div>
                 </CommandItem>
               ))}
             </CommandGroup>
+          )}
+          {otherBrandSuggestions.length > 0 && (
+            <OtherBrandGroup suggestions={otherBrandSuggestions} vendorName={vendorName} />
           )}
         </CommandList>
       </Command>
@@ -89,6 +170,8 @@ export function QuickAddBar({ quickAdd }: { quickAdd: QuickAdd }) {
     showSuggestions,
     setShowSuggestions,
     filteredInventory,
+    otherBrandSuggestions,
+    vendorName,
     hasVendorBrands,
     vendorId,
     isAdding,
@@ -115,6 +198,8 @@ export function QuickAddBar({ quickAdd }: { quickAdd: QuickAdd }) {
           {showSuggestions && debouncedSearchQuery && (
             <PartSuggestions
               items={filteredInventory}
+              otherBrandSuggestions={otherBrandSuggestions}
+              vendorName={vendorName}
               vendorId={vendorId}
               hasVendorBrands={hasVendorBrands}
               onSelect={stagePart}
@@ -142,6 +227,7 @@ export function QuickAddBar({ quickAdd }: { quickAdd: QuickAdd }) {
           {isAdding ? "..." : t("purchaseOrders.detail.addButton")}
         </Button>
       </div>
+      {stagedItem && <AlreadyOrderedHint sources={stagedItem.onOrderSources} />}
     </div>
   );
 }

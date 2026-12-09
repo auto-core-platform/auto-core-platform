@@ -57,3 +57,62 @@ describe('transformInventoryListItem purchase cost', () => {
     expect(out.vendor_costs).toEqual([{ vendor_id: 'v1', last_cost: 16.5 }]);
   });
 });
+
+describe('transformInventoryListItem default bins', () => {
+  const siteDefault = {
+    warehouse_root_id: null,
+    location_id: 'bin-site',
+    location: { name: 'Regal A, Fach 02' },
+  };
+  const warehouseOne = {
+    warehouse_root_id: 'wh-1',
+    location_id: 'bin-wh1',
+    location: { name: 'Regal B, Fach 01' },
+  };
+  const warehouseTwo = {
+    warehouse_root_id: 'wh-2',
+    location_id: 'bin-wh2',
+    location: { name: 'Regal C, Fach 03' },
+  };
+
+  it('exposes every default per warehouse root so the client can apply the backend rule', () => {
+    const out = transformInventoryListItem(
+      row({ defaultLocations: [warehouseOne, warehouseTwo, siteDefault] }),
+      atp,
+      's1',
+    );
+    expect(out.default_locations).toEqual([
+      { warehouse_root_id: 'wh-1', location_id: 'bin-wh1' },
+      { warehouse_root_id: 'wh-2', location_id: 'bin-wh2' },
+      { warehouse_root_id: null, location_id: 'bin-site' },
+    ]);
+    expect(out.default_location).toBe('Regal A, Fach 02');
+  });
+
+  it('returns an empty list without defaults', () => {
+    expect(
+      transformInventoryListItem(row(), atp, 's1').default_locations,
+    ).toEqual([]);
+  });
+});
+
+describe('transformInventoryListItem brand vendors (AUT-1569)', () => {
+  it('lists the vendors supplying the brand when they were loaded', () => {
+    const out = transformInventoryListItem(
+      row({
+        brand: {
+          name: 'Brembo',
+          vendors: [{ id: 'v9', name: 'Brembo Teile', email: 'x' }],
+        },
+      }),
+      atp,
+      's1',
+    );
+    expect(out.brand_vendors).toEqual([{ id: 'v9', name: 'Brembo Teile' }]);
+  });
+
+  it('omits brand_vendors for ordinary list rows', () => {
+    const out = transformInventoryListItem(row(), atp, 's1');
+    expect(out).not.toHaveProperty('brand_vendors');
+  });
+});

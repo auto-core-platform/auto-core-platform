@@ -329,6 +329,7 @@ export const createMockPurchaseOrder = (
 
 type MockPurchaseBill = {
   id: string;
+  invoice_number?: string | null;
   vendor_invoice_number: string;
   status: string;
   invoice_date: string;
@@ -869,6 +870,8 @@ export const createMockLegalEntity = (
 
 type MockCreditNote = {
   id: string;
+  customerName?: string | null;
+  originalInvoiceNumber?: string | null;
   originalInvoiceId: string;
   status: 'DRAFT' | 'FINALIZED' | 'VOID';
   creditNumber: string | null;
@@ -1178,5 +1181,35 @@ export const createMockPublicEstimateView = (overrides: Record<string, unknown> 
     paragraphs: ['Dieser Kostenvoranschlag ist unverbindlich.'],
   },
   tyre_report: null,
+  ...overrides,
+})
+
+export type MockInvoiceDraftItem = {
+  id: string
+  description: string
+  quantity: string
+  unit_price: string
+  tax_rate: string
+  line_total: string
+}
+
+/** A DRAFT sales invoice as the editor loads it (`/api/sales/invoices/:id`). */
+export const createMockInvoiceDraft = (
+  overrides: Partial<{ id: string; items: MockInvoiceDraftItem[] }> = {},
+) => ({
+  id: 'inv-draft-1',
+  status: 'DRAFT',
+  sales_order_id: 'so-draft-1',
+  customer_id: 'cust-draft-1',
+  customer: { id: 'cust-draft-1', type: 'PRIVATE', first_name: 'Jane', last_name: 'Doe', email: 'jane@example.com', block_level: 'NONE' },
+  date: '2026-09-21T00:00:00.000Z',
+  due_date: '2026-10-05T00:00:00.000Z',
+  total_net: '100.00',
+  total_tax: '20.00',
+  total_gross: '120.00',
+  items: [
+    { id: 'line-1', description: 'Bremsbeläge vorne', quantity: '2', unit_price: '50.5', tax_rate: '20', line_total: '101' },
+    { id: 'line-2', description: 'Arbeitszeit', quantity: '1', unit_price: '80', tax_rate: '20', line_total: '80' },
+  ],
   ...overrides,
 })

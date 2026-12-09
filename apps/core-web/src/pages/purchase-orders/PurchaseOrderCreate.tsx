@@ -11,11 +11,8 @@ import type { Brand, Vendor } from '@/api/types'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Skeleton } from '@/components/ui/skeleton'
+import { usePresetVendor } from './usePresetVendor'
 import { usePurchaseOrderDraft } from './usePurchaseOrderDraft'
-
-function supportsBrand(vendor: Vendor, brand: Brand | null) {
-    return brand ? (vendor.supportedBrands ?? []).some((b: Brand) => b.id === brand.id) : true
-}
 
 function BrandSkeleton() {
     const { t: tCommon } = useTranslation('common')
@@ -138,9 +135,11 @@ function VendorStep({
     return (
         <div className="space-y-4">
             <h2 className="text-xl font-semibold">{t('purchaseOrders.create.stepVendor')}</h2>
-            <p className="text-muted-foreground">
-                {t('purchaseOrders.create.vendorsForBrand', { brand: selectedBrand?.name ?? '' })}
-            </p>
+            {selectedBrand && (
+                <p className="text-muted-foreground">
+                    {t('purchaseOrders.create.vendorsForBrand', { brand: selectedBrand.name })}
+                </p>
+            )}
 
             <div className="grid gap-4">
                 <VendorChoices
@@ -181,7 +180,6 @@ export default function PurchaseOrderCreate() {
     }, [])
 
     const [searchParams] = useSearchParams()
-    const [step, setStep] = useState(1)
 
     const { data: brands, isLoading: isLoadingBrands } = useBrands()
     const [selectedBrand, setSelectedBrand] = useState<Brand | null>(null)
@@ -190,15 +188,18 @@ export default function PurchaseOrderCreate() {
     const vendors: Vendor[] = vendorsResponse?.data ?? []
 
     const vendorIdFromParams = searchParams.get('vendorId') ?? ''
-    const initialVendorExists = vendors.some((v) => v.id === vendorIdFromParams && supportsBrand(v, selectedBrand))
-    const [selectedVendorId, setSelectedVendorId] = useState<string>(initialVendorExists ? vendorIdFromParams : '')
+    const { presetVendor, vendorStepVendors, vendorStepBrand, setStep, showBrandStep, showVendorStep, dismissPreset } =
+        usePresetVendor(vendors, vendorIdFromParams, selectedBrand)
+    const [chosenVendorId, setSelectedVendorId] = useState<string>('')
+    const selectedVendorId = chosenVendorId || presetVendor?.id || ''
 
     const selectedVendor = vendors.find((vendor) => vendor.id === selectedVendorId)
-    const { saveStatus, triggerAutoSave, clearPendingSave, isPending } = usePurchaseOrderDraft(
-        selectedVendorId,
-        selectedVendor?.name ?? '',
-    )
-    const filteredVendors = vendors.filter((v) => supportsBrand(v, selectedBrand))
+    const { saveStatus, triggerAutoSave, clearPendingSave, isPending } = usePurchaseOrderDraft()
+
+    const leaveVendorStep = () => {
+        dismissPreset()
+        setSelectedVendorId('')
+    }
 
     const handleCreatePO = () => {
         if (!selectedVendorId) return
@@ -211,11 +212,11 @@ export default function PurchaseOrderCreate() {
 
             <div className="flex space-x-4 mb-8">
                 {[1, 2].map(s => (
-                    <div key={s} className={cn("h-2 flex-1 rounded-full", s <= step ? "bg-primary" : "bg-muted")} />
+                    <div key={s} className={cn("h-2 flex-1 rounded-full", s <= (showVendorStep ? 2 : 1) ? "bg-primary" : "bg-muted")} />
                 ))}
             </div>
 
-            {step === 1 && (
+            {showBrandStep && (
                 <BrandStep
                     brands={brands}
                     isLoading={isLoadingBrands}
@@ -226,13 +227,13 @@ export default function PurchaseOrderCreate() {
                 />
             )}
 
-            {step === 2 && (
+            {showVendorStep && (
                 <VendorStep
-                    vendors={filteredVendors}
-                    selectedBrand={selectedBrand}
+                    vendors={vendorStepVendors}
+                    selectedBrand={vendorStepBrand}
                     selectedVendorId={selectedVendorId}
                     setSelectedVendorId={setSelectedVendorId}
-                    setStep={setStep}
+                    setStep={leaveVendorStep}
                     clearPendingSave={clearPendingSave}
                     handleCreatePO={handleCreatePO}
                     isCreating={isPending}

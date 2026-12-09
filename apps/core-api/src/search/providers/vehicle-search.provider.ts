@@ -68,7 +68,7 @@ function toResult({
 /** CRM vehicle identity is tenant-wide (ADR-0022); dealer stock lots are a separate type. */
 export class VehicleSearchProvider implements SearchProvider {
   readonly type = 'vehicle';
-  readonly allowedRoles = ['OWNER', 'ADMIN', 'SALES', 'TECH', 'DEMO'] as const;
+  readonly allowedRoles = ['OWNER', 'ADMIN', 'SALES', 'DEMO'] as const;
 
   constructor(private readonly prisma: PrismaService) {}
 

@@ -127,9 +127,19 @@
     "placeholder": "Teile, Kunden, Fahrzeuge, Aufträge…",
     "emptyNoMatch": "Keine Teile, Kunden, Fahrzeuge, Aufträge oder Befehle passen zu „{{query}}“.",
     "emptyHint": "Vollständigen Namen (Vor- und Nachname), Kennzeichen, FIN oder Auftragsnummer versuchen.",
+    "emptyMechanic": "Keine Ihrer Aufgaben passt zu „{{query}}“.",
+    "emptyMechanicHint": "Aufgabentitel, Kennzeichen oder Auftragsnummer versuchen.",
     "unavailable": "Suche vorübergehend nicht verfügbar.",
     "groupUnavailable": "Diese Ergebnisse sind vorübergehend nicht verfügbar.",
     "didYouMean": "Meinten Sie …",
+    "part": {
+      "quantity": "{{quantity}} Stk.",
+      "noBin": "Kein Platz",
+      "receive": "Einbuchen",
+      "move": "Umlagern",
+      "adjust": "Korrigieren",
+      "onOrder": "{{quantity}} bestellt"
+    },
     "otherSite": "Anderer Standort",
     "recent": "Zuletzt geöffnet",
     "removeRecent": "„{{title}}“ aus den zuletzt geöffneten Einträgen entfernen",
@@ -140,6 +150,7 @@
       "stockVehicle": "Fahrzeugbestand",
       "tyreSet": "Reifensätze",
       "workshopOrder": "Werkstattaufträge",
+      "mechanicTask": "Meine Aufgaben",
       "appointment": "Termine",
       "estimate": "Kostenvoranschläge",
       "salesOrder": "Kundenaufträge",
@@ -203,6 +214,10 @@
         "label": "Eingangsrechnung anlegen",
         "description": "Lieferantenrechnung mit Wareneingängen abgleichen."
       },
+      "createInventoryItem": {
+        "label": "Artikel anlegen",
+        "description": "Neuen Lagerartikel erfassen."
+      },
       "createTyreSet": {
         "label": "Reifensatz einlagern",
         "description": "Satz, Messung und Lager in einem Schritt"
@@ -242,6 +257,7 @@
     "mechanicTask": "Aufgabe",
     "login": "Anmelden",
     "notFound": "Seite nicht gefunden",
-    "tyrePrepare": "Reifen vorbereiten"
+    "tyrePrepare": "Reifen vorbereiten",
+    "mechanicLeave": "Mein Urlaub"
   }
 }

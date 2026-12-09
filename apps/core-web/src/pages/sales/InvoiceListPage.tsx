@@ -12,7 +12,11 @@ import { isDataTablePendingRow } from '@/components/data-table/data-table-states
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import {
-  DataTableStatusFilterChips,
+  DataTableStatusQuickFilters,
+  statusesWithoutQuickFilter,
+  toggleQuickFilter,
+} from '@/components/data-table/data-table-status-quick-filters'
+import {
   removeStatusFromColumnFilters,
 } from '@/components/data-table/data-table-status-filter-chips'
 import { canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
@@ -34,7 +38,9 @@ import {
   InvoiceStatusCell,
   InvoiceTotalCell,
 } from './invoice-list-cells'
+import { InvoiceBacklogPanel } from './InvoiceBacklogPanel'
 import { useInvoicePendingCreate } from './useInvoicePendingCreate'
+import { InvoiceStatusFilterChips, isStatusImpliedByFilter } from './InvoiceStatusBadge'
 
 function UnknownStatusFilterNotice({ values }: { values: string[] }) {
   const { t } = useTranslation('sales')
@@ -69,8 +75,16 @@ export default function InvoiceListPage() {
 
   const { unknown: unknownStatuses, chipValue: statusFilter, single: singleStatusFilter } = splitInvoiceStatusFilter(queryParams.filters)
   const hideStatusColumn = Boolean(singleStatusFilter) && pending.rows.every((row) => (
-    isDataTablePendingRow(row) || (row.status === singleStatusFilter && !(Number(row.paid_amount) > 0 && Number(row.outstanding_amount) > 0))
+    isDataTablePendingRow(row) || (isStatusImpliedByFilter(row, singleStatusFilter) && !(Number(row.paid_amount) > 0 && Number(row.outstanding_amount) > 0))
   ))
+
+  // "Open" and "overdue" are derived by the API: issued or finalized with a remaining balance (overdue: due date passed).
+  const quickFilterOptions = [
+    { key: 'draft', label: t('invoices.list.quickFilters.draft'), statuses: ['DRAFT'] },
+    { key: 'open', label: t('invoices.list.quickFilters.open'), statuses: ['OPEN'] },
+    { key: 'overdue', label: t('invoices.list.quickFilters.overdue'), statuses: ['OVERDUE'] },
+    { key: 'paid', label: t('invoices.list.quickFilters.paid'), statuses: ['PAID'] },
+  ]
 
   const allColumns: ColumnDef<Invoice>[] = [
     {
@@ -151,6 +165,8 @@ export default function InvoiceListPage() {
         </Button>
       </div>
 
+      <InvoiceBacklogPanel />
+
       <UnknownStatusFilterNotice values={unknownStatuses} />
 
       <DataTable
@@ -162,12 +178,21 @@ export default function InvoiceListPage() {
         saveViewTitle={t('invoices.list.saveViewTitle')}
         searchPlaceholder={t('invoices.list.searchPlaceholder')}
         toolbarFilters={
-          <DataTableStatusFilterChips
-            statusFilter={statusFilter}
-            onRemoveStatus={(status) =>
-              tableState.setColumnFilters((previous) => removeStatusFromColumnFilters(previous, status))
-            }
-          />
+          <>
+            <DataTableStatusQuickFilters
+              statusFilter={statusFilter}
+              options={quickFilterOptions}
+              groupLabel={t('invoices.list.quickFilters.label')}
+              testIdPrefix="invoice-quick-filter"
+              onToggle={(statuses) => tableState.setColumnFilters((previous) => toggleQuickFilter(previous, statuses))}
+            />
+            <InvoiceStatusFilterChips
+              statusFilter={statusesWithoutQuickFilter(statusFilter, quickFilterOptions)}
+              onRemoveStatus={(status) =>
+                tableState.setColumnFilters((previous) => removeStatusFromColumnFilters(previous, status))
+              }
+            />
+          </>
         }
         rowBehaviour={{
           getRowContextActions: (row) => isDataTablePendingRow(row)

@@ -8,6 +8,8 @@ export const OTHER_ID = '22222222-2222-4222-8222-222222222222'
 export const BOOKING_ID = '33333333-3333-4333-8333-333333333333'
 export const REMAINING_BEFORE = 12875
 export const REMAINING_AFTER = REMAINING_BEFORE + 1030
+/** Rest after an own booking was extended by one day (AUT-1417). */
+export const REMAINING_AFTER_EDIT = REMAINING_BEFORE - 515
 
 export type HrLeaveMockState = {
   cancelled: boolean
@@ -16,6 +18,11 @@ export type HrLeaveMockState = {
   from: string
   /** Own bookings only: no booking at all. */
   empty?: boolean
+  /** Own bookings: status of the booking before any cancel (default BOOKED). */
+  status?: string
+  /** AUT-1417: PATCH answer status (default 200) and the values the last successful PATCH stored. */
+  patchStatus?: number
+  edited?: { endOn: string; note: string }
 }
 
 export type HrLeaveMockKind = 'own' | 'team'
@@ -41,17 +48,17 @@ export function trackErrors(page: Page): string[] {
   return errors
 }
 
-export function leaveBooking(kind: HrLeaveMockKind, startOn: string, status = 'BOOKED') {
+export function leaveBooking(kind: HrLeaveMockKind, startOn: string, status = 'BOOKED', edited?: { endOn: string; note: string }) {
   const own = kind === 'own'
   const ownerId = own ? ME_ID : OTHER_ID
   return {
     id: BOOKING_ID,
     employeeId: ownerId,
     startOn,
-    endOn: own ? isoDaysFromNow(16) : `${startOn.slice(0, 8)}02`,
+    endOn: edited?.endOn ?? (own ? isoDaysFromNow(16) : `${startOn.slice(0, 8)}02`),
     status,
     minutesCharged: 1030,
-    note: 'Reise',
+    note: edited?.note ?? 'Reise',
     employee: { id: ownerId, name: own ? 'Werner Leiter' : 'Florian Brandl' },
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
@@ -60,7 +67,7 @@ export function leaveBooking(kind: HrLeaveMockKind, startOn: string, status = 'B
 
 export async function mockHrLeave(page: Page, state: HrLeaveMockState, kind: HrLeaveMockKind) {
   const ownStart = isoDaysFromNow(14)
-  const remaining = () => (state.cancelled ? REMAINING_AFTER : REMAINING_BEFORE)
+  const remaining = () => (state.cancelled ? REMAINING_AFTER : state.edited ? REMAINING_AFTER_EDIT : REMAINING_BEFORE)
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me'), (route) =>
     route.fulfill(
       json({
@@ -72,15 +79,28 @@ export async function mockHrLeave(page: Page, state: HrLeaveMockState, kind: HrL
     ),
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/leave'), (route) => {
-    const bookings = kind === 'own' && !state.empty ? [leaveBooking('own', ownStart, state.cancelled ? 'CANCELLED' : 'BOOKED')] : []
+    const bookings = kind === 'own' && !state.empty ? [leaveBooking('own', ownStart, state.cancelled ? 'CANCELLED' : (state.status ?? 'BOOKED'), state.edited)] : []
     return route.fulfill(json({ year: Number(ownStart.slice(0, 4)), allowanceMinutes: 12875, carryoverMinutes: 0, remainingMinutes: remaining(), bookings }))
   })
   await page.route(new RegExp(`/api/hr/employees/${ME_ID}/work-schedule`), (route) =>
     route.fulfill(json({ current: null, history: [] })),
   )
+  await page.route(/\/api\/workshop\/holidays(\?.*)?$/, (route) => route.fulfill(json({ data: [] })))
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/leave'), (route) => {
     state.from = new URL(route.request().url()).searchParams.get('from') ?? state.from
-    return route.fulfill(json(kind === 'team' && !state.cancelled ? [leaveBooking('team', state.from)] : []))
+    const own = kind === 'own' && !state.empty ? [leaveBooking('own', ownStart, state.cancelled ? 'CANCELLED' : (state.status ?? 'BOOKED'), state.edited)] : []
+    return route.fulfill(json(kind === 'team' && !state.cancelled ? [leaveBooking('team', state.from)] : own))
+  })
+  await page.route(new RegExp(`/api/hr/leave/${BOOKING_ID}$`), (route) => {
+    if (state.patchStatus && state.patchStatus !== 200) {
+      return route.fulfill({
+        status: state.patchStatus,
+        contentType: 'application/json',
+        body: JSON.stringify({ statusCode: state.patchStatus, code: 'LEAVE_END_BEFORE_START', params: {} }),
+      })
+    }
+    state.edited = route.request().postDataJSON() as { endOn: string; note: string }
+    return route.fulfill(json(leaveBooking(kind, kind === 'own' ? ownStart : state.from, 'BOOKED', state.edited)))
   })
   await page.route(new RegExp(`/api/hr/leave/${BOOKING_ID}/cancel`), (route) => {
     if (state.cancelStatus !== 200) {
@@ -102,6 +122,15 @@ export async function mockHrLeave(page: Page, state: HrLeaveMockState, kind: HrL
         ],
         meta: { total: 2, page: 1, limit: 100, pageCount: 1 },
       }),
+    ),
+  )
+}
+
+/** Planner response without bookings: the leave sheet checks the employee's planned orders (AUT-1423). */
+export async function mockEmptyPlanner(page: Page, bookings: unknown[] = []): Promise<void> {
+  await page.route(/\/api\/workshop\/planner\?/, (route) =>
+    route.fulfill(
+      json({ timezone: 'Europe/Vienna', slotMinutes: 30, range: { from: '', to: '' }, bays: [], openings: [], holidays: [], employeesAway: [], bookings }),
     ),
   )
 }

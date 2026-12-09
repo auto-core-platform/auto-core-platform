@@ -240,11 +240,31 @@
       "emptyDescription": "Jobs you are assigned appear here.",
       "clockLoadError": "Failed to load attendance clock",
       "punchError": "Failed to punch attendance clock",
+      "runningSection": "Running now",
+      "runningSince": "Running since {{time}}",
+      "interrupted": "Interrupted",
       "taskSequence": "Task {{sequence}}",
       "noPlate": "No plate",
       "bay": "Bay: {{name}}",
-      "scheduled": "Scheduled: {{date}}",
-      "scanLabel": "Scan label"
+      "schedule": {
+        "todayAt": "Today {{time}}",
+        "tomorrowAt": "Tomorrow {{time}}",
+        "today": "Today",
+        "tomorrow": "Tomorrow",
+        "overdueYesterday": "Overdue since yesterday",
+        "overdueSince": "Overdue since {{date}}",
+        "dateAt": "{{date}}, {{time}}",
+        "readyByTime": "Ready by {{time}}",
+        "readyByDateTime": "Ready by {{date}}, {{time}}"
+      },
+      "scanLabel": "Scan label",
+      "leaveLink": "My leave",
+      "parts": {
+        "none": "No parts",
+        "ready": "Parts ready",
+        "open_one": "{{count}} part open",
+        "open_other": "{{count}} parts open"
+      }
     },
     "taskDetail": {
       "loading": "Loading task…",
@@ -264,19 +284,35 @@
         "title": "Diagnostics & Notes",
         "placeholder": "Record diagnostic findings, measurements, or notes here…",
         "sending": "Sending…",
-        "sendFinding": "Send finding to advisor"
+        "sendFinding": "Send finding to advisor",
+        "sendAddition": "Send addition"
       },
       "complaint": {
         "title": "Customer Complaint"
       },
       "refreshTask": "Refresh task",
+      "siblings": {
+        "title": "More tasks on this vehicle",
+        "open": "Open"
+      },
+      "handoff": {
+        "next": "Next task on this vehicle: {{title}}",
+        "startNext": "Start now",
+        "toQueue": "To queue",
+        "noMoreTasks": "No more tasks for you on this vehicle"
+      },
       "header": {
         "backAria": "Back to queue",
+        "labor": {
+          "runningSince": "running since {{time}}",
+          "total": "logged {{actual}} hrs",
+          "totalOf": "logged {{actual}} of {{planned}} hrs",
+          "overrun": "Estimate exceeded – send finding to advisor?",
+          "overrunAction": "Go to finding"
+        },
         "order": "Order {{orderNumber}}",
         "start": "Start",
         "resume": "Resume",
-        "switchHere": "Switch Here",
-        "switchTitle": "Switch from another task to this one",
         "pause": "Pause",
         "complete": "Complete",
         "completeBlocked": "Parts must be issued first"
@@ -310,7 +346,8 @@
           "PENDING_PICK": "Requested",
           "STAGED": "Staged",
           "CONSUMED": "Issued",
-          "CANCELLED": "Cancelled"
+          "CANCELLED": "Cancelled",
+          "NONE": "No status"
         }
       },
       "media": {
@@ -320,14 +357,22 @@
         "upload": "Upload Photo / Video",
         "uploaded": "Uploaded ✓",
         "failed": "Upload failed — please retry",
-        "acceptedTypes": "Accepted: JPEG, PNG, WebP, MP4, MOV"
+        "acceptedTypes": "Accepted: JPEG, PNG, WebP, MP4, MOV",
+        "attached_one": "{{count}} file is sent with the finding",
+        "attached_other": "{{count}} files are sent with the finding",
+        "attachedList": "Attached files"
       },
       "requestPart": {
         "title": "Request a Part",
-        "itemNo": "Part Number / SKU",
-        "itemNoPlaceholder": "e.g. OIL-FILTER-01",
-        "description": "Description",
-        "descriptionPlaceholder": "e.g. Oil filter — 2.0 TDI",
+        "search": "Part or description",
+        "searchPlaceholder": "e.g. oil filter Continental",
+        "noMatch": "No match. Send free text.",
+        "partNo": "Part no.: {{itemNo}}",
+        "inStock": "in stock",
+        "outOfStock": "out of stock",
+        "quantityDecrease": "Decrease quantity",
+        "quantityIncrease": "Increase quantity",
+        "requiredLegend": "Required",
         "quantity": "Quantity",
         "submit": "Submit Request"
       },
@@ -363,6 +408,7 @@
       "switch": {
         "title": "Switch to This Task",
         "description": "What is the status of the task you are leaving?",
+        "descriptionRunning": "“{{title}}” ({{orderNumber}}{{plate}}) is running since {{time}}. What happens there next?",
         "retrying": "No active task to switch from — trying start instead…",
         "confirm": "Confirm Switch",
         "reasons": {
@@ -390,9 +436,10 @@
       },
       "partRequest": {
         "validation": {
-          "itemNoRequired": "Part number is required.",
-          "descriptionRequired": "Description is required.",
-          "quantityMin": "Quantity must be at least 0.01."
+          "descriptionRequired": "Enter a part or description.",
+          "quantityMin": "Quantity must be at least 0.01.",
+          "quantityMax": "Quantity too large (max. {{max}}).",
+          "quantityDecimals": "Quantity: max. 3 decimal places."
         },
         "toast": {
           "submitted": "Part request submitted",
@@ -402,8 +449,17 @@
       "finding": {
         "toast": {
           "notesSaveFailed": "Could not save diagnostic notes",
-          "sentToAdvisor": "Finding sent to the service advisor",
-          "sendFailed": "Could not send finding to the advisor"
+          "sentToAdvisor": "Finding sent to advisor",
+          "sendFailed": "Could not send finding"
+        },
+        "sentAt": "Finding sent at {{time}}",
+        "status": {
+          "PENDING": "waiting for advisor",
+          "APPROVED": "approved",
+          "REJECTED": "rejected",
+          "EXPIRED": "expired",
+          "EXECUTED": "done",
+          "FAILED": "failed"
         }
       },
       "mediaToast": {

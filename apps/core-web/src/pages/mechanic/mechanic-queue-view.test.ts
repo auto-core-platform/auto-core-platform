@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { MechanicQueueItem } from '@/api/mechanic'
-import { filterMechanicQueue, getMechanicQueueView } from './mechanic-queue-view'
+import { filterMechanicQueue, getMechanicQueuePartsReadiness, getMechanicQueueView } from './mechanic-queue-view'
 
 const baseItem: MechanicQueueItem = {
   taskId: '22222222-2222-2222-2222-222222222222',
@@ -14,6 +14,8 @@ const baseItem: MechanicQueueItem = {
   bay: null,
   sequence: 1,
   scheduledDate: null,
+  hasOpenLaborEntry: false,
+  laborStartedAt: null,
   partLines: [],
   updatedAt: '2026-04-28T10:00:00.000Z',
 }
@@ -44,6 +46,13 @@ describe('filterMechanicQueue', () => {
     expect(filterMechanicQueue(items, 'brake')).toEqual([items[1]])
     expect(filterMechanicQueue(items, 'w-test-1')).toEqual([items[0]])
     expect(filterMechanicQueue(items, '2019 audi a4')).toEqual([items[1]])
+  })
+
+  it('finds a plate regardless of spaces, hyphens and case', () => {
+    const withPlate = [{ ...baseItem, vehicle: { ...baseItem.vehicle, plate: 'W-7741UA' } }]
+    for (const q of ['W 7741 UA', 'w7741ua', 'W-7741-UA', '7741']) {
+      expect(filterMechanicQueue(withPlate, q)).toEqual(withPlate)
+    }
   })
 
   it('handles a null plate safely', () => {
@@ -116,5 +125,30 @@ describe('getMechanicQueueView', () => {
         hasSearch: false,
       }),
     ).toBe('list')
+  })
+})
+
+describe('getMechanicQueuePartsReadiness', () => {
+  const line = (partExecutionStatus?: 'PENDING_PICK' | 'STAGED' | 'CONSUMED' | 'CANCELLED' | null) => ({
+    id: Math.random().toString(),
+    description: 'Part',
+    qty: 1,
+    partExecutionStatus,
+  })
+  const withLines = (partLines: ReturnType<typeof line>[]) => ({ ...baseItem, partLines })
+
+  it('is none without part lines or with only cancelled lines', () => {
+    expect(getMechanicQueuePartsReadiness(baseItem)).toEqual({ kind: 'none' })
+    expect(getMechanicQueuePartsReadiness(withLines([line('CANCELLED')]))).toEqual({ kind: 'none' })
+  })
+
+  it('is ready when all lines are staged or consumed', () => {
+    expect(getMechanicQueuePartsReadiness(withLines([line('STAGED'), line('CONSUMED')]))).toEqual({ kind: 'ready' })
+  })
+
+  it('counts pending and status-less lines as open', () => {
+    expect(
+      getMechanicQueuePartsReadiness(withLines([line('PENDING_PICK'), line(null), line('STAGED'), line('CANCELLED')])),
+    ).toEqual({ kind: 'open', count: 2 })
   })
 })

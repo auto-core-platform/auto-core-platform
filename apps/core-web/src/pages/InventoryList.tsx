@@ -1,37 +1,25 @@
 import * as React from 'react'
 import { useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
-import type { ColumnFiltersState } from '@tanstack/react-table'
 import { inventoryItemDetailQueryOptions } from '@/api/inventory'
 import { useInventoryListState } from '@/api/inventory-list'
-import { useLocations } from '@/api/locations'
 import type { InventoryItem } from '@/api/types'
 import { AddItemDialog } from '@/components/AddItemDialog'
 import { DataTable } from '@/components/data-table/DataTable'
 import { BulkPriceDialog, InventoryBulkActions } from '@/components/inventory/InventoryBulkActions'
 import { InventoryPriceOperationsPanel } from '@/components/inventory/InventoryPriceOperationsPanel'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
-import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { canEditInventoryItems, canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
+import { useOpenInventoryLedger } from '@/features/inventory/inventory-list-return'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { DASHBOARD_WIDGET_SOURCE_INVENTORY } from '@/features/dashboard-widgets/sources'
+import { InventoryLocationFilter } from './inventory-location-filter'
+import { useInventoryColumns } from './inventory-list-columns'
 import { useInfiniteListRefresh } from '@/hooks/useInfiniteListRefresh'
 import { scheduleDetailPrefetch } from '@/lib/intent-prefetch'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
-import {
-    InventoryDefaultLocationCell,
-    InventoryDescriptionCell,
-    InventoryLocationCell,
-    InventoryPartCell,
-    InventoryPriceCell,
-    InventoryQuantityCell,
-    InventoryStatusCell,
-} from './inventory-list-cells'
 import { useInventoryPendingCreate } from './useInventoryPendingCreate'
 
 export default function InventoryList() {
@@ -39,7 +27,7 @@ export default function InventoryList() {
     useEffect(() => {
         void ensureNamespaceLoaded('inventory')
     }, [])
-    const navigate = useNavigate()
+    const openLedger = useOpenInventoryLedger()
     const access = useActionAccess()
     const queryClient = useQueryClient()
     const { queryParams, columnFilters, setColumnFilters, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
@@ -54,74 +42,7 @@ export default function InventoryList() {
     const infiniteKey = 'infinite' in list.tableProps ? list.tableProps.infinite?.queryKey : undefined
     const { refresh: refreshList } = useInfiniteListRefresh(infiniteKey)
     const pending = useInventoryPendingCreate(list.rows, list.dataUpdatedAt, refreshList)
-    const { data: locations } = useLocations()
-
-    const warehouseLocations = React.useMemo(
-        () => (locations ?? []).filter((location) => location.type === 'warehouse'),
-        [locations],
-    )
-
-    const locationFilterValue = columnFilters.find((filter) => filter.id === 'location')?.value as
-        | string
-        | undefined
-
-    const handleLocationFilter = (value: string) => {
-        setColumnFilters((previous: ColumnFiltersState) => {
-            const without = previous.filter((filter) => filter.id !== 'location')
-            if (value === '_all') return without
-            return [...without, { id: 'location', value }]
-        })
-    }
-
-    const columns: ColumnDef<InventoryItem>[] = [
-        {
-            accessorKey: 'status',
-            enableSorting: false,
-            meta: { label: t('partsList.columns.status'), mobile: 'status' },
-            header: ({ column }) => <DataTableColumnHeader column={column} title={t('partsList.columns.status')} />,
-            cell: ({ row }) => <InventoryStatusCell item={row.original} />,
-        },
-        {
-            // Derived stock sum: not a cursor/server sort field, so sorting is deliberately off.
-            accessorKey: 'quantity_available',
-            enableSorting: false,
-            meta: { label: t('partsList.columns.available'), mobile: 'details', numeric: true },
-            header: ({ column }) => <DataTableColumnHeader column={column} title={t('partsList.columns.available')} />,
-            cell: ({ row }) => <InventoryQuantityCell item={row.original} />,
-        },
-        {
-            accessorKey: 'sku',
-            meta: { label: t('partsList.columns.part'), mobile: 'title' },
-            header: ({ column }) => <DataTableColumnHeader column={column} title={t('partsList.columns.part')} />,
-            cell: ({ row }) => <InventoryPartCell item={row.original} />,
-        },
-        {
-            accessorKey: 'name',
-            meta: { label: t('partsList.columns.description'), mobile: 'subtitle' },
-            header: ({ column }) => <DataTableColumnHeader column={column} title={t('partsList.columns.description')} />,
-            cell: ({ row }) => <InventoryDescriptionCell item={row.original} onDismiss={pending.dismiss} />,
-        },
-        {
-            accessorKey: 'warehouse_location',
-            enableSorting: false,
-            meta: { label: t('partsList.columns.storageLocation') },
-            header: ({ column }) => <DataTableColumnHeader column={column} title={t('partsList.columns.storageLocation')} />,
-            cell: ({ row }) => <InventoryLocationCell item={row.original} />,
-        },
-        {
-            accessorKey: 'default_location',
-            enableSorting: false,
-            meta: { label: t('partsList.columns.defaultLocation') },
-            header: ({ column }) => <DataTableColumnHeader column={column} title={t('partsList.columns.defaultLocation')} />,
-            cell: ({ row }) => <InventoryDefaultLocationCell item={row.original} />,
-        },
-        {
-            accessorKey: 'price',
-            meta: { label: t('partsList.columns.price'), mobile: 'trailing', numeric: true },
-            header: ({ column }) => <DataTableColumnHeader column={column} title={t('partsList.columns.price')} />,
-            cell: ({ row }) => <InventoryPriceCell item={row.original} />,
-        },
-    ]
+    const columns = useInventoryColumns({ dismiss: pending.dismiss, edit: pending.edit })
 
     const [rePreviewItem, setRePreviewItem] = React.useState<Pick<InventoryItem, 'id' | 'sku' | 'name'> | null>(null)
     const [rePreviewOpenings, setRePreviewOpenings] = React.useState(0)
@@ -132,7 +53,7 @@ export default function InventoryList() {
                 <div className="min-w-0 max-sm:w-full">
                     <h1 className="text-2xl font-semibold tracking-tight">{t('partsList.title')}</h1>
                 </div>
-                <AddItemDialog onCreate={pending.submit} />
+                <AddItemDialog onCreate={pending.submit} draft={pending.draft} onDraftConsumed={pending.clearDraft} />
             </div>
 
             <InventoryPriceOperationsPanel
@@ -156,21 +77,7 @@ export default function InventoryList() {
                 />
             ) : null}
 
-            <div className="mb-4 flex items-center gap-2">
-                <Select value={locationFilterValue ?? '_all'} onValueChange={handleLocationFilter}>
-                    <SelectTrigger className="h-8 w-[260px]" aria-label={t('partsList.locationAria')}>
-                        <SelectValue placeholder={t('partsList.allLocations')} />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="_all">{t('partsList.allLocations')}</SelectItem>
-                        {warehouseLocations.map((location) => (
-                            <SelectItem key={location.id} value={location.id}>
-                                {location.name}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
-            </div>
+            <InventoryLocationFilter columnFilters={columnFilters} setColumnFilters={setColumnFilters} />
 
             <DataTable
                 columns={columns}
@@ -188,10 +95,7 @@ export default function InventoryList() {
                     <InventoryBulkActions items={selected} clearSelection={clearSelection} selectOnly={selectOnly} />
                 )}
                 rowBehaviour={{
-                  onRowClick: (item) =>
-                    navigate(`/inventory/${item.id}/ledger?sku=${encodeURIComponent(item.sku)}`, {
-                      state: { item },
-                    }),
+                  onRowClick: openLedger,
                   onRowPrefetch: (item) => {
                     if (!canOpenBackOfficeDetail(access)) return
                     scheduleDetailPrefetch(queryClient, inventoryItemDetailQueryOptions(item.id))

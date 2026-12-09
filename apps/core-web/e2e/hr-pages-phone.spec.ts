@@ -52,6 +52,7 @@ async function mockHr(page: Page, options: { scheduleDelayMs?: number; meDelayMs
     if (options.leaveDelayMs) await wait(options.leaveDelayMs)
     await route.fulfill(json({ year: 2026, allowanceMinutes: 12875, carryoverMinutes: 0, remainingMinutes: 12875, bookings: [] }))
   })
+  await page.route(/\/api\/workshop\/holidays(\?.*)?$/, (route) => route.fulfill(json({ data: [] })))
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/leave'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
@@ -202,7 +203,7 @@ test.describe('Personal pages on a phone (AUT-769)', () => {
       expect(nextBox.height, 'Weiter height').toBeGreaterThanOrEqual(44)
 
       // Days, in German, on one or two short lines: no minutes, no English.
-      const badge = page.getByText(/^Rest:/)
+      const badge = page.getByText(/^Rest \d{4}:/)
       await expect(badge).toBeVisible()
       await expect(badge).toContainText('Tage')
       await expect(badge).not.toContainText(/days|Min\./)
@@ -225,17 +226,17 @@ test.describe('Personal pages on a phone (AUT-769)', () => {
         ;(window as unknown as { __chips: Set<string> }).__chips = seen
         new MutationObserver(() => {
           for (const node of document.querySelectorAll('span')) {
-            if (node.textContent?.startsWith('Rest:')) seen.add(node.textContent)
+            if (node.textContent?.startsWith('Rest ')) seen.add(node.textContent)
           }
         }).observe(document, { childList: true, subtree: true, characterData: true })
       })
       await mockHr(page, options)
       await new AutoCorePage(page, '').navigate('/hr/leave')
 
-      await expect(page.getByText(/^Rest:/).first()).toContainText('25 Tage', { timeout: 10_000 })
+      await expect(page.getByText(/^Rest \d{4}:/).first()).toContainText('25 Tage', { timeout: 10_000 })
       const seen = await page.evaluate(() => [...(window as unknown as { __chips: Set<string> }).__chips])
       // Only the final number is ever shown: no minutes, no guessed 26,8, no 0.
-      expect(seen, 'texts the chip showed').toEqual(['Rest: ≈ 25 Tage'])
+      expect(seen.map((text) => text.replace(/\d{4}/, 'YYYY')), 'texts the chip showed').toEqual(['Rest YYYY: ≈ 25 Tage'])
     })
   }
 
@@ -465,7 +466,7 @@ test.describe('Personal pages on a phone (AUT-769)', () => {
       await nameButton.click()
       const dialog = page.getByRole('dialog')
       await expect(dialog).toBeVisible()
-      await expect(dialog.getByText('Max Mechaniker').first()).toBeVisible()
+      await expect(dialog.getByLabel('Name', { exact: true })).toHaveValue('Max Mechaniker')
       expect(problems).toEqual([])
       await testInfo.attach(`hr-employee-detail-opened-by-name-de-${width}`, {
         body: await page.screenshot(),
@@ -483,7 +484,7 @@ test.describe('Personal pages on a phone (AUT-769)', () => {
     await page.getByRole('button', { name: /Zeilenaktionen|Aktionen für/ }).first().click()
     await page.getByRole('menuitem', { name: 'Details', exact: true }).click()
     const dialog = page.getByRole('dialog')
-    await expect(dialog.getByText('Max Mechaniker').first()).toBeVisible()
+    await expect(dialog.getByLabel('Name', { exact: true })).toHaveValue('Max Mechaniker')
     expect(problems).toEqual([])
     await testInfo.attach('hr-employee-detail-opened-by-menu-de-390', {
       body: await page.screenshot(),

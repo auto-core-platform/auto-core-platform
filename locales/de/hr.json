@@ -30,6 +30,7 @@
     "yes": "Ja",
     "no": "Nein",
     "minSuffix": "{{count}} Min.",
+    "loadFailed": "Mitarbeiter konnten nicht geladen werden",
     "searchPlaceholder": "Mitarbeiter suchen…",
     "deactivate": "Deaktivieren",
     "deletePermanently": "Endgültig löschen",
@@ -45,10 +46,10 @@
       "role": "Rolle",
       "motherLanguage": "Muttersprache",
       "active": "Aktiv",
-      "sortOrder": "Sortierreihenfolge",
+      "sortOrder": "Reihenfolge im Planer",
       "hireDate": "Eintrittsdatum",
       "leaveMin": "Urlaub (Min.)",
-      "remainingMin": "Rest (Min.)",
+      "remainingMin": "Rest",
       "login": "Anmeldung"
     },
     "createDialog": {
@@ -57,7 +58,7 @@
       "name": "Name",
       "namePlaceholder": "Name des Mitarbeiters",
       "role": "Rolle",
-      "sortOrder": "Sortierreihenfolge",
+      "sortOrder": "Reihenfolge im Planer",
       "motherLanguage": "Muttersprache",
       "hireDate": "Eintrittsdatum",
       "leaveDays": "Urlaub (Tage)",
@@ -67,7 +68,6 @@
     },
     "detailSheet": {
       "title": "Mitarbeiterdetails",
-      "description": "Stammdaten und Urlaubsinformationen.",
       "hireDate": "Eintrittsdatum",
       "leaveAllowance": "Urlaubsanspruch",
       "remaining": "Resturlaub",
@@ -75,45 +75,49 @@
       "allowanceDays": "Urlaubsanspruch (Tage)",
       "allowanceDaysPlaceholder": "z. B. 25",
       "allowanceHint": "Umwandlung in Minuten anhand des aktuellen Durchschnitts ({{minutes}} Min./Tag).",
-      "saveAllowance": "Anspruch speichern",
       "carryover": "Übertrag dieses Jahr (Min.)",
       "carryoverAria": "Übertrag dieses Jahr",
-      "saveLeaveBalance": "Urlaubssaldo speichern"
+      "sections": {
+        "master": "Stammdaten",
+        "schedule": "Arbeitszeit",
+        "leave": "Urlaub",
+        "evidence": "Nachweise"
+      },
+      "unsaved": "Ungespeichert",
+      "saveMaster": "Stammdaten speichern",
+      "saveLeave": "Urlaub speichern",
+      "unsavedTitle": "Änderungen verwerfen?",
+      "unsavedBody": "Ungespeicherte Eingaben gehen verloren.",
+      "keepEditing": "Weiter bearbeiten",
+      "discard": "Verwerfen"
     },
     "validation": {
       "nameRequired": "Name des Mitarbeiters ist erforderlich",
-      "sortOrderNonNegative": "Sortierreihenfolge muss eine nicht negative Ganzzahl sein",
+      "sortOrderNonNegative": "Reihenfolge im Planer muss eine nicht negative Ganzzahl sein",
       "leaveMinutesNonNegative": "Urlaubsminuten müssen eine nicht negative Ganzzahl sein",
       "leaveDaysNonNegative": "Urlaubstage müssen eine nicht negative Zahl sein",
       "carryoverNonNegative": "Übertragsminuten müssen eine nicht negative Ganzzahl sein"
     },
     "toast": {
       "updated": "Mitarbeiter aktualisiert",
-      "roleUpdated": "Rolle aktualisiert",
-      "languageUpdated": "Sprache aktualisiert",
       "activated": "Mitarbeiter aktiviert",
       "undo": "Rückgängig",
       "deactivated": "Mitarbeiter deaktiviert",
-      "sortOrderUpdated": "Sortierreihenfolge aktualisiert",
-      "hireDateUpdated": "Eintrittsdatum aktualisiert",
       "leaveAllowanceUpdated": "Urlaubsanspruch aktualisiert",
       "created": "Mitarbeiter angelegt",
       "deleted": "Mitarbeiter gelöscht",
       "carryoverUpdated": "Urlaubsübertrag aktualisiert",
       "createFailed": "Mitarbeiter konnte nicht angelegt werden",
       "updateNameFailed": "Name konnte nicht aktualisiert werden",
-      "updateRoleFailed": "Rolle konnte nicht aktualisiert werden",
-      "updateLanguageFailed": "Sprache konnte nicht aktualisiert werden",
       "updateStatusFailed": "Status konnte nicht aktualisiert werden",
-      "updateSortOrderFailed": "Sortierreihenfolge konnte nicht aktualisiert werden",
-      "updateHireDateFailed": "Eintrittsdatum konnte nicht aktualisiert werden",
       "updateLeaveAllowanceFailed": "Urlaubsanspruch konnte nicht aktualisiert werden",
       "deleteFailed": "Mitarbeiter konnte nicht gelöscht werden",
       "deleteBlocked": "Mitarbeiter hat verknüpfte Datensätze und bleibt deaktiviert",
       "updateCarryoverFailed": "Urlaubsübertrag konnte nicht aktualisiert werden",
       "accountLinked": "Benutzerkonto verknüpft",
       "accountUnlinked": "Benutzerkonto entfernt",
-      "accountUpdateFailed": "Benutzerkonto konnte nicht gespeichert werden"
+      "accountUpdateFailed": "Benutzerkonto konnte nicht gespeichert werden",
+      "updateFailed": "Mitarbeiter konnte nicht gespeichert werden"
     },
     "account": {
       "label": "Benutzerkonto",
@@ -124,6 +128,23 @@
       "empty": "Keine aktiven Teammitglieder. Laden Sie zuerst jemanden ein.",
       "mechanicWithoutAccount": "Ohne Konto: keine Warteschlange, kein Stempeln.",
       "mechanicShort": "Ohne Konto: keine Warteschlange"
+    },
+    "activate": "Aktivieren",
+    "deactivateDialog": {
+      "title": "{{name}} deaktivieren?",
+      "noOpenOrders": "Keine offenen Aufträge.",
+      "openOrders_one": "{{count}} offener Auftrag",
+      "openOrders_other": "{{count}} offene Aufträge",
+      "loading": "Aufträge werden geladen …",
+      "loadFailed": "Offene Aufträge konnten nicht geladen werden.",
+      "handover": "Aufträge übergeben an",
+      "unassign": "Zuordnung entfernen",
+      "confirm": "Deaktivieren",
+      "status": {
+        "SCHEDULED": "Geplant",
+        "INTAKE": "Annahme",
+        "IN_PROGRESS": "In Arbeit"
+      }
     }
   },
   "clock": {
@@ -250,11 +271,13 @@
   "leave": {
     "pageTitle": "Urlaub",
     "pageDescription": "Teamurlaub buchen und prüfen.",
-    "remaining_one": "Rest: ≈ {{days}} Tag",
-    "remaining_other": "Rest: ≈ {{days}} Tage",
-    "remainingMinutes": "Rest: {{minutes}} Min.",
+    "remaining_one": "Rest {{year}}: ≈ {{days}} Tag",
+    "remaining_other": "Rest {{year}}: ≈ {{days}} Tage",
+    "remainingMinutes": "Rest {{year}}: {{minutes}} Min.",
     "bookLeave": "+ Urlaub",
-    "myLeave": "Mein Urlaub",
+    "myLeave": "Mein Urlaub {{year}}",
+    "previousYear": "Vorheriges Jahr",
+    "nextYear": "Nächstes Jahr",
     "myLeaveHint": "Ihre Urlaubsbuchungen für das gewählte Jahr.",
     "teamLeave": "Teamurlaub",
     "teamLeaveHint": "Monatsansicht gebuchter Abwesenheiten (Mandantenzeit).",
@@ -293,15 +316,46 @@
       "notePlaceholder": "Optionale Notiz",
       "employeeFallback": "Mitarbeiter",
       "createFailed": "Urlaubsbuchung konnte nicht erstellt werden",
+      "endBeforeStart": "Ende liegt vor Beginn.",
       "saving": "Speichern…",
       "holidaysMissing": "Für {{year}} sind keine Feiertage hinterlegt – sie werden als Urlaub gezählt.",
-      "holidaysSetup": "Feiertage einrichten"
+      "yearSplit": "Wird auf {{years}} aufgeteilt.",
+      "yearSplitAnd": "und",
+      "holidaysSetup": "Feiertage einrichten",
+      "edit": "Bearbeiten",
+      "save": "Speichern",
+      "cancelEdit": "Abbrechen",
+      "updateFailed": "Urlaubsbuchung konnte nicht geändert werden",
+      "editDescription": "Urlaubsbuchung ändern.",
+      "plannedOrders": {
+        "title_one": "{{name}}: {{count}} geplanter Auftrag im Zeitraum",
+        "title_other": "{{name}}: {{count}} geplante Aufträge im Zeitraum",
+        "item": "{{orderNumber}}, {{date}} {{time}}",
+        "replan": "Im Planer umplanen",
+        "toast_one": "Gebucht. {{count}} geplanter Auftrag betroffen ({{orders}}).",
+        "toast_other": "Gebucht. {{count}} geplante Aufträge betroffen ({{orders}})."
+      }
     },
     "grid": {
       "employee": "Mitarbeiter",
       "bookedLeave": "Gebuchter Urlaub",
       "bookFor": "Urlaub buchen für {{name}} am {{date}}",
-      "cellAria": "{{name}}, {{date}}, Status {{status}}"
+      "cellAria": "{{name}}, {{date}}, Status {{status}}",
+      "weekRange": "Woche {{start}}.–{{end}}.",
+      "weekPrevious": "Vorherige Woche",
+      "weekNext": "Nächste Woche",
+      "weekdays": {"0": "Mo", "1": "Di", "2": "Mi", "3": "Do", "4": "Fr", "5": "Sa", "6": "So"}
+    },
+    "mechanic": {
+      "title": "Mein Urlaub",
+      "back": "Zur Warteschlange",
+      "book": "Urlaub eintragen",
+      "empty": "Noch keine Buchungen.",
+      "loadError": "Urlaub konnte nicht geladen werden",
+      "retry": "Erneut versuchen",
+      "cancelled": "Urlaub storniert",
+      "bookingsAria": "Meine Urlaubsbuchungen",
+      "keep": "Behalten"
     }
   },
   "mechanicAway": {
@@ -337,7 +391,7 @@
     "saveCorrection": "Korrektur speichern",
     "saving": "Speichern…",
     "newVersion": "Neue Version",
-    "hideNewVersion": "Neue Version ausblenden",
+    "hideNewVersion": "Abbrechen",
     "previousVersions": "Frühere Versionen",
     "fromDate": "Ab {{date}}",
     "loading": "Arbeitszeitmodell wird geladen…",
