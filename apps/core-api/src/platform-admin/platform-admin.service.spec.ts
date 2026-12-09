@@ -1,4 +1,5 @@
 import { ValidationPipe } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service.js';
 import { Prisma } from '@prisma/client';
 import { SystemPrismaService } from '../prisma/system-prisma.service.js';
 import {
@@ -6,6 +7,7 @@ import {
   InvitePlatformTenantAdminDto,
   UpdatePlatformTenantDto,
 } from './dto/platform-tenant.dto.js';
+import { TENANT_READ_CONCURRENCY } from './platform-tenant-onboarding.js';
 import { PlatformAdminService } from './platform-admin.service.js';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.js';
 import type { TenantMemberService } from '../tenant-member/tenant-member.service.js';
@@ -21,7 +23,27 @@ const mockSystemPrisma = {
   },
   auditLog: { create: jest.fn(), findMany: jest.fn() },
   tenantMember: { findMany: jest.fn() },
+  site: { findMany: jest.fn().mockResolvedValue([]) },
+  financeSettings: { findMany: jest.fn().mockResolvedValue([]) },
   $transaction: jest.fn(),
+};
+
+const EMPTY_ONBOARDING = {
+  steps: {
+    adminInvited: false,
+    legalEntity: false,
+    site: false,
+    financeSettings: false,
+    firstData: false,
+  },
+  doneCount: 0,
+  totalCount: 5,
+  nextStep: 'adminInvited',
+};
+
+const mockPrisma = {
+  legalEntity: { findFirst: jest.fn().mockResolvedValue(null) },
+  customer: { findFirst: jest.fn().mockResolvedValue(null) },
 };
 
 const superAdmin = {
@@ -85,6 +107,7 @@ describe('PlatformAdminService', () => {
     );
     service = new PlatformAdminService(
       mockSystemPrisma as unknown as SystemPrismaService,
+      mockPrisma as unknown as PrismaService,
       mockTenantMembers as unknown as TenantMemberService,
     );
   });
@@ -257,6 +280,7 @@ describe('PlatformAdminService', () => {
           slug: 'default-workshop',
           isActive: true,
           memberCount: 3,
+          onboarding: EMPTY_ONBOARDING,
           createdAt: new Date('2026-04-23T10:00:00.000Z'),
           updatedAt: new Date('2026-04-23T11:00:00.000Z'),
         },
@@ -309,6 +333,19 @@ describe('PlatformAdminService', () => {
     });
   });
 
+  it('sorts by creation date, newest first, when asked', async () => {
+    mockSystemPrisma.tenant.findMany.mockResolvedValue([]);
+    mockSystemPrisma.tenant.count.mockResolvedValue(0);
+
+    await service.findAll({ sortField: 'createdAt', sortDirection: 'desc' });
+
+    expect(mockSystemPrisma.tenant.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderBy: [{ created_at: 'desc' }, { id: 'asc' }],
+      }),
+    );
+  });
+
   it('keeps creation order when no sort is requested', async () => {
     mockSystemPrisma.tenant.findMany.mockResolvedValue([]);
     mockSystemPrisma.tenant.count.mockResolvedValue(0);
@@ -320,6 +357,117 @@ describe('PlatformAdminService', () => {
         orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
       }),
     );
+  });
+
+  describe('onboarding progress', () => {
+    const row = (id: string) => ({
+      id,
+      name: id,
+      slug: id,
+      is_active: true,
+      created_at: new Date('2026-04-23T10:00:00.000Z'),
+      updated_at: new Date('2026-04-23T10:00:00.000Z'),
+      _count: { memberships: 0 },
+    });
+
+    it('reports 0/5 for a fresh tenant and 5/5 for a fully set up one, scoped by tenant_id', async () => {
+      mockSystemPrisma.tenant.findMany.mockResolvedValue([
+        row('fresh'),
+        row('full'),
+      ]);
+      mockSystemPrisma.tenant.count.mockResolvedValue(2);
+      const scoped = [{ tenant_id: 'full' }];
+      mockSystemPrisma.tenantMember.findMany.mockResolvedValueOnce(scoped);
+      mockPrisma.legalEntity.findFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ id: 'le-1' });
+      mockSystemPrisma.site.findMany.mockResolvedValueOnce(scoped);
+      mockSystemPrisma.financeSettings.findMany.mockResolvedValueOnce([
+        {
+          tenant_id: 'full',
+          lock_date: new Date('2026-01-01T00:00:00.000Z'),
+          next_invoice_number: 1,
+          next_sales_order_number: 1001,
+          next_workshop_order_number: 1,
+        },
+      ]);
+      mockPrisma.customer.findFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ id: 'c-1' });
+
+      const result = await service.findAll({ page: 1, limit: 25 });
+
+      expect(result.data[0].onboarding).toEqual(EMPTY_ONBOARDING);
+      expect(result.data[1].onboarding).toMatchObject({
+        doneCount: 5,
+        totalCount: 5,
+        nextStep: null,
+      });
+      expect(mockSystemPrisma.site.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { tenant_id: { in: ['fresh', 'full'] } },
+        }),
+      );
+    });
+
+    it('lists the open step in order when only some steps are done', async () => {
+      mockSystemPrisma.tenant.findMany.mockResolvedValue([row('partial')]);
+      mockSystemPrisma.tenant.count.mockResolvedValue(1);
+      mockSystemPrisma.tenantMember.findMany.mockResolvedValueOnce([
+        { tenant_id: 'partial' },
+      ]);
+      mockSystemPrisma.financeSettings.findMany.mockResolvedValueOnce([
+        {
+          tenant_id: 'partial',
+          lock_date: null,
+          next_invoice_number: 4,
+          next_sales_order_number: 1001,
+          next_workshop_order_number: 1,
+        },
+      ]);
+
+      const result = await service.findAll({ page: 1, limit: 25 });
+
+      expect(result.data[0].onboarding).toMatchObject({
+        steps: {
+          adminInvited: true,
+          legalEntity: false,
+          site: false,
+          financeSettings: true,
+          firstData: false,
+        },
+        doneCount: 2,
+        nextStep: 'legalEntity',
+      });
+    });
+
+    it('reads tenant-scoped rows with bounded concurrency', async () => {
+      const ids = Array.from({ length: 10 }, (_, i) => `t-${i}`);
+      mockSystemPrisma.tenant.findMany.mockResolvedValue(ids.map(row));
+      mockSystemPrisma.tenant.count.mockResolvedValue(ids.length);
+      let inFlight = 0;
+      let maxInFlight = 0;
+      mockPrisma.legalEntity.findFirst.mockImplementation(async () => {
+        inFlight += 1;
+        maxInFlight = Math.max(maxInFlight, inFlight);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        inFlight -= 1;
+        return null;
+      });
+
+      await service.findAll({ page: 1, limit: 25 });
+
+      expect(mockPrisma.legalEntity.findFirst).toHaveBeenCalledTimes(10);
+      expect(maxInFlight).toBeLessThanOrEqual(TENANT_READ_CONCURRENCY);
+      mockPrisma.legalEntity.findFirst.mockReset().mockResolvedValue(null);
+    });
+
+    it('does not query onboarding data for an empty page', async () => {
+      mockSystemPrisma.tenant.findMany.mockResolvedValue([]);
+      mockSystemPrisma.tenant.count.mockResolvedValue(0);
+      await service.findAll({ page: 1, limit: 25 });
+      expect(mockPrisma.legalEntity.findFirst).not.toHaveBeenCalled();
+    });
   });
 
   it('creates a tenant and its default finance settings in one transaction', async () => {
@@ -415,6 +563,7 @@ describe('PlatformAdminService', () => {
       id: 'tenant-2',
       slug: 'north-branch',
       memberCount: 0,
+      onboarding: EMPTY_ONBOARDING,
     });
     expect(result).not.toHaveProperty('plan');
   });

@@ -21,6 +21,7 @@ const employee = {
   carryoverMinutes: 0,
   leaveBalanceYear: 2026,
   remainingLeaveMinutes: 12875,
+  averageWorkdayMinutes: 515,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
 }
@@ -60,11 +61,11 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
 
       if (width >= 768) {
         const table = page.getByRole('table')
-        for (const text of ['Mechaniker', 'Aktiv', '2024-03-01', '12875']) {
+        for (const text of ['Mechaniker', 'Aktiv', '2024-03-01', '25 Tage']) {
           const cell = table.getByRole('cell').filter({ hasText: text }).first()
           await cell.scrollIntoViewIfNeeded()
           await expect(cell).toBeVisible()
-          if (text === '12875') {
+          if (text === '25 Tage') {
             await testInfo.attach(`employee-list-leave-text-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
           }
           await cell.click()

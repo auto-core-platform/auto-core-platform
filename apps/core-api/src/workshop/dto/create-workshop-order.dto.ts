@@ -97,7 +97,8 @@ export class CreateWorkshopOrderDto {
   @ApiPropertyOptional()
   @ValidateIf(
     (dto: CreateWorkshopOrderDto) =>
-      dto.status !== WorkshopOrderStatus.SCHEDULED,
+      dto.status !== WorkshopOrderStatus.SCHEDULED &&
+      dto.purpose !== WorkshopOrderPurpose.STOCK_PREP,
   )
   @IsInt()
   @Min(0)

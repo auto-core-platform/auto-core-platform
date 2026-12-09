@@ -74,6 +74,7 @@ export async function mockHrLeave(page: Page, state: HrLeaveMockState, kind: HrL
         employee: { id: ME_ID, name: 'Werner Leiter', role: 'MECHANIC', hiredOn: '2020-01-01', annualLeaveMinutes: 12875 },
         clockState: 'CLOCKED_OUT',
         remainingLeaveMinutes: remaining(),
+        averageWorkdayMinutes: 480,
         timezone: 'Europe/Vienna',
       }),
     ),
@@ -118,7 +119,7 @@ export async function mockHrLeave(page: Page, state: HrLeaveMockState, kind: HrL
       json({
         data: [
           { id: ME_ID, name: 'Werner Leiter', role: 'MECHANIC', isActive: true },
-          { id: OTHER_ID, name: 'Florian Brandl', role: 'MECHANIC', isActive: true },
+          { id: OTHER_ID, name: 'Florian Brandl', role: 'MECHANIC', isActive: true, averageWorkdayMinutes: 480 },
         ],
         meta: { total: 2, page: 1, limit: 100, pageCount: 1 },
       }),

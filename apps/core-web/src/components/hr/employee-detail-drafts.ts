@@ -1,3 +1,4 @@
+import { approxLeaveDays } from '@/lib/hr-leave-minutes'
 import type { Employee, EmployeeRole, UpdateEmployeePayload } from '@/api/employees'
 
 /** Sentinel for "default language" in the language picker (Radix Select forbids empty item values). */
@@ -55,8 +56,9 @@ export function isMasterDraftDirty(draft: MasterDraft, employee: Employee): bool
 }
 
 /** Leave section: a typed allowance, or a carryover that differs from the saved value (blank counts as unchanged). */
-export function isLeaveDraftDirty(allowanceDays: string, carryover: string, employee: Employee): boolean {
-  return allowanceDays.trim() !== '' || (carryover.trim() !== '' && carryover.trim() !== String(employee.carryoverMinutes))
+export function isLeaveDraftDirty(allowanceDays: string, carryoverDays: string, employee: Employee, avgMinutes: number): boolean {
+  const shown = approxLeaveDays(employee.carryoverMinutes, avgMinutes)
+  return allowanceDays.trim() !== '' || (carryoverDays.trim() !== '' && carryoverDays.trim() !== String(shown ?? ''))
 }
 
 /** A patch that only links or removes the login account gets the account-specific messages. */

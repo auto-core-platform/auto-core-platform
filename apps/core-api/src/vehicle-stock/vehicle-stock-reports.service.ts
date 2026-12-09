@@ -465,6 +465,9 @@ export class VehicleStockReportsService {
           vehicle: {
             select: { id: true, make: true, model: true, year: true },
           },
+          customer: {
+            select: { company_name: true, first_name: true, last_name: true },
+          },
         },
         orderBy: [
           { invoice: { date: 'desc' } },
@@ -545,6 +548,7 @@ export class VehicleStockReportsService {
           id: sale.id,
           sale_number: sale.sale_number,
           vehicle_id: sale.vehicle_id,
+          buyer_name: buyerName(sale.customer),
           make: sale.vehicle.make,
           model: sale.vehicle.model,
           year: sale.vehicle.year,
@@ -567,6 +571,9 @@ export class VehicleStockReportsService {
         gross_margin_unknown_count: summary.gross_margin_unknown_count,
         gross_margin_total: summary.gross_margin_total,
         gross_margin_average: summary.gross_margin_average,
+        gross_margin_percent_average: summary.gross_margin_percent_average,
+        sale_price_total: summary.sale_price_total,
+        days_to_sell_average: summary.days_to_sell_average,
         by_inventory_role: {
           USED: { count, ...summary },
           NEW: emptyRoleTotals(),
@@ -591,4 +598,14 @@ function emptyRoleTotals() {
     cost_basis_average: null,
     days_to_sell_average: null,
   };
+}
+
+function buyerName(customer: {
+  company_name: string | null;
+  first_name: string;
+  last_name: string;
+}): string {
+  const company = customer.company_name?.trim();
+  if (company) return company;
+  return `${customer.first_name} ${customer.last_name}`.trim();
 }
