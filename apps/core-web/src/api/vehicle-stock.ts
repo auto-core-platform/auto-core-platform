@@ -19,18 +19,19 @@ import type { GewaehrleistungStatus } from '@/lib/vehicle-sale-warranty'
 type VehicleStockCursorFilters = { search?: string; stock_status?: string }
 type VehicleStockCursorParams = VehicleStockCursorFilters & { sortField?: string; sortDirection?: 'asc' | 'desc' }
 
-/** Statuses of the filter select. ON_ORDER also lists the draft purchases, which only the offset list can merge in. */
-export const VEHICLE_STOCK_STATUS_OPTIONS = ['IN_STOCK', 'RESERVED', 'IN_PREP', 'SOLD', 'ON_ORDER'] as const
+/** Statuses of the filter select. PURCHASE_DRAFT lists the unfinished purchase drafts (offset paging only); the others are vehicle statuses. */
+export const PURCHASE_DRAFT_STATUS = 'PURCHASE_DRAFT'
+export const VEHICLE_STOCK_STATUS_OPTIONS = ['IN_STOCK', 'RESERVED', 'IN_PREP', 'SOLD', 'ON_ORDER', 'PURCHASE_DRAFT'] as const
 export const VEHICLE_STOCK_SEARCH_FILTER_FIELDS = ['vin', 'plate', 'make', 'model', 'color']
 const VEHICLE_STOCK_CURSOR_SORT_FIELDS = new Set(['make', 'model', 'year', 'vin', 'plate', 'color', 'stock_status', 'updatedAt'])
 
 /**
- * Cursor paging needs a status that excludes the draft purchases and a whitelisted sort (ADR-0035, AUT-888);
- * "all statuses" and every other sort stay on offset paging.
+ * Cursor paging needs a vehicle status (the draft filter lists purchase drafts, which the API pages by offset only)
+ * and a whitelisted sort (ADR-0035, AUT-888); "all statuses" and every other sort stay on offset paging.
  */
 export function isVehicleStockCursorMode({ stockStatus, sortField }: { stockStatus?: string; sortField?: string }): boolean {
   const statusExcludesDrafts =
-    VEHICLE_STOCK_STATUS_OPTIONS.some((status) => status === stockStatus) && stockStatus !== 'ON_ORDER'
+    VEHICLE_STOCK_STATUS_OPTIONS.some((status) => status === stockStatus) && stockStatus !== PURCHASE_DRAFT_STATUS
   return statusExcludesDrafts && (!sortField || VEHICLE_STOCK_CURSOR_SORT_FIELDS.has(sortField))
 }
 
@@ -142,6 +143,44 @@ export function useVehicleStockMarginReport(filters: VehicleStockMarginReportFil
   })
 }
 
+const REPORT_EXPORT_PAGE_SIZE = 100
+
+type ReportPage<Row> = { data: Row[]; meta: { pageCount: number } }
+
+/** Loads page after page (API maximum 100 rows) until the last page or `maxRows`; `capped` tells that rows were left out. */
+async function fetchAllReportRows<Row>(
+  fetchPage: (page: number, limit: number) => Promise<ReportPage<Row>>,
+  maxRows: number,
+): Promise<{ rows: Row[]; capped: boolean }> {
+  const rows: Row[] = []
+  let page = 1
+  let pageCount = 1
+  while (page <= pageCount && rows.length < maxRows) {
+    const result = await fetchPage(page, REPORT_EXPORT_PAGE_SIZE)
+    rows.push(...result.data)
+    pageCount = result.meta.pageCount
+    page += 1
+  }
+  const capped = rows.length > maxRows || page <= pageCount
+  return { rows: rows.slice(0, maxRows), capped }
+}
+
+export function fetchAllVehicleStockAgeRows(filters: Omit<VehicleStockAgeReportFilters, 'page' | 'limit'>, maxRows: number) {
+  return fetchAllReportRows<VehicleStockAgeReportRow>(async (page, limit) => {
+    const response = await fetchWithAuth(`/api/vehicle-stock/reports/stock-age?${reportQuery({ ...filters, page, limit })}`)
+    if (!response.ok) throw new Error('Failed to fetch stock age report')
+    return response.json()
+  }, maxRows)
+}
+
+export function fetchAllVehicleStockMarginRows(filters: Omit<VehicleStockMarginReportFilters, 'page' | 'limit'>, maxRows: number) {
+  return fetchAllReportRows<VehicleStockMarginReportRow>(async (page, limit) => {
+    const response = await fetchWithAuth(`/api/vehicle-stock/reports/margin?${reportQuery({ ...filters, page, limit })}`)
+    if (!response.ok) throw new Error('Failed to fetch vehicle margin report')
+    return response.json()
+  }, maxRows)
+}
+
 export type VehicleStockRow = {
   id: string
   make: string
@@ -154,6 +193,9 @@ export type VehicleStockRow = {
   inventory_role: string
   mileage: number | null
   draft_purchase_id?: string | null
+  /** Draft purchase rows only: VP number and creation time (null on vehicles). */
+  purchase_number?: string | null
+  created_at?: string | null
   /** Open campaigns and recalls; the list flags the vehicle. */
   open_notice_count?: number
   location?: { id: string; name: string } | null
@@ -196,7 +238,14 @@ export type VehicleStockDetail = VehicleStockRow & {
   reserved_for_customer_id: string | null
   location_id: string | null
   ledger_entries: VehicleLedgerEntry[]
-  purchases: Array<{ id: string; purchase_number: string; status: string }>
+  stock_received_at?: string | null
+  purchases: Array<{
+    id: string
+    purchase_number: string
+    status: string
+    vendor?: { id: string; name: string } | null
+    customer?: { id: string; first_name: string; last_name: string; company_name?: string | null } | null
+  }>
   sales: Array<{ id: string; sale_number: string; status: string }>
   workshop_orders: Array<{ id: string; order_number: string; status: string; purpose: string }>
 }
@@ -457,6 +506,15 @@ export function useVehiclePurchase(id: string) {
     ...vehiclePurchaseDetailQueryOptions(id),
     enabled: !!id && id !== 'new',
   })
+}
+
+export type PurchaseVinCheck = { inStock: boolean; vehicleId: string | null }
+
+/** Asks whether the VIN already belongs to an active stock vehicle of the tenant. */
+export async function checkPurchaseVin(vin: string): Promise<PurchaseVinCheck> {
+  const response = await fetchWithAuth(`/api/vehicle-purchases/vin-check?vin=${encodeURIComponent(vin)}`)
+  if (!response.ok) await parseError(response, 'Failed to check VIN')
+  return response.json() as Promise<PurchaseVinCheck>
 }
 
 export function useCreateVehiclePurchase() {

@@ -39,6 +39,18 @@ function watchErrors(page: Page) {
   return problems;
 }
 
+/** Desktop sorts by clicking the column header; the phone shows cards and sorts with the select. */
+async function sortBy(page: Page, width: number, column: string, direction: 'highest' | 'lowest', clicks: number) {
+  if (width >= 768) {
+    for (let i = 0; i < clicks; i += 1) await page.getByRole('button', { name: `Sortieren nach ${column}`, exact: true }).click();
+    return;
+  }
+  await page.getByRole('combobox', { name: 'Sortierung' }).click();
+  await page.getByRole('option', { name: `${column}: ${direction === 'highest' ? 'höchste' : 'niedrigste'} zuerst` }).click();
+}
+
+const dataRows = (page: Page, width: number) => (width >= 768 ? page.locator('tbody tr') : page.locator('[data-report-cards] li'));
+
 async function mockReports(page: Page, requests: URL[], age: unknown = AGE_BY_COST_DESC) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
@@ -70,15 +82,15 @@ for (const { name, width, height } of [
       await mockReports(page, requests);
       await page.goto('/vehicle-stock/reports');
 
-      const header = page.getByRole('button', { name: 'Sortieren nach Kostenbasis' });
-      expect((await header.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-      await header.click();
+      const control = width >= 768 ? page.getByRole('button', { name: 'Sortieren nach Kostenbasis' }) : page.getByRole('combobox', { name: 'Sortierung' });
+      expect((await control.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      await sortBy(page, width, 'Kostenbasis', 'highest', 1);
 
       await expect(page).toHaveURL(/sort=cost_basis%3Adesc/);
-      await expect(page.getByRole('columnheader', { name: /Kostenbasis/ })).toHaveAttribute('aria-sort', 'descending');
+      if (width >= 768) await expect(page.getByRole('columnheader', { name: /Kostenbasis/ })).toHaveAttribute('aria-sort', 'descending');
       await expect.poll(() => requests.at(-1)?.searchParams.get('sort')).toBe('cost_basis:desc');
-      await expect(page.getByRole('row').nth(1)).toContainText('Volvo V60');
-      await expect(page.getByRole('row').nth(1)).toContainText('23.500,00');
+      await expect(dataRows(page, width).first()).toContainText('Volvo V60');
+      await expect(dataRows(page, width).first()).toContainText('23.500,00');
       expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0);
       expect(problems, 'console, page or report request errors').toEqual([]);
       await testInfo.attach(`reports-sort-cost-basis-desc-de-${name}`, { body: await page.screenshot(), contentType: 'image/png' });
@@ -91,14 +103,13 @@ for (const { name, width, height } of [
       await page.goto('/vehicle-stock/reports');
       await page.getByRole('tab', { name: 'Rohertrag' }).click();
 
-      const header = page.getByRole('button', { name: 'Sortieren nach Rohertrag', exact: true });
-      await header.click();
+      await sortBy(page, width, 'Rohertrag', 'highest', 1);
       await expect.poll(() => requests.at(-1)?.searchParams.get('sort')).toBe('gross_margin_eur:desc');
-      await header.click();
+      await sortBy(page, width, 'Rohertrag', 'lowest', 1);
 
       await expect.poll(() => requests.at(-1)?.searchParams.get('sort')).toBe('gross_margin_eur:asc');
-      await expect(page.getByRole('columnheader', { name: 'Sortieren nach Rohertrag', exact: true })).toHaveAttribute('aria-sort', 'ascending');
-      await expect(page.getByRole('row').nth(1)).toContainText('VK-1');
+      if (width >= 768) await expect(page.getByRole('columnheader', { name: 'Sortieren nach Rohertrag', exact: true })).toHaveAttribute('aria-sort', 'ascending');
+      await expect(dataRows(page, width).first()).toContainText('VK-1');
       expect(problems, 'console, page or report request errors').toEqual([]);
       await testInfo.attach(`reports-sort-margin-asc-de-${name}`, { body: await page.screenshot(), contentType: 'image/png' });
     });
@@ -108,14 +119,14 @@ for (const { name, width, height } of [
       const problems = watchErrors(page);
       await mockReports(page, requests);
       await page.goto('/vehicle-stock/reports');
-      await expect(page.getByRole('row').nth(2)).toContainText('W-200CD');
+      await expect(dataRows(page, width).nth(1)).toContainText('W-200CD');
 
       await page.getByRole('searchbox', { name: 'Fahrzeug suchen' }).fill('W-100');
       await expect.poll(() => requests.at(-1)?.searchParams.get('q')).toBe('W-100');
       await expect(page).toHaveURL(/q=W-100/);
       await expect(page.getByText('W-200CD')).toHaveCount(0);
-      await expect(page.getByRole('row')).toHaveCount(2);
-      await expect(page.getByRole('row').nth(1)).toContainText('W-100AB');
+      await expect(dataRows(page, width)).toHaveCount(1);
+      await expect(dataRows(page, width).first()).toContainText('W-100AB');
       await testInfo.attach(`reports-search-plate-de-${name}`, { body: await page.screenshot(), contentType: 'image/png' });
 
       await page.getByRole('searchbox', { name: 'Fahrzeug suchen' }).fill('ZZZ');

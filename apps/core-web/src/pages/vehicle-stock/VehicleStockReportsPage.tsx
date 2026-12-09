@@ -5,12 +5,15 @@ import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { Card, CardContent } from '@/components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { useVehicleStockAgeReport, useVehicleStockMarginReport, type VehicleStockAgeBucket, type VehicleStockAgeReportRow, type VehicleStockMarginReportRow } from '@/api/vehicle-stock'
+import { fetchAllVehicleStockAgeRows, fetchAllVehicleStockMarginRows, useVehicleStockAgeReport, useVehicleStockMarginReport, type VehicleStockAgeBucket, type VehicleStockAgeReportFilters, type VehicleStockMarginReportFilters, type VehicleStockAgeReportRow, type VehicleStockMarginReportRow } from '@/api/vehicle-stock'
 import { ReportEmptyState, ReportSearchField, ReportTable, type ReportHeader } from './VehicleStockReportTable'
 import { useReportSortSearch } from './useReportSortSearch'
 import { downloadCsv, serializeCsv } from '@/lib/csv'
-import { formatCurrency, formatDate, formatPercent } from '@/lib/format'
+import { INFINITE_LIST_ROW_CAP } from '@/lib/infinite-list-query'
+import { toast } from 'sonner'
+import { formatCurrency, formatDate, formatNumber, formatPercent } from '@/lib/format'
 import type { TFunction } from 'i18next'
+import { yearToDateInputRange } from '@/lib/date-utils'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { usePublishVehicleStockReportsRecord } from '@/features/actions/vehicle-stock-reports-palette-state'
 import { useVehicleStockReportsActions } from '@/features/actions/use-vehicle-stock-reports-actions'
@@ -87,14 +90,30 @@ export function serializeMarginCsv(rows: VehicleStockMarginReportRow[], t: Repor
   return serializeCsv([header, ...body])
 }
 
-function exportReportCsv(
+type AgeExportFilters = Omit<VehicleStockAgeReportFilters, 'page' | 'limit'>
+type MarginExportFilters = Omit<VehicleStockMarginReportFilters, 'page' | 'limit'>
+
+/** Exports every page of the active report with the same filters (AUT-1719), not just the rendered one. */
+async function exportReportCsv(
   tab: ReportTab,
-  ageRows: Parameters<typeof serializeStockAgeCsv>[0],
-  marginRows: Parameters<typeof serializeMarginCsv>[0],
+  ageFilters: AgeExportFilters,
+  marginFilters: MarginExportFilters,
   t: ReportsTranslate,
 ) {
-  if (tab === 'age') downloadCsv(serializeStockAgeCsv(ageRows, t), t('reports.csvAgeFilename'))
-  else downloadCsv(serializeMarginCsv(marginRows, t), t('reports.csvMarginFilename'))
+  try {
+    const max = formatNumber(INFINITE_LIST_ROW_CAP)
+    if (tab === 'age') {
+      const { rows, capped } = await fetchAllVehicleStockAgeRows(ageFilters, INFINITE_LIST_ROW_CAP)
+      downloadCsv(serializeStockAgeCsv(rows, t), t('reports.csvAgeFilename'))
+      if (capped) toast.warning(t('reports.exportCapped', { max }))
+    } else {
+      const { rows, capped } = await fetchAllVehicleStockMarginRows(marginFilters, INFINITE_LIST_ROW_CAP)
+      downloadCsv(serializeMarginCsv(rows, t), t('reports.csvMarginFilename'))
+      if (capped) toast.warning(t('reports.exportCapped', { max }))
+    }
+  } catch {
+    toast.error(t('reports.exportFailed'))
+  }
 }
 
 type ReportActions = ReturnType<typeof useVehicleStockReportsActions>['actions']
@@ -129,10 +148,11 @@ export default function VehicleStockReportsPage() {
   const [inventoryRole, setInventoryRole] = useState('ALL')
   const [stockStatus, setStockStatus] = useState('ALL')
   const [page, setPage] = useState(1)
-  const [from, setFrom] = useState(() => `${new Date().getFullYear()}-01-01`)
-  const [to, setTo] = useState(() => new Date().toISOString().slice(0, 10))
+  const [defaultRange] = useState(() => yearToDateInputRange())
+  const [from, setFrom] = useState(defaultRange.from)
+  const [to, setTo] = useState(defaultRange.to)
 
-  const { sort, searchTerm, searching, sortQuery, searchQuery, onSort, changeSearch, clearSort } = useReportSortSearch(tab, setPage)
+  const { sort, searchTerm, searching, sortQuery, searchQuery, onSort, setSort, changeSearch, clearSort } = useReportSortSearch(tab, setPage)
 
   const emDash = t('shared.emDash')
 
@@ -151,15 +171,14 @@ export default function VehicleStockReportsPage() {
 
   const formatMoney = (value: string | null) => (value === null ? emDash : formatCurrency(value))
 
-  const ageFilters = {
-    page, limit: 25,
+  const ageExportFilters: AgeExportFilters = {
     ...sortQuery,
     ...searchQuery,
     ...(bucket !== 'ALL' ? { bucket: bucket as VehicleStockAgeBucket } : {}),
     ...(inventoryRole !== 'ALL' ? { inventory_role: inventoryRole } : {}),
     ...(stockStatus !== 'ALL' ? { stock_status: stockStatus } : {}),
   }
-  const ageReport = useVehicleStockAgeReport(ageFilters)
+  const ageReport = useVehicleStockAgeReport({ page, limit: 25, ...ageExportFilters })
   const marginReport = useVehicleStockMarginReport({ from, to, page, limit: 25, ...sortQuery })
   const ageRows = ageReport.data?.data ?? []
   const marginRows = marginReport.data?.data ?? []
@@ -177,7 +196,7 @@ export default function VehicleStockReportsPage() {
   const actionRecord = { tab, page, pageCount: totalPages }
   const actionContext: VehicleStockReportsActionContext = {
     navigate,
-    exportCsv: () => exportReportCsv(tab, ageRows, marginRows, t),
+    exportCsv: () => { void exportReportCsv(tab, ageExportFilters, { from, to, ...sortQuery }, t) },
     changeTab,
     setBucket: (next) => { setBucket(next); setPage(1) },
     changePage: (delta) => setPage((current) => current + delta),
@@ -258,12 +277,19 @@ export default function VehicleStockReportsPage() {
             headers={ageHeaders}
             sort={sort}
             onSort={onSort}
+            onSetSort={setSort}
             rows={ageRows.map((row) => [
               `${row.make} ${row.model} (${row.year})`, row.vin ?? emDash, row.plate ?? emDash,
               formatRole(row.inventory_role), row.stock_status ? formatStockStatus(row.stock_status) : emDash,
               row.days_in_stock === null ? t('reports.dateMissing') : t('reports.daysUnit', { count: row.days_in_stock }),
               formatMoney(row.cost_basis), formatMoney(row.asking_price), row.location ?? emDash,
             ])}
+            cards={ageRows.map((row) => ({
+              title: `${row.make} ${row.model} (${row.year})`,
+              subtitle: [row.plate ?? row.vin, row.location].filter(Boolean).join(' · ') || emDash,
+              trailing: row.days_in_stock === null ? t('reports.dateMissing') : t('reports.daysUnit', { count: row.days_in_stock }),
+              trailingSub: formatMoney(row.cost_basis),
+            }))}
             onRowClick={(index) => navigate(`/vehicle-stock/${ageRows[index].id}`)}
           />
           <p className="text-sm text-muted-foreground">
@@ -292,6 +318,7 @@ export default function VehicleStockReportsPage() {
             headers={marginHeaders}
             sort={sort}
             onSort={onSort}
+            onSetSort={setSort}
             rows={marginRows.map((row) => [
               formatDate(row.invoice_date), row.sale_number,
               `${row.make} ${row.model} (${row.year})`, formatRole(row.inventory_role),
@@ -299,6 +326,13 @@ export default function VehicleStockReportsPage() {
               formatMoney(row.gross_margin_eur), row.gross_margin_percent === null ? emDash : formatPercent(Number(row.gross_margin_percent), { maximumFractionDigits: 2 }),
               row.days_to_sell === null ? emDash : t('reports.daysUnit', { count: row.days_to_sell }), formatTaxMode(row.margin_taxed),
             ])}
+            cards={marginRows.map((row) => ({
+              title: `${row.make} ${row.model} (${row.year})`,
+              subtitle: `${row.sale_number} · ${formatDate(row.invoice_date)}`,
+              trailing: formatMoney(row.gross_margin_eur),
+              trailingSub: row.gross_margin_percent === null ? emDash : formatPercent(Number(row.gross_margin_percent), { maximumFractionDigits: 2 }),
+            }))}
+            onRowClick={(index) => navigate(`/vehicle-stock/${marginRows[index].vehicle_id}`)}
           />
         </>
       )}

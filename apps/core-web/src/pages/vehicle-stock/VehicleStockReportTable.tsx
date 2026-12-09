@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 import { ArrowDown, ArrowUp, ChevronsUpDown, Search } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { useIsMobile } from '@/hooks/use-mobile'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
 import { TableSkeleton } from '@/components/ui/skeleton-presets'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { ariaSortFor, type ReportSort } from './vehicle-stock-report-sort'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { ariaSortFor, type ReportSort, type ReportSortDirection } from './vehicle-stock-report-sort'
 
 export type ReportHeader = { label: string; sortField?: string }
 
@@ -35,21 +37,85 @@ function ReportHead({ header, sort, onSort }: { header: ReportHeader; sort?: Rep
   )
 }
 
+export type ReportCard = { title: string; subtitle: string; trailing: string; trailingSub: string }
+
+/** Phone (below md, like DataTable list mode): one tappable card per row, so vehicle and key figures are visible without sideways scrolling. */
+function ReportCards({ cards, loading, onRowClick }: { cards: ReportCard[]; loading: boolean; onRowClick?: (index: number) => void }) {
+  if (loading) return <div className="space-y-2" aria-hidden="true">{[0, 1, 2].map((key) => <div key={key} className="h-14 animate-pulse rounded-md border bg-muted/40" />)}</div>
+  return (
+    <ul className="divide-y rounded-md border" data-report-cards="true">
+      {cards.map((card, index) => (
+        <li key={`${card.title}-${card.subtitle}-${index}`}>
+          <button type="button" className="flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left" onClick={() => onRowClick?.(index)}>
+            <span className="min-w-0 flex-1">
+              <span className="block break-words font-medium">{card.title}</span>
+              <span className="block break-words text-sm text-muted-foreground">{card.subtitle}</span>
+            </span>
+            <span className="shrink-0 text-right tabular-nums">
+              <span className="block font-medium">{card.trailing}</span>
+              <span className="block text-sm text-muted-foreground">{card.trailingSub}</span>
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+const DEFAULT_SORT = 'default'
+
+/** Phone has no column headers, so the sort is a select: the same fields, highest or lowest first. */
+function PhoneSortSelect({ headers, sort, onSort }: { headers: ReportHeader[]; sort?: ReportSort; onSort: (field: string, direction?: ReportSortDirection) => void }) {
+  const { t } = useTranslation('vehicleStock')
+  const value = sort ? `${sort.field}:${sort.direction}` : DEFAULT_SORT
+  return (
+    <Select
+      value={value}
+      onValueChange={(next) => {
+        const [field, direction] = next.split(':')
+        onSort(field, next === DEFAULT_SORT ? undefined : (direction as ReportSortDirection))
+      }}
+    >
+      <SelectTrigger className="w-full" aria-label={t('reports.sortLabel')}><SelectValue /></SelectTrigger>
+      <SelectContent>
+        <SelectItem value={DEFAULT_SORT}>{t('reports.sortDefault')}</SelectItem>
+        {headers.flatMap((header) => (header.sortField ? [
+          <SelectItem key={`${header.sortField}:desc`} value={`${header.sortField}:desc`}>{t('reports.sortHighest', { column: header.label })}</SelectItem>,
+          <SelectItem key={`${header.sortField}:asc`} value={`${header.sortField}:asc`}>{t('reports.sortLowest', { column: header.label })}</SelectItem>,
+        ] : []))}
+      </SelectContent>
+    </Select>
+  )
+}
+
 export function ReportTable({
   headers,
   rows,
+  cards,
   loading,
   sort,
   onSort,
+  onSetSort,
   onRowClick,
 }: {
   headers: ReportHeader[]
   rows: string[][]
+  cards: ReportCard[]
   loading: boolean
   sort?: ReportSort
-  onSort?: (field: string) => void
+  onSort: (field: string) => void
+  onSetSort: (field: string, direction?: ReportSortDirection) => void
   onRowClick?: (index: number) => void
 }) {
+  const isPhone = useIsMobile()
+  if (isPhone) {
+    return (
+      <div className="space-y-3">
+        <PhoneSortSelect headers={headers} sort={sort} onSort={onSetSort} />
+        <ReportCards cards={cards} loading={loading} onRowClick={onRowClick} />
+      </div>
+    )
+  }
   return (
     <div className="rounded-md border">
       <Table>

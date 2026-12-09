@@ -397,18 +397,14 @@ describe('SettingsPage characterization: finance tab', () => {
     })
   })
 
-  it('omits an unedited lock date and coerces an unparsable invoice number to 0', async () => {
+  it('blocks saving an empty invoice number and shows the field error (AUT-1652)', async () => {
     renderSettings('/finance')
 
     fireEvent.change(screen.getByLabelText(deSettings.finance.invoicing.nextNumber), { target: { value: '' } })
     submitFinanceForm()
 
-    await waitFor(() => {
-      expect(updateFinanceSettingsResult.mutateAsync).toHaveBeenCalledWith({
-        invoice_prefix: 'RE',
-        next_invoice_number: 0,
-      })
-    })
+    expect(await screen.findByText(deSettings.finance.invoicing.nextNumberInvalid)).toBeInTheDocument()
+    expect(updateFinanceSettingsResult.mutateAsync).not.toHaveBeenCalled()
   })
 
   it('shows an error toast when saving fails', async () => {

@@ -47,6 +47,9 @@ vi.mock('@/api/auth-session', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/auth-session')>()
   return { ...actual, useAuthSession: vi.fn() }
 })
+vi.mock('@/components/settings/useSettingsSetupStatus', () => ({
+  useSettingsSetupStatus: () => ({ steps: [], hints: {} }),
+}))
 vi.mock('@/api/sites', () => ({ useMySites: vi.fn() }))
 vi.mock('@/api/workshop-kpi-reports', () => ({ useWorkshopKpiReport: vi.fn() }))
 vi.mock('@/api/tyre-storage', () => ({
