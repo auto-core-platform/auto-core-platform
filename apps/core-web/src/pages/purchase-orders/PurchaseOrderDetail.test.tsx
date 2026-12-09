@@ -1068,12 +1068,7 @@ describe('PurchaseOrderDetail behavior', () => {
     })
 
     it('keeps the receipt label and marks the button pending while receiving', () => {
-      asMock(purchaseOrderApi.usePurchaseOrderReceipts).mockReturnValue({
-      data: [],
-      isLoading: false,
-      isError: false,
-    })
-    asMock(purchaseOrderApi.useReceiveGoods).mockReturnValue({ mutate: receiveMutate, isPending: true })
+      asMock(purchaseOrderApi.useReceiveGoods).mockReturnValue({ mutate: receiveMutate, isPending: true })
       const dialog = openDialog()
       const confirm = dialog.getByRole('button', { name: deFinance.actions.confirmReceipt })
       expect(confirm).toBeDisabled()

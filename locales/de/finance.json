@@ -390,7 +390,7 @@
         "title": "Wareneingänge",
         "empty": "Noch kein Wareneingang gebucht.",
         "loadError": "Wareneingänge konnten nicht geladen werden",
-        "noDeliveryNote": "Ohne Lieferschein",
+        "noDeliveryNote": "—",
         "colDate": "Datum",
         "colDeliveryNote": "Lieferschein",
         "colQuantities": "Mengen",

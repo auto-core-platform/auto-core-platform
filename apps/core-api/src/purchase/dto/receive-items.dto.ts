@@ -7,6 +7,7 @@ import {
   Min,
   IsOptional,
   IsUUID,
+  IsISO8601,
   Matches,
   MaxLength,
 } from 'class-validator';
@@ -72,6 +73,7 @@ export class ReceivePurchaseOrderDto {
     description: 'Delivery date (YYYY-MM-DD); defaults to today.',
   })
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsISO8601({ strict: true, strictSeparator: true })
   @IsOptional()
   receivedOn?: string;
 

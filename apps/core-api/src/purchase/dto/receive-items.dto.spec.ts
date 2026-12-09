@@ -74,6 +74,19 @@ describe('ReceivePurchaseOrderDto', () => {
     expect(await validate(dto)).toEqual([]);
   });
 
+  it.each(['2026-13-01', '2026-00-10', '2026-02-30'])(
+    'rejects the impossible delivery date %s',
+    async (receivedOn) => {
+      const dto = plainToInstance(ReceivePurchaseOrderDto, {
+        items: [{ itemId, quantity: 1 }],
+        receivedOn,
+      });
+
+      const properties = (await validate(dto)).map((error) => error.property);
+      expect(properties).toEqual(['receivedOn']);
+    },
+  );
+
   it('rejects a malformed delivery date and over-long texts', async () => {
     const dto = plainToInstance(ReceivePurchaseOrderDto, {
       items: [{ itemId, quantity: 1 }],

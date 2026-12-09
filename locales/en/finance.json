@@ -390,7 +390,7 @@
         "title": "Goods receipts",
         "empty": "No goods receipt booked yet.",
         "loadError": "Goods receipts could not be loaded",
-        "noDeliveryNote": "No delivery note",
+        "noDeliveryNote": "—",
         "colDate": "Date",
         "colDeliveryNote": "Delivery note",
         "colQuantities": "Quantities",

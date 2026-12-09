@@ -78,7 +78,7 @@ export async function listReceiptDocuments(
   }
   const receipts = await prisma.purchaseReceipt.findMany({
     where: { tenant_id: tenantId, purchase_order_id: orderId },
-    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    orderBy: [{ received_on: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
     include: {
       lines: {
         select: { id: true, purchase_order_item_id: true, quantity: true },
