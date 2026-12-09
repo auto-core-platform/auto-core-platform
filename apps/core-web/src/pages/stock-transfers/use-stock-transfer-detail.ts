@@ -50,8 +50,10 @@ async function runAction(
     toast.success(successMessage)
   } catch (actionError: unknown) {
     const text = getErrorMessage(actionError, failureMessage)
-    toast.error(text)
-    setLineError(toLineError(actionError, text))
+    const lineError = toLineError(actionError, text)
+    // A named position carries the detail inline; the toast stays short so it does not cover it.
+    toast.error(lineError ? failureMessage : text)
+    setLineError(lineError)
   }
 }
 

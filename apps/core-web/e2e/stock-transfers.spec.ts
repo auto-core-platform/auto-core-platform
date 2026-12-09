@@ -1428,6 +1428,18 @@ test.describe('Stock Transfer action errors name the position (AUT-1674)', () =>
       test(`WHEN ${failure.endpoint} fails with ${failure.body.code} THEN the toast and the position name part and bin, no UUID (${size.width}px)`, async ({
         page,
       }, testInfo) => {
+        const consoleErrors: string[] = []
+        const failedResponses: string[] = []
+        page.on('console', (msg) => {
+          if (msg.type() === 'error' && !msg.text().startsWith('Failed to load resource')) consoleErrors.push(msg.text())
+        })
+        page.on('pageerror', (error) => consoleErrors.push(error.message))
+        page.on('response', (res) => {
+          const mockedAction = res.url().endsWith(`/api/stock-transfers/${BIN_DETAIL_ID}/${failure.endpoint}`)
+          if (res.url().includes('/api/stock-transfers') && !mockedAction && res.status() >= 400) {
+            failedResponses.push(`${res.request().method()} ${res.url()} ${res.status()}`)
+          }
+        })
         await page.setViewportSize(size)
         await routeTransferDetail(page, binTransfer(failure.status, failure.quantities), {
           locations: QA_BINS,
@@ -1452,8 +1464,11 @@ test.describe('Stock Transfer action errors name the position (AUT-1674)', () =>
         await page.getByRole('button', { name: failure.button, exact: true }).click()
 
         await expect(row.getByRole('alert')).toHaveText(failure.expected)
-        await expect(page.getByText(failure.expected).first()).toBeVisible()
+        await expect(page.getByText(failure.expected)).toHaveCount(1)
+        await expect(page.locator('[data-sonner-toast]').getByText(DE_INVENTORY.stockTransfers.detail.toast.actionFailed)).toBeVisible()
         await expect(page.locator('body')).not.toContainText(SOURCE_BIN_UUID)
+        expect(consoleErrors).toEqual([])
+        expect(failedResponses).toEqual([])
         await row.getByRole('alert').scrollIntoViewIfNeeded()
         await expect(row.getByRole('alert')).toBeInViewport({ ratio: 1 })
         await testInfo.attach(`stock-transfer-${failure.name}-de-${size.width}`, {
