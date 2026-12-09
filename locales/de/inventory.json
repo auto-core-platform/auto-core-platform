@@ -498,6 +498,9 @@
       "sourceBinOption": "{{code}} — {{name}} · {{qty}} Stk.",
       "receiveQtyPlaceholder": "Empfangsmenge",
       "destinationBin": "Ziel-Lagerplatz",
+      "destinationFixed": "Ziel festgelegt",
+      "destinationFixedHint": "Rest geht auf denselben Platz; danach im Lager umlagern.",
+      "destinationFixedAria": "Hinweis zum festgelegten Ziel-Lagerplatz",
       "returnQtyPlaceholder": "Rückbuchungsmenge",
       "summary": {
         "approved": "Freigegeben {{qty}}",

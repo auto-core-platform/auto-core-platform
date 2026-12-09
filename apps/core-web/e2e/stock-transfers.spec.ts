@@ -763,8 +763,20 @@ test.describe('Stock Transfer fulfilment controls on a phone (AUT-909)', () => {
       await expect(page.locator('body')).not.toContainText(SOURCE_BIN_UUID)
     })
 
-    test(`receives and returns a shipped transfer at ${width}x${height}`, async ({ page }) => {
+    test(`receives and returns a shipped transfer at ${width}x${height}`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height })
+      const consoleErrors: string[] = []
+      const failedResponses: string[] = []
+      page.on('console', (msg) => {
+        if (msg.type() === 'error' && !msg.text().startsWith('Failed to load resource')) consoleErrors.push(msg.text())
+      })
+      page.on('pageerror', (error) => consoleErrors.push(error.message))
+      page.on('response', (res) => {
+        const isFlowApi = ['/api/stock-transfers', '/api/locations', '/api/me/sites'].some((path) => res.url().includes(path))
+        if (isFlowApi && res.status() >= 400) {
+          failedResponses.push(`${res.request().method()} ${res.url()} ${res.status()}`)
+        }
+      })
       await routeTransferDetail(
         page,
         binTransfer('SHIPPED', { approved: '4.000', shipped: '4.000', received: '1.000' }),
@@ -775,7 +787,15 @@ test.describe('Stock Transfer fulfilment controls on a phone (AUT-909)', () => {
       await expect(row).toHaveCount(1)
       await expect(row.getByPlaceholder(detailCopy.receiveQtyPlaceholder)).toBeVisible()
       await expect(row.getByPlaceholder(detailCopy.returnQtyPlaceholder)).toBeVisible()
-      await expect(row.getByRole('combobox')).toBeVisible()
+      await expect(row.getByRole('combobox')).toHaveCount(0)
+      await expect(row.getByText(detailCopy.destinationFixed)).toBeVisible()
+      await row.getByText(detailCopy.destinationFixed).scrollIntoViewIfNeeded()
+      expect(consoleErrors).toEqual([])
+      expect(failedResponses).toEqual([])
+      await testInfo.attach(`stock-transfer-receive-dest-fixed-${width}`, {
+        body: await row.screenshot(),
+        contentType: 'image/png',
+      })
       await expect(
         row.getByText(
           detailCopy.summary.shippedOutstanding
