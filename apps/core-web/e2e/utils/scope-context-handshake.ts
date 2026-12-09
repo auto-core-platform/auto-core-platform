@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { mockEmptyPurchaseOrderHistory } from './purchase-order-history-mock';
 
 export const E2E_SCOPE_CONTEXT = {
   scopeContext: 'e2e-scope-context-token',
@@ -27,6 +28,7 @@ export async function mockScopeContextHandshake(
     scoped.__acpScopeDigest = body.scopeContextDigest;
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
   });
+  await mockEmptyPurchaseOrderHistory(page);
   scoped.__acpScopeHandshakeInstalled = true;
 }
 

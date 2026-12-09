@@ -335,6 +335,27 @@
       "orderNumber": "Bestell-Nr.",
       "created": "Angelegt",
       "unbilledReceipts": "Nicht abgerechnete Wareneingänge",
+      "history": {
+        "title": "Verlauf",
+        "empty": "Noch kein Verlauf",
+        "loadError": "Verlauf konnte nicht geladen werden",
+        "system": "System",
+        "unknownActor": "Unbekannt",
+        "change": "{{from}} → {{to}}",
+        "added": "{{quantity}} × {{price}}",
+        "received": "{{quantity}} Stk.",
+        "reversed": "{{quantity}} Stk. zurück",
+        "event": {
+          "ORDER_CREATED": "Bestellung angelegt",
+          "ORDER_SENT": "Gesendet",
+          "ITEM_ADDED": "Position hinzugefügt",
+          "ITEM_REMOVED": "Position entfernt",
+          "QUANTITY_CHANGED": "Menge geändert",
+          "PRICE_CHANGED": "EK geändert",
+          "GOODS_RECEIVED": "Wareneingang",
+          "GOODS_RECEIPT_REVERSED": "Wareneingang storniert"
+        }
+      },
       "totalNet": "Summe netto",
       "openValue": "Offener Wert",
       "vendorCard": "Lieferant",
@@ -352,10 +373,14 @@
       "qtyPlaceholder": "Menge",
       "addButton": "+ Hinzufügen",
       "quickAddLabel": "Position hinzufügen",
+      "noItemsHint": "Erst Teile hinzufügen. Ohne Positionen kann die Bestellung weder gesendet noch gebucht werden.",
+      "noItemsHintLabel": "Hinweis zu fehlenden Positionen",
       "createBill_one": "Eingangsrechnung anlegen ({{count}} Position)",
       "createBill_other": "Eingangsrechnung anlegen ({{count}} Positionen)",
       "cannotDeleteReceived": "Empfangene Positionen können nicht gelöscht werden",
       "deleteItem": "Position löschen",
+      "editCost": "Stückkosten ändern",
+      "costLockedReceived": "Nach Wareneingang nicht mehr änderbar",
       "lineActionsHeader": "Aktionen für Position",
       "editOrder": "Bestellung ändern",
       "readOnlyCompleted": "Nur lesbar",
@@ -366,6 +391,10 @@
       },
       "deleteItemConfirm": "Diese Position wirklich löschen?",
       "toast": {
+        "invalidCost": "Ungültiger Preis",
+        "invalidCostHint": "Bitte geben Sie einen Preis ab 0 ein, z. B. 17,50",
+        "costUpdated": "Stückkosten aktualisiert",
+        "updateCostFailed": "Stückkosten konnten nicht gespeichert werden",
         "invalidQuantity": "Ungültige Menge",
         "positiveQuantity": "Bitte geben Sie eine positive Zahl ein",
         "quantityUpdated": "Menge auf {{qty}} aktualisiert",
@@ -389,7 +418,10 @@
         "maxRemaining": "Höchstens {{remaining}} offen",
         "warehouse": "Ziellager",
         "warehousePlaceholder": "Lager wählen"
-      }
+      },
+      "onOrderSuggestion": "{{qty}} bestellt",
+      "alreadyOrderedPurchaseOrder": "Bereits {{qty}} Stk. bei {{partner}} bestellt ({{number}})",
+      "alreadyOrderedTransfer": "Bereits {{qty}} Stk. unterwegs aus {{partner}} ({{number}})"
     }
   },
   "purchaseBills": {

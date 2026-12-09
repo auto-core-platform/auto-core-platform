@@ -39,6 +39,15 @@ import { Empty, EmptyDescription } from '@/components/ui/empty'
 
 const formatDate = (value: string) => formatDateShort(value)
 
+/** Supply date or period; falls back to the invoice date like the PDF does. */
+function formatSupplyPeriod(invoice: Invoice): string {
+  const from = invoice.supply_date_from ?? invoice.date
+  const to = invoice.supply_date_to
+  const fromLabel = formatDate(String(from))
+  const toLabel = to ? formatDate(String(to)) : null
+  return toLabel && toLabel !== fromLabel ? `${fromLabel} – ${toLabel}` : fromLabel
+}
+
 type InvoiceQuery = Pick<ReturnType<typeof useInvoice>, 'data' | 'isLoading' | 'isPending' | 'isError' | 'error'>
 
 /** Message shown instead of the invoice when it failed to load or does not exist. */
@@ -120,6 +129,10 @@ function InvoiceInfoCard({ invoice }: { invoice: Invoice }) {
         <div>
           <div className="text-muted-foreground">{t('invoices.detail.dueDate')}</div>
           <div className="font-medium">{formatDate(invoice.due_date)}</div>
+        </div>
+        <div>
+          <div className="text-muted-foreground">{t('invoices.detail.supplyDate')}</div>
+          <div className="font-medium">{formatSupplyPeriod(invoice)}</div>
         </div>
         {invoice.payment_terms?.text ? (
           <div>
