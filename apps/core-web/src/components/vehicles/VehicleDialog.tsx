@@ -240,7 +240,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                                     <FormItem>
                                         <FormLabel>{t('vehicles:dialog.plate')}</FormLabel>
                                         <FormControl>
-                                            <Input {...field} value={field.value ?? ''} />
+                                            <Input {...field} value={field.value ?? ''} onChange={(event) => field.onChange(event.target.value.toUpperCase())} />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>

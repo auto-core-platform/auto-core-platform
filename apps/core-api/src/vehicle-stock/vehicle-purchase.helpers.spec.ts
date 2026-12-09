@@ -195,7 +195,7 @@ describe('vehicle-purchase.helpers', () => {
       );
 
       expect(stockData).toMatchObject({
-        plate: 'x 9.9',
+        plate: 'X 9.9',
         plate_normalized: 'X99',
       });
     });
