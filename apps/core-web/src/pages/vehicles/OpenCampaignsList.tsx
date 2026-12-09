@@ -1,10 +1,14 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { useOpenVehicleNotices, type OpenNoticeFilters, type OpenVehicleNoticesResponse } from '@/api/vehicle-notices'
+import { useOpenVehicleNotices, type OpenNoticeFilters } from '@/api/vehicle-notices'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { useAccess } from '@/access/use-access'
+import { canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
+import { translateEnum } from '@/lib/i18n/enum-labels'
 import { createOpenCampaignsPagerActions } from '@/features/actions/vehicle-notice-actions'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
@@ -12,6 +16,7 @@ import { Label } from '@/components/ui/label'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { PHONE_TOUCH_CONTROLS } from '@/lib/touch-targets'
 import { cn } from '@/lib/utils'
+import { isPlannableOnOpenOrder, useCampaignPlanning, type OpenCampaignRow } from './open-campaign-planning'
 import { formatVehicleNoticeType } from './vehicle-notice-model'
 
 const PAGE_SIZE = 25
@@ -35,33 +40,93 @@ function FilterField({
   )
 }
 
-function CampaignRow({ row }: { row: OpenVehicleNoticesResponse['data'][number] }) {
+type Planning = ReturnType<typeof useCampaignPlanning>
+
+function OpenOrderInfo({ row, planning }: { row: OpenCampaignRow; planning: Planning }) {
   const { t } = useTranslation('vehicles')
+  const order = row.open_order
+  if (!order || row.workshop_order_id) return null
   return (
-    <li className='rounded-md border p-3 text-sm'>
-      <div className='flex flex-wrap items-center gap-2'>
-        <Badge variant='outline'>{formatVehicleNoticeType(row.type)}</Badge>
-        {row.external_ref ? <span className='font-mono text-xs'>{row.external_ref}</span> : null}
-        <span className='break-words font-medium'>{row.title}</span>
-      </div>
-      <div className='mt-1 flex flex-wrap items-center gap-x-3 text-muted-foreground'>
-        <Link
-          className='underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center'
-          to={`/vehicles/${row.vehicle.id}`}
+    <div className='mt-1 flex flex-wrap items-center gap-x-3 gap-y-1'>
+      <Link
+        className='underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center'
+        to={`/workshop/orders/${order.id}`}
+      >
+        {t('openCampaigns.openOrder', { number: order.order_number, status: translateEnum('status', order.status) })}
+      </Link>
+      {planning.canPlan ? (
+        <Button
+          size='sm'
+          variant='outline'
+          className='min-h-11'
+          disabled={planning.isPending}
+          onClick={() => void planning.addOne(row)}
         >
-          {[row.vehicle.make, row.vehicle.model].join(' ')}
-          {row.vehicle.plate ? ` · ${row.vehicle.plate}` : ''}
-        </Link>
-        {row.workshop_order_id ? (
+          {t('openCampaigns.addToOrder')}
+        </Button>
+      ) : null}
+    </div>
+  )
+}
+
+function CampaignRow({ row, planning }: { row: OpenCampaignRow; planning: Planning }) {
+  const { t } = useTranslation('vehicles')
+  const selectable = planning.canPlan && isPlannableOnOpenOrder(row)
+  return (
+    <li className='flex items-start gap-2 rounded-md border p-3 text-sm'>
+      {selectable ? (
+        <Checkbox
+          className='mt-1 shrink-0 max-sm:size-11 max-sm:rounded-md'
+          checked={planning.isSelected(row.id)}
+          onCheckedChange={() => planning.toggle(row.id)}
+          aria-label={t('openCampaigns.selectRow', { title: row.title })}
+        />
+      ) : null}
+      <div className='min-w-0 flex-1'>
+        <div className='flex flex-wrap items-center gap-2'>
+          <Badge variant='outline'>{formatVehicleNoticeType(row.type)}</Badge>
+          {row.external_ref ? <span className='font-mono text-xs'>{row.external_ref}</span> : null}
+          <span className='break-words font-medium'>{row.title}</span>
+        </div>
+        <div className='mt-1 flex flex-wrap items-center gap-x-3 text-muted-foreground'>
           <Link
             className='underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center'
-            to={`/workshop/orders/${row.workshop_order_id}`}
+            to={`/vehicles/${row.vehicle.id}`}
           >
-            {t('notices.planned', { number: row.workshop_order_number ?? '' })}
+            {[row.vehicle.make, row.vehicle.model].join(' ')}
+            {row.vehicle.plate ? ` · ${row.vehicle.plate}` : ''}
           </Link>
-        ) : null}
+          {row.workshop_order_id ? (
+            <Link
+              className='underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center'
+              to={`/workshop/orders/${row.workshop_order_id}`}
+            >
+              {t('notices.planned', { number: row.workshop_order_number ?? '' })}
+            </Link>
+          ) : null}
+        </div>
+        <OpenOrderInfo row={row} planning={planning} />
       </div>
     </li>
+  )
+}
+
+function BulkPlanningBar({ planning }: { planning: Planning }) {
+  const { t } = useTranslation('vehicles')
+  if (!planning.canPlan || planning.plannableCount === 0) return null
+  return (
+    <div className='flex flex-wrap items-center gap-2'>
+      <Button variant='outline' className='min-h-11' onClick={planning.toggleAll}>
+        {t('openCampaigns.selectAll')}
+      </Button>
+      <Button
+        className='min-h-11'
+        disabled={planning.isPending || planning.chosen.length === 0}
+        onClick={() => void planning.addChosen()}
+      >
+        {t('openCampaigns.addSelected', { count: planning.chosen.length })}
+      </Button>
+    </div>
   )
 }
 
@@ -151,6 +216,7 @@ export default function OpenCampaignsList() {
   const query = useOpenVehicleNotices(filters)
   const rows = query.data?.data ?? []
   const pageCount = Math.max(1, Math.ceil((query.data?.total ?? 0) / PAGE_SIZE))
+  const planning = useCampaignPlanning(rows, canOpenBackOfficeDetail(useAccess()))
 
   return (
     <div className={cn('space-y-6', PHONE_TOUCH_CONTROLS)}>
@@ -160,9 +226,10 @@ export default function OpenCampaignsList() {
         <FilterField id='open-campaigns-make' label={t('openCampaigns.filters.make')} value={make} onChange={onMake} />
       </div>
       <CampaignsStatus isError={query.isError} isEmpty={query.isSuccess && rows.length === 0} />
+      <BulkPlanningBar planning={planning} />
       <ul className='space-y-3' data-testid='open-campaigns-list'>
         {rows.map((row) => (
-          <CampaignRow key={row.id} row={row} />
+          <CampaignRow key={row.id} row={row} planning={planning} />
         ))}
       </ul>
       {pageCount > 1 ? <CampaignsPager page={page} pageCount={pageCount} onPage={onPage} /> : null}

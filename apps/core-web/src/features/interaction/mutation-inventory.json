@@ -318,6 +318,12 @@
       "serverConfirmedReason": "The server creates the workshop task and links the notice to the order; it validates vehicle, type and that the notice is still open."
     },
     {
+      "operationId": "vehicle.notice.add-tasks",
+      "owningHook": "useAddNoticeTasks",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server creates each workshop task and links its notice to the order; it validates vehicle, site, type and that the notice is still open, so every item has its own result."
+    },
+    {
       "operationId": "vehicle.create",
       "owningHook": "useCreateVehicle",
       "classification": "server-confirmed",

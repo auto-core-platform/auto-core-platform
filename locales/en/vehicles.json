@@ -441,7 +441,17 @@
     "empty": "No open campaigns.",
     "previous": "Previous",
     "next": "Next",
-    "pageOf": "Page {{page}} of {{pageCount}}"
+    "pageOf": "Page {{page}} of {{pageCount}}",
+    "openOrder": "Open order {{number}} ({{status}})",
+    "addToOrder": "Add to order",
+    "addSelected": "Add selected ({{count}})",
+    "selectRow": "Select {{title}}",
+    "selectAll": "Select all eligible",
+    "added": "Added to order.",
+    "addedCount_one": "{{count}} task added.",
+    "addedCount_other": "{{count}} tasks added.",
+    "addFailed": "Task could not be added.",
+    "addFailedCount": "{{count}} not added."
   },
   "customerContact": {
     "noCall": "Do not call"

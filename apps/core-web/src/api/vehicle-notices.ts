@@ -122,3 +122,34 @@ export function useAddNoticeTask(vehicleId: string, orderId: string) {
     },
   })
 }
+
+export type NoticeTaskTarget = { noticeId: string; orderId: string }
+export type NoticeTaskBatchResult = { added: string[]; failed: { noticeId: string; error: unknown }[] }
+
+/** Adds the campaign tasks of several open notices to the open order of their vehicle, one after the other. */
+export function useAddNoticeTasks() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...vehicleNoticeKeys.all, 'add-tasks'],
+    mutationFn: async (targets: NoticeTaskTarget[]): Promise<NoticeTaskBatchResult> => {
+      const result: NoticeTaskBatchResult = { added: [], failed: [] }
+      for (const { noticeId, orderId } of targets) {
+        try {
+          await requestNotice<{ id: string }>(
+            `/api/workshop/orders/${encodeURIComponent(orderId)}/notice-tasks`,
+            { method: 'POST', body: JSON.stringify({ notice_id: noticeId }) },
+            'Failed to add campaign task',
+          )
+          result.added.push(noticeId)
+        } catch (error: unknown) {
+          result.failed.push({ noticeId, error })
+        }
+      }
+      return result
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: vehicleNoticeKeys.all })
+      void queryClient.invalidateQueries({ queryKey: workshopKeys.all })
+    },
+  })
+}

@@ -15650,6 +15650,11 @@ export interface components {
             plate: string | null;
             vin: string | null;
         };
+        OpenVehicleNoticeOrderDto: {
+            id: string;
+            order_number: string;
+            status: components["schemas"]["WorkshopOrderStatus"];
+        };
         OpenVehicleNoticeItemDto: {
             id: string;
             vehicle_id: string;
@@ -15673,6 +15678,8 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             vehicle: components["schemas"]["OpenVehicleNoticeVehicleDto"];
+            /** @description Newest open workshop order of the vehicle at the active site, if any */
+            open_order: components["schemas"]["OpenVehicleNoticeOrderDto"] | null;
         };
         OpenVehicleNoticesResponseDto: {
             data: components["schemas"]["OpenVehicleNoticeItemDto"][];

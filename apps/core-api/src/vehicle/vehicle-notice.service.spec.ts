@@ -50,6 +50,7 @@ function buildService(role: string | undefined = 'OWNER') {
   const prisma = {
     vehicle: { findFirst: jest.fn().mockResolvedValue({ id: vehicleId }) },
     vehicleNotice: { findMany: jest.fn(), count: jest.fn() },
+    workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
     $transaction: jest.fn((cb: (t: typeof tx) => unknown) => cb(tx)),
   };
   const tenantContext = {
@@ -140,6 +141,61 @@ describe('VehicleNoticeService', () => {
       const args = prisma.vehicleNotice.findMany.mock.calls[0][0];
       expect(args.skip).toBe(0);
       expect(args.take).toBe(50);
+    });
+
+    it('adds the newest open order of the active site per vehicle', async () => {
+      const { service, prisma } = buildService();
+      prisma.vehicleNotice.findMany.mockResolvedValue([
+        { ...noticeRow(), vehicle: { id: vehicleId, make: 'Skoda' } },
+        {
+          ...noticeRow({ id: 'notice-2', vehicle_id: 'vehicle-2' }),
+          vehicle: { id: 'vehicle-2', make: 'Audi' },
+        },
+      ]);
+      prisma.vehicleNotice.count.mockResolvedValue(2);
+      prisma.workshopOrder.findMany.mockResolvedValue([
+        {
+          id: 'order-new',
+          order_number: 'WO-2',
+          status: 'INTAKE',
+          vehicle_id: vehicleId,
+        },
+        {
+          id: 'order-old',
+          order_number: 'WO-1',
+          status: 'SCHEDULED',
+          vehicle_id: vehicleId,
+        },
+      ]);
+
+      const result = await service.listOpen({}, 'site-1');
+
+      const args = prisma.workshopOrder.findMany.mock.calls[0][0];
+      expect(args.where).toEqual({
+        tenant_id: tenantId,
+        site_id: 'site-1',
+        vehicle_id: { in: [vehicleId, 'vehicle-2'] },
+        status: { notIn: ['COMPLETED', 'INVOICED'] },
+      });
+      expect(result.data[0].open_order).toEqual({
+        id: 'order-new',
+        order_number: 'WO-2',
+        status: 'INTAKE',
+      });
+      expect(result.data[1].open_order).toBeNull();
+    });
+
+    it('skips the order lookup without an active site', async () => {
+      const { service, prisma } = buildService();
+      prisma.vehicleNotice.findMany.mockResolvedValue([
+        { ...noticeRow(), vehicle: { id: vehicleId } },
+      ]);
+      prisma.vehicleNotice.count.mockResolvedValue(1);
+
+      const result = await service.listOpen({}, null);
+
+      expect(prisma.workshopOrder.findMany).not.toHaveBeenCalled();
+      expect(result.data[0].open_order).toBeNull();
     });
   });
 
