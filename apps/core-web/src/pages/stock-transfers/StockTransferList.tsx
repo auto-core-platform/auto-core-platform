@@ -16,6 +16,7 @@ import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { formatDate } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { receiptProgress, TransferStatusBadge } from './stock-transfer-progress'
+import { hasQtyDeviation } from './stock-transfer-detail-logic'
 import { StockTransferCreateDialog } from './StockTransferCreateDialog'
 import { useStockTransferPendingCreate } from './useStockTransferPendingCreate'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
@@ -79,6 +80,7 @@ export default function StockTransferList() {
       },
       {
         accessorKey: 'fromSiteName',
+        meta: { mobile: 'subtitle' as const },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('stockTransfers.list.columns.from')} />
         ),
@@ -93,10 +95,19 @@ export default function StockTransferList() {
       },
       {
         accessorKey: 'status',
+        meta: { mobile: 'status' as const },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('stockTransfers.list.columns.status')} />
         ),
-        cell: ({ row }) => (isDataTablePendingRow(row.original) ? null : <TransferStatusBadge transfer={row.original} />),
+        cell: ({ row }) =>
+          isDataTablePendingRow(row.original) ? null : (
+            <span className="inline-flex flex-wrap items-center gap-2">
+              <TransferStatusBadge transfer={row.original} />
+              {hasQtyDeviation(row.original) ? (
+                <span className="text-xs text-warning">{t('stockTransfers.list.partialApproval')}</span>
+              ) : null}
+            </span>
+          ),
       },
       {
         accessorKey: 'receiptProgress',

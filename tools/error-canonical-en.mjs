@@ -82,8 +82,15 @@ export const CANONICAL_EN_MESSAGES = {
     'Vehicle already exists: {{make}} {{model}}, {{plate}}, owner {{ownerName}}.',
   HR_ATTENDANCE_LATER_EVENT_EXISTS:
     'A later time entry already exists. Please inform your supervisor.',
+  VEHICLE_PURCHASE_VIN_INVALID:
+    'The VIN must have 17 characters (A–Z without I, O, Q, and 0–9).',
+  VEHICLE_PURCHASE_MAKE_REQUIRED: 'Please enter the make.',
+  VEHICLE_PURCHASE_MODEL_REQUIRED: 'Please enter the model.',
+  VEHICLE_PURCHASE_YEAR_INVALID: 'The year must not be later than {{maxYear}}.',
   VEHICLE_PURCHASE_STOCK_DATA_DIFFERS:
     'The purchase data differs from the known vehicle. Please confirm the changes.',
+  VEHICLE_PURCHASE_VIN_IN_STOCK:
+    'This vehicle is already in stock. Please open the existing vehicle.',
   HR_ATTENDANCE_INVALID_TRANSITION:
     '{{employeeName}}: the clock status has changed. The current status is shown.',
   HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE: 'The time is in the future.',

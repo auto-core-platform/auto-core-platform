@@ -8,6 +8,7 @@ import type { StockTransfer } from '@/api/stock-transfers'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { StockTransferDetailHeader } from './StockTransferDetailHeader'
+import { StockTransferHistoryCard } from './StockTransferHistoryCard'
 import { StockTransferLinesCard } from './StockTransferLinesCard'
 import type { TransferAccess } from './stock-transfer-detail-logic'
 import { canSubmitShip } from './stock-transfer-permissions'
@@ -97,7 +98,7 @@ export default function StockTransferDetail() {
 
   const { access, memberSiteIds } = useTransferAccess(id, transfer)
   const { data: locations = [] } = useLocations({
-    enabled: access.showShipControls || access.showReceiveControls,
+    enabled: access.showApproveSourceBin || access.showShipControls || access.showReceiveControls,
   })
   const labels = useTransferLabels(locations)
   const inputs = useTransferLineInputs()
@@ -136,6 +137,7 @@ export default function StockTransferDetail() {
           locations={locations}
           inputs={inputs}
         />
+        <StockTransferHistoryCard transferId={transfer.id} />
       </div>
     </div>
   )

@@ -6,6 +6,7 @@ export type EmployeeLeaveSummary = {
   remainingLeaveMinutes: number;
   carryoverMinutes: number;
   leaveBalanceYear: number;
+  averageWorkdayMinutes: number;
 };
 
 export type EmployeeAccount = {
@@ -100,6 +101,7 @@ export function mapEmployee(
     carryoverMinutes: leaveSummary.carryoverMinutes,
     leaveBalanceYear: leaveSummary.leaveBalanceYear,
     remainingLeaveMinutes: leaveSummary.remainingLeaveMinutes,
+    averageWorkdayMinutes: leaveSummary.averageWorkdayMinutes,
     createdAt: employee.createdAt,
     updatedAt: employee.updatedAt,
   };
