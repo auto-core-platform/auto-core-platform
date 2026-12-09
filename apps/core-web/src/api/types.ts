@@ -10,6 +10,8 @@ export type InventoryItem = OpenApiSchemas['InventoryItemResponseDto'] & {
 
 export type InventoryStockByLocation = OpenApiSchemas['InventoryStockByLocationDto']
 
+export type InventorySiteItemStock = OpenApiSchemas['InventorySiteItemStockDto']
+
 export type InventoryOtherSiteStock = OpenApiSchemas['InventoryOtherSiteStockDto']
 
 export type InventoryTransaction = OpenApiSchemas['InventoryTransactionResponseDto']

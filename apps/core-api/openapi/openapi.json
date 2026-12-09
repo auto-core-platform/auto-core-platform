@@ -660,6 +660,50 @@
         ]
       }
     },
+    "/api/inventory/stock-at-site": {
+      "get": {
+        "operationId": "InventoryController_stockAtSite",
+        "parameters": [
+          {
+            "name": "itemIds",
+            "required": true,
+            "in": "query",
+            "description": "Comma-separated catalog item ids (max 50)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InventorySiteItemStockDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Available stock of up to 50 items at one site of the tenant",
+        "tags": [
+          "Inventory"
+        ]
+      }
+    },
     "/api/inventory/capped-count": {
       "get": {
         "operationId": "InventoryController_cappedCount",
@@ -28468,6 +28512,22 @@
         "required": [
           "exists",
           "itemId"
+        ]
+      },
+      "InventorySiteItemStockDto": {
+        "type": "object",
+        "properties": {
+          "catalog_item_id": {
+            "type": "string"
+          },
+          "quantity_available": {
+            "type": "number",
+            "description": "Available quantity at the requested site (staging/transit excluded); 0 when none"
+          }
+        },
+        "required": [
+          "catalog_item_id",
+          "quantity_available"
         ]
       },
       "CappedListCountResponseDto": {
