@@ -18,6 +18,8 @@ type Options<TField extends string, TValue> = {
   failureMessage: string | ((field: TField) => string)
   /** Toast text of a failed save; by default only a 403 gets the permission copy and the rest the fallback. */
   describeError?: (error: unknown, fallback: string) => string
+  /** True when the caller already shows this refusal at the field, so no failure toast repeats it. */
+  isShownAtField?: (error: unknown) => boolean
 }
 
 /**
@@ -32,6 +34,7 @@ export function useOptimisticFieldSave<TField extends string, TValue = string>({
   onSaved,
   failureMessage,
   describeError = getPermissionAwareErrorMessage,
+  isShownAtField,
 }: Options<TField, TValue>) {
   const [failures, setFailures] = useState<FieldFailure<TField, TValue>[]>([])
 
@@ -43,7 +46,7 @@ export function useOptimisticFieldSave<TField extends string, TValue = string>({
     async (field: TField, value: TValue) => {
       clear(field)
       const request = save(field, value)
-      const reportFailure = (error: unknown) => toast.error(describeError(error, typeof failureMessage === 'function' ? failureMessage(field) : failureMessage))
+      const reportFailure = (error: unknown) => !isShownAtField?.(error) && toast.error(describeError(error, typeof failureMessage === 'function' ? failureMessage(field) : failureMessage))
       const reportSaved = (result: unknown) =>
         onSaved ? onSaved(result, field, value) : toast.success(successMessage)
       if (!isOptimistic(field, value)) {
@@ -63,7 +66,7 @@ export function useOptimisticFieldSave<TField extends string, TValue = string>({
         },
       )
     },
-    [clear, describeError, failureMessage, isOptimistic, onSaved, save, successMessage],
+    [clear, describeError, failureMessage, isOptimistic, isShownAtField, onSaved, save, successMessage],
   )
 
   const retry = useCallback(
