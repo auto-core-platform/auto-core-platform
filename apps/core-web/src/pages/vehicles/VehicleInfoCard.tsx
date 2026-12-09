@@ -8,6 +8,7 @@ import { z, type ZodType } from 'zod'
 import { Link } from 'react-router-dom'
 import { LazyNamespaceContentGate } from '@/features/i18n/LazyNamespaceContentGate'
 import { TyreSetsSummary } from '@/features/tyre-storage/TyreSetsSummary'
+import { ContactValue } from '@/components/contact/ContactValue'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { LegacyNumbers } from '@/components/LegacyNumbers'
@@ -43,6 +44,8 @@ type EditableFieldConfig = {
   schema?: ZodType<string>
 }
 
+const noopSave = () => undefined
+
 function VehicleCustomerAssignment({ vehicle }: VehicleInfoCardProps) {
   const { t } = useTranslation('vehicles')
   const access = useAccess()
@@ -71,6 +74,16 @@ function VehicleCustomerAssignment({ vehicle }: VehicleInfoCardProps) {
       ) : (
         <span className='font-medium'>{t('shared.unassigned')}</span>
       )}
+      {vehicle.customer?.email ? (
+        <div className='text-sm'>
+          <ContactValue kind='email' value={vehicle.customer.email} ariaLabel={t('detail.customer')} onSave={noopSave} readOnly />
+        </div>
+      ) : null}
+      {vehicle.customer?.phone ? (
+        <div className='text-sm'>
+          <ContactValue kind='phone' value={vehicle.customer.phone} ariaLabel={t('detail.customer')} onSave={noopSave} readOnly />
+        </div>
+      ) : null}
     </div>
   )
 }

@@ -25,6 +25,7 @@ import { expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout';
  */
 
 const CUSTOMER_ID = 'cust-detail-001';
+const DE_COMMON_EDIT = 'Bearbeiten';
 
 test.describe('Blueprint: Customer Detail Page', () => {
   test.beforeEach(async ({ page }) => {
@@ -365,7 +366,7 @@ test.describe('Blueprint: Customer Detail Page', () => {
     // Click the displayed email text to enter editing mode.
     // InlineEdit renders a <button> wrapping the display value; the aria-labelled
     // <input> only appears after clicking.
-    await page.getByText('old@example.com').click();
+    await page.getByRole('button', { name: new RegExp(`${DE_COMMON_EDIT}: ${DE_CUSTOMERS.detail.aria.email}`) }).click();
 
     // The InlineEdit now shows an <Input> with aria-label="Customer email"
     const input = page.getByLabel(DE_CUSTOMERS.detail.aria.email);
@@ -424,7 +425,7 @@ test.describe('Customer contact editor on a phone (AUT-883)', () => {
       );
       await page.goto(`/customers/${CUSTOMER_ID}`);
 
-      await page.getByRole('button', { name: '+43 123 456 789' }).click();
+      await page.getByRole('button', { name: new RegExp(`${DE_COMMON_EDIT}: ${DE_CUSTOMERS.detail.aria.phone}`) }).click();
 
       const editor = page.getByRole('textbox', { name: DE_CUSTOMERS.detail.aria.phone });
       expect((await editor.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -1643,3 +1644,48 @@ test.describe('Customer detail Kontaktpräferenzen and Fahrzeuge on phone (AUT-1
   });
 });
 
+
+// AUT-1766: phone and e-mail are links; editing starts only from the pencil button.
+test.describe('Customer contact links (AUT-1766)', () => {
+  for (const width of [375, 1280]) {
+    test(`${width}px: phone is a tel: link, a click opens no editor, the pencil is a 44px target`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.route(AutoCorePage.apiRouteMatcher(/\/api\/tyre-sets\/by-customer\/.*/), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+      );
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(
+            createMockCustomerDetailResponse({ id: CUSTOMER_ID, phone: '+43 660 1234567', email: 'steiner@example.com' }),
+          ),
+        }),
+      );
+      await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/activity`)), (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ data: [], meta: { nextCursor: null, hasNextPage: false, limit: 25 } }),
+        }),
+      );
+      await page.goto(`/customers/${CUSTOMER_ID}`);
+
+      const phone = page.locator('a[href^="tel:"]');
+      await expect(phone).toHaveAttribute('href', 'tel:+436601234567');
+      await expect(page.locator('a[href^="mailto:"]')).toHaveAttribute('href', 'mailto:steiner@example.com');
+
+      await phone.evaluate((el) => el.addEventListener('click', (event) => event.preventDefault()));
+      await phone.click();
+      await expect(page.getByRole('textbox', { name: DE_CUSTOMERS.detail.aria.phone })).toHaveCount(0);
+
+      const pencil = page.getByRole('button', { name: new RegExp(`${DE_COMMON_EDIT}: ${DE_CUSTOMERS.detail.aria.phone}`) });
+      if (width === 375) expect((await pencil.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+
+      await testInfo.attach(`customer-contact-links-de-${width}`, {
+        body: await page.locator('a[href^="tel:"]').locator('xpath=ancestor::div[contains(@class,"space-y-4")][1]').screenshot(),
+        contentType: 'image/png',
+      });
+    });
+  }
+});

@@ -512,7 +512,11 @@ describe('CustomerDetail characterization', () => {
     ])('saves %s of a private customer with the field name as the patch key', async (field, shown, ariaLabel) => {
       renderDetail(baseCustomer({ vat_id: 'ATU12345678' }))
 
-      fireEvent.click(screen.getByText(shown))
+      fireEvent.click(
+        field === 'email' || field === 'phone'
+          ? screen.getByRole('button', { name: `Bearbeiten: ${ariaLabel}` })
+          : screen.getByText(shown),
+      )
       fireEvent.change(screen.getByLabelText(ariaLabel), { target: { value: 'next value' } })
       fireEvent.keyDown(screen.getByLabelText(ariaLabel), { key: 'Enter' })
 
@@ -539,7 +543,7 @@ describe('CustomerDetail characterization', () => {
       mutateAsync.mockRejectedValue(new Error('Email already used'))
       renderDetail(baseCustomer())
 
-      fireEvent.click(screen.getByText('john.doe@example.com'))
+      fireEvent.click(screen.getByRole('button', { name: `Bearbeiten: ${detail.aria.email}` }))
       fireEvent.change(screen.getByLabelText(detail.aria.email), { target: { value: 'dup@example.com' } })
       fireEvent.keyDown(screen.getByLabelText(detail.aria.email), { key: 'Enter' })
 
@@ -552,7 +556,7 @@ describe('CustomerDetail characterization', () => {
       mutateAsync.mockRejectedValue('boom')
       renderDetail(baseCustomer())
 
-      fireEvent.click(screen.getByText('john.doe@example.com'))
+      fireEvent.click(screen.getByRole('button', { name: `Bearbeiten: ${detail.aria.email}` }))
       fireEvent.change(screen.getByLabelText(detail.aria.email), { target: { value: 'dup@example.com' } })
       fireEvent.keyDown(screen.getByLabelText(detail.aria.email), { key: 'Enter' })
 

@@ -449,6 +449,11 @@
     "search": "Suchen",
     "noMatches": "Keine Treffer"
   },
+  "contactValue": {
+    "editContact": "Bearbeiten",
+    "callLabel": "Anrufen",
+    "mailLabel": "E-Mail schreiben"
+  },
   "dateField": {
     "placeholder": "TT.MM.JJJJ",
     "openCalendar": "Kalender öffnen",

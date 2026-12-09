@@ -52,11 +52,11 @@ const vehicle = {
   customer: null,
 } as unknown as VehicleDetailResponse
 
-function renderCard() {
+function renderCard(card: VehicleDetailResponse = vehicle) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
-        <VehicleInfoCard vehicle={vehicle} />
+        <VehicleInfoCard vehicle={card} />
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -99,5 +99,24 @@ describe('VehicleInfoCard country-specific sections (AUT-686)', () => {
     const labelEl = screen.getByText('CO₂ WLTP (g/km)')
     expect(labelEl.parentElement?.querySelector('button')).toHaveTextContent(deCommon.placeholders.missing)
     expect(screen.queryByText(deCommon.inlineEdit.emptyText)).not.toBeInTheDocument()
+  })
+})
+
+describe('VehicleInfoCard main contact (AUT-1766)', () => {
+  it('shows the customer phone and e-mail as tel:/mailto: links', () => {
+    renderCard({
+      ...vehicle,
+      customer: { id: 'c1', type: 'PRIVATE', first_name: 'Andrea', last_name: 'Steiner', phone: '+43 660 1234567', email: 'a@steiner.test' },
+    } as unknown as VehicleDetailResponse)
+
+    expect(screen.getByRole('link', { name: /\+43 660 1234567/ })).toHaveAttribute('href', 'tel:+436601234567')
+    expect(screen.getByRole('link', { name: /a@steiner.test/ })).toHaveAttribute('href', 'mailto:a@steiner.test')
+    expect(screen.queryByRole('button', { name: /Bearbeiten: / })).not.toBeInTheDocument()
+  })
+
+  it('shows no contact links when the customer has none', () => {
+    renderCard()
+
+    expect(document.querySelector('a[href^="tel:"], a[href^="mailto:"]')).toBeNull()
   })
 })
