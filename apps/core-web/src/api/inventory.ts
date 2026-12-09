@@ -425,6 +425,14 @@ export type CreateInventoryItemInput = {
     revenue_group_id?: number
 }
 
+/** The id of the item that already holds this part number (trimmed, case-insensitive), or null. */
+export async function lookupInventorySku(sku: string): Promise<string | null> {
+    const response = await fetchWithAuth(`/api/inventory/sku-lookup/${encodeURIComponent(sku)}`)
+    if (!response.ok) throw await parseApiError(response, 'Failed to check SKU')
+    const result = (await response.json()) as { exists: boolean; itemId: string | null }
+    return result.exists ? result.itemId : null
+}
+
 export function useCreateInventoryItem() {
     const queryClient = useQueryClient()
     return useMutation({
