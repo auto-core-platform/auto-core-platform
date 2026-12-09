@@ -1,7 +1,7 @@
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createCustomerPageActions } from '@/features/actions/customer-vehicle-page-actions'
 import { useRecordActionNavigation } from '@/features/actions/use-record-action-navigation'
-import { useEffect } from 'react'
+import { useEffect, useMemo } from 'react'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { useTranslation } from 'react-i18next'
 import { useCustomerListState } from '@/api/customer-list'
@@ -57,7 +57,13 @@ export default function CustomerList() {
   const peek = usePeekSearchParam()
   const rowBehaviour = useCustomerListRowBehaviour(peek.openPeek, customers)
 
-  const columns: ColumnDef<Customer>[] = [
+  // Memoized so every cell keeps its component identity: DataTable renders `cell` with flexRender,
+  // which mounts it as a component. A new array on every render remounted all cell contents
+  // whenever the list re-rendered for an unrelated reason (for example a site or saved-view query
+  // settling), so a hovered tooltip closed and a focused phone link lost focus.
+  const { dismiss: dismissPending, editFailed: editFailedPending } = pending
+  const customFieldColumns = customFields.columns
+  const columns = useMemo<ColumnDef<Customer>[]>(() => [
     {
       id: 'icon',
       header: ({ column }) => (
@@ -78,7 +84,7 @@ export default function CustomerList() {
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('list.columns.name')} />
       ),
-      cell: ({ row }) => <CustomerNameCell customer={row.original} onDismiss={pending.dismiss} onEdit={pending.editFailed} />,
+      cell: ({ row }) => <CustomerNameCell customer={row.original} onDismiss={dismissPending} onEdit={editFailedPending} />,
     },
     {
       id: 'email',
@@ -134,8 +140,8 @@ export default function CustomerList() {
         </div>
       ),
     },
-    ...customFields.columns,
-  ]
+    ...customFieldColumns,
+  ], [t, isMobile, dismissPending, editFailedPending, customFieldColumns])
 
   return (
     <>
