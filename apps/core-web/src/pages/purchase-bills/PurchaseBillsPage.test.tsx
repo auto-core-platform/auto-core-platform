@@ -131,6 +131,22 @@ describe('PurchaseBillsPage row context Delete', () => {
     expect(screen.getByText(/Offen.*60,00/)).toBeInTheDocument()
   })
 
+  it('WHEN a bill is posted THEN the list shows its internal number next to the vendor number', () => {
+    asMock(purchaseListApi.usePurchaseInvoiceListState).mockReturnValue({
+      bills: [
+        makeBill({ id: 'bill-num', vendor_invoice_number: 'VB-004', invoice_number: 'ER-2026-0001', status: 'POSTED' }),
+        makeBill({ id: 'bill-draft2', vendor_invoice_number: 'VB-005' }),
+      ],
+      tableProps: { pageCount: 1, isLoading: false },
+    })
+
+    renderPage()
+
+    expect(screen.getByText('ER-2026-0001')).toBeInTheDocument()
+    expect(screen.getByText('VB-004')).toBeInTheDocument()
+    expect(screen.getByText(deFinance.columns.internalNumber)).toBeInTheDocument()
+  })
+
   it('deletes a draft bill after confirmation', async () => {
     mutateAsync.mockResolvedValue('bill-draft')
     asMock(purchaseListApi.usePurchaseInvoiceListState).mockReturnValue({

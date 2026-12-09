@@ -6,6 +6,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service.js';
 import { PurchaseInvoiceStatus } from '@prisma/client';
 import { chunkedPromiseAll } from '../common/utils/promise.util.js';
+import { allocatePurchaseInvoiceNumber } from './purchase-invoice-number.util.js';
 
 @Injectable()
 export class PurchaseInvoiceLifecycleService {
@@ -32,10 +33,16 @@ export class PurchaseInvoiceLifecycleService {
         throw new BadRequestException('Cannot post an invoice without lines');
       }
 
-      // 3. Atomic update with status check
+      // 3. Atomic update with status check; internal number is allocated in the same transaction
+      const invoiceNumber =
+        invoice.invoice_number ??
+        (await allocatePurchaseInvoiceNumber(tx, tenantId));
       const updateResult = await tx.purchaseInvoice.updateMany({
         where: { id, tenant_id: tenantId, status: PurchaseInvoiceStatus.DRAFT },
-        data: { status: PurchaseInvoiceStatus.POSTED },
+        data: {
+          status: PurchaseInvoiceStatus.POSTED,
+          invoice_number: invoiceNumber,
+        },
       });
 
       if (updateResult.count === 0) {

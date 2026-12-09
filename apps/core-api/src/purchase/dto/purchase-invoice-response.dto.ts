@@ -120,6 +120,15 @@ export class PurchaseInvoiceResponseDto {
   @ApiProperty({ type: () => VendorResponseDto })
   vendor!: VendorResponseDto;
 
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description:
+      'Internal ER-YYYY-NNNN number, assigned when the bill is posted.',
+  })
+  invoice_number?: string | null;
+
   @ApiProperty()
   vendor_invoice_number!: string;
 

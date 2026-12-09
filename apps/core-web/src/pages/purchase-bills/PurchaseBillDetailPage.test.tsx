@@ -96,6 +96,14 @@ describe('PurchaseBillDetailPage (AUT-659)', () => {
     expect(table.getByText(/170,00/)).toBeInTheDocument()
   })
 
+  it('WHEN the bill has an internal number THEN it is the heading and the vendor number stays visible', () => {
+    mockQuery({ data: { ...postedBill, invoice_number: 'ER-2026-0042' }, isLoading: false, error: null })
+    renderPage()
+
+    expect(screen.getByRole('heading', { name: 'ER-2026-0042' })).toBeInTheDocument()
+    expect(screen.getByText(/ER-2026-17/)).toBeInTheDocument()
+  })
+
   // AUT-1526: "Als bezahlt markieren" opens a dialog instead of paying on click.
   it('WHEN a partial amount is saved THEN the payment is sent with date and amount', async () => {
     payMutate.mockResolvedValue({ id: 'pb-1' })
