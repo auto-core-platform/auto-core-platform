@@ -2577,6 +2577,99 @@
         ]
       }
     },
+    "/api/purchase-invoices/{id}/document": {
+      "post": {
+        "operationId": "PurchaseInvoiceController_uploadDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "PDF, JPG or PNG, at most 10 MB"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseInvoiceDocumentResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Attach or replace the original supplier document (draft only)",
+        "tags": [
+          "PurchaseInvoice"
+        ]
+      },
+      "get": {
+        "operationId": "PurchaseInvoiceController_downloadDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open or download the original supplier document",
+        "tags": [
+          "PurchaseInvoice"
+        ]
+      }
+    },
     "/api/purchase-invoices/{id}/post": {
       "patch": {
         "operationId": "PurchaseInvoiceController_post",
@@ -29983,6 +30076,35 @@
           "createdAt"
         ]
       },
+      "PurchaseInvoiceDocumentResponseDto": {
+        "type": "object",
+        "properties": {
+          "filename": {
+            "type": "string"
+          },
+          "contentType": {
+            "type": "string",
+            "enum": [
+              "application/pdf",
+              "image/jpeg",
+              "image/png"
+            ]
+          },
+          "sizeBytes": {
+            "type": "number"
+          },
+          "uploadedAt": {
+            "type": "string",
+            "example": "2026-12-09T10:00:00.000Z"
+          }
+        },
+        "required": [
+          "filename",
+          "contentType",
+          "sizeBytes",
+          "uploadedAt"
+        ]
+      },
       "PurchaseInvoiceResponseDto": {
         "type": "object",
         "properties": {
@@ -30043,6 +30165,16 @@
             "items": {
               "$ref": "#/components/schemas/PurchaseInvoicePaymentResponseDto"
             }
+          },
+          "document": {
+            "nullable": true,
+            "description": "Original supplier document (detail only).",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseInvoiceDocumentResponseDto"
+              }
+            ]
           },
           "createdAt": {
             "format": "date-time",

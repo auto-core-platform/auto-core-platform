@@ -544,6 +544,28 @@
         "reasonRequired": "Bitte einen Grund angeben."
       }
     },
+    "document": {
+      "title": "Originalbeleg",
+      "retention": "PDF, JPG oder PNG bis 10 MB. Bis zum Buchen ersetzbar, danach unveränderbar. Aufbewahrung wie bei Ausgangsrechnungen.",
+      "hintLabel": "Hinweis zum Originalbeleg",
+      "dropTitle": "Beleg hier ablegen",
+      "choose": "Datei wählen",
+      "replace": "Beleg ersetzen",
+      "uploading": "Wird hochgeladen…",
+      "empty": "Kein Beleg angehängt",
+      "open": "Öffnen",
+      "download": "Herunterladen",
+      "previewTitle": "Vorschau Originalbeleg",
+      "previewAlt": "Originalbeleg {{name}}",
+      "previewLoading": "Beleg wird geladen…",
+      "previewFailed": "Beleg konnte nicht geladen werden",
+      "toast": {
+        "uploaded": "Beleg angehängt",
+        "uploadFailed": "Beleg konnte nicht hochgeladen werden",
+        "invalidType": "Nur PDF, JPG oder PNG",
+        "tooLarge": "Datei ist größer als 10 MB"
+      }
+    },
     "due": {
       "overdue_one": "Überfällig ({{count}} Tag)",
       "overdue_other": "Überfällig ({{count}} Tage)",
