@@ -16,6 +16,13 @@
       "description": "Finalized and draft customer invoices across sales channels.",
       "newInvoice": "Invoice",
       "saveViewTitle": "Invoices",
+      "quickFilters": {
+        "label": "Status filter",
+        "draft": "Drafts",
+        "open": "Open",
+        "overdue": "Overdue",
+        "paid": "Paid"
+      },
       "unknownStatusFilter": "Unknown status filter ignored: {{values}}",
       "searchPlaceholder": "Search invoices...",
       "balanceSummary": "Paid: {{paid}} · Outstanding: {{outstanding}}",
@@ -32,7 +39,9 @@
       "createFailed": "The invoice draft could not be created."
     },
     "paymentState": {
-      "partiallyPaid": "Partially paid"
+      "partiallyPaid": "Partially paid",
+      "open": "Open",
+      "credited": "Credited"
     },
     "newPage": {
       "title": "Sales invoices need a source order",
