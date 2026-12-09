@@ -27,6 +27,7 @@ describe('labor-time', () => {
     expect(isLaborOverrun(35, 0.6)).toBe(false)
     expect(isLaborOverrun(36, 0.6)).toBe(true)
     expect(isLaborOverrun(90, 0)).toBe(false)
+    expect(isLaborOverrun(36, 0.4 + 0.2)).toBe(true)
   })
 
   it('formats hours with one decimal in the app locale', () => {

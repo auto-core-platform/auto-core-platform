@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
+import { trackErrors } from './utils/track-errors';
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' };
 
 /**
@@ -55,6 +56,7 @@ test.describe('Mechanic task labor time (AUT-1498)', () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
   test('running task shows start time and booked vs planned hours, no prices', async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
     await mockApis(page, 24);
     await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`);
 
@@ -63,10 +65,12 @@ test.describe('Mechanic task labor time (AUT-1498)', () => {
     await expect(box).toContainText('gesamt 0,4 von 0,6 Std.');
     await expect(box).not.toContainText(/€|EUR/);
     await expect(page.getByText(labor.overrun)).toHaveCount(0);
+    expect(errors, 'console, page and network errors').toEqual([]);
     await testInfo.attach('mechanic-labor-time-running-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
   test('reaching the Vorgabe warns and leads to the finding block', async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
     await mockApis(page, 40);
     await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`);
 
@@ -76,5 +80,6 @@ test.describe('Mechanic task labor time (AUT-1498)', () => {
 
     await page.getByRole('button', { name: labor.overrunAction }).click();
     await expect(page.locator('#mechanic-finding-notes')).toBeFocused();
+    expect(errors, 'console, page and network errors').toEqual([]);
   });
 });

@@ -1,5 +1,6 @@
 import type { MechanicTaskDetail } from '@/api/mechanic'
-import { formatNumber, formatTimeInZone, resolvedSystemTimeZone } from '@/lib/format'
+import { formatNumber, formatTimeInZone } from '@/lib/format'
+import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
 
 const MS_PER_MINUTE = 60_000
 
@@ -22,7 +23,8 @@ export function liveLaborMinutes(
 }
 
 export function isLaborOverrun(actualMinutes: number, plannedHours: number): boolean {
-  return plannedHours > 0 && actualMinutes >= plannedHours * 60
+  // Whole minutes: fractional hours (0.4 + 0.2) would delay the warning by a minute.
+  return plannedHours > 0 && actualMinutes >= Math.round(plannedHours * 60)
 }
 
 export function formatLaborHours(hours: number): string {
@@ -30,5 +32,5 @@ export function formatLaborHours(hours: number): string {
 }
 
 export function formatClockTime(iso: string): string {
-  return formatTimeInZone(iso, resolvedSystemTimeZone()) ?? ''
+  return formatTimeInZone(iso, DEFAULT_TIME_ZONE) ?? ''
 }
