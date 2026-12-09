@@ -25,15 +25,20 @@ import {
   ShipStockTransferDto,
 } from './dto/stock-transfer.dto.js';
 import {
+  StockTransferHistoryEventDto,
   StockTransferOpenStepsResponseDto,
   StockTransferResponseDto,
 } from './dto/stock-transfer-response.dto.js';
+import { StockTransferHistoryService } from './stock-transfer-history.service.js';
 import { StockTransferService } from './stock-transfer.service.js';
 
 @ApiTags('stock-transfers')
 @Controller('stock-transfers')
 export class StockTransferController {
-  constructor(private readonly stockTransferService: StockTransferService) {}
+  constructor(
+    private readonly stockTransferService: StockTransferService,
+    private readonly historyService: StockTransferHistoryService,
+  ) {}
 
   @Get()
   @ApiOperation({
@@ -63,6 +68,16 @@ export class StockTransferController {
   @ApiOkResponse({ type: StockTransferResponseDto })
   detail(@Param('id') id: string) {
     return this.stockTransferService.detail(id);
+  }
+
+  @Get(':id/history')
+  @ApiOperation({
+    summary:
+      'Timeline of a stock transfer: who did each step and when (names, same access as detail)',
+  })
+  @ApiOkResponse({ type: [StockTransferHistoryEventDto] })
+  history(@Param('id') id: string) {
+    return this.historyService.history(id);
   }
 
   @Post()

@@ -808,6 +808,7 @@
     "VEHICLE_PHOTO_TOO_MANY_PIXELS": "Vehicle photo exceeds the maximum pixel count.",
     "VEHICLE_PHOTO_TYPE_UNSUPPORTED": "Vehicle photos must be JPEG, PNG, or WebP.",
     "VEHICLE_PURCHASE_STOCK_DATA_DIFFERS": "The purchase data differs from the known vehicle. Please confirm the changes.",
+    "VEHICLE_PURCHASE_VIN_IN_STOCK": "This vehicle is already in stock. Please open the existing vehicle.",
     "VEHICLE_STALE_PROPOSAL": "Vehicle stale proposal.",
     "VEHICLE_STOCK_PURCHASE_REQUIRED": "Equipment can only be stored for a vehicle with a received stock purchase.",
     "VEHICLE_VIN_INVALID": "The VIN must have 17 characters (A–Z without I, O, Q, and 0–9).",
