@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { UseFormReturn } from 'react-hook-form'
-import { useCreateSalesOrder, useUpdateSalesOrder } from '@/api/sales-orders'
+import { useCreateSalesOrder, useDeleteSalesOrder, useUpdateSalesOrder } from '@/api/sales-orders'
+import { toast } from 'sonner'
+import { i18n } from '@/lib/i18n'
+import { getErrorMessage } from '@/lib/error-utils'
 import { useDebouncedAutoSave } from '@/hooks/useDebouncedAutoSave'
 import { hasInvalidLines, type SalesOrderForm, type SalesOrderPayload } from './sales-order-form'
 import { attachSavedItemIds } from './sales-order-item-ids'
@@ -14,14 +17,17 @@ export function useSalesOrderDraft(
   const navigate = useNavigate()
   const createMutation = useCreateSalesOrder()
   const updateMutation = useUpdateSalesOrder()
+  const deleteMutation = useDeleteSalesOrder()
   const orderIdRef = useRef<string | null>(null)
   const lastSavedRef = useRef<string | null>(null)
   const createMutationRef = useRef(createMutation)
   const updateMutationRef = useRef(updateMutation)
+  const deleteMutationRef = useRef(deleteMutation)
 
   useEffect(() => {
     createMutationRef.current = createMutation
     updateMutationRef.current = updateMutation
+    deleteMutationRef.current = deleteMutation
   })
 
   const customerId = form.watch('customer_id')
@@ -64,7 +70,9 @@ export function useSalesOrderDraft(
 
   const { saveStatus, triggerAutoSave, markInvalid } = useDebouncedAutoSave<SalesOrderForm>({
     save: saveDraft,
-    shouldSave: (snapshot) => Boolean(snapshot.customer_id),
+    // A new order is only created once it has a customer and a line; an existing draft keeps
+    // saving (e.g. after its last line was removed).
+    shouldSave: (snapshot) => Boolean(snapshot.customer_id) && (orderIdRef.current !== null || snapshot.items.length > 0),
   })
 
   useEffect(() => {
@@ -110,5 +118,20 @@ export function useSalesOrderDraft(
     return JSON.stringify(toPayload(values)) !== lastSavedRef.current
   }
 
-  return { saveStatus, finish, hasUnsavedEntries }
+  // Cancel/back after a draft was created and its lines were removed again: the empty order would
+  // stay in the lists with a number, so it is deleted (nothing is lost). Returns false if that failed.
+  const discardEmptyDraft = async () => {
+    const id = orderIdRef.current
+    if (!id || form.getValues('items').length > 0) return true
+    try {
+      await deleteMutationRef.current.mutateAsync(id)
+      orderIdRef.current = null
+      return true
+    } catch (error) {
+      toast.error(getErrorMessage(error, i18n.t('common:documentSave.error')))
+      return false
+    }
+  }
+
+  return { saveStatus, finish, hasUnsavedEntries, discardEmptyDraft }
 }

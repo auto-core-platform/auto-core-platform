@@ -884,7 +884,11 @@ export class CustomerConsentService {
       return result;
     }
 
-    const [states, consents] = await Promise.all([
+    const [customers, states, consents] = await Promise.all([
+      this.prisma.customer.findMany({
+        where: { tenant_id: tenantId, id: { in: uniqueIds } },
+        select: { id: true, legacy_restricted_at: true, custom_fields: true },
+      }),
       this.prisma.customerCommunicationState.findMany({
         where: {
           tenant_id: tenantId,
@@ -930,7 +934,14 @@ export class CustomerConsentService {
     const eventsByCustomerController =
       indexEventsByCustomerAndController(consents);
 
+    const customerById = new Map(customers.map((c) => [c.id, c]));
+
     for (const customerId of uniqueIds) {
+      const customer = customerById.get(customerId);
+      if (!customer || isMarketingContactBlocked(customer)) {
+        result.set(customerId, false);
+        continue;
+      }
       const byController = eventsByCustomerController.get(customerId);
       if (!byController) {
         result.set(customerId, false);
@@ -1013,6 +1024,7 @@ export class CustomerConsentService {
       select: { country_iso: true },
     });
     const now = new Date();
+    const revokedPurposes: CustomerConsentPurpose[] = [];
 
     for (const purpose of purposes) {
       const last = await params.tx.customerConsent.findFirst({
@@ -1046,6 +1058,7 @@ export class CustomerConsentService {
           revoked_at: now,
         },
       });
+      revokedPurposes.push(purpose);
       await this.auditService.recordTenantMutation(
         {
           entityType: 'CustomerConsent',
@@ -1059,12 +1072,16 @@ export class CustomerConsentService {
       );
     }
 
+    if (revokedPurposes.length === 0) {
+      return;
+    }
+
     await stampProofChainRetainUntil(params.tx, {
       tenantId,
       controllerLegalEntityId: controllerId,
       customerId,
       channel: 'PHONE',
-      purposes,
+      purposes: revokedPurposes,
       cessationAt: now,
       countryIso: controller?.country_iso,
     });
@@ -1163,4 +1180,15 @@ function hasActivePhoneConsentOnAnyController(
     }
   }
   return false;
+}
+
+/** Mirrors `checkRestrictionBlock` + marketing flags of `canContact` for marketing purposes. */
+function isMarketingContactBlocked(customer: {
+  legacy_restricted_at: Date | null;
+  custom_fields: unknown;
+}): boolean {
+  const { privacyObjection, mailStop } = readMarketingContactFlags(
+    customer.custom_fields,
+  );
+  return customer.legacy_restricted_at != null || privacyObjection || mailStop;
 }
