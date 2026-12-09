@@ -57,6 +57,8 @@ export type RawQueueTaskRecord = {
     id: string;
     order_number: string;
     reported_issue: string | null;
+    scheduled_start_at?: Date | null;
+    scheduled_end_at?: Date | null;
     vehicle: {
       id: string;
       make: string;
@@ -143,6 +145,8 @@ export function mapToMechanicQueueItem(
     scheduledDate: task.scheduled_date
       ? task.scheduled_date.toISOString().split('T')[0]
       : null,
+    orderScheduledStartAt: order.scheduled_start_at?.toISOString() ?? null,
+    orderScheduledEndAt: order.scheduled_end_at?.toISOString() ?? null,
     hasOpenLaborEntry: openLabor !== null,
     laborStartedAt: openLabor ? openLabor.started_at : null,
     partLines: task.line_items.map((li) => ({
