@@ -223,6 +223,8 @@
     "costPrice": "Cost price (€)",
     "retailPrice": "Retail price (€)",
     "submit": "Create",
+    "skuExists": "{{sku}} already exists.",
+    "skuExistsOpen": "Open item",
     "createFailed": "Failed to create item",
     "createUnconfirmed": "Item not confirmed. Check the parts list before creating it again.",
     "created": "Inventory item created",
