@@ -215,7 +215,8 @@
       "saleNumber": "Sale",
       "handover": "Handover",
       "warrantyEnds": "Warranty ends",
-      "presumptionEnds": "Presumption period ends"
+      "presumptionEnds": "Presumption period ends",
+      "remaining": "Time left"
     }
   },
   "novaPreview": {

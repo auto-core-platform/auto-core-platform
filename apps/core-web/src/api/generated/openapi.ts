@@ -9284,6 +9284,13 @@ export interface components {
             items: components["schemas"]["PurchaseOrderItemResponseDto"][];
             /** Format: date-time */
             createdAt: string;
+            /**
+             * Format: date-time
+             * @description Expected delivery day (UTC midnight of the calendar date)
+             */
+            expected_delivery_date: string | null;
+            /** Format: date-time */
+            sent_at: string | null;
         };
         ReceiveItemDto: {
             /**
@@ -9385,6 +9392,12 @@ export interface components {
              * @example site-uuid
              */
             expectedSiteId?: string;
+            /**
+             * Format: date
+             * @description Expected delivery day (YYYY-MM-DD); null clears it. Not allowed on completed orders.
+             * @example 2026-12-24
+             */
+            expectedDeliveryDate?: string | null;
         };
         AddPurchaseOrderItemsDto: {
             /** @description Items to add to the purchase order */
@@ -13996,6 +14009,7 @@ export interface components {
             id: string;
             sale_number: string;
             vehicle_id: string;
+            buyer_name: string;
             make: string;
             model: string;
             year: number;
@@ -16670,6 +16684,8 @@ export interface components {
             receivedByUserId: string | null;
             rejectReason: string | null;
             cancelReason: string | null;
+            /** @enum {string|null} */
+            returnReason: "TRANSPORT_DAMAGE" | "NOT_ARRIVED" | "WRONG_DELIVERY" | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -16748,6 +16764,8 @@ export interface components {
         ReturnStockTransferDto: {
             expectedVersion: number;
             idempotencyKey: string;
+            /** @enum {string} */
+            reason: "TRANSPORT_DAMAGE" | "NOT_ARRIVED" | "WRONG_DELIVERY";
             lines: components["schemas"]["ReturnStockTransferLineDto"][];
         };
         InventoryCountEntryResponseDto: {
@@ -20518,7 +20536,7 @@ export interface operations {
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: string;
-                status?: "DRAFT" | "SENT" | "PARTIAL" | "COMPLETED" | "open" | "in_transit" | "all";
+                status?: "DRAFT" | "SENT" | "PARTIAL" | "COMPLETED" | "open" | "in_transit" | "all" | "OVERDUE";
             };
             header?: {
                 /** @description Required in cursor mode (ADR-0038). */

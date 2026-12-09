@@ -128,6 +128,29 @@ export function useMarkPOSent() {
   });
 }
 
+/** Sets or clears (`null`) the expected delivery day (`YYYY-MM-DD`) of an order. */
+export function useUpdatePODeliveryDate() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: [...purchaseOrderKeys.all, "update-delivery-date"],
+    mutationFn: async ({ id, expectedDeliveryDate }: { id: string; expectedDeliveryDate: string | null }) => {
+      const res = await fetchWithAuth(`${PO_API}/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ expectedDeliveryDate }),
+      });
+      if (!res.ok) {
+        await throwHttpError(res, i18n.t("common:apiErrors.purchaseOrders.updateDeliveryFailed"));
+      }
+      return res.json();
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.detail(variables.id) });
+      queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all });
+    },
+  });
+}
+
 export function usePurchaseOrderReceipts(orderId: string | undefined) {
   return useQuery<PurchaseReceipt[]>({
     queryKey: purchaseOrderKeys.receipts(orderId ?? ""),
