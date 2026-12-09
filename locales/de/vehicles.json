@@ -489,7 +489,8 @@
       "DONE": "Erledigt",
       "DISMISSED": "Verworfen"
     },
-    "emptyState": "Keine Fälle mit diesem Status.",
+    "emptyState": "Keine Fälle für diese Filter.",
+    "moreActions": "{{shown}} von {{total}} Aktionen angezeigt. Mit Suche oder Code eingrenzen.",
     "due": {
       "on": "Fällig am {{date}}",
       "mileage": "Fällig bei {{mileage}}",

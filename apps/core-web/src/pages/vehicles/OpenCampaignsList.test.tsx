@@ -145,7 +145,7 @@ describe('OpenCampaignsList', () => {
   })
 
   it('shows the counters per action and the total of hits', () => {
-    mockQuery({ data: { data: [item('a')], total: 24, actions: [action] }, isSuccess: true })
+    mockQuery({ data: { data: [item('a')], total: 24, actions: [action], actions_total: 1 }, isSuccess: true })
 
     renderList()
 
@@ -161,7 +161,7 @@ describe('OpenCampaignsList', () => {
   })
 
   it('filters the cases by the selected action and clears the filter on a second click', () => {
-    mockQuery({ data: { data: [item('a')], total: 1, actions: [action] }, isSuccess: true })
+    mockQuery({ data: { data: [item('a')], total: 1, actions: [action], actions_total: 1 }, isSuccess: true })
 
     renderList()
     fireEvent.click(screen.getByTestId('open-campaigns-action'))
@@ -170,8 +170,20 @@ describe('OpenCampaignsList', () => {
     expect(noticesApi.useOpenVehicleNotices).toHaveBeenLastCalledWith(expect.objectContaining({ action_ref: undefined }))
   })
 
+  it('shows a hint when the summary is capped and keeps code-less actions non-interactive', () => {
+    mockQuery({
+      data: { data: [item('a')], total: 1, actions: [{ ...action, external_ref: null }], actions_total: 60 },
+      isSuccess: true,
+    })
+
+    renderList()
+
+    expect(screen.getByTestId('open-campaigns-action').tagName).toBe('DIV')
+    expect(screen.getByText('1 von 60 Aktionen angezeigt. Mit Suche oder Code eingrenzen.')).toBeTruthy()
+  })
+
   it('retrieves done cases through the status filter and labels them', () => {
-    mockQuery({ data: { data: [{ ...(item('d') as object), status: 'DONE' } as never], total: 1, actions: [] }, isSuccess: true })
+    mockQuery({ data: { data: [{ ...(item('d') as object), status: 'DONE' } as never], total: 1, actions: [], actions_total: 0 }, isSuccess: true })
 
     renderList()
     fireEvent.change(screen.getByLabelText(deVehicles.openCampaigns.filters.state), { target: { value: 'DONE' } })

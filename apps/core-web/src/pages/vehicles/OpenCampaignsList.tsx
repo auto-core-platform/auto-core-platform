@@ -210,13 +210,18 @@ export default function OpenCampaignsList() {
         <FilterField id='open-campaigns-make' label={t('openCampaigns.filters.make')} value={make} onChange={onMake} />
         <StateSelect value={state} onChange={onState} />
       </div>
-      <OpenCampaignsSummary actions={query.data?.actions ?? []} selectedRef={actionRef} onSelect={onAction} />
+      <OpenCampaignsSummary
+        actions={query.data?.actions ?? []}
+        actionsTotal={query.data?.actions_total ?? 0}
+        selectedRef={actionRef}
+        onSelect={onAction}
+      />
       {query.isSuccess ? (
         <p className='text-sm text-muted-foreground' data-testid='open-campaigns-total'>
           {t('openCampaigns.total', { count: query.data.total })}
         </p>
       ) : null}
-      <CampaignsStatus isError={query.isError} isEmpty={query.isSuccess && rows.length === 0} filtered={state !== undefined} />
+      <CampaignsStatus isError={query.isError} isEmpty={query.isSuccess && rows.length === 0} filtered={state !== undefined || actionRef !== undefined || [search, code, make].some((value) => value.trim() !== '')} />
       <ul className='space-y-3' data-testid='open-campaigns-list'>
         {rows.map((row) => (
           <CampaignRow key={row.id} row={row} />

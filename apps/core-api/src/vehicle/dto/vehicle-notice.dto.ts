@@ -335,9 +335,13 @@ export class OpenVehicleNoticesResponseDto {
 
   @ApiProperty({
     type: [OpenVehicleNoticeActionDto],
-    description: 'Counts per action over all states, tenant-scoped.',
+    description:
+      'Counts per action over all states, tenant-scoped. Finished actions are left out unless state is DONE/DISMISSED; capped at 50.',
   })
   actions!: OpenVehicleNoticeActionDto[];
+
+  @ApiProperty({ description: 'Number of actions before the cap.' })
+  actions_total!: number;
 }
 
 export class VehicleOpenNoticeDto {

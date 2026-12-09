@@ -52816,11 +52816,15 @@
             "type": "number"
           },
           "actions": {
-            "description": "Counts per action over all states, tenant-scoped.",
+            "description": "Counts per action over all states, tenant-scoped. Finished actions are left out unless state is DONE/DISMISSED; capped at 50.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/OpenVehicleNoticeActionDto"
             }
+          },
+          "actions_total": {
+            "type": "number",
+            "description": "Number of actions before the cap."
           }
         },
         "required": [
@@ -52828,7 +52832,8 @@
           "total",
           "page",
           "limit",
-          "actions"
+          "actions",
+          "actions_total"
         ]
       },
       "VehicleNoticeResponseDto": {

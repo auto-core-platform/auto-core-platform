@@ -149,7 +149,7 @@ test.describe('Vehicle notices (AUT-642)', () => {
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ data: [row], total: done ? 1 : 23, page: 1, limit: 25, actions: [action, { ...action, external_ref: 'SYN-RC-2', type: 'RECALL', title: 'Synthetic recall', total: 3, open: 3, planned: 0, done: 0, dismissed: 0 }] }),
+        body: JSON.stringify({ data: [row], total: done ? 1 : 23, page: 1, limit: 25, actions_total: 2, actions: [action, { ...action, external_ref: 'SYN-RC-2', type: 'RECALL', title: 'Synthetic recall', total: 3, open: 3, planned: 0, done: 0, dismissed: 0 }] }),
       })
     })
     await page.goto('/vehicles/open-campaigns')

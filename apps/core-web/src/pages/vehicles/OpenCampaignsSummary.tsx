@@ -55,18 +55,21 @@ function ActionCard({
   const { t } = useTranslation('vehicles')
   const name = action.external_ref ?? action.title
   const percent = action.total > 0 ? Math.round((action.done / action.total) * 100) : 0
+  const selectable = action.external_ref !== null
+  const className = cn(
+    'flex h-full w-full flex-col gap-2 rounded-md border p-3 text-left text-sm',
+    selectable && 'transition-colors hover:bg-accent',
+    selected && 'border-primary bg-accent',
+  )
+  const Wrapper = selectable ? 'button' : 'div'
   return (
     <li>
-      <button
-        type='button'
-        aria-pressed={selected}
-        aria-label={t('openCampaigns.selectAction', { name })}
-        onClick={onSelect}
+      <Wrapper
+        {...(selectable
+          ? { type: 'button' as const, 'aria-pressed': selected, 'aria-label': t('openCampaigns.selectAction', { name }), onClick: onSelect }
+          : {})}
         data-testid='open-campaigns-action'
-        className={cn(
-          'flex h-full w-full flex-col gap-2 rounded-md border p-3 text-left text-sm transition-colors hover:bg-accent',
-          selected && 'border-primary bg-accent',
-        )}
+        className={className}
       >
         <span className='flex flex-wrap items-center gap-2'>
           <Badge variant='outline'>{formatVehicleNoticeType(action.type)}</Badge>
@@ -96,7 +99,7 @@ function ActionCard({
         >
           <span className='block h-full bg-primary' style={{ width: `${percent}%` }} />
         </span>
-      </button>
+      </Wrapper>
     </li>
   )
 }
@@ -104,10 +107,12 @@ function ActionCard({
 /** One card per campaign or recall with its counters; selecting a card filters the case list. */
 export function OpenCampaignsSummary({
   actions,
+  actionsTotal,
   selectedRef,
   onSelect,
 }: {
   actions: OpenNoticeAction[]
+  actionsTotal: number
   selectedRef: string | undefined
   onSelect: (ref: string | undefined) => void
 }) {
@@ -130,6 +135,11 @@ export function OpenCampaignsSummary({
           />
         ))}
       </ul>
+      {actionsTotal > actions.length ? (
+        <p className='text-sm text-muted-foreground'>
+          {t('openCampaigns.moreActions', { shown: actions.length, total: actionsTotal })}
+        </p>
+      ) : null}
     </section>
   )
 }

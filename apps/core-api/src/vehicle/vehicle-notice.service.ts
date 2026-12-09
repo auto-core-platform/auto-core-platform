@@ -120,7 +120,7 @@ export class VehicleNoticeService {
       ...scope,
       ...openNoticeStateFilter(query.state),
     };
-    const [rows, total, actions] = await Promise.all([
+    const [rows, total, summary] = await Promise.all([
       this.prisma.vehicleNotice.findMany({
         where,
         include: {
@@ -140,7 +140,12 @@ export class VehicleNoticeService {
         take: limit,
       }),
       this.prisma.vehicleNotice.count({ where }),
-      summarizeOpenNoticeActions(this.prisma, scope),
+      summarizeOpenNoticeActions(
+        this.prisma,
+        // The overview ignores the selected action so the other cards stay available.
+        openNoticeScope(tenantId, { ...query, action_ref: undefined }),
+        query.state,
+      ),
     ]);
     return {
       data: rows.map((row) => ({
@@ -150,7 +155,8 @@ export class VehicleNoticeService {
       total,
       page,
       limit,
-      actions,
+      actions: summary.actions,
+      actions_total: summary.actions_total,
     };
   }
 

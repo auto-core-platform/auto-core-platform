@@ -7,6 +7,8 @@ import { openNoticeVehicleFilter } from './vehicle-notice-search.js';
 import { dateToDay } from './vehicle-party-date.util.js';
 
 const ACTION_TYPES = [VehicleNoticeType.CAMPAIGN, VehicleNoticeType.RECALL];
+/** Upper bound of the per-action cards; `actions_total` tells the client how many exist. */
+export const MAX_SUMMARY_ACTIONS = 50;
 const ACTION_GROUP_BY = ['external_ref', 'type', 'title'] as const;
 
 /** Tenant, type, make and campaign code scope shared by the case list and the per-action summary. */
@@ -62,13 +64,14 @@ const groupKey = (row: GroupKey) =>
   JSON.stringify([row.external_ref, row.type, row.title]);
 
 /**
- * Counts per action (campaign code, type, title) over all states, aggregated in the database
+ * Counts per action (campaign code, type, title) over all states (finished actions left out by default, capped), aggregated in the database
  * with the tenant scope so the numbers do not depend on the loaded page.
  */
 export async function summarizeOpenNoticeActions(
   prisma: Prisma.TransactionClient,
   scope: Prisma.VehicleNoticeWhereInput,
-): Promise<OpenVehicleNoticeActionDto[]> {
+  state: ListOpenVehicleNoticesQueryDto['state'],
+): Promise<{ actions: OpenVehicleNoticeActionDto[]; actions_total: number }> {
   const [byStatus, planned] = await Promise.all([
     prisma.vehicleNotice.groupBy({
       by: [...ACTION_GROUP_BY, 'status'],
@@ -115,11 +118,21 @@ export async function summarizeOpenNoticeActions(
     actions.set(key, action);
   }
   // `open` counts every unresolved case; planned ones are a subset shown separately.
-  return [...actions.values()]
+  const relevant = [...actions.values()]
     .map((action) => ({ ...action, open: action.open - action.planned }))
+    .filter((action) => {
+      // Finished actions only show up when the resolved cases are asked for.
+      if (state === 'DONE') return action.done > 0;
+      if (state === 'DISMISSED') return action.dismissed > 0;
+      return action.open + action.planned > 0;
+    })
     .sort(
       (a, b) =>
         (a.external_ref ?? '').localeCompare(b.external_ref ?? '') ||
         a.title.localeCompare(b.title),
     );
+  return {
+    actions: relevant.slice(0, MAX_SUMMARY_ACTIONS),
+    actions_total: relevant.length,
+  };
 }

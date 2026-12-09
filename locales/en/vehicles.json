@@ -489,7 +489,8 @@
       "DONE": "Done",
       "DISMISSED": "Dismissed"
     },
-    "emptyState": "No cases with this status.",
+    "emptyState": "No cases for these filters.",
+    "moreActions": "Showing {{shown}} of {{total}} campaigns. Narrow down with search or code.",
     "due": {
       "on": "Due {{date}}",
       "mileage": "Due at {{mileage}}",
