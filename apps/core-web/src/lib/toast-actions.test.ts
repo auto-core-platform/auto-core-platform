@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   UNDO_TOAST_DURATION_MS,
   toastSuccessWithOpen,
+  toastSuccessWithOpenAnd,
   toastSuccessWithUndo,
 } from './toast-actions'
 
@@ -33,6 +34,26 @@ describe('toastSuccessWithOpen', () => {
     ]
     toastOptions.action.onClick()
     expect(onOpen).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('toastSuccessWithOpenAnd', () => {
+  it('shows Open plus a second next-step action, each running its own callback', () => {
+    const onOpen = vi.fn()
+    const onNext = vi.fn()
+
+    toastSuccessWithOpenAnd('Vehicle created', onOpen, { label: 'Service order', onClick: onNext })
+
+    const [message, options] = vi.mocked(toast.success).mock.calls.at(-1) as unknown as [
+      string,
+      { action: { label: string; onClick: () => void }; cancel: { label: string; onClick: () => void } },
+    ]
+    expect(message).toBe('Vehicle created')
+    expect(options.action.label).toBe(deCommon.actions.open)
+    expect(options.cancel.label).toBe('Service order')
+    options.cancel.onClick()
+    expect(onNext).toHaveBeenCalledTimes(1)
+    expect(onOpen).not.toHaveBeenCalled()
   })
 })
 

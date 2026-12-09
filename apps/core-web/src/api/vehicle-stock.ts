@@ -19,9 +19,9 @@ import type { GewaehrleistungStatus } from '@/lib/vehicle-sale-warranty'
 type VehicleStockCursorFilters = { search?: string; stock_status?: string }
 type VehicleStockCursorParams = VehicleStockCursorFilters & { sortField?: string; sortDirection?: 'asc' | 'desc' }
 
-/** Statuses of the filter select. PURCHASE_DRAFT lists the unfinished purchase drafts (offset paging only); the others are vehicle statuses. */
+/** Statuses of the filter select. PURCHASE_DRAFT lists the unfinished purchase drafts (offset paging only); the others are vehicle statuses. SOLD is absent on purpose: finalizing a sale clears the status (sold vehicles live in the sales report, AUT-1696). */
 export const PURCHASE_DRAFT_STATUS = 'PURCHASE_DRAFT'
-export const VEHICLE_STOCK_STATUS_OPTIONS = ['IN_STOCK', 'RESERVED', 'IN_PREP', 'SOLD', 'ON_ORDER', 'PURCHASE_DRAFT'] as const
+export const VEHICLE_STOCK_STATUS_OPTIONS = ['IN_STOCK', 'RESERVED', 'IN_PREP', 'ON_ORDER', 'PURCHASE_DRAFT'] as const
 export const VEHICLE_STOCK_SEARCH_FILTER_FIELDS = ['vin', 'plate', 'make', 'model', 'color']
 const VEHICLE_STOCK_CURSOR_SORT_FIELDS = new Set([
   'make', 'model', 'year', 'vin', 'plate', 'color', 'stock_status', 'mileage', 'stock_days', 'updatedAt',
@@ -142,6 +142,44 @@ export function useVehicleStockMarginReport(filters: VehicleStockMarginReportFil
   })
 }
 
+const REPORT_EXPORT_PAGE_SIZE = 100
+
+type ReportPage<Row> = { data: Row[]; meta: { pageCount: number } }
+
+/** Loads page after page (API maximum 100 rows) until the last page or `maxRows`; `capped` tells that rows were left out. */
+async function fetchAllReportRows<Row>(
+  fetchPage: (page: number, limit: number) => Promise<ReportPage<Row>>,
+  maxRows: number,
+): Promise<{ rows: Row[]; capped: boolean }> {
+  const rows: Row[] = []
+  let page = 1
+  let pageCount = 1
+  while (page <= pageCount && rows.length < maxRows) {
+    const result = await fetchPage(page, REPORT_EXPORT_PAGE_SIZE)
+    rows.push(...result.data)
+    pageCount = result.meta.pageCount
+    page += 1
+  }
+  const capped = rows.length > maxRows || page <= pageCount
+  return { rows: rows.slice(0, maxRows), capped }
+}
+
+export function fetchAllVehicleStockAgeRows(filters: Omit<VehicleStockAgeReportFilters, 'page' | 'limit'>, maxRows: number) {
+  return fetchAllReportRows<VehicleStockAgeReportRow>(async (page, limit) => {
+    const response = await fetchWithAuth(`/api/vehicle-stock/reports/stock-age?${reportQuery({ ...filters, page, limit })}`)
+    if (!response.ok) throw new Error('Failed to fetch stock age report')
+    return response.json()
+  }, maxRows)
+}
+
+export function fetchAllVehicleStockMarginRows(filters: Omit<VehicleStockMarginReportFilters, 'page' | 'limit'>, maxRows: number) {
+  return fetchAllReportRows<VehicleStockMarginReportRow>(async (page, limit) => {
+    const response = await fetchWithAuth(`/api/vehicle-stock/reports/margin?${reportQuery({ ...filters, page, limit })}`)
+    if (!response.ok) throw new Error('Failed to fetch vehicle margin report')
+    return response.json()
+  }, maxRows)
+}
+
 export type VehicleStockRow = {
   id: string
   make: string
@@ -232,6 +270,9 @@ export type VehiclePurchase = {
   mileage: number | null
   key_number: string | null
   registration_certificate_no: string | null
+  first_registration_date: string | null
+  fuel_type: string | null
+  power_kw: number | null
   purchase_price: string | number
   location_id: string | null
   vehicle_id: string | null
@@ -317,6 +358,9 @@ export type CreateVehiclePurchaseInput = {
   mileage?: number
   key_number?: string
   registration_certificate_no?: string
+  first_registration_date?: string
+  fuel_type?: string
+  power_kw?: number
   purchase_price: number
   location_id?: string
 }

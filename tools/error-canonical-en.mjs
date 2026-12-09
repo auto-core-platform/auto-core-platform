@@ -82,6 +82,11 @@ export const CANONICAL_EN_MESSAGES = {
     'Vehicle already exists: {{make}} {{model}}, {{plate}}, owner {{ownerName}}.',
   HR_ATTENDANCE_LATER_EVENT_EXISTS:
     'A later time entry already exists. Please inform your supervisor.',
+  VEHICLE_PURCHASE_VIN_INVALID:
+    'The VIN must have 17 characters (A–Z without I, O, Q, and 0–9).',
+  VEHICLE_PURCHASE_MAKE_REQUIRED: 'Please enter the make.',
+  VEHICLE_PURCHASE_MODEL_REQUIRED: 'Please enter the model.',
+  VEHICLE_PURCHASE_YEAR_INVALID: 'The year must not be later than {{maxYear}}.',
   VEHICLE_PURCHASE_STOCK_DATA_DIFFERS:
     'The purchase data differs from the known vehicle. Please confirm the changes.',
   VEHICLE_PURCHASE_VIN_IN_STOCK:
@@ -161,6 +166,7 @@ export const CANONICAL_EN_MESSAGES = {
   ATTENDANCE_NOTE_REQUIRED: 'Enter a note or reason for this manual entry.',
   ATTENDANCE_EVENT_NOT_FOUND: 'Time entry not found.',
   ATTENDANCE_EVENT_ALREADY_CANCELLED: 'This time entry is already cancelled.',
+  VEHICLE_VIN_DUPLICATE: 'This VIN belongs to {{existingVehicleLabel}}.',
   CUSTOMER_EMAIL_TAKEN: 'This email already belongs to {{existingCustomerName}}.',
   CUSTOMER_NAME_REQUIRED:
     'Enter a name: last or first name, or the company name for companies.',

@@ -300,6 +300,14 @@ export default function VehicleStockList() {
             showIcon={false}
           />
           <RegistryActionButton
+            action={listActions.sales}
+            record={{}}
+            runContext={listRunContext}
+            access={access}
+            variant="outline"
+            showIcon={false}
+          />
+          <RegistryActionButton
             action={listActions.createPurchase}
             record={{}}
             runContext={listRunContext}

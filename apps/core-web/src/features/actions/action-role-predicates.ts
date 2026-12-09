@@ -245,6 +245,10 @@ export function canCreatePurchaseOrder(access: Access | null | undefined): boole
   return can(access, 'purchase.order.create')
 }
 
+export function canReadPurchaseOrder(access: Access | null | undefined): boolean {
+  return can(access, 'purchase.order.read')
+}
+
 export function canUpdatePurchaseOrder(access: Access | null | undefined): boolean {
   return can(access, 'purchase.order.update')
 }
