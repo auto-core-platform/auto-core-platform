@@ -31,6 +31,7 @@ import {
   VendorBankChangeResponseDto,
   VendorCursorPageResponseDto,
   VendorPaginatedResponseDto,
+  VendorOpenOrdersResponseDto,
   VendorResponseDto,
 } from './dto/vendor-response.dto.js';
 import { VendorListService } from './vendor-list.service.js';
@@ -213,6 +214,32 @@ export class VendorController {
   @ApiOkResponse({ type: [VendorArticleResponseDto] })
   async getArticles(@Param('id') id: string) {
     return this.vendorService.getArticles(id);
+  }
+
+  @Get(':id/open-orders')
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    schema: { type: 'integer', minimum: 1 },
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    schema: { type: 'integer', minimum: 1 },
+  })
+  @ApiQuery({ name: 'siteId', required: false, type: String })
+  @ApiOkResponse({ type: VendorOpenOrdersResponseDto })
+  async getOpenOrders(
+    @Param('id') id: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('siteId') siteId?: string,
+  ) {
+    return this.vendorService.getOpenOrders(id, {
+      page: positiveInt(page),
+      limit: positiveInt(limit),
+      siteId: siteId || undefined,
+    });
   }
 
   @Get(':id/bank-history')

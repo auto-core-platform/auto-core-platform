@@ -1213,6 +1213,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vendors/{id}/open-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VendorController_getOpenOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vendors/{id}/bank-history": {
         parameters: {
             query?: never;
@@ -10093,6 +10109,38 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        VendorOpenOrderSiteDto: {
+            id: string;
+            name: string;
+        };
+        VendorOpenOrderItemDto: {
+            id: string;
+            /** @description Decimal as string */
+            quantity: string;
+            /** @description Decimal as string */
+            unit_cost: string;
+        };
+        VendorOpenOrderResponseDto: {
+            id: string;
+            order_number: string;
+            /** @enum {string} */
+            status: "DRAFT" | "SENT" | "PARTIAL" | "COMPLETED";
+            /** Format: date-time */
+            createdAt: string;
+            site: components["schemas"]["VendorOpenOrderSiteDto"] | null;
+            items: components["schemas"]["VendorOpenOrderItemDto"][];
+        };
+        VendorOpenOrdersMetaDto: {
+            page: number;
+            pageSize: number;
+            totalCount: number;
+            pageCount: number;
+            hasMore: boolean;
+        };
+        VendorOpenOrdersResponseDto: {
+            data: components["schemas"]["VendorOpenOrderResponseDto"][];
+            meta: components["schemas"]["VendorOpenOrdersMetaDto"];
         };
         VendorBankChangeResponseDto: {
             /** @enum {string} */
@@ -22140,6 +22188,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VendorArticleResponseDto"][];
+                };
+            };
+        };
+    };
+    VendorController_getOpenOrders: {
+        parameters: {
+            query?: {
+                limit?: number;
+                page?: number;
+                siteId?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorOpenOrdersResponseDto"];
                 };
             };
         };

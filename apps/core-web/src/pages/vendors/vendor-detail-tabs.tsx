@@ -1,5 +1,3 @@
-import { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Mail, Tags } from 'lucide-react'
 import { BrandMultiSelect } from '@/components/BrandMultiSelect'
@@ -7,22 +5,12 @@ import { InlineEdit } from '@/components/inline-edit/InlineEdit'
 import { FieldSaveFailures } from '@/features/interaction/use-optimistic-field-save'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { formatCurrency } from '@/lib/utils'
 import { parseLocalDate } from '@/lib/date-utils'
 import { formatDate } from '@/lib/format'
-import type { PurchaseInvoiceStatus, PurchaseOrderStatus, Vendor } from '@/api/types'
+import type { PurchaseInvoiceStatus, Vendor } from '@/api/types'
 import type { useVendorArticles } from '@/api/vendors'
-
-export type VendorPurchaseOrderSummary = {
-  id: string
-  order_number: string
-  status: PurchaseOrderStatus
-  createdAt: string
-  site?: { id: string; name: string } | null
-  items?: Array<{ quantity: string | number; unit_cost: string | number }>
-}
 
 export type VendorPurchaseInvoiceSummary = {
   id: string
@@ -34,7 +22,6 @@ export type VendorPurchaseInvoiceSummary = {
 }
 
 export type VendorDetailResponse = Vendor & {
-  purchase_orders?: VendorPurchaseOrderSummary[]
   purchase_invoices?: VendorPurchaseInvoiceSummary[]
 }
 
@@ -45,11 +32,7 @@ export function toNumber(value: string | number | null | undefined) {
   return Number.isFinite(parsed) ? parsed : 0
 }
 
-function getPurchaseOrderTotal(order: VendorPurchaseOrderSummary) {
-  return (order.items ?? []).reduce((sum, item) => sum + toNumber(item.quantity) * toNumber(item.unit_cost), 0)
-}
-
-function useDateLabel() {
+export function useDateLabel() {
   const { t } = useTranslation(['finance', 'common'])
   return (value: string) => {
     const date = parseLocalDate(value)
@@ -57,12 +40,12 @@ function useDateLabel() {
   }
 }
 
-function MissingValue() {
+export function MissingValue() {
   const { t } = useTranslation(['finance', 'common'])
   return <>{t('placeholders.missing', { ns: 'common' })}</>
 }
 
-function EmptyRow({ colSpan, children }: { colSpan: number; children: string }) {
+export function EmptyRow({ colSpan, children }: { colSpan: number; children: string }) {
   return (
     <TableRow>
       <TableCell colSpan={colSpan} className='text-center py-4 text-muted-foreground'>
@@ -139,108 +122,6 @@ export function VendorContactCard({
             />
           </div>
         </div>
-      </CardContent>
-    </Card>
-  )
-}
-
-function OrderRow({ order }: { order: VendorPurchaseOrderSummary }) {
-  const { t } = useTranslation(['finance', 'common'])
-  const navigate = useNavigate()
-  const dateLabel = useDateLabel()
-  const open = () => navigate(`/purchase-orders/${order.id}`)
-
-  return (
-    <TableRow
-      className='cursor-pointer hover:bg-accent/50'
-      onClick={open}
-      tabIndex={0}
-      role='button'
-      aria-label={t('vendors.detail.openOrderAria', { ns: 'finance', number: order.order_number })}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault()
-          open()
-        }
-      }}
-    >
-      <TableCell className='font-medium'>{order.order_number}</TableCell>
-      <TableCell>{dateLabel(order.createdAt)}</TableCell>
-      <TableCell>{order.site?.name ?? <MissingValue />}</TableCell>
-      <TableCell><StatusBadge status={order.status} /></TableCell>
-      <TableCell className='text-right'>{formatCurrency(getPurchaseOrderTotal(order))}</TableCell>
-    </TableRow>
-  )
-}
-
-const ALL_SITES = '_all'
-
-function useSiteFilteredOrders(orders: VendorPurchaseOrderSummary[]) {
-  const [siteId, setSiteId] = useState(ALL_SITES)
-  const sites = useMemo(() => {
-    const byId = new Map<string, string>()
-    for (const order of orders) if (order.site) byId.set(order.site.id, order.site.name)
-    return [...byId].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name))
-  }, [orders])
-  const activeSiteId = sites.some((site) => site.id === siteId) ? siteId : ALL_SITES
-  const visible = activeSiteId === ALL_SITES ? orders : orders.filter((order) => order.site?.id === activeSiteId)
-  return { sites, activeSiteId, setSiteId, visible }
-}
-
-function OrderSiteFilter({
-  sites,
-  value,
-  onChange,
-}: {
-  sites: Array<{ id: string; name: string }>
-  value: string
-  onChange: (value: string) => void
-}) {
-  const { t } = useTranslation(['finance', 'common'])
-  return (
-    <div className='p-3'>
-      <Select value={value} onValueChange={onChange}>
-        <SelectTrigger className='w-full sm:w-64' aria-label={t('vendors.detail.siteFilterAria', { ns: 'finance' })}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={ALL_SITES}>{t('vendors.detail.allSites', { ns: 'finance' })}</SelectItem>
-          {sites.map((site) => (
-            <SelectItem key={site.id} value={site.id}>
-              {site.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
-  )
-}
-
-export function VendorOrdersTab({ orders }: { orders: VendorPurchaseOrderSummary[] }) {
-  const { t } = useTranslation(['finance', 'common'])
-  const { sites, activeSiteId, setSiteId, visible } = useSiteFilteredOrders(orders)
-
-  return (
-    <Card>
-      <CardContent className='p-0'>
-        {sites.length > 1 && <OrderSiteFilter sites={sites} value={activeSiteId} onChange={setSiteId} />}
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t('columns.orderNumber', { ns: 'finance' })}</TableHead>
-              <TableHead>{t('columns.date', { ns: 'finance' })}</TableHead>
-              <TableHead>{t('columns.site', { ns: 'finance' })}</TableHead>
-              <TableHead>{t('columns.status', { ns: 'finance' })}</TableHead>
-              <TableHead className='text-right'>{t('columns.total', { ns: 'finance' })}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {visible.map((order) => (
-              <OrderRow key={order.id} order={order} />
-            ))}
-            {visible.length === 0 && <EmptyRow colSpan={5}>{t('vendors.detail.noActiveOrders', { ns: 'finance' })}</EmptyRow>}
-          </TableBody>
-        </Table>
       </CardContent>
     </Card>
   )

@@ -19,9 +19,9 @@ import {
   VendorBrandsTab,
   VendorContactCard,
   VendorInvoicesTab,
-  VendorOrdersTab,
   type VendorDetailResponse,
 } from './vendor-detail-tabs'
+import { VendorOpenOrdersTab } from './vendor-open-orders-tab'
 import { useVendorDetailActions } from './useVendorDetailActions'
 
 function VendorMessage({ children }: { children: string }) {
@@ -53,10 +53,6 @@ export default function VendorDetail() {
   if (!vendor) {
     return <VendorMessage>{t('vendors.detail.notFound', { ns: 'finance' })}</VendorMessage>
   }
-
-  // Open orders are filtered server-side (AUT-1842); only order them here.
-  const activeOrders = [...(vendor.purchase_orders ?? [])]
-    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
 
   return (
     <div className='space-y-6'>
@@ -128,7 +124,7 @@ export default function VendorDetail() {
             </TabsList>
 
             <TabsContent value='orders' className='mt-4'>
-              <VendorOrdersTab orders={activeOrders} />
+              <VendorOpenOrdersTab vendorId={vendor.id} />
             </TabsContent>
             <TabsContent value='invoices' className='mt-4'>
               <VendorInvoicesTab invoices={vendor.purchase_invoices ?? []} />

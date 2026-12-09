@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { accessForRole } from '@/access/test-access'
 import * as vendorsApi from '@/api/vendors'
+import * as sitesApi from '@/api/sites'
 import * as brandsApi from '@/api/brands'
 import VendorDetail from './VendorDetail'
 
@@ -15,7 +16,9 @@ vi.mock('@/api/vendors', () => ({
   useUpdateVendor: vi.fn(),
   useVendorArticles: vi.fn(),
   useVendorBankHistory: vi.fn(),
+  useVendorOpenOrders: vi.fn(),
 }))
+vi.mock('@/api/sites', () => ({ useMySites: vi.fn() }))
 
 vi.mock('@/api/brands', () => ({
   useBrands: vi.fn(),
@@ -98,7 +101,6 @@ const mockVendor = {
   email: 'info@stahlgruber.de',
   account_number: 'ACC-1234',
   supportedBrands: [],
-  purchase_orders: [],
   purchase_invoices: [],
 }
 
@@ -118,6 +120,28 @@ const mockArticles = [
     },
   },
 ]
+
+const vienna = { id: 's-w', name: 'Wien' }
+const graz = { id: 's-g', name: 'Graz' }
+
+function order(id: string, status: string, site: { id: string; name: string }) {
+  return {
+    id,
+    order_number: `PO-${id}`,
+    status,
+    createdAt: '2026-01-05T10:00:00.000Z',
+    site,
+    items: [],
+  }
+}
+
+function mockOpenOrders(orders: unknown[], totalCount: number, pageCount = 1) {
+  ;(vendorsApi.useVendorOpenOrders as ReturnType<typeof vi.fn>).mockReturnValue({
+    data: { data: orders, meta: { page: 1, pageSize: 20, totalCount, pageCount, hasMore: pageCount > 1 } },
+    isLoading: false,
+    error: null,
+  })
+}
 
 function renderComponent() {
   const queryClient = new QueryClient({
@@ -153,6 +177,8 @@ describe('VendorDetail Price List & Articles integration', () => {
       data: mockArticles,
       isLoading: false,
     })
+    mockOpenOrders([], 0)
+    ;(sitesApi.useMySites as ReturnType<typeof vi.fn>).mockReturnValue({ data: [vienna, graz] })
     ;(vendorsApi.useVendorBankHistory as ReturnType<typeof vi.fn>).mockReturnValue({
       data: [],
       isLoading: false,
@@ -219,36 +245,42 @@ describe('VendorDetail Price List & Articles integration', () => {
   })
 
   describe('AUT-1842 open orders tab', () => {
-    const order = (id: string, status: string, site: { id: string; name: string }) => ({
-      id,
-      order_number: `PO-${id}`,
-      status,
-      createdAt: '2026-01-05T10:00:00.000Z',
-      site,
-      items: [],
-    })
-    const vienna = { id: 's-w', name: 'Wien' }
-    const graz = { id: 's-g', name: 'Graz' }
-
-    it('WHEN open orders exist in two sites THEN both are listed with a site column and a site filter', () => {
-      ;(vendorsApi.useVendor as ReturnType<typeof vi.fn>).mockReturnValue({
-        data: { ...mockVendor, purchase_orders: [order('1', 'SENT', vienna), order('2', 'DRAFT', graz)] },
-        isLoading: false,
-      })
+    it('WHEN open orders exist in two sites THEN both are listed with a site column, a total and a site filter', () => {
+      mockOpenOrders([order('1', 'SENT', vienna), order('2', 'DRAFT', graz)], 2)
       renderComponent()
 
       expect(screen.getByRole('columnheader', { name: 'Standort' })).toBeInTheDocument()
       expect(screen.getByText('PO-1')).toBeInTheDocument()
       expect(screen.getByText('PO-2')).toBeInTheDocument()
-      expect(screen.getByText('Graz')).toBeInTheDocument()
+      expect(screen.getByText('2 offene Bestellungen')).toBeInTheDocument()
       expect(screen.getByRole('combobox', { name: 'Nach Standort filtern' })).toHaveTextContent('Alle Standorte')
     })
 
-    it('WHEN the vendor has no open orders THEN the empty state is shown without a site filter', () => {
+    it('WHEN there are more orders than one page THEN the next page is requested', () => {
+      mockOpenOrders([order('1', 'SENT', vienna)], 45, 3)
+      renderComponent()
+
+      expect(screen.getByText('45 offene Bestellungen')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Weiter' }))
+      expect(vendorsApi.useVendorOpenOrders).toHaveBeenLastCalledWith('vendor-1', 2, null)
+    })
+
+    it('WHEN the vendor has no open orders THEN the empty state is shown without a pager', () => {
       renderComponent()
 
       expect(screen.getByText('Keine aktiven Bestellungen')).toBeInTheDocument()
-      expect(screen.queryByRole('combobox', { name: 'Nach Standort filtern' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Weiter' })).toBeNull()
+    })
+
+    it('WHEN loading the orders fails THEN an error row is shown', () => {
+      ;(vendorsApi.useVendorOpenOrders as ReturnType<typeof vi.fn>).mockReturnValue({
+        data: undefined,
+        isLoading: false,
+        error: new Error('boom'),
+      })
+      renderComponent()
+
+      expect(screen.getByText('Bestellungen konnten nicht geladen werden')).toBeInTheDocument()
     })
   })
 })

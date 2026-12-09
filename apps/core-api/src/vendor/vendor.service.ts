@@ -6,6 +6,11 @@ import {
 import { PrismaService } from '../prisma/prisma.service.js';
 import { Vendor, Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { SiteContextService } from '../site/site-context.service.js';
+import {
+  buildHistoryMeta,
+  resolveHistoryPagination,
+} from '../common/utils/history-pagination.util.js';
 import {
   normalizeVendorBank,
   toVendorBankChanges,
@@ -39,6 +44,7 @@ export class VendorService {
   constructor(
     private prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
+    private readonly siteContext: SiteContextService,
   ) {}
 
   async create(data: {
@@ -133,32 +139,62 @@ export class VendorService {
   async findOne(id: string): Promise<Prisma.VendorGetPayload<{
     include: {
       supportedBrands: true;
-      purchase_orders: {
-        include: { items: true; site: { select: { id: true; name: true } } };
-      };
       purchase_invoices: true;
     };
   }> | null> {
     const tenantId = await this.tenantContext.getTenantId();
-    // site-scope-exempt: vendors are tenant-wide; open orders span all sites like the invoices (AUT-1842)
     return this.prisma.vendor.findFirst({
       where: { id, tenant_id: tenantId },
       include: {
         supportedBrands: true,
-        purchase_orders: {
-          where: { tenant_id: tenantId, status: { not: 'COMPLETED' } },
-          orderBy: { createdAt: 'desc' },
-          include: {
-            items: true,
-            site: { select: { id: true, name: true } },
-          },
-        },
         purchase_invoices: {
           orderBy: { createdAt: 'desc' },
           take: 20,
         },
       },
     });
+  }
+
+  /** Open (not completed) orders of the vendor at the caller's authorized sites, newest first, paged. */
+  async getOpenOrders(
+    id: string,
+    options?: { page?: number; limit?: number; siteId?: string },
+  ) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const vendor = await this.prisma.vendor.findFirst({
+      where: { id, tenant_id: tenantId },
+      select: { id: true },
+    });
+    if (!vendor) {
+      throw new NotFoundException(`Vendor ${id} not found`);
+    }
+    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
+    const pagination = resolveHistoryPagination(options);
+    const where: Prisma.PurchaseOrderWhereInput = {
+      tenant_id: tenantId,
+      vendor_id: id,
+      status: { not: 'COMPLETED' },
+      // A requested site only narrows the authorized ones, never widens them.
+      site_id: {
+        in: options?.siteId
+          ? authorizedSiteIds.filter((siteId) => siteId === options.siteId)
+          : authorizedSiteIds,
+      },
+    };
+    const [data, total] = await Promise.all([
+      this.prisma.purchaseOrder.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip: pagination.skip,
+        take: pagination.limit,
+        include: {
+          items: true,
+          site: { select: { id: true, name: true } },
+        },
+      }),
+      this.prisma.purchaseOrder.count({ where }),
+    ]);
+    return { data, meta: buildHistoryMeta(pagination, total) };
   }
 
   async update(

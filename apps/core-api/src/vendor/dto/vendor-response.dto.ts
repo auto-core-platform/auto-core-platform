@@ -78,3 +78,67 @@ export class VendorBankChangeResponseDto {
   @ApiProperty()
   occurredAt!: Date;
 }
+
+export class VendorOpenOrderSiteDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  name!: string;
+}
+
+export class VendorOpenOrderItemDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({ type: String, description: 'Decimal as string' })
+  quantity!: string;
+
+  @ApiProperty({ type: String, description: 'Decimal as string' })
+  unit_cost!: string;
+}
+
+export class VendorOpenOrderResponseDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  order_number!: string;
+
+  @ApiProperty({ enum: ['DRAFT', 'SENT', 'PARTIAL', 'COMPLETED'] })
+  status!: string;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  createdAt!: Date;
+
+  @ApiProperty({ type: VendorOpenOrderSiteDto, nullable: true })
+  site!: VendorOpenOrderSiteDto | null;
+
+  @ApiProperty({ type: [VendorOpenOrderItemDto] })
+  items!: VendorOpenOrderItemDto[];
+}
+
+export class VendorOpenOrdersMetaDto {
+  @ApiProperty()
+  page!: number;
+
+  @ApiProperty()
+  pageSize!: number;
+
+  @ApiProperty()
+  totalCount!: number;
+
+  @ApiProperty()
+  pageCount!: number;
+
+  @ApiProperty()
+  hasMore!: boolean;
+}
+
+export class VendorOpenOrdersResponseDto {
+  @ApiProperty({ type: [VendorOpenOrderResponseDto] })
+  data!: VendorOpenOrderResponseDto[];
+
+  @ApiProperty({ type: VendorOpenOrdersMetaDto })
+  meta!: VendorOpenOrdersMetaDto;
+}
