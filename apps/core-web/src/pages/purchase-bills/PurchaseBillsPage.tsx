@@ -53,7 +53,7 @@ export default function PurchaseBillsPage() {
                 <DataTableColumnHeader column={column} title={t('columns.internalNumber')} />
             ),
             cell: ({ row }) => (
-                <div className="font-medium">
+                <div className="font-medium whitespace-nowrap">
                     {row.original.invoice_number ?? t('placeholders.missing', { ns: 'common' })}
                 </div>
             ),
