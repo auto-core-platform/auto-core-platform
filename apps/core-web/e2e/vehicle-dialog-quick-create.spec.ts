@@ -72,7 +72,7 @@ test.describe('Vehicle create dialog, quick create (AUT-1764)', () => {
     await testInfo.attach('aut1764-create-required-errors-de-768', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  test('WHEN the core fields are filled THEN the vehicle is created with the minimum clicks', async ({ page }) => {
+  test('WHEN the core fields are filled THEN the vehicle is created with the minimum clicks', async ({ page }, testInfo) => {
     const dialog = await openCreateDialog(page)
     let body: Record<string, unknown> | undefined
     await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles'), (route) => {
@@ -83,6 +83,8 @@ test.describe('Vehicle create dialog, quick create (AUT-1764)', () => {
     await dialog.getByLabel(DE_VEHICLES.dialog.plate).fill('W-1764')
     await dialog.getByLabel(DE_VEHICLES.dialog.make).fill('Skoda')
     await dialog.getByLabel(DE_VEHICLES.dialog.model).fill('Octavia')
+    await expect(dialog.getByLabel(DE_VEHICLES.dialog.model)).toHaveValue('Octavia')
+    await testInfo.attach('aut1764-create-minimum-filled-de-768', { body: await page.screenshot(), contentType: 'image/png' })
     await dialog.getByRole('button', { name: DE_VEHICLES.dialog.create }).click()
     await expect(dialog).toBeHidden()
     await expect.poll(() => body?.make).toBe('Skoda')
