@@ -29,7 +29,8 @@ import {
 import { isApiKeyToken } from './api-key-token.js';
 
 const BEARER_PREFIX = 'Bearer ';
-const PUBLIC_API_V1_PATH = /(^|\/)public\/v1(\/|$)/;
+// Express routes case-insensitively, so the path test must be too.
+const PUBLIC_API_V1_PATH = /(^|\/)public\/v1(\/|$)/i;
 
 type Refusal = {
   principal: ApiKeyPrincipal;
@@ -69,7 +70,7 @@ export class ApiKeyAuthGuard implements CanActivate {
     const token = readBearerToken(request.headers.authorization);
     if (!token || !isApiKeyToken(token)) {
       if (token) {
-        this.assertNotPublicApiRoute(request);
+        this.assertNotPublicApiRoute(context, request);
       }
       return true;
     }
@@ -134,8 +135,15 @@ export class ApiKeyAuthGuard implements CanActivate {
   }
 
   /** `/public/v1/*` is for tenant API keys only: a session token never passes (AUT-2421); no credential falls through to the session guard's 401. */
-  private assertNotPublicApiRoute(request: ApiKeyRequest): void {
-    if (PUBLIC_API_V1_PATH.test(request.path ?? '')) {
+  private assertNotPublicApiRoute(
+    context: ExecutionContext,
+    request: ApiKeyRequest,
+  ): void {
+    // Route metadata decides first (immune to URL spelling); the path test is a second line.
+    const keyRoute = this.reflector.getAllAndOverride<
+      PublicApiScope | undefined
+    >(PUBLIC_API_SCOPE_KEY, [context.getHandler(), context.getClass()]);
+    if (keyRoute || PUBLIC_API_V1_PATH.test(request.path ?? '')) {
       throw new ForbiddenException({
         code: 'PUBLIC_API_KEY_REQUIRED',
         message: 'The public API accepts tenant API keys only.',

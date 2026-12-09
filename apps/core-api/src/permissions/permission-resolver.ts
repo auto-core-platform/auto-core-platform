@@ -134,7 +134,7 @@ export function isMemberAllowed(
       isOperationAllowed(operation, access, request)
     );
   }
-  // API-key routes (/public/v1/*) never admit a member session (AUT-2421).
+  // API-key routes never admit a member session (AUT-2421); keeps the matrix in line with ApiKeyAuthGuard.
   if (operation.kind !== 'session') {
     return false;
   }

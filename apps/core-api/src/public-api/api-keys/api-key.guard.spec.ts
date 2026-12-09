@@ -66,7 +66,7 @@ function createContext(
 
 const INTERNAL_TARGET = {
   controller: SampleController as object,
-  handler: SampleController.prototype.scoped as object,
+  handler: SampleController.prototype.unmapped as object,
   path: '/api/customers',
 };
 
@@ -176,10 +176,39 @@ describe('ApiKeyAuthGuard', () => {
     expect(authenticator.verifyToken).not.toHaveBeenCalled();
   });
 
+  it('refuses a session token on a scoped route whatever the URL case (AUT-2421)', async () => {
+    const { context } = createContext(
+      'scoped',
+      { authorization: 'Bearer eyJhbGciOi.jwt.token' },
+      {
+        controller: SampleController,
+        handler: SampleController.prototype.scoped,
+        path: '/api/PUBLIC/V1/customers',
+      },
+    );
+
+    await expect(guard.canActivate(context)).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('refuses a session token on a scoped handler even when the path is not recognisable', async () => {
+    const { context } = createContext(
+      'scoped',
+      { authorization: 'Bearer eyJhbGciOi.jwt.token' },
+      {
+        controller: SampleController,
+        handler: SampleController.prototype.scoped,
+        path: '/api/x',
+      },
+    );
+
+    await expect(guard.canActivate(context)).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
   it('lets an anonymous request on /public/v1 through so the session guard answers 401', async () => {
     const { context } = createContext('scoped', {});
 
     await expect(guard.canActivate(context)).resolves.toBe(true);
+    expect(authenticator.verifyToken).not.toHaveBeenCalled();
   });
 
   it('ignores API keys on @Public routes', async () => {

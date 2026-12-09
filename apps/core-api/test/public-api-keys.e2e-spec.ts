@@ -418,6 +418,8 @@ describe('Public API keys (e2e, AUT-411)', () => {
       '/public/v1/invoices',
       '/public/v1/workshop-orders',
       '/public/v1/stock',
+      '/PUBLIC/V1/invoices',
+      '/Public/v1/customers',
     ])('refuses an ADMIN session on GET %s with PUBLIC_API_KEY_REQUIRED', async (path) => {
       const res = await request(app.getHttpServer()).get(path).set('Authorization', adminA).expect(403);
       expect(res.body.code).toBe('PUBLIC_API_KEY_REQUIRED');
