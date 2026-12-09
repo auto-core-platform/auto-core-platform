@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
 import { useDebouncedAutoSave } from '@/hooks/useDebouncedAutoSave'
-import { AUTO_SAVE_DEBOUNCE_MS } from '../bill-utils'
+import { AUTO_SAVE_DEBOUNCE_MS, isDueBeforeInvoiceDate } from '../bill-utils'
 import type { PurchaseBillSaveStatus, PurchaseBillSnapshot } from '../types'
 
 export { AUTO_SAVE_DEBOUNCE_MS }
@@ -15,23 +15,26 @@ type UsePurchaseBillAutosaveOptions = {
 }
 
 export function usePurchaseBillAutosave({ enabled, save }: UsePurchaseBillAutosaveOptions) {
-  const { saveStatus, triggerAutoSave, clearPendingSave, abortInFlightSave } =
+  const { saveStatus, triggerAutoSave, clearPendingSave, abortInFlightSave, markInvalid } =
     useDebouncedAutoSave<Omit<PurchaseBillSnapshot, 'immediate'>>({
       enabled,
       initialStatus: 'saved',
       save: async (snapshot, signal) => {
         await save({ ...snapshot, signal })
       },
-      shouldSave: (snapshot) =>
-        Boolean(snapshot.vendorId && snapshot.vendorInvoiceNumber.trim()),
+      shouldSave: (snapshot) => Boolean(snapshot.vendorId && snapshot.vendorInvoiceNumber.trim()),
     })
 
   const triggerPurchaseBillAutoSave = useCallback(
     (snapshot: PurchaseBillSnapshot) => {
+      if (isDueBeforeInvoiceDate(snapshot.invoiceDate, snapshot.dueDate)) {
+        markInvalid()
+        return
+      }
       const { immediate, ...rest } = snapshot
       triggerAutoSave(rest, { immediate })
     },
-    [triggerAutoSave],
+    [triggerAutoSave, markInvalid],
   )
 
   return {
