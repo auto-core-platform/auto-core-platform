@@ -15,6 +15,7 @@ import {
   endOfMonthUtc,
   parseYearMonthString,
   startOfMonthUtc,
+  toViennaDayString,
   toYearMonthFromDate,
 } from './pickerl/pickerl-date.util.js';
 import { PICKERL_RULE_SETS } from './pickerl/pickerl-rule-sets.js';
@@ -171,6 +172,18 @@ export class VehiclePickerlQueryBuilder {
       return contactedMs < cutoffMs;
     }
     return true;
+  }
+
+  /** AUT-1813: "follow-up due" keeps rows whose latest follow-up day is today (Vienna) or earlier. */
+  static matchesFollowUpFilter(
+    followUpOn: string | null | undefined,
+    query: VehiclePickerlQuery,
+    today: Date,
+  ): boolean {
+    if (query.followUp !== 'due') {
+      return true;
+    }
+    return Boolean(followUpOn) && followUpOn! <= toViennaDayString(today);
   }
 
   /** Sort: OVERDUE first, then by due_month ascending, then UNKNOWN. */

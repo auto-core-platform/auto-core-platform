@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, OmitType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   IsIn,
@@ -42,6 +42,11 @@ export class PickerlDueListQueryDto {
   @Min(1)
   contactedDays?: number;
 
+  @ApiProperty({ required: false, enum: ['due'] })
+  @IsOptional()
+  @IsIn(['due'])
+  followUp?: 'due';
+
   @ApiProperty({
     required: false,
     maxLength: 100,
@@ -74,47 +79,10 @@ export class PickerlDueListQueryDto {
   pageSize?: number;
 }
 
-export class PickerlDueListExportQueryDto {
-  @ApiProperty({ required: false, enum: [30, 60, 90] })
-  @IsOptional()
-  @Type(() => Number)
-  @IsIn([30, 60, 90])
-  window?: 30 | 60 | 90;
-
-  @ApiProperty({
-    required: false,
-    enum: ['OK', 'DUE_SOON', 'OVERDUE', 'UNKNOWN'],
-  })
-  @IsOptional()
-  @IsIn(['OK', 'DUE_SOON', 'OVERDUE', 'UNKNOWN'])
-  status?: PickerlDueStatus;
-
-  @ApiProperty({
-    required: false,
-    enum: ['yes', 'no', 'older_than'],
-  })
-  @IsOptional()
-  @IsIn(['yes', 'no', 'older_than'])
-  contacted?: 'yes' | 'no' | 'older_than';
-
-  @ApiProperty({ required: false, minimum: 1, type: Number })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  contactedDays?: number;
-
-  @ApiProperty({
-    required: false,
-    maxLength: 100,
-    description:
-      'Searches all matches: plate (normalised), VIN, customer name, phone, email.',
-  })
-  @IsOptional()
-  @IsString()
-  @MaxLength(100)
-  search?: string;
-}
+export class PickerlDueListExportQueryDto extends OmitType(
+  PickerlDueListQueryDto,
+  ['page', 'pageSize'] as const,
+) {}
 
 export class PickerlDuePaginatedResponseDto {
   @ApiProperty({ type: [VehicleResponseDto] })

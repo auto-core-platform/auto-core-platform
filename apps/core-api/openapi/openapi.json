@@ -17576,6 +17576,17 @@
             }
           },
           {
+            "name": "followUp",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "due"
+              ]
+            }
+          },
+          {
             "name": "page",
             "required": false,
             "in": "query",
@@ -17674,6 +17685,17 @@
             "schema": {
               "minimum": 1,
               "type": "number"
+            }
+          },
+          {
+            "name": "followUp",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "due"
+              ]
             }
           },
           {
@@ -33592,6 +33614,15 @@
             ],
             "nullable": true
           },
+          "last_contact_note": {
+            "type": "string",
+            "nullable": true
+          },
+          "follow_up_on": {
+            "type": "string",
+            "nullable": true,
+            "description": "Follow-up day (YYYY-MM-DD) of the latest contact."
+          },
           "phone_consent_allowed": {
             "type": "boolean"
           },
@@ -40710,6 +40741,15 @@
             ],
             "nullable": true
           },
+          "last_contact_note": {
+            "type": "string",
+            "nullable": true
+          },
+          "follow_up_on": {
+            "type": "string",
+            "nullable": true,
+            "description": "Follow-up day (YYYY-MM-DD) of the latest contact."
+          },
           "phone_consent_allowed": {
             "type": "boolean"
           },
@@ -40924,6 +40964,15 @@
               "DECLINED"
             ],
             "nullable": true
+          },
+          "last_contact_note": {
+            "type": "string",
+            "nullable": true
+          },
+          "follow_up_on": {
+            "type": "string",
+            "nullable": true,
+            "description": "Follow-up day (YYYY-MM-DD) of the latest contact."
           },
           "phone_consent_allowed": {
             "type": "boolean"
@@ -51750,6 +51799,16 @@
           "revoke_phone_consent": {
             "type": "boolean",
             "description": "When true, immediately revokes active PHONE consents for PICKERL_REMINDER and SERVICE_REMINDER."
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Free-text note (trimmed; empty counts as none)."
+          },
+          "follow_up_on": {
+            "type": "string",
+            "description": "Follow-up day (YYYY-MM-DD, Vienna calendar). Must not be in the past.",
+            "example": "2026-12-15"
           }
         }
       },
@@ -51802,6 +51861,14 @@
             ],
             "nullable": true
           },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "follow_up_on": {
+            "type": "string",
+            "nullable": true
+          },
           "actor_member_id": {
             "type": "string",
             "nullable": true
@@ -51823,6 +51890,8 @@
           "channel",
           "outcome",
           "no_consent_reason",
+          "note",
+          "follow_up_on",
           "actor_member_id",
           "actor_name",
           "phone_consent_allowed"

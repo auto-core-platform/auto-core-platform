@@ -10340,6 +10340,9 @@ export interface components {
             last_contact_by?: string | null;
             /** @enum {string|null} */
             last_contact_outcome?: "REACHED" | "NO_ANSWER" | "APPOINTMENT_BOOKED" | "DECLINED" | null;
+            last_contact_note?: string | null;
+            /** @description Follow-up day (YYYY-MM-DD) of the latest contact. */
+            follow_up_on?: string | null;
             phone_consent_allowed?: boolean;
             custom_fields?: {
                 [key: string]: unknown;
@@ -12388,6 +12391,9 @@ export interface components {
             last_contact_by?: string | null;
             /** @enum {string|null} */
             last_contact_outcome?: "REACHED" | "NO_ANSWER" | "APPOINTMENT_BOOKED" | "DECLINED" | null;
+            last_contact_note?: string | null;
+            /** @description Follow-up day (YYYY-MM-DD) of the latest contact. */
+            follow_up_on?: string | null;
             phone_consent_allowed?: boolean;
             custom_fields?: {
                 [key: string]: unknown;
@@ -12451,6 +12457,9 @@ export interface components {
             last_contact_by?: string | null;
             /** @enum {string|null} */
             last_contact_outcome?: "REACHED" | "NO_ANSWER" | "APPOINTMENT_BOOKED" | "DECLINED" | null;
+            last_contact_note?: string | null;
+            /** @description Follow-up day (YYYY-MM-DD) of the latest contact. */
+            follow_up_on?: string | null;
             phone_consent_allowed?: boolean;
             custom_fields?: {
                 [key: string]: unknown;
@@ -15562,6 +15571,13 @@ export interface components {
             no_consent_reason?: "CUSTOMER_CALLED" | "ACTIVE_ORDER" | "MARKETING_CALL_WITHOUT_CONSENT";
             /** @description When true, immediately revokes active PHONE consents for PICKERL_REMINDER and SERVICE_REMINDER. */
             revoke_phone_consent?: boolean;
+            /** @description Free-text note (trimmed; empty counts as none). */
+            note?: string;
+            /**
+             * @description Follow-up day (YYYY-MM-DD, Vienna calendar). Must not be in the past.
+             * @example 2026-12-15
+             */
+            follow_up_on?: string;
         };
         PickerlContactLogResponseDto: {
             id: string;
@@ -15575,6 +15591,8 @@ export interface components {
             outcome: "REACHED" | "NO_ANSWER" | "APPOINTMENT_BOOKED" | "DECLINED" | null;
             /** @enum {string|null} */
             no_consent_reason: "CUSTOMER_CALLED" | "ACTIVE_ORDER" | "MARKETING_CALL_WITHOUT_CONSENT" | null;
+            note: string | null;
+            follow_up_on: string | null;
             actor_member_id: string | null;
             actor_name: string | null;
             phone_consent_allowed: boolean;
@@ -29934,6 +29952,7 @@ export interface operations {
             query?: {
                 contacted?: "yes" | "no" | "older_than";
                 contactedDays?: number;
+                followUp?: "due";
                 page?: number;
                 /** @description Larger values are clamped to 50. */
                 pageSize?: number;
@@ -29963,6 +29982,7 @@ export interface operations {
             query?: {
                 contacted?: "yes" | "no" | "older_than";
                 contactedDays?: number;
+                followUp?: "due";
                 /** @description Searches all matches: plate (normalised), VIN, customer name, phone, email. */
                 search?: string;
                 status?: "OK" | "DUE_SOON" | "OVERDUE" | "UNKNOWN";

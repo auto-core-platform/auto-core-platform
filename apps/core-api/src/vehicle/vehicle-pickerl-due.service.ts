@@ -15,6 +15,7 @@ import type {
 } from './dto/pickerl-contact.dto.js';
 import type { PickerlDueListQueryDto } from './dto/pickerl-due-list.dto.js';
 import { attachPickerlDue } from './pickerl/attach-pickerl-due.js';
+import { toViennaDayString } from './pickerl/pickerl-date.util.js';
 import { stripVehicleIdentityResolutionState } from './vehicle-identity.util.js';
 import { VehiclePersistenceService } from './vehicle-persistence.service.js';
 import { VehiclePickerlBarrierService } from './vehicle-pickerl-barrier.service.js';
@@ -118,6 +119,8 @@ export class VehiclePickerlDueService {
           last_contact_channel: latestContact?.channel ?? null,
           last_contact_by: formatActorName(latestContact?.actor_member?.user),
           last_contact_outcome: latestContact?.outcome ?? null,
+          last_contact_note: latestContact?.note ?? null,
+          follow_up_on: formatFollowUpDay(latestContact?.follow_up_on),
           phone_consent_allowed: vehicle.customer_id
             ? (phoneConsentMap.get(vehicle.customer_id) ?? false)
             : false,
@@ -126,6 +129,13 @@ export class VehiclePickerlDueService {
       .filter((vehicle) =>
         VehiclePickerlQueryBuilder.matchesContactedFilter(
           vehicle.last_contacted_at,
+          query,
+          today,
+        ),
+      )
+      .filter((vehicle) =>
+        VehiclePickerlQueryBuilder.matchesFollowUpFilter(
+          vehicle.follow_up_on,
           query,
           today,
         ),
@@ -190,6 +200,8 @@ export class VehiclePickerlDueService {
         ? dto.due_month
         : (attachPickerlDue(vehicle, now).pickerl_due.due_month ?? null);
 
+    assertFollowUpDay(dto.follow_up_on, now);
+
     const [actorMember, hasPhoneConsent] = await Promise.all([
       this.resolveActorMember(scope.tenantId, scope.userId),
       this.resolveHasPhoneConsent(scope.tenantId, vehicle.customer_id),
@@ -219,6 +231,8 @@ export class VehiclePickerlDueService {
           channel,
           outcome: dto.outcome ?? null,
           no_consent_reason: dto.no_consent_reason ?? null,
+          note: dto.note ?? null,
+          follow_up_on: parseFollowUpDay(dto.follow_up_on),
           actor_member_id: actorMember?.id ?? null,
         },
       });
@@ -265,6 +279,8 @@ export class VehiclePickerlDueService {
       channel: created.channel,
       outcome: created.outcome,
       no_consent_reason: created.no_consent_reason,
+      note: created.note,
+      follow_up_on: formatFollowUpDay(created.follow_up_on),
       actor_member_id: created.actor_member_id,
       actor_name: formatActorName(actorMember?.user),
       phone_consent_allowed: dto.revoke_phone_consent ? false : hasPhoneConsent,
@@ -331,6 +347,34 @@ export class VehiclePickerlDueService {
   }
 }
 
+function assertFollowUpDay(day: string | undefined, now: Date): void {
+  if (!day) {
+    return;
+  }
+  const parsed = parseFollowUpDay(day);
+  const isRealDate = !Number.isNaN(parsed?.getTime());
+  if (
+    !isRealDate ||
+    formatFollowUpDay(parsed) !== day ||
+    day < toViennaDayString(now)
+  ) {
+    throw new BadRequestException({
+      code: 'PICKERL_FOLLOW_UP_IN_PAST',
+      message: 'The follow-up date must be a valid date from today on.',
+    });
+  }
+}
+
+function parseFollowUpDay(day: string | undefined): Date | null {
+  return day ? new Date(`${day}T00:00:00.000Z`) : null;
+}
+
+function formatFollowUpDay(day: Date | null | undefined): string | null {
+  return day && !Number.isNaN(day.getTime())
+    ? day.toISOString().slice(0, 10)
+    : null;
+}
+
 function resolveContactAuditSource(
   reason?: RecordPickerlContactDto['no_consent_reason'],
 ): string {
@@ -356,6 +400,8 @@ function buildContactAuditAfter(params: {
     channel: params.channel,
     outcome: params.dto.outcome ?? null,
     no_consent_reason: params.dto.no_consent_reason ?? null,
+    note: params.dto.note ?? null,
+    follow_up_on: params.dto.follow_up_on ?? null,
     actor_member_id: params.actorMemberId,
     revoke_phone_consent: Boolean(params.dto.revoke_phone_consent),
   };

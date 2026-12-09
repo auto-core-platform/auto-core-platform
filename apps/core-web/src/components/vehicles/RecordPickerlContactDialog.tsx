@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AlertTriangle, Loader2 } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import {
   Dialog,
@@ -11,7 +11,6 @@ import {
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
-import { Checkbox } from '@/components/ui/checkbox'
 import {
   Select,
   SelectContent,
@@ -19,6 +18,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { PickerlContactConsentFields } from './PickerlContactConsentFields'
+import { PickerlFollowUpFields } from './PickerlFollowUpFields'
 import { useRecordPickerlContact, type RecordPickerlContactInput } from '@/api/vehicles'
 
 type Channel = RecordPickerlContactInput['channel']
@@ -47,6 +48,8 @@ export function RecordPickerlContactDialog({
   const [outcome, setOutcome] = useState<Outcome | typeof OUTCOME_NONE>(OUTCOME_NONE)
   const [noConsentReason, setNoConsentReason] = useState<NoConsentReason | ''>('')
   const [revokeConsent, setRevokeConsent] = useState(false)
+  const [note, setNote] = useState('')
+  const [followUpOn, setFollowUpOn] = useState('')
 
   const recordMutation = useRecordPickerlContact()
   const needsConsentReason = channel === 'PHONE' && !phoneConsentAllowed
@@ -62,6 +65,8 @@ export function RecordPickerlContactDialog({
         outcome: outcome === OUTCOME_NONE ? undefined : outcome,
         no_consent_reason: needsConsentReason && noConsentReason ? noConsentReason : undefined,
         revoke_phone_consent: revokeConsent || undefined,
+        note: note.trim() || undefined,
+        follow_up_on: followUpOn || undefined,
       })
       toast.success(t('vehicles:pickerlDue.contactDialog.saveSuccess'))
       onOpenChange(false)
@@ -127,62 +132,21 @@ export function RecordPickerlContactDialog({
             </Select>
           </div>
 
-          {needsConsentReason && (
-            <div className="space-y-2">
-              <Label htmlFor="pickerl-contact-no-consent-reason">
-                {t('vehicles:pickerlDue.contactDialog.noConsentReason')}
-              </Label>
-              <Select
-                value={noConsentReason}
-                onValueChange={(v) => setNoConsentReason(v as NoConsentReason)}
-              >
-                <SelectTrigger id="pickerl-contact-no-consent-reason" className="max-sm:min-h-11">
-                  <SelectValue
-                    placeholder={t('vehicles:pickerlDue.contactDialog.noConsentReasonPlaceholder')}
-                  />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="CUSTOMER_CALLED">
-                    {t('vehicles:pickerlDue.contactDialog.reasons.CUSTOMER_CALLED')}
-                  </SelectItem>
-                  <SelectItem value="ACTIVE_ORDER">
-                    {t('vehicles:pickerlDue.contactDialog.reasons.ACTIVE_ORDER')}
-                  </SelectItem>
-                  <SelectItem value="MARKETING_CALL_WITHOUT_CONSENT">
-                    {t('vehicles:pickerlDue.contactDialog.reasons.MARKETING_CALL_WITHOUT_CONSENT')}
-                  </SelectItem>
-                </SelectContent>
-              </Select>
+          <PickerlFollowUpFields
+            note={note}
+            onNoteChange={setNote}
+            followUpOn={followUpOn}
+            onFollowUpChange={setFollowUpOn}
+          />
 
-              {noConsentReason === 'MARKETING_CALL_WITHOUT_CONSENT' && (
-                <div
-                  role="alert"
-                  className="flex items-start gap-2 rounded-md border border-warning bg-card p-3 text-sm text-warning"
-                >
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span>{t('vehicles:pickerlDue.contactDialog.marketingWithoutConsentWarning')}</span>
-                </div>
-              )}
-            </div>
-          )}
-
-          {phoneConsentAllowed && (
-            <div className="flex items-start gap-3 rounded-md border border-border p-3">
-              <Checkbox
-                id="pickerl-contact-revoke-consent"
-                checked={revokeConsent}
-                onCheckedChange={(checked) => setRevokeConsent(checked === true)}
-              />
-              <div className="space-y-1 leading-none">
-                <Label htmlFor="pickerl-contact-revoke-consent" className="cursor-pointer">
-                  {t('vehicles:pickerlDue.contactDialog.revokeConsent')}
-                </Label>
-                <p className="text-xs text-muted-foreground">
-                  {t('vehicles:pickerlDue.contactDialog.revokeConsentHint')}
-                </p>
-              </div>
-            </div>
-          )}
+          <PickerlContactConsentFields
+            needsConsentReason={needsConsentReason}
+            noConsentReason={noConsentReason}
+            onNoConsentReasonChange={setNoConsentReason}
+            phoneConsentAllowed={phoneConsentAllowed}
+            revokeConsent={revokeConsent}
+            onRevokeConsentChange={setRevokeConsent}
+          />
 
           <DialogFooter>
             <Button

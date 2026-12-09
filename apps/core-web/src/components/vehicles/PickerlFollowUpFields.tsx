@@ -1,0 +1,80 @@
+import { useTranslation } from 'react-i18next'
+import { Button } from '@/components/ui/button'
+import { DateField } from '@/components/ui/date-field'
+import { Label } from '@/components/ui/label'
+import { followUpInDays, PICKERL_NOTE_MAX_LENGTH } from './pickerl-follow-up'
+
+type PickerlFollowUpFieldsProps = {
+  note: string
+  onNoteChange: (value: string) => void
+  followUpOn: string
+  onFollowUpChange: (iso: string) => void
+}
+
+/** Optional note and follow-up day with quick picks (AUT-1813). */
+export function PickerlFollowUpFields({
+  note,
+  onNoteChange,
+  followUpOn,
+  onFollowUpChange,
+}: PickerlFollowUpFieldsProps) {
+  const { t } = useTranslation('vehicles')
+  return (
+    <>
+      <div className="space-y-2">
+        <Label htmlFor="pickerl-contact-note">{t('pickerlDue.contactDialog.note')}</Label>
+        <textarea
+          id="pickerl-contact-note"
+          value={note}
+          maxLength={PICKERL_NOTE_MAX_LENGTH}
+          onChange={(e) => onNoteChange(e.target.value)}
+          placeholder={t('pickerlDue.contactDialog.notePlaceholder')}
+          className="min-h-20 w-full rounded-md border border-input bg-background px-3 py-2 text-base outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring md:text-sm"
+        />
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="pickerl-contact-follow-up">{t('pickerlDue.contactDialog.followUp')}</Label>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="min-h-11"
+            data-testid="pickerl-follow-up-tomorrow"
+            onClick={() => onFollowUpChange(followUpInDays(1))}
+          >
+            {t('pickerlDue.contactDialog.followUpTomorrow')}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="min-h-11"
+            data-testid="pickerl-follow-up-week"
+            onClick={() => onFollowUpChange(followUpInDays(7))}
+          >
+            {t('pickerlDue.contactDialog.followUpWeek')}
+          </Button>
+          {followUpOn ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="min-h-11"
+              onClick={() => onFollowUpChange('')}
+            >
+              {t('pickerlDue.contactDialog.followUpClear')}
+            </Button>
+          ) : null}
+        </div>
+        <DateField
+          id="pickerl-contact-follow-up"
+          value={followUpOn}
+          onChange={onFollowUpChange}
+          minDate={followUpInDays(0)}
+        />
+      </div>
+    </>
+  )
+}

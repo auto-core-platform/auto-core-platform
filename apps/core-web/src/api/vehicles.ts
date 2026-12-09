@@ -317,6 +317,8 @@ export type RecordPickerlContactInput = {
   outcome?: 'REACHED' | 'NO_ANSWER' | 'APPOINTMENT_BOOKED' | 'DECLINED'
   no_consent_reason?: 'CUSTOMER_CALLED' | 'ACTIVE_ORDER' | 'MARKETING_CALL_WITHOUT_CONSENT'
   revoke_phone_consent?: boolean
+  note?: string
+  follow_up_on?: string
 }
 
 export function useRecordPickerlContact() {

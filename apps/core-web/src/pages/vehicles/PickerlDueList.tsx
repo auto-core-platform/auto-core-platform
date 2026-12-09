@@ -42,6 +42,7 @@ function PickerlExportButton({
     if (queryParams.window) searchParams.set('window', queryParams.window.toString())
     if (queryParams.status) searchParams.set('status', queryParams.status)
     if (queryParams.contacted) searchParams.set('contacted', queryParams.contacted)
+    if (queryParams.followUp) searchParams.set('followUp', queryParams.followUp)
     if (queryParams.search) searchParams.set('search', queryParams.search)
     if (queryParams.contactedDays) {
       searchParams.set('contactedDays', queryParams.contactedDays.toString())
@@ -145,6 +146,7 @@ export default function PickerlDueList() {
         status={queryParams.status}
         contacted={queryParams.contacted}
         contactedDays={queryParams.contactedDays}
+        followUp={queryParams.followUp}
         setColumnFilters={setColumnFilters}
         resetPage={() => setPagination((current) => ({ ...current, pageIndex: 0 }))}
       />

@@ -197,8 +197,18 @@
         "CUSTOMER_CALLED": "Customer called / requested callback",
         "ACTIVE_ORDER": "Active order",
         "MARKETING_CALL_WITHOUT_CONSENT": "Marketing call without consent"
-      }
-    }
+      },
+      "note": "Note",
+      "notePlaceholder": "e.g. calls back after holiday",
+      "followUp": "Follow-up on",
+      "followUpTomorrow": "Tomorrow",
+      "followUpWeek": "In 1 week",
+      "followUpClear": "Clear"
+    },
+    "followUpAria": "Filter follow-up",
+    "followUpAll": "Follow-up: All",
+    "followUpDue": "Follow-up due",
+    "followUpLabel": "Follow-up {{date}}"
   },
   "gewaehrleistungDue": {
     "title": "Warranty due",

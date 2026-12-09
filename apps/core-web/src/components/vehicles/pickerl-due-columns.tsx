@@ -26,6 +26,8 @@ export type PickerlDueRow = {
   lastContactedAt: string | null
   lastContactChannel: PickerlContactChannel | null
   lastContactBy: string | null
+  lastContactNote: string | null
+  followUpOn: string | null
   phoneConsentAllowed: boolean
   phone: string
   email: string
@@ -37,6 +39,7 @@ export type PickerlDueQueryParams = {
   status?: string
   contacted?: ContactedFilter
   contactedDays?: number
+  followUp?: 'due'
   search?: string
   page?: number
   pageSize?: number
@@ -74,6 +77,10 @@ export function buildPickerlDueQueryParams(
           : DEFAULT_OLDER_THAN_DAYS
     }
   }
+  const followUpFilter = columnFilters.find((f) => f.id === 'followUp')
+  if (followUpFilter?.value === 'due') {
+    params.followUp = 'due'
+  }
   return params
 }
 
@@ -109,6 +116,8 @@ export function mapPickerlDueRow(
     lastContactChannel:
       (vehicle.last_contact_channel as PickerlContactChannel | null | undefined) ?? null,
     lastContactBy: vehicle.last_contact_by ?? null,
+    lastContactNote: vehicle.last_contact_note ?? null,
+    followUpOn: vehicle.follow_up_on ?? null,
     phoneConsentAllowed: Boolean(vehicle.phone_consent_allowed),
     phone: vehicle.customer?.phone || '',
     email: vehicle.customer?.email || '',
@@ -206,6 +215,8 @@ export function buildPickerlDueColumns({
           contactedAt={row.original.lastContactedAt}
           channel={row.original.lastContactChannel}
           actorName={row.original.lastContactBy}
+          note={row.original.lastContactNote}
+          followUpOn={row.original.followUpOn}
           emDash={emDash}
           dimmed={!row.original.phoneConsentAllowed}
         />

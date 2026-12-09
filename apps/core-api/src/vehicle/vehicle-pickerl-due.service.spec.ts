@@ -131,6 +131,145 @@ describe('VehiclePickerlDueService', () => {
 
       expect(rows.map((row) => row.id)).toEqual(['vehicle-unknown']);
     });
+
+    describe('follow-up (AUT-1813)', () => {
+      const contactLog = (followUp: string | null, note: string | null) => ({
+        vehicle_id: 'vehicle-overdue',
+        due_month: '2025-08',
+        contacted_at: new Date('2026-10-01T08:00:00.000Z'),
+        created_at: new Date('2026-10-01T08:00:00.000Z'),
+        channel: 'PHONE',
+        outcome: null,
+        note,
+        follow_up_on: followUp ? new Date(`${followUp}T00:00:00.000Z`) : null,
+        actor_member: null,
+      });
+      const scope = { tenantId, authorizedSiteIds: [siteId] };
+
+      it('exposes note and follow-up day of the latest contact', async () => {
+        persistence.findPickerlCandidates.mockResolvedValue([overdueVehicle]);
+        persistence.findPickerlContactLogs.mockResolvedValue([
+          contactLog('2026-10-20', 'Kunde ruft nach dem Urlaub zurück'),
+        ]);
+
+        const [row] = await service.listDue({}, scope, today);
+
+        expect(row.last_contact_note).toBe('Kunde ruft nach dem Urlaub zurück');
+        expect(row.follow_up_on).toBe('2026-10-20');
+      });
+
+      it('filters follow-up due: day <= today in Vienna, others and rows without follow-up drop out', async () => {
+        persistence.findPickerlCandidates.mockResolvedValue([overdueVehicle]);
+
+        persistence.findPickerlContactLogs.mockResolvedValue([contactLog('2026-10-13', null)]);
+        await expect(
+          service.listDue({ followUp: 'due' }, scope, today),
+        ).resolves.toHaveLength(1);
+
+        persistence.findPickerlContactLogs.mockResolvedValue([contactLog('2026-10-14', null)]);
+        await expect(
+          service.listDue({ followUp: 'due' }, scope, today),
+        ).resolves.toHaveLength(0);
+
+        persistence.findPickerlContactLogs.mockResolvedValue([contactLog(null, 'x')]);
+        await expect(
+          service.listDue({ followUp: 'due' }, scope, today),
+        ).resolves.toHaveLength(0);
+      });
+
+      it('uses the Vienna day at the UTC midnight boundary', async () => {
+        persistence.findPickerlCandidates.mockResolvedValue([overdueVehicle]);
+        persistence.findPickerlContactLogs.mockResolvedValue([contactLog('2026-10-14', null)]);
+        // 22:30 UTC on 13.10. is already 14.10. in Vienna (UTC+2).
+        const lateEvening = new Date('2026-10-13T22:30:00.000Z');
+
+        await expect(
+          service.listDue({ followUp: 'due' }, scope, lateEvening),
+        ).resolves.toHaveLength(1);
+      });
+    });
+  });
+
+  describe('recordContact follow-up (AUT-1813)', () => {
+    const contactScope = { tenantId, userId: null };
+
+    beforeEach(() => {
+      prisma.vehicle.findFirst.mockResolvedValue({
+        ...overdueVehicle,
+        customer_id: null,
+      });
+      prisma.$transaction.mockImplementation(
+        (fn: (tx: unknown) => Promise<unknown>) =>
+          fn({
+            pickerlContactLog: {
+              create: jest.fn(({ data }: { data: Record<string, unknown> }) =>
+                Promise.resolve({
+                  ...data,
+                  created_at: new Date(),
+                  contacted_at: new Date(),
+                }),
+              ),
+            },
+          }),
+      );
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('rejects a follow-up date in the past with PICKERL_FOLLOW_UP_IN_PAST', async () => {
+      jest.useFakeTimers({ now: new Date('2026-10-13T12:00:00.000Z') });
+
+      await expect(
+        service.recordContact(
+          'vehicle-overdue',
+          { no_consent_reason: 'CUSTOMER_CALLED', follow_up_on: '2026-10-12' },
+          contactScope,
+        ),
+      ).rejects.toMatchObject({
+        response: { code: 'PICKERL_FOLLOW_UP_IN_PAST' },
+      });
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('rejects an impossible calendar date', async () => {
+      await expect(
+        service.recordContact(
+          'vehicle-overdue',
+          { no_consent_reason: 'CUSTOMER_CALLED', follow_up_on: '2099-02-31' },
+          contactScope,
+        ),
+      ).rejects.toMatchObject({
+        response: { code: 'PICKERL_FOLLOW_UP_IN_PAST' },
+      });
+    });
+
+    it('stores note and a follow-up of today or later, scoped by tenant', async () => {
+      jest.useFakeTimers({ now: new Date('2026-10-13T12:00:00.000Z') });
+
+      const result = await service.recordContact(
+        'vehicle-overdue',
+        {
+          no_consent_reason: 'CUSTOMER_CALLED',
+          note: 'Nach dem Urlaub anrufen',
+          follow_up_on: '2026-10-13',
+        },
+        contactScope,
+      );
+
+      expect(result.note).toBe('Nach dem Urlaub anrufen');
+      expect(result.follow_up_on).toBe('2026-10-13');
+      expect(auditService.recordTenantMutation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          after: expect.objectContaining({
+            note: 'Nach dem Urlaub anrufen',
+            follow_up_on: '2026-10-13',
+          }),
+        }),
+        expect.anything(),
+      );
+    });
   });
 
   describe('findDuePage', () => {
