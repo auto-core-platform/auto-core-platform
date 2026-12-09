@@ -552,3 +552,131 @@ async function findCandidates(
     address_zip: (input.address as { zip?: string } | undefined)?.zip ?? null,
   });
 }
+
+describe('customer proposal UID and name rules (AUT-1580)', () => {
+  const atCustomer = () => customerRow({ vat_id: 'ATU12345678' });
+
+  function update(
+    harness: Harness,
+    changes: Record<string, unknown>,
+    key = 'aut1580-update',
+  ) {
+    return enrichCustomerUpdateProposal(
+      { prisma: harness.prisma, tenantId: TENANT_ID },
+      {
+        customer_id: CUSTOMER_ID,
+        changes,
+        reason: 'Stammdaten',
+        idempotency_key: key,
+      },
+    );
+  }
+
+  function create(harness: Harness, extra: Record<string, unknown>) {
+    return enrichCustomerCreateProposal(
+      { prisma: harness.prisma, tenantId: TENANT_ID },
+      { ...CREATE_INPUT, email: 'neu@example.at', ...extra },
+    );
+  }
+
+  it('rejects an update that only sets an invalid UID when the proposal is created', async () => {
+    const harness = createHarness([customerRow()]);
+
+    await expect(update(harness, { vat_id: 'XYZ' })).rejects.toMatchObject({
+      response: expect.objectContaining({ code: 'CUSTOMER_VAT_ID_INVALID' }),
+    });
+  });
+
+  it('accepts and applies a valid country and UID change together', async () => {
+    const harness = createHarness([atCustomer()]);
+
+    const proposal = await update(harness, {
+      address: { country: 'DE' },
+      vat_id: 'DE123456789',
+    });
+    await applyCustomerUpdateProposal(
+      { prisma: harness.prisma, tenantId: TENANT_ID },
+      proposal,
+    );
+
+    expect(harness.customer.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          address_country: 'DE',
+          vat_id: 'DE123456789',
+        }),
+      }),
+    );
+  });
+
+  it('rejects a country change that leaves the stored UID of another country', async () => {
+    const harness = createHarness([atCustomer()]);
+
+    await expect(
+      update(harness, { address: { country: 'DE' } }),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({ code: 'CUSTOMER_VAT_ID_INVALID' }),
+    });
+  });
+
+  it('still checks the merged UID when the proposal is executed', async () => {
+    const harness = createHarness([customerRow()]);
+    const proposal = await update(harness, { vat_id: 'ATU12345678' });
+    proposal.changes.vat_id = 'XYZ';
+
+    await expect(
+      applyCustomerUpdateProposal(
+        { prisma: harness.prisma, tenantId: TENANT_ID },
+        proposal,
+      ),
+    ).rejects.toBeDefined();
+    expect(harness.customer.update).not.toHaveBeenCalled();
+  });
+
+  it('rejects a create without country and with an invalid UID (AT default)', async () => {
+    const harness = createHarness();
+
+    await expect(create(harness, { vat_id: 'XYZ' })).rejects.toMatchObject({
+      response: expect.objectContaining({ code: 'CUSTOMER_VAT_ID_INVALID' }),
+    });
+  });
+
+  it('accepts a create with a valid AT UID and no country', async () => {
+    const harness = createHarness();
+
+    const proposal = await create(harness, { vat_id: 'ATU12345678' });
+
+    expect(proposal.fields.vat_id).toBe('ATU12345678');
+  });
+
+  it('rejects a company create without company_name', async () => {
+    const harness = createHarness();
+
+    await expect(
+      create(harness, { customer_type: 'COMPANY' }),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({ code: 'CUSTOMER_NAME_REQUIRED' }),
+    });
+  });
+
+  it('rejects switching a customer without company name to COMPANY', async () => {
+    const harness = createHarness([customerRow()]);
+
+    await expect(
+      update(harness, { customer_type: 'COMPANY' }),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({ code: 'CUSTOMER_NAME_REQUIRED' }),
+    });
+  });
+
+  it('accepts switching to COMPANY together with a company name', async () => {
+    const harness = createHarness([customerRow()]);
+
+    const proposal = await update(harness, {
+      customer_type: 'COMPANY',
+      company_name: 'Muster GmbH',
+    });
+
+    expect(proposal.changes.customer_type).toBe('COMPANY');
+  });
+});
