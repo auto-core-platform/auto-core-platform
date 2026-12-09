@@ -750,6 +750,28 @@ describe('StockTransferService', () => {
       },
     );
 
+    it('resolves the {YYYY} prefix with the issue year (AUT-1631)', async () => {
+      jest.useFakeTimers({ now: new Date('2027-01-02T12:00:00.000Z') });
+      try {
+        tx.catalogItem.findMany.mockResolvedValue([{ id: itemId }]);
+        tx.financeSettings.update.mockResolvedValue({
+          next_stock_transfer_number: 43,
+          stock_transfer_prefix: 'TR-{YYYY}-',
+        });
+        tx.stockTransfer.create.mockImplementation(({ data }) =>
+          Promise.resolve(
+            buildTransfer({ transfer_number: data.transfer_number }),
+          ),
+        );
+
+        const result = await service.create(createDto);
+
+        expect(result.transferNumber).toBe('TR-2027-0042');
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
     it('creates a REQUESTED transfer and assigns a tenant-wide number (ruling 52)', async () => {
       tx.catalogItem.findMany.mockResolvedValue([{ id: itemId }]);
       tx.stockTransfer.create.mockResolvedValue(buildTransfer());
@@ -1361,7 +1383,7 @@ describe('StockTransferService', () => {
     ])('replays the winner response after %s', async (_label, loserError) => {
       const winnerResponse = serializeStockTransfer(
         buildTransfer({ status: StockTransferStatus.COMPLETED, version: 2 }),
-        { includeSourceBin: true },
+        { includeSourceBin: true, viewerUserId: userId },
       );
       prisma.stockTransferCommand.findFirst
         .mockResolvedValueOnce(null)

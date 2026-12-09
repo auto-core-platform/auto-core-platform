@@ -38,9 +38,9 @@
     "unknownItem": "Unknown item",
     "processing": "Processing…",
     "generating": "Generating…",
-    "creating": "Creating…",
     "saving": "Saving…",
-    "loading": "Loading…"
+    "loading": "Loading…",
+    "creating": "Creating…"
   },
   "columns": {
     "document": "Document",
@@ -323,13 +323,17 @@
     },
     "create": {
       "title": "Create purchase order",
-      "stepBrand": "Step 1: Select brand",
-      "stepVendor": "Step 2: Select vendor",
-      "vendorsForBrand": "Showing vendors for {{brand}}",
-      "noVendorsForBrand": "No vendors found for this brand.",
       "createFailed": "Failed to create PO",
       "createUnconfirmed": "Purchase order not confirmed. Check the order list before creating it again.",
       "created": "Purchase order created",
+      "searchLabel": "Vendor",
+      "searchPlaceholder": "Name, account number or brand",
+      "recent": "Recently used",
+      "allVendors": "All vendors",
+      "brandFilter": "Filter by brand",
+      "brandAll": "All brands",
+      "noVendors": "No vendors yet.",
+      "noMatch": "No vendor found.",
       "createButton": "Create purchase order"
     },
     "detail": {
@@ -421,6 +425,9 @@
         "receiveNow": "Receive now",
         "warehouse": "Target warehouse",
         "warehousePlaceholder": "Select warehouse",
+        "receiveAll": "Receive all",
+        "takeRest": "Take remaining",
+        "quantityRequired": "Enter at least one quantity",
         "overDelivery": {
           "title": "Over-delivery",
           "hintLabel": "Over-delivery hint",
@@ -430,7 +437,11 @@
           "pickDecision": "Choose for extra units",
           "excess_one": "{{count}} unit more than ordered",
           "excess_other": "{{count}} units more than ordered"
-        }
+        },
+        "deliveryNoteNumber": "Delivery note no.",
+        "receivedOn": "Delivery date",
+        "note": "Note",
+        "notePlaceholder": "e.g. box damaged"
       },
       "overDelivery": {
         "accepted_one": "{{count}} unit over-delivery accepted",
@@ -440,7 +451,18 @@
       },
       "onOrderSuggestion": "{{qty}} on order",
       "alreadyOrderedPurchaseOrder": "Already {{qty}} pcs ordered from {{partner}} ({{number}})",
-      "alreadyOrderedTransfer": "Already {{qty}} pcs in transit from {{partner}} ({{number}})"
+      "alreadyOrderedTransfer": "Already {{qty}} pcs in transit from {{partner}} ({{number}})",
+      "receipts": {
+        "title": "Goods receipts",
+        "empty": "No goods receipt booked yet.",
+        "loadError": "Goods receipts could not be loaded",
+        "noDeliveryNote": "—",
+        "colDate": "Date",
+        "colDeliveryNote": "Delivery note",
+        "colQuantities": "Quantities",
+        "colBy": "By",
+        "colNote": "Note"
+      }
     }
   },
   "purchaseBills": {
@@ -503,6 +525,8 @@
       "searchPartsPlaceholder": "Search part number or name…",
       "selectVendorFirst": "Select a vendor first",
       "noMatchingItems": "No matching items.",
+      "vendorBrandGroup": "Vendor brand items",
+      "otherPartsGroup": "Other items",
       "addFreeLine": "Add “{{text}}” as free line (Enter)",
       "quickCost": {
         "freight": "Freight",
@@ -562,6 +586,27 @@
         "exceedsOpen": "At most {{open}} possible.",
         "reasonRequired": "Enter a reason."
       }
+    },
+    "skonto": {
+      "summary": "Skonto until {{date}}: {{percent}} = {{amount}}",
+      "summaryNoAmount": "Skonto until {{date}}: {{percent}}"
+    },
+    "cancel": {
+      "action": "Cancel bill",
+      "title": "Cancel bill",
+      "effect": "Order quantities become available again. Then: Copy as draft.",
+      "reason": "Reason",
+      "reasonRequired": "Please enter a reason.",
+      "confirm": "Cancel bill",
+      "done": "Bill cancelled",
+      "failed": "Could not cancel the bill",
+      "copyAsDraft": "Copy as draft",
+      "copied": "Draft created",
+      "copyFailed": "Could not create the draft",
+      "history": "History",
+      "cancelledBy": "Cancelled on {{date}} by {{user}}",
+      "paidHintLabel": "Note on cancelling",
+      "paidHint": "With payments: cancel the payments first, then the bill."
     },
     "document": {
       "title": "Original document",
@@ -651,6 +696,22 @@
         "updateFailed": "Failed to update vendor",
         "brandsUpdated": "Supported brands updated",
         "brandsUpdateFailed": "Failed to update brands"
+      },
+      "paymentTerms": {
+        "title": "Payment terms",
+        "netDays": "Net days",
+        "netDaysHint": "Empty = 30 days",
+        "skontoDays": "Skonto days",
+        "skontoPercent": "Skonto %",
+        "save": "Save",
+        "saved": "Payment terms saved",
+        "saveFailed": "Payment terms not saved",
+        "errors": {
+          "number": "Enter a whole number from 0",
+          "percent": "Enter a percent from 0 to 100",
+          "skontoPair": "Skonto days and % go together",
+          "skontoWindow": "Skonto days must be below net days"
+        }
       }
     },
     "dialog": {

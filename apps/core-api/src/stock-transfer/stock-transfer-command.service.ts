@@ -130,6 +130,7 @@ export class StockTransferCommandService {
       command,
       requestBody,
       fromAccess,
+      viewerUserId: access.userId,
     });
   }
 
@@ -158,6 +159,7 @@ export class StockTransferCommandService {
           command,
           requestBody,
           fromAccess,
+          viewerUserId: access.userId,
         });
       }
     }

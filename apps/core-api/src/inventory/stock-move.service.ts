@@ -10,6 +10,7 @@ import { Prisma, TransactionType } from '@prisma/client';
 import { SiteContextService } from '../site/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { assertQuantityMatchesUnit } from './stock-quantity-unit.js';
 import { CatalogItemDefaultLocationService } from './catalog-item-default-location.service.js';
 import {
   LedgerService,
@@ -25,6 +26,8 @@ export interface MoveWithinSiteParams {
   quantity: number | string | Decimal;
   /** Makes the target bin the default of its warehouse root for this item. */
   setAsDefault?: boolean;
+  /** Set for moves a user typed in; system moves (pick release, putaway) may carry fractional remainders. */
+  requireWholeUnits?: boolean;
 }
 
 export interface MoveWithinSiteResult {
@@ -111,9 +114,12 @@ export class StockMoveService {
     const siteId = await this.assertLocationsInOneSite(tx, tenantId, params);
     const item = await tx.catalogItem.findFirst({
       where: { id: params.itemId, tenant_id: tenantId },
-      select: { id: true },
+      select: { id: true, unit: true },
     });
     if (!item) throw new NotFoundException('Inventory item not found');
+    if (params.requireWholeUnits) {
+      assertQuantityMatchesUnit(item.unit, quantity.toString());
+    }
 
     await lockStockRowsSorted(tx, tenantId, params.itemId, [
       params.fromLocationId,

@@ -21,6 +21,7 @@ import { useInfiniteListRefresh } from '@/hooks/useInfiniteListRefresh'
 import { scheduleDetailPrefetch } from '@/lib/intent-prefetch'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { useInventoryPendingCreate } from './useInventoryPendingCreate'
+import { InventoryScannerScope } from './InventoryScannerScope'
 
 export default function InventoryList() {
     const { t } = useTranslation('inventory')
@@ -79,6 +80,7 @@ export default function InventoryList() {
 
             <InventoryLocationFilter columnFilters={columnFilters} setColumnFilters={setColumnFilters} />
 
+            <InventoryScannerScope list={list} columnFilters={columnFilters} queryParams={queryParams} onOpen={openLedger}>
             <DataTable
                 columns={columns}
                 data={pending.rows}
@@ -103,6 +105,7 @@ export default function InventoryList() {
                 }}
                 {...tableState}
             />
+            </InventoryScannerScope>
         </>
     )
 }

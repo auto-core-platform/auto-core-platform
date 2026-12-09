@@ -13,6 +13,7 @@ describe('VendorService', () => {
       create: jest.fn(),
       findUnique: jest.fn(),
       findFirst: jest.fn(),
+      update: jest.fn(),
       delete: jest.fn(),
       deleteMany: jest.fn(),
     },
@@ -87,6 +88,71 @@ describe('VendorService', () => {
         service.create({ ...base, brandIds: [1, 2] }),
       ).rejects.toThrow(BadRequestException);
       expect(mockPrisma.vendor.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('payment terms (AUT-1537)', () => {
+    const base = { name: 'ZZ', email: 'a@b.at', accountNumber: 'ZZ-1' };
+
+    it('stores payment term, Skonto days and percent on create', async () => {
+      mockPrisma.vendor.create.mockResolvedValue({ id: 'v-1' });
+
+      await service.create({
+        ...base,
+        paymentTermDays: 30,
+        skontoDays: 14,
+        skontoPercent: 2,
+      });
+
+      const arg = mockPrisma.vendor.create.mock.calls[0][0];
+      expect(arg.data).toMatchObject({
+        tenant_id: 'tenant-1',
+        payment_term_days: 30,
+        skonto_days: 14,
+        skonto_percent: 2,
+      });
+    });
+
+    it('rejects Skonto percent without Skonto days', async () => {
+      await expect(
+        service.create({ ...base, skontoPercent: 2 }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(mockPrisma.vendor.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects a Skonto window that is not shorter than the payment term', async () => {
+      await expect(
+        service.create({
+          ...base,
+          paymentTermDays: 14,
+          skontoDays: 14,
+          skontoPercent: 2,
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('checks Skonto days against the 30-day default when net days are empty', async () => {
+      await expect(
+        service.create({ ...base, skontoDays: 45, skontoPercent: 2 }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('validates an update against the stored terms and clears them with null', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({
+        id: 'v-1',
+        payment_term_days: 30,
+        skonto_days: 14,
+        skonto_percent: '2.00',
+      });
+      mockPrisma.vendor.update.mockResolvedValue({ id: 'v-1' });
+
+      await expect(
+        service.update('v-1', { skontoDays: 30 }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      await service.update('v-1', { skontoDays: null, skontoPercent: null });
+      const arg = mockPrisma.vendor.update.mock.calls[0][0];
+      expect(arg.data).toMatchObject({ skonto_days: null, skonto_percent: null });
     });
   });
 

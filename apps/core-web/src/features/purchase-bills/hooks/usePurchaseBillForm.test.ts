@@ -1,5 +1,11 @@
+import { act, renderHook } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { addOrMergeStagedItem, addReceiptLines, validatePurchaseBillForm } from './usePurchaseBillForm'
+import {
+  addOrMergeStagedItem,
+  addReceiptLines,
+  useBillPaymentTerms,
+  validatePurchaseBillForm,
+} from './usePurchaseBillForm'
 import type { BillLine } from '../types'
 
 const staged = (unitCost: number) => ({ id: 'cat-oil', sku: 'OF-1007-MAH', name: 'Oil Filter', unitCost })
@@ -36,6 +42,41 @@ describe('validatePurchaseBillForm unit cost', () => {
       errorKey: 'purchaseBills.form.unitCostRequired',
     })
     expect(validatePurchaseBillForm('v', 'INV-1', 1, false)).toEqual({ valid: true })
+  })
+})
+
+describe('useBillPaymentTerms (AUT-1537)', () => {
+  const terms = { payment_term_days: 14, skonto_days: 7, skonto_percent: '2' }
+
+  it('follows invoice date and vendor terms until a due date is typed', () => {
+    const { result, rerender } = renderHook(
+      ({ invoiceDate }) => useBillPaymentTerms({ savedDueDate: undefined, invoiceDate, vendor: terms, grossTotal: 100 }),
+      { initialProps: { invoiceDate: '2026-12-08' } },
+    )
+    expect(result.current.dueDate).toBe('2026-12-22')
+    expect(result.current.skonto?.deadline).toBe('2026-12-15')
+
+    rerender({ invoiceDate: '2026-12-01' })
+    expect(result.current.dueDate).toBe('2026-12-15')
+
+    act(() => result.current.setDueDate('2026-12-30'))
+    rerender({ invoiceDate: '2026-11-20' })
+    expect(result.current.dueDate).toBe('2026-12-30')
+  })
+
+  it('uses 30 days and no Skonto without vendor terms', () => {
+    const { result } = renderHook(() =>
+      useBillPaymentTerms({ savedDueDate: undefined, invoiceDate: '2026-12-08', vendor: undefined, grossTotal: 100 }),
+    )
+    expect(result.current.dueDate).toBe('2027-01-07')
+    expect(result.current.skonto).toBeNull()
+  })
+
+  it('keeps the saved due date of an existing bill', () => {
+    const { result } = renderHook(() =>
+      useBillPaymentTerms({ savedDueDate: '2026-12-31', invoiceDate: '2026-12-08', vendor: terms, grossTotal: 100 }),
+    )
+    expect(result.current.dueDate).toBe('2026-12-31')
   })
 })
 
