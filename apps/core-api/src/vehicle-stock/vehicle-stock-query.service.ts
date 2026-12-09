@@ -62,6 +62,8 @@ const DRAFT_SORT_WHITELIST = STOCK_SORT_WHITELIST.filter(
   (field) => field !== 'stock_status',
 );
 const STOCK_STATUS_VALUES = new Set<string>(Object.values(VehicleStockStatus));
+/** List-only filter value: unfinished purchase drafts (no vehicle yet); never a stored vehicle status. */
+export const PURCHASE_DRAFT_FILTER = 'PURCHASE_DRAFT';
 export const DEALER_INVENTORY_ROLES: readonly VehicleInventoryRole[] = [
   VehicleInventoryRole.USED,
   VehicleInventoryRole.NEW,
@@ -105,15 +107,16 @@ function isVehicleStockStatus(value: string): value is VehicleStockStatus {
 }
 
 function parseStockStatus(value?: string): VehicleStockStatus | undefined {
-  if (!value) return undefined;
+  if (!value || value === PURCHASE_DRAFT_FILTER) return undefined;
   if (!isVehicleStockStatus(value)) {
     throw new BadRequestException('Invalid stock_status');
   }
   return value;
 }
 
-function shouldIncludeDrafts(stockStatus?: VehicleStockStatus): boolean {
-  return !stockStatus || stockStatus === VehicleStockStatus.ON_ORDER;
+/** Drafts are not stock: only the explicit draft filter lists them (AUT-1694). */
+function isDraftFilter(value?: string): boolean {
+  return value === PURCHASE_DRAFT_FILTER;
 }
 
 const TEXT_SEARCH_FIELDS = ['make', 'model', 'color'] as const;
@@ -269,7 +272,7 @@ function vehicleStockCursorWhere(
   siteId: string,
 ) {
   const stockStatus = parseStockStatus(params.stock_status);
-  if (shouldIncludeDrafts(stockStatus)) {
+  if (isDraftFilter(params.stock_status)) {
     throw listCursorStockFilterRequiredException();
   }
   return buildVehicleListWhere(tenantId, siteId, stockStatus, params.search)
@@ -282,13 +285,15 @@ export function mapDraftVehiclePurchase(
   return {
     id: purchase.id,
     draft_purchase_id: purchase.id,
+    purchase_number: purchase.purchase_number,
+    created_at: purchase.createdAt,
     make: purchase.make,
     model: purchase.model,
     year: purchase.year,
     vin: purchase.vin,
     plate: purchase.plate,
     color: purchase.color,
-    stock_status: VehicleStockStatus.ON_ORDER,
+    stock_status: PURCHASE_DRAFT_FILTER,
     inventory_role: VehicleInventoryRole.USED,
     mileage: purchase.mileage,
     location: null,
@@ -307,6 +312,8 @@ export function mapStockVehicle(
   return {
     ...stripVehicleIdentityResolutionState(row),
     draft_purchase_id: null,
+    purchase_number: null,
+    created_at: null,
     open_notice_count: _count.notices,
   };
 }
@@ -434,7 +441,7 @@ export class VehicleStockQueryService {
     const siteId = await this.siteContext.getSiteId();
     const { page, limit } = parsePagination(params);
     const stockStatus = parseStockStatus(params.stock_status);
-    const includeDrafts = shouldIncludeDrafts(stockStatus);
+    const includeDrafts = isDraftFilter(params.stock_status);
     const { vehicleOrderBy, draftOrderBy } = buildListOrderBy(
       params.sortField,
       params.sortDirection,
@@ -447,7 +454,7 @@ export class VehicleStockQueryService {
     );
 
     const [vehicleTotal, draftTotal] = await Promise.all([
-      this.prisma.vehicle.count({ where: vehicleWhere }),
+      includeDrafts ? 0 : this.prisma.vehicle.count({ where: vehicleWhere }),
       this.countDrafts(includeDrafts, draftWhere),
     ]);
     const total = vehicleTotal + draftTotal;
@@ -455,7 +462,9 @@ export class VehicleStockQueryService {
 
     const [drafts, vehicles] = await Promise.all([
       this.fetchDrafts(includeDrafts, window.first, draftWhere, draftOrderBy),
-      this.fetchStockVehicles(window.second, vehicleWhere, vehicleOrderBy),
+      includeDrafts
+        ? []
+        : this.fetchStockVehicles(window.second, vehicleWhere, vehicleOrderBy),
     ]);
 
     return {

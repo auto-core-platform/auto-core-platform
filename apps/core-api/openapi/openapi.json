@@ -13304,7 +13304,8 @@
                 "IN_STOCK",
                 "RESERVED",
                 "IN_PREP",
-                "SOLD"
+                "SOLD",
+                "PURCHASE_DRAFT"
               ]
             }
           },
@@ -20157,6 +20158,59 @@
           }
         },
         "summary": "Cancel a leave booking (own future leave or OWNER/ADMIN)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/leave/preview": {
+      "get": {
+        "operationId": "HrController_previewLeave",
+        "parameters": [
+          {
+            "name": "employeeId",
+            "required": false,
+            "in": "query",
+            "description": "Employee to preview for (OWNER/ADMIN only); defaults to the linked employee",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "endOn",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-12-31",
+              "type": "string"
+            }
+          },
+          {
+            "name": "startOn",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-12-21",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeavePreviewResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Preview chargeable days and remaining leave before booking (employeeId: OWNER/ADMIN only)",
         "tags": [
           "HR"
         ]
@@ -54283,6 +54337,77 @@
           "startOn",
           "endOn",
           "employeeId"
+        ]
+      },
+      "LeavePreviewPartDto": {
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "number",
+            "example": 2026
+          },
+          "workdays": {
+            "type": "number",
+            "example": 8,
+            "description": "Days of this year part that are charged"
+          },
+          "minutesCharged": {
+            "type": "number",
+            "example": 3840
+          },
+          "remainingBeforeMinutes": {
+            "type": "number",
+            "example": 12000,
+            "description": "Remaining leave of the year incl. hire-year proration"
+          },
+          "remainingAfterMinutes": {
+            "type": "number",
+            "example": 8160
+          },
+          "bookable": {
+            "type": "boolean",
+            "example": true
+          }
+        },
+        "required": [
+          "year",
+          "workdays",
+          "minutesCharged",
+          "remainingBeforeMinutes",
+          "remainingAfterMinutes",
+          "bookable"
+        ]
+      },
+      "LeavePreviewResponseDto": {
+        "type": "object",
+        "properties": {
+          "workdays": {
+            "type": "number",
+            "example": 8,
+            "description": "Days in range that are charged"
+          },
+          "minutesCharged": {
+            "type": "number",
+            "example": 3840
+          },
+          "bookable": {
+            "type": "boolean",
+            "example": true,
+            "description": "False when the range has no chargeable day or a year part exceeds its remaining leave"
+          },
+          "parts": {
+            "description": "One entry per calendar year with chargeable days (ranges over New Year are split like the booking)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeavePreviewPartDto"
+            }
+          }
+        },
+        "required": [
+          "workdays",
+          "minutesCharged",
+          "bookable",
+          "parts"
         ]
       },
       "UpdateLeaveRequestDto": {

@@ -344,6 +344,14 @@
         "toast_other": "Booked. {{count}} planned orders affected ({{orders}})."
       }
     },
+    "preview": {
+      "unavailable": "Preview unavailable",
+      "noWorkdays": "No workdays in range",
+      "insufficient": "Not enough leave left",
+      "days_one": "{{count}} workday",
+      "days_other": "{{count}} workdays",
+      "rest": "Left {{year}}: {{before}} → {{after}} days"
+    },
     "grid": {
       "employee": "Employee",
       "bookedLeave": "Booked leave",
