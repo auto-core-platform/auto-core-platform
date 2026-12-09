@@ -60,7 +60,7 @@ export function useOpenVehicleNotices(filters: OpenNoticeFilters) {
 }
 
 function useNoticeMutation<TVars, TResult>(
-  vehicleId: string,
+  vehicleIdOf: string | ((variables: TVars) => string),
   key: string,
   run: (variables: TVars) => Promise<TResult>,
 ) {
@@ -68,7 +68,8 @@ function useNoticeMutation<TVars, TResult>(
   return useMutation({
     mutationKey: [...vehicleNoticeKeys.all, key],
     mutationFn: run,
-    onSuccess: () => {
+    onSuccess: (_result, variables) => {
+      const vehicleId = typeof vehicleIdOf === 'function' ? vehicleIdOf(variables) : vehicleIdOf
       void queryClient.invalidateQueries({ queryKey: vehicleNoticeKeys.all })
       void queryClient.invalidateQueries({ queryKey: vehicleKeys.detail(vehicleId) })
     },
@@ -107,20 +108,16 @@ export function useResolveVehicleNotice(vehicleId: string) {
 
 /** Resolves a notice from a cross-vehicle list: the vehicle is part of the call, not of the hook. */
 export function useResolveOpenNotice() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationKey: [...vehicleNoticeKeys.all, 'resolve-open'],
-    mutationFn: (input: { vehicleId: string; id: string; data: ResolveVehicleNoticeDto }) =>
+  return useNoticeMutation(
+    (input: { vehicleId: string; id: string; data: ResolveVehicleNoticeDto }) => input.vehicleId,
+    'resolve-open',
+    (input: { vehicleId: string; id: string; data: ResolveVehicleNoticeDto }) =>
       requestNotice<VehicleNotice>(
         `${noticesUrl(input.vehicleId)}/${encodeURIComponent(input.id)}/resolve`,
         { method: 'POST', body: JSON.stringify(input.data) },
         'Failed to resolve vehicle notice',
       ),
-    onSuccess: (_result, input) => {
-      void queryClient.invalidateQueries({ queryKey: vehicleNoticeKeys.all })
-      void queryClient.invalidateQueries({ queryKey: vehicleKeys.detail(input.vehicleId) })
-    },
-  })
+  )
 }
 
 /** Adds the campaign task of an open campaign or recall notice to a workshop order. */
