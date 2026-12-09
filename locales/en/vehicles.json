@@ -467,7 +467,16 @@
     "empty": "No open campaigns.",
     "previous": "Previous",
     "next": "Next",
-    "pageOf": "Page {{page}} of {{pageCount}}"
+    "pageOf": "Page {{page}} of {{pageCount}}",
+    "due": {
+      "on": "Due {{date}}",
+      "mileage": "Due at {{mileage}}",
+      "overdue_one": "Overdue by {{count}} day",
+      "overdue_other": "Overdue by {{count}} days",
+      "today": "Due today",
+      "in_one": "In {{count}} day",
+      "in_other": "In {{count}} days"
+    }
   },
   "customerContact": {
     "noCall": "Do not call"
