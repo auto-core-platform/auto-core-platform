@@ -6,6 +6,7 @@ import enFinance from '../../../locales/en/finance.json' with { type: 'json' }
 import enInventory from '../../../locales/en/inventory.json' with { type: 'json' }
 import { DE_STATUS } from './helpers/de-enums'
 import { DE_COMMON_ACTIONS, DE_INVENTORY } from './helpers/de-inventory'
+import { trackFlowErrors } from './helpers/flow-errors'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { contentClippedByAncestor, controlsShorterThan44, expectNoPageScroll, pageOverflow } from './utils/phone-layout'
 import {
@@ -33,6 +34,7 @@ test.describe('Stock Transfers — destination-only request and cancel', () => {
       status: 'REQUESTED',
       version: 1,
       requestedByUserId: 'e2e-test-user',
+      requestedByMe: true,
       lines: [
         {
           id: 'line-1',
@@ -200,6 +202,76 @@ test.describe('Stock Transfers — destination-only request and cancel', () => {
     await expect(page.getByRole('heading', { name: 'TR-2026-0042' }).locator('span')).toHaveText(
       DE_STATUS.CANCELLED,
     )
+  })
+})
+
+test.describe('Stock Transfers — cancel follows the requester, not the Firebase UID', () => {
+  function destinationOnlyTransfer(id: string, requestedByMe: boolean) {
+    return createMockStockTransfer({
+      id,
+      transferNumber: requestedByMe ? 'TR-2026-0007' : 'TR-2026-0008',
+      fromSiteId: FROM_SITE_ID,
+      fromSiteName: 'Wien',
+      toSiteId: TO_SITE_ID,
+      toSiteName: 'Graz',
+      status: 'REQUESTED',
+      version: 1,
+      // A DB user id, not the session (Firebase) uid: the UI must rely on requestedByMe.
+      requestedByUserId: requestedByMe ? '7c956d7e-929b-4f6d-ac6c-2ab83f7e3b25' : 'other-db-user-id',
+      requestedByMe,
+      lines: [
+        {
+          id: 'line-1',
+          catalogItemId: CATALOG_ITEM_ID,
+          requestedQty: '2.000',
+          approvedQty: '0.000',
+          shippedQty: '0.000',
+          receivedQty: '0.000',
+          returnedQty: '0.000',
+          sourceLocationId: null,
+          destLocationId: null,
+        },
+      ],
+    })
+  }
+
+  async function openDetail(page: Page, transfer: ReturnType<typeof destinationOnlyTransfer>) {
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([{ id: TO_SITE_ID, code: 'GRZ', name: 'Graz', legalEntityId: 'e1', legalEntityName: 'GmbH' }]),
+      })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockListResponse([])) })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/stock-transfers/${transfer.id}`), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(transfer) })
+    })
+    await page.goto(`/stock-transfers/${transfer.id}`)
+    await expect(page.getByRole('heading', { name: new RegExp(transfer.transferNumber) })).toBeVisible()
+  }
+
+  test('WHEN the requester opens an own REQUESTED transfer THEN Stornieren is offered', async ({ page }, testInfo) => {
+    await openDetail(page, destinationOnlyTransfer('transfer-own-1', true))
+    await expect(page.getByRole('button', { name: DE_COMMON_ACTIONS.cancel, exact: true })).toBeVisible()
+    await testInfo.attach('stock-transfer-own-request-cancel-offered-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('WHEN a destination member opens a foreign REQUESTED transfer THEN no cancel action is offered', async ({ page }, testInfo) => {
+    await openDetail(page, destinationOnlyTransfer('transfer-foreign-1', false))
+    await expect(page.getByRole('button', { name: DE_COMMON_ACTIONS.cancel, exact: true })).toHaveCount(0)
+    await testInfo.attach('stock-transfer-foreign-request-no-cancel-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
   })
 })
 
@@ -453,6 +525,7 @@ function completedTransferWithBins() {
     status: 'COMPLETED',
     version: 4,
     requestedByUserId: 'e2e-test-user',
+    requestedByMe: true,
     lines: [
       {
         id: 'line-1',
@@ -503,6 +576,7 @@ function binTransfer(
     status,
     version: status === 'APPROVED' ? 2 : 3,
     requestedByUserId: 'e2e-test-user',
+    requestedByMe: true,
     lines: [
       {
         id: 'line-1',
@@ -712,6 +786,82 @@ test.describe('Stock Transfer fulfilment controls on a phone (AUT-909)', () => {
       await expectRowControlsUsable(page, row)
     })
   }
+})
+
+/** AUT-1673: the ship source picker offers only bins that hold the article, with their quantity, preselected. */
+test.describe('Stock Transfer ship source bins (AUT-1673)', () => {
+  const STOCKED_BIN_ID = '5814c62c-3333-4000-8000-000000000003'
+  const EMPTY_BIN_ID = '5814c62c-4444-4000-8000-000000000004'
+  const SHIP_BINS = [
+    { id: STOCKED_BIN_ID, code: 'WH-VIE-01-A01', name: 'Regal A, Fach 01', type: 'bin', siteId: MAIN_SITE_ID },
+    { id: EMPTY_BIN_ID, code: 'WH-TIRE-01-GEN', name: 'General Bin', type: 'bin', siteId: MAIN_SITE_ID },
+  ]
+
+  async function routeShipTransfer(page: Page, stocks: unknown[]) {
+    const flowErrors = trackFlowErrors(page)
+    await page.route(
+      AutoCorePage.apiRouteMatcher(`/api/inventory/${CATALOG_ITEM_ID}/stock-by-location`),
+      async (route) => {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(stocks) })
+      },
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${CATALOG_ITEM_ID}`), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(
+          createMockInventoryItem({ id: CATALOG_ITEM_ID, sku: 'FILTER-01', name: 'Oil Filter' }),
+        ),
+      })
+    })
+    const transfer = binTransfer('APPROVED', { approved: '3.000', shipped: '0.000', received: '0.000' })
+    transfer.lines[0] = { ...transfer.lines[0], sourceLocationId: null, fromBinCode: null, fromBinName: null }
+    await routeTransferDetail(page, transfer, { locations: SHIP_BINS, activeSiteId: MAIN_SITE_ID })
+    return flowErrors
+  }
+
+  const stockedRow = {
+    location_id: STOCKED_BIN_ID,
+    location_code: 'WH-VIE-01-A01',
+    location_name: 'Regal A, Fach 01',
+    quantity_on_hand: 8,
+    quantity_reserved: 0,
+    last_movement_at: null,
+  }
+
+  for (const { width, height } of PHONE_SIZES) {
+    test(`offers only the bin with stock, preselected and ready to ship at ${width}x${height}`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width, height })
+      const flowErrors = await routeShipTransfer(page, [stockedRow])
+
+      const combobox = page.locator('main [role=combobox]').first()
+      await expect(combobox).toContainText('WH-VIE-01-A01')
+      await expect(combobox).toContainText('8')
+      await expect(page.getByRole('button', { name: DE_INVENTORY.actions.ship })).toBeEnabled()
+      await combobox.click()
+      await expect(page.getByRole('option')).toHaveCount(1)
+      await expect(page.getByRole('option', { name: /General Bin/ })).toHaveCount(0)
+      expect(flowErrors.consoleErrors).toEqual([])
+      expect(flowErrors.failedResponses).toEqual([])
+      await testInfo.attach(`ship-source-bin-with-stock-preselected-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  }
+
+  test('shows an empty hint and blocks shipping when the article has no stock', async ({ page }, testInfo) => {
+    await routeShipTransfer(page, [])
+
+    await expect(page.locator('main [role=combobox]').first()).toContainText(detailCopy.noSourceStock)
+    await expect(page.getByRole('button', { name: DE_INVENTORY.actions.ship })).toBeDisabled()
+    await testInfo.attach('ship-source-bin-no-stock-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
 })
 
 test.describe('Stock Transfer detail at desktop width (AUT-909)', () => {
@@ -976,7 +1126,7 @@ test.describe('Stock Transfer receive settlement (AUT-964)', () => {
 
   test('WHEN the same transfer and PO flows run at 375px in EN THEN pending, settled state and toasts remain usable', async ({
     page,
-  }) => {
+  }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     await setupShippedTransfer(page, { receiveDelayMs: 150, uiLanguage: 'en' })
 
@@ -1019,6 +1169,9 @@ test.describe('Stock Transfer receive settlement (AUT-964)', () => {
       ],
     })
 
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}/receipts`), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    )
     await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}`), async (route) => {
       await route.fulfill({
         status: 200,
@@ -1073,6 +1226,7 @@ test.describe('Stock Transfer receive settlement (AUT-964)', () => {
     expect((await poToast.boundingBox())!.x).toBeGreaterThanOrEqual(0)
     await expect(page.getByText(enEnums.status.COMPLETED, { exact: true })).toBeVisible()
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    await testInfo.attach('po-receive-completed-en-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })
 
@@ -1089,6 +1243,7 @@ test.describe('Stock Transfers — Cmd+K action registry parity (AUT-706)', () =
       status: 'APPROVED',
       version: 1,
       requestedByUserId: 'e2e-test-user',
+      requestedByMe: true,
       lines: [
         {
           id: 'line-1',
@@ -1183,6 +1338,7 @@ test.describe('Stock Transfers — Cmd+K action registry parity (AUT-706)', () =
       status: 'REQUESTED',
       version: 1,
       requestedByUserId: 'e2e-test-user',
+      requestedByMe: true,
       lines: [
         {
           id: 'line-1',
@@ -1253,6 +1409,7 @@ test.describe('Stock Transfer detail part labels (AUT-1679)', () => {
         status: 'APPROVED',
         version: 2,
         requestedByUserId: 'e2e-test-user',
+        requestedByMe: true,
         lines: [
           {
             id: 'line-1',

@@ -144,6 +144,7 @@ VALUES
   ('inventory_stocks'),
   ('labor_package_items'),
   ('purchase_order_items'),
+  ('purchase_receipts'),
   ('scanner_storage_mappings'),
   ('stock_transfer_commands'),
   ('stock_transfer_lines'),
@@ -157,6 +158,7 @@ VALUES
   ('loaner_vehicles'),
   ('pickerl_contact_logs'),
   ('purchase_invoice_lines'),
+  ('purchase_receipt_lines'),
   ('putaway_lines'),
   ('sales_orders'),
   ('scanner_receipts'),
@@ -577,6 +579,12 @@ VALUES
   ('purchase_orders', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('purchase_orders', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('purchase_orders', 'vendors', 'vendor_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('purchase_receipt_lines', 'purchase_order_items', 'tenant_id,purchase_order_item_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('purchase_receipt_lines', 'purchase_receipts', 'tenant_id,receipt_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('purchase_receipt_lines', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('purchase_receipts', 'purchase_orders', 'tenant_id,purchase_order_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('purchase_receipts', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('purchase_receipts', 'users', 'received_by_user_id', 'id', 'SET NULL', 'CASCADE'),
   ('push_devices', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('push_devices', 'users', 'user_id', 'id', 'RESTRICT', 'CASCADE'),
   ('push_preferences', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -1183,6 +1191,8 @@ DELETE FROM public."sales_orders"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."putaway_lines"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."purchase_receipt_lines"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."purchase_invoice_lines"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."pickerl_contact_logs"
@@ -1208,6 +1218,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."stock_transfer_commands"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."scanner_storage_mappings"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."purchase_receipts"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."purchase_order_items"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

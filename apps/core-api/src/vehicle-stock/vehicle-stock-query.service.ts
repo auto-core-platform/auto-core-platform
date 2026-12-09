@@ -138,15 +138,42 @@ function shouldIncludeDrafts(stockStatus?: VehicleStockStatus): boolean {
   return !stockStatus || stockStatus === VehicleStockStatus.ON_ORDER;
 }
 
-function searchClause(search?: string) {
+const TEXT_SEARCH_FIELDS = ['make', 'model', 'color'] as const;
+
+/** Strips whitespace and separators so "E12 5", "e125" and "E12-5" are one key. */
+function compactSearchKey(search: string): string {
+  return search.replace(/[\s.-]+/g, '');
+}
+
+/**
+ * Vehicles match the plate through `plate_normalized` and the VIN without separators; drafts have no
+ * normalized plate column, so they match the typed text and the compact form on `plate`.
+ */
+function searchClause(
+  search: string | undefined,
+  normalizedPlate: boolean,
+): Prisma.VehicleWhereInput & Prisma.VehiclePurchaseWhereInput {
   if (!search) return {};
+  const compact = compactSearchKey(search);
+  const plateTerms = normalizedPlate
+    ? compact
+      ? [{ plate_normalized: { contains: compact.toUpperCase() } }]
+      : []
+    : [search, compact]
+        .filter((term, i, all) => term && all.indexOf(term) === i)
+        .map((term) => ({
+          plate: { contains: term, mode: 'insensitive' as const },
+        }));
   return {
     OR: [
       { vin: { contains: search, mode: 'insensitive' as const } },
-      { plate: { contains: search, mode: 'insensitive' as const } },
-      { make: { contains: search, mode: 'insensitive' as const } },
-      { model: { contains: search, mode: 'insensitive' as const } },
-      { color: { contains: search, mode: 'insensitive' as const } },
+      ...(compact && compact !== search
+        ? [{ vin: { contains: compact, mode: 'insensitive' as const } }]
+        : []),
+      ...plateTerms,
+      ...TEXT_SEARCH_FIELDS.map((field) => ({
+        [field]: { contains: search, mode: 'insensitive' as const },
+      })),
     ],
   };
 }
@@ -240,7 +267,6 @@ export function buildVehicleListWhere(
   vehicleWhere: Prisma.VehicleWhereInput;
   draftWhere: Prisma.VehiclePurchaseWhereInput;
 } {
-  const searchFilter = searchClause(search);
   const vehicleWhere: Prisma.VehicleWhereInput = {
     tenant_id: tenantId,
     site_id: siteId,
@@ -248,7 +274,7 @@ export function buildVehicleListWhere(
     inventory_role: { in: [...DEALER_INVENTORY_ROLES] },
     ...(stockStatus ? { stock_status: stockStatus } : {}),
     ...(reservationExpired ? expiredReservationWhere() : {}),
-    ...searchFilter,
+    ...searchClause(search, true),
   };
   // Trade-in drafts are the customer's car, not ordered stock: keep them off the ON_ORDER rows.
   const draftWhere: Prisma.VehiclePurchaseWhereInput = {
@@ -256,7 +282,7 @@ export function buildVehicleListWhere(
     site_id: siteId,
     status: VehiclePurchaseStatus.DRAFT,
     acquisition_kind: VehicleAcquisitionKind.DIRECT,
-    ...searchFilter,
+    ...searchClause(search, false),
   };
   return { vehicleWhere, draftWhere };
 }

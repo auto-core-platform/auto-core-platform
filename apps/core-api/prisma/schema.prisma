@@ -248,6 +248,8 @@ model Tenant {
   scannerUserLinks                 ScannerUserLink[]
   scannerWrites                    ScannerWrite[]
   scannerReceipts                  ScannerReceipt[]
+  purchaseReceipts                 PurchaseReceipt[]
+  purchaseReceiptLines             PurchaseReceiptLine[]
   putawayLines                     PutawayLine[]
   scannerReceiptReversals          ScannerReceiptReversal[]
   scannerRequestLogs               ScannerRequestLog[]
@@ -396,6 +398,7 @@ model User {
   scannerUserLinks                  ScannerUserLink[]
   scannerWrites                     ScannerWrite[]
   scannerReceipts                   ScannerReceipt[]
+  purchaseReceiptsRecorded          PurchaseReceipt[]            @relation("PurchaseReceiptReceivedBy")
   revokedTenantApiKeys              TenantApiKey[]               @relation("TenantApiKeyRevokedBy")
   workshopEstimateApprovalsRecorded WorkshopEstimateApproval[]   @relation("WorkshopEstimateApprovalRecordedBy")
   workshopEstimateOverrunsNotified  WorkshopEstimateOverrun[]    @relation("WorkshopEstimateOverrunNotifiedBy")
@@ -2332,10 +2335,12 @@ model PurchaseOrder {
   status       PurchaseOrderStatus @default(DRAFT)
   order_number String
   items        PurchaseOrderItem[]
+  receipts     PurchaseReceipt[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@unique([tenant_id, id])
   @@unique([tenant_id, order_number]) // tenant-scoped
   @@index([tenant_id])
   @@index([tenant_id, site_id])
@@ -2377,6 +2382,7 @@ model PurchaseOrderItem {
   purchase_invoice_lines PurchaseInvoiceLine[]
   parts_reservation      PartsReservation?
   scanner_receipts       ScannerReceipt[]
+  receipt_lines          PurchaseReceiptLine[]
   putaway_lines          PutawayLine[]
 
   createdAt DateTime @default(now())
@@ -2385,6 +2391,42 @@ model PurchaseOrderItem {
   @@unique([tenant_id, id])
   @@index([tenant_id])
   @@map("purchase_order_items")
+}
+
+/// One goods receipt (Wareneingang) of a purchase order: the paper delivery it belongs to (delivery note number,
+/// delivery date, note) and who booked it. Partial deliveries create one receipt each.
+model PurchaseReceipt {
+  id                   String                @id @default(uuid())
+  tenant_id            String
+  tenant               Tenant                @relation(fields: [tenant_id], references: [id])
+  purchase_order_id    String
+  purchase_order       PurchaseOrder         @relation(fields: [tenant_id, purchase_order_id], references: [tenant_id, id])
+  delivery_note_number String?               @db.VarChar(100)
+  received_on          DateTime              @db.Date
+  note                 String?               @db.VarChar(500)
+  received_by_user_id  String?
+  received_by_user     User?                 @relation("PurchaseReceiptReceivedBy", fields: [received_by_user_id], references: [id], onDelete: SetNull)
+  lines                PurchaseReceiptLine[]
+  createdAt            DateTime              @default(now())
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, purchase_order_id, createdAt])
+  @@map("purchase_receipts")
+}
+
+model PurchaseReceiptLine {
+  id                     String            @id @default(uuid())
+  tenant_id              String
+  tenant                 Tenant            @relation(fields: [tenant_id], references: [id])
+  receipt_id             String
+  receipt                PurchaseReceipt   @relation(fields: [tenant_id, receipt_id], references: [tenant_id, id], onDelete: Cascade)
+  purchase_order_item_id String
+  purchase_order_item    PurchaseOrderItem @relation(fields: [tenant_id, purchase_order_item_id], references: [tenant_id, id])
+  quantity               Decimal           @db.Decimal(10, 3)
+
+  @@index([tenant_id, receipt_id])
+  @@index([tenant_id, purchase_order_item_id])
+  @@map("purchase_receipt_lines")
 }
 
 enum CustomerType {

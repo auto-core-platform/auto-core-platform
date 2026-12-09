@@ -96,7 +96,7 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
     test('active employee: menu offers Deaktivieren (no Löschen) and toast has Rückgängig', async ({ page }, testInfo) => {
       const calls: string[] = []
       await mockEmployees(page, calls)
-      await new AutoCorePage(page, '').navigate('/hr/employees')
+      await new AutoCorePage(page, '').navigate('/hr/employees?filter_status=all')
 
       await openRowMenu(page, 'Anna Aktiv')
       await expect(menuItem(page, 'Löschen')).toHaveCount(0)
@@ -117,7 +117,7 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
     test('inactive employee: Endgültig löschen needs confirmation naming the employee', async ({ page }, testInfo) => {
       const calls: string[] = []
       await mockEmployees(page, calls)
-      await new AutoCorePage(page, '').navigate('/hr/employees')
+      await new AutoCorePage(page, '').navigate('/hr/employees?filter_status=all')
 
       await openRowMenu(page, 'Ivo Inaktiv')
       await menuItem(page, 'Endgültig löschen').click()
@@ -141,7 +141,7 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
     test('inactive employee: failed delete shows an error toast', async ({ page }, testInfo) => {
       const calls: string[] = []
       await mockEmployees(page, calls, true)
-      await new AutoCorePage(page, '').navigate('/hr/employees')
+      await new AutoCorePage(page, '').navigate('/hr/employees?filter_status=all')
 
       await openRowMenu(page, 'Ivo Inaktiv')
       await menuItem(page, 'Endgültig löschen').click()
@@ -167,7 +167,7 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
           count: '4',
           isActive: state === 'active' ? 'true' : 'false',
         })
-        await new AutoCorePage(page, '').navigate('/hr/employees')
+        await new AutoCorePage(page, '').navigate('/hr/employees?filter_status=all')
 
         await openRowMenu(page, 'Ivo Inaktiv')
         await menuItem(page, 'Endgültig löschen').click()
@@ -282,7 +282,7 @@ test.describe('Employee row actions de-768-touch', () => {
     await mockJson(page, '/api/me/sites', [])
     await mockJson(page, '/api/saved-views', [])
     await mockJson(page, '/api/tenant-members', { data: [], meta: { total: 0, page: 1, limit: 100, pageCount: 1 } })
-    await new AutoCorePage(page, '').navigate('/hr/employees')
+    await new AutoCorePage(page, '').navigate('/hr/employees?filter_status=all')
 
     const row = page.getByRole('row').filter({ hasText: 'Ivo Inaktiv' })
     const trigger = row.getByRole('button', { name: /Zeilenaktionen/ })

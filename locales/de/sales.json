@@ -291,7 +291,8 @@
       "errors": {
         "description": "Beschreibung fehlt",
         "quantity": "Menge > 0",
-        "totalNegative": "Summe unter 0. Gutschrift verwenden."
+        "totalNegative": "Summe unter 0. Gutschrift verwenden.",
+        "taxRate": "USt-Satz wählen"
       },
       "addLine": "Position hinzufügen"
     },
