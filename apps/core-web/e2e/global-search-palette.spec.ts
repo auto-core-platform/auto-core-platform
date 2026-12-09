@@ -542,6 +542,52 @@ test.describe('AUT-663: global search palette', () => {
     }
   })
 
+  test('AUT-1685: WHEN Cmd+K searches TR-2026-0006 THEN the transfer hit opens its detail', async ({ page }, testInfo) => {
+    const requests: SearchRequest[] = []
+    const id = 'a0000000-0000-4000-8000-0000000000a6'
+    await mockSearch(page, requests, async () => [
+      {
+        type: 'stock_transfer',
+        results: [
+          { type: 'stock_transfer', id, title: 'TR-2026-0006', subtitle: 'REQUESTED · Wien → Graz', href: `/stock-transfers/${id}`, score: 1 },
+        ],
+      },
+    ])
+    await page.goto('/dashboard')
+
+    const input = await openPalette(page)
+    await input.fill('TR-2026-0006')
+    const option = page.getByRole('option', { name: /TR-2026-0006/ })
+    await expect(option.getByText('Angefragt · Wien → Graz')).toBeVisible()
+    expect(requests.at(-1)?.q).toBe('TR-2026-0006')
+    for (const [width, height] of [[1280, 812], [375, 812]] as const) {
+      await page.setViewportSize({ width, height })
+      await expect(option).toBeInViewport()
+      await testInfo.attach(`stock-transfer-hit-palette-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    }
+    await option.click()
+    await expect(page).toHaveURL(new RegExp(`/stock-transfers/${id}$`))
+  })
+
+  test('AUT-1685: WHEN Cmd+K searches "Umlager" on the dashboard THEN "Neue Umlagerung" opens the create dialog', async ({ page }, testInfo) => {
+    await mockSearch(page, [], async () => [])
+    await page.goto('/dashboard')
+
+    const input = await openPalette(page)
+    await input.fill('Neue Umlagerung')
+    const action = page.getByRole('option', { name: /Neue Umlagerung/ })
+    await expect(action).toBeVisible()
+    await testInfo.attach('new-stock-transfer-action-palette-de-dashboard', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await action.click()
+    await expect(page).toHaveURL(/\/stock-transfers\?action=stockTransfer\.create/)
+  })
+
   test('keeps typed text in the input and filters the results', async ({ page }, testInfo) => {
     const requests: SearchRequest[] = [];
     await mockSearch(page, requests, async ({ q }) => {

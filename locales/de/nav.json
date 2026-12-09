@@ -162,6 +162,7 @@
       "vendor": "Lieferanten",
       "purchaseOrder": "Bestellungen",
       "purchaseInvoice": "Eingangsrechnungen",
+      "stockTransfer": "Umlagerungen",
       "employee": "Mitarbeiter",
       "user": "Benutzer",
       "legalEntity": "Firmen",
@@ -216,6 +217,10 @@
       "createInventoryItem": {
         "label": "Artikel anlegen",
         "description": "Neuen Lagerartikel erfassen."
+      },
+      "createStockTransfer": {
+        "label": "Neue Umlagerung",
+        "description": "Teile zwischen Standorten umlagern."
       },
       "createTyreSet": {
         "label": "Reifensatz einlagern",
