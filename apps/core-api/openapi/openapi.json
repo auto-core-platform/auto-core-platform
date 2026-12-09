@@ -1930,6 +1930,38 @@
         ]
       }
     },
+    "/api/purchase-orders/{id}/history": {
+      "get": {
+        "description": "Chronological history of one order: created, lines added, removed or changed (quantity and unit cost, old and new), sent and goods received, each with user and time.",
+        "operationId": "PurchaseController_getHistory",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseOrderHistoryResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Purchase order history",
+        "tags": [
+          "Purchase"
+        ]
+      }
+    },
     "/api/purchase-orders/{id}/items": {
       "get": {
         "operationId": "PurchaseController_getPurchaseOrderItems",
@@ -29349,6 +29381,112 @@
         "required": [
           "data",
           "meta"
+        ]
+      },
+      "PurchaseOrderHistoryEventType": {
+        "type": "string",
+        "enum": [
+          "ORDER_CREATED",
+          "ORDER_SENT",
+          "ITEM_ADDED",
+          "ITEM_REMOVED",
+          "QUANTITY_CHANGED",
+          "PRICE_CHANGED",
+          "GOODS_RECEIVED",
+          "GOODS_RECEIPT_REVERSED"
+        ]
+      },
+      "PurchaseOrderHistoryActorDto": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "isSystem": {
+            "type": "boolean",
+            "description": "True when a job or script wrote the change, not a user."
+          }
+        },
+        "required": [
+          "userId",
+          "email",
+          "isSystem"
+        ]
+      },
+      "PurchaseOrderHistoryEventDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseOrderHistoryEventType"
+              }
+            ]
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "actor": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseOrderHistoryActorDto"
+              }
+            ]
+          },
+          "itemId": {
+            "type": "string",
+            "nullable": true
+          },
+          "itemLabel": {
+            "type": "string",
+            "nullable": true,
+            "description": "SKU and name of the line, when the line is known."
+          },
+          "from": {
+            "type": "string",
+            "nullable": true,
+            "description": "Old quantity or unit cost. Null when the event has no previous value."
+          },
+          "to": {
+            "type": "string",
+            "nullable": true,
+            "description": "New quantity or unit cost, or the quantity received (negative when reversed)."
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "occurredAt",
+          "actor",
+          "itemId",
+          "itemLabel",
+          "from",
+          "to"
+        ]
+      },
+      "PurchaseOrderHistoryResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseOrderHistoryEventDto"
+            }
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "UpdatePurchaseOrderDto": {

@@ -26,6 +26,9 @@ const navigateMock = vi.hoisted(() => vi.fn())
 
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/api/purchase-orders')
+vi.mock('@/api/purchase-order-history', () => ({
+  usePurchaseOrderHistory: () => ({ data: [], isLoading: false, isError: false, refetch: vi.fn() }),
+}))
 vi.mock('@/api/inventory')
 vi.mock('@/api/locations')
 vi.mock('@/api/usePurchaseInvoices')

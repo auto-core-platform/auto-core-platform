@@ -9,6 +9,7 @@ const SWAGGER_API_RESPONSE = 'swagger/apiResponse';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { PurchaseController } from './purchase.controller.js';
 import { PurchaseOrderListService } from './purchase-order-list.service.js';
+import { PurchaseOrderHistoryService } from './purchase-order-history.service.js';
 import { PurchaseService } from './purchase.service.js';
 import type { PurchaseOrderWithRelations } from './purchase.service.js';
 import { PurchaseOrderResponseDto } from './dto/purchase-order-response.dto.js';
@@ -17,6 +18,7 @@ import { PurchaseOrderQueryBuilder } from './purchase-order-query.builder.js';
 
 describe('PurchaseController', () => {
   let controller: PurchaseController;
+  let history: { getHistory: jest.Mock };
   let service: {
     createPurchaseOrder: jest.Mock;
     receiveItems: jest.Mock;
@@ -68,11 +70,14 @@ describe('PurchaseController', () => {
       deleteItemFromPurchaseOrder: jest.fn().mockResolvedValue(sampleOrder),
     };
 
+    history = { getHistory: jest.fn().mockResolvedValue({ data: [] }) };
+
     const module: TestingModule = await Test.createTestingModule({
       controllers: [PurchaseController],
       providers: [
         { provide: PurchaseService, useValue: service },
         { provide: PurchaseOrderListService, useValue: {} },
+        { provide: PurchaseOrderHistoryService, useValue: history },
       ],
     })
       .overrideGuard(PermissionGuard)
@@ -154,6 +159,15 @@ describe('PurchaseController', () => {
 
       expect(result).toEqual(sampleOrder);
       expect(service.markAsSent).toHaveBeenCalledWith('po-1');
+    });
+  });
+
+  describe('getHistory', () => {
+    it('GET /purchase-orders/:id/history returns the order history', async () => {
+      const result = await controller.getHistory('po-1');
+
+      expect(result).toEqual({ data: [] });
+      expect(history.getHistory).toHaveBeenCalledWith('po-1');
     });
   });
 

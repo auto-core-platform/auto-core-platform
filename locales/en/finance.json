@@ -332,6 +332,28 @@
       "orderNumber": "Order #",
       "created": "Created",
       "unbilledReceipts": "Unbilled receipts",
+      "history": {
+        "title": "History",
+        "empty": "No history yet",
+        "loadError": "Could not load history",
+        "retry": "Reload",
+        "system": "System",
+        "unknownActor": "Unknown",
+        "change": "{{from}} → {{to}}",
+        "added": "{{quantity}} × {{price}}",
+        "received": "{{quantity}} pcs",
+        "reversed": "{{quantity}} pcs back",
+        "event": {
+          "ORDER_CREATED": "Order created",
+          "ORDER_SENT": "Sent",
+          "ITEM_ADDED": "Line added",
+          "ITEM_REMOVED": "Line removed",
+          "QUANTITY_CHANGED": "Quantity changed",
+          "PRICE_CHANGED": "Unit cost changed",
+          "GOODS_RECEIVED": "Goods received",
+          "GOODS_RECEIPT_REVERSED": "Goods receipt reversed"
+        }
+      },
       "vendorCard": "Vendor",
       "account": "Account: {{number}}",
       "lineItems": "Line items",

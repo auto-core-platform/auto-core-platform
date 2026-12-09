@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import type { PurchaseOrder } from "@/api/types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatDate } from '@/lib/format';
+import { PurchaseOrderHistoryCard } from "./PurchaseOrderHistoryCard";
 
 export function PurchaseOrderSummaryCards({
   po,
@@ -58,6 +59,8 @@ export function PurchaseOrderSummaryCards({
           )}
         </CardContent>
       </Card>
+
+      <PurchaseOrderHistoryCard orderId={po.id} />
     </div>
   );
 }

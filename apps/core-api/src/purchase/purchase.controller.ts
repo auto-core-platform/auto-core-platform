@@ -38,6 +38,8 @@ import { PurchaseOrderQueryBuilder } from './purchase-order-query.builder.js';
 import { ApiListCursorModeQuery } from '../common/dto/list-cursor-query.decorator.js';
 import { CappedListCountResponseDto } from '../common/dto/list-cursor-response.dto.js';
 import { SCOPE_CONTEXT_HEADER } from '../auth/scope-context/scope-context.constants.js';
+import { PurchaseOrderHistoryService } from './purchase-order-history.service.js';
+import { PurchaseOrderHistoryResponseDto } from './dto/purchase-order-history-response.dto.js';
 import { PurchaseOrderListService } from './purchase-order-list.service.js';
 
 @Controller('purchase-orders')
@@ -46,6 +48,7 @@ export class PurchaseController {
   constructor(
     private readonly purchaseService: PurchaseService,
     private readonly purchaseOrderList: PurchaseOrderListService,
+    private readonly purchaseOrderHistory: PurchaseOrderHistoryService,
   ) {}
 
   @Post()
@@ -162,6 +165,17 @@ export class PurchaseController {
   @ApiOkResponse({ type: PurchaseOrderResponseDto })
   findOne(@Param('id') id: string) {
     return this.purchaseService.findOne(id);
+  }
+
+  @Get(':id/history')
+  @ApiOperation({
+    summary: 'Purchase order history',
+    description:
+      'Chronological history of one order: created, lines added, removed or changed (quantity and unit cost, old and new), sent and goods received, each with user and time.',
+  })
+  @ApiOkResponse({ type: PurchaseOrderHistoryResponseDto })
+  getHistory(@Param('id') id: string) {
+    return this.purchaseOrderHistory.getHistory(id);
   }
 
   @Patch(':id')

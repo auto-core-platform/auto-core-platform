@@ -607,6 +607,26 @@ export interface paths {
         patch: operations["PurchaseController_update"];
         trace?: never;
     };
+    "/api/purchase-orders/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Purchase order history
+         * @description Chronological history of one order: created, lines added, removed or changed (quantity and unit cost, old and new), sent and goods received, each with user and time.
+         */
+        get: operations["PurchaseController_getHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchase-orders/{id}/items": {
         parameters: {
             query?: never;
@@ -9016,6 +9036,31 @@ export interface components {
         PurchaseOrderCursorPageResponseDto: {
             data: components["schemas"]["PurchaseOrderResponseDto"][];
             meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
+        /** @enum {string} */
+        PurchaseOrderHistoryEventType: "ORDER_CREATED" | "ORDER_SENT" | "ITEM_ADDED" | "ITEM_REMOVED" | "QUANTITY_CHANGED" | "PRICE_CHANGED" | "GOODS_RECEIVED" | "GOODS_RECEIPT_REVERSED";
+        PurchaseOrderHistoryActorDto: {
+            userId: string | null;
+            email: string | null;
+            /** @description True when a job or script wrote the change, not a user. */
+            isSystem: boolean;
+        };
+        PurchaseOrderHistoryEventDto: {
+            id: string;
+            type: components["schemas"]["PurchaseOrderHistoryEventType"];
+            /** Format: date-time */
+            occurredAt: string;
+            actor: components["schemas"]["PurchaseOrderHistoryActorDto"] | null;
+            itemId: string | null;
+            /** @description SKU and name of the line, when the line is known. */
+            itemLabel: string | null;
+            /** @description Old quantity or unit cost. Null when the event has no previous value. */
+            from: string | null;
+            /** @description New quantity or unit cost, or the quantity received (negative when reversed). */
+            to: string | null;
+        };
+        PurchaseOrderHistoryResponseDto: {
+            data: components["schemas"]["PurchaseOrderHistoryEventDto"][];
         };
         UpdatePurchaseOrderDto: {
             /**
@@ -20008,6 +20053,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PurchaseOrderResponseDto"];
+                };
+            };
+        };
+    };
+    PurchaseController_getHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrderHistoryResponseDto"];
                 };
             };
         };

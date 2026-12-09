@@ -1,0 +1,76 @@
+import { ApiProperty } from '@nestjs/swagger';
+
+export const PURCHASE_ORDER_HISTORY_EVENT_TYPES = [
+  'ORDER_CREATED',
+  'ORDER_SENT',
+  'ITEM_ADDED',
+  'ITEM_REMOVED',
+  'QUANTITY_CHANGED',
+  'PRICE_CHANGED',
+  'GOODS_RECEIVED',
+  'GOODS_RECEIPT_REVERSED',
+] as const;
+
+export type PurchaseOrderHistoryEventType =
+  (typeof PURCHASE_ORDER_HISTORY_EVENT_TYPES)[number];
+
+export class PurchaseOrderHistoryActorDto {
+  @ApiProperty({ type: String, nullable: true })
+  userId!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  email!: string | null;
+
+  @ApiProperty({
+    description: 'True when a job or script wrote the change, not a user.',
+  })
+  isSystem!: boolean;
+}
+
+export class PurchaseOrderHistoryEventDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({
+    enum: PURCHASE_ORDER_HISTORY_EVENT_TYPES,
+    enumName: 'PurchaseOrderHistoryEventType',
+  })
+  type!: PurchaseOrderHistoryEventType;
+
+  @ApiProperty({ format: 'date-time' })
+  occurredAt!: string;
+
+  @ApiProperty({ type: () => PurchaseOrderHistoryActorDto, nullable: true })
+  actor!: PurchaseOrderHistoryActorDto | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  itemId!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'SKU and name of the line, when the line is known.',
+  })
+  itemLabel!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Old quantity or unit cost. Null when the event has no previous value.',
+  })
+  from!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'New quantity or unit cost, or the quantity received (negative when reversed).',
+  })
+  to!: string | null;
+}
+
+export class PurchaseOrderHistoryResponseDto {
+  @ApiProperty({ type: [PurchaseOrderHistoryEventDto] })
+  data!: PurchaseOrderHistoryEventDto[];
+}
