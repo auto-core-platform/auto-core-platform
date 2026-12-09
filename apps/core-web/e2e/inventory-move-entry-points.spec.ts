@@ -104,7 +104,8 @@ for (const viewport of [
       expect(counts.history).toBeGreaterThan(before.history);
       expect(counts.detail).toBeGreaterThan(before.detail);
       expect(errors).toEqual([]);
-      await testInfo.attach(`umlagern-detail-posted-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' });
+      // Full page: the Bestandsbuch row and the new Lagerort sit below the fold.
+      await testInfo.attach(`umlagern-detail-posted-de-${viewport.name}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
     });
 
     test('WHEN a row menu is opened without a checkbox THEN Umlagern runs for that row', async ({ page }, testInfo) => {
