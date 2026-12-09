@@ -131,17 +131,43 @@ export function useUpdateSalesOrder() {
     })
 }
 
+type CursorParams = { search?: string; status?: string }
+
+/** Key shape: `[...all, 'cursor' | 'capped-count', params, scopeDigest?]`. */
+const keyParams = (queryKey: readonly unknown[]): CursorParams => (queryKey[2] ?? {}) as CursorParams
+
+type CursorCache = { pages?: Array<{ data: Array<{ id: string }> }> } | undefined
+
 /**
  * Cursor lists never refetch on invalidation (ADR-0035, `staleTime: 'static'`), so a mutation must write its result
  * into the cached rows itself. The offset lists refetch normally.
+ * Returns the filters (search/status) of the lists that held the row.
  */
-function removeSalesOrderFromCursorLists(queryClient: QueryClient, orderId: string) {
+function removeSalesOrderFromCursorLists(queryClient: QueryClient, orderId: string): CursorParams[] {
+    const touched: CursorParams[] = []
     for (const query of queryClient.getQueryCache().findAll({ queryKey: salesOrderKeys.cursorLists() })) {
-        queryClient.setQueryData(query.queryKey, (cache: unknown) => {
-            const pages = (cache as { pages?: Array<{ data: Array<{ id: string }> }> } | undefined)?.pages
-            if (!pages) return cache
-            return { ...(cache as object), pages: pages.map((page) => ({ ...page, data: page.data.filter((row) => row.id !== orderId) })) }
+        const cache = query.state.data as CursorCache
+        if (!cache?.pages?.some((page) => page.data.some((row) => row.id === orderId))) continue
+        touched.push(keyParams(query.queryKey))
+        queryClient.setQueryData(query.queryKey, {
+            ...cache,
+            pages: cache.pages.map((page) => ({ ...page, data: page.data.filter((row) => row.id !== orderId) })),
         })
+    }
+    return touched
+}
+
+/** An exact count drops by one where the row was listed; a capped count or an unknown membership stays flagged outdated. */
+function syncCappedCountsAfterDelete(queryClient: QueryClient, removedFrom: CursorParams[]) {
+    for (const query of queryClient.getQueryCache().findAll({ queryKey: salesOrderKeys.cappedCounts() })) {
+        const filters = keyParams(query.queryKey)
+        const data = query.state.data as { count: number; isCapped: boolean } | undefined
+        const listed = removedFrom.some((params) => (params.search ?? '') === (filters.search ?? '') && (params.status ?? '') === (filters.status ?? ''))
+        if (data && !data.isCapped && listed) {
+            queryClient.setQueryData(query.queryKey, { ...data, count: Math.max(0, data.count - 1) })
+        } else {
+            void queryClient.invalidateQueries({ queryKey: query.queryKey, exact: true, refetchType: 'none' })
+        }
     }
 }
 
@@ -152,7 +178,7 @@ async function syncSalesOrderListStatus(queryClient: QueryClient, orderId: strin
         for (const query of queryClient.getQueryCache().findAll({ queryKey: salesOrderKeys.cursorLists() })) {
             queryClient.setQueryData(query.queryKey, (cache: unknown) => patchRecordInCache(cache, orderId, { status: order.status }))
             // A status filter may no longer match the row: keep that list flagged "Liste aktualisieren".
-            if (query.queryKey.some((part) => typeof part === 'object' && part !== null && 'status' in part && (part as { status?: string }).status)) {
+            if (keyParams(query.queryKey).status) {
                 void queryClient.invalidateQueries({ queryKey: query.queryKey, exact: true, refetchType: 'none' })
             }
         }
@@ -174,9 +200,10 @@ export function useCreateInvoiceFromOrder() {
             await throwIfSalesResponseNotOk(response, 'Failed to create invoice from order')
             return response.json() as Promise<Invoice>
         },
-        onSuccess: async (_invoice, orderId) => {
+        onSuccess: (_invoice, orderId) => {
             queryClient.invalidateQueries({ queryKey: invoiceKeys.all })
-            await syncSalesOrderListStatus(queryClient, orderId)
+            // Not awaited: the invoice confirmation must not wait for the extra status read.
+            void syncSalesOrderListStatus(queryClient, orderId)
         },
     })
 }
@@ -215,10 +242,9 @@ export function useDeleteSalesOrder() {
             return id
         },
         onSuccess: (id) => {
-            removeSalesOrderFromCursorLists(queryClient, id)
+            syncCappedCountsAfterDelete(queryClient, removeSalesOrderFromCursorLists(queryClient, id))
             queryClient.removeQueries({ queryKey: salesOrderKeys.detail(id) })
             queryClient.invalidateQueries({ queryKey: salesOrderKeys.lists() })
-            queryClient.invalidateQueries({ queryKey: salesOrderKeys.cappedCounts(), refetchType: 'none' })
         },
     })
 }

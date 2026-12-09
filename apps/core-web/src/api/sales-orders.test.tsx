@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, renderHook } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { fetchWithAuth } from './client'
@@ -51,7 +51,37 @@ describe('sales order list cache sync (AUT-1628)', () => {
     await act(async () => {
       await result.current.mutateAsync('so-1')
     })
-    expect(rowsOf(queryClient, cursorKey)?.map((row) => row.status)).toEqual(['CONFIRMED', 'DRAFT'])
+    await waitFor(() => expect(rowsOf(queryClient, cursorKey)?.map((row) => row.status)).toEqual(['CONFIRMED', 'DRAFT']))
+  })
+
+  it('WHEN an order is deleted THEN an exact count drops by one and a capped count stays flagged outdated', async () => {
+    const { queryClient, wrapper } = harness()
+    const exact = salesOrderKeys.cappedCount({})
+    const capped = salesOrderKeys.cappedCount({ status: 'SHIPPED' })
+    queryClient.setQueryData(exact, { count: 2, isCapped: false })
+    queryClient.setQueryData(capped, { count: 1000, isCapped: true })
+    vi.mocked(fetchWithAuth).mockResolvedValue(jsonResponse({}))
+    const { result } = renderHook(() => useDeleteSalesOrder(), { wrapper })
+    await act(async () => {
+      await result.current.mutateAsync('so-1')
+    })
+    expect(queryClient.getQueryData(exact)).toEqual({ count: 1, isCapped: false })
+    expect(queryClient.getQueryData(capped)).toEqual({ count: 1000, isCapped: true })
+    expect(queryClient.getQueryState(capped)?.isInvalidated).toBe(true)
+  })
+
+  it('WHEN the order is in a status-filtered list THEN the status patch keeps that list flagged outdated', async () => {
+    const { queryClient, wrapper } = harness()
+    const filtered = salesOrderKeys.cursorList({ status: 'DRAFT' })
+    queryClient.setQueryData(filtered, { pages: [{ data: [order('so-1', 'DRAFT')], meta: {} }], pageParams: [undefined] })
+    vi.mocked(fetchWithAuth).mockImplementation(async (url) =>
+      String(url).endsWith('/create-invoice') ? jsonResponse({ id: 'inv-1' }) : jsonResponse(order('so-1', 'CONFIRMED')),
+    )
+    const { result } = renderHook(() => useCreateInvoiceFromOrder(), { wrapper })
+    await act(async () => {
+      await result.current.mutateAsync('so-1')
+    })
+    await waitFor(() => expect(queryClient.getQueryState(filtered)?.isInvalidated).toBe(true))
   })
 
   it('WHEN the status read fails after invoice creation THEN the list is flagged outdated instead of showing a wrong status', async () => {
@@ -63,6 +93,6 @@ describe('sales order list cache sync (AUT-1628)', () => {
     await act(async () => {
       await result.current.mutateAsync('so-1')
     })
-    expect(queryClient.getQueryState(cursorKey)?.isInvalidated).toBe(true)
+    await waitFor(() => expect(queryClient.getQueryState(cursorKey)?.isInvalidated).toBe(true))
   })
 })
