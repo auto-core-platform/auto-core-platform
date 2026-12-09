@@ -11,7 +11,7 @@ import { InlineEdit } from '@/components/inline-edit/InlineEdit'
 import { cn, formatCurrency } from '@/lib/utils'
 import { CardLabel, LINE_ROW_BASE, LineHeaderRow } from './sales-order-line-layout'
 
-const ITEM_COLUMNS = '@2xl:grid-cols-[minmax(0,1fr)_5rem_7rem_7rem_7rem]'
+const ITEM_COLUMNS = '@xl:grid-cols-[minmax(0,1fr)_5rem_7rem_7rem_7rem]'
 
 export function SalesOrderCustomerCard({ customer }: { customer: SalesOrder['customer'] }) {
   const { t } = useTranslation('sales')
@@ -137,7 +137,7 @@ function SalesOrderItemRows({ items, onReleaseLine }: { items: SalesOrder['items
 
   return items.map((item) => (
     <div key={item.id} role="row" className={cn(LINE_ROW_BASE, 'grid-cols-2', ITEM_COLUMNS)}>
-      <div role="cell" className="col-span-2 min-w-0 @2xl:col-span-1">
+      <div role="cell" className="col-span-2 min-w-0 @xl:col-span-1">
         <div className="font-medium">{item.description}</div>
         <div className="text-xs text-muted-foreground">{item.catalog_item?.sku}</div>
       </div>
@@ -169,7 +169,7 @@ function SalesOrderItemRows({ items, onReleaseLine }: { items: SalesOrder['items
         <CardLabel>{t('orders.detail.columns.price')}</CardLabel>
         {formatCurrency(Number(item.unit_price))}
       </div>
-      <div role="cell" className="@2xl:text-right">
+      <div role="cell" className="@xl:text-right">
         <CardLabel>{t('orders.detail.columns.total')}</CardLabel>
         {formatCurrency(Number(item.total))}
       </div>

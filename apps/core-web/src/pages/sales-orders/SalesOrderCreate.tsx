@@ -22,7 +22,7 @@ import { SalesOrderStockBadge } from './SalesOrderStockBadge'
 import { useSalesOrderDraft } from './useSalesOrderDraft'
 import { useSalesOrderCreateGuards } from './useSalesOrderCreateGuards'
 
-const LINE_COLUMNS = '@2xl:grid-cols-[2rem_minmax(0,1fr)_6rem_8rem_7rem_2.75rem]'
+const LINE_COLUMNS = '@xl:grid-cols-[2rem_minmax(0,1fr)_6rem_8rem_7rem_2.75rem]'
 
 type Lines = UseFieldArrayReturn<SalesOrderForm, 'items'>
 
@@ -56,10 +56,10 @@ function LineRow({
 
   return (
     <div role="row" className={cn(LINE_ROW_BASE, 'grid-cols-3', LINE_COLUMNS)}>
-      <span role="cell" className="col-span-2 row-start-1 text-sm font-medium text-muted-foreground @2xl:col-span-1 @2xl:row-start-auto @2xl:text-center @2xl:font-normal">
+      <span role="cell" className="col-span-2 row-start-1 text-sm font-medium text-muted-foreground @xl:col-span-1 @xl:row-start-auto @xl:text-center @xl:font-normal">
         {index + 1}
       </span>
-      <div role="cell" className="col-span-3 min-w-0 @2xl:col-span-1">
+      <div role="cell" className="col-span-3 min-w-0 @xl:col-span-1">
         <FormField control={form.control} name={`items.${index}.description`} render={({ field }) => (
             <>
               <CardLabel htmlFor={`${id}-description`}>{t('orders.create.columns.description')}</CardLabel>
@@ -98,9 +98,9 @@ function LineRow({
       </div>
       <div role="cell" className="min-w-0 font-medium">
         <CardLabel>{t('orders.create.columns.total')}</CardLabel>
-        <div className="flex min-h-11 items-center @2xl:min-h-0">{formatCurrency(lineTotal)}</div>
+        <div className="flex min-h-11 items-center @xl:min-h-0">{formatCurrency(lineTotal)}</div>
       </div>
-      <div role="cell" className="col-start-3 row-start-1 justify-self-end @2xl:col-start-auto @2xl:row-start-auto">
+      <div role="cell" className="col-start-3 row-start-1 justify-self-end @xl:col-start-auto @xl:row-start-auto">
         <Button
           variant="ghost"
           size="icon"

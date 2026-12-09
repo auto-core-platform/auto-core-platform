@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockInventoryItem, createMockListResponse, createMockSalesOrder } from './utils/mock-factories'
 import { expectNoPageScroll } from './utils/phone-layout'
+import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 
@@ -18,6 +19,7 @@ const order = {
 }
 
 async function mockShell(page: Page) {
+  await mockScopeContextHandshake(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
 }
@@ -47,7 +49,7 @@ test.describe('Sales order lines layout (AUT-1634)', () => {
 
       await expect(page.locator('#line-0-price')).toHaveValue('67')
       await expectFieldsUsable(page, ['#line-0-description', '#line-0-quantity', '#line-0-price'], 80)
-      await expect(page.getByRole('columnheader', { name: deSales.orders.create.columns.price })).toBeHidden()
+      if (width < 600) await expect(page.getByRole('columnheader', { name: deSales.orders.create.columns.price })).toBeHidden()
       const remove = (await page.getByRole('button', { name: /entfernen|Remove/i }).boundingBox())!
       expect(remove.width).toBeGreaterThanOrEqual(44)
       expect(remove.height).toBeGreaterThanOrEqual(44)
@@ -65,8 +67,8 @@ test.describe('Sales order lines layout (AUT-1634)', () => {
       await page.goto(`/sales-orders/${order.id}`)
       await expect(page.getByText('Ölfilter Mahle Modell 7')).toBeVisible()
       await expect(page.getByTestId('sales-order-picked-l1')).toBeVisible()
-      await expect(page.getByRole('columnheader', { name: deSales.orders.detail.columns.price })).toBeHidden()
-      await expect(page.getByRole('table', { name: deSales.orders.detail.tableAria })).toContainText('€67.00')
+      if (width < 600) await expect(page.getByRole('columnheader', { name: deSales.orders.detail.columns.price })).toBeHidden()
+      await expect(page.getByRole('table', { name: deSales.orders.detail.tableAria })).toContainText('67,00')
       await expectNoPageScroll(page)
       expect(problems).toEqual([])
       await testInfo.attach(`sales-order-detail-lines-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
@@ -78,6 +80,7 @@ test.describe('Sales order lines layout (AUT-1634)', () => {
     await page.setViewportSize({ width: 390, height: 844 })
     await mockShell(page)
     await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders'), (route) => route.fulfill({ json: createMockListResponse([]) }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) => route.fulfill({ json: createMockListResponse([]) }))
     await new AutoCorePage(page, deSales.orders.create.title).navigate('/sales-orders/new')
     await expect(page.getByText(deSales.orders.create.noItemsAddItem)).toBeVisible()
     await expectNoPageScroll(page)
