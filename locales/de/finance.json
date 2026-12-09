@@ -496,6 +496,13 @@
     "skonto": {
       "summary": "Skonto bis {{date}}: {{percent}} = {{amount}}",
       "summaryNoAmount": "Skonto bis {{date}}: {{percent}}"
+    },
+    "due": {
+      "overdue_one": "Überfällig ({{count}} Tag)",
+      "overdue_other": "Überfällig ({{count}} Tage)",
+      "soon_one": "Fällig in {{count}} Tag",
+      "soon_other": "Fällig in {{count}} Tagen",
+      "today": "Heute fällig"
     }
   },
   "vendors": {
