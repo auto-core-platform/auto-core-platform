@@ -214,4 +214,35 @@ describe('Purchase Receipt Fix Verification (e2e)', () => {
       expect(Number(stock?.quantity_on_hand)).toBe(10);
     });
   });
+
+  describe('Item amount caps (AUT-1571)', () => {
+    it('rejects huge quantity/unit cost with 400 on create, add and update', async () => {
+      const auth = { Authorization: `Bearer ${authToken}` };
+      const item = { catalogItemId, quantity: 1, unitCost: 1 };
+      const create = (items: unknown[]) =>
+        request(app.getHttpServer())
+          .post('/api/purchase-orders')
+          .set(auth)
+          .send({ vendorId, items });
+
+      const bad = await create([{ ...item, quantity: 100000000 }]).expect(400);
+      expect(bad.body.code).toBe('PURCHASE_ORDER_QTY_TOO_LARGE');
+      const bad2 = await create([{ ...item, unitCost: 99999999999 }]).expect(400);
+      expect(bad2.body.code).toBe('PURCHASE_ORDER_UNIT_COST_TOO_LARGE');
+
+      const po = await create([item]).expect(201);
+      const add = await request(app.getHttpServer())
+        .post(`/api/purchase-orders/${po.body.id}/items`)
+        .set(auth)
+        .send({ items: [{ ...item, quantity: 100000000 }] })
+        .expect(400);
+      expect(add.body.code).toBe('PURCHASE_ORDER_QTY_TOO_LARGE');
+      const upd = await request(app.getHttpServer())
+        .patch(`/api/purchase-orders/${po.body.id}/items/${po.body.items[0].id}`)
+        .set(auth)
+        .send({ unitCost: 99999999999 })
+        .expect(400);
+      expect(upd.body.code).toBe('PURCHASE_ORDER_UNIT_COST_TOO_LARGE');
+    });
+  });
 });
