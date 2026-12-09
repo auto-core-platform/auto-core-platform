@@ -16,6 +16,7 @@ async function fillAndSubmit(page: Page) {
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('textbox', { name: DE_VEHICLES.dialog.make }).fill('Skoda')
   await dialog.getByRole('textbox', { name: DE_VEHICLES.dialog.model }).fill('Octavia')
+  await dialog.getByRole('spinbutton', { name: DE_VEHICLES.dialog.year }).fill('2020')
   await dialog.getByRole('button', { name: DE_VEHICLES.dialog.create }).click()
 }
 

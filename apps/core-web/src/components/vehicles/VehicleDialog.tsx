@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import type { ReactNode } from 'react'
 import { useForm } from 'react-hook-form'
 import { Button } from '@/components/ui/button'
@@ -13,6 +13,7 @@ import {
 import {
     Form,
     FormControl,
+    FormDescription,
     FormField,
     FormItem,
     FormLabel,
@@ -24,6 +25,7 @@ import type { Customer, Vehicle } from '@/api/types'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
 import { VIN_LENGTH, isAcceptableVin, normalizeVin } from './vehicle-vin'
 import { useVehicleDialogSubmit } from './use-vehicle-dialog-submit'
+import { maxVehicleYear, useYearSuggestion, vehicleYearMessage, VEHICLE_YEAR_MIN } from './vehicle-year'
 import {
   VehicleRegulatorySection,
   type VehicleNovaClass,
@@ -47,12 +49,12 @@ interface VehicleDialogProps {
     onSaved?: (vehicle: Vehicle) => void
 }
 
-type VehicleFormValues = Omit<components['schemas']['CreateVehicleDto'], 'customer_id'>
+type VehicleFormValues = Omit<components['schemas']['CreateVehicleDto'], 'customer_id' | 'year'> & { year: string }
 
 const DEFAULT_VEHICLE: VehicleFormValues = {
     make: '',
     model: '',
-    year: new Date().getFullYear(),
+    year: '',
     engine_code: '',
     vin: '',
     plate: '',
@@ -125,12 +127,22 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
         defaultValues: {
             make: vehicle?.make || DEFAULT_VEHICLE.make,
             model: vehicle?.model || DEFAULT_VEHICLE.model,
-            year: vehicle?.year || DEFAULT_VEHICLE.year,
+            year: vehicle?.year ? String(vehicle.year) : DEFAULT_VEHICLE.year,
             engine_code: vehicle?.engine_code || DEFAULT_VEHICLE.engine_code,
             vin: vehicle?.vin || DEFAULT_VEHICLE.vin,
             plate: vehicle?.plate || DEFAULT_VEHICLE.plate,
         },
     })
+
+    const yearMessages = {
+        required: t('vehicles:dialog.yearRequired'),
+        range: t('vehicles:dialog.yearRange', { min: VEHICLE_YEAR_MIN, max: maxVehicleYear() }),
+    }
+    const yearField = useMemo(() => ({
+        isTouched: () => form.getFieldState('year').isDirty,
+        fill: (year: string) => form.setValue('year', year, { shouldValidate: form.formState.isSubmitted }),
+    }), [form])
+    useYearSuggestion(regulatoryValues.first_registration_date, !isEdit, yearField)
 
     const isOpen = controlledOpen ?? open
     const { submit, isPending } = useVehicleDialogSubmit({
@@ -152,7 +164,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
             form.reset({
                 make: vehicle.make,
                 model: vehicle.model,
-                year: vehicle.year,
+                year: String(vehicle.year),
                 engine_code: vehicle.engine_code || '',
                 vin: vehicle.vin || '',
                 plate: vehicle.plate || '',
@@ -223,12 +235,16 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                             <FormField
                                 control={form.control}
                                 name="year"
+                                rules={{ validate: (value) => vehicleYearMessage(value, yearMessages) }}
                                 render={({ field }) => (
                                     <FormItem>
                                         <FormLabel>{t('vehicles:dialog.year')}</FormLabel>
                                         <FormControl>
-                                            <Input type="number" min={1900} max={2100} {...field} required />
+                                            <Input type="number" inputMode="numeric" {...field} aria-required />
                                         </FormControl>
+                                        {String(field.value).trim() === '' && (
+                                            <FormDescription>{t('vehicles:dialog.yearHint')}</FormDescription>
+                                        )}
                                         <FormMessage />
                                     </FormItem>
                                 )}

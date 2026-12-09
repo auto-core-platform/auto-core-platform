@@ -791,6 +791,7 @@
     "VEHICLE_STALE_PROPOSAL": "Vehicle stale proposal.",
     "VEHICLE_STOCK_PURCHASE_REQUIRED": "Equipment can only be stored for a vehicle with a received stock purchase.",
     "VEHICLE_VIN_INVALID": "The VIN must have 17 characters (A–Z without I, O, Q, and 0–9).",
+    "VEHICLE_YEAR_OUT_OF_RANGE": "Build year must be between 1900 and next year.",
     "VENDOR_HAS_LINKED_RECORDS": "Vendor cannot be deleted. Linked – purchase orders: {{purchaseOrders}}, bills: {{purchaseInvoices}}, vehicle purchases: {{vehiclePurchases}}, article mappings: {{vendorArticles}}.",
     "WARRANTY_CLAIM_CLOSED": "Warranty claim closed.",
     "WARRANTY_CLAIM_DECISION_DATE_REQUIRED": "Warranty claim decision date required.",

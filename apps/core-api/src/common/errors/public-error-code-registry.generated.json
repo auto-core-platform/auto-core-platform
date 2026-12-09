@@ -3286,6 +3286,10 @@
       "public": false,
       "params": []
     },
+    "VEHICLE_YEAR_OUT_OF_RANGE": {
+      "public": true,
+      "params": []
+    },
     "VENDOR_HAS_LINKED_RECORDS": {
       "public": true,
       "params": [
