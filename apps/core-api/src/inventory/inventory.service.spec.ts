@@ -722,7 +722,9 @@ describe('InventoryService', () => {
           -1,
         )[0].where;
         expect(where.tenant_id).toBe('tenant-1');
-        expect(where.AND).toContainEqual(
+        // Codes of 4+ characters also match EAN/OEM, which wraps the word clauses in an OR (AUT-1448).
+        const words = where.AND ?? where.OR[0].AND;
+        expect(words).toContainEqual(
           expect.objectContaining({
             OR: expect.arrayContaining([
               { sku_search: { contains: normalized, mode: 'insensitive' } },

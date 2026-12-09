@@ -1657,6 +1657,8 @@ describe('legacy open item provider', () => {
       createSearchProviders({
         catalogItem: { findMany },
         inventoryStock: { findMany: jest.fn().mockResolvedValue([]) },
+        purchaseOrderItem: { findMany: jest.fn().mockResolvedValue([]) },
+        stockTransferLine: { findMany: jest.fn().mockResolvedValue([]) },
       } as never),
       'part',
     ).search(ctx('4009026100071'));
@@ -1681,6 +1683,8 @@ describe('legacy open item provider', () => {
       createSearchProviders({
         catalogItem: { findMany },
         inventoryStock: { findMany: jest.fn().mockResolvedValue([]) },
+        purchaseOrderItem: { findMany: jest.fn().mockResolvedValue([]) },
+        stockTransferLine: { findMany: jest.fn().mockResolvedValue([]) },
       } as never),
       'part',
     ).search(ctx('04E-115 561'));
