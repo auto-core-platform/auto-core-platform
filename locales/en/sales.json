@@ -199,6 +199,7 @@
       "releaseLinePicks": "Reset line",
       "picksReleased": "Picking reset",
       "noItems": "No items on this order.",
+      "tableAria": "Order line items",
       "orderTotal": "Order Total",
       "totalAmount": "Total Amount:"
     },
@@ -232,6 +233,7 @@
       "removeLineAria": "Remove {{label}}",
       "totalAmount": "Total Amount:",
       "rowNumber": "#",
+      "tableAria": "Line items",
       "errors": {
         "descriptionRequired": "Description required",
         "quantityPositive": "Quantity must be greater than 0",
