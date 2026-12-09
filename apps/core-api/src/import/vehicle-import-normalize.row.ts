@@ -6,7 +6,7 @@ import {
   normalizeVin,
 } from './vin.validation.js';
 import { readMappedFirstRegistrationDate } from './import-first-registration-date.util.js';
-import { normalizePlate } from '../vehicle/vehicle-plate.util.js';
+import { formatPlate } from '../vehicle/vehicle-plate.util.js';
 import type { CustomFieldsDryRunContext } from './customer-import.logic.js';
 import { extractDryRunCustomFields } from './import-custom-fields.util.js';
 
@@ -62,7 +62,7 @@ export function normalizeVehicleRow(
   }
 
   const vin = normalizeVin(cellValue(record, mapping, 'vin'));
-  const plate = normalizePlate(cellValue(record, mapping, 'plate'));
+  const plate = formatPlate(cellValue(record, mapping, 'plate')) || null;
 
   if (!vin && !options.allow_missing_vin) {
     issues.push({

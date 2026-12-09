@@ -30,7 +30,8 @@ export function withPlateNormalized<T extends { plate?: unknown }>(
   }
   const isSetOp = plate !== null && typeof plate === 'object' && 'set' in plate;
   const value = isSetOp ? plate.set : plate;
-  const formatted = typeof value === 'string' ? formatPlate(value) : value;
+  const formatted =
+    typeof value === 'string' ? formatPlate(value) || null : value;
   return {
     ...data,
     plate: isSetOp ? { ...plate, set: formatted } : formatted,

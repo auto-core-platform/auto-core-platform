@@ -5,6 +5,7 @@ import type {
   ImportRowIssue,
 } from './import.types.js';
 import type { NormalizedVehicleRow } from './vehicle-import.types.js';
+import { normalizePlate } from '../vehicle/vehicle-plate.util.js';
 import { normalizeVehicleIdentityValueOrNull } from '../vehicle/vehicle-identity.util.js';
 import { recordsEqual } from './customer-import.logic.js';
 import { IMPORT_ERROR_CODES } from './import.constants.js';
@@ -149,7 +150,8 @@ export function planVehicleDryRunRow(
   }
 
   if (!entityId && !row.vin && row.plate) {
-    entityId = context.vehicleByPlate.get(row.plate) ?? null;
+    entityId =
+      context.vehicleByPlate.get(normalizePlate(row.plate) ?? '') ?? null;
     if (entityId) {
       matchedBy = 'plate';
       warnings.push({

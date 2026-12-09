@@ -42,7 +42,7 @@ describe('withPlateNormalized', () => {
       plate_normalized: null,
     });
     expect(withPlateNormalized({ plate: '  ' }).plate_normalized).toBeNull();
-    expect(withPlateNormalized({ plate: '  ' }).plate).toBe('');
+    expect(withPlateNormalized({ plate: '  ' }).plate).toBeNull();
   });
 
   it('stores "w 777 ua" as "W 777 UA" on create and update', () => {
@@ -72,9 +72,11 @@ describe('withPlateNormalized', () => {
 });
 
 describe('formatPlate', () => {
-  it('trims, collapses whitespace and upper-cases', () => {
-    expect(formatPlate('  w   777\tua ')).toBe('W 777 UA');
-    expect(formatPlate('W-12345AB')).toBe('W-12345AB');
-    expect(formatPlate(null)).toBeNull();
+  it.each([
+    ['  w   777\tua ', 'W 777 UA'],
+    ['W-12345AB', 'W-12345AB'],
+    [null, null],
+  ])('formats %p as %p', (input, expected) => {
+    expect(formatPlate(input)).toBe(expected);
   });
 });
