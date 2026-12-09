@@ -275,6 +275,8 @@ describe('Vehicle stock trading (e2e)', () => {
 
   describe('open actions urgency order', () => {
     const day = 24 * 60 * 60 * 1000;
+    // external_ref is globally unique, so every run (and retry) needs its own prefix.
+    const refPrefix = `URG${Date.now().toString(36)}`;
     const dueIn = (days: number) => new Date(Date.now() + days * day);
 
     it('lists recalls and overdue actions first and pages consistently', async () => {
@@ -308,7 +310,7 @@ describe('Vehicle stock trading (e2e)', () => {
             vehicle_id: vehicle.received.vehicle_id,
             type,
             title,
-            external_ref: 'URG-CODE',
+            external_ref: `${refPrefix}-${title}`,
             due_date: days === null ? null : dueIn(days),
           },
         });
@@ -316,7 +318,11 @@ describe('Vehicle stock trading (e2e)', () => {
       const fetchPage = async (page: number) => {
         const res = await request(app.getHttpServer())
           .get('/api/vehicle-notices/open')
-          .query({ external_ref: 'URG-CODE', page: String(page), limit: '2' })
+          .query({
+            external_ref: refPrefix,
+            page: String(page),
+            limit: '2',
+          })
           .set('Authorization', `Bearer ${authToken}`)
           .expect(200);
         return (res.body.data as { title: string }[]).map((n) => n.title);
