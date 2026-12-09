@@ -112,6 +112,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   },
   { table: 'purchase_invoices', clean: (p) => p.purchaseInvoice.deleteMany() },
   {
+    table: 'purchase_invoice_sequences',
+    clean: (p) => p.purchaseInvoiceSequence.deleteMany(),
+  },
+  {
     table: 'purchase_order_items',
     clean: (p) => p.purchaseOrderItem.deleteMany(),
   },
@@ -536,6 +540,7 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     table: 'ended_session_lineages',
     clean: (p) => p.endedSessionLineage.deleteMany(),
   },
+  { table: 'dashboard_widgets', clean: (p) => p.dashboardWidget.deleteMany() },
   { table: 'saved_views', clean: (p) => p.savedView.deleteMany() },
   { table: 'saved_view_imports', clean: (p) => p.savedViewImport.deleteMany() },
   {

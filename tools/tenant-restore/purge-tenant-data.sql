@@ -28,6 +28,7 @@ VALUES
   ('catalog_oem_concerns'),
   ('credit_note_sequences'),
   ('custom_field_definitions'),
+  ('dashboard_widgets'),
   ('decision_shadow_logs'),
   ('document_brand_quota_events'),
   ('document_brand_quota_locks'),
@@ -47,6 +48,7 @@ VALUES
   ('labor_price_groups'),
   ('legal_entities'),
   ('mcp_write_command_receipts'),
+  ('purchase_invoice_sequences'),
   ('purchase_order_sequences'),
   ('push_devices'),
   ('push_preferences'),
@@ -325,6 +327,8 @@ VALUES
   ('customers', 'customers', 'tenant_id,default_bill_to_customer_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
   ('customers', 'labor_price_groups', 'tenant_id,labor_price_group_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
   ('customers', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('dashboard_widgets', 'tenants', 'tenant_id', 'id', 'CASCADE', 'CASCADE'),
+  ('dashboard_widgets', 'users', 'user_id', 'id', 'CASCADE', 'CASCADE'),
   ('decision_shadow_logs', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('document_brand_assets', 'document_brand_assets', 'tenant_id,legal_entity_id,source_asset_id', 'tenant_id,legal_entity_id,id', 'RESTRICT', 'CASCADE'),
   ('document_brand_assets', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
@@ -562,6 +566,7 @@ VALUES
   ('purchase_invoice_payments', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('purchase_invoice_payments', 'users', 'cancelled_by_user_id', 'id', 'SET NULL', 'CASCADE'),
   ('purchase_invoice_payments', 'users', 'recorded_by_user_id', 'id', 'SET NULL', 'CASCADE'),
+  ('purchase_invoice_sequences', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('purchase_invoices', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('purchase_invoices', 'vendors', 'vendor_id', 'id', 'RESTRICT', 'CASCADE'),
   ('purchase_order_items', 'catalog_items', 'catalog_item_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -1393,6 +1398,8 @@ DELETE FROM public."push_devices"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."purchase_order_sequences"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."purchase_invoice_sequences"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."mcp_write_command_receipts"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."legal_entities"
@@ -1430,6 +1437,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."document_brand_quota_events"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."decision_shadow_logs"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."dashboard_widgets"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."custom_field_definitions"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

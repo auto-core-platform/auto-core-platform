@@ -424,6 +424,12 @@ describe('Accounting export readiness (e2e)', () => {
           exportableCount: 0,
           blockedCount: 0,
         },
+        {
+          kind: 'PURCHASE_INVOICE',
+          documentCount: 0,
+          exportableCount: 0,
+          blockedCount: 0,
+        },
       ],
       reasons: [
         { code: 'LEGACY_DOCUMENT_UNSUPPORTED', documentCount: 1 },
@@ -755,11 +761,16 @@ describe('Accounting export readiness (e2e)', () => {
   });
 
   it('RD-07: rejects fiscal-year-spanning periods, unknown filters and oversized pages', async () => {
-    const crossYear = await readinessRequest({
-      dateFrom: '2026-12-01',
-      dateTo: '2027-01-31',
+    const range = { dateFrom: '2026-12-01', dateTo: '2027-01-31' };
+    const crossYear = await readinessRequest(range).expect(422);
+    expect(crossYear.body.code).toBe('EXPORT_RANGE_CROSSES_FISCAL_YEAR');
+    expect(crossYear.body.fiscalYearStartMonth).toBe('1');
+
+    const reversed = await readinessRequest({
+      dateFrom: range.dateTo,
+      dateTo: range.dateFrom,
     }).expect(422);
-    expect(crossYear.body.code).toBe('EXPORT_INVALID_RANGE');
+    expect(reversed.body.code).toBe('EXPORT_RANGE_REVERSED');
 
     await readinessRequest({ reason: 'NOT_A_REASON' }).expect(400);
     await readinessRequest({ limit: 500 }).expect(400);

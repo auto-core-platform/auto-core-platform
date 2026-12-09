@@ -27,7 +27,7 @@ export default function AccountingExportReadinessPage() {
   }, [])
 
   const state = useAccountingExportReadinessState()
-  const columns = useReadinessColumns()
+  const columns = useReadinessColumns(state.legalEntityId)
   const navigate = useNavigate()
   const { readiness, resetToFirstPage, filters } = state
   const response = readiness.data
@@ -48,7 +48,7 @@ export default function AccountingExportReadinessPage() {
           </h1>
         </div>
         <div className="flex flex-wrap gap-2 max-sm:w-full">
-          <AccountingExportCreateAction response={response} scope={exportScope} />
+          <AccountingExportCreateAction response={response} scope={exportScope} disabled={state.periodReversed} />
           <Button variant="outline" asChild className="min-h-11">
             <Link to={`${APP_ROUTE_PATHS.settings}/finance?subtab=accounting-export`}>
               {t('actions.openSettings')}
@@ -71,12 +71,13 @@ export default function AccountingExportReadinessPage() {
             fiscalYearStartMonth={state.fiscalYearStartMonth}
             reason={state.reason}
             documentKind={state.documentKind}
+            periodReversed={state.periodReversed}
             onEntityChange={(id) => {
               state.setSelectedEntityId(id)
               resetToFirstPage()
             }}
             onPeriodChange={(patch) => {
-              state.setPeriod((current) => ({ ...current, ...patch }))
+              state.changePeriod(patch)
               resetToFirstPage()
             }}
             onReasonChange={(next) => {

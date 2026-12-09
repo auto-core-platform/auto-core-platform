@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { useEffect } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft } from 'lucide-react'
 import { motion } from 'framer-motion'
@@ -9,8 +9,10 @@ import { useAccess } from '@/access/use-access'
 import { AdjustInventoryStockDialog } from '@/components/inventory/AdjustInventoryStockDialog'
 import { EditInventoryItemDialog } from '@/components/inventory/EditInventoryItemDialog'
 import { ReceiveInventoryStockDialog } from '@/components/inventory/ReceiveInventoryStockDialog'
+import { InventoryOtherSitesCard } from '@/components/inventory/InventoryOtherSitesCard'
 import { InventoryStockByLocationCard } from '@/components/inventory/InventoryStockByLocationCard'
 import { InventoryItemInfoCard } from '@/components/inventory/InventoryItemInfoCard'
+import { resolveInventoryListReturn } from '@/features/inventory/inventory-list-return'
 import { canManageInventoryItems } from '@/features/inventory/inventory-management-permissions'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -19,7 +21,8 @@ import { InventoryLedgerCard } from './InventoryLedgerCard'
 import { NotFoundCard } from '@/pages/not-found/NotFoundCard'
 import { getErrorStatus } from '@/lib/error-utils'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
-import { canMoveStock } from '@/features/actions/action-role-predicates'
+import { useActionParamOpen } from '@/features/actions/use-action-dialog-param'
+import { canCreateStockTransfer, canMoveStock } from '@/features/actions/action-role-predicates'
 
 type LedgerItem = NonNullable<ReturnType<typeof useInventoryItem>['data']> | NonNullable<ReturnType<typeof useInventoryItemBySku>['data']>
 
@@ -176,15 +179,13 @@ function useInventoryLedgerData(itemId: string) {
   const movementId = searchParams.get('movement') ?? undefined
   const { data: detailItem, isLoading: isDetailLoading, error: detailError } = useInventoryItem(itemId)
   const { data: fetchedListItem, isLoading: isListItemLoading } = useInventoryItemBySku(sku, itemId)
-  const { data: transactions, isLoading: isLedgerLoading, error: ledgerError } = useInventoryHistory(itemId, movementId)
+  const history = useInventoryHistory(itemId, movementId)
   return {
     movementId,
     detailItem,
     detailError,
     item: detailItem ?? fetchedListItem ?? null,
-    transactions,
-    isLedgerLoading,
-    ledgerError,
+    history,
     isItemLoading: isDetailLoading || isListItemLoading,
   }
 }
@@ -196,12 +197,15 @@ export default function InventoryLedgerPage() {
   }, [])
 
   const { itemId = '' } = useParams<{ itemId: string }>()
+  const listReturnTo = resolveInventoryListReturn(useLocation().state)
   const access = useAccess()
   const canManage = canManageInventoryItems(access)
   const { receiveOpen, setReceiveOpen, receiveQuantity } = useReceiveDeepLink()
   const [adjustOpen, setAdjustOpen] = React.useState(false)
+  useActionParamOpen(ENTITY_ACTION_IDS.inventoryItemReceive, () => setReceiveOpen(true))
+  useActionParamOpen(ENTITY_ACTION_IDS.inventoryItemAdjust, () => setAdjustOpen(true))
   const [editOpen, setEditOpen] = React.useState(false)
-  const { movementId, detailItem, detailError, item, transactions, isLedgerLoading, ledgerError, isItemLoading } =
+  const { movementId, detailItem, detailError, item, history, isItemLoading } =
     useInventoryLedgerData(itemId)
 
   if (!isItemLoading && getErrorStatus(detailError) === 404) {
@@ -216,7 +220,7 @@ export default function InventoryLedgerPage() {
         animate={{ opacity: 1, y: 0, transition: { duration: 0.25 } }}
       >
         <Button variant="ghost" size="sm" className="self-start max-sm:min-h-11" asChild>
-          <Link to="/inventory">
+          <Link to={listReturnTo}>
             <ArrowLeft className="mr-2 h-4 w-4" />
             {t('ledger.backToInventory')}
           </Link>
@@ -232,6 +236,7 @@ export default function InventoryLedgerPage() {
       </motion.div>
 
       {item ? <InventoryStockByLocationCard item={item} canMove={canMoveStock(access)} /> : null}
+      {item ? <InventoryOtherSitesCard item={item} canRequest={canCreateStockTransfer(access)} /> : null}
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 items-stretch">
         <div className="lg:col-span-2">
@@ -247,9 +252,13 @@ export default function InventoryLedgerPage() {
             <InventoryLedgerCard
               itemId={itemId}
               canManage={canManage}
-              transactions={transactions}
-              isLoading={isLedgerLoading}
-              error={ledgerError}
+              transactions={history.data}
+              isLoading={history.isLoading}
+              error={history.error}
+              hasNextPage={history.hasNextPage}
+              isFetchingNextPage={history.isFetchingNextPage}
+              loadMoreFailed={history.isFetchNextPageError}
+              onLoadMore={() => void history.fetchNextPage()}
               highlightTransactionId={movementId}
             />
           </motion.div>

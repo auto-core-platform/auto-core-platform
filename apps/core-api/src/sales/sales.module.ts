@@ -5,6 +5,7 @@ import { ScopeContextModule } from '../auth/scope-context/scope-context.module.j
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { InventoryModule } from '../inventory/inventory.module.js';
 import { InvoiceListService } from './invoice-list.service.js';
+import { InvoiceBacklogService } from './invoice-backlog.service.js';
 import { InvoiceFinalizationService } from './invoice-finalization.service.js';
 import { InvoicesModule } from '../invoices/invoices.module.js';
 import { AuditModule } from '../audit/audit.module.js';
@@ -18,6 +19,11 @@ import { AuditModule } from '../audit/audit.module.js';
     AuditModule,
   ],
   controllers: [SalesController],
-  providers: [SalesService, InvoiceFinalizationService, InvoiceListService],
+  providers: [
+    SalesService,
+    InvoiceFinalizationService,
+    InvoiceListService,
+    InvoiceBacklogService,
+  ],
 })
 export class SalesModule {}

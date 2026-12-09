@@ -85,6 +85,55 @@ function computeIbanFingerprint(
     .digest('hex');
 }
 
+const BANK_PAYMENT_SELECT = {
+  id: true,
+  invoice_id: true,
+  amount: true,
+  bank_confirm_version: true,
+  createdAt: true,
+  recorded_by_user: { select: { firstName: true, lastName: true } },
+  invoice: {
+    select: {
+      invoice_number: true,
+      customer: {
+        select: { company_name: true, first_name: true, last_name: true },
+      },
+    },
+  },
+} satisfies Prisma.PaymentSelect;
+
+type BankPaymentRow = Prisma.PaymentGetPayload<{
+  select: typeof BANK_PAYMENT_SELECT;
+}>;
+
+function joinName(parts: (string | null | undefined)[]): string | null {
+  const name = parts
+    .map((part) => part?.trim())
+    .filter(Boolean)
+    .join(' ');
+  return name || null;
+}
+
+function toAllocationDto(payment: BankPaymentRow) {
+  const customer = payment.invoice.customer;
+  return {
+    id: payment.id,
+    invoice_id: payment.invoice_id,
+    invoice_number: payment.invoice.invoice_number,
+    customer_name:
+      customer.company_name?.trim() ||
+      joinName([customer.first_name, customer.last_name]),
+    amount: payment.amount.toFixed(2),
+    confirmed_by_name: payment.recorded_by_user
+      ? joinName([
+          payment.recorded_by_user.firstName,
+          payment.recorded_by_user.lastName,
+        ])
+      : null,
+    confirmed_at: payment.createdAt.toISOString(),
+  };
+}
+
 function toTransactionDto(row: {
   id: string;
   legal_entity_id: string;
@@ -104,11 +153,7 @@ function toTransactionDto(row: {
   version: number;
   createdAt: Date;
   ignore?: BankIgnoreInfo;
-  payments: {
-    amount: Prisma.Decimal;
-    bank_confirm_version: number | null;
-    invoice: { invoice_number: string | null };
-  }[];
+  payments: BankPaymentRow[];
 }): BankTransactionItemDto {
   const latest = row.payments.reduce<(typeof row.payments)[number] | null>(
     (best, payment) =>
@@ -145,6 +190,9 @@ function toTransactionDto(row: {
     unallocated_amount: row.amount.minus(allocated).toFixed(2),
     latest_allocation_amount: latest?.amount.toFixed(2) ?? null,
     latest_allocation_invoice_number: latest?.invoice.invoice_number ?? null,
+    allocations: [...row.payments]
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+      .map(toAllocationDto),
     createdAt: row.createdAt.toISOString(),
     ignored_reason: row.ignore?.reason ?? null,
     ignored_by: row.ignore?.by ?? null,
@@ -382,11 +430,7 @@ export class BankReconciliationService {
       include: {
         payments: {
           where: { tenant_id: tenantId, ...SETTLED_BANK_PAYMENTS },
-          select: {
-            amount: true,
-            bank_confirm_version: true,
-            invoice: { select: { invoice_number: true } },
-          },
+          select: BANK_PAYMENT_SELECT,
         },
       },
     });

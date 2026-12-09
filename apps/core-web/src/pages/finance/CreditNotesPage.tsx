@@ -60,8 +60,39 @@ function useCreditNoteColumns(t: TFunction<'finance'>) {
         ),
       },
       {
-        accessorKey: 'date',
+        id: 'customerName',
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('columns.creditCustomer')} />
+        ),
+        enableSorting: false,
         meta: { mobile: 'subtitle' },
+        cell: ({ row }) => (
+          <div className="max-w-[220px] truncate">{row.original.customerName ?? '–'}</div>
+        ),
+      },
+      {
+        id: 'originalInvoice',
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('columns.creditInvoice')} />
+        ),
+        enableSorting: false,
+        meta: { mobile: 'details' },
+        cell: ({ row }) =>
+          row.original.originalInvoiceNumber ? (
+            <Link
+              to={APP_ROUTE_PATHS.salesInvoiceDetail.replace(':id', row.original.originalInvoiceId)}
+              className="inline-flex min-h-11 items-center whitespace-nowrap text-primary underline-offset-4 hover:underline"
+              onClick={(event) => event.stopPropagation()}
+            >
+              {row.original.originalInvoiceNumber}
+            </Link>
+          ) : (
+            '–'
+          ),
+      },
+      {
+        accessorKey: 'date',
+        meta: { mobile: 'additional' },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('columns.date')} />
         ),
@@ -69,7 +100,7 @@ function useCreditNoteColumns(t: TFunction<'finance'>) {
       },
       {
         accessorKey: 'reason',
-        meta: { mobile: 'details' },
+        meta: { mobile: 'additional' },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('columns.reason')} />
         ),

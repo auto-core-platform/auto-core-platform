@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -628,6 +629,28 @@ describe('HrAttendanceService', () => {
     });
   });
 
+  describe('getMeProfile hire date', () => {
+    it('reports zero remaining leave when the hire date lies after the current year', async () => {
+      prisma.site.findFirst.mockResolvedValue({ timezone: 'Europe/Vienna' });
+      prisma.attendanceEvent.findFirst.mockResolvedValue(null);
+      prisma.employeeLeaveBalance.findFirst.mockResolvedValue(null);
+      prisma.leaveRequest.aggregate.mockResolvedValue({
+        _sum: { minutes_charged: null },
+      });
+      identity.resolveMe.mockResolvedValue({
+        id: 'emp-1',
+        name: 'Future Hire',
+        role: 'MECHANIC',
+        hired_on: new Date(Date.UTC(new Date().getUTCFullYear() + 2, 0, 4)),
+        annual_leave_minutes: 12000,
+      });
+
+      const result = await service.getMeProfile();
+
+      expect(result.remainingLeaveMinutes).toBe(0);
+    });
+  });
+
   describe('clock response timezone', () => {
     it('includes the tenant timezone for self clock state', async () => {
       prisma.site.findFirst.mockResolvedValue({
@@ -643,6 +666,66 @@ describe('HrAttendanceService', () => {
           timezone: 'America/Los_Angeles',
         }),
       );
+    });
+  });
+
+  describe('getAttendanceSummary', () => {
+    it('scopes the query to tenant, employee and the tenant-local day and returns totals', async () => {
+      prisma.site.findFirst.mockResolvedValue({ timezone: 'Europe/Vienna' });
+      prisma.attendanceEvent.findMany.mockResolvedValue([
+        {
+          type: AttendanceEventType.CLOCK_IN,
+          occurred_at: new Date('2026-12-05T06:20:00Z'),
+        },
+        {
+          type: AttendanceEventType.PAUSE,
+          occurred_at: new Date('2026-12-05T11:00:00Z'),
+        },
+        {
+          type: AttendanceEventType.CLOCK_IN,
+          occurred_at: new Date('2026-12-05T11:30:00Z'),
+        },
+        {
+          type: AttendanceEventType.CLOCK_OUT,
+          occurred_at: new Date('2026-12-05T16:00:00Z'),
+        },
+      ]);
+
+      const result = await service.getAttendanceSummary({
+        employeeId: 'emp-1',
+        day: '2026-12-05',
+      });
+
+      expect(prisma.attendanceEvent.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: 'tenant-1',
+            employee_id: 'emp-1',
+            occurred_at: {
+              gte: new Date('2026-12-04T23:00:00Z'),
+              lt: new Date('2026-12-05T23:00:00Z'),
+            },
+          }),
+        }),
+      );
+      expect(result.workMinutes).toBe(550);
+      expect(result.pauseMinutes).toBe(30);
+    });
+  });
+
+  describe('getAttendanceSummary access', () => {
+    it('rejects non-managers before querying any events', async () => {
+      identity.assertOwnerAdmin.mockImplementation(() => {
+        throw new ForbiddenException('managers only');
+      });
+
+      await expect(
+        service.getAttendanceSummary({
+          employeeId: 'emp-1',
+          day: '2026-12-05',
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(prisma.attendanceEvent.findMany).not.toHaveBeenCalled();
     });
   });
 

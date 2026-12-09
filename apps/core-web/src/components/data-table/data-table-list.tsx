@@ -1,17 +1,9 @@
 import { flexRender } from '@tanstack/react-table'
-import { MoreHorizontal } from 'lucide-react'
-import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { useWindowVirtualizer } from '@tanstack/react-virtual'
 import { useLayoutEffect, useRef, useState, type HTMLAttributes, type Ref, type ReactNode } from 'react'
 
-import { Button } from '@/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+import { DataTableRowActions } from './data-table-row-actions'
 import { cn } from '@/lib/utils'
 import { densityTokens, type DataTableDensity } from '@/lib/density-tokens'
 import { getTableRowId, type DataTableBodyRowModel } from './data-table-body-row'
@@ -56,41 +48,6 @@ function TappableRow({ onActivate, children }: { onActivate: () => void; childre
     >
       {children}
     </div>
-  )
-}
-
-function DataTableRowActions<TData extends object>({
-  row,
-  rowBehaviour,
-}: {
-  row: TData
-  rowBehaviour?: DataTableRowBehaviour<TData>
-}) {
-  const { t } = useTranslation('common')
-  const actions = rowBehaviour?.getRowContextActions?.(row) ?? []
-  if (actions.length === 0) return null
-  const name = rowBehaviour?.getRowAccessibleName?.(row)
-
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="size-11 shrink-0" aria-label={name ? t('dataTable.rowActionsFor', { name }) : t('dataTable.rowActions')}>
-          <MoreHorizontal />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        {actions.map((action) => (
-          <DropdownMenuItem
-            key={action.id ?? action.label}
-            data-action-id={action.id}
-            className={cn('min-h-11', action.destructive && 'text-destructive focus:text-destructive')}
-            onSelect={() => action.onClick(row)}
-          >
-            {action.label}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
   )
 }
 

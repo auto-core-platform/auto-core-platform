@@ -175,6 +175,14 @@ export class CreditNoteResponseDto {
 
   @ApiProperty({ type: String, nullable: true, required: false })
   pdfGenerationError?: string | null;
+
+  /** List responses only: customer of the original invoice. */
+  @ApiProperty({ type: String, nullable: true, required: false })
+  customerName?: string | null;
+
+  /** List responses only: number of the original invoice. */
+  @ApiProperty({ type: String, nullable: true, required: false })
+  originalInvoiceNumber?: string | null;
 }
 
 export class CreditNoteListQueryDto {

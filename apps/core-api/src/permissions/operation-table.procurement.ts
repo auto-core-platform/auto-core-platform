@@ -1,6 +1,11 @@
 import { BACK_OFFICE, BACK_OFFICE_DEMO, op } from './operation-helpers.js';
 import type { OperationTable } from './operation-types.js';
 
+/**
+ * Role decision (AUT-1554): purchase order read (list, capped count, detail, items) stays with back office and
+ * DEMO. ACCOUNTING holds none, so the web hides the menu entry, closes list and detail to the no-access state
+ * and offers no order action. Giving ACCOUNTING read access (invoice matching) needs a change here first.
+ */
 export const PROCUREMENT_OPERATIONS: OperationTable = {
   'PurchaseController.createPurchaseOrder': op(
     'purchase.order.create',
@@ -30,6 +35,11 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
     'site',
   ),
   'PurchaseController.findOne': op(
+    'purchase.order.read',
+    BACK_OFFICE_DEMO,
+    'site',
+  ),
+  'PurchaseController.getHistory': op(
     'purchase.order.read',
     BACK_OFFICE_DEMO,
     'site',
@@ -104,6 +114,17 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'site',
     ['business_state'],
+  ),
+  'PurchaseInvoiceController.uploadDocument': op(
+    'purchase.invoice.update',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
+  'PurchaseInvoiceController.downloadDocument': op(
+    'purchase.invoice.read',
+    BACK_OFFICE_DEMO,
+    'site',
   ),
   'PurchaseInvoiceController.post': op(
     'purchase.invoice.post',

@@ -38,6 +38,8 @@ const baseItem: MechanicQueueItem = {
   bay: null,
   sequence: 1,
   scheduledDate: null,
+  hasOpenLaborEntry: false,
+  laborStartedAt: null,
   partLines: [],
   updatedAt: '2026-04-28T10:00:00.000Z',
 }
@@ -120,6 +122,44 @@ describe('MechanicQueuePage', () => {
   // ─── Queue visibility ────────────────────────────────────────────────────────
 
   describe('queue visibility', () => {
+    it('shows the running task in its own block with its start time', () => {
+      setupDefaultMocks()
+      asMock(hrApi.useHrMeClock).mockReturnValue(
+        createClockQueryMock({ timezone: 'UTC' } as HrClockResponse),
+      )
+      asMock(mechanicApi.useMechanicQueue).mockReturnValue(
+        createQueryMock({
+          data: [
+            makeQueueItem({
+              taskId: 'running-1',
+              taskTitle: 'Brake check',
+              taskStatus: 'IN_PROGRESS',
+              hasOpenLaborEntry: true,
+              laborStartedAt: '2026-04-28T08:12:00.000Z',
+            }),
+            makeQueueItem({ taskId: 'open-1', taskTitle: 'Oil Change' }),
+          ],
+        }),
+      )
+
+      renderQueuePage()
+
+      expect(screen.getByRole('heading', { name: 'Running now' })).toBeInTheDocument()
+      expect(screen.getByText('Running since 08:12')).toBeInTheDocument()
+      expect(screen.queryByText('Interrupted')).not.toBeInTheDocument()
+    })
+
+    it('marks in-progress tasks without open labor as interrupted, not running', () => {
+      setupDefaultMocks([
+        makeQueueItem({ taskStatus: 'IN_PROGRESS', hasOpenLaborEntry: false }),
+      ])
+
+      renderQueuePage()
+
+      expect(screen.getByText('Interrupted')).toBeInTheDocument()
+      expect(screen.queryByText('Running now')).not.toBeInTheDocument()
+    })
+
     it('renders tablet-friendly task cards with the complete task context', () => {
       setupDefaultMocks()
       asMock(mechanicApi.useMechanicQueue).mockReturnValue(
@@ -289,6 +329,7 @@ describe('MechanicQueuePage', () => {
           timezone: 'Europe/Vienna',
           lastEvent: null,
           todayEvents: [],
+          summary: { workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, runningSince: null, breakMissing: false },
         }),
       )
 
@@ -342,6 +383,7 @@ describe('MechanicQueuePage', () => {
       timezone: 'Europe/Vienna',
       lastEvent: null,
       todayEvents: [],
+      summary: { workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, runningSince: null, breakMissing: false },
     }
 
     it('renders punch controls when linked employee clock data is available', () => {
@@ -351,6 +393,15 @@ describe('MechanicQueuePage', () => {
       renderQueuePage()
 
       expect(screen.getByRole('button', { name: 'Come to work' })).toBeInTheDocument()
+    })
+
+    it('shows the clock state as a status chip (AUT-1494)', () => {
+      setupDefaultMocks()
+      asMock(hrApi.useHrMeClock).mockReturnValue(createClockQueryMock(linkedClock))
+
+      renderQueuePage()
+
+      expect(screen.getByTestId('mechanic-queue-punch-chip')).toHaveTextContent(/clocked out/i)
     })
 
     it('punches CLOCK_IN when Come to work is clicked', () => {
@@ -414,6 +465,7 @@ describe('MechanicQueuePage', () => {
 
       expect(screen.queryByRole('button', { name: 'Come to work' })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Pause' })).not.toBeInTheDocument()
+      expect(screen.queryByTestId('mechanic-queue-punch-chip')).not.toBeInTheDocument()
       expect(toast.error).toHaveBeenCalledTimes(0)
     })
 

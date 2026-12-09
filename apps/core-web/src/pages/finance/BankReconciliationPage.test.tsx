@@ -144,6 +144,13 @@ function renderPage(queryClient = createTestQueryClient()) {
   }
 }
 
+async function ignoreViaDialog() {
+  fireEvent.click(screen.getByRole('button', { name: deFinance.bankReconciliation.actions.ignore }))
+  const dialog = await screen.findByRole('dialog')
+  fireEvent.keyDown(within(dialog).getByRole('group'), { key: '1' })
+  fireEvent.keyDown(within(dialog).getByRole('group'), { key: 'Enter' })
+}
+
 describe('BankReconciliationPage (AUT-1004)', () => {
   beforeEach(() => {
     mockActiveRole = 'OWNER'
@@ -984,7 +991,7 @@ describe('BankReconciliationPage persistent undo (AUT-1098)', () => {
       expect(screen.queryByRole('option', { name: /Max Mustermann/i })).not.toBeInTheDocument()
     })
 
-    fireEvent.click(screen.getByRole('button', { name: deFinance.bankReconciliation.actions.ignore }))
+    await ignoreViaDialog()
     await waitFor(() => {
       expect(screen.queryByRole('option', { name: /Erika Musterfrau/i })).not.toBeInTheDocument()
     })
@@ -1100,7 +1107,7 @@ describe('BankReconciliationPage undo wording (AUT-1105)', () => {
     renderPage()
     expect(await screen.findByRole('option', { name: /Erika Musterfrau/i })).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: deFinance.bankReconciliation.actions.ignore }))
+    await ignoreViaDialog()
     await waitFor(() => {
       expect(screen.queryByRole('option', { name: /Erika Musterfrau/i })).not.toBeInTheDocument()
     })
@@ -1213,7 +1220,7 @@ describe('BankReconciliationPage undo wording (AUT-1105)', () => {
     const { unmount } = renderPage()
     expect(await screen.findByRole('option', { name: /Erika Musterfrau/i })).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: deFinance.bankReconciliation.actions.ignore }))
+    await ignoreViaDialog()
     await waitFor(() => {
       expect(screen.queryByRole('option', { name: /Erika Musterfrau/i })).not.toBeInTheDocument()
     })
@@ -1372,5 +1379,178 @@ describe('BankReconciliationPage upload errors (AUT-1323)', () => {
     } else {
       await waitFor(() => expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining(deErrors.codes[code])))
     }
+  })
+})
+
+describe('BankReconciliationPage ignore reason (AUT-1320)', () => {
+  const ignoreCalls = () =>
+    mockFetchWithAuth.mock.calls.filter(
+      ([url, init]) => String(url).endsWith('/ignore') && (init as RequestInit | undefined)?.method === 'POST',
+    )
+
+  function mockIgnoreApi(ignoreStatus = 200) {
+    mockFetchWithAuth.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.includes('status=UNMATCHED')) {
+        return jsonResponse({ data: [TX_2], meta: { nextCursor: null, hasNextPage: false } })
+      }
+      if (url.includes('status=')) {
+        return jsonResponse({ data: [], meta: { nextCursor: null, hasNextPage: false } })
+      }
+      if (url === '/api/bank-reconciliation/transactions/tx-2/suggestions') return jsonResponse({ data: [] })
+      if (url === '/api/bank-reconciliation/transactions/tx-2/ignore' && init?.method === 'POST') {
+        if (ignoreStatus !== 200) return jsonResponse({ message: 'nope' }, ignoreStatus)
+        return jsonResponse({ id: 'tx-2', status: 'IGNORED', version: 2, unallocatedAmount: '400.00', allocations: [] })
+      }
+      return jsonResponse({ data: [], meta: { nextCursor: null, hasNextPage: false } })
+    })
+  }
+
+  beforeEach(() => {
+    mockActiveRole = 'OWNER'
+    clearUndoEligibleEntry()
+    mockFetchWithAuth.mockReset()
+  })
+
+  afterEach(() => {
+    cleanup()
+  })
+
+  it('prefills the last saved reason in the next dialog', async () => {
+    mockIgnoreApi(500)
+    renderPage()
+    expect(await screen.findByRole('option', { name: /Erika Musterfrau/i })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: deFinance.bankReconciliation.actions.ignore }))
+    const input = await screen.findByRole('textbox', { name: deFinance.bankReconciliation.ignoreDialog.customLabel })
+    fireEvent.change(input, { target: { value: 'Schadenfall 4711-2026 Kulanz' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await waitFor(() => expect(ignoreCalls()).toHaveLength(1))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    fireEvent.click(screen.getByRole('button', { name: deFinance.bankReconciliation.actions.ignore }))
+    const again = await screen.findByRole('textbox', { name: deFinance.bankReconciliation.ignoreDialog.customLabel })
+    expect(again).toHaveValue('Schadenfall 4711-2026 Kulanz')
+  })
+
+  it('Enter on Abbrechen closes the dialog and sends no ignore request', async () => {
+    mockIgnoreApi()
+    renderPage()
+    expect(await screen.findByRole('option', { name: /Erika Musterfrau/i })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: deFinance.bankReconciliation.actions.ignore }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.keyDown(within(dialog).getByRole('group'), { key: '1' })
+    const cancel = within(dialog).getByRole('button', { name: 'Abbrechen' })
+    cancel.focus()
+    fireEvent.keyDown(cancel, { key: 'Enter' })
+    fireEvent.click(cancel)
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(ignoreCalls()).toHaveLength(0)
+  })
+
+  it('shows the ignoreFailed toast when the ignore request fails', async () => {
+    const errorSpy = vi.spyOn(toast, 'error')
+    mockIgnoreApi(500)
+    renderPage()
+    expect(await screen.findByRole('option', { name: /Erika Musterfrau/i })).toBeInTheDocument()
+
+    await ignoreViaDialog()
+
+    await waitFor(() => expect(ignoreCalls()).toHaveLength(1))
+    await waitFor(() => {
+      expect(errorSpy).toHaveBeenCalledWith(deFinance.bankReconciliation.toast.ignoreFailed)
+    })
+  })
+
+  it('does not ignore without a reason and cancel sends no request', async () => {
+    mockIgnoreApi()
+    renderPage()
+    expect(await screen.findByRole('option', { name: /Erika Musterfrau/i })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: deFinance.bankReconciliation.actions.ignore }))
+    const dialog = await screen.findByRole('dialog')
+    const input = within(dialog).getByRole('textbox')
+    fireEvent.change(input, { target: { value: '   ' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(within(dialog).getByRole('button', { name: deFinance.bankReconciliation.ignoreDialog.confirm })).toBeDisabled()
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(ignoreCalls()).toHaveLength(0)
+  })
+})
+
+describe('BankReconciliationPage allocation list (AUT-1319)', () => {
+  const ALLOCATIONS = [
+    {
+      id: 'pay-6',
+      invoice_id: 'inv-6',
+      invoice_number: 'RE-2026-0006',
+      customer_name: 'Gerhard Moser',
+      amount: '204.00',
+      confirmed_by_name: 'Anna Buchhaltung',
+      confirmed_at: '2026-11-10T10:15:00.000Z',
+    },
+    {
+      id: 'pay-8',
+      invoice_id: 'inv-8',
+      invoice_number: 'RE-2026-0008',
+      customer_name: null,
+      amount: '47.40',
+      confirmed_by_name: null,
+      confirmed_at: '2026-11-11T08:30:00.000Z',
+    },
+  ]
+  const TX_MATCHED = {
+    ...TX_1,
+    status: 'MATCHED' as const,
+    version: 3,
+    amount: '251.40',
+    allocated_amount: '251.40',
+    unallocated_amount: '0.00',
+    allocations: ALLOCATIONS,
+  }
+
+  beforeEach(() => {
+    mockActiveRole = 'OWNER'
+    clearUndoEligibleEntry()
+    mockFetchWithAuth.mockReset()
+    mockFetchWithAuth.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.includes('status=MATCHED')) {
+        return jsonResponse({ data: [TX_MATCHED], meta: { nextCursor: null, hasNextPage: false } })
+      }
+      if (url.includes('status=')) {
+        return jsonResponse({ data: [], meta: { nextCursor: null, hasNextPage: false } })
+      }
+      if (url.endsWith('/tx-1/undo') && init?.method === 'POST') {
+        return jsonResponse({ id: 'tx-1', status: 'MATCHED', version: 4, unallocatedAmount: '204.00', allocations: [] })
+      }
+      return jsonResponse({ error: 'Not found' }, 404)
+    })
+  })
+
+  afterEach(() => {
+    cleanup()
+    clearUndoEligibleEntry()
+    vi.restoreAllMocks()
+  })
+
+  it('falls back when customer and confirming user are missing', async () => {
+    renderPage()
+    openTab('Zugeordnet')
+    const list = await screen.findByTestId('bank-allocation-list')
+    const row = list.querySelector('[data-allocation-id="pay-8"]') as HTMLElement
+    expect(row).toHaveTextContent(/^RE-2026-0008/)
+    expect(row.textContent).toMatch(/Bestätigt am /)
+    expect(row.textContent).not.toMatch(/Bestätigt von/)
+  })
+
+  it('hides row undo for roles without reconciliation rights', async () => {
+    mockActiveRole = null
+    renderPage()
+    openTab('Zugeordnet')
+    const list = await screen.findByTestId('bank-allocation-list')
+    expect(within(list).queryByRole('button')).not.toBeInTheDocument()
   })
 })

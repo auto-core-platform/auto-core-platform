@@ -3,57 +3,13 @@ import { DE_FINANCE } from "./helpers/de-finance";
 import { AutoCorePage } from "./pom/AutoCorePage";
 import { expectNoPageScroll } from "./utils/phone-layout";
 import { trackErrors } from "./utils/track-errors";
-import {
-  createMockPurchaseOrder,
-  createMockVendor,
-  createMockListResponse,
-} from "./utils/mock-factories";
+import { mockPurchaseOrder, PO_MOCK_ID } from "./utils/purchase-order-mocks";
 
 const detail = DE_FINANCE.purchaseOrders.detail;
-const PO_ID = "po-locked-1";
-const VENDOR_ID = "vendor-locked-1";
+const PO_ID = PO_MOCK_ID;
 
 async function mockOrder(page: Page, status: "SENT" | "COMPLETED") {
-  const vendor = createMockVendor({ id: VENDOR_ID, name: "Nordstern Ersatzteile GmbH" });
-  const quantityReceived = status === "COMPLETED" ? 12 : 0;
-  const order = createMockPurchaseOrder({
-    id: PO_ID,
-    order_number: "PO-2026-0004",
-    status,
-    vendor_id: VENDOR_ID,
-    vendor,
-    items: [
-      {
-        id: "item-1",
-        catalog_item_id: "cat-1",
-        quantity: 12,
-        quantity_received: quantityReceived,
-        unit_cost: 15.0,
-        catalog_item: { sku: "OF-1043", name: "Oelfilter" },
-      },
-    ],
-  });
-  const writes: string[] = [];
-  await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}`), async (route) => {
-    if (route.request().method() !== "GET") writes.push(route.request().method());
-    await route.fulfill({ json: order });
-  });
-  await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}/items/**`), async (route) => {
-    writes.push(route.request().method());
-    await route.fulfill({ json: order });
-  });
-  await page.route(AutoCorePage.apiRouteMatcher("/api/vendors"), (route) =>
-    route.fulfill({ json: createMockListResponse([vendor]) }),
-  );
-  await page.route(AutoCorePage.apiRouteMatcher("/api/me/sites"), (route) => route.fulfill({ json: [] }));
-  await page.route(AutoCorePage.apiRouteMatcher("/api/saved-views"), (route) => route.fulfill({ json: [] }));
-  await page.route(AutoCorePage.apiRouteMatcher("/api/inventory"), (route) =>
-    route.fulfill({ json: createMockListResponse([]) }),
-  );
-  await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/unbilled-receipts`), (route) =>
-    route.fulfill({ json: [] }),
-  );
-  return writes;
+  return mockPurchaseOrder(page, { status, quantityReceived: status === "COMPLETED" ? 12 : 0, unitCost: 15.0 });
 }
 
 const viewports = [

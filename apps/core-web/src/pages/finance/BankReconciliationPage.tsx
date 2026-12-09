@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Loader2, Upload } from 'lucide-react'
 import type { BankTransactionStatus } from '@/api/useBankReconciliation'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { BankIgnoreReasonDialog } from '@/components/finance/bank-ignore-reason-dialog'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
@@ -132,8 +133,9 @@ export default function BankReconciliationPage() {
                     manual={review.manual}
                     canConfirm={review.canConfirm}
                     onConfirm={() => void review.handleConfirm()}
-                    onIgnore={() => void review.handleIgnore()}
+                    onIgnore={review.requestIgnore}
                     onRequestUndo={review.requestUndoConfirmation}
+                    onRequestAllocationUndo={review.requestAllocationUndo}
                     canUndoTransaction={review.canUndoTransaction}
                     isConfirming={review.isConfirming}
                     isIgnoring={review.isIgnoring}
@@ -146,6 +148,12 @@ export default function BankReconciliationPage() {
           </TabsContent>
         ))}
       </Tabs>
+
+      <BankIgnoreReasonDialog
+        open={review.ignoreDialogOpen}
+        onOpenChange={review.setIgnoreDialogOpen}
+        onSubmit={review.submitIgnore}
+      />
 
       <UndoBankTransactionDialog
         target={review.undoDialogTarget}

@@ -127,8 +127,18 @@
     "placeholder": "Search parts, customers, vehicles, jobs…",
     "emptyNoMatch": "No parts, customers, vehicles, jobs, or commands match “{{query}}”.",
     "emptyHint": "Try a full name (first and last), a plate, a VIN or an order number.",
+    "emptyMechanic": "None of your tasks match “{{query}}”.",
+    "emptyMechanicHint": "Try a task title, plate or order number.",
     "unavailable": "Search is temporarily unavailable.",
     "groupUnavailable": "These results are temporarily unavailable.",
+    "part": {
+      "quantity": "{{quantity}} pcs",
+      "noBin": "No bin",
+      "receive": "Receive",
+      "move": "Move",
+      "adjust": "Adjust",
+      "onOrder": "{{quantity}} on order"
+    },
     "otherSite": "Other site",
     "recent": "Recently opened",
     "removeRecent": "Remove “{{title}}” from recently opened",
@@ -139,12 +149,14 @@
       "stockVehicle": "Vehicle stock",
       "tyreSet": "Tyre sets",
       "workshopOrder": "Workshop orders",
+      "mechanicTask": "My tasks",
       "appointment": "Appointments",
       "estimate": "Estimates",
       "salesOrder": "Sales orders",
       "vehicleSale": "Vehicle sales",
       "invoice": "Invoices",
       "creditNote": "Credit notes",
+      "legacyOpenItem": "Legacy open items",
       "part": "Parts",
       "laborOperation": "Labor operations",
       "vendor": "Vendors",
@@ -201,6 +213,10 @@
         "label": "Create Purchase Bill",
         "description": "Match a vendor invoice to receipts."
       },
+      "createInventoryItem": {
+        "label": "Create item",
+        "description": "Add a new stock item."
+      },
       "createTyreSet": {
         "label": "Store tyre set",
         "description": "Set, measurement and storage in one step"
@@ -240,6 +256,7 @@
     "mechanicTask": "Task",
     "login": "Sign in",
     "notFound": "Page not found",
-    "tyrePrepare": "Prepare tyres"
+    "tyrePrepare": "Prepare tyres",
+    "mechanicLeave": "My leave"
   }
 }

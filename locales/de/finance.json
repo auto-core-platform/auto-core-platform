@@ -50,6 +50,8 @@
     "status": "Status",
     "reasons": "Gründe",
     "creditNumber": "Gutschrift-Nr.",
+    "creditCustomer": "Kunde",
+    "creditInvoice": "Rechnung",
     "reason": "Grund",
     "total": "Gesamt",
     "orderNumber": "Bestell-Nr.",
@@ -60,6 +62,7 @@
     "accountNumber": "Kontonr.",
     "supportedBrands": "Unterstützte Marken",
     "billNumber": "Rechnungs-Nr.",
+    "internalNumber": "Belegnr.",
     "issueDate": "Rechnungsdatum",
     "dueDate": "Fällig am",
     "totalAmount": "Gesamtbetrag",
@@ -74,6 +77,9 @@
     "unitCost": "Stückkosten",
     "unitPrice": "Stückpreis",
     "lineTotal": "Positionssumme",
+    "value": "Wert",
+    "netColumn": "Netto",
+    "grossColumn": "Brutto",
     "taxPercent": "USt (%)",
     "quantity": "Menge",
     "invoiceNumber": "Rechnungs-Nr.",
@@ -97,6 +103,7 @@
     "noLegalEntities": "Keine Rechtsträger vorhanden. Legen Sie einen Rechtsträger an.",
     "openLegalEntitySettings": "Rechtsträger-Einstellungen öffnen",
     "from": "Von",
+    "toBeforeFrom": "Bis liegt vor Von.",
     "to": "Bis",
     "reasonFilter": "Grund",
     "allReasons": "Alle Gründe",
@@ -130,12 +137,29 @@
       "ACCOUNTING_MAPPING_INCOMPLETE": "Kontenzuordnung unvollständig",
       "MISSING_OWNERSHIP_EVIDENCE": "Eigentumsnachweis fehlt",
       "CANCELLED_DOCUMENT": "Storniert",
-      "INACTIVE_SITE_BLOCKED": "Inaktiver Standort"
+      "INACTIVE_SITE_BLOCKED": "Inaktiver Standort",
+      "MISSING_CREDITOR_ACCOUNT": "Kreditorenkonto fehlt"
     },
     "documentKind": {
       "INVOICE": "Rechnung",
       "CREDIT_NOTE": "Gutschrift",
-      "STOCK_ADJUSTMENT": "Bestandsveränderung"
+      "STOCK_ADJUSTMENT": "Bestandsveränderung",
+      "PURCHASE_INVOICE": "Eingangsrechnung"
+    },
+    "whatToDoLabel": "Was tun?",
+    "whatToDoHint": "Was tun? Hinweis zum Grund {{reason}}",
+    "actionSettings": "Exportprofil öffnen",
+    "actionDocument": "Beleg öffnen",
+    "whatToDo": {
+      "LEGACY_DOCUMENT_UNSUPPORTED": "Wird nicht exportiert, keine Aktion nötig.",
+      "UNSUPPORTED_EXPORT_TAX_MODE": "Mit diesem Profil nicht exportierbar. Manuell buchen oder Differenzbesteuerung im Profil aktivieren (nur DATEV).",
+      "EXPORT_PROFILE_COUNTRY_MISMATCH": "Exportprofil auf das Land des Rechtsträgers umstellen (DE: DATEV, AT: RZL oder BMD).",
+      "UNSUPPORTED_EXPORT_COUNTRY": "Land des Belegs mit dem Exportprofil abgleichen.",
+      "ACCOUNTING_MAPPING_INCOMPLETE": "Erlöskonto für die Kategorie im Exportprofil hinterlegen.",
+      "MISSING_OWNERSHIP_EVIDENCE": "Im Beleg Rechtsträger, Standort und Nummer prüfen und ergänzen.",
+      "CANCELLED_DOCUMENT": "Wird nicht exportiert, keine Aktion nötig.",
+      "INACTIVE_SITE_BLOCKED": "Beleg einem aktiven Standort zuordnen.",
+      "MISSING_CREDITOR_ACCOUNT": "Kreditorenkonto beim Lieferanten hinterlegen (nur Ziffern)."
     },
     "profileGaps": {
       "editProfile": "Profil bearbeiten",
@@ -206,7 +230,9 @@
         "voidFailed": "Gutschrift-Entwurf konnte nicht ungültig gestellt werden",
         "pdfSuccess": "Gutschrift-PDF wurde heruntergeladen",
         "pdfFailed": "Gutschrift-PDF konnte nicht erstellt werden"
-      }
+      },
+      "customer": "Kunde",
+      "lineNet": "Netto-Betrag"
     },
     "createDialog": {
       "title": "Gutschrift",
@@ -228,7 +254,9 @@
         "fixQuantities": "Korrigieren Sie ungültige gutgeschriebene Mengen, bevor Sie den Entwurf anlegen.",
         "created": "Gutschrift-Entwurf angelegt",
         "createFailed": "Gutschrift konnte nicht angelegt werden"
-      }
+      },
+      "lineGross": "Brutto",
+      "previewGross": "Gutschrift ca. {{amount}} brutto"
     },
     "validation": {
       "invalidQuantity": "Geben Sie eine gültige Menge größer als null ein.",
@@ -311,22 +339,52 @@
       "orderNumber": "Bestell-Nr.",
       "created": "Angelegt",
       "unbilledReceipts": "Nicht abgerechnete Wareneingänge",
+      "history": {
+        "title": "Verlauf",
+        "empty": "Noch kein Verlauf",
+        "loadError": "Verlauf konnte nicht geladen werden",
+        "system": "System",
+        "unknownActor": "Unbekannt",
+        "change": "{{from}} → {{to}}",
+        "added": "{{quantity}} × {{price}}",
+        "received": "{{quantity}} Stk.",
+        "reversed": "{{quantity}} Stk. zurück",
+        "event": {
+          "ORDER_CREATED": "Bestellung angelegt",
+          "ORDER_SENT": "Gesendet",
+          "ITEM_ADDED": "Position hinzugefügt",
+          "ITEM_REMOVED": "Position entfernt",
+          "QUANTITY_CHANGED": "Menge geändert",
+          "PRICE_CHANGED": "EK geändert",
+          "GOODS_RECEIVED": "Wareneingang",
+          "GOODS_RECEIPT_REVERSED": "Wareneingang storniert"
+        }
+      },
+      "totalNet": "Summe netto",
+      "openValue": "Offener Wert",
       "vendorCard": "Lieferant",
       "account": "Konto: {{number}}",
       "lineItems": "Positionen",
       "searchPartsPlaceholder": "Teilenummer oder Bezeichnung suchen…",
       "noVendorBrands": "Für den Lieferanten sind keine Marken hinterlegt.",
-      "noPartsForBrands": "Keine Teile für die Marken dieses Lieferanten gefunden.",
+      "noPartsForBrands": "Keine Teile gefunden.",
+      "otherBrandsGroup": "Nicht bei {{vendor}}",
+      "otherBrandHint": "Bestellbar bei {{vendors}}",
+      "otherBrandNoVendor": "Kein Lieferant für {{brand}}",
       "partsGroup": "Teile",
       "unitCostLabel": "EK {{price}}",
       "unitCostMissing": "EK fehlt",
       "qtyPlaceholder": "Menge",
       "addButton": "+ Hinzufügen",
       "quickAddLabel": "Position hinzufügen",
+      "noItemsHint": "Erst Teile hinzufügen. Ohne Positionen kann die Bestellung weder gesendet noch gebucht werden.",
+      "noItemsHintLabel": "Hinweis zu fehlenden Positionen",
       "createBill_one": "Eingangsrechnung anlegen ({{count}} Position)",
       "createBill_other": "Eingangsrechnung anlegen ({{count}} Positionen)",
       "cannotDeleteReceived": "Empfangene Positionen können nicht gelöscht werden",
       "deleteItem": "Position löschen",
+      "editCost": "Stückkosten ändern",
+      "costLockedReceived": "Nach Wareneingang nicht mehr änderbar",
       "lineActionsHeader": "Aktionen für Position",
       "editOrder": "Bestellung ändern",
       "readOnlyCompleted": "Nur lesbar",
@@ -337,6 +395,10 @@
       },
       "deleteItemConfirm": "Diese Position wirklich löschen?",
       "toast": {
+        "invalidCost": "Ungültiger Preis",
+        "invalidCostHint": "Bitte geben Sie einen Preis ab 0 ein, z. B. 17,50",
+        "costUpdated": "Stückkosten aktualisiert",
+        "updateCostFailed": "Stückkosten konnten nicht gespeichert werden",
         "invalidQuantity": "Ungültige Menge",
         "positiveQuantity": "Bitte geben Sie eine positive Zahl ein",
         "quantityUpdated": "Menge auf {{qty}} aktualisiert",
@@ -351,14 +413,34 @@
         "markedSent": "Bestellung als gesendet markiert",
         "markSentFailed": "Senden fehlgeschlagen",
         "received": "Wareneingang gebucht",
+        "createBill": "Eingangsrechnung erfassen",
         "receiveFailed": "Wareneingang fehlgeschlagen"
       },
       "receiveDialog": {
         "title": "Wareneingang für {{orderNumber}}",
         "receiveNow": "Jetzt empfangen",
         "warehouse": "Ziellager",
-        "warehousePlaceholder": "Lager wählen"
-      }
+        "warehousePlaceholder": "Lager wählen",
+        "overDelivery": {
+          "title": "Mehrlieferung",
+          "hintLabel": "Hinweis zur Mehrlieferung",
+          "explain": "Annehmen erhöht die Bestellmenge und bucht alles ein. Zurücksenden bucht nur den offenen Rest ein und vermerkt die Mehrmenge an der Position für die Rechnungsprüfung.",
+          "accept": "Annehmen",
+          "reject": "Zurücksenden",
+          "pickDecision": "Bitte für Mehrmengen wählen",
+          "excess_one": "{{count}} Stück mehr als bestellt",
+          "excess_other": "{{count}} Stück mehr als bestellt"
+        }
+      },
+      "overDelivery": {
+        "accepted_one": "{{count}} Stück Mehrlieferung angenommen",
+        "accepted_other": "{{count}} Stück Mehrlieferung angenommen",
+        "rejected_one": "{{count}} Stück an Lieferant zurückgesendet",
+        "rejected_other": "{{count}} Stück an Lieferant zurückgesendet"
+      },
+      "onOrderSuggestion": "{{qty}} bestellt",
+      "alreadyOrderedPurchaseOrder": "Bereits {{qty}} Stk. bei {{partner}} bestellt ({{number}})",
+      "alreadyOrderedTransfer": "Bereits {{qty}} Stk. unterwegs aus {{partner}} ({{number}})"
     }
   },
   "purchaseBills": {
@@ -372,11 +454,19 @@
       "deleteFailed": "Eingangsrechnung konnte nicht gelöscht werden",
       "statusUnpaid": "Unbezahlt",
       "statusPartiallyPaid": "Teilweise bezahlt",
-      "openAmount": "Offen {{amount}}"
+      "openAmount": "Offen {{amount}}",
+      "vendorFilterAll": "Alle Lieferanten"
     },
     "detail": {
       "loading": "Eingangsrechnung wird geladen…",
       "loadFailed": "Eingangsrechnung konnte nicht geladen werden. Möglicherweise wurde sie gelöscht.",
+      "totals": {
+        "title": "Summen",
+        "net": "Netto",
+        "tax": "USt",
+        "gross": "Brutto",
+        "taxRateRow": "USt {{rate}} % auf {{net}}"
+      },
       "lineItems": "Positionen",
       "paidAmount": "Bezahlt",
       "openAmount": "Offen"
@@ -389,6 +479,10 @@
       "summaryItems": "Positionen",
       "summaryTax": "USt",
       "summaryTotal": "Gesamt",
+      "documentTotal": "Betrag laut Beleg (brutto)",
+      "summaryDifference": "Differenz",
+      "postDifferenceDescription": "Die Summe weicht um {{difference}} vom Beleg ab. Trotzdem buchen?",
+      "postAnyway": "Trotzdem buchen",
       "postConfirmTitle": "Wirklich buchen?",
       "postConfirmDescription": "Nach dem Buchen ist die Rechnung für weitere Bearbeitung gesperrt. Fortfahren?",
       "vendorBillNumber": "Lieferanten-Rechnungsnr.",
@@ -410,11 +504,26 @@
       "selectVendorFirst": "Zuerst einen Lieferanten wählen",
       "noMatchingItems": "Keine passenden Artikel.",
       "addFreeLine": "„{{text}}“ als freie Position hinzufügen (Enter)",
-      "quickCost": {"freight": "Fracht", "packaging": "Verpackung", "deposit": "Pfand"},
+      "quickCost": {
+        "freight": "Fracht",
+        "packaging": "Verpackung",
+        "deposit": "Pfand"
+      },
       "suggestionCost": "EK {{amount}}",
       "suggestionCostUnknown": "EK unbekannt",
       "unitCostRequired": "Einkaufspreis für manuell hinzugefügte Positionen angeben",
+      "dueBeforeInvoiceDate": "Fälligkeit liegt vor dem Rechnungsdatum",
+      "lineLimit": {
+        "qty": "Menge zu groß (max. {{max}})",
+        "unitCost": "Preis zu hoch (max. {{max}})",
+        "total": "Summe zu hoch (max. {{max}})"
+      },
       "importedFrom": "Importiert aus {{number}}",
+      "orderUnitCost": "Bestellung {{amount}}",
+      "priceDeviation": "{{delta}} ({{percent}}) ggü. Bestellung",
+      "priceDeviationNoPercent": "{{delta}} ggü. Bestellung",
+      "postPriceDeviationSummary_one": "{{count}} Position teurer als bestellt, {{total}}",
+      "postPriceDeviationSummary_other": "{{count}} Positionen teurer als bestellt, {{total}}",
       "toast": {
         "billCreated": "Eingangsrechnung angelegt",
         "createFailed": "Eingangsrechnung konnte nicht angelegt werden",
@@ -453,6 +562,35 @@
         "exceedsOpen": "Maximal {{open}} möglich.",
         "reasonRequired": "Bitte einen Grund angeben."
       }
+    },
+    "document": {
+      "title": "Originalbeleg",
+      "retention": "PDF, JPG oder PNG bis 10 MB. Bis zum Buchen ersetzbar, danach unveränderbar. Aufbewahrung wie bei Ausgangsrechnungen.",
+      "hintLabel": "Hinweis zum Originalbeleg",
+      "dropTitle": "Beleg hier ablegen",
+      "choose": "Datei wählen",
+      "replace": "Beleg ersetzen",
+      "uploading": "Wird hochgeladen…",
+      "empty": "Kein Beleg angehängt",
+      "open": "Öffnen",
+      "download": "Herunterladen",
+      "previewTitle": "Vorschau Originalbeleg",
+      "previewAlt": "Originalbeleg {{name}}",
+      "previewLoading": "Beleg wird geladen…",
+      "previewFailed": "Beleg konnte nicht geladen werden",
+      "toast": {
+        "uploaded": "Beleg angehängt",
+        "uploadFailed": "Beleg konnte nicht hochgeladen werden",
+        "invalidType": "Nur PDF, JPG oder PNG",
+        "tooLarge": "Datei ist größer als 10 MB"
+      }
+    },
+    "due": {
+      "overdue_one": "Überfällig ({{count}} Tag)",
+      "overdue_other": "Überfällig ({{count}} Tage)",
+      "soon_one": "Fällig in {{count}} Tag",
+      "soon_other": "Fällig in {{count}} Tagen",
+      "today": "Heute fällig"
     }
   },
   "vendors": {
@@ -604,6 +742,14 @@
     "suggestedLabel": "Vorschlag: {{amount}}",
     "partialBadge": "Teilweise",
     "partialSummary": "Zugeordnet {{allocated}} · Rest {{remaining}}",
+    "allocations": {
+      "heading": "Zugeordnete Rechnungen",
+      "paletteUndo": "{{invoice}} aufheben",
+      "invoiceFallback": "Rechnung",
+      "confirmedBy": "Bestätigt von {{name}} am {{date}}",
+      "confirmedAt": "Bestätigt am {{date}}",
+      "undo": "Aufheben"
+    },
     "remainingInvoiceLabel": "Rest Rechnung: {{amount}}",
     "remainingTransferLabel": "Rest Überweisung: {{amount}}",
     "topSuggestionBadge": "Bester Treffer",
@@ -671,7 +817,6 @@
       "undoneIgnore": "Ignorierung rückgängig gemacht.",
       "undoFailed": "Aktion konnte nicht rückgängig gemacht werden."
     },
-    "ignoreDefaultReason": "Manuell ignoriert",
     "shortcuts": {
       "navigate": "↑/↓ Umsatz wählen",
       "select": "1–3 Vorschlag",
@@ -696,6 +841,19 @@
       "amountLabel": "Betrag (€)",
       "amountInvalid": "Gültigen Betrag eingeben.",
       "amountTooHigh": "Maximal {{max}} (Überweisungsrest oder offener Betrag)."
+    },
+    "ignoreDialog": {
+      "title": "Grund für Ignorieren",
+      "quickLabel": "Schnellgründe",
+      "customLabel": "Eigener Grund",
+      "customPlaceholder": "Eigener Grund …",
+      "confirm": "Ignorieren",
+      "reasons": {
+        "noInvoice": "Keine Rechnung in ACP",
+        "insuranceLeasing": "Versicherung/Leasing",
+        "privateShareholder": "Privat/Gesellschafter",
+        "refundNeeded": "Rückerstattung nötig"
+      }
     },
     "imports": {
       "title": "Kontoauszüge",
@@ -754,9 +912,22 @@
       "REFUND": "Rückzahlung",
       "REMINDER_FEE": "Mahngebühr"
     },
+    "csv": {
+      "currency": "Währung",
+      "yes": "Ja",
+      "no": "Nein",
+      "nextDue": "Nächste Fälligkeit",
+      "overdueInstalments": "Überfällige Raten",
+      "overdueAmount": "Überfälliger Betrag"
+    },
     "pageOf": "Seite {{page}} von {{pages}}",
     "previousPage": "Vorherige Seite",
-    "nextPage": "Nächste Seite"
+    "nextPage": "Nächste Seite",
+    "instalments": {
+      "overdueSummary": "{{count}}/{{total}} Raten überfällig: {{amount}}",
+      "toggle": "Raten ({{count}})",
+      "number": "Rate {{n}}"
+    }
   },
   "receivables": {
     "title": "Offene Posten",

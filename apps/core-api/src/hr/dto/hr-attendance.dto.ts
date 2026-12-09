@@ -33,6 +33,19 @@ export class QueryHrAttendanceDto {
   employeeId?: string;
 }
 
+export class QueryHrAttendanceSummaryDto {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  employeeId!: string;
+
+  @ApiProperty({ type: String, format: 'date', example: '2026-08-01' })
+  @IsDateString()
+  @Matches(DATE_ONLY_RE, {
+    message: 'day must be a date string in YYYY-MM-DD format',
+  })
+  day!: string;
+}
+
 export class CreateHrAttendanceDto {
   @ApiProperty({ format: 'uuid' })
   @IsUUID()

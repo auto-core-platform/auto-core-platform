@@ -1,9 +1,10 @@
 import { i18n } from '@/lib/i18n/init-i18n'
-import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
+import { DEFAULT_TIME_ZONE, FORMAT_LOCALE } from '@/lib/i18n/constants'
 import {
   formatToPartsInZone,
   formatWithIntlCurrency,
   formatWithIntlDateTime,
+  formatWithIntlDateTimeInLocale,
   formatWithIntlDateTimeInZone,
   formatWithIntlNumber,
 } from './intl-private'
@@ -188,6 +189,21 @@ export function formatDateLabel(isoDate: string, timeZone: string): string {
     month: 'short',
     year: 'numeric',
   })
+}
+
+export function formatWeekdayShort(isoDate: string): string {
+  const { year, month, day } = parseIsoDateOnly(isoDate)
+  return formatWithIntlDateTimeInZone(new Date(Date.UTC(year, month - 1, day, 12, 0, 0)), 'UTC', { weekday: 'short' })
+}
+
+/** Long weekday date of a calendar ISO date in the UI language, e.g. "Montag, 14. Dezember 2026". */
+export function formatIsoDateLong(isoDate: string, language: string = 'de'): string {
+  const { year, month, day } = parseIsoDateOnly(isoDate)
+  return formatWithIntlDateTimeInLocale(
+    new Date(Date.UTC(year, month - 1, day, 12, 0, 0)),
+    language === 'en' ? 'en-GB' : FORMAT_LOCALE,
+    { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' },
+  )
 }
 
 export function formatMonthYear(date: Date, timeZone: string): string {
