@@ -10,6 +10,7 @@ import {
   seedReadySellerAndAccountingProfile,
 } from './invoice-snapshot-v2-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
+import { calendarYearInTimeZone } from '../src/sales/helpers/invoice-number.helpers.js';
 
 describe('Sales Order Workflow (e2e)', () => {
   let app: INestApplication;
@@ -202,7 +203,7 @@ describe('Sales Order Workflow (e2e)', () => {
 
     const orderId = createRes.body.id;
     expect(createRes.body.order_number).toMatch(
-      new RegExp(`^SO-${new Date().getFullYear()}-\\d+$`),
+      new RegExp(`^SO-${calendarYearInTimeZone(new Date())}-\\d+$`),
     );
     expect(createRes.body.status).toBe('DRAFT');
     expect(createRes.body.total_amount).toBe('20'); // 2 * 10
