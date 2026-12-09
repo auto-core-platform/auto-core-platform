@@ -87,8 +87,8 @@ function validateYear(value: unknown, required: string, invalid: string): true |
     return (Number.isInteger(year) && year >= 1900 && year <= 2100) || invalid
 }
 
-/** Visual required marker via CSS `::after` (the asterisk is not part of the label's DOM text). */
-const REQUIRED_LABEL_CLASS = "after:ml-1 after:text-destructive after:content-['*']"
+/** Visual required marker via CSS `::after`; the empty alt text after `/` keeps it out of the accessible name. */
+const REQUIRED_LABEL_CLASS = "after:ml-1 after:text-destructive after:content-['*'_/_'']"
 
 function VehicleMoreDetails({ defaultOpen, forceOpen, children }: { defaultOpen: boolean; forceOpen: Co2Errors; children: ReactNode }) {
     const { t } = useTranslation('vehicles')
