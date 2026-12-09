@@ -1,5 +1,5 @@
 import { PageHeader } from '@/components/layout/PageHeader'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
@@ -24,6 +24,8 @@ import { usePublishCurrentRecordActions } from '@/features/actions/use-current-r
 import { createVehiclePurchaseActions } from '@/features/actions/vehicle-stock-actions'
 import { getErrorMessage } from '@/lib/error-utils'
 import { StockDataDiffDialog } from './StockDataDiffDialog'
+import { VehicleLookup } from '@/components/vehicle-stock/VehicleLookup'
+import { applyLookupFields, type LookupFields } from '@/lib/vehicle-lookup'
 import { PurchaseYearField } from './PurchaseYearField'
 import { useReceiveWithStockDiff } from './useReceiveWithStockDiff'
 
@@ -190,6 +192,11 @@ export default function VehiclePurchasePage() {
   )
 
   const vendors = vendorsResponse?.data ?? []
+  const applyLookup = useCallback(
+    (fields: LookupFields, mode: 'all' | 'empty') =>
+      setForm((current) => applyLookupFields(current, fields, mode)),
+    [],
+  )
 
   return (
     <div className="space-y-6">
@@ -283,6 +290,14 @@ export default function VehiclePurchasePage() {
             />
           </div>
         )}
+        <div className="md:col-span-2">
+          <VehicleLookup
+            customer={form.seller_type === 'CUSTOMER' ? customer : null}
+            vin={form.vin}
+            disabled={!isDraft}
+            onApply={applyLookup}
+          />
+        </div>
         <label className="space-y-1 text-sm">
           <span className="text-muted-foreground">{t('purchase.vin')}</span>
           <Input

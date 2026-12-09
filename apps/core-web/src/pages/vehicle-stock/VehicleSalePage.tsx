@@ -209,6 +209,7 @@ export default function VehicleSalePage() {
             salePrice={form.priceNumber}
             purchase={tradeInPurchase}
             editable={!locked}
+            customer={form.customer}
             onCurrentChange={setCurrentTradeIn}
           />
         </div>

@@ -17,6 +17,7 @@ import { triggerBlobDownload } from '@/lib/download'
 // Only the HTTP layer and the file save are stubbed. The page, the shared
 // usePdfDownload hook and the async PDF polling run for real.
 vi.mock('@/api/vehicle-stock')
+vi.mock('@/api/vehicle-lookup', () => ({ useVehicleLookup: () => ({ vehicles: [], isError: false, isLoading: false }) }))
 vi.mock('@/api/vehicle-notices', () => ({
   useVehicleNotices: vi.fn(() => ({ data: { data: [], open_count: 0 } })),
   useAddNoticeTask: () => ({ mutateAsync: vi.fn(), isPending: false }),

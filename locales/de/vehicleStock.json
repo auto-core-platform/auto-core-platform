@@ -422,5 +422,10 @@
         "confirmLabel": "Deaktivieren"
       }
     }
+  },
+  "lookup": {
+    "customerVehicles": "Fahrzeuge des Kunden",
+    "applied": "Fahrzeug aus Akte übernommen",
+    "failed": "Fahrzeugsuche fehlgeschlagen"
   }
 }

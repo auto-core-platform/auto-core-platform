@@ -422,5 +422,10 @@
         "confirmLabel": "Turn off"
       }
     }
+  },
+  "lookup": {
+    "customerVehicles": "Customer's vehicles",
+    "applied": "Vehicle taken from record",
+    "failed": "Vehicle search failed"
   }
 }
