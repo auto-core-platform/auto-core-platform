@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -152,7 +152,7 @@ describe('AccountingExportReadinessPage', () => {
       deFinance.accountingExportReadiness.blockers.UNSUPPORTED_EXPORT_COUNTRY,
     ]) {
       const escaped = reason.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-      expect(screen.getByRole('button', { name: new RegExp(escaped) })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: new RegExp(`^${escaped} \\d`) })).toBeInTheDocument()
     }
     expect(
       screen.getByText(deErrors.codes.MISSING_OWNERSHIP_EVIDENCE),
@@ -179,7 +179,7 @@ describe('AccountingExportReadinessPage', () => {
     renderPage()
 
     const chip = screen.getByRole('button', {
-      name: new RegExp(deFinance.accountingExportReadiness.blockers.UNSUPPORTED_EXPORT_COUNTRY),
+      name: new RegExp(`^${deFinance.accountingExportReadiness.blockers.UNSUPPORTED_EXPORT_COUNTRY} \\d`),
     })
     fireEvent.click(chip)
 
@@ -363,7 +363,7 @@ describe('AccountingExportReadinessPage', () => {
 
     fireEvent.click(
       screen.getByRole('button', {
-        name: new RegExp(deFinance.accountingExportReadiness.blockers.UNSUPPORTED_EXPORT_COUNTRY),
+        name: new RegExp(`^${deFinance.accountingExportReadiness.blockers.UNSUPPORTED_EXPORT_COUNTRY} \\d`),
       }),
     )
 
@@ -561,7 +561,9 @@ describe('AccountingExportReadinessPage', () => {
     expect(screen.getAllByText(deFinance.accountingExportReadiness.profileCountryMismatch)).toHaveLength(1)
     expect(screen.queryByText(deFinance.accountingExportReadiness.exportProfileDisabled)).not.toBeInTheDocument()
     fireEvent.click(
-      screen.getByRole('link', { name: deFinance.accountingExportReadiness.profileCountryMismatchLink }),
+      within(screen.getByRole('alert')).getByRole('link', {
+        name: deFinance.accountingExportReadiness.profileCountryMismatchLink,
+      }),
     )
     expect(await screen.findByText('/settings/finance?subtab=accounting-export')).toBeInTheDocument()
   })
@@ -572,5 +574,80 @@ describe('AccountingExportReadinessPage', () => {
     expect(
       screen.queryByText(deFinance.accountingExportReadiness.profileCountryMismatch),
     ).not.toBeInTheDocument()
+  })
+
+  describe('what to do per blocker (AUT-1296)', () => {
+    const texts = deFinance.accountingExportReadiness.whatToDo
+
+    function blockedDoc(id: string, code: string) {
+      return {
+        id,
+        kind: 'INVOICE',
+        number: `RE-${id}`,
+        date: '2026-03-12',
+        site: null,
+        status: 'BLOCKED',
+        blockers: [{ code, message: 'internal english message' }],
+        href: `/sales/invoices/${id}`,
+      }
+    }
+
+    it.each([
+      ['UNSUPPORTED_EXPORT_TAX_MODE', 'actionSettings', '/settings/finance?subtab=accounting-export&legalEntityId=le-berlin'],
+      ['ACCOUNTING_MAPPING_INCOMPLETE', 'actionSettings', '/settings/finance?subtab=accounting-export&legalEntityId=le-berlin'],
+      ['MISSING_OWNERSHIP_EVIDENCE', 'actionDocument', 'Invoice detail page'],
+      ['MISSING_CREDITOR_ACCOUNT', 'actionDocument', 'Invoice detail page'],
+      ['CANCELLED_DOCUMENT', null, null],
+    ] as const)('WHEN %s is blocked THEN the row says what to do and links as expected', async (code, action, landing) => {
+      mockReadiness({ data: { ...readinessResponse, data: [blockedDoc('doc', code)] } })
+      renderPage()
+
+      expect(screen.getByText(texts[code])).toBeInTheDocument()
+      expect(screen.queryByText('internal english message')).not.toBeInTheDocument()
+      const links = screen.queryAllByRole('link', { name: /Exportprofil öffnen|Beleg öffnen/ })
+      if (!action || !landing) {
+        expect(links).toHaveLength(0)
+        return
+      }
+      fireEvent.click(screen.getByRole('link', { name: deFinance.accountingExportReadiness[action] }))
+      expect(await screen.findByText(landing)).toBeInTheDocument()
+    })
+
+    it('WHEN a second legal entity is selected THEN the profile link opens that entity', async () => {
+      asMock(siteAdminApi.useLegalEntities).mockReturnValue({
+        data: [berlin, { ...berlin, id: 'le-second', name: 'Zweite GmbH' }],
+        isLoading: false,
+      })
+      mockReadiness({
+        data: { ...readinessResponse, data: [blockedDoc('tax', 'UNSUPPORTED_EXPORT_TAX_MODE')] },
+      })
+      renderPage(`${APP_ROUTE_PATHS.accountingExportReadiness}?legalEntityId=le-second`)
+
+      fireEvent.click(
+        screen.getByRole('link', { name: deFinance.accountingExportReadiness.actionSettings }),
+      )
+      expect(
+        await screen.findByText('/settings/finance?subtab=accounting-export&legalEntityId=le-second'),
+      ).toBeInTheDocument()
+    })
+
+    it('WHEN the hint next to a chip is activated THEN its text opens', () => {
+      renderPage()
+
+      const hint = screen.getByRole('button', {
+        name: deFinance.accountingExportReadiness.whatToDoHint.replace(
+          '{{reason}}',
+          deFinance.accountingExportReadiness.blockers.UNSUPPORTED_EXPORT_COUNTRY,
+        ),
+      })
+      fireEvent.click(hint)
+      expect(screen.getAllByText(texts.UNSUPPORTED_EXPORT_COUNTRY).length).toBeGreaterThan(0)
+    })
+
+    it('has a DE text for every blocker code', () => {
+      expect(Object.keys(texts).sort()).toEqual(
+        Object.keys(deFinance.accountingExportReadiness.blockers).sort(),
+      )
+    })
   })
 })

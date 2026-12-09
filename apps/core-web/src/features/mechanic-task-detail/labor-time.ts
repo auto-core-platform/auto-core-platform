@@ -1,0 +1,36 @@
+import type { MechanicTaskDetail } from '@/api/mechanic'
+import { formatNumber, formatTimeInZone } from '@/lib/format'
+import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
+
+const MS_PER_MINUTE = 60_000
+
+/** Vorgabezeit in hours: sum of LABOR line quantities. */
+export function plannedLaborHours(lineItems: MechanicTaskDetail['lineItems']): number {
+  return lineItems
+    .filter((lineItem) => lineItem.type === 'LABOR')
+    .reduce((sum, lineItem) => sum + lineItem.qty, 0)
+}
+
+/** Booked minutes at response time plus the time that passed since. */
+export function liveLaborMinutes(
+  totalAtFetch: number,
+  running: boolean,
+  fetchedAtMs: number,
+  nowMs: number,
+): number {
+  if (!running) return totalAtFetch
+  return totalAtFetch + Math.max(0, Math.floor((nowMs - fetchedAtMs) / MS_PER_MINUTE))
+}
+
+export function isLaborOverrun(actualMinutes: number, plannedHours: number): boolean {
+  // Whole minutes: fractional hours (0.4 + 0.2) would delay the warning by a minute.
+  return plannedHours > 0 && actualMinutes >= Math.round(plannedHours * 60)
+}
+
+export function formatLaborHours(hours: number): string {
+  return formatNumber(hours, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+}
+
+export function formatClockTime(iso: string): string {
+  return formatTimeInZone(iso, DEFAULT_TIME_ZONE) ?? ''
+}

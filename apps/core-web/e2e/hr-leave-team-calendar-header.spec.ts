@@ -65,17 +65,31 @@ for (const width of [1280, 375]) {
     await mockHr(page, [christtag])
     await new AutoCorePage(page, '').navigate('/hr/leave')
 
-    const grid = page.getByTestId('team-leave-month-grid')
+    // Below lg the calendar is a one-week view (AUT-1431); its header carries the same markers.
+    const compact = width < 1024
+    const grid = page.getByTestId(compact ? 'team-leave-week-view' : 'team-leave-month-grid')
     await expect(page.getByTestId('leave-head-2026-12-14')).toContainText('Mo')
     await expect(page.getByTestId('leave-head-2026-12-14')).toHaveAttribute('data-today', 'true')
-    await expect(page.getByTestId('leave-head-2026-12-12')).toContainText('Sa')
-    await expect(page.getByTestId('leave-head-2026-12-12')).toHaveAttribute('data-off', 'true')
-    await expect(page.getByTestId('leave-head-2026-12-15')).not.toHaveAttribute('data-off', 'true')
-    await expect(page.getByTestId('leave-head-2026-12-25')).toHaveAttribute('title', 'Christtag')
     await expect(page.getByTestId(`leave-cell-${ME_ID}-2026-12-14`)).toHaveAccessibleName(
       'Urlaub buchen für Werner Leiter am Montag, 14. Dezember 2026',
     )
     expect((await page.getByTestId(`leave-cell-${ME_ID}-2026-12-15`).boundingBox())!.height).toBeGreaterThanOrEqual(40)
+    if (compact) {
+      await expect(page.getByTestId('leave-head-2026-12-19')).toContainText('Sa')
+      await expect(page.getByTestId('leave-head-2026-12-19')).toHaveAttribute('data-off', 'true')
+      await expect(page.getByTestId('leave-head-2026-12-15')).not.toHaveAttribute('data-off', 'true')
+      await testInfo.attach(`hr-leave-team-calendar-header-de-${width}`, { body: await grid.screenshot(), contentType: 'image/png' })
+      await page.getByRole('button', { name: 'Nächste Woche' }).click()
+      await expect(page.getByTestId('leave-head-2026-12-25')).toHaveAttribute('title', 'Christtag')
+      await expect(page.getByTestId('leave-head-2026-12-25')).toHaveAttribute('data-off', 'true')
+      await testInfo.attach(`hr-leave-team-calendar-header-holiday-de-${width}`, { body: await grid.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+      return
+    }
+    await expect(page.getByTestId('leave-head-2026-12-12')).toContainText('Sa')
+    await expect(page.getByTestId('leave-head-2026-12-12')).toHaveAttribute('data-off', 'true')
+    await expect(page.getByTestId('leave-head-2026-12-15')).not.toHaveAttribute('data-off', 'true')
+    await expect(page.getByTestId('leave-head-2026-12-25')).toHaveAttribute('title', 'Christtag')
     await scrollDayIntoView(page, '2026-12-14')
     const stickyRight = (await grid.locator('> div > div').first().boundingBox())!.x + (await grid.locator('> div > div').first().boundingBox())!.width
     expect((await page.getByTestId('leave-head-2026-12-14').boundingBox())!.x, 'today column right of the sticky column').toBeGreaterThanOrEqual(stickyRight)

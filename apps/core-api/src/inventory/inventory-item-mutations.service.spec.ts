@@ -1,7 +1,12 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+} from '@nestjs/common';
 import {
   LocationType,
+  Prisma,
   StockAdjustmentReason,
   TransactionType,
 } from '@prisma/client';
@@ -50,6 +55,7 @@ describe('InventoryItemMutationsService', () => {
     ),
     catalogItem: {
       findFirst: jest.fn(),
+      findMany: jest.fn(),
       update: jest.fn(),
     },
     brand: { findFirst: jest.fn() },
@@ -120,6 +126,59 @@ describe('InventoryItemMutationsService', () => {
     );
     expect(auditService.recordTenantMutation).toHaveBeenCalledWith(
       expect.objectContaining({ source: 'inventory.manual_receive' }),
+      tx,
+    );
+  });
+
+  it('books the automatic average (not cost_price) when no unit cost is entered', async () => {
+    prisma.catalogItem.findFirst.mockResolvedValue({
+      id: 'item-1',
+      cost_price: 5,
+    });
+
+    await service.receiveStock('item-1', { locationId: 'loc-1', quantity: 2 });
+
+    const [bookings] = ledgerService.recordTransactions.mock.calls[0] as [
+      Array<{ costBasis: number | null }>,
+    ];
+    expect(bookings[0].costBasis).toBe(10);
+  });
+
+  it('books the last EK when no average exists and null when nothing is known', async () => {
+    prisma.catalogItem.findFirst.mockResolvedValue({ id: 'item-1' });
+    tx.inventoryValuation.findFirst.mockResolvedValue(null);
+    valuationService.resolveLastEk.mockResolvedValueOnce(new Prisma.Decimal('7.5'));
+
+    await service.receiveStock('item-1', { locationId: 'loc-1', quantity: 1 });
+    await service.receiveStock('item-1', { locationId: 'loc-1', quantity: 1 });
+
+    const calls = ledgerService.recordTransactions.mock.calls as Array<
+      [Array<{ costBasis: number | null }>]
+    >;
+    expect(calls[0][0][0].costBasis).toBe(7.5);
+    expect(calls[1][0][0].costBasis).toBeNull();
+  });
+
+  it('books an entered unit cost and reference on the receipt', async () => {
+    prisma.catalogItem.findFirst.mockResolvedValue({
+      id: 'item-1',
+      cost_price: 5,
+    });
+
+    await service.receiveStock('item-1', {
+      locationId: 'loc-1',
+      quantity: 4,
+      unitCost: 12.5,
+      reference: 'LS-2024-17',
+    });
+
+    expect(ledgerService.recordTransactions).toHaveBeenCalledWith(
+      [
+        expect.objectContaining({
+          costBasis: 12.5,
+          referenceId: 'LS-2024-17',
+        }),
+      ],
       tx,
     );
   });
@@ -218,6 +277,142 @@ describe('InventoryItemMutationsService', () => {
     });
   });
 
+  describe('count mode', () => {
+    const base = {
+      locationId: 'loc-1',
+      reason: StockAdjustmentReason.INVENTORY_COUNT,
+    };
+
+    it('books counted minus on-hand as the ledger delta', async () => {
+      prisma.catalogItem.findFirst.mockResolvedValue({ id: 'item-1' });
+      tx.inventoryStock.findFirst
+        .mockResolvedValueOnce({
+          quantity_on_hand: '8',
+          location: { name: 'Bin 1' },
+        })
+        .mockResolvedValueOnce({
+          quantity_on_hand: '8',
+          location: { name: 'Bin 1' },
+        })
+        .mockResolvedValueOnce({
+          quantity_on_hand: '6',
+          location: { name: 'Bin 1' },
+        });
+
+      await service.adjustStock('item-1', {
+        ...base,
+        countedQuantity: 6,
+        expectedQuantity: 8,
+      });
+
+      expect(ledgerService.recordTransactions).toHaveBeenCalledWith(
+        [expect.objectContaining({ quantity: -2, locationId: 'loc-1' })],
+        tx,
+      );
+    });
+
+    it('answers 409 with the current stock when the bin changed since opening', async () => {
+      prisma.catalogItem.findFirst.mockResolvedValue({ id: 'item-1' });
+      tx.inventoryStock.findFirst.mockResolvedValue({
+        quantity_on_hand: '7',
+        location: { name: 'Bin 1' },
+      });
+
+      const error = await service
+        .adjustStock('item-1', {
+          ...base,
+          countedQuantity: 6,
+          expectedQuantity: 8,
+        })
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(ConflictException);
+      expect((error as ConflictException).getResponse()).toMatchObject({
+        code: 'STOCK_ADJUST_COUNT_CONFLICT',
+        locationName: 'Bin 1',
+        available: '7',
+      });
+      expect(ledgerService.recordTransactions).not.toHaveBeenCalled();
+    });
+
+    it('names the bin in the 409 even when the bin has no stock row yet', async () => {
+      prisma.catalogItem.findFirst.mockResolvedValue({ id: 'item-1' });
+      tx.inventoryStock.findFirst.mockResolvedValue(null);
+
+      const error = await service
+        .adjustStock('item-1', {
+          ...base,
+          countedQuantity: 2,
+          expectedQuantity: 8,
+        })
+        .catch((e: unknown) => e);
+
+      expect((error as ConflictException).getResponse()).toMatchObject({
+        code: 'STOCK_ADJUST_COUNT_CONFLICT',
+        locationName: 'Bin 1',
+        available: '0',
+      });
+    });
+
+    it('rolls back with 409 when a booking slips in after the check', async () => {
+      prisma.catalogItem.findFirst.mockResolvedValue({ id: 'item-1' });
+      tx.inventoryStock.findFirst
+        .mockResolvedValueOnce({
+          quantity_on_hand: '8',
+          location: { name: 'Bin 1' },
+        })
+        .mockResolvedValueOnce({
+          quantity_on_hand: '8',
+          location: { name: 'Bin 1' },
+        })
+        .mockResolvedValueOnce({
+          quantity_on_hand: '5',
+          location: { name: 'Bin 1' },
+        });
+
+      await expect(
+        service.adjustStock('item-1', {
+          ...base,
+          countedQuantity: 6,
+          expectedQuantity: 8,
+        }),
+      ).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it('rejects a count equal to the current stock as zero correction', async () => {
+      prisma.catalogItem.findFirst.mockResolvedValue({ id: 'item-1' });
+      tx.inventoryStock.findFirst.mockResolvedValue({
+        quantity_on_hand: '8',
+        location: { name: 'Bin 1' },
+      });
+
+      const error = await service
+        .adjustStock('item-1', {
+          ...base,
+          countedQuantity: 8,
+          expectedQuantity: 8,
+        })
+        .catch((e: unknown) => e);
+      expect((error as BadRequestException).getResponse()).toMatchObject({
+        code: 'STOCK_ADJUST_ZERO_QUANTITY',
+      });
+    });
+
+    it('rejects mixing quantity with countedQuantity and a count without expectedQuantity', async () => {
+      await expect(
+        service.adjustStock('item-1', {
+          ...base,
+          quantity: 1,
+          countedQuantity: 6,
+          expectedQuantity: 8,
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      await expect(
+        service.adjustStock('item-1', { ...base, countedQuantity: 6 }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+  });
+
   it('rejects OTHER adjustment reason when note is blank after trim', async () => {
     await expect(
       service.adjustStock('item-1', {
@@ -230,16 +425,15 @@ describe('InventoryItemMutationsService', () => {
   });
 
   it('updates catalog fields and audits inside the same transaction', async () => {
-    prisma.catalogItem.findFirst
-      .mockResolvedValueOnce({
-        id: 'item-1',
-        sku: 'OLD',
-        name: 'Old name',
-        cost_price: 1,
-        retail_price: 2,
-        brand_id: null,
-      })
-      .mockResolvedValueOnce(null);
+    prisma.catalogItem.findFirst.mockResolvedValueOnce({
+      id: 'item-1',
+      sku: 'OLD',
+      name: 'Old name',
+      cost_price: 1,
+      retail_price: 2,
+      brand_id: null,
+    });
+    prisma.catalogItem.findMany.mockResolvedValueOnce([]);
     tx.catalogItem.update.mockResolvedValue({
       id: 'item-1',
       sku: 'NEW',
@@ -264,5 +458,64 @@ describe('InventoryItemMutationsService', () => {
       expect.objectContaining({ source: 'inventory.item_edit' }),
       tx,
     );
+  });
+
+  it('rejects an edit to a SKU that differs only by case from another item (AUT-1461)', async () => {
+    prisma.catalogItem.findFirst.mockResolvedValueOnce({
+      id: 'item-1',
+      sku: 'OLD',
+      name: 'Old name',
+      cost_price: 1,
+      retail_price: 2,
+      brand_id: null,
+    });
+    prisma.catalogItem.findMany.mockResolvedValueOnce([
+      { id: 'item-2', sku: 'OF-1007-MAH' },
+    ]);
+
+    await expect(
+      service.updateItem('item-1', {
+        sku: ' of-1007-mah ',
+        name: 'n',
+        cost_price: 1,
+        retail_price: 2,
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'CATALOG_ITEM_SKU_TAKEN' },
+    });
+    expect(prisma.catalogItem.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          tenant_id: 'tenant-1',
+          sku: { contains: 'OF-1007-MAH', mode: 'insensitive' },
+          id: { not: 'item-1' },
+        },
+      }),
+    );
+    expect(tx.catalogItem.update).not.toHaveBeenCalled();
+  });
+
+  it('maps a unique violation on update to CATALOG_ITEM_SKU_TAKEN', async () => {
+    prisma.catalogItem.findFirst.mockResolvedValueOnce({
+      id: 'item-1',
+      sku: ' abc',
+      name: 'Old name',
+      cost_price: 1,
+      retail_price: 2,
+      brand_id: null,
+    });
+    prisma.catalogItem.findMany.mockResolvedValueOnce([]);
+    tx.catalogItem.update.mockRejectedValue({ code: 'P2002' });
+
+    await expect(
+      service.updateItem('item-1', {
+        sku: 'ABC',
+        name: 'n',
+        cost_price: 1,
+        retail_price: 2,
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'CATALOG_ITEM_SKU_TAKEN' },
+    });
   });
 });

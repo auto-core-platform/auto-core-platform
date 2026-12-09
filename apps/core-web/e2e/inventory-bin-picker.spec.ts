@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { inventoryHistoryPage } from './helpers/inventory-history-page'
 import { AutoCorePage } from './pom/AutoCorePage';
 import { DE_INVENTORY } from './helpers/de-inventory';
 import { mockCursorList } from './utils/cursor-list-mock';
@@ -24,11 +25,12 @@ async function openLedger(page: Page, { openReceive = true } = {}) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill({ json: locations }));
   await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}`), (route) => route.fulfill({ json: { ...item, cost_price: 4.5 } }));
   await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/stock-by-location`), (route) => route.fulfill({ json: [] }));
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/stock-other-sites`), (route) => route.fulfill({ json: [] }));
   await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/history`), (route) =>
     route.fulfill({
-      json: [
+      json: inventoryHistoryPage([
         { id: 'tx-1', quantity: '2', type: 'PURCHASE_RECEIPT', reference_id: 'manual-receipt', cost_basis: '4.5', extended_value: '9', createdAt: '2026-11-21T10:00:00.000Z', item: { sku: item.sku, name: item.name }, location: { name: 'Regal A, Fach 01', code: 'WH-VIE-01-A01' } },
-      ],
+      ]),
     }),
   );
   await page.goto(`/inventory/${ITEM_ID}/ledger?sku=${encodeURIComponent(item.sku)}`);

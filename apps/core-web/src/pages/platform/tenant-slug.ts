@@ -1,5 +1,5 @@
-/** Same rule as an HTML `pattern` attribute (implicitly anchored). */
-export const TENANT_SLUG_INPUT_PATTERN = '[a-z0-9]+(-[a-z0-9]+)*'
+/** HTML `pattern` attribute (implicitly anchored); uppercase is accepted because submit lowercases the slug. */
+export const TENANT_SLUG_INPUT_PATTERN = '[a-zA-Z0-9]+(-[a-zA-Z0-9]+)*'
 
 /** Same pattern as CreatePlatformTenantDto.slug in core-api. */
 const TENANT_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/

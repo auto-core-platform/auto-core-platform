@@ -102,7 +102,7 @@ export function usePaletteContextRunContexts(
         }
       },
     },
-    invoice: isDownloadingInvoice ? undefined : invoice,
+    invoice: isDownloadingInvoice ? undefined : { ...invoice, navigate },
     vehicleStock: { navigate, startPrep },
   }
 }

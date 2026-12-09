@@ -7,7 +7,7 @@ import { encodeListCursor } from '../src/common/list-cursor/index.js';
 import { LIST_CURSOR_ENDPOINT, LIST_CURSOR_VERSION } from '../src/common/list-cursor/list-cursor.constants.js';
 import { hashListFilterContext } from '../src/common/list-cursor/list-cursor.filter-hash.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { InvoiceStatus, VehicleStockStatus } from '@prisma/client';
+import { CreditNoteStatus, InvoiceStatus, VehicleStockStatus } from '@prisma/client';
 import { createE2eApp, createE2eTenant } from './helpers/e2e-suite.js';
 import {
   createVehicleStockSuite,
@@ -1859,11 +1859,37 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
               due_date: new Date(now + 10 * DAY_MS),
             }),
             invoiceRow({
+              invoice_number: 'ST-CREDITED',
+              status: InvoiceStatus.ISSUED,
+              due_date: new Date(now - 10 * DAY_MS),
+            }),
+            invoiceRow({
               invoice_number: 'ST-PAID-LATE',
               status: InvoiceStatus.PAID,
               due_date: new Date(now - 10 * DAY_MS),
             }),
           ],
+        });
+        // A credit note leaves the invoice status ISSUED but settles the whole balance.
+        const credited = await prisma.invoice.findFirstOrThrow({
+          where: { tenant_id: tenantId, invoice_number: 'ST-CREDITED' },
+        });
+        const site = await prisma.site.findFirstOrThrow({
+          where: { tenant_id: tenantId, code: 'MAIN' },
+        });
+        await prisma.creditNote.create({
+          data: {
+            tenant_id: tenantId,
+            legal_entity_id: site.legal_entity_id,
+            site_id: site.id,
+            original_invoice_id: credited.id,
+            status: CreditNoteStatus.FINALIZED,
+            date: new Date(),
+            reason: 'Full credit',
+            total_net: 100,
+            total_tax: 20,
+            total_gross: 120,
+          },
         });
         const otherPrisma = createTenantAwarePrisma(
           app.get(PrismaService),
@@ -1887,8 +1913,11 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
 
       it.each([
         ['DRAFT', ['ST-DRAFT']],
-        ['DRAFT,ISSUED', ['ST-DRAFT', 'ST-LATE', 'ST-OPEN']],
+        ['DRAFT,ISSUED', ['ST-CREDITED', 'ST-DRAFT', 'ST-LATE', 'ST-OPEN']],
+        // AUT-1586: derived filters need a remaining balance; the fully credited ISSUED invoice is neither open nor overdue.
+        ['OPEN', ['ST-LATE', 'ST-OPEN']],
         ['OVERDUE', ['ST-LATE']],
+        ['DRAFT,OPEN', ['ST-DRAFT', 'ST-LATE', 'ST-OPEN']],
       ])('WHEN status=%s THEN only matching invoices of the own tenant come back, list and count', async (status, expected) => {
         await seedStatusInvoices();
 

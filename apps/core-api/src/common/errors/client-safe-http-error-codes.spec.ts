@@ -533,6 +533,7 @@ describe('client-safe allowlist parity', () => {
       'CUSTOM_FIELD_LIMIT_EXCEEDED',
       'CUSTOM_FIELD_NOT_FOUND',
       'CUSTOM_FIELD_PURPOSE_REQUIRED',
+      'CUSTOM_FIELD_REORDER_INVALID',
       'CUSTOM_FIELD_SELECT_OPTIONS_REQUIRED',
       'CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED',
       'CUSTOM_FIELD_VALUE_INVALID',
@@ -583,5 +584,18 @@ describe('client-safe allowlist parity', () => {
         'LANDING_DEMO_EMAIL_LINK_PROVIDER_DISABLED',
       ),
     ).toBe(true);
+  });
+});
+
+describe('PURCHASE_RECEIPT_EXCEEDS_REMAINING (AUT-1560)', () => {
+  it('forwards the part number and open remainder to the client', () => {
+    expect(
+      pickClientSafeHttpErrorParams({
+        code: 'PURCHASE_RECEIPT_EXCEEDS_REMAINING',
+        message: 'ignored',
+        sku: 'SKU-1',
+        remaining: '8',
+      }),
+    ).toEqual({ sku: 'SKU-1', remaining: '8' });
   });
 });

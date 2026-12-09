@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { PurchaseController } from './purchase.controller.js';
 import { PurchaseService } from './purchase.service.js';
 import { PurchaseInvoiceService } from './purchase-invoice.service.js';
+import { PurchaseOrderHistoryService } from './purchase-order-history.service.js';
 import { PurchaseOrderListService } from './purchase-order-list.service.js';
 import { PurchaseInvoiceListService } from './purchase-invoice-list.service.js';
 import { ScopeContextModule } from '../auth/scope-context/scope-context.module.js';
@@ -11,6 +12,8 @@ import { PrismaModule } from '../prisma/prisma.module.js';
 import { InventoryModule } from '../inventory/inventory.module.js';
 import { DashboardRealtimeModule } from '../dashboard-realtime/dashboard-realtime.module.js';
 
+import { CommonModule } from '../common/common.module.js';
+import { PurchaseInvoiceDocumentService } from './purchase-invoice-document.service.js';
 import { PurchaseInvoiceLifecycleService } from './purchase-invoice-lifecycle.service.js';
 import { PurchaseInvoicePaymentService } from './purchase-invoice-payment.service.js';
 import { PurchaseReceiptService } from './purchase-receipt.service.js';
@@ -20,6 +23,7 @@ import { SiteModule } from '../site/site.module.js';
 
 @Module({
   imports: [
+    CommonModule,
     InventoryModule,
     PrismaModule,
     DashboardRealtimeModule,
@@ -38,7 +42,9 @@ import { SiteModule } from '../site/site.module.js';
     PurchaseInvoiceService,
     PurchaseInvoiceListService,
     PurchaseOrderListService,
+    PurchaseOrderHistoryService,
     PurchaseInvoiceLifecycleService,
+    PurchaseInvoiceDocumentService,
     PurchaseInvoicePaymentService,
     PurchaseProposeDraftService,
   ],

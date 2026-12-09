@@ -14,6 +14,7 @@ import {
   useEmployeeTableActions,
   validateAndBuildCreatePayload,
 } from './useEmployeeTableActions'
+import { masterDraftFromEmployee } from './employee-detail-drafts'
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
@@ -352,7 +353,10 @@ describe('useEmployeeTableActions hook', () => {
     const { result } = renderAccountHook(mutateAsync, setSelectedEmployee)
 
     await act(async () => {
-      await result.current.handleAccountChange('user-b')
+      await result.current.handleSaveMaster({
+        ...masterDraftFromEmployee({ ...dummyEmployee, userId: 'user-a' }),
+        userId: 'user-b',
+      })
     })
 
     const updater = setSelectedEmployee.mock.calls[0][0] as (current: Employee | null) => Employee | null
@@ -367,7 +371,7 @@ describe('useEmployeeTableActions hook', () => {
     const { result } = renderAccountHook(mutateAsync, setSelectedEmployee)
 
     await act(async () => {
-      await result.current.handleAccountChange('user-1')
+      await result.current.handleSaveMaster({ ...masterDraftFromEmployee(dummyEmployee), userId: 'user-1' })
     })
 
     expect(mutateAsync).toHaveBeenCalledWith({ id: 'emp-1', data: { userId: 'user-1' } })
@@ -385,7 +389,7 @@ describe('useEmployeeTableActions hook', () => {
     const { result } = renderAccountHook(mutateAsync, setSelectedEmployee)
 
     await act(async () => {
-      await result.current.handleAccountChange('user-1')
+      await result.current.handleSaveMaster({ ...masterDraftFromEmployee(dummyEmployee), userId: 'user-1' })
     })
 
     expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining(deErrors.codes.EMPLOYEE_USER_ALREADY_LINKED))
@@ -393,15 +397,64 @@ describe('useEmployeeTableActions hook', () => {
     expect(result.current.accountError).toContain(deErrors.codes.EMPLOYEE_USER_ALREADY_LINKED)
   })
 
-  it('does nothing when the account did not change', async () => {
+  it('does nothing when no master data field changed', async () => {
     const mutateAsync = vi.fn()
     const { result } = renderAccountHook(mutateAsync)
 
     await act(async () => {
-      await result.current.handleAccountChange(null)
+      await result.current.handleSaveMaster(masterDraftFromEmployee(dummyEmployee))
     })
 
     expect(mutateAsync).not.toHaveBeenCalled()
+  })
+  it('saves several master data fields in one request with the generic message', async () => {
+    const mutateAsync = vi.fn().mockResolvedValue({})
+    const setSelectedEmployee = vi.fn()
+    const successSpy = vi.spyOn(toast, 'success').mockImplementation(() => 'id')
+    const { result } = renderAccountHook(mutateAsync, setSelectedEmployee)
+
+    await act(async () => {
+      await result.current.handleSaveMaster({
+        ...masterDraftFromEmployee(dummyEmployee),
+        name: '  Ada L.  ',
+        role: 'PARTS_CLERK',
+      })
+    })
+
+    expect(mutateAsync).toHaveBeenCalledTimes(1)
+    expect(mutateAsync).toHaveBeenCalledWith({ id: 'emp-1', data: { name: 'Ada L.', role: 'PARTS_CLERK' } })
+    expect(successSpy).toHaveBeenCalledWith(deHr.employees.toast.updated)
+  })
+
+  it('rejects an empty name without a request', async () => {
+    const mutateAsync = vi.fn()
+    const errorSpy = vi.spyOn(toast, 'error').mockImplementation(() => 'id')
+    const { result } = renderAccountHook(mutateAsync)
+    let saved = true
+
+    await act(async () => {
+      saved = await result.current.handleSaveMaster({ ...masterDraftFromEmployee(dummyEmployee), name: '   ' })
+    })
+
+    expect(saved).toBe(false)
+    expect(mutateAsync).not.toHaveBeenCalled()
+    expect(errorSpy).toHaveBeenCalledWith(deHr.employees.validation.nameRequired)
+  })
+
+  it('keeps the draft and shows no account error when a non-account save fails', async () => {
+    const mutateAsync = vi.fn().mockRejectedValue(new Error('boom'))
+    vi.spyOn(toast, 'error').mockImplementation(() => 'id')
+    const setSelectedEmployee = vi.fn()
+    const { result } = renderAccountHook(mutateAsync, setSelectedEmployee)
+    let saved = true
+
+    await act(async () => {
+      saved = await result.current.handleSaveMaster({ ...masterDraftFromEmployee(dummyEmployee), role: 'PARTS_CLERK' })
+    })
+
+    expect(saved).toBe(false)
+    expect(setSelectedEmployee).not.toHaveBeenCalled()
+    expect(result.current.accountError).toBeNull()
   })
 })
 

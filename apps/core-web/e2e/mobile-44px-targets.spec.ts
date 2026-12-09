@@ -369,9 +369,9 @@ async function mockWorkshopOrderDetail(page: Page) {
 }
 
 async function mockDashboardWidgets(page: Page) {
-  await page.addInitScript((value) => {
-    window.localStorage.setItem('acp:dashboard-widgets:e2e-test-user', JSON.stringify(value))
-  }, WIDGETS)
+  await page.route(AutoCorePage.apiRouteMatcher('/api/dashboard-widgets'), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: WIDGETS }) }),
+  )
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
     route.fulfill(json(createMockListResponse([{ id: 'o1', order_number: 'WO-2026-0044', status: 'IN_PROGRESS', customer: { last_name: 'Muster' } }], 3))),
   )
@@ -644,7 +644,6 @@ test.describe('Remaining mobile touch targets (AUT-1108)', () => {
     await expect(page.locator('[data-sidebar="menu-button"]').first()).toBeVisible()
   }
 
-  
   test('WHEN the nav drawer is opened at 375 and 390 THEN every menu row and group header is at least 44 px high', async ({ page }, testInfo) => {
     for (const width of WIDTHS) {
       await openNavDrawer(page, width)

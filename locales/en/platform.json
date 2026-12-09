@@ -13,10 +13,15 @@
     },
     "createDialog": {
       "title": "Create tenant",
-      "description": "This creates the tenant foundation and its default finance settings.",
       "slugPlaceholder": "autohaus-gruber",
       "submit": "Create tenant",
       "adminEmail": "First admin (email, optional)"
+    },
+    "similar": {
+      "title": "Similar tenant exists",
+      "item": "{{name}} ({{slug}}, created {{date}})",
+      "confirm": "Create anyway",
+      "cancel": "Cancel"
     },
     "editSheet": {
       "title": "Tenant details",
@@ -30,6 +35,7 @@
       "slugHintLabel": "Short name hint",
       "slugHint": "Lowercase letters, digits and hyphens only (e.g. autohaus-gruber).",
       "slugInvalid": "Only lowercase a–z, digits and hyphens allowed.",
+      "useSuggestedSlug": "Use {{slug}}",
       "status": "Status",
       "statusActive": "Active",
       "ownTenantHintLabel": "Own tenant: cannot be deactivated",
@@ -74,6 +80,13 @@
     "statusDialog": {
       "cancel": "Cancel",
       "srDescription": "Confirmation for activating or deactivating the tenant."
+    },
+    "members": {
+      "title": "Members",
+      "empty": "No members yet.",
+      "loadFailed": "Could not load members.",
+      "active": "Active",
+      "inactive": "Inactive"
     }
   }
 }

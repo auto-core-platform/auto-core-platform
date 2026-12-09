@@ -9,6 +9,7 @@ import {
   PurchaseOrderStatus,
 } from '@prisma/client';
 import { chunkedPromiseAll } from '../common/utils/promise.util.js';
+import { recordPurchaseCreateAudit } from '../purchase/purchase-order-audit.helpers.js';
 import { createPurchaseOrderWithAllocatedNumber } from '../purchase/purchase-order-number.util.js';
 import type { PurchaseOrderWithRelations } from '../purchase/purchase.service.js';
 import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
@@ -102,6 +103,8 @@ export async function executeCreateRequisitionPurchaseOrder(
   if (!created) {
     throw new NotFoundException('Purchase order not found');
   }
+  await recordPurchaseCreateAudit(tx, 'PurchaseOrder', [created]);
+  await recordPurchaseCreateAudit(tx, 'PurchaseOrderItem', created.items);
   return mapNestedCatalogItemsForHttp(created);
 }
 
