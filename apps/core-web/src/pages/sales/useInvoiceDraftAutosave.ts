@@ -16,7 +16,7 @@ const shouldSaveDraft = (payload: CreateInvoicePayload) =>
   Boolean(
     payload.customerId &&
       payload.items.length > 0 &&
-      payload.items.every((item) => !invoiceLineHasError(item)) &&
+      payload.items.every((item) => !invoiceLineHasError({ ...item, tax_rate: item.taxRate })) &&
       !invoiceTotalIsNegative(
         payload.items.map((item) => ({
           description: item.description,

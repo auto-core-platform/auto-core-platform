@@ -397,6 +397,7 @@
     "INVOICE_DISCOUNT_LINE_NOT_FOUND": "Die Rabattposition gehört nicht zu dieser Rechnung.",
     "INVOICE_ITEM_DESCRIPTION_REQUIRED": "Jede Position braucht eine Beschreibung.",
     "INVOICE_ITEM_QUANTITY_INVALID": "Die Menge einer Position muss größer als null sein.",
+    "INVOICE_ITEM_TAX_RATE_NOT_ALLOWED": "Position {{line}}: Der USt-Satz muss 0, 10, 13 oder 20 Prozent betragen.",
     "INVOICE_NOT_DRAFT": "Rabatte können nur auf Rechnungsentwürfen geändert werden.",
     "INVOICE_PAYMENT_TERMS_MISSING": "Für den Kunden oder den Betrieb ist kein Zahlungsziel hinterlegt. Bitte ergänzen Sie die Zahlungsfrist.",
     "INVOICE_SOURCE_OWNERSHIP_CHANGED": "Die Eigentümerschaft der Rechnungsquelle hat sich während der Buchung geändert.",

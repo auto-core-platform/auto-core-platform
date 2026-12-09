@@ -2,9 +2,15 @@ import { Plus, Search, Trash2 } from "lucide-react"
 import { useTranslation } from 'react-i18next'
 
 import type { InvoiceEditorItem } from "@/hooks/useInvoiceEditor"
-import { invoiceLineErrors, invoiceTotalIsNegative } from "@/lib/invoice-line-validation"
+import {
+  invoiceLineErrors,
+  invoiceTaxRateInvalid,
+  invoiceTaxRateOptions,
+  invoiceTotalIsNegative,
+} from "@/lib/invoice-line-validation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { mobileNativeSelectClass } from "@/lib/mobile-field-text"
 import {
   Table,
   TableBody,
@@ -104,13 +110,25 @@ export function InvoiceLineItemsTable({
                 />
               </TableCell>
               <TableCell>
-                <Input
-                  type="number"
-                  min="0"
-                  max="100"
+                <select
+                  className={`${mobileNativeSelectClass} min-h-11`}
+                  aria-label={t('invoiceEditor.lineItemsTable.taxAria', { index: index + 1 })}
                   value={item.tax_rate}
-                  onChange={(e) => onUpdateItem(index, { tax_rate: parseFloat(e.target.value) || 0 })}
-                />
+                  onChange={(e) => onUpdateItem(index, { tax_rate: Number(e.target.value) })}
+                  aria-invalid={invoiceTaxRateInvalid(item.tax_rate) || undefined}
+                  aria-describedby={invoiceTaxRateInvalid(item.tax_rate) ? `line-${index}-tax-error` : undefined}
+                >
+                  {invoiceTaxRateOptions(item.tax_rate).map((rate) => (
+                    <option key={rate} value={rate}>
+                      {rate} %
+                    </option>
+                  ))}
+                </select>
+                {invoiceTaxRateInvalid(item.tax_rate) && (
+                  <p id={`line-${index}-tax-error`} role="alert" className="mt-1 text-xs text-destructive">
+                    {t('invoiceEditor.lineItemsTable.errors.taxRate')}
+                  </p>
+                )}
               </TableCell>
               <TableCell className="text-right font-medium">
                 €{((item.quantity * item.unit_price) * (1 + item.tax_rate / 100)).toFixed(2)}

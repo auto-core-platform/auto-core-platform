@@ -127,6 +127,7 @@ export class SalesService {
       invoice.items.map((item) => ({
         description: item.description,
         quantity: item.quantity,
+        taxRate: item.tax_rate,
       })),
     );
     assertInvoiceTotalNotNegative(invoice.total_gross);

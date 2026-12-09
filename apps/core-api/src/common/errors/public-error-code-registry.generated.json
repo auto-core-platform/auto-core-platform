@@ -1626,6 +1626,12 @@
       "public": true,
       "params": []
     },
+    "INVOICE_ITEM_TAX_RATE_NOT_ALLOWED": {
+      "public": true,
+      "params": [
+        "line"
+      ]
+    },
     "INVOICE_NOT_DRAFT": {
       "public": false,
       "params": []

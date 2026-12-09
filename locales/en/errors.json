@@ -397,6 +397,7 @@
     "INVOICE_DISCOUNT_LINE_NOT_FOUND": "Discount line item does not belong to this invoice.",
     "INVOICE_ITEM_DESCRIPTION_REQUIRED": "Every invoice line needs a description.",
     "INVOICE_ITEM_QUANTITY_INVALID": "Invoice line quantity must be greater than zero.",
+    "INVOICE_ITEM_TAX_RATE_NOT_ALLOWED": "Line {{line}}: The VAT rate must be 0, 10, 13 or 20 percent.",
     "INVOICE_NOT_DRAFT": "Discounts can only be updated on DRAFT invoices.",
     "INVOICE_PAYMENT_TERMS_MISSING": "No payment term is set for the customer or the business. Please add a payment term.",
     "INVOICE_SOURCE_OWNERSHIP_CHANGED": "Invoice source ownership changed during commitment.",

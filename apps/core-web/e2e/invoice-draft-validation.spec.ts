@@ -37,7 +37,12 @@ function watchForErrors(page: Page) {
   return problems
 }
 
-async function openDraft(page: Page, lang: 'de' | 'en', width: number) {
+async function openDraft(
+  page: Page,
+  lang: 'de' | 'en',
+  width: number,
+  items: typeof draft.items = draft.items,
+) {
   const patches: string[] = []
   const problems = watchForErrors(page)
   await page.addInitScript(
@@ -61,7 +66,7 @@ async function openDraft(page: Page, lang: 'de' | 'en', width: number) {
     if (route.request().method() === 'PATCH') {
       patches.push(route.request().postData() ?? '')
     }
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(draft) })
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...draft, items }) })
   })
   await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders/so-validation-1'), (route) =>
     route.fulfill({
@@ -114,6 +119,36 @@ test.describe('Invoice draft editor line validation (AUT-1583)', () => {
       expect(patches).toEqual([])
       expect(problems).toEqual([])
       await testInfo.attach(`invoice-draft-negative-total-${lang}-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  }
+
+  for (const { lang, copy, width } of locales) {
+    test(`${lang} ${width}px: VAT rate is a select of 20/13/10/0 and saves the chosen rate (AUT-1607)`, async ({ page }, testInfo) => {
+      const { patches, problems } = await openDraft(page, lang, width)
+      const select = page.getByLabel(copy.invoiceEditor.lineItemsTable.taxAria.replace('{{index}}', '1'))
+      await expect(select.locator('option')).toHaveText(['20 %', '13 %', '10 %', '0 %'])
+      await select.selectOption('13')
+      await expect.poll(() => patches.length).toBeGreaterThan(0)
+      expect(JSON.parse(patches[0]).items[0].taxRate).toBe(13)
+      await expect(page.getByRole('button', { name: copy.invoices.draft.finalize })).toBeEnabled()
+      expect(problems).toEqual([])
+      await testInfo.attach(`invoice-draft-tax-select-${lang}-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+
+    test(`${lang} ${width}px: a stored 33 % rate is flagged, finalize stays locked, nothing is saved (AUT-1607)`, async ({ page }, testInfo) => {
+      const { patches, problems } = await openDraft(page, lang, width, [{ ...draft.items[0], tax_rate: '33' }])
+      await expect(page.getByText(copy.invoiceEditor.lineItemsTable.errors.taxRate)).toBeVisible()
+      await expect(page.getByRole('button', { name: copy.invoices.draft.finalize })).toBeDisabled()
+      await page.waitForTimeout(1500)
+      expect(patches).toEqual([])
+      expect(problems).toEqual([])
+      await testInfo.attach(`invoice-draft-tax-invalid-${lang}-${width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
       })

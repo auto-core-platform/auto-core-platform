@@ -239,11 +239,13 @@
       "total": "Summe",
       "descriptionPlaceholder": "Leistung oder Artikel",
       "searchPartAria": "Teil für Position {{index}} suchen",
+      "taxAria": "USt-Satz für Position {{index}}",
       "removeLineAria": "Position {{index}} entfernen",
       "errors": {
         "description": "Beschreibung fehlt",
         "quantity": "Menge > 0",
-        "totalNegative": "Summe unter 0. Gutschrift verwenden."
+        "totalNegative": "Summe unter 0. Gutschrift verwenden.",
+        "taxRate": "USt-Satz wählen"
       },
       "addLine": "Position hinzufügen"
     },
