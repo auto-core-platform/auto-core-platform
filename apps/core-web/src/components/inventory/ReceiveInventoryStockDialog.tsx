@@ -41,6 +41,20 @@ function parseUnitCost(raw: string): number | null | undefined {
   return Number.isFinite(value) && value >= 0 && value <= MAX_UNIT_COST && decimals <= 4 ? value : null
 }
 
+function buildReceiveRequest(
+  locationId: string,
+  quantity: number,
+  unitCost: number | undefined,
+  reference: string,
+) {
+  return {
+    locationId,
+    quantity,
+    ...(unitCost === undefined ? {} : { unitCost }),
+    ...(reference ? { reference } : {}),
+  }
+}
+
 function ReceiveValueSummary({
   averageCost,
   valueSource,
@@ -54,16 +68,15 @@ function ReceiveValueSummary({
 }) {
   const { t } = useTranslation('inventory')
   const used = enteredCost ?? averageCost
+  let sourceLabel = t('dialogs.receiveStock.valueNone')
+  if (enteredCost !== undefined) sourceLabel = t('dialogs.receiveStock.valueEntered')
+  else if (averageCost !== null) sourceLabel = formatStockAdjustmentValueSource(valueSource ?? 'AVG')
   return (
     <div className="space-y-1 rounded-md border border-border bg-muted/40 p-3 text-sm" data-testid="receive-value-summary">
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-muted-foreground">
           {t('dialogs.receiveStock.usedValue')} (
-          {enteredCost !== undefined
-            ? t('dialogs.receiveStock.valueEntered')
-            : averageCost !== null
-              ? formatStockAdjustmentValueSource(valueSource ?? 'AVG')
-              : t('dialogs.receiveStock.valueNone')}
+          {sourceLabel}
           )
         </span>
         <span className="font-medium tabular-nums">{used !== null ? formatCurrency(used) : '–'}</span>
@@ -75,6 +88,48 @@ function ReceiveValueSummary({
         </div>
       ) : null}
     </div>
+  )
+}
+
+function ReceiveCostFields({
+  unitCostText,
+  onUnitCostChange,
+  averageCost,
+}: {
+  unitCostText: string
+  onUnitCostChange: (value: string) => void
+  averageCost: number | null
+}) {
+  const { t } = useTranslation('inventory')
+  const placeholder =
+    averageCost === null
+      ? undefined
+      : formatNumber(averageCost, { minimumFractionDigits: 2, maximumFractionDigits: 4 })
+  return (
+    <>
+      <div className="grid gap-2">
+        <Label htmlFor="receive-unit-cost">{t('dialogs.receiveStock.unitCost')}</Label>
+        <Input
+          id="receive-unit-cost"
+          name="unitCost"
+          value={unitCostText}
+          onChange={(event) => onUnitCostChange(event.target.value)}
+          placeholder={placeholder}
+          inputMode="decimal"
+          className="max-sm:min-h-11"
+        />
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="receive-reference">{t('dialogs.receiveStock.reference')}</Label>
+        <Input
+          id="receive-reference"
+          name="reference"
+          maxLength={100}
+          placeholder={t('dialogs.receiveStock.referencePlaceholder')}
+          className="max-sm:min-h-11"
+        />
+      </div>
+    </>
   )
 }
 
@@ -124,12 +179,7 @@ export function ReceiveInventoryStockDialog({
     const reference = String(formData.get('reference') ?? '').trim()
 
     try {
-      await receiveMutation.mutateAsync({
-        locationId,
-        quantity,
-        ...(parsedUnitCost !== undefined ? { unitCost: parsedUnitCost } : {}),
-        ...(reference ? { reference } : {}),
-      })
+      await receiveMutation.mutateAsync(buildReceiveRequest(locationId, quantity, parsedUnitCost, reference))
       toast.success(t('dialogs.receiveStock.success'))
       onOpenChange(false)
     } catch (error: unknown) {
@@ -171,32 +221,11 @@ export function ReceiveInventoryStockDialog({
                 required
               />
             </div>
-            <div className="grid gap-2">
-              <Label htmlFor="receive-unit-cost">{t('dialogs.receiveStock.unitCost')}</Label>
-              <Input
-                id="receive-unit-cost"
-                name="unitCost"
-                value={unitCostText}
-                onChange={(event) => setUnitCostText(event.target.value)}
-                placeholder={
-                  averageCost !== null
-                    ? formatNumber(averageCost, { minimumFractionDigits: 2, maximumFractionDigits: 4 })
-                    : undefined
-                }
-                inputMode="decimal"
-                className="max-sm:min-h-11"
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="receive-reference">{t('dialogs.receiveStock.reference')}</Label>
-              <Input
-                id="receive-reference"
-                name="reference"
-                maxLength={100}
-                placeholder={t('dialogs.receiveStock.referencePlaceholder')}
-                className="max-sm:min-h-11"
-              />
-            </div>
+            <ReceiveCostFields
+              unitCostText={unitCostText}
+              onUnitCostChange={setUnitCostText}
+              averageCost={averageCost}
+            />
             {locationId ? (
               <ReceiveValueSummary
                 averageCost={averageCost}
