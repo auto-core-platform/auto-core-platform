@@ -140,9 +140,9 @@ type BillLineLimitError = { key: 'qty' | 'unitCost' | 'total'; max: number }
 
 /** First cap the line exceeds, so the row can say why the bill would be rejected. */
 export function getBillLineLimitError(line: BillLine): BillLineLimitError | null {
-  if (line.quantity > MAX_BILL_QTY) return { key: 'qty', max: MAX_BILL_QTY }
-  if (line.unitCost > MAX_BILL_UNIT_COST) return { key: 'unitCost', max: MAX_BILL_UNIT_COST }
+  if (Math.abs(line.quantity) > MAX_BILL_QTY) return { key: 'qty', max: MAX_BILL_QTY }
+  if (Math.abs(line.unitCost) > MAX_BILL_UNIT_COST) return { key: 'unitCost', max: MAX_BILL_UNIT_COST }
   const lineTotal = line.quantity * line.unitCost * (1 + line.taxRate / 100)
-  if (lineTotal > MAX_BILL_TOTAL) return { key: 'total', max: MAX_BILL_TOTAL }
+  if (Math.abs(lineTotal) > MAX_BILL_TOTAL) return { key: 'total', max: MAX_BILL_TOTAL }
   return null
 }

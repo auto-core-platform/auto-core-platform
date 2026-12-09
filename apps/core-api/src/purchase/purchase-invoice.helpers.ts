@@ -57,7 +57,7 @@ const MAX_PURCHASE_INVOICE_UNIT_PRICE = 99999.99;
 const MAX_PURCHASE_INVOICE_TOTAL = 99999999.99;
 
 function assertWithinLimit(value: number, max: number, code: string): void {
-  if (value > max) {
+  if (Math.abs(value) > max) {
     throw new BadRequestException({
       code,
       message: `Value must not exceed ${max}.`,

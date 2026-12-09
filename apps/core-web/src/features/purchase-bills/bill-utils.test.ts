@@ -298,6 +298,8 @@ describe('getBillLineLimitError', () => {
 
   it('flags a too large quantity, price and line total', () => {
     expect(getBillLineLimitError({ ...manualLine, quantity: 100000000 })).toEqual({ key: 'qty', max: 99999 })
+    expect(getBillLineLimitError({ ...manualLine, quantity: -100000000 })).toEqual({ key: 'qty', max: 99999 })
+    expect(getBillLineLimitError({ ...manualLine, quantity: 1, unitCost: -100000 })?.key).toBe('unitCost')
     expect(getBillLineLimitError({ ...manualLine, quantity: 1, unitCost: 100000 })).toEqual({
       key: 'unitCost',
       max: 99999.99,

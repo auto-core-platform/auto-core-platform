@@ -51,9 +51,11 @@ describe('purchase-invoice.helpers', () => {
   });
 
   describe('calculateLineAmounts caps (AUT-1543)', () => {
-    const line = (quantity: number, unitPrice: number) => [
-      { description: 'x', quantity, unitPrice },
-    ];
+    const line = (quantity: number, unitPrice: number) => ({
+      description: 'x',
+      quantity,
+      unitPrice,
+    });
     const codeOf = (fn: () => unknown) => {
       try {
         fn();
@@ -64,33 +66,46 @@ describe('purchase-invoice.helpers', () => {
       return null;
     };
 
-    it('rejects a too large quantity with 400 code', () => {
-      expect(
-        codeOf(() => calculateLineAmounts(line(100000000, 1), 't')),
-      ).toBe('PURCHASE_INVOICE_QTY_TOO_LARGE');
-    });
-
-    it('rejects a too large unit price', () => {
-      expect(codeOf(() => calculateLineAmounts(line(1, 100000), 't'))).toBe(
+    it.each([
+      ['quantity', [line(100000000, 1)], 'PURCHASE_INVOICE_QTY_TOO_LARGE'],
+      [
+        'negative quantity',
+        [line(-100000000, 1)],
+        'PURCHASE_INVOICE_QTY_TOO_LARGE',
+      ],
+      [
+        'unit price',
+        [line(1, 100000)],
         'PURCHASE_INVOICE_UNIT_PRICE_TOO_LARGE',
-      );
-    });
-
-    it('rejects a line total beyond the column limit', () => {
-      expect(
-        codeOf(() => calculateLineAmounts(line(99999, 99999), 't')),
-      ).toBe('PURCHASE_INVOICE_TOTAL_TOO_LARGE');
-    });
-
-    it('rejects an invoice total beyond the column limit', () => {
-      const items = Array.from({ length: 9 }, () => line(99999, 9000)[0]);
-      expect(codeOf(() => calculateLineAmounts(items, 't'))).toBe(
+      ],
+      [
+        'negative unit price',
+        [line(1, -100000)],
+        'PURCHASE_INVOICE_UNIT_PRICE_TOO_LARGE',
+      ],
+      ['line total', [line(99999, 99999)], 'PURCHASE_INVOICE_TOTAL_TOO_LARGE'],
+      [
+        'negative line total',
+        [line(-99999, 99999)],
         'PURCHASE_INVOICE_TOTAL_TOO_LARGE',
-      );
+      ],
+      [
+        'invoice total',
+        Array.from({ length: 9 }, () => line(99999, 9000)),
+        'PURCHASE_INVOICE_TOTAL_TOO_LARGE',
+      ],
+    ])('rejects a too large %s with a 400 code', (_name, items, code) => {
+      expect(codeOf(() => calculateLineAmounts(items, 't'))).toBe(code);
     });
 
-    it('accepts values at the limits', () => {
-      expect(() => calculateLineAmounts(line(99999, 800), 't')).not.toThrow();
+    it('accepts quantity and price at their limits', () => {
+      expect(() => calculateLineAmounts([line(99999, 800)], 't')).not.toThrow();
+      expect(() =>
+        calculateLineAmounts([line(1, 99999.99)], 't'),
+      ).not.toThrow();
+      expect(() =>
+        calculateLineAmounts([line(99999, 0.01)], 't'),
+      ).not.toThrow();
     });
   });
 

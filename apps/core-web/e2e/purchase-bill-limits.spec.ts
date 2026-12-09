@@ -59,6 +59,7 @@ test.describe('Purchase bill line limits (AUT-1543)', () => {
       await openDraft(page, '100000000')
       const hint = page.getByRole('alert').filter({ hasText: text })
       await expect(hint).toBeVisible()
+      await hint.scrollIntoViewIfNeeded()
       if (width < 600) expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
       await testInfo.attach(`bill-qty-limit-${lang}-${width}`, {
         body: await page.screenshot(),
