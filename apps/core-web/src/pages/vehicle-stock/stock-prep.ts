@@ -12,11 +12,14 @@ export type StockPrepForm = {
 
 export const EMPTY_STOCK_PREP_FORM: StockPrepForm = { scopes: [], budget: '', dueDate: '', note: '' }
 
-/** End of the chosen local day; the order window then runs from `now` to that moment. */
-function endOfLocalDay(dueDate: string): Date | null {
+function localDay(dueDate: string, hours: number, minutes: number): Date | null {
   const [year, month, day] = dueDate.split('-').map(Number)
   if (!year || !month || !day) return null
-  return new Date(year, month - 1, day, 23, 59, 0, 0)
+  return new Date(year, month - 1, day, hours, minutes, 0, 0)
+}
+
+function endOfLocalDay(dueDate: string): Date | null {
+  return localDay(dueDate, 23, 59)
 }
 
 export function isStockPrepFormValid(form: StockPrepForm, now: Date): boolean {
@@ -29,14 +32,14 @@ export function isStockPrepFormValid(form: StockPrepForm, now: Date): boolean {
 
 /**
  * Order payload for a stock prep. The fuel level is never sent: nobody measured it, so it is not invented.
- * The due date becomes the promised end of the order window; the budget has no field of its own and goes into the notes.
+ * The due date becomes the order's promised day: the window spans that local day, so the order header shows it; the budget has no field of its own and goes into the notes.
  */
 export function buildStockPrepPayload(
   vehicle: { id: string; mileage?: number | null },
   form: StockPrepForm,
-  now: Date,
   budgetNote: (budget: string) => string,
 ): CreateWorkshopOrderPayload {
+  const start = form.dueDate ? localDay(form.dueDate, 0, 0) : null
   const end = form.dueDate ? endOfLocalDay(form.dueDate) : null
   const budget = form.budget.trim()
   const notes = [budget ? budgetNote(budget) : '', form.note.trim()].filter(Boolean).join('\n')
@@ -45,6 +48,6 @@ export function buildStockPrepPayload(
     purpose: 'STOCK_PREP',
     odometer: vehicle.mileage ?? 0,
     ...(notes ? { notes } : {}),
-    ...(end ? { scheduledStartAt: now.toISOString(), scheduledEndAt: end.toISOString() } : {}),
+    ...(start && end ? { scheduledStartAt: start.toISOString(), scheduledEndAt: end.toISOString() } : {}),
   }
 }

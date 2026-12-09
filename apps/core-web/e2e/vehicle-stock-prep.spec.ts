@@ -1,6 +1,7 @@
 import { test, expect, type Page, type Request } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
-import { createMockWorkshopOrder } from './utils/mock-factories';
+import { createMockVehicle, createMockWorkshopOrder } from './utils/mock-factories';
+import { DE_COMMON } from './helpers/de-common';
 import { deVehicleStock } from '../src/test/de-vehicleStock';
 
 const PREP = deVehicleStock.stockPrepDialog;
@@ -50,21 +51,28 @@ async function mockWorkshop(page: Page, orderStatus = 201) {
     taskTitles.push((route.request().postDataJSON() as { title: string }).title);
     return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: `t-${taskTitles.length}` }) });
   });
-  // The order page shows what was posted: the tasks created for it and its promised end.
+  await page.route(AutoCorePage.apiRouteMatcher(/\/api\/tyre-sets/), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
+  );
+  // The order page mirrors what was posted: the Fiat, its tasks and its window.
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/wo-1'), (route) => {
-    const posted = orderPosts[0]?.postDataJSON() as { scheduledEndAt?: string } | undefined;
+    const posted = orderPosts[0]?.postDataJSON() as { scheduledStartAt?: string; scheduledEndAt?: string } | undefined;
     return route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(
-        createMockWorkshopOrder({
+      body: JSON.stringify({
+        ...createMockWorkshopOrder({
           id: 'wo-1',
           purpose: 'STOCK_PREP',
+          vehicle: createMockVehicle({ id: 'veh-1', make: 'Fiat', model: '500', year: 2019, plate: 'W-FIAT 5' }),
           tasks: taskTitles.map((title, index) => ({ id: `t-${index + 1}`, title, done: false, status: 'NOT_STARTED', lineItems: [], mechanicNotes: '' })),
-          scheduled_end_at: posted?.scheduledEndAt ?? null,
-          scheduledEndAt: posted?.scheduledEndAt ?? null,
         } as never),
-      ),
+        customer: null,
+        scheduledStartAt: posted?.scheduledStartAt ?? null,
+        scheduled_start_at: posted?.scheduledStartAt ?? null,
+        scheduledEndAt: posted?.scheduledEndAt ?? null,
+        scheduled_end_at: posted?.scheduledEndAt ?? null,
+      }),
     });
   });
   return { orderPosts, taskTitles };
@@ -89,7 +97,7 @@ for (const width of [1280, 375]) {
       await expect(dialog.getByRole('button', { name: PREP.submit })).toBeDisabled();
       await testInfo.attach(`stock-prep-dialog-open-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
 
-      await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+      await dialog.getByRole('button', { name: DE_COMMON.actions.cancel }).click();
       await expect(dialog).toBeHidden();
       await expect(page).toHaveURL(/\/vehicle-stock\/veh-1$/);
       expect(orderPosts).toHaveLength(0);
@@ -113,8 +121,17 @@ for (const width of [1280, 375]) {
 
       await dialog.getByRole('button', { name: PREP.submit }).click();
       await expect(page).toHaveURL(/\/workshop\/orders\/wo-1$/);
-      await expect(page.getByText(PREP.scopes.prep).first()).toBeVisible();
-      await expect(page.getByText(PREP.scopes.pickerl).first()).toBeVisible();
+      const duePattern = new RegExp(`Zugesagter Termin: .*${due.getDate()}`);
+      await expect(page.getByText(duePattern).first()).toBeVisible();
+      await expect(page.getByText('Fiat').first()).toBeVisible();
+      const prepTask = page.getByText(PREP.scopes.prep, { exact: true });
+      const pickerlTask = page.getByText(PREP.scopes.pickerl, { exact: true });
+      await expect(prepTask).toBeVisible();
+      await expect(pickerlTask).toBeVisible();
+      await expect(page.getByText('Reifensätze werden geladen')).toHaveCount(0);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await testInfo.attach(`stock-prep-order-promised-date-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
+      await prepTask.scrollIntoViewIfNeeded();
       expect(orderPosts).toHaveLength(1);
       const body = orderPosts[0].postDataJSON() as Record<string, unknown>;
       expect(body).toMatchObject({ vehicleId: 'veh-1', purpose: 'STOCK_PREP', odometer: 21800 });
@@ -131,9 +148,11 @@ for (const width of [1280, 375]) {
       const dialog = await openDialog(page);
       await dialog.getByLabel(PREP.scopes.service).check();
       await dialog.getByRole('button', { name: PREP.submit }).click();
-      await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'steht im Konflikt' }).first()).toBeVisible();
+      const toast = page.locator('[data-sonner-toast][data-mounted="true"]').filter({ hasText: 'steht im Konflikt' }).first();
+      await expect(toast).toBeVisible();
+      await expect(toast).toBeInViewport({ ratio: 1 });
       await expect(dialog).toBeVisible();
-      await testInfo.attach(`stock-prep-error-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
+      await testInfo.attach(`stock-prep-error-de-${width}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
     });
   });
 }
@@ -151,7 +170,7 @@ test('AUT-1704: WHEN Bestandsaufbereitung runs from Cmd+K THEN the dialog opens,
   expect(orderPosts).toHaveLength(0);
   await testInfo.attach('stock-prep-cmdk-dialog-open-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
 
-  await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+  await dialog.getByRole('button', { name: DE_COMMON.actions.cancel }).click();
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(/\/vehicle-stock\/veh-1$/);
   expect(orderPosts).toHaveLength(0);

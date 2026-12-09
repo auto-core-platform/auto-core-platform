@@ -76,7 +76,7 @@ export function StockPrepDialog({ vehicle, open, onOpenChange }: StockPrepDialog
   }
 
   async function handleSubmit() {
-    const payload = buildStockPrepPayload(vehicle, form, new Date(), (budget) =>
+    const payload = buildStockPrepPayload(vehicle, form, (budget) =>
       t('stockPrepDialog.budgetNote', { budget }),
     )
     let orderId: string

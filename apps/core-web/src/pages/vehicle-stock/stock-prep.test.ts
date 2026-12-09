@@ -24,19 +24,18 @@ describe('stock prep form (AUT-1704)', () => {
   })
 
   it('never sends a fuel level and uses the vehicle mileage', () => {
-    const payload = buildStockPrepPayload({ id: 'v1', mileage: 21800 }, form(), now, note)
+    const payload = buildStockPrepPayload({ id: 'v1', mileage: 21800 }, form(), note)
     expect(payload).toEqual({ vehicleId: 'v1', purpose: 'STOCK_PREP', odometer: 21800 })
     expect('fuelLevel' in payload).toBe(false)
   })
 
-  it('turns the due date into the promised end of the window and puts budget and note into the notes', () => {
+  it('turns the due date into a window on that day and puts budget and note into the notes', () => {
     const payload = buildStockPrepPayload(
       { id: 'v1', mileage: null },
       form({ dueDate: '2026-12-12', budget: '500', note: 'Politur' }),
-      now,
       note,
     )
-    expect(payload.scheduledStartAt).toBe(now.toISOString())
+    expect(payload.scheduledStartAt).toBe(new Date(2026, 11, 12, 0, 0).toISOString())
     expect(payload.scheduledEndAt).toBe(new Date(2026, 11, 12, 23, 59).toISOString())
     expect(payload.notes).toBe('Budget: 500\nPolitur')
     expect(payload.odometer).toBe(0)
