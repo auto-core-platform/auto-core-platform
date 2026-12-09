@@ -436,7 +436,7 @@ export class SalesOrderService {
     }
 
     // 1. Calculate Invoice Totals using the shared snapshot-parity calculation
-    const invoiceItemsData = order.items.map((item) => ({
+    const invoiceItemsData = order.items.map((item, index) => ({
       tenant_id: tenantId,
       catalog_item_id: item.catalog_item_id,
       description: item.description,
@@ -445,7 +445,7 @@ export class SalesOrderService {
       tax_rate: item.tax_rate,
       line_total: item.total,
       revenue_group_name: 'Sales', // Default for now
-      position: item.position,
+      position: index, // display order; legacy rows all carry position 0
     }));
 
     const { totalNet, totalTax, totalGross } = computeStandardInvoiceTotals(

@@ -340,8 +340,8 @@ export async function reconcileSalesOrderItems(
   const toInsert: SalesOrderItemCreateData[] = [];
   const toUpdate: SalesOrderItemCreateData[] = [];
 
-  for (const [index, item] of params.items.entries()) {
-    item.position = index;
+  for (const [index, requested] of params.items.entries()) {
+    const item = { ...requested, position: index };
     const stored = item.id ? existingById.get(item.id) : undefined;
     if (stored) {
       requestedIds.add(stored.id);
