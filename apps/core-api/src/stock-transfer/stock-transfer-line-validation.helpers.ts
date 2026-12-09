@@ -139,6 +139,30 @@ export async function assertShipAvailability(
     tenantId,
     candidateStocks.map((stock) => stock.id).sort(),
   );
+  for (const demand of demands) {
+    const key = `${demand.itemId}:${demand.locationId}`;
+    demandsByStock.set(
+      key,
+      (demandsByStock.get(key) ?? new Decimal(0)).add(demand.quantity),
+    );
+  }
+
+  const candidateStocks = await tx.inventoryStock.findMany({
+    where: {
+      tenant_id: tenantId,
+      site_id: siteId,
+      OR: [...demandsByStock.keys()].map((key) => {
+        const [itemId, locationId] = key.split(':');
+        return { catalog_item_id: itemId, location_id: locationId };
+      }),
+    },
+    select: { id: true },
+  });
+  const lockedStocks = await lockStockRows(
+    tx,
+    tenantId,
+    candidateStocks.map((stock) => stock.id).sort(),
+  );
   const locationCodes = await loadLocationCodes(
     tx,
     tenantId,
@@ -161,6 +185,9 @@ export async function assertShipAvailability(
       `${demand.itemId}:${demand.locationId}`,
     )!;
     if (available.lt(required)) {
+      const locationCodes = await loadLocationCodes(tx, tenantId, siteId, [
+        demand.locationId,
+      ]);
       throw transferError(
         'STOCK_TRANSFER_INSUFFICIENT_STOCK',
         'Insufficient available stock at the source bin.',
