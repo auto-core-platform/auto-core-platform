@@ -1,0 +1,106 @@
+import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
+import { useUpdatePOItem } from "@/api/purchase-orders";
+import type { PurchaseOrderItem } from "@/api/types";
+import { Input } from "@/components/ui/input";
+import { getErrorMessage } from "@/lib/error-utils";
+import { parseDecimalInput } from "@/lib/decimal-input";
+import { formatCurrency } from "@/lib/utils";
+
+export function UnitCostCell({
+  orderId,
+  item,
+  editable,
+}: {
+  orderId: string;
+  item: PurchaseOrderItem;
+  editable: boolean;
+}) {
+  const { t } = useTranslation("finance");
+  const updateItem = useUpdatePOItem();
+  const [draft, setDraft] = useState<string | null>(null);
+  const settled = useRef(false);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const isEditing = draft !== null;
+
+  useEffect(() => {
+    if (!isEditing) return;
+    inputRef.current?.focus();
+    inputRef.current?.select();
+  }, [isEditing]);
+
+  const label =
+    item.unit_cost === null || item.unit_cost === undefined
+      ? t("placeholders.missing", { ns: "common" })
+      : formatCurrency(item.unit_cost);
+
+  if (!editable) return <span>{label}</span>;
+
+  if (item.quantity_received > 0) {
+    return (
+      <span title={t("purchaseOrders.detail.costLockedReceived")} data-testid="po-cost-locked">
+        {label}
+      </span>
+    );
+  }
+
+  const close = () => {
+    settled.current = true;
+    setDraft(null);
+  };
+
+  const commit = () => {
+    if (settled.current || draft === null) return;
+    const value = parseDecimalInput(draft);
+    if (value === null || value < 0) {
+      toast.error(t("purchaseOrders.detail.toast.invalidCost"), {
+        description: t("purchaseOrders.detail.toast.invalidCostHint"),
+      });
+      close();
+      return;
+    }
+    close();
+    if (value === Number(item.unit_cost)) return;
+    updateItem.mutate(
+      { orderId, itemId: item.id, updates: { unitCost: value } },
+      {
+        onSuccess: () => toast.success(t("purchaseOrders.detail.toast.costUpdated")),
+        onError: (error) =>
+          toast.error(getErrorMessage(error, t("purchaseOrders.detail.toast.updateCostFailed"))),
+      },
+    );
+  };
+
+  if (draft !== null) {
+    return (
+      <Input
+        ref={inputRef}
+        inputMode="decimal"
+        aria-label={t("purchaseOrders.detail.editCost")}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") commit();
+          else if (e.key === "Escape") close();
+        }}
+        className="ml-auto h-11 w-28 text-right"
+      />
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      aria-label={`${t("purchaseOrders.detail.editCost")}: ${label}`}
+      onClick={() => {
+        settled.current = false;
+        setDraft(item.unit_cost == null ? "" : String(Number(item.unit_cost)).replace(".", ","));
+      }}
+      className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-end hover:text-primary"
+    >
+      {label}
+    </button>
+  );
+}
