@@ -538,6 +538,14 @@ describe('invoice-pdf.layout', () => {
       [
         'localized layout',
         (snapshot: InvoiceSnapshot) => {
+          Object.assign(snapshot, {
+            document_locale: 'de',
+            format_locale: 'de-AT',
+            translation_bundle_version: I18N_TRANSLATION_BUNDLE_VERSION,
+            legal_text_version: null,
+          });
+          // A frozen locale is what routes the PDF through the localized items table.
+          expect(resolveInvoicePdfLayoutContext(snapshot)).not.toBeNull();
           const html = buildInvoiceHtmlDocumentForSnapshot(
             snapshot,
             'RE-2026-0042',
