@@ -13,6 +13,8 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { PHONE_TOUCH_CONTROLS } from '@/lib/touch-targets'
 import { cn } from '@/lib/utils'
 import { translateEnum } from '@/lib/i18n/enum-labels'
+import { formatIsoDateOnly, formatOdometerKm } from '@/lib/format'
+import { getCampaignDueState, type CampaignDueState } from './open-campaign-due'
 import { formatVehicleNoticeType } from './vehicle-notice-model'
 import { OpenCampaignsSummary, StateSelect, stateFromSelectValue, type OpenCampaignStateFilter } from './OpenCampaignsSummary'
 
@@ -37,6 +39,29 @@ function FilterField({
   )
 }
 
+function RemainingBadge({ state }: { state: CampaignDueState | null }) {
+  const { t } = useTranslation('vehicles')
+  if (!state) return null
+  const label =
+    state.kind === 'today'
+      ? t('openCampaigns.due.today')
+      : t(state.kind === 'overdue' ? 'openCampaigns.due.overdue' : 'openCampaigns.due.in', { count: state.days })
+  return <Badge variant={state.kind === 'overdue' ? 'destructive' : 'outline'}>{label}</Badge>
+}
+
+function CampaignDue({ row }: { row: OpenVehicleNoticesResponse['data'][number] }) {
+  const { t } = useTranslation('vehicles')
+  const mileage = row.due_mileage ?? null
+  if (!row.due_date && mileage === null) return null
+  return (
+    <div className='mt-1 flex flex-wrap items-center gap-x-3 gap-y-1' data-testid='open-campaign-due'>
+      {row.due_date ? <span>{t('openCampaigns.due.on', { date: formatIsoDateOnly(row.due_date) })}</span> : null}
+      <RemainingBadge state={getCampaignDueState(row.due_date)} />
+      {mileage !== null ? <span>{t('openCampaigns.due.mileage', { mileage: formatOdometerKm(mileage) })}</span> : null}
+    </div>
+  )
+}
+
 function CampaignRow({ row }: { row: OpenVehicleNoticesResponse['data'][number] }) {
   const { t } = useTranslation('vehicles')
   return (
@@ -47,6 +72,7 @@ function CampaignRow({ row }: { row: OpenVehicleNoticesResponse['data'][number] 
         <span className='break-words font-medium'>{row.title}</span>
         {row.status !== 'OPEN' ? <Badge variant='secondary'>{translateEnum('vehicleNoticeStatus', row.status)}</Badge> : null}
       </div>
+      <CampaignDue row={row} />
       <div className='mt-1 flex flex-wrap items-center gap-x-3 text-muted-foreground'>
         <Link
           className='underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center'

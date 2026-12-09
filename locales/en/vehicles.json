@@ -23,7 +23,15 @@
       "vin": "VIN",
       "plate": "Plate",
       "customer": "Customer"
-    }
+    },
+    "kind": {
+      "label": "Vehicle type",
+      "customer": "Customer vehicles",
+      "stock": "Stock",
+      "all": "All"
+    },
+    "stockBadge": "Stock",
+    "stockBadgeAria": "Open stock vehicle {{vehicle}}"
   },
   "peek": {
     "titleFallback": "Vehicle",
@@ -198,8 +206,10 @@
     "windowLabel": "Period",
     "windowAria": "Period",
     "windowDays": "{{count}} days",
+    "windowExpired": "Expired (30 days)",
     "loadError": "Could not load warranty due list.",
     "empty": "No due vehicles in the selected window.",
+    "emptyExpired": "No expired deadlines in the last 30 days.",
     "searchPlaceholder": "Vehicle, customer or deadline",
     "columns": {
       "vehicle": "Vehicle",
@@ -270,7 +280,12 @@
     "created": "Vehicle created",
     "updated": "Vehicle updated",
     "saveFailed": "Failed to save vehicle",
-    "createUnconfirmed": "Vehicle not confirmed. Check the vehicle list before creating it again."
+    "createUnconfirmed": "Vehicle not confirmed. Check the vehicle list before creating it again.",
+    "moreDetails": "More details",
+    "requiredNote": "* Required",
+    "yearRequired": "Enter a year",
+    "yearInvalid": "Enter a whole-number year from 1900 to 2100",
+    "co2OutOfRange": "Enter CO₂ as a whole number from 0 to 600"
   },
   "pickerlSection": {
     "warnings": {
@@ -315,6 +330,9 @@
     "notesOptional": "Note (optional)",
     "saved": "Pickerl recorded",
     "saveFailed": "Could not save Pickerl",
+    "openOrder": "Open §57a order:",
+    "markTaskDone": "Mark task in order {{order}} as done",
+    "taskCompleteFailed": "Could not complete the task",
     "reason": {
       "toleranceMonthKept": "Within tolerance: month stays {{month}}",
       "annualByAge": "Vehicle {{years}}+ years old: yearly",
@@ -425,13 +443,16 @@
       "save": "Save",
       "cancel": "Cancel"
     },
-    "dismissConfirmTitle": "Dismiss this notice?",
-    "dismissConfirmDescription": "The notice stops showing as open. It is not marked as done.",
     "resolveDialog": {
       "title": "Close notice",
       "order": "Order",
       "noOrder": "No order",
       "confirm": "Done",
+      "dismissTitle": "Dismiss notice",
+      "dismissConfirm": "Dismiss",
+      "reason": "Reason",
+      "reasonPlaceholder": "Select reason",
+      "note": "Note (optional)",
       "cancel": "Cancel"
     }
   },
@@ -451,7 +472,7 @@
     "summaryTitle": "By campaign",
     "total": "Results: {{count}}",
     "noRef": "No code",
-    "due": "Due {{date}}",
+    "summaryDue": "Due {{date}}",
     "progress": "Done {{done}} of {{total}}",
     "selectAction": "Show cases of campaign {{name}}",
     "counts": {
@@ -468,7 +489,16 @@
       "DONE": "Done",
       "DISMISSED": "Dismissed"
     },
-    "emptyState": "No cases with this status."
+    "emptyState": "No cases with this status.",
+    "due": {
+      "on": "Due {{date}}",
+      "mileage": "Due at {{mileage}}",
+      "overdue_one": "Overdue by {{count}} day",
+      "overdue_other": "Overdue by {{count}} days",
+      "today": "Due today",
+      "in_one": "In {{count}} day",
+      "in_other": "In {{count}} days"
+    }
   },
   "customerContact": {
     "noCall": "Do not call"

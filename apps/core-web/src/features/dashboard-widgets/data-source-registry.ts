@@ -4,13 +4,14 @@ import { fetchWithAuth } from '@/api/client'
 import { resolveWorkshopOrderDays, WORKSHOP_ORDER_EXACT_FILTER_MAP } from '@/api/workshop-order-filters'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { applyClientFiltersAndSort, parseDataTableQueryParams } from '@/features/dashboard-widgets/utils'
+import { parseVehicleKind } from '@/lib/vehicle-kind'
 import { isAbortError } from '@/lib/error-utils'
 import { MAX_LIST_PAGE_SIZE, MAX_VEHICLE_LIST_PAGE_SIZE } from '@/lib/list-page-size'
 
 type WidgetSourceDefinition = {
   key: string
   pathPrefix: string
-  buildApiUrl: (queryParams: DataTableQueryParams) => string
+  buildApiUrl: (queryParams: DataTableQueryParams, searchParams: URLSearchParams) => string
   /** False when the API request carries no search term, so the widget's search is applied on the client only. */
   searchSentToApi?: false
   /** `filter_*` fields the API applies exactly: they are not applied again on the client, so the server total stays exact. */
@@ -126,10 +127,13 @@ const widgetSourceDefinitions: WidgetSourceDefinition[] = [
   {
     key: 'vehicles',
     pathPrefix: '/vehicles',
-    buildApiUrl: (queryParams) =>
+    // The list's `kind` (AUT-1758): a widget made from "Bestand" must not show customer vehicles. Links without
+    // `kind` follow the list default (customer vehicles).
+    buildApiUrl: (queryParams, searchParams) =>
       buildDataTableUrl('/api/vehicles', queryParams, {
         searchFallbackFilterFields: ['make', 'model', 'vin', 'plate'],
         maxPageSize: MAX_VEHICLE_LIST_PAGE_SIZE,
+        extraParams: { vehicleKind: parseVehicleKind(searchParams.get('kind')) },
       }),
   },
 ]
@@ -186,7 +190,7 @@ export function resolveWidgetRequest(href: string): WidgetRequest | null {
 
   const hasClientOnlySearch = Boolean(queryParams.search?.trim()) && source.searchSentToApi === false
   return {
-    apiUrl: source.buildApiUrl(queryForDashboard),
+    apiUrl: source.buildApiUrl(queryForDashboard, url.searchParams),
     queryParams: { ...queryParams, filters: clientFilters },
     hasClientOnlyFilters: clientFilters.length > 0 || hasClientOnlySearch,
   }

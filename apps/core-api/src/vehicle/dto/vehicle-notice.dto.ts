@@ -1,10 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  VehicleNoticeResolutionReason,
   VehicleNoticeStatus,
   VehicleNoticeType,
   VehicleRecordSource,
 } from '@prisma/client';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsEnum,
   IsIn,
@@ -80,6 +81,30 @@ export class ResolveVehicleNoticeDto {
   @IsOptional()
   @IsIn([VehicleNoticeStatus.DONE, VehicleNoticeStatus.DISMISSED])
   status?: 'DONE' | 'DISMISSED';
+
+  @ApiPropertyOptional({
+    enum: VehicleNoticeResolutionReason,
+    enumName: 'VehicleNoticeResolutionReason',
+    description:
+      'Required when the notice is dismissed or done without a workshop order. Ignored when an order did the work.',
+  })
+  @IsOptional()
+  @IsEnum(VehicleNoticeResolutionReason)
+  resolution_reason?: VehicleNoticeResolutionReason;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    maxLength: 500,
+    description: 'Optional note to the reason. Blank counts as none.',
+  })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsString()
+  @MaxLength(500)
+  resolution_note?: string | null;
 }
 
 export class ListVehicleNoticesQueryDto {
@@ -211,6 +236,17 @@ export class VehicleNoticeResponseDto {
 
   @ApiProperty({ type: String, nullable: true })
   workshop_order_number!: string | null;
+
+  @ApiProperty({
+    enum: VehicleNoticeResolutionReason,
+    enumName: 'VehicleNoticeResolutionReason',
+    nullable: true,
+    description: 'Why the notice was closed without a workshop order.',
+  })
+  resolution_reason!: VehicleNoticeResolutionReason | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  resolution_note!: string | null;
 
   @ApiProperty({ type: String, format: 'date-time' })
   createdAt!: Date;

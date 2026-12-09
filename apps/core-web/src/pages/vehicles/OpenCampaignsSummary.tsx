@@ -75,7 +75,7 @@ function ActionCard({
         <span className='break-words font-medium'>{action.title}</span>
         {action.due_date ? (
           <span className='text-muted-foreground'>
-            {t('openCampaigns.due', { date: formatIsoDateOnly(action.due_date) })}
+            {t('openCampaigns.summaryDue', { date: formatIsoDateOnly(action.due_date) })}
           </span>
         ) : null}
         <span className='flex flex-wrap gap-x-3 gap-y-1'>

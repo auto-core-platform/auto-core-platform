@@ -1602,6 +1602,10 @@
       "public": true,
       "params": []
     },
+    "INVENTORY_UNIT_INVALID": {
+      "public": true,
+      "params": []
+    },
     "INVOICE_BILL_TO_CHANGED": {
       "public": false,
       "params": []
@@ -3346,6 +3350,10 @@
       "public": false,
       "params": []
     },
+    "VEHICLE_NOTICE_RESOLUTION_REASON_REQUIRED": {
+      "public": false,
+      "params": []
+    },
     "VEHICLE_NOTICE_WRITE_FORBIDDEN": {
       "public": false,
       "params": []
@@ -3431,6 +3439,12 @@
       "public": true,
       "params": [
         "maxYear"
+      ]
+    },
+    "VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER": {
+      "public": true,
+      "params": [
+        "customerName"
       ]
     },
     "VEHICLE_STALE_PROPOSAL": {

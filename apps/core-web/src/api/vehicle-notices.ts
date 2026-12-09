@@ -8,7 +8,7 @@ export type VehicleNoticesResponse = components['schemas']['VehicleNoticesRespon
 export type OpenVehicleNoticesResponse = components['schemas']['OpenVehicleNoticesResponseDto']
 type CreateVehicleNoticeDto = components['schemas']['CreateVehicleNoticeDto']
 type UpdateVehicleNoticeDto = components['schemas']['UpdateVehicleNoticeDto']
-type ResolveVehicleNoticeDto = components['schemas']['ResolveVehicleNoticeDto']
+export type ResolveVehicleNoticeDto = components['schemas']['ResolveVehicleNoticeDto']
 
 export type OpenNoticeState = 'OPEN' | 'PLANNED' | 'DONE' | 'DISMISSED'
 export type OpenNoticeAction = OpenVehicleNoticesResponse['actions'][number]
