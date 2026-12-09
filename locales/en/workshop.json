@@ -565,6 +565,7 @@
       "mechanicDoubleBookedDescription": "This mechanic already has {{orderNumber}} in this window. You can still schedule.",
       "bayOccupiedTitle": "Bay occupied",
       "bayOccupiedDescription": "This bay overlaps with {{orderNumber}}. Choose another slot.",
+      "toastVehicleNotFound": "Vehicle not found. Please search.",
       "toastSelectVehicle": "Select a vehicle linked to a customer.",
       "toastScheduled": "Workshop order scheduled.",
       "toastCreateFailed": "Failed to create workshop order"

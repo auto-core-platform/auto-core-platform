@@ -8,8 +8,10 @@ import {
   useCreateWorkshopOrder,
   useWorkshopResources,
 } from '@/api/workshop'
+import { PlannerSelectedVehicle } from '@/components/workshop/planner/PlannerSelectedVehicle'
 import { PlannerSearchResultList } from '@/components/workshop/planner/PlannerSearchResultList'
 import { type PlannerSearchVehicle } from '@/features/workshop/planner/planner-search-results'
+import { usePlannerVehiclePrefill } from '@/features/workshop/planner/usePlannerVehiclePrefill'
 import { usePlannerSearch } from '@/features/workshop/planner/usePlannerSearch'
 import { MechanicAwayAlert } from '@/components/hr/MechanicAwayAlert'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -46,9 +48,13 @@ type PlannerHoliday = components['schemas']['PlannerHolidayDto']
 type PlannerEmployeeAway = components['schemas']['PlannerEmployeeAwayDto']
 
 export type PlannerCreatePrefill = {
-  bayId: string
-  scheduledStartAt: string
-  scheduledEndAt: string
+  bayId?: string
+  scheduledStartAt?: string
+  scheduledEndAt?: string
+  /** Vehicle (and its customer) to preselect; loaded tenant-scoped, ignored with a toast when unknown. */
+  vehicleId?: string
+  /** Prefills "Gemeldetes Problem". */
+  reportedProblem?: string
 }
 
 type PlannerCreateSheetProps = {
@@ -95,10 +101,10 @@ export function PlannerCreateSheet({
 
   useEffect(() => {
     if (!open || !prefill) return
-    setBayId(prefill.bayId)
-    setStartAt(prefill.scheduledStartAt)
-    setEndAt(prefill.scheduledEndAt)
+    applyPlannerPrefill(prefill, { setBayId, setStartAt, setEndAt, setReportedIssue })
   }, [open, prefill])
+
+  usePlannerVehiclePrefill(open ? prefill?.vehicleId : undefined, setSelectedVehicle)
 
   const resetState = () => {
     setSearch('')
@@ -238,6 +244,7 @@ export function PlannerCreateSheet({
               onChange={(event) => setSearch(event.target.value)}
               placeholder={t('planner.createSheet.searchPlaceholder')}
             />
+            {selectedVehicle && <PlannerSelectedVehicle vehicle={selectedVehicle} />}
             {searchLoading && <p className="text-xs text-muted-foreground">{t('planner.createSheet.searching')}</p>}
             {showResults && (
               <PlannerSearchResultList
@@ -360,6 +367,16 @@ export function PlannerCreateSheet({
       </SheetContent>
     </Sheet>
   )
+}
+
+type PrefillSetters = Record<'setBayId' | 'setStartAt' | 'setEndAt' | 'setReportedIssue', (update: (current: string) => string) => void>
+
+/** Applies only the prefill fields the URL provided; everything else keeps its value. */
+function applyPlannerPrefill(prefill: PlannerCreatePrefill, setters: PrefillSetters) {
+  setters.setBayId((current) => prefill.bayId ?? current)
+  setters.setStartAt((current) => prefill.scheduledStartAt ?? current)
+  setters.setEndAt((current) => prefill.scheduledEndAt ?? current)
+  setters.setReportedIssue((current) => prefill.reportedProblem ?? current)
 }
 
 function toLocalInputValue(iso: string, timeZone: string): string {
