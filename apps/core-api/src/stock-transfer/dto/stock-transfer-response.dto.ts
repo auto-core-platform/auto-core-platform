@@ -76,6 +76,9 @@ export class StockTransferResponseDto {
   @ApiProperty()
   requestedByUserId!: string;
 
+  @ApiProperty()
+  requestedByMe!: boolean;
+
   @ApiProperty({ type: String, nullable: true })
   approvedByUserId!: string | null;
 
@@ -99,4 +102,50 @@ export class StockTransferResponseDto {
 
   @ApiProperty({ type: [StockTransferLineResponseDto] })
   lines!: StockTransferLineResponseDto[];
+}
+
+export class StockTransferHistoryLineDto {
+  @ApiProperty({ type: String, nullable: true })
+  sku!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  name!: string | null;
+
+  @ApiProperty({ example: '2' })
+  quantity!: string;
+}
+
+export class StockTransferHistoryEventDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({
+    enum: [
+      'REQUESTED',
+      'APPROVED',
+      'REJECTED',
+      'CANCELLED',
+      'SHIPPED',
+      'RECEIVED',
+      'RETURNED',
+    ],
+  })
+  kind!: string;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'null for steps from before step times were recorded',
+  })
+  occurredAt!: Date | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  actorName!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  reason!: string | null;
+
+  @ApiProperty({ type: [StockTransferHistoryLineDto] })
+  lines!: StockTransferHistoryLineDto[];
 }
