@@ -1,12 +1,12 @@
 import { render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchWithAuth } from '@/api/client'
 import { SavedViewsProvider } from '@/features/saved-views/SavedViewsProvider'
 import { deSales } from '@/test/de-sales'
 import InvoiceListPage from './InvoiceListPage'
-import SalesInvoiceNewPage from './SalesInvoiceNewPage'
+import { INVOICE_ORDER_PICKER_STATE } from './invoice-order-picker-state'
 
 vi.mock('@/api/client', () => ({ API_BASE_URL: 'http://127.0.0.1:3000', fetchWithAuth: vi.fn() }))
 vi.mock('@/auth/AuthProvider', () => ({ useAuth: () => ({ claims: { role: 'ADMIN' } }) }))
@@ -17,7 +17,7 @@ beforeEach(() => {
   vi.mocked(fetchWithAuth).mockResolvedValue(empty)
 })
 
-describe('SalesInvoiceNewPage', () => {
+describe('invoice order picker route', () => {
   it('redirects the old route to the invoice list with the order picker open', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(
@@ -26,7 +26,7 @@ describe('SalesInvoiceNewPage', () => {
           <MemoryRouter initialEntries={['/sales/invoices/new']} useTransitions={false}>
             <Routes>
               <Route path="/sales/invoices" element={<InvoiceListPage />} />
-              <Route path="/sales/invoices/new" element={<SalesInvoiceNewPage />} />
+              <Route path="/sales/invoices/new" element={<Navigate to="/sales/invoices" replace state={INVOICE_ORDER_PICKER_STATE} />} />
             </Routes>
           </MemoryRouter>
         </SavedViewsProvider>
