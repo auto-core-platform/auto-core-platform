@@ -186,6 +186,25 @@ describe('VehicleStockQueryService', () => {
       expect(result).not.toHaveProperty('identity_resolution_token');
     });
 
+    it('loads vendor and customer names of purchases for the origin links (AUT-1697)', async () => {
+      prisma.vehicle.findFirst.mockResolvedValue({ id: 'vehicle-1', ledger_entries: [], sales: [], purchases: [] });
+
+      await service.detail('vehicle-1');
+
+      expect(prisma.vehicle.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          include: expect.objectContaining({
+            purchases: expect.objectContaining({
+              include: expect.objectContaining({
+                vendor: { select: { id: true, name: true } },
+                customer: expect.objectContaining({ select: expect.objectContaining({ id: true }) }),
+              }),
+            }),
+          }),
+        }),
+      );
+    });
+
     it('does not expose Kaufvertrag archive internals of nested sales', async () => {
       prisma.vehicle.findFirst.mockResolvedValue({
         id: 'vehicle-1',
