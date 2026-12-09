@@ -794,6 +794,7 @@
     "VEHICLE_NOTICE_NOT_EDITABLE": "Nur offene Anmerkungen und Warnungen können bearbeitet werden.",
     "VEHICLE_NOTICE_NOT_OPEN": "Der Hinweis ist bereits abgeschlossen.",
     "VEHICLE_NOTICE_ORDER_VEHICLE_MISMATCH": "Der Werkstattauftrag gehört zu einem anderen Fahrzeug.",
+    "VEHICLE_NOTICE_RESOLUTION_REASON_REQUIRED": "Bitte einen Grund angeben.",
     "VEHICLE_NOTICE_WRITE_FORBIDDEN": "Ihre Rolle darf Hinweise dieses Fahrzeugs nicht ändern.",
     "VEHICLE_NOVA_CLASS_INVALID": "Ungültige NoVA-Klasse des Fahrzeugs.",
     "VEHICLE_NO_CHANGES": "Es wurden keine Änderungen an den Fahrzeugdaten übermittelt.",

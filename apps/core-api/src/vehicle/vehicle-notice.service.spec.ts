@@ -30,6 +30,8 @@ function noticeRow(overrides: Record<string, unknown> = {}) {
     resolved_at: null,
     resolved_workshop_order_id: null,
     resolved_workshop_order: null,
+    resolution_reason: null,
+    resolution_note: null,
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
     updatedAt: new Date('2026-01-01T00:00:00.000Z'),
     ...overrides,
@@ -323,9 +325,12 @@ describe('VehicleNoticeService', () => {
       tx.vehicleNotice.updateMany.mockResolvedValue({ count: 0 });
 
       await expect(
-        service.resolve(vehicleId, noticeId, { status: 'DISMISSED' } as never, [
-          'site-1',
-        ]),
+        service.resolve(
+          vehicleId,
+          noticeId,
+          { status: 'DISMISSED', resolution_reason: 'OTHER_DEALER' } as never,
+          ['site-1'],
+        ),
       ).rejects.toBeInstanceOf(ConflictException);
     });
 
@@ -344,7 +349,11 @@ describe('VehicleNoticeService', () => {
       await service.resolve(
         vehicleId,
         noticeId,
-        { status: 'DONE', workshop_order_id: null } as never,
+        {
+          status: 'DONE',
+          workshop_order_id: null,
+          resolution_reason: 'VEHICLE_SOLD',
+        } as never,
         ['site-1'],
       );
 
@@ -353,6 +362,91 @@ describe('VehicleNoticeService', () => {
         tx.vehicleNotice.updateMany.mock.calls[0][0].data
           .resolved_workshop_order_id,
       ).toBeNull();
+    });
+  });
+
+  describe('resolve reason', () => {
+    const reasonRequired = {
+      response: { code: VEHICLE_NOTICE_ERROR_CODES.RESOLUTION_REASON_REQUIRED },
+    };
+
+    it.each([
+      ['dismissing', { status: 'DISMISSED' }],
+      ['done without an order', { status: 'DONE', workshop_order_id: null }],
+      ['done with the default status and no planned order', { status: 'DONE' }],
+    ])('requires a reason when %s', async (_name, dto) => {
+      const { service, tx } = buildService('ADMIN');
+      tx.vehicleNotice.findFirst.mockResolvedValue(noticeRow());
+
+      await expect(
+        service.resolve(vehicleId, noticeId, dto as never, ['site-1']),
+      ).rejects.toMatchObject(reasonRequired);
+      expect(tx.vehicleNotice.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('stores reason and trimmed note when dismissing and writes them to the audit', async () => {
+      const { service, tx } = buildService('ADMIN');
+      const before = noticeRow();
+      tx.vehicleNotice.findFirst
+        .mockResolvedValueOnce(before)
+        .mockResolvedValueOnce({
+          ...before,
+          status: VehicleNoticeStatus.DISMISSED,
+          resolution_reason: 'NOT_AFFECTED',
+          resolution_note: 'Hersteller bestätigt',
+        });
+      tx.vehicleNotice.updateMany.mockResolvedValue({ count: 1 });
+
+      const result = await service.resolve(
+        vehicleId,
+        noticeId,
+        {
+          status: 'DISMISSED',
+          resolution_reason: 'NOT_AFFECTED',
+          resolution_note: 'Hersteller bestätigt',
+        } as never,
+        ['site-1'],
+      );
+
+      expect(tx.vehicleNotice.updateMany.mock.calls[0][0]).toMatchObject({
+        where: { tenant_id: tenantId },
+        data: {
+          resolution_reason: 'NOT_AFFECTED',
+          resolution_note: 'Hersteller bestätigt',
+        },
+      });
+      expect(tx.auditLog.create.mock.calls[0][0].data.after).toMatchObject({
+        resolution_reason: 'NOT_AFFECTED',
+        resolution_note: 'Hersteller bestätigt',
+      });
+      expect(result.resolution_reason).toBe('NOT_AFFECTED');
+    });
+
+    it('stores no reason or note when an order did the work', async () => {
+      const { service, tx } = buildService('ADMIN');
+      const before = noticeRow();
+      tx.vehicleNotice.findFirst
+        .mockResolvedValueOnce(before)
+        .mockResolvedValueOnce({ ...before, status: VehicleNoticeStatus.DONE });
+      tx.workshopOrder.findFirst.mockResolvedValue({ vehicle_id: vehicleId });
+      tx.vehicleNotice.updateMany.mockResolvedValue({ count: 1 });
+
+      await service.resolve(
+        vehicleId,
+        noticeId,
+        {
+          status: 'DONE',
+          workshop_order_id: 'order-1',
+          resolution_reason: 'OTHER',
+          resolution_note: 'x',
+        } as never,
+        ['site-1'],
+      );
+
+      expect(tx.vehicleNotice.updateMany.mock.calls[0][0].data).toMatchObject({
+        resolution_reason: null,
+        resolution_note: null,
+      });
     });
   });
 

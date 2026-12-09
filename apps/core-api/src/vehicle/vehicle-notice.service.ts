@@ -33,6 +33,7 @@ export const VEHICLE_NOTICE_ERROR_CODES = {
   NOT_OPEN: 'VEHICLE_NOTICE_NOT_OPEN',
   ORDER_VEHICLE_MISMATCH: 'VEHICLE_NOTICE_ORDER_VEHICLE_MISMATCH',
   DISMISS_WITH_ORDER: 'VEHICLE_NOTICE_DISMISS_WITH_ORDER',
+  RESOLUTION_REASON_REQUIRED: 'VEHICLE_NOTICE_RESOLUTION_REASON_REQUIRED',
 } as const;
 
 const NOTICE_WRITE_ROLES = new Set(['OWNER', 'ADMIN', 'SALES']);
@@ -218,6 +219,14 @@ export class VehicleNoticeService {
         dto.workshop_order_id === undefined
           ? before.resolved_workshop_order_id
           : dto.workshop_order_id;
+      // Without an order nobody can tell later why the notice was closed: the reason is mandatory.
+      const needsReason = status === VehicleNoticeStatus.DISMISSED || !orderId;
+      if (needsReason && !dto.resolution_reason) {
+        throw new UnprocessableEntityException({
+          code: VEHICLE_NOTICE_ERROR_CODES.RESOLUTION_REASON_REQUIRED,
+          message: 'Closing a notice without a workshop order needs a reason.',
+        });
+      }
       if (orderId && status === VehicleNoticeStatus.DONE) {
         await this.assertOrderOnVehicle(
           tx,
@@ -239,6 +248,8 @@ export class VehicleNoticeService {
           resolved_by_user_id: userId,
           resolved_workshop_order_id:
             status === VehicleNoticeStatus.DONE ? orderId : null,
+          resolution_reason: needsReason ? dto.resolution_reason : null,
+          resolution_note: needsReason ? dto.resolution_note || null : null,
         },
       });
       if (count === 0) {

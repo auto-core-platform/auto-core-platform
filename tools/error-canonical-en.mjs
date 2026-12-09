@@ -580,6 +580,7 @@ export const CANONICAL_EN_MESSAGES = {
   VEHICLE_NOTICE_DISMISS_WITH_ORDER: 'A dismissed notice cannot be linked to a workshop order.',
   VEHICLE_NOTICE_NOT_EDITABLE: 'Only open remarks and warnings can be edited.',
   VEHICLE_NOTICE_NOT_OPEN: 'This notice is already closed.',
+  VEHICLE_NOTICE_RESOLUTION_REASON_REQUIRED: 'Please select a reason.',
   VEHICLE_NOTICE_ORDER_VEHICLE_MISMATCH: 'The workshop order belongs to a different vehicle.',
   VEHICLE_NOTICE_WRITE_FORBIDDEN: 'Your role cannot change notices of this vehicle.',
   WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED: 'The order already has started work. Please confirm the handover.',

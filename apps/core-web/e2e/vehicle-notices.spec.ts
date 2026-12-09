@@ -1,6 +1,7 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import deEnums from '../../../locales/de/enums.json' with { type: 'json' }
+import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import deVehicles from '../../../locales/de/vehicles.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import { createMockCustomer, createMockVehicleListItem, createMockWorkshopOrder } from './utils/mock-factories'
@@ -255,3 +256,94 @@ test.describe('Vehicle notices (AUT-642)', () => {
   })
 })
 
+
+/** AUT-1795: dismissing or closing a campaign without an order needs a reason. */
+test.describe('Vehicle notice resolution reason (AUT-1795)', () => {
+  test.use({ viewport: { width: 375, height: 844 } })
+  const dialogText = deVehicles.notices.resolveDialog
+
+  async function openNotices(page: Page, resolved: unknown = null, status = 200, error?: unknown) {
+    await mockVehicle(page)
+    let done = false
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${vehicle.id}/notices`), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: done && resolved ? [resolved] : [campaign], open_count: done ? 0 : 1 }),
+      }),
+    )
+    const posts: unknown[] = []
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${vehicle.id}/notices/${campaign.id}/resolve`), (route) => {
+      posts.push(route.request().postDataJSON())
+      if (status !== 200) {
+        return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(error) })
+      }
+      done = true
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(resolved) })
+    })
+    await page.goto(`/vehicles/${vehicle.id}`)
+    return posts
+  }
+
+  async function pickReason(page: Page, label: string) {
+    await page.getByRole('dialog').getByRole('combobox', { name: dialogText.reason }).click()
+    await page.getByRole('option', { name: label }).click()
+  }
+
+  test('375px: dismissing needs a reason, saves it with the note and shows both afterwards', async ({ page }, testInfo) => {
+    const reason = deEnums.vehicleNoticeResolutionReason.NOT_AFFECTED
+    const closed = {
+      ...campaign,
+      status: 'DISMISSED',
+      resolved_at: '2026-01-02T10:00:00.000Z',
+      resolution_reason: 'NOT_AFFECTED',
+      resolution_note: 'Hersteller bestätigt',
+    }
+    const posts = await openNotices(page, closed)
+
+    await page.getByRole('button', { name: deVehicles.notices.dismiss }).click()
+    const dialog = page.getByRole('dialog', { name: dialogText.dismissTitle })
+    const confirm = dialog.getByRole('button', { name: dialogText.dismissConfirm })
+    await expect(confirm).toBeDisabled()
+    expect(await controlsShorterThan44(dialog)).toEqual([])
+    await attach(page, testInfo, 'notice-dismiss-reason-required-de-375')
+
+    await pickReason(page, reason)
+    await dialog.getByLabel(dialogText.note).fill('Hersteller bestätigt')
+    await confirm.click()
+
+    await expect.poll(() => posts).toEqual([{ status: 'DISMISSED', resolution_reason: 'NOT_AFFECTED', resolution_note: 'Hersteller bestätigt' }])
+    await expect(page.getByText(reason)).toBeVisible()
+    await expect(page.getByText('Hersteller bestätigt')).toBeVisible()
+    await attach(page, testInfo, 'notice-dismissed-reason-shown-de-375')
+  })
+
+  test('375px: done without an order needs a reason, an order needs none', async ({ page }, testInfo) => {
+    const closed = { ...campaign, status: 'DONE', resolution_reason: 'OTHER_DEALER', resolution_note: null }
+    const posts = await openNotices(page, closed)
+
+    await page.getByRole('button', { name: deVehicles.notices.markDone }).click()
+    const dialog = page.getByRole('dialog', { name: dialogText.title })
+    await expect(dialog.getByRole('combobox', { name: dialogText.reason })).toBeVisible()
+    await expect(dialog.getByRole('button', { name: dialogText.confirm })).toBeDisabled()
+    await attach(page, testInfo, 'notice-done-no-order-reason-de-375')
+
+    await pickReason(page, deEnums.vehicleNoticeResolutionReason.OTHER_DEALER)
+    await dialog.getByRole('button', { name: dialogText.confirm }).click()
+
+    await expect.poll(() => posts).toEqual([{ status: 'DONE', workshop_order_id: null, resolution_reason: 'OTHER_DEALER' }])
+    await expect(page.getByText(deEnums.vehicleNoticeResolutionReason.OTHER_DEALER)).toBeVisible()
+  })
+
+  test('375px: a server rejection for a missing reason shows the error text', async ({ page }, testInfo) => {
+    const code = 'VEHICLE_NOTICE_RESOLUTION_REASON_REQUIRED'
+    await openNotices(page, null, 422, { statusCode: 422, code, message: 'reason' })
+
+    await page.getByRole('button', { name: deVehicles.notices.dismiss }).click()
+    await pickReason(page, deEnums.vehicleNoticeResolutionReason.OTHER)
+    await page.getByRole('dialog').getByRole('button', { name: dialogText.dismissConfirm }).click()
+
+    await expect(page.getByText(deErrors.codes[code as keyof typeof deErrors.codes] ?? deVehicles.notices.resolveFailed)).toBeVisible()
+    await attach(page, testInfo, 'notice-dismiss-reason-error-de-375')
+  })
+})

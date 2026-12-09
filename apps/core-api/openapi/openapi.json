@@ -52061,6 +52061,17 @@
           "DISMISSED"
         ]
       },
+      "VehicleNoticeResolutionReason": {
+        "type": "string",
+        "enum": [
+          "OTHER_DEALER",
+          "VEHICLE_SOLD",
+          "NOT_AFFECTED",
+          "CUSTOMER_DECLINED",
+          "OTHER"
+        ],
+        "description": "Why the notice was closed without a workshop order."
+      },
       "OpenVehicleNoticeVehicleDto": {
         "type": "object",
         "properties": {
@@ -52155,6 +52166,19 @@
             "type": "string",
             "nullable": true
           },
+          "resolution_reason": {
+            "nullable": true,
+            "description": "Why the notice was closed without a workshop order.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleNoticeResolutionReason"
+              }
+            ]
+          },
+          "resolution_note": {
+            "type": "string",
+            "nullable": true
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -52181,6 +52205,8 @@
           "resolved_at",
           "workshop_order_id",
           "workshop_order_number",
+          "resolution_reason",
+          "resolution_note",
           "createdAt",
           "updatedAt",
           "vehicle"
@@ -52277,6 +52303,19 @@
             "type": "string",
             "nullable": true
           },
+          "resolution_reason": {
+            "nullable": true,
+            "description": "Why the notice was closed without a workshop order.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleNoticeResolutionReason"
+              }
+            ]
+          },
+          "resolution_note": {
+            "type": "string",
+            "nullable": true
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -52300,6 +52339,8 @@
           "resolved_at",
           "workshop_order_id",
           "workshop_order_number",
+          "resolution_reason",
+          "resolution_note",
           "createdAt",
           "updatedAt"
         ]
@@ -52394,6 +52435,20 @@
                 "$ref": "#/components/schemas/VehicleNoticeResolution"
               }
             ]
+          },
+          "resolution_reason": {
+            "description": "Required when the notice is dismissed or done without a workshop order. Ignored when an order did the work.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleNoticeResolutionReason"
+              }
+            ]
+          },
+          "resolution_note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500,
+            "description": "Optional note to the reason. Blank counts as none."
           }
         }
       },
