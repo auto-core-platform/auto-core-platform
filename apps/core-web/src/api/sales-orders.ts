@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import type { SalesOrder } from './types'
 import { fetchWithAuth } from './client'
 import { invoiceKeys } from './sales'
@@ -10,6 +10,7 @@ import { buildDataTableUrl } from './data-table-query'
 import type { CursorListQueryParams } from './cursor-list'
 import { readOffsetPage } from './cursor-recovery'
 import { readScopedOffset, scopedOffsetKey } from './offset-scope-gate'
+import { patchRecordInCache } from '@/lib/optimistic-record-patch'
 
 export const salesOrderKeys = {
     all: ['sales-orders'] as const,
@@ -18,7 +19,8 @@ export const salesOrderKeys = {
     /** Cursor chain, separate from the offset list so a page refresh never restarts the other mode. */
     cursorLists: () => [...salesOrderKeys.all, 'cursor'] as const,
     cursorList: (params: CursorListQueryParams) => [...salesOrderKeys.cursorLists(), params] as const,
-    cappedCount: (filters: CursorListQueryParams) => [...salesOrderKeys.all, 'capped-count', filters] as const,
+    cappedCounts: () => [...salesOrderKeys.all, 'capped-count'] as const,
+    cappedCount: (filters: CursorListQueryParams) => [...salesOrderKeys.cappedCounts(), filters] as const,
     detail: (id: string) => [...salesOrderKeys.all, 'detail', id] as const,
 }
 
@@ -129,6 +131,37 @@ export function useUpdateSalesOrder() {
     })
 }
 
+/**
+ * Cursor lists never refetch on invalidation (ADR-0035, `staleTime: 'static'`), so a mutation must write its result
+ * into the cached rows itself. The offset lists refetch normally.
+ */
+function removeSalesOrderFromCursorLists(queryClient: QueryClient, orderId: string) {
+    for (const query of queryClient.getQueryCache().findAll({ queryKey: salesOrderKeys.cursorLists() })) {
+        queryClient.setQueryData(query.queryKey, (cache: unknown) => {
+            const pages = (cache as { pages?: Array<{ data: Array<{ id: string }> }> } | undefined)?.pages
+            if (!pages) return cache
+            return { ...(cache as object), pages: pages.map((page) => ({ ...page, data: page.data.filter((row) => row.id !== orderId) })) }
+        })
+    }
+}
+
+/** Reads the order once and shows its new status in every cached list row; a failed read flags the lists outdated. */
+async function syncSalesOrderListStatus(queryClient: QueryClient, orderId: string) {
+    try {
+        const order = await queryClient.fetchQuery({ ...salesOrderDetailQueryOptions(orderId), staleTime: 0 })
+        for (const query of queryClient.getQueryCache().findAll({ queryKey: salesOrderKeys.cursorLists() })) {
+            queryClient.setQueryData(query.queryKey, (cache: unknown) => patchRecordInCache(cache, orderId, { status: order.status }))
+            // A status filter may no longer match the row: keep that list flagged "Liste aktualisieren".
+            if (query.queryKey.some((part) => typeof part === 'object' && part !== null && 'status' in part && (part as { status?: string }).status)) {
+                void queryClient.invalidateQueries({ queryKey: query.queryKey, exact: true, refetchType: 'none' })
+            }
+        }
+        void queryClient.invalidateQueries({ queryKey: salesOrderKeys.lists() })
+    } catch {
+        void queryClient.invalidateQueries({ queryKey: salesOrderKeys.all })
+    }
+}
+
 export function useCreateInvoiceFromOrder() {
     const queryClient = useQueryClient()
     
@@ -141,9 +174,9 @@ export function useCreateInvoiceFromOrder() {
             await throwIfSalesResponseNotOk(response, 'Failed to create invoice from order')
             return response.json() as Promise<Invoice>
         },
-        onSuccess: (_invoice, orderId) => {
-            queryClient.invalidateQueries({ queryKey: salesOrderKeys.detail(orderId) })
+        onSuccess: async (_invoice, orderId) => {
             queryClient.invalidateQueries({ queryKey: invoiceKeys.all })
+            await syncSalesOrderListStatus(queryClient, orderId)
         },
     })
 }
@@ -181,8 +214,11 @@ export function useDeleteSalesOrder() {
             await throwIfSalesResponseNotOk(response, 'Failed to delete sales order')
             return id
         },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: salesOrderKeys.all })
+        onSuccess: (id) => {
+            removeSalesOrderFromCursorLists(queryClient, id)
+            queryClient.removeQueries({ queryKey: salesOrderKeys.detail(id) })
+            queryClient.invalidateQueries({ queryKey: salesOrderKeys.lists() })
+            queryClient.invalidateQueries({ queryKey: salesOrderKeys.cappedCounts(), refetchType: 'none' })
         },
     })
 }

@@ -85,6 +85,35 @@ test.describe('Sales orders delete (AUT-933)', () => {
   })
 })
 
+test.describe('Sales orders list after delete (AUT-1628)', () => {
+  test('deleted order leaves the cursor list without a reload', async ({ page }, testInfo) => {
+    const rows = [
+      createMockSalesOrder({ id: 'so-keep', order_number: 'SO-2026-1201', status: 'DRAFT' }),
+      createMockSalesOrder({ id: 'so-gone', order_number: 'SO-2026-1202', status: 'DRAFT' }),
+    ]
+    await mockCursorList(page, { path: '/api/sales-orders', rows })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders/so-gone'), async (route) => {
+      if (route.request().method() === 'DELETE') {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' })
+        return
+      }
+      await route.fallback()
+    })
+
+    await new AutoCorePage(page, deSales.orders.list.title).navigate('/sales-orders')
+    const gone = page.locator('[data-table-row="true"]').filter({ hasText: 'SO-2026-1202' })
+    await expect(gone).toBeVisible()
+
+    await gone.getByRole('button', { name: deCommon.dataTable.rowActions }).click()
+    await page.getByRole('menuitem', { name: deSales.shared.delete }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: deSales.shared.delete, exact: true }).click()
+
+    await expect(gone).toHaveCount(0)
+    await expect(page.locator('[data-table-row="true"]').filter({ hasText: 'SO-2026-1201' })).toBeVisible()
+    await testInfo.attach('sales-order-list-after-delete-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})
+
 const CARD_DATE = '2026-03-15T10:00:00.000Z'
 const CARD_DATE_LABEL = '15.03.2026'
 
