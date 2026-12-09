@@ -10,6 +10,7 @@ vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }))
 vi.mock('@/api/sales-orders', () => ({
   useCreateSalesOrder: vi.fn(),
   useUpdateSalesOrder: vi.fn(),
+  useDeleteSalesOrder: vi.fn(() => ({ mutateAsync: vi.fn() })),
 }))
 
 const asMock = <T extends (...args: never[]) => unknown>(fn: T) => fn as unknown as ReturnType<typeof vi.fn>
@@ -86,6 +87,55 @@ describe('useSalesOrderDraft without lines', () => {
       result.current.setValue('items', [row], { shouldDirty: true })
     })
     await waitFor(() => expect(create).toHaveBeenCalledTimes(1), { timeout: 3000 })
+  })
+})
+
+describe('useSalesOrderDraft discardEmptyDraft', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  const setup = (create: ReturnType<typeof vi.fn>, remove: ReturnType<typeof vi.fn>) => {
+    asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: create })
+    asMock(salesOrdersApi.useUpdateSalesOrder).mockReturnValue({ mutateAsync: vi.fn().mockResolvedValue({ id: 'so-1', items: [] }) })
+    asMock(salesOrdersApi.useDeleteSalesOrder).mockReturnValue({ mutateAsync: remove })
+    return renderHook(() => {
+      const form = useForm<SalesOrderForm>({ defaultValues: { customer_id: 'cust-1', notes: '', items: [row] } })
+      void form.formState.isDirty
+      const draft = useSalesOrderDraft(form, toSalesOrderPayload)
+      return { form, draft }
+    })
+  }
+
+  it('deletes a created draft whose lines were removed, and keeps one that still has lines', async () => {
+    const create = vi.fn().mockResolvedValue({ id: 'so-1', items: [{ id: 'line-1' }] })
+    const remove = vi.fn().mockResolvedValue('so-1')
+    const { result } = setup(create, remove)
+
+    act(() => {
+      result.current.form.setValue('notes', 'a', { shouldDirty: true })
+    })
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1), { timeout: 3000 })
+
+    await act(async () => {
+      expect(await result.current.draft.discardEmptyDraft()).toBe(true)
+    })
+    expect(remove).not.toHaveBeenCalled()
+
+    act(() => {
+      result.current.form.setValue('items', [], { shouldDirty: true })
+    })
+    await act(async () => {
+      expect(await result.current.draft.discardEmptyDraft()).toBe(true)
+    })
+    expect(remove).toHaveBeenCalledWith('so-1')
+  })
+
+  it('does nothing when no draft was ever created', async () => {
+    const remove = vi.fn()
+    const { result } = setup(vi.fn(), remove)
+    await act(async () => {
+      expect(await result.current.draft.discardEmptyDraft()).toBe(true)
+    })
+    expect(remove).not.toHaveBeenCalled()
   })
 })
 

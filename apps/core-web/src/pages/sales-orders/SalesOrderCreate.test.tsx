@@ -272,17 +272,17 @@ describe('SalesOrderCreate autosave', () => {
     fireEvent.click(screen.getByRole('button', { name: deSales.shared.cancel }))
 
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-    expect(mockNavigate).toHaveBeenCalledWith('/sales-orders')
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/sales-orders'))
   })
 
-  it('leaves without a prompt when nothing was entered', () => {
+  it('leaves without a prompt when nothing was entered', async () => {
     asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
     renderPage()
 
     fireEvent.click(screen.getByRole('button', { name: deSales.shared.cancel }))
 
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-    expect(mockNavigate).toHaveBeenCalledWith('/sales-orders')
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/sales-orders'))
   })
 
   it('keeps the user on the page when Done is pressed with an invalid line', async () => {
