@@ -631,6 +631,7 @@ describe('PurchaseInvoiceService', () => {
         status: PurchaseInvoiceStatus.CANCELLED,
         invoice_date: new Date('2026-10-01T00:00:00.000Z'),
         due_date: new Date('2026-10-31T00:00:00.000Z'),
+        document_total: '120.00',
         lines: [
           { purchase_order_item_id: 'poi-1', description: 'Bremsbelag', quantity: '2.00', unit_price: '50.00', tax_rate: '20.00' },
           { purchase_order_item_id: null, description: 'Fracht', quantity: '1.00', unit_price: '9.90', tax_rate: '20.00' },
@@ -656,6 +657,7 @@ describe('PurchaseInvoiceService', () => {
         vendor_id: 'vendor-1',
         vendor_invoice_number: 'ER-17',
         status: PurchaseInvoiceStatus.DRAFT,
+        document_total: 120,
       });
       expect(data.lines.create).toHaveLength(2);
       expect(mockPrisma.purchaseOrderItem.updateMany).toHaveBeenCalledWith({

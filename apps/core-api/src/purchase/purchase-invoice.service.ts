@@ -467,6 +467,9 @@ export class PurchaseInvoiceService {
       vendorInvoiceNumber: source.vendor_invoice_number,
       invoiceDate: source.invoice_date.toISOString(),
       dueDate: source.due_date.toISOString(),
+      documentTotal: source.document_total
+        ? Number(source.document_total)
+        : null,
       items: source.lines.map((line) => ({
         ...(line.purchase_order_item_id
           ? { purchaseOrderItemId: line.purchase_order_item_id }
