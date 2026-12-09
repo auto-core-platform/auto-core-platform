@@ -2372,7 +2372,10 @@
     },
     "PURCHASE_RECEIPT_EXCEEDS_REMAINING": {
       "public": true,
-      "params": []
+      "params": [
+        "sku",
+        "remaining"
+      ]
     },
     "PUSH_MESSAGE_REJECTED": {
       "public": false,

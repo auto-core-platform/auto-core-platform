@@ -652,6 +652,7 @@ export const PUBLIC_API_ERROR_CODE_PARAMS: Partial<Record<PublicApiErrorCode, re
   MECHANIC_TASK_PARTS_OPEN: ["parts"],
   PART_REQUEST_QTY_TOO_LARGE: ["max"],
   PICK_STOCK_SHORTAGE: ["lineId","itemNo","requested","missing","available","pickable"],
+  PURCHASE_RECEIPT_EXCEEDS_REMAINING: ["sku","remaining"],
   SALES_ORDER_HAS_INVOICE: ["invoiceId"],
   STAGING_TOTE_OCCUPIED: ["orderNumber"],
   STOCK_ADJUST_COUNT_CONFLICT: ["locationName","available"],

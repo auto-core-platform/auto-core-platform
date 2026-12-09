@@ -38,7 +38,7 @@ import { PurchaseOrderSummaryCards } from "./PurchaseOrderSummaryCards";
 import { QuickAddBar } from "./PurchaseOrderQuickAdd";
 import { PurchaseOrderEditGate } from "./PurchaseOrderEditGate";
 import { usePurchaseOrderEditAccess, type PurchaseOrderEditAccess } from "./usePurchaseOrderEditAccess";
-import { ReceiveQuantityInput, exceedsRemaining } from "./ReceiveQuantityInput";
+import { ReceiveQuantityInput, exceedsRemaining, openRemainder } from "./ReceiveQuantityInput";
 import { ReceiveWarehouseSelect, warehousesOf } from "./ReceiveWarehouseSelect";
 import { LineItemsTable } from "./PurchaseOrderLineItems";
 import { usePurchaseOrderLineEditing } from "./usePurchaseOrderLineEditing";
@@ -221,7 +221,7 @@ function ReceiveGoodsDialog({
   const needsWarehouse = warehouses.length > 1;
 
   const hasOverReceipt = po.items.some((item) =>
-    exceedsRemaining(receiveQuantities[item.id], item.quantity - item.quantity_received),
+    exceedsRemaining(receiveQuantities[item.id], openRemainder(item)),
   );
 
   const handleQuantityChange = (itemId: string, qty: number) => {
@@ -282,7 +282,7 @@ function ReceiveGoodsDialog({
             </TableHeader>
             <TableBody>
               {po.items.map((item: PurchaseOrderItem) => {
-                const remaining = item.quantity - item.quantity_received;
+                const remaining = openRemainder(item);
                 if (remaining <= 0) return null;
 
                 return (
