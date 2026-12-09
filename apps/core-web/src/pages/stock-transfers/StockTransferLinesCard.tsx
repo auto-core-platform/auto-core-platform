@@ -335,11 +335,17 @@ function LinePhoneDetails({ line, ctx }: LineProps) {
   )
 }
 
-function PartCell({ line }: LineProps) {
+function PartCell({ line, ctx }: LineProps) {
+  const lineError = ctx.inputs.lineError?.lineId === line.id ? ctx.inputs.lineError : null
   return (
-    <div className="min-w-0">
+    <div className="min-w-0" data-line-error={lineError ? 'true' : undefined}>
       <div className="break-words font-medium">{line.sku ?? line.catalogItemId}</div>
       {line.name ? <div className="break-words text-xs text-muted-foreground">{line.name}</div> : null}
+      {lineError ? (
+        <p role="alert" className="mt-1 break-words text-sm font-medium text-destructive">
+          {lineError.text}
+        </p>
+      ) : null}
     </div>
   )
 }

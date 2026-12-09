@@ -903,6 +903,23 @@
       "amountInvalid": "Gültigen Betrag eingeben.",
       "amountTooHigh": "Maximal {{max}} (Überweisungsrest oder offener Betrag)."
     },
+    "openSummary_one": "Offen: {{count}} Umsatz · {{amount}}",
+    "openSummary_other": "Offen: {{count}} Umsätze · {{amount}}",
+    "filter": {
+      "searchLabel": "Umsätze durchsuchen",
+      "searchPlaceholder": "Name, Zweck, Bankref. oder Betrag",
+      "dateFrom": "Buchungstag von",
+      "dateTo": "Buchungstag bis",
+      "clear": "Filter zurücksetzen",
+      "noResultsTitle": "Keine Treffer",
+      "noResultsDescription": "Passen Sie Suche oder Zeitraum an.",
+      "preset": {
+        "month": "Dieser Monat",
+        "previousMonth": "Vormonat",
+        "quarter": "Quartal",
+        "all": "Alle"
+      }
+    },
     "ignoreDialog": {
       "title": "Grund für Ignorieren",
       "quickLabel": "Schnellgründe",
