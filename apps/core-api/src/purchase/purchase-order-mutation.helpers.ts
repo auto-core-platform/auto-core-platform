@@ -294,6 +294,13 @@ async function loadAndAssertOrderForMarkAsSent(
     );
   }
 
+  if (order.items.length === 0) {
+    throw new UnprocessableEntityException({
+      code: 'PURCHASE_ORDER_NO_ITEMS',
+      message: 'Add at least one item before marking the order as sent.',
+    });
+  }
+
   const persistedSiteId = assertPersistedSiteId(
     order.site_id,
     'Purchase order site ownership is required',
