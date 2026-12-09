@@ -468,6 +468,11 @@
         "uploadFailed": "Upload failed",
         "storageFailed": "Upload to storage failed. Please retry."
       },
+      "clockInStart": {
+        "title": "Not clocked in",
+        "message": "Clock in now and start the task.",
+        "confirm": "Clock in and start"
+      },
       "complete": {
         "title": "Complete task?",
         "message": "The task will be marked done and cannot be reopened.",

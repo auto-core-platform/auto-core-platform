@@ -158,6 +158,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'INVOICE_ITEM_QUANTITY_INVALID',
   'INVOICE_TOTAL_NEGATIVE',
   'SALES_ORDER_HAS_INVOICE',
+  'SALES_ORDER_NO_ITEMS',
   'BRAND_EXTRACTION_UNAVAILABLE',
   'DRY_RUN_NOT_SUPPORTED',
   // Scanner integration type-3 errors (ADR-0044). The SOAP adapter maps them to A309xx status codes.
@@ -174,6 +175,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'SCANNER_SITE_NOT_ALLOWED',
   'API_KEYS_NOT_CONFIGURED',
   'API_KEY_SCOPE_EXCEEDS_CREATOR',
+  'PUBLIC_API_KEY_REQUIRED',
   'PUBLIC_API_WRITE_DISABLED',
   'WEBHOOK_URL_NOT_ALLOWED',
   'WEBHOOK_EVENT_TYPE_UNKNOWN',
@@ -227,6 +229,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // AUT-1444: bin corrections. The adjust dialog shows the message at the quantity field.
   'STOCK_ADJUST_INSUFFICIENT_ON_HAND',
   'STOCK_ADJUST_ZERO_QUANTITY',
+  // AUT-1467: piece-counted items accept whole quantities only. Dialogs show it at the quantity field.
+  'STOCK_QUANTITY_NOT_WHOLE',
   'STOCK_QUANTITY_TOO_LARGE',
   'STOCK_ADJUST_COUNT_CONFLICT',
   'STOCK_LOCATION_NOT_STOCKABLE',
@@ -289,6 +293,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'CUSTOMER_IS_BILL_TO',
   'CUSTOMER_NAME_REQUIRED',
   'ATTENDANCE_SEQUENCE_INVALID',
+  'MECHANIC_ATTENDANCE_REQUIRED',
   'ATTENDANCE_NOTE_REQUIRED',
   'ATTENDANCE_EVENT_NOT_FOUND',
   'ATTENDANCE_EVENT_ALREADY_CANCELLED',
@@ -662,6 +667,11 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'DASHBOARD_WIDGET_INVALID',
   // Duplicate vendor bill number on a purchase invoice (AUT-1524). The bill form shows it at the number field.
   'PURCHASE_INVOICE_DUPLICATE_NUMBER',
+  // Cancel a posted bill and copy it as a draft (AUT-1539). The detail page shows them in the cancel dialog.
+  'PURCHASE_INVOICE_NOT_CANCELLABLE',
+  'PURCHASE_INVOICE_HAS_PAYMENTS',
+  'PURCHASE_INVOICE_CANCEL_REASON_REQUIRED',
+  'PURCHASE_INVOICE_NOT_COPYABLE',
   // Bill total differs from the document total at posting (AUT-1534). The bill page asks for confirmation.
   'PURCHASE_INVOICE_TOTAL_MISMATCH',
   // Legal entity master data (AUT-1638). The settings form shows each field issue at its field.

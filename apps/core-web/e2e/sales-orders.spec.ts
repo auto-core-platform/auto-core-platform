@@ -9,8 +9,42 @@ import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 
+for (const viewport of [
+  { width: 1280, height: 800 },
+  { width: 375, height: 812 },
+]) {
+  test(`AUT-1630 create-invoice is disabled and explained for an order without items (${viewport.width}px)`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height })
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(`console: ${message.text()}`)
+    })
+    page.on('response', (response) => {
+      if (response.url().includes('/api/') && response.status() >= 400) errors.push(`${response.status()} ${response.url()}`)
+    })
+    const order = { ...createMockSalesOrder({ id: 'so-empty', status: 'DRAFT' }), items: [], invoice: null }
+    await mockScopeContextHandshake(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${order.id}`), (route) =>
+      route.fulfill({ json: order }),
+    )
+    await page.goto(`/sales-orders/${order.id}`)
+    await expect(page.locator('[data-action-id="salesOrder.createInvoice"]')).toBeDisabled()
+    await expect(page.getByTestId('create-invoice-no-items-hint')).toHaveText(deSales.orders.detail.createInvoiceNoItems)
+    const body = await page.screenshot()
+    if (viewport.width === 1280) {
+      await testInfo.attach('sales-order-create-invoice-no-items-hint-de', { body, contentType: 'image/png' })
+    } else {
+      await testInfo.attach('sales-order-create-invoice-no-items-hint-de-375', { body, contentType: 'image/png' })
+    }
+    expect(errors).toEqual([])
+  })
+}
+
 test('AUT-705 opens the shared create-invoice confirmation from the current sales order', async ({ page }, testInfo) => {
-  const order = { ...createMockSalesOrder({ id: 'so-parity', status: 'DRAFT' }), items: [] }
+  const order = { ...createMockSalesOrder({ id: 'so-parity', status: 'DRAFT' }), items: [{ id: 'line-1' }] }
   await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${order.id}`), (route) =>
     route.fulfill({ json: order }),
   )
@@ -136,7 +170,7 @@ test.describe('Sales orders list after mutations (AUT-1628)', () => {
 
   test('list shows the new status after creating the invoice and going back', async ({ page }, testInfo) => {
     const errors = collectFlowErrors(page)
-    const draft = { ...createMockSalesOrder({ id: 'so-invoice', order_number: 'SO-2026-1301', status: 'DRAFT' }), items: [], invoice: null }
+    const draft = { ...createMockSalesOrder({ id: 'so-invoice', order_number: 'SO-2026-1301', status: 'DRAFT' }), items: [{ id: 'line-1' }], invoice: null }
     let invoiceCreated = false
     const rows = [draft]
     await mockCursorList(page, { path: '/api/sales-orders', rows })
@@ -892,7 +926,7 @@ test.describe('Sales order with an existing invoice draft (AUT-1595)', () => {
   test('offers opening the draft instead of creating a second invoice', async ({ page }, testInfo) => {
     const order = {
       ...createMockSalesOrder({ id: 'so-has-draft', status: 'CONFIRMED' }),
-      items: [],
+      items: [{ id: 'line-1' }],
       invoice: { id: 'inv-draft-1', invoice_number: null },
     }
     await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${order.id}`), (route) =>
@@ -910,7 +944,7 @@ test.describe('Sales order with an existing invoice draft (AUT-1595)', () => {
   })
 
   test('a refused create (race) shows the message and opens the existing draft', async ({ page }, testInfo) => {
-    const order = { ...createMockSalesOrder({ id: 'so-race', status: 'CONFIRMED' }), items: [], invoice: null }
+    const order = { ...createMockSalesOrder({ id: 'so-race', status: 'CONFIRMED' }), items: [{ id: 'line-1' }], invoice: null }
     await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${order.id}`), (route) =>
       route.fulfill({ json: order }),
     )
