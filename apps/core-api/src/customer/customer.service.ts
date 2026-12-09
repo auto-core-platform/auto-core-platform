@@ -185,6 +185,9 @@ async function getCustomerReferenceCounts(
   };
 }
 
+/** Upper bound for callers of `findAll` that pass neither `skip` nor `take` (AUT-1581). */
+const CUSTOMER_FIND_ALL_MAX_TAKE = 100;
+
 @Injectable()
 export class CustomerService {
   constructor(
@@ -306,10 +309,17 @@ export class CustomerService {
       restricted,
     );
     const query: Prisma.CustomerFindManyArgs = isPrismaCustomerQuery(params)
-      ? { ...params, where: { AND: [params.where ?? {}, searchWhere] } }
+      ? {
+          ...params,
+          where: { AND: [params.where ?? {}, searchWhere] },
+          ...(params.skip === undefined && params.take === undefined
+            ? { take: CUSTOMER_FIND_ALL_MAX_TAKE }
+            : {}),
+        }
       : {
           where: searchWhere,
           orderBy: [{ company_name: 'asc' }, { last_name: 'asc' }],
+          take: CUSTOMER_FIND_ALL_MAX_TAKE,
         };
     const result = await queryTenantCustomers(this.prisma, tenantId, query);
     const activeDefs = this.customFields
