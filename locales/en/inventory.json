@@ -532,6 +532,7 @@
       "searchPartsPlaceholder": "Search by SKU or name…",
       "noMatchingParts": "No matching parts.",
       "partAlreadyAdded": "Part already added to this transfer request",
+      "swapSites": "Swap sites",
       "selectBothSites": "Select both from and to sites",
       "sitesMustDiffer": "From and to sites must differ",
       "addAtLeastOneLine": "Add at least one line",

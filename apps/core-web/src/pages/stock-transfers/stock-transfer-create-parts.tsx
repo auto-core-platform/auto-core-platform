@@ -52,6 +52,7 @@ export function SiteSelect({
   value,
   onChange,
   sites,
+  error,
 }: {
   id: string
   label: string
@@ -59,12 +60,13 @@ export function SiteSelect({
   value: string
   onChange: (value: string) => void
   sites: Site[]
+  error?: string
 }) {
   return (
     <div className="space-y-2">
       <Label htmlFor={id}>{label}</Label>
       <Select value={value} onValueChange={onChange}>
-        <SelectTrigger id={id}>
+        <SelectTrigger id={id} aria-invalid={error ? true : undefined}>
           <SelectValue placeholder={placeholder} />
         </SelectTrigger>
         <SelectContent>
@@ -75,6 +77,11 @@ export function SiteSelect({
           ))}
         </SelectContent>
       </Select>
+      {error ? (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      ) : null}
     </div>
   )
 }

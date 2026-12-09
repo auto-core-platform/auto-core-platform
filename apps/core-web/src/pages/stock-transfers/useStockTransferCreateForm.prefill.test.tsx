@@ -24,13 +24,29 @@ describe('useStockTransferCreateForm prefill', () => {
     ])
   })
 
-  it('returns to the prefill on reset and stays empty without one', () => {
+  it('returns to the prefill on reset and has no lines without one', () => {
     const { result } = renderHook(() => useStockTransferCreateForm(true, prefill))
     act(() => result.current.updateLine('item-1', { requestedQty: '5' }))
     act(() => result.current.reset())
     expect(result.current.lines[0].requestedQty).toBe('1')
     const plain = renderHook(() => useStockTransferCreateForm(true))
-    expect(plain.result.current.fromSiteId).toBe('')
+    expect(plain.result.current.fromSiteId).toBe('site-grz')
     expect(plain.result.current.lines).toEqual([])
+  })
+})
+
+describe('useStockTransferCreateForm two sites', () => {
+  it('preselects the other site as source and lists every site on both sides', () => {
+    const { result } = renderHook(() => useStockTransferCreateForm(true))
+    expect(result.current.toSiteId).toBe('site-vie')
+    expect(result.current.fromSiteId).toBe('site-grz')
+    expect(result.current.sites).toHaveLength(2)
+  })
+
+  it('swaps the direction', () => {
+    const { result } = renderHook(() => useStockTransferCreateForm(true))
+    act(() => result.current.swapSites())
+    expect(result.current.fromSiteId).toBe('site-vie')
+    expect(result.current.toSiteId).toBe('site-grz')
   })
 })

@@ -22,6 +22,51 @@ const TRANSFER_ID = 'transfer-dest-only-1'
 const CATALOG_ITEM_ID = 'catalog-1'
 
 test.describe('Stock Transfers — destination-only request and cancel', () => {
+  for (const width of [375, 1280]) {
+    test(`WHEN the create dialog opens at ${width}px THEN to shows the active site, from the other one, and swap reverses`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 })
+      const sites = [
+        { id: FROM_SITE_ID, code: 'VIE', name: 'Wien', legalEntityId: 'entity-1', legalEntityName: 'DE GmbH' },
+        { id: TO_SITE_ID, code: 'GRZ', name: 'Graz', legalEntityId: 'entity-1', legalEntityName: 'DE GmbH' },
+      ]
+      await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(sites) }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/sites'), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(sites) }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers'), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
+      )
+
+      const corePage = new AutoCorePage(page, DE_INVENTORY.stockTransfers.list.newTransfer)
+      await corePage.navigate('/stock-transfers')
+      await corePage.createButton.click()
+
+      const from = page.locator('#transfer-from-site')
+      const to = page.locator('#transfer-to-site')
+      await expect(to).not.toHaveText(DE_INVENTORY.stockTransfers.create.selectDestSite)
+      await expect(from).not.toHaveText(DE_INVENTORY.stockTransfers.create.selectSourceSite)
+      const toBefore = (await to.innerText()).trim()
+      const fromBefore = (await from.innerText()).trim()
+      expect(toBefore).not.toBe(fromBefore)
+      await testInfo.attach(`transfer-create-prefilled-sites-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+
+      const swap = page.getByRole('button', { name: DE_INVENTORY.stockTransfers.create.swapSites })
+      expect((await swap.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+      await swap.click()
+      await expect(to).toHaveText(fromBefore)
+      await expect(from).toHaveText(toBefore)
+      await testInfo.attach(`transfer-create-swapped-sites-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  }
+
   test('creates a request without source bins and cancels it', async ({ page }) => {
     let transfer = createMockStockTransfer({
       id: TRANSFER_ID,

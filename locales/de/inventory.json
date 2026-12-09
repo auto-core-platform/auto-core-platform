@@ -532,6 +532,7 @@
       "searchPartsPlaceholder": "Nach SKU oder Bezeichnung suchen…",
       "noMatchingParts": "Keine passenden Teile.",
       "partAlreadyAdded": "Teil ist bereits in dieser Anfrage",
+      "swapSites": "Standorte tauschen",
       "selectBothSites": "Bitte wählen Sie Quell- und Zielstandort",
       "sitesMustDiffer": "Quell- und Zielstandort müssen unterschiedlich sein",
       "addAtLeastOneLine": "Fügen Sie mindestens eine Position hinzu",

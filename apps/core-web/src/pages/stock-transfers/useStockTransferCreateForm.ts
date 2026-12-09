@@ -55,6 +55,17 @@ export function useStockTransferCreateForm(open: boolean, prefill?: StockTransfe
     setToSiteId(defaultToSiteId)
   }, [open, defaultToSiteId])
 
+  const otherSiteId =
+    siteDirectory.length === 2 && defaultToSiteId ? siteDirectory.find((site) => site.id !== defaultToSiteId)?.id : undefined
+  useEffect(() => {
+    if (open && !fromSiteId && otherSiteId) setFromSiteId(otherSiteId)
+  }, [open, fromSiteId, otherSiteId])
+
+  const swapSites = () => {
+    setFromSiteId(toSiteId)
+    setToSiteId(fromSiteId)
+  }
+
   const reset = () => {
     const initial = initialDraft(prefill)
     setFromSiteId(initial.fromSiteId)
@@ -89,11 +100,11 @@ export function useStockTransferCreateForm(open: boolean, prefill?: StockTransfe
     addLine,
     updateLine,
     reset,
+    swapSites,
     showSourceBin,
     sourceBins: locations.filter((location) => location.type === 'bin'),
     inventoryResults: inventoryResponse?.data ?? [],
     isSearchingInventory,
-    availableFromSites: siteDirectory.filter((site) => site.id !== toSiteId),
-    availableToSites: siteDirectory.filter((site) => site.id !== fromSiteId),
+    sites: siteDirectory,
   }
 }

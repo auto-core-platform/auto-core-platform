@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ArrowLeftRight } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
@@ -42,6 +43,7 @@ export function StockTransferCreateDialog({
   const submitted = useRef(false)
   const form = useStockTransferCreateForm(open, prefill)
   const { fromSiteId, toSiteId, lines, showSourceBin } = form
+  const sameSites = Boolean(fromSiteId) && fromSiteId === toSiteId
 
   useEffect(() => {
     if (open) submitted.current = false
@@ -73,8 +75,8 @@ export function StockTransferCreateDialog({
       fromSiteId,
       toSiteId,
       lines: payloadLines,
-      fromSiteName: form.availableFromSites.find((site) => site.id === fromSiteId)?.name ?? '',
-      toSiteName: form.availableToSites.find((site) => site.id === toSiteId)?.name ?? '',
+      fromSiteName: form.sites.find((site) => site.id === fromSiteId)?.name ?? '',
+      toSiteName: form.sites.find((site) => site.id === toSiteId)?.name ?? '',
     })
     handleClose(false)
   }
@@ -86,22 +88,33 @@ export function StockTransferCreateDialog({
           <DialogTitle>{t('inventory:stockTransfers.create.title')}</DialogTitle>
         </DialogHeader>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-[1fr_auto_1fr] sm:items-start">
           <SiteSelect
             id="transfer-from-site"
             label={t('inventory:stockTransfers.create.fromSite')}
             placeholder={t('inventory:stockTransfers.create.selectSourceSite')}
             value={fromSiteId}
             onChange={form.setFromSiteId}
-            sites={form.availableFromSites}
+            sites={form.sites}
           />
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            className="min-h-11 min-w-11 justify-self-center sm:mt-7"
+            aria-label={t('inventory:stockTransfers.create.swapSites')}
+            onClick={form.swapSites}
+          >
+            <ArrowLeftRight className="h-4 w-4 max-sm:rotate-90" aria-hidden="true" />
+          </Button>
           <SiteSelect
             id="transfer-to-site"
             label={t('inventory:stockTransfers.create.toSite')}
             placeholder={t('inventory:stockTransfers.create.selectDestSite')}
             value={toSiteId}
             onChange={form.setToSiteId}
-            sites={form.availableToSites}
+            sites={form.sites}
+            error={sameSites ? t('inventory:stockTransfers.create.sitesMustDiffer') : undefined}
           />
         </div>
 
