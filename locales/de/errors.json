@@ -818,6 +818,7 @@
     "VEHICLE_PURCHASE_YEAR_INVALID": "Das Baujahr darf nicht nach {{maxYear}} liegen.",
     "VEHICLE_STALE_PROPOSAL": "Die Fahrzeugdaten wurden seit der Erstellung dieses Vorschlags geändert. Bitte neu laden und erneut vorschlagen.",
     "VEHICLE_STOCK_PURCHASE_REQUIRED": "Ausstattung kann nur für ein Fahrzeug mit erfasstem Bestandseinkauf gespeichert werden.",
+    "VEHICLE_VIN_DUPLICATE": "Diese FIN gehört zu {{existingVehicleLabel}}.",
     "VEHICLE_VIN_INVALID": "Die FIN muss 17 Zeichen haben (A–Z ohne I, O, Q und 0–9).",
     "VENDOR_HAS_LINKED_RECORDS": "Lieferant kann nicht gelöscht werden. Verknüpft – Bestellungen: {{purchaseOrders}}, Eingangsrechnungen: {{purchaseInvoices}}, Fahrzeugankäufe: {{vehiclePurchases}}, Artikelzuordnungen: {{vendorArticles}}.",
     "WARRANTY_CLAIM_CLOSED": "Garantieantrag geschlossen.",

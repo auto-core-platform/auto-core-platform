@@ -139,6 +139,24 @@
     "selectVendor": "Lieferant wählen…",
     "receivedSuccess": "Fahrzeug in den Bestand eingebucht",
     "yearRequired": "Baujahr angeben",
+    "registration": {
+      "title": "Zulassung",
+      "firstRegistration": "Erstzulassung",
+      "fuel": "Kraftstoff",
+      "fuelPlaceholder": "Kraftstoff wählen…",
+      "powerKw": "Leistung (kW)",
+      "certificateNo": "Zulassungsbescheinigung Teil I",
+      "keyNumber": "Schlüsselnummer",
+      "fuelTypes": {
+        "petrol": "Benzin",
+        "diesel": "Diesel",
+        "electric": "Elektro",
+        "hybrid": "Hybrid",
+        "phev": "Plug-in-Hybrid",
+        "hydrogen": "Wasserstoff",
+        "lpg": "Autogas"
+      }
+    },
     "vinInvalid": "FIN: 17 Zeichen, ohne I, O, Q",
     "makeRequired": "Marke angeben",
     "modelRequired": "Modell angeben",
@@ -296,6 +314,11 @@
     "pageSummary": "Seite {{page}} von {{total}}",
     "daysUnit": "{{count}} Tage",
     "dateMissing": "Datum fehlt",
+    "askingSource": {
+      "LISTING": "Quelle: Inserat",
+      "SALE_DRAFT": "Quelle: Verkaufsentwurf"
+    },
+    "calcProfitSummary": "Kalk. Rohertrag (Seite): {{amount}}",
     "ageTotals": {
       "vehicles": "Fahrzeuge",
       "stockValue": "Bestandswert",
@@ -321,6 +344,7 @@
       "age": "Standzeit",
       "costBasis": "Kostenbasis",
       "askingPrice": "Angebotspreis",
+      "calcProfit": "Kalk. Rohertrag",
       "location": "Standort"
     },
     "marginTable": {
@@ -351,6 +375,7 @@
       "daysInStock": "Standzeit (Tage)",
       "costBasisEur": "Kostenbasis (EUR)",
       "askingPriceEur": "Angebotspreis (EUR)",
+      "calcProfitEur": "Kalk. Rohertrag (EUR)",
       "location": "Standort"
     },
     "csvMargin": {
@@ -502,6 +527,11 @@
         "confirmLabel": "Deaktivieren"
       }
     }
+  },
+  "lookup": {
+    "customerVehicles": "Fahrzeuge des Kunden",
+    "applied": "Fahrzeug aus Akte übernommen",
+    "failed": "Fahrzeugsuche fehlgeschlagen"
   },
   "stockPrepDialog": {
     "title": "Bestandsaufbereitung",

@@ -20,7 +20,7 @@ const exportAgeRow = {
   plate: 'W-123AB', inventory_role: 'USED', stock_status: 'IN_STOCK',
   days_in_stock: 95, missing_stock_in_date: false,
   stock_in_date: '2026-07-01T00:00:00.000Z', age_bucket: '91_180',
-  cost_basis: '12345.60', asking_price: '15000.00', location: 'Halle 1',
+  cost_basis: '12345.60', asking_price: '15000.00', asking_price_source: 'LISTING', calculated_profit: '181.07', location: 'Halle 1',
 } as unknown as vehicleStockApi.VehicleStockAgeReportRow
 
 const marginSale = {
@@ -65,12 +65,13 @@ describe('VehicleStockReportsPage', () => {
           plate: 'W-123AB', inventory_role: 'USED', stock_status: 'IN_STOCK',
           days_in_stock: 95, missing_stock_in_date: false,
           stock_in_date: '2026-07-01T00:00:00.000Z', age_bucket: '91_180',
-          cost_basis: '12345.60', asking_price: '15000.00', location: 'Halle 1',
+          cost_basis: '12345.60', asking_price: '15000.00', asking_price_source: 'LISTING', calculated_profit: '181.07', location: 'Halle 1',
         }],
         meta: { total: 1, page: 1, limit: 25, pageSize: 25, totalPages: 1, pageCount: 1 },
         summary: {
           over_90_count: 1,
           over_90_cost_basis: '12345.60',
+          page_calculated_profit_total: '181.07',
           bucket_counts: { '0_30': 3, '31_60': 2, '61_90': 1, '91_180': 4, over_180: 5 },
         },
       },
@@ -93,7 +94,7 @@ describe('VehicleStockReportsPage', () => {
           id: 'vehicle-2', make: 'BMW', model: '520d', year: 2022, vin: null, plate: null,
           inventory_role: 'USED', stock_status: 'IN_STOCK', days_in_stock: 120, missing_stock_in_date: false,
           stock_in_date: '2026-06-01T00:00:00.000Z', age_bucket: '91_180',
-          cost_basis: '23500.00', asking_price: '1234567.80', location: null,
+          cost_basis: '23500.00', asking_price: '1234567.80', asking_price_source: 'SALE_DRAFT', calculated_profit: '1000000.00', location: null,
         }],
         meta: { total: 1, page: 1, limit: 25, pageSize: 25, totalPages: 1, pageCount: 1 },
         summary: { over_90_count: 1, over_90_cost_basis: '23500.00', bucket_counts: {} },
@@ -101,7 +102,7 @@ describe('VehicleStockReportsPage', () => {
       isLoading: false,
     } as unknown as ReturnType<typeof vehicleStockApi.useVehicleStockAgeReport>)
     vi.mocked(vehicleStockApi.fetchAllVehicleStockAgeRows).mockResolvedValue({
-      rows: [{ ...exportAgeRow, id: 'vehicle-2', vin: null, plate: null, cost_basis: '23500.00', asking_price: '1234567.80' }], capped: false,
+      rows: [{ ...exportAgeRow, id: 'vehicle-2', vin: null, plate: null, cost_basis: '23500.00', asking_price: '1234567.80', calculated_profit: '1000000.00' }], capped: false,
     })
     renderPage()
 
@@ -113,7 +114,7 @@ describe('VehicleStockReportsPage', () => {
     fireEvent.click(screen.getByRole('button', { name: /CSV exportieren/i }))
     await waitFor(async () => {
       const [blob] = vi.mocked(triggerBlobDownload).mock.calls[0]!
-      expect(await blob.text()).toContain(';23500,00;1234567,80;')
+      expect(await blob.text()).toContain(';23500,00;1234567,80;1000000,00;')
     })
   })
 
@@ -189,6 +190,16 @@ describe('VehicleStockReportsPage', () => {
     expect(container.querySelector('[data-slot="empty"]')).toHaveTextContent('Keine Fahrzeuge für diese Auswahl.')
   })
 
+  it('WHEN a vehicle has an asking price and calculated profit THEN both show with the price source as tooltip and the page sum', () => {
+    renderPage()
+
+    const table = within(screen.getByRole('table'))
+    expect(table.getByText('Kalk. Rohertrag')).toBeInTheDocument()
+    expect(table.getByText(/^€\s15\.000,00$/)).toHaveAttribute('title', 'Quelle: Inserat')
+    expect(table.getByText(/^€\s181,07$/)).toBeInTheDocument()
+    expect(screen.getByText(/Kalk\. Rohertrag \(Seite\): €\s181,07/)).toBeInTheDocument()
+  })
+
   it('shows a missing amount as the dash', () => {
     vi.mocked(vehicleStockApi.useVehicleStockAgeReport).mockReturnValue({
       data: {
@@ -196,7 +207,7 @@ describe('VehicleStockReportsPage', () => {
           id: 'vehicle-3', make: 'Fiat', model: 'Panda', year: 2019, vin: null, plate: null,
           inventory_role: 'USED', stock_status: 'IN_STOCK', days_in_stock: 10, missing_stock_in_date: false,
           stock_in_date: '2026-10-01T00:00:00.000Z', age_bucket: '0_30',
-          cost_basis: null, asking_price: null, location: null,
+          cost_basis: null, asking_price: null, asking_price_source: null, calculated_profit: null, location: null,
         }],
         meta: { total: 1, page: 1, limit: 25, pageSize: 25, totalPages: 1, pageCount: 1 },
         summary: { over_90_count: 0, over_90_cost_basis: '0.00', bucket_counts: {} },
@@ -205,7 +216,9 @@ describe('VehicleStockReportsPage', () => {
     } as unknown as ReturnType<typeof vehicleStockApi.useVehicleStockAgeReport>)
     renderPage()
 
-    expect(within(screen.getByRole('table')).getAllByText('—').length).toBeGreaterThanOrEqual(2)
+    const cells = within(screen.getByRole('table')).getAllByRole('cell')
+    // Kostenbasis, Angebotspreis and Kalk. Rohertrag are the 7th to 9th cells.
+    expect([cells[6], cells[7], cells[8]].map((cell) => cell.textContent)).toEqual(['—', '—', '—'])
   })
 
   it('exports the exact visible stock age rows as German semicolon CSV', async () => {
@@ -223,7 +236,8 @@ describe('VehicleStockReportsPage', () => {
       const [blob] = vi.mocked(triggerBlobDownload).mock.calls[0]!
       const csv = await blob.text()
       expect(csv).toContain('Marke;Modell;Baujahr')
-      expect(csv).toContain('Audi;A4;2020;"\'\t=HYPERLINK(""https://bad"")";W-123AB;Gebraucht;IN_STOCK;95;12345,60;15000,00;Halle 1')
+      expect(csv).toContain('Angebotspreis (EUR);Kalk. Rohertrag (EUR);Standort')
+      expect(csv).toContain('Audi;A4;2020;"\'\t=HYPERLINK(""https://bad"")";W-123AB;Gebraucht;IN_STOCK;95;12345,60;15000,00;181,07;Halle 1')
     })
   })
 

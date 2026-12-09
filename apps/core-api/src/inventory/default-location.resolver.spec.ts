@@ -40,8 +40,6 @@ describe('pickDefaultLocationId', () => {
       { warehouse_root_id: null, location_id: 'bin-x' },
     ];
     expect(pickDefaultLocationId(rows, null, roots)).toBe('bin-x');
-    expect(
-      pickDefaultLocationId([rows[0]], null, roots),
-    ).toBeNull();
+    expect(pickDefaultLocationId([rows[0]], null, roots)).toBeNull();
   });
 });
