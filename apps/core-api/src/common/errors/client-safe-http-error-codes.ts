@@ -358,6 +358,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'FISCAL_PERIOD_LOCKED',
   'FISCAL_LOCK_DATE_CANNOT_REWIND',
   'FISCAL_LOCK_DATE_MUST_BE_PAST',
+  'INVOICE_PREFIX_INVALID',
+  'INVOICE_NEXT_NUMBER_TOO_LOW',
   // Accounting-export HTTP gates (AUT-1101). Row-level blocker codes stay out.
   'EXPORT_BLOCKED',
   'EXPORT_EMPTY_PERIOD',
@@ -791,6 +793,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   // Names the customer of the same tenant that already uses the email (AUT-1238).
   CUSTOMER_EMAIL_TAKEN: ['existingCustomerId', 'existingCustomerName'],
   PLATFORM_TENANT_SLUG_TAKEN: ['existingTenantName', 'suggestedSlug'],
+  // Highest issued invoice number of the sequence, so the field can name it (AUT-1652).
+  INVOICE_NEXT_NUMBER_TOO_LOW: ['highestIssued'],
   // Month number (1-12) the fiscal year starts in, so the text can name the boundary.
   EXPORT_RANGE_CROSSES_FISCAL_YEAR: ['fiscalYearStartMonth'],
   PICK_STOCK_SHORTAGE: [

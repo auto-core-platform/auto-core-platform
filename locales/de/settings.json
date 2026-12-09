@@ -86,7 +86,12 @@
     "invoicing": {
       "title": "Rechnungsnummern",
       "prefix": "Präfix",
-      "nextNumber": "Nächste Nummer"
+      "nextNumber": "Nächste Nummer",
+      "prefixHint": "{YYYY} = laufendes Jahr",
+      "preview": "Nächste Rechnung: {{number}}",
+      "prefixEmpty": "Präfix darf nicht leer sein.",
+      "prefixInvalid": "Max. 20 Zeichen: Buchstaben, Ziffern, - _ / . und {YYYY}.",
+      "nextNumberInvalid": "Nächste Nummer muss mindestens 1 sein."
     },
     "saveChanges": "Änderungen speichern",
     "toast": {

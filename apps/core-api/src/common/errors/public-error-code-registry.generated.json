@@ -1626,11 +1626,21 @@
       "public": true,
       "params": []
     },
+    "INVOICE_NEXT_NUMBER_TOO_LOW": {
+      "public": true,
+      "params": [
+        "highestIssued"
+      ]
+    },
     "INVOICE_NOT_DRAFT": {
       "public": false,
       "params": []
     },
     "INVOICE_PAYMENT_TERMS_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "INVOICE_PREFIX_INVALID": {
       "public": true,
       "params": []
     },
