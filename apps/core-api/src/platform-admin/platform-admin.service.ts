@@ -72,7 +72,7 @@ export class PlatformAdminService {
             select: { memberships: true },
           },
         },
-        orderBy: [{ created_at: 'asc' }],
+        orderBy: this.buildTenantOrderBy(query),
         skip,
         take: limit,
       }),
@@ -243,6 +243,29 @@ export class PlatformAdminService {
     } catch (error) {
       throw await this.mapPersistenceError(error, dto.slug, id);
     }
+  }
+
+  private buildTenantOrderBy(
+    query: ListPlatformTenantsQueryDto,
+  ): PrismaTypes.TenantOrderByWithRelationInput[] {
+    const direction = query.sortDirection === 'desc' ? 'desc' : 'asc';
+    const primary: PrismaTypes.TenantOrderByWithRelationInput | undefined =
+      query.sortField === 'name'
+        ? { name: direction }
+        : query.sortField === 'slug'
+          ? { slug: direction }
+          : query.sortField === 'isActive'
+            ? { is_active: direction }
+            : query.sortField === 'memberCount'
+              ? { memberships: { _count: direction } }
+              : undefined;
+
+    // `id` keeps pages stable when the primary key ties.
+    return [
+      ...(primary ? [primary] : []),
+      { created_at: 'asc' },
+      { id: 'asc' },
+    ];
   }
 
   private assertValidSlug(slug: string): void {

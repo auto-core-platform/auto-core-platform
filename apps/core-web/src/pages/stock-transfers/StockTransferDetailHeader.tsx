@@ -27,7 +27,7 @@ import {
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { formatDateTime } from '@/lib/format'
 import { ApproveShortfallDialog } from './ApproveShortfallDialog'
-import { buildPartialApprovalLines, findApprovalShortfalls } from './stock-transfer-availability'
+import { buildPartialApprovalLines, findApprovalShortfalls } from './stock-transfer-approval-shortfall'
 import type { TransferAccess } from './stock-transfer-detail-logic'
 import type { useFulfilmentActions, useRequestActions } from './use-stock-transfer-detail'
 

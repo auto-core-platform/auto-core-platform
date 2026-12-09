@@ -10,7 +10,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { formatNumber } from '@/lib/format'
-import type { ApprovalShortfall } from './stock-transfer-availability'
+import type { ApprovalShortfall } from './stock-transfer-approval-shortfall'
 
 interface ApproveShortfallDialogProps {
   shortfalls: ApprovalShortfall[]

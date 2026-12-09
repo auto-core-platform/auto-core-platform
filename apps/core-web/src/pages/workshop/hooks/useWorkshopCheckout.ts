@@ -15,8 +15,9 @@ import {
 } from './useWorkshopCheckout.helpers'
 import { customerBlockOf, type CustomerBlockOverridePayload } from '@/components/customers/CustomerBlockOverrideControl'
 import { isCustomerBlocked } from '@/components/customers/CustomerBlockBadge'
-import { buildIssueDialogProps, useIssueConfirmState } from './useIssueConfirmState'
+import { buildIssueDialogProps, resolveIssueDialogTotals, useIssueConfirmState } from './useIssueConfirmState'
 import { getCheckoutCapabilities } from './useWorkshopCheckout.logic'
+import { useCheckoutInvoiceLink } from './useDraftInvoiceMaintenance'
 
 export interface UseWorkshopCheckoutOptions {
   order: WorkshopOrder | undefined
@@ -39,11 +40,7 @@ export function useWorkshopCheckout({
   const issueConfirm = useIssueConfirmState()
   const discounts = useCheckoutDiscountDraft()
   const issueBlock = useCheckoutIssueOverride(order)
-  const [checkoutInvoiceIdOverride, setCheckoutInvoiceIdOverride] = useState<
-    string | null
-  >(null)
-
-  const activeInvoiceId = order?.invoice?.id ?? checkoutInvoiceIdOverride
+  const { activeInvoiceId, setCheckoutInvoiceIdOverride, ...draftMaintenance } = useCheckoutInvoiceLink(order)
   const {
     data: fetchedInvoice,
     isLoading: isInvoiceLoading,
@@ -181,17 +178,18 @@ export function useWorkshopCheckout({
     handleCheckoutAction: handlers.handleCheckoutAction,
     handleCreateDraftInCheckout: handlers.handleCreateDraftInCheckout,
     handleIssueInvoiceInCheckout: handlers.handleIssueInvoiceInCheckout,
+    ...draftMaintenance,
     issueDialogProps: buildIssueDialogProps({
       isOpen: issueConfirm.isOpen,
       isConfirming: issueConfirm.isConfirming,
       issuePending: issueInvoice.isPending,
       invoice: fetchedInvoice,
-      totals: {
+      totals: resolveIssueDialogTotals(fetchedInvoice, {
         discount: checkoutDiscountTotal,
         net: checkoutNetTotal,
         tax: checkoutTaxTotal,
         gross: checkoutGrossTotal,
-      },
+      }),
       onCancel: handlers.cancelIssueInvoice,
       onConfirm: handlers.confirmIssueInvoice,
     }),

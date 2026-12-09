@@ -1618,6 +1618,14 @@
       "public": false,
       "params": []
     },
+    "INVOICE_DRAFT_COST_BEARER_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "INVOICE_DRAFT_STALE": {
+      "public": true,
+      "params": []
+    },
     "INVOICE_ITEM_DESCRIPTION_REQUIRED": {
       "public": true,
       "params": []
@@ -2015,6 +2023,10 @@
       "public": true,
       "params": []
     },
+    "MECHANIC_ATTENDANCE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "MECHANIC_TASK_PARTS_OPEN": {
       "public": true,
       "params": [
@@ -2337,6 +2349,10 @@
       "public": true,
       "params": []
     },
+    "PUBLIC_API_KEY_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "PUBLIC_API_SITE_INVALID": {
       "public": true,
       "params": []
@@ -2648,6 +2664,10 @@
       "public": true,
       "params": []
     },
+    "SALES_ORDER_NO_ITEMS": {
+      "public": true,
+      "params": []
+    },
     "SALES_ORDER_TAX_RATE_NOT_ALLOWED": {
       "public": true,
       "params": []
@@ -2841,6 +2861,10 @@
       "params": []
     },
     "STOCK_MOVE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "STOCK_QUANTITY_NOT_WHOLE": {
       "public": true,
       "params": []
     },

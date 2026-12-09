@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import type { StockTransfer } from '@/api/stock-transfers'
 import { formatNumber } from '@/lib/format'
-import { hasAvailability, shippableQty } from './stock-transfer-availability'
+import { hasAvailability, shippableQty } from './stock-transfer-approval-shortfall'
 
 type TransferLine = StockTransfer['lines'][number]
 

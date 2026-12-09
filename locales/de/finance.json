@@ -572,6 +572,10 @@
         "reasonRequired": "Bitte einen Grund angeben."
       }
     },
+    "skonto": {
+      "summary": "Skonto bis {{date}}: {{percent}} = {{amount}}",
+      "summaryNoAmount": "Skonto bis {{date}}: {{percent}}"
+    },
     "cancel": {
       "action": "Rechnung stornieren",
       "title": "Rechnung stornieren",
@@ -677,6 +681,22 @@
         "updateFailed": "Lieferant konnte nicht aktualisiert werden",
         "brandsUpdated": "Unterstützte Marken aktualisiert",
         "brandsUpdateFailed": "Marken konnten nicht aktualisiert werden"
+      },
+      "paymentTerms": {
+        "title": "Zahlungsbedingungen",
+        "netDays": "Zahlungsziel (Tage)",
+        "netDaysHint": "Leer = 30 Tage",
+        "skontoDays": "Skontotage",
+        "skontoPercent": "Skonto %",
+        "save": "Speichern",
+        "saved": "Zahlungsbedingungen gespeichert",
+        "saveFailed": "Zahlungsbedingungen nicht gespeichert",
+        "errors": {
+          "number": "Ganze Zahl ab 0 eingeben",
+          "percent": "Prozent von 0 bis 100 eingeben",
+          "skontoPair": "Skontotage und Skonto % zusammen",
+          "skontoWindow": "Skontotage kürzer als Zahlungsziel"
+        }
       }
     },
     "dialog": {

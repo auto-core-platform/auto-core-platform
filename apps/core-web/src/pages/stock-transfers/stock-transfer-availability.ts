@@ -1,46 +1,35 @@
-import type { StockTransfer } from '@/api/stock-transfers'
+type SiteStock = { catalog_item_id: string; quantity_available: number };
 
-type TransferLine = StockTransfer['lines'][number]
-
-export interface ApprovalShortfall {
-  line: TransferLine
-  requested: number
-  available: number
+/** Available quantity per catalog item; undefined while the stock is unknown. */
+export function availabilityByItem(
+  stocks: SiteStock[] | undefined,
+): Map<string, number> | undefined {
+  return stocks
+    ? new Map(
+        stocks.map((stock) => [
+          stock.catalog_item_id,
+          stock.quantity_available,
+        ]),
+      )
+    : undefined;
 }
 
-/** True when the API sent the source-site stock for this position. */
-export function hasAvailability(line: TransferLine): boolean {
-  return line.availableQty != null
+/** Parts with stock at the source first; parts keep the search order within each group. */
+export function sortByAvailability<T extends { id: string }>(
+  items: T[],
+  available: Map<string, number> | undefined,
+): T[] {
+  if (!available) return items;
+  const hasStock = (item: T) => ((available.get(item.id) ?? 0) > 0 ? 0 : 1);
+  return [...items].sort((a, b) => hasStock(a) - hasStock(b));
 }
 
-/**
- * What one bin can actually ship: shipping takes a line from a single bin, so the line's own source bin counts
- * when it has one, otherwise the fullest bin. The site total can be higher than this.
- */
-export function shippableQty(line: TransferLine): number {
-  const bins = line.availableByBin ?? []
-  if (line.sourceLocationId) {
-    return Number(bins.find((bin) => bin.locationId === line.sourceLocationId)?.qty ?? 0)
-  }
-  return bins.reduce((max, bin) => Math.max(max, Number(bin.qty)), 0)
-}
-
-/** Positions whose requested quantity exceeds what the source site has available. */
-export function findApprovalShortfalls(transfer: StockTransfer): ApprovalShortfall[] {
-  if (transfer.status !== 'REQUESTED') return []
-  return transfer.lines.flatMap((line) => {
-    if (line.availableQty == null) return []
-    const requested = Number(line.requestedQty)
-    const available = shippableQty(line)
-    return available < requested ? [{ line, requested, available }] : []
-  })
-}
-
-/** "Approve what is available": short positions get the available quantity, the rest the requested one. */
-export function buildPartialApprovalLines(transfer: StockTransfer, shortfalls: ApprovalShortfall[]) {
-  const availableById = new Map(shortfalls.map((entry) => [entry.line.id, entry.available]))
-  return transfer.lines.map((line) => ({
-    id: line.id,
-    approvedQty: availableById.get(line.id) ?? Number(line.requestedQty),
-  }))
+/** True when the entered quantity is a positive number above the known available stock. */
+export function exceedsAvailable(
+  requestedQty: string,
+  available: number | undefined,
+): boolean {
+  if (available === undefined) return false;
+  const qty = Number(requestedQty);
+  return Number.isFinite(qty) && qty > available;
 }

@@ -24,7 +24,7 @@ import { formatNumber } from '@/lib/format'
 import { useIsMobile } from '@/hooks/use-mobile'
 import type { TransferAccess } from './stock-transfer-detail-logic'
 import { AvailabilityCell } from './StockTransferAvailability'
-import { hasAvailability } from './stock-transfer-availability'
+import { hasAvailability } from './stock-transfer-approval-shortfall'
 import { shouldShowSourceBinDetails } from './stock-transfer-permissions'
 import type { TransferLineInputs, useTransferLabels } from './use-stock-transfer-detail'
 
