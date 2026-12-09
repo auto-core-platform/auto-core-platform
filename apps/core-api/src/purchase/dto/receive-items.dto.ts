@@ -47,7 +47,7 @@ export class ReceiveItemDto {
   @ApiPropertyOptional({
     enum: OVER_DELIVERY_DECISIONS,
     description:
-      'Decision when quantity exceeds the open rest. ACCEPT raises the ordered quantity and books everything; REJECT books only the rest and notes the excess as returned to the vendor. Required (PURCHASE_RECEIPT_EXCEEDS_ORDERED) when the quantity exceeds the rest.',
+      'Decision when quantity exceeds the open rest. ACCEPT raises the ordered quantity and books everything; REJECT books only the rest and notes the excess as returned to the vendor. Required (PURCHASE_RECEIPT_EXCEEDS_REMAINING) when the quantity exceeds the rest.',
   })
   @IsIn(OVER_DELIVERY_DECISIONS)
   @IsOptional()

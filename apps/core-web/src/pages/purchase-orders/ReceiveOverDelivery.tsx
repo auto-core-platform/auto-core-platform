@@ -2,13 +2,14 @@ import { useTranslation } from "react-i18next";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { InfoHint } from "@/components/ui/info-hint";
 import type { PurchaseOrderItem } from "@/api/types";
+import { openRemainder } from "./ReceiveQuantityInput";
 
 export type OverDeliveryDecision = "ACCEPT" | "REJECT";
 
 /** Units entered beyond the open rest of a line (0 when within the rest). */
 export function overDeliveryExcess(item: PurchaseOrderItem, entered: number): number {
-  const rest = item.quantity - item.quantity_received;
-  return entered > rest ? Math.round((entered - rest) * 1000) / 1000 : 0;
+  const rest = openRemainder(item);
+  return entered > rest ? entered - rest : 0;
 }
 
 /** True while an excess line still lacks the accept/return decision. */
@@ -34,6 +35,7 @@ export function OverDeliveryChoice({
   onChange: (itemId: string, decision: OverDeliveryDecision) => void;
 }) {
   const { t } = useTranslation("finance");
+  const shown = Math.round(excess * 1000) / 1000;
   const options: { decision: OverDeliveryDecision; label: string }[] = [
     { decision: "ACCEPT", label: t("purchaseOrders.detail.receiveDialog.overDelivery.accept") },
     { decision: "REJECT", label: t("purchaseOrders.detail.receiveDialog.overDelivery.reject") },
@@ -41,12 +43,12 @@ export function OverDeliveryChoice({
   return (
     <div
       role="group"
-      aria-label={t("purchaseOrders.detail.receiveDialog.overDelivery.excess", { count: excess })}
+      aria-label={t("purchaseOrders.detail.receiveDialog.overDelivery.excess", { count: shown })}
       className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center"
       data-testid={`over-delivery-${itemId}`}
     >
       <span className="text-sm font-medium text-warning">
-        {t("purchaseOrders.detail.receiveDialog.overDelivery.excess", { count: excess })}
+        {t("purchaseOrders.detail.receiveDialog.overDelivery.excess", { count: shown })}
       </span>
       <ToggleGroup
         type="single"
