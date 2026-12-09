@@ -17,6 +17,7 @@ import { DASHBOARD_WIDGET_SOURCE_PURCHASE_BILLS } from '@/features/dashboard-wid
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency, formatDate } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { PurchaseBillDueBadge } from './PurchaseBillDueBadge'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 
 export default function PurchaseBillsPage() {
@@ -48,6 +49,7 @@ export default function PurchaseBillsPage() {
     const columns: ColumnDef<PurchaseInvoice>[] = useMemo(() => [
         {
             accessorKey: 'vendor_invoice_number',
+            meta: { mobile: 'title' },
             header: ({ column }) => (
                 <DataTableColumnHeader column={column} title={t('columns.billNumber')} />
             ),
@@ -57,6 +59,7 @@ export default function PurchaseBillsPage() {
         },
         {
             accessorKey: 'vendor.name',
+            meta: { mobile: 'subtitle' },
             header: ({ column }) => (
                 <DataTableColumnHeader column={column} title={t('columns.vendor')} />
             ),
@@ -66,6 +69,7 @@ export default function PurchaseBillsPage() {
         },
         {
             accessorKey: 'invoice_date',
+            meta: { mobile: 'additional' },
             header: ({ column }) => (
                 <DataTableColumnHeader column={column} title={t('columns.issueDate')} />
             ),
@@ -77,17 +81,24 @@ export default function PurchaseBillsPage() {
         },
         {
             accessorKey: 'due_date',
+            meta: { mobile: 'details' },
             header: ({ column }) => (
                 <DataTableColumnHeader column={column} title={t('columns.dueDate')} />
             ),
             cell: ({ row }) => {
                 const date = parseLocalDate(row.original.due_date)
                 if (!date) return <div>{t('placeholders.missing', { ns: 'common' })}</div>
-                return <div>{formatDate(date)}</div>
+                return (
+                    <div className="flex flex-col items-start gap-1">
+                        <span>{formatDate(date)}</span>
+                        <PurchaseBillDueBadge bill={row.original} />
+                    </div>
+                )
             },
         },
         {
             accessorKey: 'total_amount',
+            meta: { mobile: 'trailing' },
             header: ({ column }) => (
                 <DataTableColumnHeader column={column} title={t('columns.totalAmount')} />
             ),
@@ -102,6 +113,7 @@ export default function PurchaseBillsPage() {
         },
         {
             accessorKey: 'status',
+            meta: { mobile: 'status' },
             header: ({ column }) => (
                 <DataTableColumnHeader column={column} title={t('columns.status')} />
             ),

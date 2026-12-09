@@ -92,6 +92,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LOANER_FLEET_NOT_BOOKABLE',
   'LOANER_VEHICLE_OVERDUE',
   'PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN',
+  'PLATFORM_TENANT_SLUG_TAKEN',
   // AUT-1505: the login screen explains a deactivated tenant.
   'TENANT_INACTIVE',
   'LOCALE_UNSUPPORTED',
@@ -774,6 +775,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   ],
   // Names the customer of the same tenant that already uses the email (AUT-1238).
   CUSTOMER_EMAIL_TAKEN: ['existingCustomerId', 'existingCustomerName'],
+  PLATFORM_TENANT_SLUG_TAKEN: ['existingTenantName', 'suggestedSlug'],
   // Month number (1-12) the fiscal year starts in, so the text can name the boundary.
   EXPORT_RANGE_CROSSES_FISCAL_YEAR: ['fiscalYearStartMonth'],
   PICK_STOCK_SHORTAGE: [

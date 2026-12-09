@@ -143,7 +143,7 @@ describe('PurchaseOrderList create behind a pending row (ADR-0036 R1)', () => {
     const queued = vi.spyOn(pendingCreate, 'queuePurchaseOrderCreate')
     post = new Promise(() => {})
     const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
-    const { result, unmount } = renderHook(() => usePurchaseOrderDraft('vendor-1', 'Nordteile'), {
+    const { result, unmount } = renderHook(() => usePurchaseOrderDraft(), {
       wrapper: ({ children }) => (
         <QueryClientProvider client={client}>
           <MemoryRouter>{children}</MemoryRouter>
