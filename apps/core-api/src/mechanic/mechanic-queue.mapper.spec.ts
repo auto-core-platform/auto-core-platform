@@ -39,6 +39,8 @@ describe('mechanic-queue.mapper', () => {
         id: 'order-1',
         order_number: 'WO-101',
         reported_issue: 'Squeaking sound',
+        scheduled_start_at: new Date('2026-09-10T08:00:00Z'),
+        scheduled_end_at: null,
         vehicle: {
           id: 'v-1',
           make: 'Audi',
@@ -76,6 +78,8 @@ describe('mechanic-queue.mapper', () => {
       bay: { id: 'bay-1', name: 'Bay 1' },
       sequence: 1,
       scheduledDate: '2026-09-10',
+      orderScheduledStartAt: '2026-09-10T08:00:00.000Z',
+      orderScheduledEndAt: null,
       hasOpenLaborEntry: false,
       laborStartedAt: null,
       partLines: [
@@ -136,6 +140,8 @@ describe('mechanic-queue.mapper', () => {
       taskTitle: 'Oil service',
       taskStatus: WorkshopTaskStatus.IN_PROGRESS,
       hasOpenLaborEntry: true,
+      laborStartedAt: null,
+      laborMinutesTotal: 0,
       runningTask: null,
       mechanicNotes: 'Done oil filter replacement',
       orderId: 'order-1',
@@ -165,6 +171,7 @@ describe('mechanic-queue.mapper', () => {
           blocksCompletion: false,
         },
       ],
+      latestFinding: null,
       createdAt: raw.createdAt,
       updatedAt: raw.updatedAt,
     });
@@ -268,7 +275,11 @@ describe('mechanic-queue.mapper', () => {
       ],
       [
         'tasks of the same order grouped',
-        [item('a1', 'A', 1, NS), item('b1', 'B', 1, NS), item('a2', 'A', 2, NS)],
+        [
+          item('a1', 'A', 1, NS),
+          item('b1', 'B', 1, NS),
+          item('a2', 'A', 2, NS),
+        ],
         ['a1', 'a2', 'b1'],
       ],
       [

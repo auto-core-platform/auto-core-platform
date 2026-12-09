@@ -177,6 +177,17 @@ export class AccountingProfileSerializerParamsDto {
   @Matches(/^[0-9]{1,9}$/)
   stockAdjustmentAccount?: string | null;
 
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'Expense account for incoming bills (DATEV, AUT-1541). 1 to 9 digits.',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[0-9]{1,9}$/)
+  purchaseExpenseAccount?: string | null;
+
   @ApiPropertyOptional({ type: RzlSerializerParamsDto })
   @IsOptional()
   @ValidateNested()

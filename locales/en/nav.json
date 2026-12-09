@@ -127,6 +127,8 @@
     "placeholder": "Search parts, customers, vehicles, jobs…",
     "emptyNoMatch": "No parts, customers, vehicles, jobs, or commands match “{{query}}”.",
     "emptyHint": "Try a full name (first and last), a plate, a VIN or an order number.",
+    "emptyMechanic": "None of your tasks match “{{query}}”.",
+    "emptyMechanicHint": "Try a task title, plate or order number.",
     "unavailable": "Search is temporarily unavailable.",
     "groupUnavailable": "These results are temporarily unavailable.",
     "part": {
@@ -134,7 +136,8 @@
       "noBin": "No bin",
       "receive": "Receive",
       "move": "Move",
-      "adjust": "Adjust"
+      "adjust": "Adjust",
+      "onOrder": "{{quantity}} on order"
     },
     "otherSite": "Other site",
     "recent": "Recently opened",
@@ -146,6 +149,7 @@
       "stockVehicle": "Vehicle stock",
       "tyreSet": "Tyre sets",
       "workshopOrder": "Workshop orders",
+      "mechanicTask": "My tasks",
       "appointment": "Appointments",
       "estimate": "Estimates",
       "salesOrder": "Sales orders",

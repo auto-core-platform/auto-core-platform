@@ -349,6 +349,9 @@
       "bookedLeave": "Gebuchter Urlaub",
       "bookFor": "Urlaub buchen für {{name}} am {{date}}",
       "cellAria": "{{name}}, {{date}}, Status {{status}}",
+      "weekRange": "Woche {{start}}.–{{end}}.",
+      "weekPrevious": "Vorherige Woche",
+      "weekNext": "Nächste Woche",
       "weekdays": {"0": "Mo", "1": "Di", "2": "Mi", "3": "Do", "4": "Fr", "5": "Sa", "6": "So"}
     },
     "mechanic": {

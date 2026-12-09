@@ -191,6 +191,11 @@ export function formatDateLabel(isoDate: string, timeZone: string): string {
   })
 }
 
+export function formatWeekdayShort(isoDate: string): string {
+  const { year, month, day } = parseIsoDateOnly(isoDate)
+  return formatWithIntlDateTimeInZone(new Date(Date.UTC(year, month - 1, day, 12, 0, 0)), 'UTC', { weekday: 'short' })
+}
+
 /** Long weekday date of a calendar ISO date in the UI language, e.g. "Montag, 14. Dezember 2026". */
 export function formatIsoDateLong(isoDate: string, language: string = 'de'): string {
   const { year, month, day } = parseIsoDateOnly(isoDate)

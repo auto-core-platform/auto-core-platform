@@ -25,6 +25,25 @@ describe('validatePartRequest', () => {
   })
 })
 
+describe('validatePartRequest quantity limits (AUT-1486)', () => {
+  it('rejects a quantity above the cap', () => {
+    expect(validatePartRequest({ itemNo: '', description: 'Handschuhe', qty: '100000000' })).toEqual({
+      qty: 'quantityMax',
+    })
+    expect(validatePartRequest({ itemNo: '', description: 'Handschuhe', qty: '999' })).toEqual({})
+  })
+
+  it('rejects more than three decimal places', () => {
+    expect(validatePartRequest({ itemNo: '', description: 'Handschuhe', qty: '1.2345' })).toEqual({
+      qty: 'quantityDecimals',
+    })
+  })
+
+  it('never steps above the cap', () => {
+    expect(stepPartQuantity('999', 1)).toBe('999')
+  })
+})
+
 describe('stepPartQuantity', () => {
   it('increments and never goes below 1', () => {
     expect(stepPartQuantity('1', 1)).toBe('2')

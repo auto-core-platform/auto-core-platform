@@ -1,3 +1,5 @@
+import { plainToInstance } from 'class-transformer';
+import { CreatePurchaseInvoiceDto } from './dto/create-purchase-invoice.dto.js';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PurchaseInvoiceService } from './purchase-invoice.service.js';
 import { PurchaseInvoicePaymentService } from './purchase-invoice-payment.service.js';
@@ -164,7 +166,7 @@ describe('PurchaseInvoiceService', () => {
         ],
       });
 
-      expect(result).toBe(createdInvoice);
+      expect(result).toEqual(createdInvoice);
       expect(mockPrisma.purchaseOrderItem.updateMany).toHaveBeenCalledWith({
         where: { id: 'poi-1', tenant_id: 'tenant-1' },
         data: { quantity_invoiced: { increment: 5 } },
@@ -288,7 +290,10 @@ describe('PurchaseInvoiceService', () => {
     it('create stores the normalized number and allows it when no bill of this vendor matches', async () => {
       mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'vendor-2' });
       mockPrisma.purchaseInvoice.findFirst.mockResolvedValue(null);
-      mockPrisma.purchaseInvoice.create.mockResolvedValue({ id: 'inv-2', lines: [] });
+      mockPrisma.purchaseInvoice.create.mockResolvedValue({
+        id: 'inv-2',
+        lines: [],
+      });
 
       await expect(
         service.create({ ...dto, vendorId: 'vendor-2' }),
@@ -307,7 +312,10 @@ describe('PurchaseInvoiceService', () => {
       mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 1 });
       mockPrisma.purchaseInvoice.findFirst
         .mockResolvedValueOnce({ id: 'inv-1', lines: [] })
-        .mockResolvedValueOnce({ id: 'inv-9', vendor_invoice_number: 'UIA-ER 03' });
+        .mockResolvedValueOnce({
+          id: 'inv-9',
+          vendor_invoice_number: 'UIA-ER 03',
+        });
 
       await expect(service.update('inv-1', dto)).rejects.toBeInstanceOf(
         ConflictException,
@@ -344,6 +352,99 @@ describe('PurchaseInvoiceService', () => {
     });
   });
 
+  describe('unusable bills (AUT-1542)', () => {
+    const valid = {
+      vendorId: 'vendor-1',
+      vendorInvoiceNumber: 'INV-1',
+      invoiceDate: '2026-09-01',
+      dueDate: '2026-09-30',
+      items: [{ description: 'Oil filter', quantity: 1, unitPrice: 10 }],
+    };
+    const cases: Array<[string, Partial<typeof valid>, string]> = [
+      [
+        'a blank bill number',
+        { vendorInvoiceNumber: '   ' },
+        'PURCHASE_INVOICE_NUMBER_REQUIRED',
+      ],
+      [
+        'a blank line description',
+        { items: [{ description: '  ', quantity: 1, unitPrice: 1 }] },
+        'PURCHASE_INVOICE_LINE_DESCRIPTION_REQUIRED',
+      ],
+      [
+        'a due date before the bill date',
+        { invoiceDate: '2026-12-06', dueDate: '2025-01-01' },
+        'PURCHASE_INVOICE_DUE_BEFORE_INVOICE_DATE',
+      ],
+      [
+        'a negative unit price',
+        { items: [{ description: 'x', quantity: 1, unitPrice: -500 }] },
+        'PURCHASE_INVOICE_UNIT_PRICE_NEGATIVE',
+      ],
+    ];
+
+    it.each(cases)(
+      'create rejects %s with 400 and code, writing nothing',
+      async (_name, patch, code) => {
+        const error = await service
+          .create({ ...valid, ...patch })
+          .catch((e: unknown) => e);
+
+        expect(error).toBeInstanceOf(BadRequestException);
+        expect((error as BadRequestException).getResponse()).toMatchObject({
+          code,
+        });
+        expect(mockPrisma.purchaseInvoice.create).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(cases)(
+      'update rejects %s with 400 and code, writing nothing',
+      async (_name, patch, code) => {
+        const error = await service
+          .update('inv-1', { ...valid, ...patch })
+          .catch((e: unknown) => e);
+
+        expect(error).toBeInstanceOf(BadRequestException);
+        expect((error as BadRequestException).getResponse()).toMatchObject({
+          code,
+        });
+        expect(mockPrisma.purchaseInvoice.updateMany).not.toHaveBeenCalled();
+      },
+    );
+
+    it('accepts a due date equal to the bill date and a free (0) unit price', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'vendor-1' });
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValue(null);
+      mockPrisma.purchaseInvoice.create.mockResolvedValue({
+        id: 'inv-1',
+        lines: [],
+      });
+
+      await service.create({
+        ...valid,
+        dueDate: valid.invoiceDate,
+        items: [{ description: 'Free sample', quantity: 1, unitPrice: 0 }],
+      });
+
+      expect(mockPrisma.purchaseInvoice.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ tenant_id: 'tenant-1' }),
+        }),
+      );
+    });
+
+    it('trims number and description in the DTO before validation', () => {
+      const dto = plainToInstance(CreatePurchaseInvoiceDto, {
+        ...valid,
+        vendorInvoiceNumber: '  INV-1 ',
+        items: [{ description: '  Oil filter ', quantity: 1, unitPrice: 1 }],
+      });
+      expect(dto.vendorInvoiceNumber).toBe('INV-1');
+      expect(dto.items[0].description).toBe('Oil filter');
+    });
+  });
+
   describe('findAll', () => {
     it('should throw BadRequestException on invalid sortBy parameter', async () => {
       await expect(
@@ -352,7 +453,9 @@ describe('PurchaseInvoiceService', () => {
     });
 
     it('should paginate and sort correctly', async () => {
-      mockPrisma.purchaseInvoice.findMany.mockResolvedValue([{ id: 'inv-1', total_amount: '10.00', payments: [] }]);
+      mockPrisma.purchaseInvoice.findMany.mockResolvedValue([
+        { id: 'inv-1', total_amount: '10.00', payments: [] },
+      ]);
       mockPrisma.purchaseInvoice.count.mockResolvedValue(1);
 
       const result = await service.findAll(
@@ -429,15 +532,17 @@ describe('PurchaseInvoiceService', () => {
 
   describe('lifecycle delegation', () => {
     it('post should delegate to lifecycle service and emit realtime', async () => {
-      jest
-        .spyOn(service, 'findOne')
-        .mockResolvedValue({
-          id: 'inv-1',
-          status: PurchaseInvoiceStatus.POSTED,
-        } as any);
+      jest.spyOn(service, 'findOne').mockResolvedValue({
+        id: 'inv-1',
+        status: PurchaseInvoiceStatus.POSTED,
+      } as any);
 
       const result = await service.post('inv-1');
-      expect(mockLifecycle.post).toHaveBeenCalledWith('tenant-1', 'inv-1');
+      expect(mockLifecycle.post).toHaveBeenCalledWith(
+        'tenant-1',
+        'inv-1',
+        false,
+      );
       expect(mockRealtime.emitEntityUpdated).toHaveBeenCalledWith('tenant-1', {
         type: 'PURCHASE_INVOICE',
         action: 'UPDATED',
@@ -446,16 +551,28 @@ describe('PurchaseInvoiceService', () => {
       expect(result.id).toBe('inv-1');
     });
 
-    it('pay should delegate to the payment service with the acting user and emit realtime', async () => {
+    it('post forwards the total-difference acknowledgement to the lifecycle service', async () => {
       jest
         .spyOn(service, 'findOne')
-        .mockResolvedValue({
-          id: 'inv-1',
-          status: PurchaseInvoiceStatus.PAID,
-        } as any);
+        .mockResolvedValue({ id: 'inv-1' } as any);
+
+      await service.post('inv-1', { acknowledgeTotalDifference: true });
+      expect(mockLifecycle.post).toHaveBeenCalledWith('tenant-1', 'inv-1', true);
+    });
+
+    it('pay should delegate to the payment service with the acting user and emit realtime', async () => {
+      jest.spyOn(service, 'findOne').mockResolvedValue({
+        id: 'inv-1',
+        status: PurchaseInvoiceStatus.PAID,
+      } as any);
 
       const result = await service.pay('inv-1', { amount: 5 });
-      expect(mockPayments.record).toHaveBeenCalledWith('tenant-1', 'user-1', 'inv-1', { amount: 5 });
+      expect(mockPayments.record).toHaveBeenCalledWith(
+        'tenant-1',
+        'user-1',
+        'inv-1',
+        { amount: 5 },
+      );
       expect(mockRealtime.emitEntityUpdated).toHaveBeenCalledWith('tenant-1', {
         type: 'PURCHASE_INVOICE',
         action: 'UPDATED',
@@ -465,10 +582,23 @@ describe('PurchaseInvoiceService', () => {
     });
 
     it('cancelPayment should delegate with reason and emit realtime', async () => {
-      jest.spyOn(service, 'findOne').mockResolvedValue({ id: 'inv-1', status: PurchaseInvoiceStatus.POSTED } as any);
+      jest.spyOn(service, 'findOne').mockResolvedValue({
+        id: 'inv-1',
+        status: PurchaseInvoiceStatus.POSTED,
+      } as any);
 
-      const result = await service.cancelPayment('inv-1', 'pay-1', 'Fehlbuchung');
-      expect(mockPayments.cancel).toHaveBeenCalledWith('tenant-1', 'user-1', 'inv-1', 'pay-1', 'Fehlbuchung');
+      const result = await service.cancelPayment(
+        'inv-1',
+        'pay-1',
+        'Fehlbuchung',
+      );
+      expect(mockPayments.cancel).toHaveBeenCalledWith(
+        'tenant-1',
+        'user-1',
+        'inv-1',
+        'pay-1',
+        'Fehlbuchung',
+      );
       expect(mockRealtime.emitEntityUpdated).toHaveBeenCalledWith('tenant-1', {
         type: 'PURCHASE_INVOICE',
         action: 'UPDATED',
