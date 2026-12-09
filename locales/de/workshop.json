@@ -1923,6 +1923,7 @@
       "CHECK_IN_MEDIA_INVALID": "Mindestens ein Foto ist für diese Annahme nicht gültig.",
       "CHECK_IN_MEDIA_UPLOADER_REQUIRED": "Ihr Benutzerkonto ist keinem aktiven Mitarbeiter dieses Betriebs zugeordnet. Bitte lassen Sie es von einem Administrator verknüpfen.",
       "CHECK_IN_SIGNATURE_REQUIRED": "Bitte tragen Sie den Namen ein, bestätigen Sie den Hinweis und lassen Sie unterschreiben, bevor Sie abschließen.",
+      "CHECK_IN_VEHICLE_VALUES_REQUIRED": "Bitte erfassen Sie Kilometerstand und Tankfüllung, bevor Sie abschließen.",
       "UPLOAD_ID_REUSED": "Dieses Foto wurde bereits zu einer anderen Annahme hochgeladen."
     },
     "inspection": {

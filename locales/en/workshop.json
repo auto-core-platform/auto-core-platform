@@ -1923,6 +1923,7 @@
       "CHECK_IN_MEDIA_INVALID": "At least one photo is not valid for this check-in.",
       "CHECK_IN_MEDIA_UPLOADER_REQUIRED": "Your user account is not linked to an active employee in this workshop. Ask an administrator to link it.",
       "CHECK_IN_SIGNATURE_REQUIRED": "Enter the signer name, accept the acknowledgement, and draw a signature before completing.",
+      "CHECK_IN_VEHICLE_VALUES_REQUIRED": "Enter the odometer and fuel level before completing.",
       "UPLOAD_ID_REUSED": "This upload id was already used for different check-in media."
     },
     "inspection": {

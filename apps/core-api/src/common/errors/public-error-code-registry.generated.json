@@ -381,6 +381,10 @@
       "public": true,
       "params": []
     },
+    "CHECK_IN_VEHICLE_VALUES_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "CHECK_IN_ZONE_INVALID": {
       "public": true,
       "params": []

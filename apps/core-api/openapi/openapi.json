@@ -44546,10 +44546,12 @@
             }
           },
           "odometer": {
-            "type": "number"
+            "type": "number",
+            "nullable": true
           },
           "fuel_level": {
-            "type": "number"
+            "type": "number",
+            "nullable": true
           },
           "inspection_id": {
             "type": "string",

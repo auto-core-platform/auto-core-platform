@@ -30,6 +30,8 @@ export const DE_WORKSHOP = {
   },
   orderHeader: {
     orderInfo: deWorkshop.orderHeader.orderInfo,
+    mileage: deWorkshop.orderHeader.mileage,
+    fuel: deWorkshop.orderHeader.fuel,
   },
   orders: {
     list: {

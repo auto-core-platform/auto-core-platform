@@ -6097,8 +6097,9 @@ model WorkshopCheckIn {
   items_left              String                @default("")
   key_count               Int                   @default(0)
   warning_lights          String[]              @default([])
-  odometer                Int
-  fuel_level              Int
+  /// AUT-1815: null until the Annahme records it; completing requires both.
+  odometer                Int?
+  fuel_level              Int?
   snapshot_json           Json?
   content_sha256          String?               @db.Char(64)
   completed_at            DateTime?

@@ -13462,8 +13462,8 @@ export interface components {
             items_left: string;
             key_count: number;
             warning_lights: string[];
-            odometer: number;
-            fuel_level: number;
+            odometer: number | null;
+            fuel_level: number | null;
             /** Format: uuid */
             inspection_id?: string | null;
             content_sha256?: string | null;

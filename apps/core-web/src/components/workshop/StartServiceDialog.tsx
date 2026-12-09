@@ -133,7 +133,7 @@ function StartServiceDialogForm({
                         aria-describedby={errors.fuelLevel ? 'fuelLevel-error' : undefined}
                         {...register('fuelLevel', { required: true, min: 0, max: 100 })}
                     />
-                    {errors.fuelLevel && <span id="fuelLevel-error" className="text-destructive text-xs">{t('startService.fuelRange')}</span>}
+                    {errors.fuelLevel && <span id="fuelLevel-error" className="text-destructive text-xs">{errors.fuelLevel.type === 'required' ? t('startService.required') : t('startService.fuelRange')}</span>}
                 </div>
                 <div className="space-y-2">
                     <Label htmlFor="notes">{t('startService.notes')}</Label>
