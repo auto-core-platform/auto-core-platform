@@ -1,25 +1,40 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { useGewaehrleistungDueListState } from '@/api/gewaehrleistung-due-list'
-import type { VehicleGewaehrleistungDueRow } from '@/api/vehicle-stock'
+import type { GewaehrleistungDueWindow, VehicleGewaehrleistungDueRow } from '@/api/vehicle-stock'
 import { formatDateUtcMedium, localeCompareDisplay, normalizeForSearch } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { ExpiredAwareDate, RemainingDaysCell } from '@/components/status/RemainingDaysCell'
 import { PageHeader } from '@/components/layout/PageHeader'
+
 import {
   CustomerEmailCell,
   CustomerNameLink,
   CustomerPhoneCell,
 } from '@/components/customers/customer-contact-cells'
 
-const WINDOWS = [30, 60, 90] as const
 // The API serves the end day ascending; showing it as the active sort puts the arrow in the column header.
 const DEFAULT_SORTING = [{ id: 'warrantyEnds', desc: false }]
+
+const WINDOWS: readonly GewaehrleistungDueWindow[] = [30, 60, 90, 'expired']
+
+function parseWindow(value: string): GewaehrleistungDueWindow {
+  return value === 'expired' ? 'expired' : (Number(value) as 30 | 60 | 90)
+}
+
+function windowOptionLabel(t: TFunction<'vehicles'>, window: GewaehrleistungDueWindow) {
+  return window === 'expired' ? t('gewaehrleistungDue.windowExpired') : t('gewaehrleistungDue.windowDays', { count: window })
+}
+
+function emptyKey(window: GewaehrleistungDueWindow) {
+  return window === 'expired' ? 'gewaehrleistungDue.emptyExpired' : 'gewaehrleistungDue.empty'
+}
 
 function formatDueDate(value: string) {
   return formatDateUtcMedium(`${value.slice(0, 10)}T00:00:00Z`)
@@ -66,7 +81,7 @@ export default function GewaehrleistungDueList() {
     void ensureNamespaceLoaded('vehicles')
   }, [])
   const navigate = useNavigate()
-  const [windowDays, setWindowDays] = useState<(typeof WINDOWS)[number]>(30)
+  const [windowDays, setWindowDays] = useState<GewaehrleistungDueWindow>(30)
   const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 25, initialSorting: DEFAULT_SORTING })
   const { setPagination } = tableState
   const { search } = queryParams
@@ -110,7 +125,7 @@ export default function GewaehrleistungDueList() {
     const term = search?.trim() ? normalizeForSearch(search.trim()) : ''
     const matchingRows = term
       ? rows.filter((row) =>
-          [row.vehicle, row.customer, row.handedOverLabel, row.warrantyEndsLabel, row.presumptionEndsLabel].some(
+          [row.vehicle, row.saleNumber, row.customer, row.handedOverLabel, row.warrantyEndsLabel, row.presumptionEndsLabel].some(
             (value) => normalizeForSearch(value).includes(term),
           ),
         )
@@ -174,10 +189,21 @@ export default function GewaehrleistungDueList() {
       },
       {
         accessorKey: 'saleNumber',
+        meta: { mobile: 'additional' },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('gewaehrleistungDue.columns.saleNumber')} />
         ),
-        cell: ({ row }) => row.original.saleNumber || emDash,
+        cell: ({ row }) =>
+          row.original.saleNumber ? (
+            <Link
+              to={`/vehicle-stock/sales/${row.original.id}`}
+              className="inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline"
+            >
+              {row.original.saleNumber}
+            </Link>
+          ) : (
+            emDash
+          ),
       },
       {
         accessorKey: 'handedOver',
@@ -234,23 +260,20 @@ export default function GewaehrleistungDueList() {
           aria-label={t('gewaehrleistungDue.windowAria')}
           className="h-10 w-full rounded-md border bg-background px-3 text-base md:text-sm"
           value={windowDays}
-          onChange={(event) => setWindowDays(Number(event.target.value) as (typeof WINDOWS)[number])}
+          onChange={(event) => setWindowDays(parseWindow(event.target.value))}
         >
           {WINDOWS.map((days) => (
             <option key={days} value={days}>
-              {t('gewaehrleistungDue.windowDays', { count: days })}
+              {windowOptionLabel(t, days)}
             </option>
           ))}
         </select>
       </label>
-      {!listState.infinite && listState.isError ? (
-        <p role="alert">{t('gewaehrleistungDue.loadError')}</p>
-      ) : null}
       <DataTable
         columns={columns}
         data={pageRows}
         pageCount={Math.max(1, Math.ceil(filteredRows.length / tableState.pagination.pageSize))}
-        emptyStateMessage={t('gewaehrleistungDue.empty')}
+        emptyStateMessage={t(emptyKey(windowDays))}
         searchPlaceholder={t('gewaehrleistungDue.searchPlaceholder')}
         rowBehaviour={{
           getRowHref: (row) => `/vehicles/${row.vehicleId}`,
@@ -258,7 +281,14 @@ export default function GewaehrleistungDueList() {
           onRowClick: (row) => navigate(`/vehicles/${row.vehicleId}`),
         }}
         {...tableState}
-        {...(listState.infinite ? listState.tableProps : { isLoading: listState.isLoading })}
+        {...(listState.infinite
+          ? listState.tableProps
+          : {
+              isLoading: listState.isLoading,
+              isError: listState.isError,
+              hasUsableData: listState.hasUsableData,
+              onRetry: () => void listState.refetch(),
+            })}
       />
     </div>
   )

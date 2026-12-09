@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Inject,
   Injectable,
@@ -11,6 +12,7 @@ import { assertVehicleInspectionWriteAccess } from './vehicle-inspection.authori
 import type { CreateVehicleInspectionRecordDto } from './dto/vehicle-inspection-record.dto.js';
 import type { UpdateVehicleInspectionRecordDto } from './dto/vehicle-inspection-record.dto.js';
 import { assertVehicleInspectionRecordFields } from './vehicle-inspection-record.validation.js';
+import { PICKERL_TASK_TITLE } from '../workshop/workshop-pickerl.helpers.js';
 
 @Injectable()
 export class VehicleInspectionRecordService {
@@ -45,6 +47,13 @@ export class VehicleInspectionRecordService {
     await this.assertVehicleExists(vehicleId);
     const user = this.tenantContext.getAuthenticatedUser();
     assertVehicleInspectionRecordFields(dto, new Date());
+    if (dto.workshop_task_id) {
+      await this.assertPickerlTaskOfVehicle(
+        tenantId,
+        vehicleId,
+        dto.workshop_task_id,
+      );
+    }
 
     return this.prisma.vehicleInspectionRecord.create({
       data: {
@@ -56,6 +65,7 @@ export class VehicleInspectionRecordService {
         plaketten_valid_until_month: dto.plaketten_valid_until_month,
         station_name: dto.station_name,
         notes: dto.notes,
+        workshop_task_id: dto.workshop_task_id ?? null,
         source: VehicleInspectionRecordSource.MANUAL,
         created_by_user_id: user?.userId ?? null,
       },
@@ -126,6 +136,27 @@ export class VehicleInspectionRecordService {
     });
     if (deleted.count === 0) {
       throw new NotFoundException('Vehicle inspection record not found');
+    }
+  }
+
+  private async assertPickerlTaskOfVehicle(
+    tenantId: string,
+    vehicleId: string,
+    taskId: string,
+  ) {
+    const task = await this.prisma.workshopTask.findFirst({
+      where: {
+        id: taskId,
+        tenant_id: tenantId,
+        title: PICKERL_TASK_TITLE,
+        workshop_order: { vehicle_id: vehicleId },
+      },
+      select: { id: true },
+    });
+    if (!task) {
+      throw new BadRequestException(
+        'workshop_task_id must reference a §57a task of this vehicle',
+      );
     }
   }
 

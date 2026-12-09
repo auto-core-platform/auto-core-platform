@@ -23,7 +23,15 @@
       "vin": "FIN",
       "plate": "Kennzeichen",
       "customer": "Kunde"
-    }
+    },
+    "kind": {
+      "label": "Fahrzeugart",
+      "customer": "Kundenfahrzeuge",
+      "stock": "Bestand",
+      "all": "Alle"
+    },
+    "stockBadge": "Bestand",
+    "stockBadgeAria": "Bestandsfahrzeug {{vehicle}} öffnen"
   },
   "peek": {
     "titleFallback": "Fahrzeug",
@@ -170,6 +178,9 @@
       "marketingWithoutConsentWarning": "Achtung: Ein Werbeanruf ohne Einwilligung wird im Audit-Log für Administratoren protokolliert.",
       "revokeConsent": "Kunde widerruft Einwilligung",
       "revokeConsentHint": "Die Telefon-Einwilligung wird sofort deaktiviert.",
+      "grantConsent": "Kunde willigt in Telefon-Erinnerungen ein (Pickerl/Service)",
+      "grantConsentInfoLabel": "Einwilligungstext",
+      "grantConsentWording": "Der Kunde willigt ein, von der Werkstatt telefonisch an Pickerl- und Service-Termine erinnert zu werden. Die Einwilligung kann jederzeit widerrufen werden.",
       "saveSuccess": "Kontakt erfasst.",
       "saveError": "Der Kontakt konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
       "channels": {
@@ -198,9 +209,10 @@
     "windowLabel": "Zeitraum",
     "windowAria": "Zeitraum",
     "windowDays": "{{count}} Tage",
-    "loadError": "Gewährleistungsfälligkeiten konnten nicht geladen werden.",
+    "windowExpired": "Abgelaufen (30 Tage)",
     "empty": "Keine fälligen Fahrzeuge im gewählten Zeitraum.",
-    "searchPlaceholder": "Fahrzeug, Kunde oder Frist",
+    "emptyExpired": "Keine abgelaufenen Fristen in den letzten 30 Tagen.",
+    "searchPlaceholder": "Fahrzeug, Verkauf, Kunde, Frist",
     "columns": {
       "vehicle": "Fahrzeug",
       "customer": "Kunde",
@@ -270,7 +282,12 @@
     "created": "Fahrzeug angelegt",
     "updated": "Fahrzeug aktualisiert",
     "saveFailed": "Fahrzeug konnte nicht gespeichert werden",
-    "createUnconfirmed": "Fahrzeug nicht bestätigt. Bitte prüfen Sie die Fahrzeugliste, bevor Sie es erneut anlegen."
+    "createUnconfirmed": "Fahrzeug nicht bestätigt. Bitte prüfen Sie die Fahrzeugliste, bevor Sie es erneut anlegen.",
+    "moreDetails": "Weitere Angaben",
+    "requiredNote": "* Pflichtfeld",
+    "yearRequired": "Baujahr angeben",
+    "yearInvalid": "Baujahr als ganze Zahl von 1900 bis 2100 angeben",
+    "co2OutOfRange": "CO₂ als ganze Zahl von 0 bis 600 angeben"
   },
   "pickerlSection": {
     "warnings": {
@@ -315,6 +332,9 @@
     "notesOptional": "Notiz (optional)",
     "saved": "Pickerl erfasst",
     "saveFailed": "Pickerl konnte nicht gespeichert werden",
+    "openOrder": "Offener §57a-Auftrag:",
+    "markTaskDone": "Aufgabe im Auftrag {{order}} als erledigt markieren",
+    "taskCompleteFailed": "Aufgabe konnte nicht abgeschlossen werden",
     "reason": {
       "toleranceMonthKept": "Innerhalb der Toleranz: Monat bleibt {{month}}",
       "annualByAge": "Fahrzeug ab {{years}} Jahren: jährlich",
@@ -346,12 +366,18 @@
     "b2b": "B2B – Gewährleistung laut Vertrag",
     "dataUnknown": "Gewährleistungsdaten unbekannt.",
     "noSale": "Keine abgeschlossene Fahrzeugverkaufs-Gewährleistung vorhanden.",
+    "saleLink": "Verkauf {{number}}",
+    "invoiceLink": "Rechnung",
+    "invoiceLinkNumber": "Rechnung {{number}}",
     "repairsNote": "Verlängerungen durch Reparaturen werden nicht erfasst.",
     "repairsNoteAria": "Hinweis zu Verlängerungen anzeigen"
   },
   "gewaehrleistungFristen": {
     "basisfrist": "Basisfrist bis {{date}}",
     "presumption": "Vermutungsfrist bis {{date}}",
+    "shortened": "Verkürzt auf 1 Jahr (vereinbart)",
+    "warranty_one": "Garantie {{count}} Monat",
+    "warranty_other": "Garantie {{count}} Monate",
     "expired": "Abgelaufen"
   },
   "dashboardWidgets": {
@@ -425,13 +451,16 @@
       "save": "Speichern",
       "cancel": "Abbrechen"
     },
-    "dismissConfirmTitle": "Hinweis verwerfen?",
-    "dismissConfirmDescription": "Der Hinweis erscheint nicht mehr als offen. Er wird nicht erledigt.",
     "resolveDialog": {
       "title": "Hinweis erledigen",
       "order": "Auftrag",
       "noOrder": "Ohne Auftrag",
       "confirm": "Erledigt",
+      "dismissTitle": "Hinweis verwerfen",
+      "dismissConfirm": "Verwerfen",
+      "reason": "Grund",
+      "reasonPlaceholder": "Grund wählen",
+      "note": "Notiz (optional)",
       "cancel": "Abbrechen"
     }
   },
@@ -446,7 +475,16 @@
     "empty": "Keine offenen Aktionen.",
     "previous": "Zurück",
     "next": "Weiter",
-    "pageOf": "Seite {{page}} von {{pageCount}}"
+    "pageOf": "Seite {{page}} von {{pageCount}}",
+    "due": {
+      "on": "Fällig am {{date}}",
+      "mileage": "Fällig bei {{mileage}}",
+      "overdue_one": "Überfällig seit {{count}} Tag",
+      "overdue_other": "Überfällig seit {{count}} Tagen",
+      "today": "Heute fällig",
+      "in_one": "In {{count}} Tag",
+      "in_other": "In {{count}} Tagen"
+    }
   },
   "customerContact": {
     "noCall": "Nicht anrufen"

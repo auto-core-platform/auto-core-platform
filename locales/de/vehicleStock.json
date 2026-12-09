@@ -15,7 +15,7 @@
     "sales": "Verkäufe",
     "addVehicle": "Fahrzeug",
     "saveViewTitle": "Fahrzeugbestand",
-    "searchPlaceholder": "FIN, Kennzeichen, Fahrzeug, Farbe",
+    "searchPlaceholder": "FIN, Kennzeichen, Fahrzeug, Kunde",
     "statusFilterAria": "Status filtern",
     "allStatuses": "Alle Status",
     "deleteDraftTitle": "Ankauf-Entwurf löschen",
@@ -29,9 +29,23 @@
       "plate": "Kennzeichen",
       "color": "Farbe",
       "status": "Status",
-      "rowIndicator": "Fahrzeug"
+      "rowIndicator": "Fahrzeug",
+      "standingDays": "Standtage",
+      "price": "Preis",
+      "mileage": "km",
+      "kind": "Art",
+      "reservedFor": "Reserviert für",
+      "location": "Standort"
     },
     "openRecallBadge": "Rückruf offen",
+    "standingDaysUnit": "{{count}} T.",
+    "standingDaysLong": "Langsteher: {{count}} Tage",
+    "standingDaysAria": "{{count}} Tage im Bestand",
+    "kind": {
+      "USED": "Gebraucht",
+      "NEW": "Neu",
+      "DEMO": "Vorführwagen"
+    },
     "draftAge_one": "angelegt vor {{count}} Tag",
     "draftAge_other": "angelegt vor {{count}} Tagen",
     "draftAgeToday": "heute angelegt",
@@ -91,6 +105,18 @@
       "key_number": "Schlüsselnummer",
       "registration_certificate_no": "Zulassungsbescheinigung"
     },
+    "openPrep": "Aufbereitung öffnen",
+    "prep": {
+      "title": "Aufbereitung",
+      "loadFailed": "Aufbereitung konnte nicht geladen werden.",
+      "none": "Keine laufende Aufbereitung.",
+      "order": "Auftrag",
+      "status": "Status",
+      "appointment": "Termin",
+      "noAppointment": "Kein Termin",
+      "value": "Auftragswert (netto)"
+    },
+    "unavailableReason": "Nur bei „Auf Lager“ oder „Reserviert“.",
     "cost": {
       "add": "Kosten erfassen",
       "title": "Fremdkosten erfassen",
@@ -179,6 +205,7 @@
     "backAria": "Zurück zum Fahrzeugbestand",
     "backToVehicleAria": "Zurück zum Fahrzeug",
     "viewStock": "Bestand anzeigen",
+    "reservedBuyerHint": "Reserviert für {{name}}",
     "buyer": "Käufer",
     "salePriceGross": "Verkaufspreis (brutto)",
     "priceInsight": {
@@ -358,6 +385,7 @@
       "saleNumber": "Verkaufsnummer",
       "buyer": "Käufer",
       "vehicle": "Fahrzeug",
+      "invoiceNumber": "Rechnungsnummer",
       "role": "Rolle",
       "netSale": "Nettoverkauf",
       "costBasis": "Kostenbasis",

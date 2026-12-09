@@ -31,7 +31,9 @@ export const VEHICLE_STOCK_STATUS_OPTIONS = [
   'PURCHASE_DRAFT',
 ] as const
 export const VEHICLE_STOCK_SEARCH_FILTER_FIELDS = ['vin', 'plate', 'make', 'model', 'color']
-const VEHICLE_STOCK_CURSOR_SORT_FIELDS = new Set(['make', 'model', 'year', 'vin', 'plate', 'color', 'stock_status', 'updatedAt'])
+const VEHICLE_STOCK_CURSOR_SORT_FIELDS = new Set([
+  'make', 'model', 'year', 'vin', 'plate', 'color', 'stock_status', 'mileage', 'stock_days', 'updatedAt',
+])
 
 /**
  * Cursor paging needs a vehicle status (the draft filter lists purchase drafts, which the API pages by offset only)
@@ -64,7 +66,7 @@ export const vehicleStockKeys = {
 
 export const vehicleGewaehrleistungKeys = {
   all: ['vehicle-gewaehrleistung'] as const,
-  due: (days: 30 | 60 | 90) => ['vehicle-gewaehrleistung', 'due', days] as const,
+  due: (days: GewaehrleistungDueWindow) => ['vehicle-gewaehrleistung', 'due', days] as const,
   /** Cursor chain, separate from the unpaged list so one mode never restarts the other. */
   cursorLists: () => [...vehicleGewaehrleistungKeys.all, 'cursor'] as const,
   cursorList: (params: CursorListQueryParams) => [...vehicleGewaehrleistungKeys.cursorLists(), params] as const,
@@ -77,12 +79,21 @@ type CreateVehicleSaleDto = components['schemas']['CreateVehicleSaleDto']
 type PatchVehicleSaleDto = components['schemas']['PatchVehicleSaleDto']
 export type VehicleSaleTradeInInput = components['schemas']['UpsertVehicleSaleTradeInDto']
 
-export function useGewaehrleistungDueList(days: 30 | 60 | 90, { enabled = true }: { enabled?: boolean } = {}) {
+/** Upcoming windows in days, or the Basisfrist that expired in the last 30 days. */
+export type GewaehrleistungDueWindow = 30 | 60 | 90 | 'expired'
+
+export function gewaehrleistungDueRangeParam(window: GewaehrleistungDueWindow): Record<string, string> {
+  return window === 'expired' ? { expiredWithinDays: '30' } : { endsWithinDays: String(window) }
+}
+
+export function useGewaehrleistungDueList(days: GewaehrleistungDueWindow, { enabled = true }: { enabled?: boolean } = {}) {
   return useQuery<GewaehrleistungDueResponse>({
     queryKey: vehicleGewaehrleistungKeys.due(days),
     enabled,
     queryFn: async () => {
-      const response = await fetchWithAuth(`/api/vehicle-stock/gewaehrleistung-due?endsWithinDays=${days}`)
+      const response = await fetchWithAuth(
+        `/api/vehicle-stock/gewaehrleistung-due?${new URLSearchParams(gewaehrleistungDueRangeParam(days))}`,
+      )
       if (!response.ok) throw new Error('Gewährleistungsfälligkeiten konnten nicht geladen werden')
       return response.json() as Promise<GewaehrleistungDueResponse>
     },
@@ -197,6 +208,10 @@ export type VehicleStockRow = {
   stock_status: string | null
   inventory_role: string
   mileage: number | null
+  /** Receipt date; "Standtage" count from it. Null for draft purchases. */
+  stock_received_at?: string | null
+  /** Gross asking price of the newest listing. */
+  listing_price_gross_eur?: string | null
   draft_purchase_id?: string | null
   /** Draft purchase rows only: VP number and creation time (null on vehicles). */
   purchase_number?: string | null

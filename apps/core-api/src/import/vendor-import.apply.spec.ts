@@ -62,6 +62,10 @@ describe('vendor-import.apply', () => {
           name: 'Autoteile Süd GmbH',
           account_number: '70001',
           email: 'orders@autoteile-sued.example',
+          address_street: 'Industriestraße 12',
+          address_zip: '1010',
+          address_city: 'Wien',
+          address_country: 'AT',
           brand_ids: [1, 2],
         },
       },
@@ -74,6 +78,10 @@ describe('vendor-import.apply', () => {
           name: 'Autoteile Süd GmbH',
           account_number: '70001',
           email: 'orders@autoteile-sued.example',
+          address_street: 'Industriestraße 12',
+          address_zip: '1010',
+          address_city: 'Wien',
+          address_country: 'AT',
           supportedBrands: { connect: [{ id: 1 }, { id: 2 }] },
         }),
       }),
@@ -134,5 +142,58 @@ describe('vendor-import.apply', () => {
     const updateCall = tx.vendor.update.mock.calls[0]?.[0];
     expect(updateCall.data.supportedBrands).toBeUndefined();
     expect(tx.externalIdMapping.upsert).toHaveBeenCalled();
+  });
+
+  it('fills a blank stored address on update but keeps a stored one with fill_empty_only', async () => {
+    const tx = createTxMock();
+    const stored = {
+      id: 'vendor-1',
+      name: 'Old',
+      account_number: '70001',
+      email: 'old@example.com',
+      address_street: null,
+      address_zip: '1010',
+      address_city: null,
+      address_country: null,
+      supportedBrands: [],
+    };
+    tx.vendor.findFirst.mockResolvedValue(stored);
+    tx.vendor.update.mockResolvedValue(stored);
+
+    await applyVendorImportRow(
+      tx as unknown as Prisma.TransactionClient,
+      {
+        ...ctx,
+        job: {
+          ...ctx.job,
+          options_json: { update_existing: true, fill_empty_only: true },
+        },
+      },
+      {
+        row_no: 1,
+        action: ImportRowAction.UPDATE,
+        entity_id: 'vendor-1',
+        external_id: 'V-001',
+        normalized_json: {
+          external_id: 'V-001',
+          name: 'Old',
+          account_number: '70001',
+          email: 'old@example.com',
+          address_street: 'Ring 1',
+          address_zip: '9999',
+          address_city: 'Graz',
+          address_country: 'AT',
+          brand_ids: [],
+        },
+      },
+    );
+
+    const data = tx.vendor.update.mock.calls[0]?.[0].data;
+    expect(data).toMatchObject({
+      address_street: 'Ring 1',
+      address_city: 'Graz',
+      address_country: 'AT',
+    });
+    expect(data.address_zip).toBeUndefined();
   });
 });

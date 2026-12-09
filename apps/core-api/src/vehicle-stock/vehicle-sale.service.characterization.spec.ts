@@ -289,6 +289,24 @@ describe('VehicleSaleService characterization', () => {
       });
     });
 
+    it.each([
+      [{ first_name: 'Susi', last_name: 'Sorglos', company_name: null }, 'Susi Sorglos'],
+      [{ first_name: 'Susi', last_name: 'Sorglos', company_name: 'Sorglos GmbH' }, 'Sorglos GmbH'],
+    ])('names the reserving customer %j in the error code body', async (reserved, customerName) => {
+      prisma.vehicle.findFirst.mockResolvedValue({
+        ...vehicleFixture({
+          stock_status: VehicleStockStatus.RESERVED,
+          reserved_for_customer_id: 'customer-2',
+        }),
+        reserved_for_customer: reserved,
+      });
+      const error = await rejectionOf(service.create(createDto()));
+      expect((error as ConflictException).getResponse()).toMatchObject({
+        code: 'VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER',
+        customerName,
+      });
+    });
+
     it('lets the reserved buyer past the sellability checks', async () => {
       prisma.vehicle.findFirst.mockResolvedValue(
         vehicleFixture({

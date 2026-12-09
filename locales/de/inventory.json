@@ -33,7 +33,6 @@
   "shared": {
     "loading": "Laden…",
     "searching": "Suche…",
-    "units": "{{count}} Stk.",
     "noVehicle": "Kein Fahrzeug",
     "locationCodeName": "{{code}} — {{name}}",
     "binPicker": {
@@ -129,7 +128,6 @@
       "defaultLocation": "Standardplatz",
       "onOrder": "Bestellt"
     },
-    "quantityPieces": "{{qty}} Stk.",
     "lowStock": "Niedriger Bestand",
     "notAvailable": "k. A.",
     "onOrderPurchaseOrder": "Bestellung {{number}}",
@@ -490,9 +488,14 @@
         "to": "Nach",
         "status": "Status",
         "requested": "Angefragt",
-        "lines": "Positionen"
+        "lines": "Positionen",
+        "receiptProgress": "Empfang"
       },
       "partialApproval": "Teilmenge"
+    },
+    "progress": {
+      "partial": "Teilweise empfangen",
+      "difference": "Abgeschlossen mit Differenz"
     },
     "detail": {
       "loading": "Umlagerung wird geladen…",
@@ -512,6 +515,7 @@
         "shipped": "Versendet",
         "received": "Empfangen",
         "returned": "Zurückgebucht",
+        "outstanding": "Offen",
         "sourceBin": "Quell-Lagerplatz",
         "destBin": "Ziel-Lagerplatz"
       },
@@ -631,6 +635,13 @@
       "receiveFailed": "Umlagerung konnte nicht empfangen werden",
       "returnFailed": "Umlagerung konnte nicht zurückgebucht werden",
       "historyLoadFailed": "Verlauf konnte nicht geladen werden"
+    },
+    "notices": {
+      "requested": "Neue Anfrage {{number}} aus {{site}}",
+      "approved": "{{number}} freigegeben",
+      "rejected": "{{number}} abgelehnt: {{reason}}",
+      "shipped": "{{number}} versendet ({{count}} Pos.)",
+      "rejectedNoReason": "{{number}} abgelehnt"
     }
   },
   "tyreStorage": {
@@ -888,6 +899,24 @@
       "inkRequired": "Bitte unterschreiben",
       "cmdPrint": "Einlagerungsschein drucken",
       "cmdSign": "Einlagerungsschein unterschreiben"
+    }
+  },
+  "unit": {
+    "label": "Einheit",
+    "quantity": "{{qty}} {{unit}}",
+    "short": {
+      "pcs": "Stk.",
+      "l": "l",
+      "m": "m",
+      "kg": "kg",
+      "set": "Satz"
+    },
+    "option": {
+      "pcs": "Stück (Stk.)",
+      "l": "Liter (l)",
+      "m": "Meter (m)",
+      "kg": "Kilogramm (kg)",
+      "set": "Satz"
     }
   }
 }

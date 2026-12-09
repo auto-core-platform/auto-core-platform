@@ -110,6 +110,7 @@ describe('VehicleStockQueryService', () => {
           stock_status: VehicleStockStatus.IN_STOCK,
           reserved_for_customer: null,
           location: null,
+          listings: [],
           _count: { notices: 1 },
         },
       ]);
@@ -182,6 +183,32 @@ describe('VehicleStockQueryService', () => {
         }),
       });
     });
+  });
+
+  describe('list sorting', () => {
+    it.each([
+      ['asc', 'desc'],
+      ['desc', 'asc'],
+    ] as const)(
+      'offset Standtage %s sorts the receipt date %s with missing dates last',
+      async (direction, sort) => {
+        prisma.vehicle.count.mockResolvedValue(0);
+        prisma.vehiclePurchase.count.mockResolvedValue(0);
+        prisma.vehicle.findMany.mockResolvedValue([]);
+
+        await service.list({
+          stock_status: 'IN_STOCK',
+          sortField: 'stock_days',
+          sortDirection: direction,
+        });
+
+        expect(prisma.vehicle.findMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            orderBy: [{ stock_received_at: { sort, nulls: 'last' } }],
+          }),
+        );
+      },
+    );
   });
 
   describe('detail', () => {
@@ -517,6 +544,26 @@ describe('VehicleStockQueryService', () => {
       expect(JSON.stringify(vehicleWhere.OR)).not.toContain('plate_normalized');
     });
 
+    it('buildVehicleListWhere finds stock vehicles by every word of the reserving customer name, drafts only by vehicle fields', () => {
+      const { vehicleWhere, draftWhere } = buildVehicleListWhere(
+        'tenant-1',
+        'site-1',
+        undefined,
+        'Eva Huber',
+      );
+      const term = (value: string) => ({
+        OR: [
+          { first_name: { contains: value, mode: 'insensitive' } },
+          { last_name: { contains: value, mode: 'insensitive' } },
+          { company_name: { contains: value, mode: 'insensitive' } },
+        ],
+      });
+      expect(vehicleWhere.OR).toContainEqual({
+        reserved_for_customer: { AND: [term('Eva'), term('Huber')] },
+      });
+      expect(JSON.stringify(draftWhere.OR)).not.toContain('reserved_for');
+    });
+
     it('mapDraftVehiclePurchase maps all fields correctly', () => {
       const purchase = {
         id: 'p-1',
@@ -549,6 +596,8 @@ describe('VehicleStockQueryService', () => {
         mileage: 30000,
         location: null,
         reserved_for_customer: null,
+        stock_received_at: null,
+        listing_price_gross_eur: null,
         open_notice_count: 0,
         updatedAt: purchase.updatedAt,
       });
@@ -560,6 +609,7 @@ describe('VehicleStockQueryService', () => {
         make: 'VW',
         identity_resolution_generation: 'gen-1',
         identity_resolution_token: 'tok-1',
+        listings: [{ price_gross_eur: '24990.00' }],
         _count: { notices: 2 },
       };
 
@@ -567,6 +617,7 @@ describe('VehicleStockQueryService', () => {
       expect(mapped).toEqual({
         id: 'v-1',
         make: 'VW',
+        listing_price_gross_eur: '24990.00',
         draft_purchase_id: null,
         purchase_number: null,
         created_at: null,

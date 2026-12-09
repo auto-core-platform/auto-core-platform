@@ -44,21 +44,9 @@ import {
   reservedByName,
   reservedCustomerName,
 } from './stock-reservation'
+import { toReservedCustomer } from './reserved-customer'
 
 type Confirm = 'change' | 'release' | null
-
-function toCustomer(vehicle: VehicleStockDetail): Customer | null {
-  const reserved = vehicle.reserved_for_customer
-  if (!reserved) return null
-  return {
-    id: reserved.id,
-    first_name: reserved.first_name,
-    last_name: reserved.last_name,
-    company_name: reserved.company_name,
-    type: reserved.company_name ? 'COMPANY' : 'PRIVATE',
-    email: '',
-  } as Customer
-}
 
 function ReservationDialog({
   open,
@@ -261,7 +249,7 @@ export function StockReservation({
   const [confirm, setConfirm] = useState<Confirm>(null)
   const [formKey, setFormKey] = useState(0)
   const [formOpen, setFormOpen] = useState(false)
-  const reserved = toCustomer(vehicle) !== null
+  const reserved = toReservedCustomer(vehicle) !== null
   const openForm = useCallback(() => {
     setFormKey((key) => key + 1)
     setFormOpen(true)

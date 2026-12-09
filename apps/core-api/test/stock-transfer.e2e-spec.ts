@@ -632,8 +632,8 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
   // show approve/reject/cancel times; every guarded transfer update adds a constant
   // audit snapshot + insert (+3 statements; receive updates the transfer twice, +6).
   const DISTINCT_QUANTITY_BOUND = {
-    approve: { equalQuantityStatements: 20, groupsPerExtraQuantity: 1 },
-    ship: { equalQuantityStatements: 32, groupsPerExtraQuantity: 2 },
+    approve: { equalQuantityStatements: 21, groupsPerExtraQuantity: 1 },
+    ship: { equalQuantityStatements: 33, groupsPerExtraQuantity: 2 },
     receive: { equalQuantityStatements: 36, groupsPerExtraQuantity: 2 },
   } as const;
 

@@ -1,8 +1,9 @@
 import type { Access } from '@/access/access'
-import { useCallback, useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { Car } from 'lucide-react'
 import { toast } from 'sonner'
@@ -27,12 +28,20 @@ import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { usePublishMountedRecordActions } from '@/features/actions/use-current-record-actions'
 import { createVehicleStockDeleteDraftAction, createVehicleStockListActions } from '@/features/actions/vehicle-stock-actions'
+import { formatCurrency, formatNumber } from '@/lib/format'
+import { cn } from '@/lib/utils'
 import { DraftStatusCell, DraftTitleDetails } from './vehicle-stock-draft-status'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { getErrorMessage } from '@/lib/error-utils'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { scheduleDetailPrefetch } from '@/lib/intent-prefetch'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
+import {
+  reservedCustomerName,
+  standingDays,
+  standingTier,
+  type StandingTier,
+} from './vehicle-stock-list-format'
 
 function useVehicleStockDraftActions(rows: VehicleStockRow[], access: Access) {
   const { t } = useTranslation('vehicleStock')
@@ -66,6 +75,41 @@ function useVehicleStockDraftActions(rows: VehicleStockRow[], access: Access) {
   return { contextActions, deleteDraft, deleteContext }
 }
 
+const STANDING_TIER_CLASS: Record<StandingTier, string> = {
+  normal: '',
+  warning: 'border-warning text-warning',
+  critical: '',
+}
+
+function StandingDaysCell({ receivedAt, now }: { receivedAt: string | null | undefined; now: number }) {
+  const { t } = useTranslation('vehicleStock')
+  const days = standingDays(receivedAt, now)
+  if (days == null) return <span>{t('shared.emDash')}</span>
+  const tier = standingTier(days)
+  const label = tier === 'normal' ? t('stockList.standingDaysAria', { count: days }) : t('stockList.standingDaysLong', { count: days })
+  return (
+    <Badge
+      variant={tier === 'critical' ? 'destructive' : 'outline'}
+      className={cn('tabular-nums', STANDING_TIER_CLASS[tier])}
+      data-testid="stock-standing-days"
+      data-tier={tier}
+      aria-label={label}
+      title={label}
+    >
+      {t('stockList.standingDaysUnit', { count: days })}
+    </Badge>
+  )
+}
+
+function inventoryKindLabel(t: TFunction<'vehicleStock'>, role: string) {
+  const labels: Record<string, string> = {
+    NEW: t('stockList.kind.NEW'),
+    DEMO: t('stockList.kind.DEMO'),
+    USED: t('stockList.kind.USED'),
+  }
+  return labels[role] ?? labels.USED
+}
+
 function stockRowPath(row: VehicleStockRow) {
   return row.draft_purchase_id
     ? `/vehicle-stock/purchases/${row.draft_purchase_id}`
@@ -91,6 +135,7 @@ export default function VehicleStockList() {
       return value === '_all' ? without : [...without, { id: 'stock_status', value }]
     })
   }
+  const [now] = useState(() => Date.now())
   const na = t('shared.notAvailable')
   const emDash = t('shared.emDash')
 
@@ -138,6 +183,61 @@ export default function VehicleStockList() {
         ),
       },
       {
+        id: 'stock_days',
+        accessorFn: (row) => row.stock_received_at ?? null,
+        meta: { mobile: 'details' },
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('stockList.columns.standingDays')} />
+        ),
+        cell: ({ row }) => <StandingDaysCell receivedAt={row.original.stock_received_at} now={now} />,
+      },
+      {
+        id: 'listing_price',
+        accessorFn: (row) => row.listing_price_gross_eur ?? null,
+        meta: { numeric: true, mobile: 'trailing' },
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('stockList.columns.price')} />
+        ),
+        cell: ({ row }) =>
+          row.original.listing_price_gross_eur == null ? emDash : formatCurrency(row.original.listing_price_gross_eur),
+        enableSorting: false,
+      },
+      {
+        accessorKey: 'mileage',
+        meta: { numeric: true },
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('stockList.columns.mileage')} />
+        ),
+        cell: ({ row }) => (row.original.mileage == null ? emDash : formatNumber(row.original.mileage)),
+      },
+      {
+        accessorKey: 'inventory_role',
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('stockList.columns.kind')} />
+        ),
+        cell: ({ row }) => inventoryKindLabel(t, row.original.inventory_role),
+        enableSorting: false,
+      },
+      {
+        id: 'reserved_for',
+        accessorFn: (row) => reservedCustomerName(row.reserved_for_customer),
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('stockList.columns.reservedFor')} />
+        ),
+        cell: ({ row }) => reservedCustomerName(row.original.reserved_for_customer) ?? emDash,
+        enableSorting: false,
+      },
+      {
+        id: 'location',
+        accessorFn: (row) => row.location?.name ?? null,
+        meta: { defaultHidden: true },
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('stockList.columns.location')} />
+        ),
+        cell: ({ row }) => row.original.location?.name ?? emDash,
+        enableSorting: false,
+      },
+      {
         accessorKey: 'vin',
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('stockList.columns.vin')} />
@@ -181,7 +281,7 @@ export default function VehicleStockList() {
         ),
       },
     ],
-    [access, deleteContext, deleteDraft, emDash, na, t],
+    [access, deleteContext, deleteDraft, emDash, na, now, t],
   )
 
   const listActions = useMemo(() => createVehicleStockListActions(t), [t])

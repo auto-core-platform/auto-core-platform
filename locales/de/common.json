@@ -449,6 +449,11 @@
     "search": "Suchen",
     "noMatches": "Keine Treffer"
   },
+  "contactValue": {
+    "editContact": "{{field}} ändern",
+    "callLabel": "Anrufen",
+    "mailLabel": "E-Mail schreiben"
+  },
   "dateField": {
     "placeholder": "TT.MM.JJJJ",
     "openCalendar": "Kalender öffnen",
@@ -535,7 +540,8 @@
       "recordPickerlContactFailed": "Pickerl-Kontakt konnte nicht gespeichert werden"
     },
     "vendors": {
-      "articlesLoadFailed": "Lieferantenartikel konnten nicht geladen werden"
+      "articlesLoadFailed": "Lieferantenartikel konnten nicht geladen werden",
+      "bankHistoryLoadFailed": "Änderungsverlauf der Bankdaten konnte nicht geladen werden"
     },
     "workshop": {
       "deleteTaskFailed": "Aufgabe konnte nicht gelöscht werden",
