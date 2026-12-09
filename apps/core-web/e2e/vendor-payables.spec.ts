@@ -29,7 +29,7 @@ const bill = (n: number, over: Record<string, unknown> = {}) => ({
 
 type Mocked = { invoiceUrls: string[] }
 
-async function mockVendor(page: Page, opts: { empty?: boolean; failInvoices?: boolean } = {}): Promise<Mocked> {
+async function mockVendor(page: Page, opts: { empty?: boolean; failInvoices?: boolean; pages?: number } = {}): Promise<Mocked> {
   const invoiceUrls: string[] = []
   const vendor = createMockVendor({ id: VENDOR_ID, name: 'Volkswagen Parts Direct' })
   await mockScopeContextHandshake(page)
@@ -56,7 +56,7 @@ async function mockVendor(page: Page, opts: { empty?: boolean; failInvoices?: bo
       : openOnly
         ? [bill(2)]
         : [bill(2), bill(3, { status: 'PAID', open_amount: '0.00', is_overdue: false, due_date: day(-60) })]
-    return route.fulfill(json({ data: rows, meta: { total: rows.length, page: 1, pageSize: 10, pageCount: 1 } }))
+    return route.fulfill(json({ data: rows, meta: { total: rows.length, page: Number(url.searchParams.get('page') ?? 1), pageSize: 10, pageCount: opts.pages ?? 1 } }))
   })
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}`), (route) =>
     route.fulfill(json({ ...vendor, purchase_orders: [], purchase_invoices: [] })),
@@ -66,6 +66,20 @@ async function mockVendor(page: Page, opts: { empty?: boolean; failInvoices?: bo
 
 async function shot(page: Page, testInfo: TestInfo, name: string) {
   await testInfo.attach(name, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+}
+
+/** The invoices panel only, scrolled clear of the bottom navigation; narrow screens also get a capture of the right columns. */
+async function shotPanel(page: Page, testInfo: TestInfo, name: string, rightColumns = false) {
+  const panel = page.getByRole('tabpanel')
+  await panel.evaluate((el) => el.scrollIntoView({ block: 'start' }))
+  await testInfo.attach(name, { body: await panel.screenshot(), contentType: 'image/png' })
+  if (!rightColumns) return
+  await panel.locator('table').evaluate((table) => {
+    let node: HTMLElement | null = table.parentElement
+    while (node && node.scrollWidth <= node.clientWidth) node = node.parentElement
+    if (node) node.scrollLeft = node.scrollWidth
+  })
+  await testInfo.attach(`${name}-right-columns`, { body: await panel.screenshot(), contentType: 'image/png' })
 }
 
 async function openInvoices(page: Page) {
@@ -88,12 +102,13 @@ test.describe('Vendor payables (AUT-1841)', () => {
       await expect(page.getByRole('row')).toHaveCount(3)
       await expect(page.getByText('Überfällig', { exact: true })).toBeVisible()
       if (width < 600) expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
-      await shot(page, testInfo, `vendor-payables-balance-history-de-${width}`)
+      await shot(page, testInfo, `vendor-payables-balance-de-${width}`)
+      await shotPanel(page, testInfo, `vendor-payables-history-de-${width}`, width < 600)
 
       await page.getByRole('button', { name: 'Nur offene' }).click()
       await expect(page.getByRole('row')).toHaveCount(2)
       expect(mocked.invoiceUrls.at(-1)).toContain('openOnly=true')
-      await shot(page, testInfo, `vendor-payables-open-only-de-${width}`)
+      await shotPanel(page, testInfo, `vendor-payables-open-only-de-${width}`, width < 600)
       expect(errors).toEqual([])
     })
   }
@@ -104,7 +119,21 @@ test.describe('Vendor payables (AUT-1841)', () => {
     await openInvoices(page)
     await expect(page.getByTestId('vendor-payables-open')).toHaveText('Keine offenen Verbindlichkeiten')
     await expect(page.getByText('Keine Eingangsrechnungen')).toBeVisible()
-    await shot(page, testInfo, 'vendor-payables-empty-de-375')
+    await shot(page, testInfo, 'vendor-payables-empty-balance-de-375')
+    await shotPanel(page, testInfo, 'vendor-payables-empty-de-375')
+  })
+
+  test('375px DE: paging shows the pager and requests page 2', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const mocked = await mockVendor(page, { pages: 2 })
+    await openInvoices(page)
+    await expect(page.getByText('Seite 1 von 2')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Zurück', exact: true })).toBeDisabled()
+    await page.getByRole('button', { name: 'Weiter' }).click()
+    await expect(page.getByText('Seite 2 von 2')).toBeVisible()
+    expect(mocked.invoiceUrls.at(-1)).toContain('page=2')
+    await expect(page.getByRole('button', { name: 'Weiter' })).toBeDisabled()
+    await shotPanel(page, testInfo, 'vendor-payables-paging-de-375')
   })
 
   test('375px DE: failing bill request shows the error', async ({ page }, testInfo) => {

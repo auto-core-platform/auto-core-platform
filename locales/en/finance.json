@@ -727,8 +727,6 @@
       },
       "payables": {
         "title": "Payables",
-        "open": "Open",
-        "overdue": "Overdue",
         "openCount_one": "{{count}} open bill",
         "openCount_other": "{{count}} open bills",
         "overdueOf": "of which overdue {{amount}} ({{count}})",

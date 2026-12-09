@@ -727,8 +727,6 @@
       },
       "payables": {
         "title": "Verbindlichkeiten",
-        "open": "Offen",
-        "overdue": "Überfällig",
         "openCount_one": "{{count}} offene Rechnung",
         "openCount_other": "{{count}} offene Rechnungen",
         "overdueOf": "davon überfällig {{amount}} ({{count}})",
