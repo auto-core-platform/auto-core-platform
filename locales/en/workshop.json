@@ -406,7 +406,9 @@
       "partRequest": {
         "validation": {
           "descriptionRequired": "Enter a part or description.",
-          "quantityMin": "Quantity must be at least 0.01."
+          "quantityMin": "Quantity must be at least 0.01.",
+          "quantityMax": "Quantity too large (max. {{max}}).",
+          "quantityDecimals": "Quantity: max. 3 decimal places."
         },
         "toast": {
           "submitted": "Part request submitted",
