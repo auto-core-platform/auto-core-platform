@@ -18,6 +18,8 @@ import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { EmployeeAccountCell } from '@/components/hr/EmployeeAccountField'
 import { employeeAccountLabel, useEmployeeAccounts } from '@/components/hr/employee-account'
+import { EmployeeListFilters } from '@/components/hr/EmployeeListFilters'
+import { matchesStatusFilter, readEmployeeFilters, withEmployeeFilter } from '@/components/hr/employee-list-filters'
 import { EmployeeDetailSheet } from '@/components/hr/EmployeeDetailSheet'
 import { EMPLOYEE_ROLE_OPTIONS, formatRoleLabel, getLanguageLabel } from '@/components/hr/EmployeeMasterDataSection'
 import { StatusBadge } from '@/components/status/StatusBadge'
@@ -235,10 +237,21 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
   React.useEffect(() => { void ensureNamespaceLoaded('hr') }, [])
 
   const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
+  const { status: statusFilter, role: roleFilter } = readEmployeeFilters(queryParams.filters)
   const { data: responseData, isLoading, isError, refetch } = useEmployees({
-    includeInactive: true,
+    includeInactive: statusFilter !== 'active',
+    role: roleFilter,
     limit: 100,
+    fetchAll: true,
   })
+  const { columnFilters, setColumnFilters } = tableState
+  const changeFilter = React.useCallback(
+    (id: 'status' | 'role', value: string | undefined) => {
+      setColumnFilters(withEmployeeFilter(columnFilters, id, value))
+      setPagination((previous) => ({ ...previous, pageIndex: 0 }))
+    },
+    [columnFilters, setColumnFilters, setPagination],
+  )
   const createMutation = useCreateEmployee()
   const updateMutation = useUpdateEmployee()
   const deleteMutation = useDeleteEmployee()
@@ -268,7 +281,10 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
   const canDeleteEmployee = can(access, 'employee.delete')
   const accounts = useEmployeeAccounts(canEditHr)
   const accountLabels = accounts.labels
-  const employees = React.useMemo(() => responseData?.data ?? [], [responseData?.data])
+  const employees = React.useMemo(
+    () => (responseData?.data ?? []).filter((employee) => matchesStatusFilter(employee, statusFilter)),
+    [responseData?.data, statusFilter],
+  )
   // Detail reads the live list row by id (fresh server values); the snapshot is only a fallback.
   const selectedEmployee = React.useMemo(
     () => employees.find((employee) => employee.id === selectedSnapshot?.id) ?? selectedSnapshot,
@@ -438,6 +454,14 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
         onRetry={() => void refetch()}
         fetchErrorMessage={t('employees.loadFailed')}
         searchPlaceholder={t('employees.searchPlaceholder')}
+        toolbarFilters={
+          <EmployeeListFilters
+            status={statusFilter}
+            role={roleFilter}
+            onStatusChange={(next) => changeFilter('status', next)}
+            onRoleChange={(next) => changeFilter('role', next)}
+          />
+        }
         setPagination={setPagination}
         rowBehaviour={{
           onRowClick: openDetails,
