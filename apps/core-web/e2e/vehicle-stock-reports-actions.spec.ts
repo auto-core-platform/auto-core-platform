@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { AutoCorePage } from './pom/AutoCorePage';
 import { pageOverflow } from './utils/phone-layout';
 import { mockVehicleStockReports } from './utils/vehicle-stock-reports-mocks';
 
