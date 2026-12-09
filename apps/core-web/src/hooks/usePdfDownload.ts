@@ -92,7 +92,7 @@ export function usePdfDownload(config?: Partial<UsePdfDownloadConfig>): UsePdfDo
       abortControllerRef.current = abortController
 
       const toastId = toast.loading(
-        mergedMessages.preparing ?? 'Preparing PDF, this may take a few seconds...',
+        mergedMessages.preparing ?? i18n.t('common:pdf.preparing'),
       )
 
       try {
@@ -116,7 +116,7 @@ export function usePdfDownload(config?: Partial<UsePdfDownloadConfig>): UsePdfDo
           onPoll: (attempt) => {
             if (attempt === 1) {
               toast.loading(
-                mergedMessages.generating ?? 'Generating PDF in the background...',
+                mergedMessages.generating ?? i18n.t('common:pdf.generating'),
                 { id: toastId },
               )
             }
@@ -126,7 +126,7 @@ export function usePdfDownload(config?: Partial<UsePdfDownloadConfig>): UsePdfDo
         const finalFilename = resolvedFilename || 'document.pdf'
         triggerBlobDownload(blob, finalFilename)
 
-        toast.success(mergedMessages.success ?? 'PDF downloaded successfully', {
+        toast.success(mergedMessages.success ?? i18n.t('common:pdf.downloaded'), {
           id: toastId,
         })
 

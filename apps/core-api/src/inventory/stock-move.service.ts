@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { assertStockQuantityWithinLimit } from './stock-quantity-limit.js';
 import {
   Inject,
   Injectable,
@@ -95,6 +96,7 @@ export class StockMoveService {
     tx: Prisma.TransactionClient,
   ): Promise<MoveWithinSiteResult> {
     const tenantId = await this.tenantContext.getTenantId();
+    assertStockQuantityWithinLimit(Number(params.quantity));
     const quantity = new Decimal(params.quantity.toString());
     if (quantity.lte(0)) {
       throw new UnprocessableEntityException({

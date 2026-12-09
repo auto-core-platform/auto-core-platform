@@ -24,8 +24,12 @@ const asMock = <T extends (...args: never[]) => unknown>(fn: T) =>
 
 const navigateMock = vi.hoisted(() => vi.fn())
 
-vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
+const roleMock = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'DEMO' }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(roleMock.role) }))
 vi.mock('@/api/purchase-orders')
+vi.mock('@/api/purchase-order-history', () => ({
+  usePurchaseOrderHistory: () => ({ data: { pages: [{ data: [], nextCursor: null }] }, isLoading: false, isError: false, refetch: vi.fn() }),
+}))
 vi.mock('@/api/inventory')
 vi.mock('@/api/locations')
 vi.mock('@/api/usePurchaseInvoices')
@@ -194,7 +198,7 @@ const boschPart = {
   brand: 'Bosch',
 }
 const mergePart = { ...boschPart, id: 'catalog-1', sku: 'BRK-001', name: 'Brake pads' }
-const otherBrandPart = { ...boschPart, id: 'catalog-9', sku: 'OTH-009', name: 'Wiper', brand: 'Other' }
+const otherBrandPart = { ...boschPart, id: 'catalog-9', sku: 'OTH-009', name: 'Wiper', brand: 'Other', brand_vendors: [{ id: 'vendor-2', name: 'Other Supplies' }] }
 
 describe('PurchaseOrderDetail behavior', () => {
   let updateMutateAsync: ReturnType<typeof vi.fn>
@@ -210,8 +214,10 @@ describe('PurchaseOrderDetail behavior', () => {
       isLoading: false,
       error: null,
     })
-  const setInventory = (items: unknown[]) =>
-    asMock(inventoryApi.useInventory).mockReturnValue({ data: { data: items } })
+  const setInventory = (items: unknown[], otherBrandItems: unknown[] = []) =>
+    asMock(inventoryApi.useInventory).mockImplementation((params: { notVendorId?: string }) => ({
+      data: { data: params.notVendorId ? otherBrandItems : items },
+    }))
   const warehouse = (id: string, code: string, name: string) => ({ id, code, name, type: 'warehouse' })
   const setLocations = (rows: unknown[]) =>
     asMock(locationsApi.useLocations).mockReturnValue({ data: rows })
@@ -224,6 +230,7 @@ describe('PurchaseOrderDetail behavior', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    roleMock.role = 'ADMIN'
     updateMutateAsync = vi.fn().mockResolvedValue({})
     updateMutate = vi.fn()
     addMutate = vi.fn()
@@ -356,6 +363,22 @@ describe('PurchaseOrderDetail behavior', () => {
       expect(screen.queryByRole('button', { name: deFinance.actions.receiveGoods })).not.toBeInTheDocument()
     })
 
+    it.each(['DRAFT', 'SENT', 'PARTIAL'] as const)(
+      'AUT-1554: a read-only role (DEMO) sees a %s order without actions, quick add, editable lines or unlock',
+      (status) => {
+        roleMock.role = 'DEMO'
+        setPo({ ...draftPurchaseOrder, status })
+        renderPage()
+        expect(screen.getByRole('heading', { name: 'PO-2026-0001' })).toBeInTheDocument()
+        expect(screen.queryByPlaceholderText(detail.searchPartsPlaceholder)).not.toBeInTheDocument()
+        expect(screen.queryByTestId('po-edit-order')).not.toBeInTheDocument()
+        for (const name of [deFinance.actions.markAsSent, deFinance.actions.receiveGoods, detail.editOrder]) {
+          expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+        }
+        expect(screen.queryByRole('button', { name: '1' })).not.toBeInTheDocument()
+      },
+    )
+
     it('disables the bill button without unbilled receipts of this order', () => {
       setUnbilled([{ purchaseOrderNumber: 'PO-OTHER' }])
       renderPage()
@@ -390,6 +413,23 @@ describe('PurchaseOrderDetail behavior', () => {
       expect(row.getByText(/10,00/)).toBeInTheDocument()
     })
 
+    it('shows the line total, the net total and the open value in de-AT format', () => {
+      setPo({
+        ...draftPurchaseOrder,
+        items: [
+          { ...draftPurchaseOrder.items[0], quantity: 8, quantity_received: 3, unit_cost: '67.00' },
+          { ...draftPurchaseOrder.items[0], id: 'item-2', quantity: 1, quantity_received: 0, unit_cost: '1234.50' },
+        ],
+      })
+      renderPage()
+
+      const totals = screen.getAllByTestId('po-line-total').map((cell) => cell.textContent?.replace(/\s/g, ' '))
+      expect(totals[0]).toMatch(/536,00/)
+      expect(totals[1]).toMatch(/1\.234,50/)
+      expect(screen.getByTestId('po-total-net').textContent).toMatch(/1\.770,50/)
+      expect(screen.getByTestId('po-open-value').textContent).toMatch(/1\.569,50/)
+    })
+
     it('falls back for a missing catalog item and a missing unit cost', () => {
       setPo({
         ...draftPurchaseOrder,
@@ -405,6 +445,24 @@ describe('PurchaseOrderDetail behavior', () => {
           name: `${detail.deleteItem} ${deFinance.shared.notAvailable} ${deFinance.shared.unknownItem}`,
         }),
       ).toBeInTheDocument()
+    })
+
+    it('notes accepted and returned over-delivery on the line for the invoice check', () => {
+      setPo({
+        ...draftPurchaseOrder,
+        status: 'PARTIAL',
+        items: [{ ...draftPurchaseOrder.items[0], quantity: 12, quantity_received: 10, quantity_over_accepted: 2, quantity_rejected: 3 }],
+      })
+      renderPage()
+
+      const note = screen.getByTestId('over-delivery-note-item-1')
+      expect(within(note).getByText('2 Stück Mehrlieferung angenommen')).toBeInTheDocument()
+      expect(within(note).getByText('3 Stück an Lieferant zurückgesendet')).toBeInTheDocument()
+    })
+
+    it('shows no over-delivery note for a regular line', () => {
+      renderPage()
+      expect(screen.queryByTestId('over-delivery-note-item-1')).not.toBeInTheDocument()
     })
 
     it('disables deleting a received line and explains why', () => {
@@ -691,7 +749,7 @@ describe('PurchaseOrderDetail behavior', () => {
   describe('quick add', () => {
     beforeEach(() => {
       vi.useFakeTimers()
-      setInventory([boschPart, otherBrandPart])
+      setInventory([boschPart], [otherBrandPart])
     })
 
     const typeSearch = async (value: string) => {
@@ -715,26 +773,89 @@ describe('PurchaseOrderDetail behavior', () => {
       expect(screen.queryByText(detail.partsGroup)).not.toBeInTheDocument()
       await advance(100)
 
-      expect(inventoryApi.useInventory).toHaveBeenLastCalledWith({
-        search: 'brk',
-        pageSize: 100,
-        brand: undefined,
-      })
+      expect(inventoryApi.useInventory).toHaveBeenCalledWith(
+        { search: 'brk', pageSize: 20, vendorId: draftPurchaseOrder.vendor_id },
+        { enabled: true },
+      )
       expect(screen.getByText(detail.partsGroup)).toBeInTheDocument()
       expect(screen.getByText('BRK-002')).toBeInTheDocument()
       expect(screen.getByText(/25,00/)).toBeInTheDocument()
       expect(screen.getByText('Bestand: 4')).toBeInTheDocument()
-      expect(screen.queryByText('OTH-009')).not.toBeInTheDocument()
+    })
+
+    it('shows parts of other brands greyed out with the vendor that supplies them', async () => {
+      renderPage()
+      await typeSearch('oth')
+      expect(inventoryApi.useInventory).toHaveBeenCalledWith(
+        { search: 'oth', pageSize: 5, notVendorId: draftPurchaseOrder.vendor_id },
+        { enabled: true },
+      )
+      const other = screen.getByTestId('po-other-brand-suggestion')
+      expect(within(other).getByText('OTH-009')).toBeInTheDocument()
+      expect(screen.getByText(/^Nicht bei /)).toBeInTheDocument()
+      expect(other).toHaveTextContent(/Bestellbar bei Other Supplies/)
+      fireEvent.click(other)
+      expect(screen.getByText('Bestand: 4')).toBeInTheDocument()
+      expect(qtyInput()).toBeDisabled()
+    })
+
+    it('says so when no vendor supplies the other brand', async () => {
+      setInventory([boschPart], [{ ...otherBrandPart, brand_vendors: [] }])
+      renderPage()
+      await typeSearch('oth')
+      expect(screen.getByTestId('po-other-brand-suggestion')).toHaveTextContent(/Kein Lieferant für Other/)
+    })
+
+    it('shows the first supplier and the count of further suppliers of the other brand', async () => {
+      setInventory([boschPart], [{
+        ...otherBrandPart,
+        brand_vendors: [{ id: 'v-a', name: 'Alpha' }, { id: 'v-b', name: 'Beta' }, { id: 'v-c', name: 'Gamma' }],
+      }])
+      renderPage()
+      await typeSearch('oth')
+      expect(screen.getByTestId('po-other-brand-suggestion')).toHaveTextContent('Bestellbar bei Alpha +2')
+    })
+
+    it('shows the open on-order quantity in the suggestion and warns with a link after picking the part (AUT-1576)', async () => {
+      setInventory([
+        {
+          ...boschPart,
+          quantity_on_order: 4,
+          on_order_sources: [
+            { kind: 'PURCHASE_ORDER', id: 'po-2', number: 'PO-2026-0002', quantity: 4, partner_name: 'Bosch' },
+          ],
+        },
+      ])
+      renderPage()
+      await typeSearch('brk')
+      expect(screen.getByText('4 bestellt')).toBeInTheDocument()
+
+      fireEvent.click(screen.getByText('BRK-002'))
+
+      const hint = screen.getByTestId('po-already-ordered-hint')
+      expect(within(hint).getByRole('link')).toHaveTextContent('Bereits 4 Stk. bei Bosch bestellt (PO-2026-0002)')
+      expect(within(hint).getByRole('link')).toHaveAttribute('href', '/purchase-orders/po-2')
+    })
+
+    it('shows no on-order text or warning for a part without open orders (AUT-1576)', async () => {
+      renderPage()
+      await typeSearch('brk')
+      expect(screen.queryByText(/bestellt/)).not.toBeInTheDocument()
+
+      fireEvent.click(screen.getByText('BRK-002'))
+
+      expect(screen.queryByTestId('po-already-ordered-hint')).not.toBeInTheDocument()
     })
 
     it('shows the no-parts message when no suggestion matches the vendor brands', async () => {
-      setInventory([otherBrandPart])
+      setInventory([], [])
       renderPage()
       await typeSearch('oth')
       expect(screen.getByText(detail.noPartsForBrands)).toBeInTheDocument()
     })
 
     it('shows the no-brands message when the vendor has no brands', async () => {
+      setInventory([], [])
       setPo({ ...draftPurchaseOrder, vendor: { ...draftPurchaseOrder.vendor, supportedBrands: [] } })
       renderPage()
       await typeSearch('brk')
@@ -947,8 +1068,53 @@ describe('PurchaseOrderDetail behavior', () => {
         { orderId: 'po-1', items: [{ itemId: 'item-1', quantity: 1 }] },
         expect.any(Object),
       )
-      expect(toast.success).toHaveBeenCalledWith(detail.toast.received)
+      expect(toast.success).toHaveBeenCalledWith(
+        detail.toast.received,
+        expect.objectContaining({
+          action: expect.objectContaining({ label: detail.toast.createBill }),
+        }),
+      )
+      const { action } = vi.mocked(toast.success).mock.calls[0][1] as unknown as { action: { onClick: () => void } }
+      action.onClick()
+      expect(navigateMock).toHaveBeenCalledWith('/purchase-invoices/new?vendorId=vendor-1&poId=po-1')
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    it('asks accept or return for a quantity above the rest and blocks the receipt until chosen', () => {
+      const dialog = openDialog()
+      fireEvent.change(dialog.getByRole('spinbutton'), { target: { value: '3' } })
+
+      expect(dialog.getByText('2 Stück mehr als bestellt')).toBeInTheDocument()
+      const confirm = dialog.getByRole('button', { name: deFinance.actions.confirmReceipt })
+      expect(confirm).toBeDisabled()
+      fireEvent.click(confirm)
+      expect(receiveMutate).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['accept', 'ACCEPT'],
+      ['reject', 'REJECT'],
+    ] as const)('sends the %s decision with an over-delivery', (key, decision) => {
+      succeedWith(receiveMutate)
+      const dialog = openDialog()
+      fireEvent.change(dialog.getByRole('spinbutton'), { target: { value: '3' } })
+      fireEvent.click(dialog.getByRole('radio', { name: detail.receiveDialog.overDelivery[key] }))
+      fireEvent.click(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt }))
+
+      expect(receiveMutate).toHaveBeenCalledWith(
+        { orderId: 'po-1', items: [{ itemId: 'item-1', quantity: 3, overDelivery: decision }] },
+        expect.any(Object),
+      )
+    })
+
+    it('sends no decision and asks for none when the quantity fits the rest', () => {
+      succeedWith(receiveMutate)
+      const dialog = openDialog()
+      fireEvent.change(dialog.getByRole('spinbutton'), { target: { value: '1' } })
+
+      expect(dialog.queryByTestId('over-delivery-item-1')).not.toBeInTheDocument()
+      fireEvent.click(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt }))
+      expect(receiveMutate.mock.calls[0][0].items[0]).not.toHaveProperty('overDelivery')
     })
 
     it('blocks the receipt while the warehouses are still loading', () => {

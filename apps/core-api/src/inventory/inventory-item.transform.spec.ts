@@ -95,3 +95,24 @@ describe('transformInventoryListItem default bins', () => {
     ).toEqual([]);
   });
 });
+
+describe('transformInventoryListItem brand vendors (AUT-1569)', () => {
+  it('lists the vendors supplying the brand when they were loaded', () => {
+    const out = transformInventoryListItem(
+      row({
+        brand: {
+          name: 'Brembo',
+          vendors: [{ id: 'v9', name: 'Brembo Teile', email: 'x' }],
+        },
+      }),
+      atp,
+      's1',
+    );
+    expect(out.brand_vendors).toEqual([{ id: 'v9', name: 'Brembo Teile' }]);
+  });
+
+  it('omits brand_vendors for ordinary list rows', () => {
+    const out = transformInventoryListItem(row(), atp, 's1');
+    expect(out).not.toHaveProperty('brand_vendors');
+  });
+});
