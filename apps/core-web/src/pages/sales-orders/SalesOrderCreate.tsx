@@ -60,7 +60,7 @@ function LineRow({
       <TableCell>
         <FormField control={form.control} name={`items.${index}.description`} render={({ field }) => (
             <>
-              <Input {...field} aria-invalid={Boolean(errors.description)} />
+              <Input className="min-w-[10rem]" {...field} aria-invalid={Boolean(errors.description)} />
               {fieldError('description')}
               {available === undefined ? null : <SalesOrderStockBadge available={available} />}
             </>
@@ -73,7 +73,7 @@ function LineRow({
           name={`items.${index}.quantity`}
           render={({ field }) => (
             <>
-              <Input type="number" min="0.001" step="any" {...field} aria-invalid={Boolean(errors.quantity)} />
+              <Input className="min-w-[5rem]" type="number" min="0.001" step="any" {...field} aria-invalid={Boolean(errors.quantity)} />
               {fieldError('quantity')}
             </>
           )}
@@ -85,7 +85,7 @@ function LineRow({
           name={`items.${index}.unit_price`}
           render={({ field }) => (
             <>
-              <Input type="number" step="0.01" min="0" {...field} aria-invalid={Boolean(errors.unit_price)} />
+              <Input className="min-w-[6rem]" type="number" step="0.01" min="0" {...field} aria-invalid={Boolean(errors.unit_price)} />
               {fieldError('unit_price')}
             </>
           )}
@@ -115,7 +115,7 @@ function LineRow({
           )}
         />
       </TableCell>
-      <TableCell className="font-medium">
+      <TableCell className="whitespace-nowrap font-medium">
         {formatCurrency(
           Number(form.watch(`items.${index}.quantity`)) * Number(form.watch(`items.${index}.unit_price`)),
         )}
@@ -174,11 +174,11 @@ export function SalesOrderLinesCard({ form, lines }: { form: UseFormReturn<Sales
           <TableHeader>
             <TableRow>
               <TableHead className="w-[50px]">{t('orders.create.rowNumber')}</TableHead>
-              <TableHead className="w-[40%]">{t('orders.create.columns.description')}</TableHead>
-              <TableHead className="w-[15%]">{t('orders.create.columns.qty')}</TableHead>
-              <TableHead className="w-[15%]">{t('orders.create.columns.price')}</TableHead>
+              <TableHead>{t('orders.create.columns.description')}</TableHead>
+              <TableHead>{t('orders.create.columns.qty')}</TableHead>
+              <TableHead>{t('orders.create.columns.price')}</TableHead>
               <TableHead className="min-w-[6.5rem]">{t('orders.create.columns.tax')}</TableHead>
-              <TableHead className="w-[15%]">{t('orders.create.columns.total')}</TableHead>
+              <TableHead>{t('orders.create.columns.total')}</TableHead>
               <TableHead className="w-[50px]" />
             </TableRow>
           </TableHeader>
