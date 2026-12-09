@@ -24,7 +24,8 @@ const asMock = <T extends (...args: never[]) => unknown>(fn: T) =>
 
 const navigateMock = vi.hoisted(() => vi.fn())
 
-vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
+const roleMock = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'DEMO' }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(roleMock.role) }))
 vi.mock('@/api/purchase-orders')
 vi.mock('@/api/inventory')
 vi.mock('@/api/locations')
@@ -228,6 +229,7 @@ describe('PurchaseOrderDetail behavior', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    roleMock.role = 'ADMIN'
     updateMutateAsync = vi.fn().mockResolvedValue({})
     updateMutate = vi.fn()
     addMutate = vi.fn()
@@ -363,6 +365,22 @@ describe('PurchaseOrderDetail behavior', () => {
       renderPage()
       expect(screen.queryByRole('button', { name: deFinance.actions.receiveGoods })).not.toBeInTheDocument()
     })
+
+    it.each(['DRAFT', 'SENT', 'PARTIAL'] as const)(
+      'AUT-1554: a read-only role (DEMO) sees a %s order without actions, quick add, editable lines or unlock',
+      (status) => {
+        roleMock.role = 'DEMO'
+        setPo({ ...draftPurchaseOrder, status })
+        renderPage()
+        expect(screen.getByRole('heading', { name: 'PO-2026-0001' })).toBeInTheDocument()
+        expect(screen.queryByPlaceholderText(detail.searchPartsPlaceholder)).not.toBeInTheDocument()
+        expect(screen.queryByTestId('po-edit-order')).not.toBeInTheDocument()
+        for (const name of [deFinance.actions.markAsSent, deFinance.actions.receiveGoods, detail.editOrder]) {
+          expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+        }
+        expect(screen.queryByRole('button', { name: '1' })).not.toBeInTheDocument()
+      },
+    )
 
     it('disables the bill button without unbilled receipts of this order', () => {
       setUnbilled([{ purchaseOrderNumber: 'PO-OTHER' }])
@@ -937,6 +955,27 @@ describe('PurchaseOrderDetail behavior', () => {
       expect(dialog.getByText('Wareneingang für PO-2026-0001')).toBeInTheDocument()
       expect(dialog.getByText('BRK-001')).toBeInTheDocument()
       expect(dialog.queryByText('FIL-005')).not.toBeInTheDocument()
+    })
+
+    it('AUT-1560: marks a quantity above the open remainder and blocks the receipt', () => {
+      const dialog = openDialog()
+      const remaining = draftPurchaseOrder.items[0].quantity - draftPurchaseOrder.items[0].quantity_received
+      const input = dialog.getByRole('spinbutton')
+      fireEvent.change(input, { target: { value: String(remaining + 5) } })
+
+      expect(input).toHaveAttribute('aria-invalid', 'true')
+      expect(dialog.getByRole('alert')).toHaveTextContent(
+        deFinance.purchaseOrders.detail.receiveDialog.maxRemaining.replace('{{remaining}}', String(remaining)),
+      )
+      const confirm = dialog.getByRole('button', { name: deFinance.actions.confirmReceipt })
+      expect(confirm).toBeDisabled()
+      fireEvent.click(confirm)
+      expect(receiveMutate).not.toHaveBeenCalled()
+
+      fireEvent.change(input, { target: { value: String(remaining) } })
+      expect(input).not.toHaveAttribute('aria-invalid')
+      expect(dialog.queryByRole('alert')).not.toBeInTheDocument()
+      expect(confirm).toBeEnabled()
     })
 
     it('does nothing when no quantity is entered', () => {

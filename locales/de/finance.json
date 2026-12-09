@@ -380,6 +380,7 @@
       "receiveDialog": {
         "title": "Wareneingang für {{orderNumber}}",
         "receiveNow": "Jetzt empfangen",
+        "maxRemaining": "Höchstens {{remaining}} offen",
         "warehouse": "Ziellager",
         "warehousePlaceholder": "Lager wählen"
       },
@@ -407,7 +408,8 @@
       "deleteFailed": "Eingangsrechnung konnte nicht gelöscht werden",
       "statusUnpaid": "Unbezahlt",
       "statusPartiallyPaid": "Teilweise bezahlt",
-      "openAmount": "Offen {{amount}}"
+      "openAmount": "Offen {{amount}}",
+      "vendorFilterAll": "Alle Lieferanten"
     },
     "detail": {
       "loading": "Eingangsrechnung wird geladen…",
@@ -431,6 +433,10 @@
       "summaryItems": "Positionen",
       "summaryTax": "USt",
       "summaryTotal": "Gesamt",
+      "documentTotal": "Betrag laut Beleg (brutto)",
+      "summaryDifference": "Differenz",
+      "postDifferenceDescription": "Die Summe weicht um {{difference}} vom Beleg ab. Trotzdem buchen?",
+      "postAnyway": "Trotzdem buchen",
       "postConfirmTitle": "Wirklich buchen?",
       "postConfirmDescription": "Nach dem Buchen ist die Rechnung für weitere Bearbeitung gesperrt. Fortfahren?",
       "vendorBillNumber": "Lieferanten-Rechnungsnr.",
@@ -460,6 +466,7 @@
       "suggestionCost": "EK {{amount}}",
       "suggestionCostUnknown": "EK unbekannt",
       "unitCostRequired": "Einkaufspreis für manuell hinzugefügte Positionen angeben",
+      "dueBeforeInvoiceDate": "Fälligkeit liegt vor dem Rechnungsdatum",
       "lineLimit": {
         "qty": "Menge zu groß (max. {{max}})",
         "unitCost": "Preis zu hoch (max. {{max}})",

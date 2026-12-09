@@ -501,6 +501,7 @@
     },
     "purchaseInvoices": {
       "createFailed": "Eingangsrechnung konnte nicht angelegt werden",
+      "postFailed": "Eingangsrechnung konnte nicht gebucht werden",
       "updateFailed": "Eingangsrechnung konnte nicht gespeichert werden",
       "checkNumberFailed": "Rechnungsnummer konnte nicht geprüft werden",
       "deleteFailed": "Eingangsrechnung konnte nicht gelöscht werden"
