@@ -41,6 +41,8 @@ async function openDetail(page: Page, other: { status: number; body: unknown }) 
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: sites }));
   await page.route(AutoCorePage.apiRouteMatcher('/api/sites'), (route) => route.fulfill({ json: sites }));
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill({ json: [] }));
+  // With two sites the menu counter loads the transfers (AUT-1682).
+  await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers'), (route) => route.fulfill({ json: [] }));
   await page.goto(`/inventory/${ITEM_ID}/ledger?sku=${encodeURIComponent(item.sku)}`);
 }
 
@@ -72,6 +74,10 @@ for (const viewport of [
 
       let posted: unknown = null;
       await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers'), async (route) => {
+        if (route.request().method() !== 'POST') {
+          await route.fulfill({ json: [] });
+          return;
+        }
         posted = route.request().postDataJSON();
         await route.fulfill({ status: 201, json: createMockStockTransfer({ id: 'tr-new', fromSiteId: 'site-grz', toSiteId: ACTIVE_SITE }) });
       });
