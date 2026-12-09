@@ -1,9 +1,16 @@
+import { jest as esmJest } from '@jest/globals';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { InvoiceStatus, WorkshopOrderStatus } from '@prisma/client';
-import {
-  assertInvoiceEligibleForIssue,
-  executeIssueInvoice,
-} from './invoice-issue.helpers.js';
+
+esmJest.unstable_mockModule('./invoice-draft-staleness.helpers.js', () => ({
+  loadLockedOrderForDraft: async () => ({ id: 'wo-1' }),
+  assertDraftMatchesOrder: async () => undefined,
+  executeRegenerateDraftInvoice: async () => undefined,
+  executeDiscardDraftInvoice: async () => undefined,
+}));
+
+const { assertInvoiceEligibleForIssue, executeIssueInvoice } =
+  await import('./invoice-issue.helpers.js');
 
 describe('invoice-issue.helpers', () => {
   describe('assertInvoiceEligibleForIssue', () => {

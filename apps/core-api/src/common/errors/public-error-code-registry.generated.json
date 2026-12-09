@@ -1618,6 +1618,10 @@
       "public": false,
       "params": []
     },
+    "INVOICE_DRAFT_STALE": {
+      "public": true,
+      "params": []
+    },
     "INVOICE_ITEM_DESCRIPTION_REQUIRED": {
       "public": true,
       "params": []

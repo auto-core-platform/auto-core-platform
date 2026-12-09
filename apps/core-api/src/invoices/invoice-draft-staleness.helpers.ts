@@ -1,0 +1,309 @@
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
+import { CostBearer, InvoiceStatus, Prisma } from '@prisma/client';
+import {
+  assertOrderInvoiceable,
+  buildDraftInvoiceLineItem,
+  calculateInvoiceTotals,
+  DEFAULT_VAT_RATE,
+  loadAndLockWorkshopOrderForInvoice,
+  type DraftInvoiceLineItemInput,
+  type WorkshopOrderForDraftInvoice,
+} from './invoice-creation.helpers.js';
+import {
+  buildCurrentDraftLines,
+  isSplitInvoicingEnabled,
+} from './invoice-split-creation.helpers.js';
+import { loadShopSuppliesSettings } from './shop-supplies.helpers.js';
+import { omitInvoiceSnapshot } from './invoice-response.mapper.js';
+import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
+
+const INVOICE_DRAFT_STALE_CODE = 'INVOICE_DRAFT_STALE';
+
+const MAX_LISTED_CHANGES = 5;
+
+type DraftItemRow = {
+  workshop_task_line_item_id: string | null;
+  description: string;
+  quantity: Prisma.Decimal | number | string;
+  unit_price: Prisma.Decimal | number | string;
+  tax_rate: Prisma.Decimal | number | string;
+  is_shop_supplies: boolean;
+  line_discount_type?: Prisma.InvoiceItemUncheckedCreateInput['line_discount_type'];
+  line_discount_value?: Prisma.Decimal | number | string | null;
+};
+
+type DraftForCheck = {
+  id: string;
+  status: InvoiceStatus;
+  workshop_order_id: string | null;
+  site_id: string | null;
+  cost_bearer: CostBearer | null;
+  global_discount_type?: DraftItemRow['line_discount_type'];
+  global_discount_value?: Prisma.Decimal | null;
+  items: DraftItemRow[];
+};
+
+interface DraftLineChanges {
+  added: string[];
+  removed: string[];
+  changed: string[];
+}
+
+function fingerprint(row: {
+  description: string;
+  quantity: Prisma.Decimal | number | string;
+  unit_price?: Prisma.Decimal | number | string;
+  tax_rate?: Prisma.Decimal | number | string;
+}): string {
+  return [
+    row.description,
+    new Prisma.Decimal(row.quantity).toFixed(3),
+    new Prisma.Decimal(row.unit_price ?? 0).toFixed(2),
+    new Prisma.Decimal(row.tax_rate ?? 0).toFixed(2),
+  ].join('|');
+}
+
+function keyed<T extends { id?: string | null; description: string }>(
+  rows: T[],
+): Map<string, T> {
+  const seen = new Map<string, number>();
+  const result = new Map<string, T>();
+  for (const row of rows) {
+    const base = row.id ?? `extra:${row.description}`;
+    const index = seen.get(base) ?? 0;
+    seen.set(base, index + 1);
+    result.set(`${base}#${index}`, row);
+  }
+  return result;
+}
+
+/** Lines of the draft vs. the lines the order would produce now (description, quantity, price, tax). */
+export function diffDraftLines(
+  items: DraftItemRow[],
+  expected: DraftInvoiceLineItemInput[],
+): DraftLineChanges {
+  const have = keyed(
+    items.map((item) => ({ ...item, id: item.workshop_task_line_item_id })),
+  );
+  const want = keyed(
+    expected.map((line) => ({
+      ...line,
+      id: line.id ?? null,
+      unit_price: line.unit_price ?? line.unitPrice,
+      tax_rate: line.tax_rate ?? line.taxRate ?? DEFAULT_VAT_RATE,
+    })),
+  );
+  const changes: DraftLineChanges = { added: [], removed: [], changed: [] };
+  for (const [key, line] of want) {
+    const existing = have.get(key);
+    if (!existing) {
+      changes.added.push(line.description);
+    } else if (fingerprint(existing) !== fingerprint(line)) {
+      changes.changed.push(line.description);
+    }
+  }
+  for (const [key, item] of have) {
+    if (!want.has(key)) changes.removed.push(item.description);
+  }
+  return changes;
+}
+
+function hasChanges(changes: DraftLineChanges): boolean {
+  return (
+    changes.added.length + changes.removed.length + changes.changed.length > 0
+  );
+}
+
+function capped(changes: DraftLineChanges): DraftLineChanges {
+  return {
+    added: changes.added.slice(0, MAX_LISTED_CHANGES),
+    removed: changes.removed.slice(0, MAX_LISTED_CHANGES),
+    changed: changes.changed.slice(0, MAX_LISTED_CHANGES),
+  };
+}
+
+async function loadCurrentLines(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  invoice: DraftForCheck,
+  order: WorkshopOrderForDraftInvoice,
+) {
+  const siteId = invoice.site_id ?? order.site_id!;
+  const [splitInvoicing, shopSupplies] = await Promise.all([
+    isSplitInvoicingEnabled(tx, tenantId),
+    loadShopSuppliesSettings(tx, tenantId, siteId),
+  ]);
+  return buildCurrentDraftLines(tx, {
+    order,
+    tenantId,
+    orderSiteId: siteId,
+    shopSupplies,
+    costBearer: invoice.cost_bearer,
+    splitInvoicing,
+  });
+}
+
+/** Loads the order of a draft, locking its tasks first (same lock order as draft creation). */
+export async function loadLockedOrderForDraft(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  invoice: DraftForCheck,
+) {
+  if (!invoice.workshop_order_id || !invoice.site_id) {
+    throw new BadRequestException('Invoice is not linked to a workshop order');
+  }
+  return loadAndLockWorkshopOrderForInvoice(
+    tx,
+    tenantId,
+    invoice.site_id,
+    invoice.workshop_order_id,
+  );
+}
+
+/**
+ * AUT-2422: a draft is only issued while it still matches the order. Refuses with a stable code
+ * and the changed lines, so the user can regenerate the draft or discard it.
+ */
+export async function assertDraftMatchesOrder(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  invoice: DraftForCheck,
+  order: WorkshopOrderForDraftInvoice,
+): Promise<void> {
+  let expected: DraftInvoiceLineItemInput[] | null;
+  try {
+    expected = await loadCurrentLines(tx, tenantId, invoice, order);
+  } catch (error) {
+    // No billable lines left on the order: the draft is stale, not a request error.
+    if (!(error instanceof BadRequestException)) throw error;
+    expected = null;
+  }
+  const changes = diffDraftLines(invoice.items, expected ?? []);
+  if (expected !== null && !hasChanges(changes)) return;
+  throw new ConflictException({
+    code: INVOICE_DRAFT_STALE_CODE,
+    message:
+      'The order changed after this draft was created. Regenerate the draft.',
+    changes: capped(changes),
+  });
+}
+
+const DRAFT_INCLUDE = {
+  items: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
+  customer: true,
+  vehicle: true,
+  workshop_order: true,
+} satisfies Prisma.InvoiceInclude;
+
+async function findDraft(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  invoiceId: string,
+) {
+  const invoice = await tx.invoice.findFirst({
+    where: { id: invoiceId, tenant_id: tenantId },
+    include: DRAFT_INCLUDE,
+  });
+  if (!invoice) throw new NotFoundException('Invoice not found');
+  if (!invoice.workshop_order_id) {
+    throw new BadRequestException('Invoice is not linked to a workshop order');
+  }
+  if (invoice.status !== InvoiceStatus.DRAFT) {
+    throw new BadRequestException('Only DRAFT invoices can be changed');
+  }
+  return invoice;
+}
+
+/**
+ * AUT-2422: replaces the lines of a workshop draft by the current billable lines of its order.
+ * Discounts the user set on the draft stay (per line where the order line still exists).
+ */
+export async function executeRegenerateDraftInvoice(
+  tx: Prisma.TransactionClient,
+  params: { tenantId: string; invoiceId: string },
+) {
+  const { tenantId, invoiceId } = params;
+  const draft = await findDraft(tx, tenantId, invoiceId);
+  const order = await loadLockedOrderForDraft(tx, tenantId, draft);
+  assertOrderInvoiceable(order, { splitInvoicing: true });
+  const lines = await loadCurrentLines(tx, tenantId, draft, order);
+  if (!lines) {
+    throw new ConflictException(
+      'The order has no billable lines left for this draft. Discard the draft.',
+    );
+  }
+  const kept = new Map(
+    draft.items
+      .filter((item) => item.workshop_task_line_item_id)
+      .map((item) => [item.workshop_task_line_item_id!, item]),
+  );
+  const withDiscounts = lines.map((line) => {
+    const previous = line.id ? kept.get(line.id) : undefined;
+    return previous?.line_discount_type
+      ? {
+          ...line,
+          line_discount_type: previous.line_discount_type,
+          line_discount_value: previous.line_discount_value,
+        }
+      : line;
+  });
+  const totals = calculateInvoiceTotals(
+    withDiscounts,
+    draft.global_discount_type,
+    draft.global_discount_value,
+  );
+  await tx.invoiceItem.deleteMany({
+    where: { tenant_id: tenantId, invoice_id: invoiceId },
+  });
+  await tx.invoice.update({
+    where: { id: invoiceId },
+    data: {
+      total_net: totals.totalNet,
+      total_tax: totals.totalTax,
+      total_gross: totals.totalGross,
+      items: {
+        create: withDiscounts.map((line, index) =>
+          buildDraftInvoiceLineItem(line, index, tenantId),
+        ),
+      },
+    },
+  });
+  const updated = await tx.invoice.findFirst({
+    where: { id: invoiceId, tenant_id: tenantId },
+    include: DRAFT_INCLUDE,
+  });
+  if (!updated) throw new NotFoundException('Invoice not found');
+  return omitInvoiceSnapshot({
+    ...updated,
+    vehicle: updated.vehicle
+      ? stripVehicleIdentityResolutionState(updated.vehicle)
+      : updated.vehicle,
+  });
+}
+
+/**
+ * AUT-2422: discards a workshop draft (never an issued invoice). Reservations belong to the order
+ * lines, not to the draft, so none is left without a line and none needs releasing here.
+ */
+export async function executeDiscardDraftInvoice(
+  tx: Prisma.TransactionClient,
+  params: { tenantId: string; invoiceId: string },
+) {
+  const { tenantId, invoiceId } = params;
+  const draft = await findDraft(tx, tenantId, invoiceId);
+  const deleted = await tx.invoice.deleteMany({
+    where: {
+      id: invoiceId,
+      tenant_id: tenantId,
+      status: InvoiceStatus.DRAFT,
+    },
+  });
+  if (deleted.count !== 1) {
+    throw new ConflictException('Invoice was already transitioned');
+  }
+  return { id: draft.id, discarded: true as const };
+}

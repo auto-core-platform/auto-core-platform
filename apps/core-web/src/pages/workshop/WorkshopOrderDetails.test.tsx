@@ -273,6 +273,8 @@ function setupDefaultMocks(orderOverride?: unknown) {
     createMutationMock(),
   );
   asMock(invoicesApi.useIssueInvoice).mockReturnValue(createMutationMock());
+  asMock(invoicesApi.useRegenerateDraftInvoice).mockReturnValue(createMutationMock());
+  asMock(invoicesApi.useDiscardDraftInvoice).mockReturnValue(createMutationMock());
   asMock(invoicesApi.useUpdateInvoiceDiscount).mockReturnValue(
     createMutationMock(),
   );
@@ -1624,6 +1626,43 @@ describe("WorkshopOrderDetails Characterization", () => {
       expect(issue).not.toHaveBeenCalled();
       confirmIssueInDialog();
       await waitFor(() => expect(issue.mock.calls).toEqual([[invoiceId]]));
+    });
+
+    // AUT-2422: WHEN a draft exists THEN the checkout offers regenerate and discard, the same actions Cmd+K runs.
+    it("regenerates the draft for workOrder.regenerateDraftInvoice", async () => {
+      const invoiceId = "inv-draft-2";
+      setupDefaultMocks({ ...completedOrder, invoice: { id: invoiceId } });
+      asMock(salesApi.useInvoice).mockReturnValue({
+        data: { id: invoiceId, status: "DRAFT", items: [] },
+        isLoading: false,
+        isPending: false,
+      });
+      const regenerate = vi.fn().mockResolvedValue({ id: invoiceId });
+      asMock(invoicesApi.useRegenerateDraftInvoice).mockReturnValue(
+        createMutationMock({ mutateAsync: regenerate }),
+      );
+      renderAt("?action=workOrder.regenerateDraftInvoice");
+
+      await waitFor(() => expect(regenerate.mock.calls).toEqual([[invoiceId]]));
+    });
+
+    it("discards the draft for workOrder.discardDraftInvoice", async () => {
+      const invoiceId = "inv-draft-3";
+      setupDefaultMocks({ ...completedOrder, invoice: { id: invoiceId } });
+      asMock(salesApi.useInvoice).mockReturnValue({
+        data: { id: invoiceId, status: "DRAFT", items: [] },
+        isLoading: false,
+        isPending: false,
+      });
+      const discard = vi.fn().mockResolvedValue(undefined);
+      asMock(invoicesApi.useDiscardDraftInvoice).mockReturnValue(
+        createMutationMock({ mutateAsync: discard }),
+      );
+      renderAt("?action=workOrder.discardDraftInvoice");
+
+      await waitFor(() =>
+        expect(discard.mock.calls).toEqual([[{ invoiceId, orderId: completedOrder.id }]]),
+      );
     });
 
     // WHEN Cmd+K deletes a task THEN the page asks with its own delete confirmation, naming the task.
