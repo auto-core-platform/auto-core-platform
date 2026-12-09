@@ -241,6 +241,57 @@ describe('PlatformAdminService', () => {
     expect(result.data[0]).not.toHaveProperty('plan');
   });
 
+  it('passes search, paging and sort to the database query', async () => {
+    mockSystemPrisma.tenant.findMany.mockResolvedValue([]);
+    mockSystemPrisma.tenant.count.mockResolvedValue(150);
+
+    const result = await service.findAll({
+      search: 'tenant-150',
+      includeInactive: true,
+      page: 2,
+      limit: 10,
+      sortField: 'memberCount',
+      sortDirection: 'desc',
+    });
+
+    expect(mockSystemPrisma.tenant.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        skip: 10,
+        take: 10,
+        where: {
+          OR: [
+            { name: { contains: 'tenant-150', mode: 'insensitive' } },
+            { slug: { contains: 'tenant-150', mode: 'insensitive' } },
+          ],
+        },
+        orderBy: [
+          { memberships: { _count: 'desc' } },
+          { created_at: 'asc' },
+          { id: 'asc' },
+        ],
+      }),
+    );
+    expect(result.meta).toEqual({
+      total: 150,
+      page: 2,
+      limit: 10,
+      totalPages: 15,
+    });
+  });
+
+  it('keeps creation order when no sort is requested', async () => {
+    mockSystemPrisma.tenant.findMany.mockResolvedValue([]);
+    mockSystemPrisma.tenant.count.mockResolvedValue(0);
+
+    await service.findAll({});
+
+    expect(mockSystemPrisma.tenant.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
+      }),
+    );
+  });
+
   it('creates a tenant and its default finance settings in one transaction', async () => {
     const tenantCreate = jest.fn().mockResolvedValue({
       id: 'tenant-2',

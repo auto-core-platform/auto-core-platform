@@ -505,6 +505,18 @@ describe('SalesOrderService', () => {
     );
   });
 
+  it('refuses an invoice for an order without items with 422 and creates nothing (AUT-1630)', async () => {
+    jest.spyOn(service, 'findOne').mockResolvedValue(
+      foundSalesOrder({ items: [] }),
+    );
+
+    await expect(service.createInvoiceFromOrder('so-1')).rejects.toMatchObject({
+      status: 422,
+      response: { code: 'SALES_ORDER_NO_ITEMS' },
+    });
+    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+  });
+
   it('refuses a second invoice with a code that names the existing one (AUT-1595)', async () => {
     jest.spyOn(service, 'findOne').mockResolvedValue(
       foundSalesOrder({
@@ -527,7 +539,25 @@ describe('SalesOrderService', () => {
   });
 
   it('names the invoice a concurrent request created first (AUT-1595)', async () => {
-    jest.spyOn(service, 'findOne').mockResolvedValue(foundSalesOrder({}));
+    jest.spyOn(service, 'findOne').mockResolvedValue(
+      foundSalesOrder({
+        items: [
+          {
+            id: 'item-1',
+            tenant_id: 'tenant-1',
+            sales_order_id: 'so-1',
+            catalog_item_id: 'cat-1',
+            catalog_item: null,
+            picked_quantity: '0',
+            description: 'Brake pads',
+            quantity: new Prisma.Decimal(1),
+            unit_price: new Prisma.Decimal(10),
+            tax_rate: new Prisma.Decimal(20),
+            total: new Prisma.Decimal(10),
+          } as FoundSalesOrder['items'][number],
+        ],
+      }),
+    );
     mockPrisma.$transaction.mockRejectedValueOnce(
       new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
         code: 'P2002',
@@ -564,6 +594,7 @@ describe('SalesOrderService', () => {
             unit_price: new Prisma.Decimal(10),
             tax_rate: new Prisma.Decimal(20),
             total: new Prisma.Decimal(10),
+            position: 0,
             createdAt: new Date(),
             updatedAt: new Date(),
           },
@@ -608,6 +639,116 @@ describe('SalesOrderService', () => {
     expect(invoiceTransaction.invoice.create).toHaveBeenCalled();
   });
 
+  it('AUT-1629: createInvoiceFromOrder copies line order and position 1:1 for five lines', async () => {
+    const items = ['E', 'D', 'C', 'B', 'A'].map((label, position) => ({
+      id: `item-${label}`,
+      tenant_id: 'tenant-1',
+      sales_order_id: 'so-1',
+      catalog_item_id: `cat-${label}`,
+      catalog_item: null,
+      picked_quantity: '0',
+      description: `Part ${label}`,
+      quantity: new Prisma.Decimal(1),
+      unit_price: new Prisma.Decimal('10.00'),
+      tax_rate: new Prisma.Decimal(20),
+      total: new Prisma.Decimal('10.00'),
+      position,
+      createdAt: new Date('2026-12-06T02:25:59.844Z'),
+      updatedAt: new Date('2026-12-06T02:25:59.844Z'),
+    }));
+    jest
+      .spyOn(service, 'findOne')
+      .mockResolvedValue(foundSalesOrder({ items }));
+    const invoiceTransaction = {
+      site: {
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
+      },
+      salesOrder: {
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ status: SalesOrderStatus.DRAFT }),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+      invoice: {
+        create: jest.fn().mockResolvedValue({ id: 'inv-1', status: 'DRAFT' }),
+      },
+    };
+    mockPrisma.$transaction.mockImplementation(async (callback: unknown) =>
+      (callback as (tx: typeof invoiceTransaction) => Promise<unknown>)(
+        invoiceTransaction,
+      ),
+    );
+
+    await service.createInvoiceFromOrder('so-1');
+
+    const created = invoiceTransaction.invoice.create.mock.calls[0][0].data
+      .items.create as Array<{ description: string; position: number }>;
+    expect(created.map((line) => [line.description, line.position])).toEqual([
+      ['Part E', 0],
+      ['Part D', 1],
+      ['Part C', 2],
+      ['Part B', 3],
+      ['Part A', 4],
+    ]);
+  });
+
+  it('AUT-1629: createInvoiceFromOrder numbers lines by display order when legacy order lines all have position 0', async () => {
+    const items = ['E', 'D', 'C', 'B', 'A'].map((label, position) => ({
+      id: `item-${label}`,
+      tenant_id: 'tenant-1',
+      sales_order_id: 'so-1',
+      catalog_item_id: `cat-${label}`,
+      catalog_item: null,
+      picked_quantity: '0',
+      description: `Part ${label}`,
+      quantity: new Prisma.Decimal(1),
+      unit_price: new Prisma.Decimal('10.00'),
+      tax_rate: new Prisma.Decimal(20),
+      total: new Prisma.Decimal('10.00'),
+      position: 0,
+      createdAt: new Date('2026-12-06T02:25:59.844Z'),
+      updatedAt: new Date('2026-12-06T02:25:59.844Z'),
+    }));
+    jest
+      .spyOn(service, 'findOne')
+      .mockResolvedValue(foundSalesOrder({ items }));
+    const invoiceTransaction = {
+      site: {
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
+      },
+      salesOrder: {
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ status: SalesOrderStatus.DRAFT }),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+      invoice: {
+        create: jest.fn().mockResolvedValue({ id: 'inv-1', status: 'DRAFT' }),
+      },
+    };
+    mockPrisma.$transaction.mockImplementation(async (callback: unknown) =>
+      (callback as (tx: typeof invoiceTransaction) => Promise<unknown>)(
+        invoiceTransaction,
+      ),
+    );
+
+    await service.createInvoiceFromOrder('so-1');
+
+    const created = invoiceTransaction.invoice.create.mock.calls[0][0].data
+      .items.create as Array<{ description: string; position: number }>;
+    expect(created.map((line) => [line.description, line.position])).toEqual([
+      ['Part E', 0],
+      ['Part D', 1],
+      ['Part C', 2],
+      ['Part B', 3],
+      ['Part A', 4],
+    ]);
+  });
+
   it('Scenario 3: createInvoiceFromOrder uses shared per-line half-up totals matching snapshot', async () => {
     jest.spyOn(service, 'findOne').mockResolvedValue(
       foundSalesOrder({
@@ -624,6 +765,7 @@ describe('SalesOrderService', () => {
             unit_price: new Prisma.Decimal('12.38'),
             tax_rate: new Prisma.Decimal(20),
             total: new Prisma.Decimal('12.38'),
+            position: 0,
             createdAt: new Date(),
             updatedAt: new Date(),
           },
@@ -639,6 +781,7 @@ describe('SalesOrderService', () => {
             unit_price: new Prisma.Decimal('12.38'),
             tax_rate: new Prisma.Decimal(20),
             total: new Prisma.Decimal('12.38'),
+            position: 0,
             createdAt: new Date(),
             updatedAt: new Date(),
           },
@@ -705,6 +848,7 @@ describe('SalesOrderService', () => {
         unit_price: new Prisma.Decimal(price),
         tax_rate: new Prisma.Decimal(20),
         total: new Prisma.Decimal(price),
+        position: 0,
         createdAt: new Date(),
         updatedAt: new Date(),
       });
