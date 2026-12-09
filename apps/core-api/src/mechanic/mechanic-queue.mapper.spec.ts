@@ -39,6 +39,8 @@ describe('mechanic-queue.mapper', () => {
         id: 'order-1',
         order_number: 'WO-101',
         reported_issue: 'Squeaking sound',
+        scheduled_start_at: new Date('2026-09-10T08:00:00Z'),
+        scheduled_end_at: null,
         vehicle: {
           id: 'v-1',
           make: 'Audi',
@@ -76,6 +78,8 @@ describe('mechanic-queue.mapper', () => {
       bay: { id: 'bay-1', name: 'Bay 1' },
       sequence: 1,
       scheduledDate: '2026-09-10',
+      orderScheduledStartAt: '2026-09-10T08:00:00.000Z',
+      orderScheduledEndAt: null,
       hasOpenLaborEntry: false,
       laborStartedAt: null,
       partLines: [
@@ -165,6 +169,7 @@ describe('mechanic-queue.mapper', () => {
           blocksCompletion: false,
         },
       ],
+      latestFinding: null,
       createdAt: raw.createdAt,
       updatedAt: raw.updatedAt,
     });

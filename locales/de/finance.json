@@ -76,6 +76,8 @@
     "unitCost": "Stückkosten",
     "unitPrice": "Stückpreis",
     "lineTotal": "Positionssumme",
+    "netColumn": "Netto",
+    "grossColumn": "Brutto",
     "taxPercent": "USt (%)",
     "quantity": "Menge",
     "invoiceNumber": "Rechnungs-Nr.",
@@ -401,6 +403,13 @@
     "detail": {
       "loading": "Eingangsrechnung wird geladen…",
       "loadFailed": "Eingangsrechnung konnte nicht geladen werden. Möglicherweise wurde sie gelöscht.",
+      "totals": {
+        "title": "Summen",
+        "net": "Netto",
+        "tax": "USt",
+        "gross": "Brutto",
+        "taxRateRow": "USt {{rate}} % auf {{net}}"
+      },
       "lineItems": "Positionen",
       "paidAmount": "Bezahlt",
       "openAmount": "Offen"
@@ -442,7 +451,18 @@
       "suggestionCost": "EK {{amount}}",
       "suggestionCostUnknown": "EK unbekannt",
       "unitCostRequired": "Einkaufspreis für manuell hinzugefügte Positionen angeben",
+      "dueBeforeInvoiceDate": "Fälligkeit liegt vor dem Rechnungsdatum",
+      "lineLimit": {
+        "qty": "Menge zu groß (max. {{max}})",
+        "unitCost": "Preis zu hoch (max. {{max}})",
+        "total": "Summe zu hoch (max. {{max}})"
+      },
       "importedFrom": "Importiert aus {{number}}",
+      "orderUnitCost": "Bestellung {{amount}}",
+      "priceDeviation": "{{delta}} ({{percent}}) ggü. Bestellung",
+      "priceDeviationNoPercent": "{{delta}} ggü. Bestellung",
+      "postPriceDeviationSummary_one": "{{count}} Position teurer als bestellt, {{total}}",
+      "postPriceDeviationSummary_other": "{{count}} Positionen teurer als bestellt, {{total}}",
       "toast": {
         "billCreated": "Eingangsrechnung angelegt",
         "createFailed": "Eingangsrechnung konnte nicht angelegt werden",
@@ -481,6 +501,13 @@
         "exceedsOpen": "Maximal {{open}} möglich.",
         "reasonRequired": "Bitte einen Grund angeben."
       }
+    },
+    "due": {
+      "overdue_one": "Überfällig ({{count}} Tag)",
+      "overdue_other": "Überfällig ({{count}} Tage)",
+      "soon_one": "Fällig in {{count}} Tag",
+      "soon_other": "Fällig in {{count}} Tagen",
+      "today": "Heute fällig"
     }
   },
   "vendors": {

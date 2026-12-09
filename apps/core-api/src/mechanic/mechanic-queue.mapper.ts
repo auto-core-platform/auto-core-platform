@@ -5,7 +5,10 @@ import {
   WorkshopTaskStatus,
 } from '@prisma/client';
 import type { MechanicQueueItemDto } from './dto/mechanic-queue-item.dto.js';
-import type { MechanicTaskDetailDto } from './dto/mechanic-task-detail.dto.js';
+import type {
+  MechanicLatestFindingDto,
+  MechanicTaskDetailDto,
+} from './dto/mechanic-task-detail.dto.js';
 
 export const QUEUE_ORDER_STATUSES: WorkshopOrderStatus[] = [
   WorkshopOrderStatus.INTAKE,
@@ -54,6 +57,8 @@ export type RawQueueTaskRecord = {
     id: string;
     order_number: string;
     reported_issue: string | null;
+    scheduled_start_at?: Date | null;
+    scheduled_end_at?: Date | null;
     vehicle: {
       id: string;
       make: string;
@@ -140,6 +145,8 @@ export function mapToMechanicQueueItem(
     scheduledDate: task.scheduled_date
       ? task.scheduled_date.toISOString().split('T')[0]
       : null,
+    orderScheduledStartAt: order.scheduled_start_at?.toISOString() ?? null,
+    orderScheduledEndAt: order.scheduled_end_at?.toISOString() ?? null,
     hasOpenLaborEntry: openLabor !== null,
     laborStartedAt: openLabor ? openLabor.started_at : null,
     partLines: task.line_items.map((li) => ({
@@ -172,6 +179,7 @@ export function mapToMechanicTaskDetail(
   hasOpenLaborEntry: boolean,
   blockingLineIds: ReadonlySet<string> = new Set(),
   runningElsewhere: RunningTaskRecord | null = null,
+  latestFinding: MechanicLatestFindingDto | null = null,
 ): MechanicTaskDetailDto {
   const order = task.workshop_order;
   const vehicle = order.vehicle;
@@ -221,6 +229,7 @@ export function mapToMechanicTaskDetail(
       partExecutionStatus: li.part_execution_status ?? null,
       blocksCompletion: blockingLineIds.has(li.id),
     })),
+    latestFinding,
     createdAt: task.createdAt,
     updatedAt: task.updatedAt,
   } satisfies MechanicTaskDetailDto;

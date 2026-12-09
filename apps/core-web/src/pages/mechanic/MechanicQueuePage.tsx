@@ -15,7 +15,7 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { scheduleDetailPrefetch } from '@/lib/intent-prefetch'
 import { MechanicNotificationsSheet } from './MechanicNotificationsSheet'
 import { filterMechanicQueue, getMechanicQueueView } from './mechanic-queue-view'
-import { MechanicQueuePunch } from './MechanicQueuePunch'
+import { MechanicQueuePunch, MechanicQueuePunchChip } from './MechanicQueuePunch'
 import { MechanicQueueStatus } from './MechanicQueueStatus'
 import { useClockErrorToast } from './useClockErrorToast'
 import { openTyreLabelScanner } from '@/features/tyre-qr/tyre-label-scan-store'
@@ -68,13 +68,13 @@ export default function MechanicQueuePage() {
   })
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6 p-4 sm:p-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{t('mechanic.queue.title')}</h1>
-          <p className="text-muted-foreground">{t('mechanic.queue.description')}</p>
+    <div className="mx-auto w-full max-w-5xl space-y-2 p-3 sm:space-y-6 sm:p-6">
+      <div className="flex items-center justify-between gap-2 sm:gap-3">
+        <div className="min-w-0">
+          <h1 className="truncate whitespace-nowrap text-base font-semibold tracking-tight sm:text-2xl">{t('mechanic.queue.title')}</h1>
+          <p className="text-muted-foreground max-sm:hidden">{t('mechanic.queue.description')}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           <MechanicQueuePunch
             clockResponse={clockResponse}
             clockError={clockError}
@@ -84,23 +84,23 @@ export default function MechanicQueuePage() {
           {scanEnabled ? (
             <Button
               variant="outline"
-              className="min-h-11 gap-2"
+              className="min-h-11 min-w-11 gap-2 max-sm:w-11 max-sm:px-0"
               data-action-id="workshop.scanTyreLabel"
               onClick={() => openTyreLabelScanner()}
             >
               <ScanLine className="h-4 w-4" aria-hidden="true" />
-              {t('mechanic.queue.scanLabel')}
+              <span className="max-sm:sr-only">{t('mechanic.queue.scanLabel')}</span>
             </Button>
           ) : null}
-          <Button asChild variant="outline" className="min-h-11 gap-2">
+          <Button asChild variant="outline" className="min-h-11 min-w-11 gap-2 max-sm:w-11 max-sm:px-0">
             <Link to={MECHANIC_ROUTE_PATHS.leave} data-testid="mechanic-leave-link">
               <CalendarDays className="h-4 w-4" aria-hidden="true" />
-              {t('mechanic.queue.leaveLink')}
+              <span className="max-sm:sr-only">{t('mechanic.queue.leaveLink')}</span>
             </Link>
           </Button>
           <Button
             variant="outline"
-            className="min-h-11 min-w-11"
+            className="min-h-11 min-w-11 max-sm:w-11 max-sm:px-0"
             onClick={() => setNotificationsOpen(true)}
             aria-label={t('mechanic.queue.notifications')}
           >
@@ -108,7 +108,7 @@ export default function MechanicQueuePage() {
           </Button>
           <Button
             variant="outline"
-            className="min-h-11 min-w-11"
+            className="min-h-11 min-w-11 max-sm:w-11 max-sm:px-0"
             onClick={() => void refetch()}
             aria-label={t('mechanic.queue.refreshAria')}
           >
@@ -116,6 +116,7 @@ export default function MechanicQueuePage() {
           </Button>
         </div>
       </div>
+      <MechanicQueuePunchChip clockResponse={clockResponse} clockError={clockError} />
 
       <Input
         type="search"

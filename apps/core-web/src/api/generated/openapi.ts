@@ -6393,6 +6393,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/platform/tenants/{id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PlatformAdminController_listMembers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/platform/tenants/{id}/members/invite": {
         parameters: {
             query?: never;
@@ -8681,6 +8697,10 @@ export interface components {
             item: components["schemas"]["InventoryTransactionItemDto"];
             location: components["schemas"]["InventoryTransactionLocationDto"];
         };
+        InventoryTransactionPageResponseDto: {
+            data: components["schemas"]["InventoryTransactionResponseDto"][];
+            meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
         InventoryStockByLocationDto: {
             location_id: string;
             location_code: string;
@@ -9054,6 +9074,8 @@ export interface components {
         PurchaseInvoiceLinePurchaseOrderItemDto: {
             id: string;
             purchase_order_id: string;
+            /** @example 17.00 */
+            unit_cost: string;
             purchase_order: components["schemas"]["PurchaseInvoiceLinePurchaseOrderDto"];
         };
         PurchaseInvoiceLineResponseDto: {
@@ -13726,6 +13748,10 @@ export interface components {
             bay?: components["schemas"]["MechanicBayDto"] | null;
             sequence: number;
             scheduledDate?: string | null;
+            /** @description Order appointment start (ISO instant). No customer data. */
+            orderScheduledStartAt?: string | null;
+            /** @description Order promised completion / pickup time (ISO instant). */
+            orderScheduledEndAt?: string | null;
             /** @description True when the requesting mechanic has an open labor entry. */
             hasOpenLaborEntry: boolean;
             /** Format: date-time */
@@ -13769,6 +13795,16 @@ export interface components {
             /** @description True while this part line is not yet issued and blocks completing the task. */
             blocksCompletion: boolean;
         };
+        MechanicLatestFindingDto: {
+            /** Format: uuid */
+            proposalId: string;
+            /** @enum {string} */
+            status: "PENDING" | "APPROVED" | "REJECTED" | "EXPIRED" | "EXECUTED" | "FAILED";
+            /** Format: date-time */
+            createdAt: string;
+            /** @description Trimmed finding text that was sent. */
+            text: string;
+        };
         MechanicTaskDetailDto: {
             taskId: string;
             taskTitle: string;
@@ -13789,7 +13825,11 @@ export interface components {
             scheduledDate?: string | null;
             /** @description True while open part lines or reservations block completing the task (same gate as the complete endpoint). */
             blockedByParts: boolean;
+            /** @description Ids of the media this mechanic uploaded for the task; a finding without explicit media_ids carries all of them. */
+            mediaIds?: string[];
             lineItems: components["schemas"]["MechanicTaskLineItemDto"][];
+            /** @description Latest finding sent to the advisor for this task (any status), or null. */
+            latestFinding?: components["schemas"]["MechanicLatestFindingDto"] | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -13844,7 +13884,7 @@ export interface components {
              * @description Idempotency key. A duplicate submit with the same command_id returns the original proposal.
              */
             command_id?: string;
-            /** @description Workshop media ids uploaded by this mechanic for the task. Foreign or closed-task media is rejected. */
+            /** @description Workshop media ids uploaded by this mechanic for the task. Omitted: all authorized task media are attached. Empty list: no media. Foreign or closed-task media is rejected. */
             media_ids?: string[];
             /**
              * Format: uuid
@@ -13861,6 +13901,10 @@ export interface components {
             traceId: string;
             /** @example workshop_order.mechanic_finding */
             actionType: string;
+            /** @enum {string} */
+            status: "PENDING" | "APPROVED" | "REJECTED" | "EXPIRED" | "EXECUTED" | "FAILED";
+            /** Format: date-time */
+            createdAt: string;
         };
         MechanicPartSuggestionDto: {
             /** @description SKU / part number of the catalog article */
@@ -16252,6 +16296,18 @@ export interface components {
             name: string;
             /** @description Lowercase slug used for tenant routing and lookup */
             slug: string;
+        };
+        PlatformTenantMemberResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            userId: string;
+            email: string;
+            displayName: string | null;
+            role: components["schemas"]["TenantMemberRole"];
+            isActive: boolean;
+            /** Format: date-time */
+            createdAt: string;
         };
         /** @enum {string} */
         PlatformInviteRole: "OWNER" | "ADMIN";
@@ -19395,6 +19451,9 @@ export interface operations {
     InventoryController_getHistory: {
         parameters: {
             query?: {
+                /** @description Opaque cursor from meta.nextCursor of the previous page */
+                cursor?: string;
+                limit?: number;
                 movement?: string;
             };
             header?: never;
@@ -19410,7 +19469,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["InventoryTransactionResponseDto"][];
+                    "application/json": components["schemas"]["InventoryTransactionPageResponseDto"];
                 };
             };
         };
@@ -31307,6 +31366,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlatformTenantResponseDto"];
+                };
+            };
+        };
+    };
+    PlatformAdminController_listMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformTenantMemberResponseDto"][];
                 };
             };
         };
