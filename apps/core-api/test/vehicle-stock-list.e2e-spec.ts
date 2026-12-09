@@ -272,4 +272,69 @@ describe('Vehicle stock trading (e2e)', () => {
       },
     });
   });
+
+  describe('open actions urgency order', () => {
+    const day = 24 * 60 * 60 * 1000;
+    const dueIn = (days: number) => new Date(Date.now() + days * day);
+
+    it('lists recalls and overdue actions first and pages consistently', async () => {
+      const a = await createAndReceive({
+        vin: vin('URG001'),
+        sellerType: 'VENDOR',
+      });
+      const b = await createAndReceive({
+        vin: vin('URG002'),
+        sellerType: 'VENDOR',
+      });
+      await prisma.vehicle.update({
+        where: { id: a.received.vehicle_id },
+        data: { plate: 'URG-A' },
+      });
+      await prisma.vehicle.update({
+        where: { id: b.received.vehicle_id },
+        data: { plate: 'URG-B' },
+      });
+      const rows = [
+        ['CAMPAIGN', 'URG-1-campaign-overdue', a, -10],
+        ['RECALL', 'URG-2-recall-no-date', a, null],
+        ['RECALL', 'URG-3-recall-overdue-b', b, -5],
+        ['RECALL', 'URG-4-recall-overdue-a', a, -5],
+        ['RECALL', 'URG-5-recall-future', a, 30],
+      ] as const;
+      for (const [type, title, vehicle, days] of rows) {
+        await prisma.vehicleNotice.create({
+          data: {
+            tenant_id: tenantId,
+            vehicle_id: vehicle.received.vehicle_id,
+            type,
+            title,
+            external_ref: 'URG-CODE',
+            due_date: days === null ? null : dueIn(days),
+          },
+        });
+      }
+      const fetchPage = async (page: number) => {
+        const res = await request(app.getHttpServer())
+          .get('/api/vehicle-notices/open')
+          .query({ external_ref: 'URG-CODE', page: String(page), limit: '2' })
+          .set('Authorization', `Bearer ${authToken}`)
+          .expect(200);
+        return (res.body.data as { title: string }[]).map((n) => n.title);
+      };
+
+      const pages = [
+        await fetchPage(1),
+        await fetchPage(2),
+        await fetchPage(3),
+      ];
+
+      expect(pages.flat()).toEqual([
+        'URG-4-recall-overdue-a',
+        'URG-3-recall-overdue-b',
+        'URG-5-recall-future',
+        'URG-2-recall-no-date',
+        'URG-1-campaign-overdue',
+      ]);
+    });
+  });
 });
