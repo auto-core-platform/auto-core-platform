@@ -74,11 +74,15 @@ test.describe('Tax rate and tax code selection (AUT-1536)', () => {
       await expect(rate.locator('option')).toHaveText(['20 %', '13 %', '10 %', '0 %'])
       await expect(row.getByRole('spinbutton')).toHaveCount(2)
 
+      await expect(page.getByText(deFinance.purchaseBills.form.toast.itemAdded)).toBeHidden({ timeout: 15_000 })
       await rate.selectOption('13')
       await expect.poll(() => state.items[0]?.taxRate).toBe(13)
       expect(state.items[0]).toMatchObject({ taxCode: 'DOMESTIC' })
       if (width < 600) expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
       await row.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+      await rate.scrollIntoViewIfNeeded()
+      await expect(rate).toHaveValue('13')
+      expect((await rate.boundingBox())?.width).toBeGreaterThanOrEqual(80)
       await testInfo.attach(`tax-rate-select-13-de-${width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -89,7 +93,9 @@ test.describe('Tax rate and tax code selection (AUT-1536)', () => {
       expect(state.items[0]).toMatchObject({ taxRate: 0 })
       await expect(rate).toHaveValue('0')
       await expect(code.locator('option:checked')).toHaveText(deFinance.purchaseBills.taxCode.REVERSE_CHARGE)
+      await code.scrollIntoViewIfNeeded()
       expect((await code.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+      expect((await code.boundingBox())?.width).toBeGreaterThanOrEqual(150)
       await testInfo.attach(`tax-code-reverse-charge-de-${width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',

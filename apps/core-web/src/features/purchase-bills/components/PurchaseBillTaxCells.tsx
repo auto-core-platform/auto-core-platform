@@ -22,7 +22,7 @@ export function PurchaseBillTaxCells({ line, onChange }: Props) {
   const labels = taxCodeLabel(t)
   return (
     <>
-      <TableCell>
+      <TableCell className="min-w-[7rem]">
         <select
           className={`${mobileNativeSelectClass} min-h-11`}
           aria-label={t('columns.taxPercent')}
@@ -36,7 +36,7 @@ export function PurchaseBillTaxCells({ line, onChange }: Props) {
           ))}
         </select>
       </TableCell>
-      <TableCell>
+      <TableCell className="min-w-[12rem]">
         <select
           className={`${mobileNativeSelectClass} min-h-11`}
           aria-label={t('columns.taxCode')}
