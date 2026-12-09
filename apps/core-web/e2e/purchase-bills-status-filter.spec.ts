@@ -93,6 +93,7 @@ test('AUT-1529 vendor filter narrows list and count, lives in the URL and resets
   await testInfo.attach('purchase-bills-vendor-filter-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 
   await page.getByTestId('status-quick-filter-PAID').click()
+  await expect(page).toHaveURL(/filter_status=PAID/)
   await expect(rowLocator(page, 1280)).toHaveCount(1)
 
   await page.getByRole('combobox').click()
@@ -101,9 +102,11 @@ test('AUT-1529 vendor filter narrows list and count, lives in the URL and resets
   await expect(rowLocator(page, 1280)).toHaveCount(1)
 
   await page.goBack()
+  await expect(page).toHaveURL(/filter_status=PAID/)
   await expect(page).toHaveURL(/filter_vendorId=v-vw/)
+  await expect(page.getByTestId('status-quick-filter-PAID')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('combobox')).toHaveText('Volkswagen AG')
-  await expect(rowLocator(page, 1280)).toHaveCount(2)
+  await expect(rowLocator(page, 1280)).toHaveCount(1)
   expect(errors).toEqual([])
 })
 
