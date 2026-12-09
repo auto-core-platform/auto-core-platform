@@ -620,7 +620,13 @@ export class VehicleStockQueryService {
           select: RESERVED_CUSTOMER_SELECT,
         },
         location: true,
-        purchases: { orderBy: { createdAt: 'desc' } },
+        purchases: {
+          orderBy: { createdAt: 'desc' },
+          include: {
+            vendor: { select: { id: true, name: true } },
+            customer: { select: RESERVED_CUSTOMER_SELECT },
+          },
+        },
         sales: {
           where: { tenant_id: tenantId, site_id: siteId },
           orderBy: { createdAt: 'desc' },

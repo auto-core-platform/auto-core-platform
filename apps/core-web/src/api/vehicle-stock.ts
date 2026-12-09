@@ -193,7 +193,14 @@ export type VehicleStockDetail = VehicleStockRow & {
   reserved_for_customer_id: string | null
   location_id: string | null
   ledger_entries: VehicleLedgerEntry[]
-  purchases: Array<{ id: string; purchase_number: string; status: string }>
+  stock_received_at?: string | null
+  purchases: Array<{
+    id: string
+    purchase_number: string
+    status: string
+    vendor?: { id: string; name: string } | null
+    customer?: { id: string; first_name: string; last_name: string; company_name?: string | null } | null
+  }>
   sales: Array<{ id: string; sale_number: string; status: string }>
   workshop_orders: Array<{ id: string; order_number: string; status: string; purpose: string }>
 }

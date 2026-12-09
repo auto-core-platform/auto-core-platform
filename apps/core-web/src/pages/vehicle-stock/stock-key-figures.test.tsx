@@ -1,0 +1,89 @@
+import { cleanup, render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { VehicleStockDetail } from '@/api/vehicle-stock'
+import { deVehicleStock } from '@/test/de-vehicleStock'
+import { listingPrice, originPurchase, StockKeyFigures, StockOriginPanel, stockDays, stockMargin } from './stock-key-figures'
+
+const listing = vi.hoisted(() => ({ value: { data: null as unknown, isLoading: false, isError: false } }))
+vi.mock('@/api/vehicle-listing', () => ({ useVehicleListing: () => listing.value }))
+
+const vehicle = {
+  id: 'veh-1', make: 'Volvo', model: 'V60', year: 2021, vin: 'YV1', stock_status: 'IN_STOCK',
+  inventory_role: 'USED', plate: 'W-12345X', cost_basis: '20000.00', location: { id: 'l1', name: 'Vehicle Lot' },
+  stock_received_at: '2026-01-01T10:00:00.000Z',
+  purchases: [],
+} as unknown as VehicleStockDetail
+
+function renderFigures(v = vehicle) {
+  return render(<MemoryRouter><StockKeyFigures vehicle={v} vehicleId="veh-1" /></MemoryRouter>)
+}
+
+afterEach(() => { cleanup(); listing.value = { data: null, isLoading: false, isError: false } })
+
+describe('stock key figures (AUT-1697)', () => {
+  it('computes days across Vienna days and margin', () => {
+    expect(stockDays('2026-01-01T10:00:00.000Z', new Date('2026-01-03T09:00:00.000Z'))).toBe(2)
+    // 23:30 UTC is already the next day in Vienna
+    expect(stockDays('2026-01-01T23:30:00.000Z', new Date('2026-01-02T08:00:00.000Z'))).toBe(0)
+    expect(stockDays(null)).toBeNull()
+    expect(stockMargin(24990, '20000.00')).toBe(4990)
+    expect(stockMargin(null, '1')).toBeNull()
+    expect(listingPrice('24990.00')).toBe(24990)
+    expect(listingPrice(null)).toBeNull()
+    expect(listingPrice('x')).toBeNull()
+  })
+
+  it('WHEN the listing has a price THEN price, days with date, margin, location, plate and kind show without a page change', () => {
+    listing.value = { data: { price_display: { price_gross_eur: '24990.00' } }, isLoading: false, isError: false }
+    renderFigures()
+    expect(screen.getByTestId('stock-figure-price')).toHaveTextContent(/24\.990/)
+    expect(screen.getByTestId('stock-figure-days')).toHaveTextContent(/Tage?/)
+    expect(screen.getByTestId('stock-figure-days')).toHaveTextContent(/seit 01\.01\.2026/)
+    expect(screen.getByTestId('stock-figure-margin')).toHaveTextContent(/4\.990/)
+    expect(screen.getByTestId('stock-figure-location')).toHaveTextContent('Vehicle Lot')
+    expect(screen.getByTestId('stock-figure-plate')).toHaveTextContent('W-12345X')
+    expect(screen.getByTestId('stock-figure-kind')).toHaveTextContent(deVehicleStock.stockDetail.kindValues.USED)
+  })
+
+  it('WHEN no listing price or received date exists THEN empty states link to the listing', () => {
+    renderFigures({ ...vehicle, stock_received_at: null, plate: null, location: null } as unknown as VehicleStockDetail)
+    expect(screen.getByRole('link', { name: deVehicleStock.stockDetail.setPrice })).toHaveAttribute('href', '/vehicle-stock/veh-1/listing')
+    expect(screen.getByTestId('stock-figure-days')).toHaveTextContent(deVehicleStock.stockDetail.noReceivedAt)
+    expect(screen.getByTestId('stock-figure-margin')).toHaveTextContent('–')
+    expect(screen.getByTestId('stock-figure-plate')).toHaveTextContent(deVehicleStock.stockDetail.noPlate)
+    expect(screen.getByTestId('stock-figure-location')).toHaveTextContent(deVehicleStock.stockDetail.noLocation)
+  })
+
+  it('WHEN the listing fails to load THEN an error text replaces the price', () => {
+    listing.value = { data: null, isLoading: false, isError: true }
+    renderFigures()
+    expect(screen.getByTestId('stock-figure-price')).toHaveTextContent(deVehicleStock.stockDetail.listingLoadFailed)
+  })
+})
+
+describe('stock origin panel (AUT-1697)', () => {
+  const purchases = [
+    { id: 'p-cancel', purchase_number: 'VP-0', status: 'CANCELLED', vendor: null, customer: null },
+    { id: 'p1', purchase_number: 'VP-1', status: 'RECEIVED', vendor: { id: 'v1', name: 'Autohaus Muster' }, customer: null },
+  ] as VehicleStockDetail['purchases']
+
+  it('WHEN a received purchase exists THEN purchase document and vendor are links', () => {
+    render(<MemoryRouter><StockOriginPanel purchases={purchases} /></MemoryRouter>)
+    const origin = screen.getByTestId('stock-origin')
+    expect(within(origin).getByRole('link', { name: 'VP-1' })).toHaveAttribute('href', '/vehicle-stock/purchases/p1')
+    expect(within(origin).getByRole('link', { name: 'Autohaus Muster' })).toHaveAttribute('href', '/vendors/v1')
+  })
+
+  it('WHEN the seller is a customer THEN the customer is linked', () => {
+    const p = [{ id: 'p2', purchase_number: 'VP-2', status: 'RECEIVED', vendor: null, customer: { id: 'c1', first_name: 'Pilot', last_name: 'Customer' } }] as VehicleStockDetail['purchases']
+    render(<MemoryRouter><StockOriginPanel purchases={p} /></MemoryRouter>)
+    expect(screen.getByRole('link', { name: 'Pilot Customer' })).toHaveAttribute('href', '/customers/c1')
+  })
+
+  it('WHEN there is no purchase THEN the empty text shows', () => {
+    expect(originPurchase([])).toBeNull()
+    render(<MemoryRouter><StockOriginPanel purchases={[]} /></MemoryRouter>)
+    expect(screen.getByTestId('stock-origin')).toHaveTextContent(deVehicleStock.stockDetail.noOrigin)
+  })
+})

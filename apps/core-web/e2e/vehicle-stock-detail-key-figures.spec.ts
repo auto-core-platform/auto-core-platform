@@ -1,0 +1,91 @@
+import { expect, test, type Page, type Route, type TestInfo } from '@playwright/test'
+import { AutoCorePage } from './pom/AutoCorePage'
+import { expectNoPageScroll } from './utils/phone-layout'
+import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
+import { trackErrors } from './utils/track-errors'
+import deVehicleStock from '../../../locales/de/vehicleStock.json' with { type: 'json' }
+
+/** AUT-1697: the stock detail shows price, days in stock, margin, location, plate, kind and the purchase origin. */
+const VEHICLE_ID = 'veh-key-1'
+const DAY_MS = 86_400_000
+// Relative to "now" so the day count never depends on the calendar day the suite runs on.
+const RECEIVED = new Date(Date.now() - 220 * DAY_MS).toISOString()
+
+const stockVehicle = {
+  id: VEHICLE_ID, year: 2021, make: 'Volvo', model: 'V60', vin: 'YV1ZZZ', plate: 'W-12345X', color: null,
+  stock_status: 'IN_STOCK', inventory_role: 'USED', mileage: 42000, cost_basis: 20000,
+  stock_received_at: RECEIVED, location: { id: 'loc-1', name: 'Vehicle Lot' },
+  reserved_for_customer_id: null, location_id: 'loc-1', key_number: null, registration_certificate_no: null,
+  ledger_entries: [], sales: [], workshop_orders: [],
+  purchases: [{
+    id: 'pur-1', purchase_number: 'VP-2026-0001', status: 'RECEIVED',
+    vendor: null, customer: { id: 'cust-1', first_name: 'Pilot', last_name: 'Customer', company_name: null },
+  }],
+}
+
+const json = (route: Route, body: unknown, status = 200) =>
+  route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
+
+async function mockApi(page: Page, opts: { listing: 'price' | 'none'; vehicle?: object }) {
+  await ensureDefaultScopeContextHandshake(page)
+  for (const path of ['/api/me/sites', '/api/saved-views']) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) => json(route, []))
+  }
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${VEHICLE_ID}/notices`), (route) =>
+    json(route, { data: [], open_count: 0 }),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}`), (route) =>
+    json(route, opts.vehicle ?? stockVehicle),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}/listing`), (route) =>
+    opts.listing === 'price'
+      ? json(route, { id: 'l1', revision: 1, listing_ref: 'L1', description_language: 'DE', price_display: { price_gross_eur: '24990.00' }, photos: [], channels: [] })
+      : json(route, { message: 'Not found' }, 404),
+  )
+}
+
+async function shot(page: Page, testInfo: TestInfo, name: string) {
+  await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+}
+
+for (const viewport of [{ width: 375, height: 844 }, { width: 1280, height: 800 }]) {
+  test.describe(`Stock detail key figures (AUT-1697) ${viewport.width}`, () => {
+    test.use({ viewport })
+
+    test('WHEN the vehicle has a listing price THEN price, days, margin, location, plate and origin links show at the top', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await mockApi(page, { listing: 'price' })
+      await page.goto(`/vehicle-stock/${VEHICLE_ID}`)
+
+      await expect(page.getByTestId('stock-figure-price')).toContainText(/24\.990/)
+      await expect(page.getByTestId('stock-figure-days')).toContainText('220 Tage')
+      await expect(page.getByTestId('stock-figure-margin')).toContainText(/4\.990/)
+      await expect(page.getByTestId('stock-figure-location')).toContainText('Vehicle Lot')
+      await expect(page.getByTestId('stock-figure-plate')).toContainText('W-12345X')
+      await expect(page.getByTestId('stock-figure-kind')).toContainText(deVehicleStock.stockDetail.kindValues.USED)
+      await expect(page.getByTestId('stock-origin-purchase').getByRole('link', { name: 'VP-2026-0001' })).toHaveAttribute('href', '/vehicle-stock/purchases/pur-1')
+      await expect(page.getByTestId('stock-origin-seller').getByRole('link', { name: 'Pilot Customer' })).toHaveAttribute('href', '/customers/cust-1')
+      if (viewport.width === 375) await expectNoPageScroll(page)
+      await shot(page, testInfo, `stock-detail-key-figures-de-${viewport.width}`)
+      expect(errors).toEqual([])
+    })
+  })
+}
+
+test.describe('Stock detail key figures empty states (AUT-1697)', () => {
+  test.use({ viewport: { width: 375, height: 844 } })
+
+  test('WHEN there is no listing, plate, location and purchase THEN placeholders and a listing link show', async ({ page }, testInfo) => {
+    await mockApi(page, {
+      listing: 'none',
+      vehicle: { ...stockVehicle, plate: null, location: null, stock_received_at: null, purchases: [] },
+    })
+    await page.goto(`/vehicle-stock/${VEHICLE_ID}`)
+
+    await expect(page.getByTestId('stock-figure-price').getByRole('link', { name: deVehicleStock.stockDetail.setPrice })).toBeVisible()
+    await expect(page.getByTestId('stock-figure-days')).toContainText(deVehicleStock.stockDetail.noReceivedAt)
+    await expect(page.getByTestId('stock-figure-plate')).toContainText(deVehicleStock.stockDetail.noPlate)
+    await expect(page.getByTestId('stock-origin')).toContainText(deVehicleStock.stockDetail.noOrigin)
+    await shot(page, testInfo, 'stock-detail-key-figures-empty-de-375')
+  })
+})
