@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { StockMoveService } from './stock-move.service.js';
@@ -19,7 +20,10 @@ describe('InventoryController', () => {
     findAllWithCursor: jest.fn(),
     findOne: jest.fn(),
   };
-  const mockLedgerService = { getTransactionHistory: jest.fn() };
+  const mockLedgerService = {
+    getTransactionHistoryPage: jest.fn(),
+    findTransactionHistoryEntry: jest.fn(),
+  };
   const mockMutationsService = {
     receiveStock: jest.fn(),
     adjustStock: jest.fn(),
@@ -35,7 +39,10 @@ describe('InventoryController', () => {
       providers: [
         { provide: InventoryService, useValue: mockInventoryService },
         { provide: LedgerService, useValue: mockLedgerService },
-        { provide: InventoryItemMutationsService, useValue: mockMutationsService },
+        {
+          provide: InventoryItemMutationsService,
+          useValue: mockMutationsService,
+        },
         { provide: GuardedPriceService, useValue: mockGuardedPrice },
         { provide: PermissionResolver, useValue: { resolveUser: jest.fn() } },
         { provide: StockMoveService, useValue: { moveWithinSite: jest.fn() } },
@@ -77,7 +84,16 @@ describe('InventoryController', () => {
     });
 
     it('should forward a requested sort to inventoryService.findAll', async () => {
-      await controller.findAll('1', '10', undefined, undefined, undefined, undefined, 'sku', 'desc');
+      await controller.findAll(
+        '1',
+        '10',
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        'sku',
+        'desc',
+      );
 
       expect(service.findAll).toHaveBeenCalledWith(
         expect.objectContaining({ sortField: 'sku', sortDirection: 'desc' }),
@@ -98,39 +114,87 @@ describe('InventoryController', () => {
     });
   });
 
-  describe('getHistory (AUT-1308)', () => {
+  describe('getHistory (AUT-1308, AUT-1454)', () => {
     const ID_25 = '00000000-0000-4000-8000-000000000025';
-    const ID_3 = '00000000-0000-4000-8000-000000000003';
-    const rows = Array.from({ length: 30 }, (_, index) => ({ id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}` }));
+    const newestPage = () => ({
+      data: Array.from({ length: 20 }, (_, index) => ({
+        id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+      })),
+      meta: { nextCursor: 'next', hasNextPage: true, limit: 20 },
+    });
 
     beforeEach(() => {
-      mockLedgerService.getTransactionHistory.mockResolvedValue(rows);
+      mockLedgerService.getTransactionHistoryPage.mockReset();
+      mockLedgerService.findTransactionHistoryEntry.mockReset();
+      mockLedgerService.getTransactionHistoryPage.mockResolvedValue(
+        newestPage(),
+      );
     });
 
-    it('returns the 20 newest movements without a movement parameter', async () => {
+    it('requests the default page of 20 and returns the page meta', async () => {
       const result = await controller.getHistory('item-1');
-      expect(result).toHaveLength(20);
+      expect(mockLedgerService.getTransactionHistoryPage).toHaveBeenCalledWith(
+        'item-1',
+        { limit: 20, cursor: undefined },
+      );
+      expect(result.data).toHaveLength(20);
+      expect(result.meta.nextCursor).toBe('next');
     });
 
-    it('appends the linked movement when it is older than the 20 newest', async () => {
+    it('passes cursor and limit through', async () => {
+      await controller.getHistory('item-1', undefined, 'abc', '50');
+      expect(mockLedgerService.getTransactionHistoryPage).toHaveBeenCalledWith(
+        'item-1',
+        { limit: 50, cursor: 'abc' },
+      );
+    });
+
+    it('rejects an invalid limit', async () => {
+      await expect(
+        controller.getHistory('item-1', undefined, undefined, '0'),
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        controller.getHistory('item-1', undefined, undefined, '101'),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('appends the linked movement when it is not on the first page', async () => {
+      mockLedgerService.findTransactionHistoryEntry.mockResolvedValue({
+        id: ID_25,
+      });
       const result = await controller.getHistory('item-1', ID_25);
-      expect(result).toHaveLength(21);
-      expect(result[20]).toEqual({ id: ID_25 });
+      expect(result.data).toHaveLength(21);
+      expect(result.data[20]).toEqual({ id: ID_25 });
     });
 
-    it('does not duplicate a linked movement that is already in the newest 20', async () => {
-      const result = await controller.getHistory('item-1', ID_3);
-      expect(result).toHaveLength(20);
+    it('does not look up a linked movement that is already on the page', async () => {
+      const first = newestPage().data[3].id;
+      await controller.getHistory('item-1', first);
+      expect(
+        mockLedgerService.findTransactionHistoryEntry,
+      ).not.toHaveBeenCalled();
     });
 
-    it('ignores a malformed movement id instead of failing', async () => {
-      const result = await controller.getHistory('item-1', 'not-a-uuid');
-      expect(result).toHaveLength(20);
+    it('does not look up a linked movement on follow-up pages', async () => {
+      await controller.getHistory('item-1', ID_25, 'abc');
+      expect(
+        mockLedgerService.findTransactionHistoryEntry,
+      ).not.toHaveBeenCalled();
     });
 
-    it('ignores an unknown movement', async () => {
-      const result = await controller.getHistory('item-1', '00000000-0000-4000-8000-999999999999');
-      expect(result).toHaveLength(20);
+    it('ignores a malformed or unknown movement id instead of failing', async () => {
+      mockLedgerService.findTransactionHistoryEntry.mockResolvedValue(null);
+      expect(
+        (await controller.getHistory('item-1', 'not-a-uuid')).data,
+      ).toHaveLength(20);
+      expect(
+        (
+          await controller.getHistory(
+            'item-1',
+            '00000000-0000-4000-8000-999999999999',
+          )
+        ).data,
+      ).toHaveLength(20);
     });
   });
 });

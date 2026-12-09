@@ -1,5 +1,9 @@
+import type { ReactNode } from 'react'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { formatTimeInZone } from '@/lib/format'
+import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
 import { Button } from '@/components/ui/button'
 import type { SaveState, VoiceNoteState } from '../types'
 import { SaveStateIndicator } from './SaveStateIndicator'
@@ -20,7 +24,65 @@ type DiagnosticsSectionProps = {
   onDiscardVoiceDraft: () => void
   canSubmitFinding?: boolean
   submitFindingPending?: boolean
+  sentFinding?: { sentAt: string; status: string } | null
   onSubmitFinding?: () => void
+  mediaSlot?: ReactNode
+}
+
+type SentFinding = NonNullable<DiagnosticsSectionProps['sentFinding']>
+
+function findingStatusLabel(t: TFunction<'workshop'>, status: string): string {
+  switch (status) {
+    case 'APPROVED':
+      return t('mechanic.taskDetail.finding.status.APPROVED')
+    case 'REJECTED':
+      return t('mechanic.taskDetail.finding.status.REJECTED')
+    case 'EXPIRED':
+      return t('mechanic.taskDetail.finding.status.EXPIRED')
+    case 'EXECUTED':
+      return t('mechanic.taskDetail.finding.status.EXECUTED')
+    case 'FAILED':
+      return t('mechanic.taskDetail.finding.status.FAILED')
+    default:
+      return t('mechanic.taskDetail.finding.status.PENDING')
+  }
+}
+
+function SentFindingNote({ sentFinding }: { sentFinding: SentFinding }) {
+  const { t } = useTranslation('workshop')
+  const time = formatTimeInZone(sentFinding.sentAt, DEFAULT_TIME_ZONE) ?? ''
+  const status = findingStatusLabel(t, sentFinding.status)
+  return (
+    <p className="text-sm text-muted-foreground" role="status">
+      {t('mechanic.taskDetail.finding.sentAt', { time })} – {status}
+    </p>
+  )
+}
+
+function FindingSubmitRow({
+  canSubmit,
+  pending,
+  sentFinding,
+  onSubmit,
+}: {
+  canSubmit: boolean
+  pending: boolean
+  sentFinding: SentFinding | null
+  onSubmit: () => void
+}) {
+  const { t } = useTranslation('workshop')
+  let label = t('mechanic.taskDetail.diagnostics.sendFinding')
+  if (pending) label = t('mechanic.taskDetail.diagnostics.sending')
+  else if (sentFinding) label = t('mechanic.taskDetail.diagnostics.sendAddition')
+
+  return (
+    <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
+      {sentFinding && <SentFindingNote sentFinding={sentFinding} />}
+      <Button type="button" className="min-h-11" disabled={!canSubmit || pending} onClick={onSubmit}>
+        {label}
+      </Button>
+    </div>
+  )
 }
 
 export function DiagnosticsSection({
@@ -38,7 +100,9 @@ export function DiagnosticsSection({
   onDiscardVoiceDraft,
   canSubmitFinding = false,
   submitFindingPending = false,
+  sentFinding = null,
   onSubmitFinding,
+  mediaSlot = null,
 }: DiagnosticsSectionProps) {
   const { t } = useTranslation('workshop')
 
@@ -70,19 +134,14 @@ export function DiagnosticsSection({
           className="min-h-11 w-full resize-y rounded-md border border-border bg-card px-3 py-2 text-base md:text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
           disabled={disabled}
         />
+        <div className="mt-4 empty:hidden">{mediaSlot}</div>
         {onSubmitFinding && (
-          <div className="mt-4 flex justify-end">
-            <Button
-              type="button"
-              className="min-h-11"
-              disabled={!canSubmitFinding || submitFindingPending}
-              onClick={onSubmitFinding}
-            >
-              {submitFindingPending
-                ? t('mechanic.taskDetail.diagnostics.sending')
-                : t('mechanic.taskDetail.diagnostics.sendFinding')}
-            </Button>
-          </div>
+          <FindingSubmitRow
+            canSubmit={canSubmitFinding}
+            pending={submitFindingPending}
+            sentFinding={sentFinding}
+            onSubmit={onSubmitFinding}
+          />
         )}
       </CardContent>
     </Card>
