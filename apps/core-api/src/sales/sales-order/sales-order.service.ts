@@ -440,7 +440,10 @@ export class SalesOrderService {
       quantity: item.quantity,
       unit_price: item.unit_price,
       tax_rate: item.tax_rate,
-      line_total: item.total,
+      line_discount_type: item.line_discount_type,
+      line_discount_value: item.line_discount_value,
+      // Invoice lines keep the list value; the discount is carried in the line discount fields.
+      line_total: item.quantity.mul(item.unit_price),
       revenue_group_name: 'Sales', // Default for now
     }));
 
@@ -450,8 +453,8 @@ export class SalesOrderService {
         quantity: item.quantity,
         unitPrice: item.unit_price,
         taxRate: item.tax_rate,
-        lineDiscountType: null,
-        lineDiscountValue: null,
+        lineDiscountType: item.line_discount_type,
+        lineDiscountValue: item.line_discount_value,
       })),
     );
 

@@ -4,7 +4,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { Prisma, SalesOrderStatus } from '@prisma/client';
+import { DiscountType, Prisma, SalesOrderStatus } from '@prisma/client';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import { SiteContextService } from '../../site/site-context.service.js';
 import { FinanceService } from '../../finance/finance.service.js';
@@ -359,7 +359,9 @@ describe('SalesOrderService', () => {
   ])('rejects %s changes on an invoiced order', async (_name, dto) => {
     jest
       .spyOn(service, 'findOne')
-      .mockResolvedValue(foundSalesOrder({ status: SalesOrderStatus.INVOICED }));
+      .mockResolvedValue(
+        foundSalesOrder({ status: SalesOrderStatus.INVOICED }),
+      );
     await expect(service.update('so-1', dto)).rejects.toMatchObject({
       response: { code: 'SALES_ORDER_INVOICED_LOCKED' },
     });
@@ -380,7 +382,9 @@ describe('SalesOrderService', () => {
   it('still allows notes on an invoiced order', async () => {
     jest
       .spyOn(service, 'findOne')
-      .mockResolvedValue(foundSalesOrder({ status: SalesOrderStatus.INVOICED }));
+      .mockResolvedValue(
+        foundSalesOrder({ status: SalesOrderStatus.INVOICED }),
+      );
     mockPrisma.$transaction.mockResolvedValue({ id: 'so-1' });
     const result = await service.update('so-1', { notes: 'Hinweis' });
     expect(result).toEqual({ id: 'so-1' });
@@ -486,6 +490,8 @@ describe('SalesOrderService', () => {
             quantity: new Prisma.Decimal(1),
             unit_price: new Prisma.Decimal(10),
             tax_rate: new Prisma.Decimal(20),
+            line_discount_type: null,
+            line_discount_value: null,
             total: new Prisma.Decimal(10),
             createdAt: new Date(),
             updatedAt: new Date(),
@@ -546,6 +552,8 @@ describe('SalesOrderService', () => {
             quantity: new Prisma.Decimal(1),
             unit_price: new Prisma.Decimal('12.38'),
             tax_rate: new Prisma.Decimal(20),
+            line_discount_type: null,
+            line_discount_value: null,
             total: new Prisma.Decimal('12.38'),
             createdAt: new Date(),
             updatedAt: new Date(),
@@ -561,6 +569,8 @@ describe('SalesOrderService', () => {
             quantity: new Prisma.Decimal(1),
             unit_price: new Prisma.Decimal('12.38'),
             tax_rate: new Prisma.Decimal(20),
+            line_discount_type: null,
+            line_discount_value: null,
             total: new Prisma.Decimal('12.38'),
             createdAt: new Date(),
             updatedAt: new Date(),
@@ -600,6 +610,73 @@ describe('SalesOrderService', () => {
           total_net: new Prisma.Decimal('24.76'),
           total_tax: new Prisma.Decimal('4.95'),
           total_gross: new Prisma.Decimal('29.71'),
+        }),
+      }),
+    );
+  });
+
+  it('createInvoiceFromOrder carries the line discount into the invoice draft', async () => {
+    jest.spyOn(service, 'findOne').mockResolvedValue(
+      foundSalesOrder({
+        items: [
+          {
+            id: 'item-1',
+            tenant_id: 'tenant-1',
+            sales_order_id: 'so-1',
+            catalog_item_id: 'cat-1',
+            catalog_item: null,
+            picked_quantity: '0',
+            description: 'Oil filter',
+            quantity: new Prisma.Decimal(2),
+            unit_price: new Prisma.Decimal('50.00'),
+            tax_rate: new Prisma.Decimal(20),
+            line_discount_type: DiscountType.PERCENTAGE,
+            line_discount_value: new Prisma.Decimal('10.00'),
+            total: new Prisma.Decimal('90.00'),
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          },
+        ],
+      }),
+    );
+    const invoiceTransaction = {
+      site: {
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
+      },
+      salesOrder: {
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ status: SalesOrderStatus.DRAFT }),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+      invoice: {
+        create: jest.fn().mockResolvedValue({ id: 'inv-1', status: 'DRAFT' }),
+      },
+    };
+    mockPrisma.$transaction.mockImplementation(async (callback: unknown) =>
+      (callback as (tx: typeof invoiceTransaction) => Promise<unknown>)(
+        invoiceTransaction,
+      ),
+    );
+
+    await service.createInvoiceFromOrder('so-1');
+
+    expect(invoiceTransaction.invoice.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          total_net: new Prisma.Decimal('90.00'),
+          total_gross: new Prisma.Decimal('108.00'),
+          items: {
+            create: [
+              expect.objectContaining({
+                line_discount_type: DiscountType.PERCENTAGE,
+                line_discount_value: new Prisma.Decimal('10.00'),
+                line_total: new Prisma.Decimal('100.00'),
+              }),
+            ],
+          },
         }),
       }),
     );

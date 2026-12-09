@@ -234,6 +234,7 @@
   "HR_ATTENDANCE_INVALID_TRANSITION": "{{employeeName}}: Der Stempelstatus hat sich geändert. Der aktuelle Status wird angezeigt.",
   "HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE": "Der Zeitpunkt liegt in der Zukunft.",
   "SALES_ORDER_TAX_RATE_NOT_ALLOWED": "Dieser USt-Satz ist für den Rechtsträger nicht erlaubt.",
+  "SALES_ORDER_LINE_DISCOUNT_INVALID": "Der Rabatt der Position ist ungültig (0–100 % bzw. höchstens Positionswert).",
   "HUMAN_ONLY_EXCLUDED": "Diese Aktion bleibt bei einer Person und wird nicht vorgeschlagen.",
   "IDEMPOTENCY_KEY_EXPIRED": "Der Vorgangsschlüssel ist abgelaufen.",
   "IDEMPOTENCY_KEY_REUSED": "Der Vorgangsschlüssel wurde mit anderen Daten wiederverwendet.",

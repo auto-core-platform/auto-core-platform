@@ -16,7 +16,15 @@ import { formatCurrency } from '@/lib/utils'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import type { Customer, InventoryItem } from '@/api/types'
 import { PageHeader } from '@/components/layout/PageHeader'
-import { calculateOrderTotal, getLineErrors, type SalesOrderForm } from './sales-order-form'
+import {
+  calculateOrderDiscount,
+  calculateOrderSubtotal,
+  calculateOrderTotal,
+  getLineErrors,
+  lineDiscountPayload,
+  lineNetAmount,
+  type SalesOrderForm,
+} from './sales-order-form'
 import { SalesOrderItemSearch } from './SalesOrderItemSearch'
 import { useSalesOrderDraft } from './useSalesOrderDraft'
 import { useSalesOrderCreateGuards } from './useSalesOrderCreateGuards'
@@ -81,11 +89,43 @@ function LineRow({
           )}
         />
       </TableCell>
-      <TableCell className="font-medium">
-        {formatCurrency(
-          Number(form.watch(`items.${index}.quantity`)) * Number(form.watch(`items.${index}.unit_price`)),
-        )}
+      <TableCell>
+        <div className="flex gap-1">
+          <FormField
+            control={form.control}
+            name={`items.${index}.line_discount_value`}
+            render={({ field }) => (
+              <Input
+                type="number"
+                step="0.01"
+                min="0"
+                className="min-w-16"
+                {...field}
+                value={field.value ?? ''}
+                aria-label={t('orders.create.discountValueAria', { index: index + 1 })}
+                aria-invalid={Boolean(errors.discount)}
+              />
+            )}
+          />
+          <FormField
+            control={form.control}
+            name={`items.${index}.line_discount_type`}
+            render={({ field }) => (
+              <select
+                className="h-9 rounded-md border border-input bg-background px-2 text-sm max-sm:min-h-11"
+                value={field.value ?? 'PERCENTAGE'}
+                onChange={field.onChange}
+                aria-label={t('orders.create.discountTypeAria', { index: index + 1 })}
+              >
+                <option value="PERCENTAGE">{t('orders.create.discountType.PERCENTAGE')}</option>
+                <option value="FLAT_AMOUNT">{t('orders.create.discountType.FLAT_AMOUNT')}</option>
+              </select>
+            )}
+          />
+        </div>
+        {fieldError('discount')}
       </TableCell>
+      <TableCell className="font-medium">{formatCurrency(lineNetAmount(form.watch(`items.${index}`)))}</TableCell>
       <TableCell>
         <Button
           variant="ghost"
@@ -105,7 +145,9 @@ function LineRow({
 export function SalesOrderLinesCard({ form, lines }: { form: UseFormReturn<SalesOrderForm>; lines: Lines }) {
   const { t } = useTranslation('sales')
   const { fields, append, remove } = lines
-  const currentTotal = calculateOrderTotal(form.watch('items'))
+  const watchedItems = form.watch('items')
+  const currentTotal = calculateOrderTotal(watchedItems)
+  const discountTotal = calculateOrderDiscount(watchedItems)
 
   const addItem = (item: InventoryItem) =>
     append({
@@ -113,6 +155,8 @@ export function SalesOrderLinesCard({ form, lines }: { form: UseFormReturn<Sales
       description: `${item.sku} - ${item.name}`,
       quantity: 1,
       unit_price: Number(item.price),
+      line_discount_type: 'PERCENTAGE',
+      line_discount_value: '',
     })
 
   return (
@@ -129,6 +173,7 @@ export function SalesOrderLinesCard({ form, lines }: { form: UseFormReturn<Sales
               <TableHead className="w-[40%]">{t('orders.create.columns.description')}</TableHead>
               <TableHead className="w-[15%]">{t('orders.create.columns.qty')}</TableHead>
               <TableHead className="w-[15%]">{t('orders.create.columns.price')}</TableHead>
+              <TableHead className="w-[15%]">{t('orders.create.columns.discount')}</TableHead>
               <TableHead className="w-[15%]">{t('orders.create.columns.total')}</TableHead>
               <TableHead className="w-[50px]" />
             </TableRow>
@@ -136,7 +181,7 @@ export function SalesOrderLinesCard({ form, lines }: { form: UseFormReturn<Sales
           <TableBody>
             {fields.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
                   {t('orders.create.noItemsAddItem')}
                 </TableCell>
               </TableRow>
@@ -147,6 +192,18 @@ export function SalesOrderLinesCard({ form, lines }: { form: UseFormReturn<Sales
             )}
           </TableBody>
         </Table>
+        {discountTotal > 0 && (
+          <dl className="px-4 pt-3 space-y-1 text-sm text-muted-foreground border-t bg-muted/50">
+            <div className="flex justify-end gap-4">
+              <dt>{t('orders.create.subtotal')}</dt>
+              <dd>{formatCurrency(calculateOrderSubtotal(watchedItems))}</dd>
+            </div>
+            <div className="flex justify-end gap-4" data-testid="sales-order-discount-total">
+              <dt>{t('orders.create.discountTotal')}</dt>
+              <dd>−{formatCurrency(discountTotal)}</dd>
+            </div>
+          </dl>
+        )}
         <div className="p-4 flex justify-end items-center gap-4 border-t bg-muted/50">
           <span className="text-muted-foreground font-medium">{t('orders.create.totalAmount')}</span>
           <span className="text-2xl font-bold">{formatCurrency(currentTotal)}</span>
@@ -160,12 +217,13 @@ export function toSalesOrderPayload(data: SalesOrderForm) {
   return {
     customer_id: data.customer_id,
     notes: data.notes,
-    items: data.items.map(({ order_item_id, ...item }) => ({
+    items: data.items.map(({ order_item_id, line_discount_type, line_discount_value, ...item }) => ({
       ...item,
       ...(order_item_id ? { id: order_item_id } : {}),
       quantity: Number(item.quantity),
       unit_price: Number(item.unit_price),
       ...(item.tax_rate === undefined ? {} : { tax_rate: Number(item.tax_rate) }),
+      ...lineDiscountPayload({ ...item, line_discount_type, line_discount_value }),
     })),
   }
 }

@@ -187,7 +187,10 @@
       "picksReleased": "Picking reset",
       "noItems": "No items on this order.",
       "orderTotal": "Order Total",
-      "totalAmount": "Total Amount:"
+      "totalAmount": "Total Amount:",
+      "discountLine": "Discount {{value}}",
+      "subtotal": "Subtotal",
+      "discountTotal": "Total discount"
     },
     "create": {
       "backAria": "Go back",
@@ -206,7 +209,8 @@
         "qty": "Qty",
         "price": "Price",
         "tax": "Tax",
-        "total": "Total"
+        "total": "Total",
+        "discount": "Discount"
       },
       "done": "Done",
       "descriptionPlaceholder": "Description",
@@ -221,7 +225,8 @@
       "errors": {
         "descriptionRequired": "Description required",
         "quantityPositive": "Quantity must be greater than 0",
-        "priceNegative": "Price must not be negative"
+        "priceNegative": "Price must not be negative",
+        "discountInvalid": "Invalid discount (0–100 % or at most the line value)"
       },
       "customerRequired": "Please select a customer",
       "leave": {
@@ -229,7 +234,15 @@
         "message": "The entered lines are not saved yet.",
         "stay": "Stay",
         "discard": "Discard"
-      }
+      },
+      "discountTypeAria": "Discount type line {{index}}",
+      "discountValueAria": "Discount line {{index}}",
+      "discountType": {
+        "PERCENTAGE": "%",
+        "FLAT_AMOUNT": "€"
+      },
+      "subtotal": "Subtotal",
+      "discountTotal": "Total discount"
     }
   },
   "invoiceEditor": {

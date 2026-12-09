@@ -11335,6 +11335,10 @@ export interface components {
             /** @description Unit price, must not be negative. */
             unit_price: number;
             tax_rate?: number;
+            /** @description Line discount type. Requires line_discount_value; null clears the discount. */
+            line_discount_type?: components["schemas"]["DiscountType"] | null;
+            /** @description Line discount: percent (0-100) or flat amount up to the line value. */
+            line_discount_value?: Record<string, never> | null;
         };
         CreateSalesOrderDto: {
             /** Format: uuid */
@@ -11358,6 +11362,9 @@ export interface components {
             /** @example 10.00 */
             total: string;
             tax_rate: number;
+            line_discount_type?: components["schemas"]["DiscountType"] | null;
+            /** @example 10.00 */
+            line_discount_value?: string | null;
             /**
              * @description Picked quantity still reserved on the pick location.
              * @example 0.000
@@ -11409,6 +11416,10 @@ export interface components {
             /** @description Unit price, must not be negative. */
             unit_price: number;
             tax_rate?: number;
+            /** @description Line discount type. Requires line_discount_value; null clears the discount. */
+            line_discount_type?: components["schemas"]["DiscountType"] | null;
+            /** @description Line discount: percent (0-100) or flat amount up to the line value. */
+            line_discount_value?: Record<string, never> | null;
             /**
              * Format: uuid
              * @description Id of an existing line of this order. Lines without id are inserted; stored lines missing from the request are deleted.

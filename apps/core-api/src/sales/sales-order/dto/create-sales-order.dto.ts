@@ -1,6 +1,7 @@
 import { Transform, Type } from 'class-transformer';
 import {
   IsArray,
+  IsEnum,
   IsNotEmpty,
   IsNumber,
   IsPositive,
@@ -11,6 +12,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { DiscountType } from '@prisma/client';
 
 export class CreateSalesOrderItemDto {
   @ApiPropertyOptional({ format: 'uuid' })
@@ -40,6 +42,26 @@ export class CreateSalesOrderItemDto {
   @IsNumber()
   @IsOptional()
   tax_rate?: number;
+
+  @ApiPropertyOptional({
+    enum: DiscountType,
+    enumName: 'DiscountType',
+    nullable: true,
+    description:
+      'Line discount type. Requires line_discount_value; null clears the discount.',
+  })
+  @IsEnum(DiscountType)
+  @IsOptional()
+  line_discount_type?: DiscountType | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    description:
+      'Line discount: percent (0-100) or flat amount up to the line value.',
+  })
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @IsOptional()
+  line_discount_value?: number | null;
 }
 
 export class CreateSalesOrderDto {

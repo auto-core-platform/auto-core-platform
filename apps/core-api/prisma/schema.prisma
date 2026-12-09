@@ -4059,8 +4059,11 @@ model SalesOrderItem {
   description String
   quantity    Decimal @db.Decimal(10, 3)
   unit_price  Decimal @db.Decimal(10, 2)
-  total       Decimal @db.Decimal(10, 2) // quantity * unit_price
+  total       Decimal @db.Decimal(10, 2) // net of the line discount: quantity * unit_price minus discount
   tax_rate    Decimal @default(20) @db.Decimal(5, 2)
+
+  line_discount_type  DiscountType?
+  line_discount_value Decimal?      @db.Decimal(10, 2)
 
   picks SalesOrderItemPick[]
 

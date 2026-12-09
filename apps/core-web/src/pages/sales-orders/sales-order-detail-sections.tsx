@@ -159,10 +159,42 @@ function SalesOrderItemRows({ items, onReleaseLine }: { items: SalesOrder['items
           )}
         </span>
       </TableCell>
-      <TableCell>{formatCurrency(Number(item.unit_price))}</TableCell>
+      <TableCell>
+        {formatCurrency(Number(item.unit_price))}
+        {item.line_discount_type && item.line_discount_value && (
+          <div className="text-xs text-muted-foreground" data-testid={`sales-order-discount-${item.id}`}>
+            {t('orders.detail.discountLine', {
+              value:
+                item.line_discount_type === 'PERCENTAGE'
+                  ? `${Number(item.line_discount_value)} %`
+                  : formatCurrency(Number(item.line_discount_value)),
+            })}
+          </div>
+        )}
+      </TableCell>
       <TableCell className="text-right">{formatCurrency(Number(item.total))}</TableCell>
     </TableRow>
   ))
+}
+
+function SalesOrderDiscountSummary({ items }: { items: SalesOrder['items'] }) {
+  const { t } = useTranslation('sales')
+  const subtotal = items.reduce((sum, item) => sum + Number(item.quantity) * Number(item.unit_price), 0)
+  const discount = subtotal - items.reduce((sum, item) => sum + Number(item.total), 0)
+  if (discount <= 0.004) return null
+
+  return (
+    <dl className="px-4 pt-3 space-y-1 text-sm text-muted-foreground border-t bg-muted/50" data-testid="sales-order-discount-summary">
+      <div className="flex justify-end gap-4">
+        <dt>{t('orders.detail.subtotal')}</dt>
+        <dd>{formatCurrency(subtotal)}</dd>
+      </div>
+      <div className="flex justify-end gap-4">
+        <dt>{t('orders.detail.discountTotal')}</dt>
+        <dd>−{formatCurrency(discount)}</dd>
+      </div>
+    </dl>
+  )
 }
 
 export function SalesOrderItemsCard({ order, onReleaseLine }: { order: SalesOrder; onReleaseLine?: ReleaseLine }) {
@@ -188,6 +220,7 @@ export function SalesOrderItemsCard({ order, onReleaseLine }: { order: SalesOrde
             <SalesOrderItemRows items={order.items} onReleaseLine={onReleaseLine} />
           </TableBody>
         </Table>
+        <SalesOrderDiscountSummary items={order.items} />
         <div className="p-4 flex justify-end items-center gap-4 border-t bg-muted/50">
           <span className="text-muted-foreground font-medium">{t('orders.detail.totalAmount')}</span>
           <span className="text-2xl font-bold">{formatCurrency(Number(order.total_amount))}</span>
