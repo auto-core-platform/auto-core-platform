@@ -1189,6 +1189,8 @@ describe('Pickerl Due (e2e)', () => {
       let siteVehicleId: string;
       let siteCustomerId: string;
       let noSiteVehicleId: string;
+      let foreignSiteVehicleId: string;
+      let foreignCustomerId: string;
 
       beforeAll(async () => {
         const todayYear = new Date().getUTCFullYear();
@@ -1261,6 +1263,26 @@ describe('Pickerl Due (e2e)', () => {
           siteVehicleId = withSite.vehicleId;
           siteCustomerId = withSite.customerId;
           noSiteVehicleId = (await make('W-MULTI-2', null)).vehicleId;
+          const foreignLe = await basePrisma.legalEntity.create({
+            data: {
+              tenant_id: tenantId,
+              name: 'Third GmbH',
+              country_iso: 'AT',
+              is_active: true,
+            },
+          });
+          const foreignSite = await basePrisma.site.create({
+            data: {
+              tenant_id: tenantId,
+              legal_entity_id: foreignLe.id,
+              code: 'S3',
+              name: 'Third Site',
+              is_active: true,
+            },
+          });
+          const foreign = await make('W-MULTI-3', foreignSite.id);
+          foreignSiteVehicleId = foreign.vehicleId;
+          foreignCustomerId = foreign.customerId;
         });
       });
 
@@ -1279,6 +1301,26 @@ describe('Pickerl Due (e2e)', () => {
         expect(
           events.every((e) => e.controller_legal_entity_id === secondLeId),
         ).toBe(true);
+      });
+
+      it('answers 403 and writes nothing for a vehicle of a legal entity the actor has no site in', async () => {
+        await request(app.getHttpServer())
+          .post(`/api/vehicles/${foreignSiteVehicleId}/pickerl-contacts`)
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({ channel: 'PHONE', grant_phone_consent: true, ...wording })
+          .expect(403);
+        const [consents, logs] = await runWithTenantContext(tenantId, () =>
+          Promise.all([
+            basePrisma.customerConsent.count({
+              where: { tenant_id: tenantId, customer_id: foreignCustomerId },
+            }),
+            basePrisma.pickerlContactLog.count({
+              where: { tenant_id: tenantId, vehicle_id: foreignSiteVehicleId },
+            }),
+          ]),
+        );
+        expect(consents).toBe(0);
+        expect(logs).toBe(0);
       });
 
       it('asks for the controller when the vehicle has no site', async () => {

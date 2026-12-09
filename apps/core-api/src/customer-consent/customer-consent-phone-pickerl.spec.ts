@@ -472,6 +472,7 @@ describe('CustomerConsentService.grantPhonePickerlConsents', () => {
       processingStatus?: string;
       lastByPurpose?: Record<string, { sequence: number; status: string }>;
       memberships?: Membership[];
+      siteEntities?: Record<string, string>;
     } = {},
   ) {
     const recordTenantMutation = jest.fn();
@@ -480,6 +481,12 @@ describe('CustomerConsentService.grantPhonePickerlConsents', () => {
         findFirst: jest.fn().mockResolvedValue(options.customer ?? open),
       },
       user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }) },
+      site: {
+        findFirst: jest.fn().mockImplementation(async ({ where }) => {
+          const entity = options.siteEntities?.[where.id];
+          return entity ? { legal_entity_id: entity } : null;
+        }),
+      },
       siteMembership: {
         findMany: jest
           .fn()
@@ -601,17 +608,42 @@ describe('CustomerConsentService.grantPhonePickerlConsents', () => {
     expect(tx.customerConsent.create).not.toHaveBeenCalled();
   });
 
+  const twoEntities: Membership[] = [
+    mainMembership,
+    { site_id: 'site-2', site: { legal_entity_id: 'le-2' } },
+  ];
+
   it('uses the legal entity of the vehicle site when several legal entities are active', async () => {
     const { tx, run } = harness({
-      memberships: [
-        mainMembership,
-        { site_id: 'site-2', site: { legal_entity_id: 'le-2' } },
-      ],
+      memberships: twoEntities,
+      siteEntities: { 'site-2': 'le-2' },
     });
     await run({ siteId: 'site-2' });
     expect(tx.customerConsent.create.mock.calls[0][0].data).toMatchObject({
       controller_legal_entity_id: 'le-2',
     });
+  });
+
+  it('uses the vehicle legal entity when the actor belongs to another site of it', async () => {
+    const { tx, run } = harness({
+      memberships: twoEntities,
+      siteEntities: { 'site-3': 'le-1' },
+    });
+    await run({ siteId: 'site-3' });
+    expect(tx.customerConsent.create.mock.calls[0][0].data).toMatchObject({
+      controller_legal_entity_id: 'le-1',
+    });
+  });
+
+  it('rejects with 403 when the actor has no membership at the legal entity of the vehicle site', async () => {
+    const { tx, run } = harness({
+      memberships: [mainMembership],
+      siteEntities: { 'site-2': 'le-2' },
+    });
+    await expect(run({ siteId: 'site-2' })).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    expect(tx.customerConsent.create).not.toHaveBeenCalled();
   });
 
   it('asks for the controller when several legal entities apply and the vehicle has no site', async () => {

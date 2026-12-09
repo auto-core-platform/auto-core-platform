@@ -1337,8 +1337,9 @@ function hasActivePhoneConsentOnAnyController(
 }
 
 /**
- * The controller a phone consent is recorded for: the legal entity of the vehicle's site, else the only
- * legal entity the actor has an active site membership for. Mirrors the site-membership rule of the
+ * The controller a phone consent is recorded for: the legal entity of the vehicle's site (the actor needs an
+ * active membership at a site of that legal entity), only for a vehicle without site the single legal entity the
+ * actor has an active site membership for. Mirrors the site-membership rule of the
  * customer-detail path (`resolveConsentActorMemberId`) but reads inside the transaction.
  */
 async function resolveGrantControllerId(
@@ -1372,9 +1373,16 @@ async function resolveGrantControllerId(
     select: { site_id: true, site: { select: { legal_entity_id: true } } },
   });
   const allowed = new Set(memberships.map((m) => m.site.legal_entity_id));
-  const bySite = memberships.find((m) => m.site_id === params.siteId);
-  if (bySite) {
-    return bySite.site.legal_entity_id;
+  const vehicleEntityId = await findSiteLegalEntityId(
+    tx,
+    params.tenantId,
+    params.siteId,
+  );
+  if (vehicleEntityId) {
+    if (!allowed.has(vehicleEntityId)) {
+      throw forbidden();
+    }
+    return vehicleEntityId;
   }
   if (allowed.size === 1) {
     return [...allowed][0];
@@ -1387,6 +1395,26 @@ async function resolveGrantControllerId(
     message:
       'controller_legal_entity_id is required when more than one legal entity is active.',
   });
+}
+
+async function findSiteLegalEntityId(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  siteId: string | null,
+): Promise<string | null> {
+  if (!siteId) {
+    return null;
+  }
+  const site = await tx.site.findFirst({
+    where: {
+      tenant_id: tenantId,
+      id: siteId,
+      is_active: true,
+      legal_entity: { is_active: true },
+    },
+    select: { legal_entity_id: true },
+  });
+  return site?.legal_entity_id ?? null;
 }
 
 function readGrantWording(params: {
