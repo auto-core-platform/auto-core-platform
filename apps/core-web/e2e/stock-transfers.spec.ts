@@ -714,6 +714,38 @@ test.describe('Stock Transfer fulfilment controls on a phone (AUT-909)', () => {
   }
 })
 
+/** AUT-1688: at tablet width the positions are cards, so the receive fields need no sideways scrolling. */
+test.describe('Stock Transfer receive controls on a tablet (AUT-1688)', () => {
+  test.use({ viewport: { width: 768, height: 1024 }, hasTouch: true })
+
+  test('WHEN a shipped transfer opens at 768px THEN receive and return fields are reachable, 44px high, and the table does not overflow', async ({
+    page,
+  }, testInfo) => {
+    await routeTransferDetail(
+      page,
+      binTransfer('SHIPPED', { approved: '4.000', shipped: '4.000', received: '1.000' }),
+      { locations: QA_BINS, activeSiteId: GRZ_SITE_ID },
+    )
+
+    const row = page.locator('[data-table-row="true"]')
+    await expect(row).toHaveCount(1)
+    await expect(page.getByRole('table')).toHaveCount(0)
+    await expect(row.getByPlaceholder(detailCopy.receiveQtyPlaceholder)).toBeInViewport()
+    await expect(row.getByPlaceholder(detailCopy.returnQtyPlaceholder)).toBeInViewport()
+    await expect(row.getByRole('combobox')).toBeInViewport()
+    expect(await controlsShorterThan44(row), 'controls shorter than 44px').toEqual([])
+    await expectNoPageScroll(page)
+    for (const name of [DE_INVENTORY.actions.receiveStock, DE_INVENTORY.actions.returnUnreceived]) {
+      const box = await page.getByRole('button', { name, exact: true }).boundingBox()
+      expect(box?.height ?? 0, `${name} height`).toBeGreaterThanOrEqual(44)
+    }
+    await testInfo.attach('stock-transfer-receive-tablet-de-768', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
+})
+
 test.describe('Stock Transfer detail at desktop width (AUT-909)', () => {
   test.use({ viewport: { width: 1400, height: 900 } })
 

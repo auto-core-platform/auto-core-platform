@@ -21,7 +21,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { formatNumber } from '@/lib/format'
-import { useIsMobile } from '@/hooks/use-mobile'
+import { useIsBelowWidth } from '@/hooks/use-mobile'
 import type { TransferAccess } from './stock-transfer-detail-logic'
 import { shouldShowSourceBinDetails } from './stock-transfer-permissions'
 import type { TransferLineInputs, useTransferLabels } from './use-stock-transfer-detail'
@@ -144,7 +144,7 @@ function ShipSourceSelect({ line, ctx }: LineProps) {
       value={inputs.sourceLocationByLine[line.id] ?? line.sourceLocationId ?? undefined}
       onValueChange={(value) => inputs.setSourceLocation(line.id, value)}
     >
-      <SelectTrigger className="h-11 w-full md:h-8">
+      <SelectTrigger className="h-11 w-full">
         <SelectValue placeholder={t('inventory:stockTransfers.detail.confirmSourceBin')} />
       </SelectTrigger>
       <SelectContent>{binOptions(t, bins)}</SelectContent>
@@ -162,7 +162,7 @@ function ReceiveReturnControls({ line, ctx }: LineProps) {
       {actions.receive ? (
         <div className="space-y-2">
           <Input
-            className="h-11 md:h-9"
+            className="h-11"
             type="number"
             min="0.001"
             step="0.001"
@@ -174,7 +174,7 @@ function ReceiveReturnControls({ line, ctx }: LineProps) {
             value={inputs.destLocationByLine[line.id] ?? line.destLocationId ?? undefined}
             onValueChange={(value) => inputs.setDestLocation(line.id, value)}
           >
-            <SelectTrigger className="h-11 w-full md:h-8">
+            <SelectTrigger className="h-11 w-full">
               <SelectValue placeholder={t('inventory:stockTransfers.detail.destinationBin')} />
             </SelectTrigger>
             <SelectContent>{binOptions(t, bins)}</SelectContent>
@@ -183,7 +183,7 @@ function ReceiveReturnControls({ line, ctx }: LineProps) {
       ) : null}
       {actions.returnQty ? (
         <Input
-          className="h-11 md:h-9"
+          className="h-11"
           type="number"
           min="0.001"
           step="0.001"
@@ -344,13 +344,16 @@ function buildLineColumns(
   return columns
 }
 
+/** Position cards up to tablet width (768 to 1023 px): the receive fields stay reachable without sideways scrolling. */
+const TABLET_LIST_BELOW = 1024
+
 interface StockTransferLinesCardProps extends Omit<LinesContext, 'bins'> {
   locations: StorageLocation[]
 }
 
 export function StockTransferLinesCard({ locations, ...rest }: StockTransferLinesCardProps) {
   const { t } = useTranslation(['inventory'])
-  const isPhone = useIsMobile()
+  const isPhone = useIsBelowWidth(TABLET_LIST_BELOW)
   const ctx = { ...rest, bins: locations.filter((location) => location.type === 'bin') }
   const columns = buildLineColumns(t, ctx, isPhone)
   const [globalFilter, setGlobalFilter] = useState('')
@@ -376,6 +379,7 @@ export function StockTransferLinesCard({ locations, ...rest }: StockTransferLine
             columns={columns}
             data={visibleLines}
             pageCount={1}
+            listBelowWidth={TABLET_LIST_BELOW}
             pageSizeOptions={[]}
             columnFilters={columnFilters}
             setColumnFilters={setColumnFilters}

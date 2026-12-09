@@ -154,7 +154,7 @@ function TransferActionButtons({
         access={actionAccess}
         variant="default"
         showIcon={false}
-        className="max-sm:min-h-11"
+        className="max-lg:min-h-11"
         aria-busy={requestActions.approvePending}
         loading={requestActions.approvePending}
       />
@@ -216,7 +216,7 @@ function TransferActionButtons({
         access={actionAccess}
         variant="default"
         showIcon={false}
-        className="max-sm:min-h-11"
+        className="max-lg:min-h-11"
         aria-busy={fulfilmentActions.shipPending}
         loading={fulfilmentActions.shipPending}
       />
@@ -228,7 +228,7 @@ function TransferActionButtons({
         access={actionAccess}
         variant="default"
         showIcon={false}
-        className="max-sm:min-h-11"
+        className="max-lg:min-h-11"
         aria-busy={fulfilmentActions.receivePending}
         loading={fulfilmentActions.receivePending}
       />
@@ -240,7 +240,7 @@ function TransferActionButtons({
         access={actionAccess}
         variant="outline"
         showIcon={false}
-        className="max-sm:min-h-11"
+        className="max-lg:min-h-11"
         aria-busy={fulfilmentActions.returnPending}
         loading={fulfilmentActions.returnPending}
       />
