@@ -325,17 +325,31 @@ export class DashboardGateway
     await client.join(tenantRoom);
     await client.join(userRoom);
 
-    // Ruling 37: join `site:{siteId}` for the validated active site (if any).
-    const activeSiteId = await resolveSocketActiveSiteId(
-      client,
-      this.siteContext,
-    );
-    if (activeSiteId) {
-      await client.join(`${SITE_ROOM_PREFIX}${activeSiteId}`);
-      data.activeSiteId = activeSiteId;
-    }
-
+    // The max-age timer must exist before any DB-backed step can fail or hang.
     this.scheduleSessionExpiry(client);
+
+    // Ruling 37: join `site:{siteId}` for the validated active site (if any).
+    let activeSiteId: string | null;
+    try {
+      activeSiteId = await resolveSocketActiveSiteId(client, this.siteContext);
+      if (activeSiteId) {
+        await client.join(`${SITE_ROOM_PREFIX}${activeSiteId}`);
+        data.activeSiteId = activeSiteId;
+      }
+    } catch (error) {
+      this.logger.warn(
+        JSON.stringify({
+          type: 'ws_site_resolve_failed',
+          socketId: client.id,
+          tenantId: data.tenantId,
+          userId: data.userId,
+          error: error instanceof Error ? error.message : String(error),
+        }),
+      );
+      // Reconnect so the site resolution runs again; otherwise site events would be missed silently.
+      client.disconnect(true);
+      return;
+    }
 
     this.logger.debug(
       JSON.stringify({

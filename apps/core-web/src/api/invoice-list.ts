@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { formatInvoiceNumber } from '@/lib/format'
+import { getInvoiceOverdueDays } from '@/lib/invoice-overdue'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { invoiceKeys, isInvoiceCursorSort, isKnownInvoiceCursorSort, useInvoiceCursorList, useInvoices } from './sales'
 import { scopedOffsetTableProps, useOffsetScopeGate } from './offset-scope-gate'
@@ -23,15 +24,10 @@ export function splitInvoiceStatusFilter(filters: { field: string; value: string
   }
 }
 
-/** Same cut-off as the API: due today is not overdue yet. */
-function startOfUtcDay(timestamp: number) {
-  return new Date(timestamp).setUTCHours(0, 0, 0, 0)
-}
-
 function matchesStatus(invoice: Invoice, statuses: string[], now: number) {
   if (statuses.includes(invoice.status)) return true
   if (!OVERDUE_BASE_STATUSES.has(invoice.status) || !(Number(invoice.outstanding_amount) > 0)) return false
-  return statuses.includes('OPEN') || (statuses.includes('OVERDUE') && new Date(invoice.due_date).getTime() < now)
+  return statuses.includes('OPEN') || (statuses.includes('OVERDUE') && getInvoiceOverdueDays(invoice, now) > 0)
 }
 
 export function formatInvoiceCustomerName(invoice: Invoice) {
@@ -98,7 +94,7 @@ function useUnpagedInvoiceList(queryParams: DataTableQueryParams, enabled: boole
   const invoices = useMemo(() => (scope.hidden ? [] : (query.data ?? [])), [scope.hidden, query.data])
   const { dataUpdatedAt } = query
   // Read once per mount: the overdue cut-off of the browser filter does not need to move while the list is open.
-  const [now] = useState(() => startOfUtcDay(Date.now()))
+  const [now] = useState(() => Date.now())
   return useMemo(() => {
     const needle = search?.trim().toLowerCase()
     let rows = needle ? invoices.filter((invoice) => matchesSearch(invoice, needle)) : [...invoices]

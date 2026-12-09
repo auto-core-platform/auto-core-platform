@@ -17,6 +17,7 @@ export const SEARCH_RESULT_TYPES = [
   'vendor',
   'purchase_order',
   'purchase_invoice',
+  'stock_transfer',
   'employee',
   'user',
   'legal_entity',
@@ -47,6 +48,8 @@ export interface SearchResult {
   subtitle: string | null;
   href: string;
   score: number;
+  /** Similarity hit for a probable typo, shown as "Did you mean". */
+  fuzzy?: true;
   siteId?: string;
   /** Parts only: available quantity at the active site (no staging or transit). */
   availableQuantity?: number;
