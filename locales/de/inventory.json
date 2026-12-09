@@ -553,6 +553,23 @@
         "force": "Trotzdem freigeben",
         "back": "Zurück",
         "lead": "Weniger verfügbar als angefragt."
+      },
+      "history": {
+        "title": "Verlauf",
+        "empty": "Noch keine Schritte",
+        "timeUnknown": "Zeit nicht erfasst",
+        "actorUnknown": "Unbekannt",
+        "steps": {
+          "REQUESTED": "Angefragt",
+          "APPROVED": "Freigegeben",
+          "REJECTED": "Abgelehnt",
+          "CANCELLED": "Storniert",
+          "SHIPPED": "Versendet",
+          "RECEIVED": "Empfangen",
+          "RETURNED": "Zurückgebucht"
+        },
+        "by": "von {{name}}",
+        "lineQty": "{{qty}} × {{label}}"
       }
     },
     "create": {
@@ -588,7 +605,8 @@
       "cancelFailed": "Umlagerung konnte nicht storniert werden",
       "shipFailed": "Umlagerung konnte nicht versandt werden",
       "receiveFailed": "Umlagerung konnte nicht empfangen werden",
-      "returnFailed": "Umlagerung konnte nicht zurückgebucht werden"
+      "returnFailed": "Umlagerung konnte nicht zurückgebucht werden",
+      "historyLoadFailed": "Verlauf konnte nicht geladen werden"
     }
   },
   "tyreStorage": {

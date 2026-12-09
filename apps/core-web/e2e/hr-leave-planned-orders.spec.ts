@@ -1,6 +1,6 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { mockEmptyPlanner } from './fixtures/hr-leave'
+import { mockBookablePreview, mockEmptyPlanner } from './fixtures/hr-leave'
 
 /** AUT-1423: the leave booking sheet warns about open planned orders of the mechanic (warning only, booking stays possible). */
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
@@ -75,6 +75,7 @@ async function mockLeave(page: Page, bookings: unknown[]) {
     route.fulfill(json({ data: [{ id: 'h-1', name: 'Christtag', observedOn: '2026-12-25', repeatsAnnually: false, isClosed: true, openTime: null, closeTime: null, source: 'IMPORTED' }] })),
   )
   await mockEmptyPlanner(page, bookings)
+  await mockBookablePreview(page)
 }
 
 async function openSheetForLukas(page: Page, width: number) {
