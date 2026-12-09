@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { AutoCorePage } from './pom/AutoCorePage';
 import { pageOverflow } from './utils/phone-layout';
 import { mockVehicleStockReports } from './utils/vehicle-stock-reports-mocks';
 
@@ -53,18 +54,18 @@ function trackFlowErrors(page: import('@playwright/test').Page): string[] {
   return errors;
 }
 
+/** Shared sites/margin mocks plus a stock-age report with one row on three pages (the later route wins). */
 async function mockReports(page: import('@playwright/test').Page) {
-  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
-  );
+  await mockVehicleStockReports(page);
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/stock-age'), (route) =>
     route.fulfill({
       status: 200, contentType: 'application/json',
-      body: JSON.stringify({ ...AGE_REPORT, data: [AGE_ROW], meta: { ...AGE_REPORT.meta, totalPages: 3, pageCount: 3 }, summary: AGE_SUMMARY }),
+      body: JSON.stringify({
+        data: [AGE_ROW],
+        meta: { total: 75, page: 1, limit: 25, pageSize: 25, totalPages: 3, pageCount: 3 },
+        summary: AGE_SUMMARY,
+      }),
     }),
-  );
-  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/margin'), (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MARGIN_REPORT) }),
   );
 }
 
