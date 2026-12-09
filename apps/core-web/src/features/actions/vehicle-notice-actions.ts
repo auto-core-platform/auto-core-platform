@@ -75,11 +75,6 @@ export function createOpenCampaignsBulkActions(t: TFunction<'vehicles'>) {
     id: ids.vehicleOpenCampaignsBulkDone,
     kind: 'run',
     label: t('openCampaigns.bulk.markDone'),
-    confirm: (count) => ({
-      title: t('openCampaigns.bulk.confirmTitle', { count }),
-      description: t('openCampaigns.bulk.confirmDescription'),
-      confirmLabel: t('notices.markDone'),
-    }),
     isAllowed: canManageVehicleParties,
     isEnabled: (count) => count > 0,
     run: (count, { onBulkDone }) => onBulkDone(count),

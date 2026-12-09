@@ -5,7 +5,6 @@ import { toast } from 'sonner'
 import * as useAccessModule from '@/access/use-access'
 import { accessForRole } from '@/access/test-access'
 import type { FixtureRole } from '@/access/role-permissions'
-import { requestEntityActionConfirm } from '@/features/actions/action-confirm-host'
 import * as noticesApi from '@/api/vehicle-notices'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { deVehicles } from '@/test/de-vehicles'
@@ -13,18 +12,18 @@ import OpenCampaignsList from './OpenCampaignsList'
 
 vi.mock('@/api/vehicle-notices')
 vi.mock('@/access/use-access')
-vi.mock('@/features/actions/action-confirm-host', () => ({ requestEntityActionConfirm: vi.fn() }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
-vi.mock('./NoticeResolveDialog', () => ({
+vi.mock('./NoticeResolveDialog', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./NoticeResolveDialog')>()),
   NoticeResolveDialog: ({
-    plannedOrderId,
+    status,
     onConfirm,
   }: {
-    plannedOrderId: string | null
-    onConfirm: (orderId: string | null) => void
+    status: string
+    onConfirm: (result: { orderId: string | null; reason: string }) => void
   }) => (
-    <button data-testid='resolve-dialog' onClick={() => onConfirm(plannedOrderId)}>
-      resolve:{plannedOrderId ?? 'none'}
+    <button data-testid='resolve-dialog' onClick={() => onConfirm({ orderId: null, reason: 'OTHER_DEALER' })}>
+      {status}
     </button>
   ),
 }))
@@ -98,7 +97,9 @@ describe('OpenCampaignsList', () => {
     renderList()
     fireEvent.change(screen.getByLabelText(deVehicles.openCampaigns.filters.code), { target: { value: 'SYN-9' } })
     fireEvent.change(screen.getByLabelText(deVehicles.openCampaigns.filters.make), { target: { value: 'Skoda' } })
-    fireEvent.change(screen.getByLabelText(deVehicles.openCampaigns.filters.search), { target: { value: ' w-12345ab ' } })
+    fireEvent.change(screen.getByLabelText(deVehicles.openCampaigns.filters.search), {
+      target: { value: ' w-12345ab ' },
+    })
 
     expect(noticesApi.useOpenVehicleNotices).toHaveBeenLastCalledWith(
       expect.objectContaining({ search: 'w-12345ab', external_ref: 'SYN-9', make: 'Skoda', page: 1 }),
@@ -130,17 +131,22 @@ describe('OpenCampaignsList', () => {
     expect(noticesApi.useOpenVehicleNotices).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }))
   })
 
-  it('dismisses a campaign from the row after confirmation without an order', async () => {
+  it('dismisses a campaign from the row through the dialog with a reason', async () => {
     resolveMutation.mockResolvedValue({})
     mockQuery({ data: { data: [item('a')], total: 1 }, isSuccess: true })
 
     renderList()
     fireEvent.click(screen.getByRole('button', { name: deVehicles.notices.dismiss }))
     expect(resolveMutation).not.toHaveBeenCalled()
-    vi.mocked(requestEntityActionConfirm).mock.calls[0]![0].onConfirm()
+    expect(screen.getByTestId('resolve-dialog').textContent).toBe('DISMISSED')
+    fireEvent.click(screen.getByTestId('resolve-dialog'))
 
     await waitFor(() =>
-      expect(resolveMutation).toHaveBeenCalledWith({ vehicleId: 'v-1', id: 'a', data: { status: 'DISMISSED' } }),
+      expect(resolveMutation).toHaveBeenCalledWith({
+        vehicleId: 'v-1',
+        id: 'a',
+        data: { status: 'DISMISSED', resolution_reason: 'OTHER_DEALER' },
+      }),
     )
   })
 
@@ -150,7 +156,7 @@ describe('OpenCampaignsList', () => {
 
     renderList()
     fireEvent.click(screen.getByRole('button', { name: deVehicles.notices.dismiss }))
-    vi.mocked(requestEntityActionConfirm).mock.calls[0]![0].onConfirm()
+    fireEvent.click(screen.getByTestId('resolve-dialog'))
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deVehicles.notices.resolveFailed))
   })
@@ -163,10 +169,14 @@ describe('OpenCampaignsList', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: deVehicles.openCampaigns.selectAll }))
     expect(screen.getByText('2 ausgewählt')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: deVehicles.openCampaigns.bulk.markDone }))
-    vi.mocked(requestEntityActionConfirm).mock.calls[0]![0].onConfirm()
+    fireEvent.click(screen.getByTestId('resolve-dialog'))
 
     await waitFor(() => expect(resolveMutation).toHaveBeenCalledTimes(2))
-    expect(resolveMutation).toHaveBeenCalledWith({ vehicleId: 'v-1', id: 'a', data: { status: 'DONE' } })
+    expect(resolveMutation).toHaveBeenCalledWith({
+      vehicleId: 'v-1',
+      id: 'a',
+      data: { status: 'DONE', workshop_order_id: null, resolution_reason: 'OTHER_DEALER' },
+    })
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith('1 von 2 Hinweisen konnten nicht abgeschlossen werden.'),
     )
@@ -180,7 +190,7 @@ describe('OpenCampaignsList', () => {
     renderList()
     fireEvent.click(screen.getByRole('checkbox', { name: new RegExp(deVehicles.openCampaigns.selectRow) }))
     fireEvent.click(screen.getByRole('button', { name: deVehicles.openCampaigns.bulk.markDone }))
-    vi.mocked(requestEntityActionConfirm).mock.calls[0]![0].onConfirm()
+    fireEvent.click(screen.getByTestId('resolve-dialog'))
 
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('1 Hinweis abgeschlossen.'))
   })

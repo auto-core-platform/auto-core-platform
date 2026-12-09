@@ -9,11 +9,12 @@ import { Label } from '@/components/ui/label'
 import { executeEntityAction } from '@/features/actions/entity-action'
 import { createOpenCampaignsBulkActions, createVehicleNoticeActions } from '@/features/actions/vehicle-notice-actions'
 import { getErrorMessage } from '@/lib/error-utils'
-import { NoticeResolveDialog } from './NoticeResolveDialog'
-import { canManageVehicleNotices } from './vehicle-notice-model'
+import { NoticeResolveDialog, type NoticeResolveConfirm } from './NoticeResolveDialog'
+import { buildResolveBody, canManageVehicleNotices } from './vehicle-notice-model'
 
 export type OpenCampaignRow = OpenVehicleNoticesResponse['data'][number]
 type Status = 'DONE' | 'DISMISSED'
+type ResolveTarget = { rows: readonly OpenCampaignRow[]; status: Status; bulk: boolean }
 
 /** Resolve state of the "Offene Aktionen" list: row actions, the shared dialog and the bulk "Erledigt". */
 export function useOpenCampaignActions(rows: readonly OpenCampaignRow[]) {
@@ -22,44 +23,28 @@ export function useOpenCampaignActions(rows: readonly OpenCampaignRow[]) {
   const canManage = canManageVehicleNotices(access)
   const { mutateAsync, isPending } = useResolveOpenNotice()
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
-  const [resolving, setResolving] = useState<OpenCampaignRow | null>(null)
+  const [resolving, setResolving] = useState<ResolveTarget | null>(null)
   const selectedRows = useMemo(() => rows.filter((row) => selected.has(row.id)), [rows, selected])
 
-  const resolveOne = useCallback(
-    (row: OpenCampaignRow, status: Status, workshopOrderId?: string | null) =>
-      mutateAsync({
-        vehicleId: row.vehicle.id,
-        id: row.id,
-        data: workshopOrderId === undefined ? { status } : { status, workshop_order_id: workshopOrderId },
-      }),
-    [mutateAsync],
-  )
-  const run = useCallback(
-    async (row: OpenCampaignRow, status: Status, workshopOrderId?: string | null) => {
-      try {
-        await resolveOne(row, status, workshopOrderId)
-        toast.success(t('notices.resolved'))
-        setResolving(null)
-      } catch (error: unknown) {
-        toast.error(getErrorMessage(error, t('notices.resolveFailed')))
-      }
-    },
-    [resolveOne, t],
-  )
-  const bulkDone = useCallback(async () => {
-    const targets = selectedRows
-    const results = await Promise.allSettled(targets.map((row) => resolveOne(row, 'DONE')))
-    const failed = targets.filter((_row, index) => results[index]?.status === 'rejected')
-    setSelected(new Set(failed.map((row) => row.id)))
-    if (failed.length === 0) toast.success(t('openCampaigns.bulk.done', { count: targets.length }))
-    else
-      toast.error(
-        t('openCampaigns.bulk.partial', {
-          failed: failed.length,
-          count: targets.length,
-        }),
+  const confirm = useCallback(
+    async ({ rows: targets, status, bulk }: ResolveTarget, result: NoticeResolveConfirm) => {
+      const results = await Promise.allSettled(
+        targets.map((row) =>
+          mutateAsync({ vehicleId: row.vehicle.id, id: row.id, data: buildResolveBody(status, result) }),
+        ),
       )
-  }, [resolveOne, selectedRows, t])
+      const failed = targets.filter((_row, index) => results[index]?.status === 'rejected')
+      setSelected(new Set(failed.map((row) => row.id)))
+      setResolving(null)
+      if (!bulk) {
+        const rejected = results[0]
+        if (rejected?.status === 'rejected') toast.error(getErrorMessage(rejected.reason, t('notices.resolveFailed')))
+        else toast.success(t('notices.resolved'))
+      } else if (failed.length === 0) toast.success(t('openCampaigns.bulk.done', { count: targets.length }))
+      else toast.error(t('openCampaigns.bulk.partial', { failed: failed.length, count: targets.length }))
+    },
+    [mutateAsync, t],
+  )
 
   const toggle = useCallback(
     (id: string, checked: boolean) =>
@@ -77,16 +62,15 @@ export function useOpenCampaignActions(rows: readonly OpenCampaignRow[]) {
     toggleAll,
     resolving,
     closeDialog: () => setResolving(null),
-    confirmDone: (row: OpenCampaignRow, orderId: string | null) => void run(row, 'DONE', orderId),
-    startResolve: (row: OpenCampaignRow, status: Status) =>
-      status === 'DONE' ? setResolving(row) : void run(row, 'DISMISSED'),
-    bulkDone: () => void bulkDone(),
+    confirm: (result: NoticeResolveConfirm) => (resolving ? void confirm(resolving, result) : undefined),
+    startResolve: (row: OpenCampaignRow, status: Status) => setResolving({ rows: [row], status, bulk: false }),
+    bulkDone: () => setResolving({ rows: selectedRows, status: 'DONE', bulk: true }),
   }
 }
 
 export type OpenCampaignActionState = ReturnType<typeof useOpenCampaignActions>
 
-/** "Erledigt" / "Verwerfen" on one row, same actions (and dismiss confirmation) as the vehicle detail. */
+/** "Erledigt" / "Verwerfen" on one row, same actions as the vehicle detail. */
 export function CampaignRowActions({ row, state }: { row: OpenCampaignRow; state: OpenCampaignActionState }) {
   const { t } = useTranslation('vehicles')
   const actions = createVehicleNoticeActions(t)
@@ -174,29 +158,25 @@ export function CampaignBulkBar({ rows, state }: { rows: readonly OpenCampaignRo
   )
 }
 
-/** The vehicle detail's resolve dialog; only the order the notice is planned on is offered here. */
+/** The vehicle detail's resolve dialog; one row offers its planned order, a selection only "Ohne Auftrag". */
 export function CampaignResolveDialog({ state }: { state: OpenCampaignActionState }) {
-  const row = state.resolving
-  if (!row) return null
-  const orders = row.workshop_order_id
-    ? [
-        {
-          id: row.workshop_order_id,
-          order_number: row.workshop_order_number,
-          status: 'OPEN',
-        },
-      ]
+  const target = state.resolving
+  if (!target) return null
+  const single = target.rows.length === 1 ? target.rows[0] : undefined
+  const orders = single?.workshop_order_id
+    ? [{ id: single.workshop_order_id, order_number: single.workshop_order_number, status: 'OPEN' }]
     : []
   return (
     <NoticeResolveDialog
       open
-      plannedOrderId={row.workshop_order_id ?? null}
+      status={target.status}
+      plannedOrderId={single?.workshop_order_id ?? null}
       orders={orders}
       busy={state.busy}
       onOpenChange={(open) => {
         if (!open) state.closeDialog()
       }}
-      onConfirm={(orderId) => state.confirmDone(row, orderId)}
+      onConfirm={state.confirm}
     />
   )
 }

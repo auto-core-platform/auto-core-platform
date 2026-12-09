@@ -465,11 +465,8 @@
     "selected": "{{count}} selected",
     "bulk": {
       "markDone": "Mark selected done",
-      "confirmDescription": "The notices are marked done without an order.",
       "partial_one": "The notice could not be closed.",
       "partial_other": "{{failed}} of {{count}} notices could not be closed.",
-      "confirmTitle_one": "Mark {{count}} notice done?",
-      "confirmTitle_other": "Mark {{count}} notices done?",
       "done_one": "{{count}} notice closed.",
       "done_other": "{{count}} notices closed."
     }

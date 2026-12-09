@@ -62,6 +62,16 @@ async function attach(page: Page, testInfo: TestInfo, name: string) {
   await testInfo.attach(name, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 }
 
+const OTHER_DEALER = deEnums.vehicleNoticeResolutionReason.OTHER_DEALER
+
+/** Picks the mandatory reason of the resolve dialog and confirms with the given button. */
+async function resolveWithReason(page: Page, confirmLabel: string) {
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('combobox', { name: deVehicles.notices.resolveDialog.reason }).click()
+  await page.getByRole('option', { name: OTHER_DEALER }).click()
+  await dialog.getByRole('button', { name: confirmLabel }).click()
+}
+
 test.describe('Vehicle notices (AUT-642)', () => {
   test.use({ viewport: { width: 375, height: 844 } })
 
@@ -130,7 +140,8 @@ test.describe('Vehicle notices (AUT-642)', () => {
   }, testInfo) => {
     const second = { ...campaign, id: 'notice-campaign-2', title: 'Synthetic second campaign' }
     const third = { ...campaign, id: 'notice-campaign-3', title: 'Synthetic third campaign' }
-    let open = [campaign, second, third]
+    const fourth = { ...campaign, id: 'notice-campaign-4', title: 'Synthetic fourth campaign' }
+    let open = [campaign, second, third, fourth]
     const resolved: { id: string; body: unknown }[] = []
     const withVehicle = (notice: typeof campaign) => ({
       ...notice,
@@ -164,23 +175,39 @@ test.describe('Vehicle notices (AUT-642)', () => {
       .click()
     await expect(page.getByRole('heading', { name: deVehicles.notices.resolveDialog.title })).toBeVisible()
     await attach(page, testInfo, 'open-campaigns-resolve-dialog-de-375')
-    await page.getByRole('dialog').getByRole('button', { name: deVehicles.notices.resolveDialog.confirm }).click()
+    await resolveWithReason(page, deVehicles.notices.resolveDialog.confirm)
 
     await expect(list.getByText(campaign.title)).toHaveCount(0)
     await expect(page).toHaveURL(/\/vehicles\/open-campaigns$/)
     await expect(page.getByLabel(deVehicles.openCampaigns.filters.code)).toHaveValue('SYN-CAMP')
-    expect(resolved).toEqual([{ id: campaign.id, body: { status: 'DONE', workshop_order_id: null } }])
+    expect(resolved).toEqual([
+      { id: campaign.id, body: { status: 'DONE', workshop_order_id: null, resolution_reason: 'OTHER_DEALER' } },
+    ])
     await attach(page, testInfo, 'open-campaigns-row-resolved-de-375')
+
+    await list
+      .getByRole('listitem')
+      .filter({ hasText: second.title })
+      .getByRole('button', { name: deVehicles.notices.dismiss })
+      .click()
+    await expect(page.getByRole('heading', { name: deVehicles.notices.resolveDialog.dismissTitle })).toBeVisible()
+    await attach(page, testInfo, 'open-campaigns-dismiss-dialog-de-375')
+    await resolveWithReason(page, deVehicles.notices.resolveDialog.dismissConfirm)
+    await expect(list.getByText(second.title)).toHaveCount(0)
+    expect(resolved[1]).toEqual({ id: second.id, body: { status: 'DISMISSED', resolution_reason: 'OTHER_DEALER' } })
+    await attach(page, testInfo, 'open-campaigns-dismissed-de-375')
 
     await page.getByRole('checkbox', { name: deVehicles.openCampaigns.selectAll }).click()
     await expect(page.getByText('2 ausgewählt')).toBeVisible()
     await page.getByRole('button', { name: deVehicles.openCampaigns.bulk.markDone }).click()
-    await expect(page.getByRole('alertdialog')).toBeVisible()
-    await attach(page, testInfo, 'open-campaigns-bulk-confirm-de-375')
-    await page.getByRole('alertdialog').getByRole('button', { name: deVehicles.notices.markDone }).click()
+    await expect(
+      page.getByRole('dialog').getByRole('combobox', { name: deVehicles.notices.resolveDialog.reason }),
+    ).toBeVisible()
+    await attach(page, testInfo, 'open-campaigns-bulk-reason-de-375')
+    await resolveWithReason(page, deVehicles.notices.resolveDialog.confirm)
 
     await expect(page.getByText(deVehicles.openCampaigns.empty)).toBeVisible()
-    expect(resolved.map((entry) => entry.id)).toEqual([campaign.id, second.id, third.id])
+    expect(resolved.map((entry) => entry.id)).toEqual([campaign.id, second.id, third.id, fourth.id])
     await attach(page, testInfo, 'open-campaigns-bulk-resolved-de-375')
   })
 
@@ -218,14 +245,14 @@ test.describe('Vehicle notices (AUT-642)', () => {
     await expect(page.getByText('Synthetic paged campaign 51')).toBeVisible()
 
     await page.getByRole('button', { name: deVehicles.notices.markDone }).click()
-    await page.getByRole('dialog').getByRole('button', { name: deVehicles.notices.resolveDialog.confirm }).click()
+    await resolveWithReason(page, deVehicles.notices.resolveDialog.confirm)
 
     await expect(page.getByText('Seite 2 von 2')).toBeVisible()
     await expect(page.getByText('Synthetic paged campaign 26')).toBeVisible()
     await attach(page, testInfo, 'open-campaigns-page-clamped-de-375')
 
     await page.getByRole('button', { name: deVehicles.notices.markDone }).first().click()
-    await page.getByRole('dialog').getByRole('button', { name: deVehicles.notices.resolveDialog.confirm }).click()
+    await resolveWithReason(page, deVehicles.notices.resolveDialog.confirm)
     await expect(page.getByText('Seite 2 von 2')).toBeVisible()
     await expect(page.getByText('Synthetic paged campaign 26')).toHaveCount(0)
     await attach(page, testInfo, 'open-campaigns-page-kept-de-375')
@@ -258,9 +285,18 @@ test.describe('Vehicle notices (AUT-642)', () => {
   ] as const) {
     test(`375px: "Offene Aktionen" finds the case by ${slug} search`, async ({ page }, testInfo) => {
       const errors: string[] = []
-      page.on('console', (message) => message.type() === 'error' && !message.text().startsWith('Failed to load resource') && errors.push(message.text()))
+      page.on(
+        'console',
+        (message) =>
+          message.type() === 'error' &&
+          !message.text().startsWith('Failed to load resource') &&
+          errors.push(message.text()),
+      )
       page.on('pageerror', (error) => errors.push(error.message))
-      page.on('requestfailed', (request) => request.url().includes('/api/') && errors.push(`${request.method()} ${request.url()}`))
+      page.on(
+        'requestfailed',
+        (request) => request.url().includes('/api/') && errors.push(`${request.method()} ${request.url()}`),
+      )
       const seen: string[] = []
       await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-notices/open'), (route) => {
         seen.push(route.request().url())
@@ -268,7 +304,12 @@ test.describe('Vehicle notices (AUT-642)', () => {
           status: 200,
           contentType: 'application/json',
           body: JSON.stringify({
-            data: [{ ...campaign, vehicle: { id: vehicle.id, make: 'VW', model: 'Golf', plate: 'W-12345AB', vin: 'WVWZZZ1KZAW000001' } }],
+            data: [
+              {
+                ...campaign,
+                vehicle: { id: vehicle.id, make: 'VW', model: 'Golf', plate: 'W-12345AB', vin: 'WVWZZZ1KZAW000001' },
+              },
+            ],
             total: 1,
             page: 1,
             limit: 25,
@@ -446,7 +487,6 @@ test.describe('Vehicle notices (AUT-642)', () => {
   })
 })
 
-
 /** AUT-1795: dismissing or closing a campaign without an order needs a reason. */
 test.describe('Vehicle notice resolution reason (AUT-1795)', () => {
   test.use({ viewport: { width: 375, height: 844 } })
@@ -468,14 +508,17 @@ test.describe('Vehicle notice resolution reason (AUT-1795)', () => {
       }),
     )
     const posts: unknown[] = []
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${vehicle.id}/notices/${campaign.id}/resolve`), (route) => {
-      posts.push(route.request().postDataJSON())
-      if (status !== 200) {
-        return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(error) })
-      }
-      done = true
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(resolved) })
-    })
+    await page.route(
+      AutoCorePage.apiRouteMatcher(`/api/vehicles/${vehicle.id}/notices/${campaign.id}/resolve`),
+      (route) => {
+        posts.push(route.request().postDataJSON())
+        if (status !== 200) {
+          return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(error) })
+        }
+        done = true
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(resolved) })
+      },
+    )
     await page.goto(`/vehicles/${vehicle.id}`)
     return posts
   }
@@ -485,7 +528,9 @@ test.describe('Vehicle notice resolution reason (AUT-1795)', () => {
     await page.getByRole('option', { name: label }).click()
   }
 
-  test('375px: dismissing needs a reason, saves it with the note and shows both afterwards', async ({ page }, testInfo) => {
+  test('375px: dismissing needs a reason, saves it with the note and shows both afterwards', async ({
+    page,
+  }, testInfo) => {
     const reason = deEnums.vehicleNoticeResolutionReason.NOT_AFFECTED
     const closed = {
       ...campaign,
@@ -508,7 +553,9 @@ test.describe('Vehicle notice resolution reason (AUT-1795)', () => {
     await dialog.getByLabel(dialogText.note).fill('Hersteller bestätigt')
     await confirm.click()
 
-    await expect.poll(() => posts).toEqual([{ status: 'DISMISSED', resolution_reason: 'NOT_AFFECTED', resolution_note: 'Hersteller bestätigt' }])
+    await expect
+      .poll(() => posts)
+      .toEqual([{ status: 'DISMISSED', resolution_reason: 'NOT_AFFECTED', resolution_note: 'Hersteller bestätigt' }])
     await expect(page.getByText(reason)).toBeVisible()
     await expect(page.getByText('Hersteller bestätigt')).toBeVisible()
     expect(problems).toEqual([])
@@ -529,7 +576,9 @@ test.describe('Vehicle notice resolution reason (AUT-1795)', () => {
     await pickReason(page, deEnums.vehicleNoticeResolutionReason.OTHER_DEALER)
     await dialog.getByRole('button', { name: dialogText.confirm }).click()
 
-    await expect.poll(() => posts).toEqual([{ status: 'DONE', workshop_order_id: null, resolution_reason: 'OTHER_DEALER' }])
+    await expect
+      .poll(() => posts)
+      .toEqual([{ status: 'DONE', workshop_order_id: null, resolution_reason: 'OTHER_DEALER' }])
     await expect(page.getByText(deEnums.vehicleNoticeResolutionReason.OTHER_DEALER)).toBeVisible()
     expect(problems).toEqual([])
   })
