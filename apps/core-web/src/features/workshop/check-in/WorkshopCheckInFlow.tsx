@@ -30,7 +30,8 @@ import { CheckInReviewStep } from './CheckInReviewStep'
 import { useCheckInDraftAutosave } from './useCheckInDraftAutosave'
 import { CheckInConflictDialog } from './CheckInConflictDialog'
 import { draftFromCheckIn, type CheckInDraftSnapshot } from './check-in-draft'
-import { buildUpdatePayload, hasVehicleValues } from './check-in-draft'
+import { buildUpdatePayload } from './check-in-draft'
+import { checkInCompleteBlocker } from './check-in-complete-blocker'
 import { updateWorkshopCheckInDraft } from '@/api/workshop-check-in'
 import {
   buildOrderOfflineScopeKey,
@@ -598,19 +599,17 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
   }
 
   const handleComplete = async () => {
-    if (tyreMeasurementPending) {
-      toast.error(t('tyreReport.unsavedCheckIn'))
-      return
-    }
-    if (!hasVehicleValues(draft)) {
-      toast.error(t('checkIn.errors.CHECK_IN_VEHICLE_VALUES_REQUIRED'))
-      setStep('vehicle')
-      return
-    }
     const trimmedName = signedByName.trim()
-    const hasSignature = hasSignatureInkOrMedia(signaturePadRef.current?.hasInk() ?? false, signatureMediaId)
-    if (!acknowledged || !trimmedName || !hasSignature) {
-      toast.error(t('checkIn.errors.CHECK_IN_SIGNATURE_REQUIRED'))
+    const blocker = checkInCompleteBlocker({
+      tyreMeasurementPending,
+      draft,
+      acknowledged,
+      signedByName,
+      hasSignature: hasSignatureInkOrMedia(signaturePadRef.current?.hasInk() ?? false, signatureMediaId),
+    })
+    if (blocker) {
+      toast.error(t(blocker.messageKey))
+      if ('step' in blocker) setStep(blocker.step)
       return
     }
 

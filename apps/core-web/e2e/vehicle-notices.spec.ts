@@ -378,6 +378,7 @@ test.describe('Vehicle notices (AUT-642)', () => {
       const dialog = page.getByRole('dialog', { name: deWorkshop.startService.title })
       await expect(dialog).toBeVisible()
       await dialog.getByLabel(deWorkshop.startService.odometer).fill('12000')
+      await dialog.getByLabel(deWorkshop.startService.fuelLevel).fill('50')
       return dialog
     }
 
@@ -475,6 +476,7 @@ test.describe('Vehicle notices (AUT-642)', () => {
       await dialog.getByPlaceholder(deWorkshop.orderIntake.searchPlaceholder).fill('Skoda')
       await dialog.getByRole('button', { name: /Skoda Octavia/ }).click()
       await dialog.getByLabel(deWorkshop.orderIntake.odometerPlaceholder).fill('12000')
+      await dialog.getByLabel(deWorkshop.orderIntake.fuelPlaceholder).fill('50')
 
       const boxes = dialog.getByRole('checkbox', { name: deWorkshop.vehicleNotices.takeAsTask })
       await expect(boxes).toHaveCount(2)

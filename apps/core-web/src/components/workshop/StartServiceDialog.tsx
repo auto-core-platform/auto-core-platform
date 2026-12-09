@@ -62,6 +62,11 @@ function StartServiceDialogBody(props: Omit<StartServiceDialogProps, 'open'>) {
     )
 }
 
+/** An empty fuel field is "required"; a value outside 0-100 is a range error. */
+function fuelErrorKey(type: string): 'startService.required' | 'startService.fuelRange' {
+    return type === 'required' ? 'startService.required' : 'startService.fuelRange'
+}
+
 function StartServiceDialogForm({
     onOpenChange,
     customerId,
@@ -137,7 +142,7 @@ function StartServiceDialogForm({
                         aria-describedby={errors.fuelLevel ? 'fuelLevel-error' : undefined}
                         {...register('fuelLevel', { required: true, min: 0, max: 100 })}
                     />
-                    {errors.fuelLevel && <span id="fuelLevel-error" className="text-destructive text-xs">{errors.fuelLevel.type === 'required' ? t('startService.required') : t('startService.fuelRange')}</span>}
+                    {errors.fuelLevel && <span id="fuelLevel-error" className="text-destructive text-xs">{t(fuelErrorKey(errors.fuelLevel.type))}</span>}
                 </div>
                 <div className="space-y-2">
                     <Label htmlFor="notes">{t('startService.notes')}</Label>
