@@ -39,6 +39,25 @@ describe('validatePurchaseBillForm unit cost', () => {
   })
 })
 
+describe('validatePurchaseBillForm due date (AUT-1542)', () => {
+  it('rejects a due date before the bill date', () => {
+    expect(
+      validatePurchaseBillForm('v', 'INV-1', 1, false, { invoiceDate: '2026-12-06', dueDate: '2025-01-01' }),
+    ).toEqual({ valid: false, errorKey: 'purchaseBills.form.dueBeforeInvoiceDate' })
+  })
+
+  it('accepts a due date on or after the bill date', () => {
+    const same = { invoiceDate: '2026-12-06', dueDate: '2026-12-06' }
+    expect(validatePurchaseBillForm('v', 'INV-1', 1, false, same)).toEqual({ valid: true })
+  })
+
+  it('rejects a number of only spaces', () => {
+    expect(validatePurchaseBillForm('v', '   ', 1).errorKey).toBe(
+      'purchaseBills.form.vendorInvoiceNumberRequired',
+    )
+  })
+})
+
 describe('addReceiptLines order price (AUT-1535)', () => {
   it('keeps the order unit cost next to the editable invoice cost', () => {
     const [line] = addReceiptLines([], 'po-1', [
