@@ -98,6 +98,7 @@ test.describe('Vehicle sale listing price', () => {
       const errors = trackErrors(page);
       await mockNewSale(page, { price_display: { price_gross_eur: 24990 } });
       await corePage.navigate(`/vehicle-stock/sales/new?vehicleId=${VEHICLE_ID}`);
+      await page.getByTestId('sale-price-insight').scrollIntoViewIfNeeded();
       await expect(page.getByTestId('sale-price-insight')).toBeVisible();
       await expectNoPageScroll(page);
       await testInfo.attach(`sale-price-prefilled-de-${width}`, {

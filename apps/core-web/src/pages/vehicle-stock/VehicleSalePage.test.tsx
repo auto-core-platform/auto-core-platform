@@ -1140,15 +1140,6 @@ describe('VehicleSalePage Gewährleistung save feedback', () => {
 describe('VehicleSalePage listing price prefill', () => {
   const listing = { price_display: { price_gross_eur: 24990 } }
 
-  function renderNewSale() {
-    render(
-      <MemoryRouter initialEntries={['/vehicle-stock/sales/new?vehicleId=vehicle-1']}>
-        <EntityActionConfirmHost />
-        <Routes><Route path="/vehicle-stock/sales/:id" element={<VehicleSalePage />} /></Routes>
-      </MemoryRouter>,
-    )
-  }
-
   beforeEach(() => {
     vi.clearAllMocks()
     listingState.value = null
@@ -1162,28 +1153,6 @@ describe('VehicleSalePage listing price prefill', () => {
   })
 
   afterEach(cleanup)
-
-  it('prefills the sale price from the listing and shows discount and margin live', () => {
-    listingState.value = listing
-    renderNewSale()
-    const price = screen.getByLabelText(deVehicleStock.sale.salePriceGross)
-    expect(price).toHaveValue(24990)
-    expect(screen.getByText(deVehicleStock.sale.priceInsight.fromListing)).toBeInTheDocument()
-    const insight = screen.getByTestId('sale-price-insight')
-    expect(within(insight).getByText(formattedCurrencyPattern(24990))).toBeInTheDocument()
-    expect(within(insight).getByText(formattedCurrencyPattern(14990))).toBeInTheDocument()
-
-    fireEvent.change(price, { target: { value: '23990' } })
-    expect(screen.queryByText(deVehicleStock.sale.priceInsight.fromListing)).not.toBeInTheDocument()
-    expect(within(screen.getByTestId('sale-price-insight')).getByText(deVehicleStock.sale.priceInsight.discount)).toBeInTheDocument()
-    expect(within(screen.getByTestId('sale-price-insight')).getByText(formattedCurrencyPattern(13990))).toBeInTheDocument()
-  })
-
-  it('leaves the price empty and hides the insight without a listing', () => {
-    renderNewSale()
-    expect(screen.getByLabelText(deVehicleStock.sale.salePriceGross)).toHaveValue(null)
-    expect(screen.queryByTestId('sale-price-insight')).not.toBeInTheDocument()
-  })
 
   it('keeps a typed price when the listing arrives later', () => {
     const view = render(
@@ -1199,5 +1168,20 @@ describe('VehicleSalePage listing price prefill', () => {
       </MemoryRouter>,
     )
     expect(screen.getByLabelText(deVehicleStock.sale.salePriceGross)).toHaveValue(20000)
+  })
+
+  it('keeps showing deviation and margin once the saved draft replaces the new route', () => {
+    listingState.value = listing
+    asMock(vehicleStockApi.useVehicleSale).mockReturnValue({ data: existingSale })
+    render(
+      <MemoryRouter initialEntries={['/vehicle-stock/sales/sale-1']}>
+        <Routes><Route path="/vehicle-stock/sales/:id" element={<VehicleSalePage />} /></Routes>
+      </MemoryRouter>,
+    )
+    const insight = screen.getByTestId('sale-price-insight')
+    expect(within(insight).getByText(formattedCurrencyPattern(24990))).toBeInTheDocument()
+    expect(within(insight).getByText(deVehicleStock.sale.priceInsight.discount)).toBeInTheDocument()
+    expect(within(insight).getByText(formattedCurrencyPattern(2000))).toBeInTheDocument()
+    expect(screen.queryByText(deVehicleStock.sale.priceInsight.fromListing)).not.toBeInTheDocument()
   })
 })

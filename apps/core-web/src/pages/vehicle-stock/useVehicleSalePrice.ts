@@ -3,11 +3,11 @@ import type { VehicleSale } from '@/api/vehicle-stock'
 import { useVehicleListing } from '@/api/vehicle-listing'
 import { listingGrossPrice } from './vehicle-sale-price-insight'
 
-/** Gross listing price of the vehicle, only for a new sale (a stored sale keeps its own price). */
-export function useNewSaleListingPrice(vehicleId: string, routeSaleId: string): number | null {
-  // An empty id keeps the query disabled: a stored sale never requests the listing.
-  const { data: listing } = useVehicleListing(routeSaleId === 'new' ? vehicleId : '')
-  return listingGrossPrice(listing)
+/** Gross listing price of the vehicle; only a new sale is prefilled with it, a stored draft just compares against it. */
+export function useListingPrices(vehicleId: string, routeSaleId: string) {
+  const { data: listing } = useVehicleListing(vehicleId)
+  const listingPrice = listingGrossPrice(listing)
+  return { listingPrice, prefillPrice: routeSaleId === 'new' ? listingPrice : null }
 }
 
 /** Sale price input: a new sale starts at the listing price; typing or a stored sale wins over it. */

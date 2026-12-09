@@ -25,7 +25,7 @@ import { useVehicleSaleInvoicing } from './useVehicleSaleInvoicing'
 import { useKaufvertragDownload } from './useKaufvertragDownload'
 import { buildVehicleSaleConfirmSummary } from './vehicle-sale-confirm'
 import { VehicleSalePriceNotes } from './VehicleSalePriceInsight'
-import { useNewSaleListingPrice } from './useVehicleSalePrice'
+import { useListingPrices } from './useVehicleSalePrice'
 import { VehicleSaleActions, VehicleSaleTitle } from './VehicleSaleHeader'
 import { VehicleSaleWarrantySection } from './VehicleSaleWarrantySection'
 import {
@@ -44,8 +44,8 @@ function useVehicleSaleRecord() {
   // Same query as the banner (shared cache): open recalls make the invoice confirmation warn.
   const { data: notices } = useVehicleNotices(vehicleId, 'OPEN')
   const hasOpenRecall = selectOpenRecalls(notices?.data ?? []).length > 0
-  const listingPrice = useNewSaleListingPrice(vehicleId, id)
-  return { id, existing, vehicleId, vehicle, hasOpenRecall, listingPrice }
+  const { listingPrice, prefillPrice } = useListingPrices(vehicleId, id)
+  return { id, existing, vehicleId, vehicle, hasOpenRecall, listingPrice, prefillPrice }
 }
 
 function getSaleStatusFlags(
@@ -127,8 +127,8 @@ export default function VehicleSalePage() {
   useEffect(() => {
     void ensureNamespaceLoaded('vehicleStock')
   }, [])
-  const { id, existing, vehicleId, vehicle, hasOpenRecall, listingPrice } = useVehicleSaleRecord()
-  const form = useVehicleSaleForm(existing, vehicleId, listingPrice)
+  const { id, existing, vehicleId, vehicle, hasOpenRecall, listingPrice, prefillPrice } = useVehicleSaleRecord()
+  const form = useVehicleSaleForm(existing, vehicleId, prefillPrice)
   const invoicing = useVehicleSaleInvoicing()
   const { isDraft, isCancelled, locked, tradeInPurchase } = getSaleStatusFlags(
     existing,
