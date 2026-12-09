@@ -637,6 +637,26 @@ describe('invoice-snapshot-v2.helpers', () => {
       expect(dueDate.toISOString()).toBe('2027-01-15T12:00:00.000Z');
     });
 
+    it.each([
+      ['a stored period', '2026-08-28', '2026-09-02', '2026-08-28', '2026-09-02'],
+      ['a stored single date', '2026-08-28', null, '2026-08-28', '2026-08-28'],
+    ])(
+      'keeps %s from the draft instead of the invoice date (AUT-1609)',
+      (_label, from, to, expectedFrom, expectedTo) => {
+        const { supplyFrom, supplyTo } = computeInvoiceDates(
+          {
+            date: new Date('2026-09-21T10:00:00.000Z'),
+            supply_date_from: new Date(`${from}T00:00:00.000Z`),
+            supply_date_to: to ? new Date(`${to}T00:00:00.000Z`) : null,
+          },
+          14,
+          'Europe/Vienna',
+        );
+        expect(supplyFrom.toISOString().slice(0, 10)).toBe(expectedFrom);
+        expect(supplyTo.toISOString().slice(0, 10)).toBe(expectedTo);
+      },
+    );
+
     it('due date is invoice Vienna day + 14 when the customer has no terms and the legal entity has 14', () => {
       const invoiceDate = new Date('2026-09-01T10:00:00.000Z');
       const paymentDays = resolveInvoicePaymentTermsDays(

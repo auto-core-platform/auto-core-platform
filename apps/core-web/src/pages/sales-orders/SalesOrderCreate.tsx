@@ -27,6 +27,7 @@ import {
   type SalesOrderForm,
 } from './sales-order-form'
 import { SalesOrderItemSearch } from './SalesOrderItemSearch'
+import { SalesOrderStockBadge } from './SalesOrderStockBadge'
 import { useSalesOrderDraft } from './useSalesOrderDraft'
 import { useSalesOrderCreateGuards } from './useSalesOrderCreateGuards'
 
@@ -36,10 +37,13 @@ function LineRow({
   form,
   index,
   remove,
+  available,
 }: {
   form: UseFormReturn<SalesOrderForm>
   index: number
   remove: (index: number) => void
+  /** Available stock of the picked part at the active site; unset for free-text lines. */
+  available?: number
 }) {
   const { t } = useTranslation('sales')
   const description = String(form.watch(`items.${index}.description`) ?? '').trim()
@@ -62,6 +66,7 @@ function LineRow({
             <>
               <Input {...field} aria-invalid={Boolean(errors.description)} />
               {fieldError('description')}
+              {available === undefined ? null : <SalesOrderStockBadge available={available} />}
             </>
           )}
         />
@@ -150,7 +155,10 @@ export function SalesOrderLinesCard({ form, lines }: { form: UseFormReturn<Sales
   const currentTotal = calculateOrderTotal(watchedItems)
   const discountTotal = calculateOrderDiscount(watchedItems)
 
-  const addItem = (item: InventoryItem) =>
+  const [stock, setStock] = useState<Record<string, number>>({})
+
+  const addItem = (item: InventoryItem) => {
+    setStock((prev) => ({ ...prev, [item.id]: Number(item.quantity_available ?? 0) }))
     append({
       catalog_item_id: item.id,
       description: `${item.sku} - ${item.name}`,
@@ -159,6 +167,7 @@ export function SalesOrderLinesCard({ form, lines }: { form: UseFormReturn<Sales
       line_discount_type: 'PERCENTAGE',
       line_discount_value: '',
     })
+  }
 
   return (
     <Card>
@@ -188,7 +197,13 @@ export function SalesOrderLinesCard({ form, lines }: { form: UseFormReturn<Sales
               </TableRow>
             ) : (
               fields.map((item, index) => (
-                <LineRow key={item.id} form={form} index={index} remove={remove} />
+                <LineRow
+                  key={item.id}
+                  form={form}
+                  index={index}
+                  remove={remove}
+                  available={item.catalog_item_id ? stock[item.catalog_item_id] : undefined}
+                />
               ))
             )}
           </TableBody>

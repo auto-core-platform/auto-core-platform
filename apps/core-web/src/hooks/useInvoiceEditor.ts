@@ -36,6 +36,8 @@ export function useInvoiceEditor() {
         d.setDate(d.getDate() + 14)
         return d
     })
+    const [supplyDate, setSupplyDate] = useState<Date | null>(() => new Date())
+    const [supplyDateTo, setSupplyDateTo] = useState<Date | null>(null)
     const [items, setItems] = useState<InvoiceEditorItem[]>([])
 
     const totals = useMemo(() => {
@@ -85,17 +87,21 @@ export function useInvoiceEditor() {
         customer: Customer | null
         date: Date | null
         dueDate: Date | null
+        supplyDate: Date | null
+        supplyDateTo: Date | null
         items: InvoiceEditorItem[]
     }) => {
         setCustomer(snapshot.customer)
         setDate(snapshot.date)
         setDueDate(snapshot.dueDate)
+        setSupplyDate(snapshot.supplyDate)
+        setSupplyDateTo(snapshot.supplyDateTo)
         setItems(snapshot.items)
     }, [])
 
     const isValid = useMemo(() => {
-        return !!customer && !!date && !!dueDate && items.length > 0 && items.every(i => !invoiceLineHasError(i)) && !invoiceTotalIsNegative(items)
-    }, [customer, date, dueDate, items])
+        return !!customer && !!date && !!dueDate && !(supplyDate && supplyDateTo && supplyDateTo < supplyDate) && items.length > 0 && items.every(i => !invoiceLineHasError(i)) && !invoiceTotalIsNegative(items)
+    }, [customer, date, dueDate, supplyDate, supplyDateTo, items])
 
     return {
         customer,
@@ -104,6 +110,10 @@ export function useInvoiceEditor() {
         setDate,
         dueDate,
         setDueDate,
+        supplyDate,
+        setSupplyDate,
+        supplyDateTo,
+        setSupplyDateTo,
         items,
         addItem,
         updateItem,
