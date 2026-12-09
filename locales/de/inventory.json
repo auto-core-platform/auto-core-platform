@@ -502,6 +502,19 @@
         "description": "Der Zielstandort wird informiert, dass diese Anfrage abgelehnt wurde.",
         "reasonOptional": "Grund (optional)"
       },
+      "returnDialog": {
+        "title": "Nicht empfangene Ware zurückbuchen?",
+        "description": "Die Ware gilt danach als zurück im Quelllager. Die Umlagerung wird abgeschlossen.",
+        "reasonLegend": "Grund",
+        "confirm": "Zurückbuchen"
+      },
+      "returnReasons": {
+        "TRANSPORT_DAMAGE": "Transportschaden",
+        "NOT_ARRIVED": "Nicht angekommen",
+        "WRONG_DELIVERY": "Falsch geliefert"
+      },
+      "returnReasonLabel": "Rückbuchungsgrund",
+      "returnSection": "Differenz melden",
       "cancelDialog": {
         "title": "Umlagerung stornieren?",
         "description": "Die Umlagerung wird gestoppt, bevor Ware versendet wurde.",

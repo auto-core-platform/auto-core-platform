@@ -873,6 +873,7 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
         {
           expectedVersion: 3,
           idempotencyKey: 'aut466-grz-only-return',
+          reason: 'NOT_ARRIVED',
           lines: [{ id: lineId, returnQty: 2 }],
         },
         grzOnlyToken,

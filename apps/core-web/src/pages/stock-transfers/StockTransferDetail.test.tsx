@@ -92,6 +92,7 @@ const baseTransfer: StockTransfer = {
   receivedByUserId: null,
   rejectReason: null,
   cancelReason: null,
+  returnReason: null,
   createdAt: '2026-03-04T10:30:00.000Z',
   updatedAt: '2026-03-04T10:30:00.000Z',
   lines: [baseLine],
@@ -265,6 +266,7 @@ describe('StockTransferDetail', () => {
       expect(screen.getByText('Werkstatt Süd')).toBeInTheDocument()
       expect(screen.queryByText(detail.rejectReason)).not.toBeInTheDocument()
       expect(screen.queryByText(detail.cancelReason)).not.toBeInTheDocument()
+      expect(screen.queryByText(detail.returnReasonLabel)).not.toBeInTheDocument()
     })
 
     it('falls back to site ids when names are missing', () => {
@@ -911,7 +913,7 @@ describe('StockTransferDetail', () => {
       expect(mutations.return.mutateAsync).not.toHaveBeenCalled()
     })
 
-    it('returns lines with a quantity', async () => {
+    it('returns lines with a quantity only after a summary and a reason (AUT-1677)', async () => {
       const mutations = setup(shipped)
       renderPage()
 
@@ -923,13 +925,51 @@ describe('StockTransferDetail', () => {
       })
       fireEvent.click(screen.getByRole('button', { name: actions.returnUnreceived }))
 
+      // Nothing is booked yet: the dialog asks first, shows the summary and blocks confirming without a reason.
+      expect(mutations.return.mutateAsync).not.toHaveBeenCalled()
+      const dialog = await screen.findByRole('alertdialog')
+      expect(within(dialog).getByText(detail.returnDialog.title)).toBeInTheDocument()
+      expect(within(dialog).getByTestId('return-summary')).toHaveTextContent('SKU-1')
+      const confirm = within(dialog).getByRole('button', { name: detail.returnDialog.confirm })
+      expect(confirm).toBeDisabled()
+      fireEvent.click(confirm)
+      expect(mutations.return.mutateAsync).not.toHaveBeenCalled()
+
+      fireEvent.click(within(dialog).getByLabelText(detail.returnReasons.TRANSPORT_DAMAGE))
+      expect(confirm).toBeEnabled()
+      fireEvent.click(confirm)
+
       await waitFor(() => expect(toast.success).toHaveBeenCalledWith(detail.toast.returned))
       expect(mutations.return.mutateAsync).toHaveBeenCalledWith({
         expectedVersion: 7,
         idempotencyKey: 'idem-key-1',
+        reason: 'TRANSPORT_DAMAGE',
         lines: [{ id: 'line-1', returnQty: 2 }],
       })
     })
+
+    it('cancelling the return dialog books nothing (AUT-1677)', async () => {
+      const mutations = setup(shipped)
+      renderPage()
+
+      fireEvent.change(within(lineRow('SKU-1')).getByPlaceholderText(detail.returnQtyPlaceholder), {
+        target: { value: '2' },
+      })
+      fireEvent.click(screen.getByRole('button', { name: actions.returnUnreceived }))
+      const dialog = await screen.findByRole('alertdialog')
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }))
+
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+      expect(mutations.return.mutateAsync).not.toHaveBeenCalled()
+    })
+  })
+
+  it('shows the stored return reason in the detail (AUT-1677)', () => {
+    setup({ transfer: { status: 'COMPLETED', returnReason: 'WRONG_DELIVERY' } })
+    renderPage()
+
+    expect(screen.getByText(detail.returnReasonLabel)).toBeInTheDocument()
+    expect(screen.getByText(detail.returnReasons.WRONG_DELIVERY)).toBeInTheDocument()
   })
 
   describe('phone list mode', () => {

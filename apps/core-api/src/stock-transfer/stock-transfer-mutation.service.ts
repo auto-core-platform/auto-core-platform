@@ -675,7 +675,7 @@ export class StockTransferMutationService {
               status: StockTransferStatus.SHIPPED,
               version: dto.expectedVersion,
             },
-            data: { version: { increment: 1 } },
+            data: { version: { increment: 1 }, return_reason: dto.reason },
           });
           this.assertSingleUpdate(
             guarded,

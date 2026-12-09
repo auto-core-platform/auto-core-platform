@@ -182,15 +182,20 @@ function ReceiveReturnControls({ line, ctx }: LineProps) {
         </div>
       ) : null}
       {actions.returnQty ? (
-        <Input
-          className="h-11 md:h-9"
-          type="number"
-          min="0.001"
-          step="0.001"
-          placeholder={t('inventory:stockTransfers.detail.returnQtyPlaceholder')}
-          value={inputs.returnQtyByLine[line.id] ?? ''}
-          onChange={(event) => inputs.setReturnQty(line.id, event.target.value)}
-        />
+        <div className="mt-3 space-y-1 border-t border-dashed pt-2">
+          <p className="text-xs font-medium text-muted-foreground">
+            {t('inventory:stockTransfers.detail.returnSection')}
+          </p>
+          <Input
+            className="h-11 md:h-9"
+            type="number"
+            min="0.001"
+            step="0.001"
+            placeholder={t('inventory:stockTransfers.detail.returnQtyPlaceholder')}
+            value={inputs.returnQtyByLine[line.id] ?? ''}
+            onChange={(event) => inputs.setReturnQty(line.id, event.target.value)}
+          />
+        </div>
       ) : null}
     </>
   )

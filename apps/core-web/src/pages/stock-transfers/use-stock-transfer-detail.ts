@@ -15,7 +15,7 @@ import {
   useReturnStockTransfer,
   useShipStockTransfer,
 } from '@/api/stock-transfers'
-import type { StockTransfer } from '@/api/stock-transfers'
+import type { ReturnStockTransferPayload, StockTransfer } from '@/api/stock-transfers'
 import { generateId } from '@/lib/id'
 import { getErrorMessage } from '@/lib/error-utils'
 import {
@@ -199,17 +199,21 @@ export function useFulfilmentActions(
         inputs.clearReceiveQty()
       })
     },
-    returnUnreceived: (transfer: StockTransfer) => {
+    returnLines: (transfer: StockTransfer) => buildReturnLines(transfer, inputs.returnQtyByLine),
+    /** Validates the typed quantities; true when the confirmation dialog may open. */
+    hasReturnLines: (transfer: StockTransfer) => {
+      if (buildReturnLines(transfer, inputs.returnQtyByLine).length > 0) return true
+      toast.error(t('inventory:stockTransfers.detail.toast.enterReturnQty'))
+      return false
+    },
+    returnUnreceived: (transfer: StockTransfer, reason: ReturnStockTransferPayload['reason']) => {
       if (returnMutation.isPending) return
       const lines = buildReturnLines(transfer, inputs.returnQtyByLine)
-      if (lines.length === 0) {
-        toast.error(t('inventory:stockTransfers.detail.toast.enterReturnQty'))
-        return
-      }
       return runAction(t('inventory:stockTransfers.detail.toast.returned'), failed, () =>
         returnMutation.mutateAsync({
           expectedVersion: transfer.version,
           idempotencyKey: generateId(),
+          reason,
           lines,
         }),
       )
