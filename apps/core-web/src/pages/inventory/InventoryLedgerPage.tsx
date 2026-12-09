@@ -235,6 +235,31 @@ function useMovePaletteEntry(enabled: boolean, onMove: () => void) {
   }, [enabled, onMove, t])
 }
 
+function InventoryLocationCards({
+  item,
+  canMove,
+  canRequest,
+  moveOpen,
+  onMoveOpenChange,
+}: {
+  item: LedgerItem | null
+  canMove: boolean
+  canRequest: boolean
+  moveOpen: boolean
+  onMoveOpenChange: (open: boolean) => void
+}) {
+  if (!item) return null
+  return (
+    <>
+      <InventoryStockByLocationCard item={item} canMove={canMove} />
+      <InventoryOtherSitesCard item={item} canRequest={canRequest} />
+      {canMove && moveOpen ? (
+        <MoveInventoryStockDialog item={item} open onOpenChange={onMoveOpenChange} onDone={() => onMoveOpenChange(false)} />
+      ) : null}
+    </>
+  )
+}
+
 export default function InventoryLedgerPage() {
   const { t } = useTranslation('inventory')
   useEffect(() => {
@@ -287,8 +312,13 @@ export default function InventoryLedgerPage() {
         />
       </motion.div>
 
-      {item ? <InventoryStockByLocationCard item={item} canMove={canMove} /> : null}
-      {item ? <InventoryOtherSitesCard item={item} canRequest={canCreateStockTransfer(access)} /> : null}
+      <InventoryLocationCards
+        item={item}
+        canMove={canMove}
+        canRequest={canCreateStockTransfer(access)}
+        moveOpen={moveOpen}
+        onMoveOpenChange={setMoveOpen}
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 items-stretch">
         <div className="lg:col-span-2">
@@ -312,10 +342,6 @@ export default function InventoryLedgerPage() {
           </motion.div>
         </div>
       </div>
-
-      {item && canMove && moveOpen ? (
-        <MoveInventoryStockDialog item={item} open onOpenChange={setMoveOpen} onDone={() => setMoveOpen(false)} />
-      ) : null}
 
       <InventoryLedgerDialogs
         itemId={itemId}
