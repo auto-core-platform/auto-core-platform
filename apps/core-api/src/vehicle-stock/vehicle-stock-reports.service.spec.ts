@@ -30,7 +30,26 @@ describe('VehicleStockReportsService', () => {
     );
   });
 
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   it('pages stock age in Prisma and aggregates aged stock by the current cycle snapshot', async () => {
+    jest.useFakeTimers({
+      now: new Date('2026-12-09T12:00:00Z'),
+      doNotFake: [
+        'nextTick',
+        'setImmediate',
+        'clearImmediate',
+        'setInterval',
+        'clearInterval',
+        'setTimeout',
+        'clearTimeout',
+        'queueMicrotask',
+        'performance',
+        'hrtime',
+      ],
+    });
     const stockReceivedAt = new Date('2026-07-01T00:00:00Z');
     prisma.vehicle.findMany.mockResolvedValue([
       {
@@ -94,6 +113,17 @@ describe('VehicleStockReportsService', () => {
       '91_180': 1,
       over_180: 5,
     });
+    expect(report.summary.totals).toEqual({
+      count: 1,
+      cost_basis: '10300.00',
+      average_days_in_stock: 161,
+      over_90_count: 1,
+      over_90_cost_basis: '10300.00',
+      over_90_share_percent: 100,
+    });
+    expect(prisma.vehicle.aggregate.mock.calls[1][0].where).toEqual(
+      prisma.vehicle.findMany.mock.calls[0][0].where,
+    );
     expect(report.meta).toMatchObject({ total: 2, page: 2, limit: 10 });
     const pageQuery = prisma.vehicle.findMany.mock.calls[0][0];
     expect(pageQuery).toMatchObject({ skip: 10, take: 10 });
@@ -115,6 +145,26 @@ describe('VehicleStockReportsService', () => {
       site_id: 'site-1',
       inventory_role: 'USED',
       stock_status: 'IN_STOCK',
+    });
+  });
+
+  it('returns empty totals with null average and share when no vehicle matches', async () => {
+    prisma.vehicle.findMany.mockResolvedValue([]);
+    prisma.vehicle.count.mockResolvedValue(0);
+    prisma.vehicle.aggregate.mockResolvedValue({
+      _count: { id: 0 },
+      _sum: { stock_cost_basis: null },
+    });
+
+    const report = await service.stockAge({});
+
+    expect(report.summary.totals).toEqual({
+      count: 0,
+      cost_basis: '0.00',
+      average_days_in_stock: null,
+      over_90_count: 0,
+      over_90_cost_basis: '0.00',
+      over_90_share_percent: null,
     });
   });
 

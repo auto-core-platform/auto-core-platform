@@ -21,6 +21,7 @@ import {
   calculateGrossMargin,
   calculateMarginPercent,
   daysInStock,
+  averageDaysInStock,
   stockAgeBucket,
 } from './vehicle-stock-reports.math.js';
 
@@ -274,7 +275,15 @@ export class VehicleStockReportsService {
       '91_180',
       'over_180',
     ] as const;
-    const [vehicles, total, summary, bucketCountEntries] = await Promise.all([
+    const [
+      vehicles,
+      total,
+      summary,
+      bucketCountEntries,
+      totalsAggregate,
+      totalsOver90,
+      totalsDates,
+    ] = await Promise.all([
       this.prisma.vehicle.findMany({
         where,
         include: {
@@ -314,12 +323,30 @@ export class VehicleStockReportsService {
             ] as const,
         ),
       ),
+      this.prisma.vehicle.aggregate({
+        where,
+        _count: { id: true },
+        _sum: { stock_cost_basis: true },
+      }),
+      this.prisma.vehicle.aggregate({
+        where: {
+          AND: [where, { stock_received_at: { lt: dateAtDayOffset(90) } }],
+        },
+        _count: { id: true },
+        _sum: { stock_cost_basis: true },
+      }),
+      this.prisma.vehicle.findMany({
+        where,
+        select: { stock_received_at: true },
+      }),
     ]);
     const bucketCounts = Object.fromEntries(bucketCountEntries) as Record<
       (typeof bucketNames)[number],
       number
     >;
     const asOf = new Date();
+    const totalCount = totalsAggregate._count.id;
+    const over90Count = totalsOver90._count.id;
     return {
       data: vehicles.map((vehicle) => {
         const age = daysInStock(vehicle.stock_received_at, asOf);
@@ -346,6 +373,24 @@ export class VehicleStockReportsService {
         over_90_count: summary._count.id,
         over_90_cost_basis: asDecimal(summary._sum.stock_cost_basis).toFixed(2),
         bucket_counts: bucketCounts,
+        totals: {
+          count: totalCount,
+          cost_basis: asDecimal(totalsAggregate._sum.stock_cost_basis).toFixed(
+            2,
+          ),
+          average_days_in_stock: averageDaysInStock(
+            totalsDates.map((row) => row.stock_received_at),
+            asOf,
+          ),
+          over_90_count: over90Count,
+          over_90_cost_basis: asDecimal(
+            totalsOver90._sum.stock_cost_basis,
+          ).toFixed(2),
+          over_90_share_percent:
+            totalCount === 0
+              ? null
+              : Math.round((over90Count / totalCount) * 1000) / 10,
+        },
       },
     };
   }
