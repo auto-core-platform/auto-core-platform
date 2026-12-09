@@ -987,7 +987,7 @@ describe('PurchaseOrderDetail behavior', () => {
       succeedWith(receiveMutate)
       const dialog = openDialog()
       fireEvent.change(dialog.getByRole('spinbutton'), { target: { value: '3' } })
-      fireEvent.click(dialog.getByRole('button', { name: detail.receiveDialog.overDelivery[key] }))
+      fireEvent.click(dialog.getByRole('radio', { name: detail.receiveDialog.overDelivery[key] }))
       fireEvent.click(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt }))
 
       expect(receiveMutate).toHaveBeenCalledWith(

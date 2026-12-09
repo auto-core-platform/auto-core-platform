@@ -271,47 +271,31 @@ describe('Purchase Order Receipt Flow (e2e)', () => {
         );
     });
 
-    it('should accept an over-delivery by raising the ordered quantity and noting it on the line', async () => {
-      const poResponse = await createPurchaseOrder([
-        { catalogItemId, quantity: 5, unitCost: 10 },
-      ]);
-      const poId = poResponse.body.id;
-      const itemId = poItemIdFor(poResponse, catalogItemId);
+    it.each([
+      ['ACCEPT', 7, 7, 'quantity_over_accepted'],
+      ['REJECT', 5, 5, 'quantity_rejected'],
+    ] as const)(
+      'should settle an over-delivery with %s and note it on the line',
+      async (overDelivery, expectedOrdered, expectedReceived, noteField) => {
+        const poResponse = await createPurchaseOrder([
+          { catalogItemId, quantity: 5, unitCost: 10 },
+        ]);
+        const itemId = poItemIdFor(poResponse, catalogItemId);
 
-      await request(app.getHttpServer())
-        .post(`/api/purchase-orders/${poId}/receive`)
-        .set('Authorization', `Bearer ${authToken}`)
-        .send({ items: [{ itemId, quantity: 7, overDelivery: 'ACCEPT' }] })
-        .expect(201);
+        await request(app.getHttpServer())
+          .post(`/api/purchase-orders/${poResponse.body.id}/receive`)
+          .set('Authorization', `Bearer ${authToken}`)
+          .send({ items: [{ itemId, quantity: 7, overDelivery }] })
+          .expect(201);
 
-      const item = await prisma.purchaseOrderItem.findFirstOrThrow({
-        where: { id: itemId },
-      });
-      expect(Number(item.quantity)).toBe(7);
-      expect(Number(item.quantity_received)).toBe(7);
-      expect(Number(item.quantity_over_accepted)).toBe(2);
-    });
-
-    it('should reject an over-delivery by booking only the rest and noting the return on the line', async () => {
-      const poResponse = await createPurchaseOrder([
-        { catalogItemId, quantity: 5, unitCost: 10 },
-      ]);
-      const poId = poResponse.body.id;
-      const itemId = poItemIdFor(poResponse, catalogItemId);
-
-      await request(app.getHttpServer())
-        .post(`/api/purchase-orders/${poId}/receive`)
-        .set('Authorization', `Bearer ${authToken}`)
-        .send({ items: [{ itemId, quantity: 7, overDelivery: 'REJECT' }] })
-        .expect(201);
-
-      const item = await prisma.purchaseOrderItem.findFirstOrThrow({
-        where: { id: itemId },
-      });
-      expect(Number(item.quantity)).toBe(5);
-      expect(Number(item.quantity_received)).toBe(5);
-      expect(Number(item.quantity_rejected)).toBe(2);
-    });
+        const item = await prisma.purchaseOrderItem.findFirstOrThrow({
+          where: { id: itemId },
+        });
+        expect(Number(item.quantity)).toBe(expectedOrdered);
+        expect(Number(item.quantity_received)).toBe(expectedReceived);
+        expect(Number(item[noteField])).toBe(2);
+      },
+    );
 
     it('should rollback transaction on ledger failure', async () => {
       // This test verifies that if ledger transaction fails,

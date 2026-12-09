@@ -382,7 +382,7 @@
         "overDelivery": {
           "title": "Mehrlieferung",
           "hintLabel": "Hinweis zur Mehrlieferung",
-          "hint": "Annehmen erhöht die Bestellmenge und bucht alles ein. Zurücksenden bucht nur den offenen Rest ein und vermerkt die Mehrmenge an der Position für die Rechnungsprüfung.",
+          "explain": "Annehmen erhöht die Bestellmenge und bucht alles ein. Zurücksenden bucht nur den offenen Rest ein und vermerkt die Mehrmenge an der Position für die Rechnungsprüfung.",
           "excess": "{{count}} Stück mehr als bestellt",
           "accept": "Annehmen",
           "reject": "Zurücksenden",

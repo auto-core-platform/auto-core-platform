@@ -382,7 +382,7 @@
         "overDelivery": {
           "title": "Over-delivery",
           "hintLabel": "Over-delivery hint",
-          "hint": "Accept raises the ordered quantity and books everything in. Return books only the open rest and notes the extra units on the line for invoice checking.",
+          "explain": "Accept raises the ordered quantity and books everything in. Return books only the open rest and notes the extra units on the line for invoice checking.",
           "excess": "{{count}} units more than ordered",
           "accept": "Accept",
           "reject": "Return",

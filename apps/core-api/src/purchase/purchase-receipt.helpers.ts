@@ -38,6 +38,30 @@ export interface ReceivedReservationState {
   detached_at: Date | null;
 }
 
+/** Resolves a quantity above the open rest by the given decision, or refuses it without one. */
+function applyOverDelivery(
+  aggregate: ValidatedAggregatedReceiptItem,
+  currentItem: PoItemSummary,
+): void {
+  const { quantity, received, overDelivery } = aggregate;
+  const rest = new Decimal(currentItem.quantity).sub(
+    currentItem.quantity_received,
+  );
+  if (quantity.lte(rest)) {
+    return;
+  }
+  if (!overDelivery || rest.lte(0)) {
+    throw new BadRequestException({
+      code: PURCHASE_ERROR_CODES.PURCHASE_RECEIPT_EXCEEDS_ORDERED,
+      message: `Cannot receive more than ordered for item ${received.itemId}`,
+    });
+  }
+  aggregate.excess = quantity.sub(rest);
+  if (overDelivery === 'REJECT') {
+    aggregate.quantity = rest;
+  }
+}
+
 /**
  * Aggregates incoming received items by purchase order item and validates:
  * - itemId exists
@@ -88,28 +112,13 @@ export function aggregateAndValidateReceiptItems(
   const validatedAggregatedItems = Array.from(aggregatedReceived.values());
 
   for (const aggregate of validatedAggregatedItems) {
-    const { poItem, quantity, received, overDelivery } = aggregate;
+    const { poItem, received } = aggregate;
     const currentItem = currentItemsMap.get(poItem.id);
     if (!currentItem) {
       throw new BadRequestException(`Item ${received.itemId} not found in DB`);
     }
 
-    const rest = new Decimal(currentItem.quantity).sub(
-      currentItem.quantity_received,
-    );
-    if (quantity.lte(rest)) {
-      continue;
-    }
-    if (!overDelivery || rest.lte(0)) {
-      throw new BadRequestException({
-        code: PURCHASE_ERROR_CODES.PURCHASE_RECEIPT_EXCEEDS_ORDERED,
-        message: `Cannot receive more than ordered for item ${received.itemId}`,
-      });
-    }
-    aggregate.excess = quantity.sub(rest);
-    if (overDelivery === 'REJECT') {
-      aggregate.quantity = rest;
-    }
+    applyOverDelivery(aggregate, currentItem);
   }
 
   return validatedAggregatedItems;

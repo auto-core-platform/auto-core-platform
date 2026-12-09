@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { Button } from "@/components/ui/button";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { InfoHint } from "@/components/ui/info-hint";
 import type { PurchaseOrderItem } from "@/api/types";
 
@@ -48,19 +48,20 @@ export function OverDeliveryChoice({
       <span className="text-sm font-medium text-warning">
         {t("purchaseOrders.detail.receiveDialog.overDelivery.excess", { count: excess })}
       </span>
-      {options.map(({ decision, label }) => (
-        <Button
-          key={decision}
-          type="button"
-          size="sm"
-          variant={value === decision ? "default" : "outline"}
-          aria-pressed={value === decision}
-          className="max-sm:min-h-11"
-          onClick={() => onChange(itemId, decision)}
-        >
-          {label}
-        </Button>
-      ))}
+      <ToggleGroup
+        type="single"
+        variant="outline"
+        value={value ?? ""}
+        onValueChange={(next) => {
+          if (next === "ACCEPT" || next === "REJECT") onChange(itemId, next);
+        }}
+      >
+        {options.map(({ decision, label }) => (
+          <ToggleGroupItem key={decision} value={decision} className="max-sm:min-h-11 max-sm:px-4">
+            {label}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
     </div>
   );
 }
@@ -75,7 +76,7 @@ export function OverDeliveryHint({ undecided }: { undecided: boolean }) {
           : t("purchaseOrders.detail.receiveDialog.overDelivery.title")}
       </span>
       <InfoHint label={t("purchaseOrders.detail.receiveDialog.overDelivery.hintLabel")}>
-        {t("purchaseOrders.detail.receiveDialog.overDelivery.hint")}
+        {t("purchaseOrders.detail.receiveDialog.overDelivery.explain")}
       </InfoHint>
     </div>
   );
