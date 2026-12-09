@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { useOpenNoticeMakes, useOpenVehicleNotices, type OpenNoticeFilters, type OpenVehicleNoticesResponse } from '@/api/vehicle-notices'
+import { DataTableFetchError } from '@/components/data-table/data-table-states'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -181,12 +182,24 @@ function useCampaignFilters() {
   }
 }
 
-function CampaignsStatus({ isError, isEmpty }: { isError: boolean; isEmpty: boolean }) {
+function CampaignsStatus({
+  isError,
+  isLoading,
+  isEmpty,
+  onRetry,
+}: {
+  isError: boolean
+  isLoading: boolean
+  isEmpty: boolean
+  onRetry: () => void
+}) {
   const { t } = useTranslation('vehicles')
-  if (isError) {
+  const { t: tCommon } = useTranslation('common')
+  if (isError) return <DataTableFetchError message={t('openCampaigns.loadFailed')} onRetry={onRetry} />
+  if (isLoading) {
     return (
-      <p role='alert' className='text-sm text-destructive'>
-        {t('openCampaigns.loadFailed')}
+      <p role='status' className='text-sm text-muted-foreground'>
+        {tCommon('shell.loading')}
       </p>
     )
   }
@@ -221,7 +234,12 @@ export default function OpenCampaignsList() {
         <FilterField id='open-campaigns-code' label={t('openCampaigns.filters.code')} value={code} onChange={onCode} />
         <MakeSelect value={make} onChange={onMake} />
       </div>
-      <CampaignsStatus isError={query.isError} isEmpty={query.isSuccess && rows.length === 0} />
+      <CampaignsStatus
+        isError={query.isError}
+        isLoading={query.isPending}
+        isEmpty={query.isSuccess && rows.length === 0}
+        onRetry={() => void query.refetch()}
+      />
       <ul className='space-y-3' data-testid='open-campaigns-list'>
         {rows.map((row) => (
           <CampaignRow key={row.id} row={row} />
