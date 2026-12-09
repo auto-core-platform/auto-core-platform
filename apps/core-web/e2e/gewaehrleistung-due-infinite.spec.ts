@@ -146,14 +146,21 @@ test.describe('Gewährleistung fällig infinite list (AUT-963)', () => {
 
   test('a failed unpaged list shows the error and retry, never the empty state', async ({ page }, testInfo) => {
     let fail = true
-    // Only the injected 500 may show up as a browser "Failed to load resource" line; anything else is a new error.
+    // Browser "Failed to load resource" lines carry no URL and also come from unrelated, unmocked shell requests, so
+    // network errors are checked per response: only the injected 500 on this endpoint may fail.
     const problems: string[] = []
     page.on('console', (message) => {
-      if (message.type() === 'error' && !/Failed to load resource.*500/.test(message.text())) {
+      if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
         problems.push(`console: ${message.text()}`)
       }
     })
     page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
+    page.on('response', (response) => {
+      const url = response.url()
+      if (response.status() >= 400 && url.includes(API) && response.status() !== 500) {
+        problems.push(`${response.status()}: ${url}`)
+      }
+    })
     await page.route(AutoCorePage.apiRouteMatcher(API), async (route) => {
       if (fail) {
         await route.fulfill({ status: 500, contentType: 'application/json', body: '{}' })
