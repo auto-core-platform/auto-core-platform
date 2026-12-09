@@ -29,7 +29,7 @@ type Props = {
 export function PlatformTenantCreateDialog(props: Props) {
   const { t } = useTranslation('platform')
   const { form, onFormChange, isPending, onCreate } = props
-  const { similarTenants, clear, confirmThen } = useSimilarTenantGuard(form.name)
+  const { similarTenants, checking, clear, confirmThen } = useSimilarTenantGuard(form.name)
   const create = async () => {
     await onCreate()
     clear()
@@ -91,7 +91,7 @@ export function PlatformTenantCreateDialog(props: Props) {
             />
           ) : (
             <DialogFooter>
-              <Button type='submit' disabled={isPending}>
+              <Button type='submit' disabled={isPending || checking}>
                 {t('tenants.createDialog.submit')}
               </Button>
             </DialogFooter>

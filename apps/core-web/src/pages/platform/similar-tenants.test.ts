@@ -35,16 +35,42 @@ describe('findSimilarTenants', () => {
   })
 })
 
+const page = (rows: PlatformTenant[], pageNo: number, totalPages: number) => ({
+  data: rows,
+  meta: { total: rows.length, page: pageNo, limit: 100, totalPages },
+})
+
 describe('fetchSimilarTenants', () => {
   it('asks the API, so a similar tenant outside the visible table page is still found', async () => {
-    vi.mocked(fetchPlatformTenants).mockResolvedValue({
-      data: [tenant('Autohaus Gruber GmbH'), tenant('Autohaus Gruber Süd')],
-      meta: { total: 2, page: 1, limit: 100, totalPages: 1 },
-    })
+    vi.mocked(fetchPlatformTenants).mockResolvedValue(
+      page([tenant('Autohaus Gruber GmbH'), tenant('Autohaus Gruber Süd')], 1, 1),
+    )
 
     const similar = await fetchSimilarTenants('Autohaus Gruber')
 
-    expect(fetchPlatformTenants).toHaveBeenCalledWith({ search: 'Autohaus', includeInactive: true, limit: 100 })
+    expect(fetchPlatformTenants).toHaveBeenCalledWith({ search: 'Autohaus', includeInactive: true, page: 1, limit: 100 })
     expect(similar.map((row) => row.name)).toEqual(['Autohaus Gruber GmbH'])
+  })
+
+  it('keeps paging until the duplicate beyond the first 100 matches is found', async () => {
+    vi.mocked(fetchPlatformTenants)
+      .mockResolvedValueOnce(page([tenant('Autohaus Alpha')], 1, 2))
+      .mockResolvedValueOnce(page([tenant('Autohaus Gruber GmbH')], 2, 2))
+
+    const similar = await fetchSimilarTenants('Autohaus Gruber')
+
+    expect(vi.mocked(fetchPlatformTenants).mock.calls.at(-1)?.[0]).toMatchObject({ page: 2 })
+    expect(similar.map((row) => row.name)).toEqual(['Autohaus Gruber GmbH'])
+  })
+
+  it('searches an ASCII fragment for names with umlauts, so Muller finds Müller', async () => {
+    vi.mocked(fetchPlatformTenants).mockResolvedValue(page([tenant('Muller GmbH')], 1, 1))
+
+    const similar = await fetchSimilarTenants('Müller GmbH')
+
+    expect(fetchPlatformTenants).toHaveBeenLastCalledWith(expect.objectContaining({ search: 'ller' }))
+    expect(similar).toHaveLength(1)
+    await fetchSimilarTenants('Öztürk')
+    expect(fetchPlatformTenants).toHaveBeenLastCalledWith(expect.objectContaining({ search: 'zt' }))
   })
 })

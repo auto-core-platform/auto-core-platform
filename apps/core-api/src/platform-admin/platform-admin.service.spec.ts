@@ -362,11 +362,7 @@ describe('PlatformAdminService', () => {
       { isActive: false },
       'tenant-2',
     );
-    const own = await service.update(
-      'tenant-1',
-      { isActive: true },
-      'tenant-1',
-    );
+    const own = await service.update('tenant-1', { isActive: true }, 'tenant-1');
     expect(other.id).toBe('tenant-1');
     expect(own.id).toBe('tenant-1');
     expect(mockSystemPrisma.tenant.update).toHaveBeenCalledTimes(2);
