@@ -110,6 +110,10 @@
     "selectVendor": "Select vendor...",
     "receivedSuccess": "Vehicle received into stock",
     "yearRequired": "Enter the year",
+    "vinInvalid": "VIN: 17 characters, no I, O, Q",
+    "makeRequired": "Enter the make",
+    "modelRequired": "Enter the model",
+    "yearTooLate": "Year at most {{max}}",
     "diff": {
       "title": "Known vehicle will be overwritten",
       "change": "{{current}} → {{incoming}}",

@@ -110,6 +110,10 @@
     "selectVendor": "Lieferant wählen…",
     "receivedSuccess": "Fahrzeug in den Bestand eingebucht",
     "yearRequired": "Baujahr angeben",
+    "vinInvalid": "FIN: 17 Zeichen, ohne I, O, Q",
+    "makeRequired": "Marke angeben",
+    "modelRequired": "Modell angeben",
+    "yearTooLate": "Baujahr höchstens {{max}}",
     "diff": {
       "title": "Bekanntes Fahrzeug wird überschrieben",
       "change": "{{current}} → {{incoming}}",
