@@ -55,19 +55,18 @@
       "open": "Offen",
       "credited": "Gutgeschrieben"
     },
-    "newPage": {
-      "title": "Verkaufsrechnungen benötigen einen Quellauftrag",
-      "descriptionBefore": "Rechnungsentwürfe ohne Auftrag sind nicht möglich. Legen Sie zuerst einen Kundenauftrag an und wählen Sie dann",
-      "createInvoiceAction": "Rechnung erstellen",
-      "descriptionAfter": "auf dem Auftrag, um einen verknüpften Entwurf zu öffnen.",
-      "workflowTitle": "Empfohlener Ablauf",
-      "step1": "Kundenauftrag mit Kunde und Positionen anlegen oder öffnen.",
-      "step2Before": "Auf der Auftragsdetailseite",
-      "step2Action": "Rechnung erstellen",
-      "step2After": "wählen.",
-      "step3": "Entwurf prüfen, Positionen bei Bedarf anpassen und die Rechnung ausstellen.",
-      "openOrders": "Kundenaufträge öffnen",
-      "newOrder": "+ Kundenauftrag"
+    "picker": {
+      "title": "Auftrag abrechnen",
+      "dialogLabel": "Abgeschlossene Kundenaufträge wählen.",
+      "searchPlaceholder": "Kunde oder Auftragsnr.",
+      "loading": "Aufträge werden geladen…",
+      "loadFailed": "Aufträge konnten nicht geladen werden.",
+      "empty": "Keine abrechenbaren Aufträge.",
+      "create": "Rechnung erstellen",
+      "openDraft": "Entwurf öffnen",
+      "workshopHint": "Werkstattaufträge rechnen Sie im Auftrag ab.",
+      "workshopLink": "Werkstattaufträge öffnen",
+      "openOrders": "Kundenaufträge öffnen"
     },
     "detail": {
       "loading": "Rechnung wird geladen…",
@@ -115,7 +114,10 @@
         "total": "Summe",
         "paid": "Bezahlt",
         "outstanding": "Offen"
-      }
+      },
+      "vehicle": "Fahrzeug",
+      "workshopOrder": "Werkstattauftrag",
+      "salesOrder": "Kundenauftrag"
     },
     "draft": {
       "notFound": "Rechnung nicht gefunden",
@@ -158,6 +160,10 @@
       "description": "Kundenaufträge anlegen, verfolgen und verrechnen.",
       "newOrder": "Neuer Auftrag",
       "searchPlaceholder": "Aufträge durchsuchen…",
+      "quickFilters": {
+        "label": "Statusfilter",
+        "open": "Offen"
+      },
       "saveViewTitle": "Kundenaufträge",
       "deleteConfirmTitle": "Kundenauftrag löschen",
       "deleteConfirm": "Diesen Kundenauftrag wirklich löschen?",
@@ -211,6 +217,7 @@
       "releaseLinePicks": "Position zurücksetzen",
       "picksReleased": "Kommissionierung zurückgesetzt",
       "noItems": "Keine Positionen auf diesem Auftrag.",
+      "tableAria": "Auftragspositionen",
       "orderTotal": "Auftragssumme",
       "totalAmount": "Gesamtbetrag:"
     },
@@ -246,6 +253,7 @@
       "removeLineAria": "Position {{label}} entfernen",
       "totalAmount": "Gesamtbetrag:",
       "rowNumber": "#",
+      "tableAria": "Positionen",
       "errors": {
         "descriptionRequired": "Beschreibung fehlt",
         "quantityPositive": "Menge muss größer als 0 sein",

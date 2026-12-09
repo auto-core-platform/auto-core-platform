@@ -1,13 +1,15 @@
 import { useMemo } from 'react'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { useDeletePurchaseOrder } from '@/api/purchase-orders'
-import { usePurchaseOrderListState } from '@/api/purchase-order-list'
+import { usePurchaseOrderListState, usePurchaseOrderStatusCounts } from '@/api/purchase-order-list'
+import { PURCHASE_ORDER_STATUS_FILTERS, purchaseOrderStatusFilter } from '@/api/purchase-order-status-filter'
+import { DataTableStatusQuickFilter } from '@/components/data-table/data-table-status-quick-filter'
+import type { ColumnFiltersState } from '@tanstack/react-table'
 import { Button } from '@/components/ui/button'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Plus } from 'lucide-react'
 import { formatCurrency, formatDate } from '@/lib/format'
-import { getSingleStatusFilter, removeStatusFromColumnFilters } from '@/components/data-table/data-table-status-filter-chips'
 import { purchaseOrderTotal } from './purchase-order-total'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { DataTable } from '@/components/data-table/DataTable'
@@ -27,7 +29,11 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { usePurchaseOrderPendingCreate } from './usePurchaseOrderPendingCreate'
 import { PurchaseOrderDeliveryCell, PurchaseOrderDeliveryHeader } from './PurchaseOrderDeliveryDate'
-import { PurchaseOrderOverdueFilter } from './PurchaseOrderOverdueFilter'
+
+function withStatusFilter(previous: ColumnFiltersState, status: string | undefined): ColumnFiltersState {
+    const rest = previous.filter((filter) => filter.id !== 'status')
+    return status ? [...rest, { id: 'status', value: status }] : rest
+}
 
 function OrderNumberCell({ order, onDismiss }: { order: PurchaseOrder; onDismiss: (localId: string) => void }) {
     const { t } = useTranslation('common')
@@ -62,9 +68,10 @@ function getPurchaseOrderTableLoadingState(
 
 export default function PurchaseOrderList() {
     const access = useAccess()
-    const { t, listActions, rowBehaviourFor } = useFinanceRemovableList(createPurchaseOrderListActions, '/purchase-orders')
+    const { t, rowBehaviourFor } = useFinanceRemovableList(createPurchaseOrderListActions, '/purchase-orders')
     const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
     const list = usePurchaseOrderListState(queryParams)
+    const statusCounts = usePurchaseOrderStatusCounts()
     const deleteMutation = useDeletePurchaseOrder()
 
     const data = list.orders
@@ -148,20 +155,19 @@ export default function PurchaseOrderList() {
                 saveViewTitle={t('purchaseOrders.list.saveViewTitle')}
                 dashboardSource={DASHBOARD_WIDGET_SOURCE_PURCHASE_ORDERS}
                 {...list.tableProps}
+                toolbarFilters={
+                    <DataTableStatusQuickFilter
+                        statuses={PURCHASE_ORDER_STATUS_FILTERS}
+                        active={purchaseOrderStatusFilter(queryParams)}
+                        counts={statusCounts}
+                        onChange={(status) => tableState.setColumnFilters((previous) => withStatusFilter(previous, status))}
+                    />
+                }
                 isLoading={tableLoading.isLoading}
                 hasUsableData={tableLoading.hasUsableData}
                 bypassSkeleton={tableLoading.bypassSkeleton}
                 searchColumn="order_number"
                 searchPlaceholder={t('purchaseOrders.list.searchPlaceholder')}
-                toolbarFilters={
-                    <PurchaseOrderOverdueFilter
-                        action={listActions.filterOverdue}
-                        access={access}
-                        active={getSingleStatusFilter(queryParams.filters) === 'OVERDUE'}
-                        onActivate={() => tableState.setColumnFilters((previous) => [...previous.filter((filter) => filter.id !== 'status'), { id: 'status', value: 'OVERDUE' }])}
-                        onRemove={() => tableState.setColumnFilters((previous) => removeStatusFromColumnFilters(previous, 'OVERDUE'))}
-                    />
-                }
                 rowBehaviour={rowBehaviourFor({ onDelete: handleDelete })}
                 {...tableState}
             />

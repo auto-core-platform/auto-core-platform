@@ -25,6 +25,8 @@ export const purchaseOrderKeys = {
     [...purchaseOrderKeys.cursorLists(), params] as const,
   cappedCount: (filters: CursorListQueryParams) =>
     [...purchaseOrderKeys.all, "capped-count", filters] as const,
+  statusCount: (digest: string | undefined, chip: string) =>
+    [...purchaseOrderKeys.all, "status-count", digest, chip] as const,
   detail: (id: string) => [...purchaseOrderKeys.all, "detail", id] as const,
 };
 
@@ -157,7 +159,12 @@ export function useReceiveGoods() {
       warehouseRootId,
     }: {
       orderId: string;
-      items: { itemId: string; quantity: number; locationId?: string }[];
+      items: {
+        itemId: string;
+        quantity: number;
+        locationId?: string;
+        overDelivery?: "ACCEPT" | "REJECT";
+      }[];
       warehouseRootId?: string;
     }) => {
       const res = await fetchWithAuth(`${PO_API}/${orderId}/receive`, {
@@ -175,6 +182,8 @@ export function useReceiveGoods() {
         queryClient.invalidateQueries({
           queryKey: purchaseOrderKeys.detail(variables.orderId),
         }),
+        // A receipt moves the order between status chips: list and counts must refetch.
+        queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all }),
         queryClient.invalidateQueries({ queryKey: inventoryKeys.all }),
         queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.unbilledAll() }),
       ]),

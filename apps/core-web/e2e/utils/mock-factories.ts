@@ -333,6 +333,7 @@ export const createMockPurchaseOrder = (
 
 type MockPurchaseBill = {
   id: string;
+  invoice_number?: string | null;
   vendor_invoice_number: string;
   status: string;
   invoice_date: string;

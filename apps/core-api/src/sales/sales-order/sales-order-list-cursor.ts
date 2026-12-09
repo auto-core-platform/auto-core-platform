@@ -58,7 +58,8 @@ export type SalesOrderCursorQuery = {
 };
 
 export type ResolvedSalesOrderCursorRequest = {
-  status?: SalesOrderStatus;
+  /** One or more statuses (`status=DRAFT,CONFIRMED`); undefined means every status. */
+  statuses?: SalesOrderStatus[];
   search?: string;
   sort: {
     field: SalesOrderCursorSortField;
@@ -82,6 +83,35 @@ function listStatusInvalidException(): BadRequestException {
     code: LIST_STATUS_INVALID_CODE,
     message: 'The status filter value is not a valid sales order status.',
   });
+}
+
+/** Parses a comma separated status list; unknown values are rejected, never ignored. */
+export function parseSalesOrderStatuses(
+  raw: string | undefined,
+): SalesOrderStatus[] | undefined {
+  if (raw === undefined) return undefined;
+  const values = raw
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean);
+  if (
+    values.length === 0 ||
+    values.some((value) => !VALID_SALES_ORDER_STATUSES.has(value))
+  ) {
+    throw listStatusInvalidException();
+  }
+  return Object.values(SalesOrderStatus).filter((status) =>
+    values.includes(status),
+  );
+}
+
+/** Offset-mode filter for the `status` query: `equals` for one status, `in` for several. */
+export function salesOrderStatusQueryFilter(raw: string | undefined) {
+  const statuses = raw ? parseSalesOrderStatuses(raw) : undefined;
+  if (!statuses) return undefined;
+  return statuses.length === 1
+    ? { field: 'status', operator: 'equals' as const, value: statuses[0] }
+    : { field: 'status', operator: 'in' as const, value: statuses };
 }
 
 export function resolveSalesOrderCursorSort(
@@ -208,13 +238,7 @@ export function resolveSalesOrderCursorRequest(
     });
   }
 
-  let status: SalesOrderStatus | undefined;
-  if (query.status !== undefined) {
-    if (!VALID_SALES_ORDER_STATUSES.has(query.status)) {
-      throw listStatusInvalidException();
-    }
-    status = query.status as SalesOrderStatus;
-  }
+  const statuses = parseSalesOrderStatuses(query.status);
 
   const sort = resolveSalesOrderCursorSort(
     query.sortField,
@@ -222,7 +246,7 @@ export function resolveSalesOrderCursorRequest(
   );
 
   return {
-    status,
+    statuses,
     search: hasSearch ? query.search : undefined,
     sort,
     limit: resolveSalesOrderCursorLimit(query.limit),
@@ -231,25 +255,28 @@ export function resolveSalesOrderCursorRequest(
 }
 
 export function salesOrderListFilterContext(
-  resolved: Pick<ResolvedSalesOrderCursorRequest, 'search' | 'status'>,
+  resolved: Pick<ResolvedSalesOrderCursorRequest, 'search' | 'statuses'>,
 ) {
   return {
     search: resolved.search ?? '',
-    status: resolved.status ?? '',
+    status: resolved.statuses?.join(',') ?? '',
   };
 }
 
 export function buildSalesOrderListWhere(
   tenantId: string,
   siteId: string,
-  resolved: Pick<ResolvedSalesOrderCursorRequest, 'search' | 'status'>,
+  resolved: Pick<ResolvedSalesOrderCursorRequest, 'search' | 'statuses'>,
 ): Prisma.SalesOrderWhereInput {
   const where: Prisma.SalesOrderWhereInput = {
     tenant_id: tenantId,
     site_id: siteId,
   };
-  if (resolved.status) {
-    where.status = resolved.status;
+  if (resolved.statuses) {
+    where.status =
+      resolved.statuses.length === 1
+        ? resolved.statuses[0]
+        : { in: resolved.statuses };
   }
   if (resolved.search) {
     where.OR = [

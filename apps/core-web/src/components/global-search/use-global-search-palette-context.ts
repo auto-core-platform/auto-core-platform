@@ -9,6 +9,7 @@ import { useDueTyreSets } from '@/api/tyre-storage'
 import { createDashboardAddWidgetAction } from '@/features/actions/dashboard-actions'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from '@/features/actions/entity-action'
 import { areHrLeavePageActionsHidden, createHrEmployeeActions, createHrLeavePageActions } from '@/features/actions/hr-actions'
+import { createInvoiceListActions } from '@/features/actions/invoice-actions'
 import { createCreditNoteListActions } from '@/features/actions/credit-note-row-actions'
 import { createPurchaseOrderListActions, createVendorListActions, PURCHASE_ORDER_OVERDUE_HREF } from '@/features/actions/purchasing-vendor-actions'
 import { createLegacyOpenItemsExportAction } from '@/features/actions/legacy-open-item-actions'
@@ -152,6 +153,10 @@ const PAGE_ACTION_BUILDERS: Record<string, (c: PageActionsCtx) => PaletteItems> 
   [APP_ROUTE_PATHS.creditNotes]: (c) => {
     const action = createCreditNoteListActions(c.translations.finance).create
     return mapRegistryActionsToPalette([action], c.access, {}, { onOpenCreate: () => openDialog(c, action.id) }, () => '')
+  },
+  [APP_ROUTE_PATHS.salesInvoices]: (c) => {
+    const action = createInvoiceListActions(c.translations.sales).createFromOrder
+    return mapRegistryActionsToPalette([action], c.access, {}, { onOpenPicker: () => openDialog(c, action.id) }, () => '')
   },
   [APP_ROUTE_PATHS.inventoryCounts]: (c) => {
     const action = createInventoryCountCreateAction(c.inventoryT)

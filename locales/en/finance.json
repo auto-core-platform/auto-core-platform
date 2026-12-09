@@ -38,9 +38,9 @@
     "unknownItem": "Unknown item",
     "processing": "Processing…",
     "generating": "Generating…",
-    "creating": "Creating…",
     "saving": "Saving…",
-    "loading": "Loading…"
+    "loading": "Loading…",
+    "creating": "Creating…"
   },
   "columns": {
     "document": "Document",
@@ -62,6 +62,7 @@
     "accountNumber": "Account #",
     "supportedBrands": "Supported brands",
     "billNumber": "Bill #",
+    "internalNumber": "Doc. no.",
     "issueDate": "Issue date",
     "dueDate": "Due date",
     "totalAmount": "Total amount",
@@ -137,12 +138,14 @@
       "ACCOUNTING_MAPPING_INCOMPLETE": "Mapping incomplete",
       "MISSING_OWNERSHIP_EVIDENCE": "Ownership evidence missing",
       "CANCELLED_DOCUMENT": "Cancelled",
-      "INACTIVE_SITE_BLOCKED": "Inactive site"
+      "INACTIVE_SITE_BLOCKED": "Inactive site",
+      "MISSING_CREDITOR_ACCOUNT": "Creditor account missing"
     },
     "documentKind": {
       "INVOICE": "Invoice",
       "CREDIT_NOTE": "Credit note",
-      "STOCK_ADJUSTMENT": "Stock adjustment"
+      "STOCK_ADJUSTMENT": "Stock adjustment",
+      "PURCHASE_INVOICE": "Incoming bill"
     },
     "whatToDoLabel": "What to do?",
     "whatToDoHint": "What to do? Hint for reason {{reason}}",
@@ -156,7 +159,8 @@
       "ACCOUNTING_MAPPING_INCOMPLETE": "Set the revenue account for the category in the export profile.",
       "MISSING_OWNERSHIP_EVIDENCE": "Check and complete legal entity, site and number in the document.",
       "CANCELLED_DOCUMENT": "Not exported, no action needed.",
-      "INACTIVE_SITE_BLOCKED": "Assign the document to an active site."
+      "INACTIVE_SITE_BLOCKED": "Assign the document to an active site.",
+      "MISSING_CREDITOR_ACCOUNT": "Enter the creditor account on the vendor (digits only)."
     },
     "profileGaps": {
       "editProfile": "Edit profile",
@@ -320,13 +324,17 @@
     },
     "create": {
       "title": "Create purchase order",
-      "stepBrand": "Step 1: Select brand",
-      "stepVendor": "Step 2: Select vendor",
-      "vendorsForBrand": "Showing vendors for {{brand}}",
-      "noVendorsForBrand": "No vendors found for this brand.",
       "createFailed": "Failed to create PO",
       "createUnconfirmed": "Purchase order not confirmed. Check the order list before creating it again.",
       "created": "Purchase order created",
+      "searchLabel": "Vendor",
+      "searchPlaceholder": "Name, account number or brand",
+      "recent": "Recently used",
+      "allVendors": "All vendors",
+      "brandFilter": "Filter by brand",
+      "brandAll": "All brands",
+      "noVendors": "No vendors yet.",
+      "noMatch": "No vendor found.",
       "createButton": "Create purchase order"
     },
     "detail": {
@@ -416,9 +424,24 @@
       "receiveDialog": {
         "title": "Receive goods for {{orderNumber}}",
         "receiveNow": "Receive now",
-        "maxRemaining": "At most {{remaining}} open",
         "warehouse": "Target warehouse",
-        "warehousePlaceholder": "Select warehouse"
+        "warehousePlaceholder": "Select warehouse",
+        "overDelivery": {
+          "title": "Over-delivery",
+          "hintLabel": "Over-delivery hint",
+          "explain": "Accept raises the ordered quantity and books everything in. Return books only the open rest and notes the extra units on the line for invoice checking.",
+          "accept": "Accept",
+          "reject": "Return",
+          "pickDecision": "Choose for extra units",
+          "excess_one": "{{count}} unit more than ordered",
+          "excess_other": "{{count}} units more than ordered"
+        }
+      },
+      "overDelivery": {
+        "accepted_one": "{{count}} unit over-delivery accepted",
+        "accepted_other": "{{count}} units over-delivery accepted",
+        "rejected_one": "{{count}} unit returned to vendor",
+        "rejected_other": "{{count}} units returned to vendor"
       },
       "onOrderSuggestion": "{{qty}} on order",
       "alreadyOrderedPurchaseOrder": "Already {{qty}} pcs ordered from {{partner}} ({{number}})",
@@ -552,6 +575,45 @@
         "amountInvalid": "Enter an amount above 0.",
         "exceedsOpen": "At most {{open}} possible.",
         "reasonRequired": "Enter a reason."
+      }
+    },
+    "cancel": {
+      "action": "Cancel bill",
+      "title": "Cancel bill",
+      "effect": "Order quantities become available again. Then: Copy as draft.",
+      "reason": "Reason",
+      "reasonRequired": "Please enter a reason.",
+      "confirm": "Cancel bill",
+      "done": "Bill cancelled",
+      "failed": "Could not cancel the bill",
+      "copyAsDraft": "Copy as draft",
+      "copied": "Draft created",
+      "copyFailed": "Could not create the draft",
+      "history": "History",
+      "cancelledBy": "Cancelled on {{date}} by {{user}}",
+      "paidHintLabel": "Note on cancelling",
+      "paidHint": "With payments: cancel the payments first, then the bill."
+    },
+    "document": {
+      "title": "Original document",
+      "retention": "PDF, JPG or PNG up to 10 MB. Replaceable until posting, locked afterwards. Retained like outgoing invoices.",
+      "hintLabel": "Note on the original document",
+      "dropTitle": "Drop document here",
+      "choose": "Choose file",
+      "replace": "Replace document",
+      "uploading": "Uploading…",
+      "empty": "No document attached",
+      "open": "Open",
+      "download": "Download",
+      "previewTitle": "Original document preview",
+      "previewAlt": "Original document {{name}}",
+      "previewLoading": "Loading document…",
+      "previewFailed": "Document could not be loaded",
+      "toast": {
+        "uploaded": "Document attached",
+        "uploadFailed": "Document could not be uploaded",
+        "invalidType": "PDF, JPG or PNG only",
+        "tooLarge": "File is larger than 10 MB"
       }
     },
     "due": {

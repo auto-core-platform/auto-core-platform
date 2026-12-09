@@ -115,11 +115,33 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
     'site',
     ['business_state'],
   ),
+  'PurchaseInvoiceController.uploadDocument': op(
+    'purchase.invoice.update',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
+  'PurchaseInvoiceController.downloadDocument': op(
+    'purchase.invoice.read',
+    BACK_OFFICE_DEMO,
+    'site',
+  ),
   'PurchaseInvoiceController.post': op(
     'purchase.invoice.post',
     BACK_OFFICE,
     'site',
     ['fiscal_lock', 'business_state'],
+  ),
+  'PurchaseInvoiceController.cancel': op(
+    'purchase.invoice.post',
+    BACK_OFFICE,
+    'site',
+    ['fiscal_lock', 'business_state'],
+  ),
+  'PurchaseInvoiceController.copyAsDraft': op(
+    'purchase.invoice.create',
+    BACK_OFFICE,
+    'site',
   ),
   'PurchaseInvoiceController.pay': op(
     'purchase.invoice.pay',

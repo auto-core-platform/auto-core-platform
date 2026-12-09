@@ -14,7 +14,10 @@ import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realti
 import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { buildPurchaseInvoiceListWhere } from './purchase-invoice-list-cursor.js';
-import { PurchaseInvoiceLifecycleService } from './purchase-invoice-lifecycle.service.js';
+import {
+  PURCHASE_INVOICE_CANCEL_ERROR_CODES,
+  PurchaseInvoiceLifecycleService,
+} from './purchase-invoice-lifecycle.service.js';
 import { resolveCurrentUser } from '../site/site.authorization.js';
 import { PurchaseInvoicePaymentService } from './purchase-invoice-payment.service.js';
 import {
@@ -30,6 +33,11 @@ import {
   normalizeVendorInvoiceNumber,
   PoItemWithOrderVendor,
 } from './purchase-invoice.helpers.js';
+
+import {
+  omitDocumentStorage,
+  toDetailWithDocument,
+} from './purchase-invoice-document.helpers.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -153,7 +161,7 @@ export class PurchaseInvoiceService {
 
   /**
    * The existing bill of this vendor with the same bill number (normalized: case and whitespace), or null.
-   * Tenant-scoped; the bill being edited is excluded. A purchase invoice has no cancelled state to exempt.
+   * Tenant-scoped; the bill being edited and cancelled bills are excluded.
    */
   async findDuplicateVendorInvoice(
     client: Prisma.TransactionClient | PrismaService,
@@ -169,6 +177,8 @@ export class PurchaseInvoiceService {
         tenant_id: tenantId,
         vendor_id: vendorId,
         vendor_invoice_number_normalized: wanted,
+        // A cancelled bill frees its number for the corrected re-entry (AUT-1539).
+        status: { not: PurchaseInvoiceStatus.CANCELLED },
         ...(excludeId ? { id: { not: excludeId } } : {}),
       },
       select: { id: true, vendor_invoice_number: true },
@@ -285,7 +295,7 @@ export class PurchaseInvoiceService {
       entityId: invoice.id,
     });
 
-    return invoice;
+    return omitDocumentStorage(invoice);
   }
 
   async update(id: string, updateDto: CreatePurchaseInvoiceDto) {
@@ -414,7 +424,7 @@ export class PurchaseInvoiceService {
       entityId: id,
     });
 
-    return updatedInvoice;
+    return omitDocumentStorage(updatedInvoice);
   }
 
   async post(id: string, dto: PostPurchaseInvoiceDto = {}) {
@@ -432,6 +442,49 @@ export class PurchaseInvoiceService {
     });
 
     return this.findOne(id);
+  }
+
+  async cancel(id: string, reason: string) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const userId = (
+      await resolveCurrentUser(this.prisma, this.tenantContext, tenantId)
+    )?.id;
+    await this.lifecycleService.cancel(tenantId, userId, id, reason);
+    return this.afterPaymentChange(tenantId, id);
+  }
+
+  /** New DRAFT with head and lines of a cancelled bill, for the corrected re-entry (AUT-1539). */
+  async copyAsDraft(id: string) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const source = await this.prisma.purchaseInvoice.findFirst({
+      where: { id, tenant_id: tenantId },
+      include: { lines: true },
+    });
+    if (!source) throw new NotFoundException('Invoice not found');
+    if (source.status !== PurchaseInvoiceStatus.CANCELLED) {
+      throw new BadRequestException({
+        code: PURCHASE_INVOICE_CANCEL_ERROR_CODES.NOT_COPYABLE,
+        message: 'Only cancelled bills can be copied as a draft.',
+      });
+    }
+    return this.create({
+      vendorId: source.vendor_id,
+      vendorInvoiceNumber: source.vendor_invoice_number,
+      invoiceDate: source.invoice_date.toISOString(),
+      dueDate: source.due_date.toISOString(),
+      documentTotal: source.document_total
+        ? Number(source.document_total)
+        : null,
+      items: source.lines.map((line) => ({
+        ...(line.purchase_order_item_id
+          ? { purchaseOrderItemId: line.purchase_order_item_id }
+          : {}),
+        description: line.description,
+        quantity: Number(line.quantity),
+        unitPrice: Number(line.unit_price),
+        taxRate: Number(line.tax_rate),
+      })),
+    });
   }
 
   async pay(id: string, dto: RecordPurchaseInvoicePaymentDto = {}) {
@@ -558,6 +611,9 @@ export class PurchaseInvoiceService {
       where: { id, tenant_id: tenantId },
       include: {
         vendor: true,
+        cancelled_by_user: {
+          select: { id: true, firstName: true, lastName: true, email: true },
+        },
         lines: {
           include: {
             purchase_order_item: {
@@ -591,6 +647,6 @@ export class PurchaseInvoiceService {
       },
     });
     if (!invoice) throw new NotFoundException('Invoice not found');
-    return withPaymentSummary(invoice, invoice.payments);
+    return toDetailWithDocument(withPaymentSummary(invoice, invoice.payments));
   }
 }

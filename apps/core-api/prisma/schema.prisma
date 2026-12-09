@@ -81,6 +81,7 @@ model Tenant {
   purchaseOrders                   PurchaseOrder[]
   purchaseOrderItems               PurchaseOrderItem[]
   purchaseOrderSequences           PurchaseOrderSequence[]
+  purchaseInvoiceSequences         PurchaseInvoiceSequence[]
   tyreSetSequence                  TyreSetSequence?
   customers                        Customer[]
   customerContactPoints            CustomerContactPoint[]
@@ -401,6 +402,7 @@ model User {
   paymentsRecorded                  Payment[]                    @relation("PaymentRecordedBy")
   purchasePaymentsRecorded          PurchaseInvoicePayment[]     @relation("PurchaseInvoicePaymentRecordedBy")
   purchasePaymentsCancelled         PurchaseInvoicePayment[]     @relation("PurchaseInvoicePaymentCancelledBy")
+  purchaseInvoicesCancelled         PurchaseInvoice[]            @relation("PurchaseInvoiceCancelledBy")
   bankStatementImportsUploaded      BankStatementImport[]        @relation("BankStatementImportUploadedBy")
   landingDemoSignInGrants           LandingDemoSignInGrant[]
   tyreMeasurements                  TyreMeasurement[]
@@ -1218,15 +1220,15 @@ model FinanceSettings {
   next_invoice_number            Int       @default(1)
   invoice_prefix                 String    @default("RE-{YYYY}-")
   next_sales_order_number        Int       @default(1001)
-  sales_order_prefix             String    @default("SO-2026-")
+  sales_order_prefix             String    @default("SO-{YYYY}-")
   next_workshop_order_number     Int       @default(1)
   workshop_order_prefix          String
   next_vehicle_purchase_number   Int       @default(1)
-  vehicle_purchase_prefix        String    @default("VP-2026-")
+  vehicle_purchase_prefix        String    @default("VP-{YYYY}-")
   next_vehicle_sale_number       Int       @default(1)
-  vehicle_sale_prefix            String    @default("VS-2026-")
+  vehicle_sale_prefix            String    @default("VS-{YYYY}-")
   next_stock_transfer_number     Int       @default(1)
-  stock_transfer_prefix          String    @default("TR-2026-")
+  stock_transfer_prefix          String    @default("TR-{YYYY}-")
   price_jump_threshold_percent   Decimal?  @default(20) @db.Decimal(5, 2)
   estimate_overrun_threshold_pct Decimal   @default(15) @db.Decimal(5, 2)
   bank_reconciliation_enabled    Boolean   @default(false)
@@ -2365,6 +2367,9 @@ model PurchaseOrderItem {
   quantity_received Decimal @default(0) @db.Decimal(10, 3)
   quantity_invoiced Decimal @default(0) @db.Decimal(10, 3)
   unit_cost         Decimal @db.Decimal(10, 2)
+  // Over-delivery the vendor sent beyond the order: accepted units raised `quantity`, rejected units go back.
+  quantity_over_accepted Decimal @default(0) @db.Decimal(10, 3)
+  quantity_rejected      Decimal @default(0) @db.Decimal(10, 3)
 
   purchase_invoice_lines PurchaseInvoiceLine[]
   parts_reservation      PartsReservation?
@@ -4070,6 +4075,8 @@ model SalesOrderItem {
   unit_price  Decimal @db.Decimal(10, 2)
   total       Decimal @db.Decimal(10, 2) // quantity * unit_price
   tax_rate    Decimal @default(20) @db.Decimal(5, 2)
+  /// Line position on the document (0-based); ties fall back to createdAt, id (AUT-1629).
+  position    Int     @default(0)
 
   picks SalesOrderItemPick[]
 
@@ -4271,6 +4278,8 @@ model InvoiceItem {
   revenue_group_name  String? // Snapshot for accounting export
   accounting_snapshot Json?
   is_shop_supplies    Boolean       @default(false)
+  /// Line position on the document (0-based); ties fall back to createdAt, id (AUT-1629).
+  position            Int           @default(0)
 
   credit_note_items CreditNoteItem[]
 
@@ -4360,6 +4369,21 @@ enum PurchaseInvoiceStatus {
   DRAFT
   POSTED
   PAID
+  /// Posted, unpaid bill reversed with a reason (AUT-1539): order quantities are released again.
+  CANCELLED
+}
+
+/// ER-YYYY-NNNN counter per tenant and calendar year, assigned when a purchase invoice is posted (AUT-1540).
+model PurchaseInvoiceSequence {
+  id        String @id @default(uuid())
+  tenant_id String
+  tenant    Tenant @relation(fields: [tenant_id], references: [id])
+  year      Int
+  current   Int    @default(0)
+
+  @@unique([tenant_id, year])
+  @@index([tenant_id])
+  @@map("purchase_invoice_sequences")
 }
 
 model PurchaseInvoice {
@@ -4376,8 +4400,21 @@ model PurchaseInvoice {
   invoice_date                     DateTime
   due_date                         DateTime
   total_amount                     Decimal               @db.Decimal(10, 2)
+  cancelled_at                     DateTime?
+  cancelled_by_user_id             String?
+  cancelled_by_user                User?                 @relation("PurchaseInvoiceCancelledBy", fields: [cancelled_by_user_id], references: [id], onDelete: SetNull)
+  cancel_reason                    String?
   /// Gross amount printed on the paper bill (AUT-1534). Null = not entered; posting compares it with total_amount.
   document_total                   Decimal?              @db.Decimal(10, 2)
+
+  /// AUT-1538 original supplier document (PDF/JPG/PNG). Replaceable while DRAFT only; the object itself is create-only.
+  document_storage_bucket String?
+  document_storage_key    String?
+  document_sha256         String?
+  document_filename       String?
+  document_content_type   String?
+  document_size_bytes     Int?
+  document_uploaded_at    DateTime?
 
   lines    PurchaseInvoiceLine[]
   payments PurchaseInvoicePayment[]

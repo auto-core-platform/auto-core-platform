@@ -135,8 +135,11 @@ export class PurchaseOrderQueryBuilder {
     return queryParams;
   }
 
-  /** `open`, `all` and the derived `OVERDUE` are not a plain status equals. */
+  /** `open`, `all` and the derived `OVERDUE` are not a plain status equals; `in_transit` is sent or partial. */
   private static toStatusFilter(status?: string): FilterParam | undefined {
+    if (status === 'in_transit') {
+      return { field: 'status', operator: 'in', value: ['SENT', 'PARTIAL'] };
+    }
     const isConcrete =
       status &&
       status !== 'open' &&

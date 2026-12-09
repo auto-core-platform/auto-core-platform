@@ -45,8 +45,12 @@ const noDate = createMockPurchaseOrder({ id: 'po-nodate', order_number: 'PO-2026
 const isOverdue = (row: { status: string; expected_delivery_date?: string | null }) =>
   ['SENT', 'PARTIAL'].includes(row.status) && Boolean(row.expected_delivery_date) && (row.expected_delivery_date as string).slice(0, 10) < dayFromToday(0);
 
-const filterRows = <T extends { status: string; expected_delivery_date?: string | null }>(rows: T[], params: URLSearchParams) =>
-  params.get('status') === 'OVERDUE' ? rows.filter(isOverdue) : rows;
+const filterRows = <T extends { status: string; expected_delivery_date?: string | null }>(rows: T[], params: URLSearchParams) => {
+  const status = params.get('status');
+  if (status === 'OVERDUE') return rows.filter(isOverdue);
+  if (status === 'in_transit') return rows.filter((row) => ['SENT', 'PARTIAL'].includes(row.status));
+  return rows;
+};
 
 test.describe('AUT-1567: purchase order delivery date', () => {
   test('WHEN a sent order is past its delivery day THEN the list marks it overdue and shows the date', async ({ page }, testInfo) => {
@@ -75,7 +79,7 @@ test.describe('AUT-1567: purchase order delivery date', () => {
     await testInfo.attach('purchase-order-list-overdue-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
-  test('WHEN the overdue filter is applied THEN only overdue orders remain, the search stays and the chip removes the filter', async ({ page }, testInfo) => {
+  test('WHEN the overdue filter is applied THEN only overdue orders remain, the search stays and the chip toggles the filter off', async ({ page }, testInfo) => {
     const errors = trackErrors(page);
     await mockShell(page);
     const requests = await mockCursorList(page, {
@@ -89,15 +93,15 @@ test.describe('AUT-1567: purchase order delivery date', () => {
     const search = page.getByPlaceholder(DE_FINANCE.purchaseOrders.list.searchPlaceholder);
     await search.fill('PO-2026-01');
     await expect(search).toHaveValue('PO-2026-01');
-    await page.getByTestId('purchase-order-overdue-filter').click();
+    await page.getByTestId('status-quick-filter-OVERDUE').click();
     await expect(page.getByText(onTime.order_number)).toHaveCount(0);
     await expect(page.getByText(overdue.order_number)).toBeVisible();
     await expect(search).toHaveValue('PO-2026-01');
-    await expect(page.getByTestId('status-filter-chip-OVERDUE')).toBeVisible();
+    await expect(page.getByTestId('status-quick-filter-OVERDUE')).toHaveAttribute('aria-pressed', 'true');
     expect(requests.list.some((url) => url.searchParams.get('status') === 'OVERDUE' && url.searchParams.get('search') === 'PO-2026-01')).toBe(true);
     await testInfo.attach('purchase-order-list-overdue-filter-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
 
-    await page.getByTestId('status-filter-chip-OVERDUE').click();
+    await page.getByTestId('status-quick-filter-OVERDUE').click();
     await expect(page.getByText(onTime.order_number)).toBeVisible();
     expect(errors).toEqual([]);
   });
@@ -115,7 +119,7 @@ test.describe('AUT-1567: purchase order delivery date', () => {
     await page.keyboard.press('ControlOrMeta+k');
     const palette = page.getByRole('dialog');
     await palette.getByText(OVERDUE_LABEL, { exact: true }).click();
-    await expect(page.getByTestId('status-filter-chip-OVERDUE')).toBeVisible();
+    await expect(page.getByTestId('status-quick-filter-OVERDUE')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByText(onTime.order_number)).toHaveCount(0);
     await expect(page.getByText(overdue.order_number)).toBeVisible();
     await testInfo.attach('purchase-order-list-overdue-palette-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
@@ -125,10 +129,10 @@ test.describe('AUT-1567: purchase order delivery date', () => {
   test('WHEN no order is overdue THEN the filtered list shows the empty state', async ({ page }, testInfo) => {
     await mockCursorList(page, { path: '/api/purchase-orders', rows: [onTime, noDate], filterRows });
     await page.goto('/purchase-orders');
-    await page.getByTestId('purchase-order-overdue-filter').click();
+    await page.getByTestId('status-quick-filter-OVERDUE').click();
 
     await expect(page.getByText(onTime.order_number)).toHaveCount(0);
-    await expect(page.getByTestId('status-filter-chip-OVERDUE')).toBeVisible();
+    await expect(page.getByTestId('status-quick-filter-OVERDUE')).toHaveAttribute('aria-pressed', 'true');
     await testInfo.attach('purchase-order-list-overdue-empty-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
   });
 

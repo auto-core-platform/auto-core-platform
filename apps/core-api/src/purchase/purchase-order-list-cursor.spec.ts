@@ -69,6 +69,11 @@ describe('purchase order list cursor helpers', () => {
       site_id: 's',
     });
     expect(
+      buildPurchaseOrderCursorWhere('t', 's', { status: 'in_transit' }).status,
+    ).toEqual({
+      in: [PurchaseOrderStatus.SENT, PurchaseOrderStatus.PARTIAL],
+    });
+    expect(
       buildPurchaseOrderCursorWhere('t', 's', { status: 'open' }).status,
     ).toEqual({
       in: [

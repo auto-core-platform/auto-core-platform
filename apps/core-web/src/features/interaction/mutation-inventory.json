@@ -535,6 +535,13 @@
       "serverConfirmedReason": "Editing a purchase invoice writes prices and tax. The server recalculates the totals."
     },
     {
+      "operationId": "purchase-invoice.document.upload",
+      "owningHook": "useUploadPurchaseInvoiceDocument",
+      "sourceFile": "api/purchase-invoice-document.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks the file bytes, stores the object and refuses the change once the bill is posted. The preview only shows the stored file."
+    },
+    {
       "operationId": "purchase-invoice.post",
       "owningHook": "usePostPurchaseInvoice",
       "sourceFile": "api/usePurchaseInvoices.ts",
@@ -554,6 +561,20 @@
       "sourceFile": "api/usePurchaseInvoices.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Cancelling a payment reopens the bill. The server confirms the status."
+    },
+    {
+      "operationId": "purchase-invoice.cancel",
+      "owningHook": "useCancelPurchaseInvoice",
+      "sourceFile": "api/usePurchaseInvoices.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Cancelling a posted bill releases order quantities. The server confirms the status and rejects bills with payments."
+    },
+    {
+      "operationId": "purchase-invoice.copyAsDraft",
+      "owningHook": "useCopyPurchaseInvoiceAsDraft",
+      "sourceFile": "api/usePurchaseInvoices.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The copy reserves order quantities again. The server confirms the new draft."
     },
     {
       "operationId": "purchase-invoice.delete",
