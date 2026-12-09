@@ -491,7 +491,7 @@ describe('VehicleService', () => {
 
     expect(prisma.vehicle.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
-        plate: 'w 12345-a',
+        plate: 'W 12345-A',
         plate_normalized: 'W12345A',
       }),
       include: { customer: true },
@@ -715,6 +715,62 @@ describe('VehicleService', () => {
       ).rejects.toThrow(new ConflictException('Unique constraint violation'));
     });
 
+    const vinUniqueError = () =>
+      new Prisma.PrismaClientKnownRequestError('Unique constraint violation', {
+        code: 'P2002',
+        clientVersion: '5.0.0',
+      });
+    const existingHolder = {
+      id: 'veh-existing',
+      make: 'VW',
+      model: 'Golf VII',
+      plate: 'W-12345AB',
+      customer: {
+        first_name: 'Max',
+        last_name: 'Mustermann',
+        company_name: null,
+      },
+    };
+
+    it('names the vehicle of the same tenant that holds the VIN on create (AUT-1747)', async () => {
+      prisma.vehicle.create.mockRejectedValue(vinUniqueError());
+      prisma.vehicle.findFirst.mockResolvedValue(existingHolder);
+
+      await expect(
+        service.create({
+          make: 'VW',
+          model: 'Golf',
+          year: 2020,
+          vin: 'wvw zzz 1kz 8w 123456',
+        }),
+      ).rejects.toMatchObject({
+        response: {
+          code: 'VEHICLE_VIN_DUPLICATE',
+          existingVehicleId: 'veh-existing',
+          existingVehicleLabel: 'VW Golf VII, W-12345AB (Max Mustermann)',
+        },
+      });
+      expect(prisma.vehicle.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { tenant_id: tenantId, vin: 'WVWZZZ1KZ8W123456' },
+        }),
+      );
+    });
+
+    it('keeps the generic conflict when no vehicle of the tenant holds the VIN', async () => {
+      prisma.vehicle.create.mockRejectedValue(vinUniqueError());
+      prisma.vehicle.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.create({
+          make: 'VW',
+          model: 'Golf',
+          year: 2020,
+          vin: 'WVWZZZ1KZ8W123456',
+        }),
+      ).rejects.toThrow(new ConflictException('Unique constraint violation'));
+    });
+
     it('rethrows unexpected errors on create', async () => {
       prisma.vehicle.create.mockRejectedValue(
         new Error('Database unavailable'),
@@ -768,6 +824,47 @@ describe('VehicleService', () => {
         service.update(vehicleId, { plate: 'TAKEN-PLATE' }),
       ).rejects.toThrow(
         new ConflictException('Unique constraint failed on fields: plate'),
+      );
+    });
+
+    it('names the vehicle that holds the VIN on update and excludes the vehicle itself (AUT-1747)', async () => {
+      prisma.vehicle.findFirst
+        .mockResolvedValueOnce({
+          id: vehicleId,
+          vin: 'WVWZZZ1KZ8W000001',
+          plate: 'PLATE-1',
+        })
+        .mockResolvedValueOnce({
+          id: 'veh-existing',
+          make: 'Audi',
+          model: 'A4',
+          plate: null,
+          customer: null,
+        });
+      prisma.vehicle.updateMany.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError('Unique constraint violation', {
+          code: 'P2002',
+          clientVersion: '5.0.0',
+        }),
+      );
+
+      await expect(
+        service.update(vehicleId, { vin: 'WVWZZZ1KZ8W123456' }),
+      ).rejects.toMatchObject({
+        response: {
+          code: 'VEHICLE_VIN_DUPLICATE',
+          existingVehicleId: 'veh-existing',
+          existingVehicleLabel: 'Audi A4',
+        },
+      });
+      expect(prisma.vehicle.findFirst).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          where: {
+            tenant_id: tenantId,
+            vin: 'WVWZZZ1KZ8W123456',
+            id: { not: vehicleId },
+          },
+        }),
       );
     });
 

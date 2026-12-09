@@ -107,6 +107,15 @@ export class ListOpenVehicleNoticesQueryDto {
   make?: string;
 
   @ApiPropertyOptional({
+    description:
+      'Licence plate (any spelling), VIN part or customer name (first and last name in any order).',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  search?: string;
+
+  @ApiPropertyOptional({
     enum: [VehicleNoticeType.CAMPAIGN, VehicleNoticeType.RECALL],
     enumName: 'VehicleActionNoticeType',
   })

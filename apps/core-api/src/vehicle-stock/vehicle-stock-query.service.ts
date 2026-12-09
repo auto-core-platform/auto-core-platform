@@ -42,7 +42,7 @@ import type { PatchVehicleStockDto } from './dto/patch-vehicle-stock.dto.js';
 import { syncVehicleListingContentHashWhenStockCycleExists } from '../vehicle/listing/vehicle-listing-hash-sync.js';
 import type { GewaehrleistungDueListQueryDto } from './dto/gewaehrleistung-due-list.dto.js';
 import {
-  gewaehrleistungDueWindow,
+  resolveGewaehrleistungDueWindow,
   viennaIsoDay,
 } from './gewaehrleistung/gewaehrleistung-status.js';
 import {
@@ -550,9 +550,9 @@ export class VehicleStockQueryService {
       this.tenantContext.getTenantId(),
       this.siteContext.getSiteId(),
     ]);
-    const { windowStart, windowEnd } = gewaehrleistungDueWindow(
+    const { windowStart, windowEnd } = resolveGewaehrleistungDueWindow(
       viennaIsoDay(new Date()),
-      query.endsWithinDays,
+      query,
     );
 
     const data = await this.prisma.vehicleSale.findMany({

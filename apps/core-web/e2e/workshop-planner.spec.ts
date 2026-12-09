@@ -800,6 +800,53 @@ test.describe('Blueprint: Workshop Planner', () => {
     })
   }
 
+  for (const width of [1280, 375]) {
+    test(`AUT-1767: vehicleId and reason prefill the create sheet at ${width}px`, async ({ page }, testInfo) => {
+      const problems = watchForErrors(page)
+      await mockShellRoutes(page)
+      await page.setViewportSize({ width, height: 812 })
+      const corePage = new AutoCorePage(page, P.page.title)
+      await setupPlannerRoutes(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-gw'), (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            id: 'veh-gw',
+            make: 'VW',
+            model: 'Golf',
+            year: 2020,
+            plate: 'DEMO-GW-2Y',
+            customer: { id: 'cust-1', first_name: 'Max', last_name: 'Mustermann' },
+          }),
+        }),
+      )
+      await corePage.navigate('/workshop/planner?date=2026-08-21&action=create&vehicleId=veh-gw&reason=Gew%C3%A4hrleistungs-Check')
+      const selected = page.getByTestId('planner-selected-vehicle')
+      await expect(selected).toContainText('DEMO-GW-2Y')
+      await expect(selected).toContainText('Max Mustermann')
+      await expect(page.locator('#planner-issue')).toHaveValue('Gewährleistungs-Check')
+      expect(problems).toEqual([])
+      await testInfo.attach(`aut-1767-vehicle-prefilled-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  test('AUT-1767: unknown or foreign vehicleId is ignored and reported', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page, [/^404: .*\/api\/vehicles\/veh-foreign$/, /^console: Failed to load resource.*404/])
+    await mockShellRoutes(page)
+    const corePage = new AutoCorePage(page, P.page.title)
+    await setupPlannerRoutes(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-foreign'), (route) =>
+      route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ message: 'Not found' }) }),
+    )
+    await corePage.navigate('/workshop/planner?date=2026-08-21&action=create&vehicleId=veh-foreign')
+    await expect(page.getByText(P.createSheet.toastVehicleNotFound)).toBeVisible()
+    await expect(page.getByTestId('planner-selected-vehicle')).toHaveCount(0)
+    await page.waitForTimeout(400)
+    expect(problems).toEqual([])
+    await testInfo.attach('aut-1767-vehicle-unknown-de', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
   test('AUT-2075: zero hits show the empty state', async ({ page }, testInfo) => {
     const corePage = new AutoCorePage(page, P.page.title)
     await setupPlannerRoutes(page)
