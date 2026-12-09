@@ -33,6 +33,10 @@ async function mockApi(page: Page, opts: { empty?: boolean } = {}) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/margin'), (route) =>
     json(route, { data: opts.empty ? [] : [MARGIN_ROW], meta: META, totals: TOTALS }),
   );
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-sales/sale-1'), (route) =>
+    json(route, { id: 'sale-1', sale_number: 'VS-2026-0042', status: 'INVOICED', vehicle_id: 'veh-peugeot', customer_id: 'buyer-1', sale_price: 19250, buyer_is_consumer: true, trade_in_purchase: null, customer: { id: 'buyer-1', type: 'PRIVATE', first_name: 'Test', last_name: 'Customer', email: null } }),
+  );
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-peugeot/notices'), (route) => json(route, { data: [], open_count: 0 }));
   for (const id of ['veh-volvo', 'veh-peugeot']) {
     await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${id}`), (route) =>
       json(route, { id, year: 2021, make: 'Volvo', model: 'V60', stock_status: 'IN_STOCK', inventory_role: 'USED', ledger_entries: [], purchases: [], sales: [], workshop_orders: [] }),

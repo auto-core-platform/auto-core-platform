@@ -11,14 +11,18 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { useCreateVehicleInspectionRecord } from '@/api/vehicle-inspection-records'
+import { useCreateVehicleInspectionRecord, type CreateVehicleInspectionRecordDto } from '@/api/vehicle-inspection-records'
 import { getErrorMessage } from '@/lib/error-utils'
+import { PickerlOpenOrder } from './PickerlOpenOrder'
+import { useRecordPickerlOrderLink } from './useRecordPickerlOrderLink'
 import { pickerlSuggestionReason, useNextPickerlSuggestion } from './pickerl-suggestion'
 
 type RecordPickerlDialogProps = {
   vehicleId: string
   open: boolean
   initialInspectedOn?: string
+  /** Task the record belongs to when the caller already knows it (task completion flow). */
+  workshopTaskId?: string
   onOpenChange: (open: boolean) => void
 }
 
@@ -42,10 +46,26 @@ function defaultFormValues(initialInspectedOn?: string) {
   }
 }
 
+function buildRecordPayload(
+  form: { inspectedOn: string; dueYear: string; dueMonth: string; stationName: string; notes: string },
+  workshopTaskId: string | undefined,
+): CreateVehicleInspectionRecordDto {
+  return {
+    inspection_type: 'PICKERL_57A',
+    inspected_on: form.inspectedOn,
+    plaketten_valid_until_year: Number.parseInt(form.dueYear, 10),
+    plaketten_valid_until_month: Number.parseInt(form.dueMonth, 10),
+    station_name: form.stationName.trim() || undefined,
+    notes: form.notes.trim() || undefined,
+    workshop_task_id: workshopTaskId,
+  }
+}
+
 export function RecordPickerlDialog({
   vehicleId,
   open,
   initialInspectedOn,
+  workshopTaskId,
   onOpenChange,
 }: RecordPickerlDialogProps) {
   const { t } = useTranslation(['vehicles', 'common'])
@@ -56,6 +76,7 @@ export function RecordPickerlDialog({
   const [stationName, setStationName] = useState('')
   const [notes, setNotes] = useState('')
   const [dueEdited, setDueEdited] = useState(false)
+  const orderLink = useRecordPickerlOrderLink(vehicleId, open, workshopTaskId)
   const suggestion = useNextPickerlSuggestion(vehicleId, open)
   const applied = suggestion?.inspected_on === inspectedOn ? suggestion : null
 
@@ -82,15 +103,11 @@ export function RecordPickerlDialog({
 
   async function handleSubmit() {
     try {
-      await createRecord.mutateAsync({
-        inspection_type: 'PICKERL_57A',
-        inspected_on: inspectedOn,
-        plaketten_valid_until_year: Number.parseInt(dueYear, 10),
-        plaketten_valid_until_month: Number.parseInt(dueMonth, 10),
-        station_name: stationName.trim() || undefined,
-        notes: notes.trim() || undefined,
-      })
+      await createRecord.mutateAsync(
+        buildRecordPayload({ inspectedOn, dueYear, dueMonth, stationName, notes }, orderLink.linkedTaskId),
+      )
       toast.success(t('vehicles:recordPickerlDialog.saved'))
+      await orderLink.completeTaskIfChosen()
       onOpenChange(false)
     } catch (error) {
       toast.error(getErrorMessage(error, t('vehicles:recordPickerlDialog.saveFailed')))
@@ -104,6 +121,7 @@ export function RecordPickerlDialog({
           <DialogTitle>{t('vehicles:recordPickerlDialog.title')}</DialogTitle>
         </DialogHeader>
         <div className='grid gap-4 py-2'>
+          <PickerlOpenOrder link={orderLink} />
           <div className='grid gap-2'>
             <Label htmlFor='pickerl-inspected-on'>{t('vehicles:recordPickerlDialog.inspectedOn')}</Label>
             <Input

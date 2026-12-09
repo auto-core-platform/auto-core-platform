@@ -39,7 +39,9 @@ function hasTelAttributes(content: string): boolean {
   const hasExplicitTel =
     /type=["']tel["']/.test(content) && /autoComplete=["']tel["']/.test(content)
   const hasPhoneInlineEdit = /<InlineEdit[\s\S]{0,500}\bphone\b/.test(content)
-  return hasExplicitTel || hasPhoneInlineEdit
+  // ContactValue renders the tel keyboard and autocomplete itself for kind='phone'.
+  const hasPhoneContactValue = /<ContactValue[\s\S]{0,200}kind=["']phone["']/.test(content)
+  return hasExplicitTel || hasPhoneInlineEdit || hasPhoneContactValue
 }
 
 describe('mobile form conventions (grep guard)', () => {

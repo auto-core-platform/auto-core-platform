@@ -28,8 +28,13 @@ import {
 } from '../common/list-cursor/index.js';
 import {
   resolveVehicleStockCursorSort,
+  reverseSortDirection,
   VEHICLE_STOCK_CURSOR_ENDPOINT,
 } from './vehicle-stock-list-cursor.js';
+import {
+  customerNameTermWhere,
+  splitSearchTerms,
+} from '../workshop/workshop-customer-name-search.helpers.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
 import { omitKaufvertragArchiveInternals } from './kaufvertrag/kaufvertrag-sale-response.js';
 import {
@@ -42,7 +47,7 @@ import type { PatchVehicleStockDto } from './dto/patch-vehicle-stock.dto.js';
 import { syncVehicleListingContentHashWhenStockCycleExists } from '../vehicle/listing/vehicle-listing-hash-sync.js';
 import type { GewaehrleistungDueListQueryDto } from './dto/gewaehrleistung-due-list.dto.js';
 import {
-  gewaehrleistungDueWindow,
+  resolveGewaehrleistungDueWindow,
   viennaIsoDay,
 } from './gewaehrleistung/gewaehrleistung-status.js';
 import {
@@ -59,10 +64,12 @@ const STOCK_SORT_WHITELIST = [
   'plate',
   'color',
   'stock_status',
+  'mileage',
+  'stock_received_at',
   'updatedAt',
 ];
 const DRAFT_SORT_WHITELIST = STOCK_SORT_WHITELIST.filter(
-  (field) => field !== 'stock_status',
+  (field) => field !== 'stock_status' && field !== 'stock_received_at',
 );
 const STOCK_STATUS_VALUES = new Set<string>(Object.values(VehicleStockStatus));
 /** List-only filter value: unfinished purchase drafts (no vehicle yet); never a stored vehicle status. */
@@ -87,6 +94,12 @@ const VEHICLE_LIST_INCLUDE = {
     select: RESERVED_CUSTOMER_SELECT,
   },
   location: true,
+  // Newest listing of the vehicle: its gross price is the asking price shown in the list.
+  listings: {
+    select: { price_gross_eur: true },
+    orderBy: { createdAt: 'desc' },
+    take: 1,
+  },
   // Open campaigns and recalls: the list flags vehicles that must not be handed over yet.
   _count: {
     select: {
@@ -162,6 +175,19 @@ function searchClause(
   };
 }
 
+/** Stock vehicles are also found by the reserving customer: every word must match a name column. */
+function vehicleSearchClause(search?: string): Prisma.VehicleWhereInput {
+  const base = searchClause(search, true);
+  const terms = splitSearchTerms(search ?? '');
+  if (!base.OR || terms.length === 0) return base;
+  return {
+    OR: [
+      ...base.OR,
+      { reserved_for_customer: { AND: terms.map(customerNameTermWhere) } },
+    ],
+  };
+}
+
 function concatPageWindow(
   firstCount: number,
   page: number,
@@ -227,14 +253,24 @@ function buildPaginationMeta(total: number, page: number, limit: number) {
 }
 
 function buildListOrderBy(sortField?: string, sortDirection?: 'asc' | 'desc') {
-  const sorting = sortField
-    ? [{ field: sortField, direction: sortDirection ?? 'asc' }]
-    : [];
+  const direction = sortDirection ?? 'asc';
+  const sorting = sortField ? [{ field: sortField, direction }] : [];
+  // "Standtage" sorts by the receipt date, reversed: most days first is the oldest date first.
+  const standingOrderBy: Prisma.VehicleOrderByWithRelationInput[] = [
+    {
+      stock_received_at: {
+        sort: reverseSortDirection(direction),
+        nulls: 'last',
+      },
+    },
+  ];
   return {
-    vehicleOrderBy: (QueryBuilder.buildOrderBy(
-      sorting,
-      STOCK_SORT_WHITELIST,
-    ) ?? [DEFAULT_ORDER_BY]) as Prisma.VehicleOrderByWithRelationInput[],
+    vehicleOrderBy:
+      sortField === 'stock_days'
+        ? standingOrderBy
+        : ((QueryBuilder.buildOrderBy(sorting, STOCK_SORT_WHITELIST) ?? [
+            DEFAULT_ORDER_BY,
+          ]) as Prisma.VehicleOrderByWithRelationInput[]),
     draftOrderBy: (QueryBuilder.buildOrderBy(sorting, DRAFT_SORT_WHITELIST) ?? [
       DEFAULT_ORDER_BY,
     ]) as Prisma.VehiclePurchaseOrderByWithRelationInput[],
@@ -256,7 +292,7 @@ export function buildVehicleListWhere(
     location: { site_id: siteId },
     inventory_role: { in: [...DEALER_INVENTORY_ROLES] },
     ...(stockStatus ? { stock_status: stockStatus } : {}),
-    ...searchClause(search, true),
+    ...vehicleSearchClause(search),
   };
   // Trade-in drafts are the customer's car, not ordered stock: keep them off the ON_ORDER rows.
   const draftWhere: Prisma.VehiclePurchaseWhereInput = {
@@ -301,6 +337,8 @@ export function mapDraftVehiclePurchase(
     mileage: purchase.mileage,
     location: null,
     reserved_for_customer: null,
+    stock_received_at: null,
+    listing_price_gross_eur: null,
     open_notice_count: 0,
     updatedAt: purchase.updatedAt,
   };
@@ -311,9 +349,10 @@ export function mapStockVehicle(
     include: typeof VEHICLE_LIST_INCLUDE;
   }>,
 ) {
-  const { _count, ...row } = vehicle;
+  const { _count, listings, ...row } = vehicle;
   return {
     ...stripVehicleIdentityResolutionState(row),
+    listing_price_gross_eur: listings[0]?.price_gross_eur ?? null,
     draft_purchase_id: null,
     purchase_number: null,
     created_at: null,
@@ -550,9 +589,9 @@ export class VehicleStockQueryService {
       this.tenantContext.getTenantId(),
       this.siteContext.getSiteId(),
     ]);
-    const { windowStart, windowEnd } = gewaehrleistungDueWindow(
+    const { windowStart, windowEnd } = resolveGewaehrleistungDueWindow(
       viennaIsoDay(new Date()),
-      query.endsWithinDays,
+      query,
     );
 
     const data = await this.prisma.vehicleSale.findMany({

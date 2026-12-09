@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { VehicleSale } from '@/api/vehicle-stock'
+import type { VehicleSale, VehicleStockDetail } from '@/api/vehicle-stock'
 import type { Customer } from '@/api/types'
 import { todayInputValue } from '@/lib/date-utils'
 import { parseGarantieMonths } from '@/lib/vehicle-sale-warranty'
+import { useReservedBuyerPrefill } from './reserved-customer'
 import {
   buildVehicleSaleDraftFacts,
   customerFromSale,
@@ -17,6 +18,7 @@ export function useVehicleSaleForm(
   existing: VehicleSale | undefined,
   vehicleId: string,
   listingPrice: number | null = null,
+  vehicle?: VehicleStockDetail,
 ) {
   const [customer, setCustomer] = useState<Customer | null>(null)
   const { salePrice, setSalePrice, priceFromListing } = useVehicleSalePrice(existing, listingPrice)
@@ -50,6 +52,8 @@ export function useVehicleSaleForm(
     setBuyerIsConsumer(isConsumer)
     if (!isConsumer) setShorteningNegotiated(false)
   }
+
+  useReservedBuyerPrefill(existing, vehicle, setCustomer, setBuyerIsConsumer)
 
   const selectCustomer = (nextCustomer: Customer | null) => {
     setCustomer(nextCustomer)

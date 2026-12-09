@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { InventoryItem } from '@/api/types'
+import { useQuantityWithUnit } from '@/lib/inventory-unit'
 
 const ledgerPath = (id: string) => `/inventory/${encodeURIComponent(id)}/ledger`
 
@@ -24,6 +25,7 @@ export function SupersededByLink({ item }: { item: Pick<InventoryItem, 'supersed
 /** Detail only: the available end of the chain with its quantity (hidden when it equals the direct successor line). */
 export function AvailableSuccessorLink({ item }: { item: Pick<InventoryItem, 'available_successor'> }) {
   const { t } = useTranslation('inventory')
+  const formatQuantity = useQuantityWithUnit()
   const end = item.available_successor
   if (!end) return null
   return (
@@ -36,7 +38,7 @@ export function AvailableSuccessorLink({ item }: { item: Pick<InventoryItem, 'av
       >
         {end.sku}
       </Link>{' '}
-      ({t('shared.units', { count: end.quantity_available })})
+      ({formatQuantity(end.quantity_available)})
     </p>
   )
 }

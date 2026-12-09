@@ -785,6 +785,16 @@ const DEFINITIONS = [
     'Inseratskanal ändern',
     'Edit listing channel',
   ],
+  [
+    'vehicle_stock.cost.create',
+    'Fremdkosten auf Fahrzeug buchen',
+    'Book external cost on vehicle',
+  ],
+  [
+    'vehicle_stock.cost.reverse',
+    'Fremdkosten am Fahrzeug stornieren',
+    'Cancel external vehicle cost',
+  ],
   ['vehicle_stock.listing.create', 'Inserat anlegen', 'Create listing'],
   ['vehicle_stock.listing.export', 'Inserat exportieren', 'Export listing'],
   ['vehicle_stock.listing.push', 'Inserat übertragen', 'Push listing'],

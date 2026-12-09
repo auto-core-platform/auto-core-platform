@@ -31,7 +31,7 @@ function renderPage(url = '/vehicle-stock/reports') {
 const ageRow = {
   id: 'v1', make: 'Audi', model: 'A4', year: 2020, vin: null, plate: null, inventory_role: 'USED', stock_status: 'IN_STOCK',
   days_in_stock: 10, missing_stock_in_date: false, stock_in_date: '2026-07-01T00:00:00.000Z', age_bucket: '0_30',
-  cost_basis: '100.00', asking_price: '200.00', location: null,
+  cost_basis: '100.00', asking_price: '200.00', asking_price_source: 'LISTING', calculated_profit: '60.67', location: null,
 }
 
 describe('VehicleStockReportsPage registry actions (AUT-1167)', () => {
