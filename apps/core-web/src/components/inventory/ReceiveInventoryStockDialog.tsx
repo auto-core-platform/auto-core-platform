@@ -172,6 +172,72 @@ function useReceiveSubmit({
   return { submit, isPending: receiveMutation.isPending }
 }
 
+type DefaultLocations = Parameters<typeof isDefaultBin>[0]
+type LocationList = React.ComponentProps<typeof BinPicker>['locations']
+
+function ReceiveBinField({
+  locationId,
+  onChange,
+  locations,
+  defaultLocations,
+}: {
+  locationId: string
+  onChange: (id: string) => void
+  locations: LocationList
+  defaultLocations: DefaultLocations
+}) {
+  const { t } = useTranslation('inventory')
+  return (
+    <div className="grid gap-2">
+      <Label>{t('dialogs.receiveStock.storageBin')}</Label>
+      <BinPicker
+        ariaLabel={t('dialogs.receiveStock.storageBin')}
+        placeholder={t('dialogs.receiveStock.selectBin')}
+        value={locationId}
+        onChange={onChange}
+        locations={locations}
+      />
+      {isDefaultBin(defaultLocations, locationId) ? (
+        <p className="text-xs text-muted-foreground">{t('dialogs.receiveStock.defaultBin')}</p>
+      ) : null}
+    </div>
+  )
+}
+
+function useReceiveFormState(itemId: string, open: boolean, defaultQuantity: string | undefined) {
+  const { data: locationData } = useLocations({ enabled: open })
+  const locations = locationData ?? []
+  const { data: item } = useInventoryItem(open ? itemId : '')
+  const [pickedId, setPickedId] = React.useState<string | null>(null)
+  const locationId = pickedId ?? presetReceiveBin(item?.default_locations, locations)
+  const [quantityText, setQuantityText] = React.useState(defaultQuantity ?? '')
+  const [unitCostText, setUnitCostText] = React.useState('')
+  const { data: valuation } = useAdjustmentValuation(itemId, locationId, open)
+  const averageCost = valuation?.unitCost == null ? null : Number(valuation.unitCost)
+
+  React.useEffect(() => {
+    if (!open) {
+      setPickedId(null)
+      setUnitCostText('')
+    }
+    setQuantityText(defaultQuantity ?? '')
+  }, [open, defaultQuantity])
+
+  return {
+    locations,
+    defaultLocations: item?.default_locations,
+    locationId,
+    setPickedId,
+    quantityText,
+    setQuantityText,
+    unitCostText,
+    setUnitCostText,
+    valuation,
+    averageCost,
+    parsedUnitCost: parseUnitCost(unitCostText),
+  }
+}
+
 export function ReceiveInventoryStockDialog({
   itemId,
   open,
@@ -183,24 +249,8 @@ export function ReceiveInventoryStockDialog({
     void ensureNamespaceLoaded('inventory')
   }, [])
 
-  const { data: locations } = useLocations({ enabled: open })
-  const { data: item } = useInventoryItem(open ? itemId : '')
-  const [pickedId, setPickedId] = React.useState<string | null>(null)
-  const presetId = presetReceiveBin(item?.default_locations, locations ?? [])
-  const locationId = pickedId ?? presetId
-  const [quantityText, setQuantityText] = React.useState(defaultQuantity ?? '')
-  const [unitCostText, setUnitCostText] = React.useState('')
-  const { data: valuation } = useAdjustmentValuation(itemId, locationId, open)
-  const averageCost = valuation?.unitCost != null ? Number(valuation.unitCost) : null
-  const parsedUnitCost = parseUnitCost(unitCostText)
-
-  React.useEffect(() => {
-    if (!open) {
-      setPickedId(null)
-      setUnitCostText('')
-    }
-    setQuantityText(defaultQuantity ?? '')
-  }, [open, defaultQuantity])
+  const form = useReceiveFormState(itemId, open, defaultQuantity)
+  const { locationId, parsedUnitCost, averageCost, valuation } = form
 
   const handleSubmit = useReceiveSubmit({
     itemId,
@@ -217,26 +267,19 @@ export function ReceiveInventoryStockDialog({
             <DialogTitle>{t('dialogs.receiveStock.title')}</DialogTitle>
           </DialogHeader>
           <div className="grid gap-4 py-4">
-            <div className="grid gap-2">
-              <Label>{t('dialogs.receiveStock.storageBin')}</Label>
-              <BinPicker
-                ariaLabel={t('dialogs.receiveStock.storageBin')}
-                placeholder={t('dialogs.receiveStock.selectBin')}
-                value={locationId}
-                onChange={setPickedId}
-                locations={locations ?? []}
-              />
-              {isDefaultBin(item?.default_locations, locationId) ? (
-                <p className="text-xs text-muted-foreground">{t('dialogs.receiveStock.defaultBin')}</p>
-              ) : null}
-            </div>
+            <ReceiveBinField
+              locationId={locationId}
+              onChange={form.setPickedId}
+              locations={form.locations}
+              defaultLocations={form.defaultLocations}
+            />
             <div className="grid gap-2">
               <Label htmlFor="receive-quantity">{t('dialogs.receiveStock.quantity')}</Label>
               <Input
                 id="receive-quantity"
                 name="quantity"
-                value={quantityText}
-                onChange={(event) => setQuantityText(event.target.value)}
+                value={form.quantityText}
+                onChange={(event) => form.setQuantityText(event.target.value)}
                 type="number"
                 min="0.001"
                 step="0.001"
@@ -244,8 +287,8 @@ export function ReceiveInventoryStockDialog({
               />
             </div>
             <ReceiveCostFields
-              unitCostText={unitCostText}
-              onUnitCostChange={setUnitCostText}
+              unitCostText={form.unitCostText}
+              onUnitCostChange={form.setUnitCostText}
               averageCost={averageCost}
             />
             {locationId ? (
@@ -253,7 +296,7 @@ export function ReceiveInventoryStockDialog({
                 averageCost={averageCost}
                 valueSource={valuation?.valueSource}
                 enteredCost={typeof parsedUnitCost === 'number' ? parsedUnitCost : undefined}
-                quantity={Number(quantityText) || 0}
+                quantity={Number(form.quantityText) || 0}
               />
             ) : null}
             <div className="flex items-center gap-1 text-sm">
