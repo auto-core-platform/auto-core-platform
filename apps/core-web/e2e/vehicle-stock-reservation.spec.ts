@@ -55,6 +55,7 @@ async function mockCommon(page: Page) {
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${VEHICLE_ID}/notices`), (route) =>
     json(route, { data: [], open_count: 0 }),
   )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => json(route, createMockListResponse([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) => json(route, createMockListResponse([customer, otherCustomer])))
 }
 
