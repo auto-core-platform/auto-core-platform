@@ -45855,6 +45855,9 @@
           "vehicle_id": {
             "type": "string"
           },
+          "buyer_name": {
+            "type": "string"
+          },
           "make": {
             "type": "string"
           },
@@ -45902,6 +45905,7 @@
           "id",
           "sale_number",
           "vehicle_id",
+          "buyer_name",
           "make",
           "model",
           "year",

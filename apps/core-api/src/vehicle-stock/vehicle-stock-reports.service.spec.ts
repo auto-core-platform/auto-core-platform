@@ -131,6 +131,11 @@ describe('VehicleStockReportsService', () => {
           tax_mode: 'MARGIN_SCHEME',
         },
         vehicle: { id: 'vehicle-1', make: 'Audi', model: 'A4', year: 2020 },
+        customer: {
+          company_name: null,
+          first_name: 'Max',
+          last_name: 'Muster',
+        },
       },
     ]);
     prisma.vehicleSale.count.mockResolvedValueOnce(1).mockResolvedValueOnce(1);
@@ -163,6 +168,7 @@ describe('VehicleStockReportsService', () => {
     expect(report.data[0].gross_margin_percent).toBe('14.29');
     expect(report.data[0].days_to_sell).toBe(4);
     expect(report.data[0].margin_taxed).toBe(true);
+    expect(report.data[0].buyer_name).toBe('Max Muster');
     expect(report.totals.by_inventory_role.USED.gross_margin_average).toBe(
       '1666.67',
     );
@@ -212,6 +218,11 @@ describe('VehicleStockReportsService', () => {
           tax_mode: 'STANDARD',
         },
         vehicle: { id: 'vehicle-2', make: 'VW', model: 'Golf', year: 2022 },
+        customer: {
+          company_name: ' Autohaus Beta GmbH ',
+          first_name: 'Max',
+          last_name: 'Muster',
+        },
       },
     ]);
     prisma.vehicleSale.count.mockResolvedValueOnce(1).mockResolvedValueOnce(0);
@@ -235,6 +246,7 @@ describe('VehicleStockReportsService', () => {
     });
 
     expect(report.data[0].margin_taxed).toBe(false);
+    expect(report.data[0].buyer_name).toBe('Autohaus Beta GmbH');
     expect(report.data[0].gross_margin_eur).toBeNull();
     expect(report.data[0].days_to_sell).toBeNull();
     expect(report.totals.gross_margin_total).toBe('0.00');

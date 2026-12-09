@@ -125,7 +125,7 @@ export default function VehicleStockReportsPage() {
 
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const [tab, setTab] = useState<ReportTab>('age')
+  const [tab, setTab] = useState<ReportTab>(searchParams.get('tab') === 'margin' ? 'margin' : 'age')
   const [bucket, setBucket] = useState(searchParams.get('bucket') ?? 'ALL')
   const [inventoryRole, setInventoryRole] = useState('ALL')
   const [stockStatus, setStockStatus] = useState('ALL')
@@ -196,6 +196,7 @@ export default function VehicleStockReportsPage() {
   const marginHeaders = [
     t('reports.marginTable.invoiceDate'),
     t('reports.marginTable.saleNumber'),
+    t('reports.marginTable.buyer'),
     t('reports.marginTable.vehicle'),
     t('reports.marginTable.role'),
     t('reports.marginTable.netSale'),
@@ -284,12 +285,13 @@ export default function VehicleStockReportsPage() {
             loading={isLoading}
             headers={marginHeaders}
             rows={marginRows.map((row) => [
-              formatDate(row.invoice_date), row.sale_number,
+              formatDate(row.invoice_date), row.sale_number, row.buyer_name,
               `${row.make} ${row.model} (${row.year})`, formatRole(row.inventory_role),
               formatMoney(row.sale_price), formatMoney(row.cost_basis_snapshot),
               formatMoney(row.gross_margin_eur), row.gross_margin_percent === null ? emDash : formatPercent(Number(row.gross_margin_percent), { maximumFractionDigits: 2 }),
               row.days_to_sell === null ? emDash : t('reports.daysUnit', { count: row.days_to_sell }), formatTaxMode(row.margin_taxed),
             ])}
+            onRowClick={(index) => navigate(`/vehicle-stock/sales/${marginRows[index].id}`)}
           />
         </>
       )}

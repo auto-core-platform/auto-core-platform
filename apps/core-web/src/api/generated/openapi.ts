@@ -13728,6 +13728,7 @@ export interface components {
             id: string;
             sale_number: string;
             vehicle_id: string;
+            buyer_name: string;
             make: string;
             model: string;
             year: number;

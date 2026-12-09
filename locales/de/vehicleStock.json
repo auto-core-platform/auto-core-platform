@@ -12,6 +12,7 @@
     "title": "Fahrzeugbestand",
     "description": "Gebrauchtwagen im Händlerbestand plus Entwurfseinkäufe in Bestellung.",
     "reports": "Berichte",
+    "sales": "Verkäufe",
     "addVehicle": "Fahrzeug",
     "saveViewTitle": "Fahrzeugbestand",
     "searchPlaceholder": "FIN, Kennzeichen, Fahrzeug, Farbe",
@@ -249,6 +250,7 @@
     "marginTable": {
       "invoiceDate": "Rechnungsdatum",
       "saleNumber": "Verkaufsnummer",
+      "buyer": "Käufer",
       "vehicle": "Fahrzeug",
       "role": "Rolle",
       "netSale": "Nettoverkauf",

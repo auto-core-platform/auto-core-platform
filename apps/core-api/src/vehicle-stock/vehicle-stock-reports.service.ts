@@ -352,6 +352,9 @@ export class VehicleStockReportsService {
           vehicle: {
             select: { id: true, make: true, model: true, year: true },
           },
+          customer: {
+            select: { company_name: true, first_name: true, last_name: true },
+          },
         },
         orderBy: [
           { invoice: { date: 'desc' } },
@@ -418,6 +421,7 @@ export class VehicleStockReportsService {
           id: sale.id,
           sale_number: sale.sale_number,
           vehicle_id: sale.vehicle_id,
+          buyer_name: buyerName(sale.customer),
           make: sale.vehicle.make,
           model: sale.vehicle.model,
           year: sale.vehicle.year,
@@ -464,4 +468,14 @@ function emptyRoleTotals() {
     cost_basis_average: null,
     days_to_sell_average: null,
   };
+}
+
+function buyerName(customer: {
+  company_name: string | null;
+  first_name: string;
+  last_name: string;
+}): string {
+  const company = customer.company_name?.trim();
+  if (company) return company;
+  return `${customer.first_name} ${customer.last_name}`.trim();
 }
