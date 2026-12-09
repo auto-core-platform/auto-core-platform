@@ -21,6 +21,7 @@ import {
   hasMissingUnitCost,
   purchaseCostOf,
   calculateBillTotals,
+  DEFAULT_TAX_CODE,
   DEFAULT_TAX_RATE,
   groupReceiptSummaries,
   mapInvoiceLinesToBillLines,
@@ -98,6 +99,7 @@ export function addReceiptLines(
       quantity: item.quantityPending,
       unitCost: item.lastUnitCost,
       taxRate: DEFAULT_TAX_RATE,
+      taxCode: DEFAULT_TAX_CODE,
       maxQuantity: item.quantityPending,
     }))
 
@@ -153,6 +155,7 @@ export function addOrMergeStagedItem(
       quantity: qty,
       unitCost: stagedItem.unitCost,
       taxRate: DEFAULT_TAX_RATE,
+      taxCode: DEFAULT_TAX_CODE,
     },
   ]
 }

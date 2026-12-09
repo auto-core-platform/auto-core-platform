@@ -86,7 +86,8 @@
     "catalogItem": "Katalogartikel",
     "lastCost": "Letzter EK",
     "lastRrp": "Letzter UVP",
-    "creditQty": "Gutschriftmenge"
+    "creditQty": "Gutschriftmenge",
+    "taxCode": "Steuerkennz."
   },
   "accountingExportReadiness": {
     "title": "Buchhaltungsexport-Bereitschaft",
@@ -478,6 +479,12 @@
         "exceedsOpen": "Maximal {{open}} möglich.",
         "reasonRequired": "Bitte einen Grund angeben."
       }
+    },
+    "taxCode": {
+      "DOMESTIC": "Inland",
+      "INTRA_COMMUNITY": "Ig. Erwerb",
+      "REVERSE_CHARGE": "Reverse Charge",
+      "THIRD_COUNTRY": "Drittland"
     }
   },
   "vendors": {

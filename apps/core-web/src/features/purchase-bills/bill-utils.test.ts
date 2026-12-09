@@ -11,6 +11,8 @@ import {
   groupReceiptSummaries,
   mapInvoiceLinesToBillLines,
   parseNumber,
+  taxCodeUpdates,
+  taxRateOptions,
   toLocalDateIsoString,
 } from './bill-utils'
 import type { BillLine } from './types'
@@ -22,6 +24,7 @@ const manualLine: BillLine = {
   quantity: 1,
   unitCost: 100,
   taxRate: 20,
+  taxCode: 'DOMESTIC',
 }
 
 describe('parseNumber', () => {
@@ -139,6 +142,7 @@ describe('mapInvoiceLinesToBillLines', () => {
         quantity: '2',
         unit_price: '50',
         tax_rate: 20,
+        tax_code: 'DOMESTIC',
         line_total: '120',
       },
     ])
@@ -154,6 +158,7 @@ describe('mapInvoiceLinesToBillLines', () => {
         quantity: 2,
         unitCost: 50,
         taxRate: 20,
+        taxCode: 'DOMESTIC',
       },
     ])
   })
@@ -167,6 +172,7 @@ describe('mapInvoiceLinesToBillLines', () => {
         quantity: '6.00',
         unit_price: '18.50',
         tax_rate: '20' as unknown as number,
+        tax_code: 'DOMESTIC',
         line_total: '111',
       },
     ])
@@ -183,6 +189,7 @@ describe('mapInvoiceLinesToBillLines', () => {
         quantity: '1',
         unit_price: '10',
         tax_rate: 0,
+        tax_code: 'DOMESTIC',
         line_total: '10',
       },
     ])
@@ -209,6 +216,7 @@ describe('buildInvoiceItems', () => {
         quantity: 1,
         unitPrice: 100,
         taxRate: 20,
+        taxCode: 'DOMESTIC',
       },
     ])
   })
@@ -285,5 +293,22 @@ describe('hasMissingUnitCost', () => {
     expect(hasMissingUnitCost([{ ...manualLine, unitCost: 0 }])).toBe(true)
     expect(hasMissingUnitCost([{ ...manualLine, unitCost: 17 }])).toBe(false)
     expect(hasMissingUnitCost([{ ...manualLine, source: 'receipt', unitCost: 0 }])).toBe(false)
+  })
+})
+
+describe('tax rate and tax code (AUT-1536)', () => {
+  it('offers only the Austrian rates and keeps a legacy rate visible', () => {
+    expect(taxRateOptions(20)).toEqual([20, 13, 10, 0])
+    expect(taxRateOptions(19)).toEqual([20, 13, 10, 0, 19])
+  })
+
+  it('sets the rate to 0 for non-domestic codes and leaves it for domestic', () => {
+    expect(taxCodeUpdates('REVERSE_CHARGE')).toEqual({ taxCode: 'REVERSE_CHARGE', taxRate: 0 })
+    expect(taxCodeUpdates('DOMESTIC')).toEqual({ taxCode: 'DOMESTIC' })
+  })
+
+  it('sends the tax code in the invoice payload', () => {
+    const [item] = buildInvoiceItems([{ ...manualLine, taxCode: 'INTRA_COMMUNITY', taxRate: 0 }])
+    expect(item).toMatchObject({ taxRate: 0, taxCode: 'INTRA_COMMUNITY' })
   })
 })

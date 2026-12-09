@@ -1,3 +1,5 @@
+export type PurchaseTaxCode = 'DOMESTIC' | 'INTRA_COMMUNITY' | 'REVERSE_CHARGE' | 'THIRD_COUNTRY'
+
 export interface BillLine {
   tempId: string
   source: 'receipt' | 'manual'
@@ -9,6 +11,7 @@ export interface BillLine {
   quantity: number
   unitCost: number
   taxRate: number
+  taxCode: PurchaseTaxCode
   maxQuantity?: number
 }
 

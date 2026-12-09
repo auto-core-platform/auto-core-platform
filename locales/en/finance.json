@@ -86,7 +86,8 @@
     "catalogItem": "Catalog item",
     "lastCost": "Last cost",
     "lastRrp": "Last RRP",
-    "creditQty": "Credit qty"
+    "creditQty": "Credit qty",
+    "taxCode": "Tax code"
   },
   "accountingExportReadiness": {
     "title": "Accounting export readiness",
@@ -478,6 +479,12 @@
         "exceedsOpen": "At most {{open}} possible.",
         "reasonRequired": "Enter a reason."
       }
+    },
+    "taxCode": {
+      "DOMESTIC": "Domestic",
+      "INTRA_COMMUNITY": "Intra-EU acquisition",
+      "REVERSE_CHARGE": "Reverse charge",
+      "THIRD_COUNTRY": "Third country"
     }
   },
   "vendors": {

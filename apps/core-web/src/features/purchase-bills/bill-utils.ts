@@ -1,8 +1,29 @@
 import type { PurchaseInvoiceLine, PurchaseInvoiceLineDto, UnbilledReceiptItem } from '@/api/types'
 import { generateId } from '@/lib/id'
-import type { BillLine, ReceiptSummary } from './types'
+import type { BillLine, PurchaseTaxCode, ReceiptSummary } from './types'
 
 export const DEFAULT_TAX_RATE = 20
+export const DEFAULT_TAX_CODE: PurchaseTaxCode = 'DOMESTIC'
+/** Valid Austrian VAT rates (AUT-1536); the API rejects anything else. */
+export const ALLOWED_TAX_RATES = [20, 13, 10, 0] as const
+export const TAX_CODES: readonly PurchaseTaxCode[] = [
+  'DOMESTIC',
+  'INTRA_COMMUNITY',
+  'REVERSE_CHARGE',
+  'THIRD_COUNTRY',
+]
+
+/** Rates offered in the picker; a stored legacy rate stays visible so it can be corrected. */
+export function taxRateOptions(current: number): number[] {
+  return ALLOWED_TAX_RATES.includes(current as (typeof ALLOWED_TAX_RATES)[number])
+    ? [...ALLOWED_TAX_RATES]
+    : [...ALLOWED_TAX_RATES, current]
+}
+
+/** Non-domestic codes carry no Austrian VAT on the bill: the rate follows. */
+export function taxCodeUpdates(taxCode: PurchaseTaxCode): Pick<BillLine, 'taxCode'> & Partial<BillLine> {
+  return taxCode === 'DOMESTIC' ? { taxCode } : { taxCode, taxRate: 0 }
+}
 export const AUTO_SAVE_DEBOUNCE_MS = 750
 
 export function parseNumber(value: string, fallback = 0) {
@@ -73,6 +94,7 @@ export function mapInvoiceLinesToBillLines(lines: PurchaseInvoiceLine[]): BillLi
     unitCost: parseFloat(line.unit_price),
     // Prisma Decimal arrives as a JSON string ("20"); the DTO needs a number.
     taxRate: parseNumber(String(line.tax_rate), DEFAULT_TAX_RATE),
+    taxCode: line.tax_code ?? DEFAULT_TAX_CODE,
   }))
 }
 
@@ -83,6 +105,7 @@ export function buildInvoiceItems(lines: BillLine[]): PurchaseInvoiceLineDto[] {
     quantity: Number(line.quantity),
     unitPrice: Number(line.unitCost),
     taxRate: Number(line.taxRate),
+    taxCode: line.taxCode,
   }))
 }
 
@@ -109,6 +132,7 @@ export function appendFreeTextLine(currentLines: BillLine[], description: string
       quantity: 1,
       unitCost: 0,
       taxRate: DEFAULT_TAX_RATE,
+      taxCode: DEFAULT_TAX_CODE,
     },
   ]
 }

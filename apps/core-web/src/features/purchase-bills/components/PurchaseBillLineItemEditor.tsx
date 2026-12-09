@@ -12,6 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { PurchaseBillTaxCells } from './PurchaseBillTaxCells'
 import { PurchaseBillQuickCostButtons } from './PurchaseBillQuickCostButtons'
 import { PurchaseBillSuggestionList } from './PurchaseBillSuggestionList'
 import { useQuickEntryDismiss } from '../hooks/useQuickEntryDismiss'
@@ -109,7 +110,8 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
               <TableHead className="w-[38%]">{t('columns.description')}</TableHead>
               <TableHead className="w-[90px]">{t('columns.qty')}</TableHead>
               <TableHead className="w-[110px]">{t('columns.unitCost')}</TableHead>
-              <TableHead className="w-[90px]">{t('columns.taxPercent')}</TableHead>
+              <TableHead className="w-[100px]">{t('columns.taxPercent')}</TableHead>
+              <TableHead className="w-[170px]">{t('columns.taxCode')}</TableHead>
               <TableHead className="text-right">{t('columns.lineTotal')}</TableHead>
               <TableHead className="w-[48px]" />
             </TableRow>
@@ -159,15 +161,10 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
                       }
                     />
                   </TableCell>
-                  <TableCell>
-                    <Input
-                      type="number"
-                      value={line.taxRate}
-                      onChange={(event) =>
-                        form.updateLine(line.tempId, { taxRate: parseNumber(event.target.value) })
-                      }
-                    />
-                  </TableCell>
+                  <PurchaseBillTaxCells
+                    line={line}
+                    onChange={(updates) => form.updateLine(line.tempId, updates)}
+                  />
                   <TableCell className="text-right font-medium">{formatCurrency(lineTotal)}</TableCell>
                   <TableCell>
                     <Button

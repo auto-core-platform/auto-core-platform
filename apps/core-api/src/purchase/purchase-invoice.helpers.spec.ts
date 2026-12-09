@@ -72,6 +72,7 @@ describe('purchase-invoice.helpers', () => {
           quantity: 2,
           unit_price: 50,
           tax_rate: 20,
+          tax_code: 'DOMESTIC',
           line_total: 120,
         },
       ]);
@@ -106,6 +107,47 @@ describe('purchase-invoice.helpers', () => {
       // Line B: 400 net, 80 tax = 480
       expect(result.totalAmount).toBe(580);
       expect(result.linesData).toHaveLength(2);
+    });
+  });
+
+  describe('calculateLineAmounts tax validation (AUT-1536)', () => {
+    it.each([0, 10, 13, 20])('accepts allowed rate %s', (taxRate) => {
+      const { linesData } = calculateLineAmounts(
+        [{ description: 'A', quantity: 1, unitPrice: 100, taxRate }],
+        'tenant-1',
+      );
+      expect(linesData[0].tax_rate).toBe(taxRate);
+    });
+
+    it.each([2, 7, 19, 100, -1])('rejects rate %s with a code', (taxRate) => {
+      try {
+        calculateLineAmounts(
+          [{ description: 'A', quantity: 1, unitPrice: 100, taxRate }],
+          'tenant-1',
+        );
+        throw new Error('expected rejection');
+      } catch (error) {
+        expect(error).toBeInstanceOf(BadRequestException);
+        expect((error as BadRequestException).getResponse()).toMatchObject({
+          code: 'PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED',
+        });
+      }
+    });
+
+    it('keeps the tax code on the line', () => {
+      const { linesData } = calculateLineAmounts(
+        [
+          {
+            description: 'A',
+            quantity: 1,
+            unitPrice: 100,
+            taxRate: 0,
+            taxCode: 'REVERSE_CHARGE',
+          },
+        ],
+        'tenant-1',
+      );
+      expect(linesData[0].tax_code).toBe('REVERSE_CHARGE');
     });
   });
 

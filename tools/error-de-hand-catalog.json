@@ -559,6 +559,7 @@
   "SCHEDULE_START_IN_PAST": "Der Termin liegt in der Vergangenheit. Wählen Sie eine Zeit ab jetzt.",
   "SCANNER_USER_NOT_LINKED": "Dieser Scanner-Benutzer ist keinem aktiven Benutzer zugeordnet.",
   "PURCHASE_INVOICE_QUANTITY_NOT_POSITIVE": "Die Menge einer Position mit Bestellbezug muss größer als 0 sein.",
+  "PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED": "Der Steuersatz muss 0, 10, 13 oder 20 Prozent betragen.",
   "WEBHOOK_EVENT_TYPE_UNKNOWN": "Mindestens ein Ereignistyp ist unbekannt.",
   "WEBHOOK_URL_NOT_ALLOWED": "Die Webhook-URL muss eine öffentliche HTTPS-Adresse sein.",
   "WEBHOOK_ENDPOINT_REVOKED": "Dieser Webhook-Endpunkt wurde widerrufen.",
