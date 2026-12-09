@@ -38,9 +38,9 @@
     "unknownItem": "Unbekannte Position",
     "processing": "Wird verarbeitet…",
     "generating": "Wird erstellt…",
-    "creating": "Wird angelegt…",
     "saving": "Speichern…",
-    "loading": "Laden…"
+    "loading": "Laden…",
+    "creating": "Wird angelegt…"
   },
   "columns": {
     "document": "Beleg",
@@ -323,13 +323,17 @@
     },
     "create": {
       "title": "Bestellung anlegen",
-      "stepBrand": "Schritt 1: Marke wählen",
-      "stepVendor": "Schritt 2: Lieferant wählen",
-      "vendorsForBrand": "Lieferanten für {{brand}}",
-      "noVendorsForBrand": "Für diese Marke wurden keine Lieferanten gefunden.",
       "createFailed": "Bestellung konnte nicht angelegt werden",
       "createUnconfirmed": "Bestellung nicht bestätigt. Bitte prüfen Sie die Bestellliste, bevor Sie sie erneut anlegen.",
       "created": "Bestellung angelegt",
+      "searchLabel": "Lieferant",
+      "searchPlaceholder": "Name, Kontonummer oder Marke",
+      "recent": "Zuletzt genutzt",
+      "allVendors": "Alle Lieferanten",
+      "brandFilter": "Marke filtern",
+      "brandAll": "Alle Marken",
+      "noVendors": "Keine Lieferanten angelegt.",
+      "noMatch": "Kein Lieferant gefunden.",
       "createButton": "Bestellung anlegen"
     },
     "detail": {
