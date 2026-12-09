@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { SystemPrismaService } from '../src/prisma/system-prisma.service.js';
 import { FiskalySignAtFixtureProvider } from '../src/settlement/fiskaly-sign-at-fixture.provider.js';
 import { FiskalySignAtHttpAdapter } from '../src/settlement/fiskaly-sign-at-http.adapter.js';
 import { FISKALY_SIGN_AT_PROVIDER } from '../src/settlement/fiskaly-sign-at.types.js';
@@ -27,6 +28,7 @@ import {
   type TestTenantResult,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
+import { grantDemoSignIn } from './helpers/demo-sign-in-grant.js';
 import { createRoleBearer } from './helpers/role-session.js';
 
 describe('Settlement credit-note block (e2e)', () => {
@@ -552,22 +554,49 @@ describe('Settlement credit-note block (e2e)', () => {
     },
   );
 
-  // DEMO is turned away by the legacy session check (401) before the permission guard.
-  it.each([
-    [TenantMemberRole.SALES, 403],
-    [TenantMemberRole.TECH, 403],
-    [TenantMemberRole.DEMO, 401],
-  ] as const)(
-    'WHEN %s reads settlement THEN the API denies it with %i',
-    async (role, status) => {
+  it.each([TenantMemberRole.SALES, TenantMemberRole.TECH])(
+    'WHEN %s reads settlement THEN the API returns 403',
+    async (role) => {
       const invoice = await createIssuedWorkshopInvoice();
       const token = await createRoleBearer(app, prisma, tenant, siteId, role);
       await request(app.getHttpServer())
         .get(`/api/invoices/${invoice.id}/settlement`)
         .set('Authorization', `Bearer ${token}`)
-        .expect(status);
+        .expect(403);
     },
   );
+
+  it('WHEN a DEMO session with a sign-in grant reads settlement THEN the API returns 403', async () => {
+    const invoice = await createIssuedWorkshopInvoice();
+    const token = await createRoleBearer(
+      app,
+      prisma,
+      tenant,
+      siteId,
+      TenantMemberRole.DEMO,
+    );
+    const demoUser = await prisma.user.findFirstOrThrow({
+      where: {
+        memberships: {
+          some: { tenant_id: tenant.tenantId, role: TenantMemberRole.DEMO },
+        },
+      },
+      select: { firebaseUid: true },
+    });
+    const cleanup = await grantDemoSignIn(
+      app.get(SystemPrismaService),
+      prisma,
+      demoUser.firebaseUid ?? '',
+    );
+    try {
+      await request(app.getHttpServer())
+        .get(`/api/invoices/${invoice.id}/settlement`)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(403);
+    } finally {
+      await cleanup();
+    }
+  });
 });
 
 describe('Settlement REQUIRED_ACP_RKSV fail-closed (e2e)', () => {
