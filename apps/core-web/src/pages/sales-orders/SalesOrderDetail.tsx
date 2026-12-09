@@ -24,6 +24,7 @@ import {
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import {
   createSalesOrderInvoiceAction,
+  isSalesOrderInvoiceBlockedByNoItems,
   createSalesOrderReleasePicksAction,
   createSalesOrderRowActions,
 } from '@/features/actions/sales-order-row-actions'
@@ -57,6 +58,7 @@ export function SalesOrderHeaderActions({
   }
 
   return (
+    <div className="flex flex-col items-end gap-1">
     <RegistryActionButton
       action={createSalesOrderInvoiceAction(t)}
       label={order.invoice ? t('orders.detail.openInvoiceDraft') : undefined}
@@ -68,8 +70,13 @@ export function SalesOrderHeaderActions({
       className="gap-2 max-sm:min-h-11"
       disabled={pending}
       aria-busy={pending}
-      title={!order.invoice && order.items.length === 0 ? t('orders.detail.createInvoiceNoItems') : undefined}
     />
+    {isSalesOrderInvoiceBlockedByNoItems(order) ? (
+      <p className="text-xs text-muted-foreground" data-testid="create-invoice-no-items-hint">
+        {t('orders.detail.createInvoiceNoItems')}
+      </p>
+    ) : null}
+    </div>
   )
 }
 

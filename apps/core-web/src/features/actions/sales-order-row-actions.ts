@@ -24,6 +24,11 @@ export type SalesOrderRowActionContext = {
   onReleasePicks?: (orderId: string) => void | Promise<void>
 }
 
+/** An order without items and without an invoice draft cannot be invoiced (AUT-1630). */
+export function isSalesOrderInvoiceBlockedByNoItems(order: SalesOrderRowActionRecord): boolean {
+  return order.status !== 'INVOICED' && order.invoice == null && order.items.length === 0
+}
+
 export function createSalesOrderInvoiceAction(
   t: TFunction<'sales'>,
 ): EntityActionDefinition<SalesOrderRowActionRecord, Pick<SalesOrderRowActionContext, 'navigate' | 'onCreateInvoice'>> {
@@ -35,7 +40,7 @@ export function createSalesOrderInvoiceAction(
     icon: FileText,
     shortcutKey: 'i',
     isAllowed: canInvoiceSalesOrder,
-    isEnabled: (order) => order.status !== 'INVOICED' && (order.invoice != null || order.items.length > 0),
+    isEnabled: (order) => order.status !== 'INVOICED' && !isSalesOrderInvoiceBlockedByNoItems(order),
     whenUnavailable: (order) => (order.status === 'INVOICED' ? 'hide' : 'disable'),
     confirm: (order) => order.invoice ? null : ({
       title: t('orders.detail.createInvoiceTitle'),

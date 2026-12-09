@@ -112,7 +112,7 @@ describe('SalesOrderDetail create invoice', () => {
 
     const button = screen.getByRole('button', { name: deSales.orders.detail.createInvoice })
     expect(button).toBeDisabled()
-    expect(button).toHaveAttribute('title', deSales.orders.detail.createInvoiceNoItems)
+    expect(screen.getByText(deSales.orders.detail.createInvoiceNoItems)).toBeVisible()
   })
 
   it('hands the draft to the invoice list without posting from the order page', async () => {

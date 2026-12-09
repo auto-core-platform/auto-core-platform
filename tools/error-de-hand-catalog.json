@@ -816,7 +816,7 @@
   "ATTENDANCE_EVENT_ALREADY_CANCELLED": "Diese Stempelung ist bereits storniert.",
   "INVOICE_ITEM_DESCRIPTION_REQUIRED": "Jede Position braucht eine Beschreibung.",
   "INVOICE_ITEM_QUANTITY_INVALID": "Die Menge einer Position muss größer als null sein.",
-  "SALES_ORDER_NO_ITEMS": "Der Auftrag hat keine Positionen. Erfasse zuerst Positionen, dann kannst du eine Rechnung erstellen.",
+  "SALES_ORDER_NO_ITEMS": "Der Auftrag hat keine Positionen. Bitte erfassen Sie zuerst Positionen.",
   "SALES_ORDER_HAS_INVOICE": "Zu diesem Auftrag gibt es bereits eine Rechnung. Sie wird jetzt geöffnet.",
   "INVOICE_TOTAL_NEGATIVE": "Der Rechnungsbetrag darf nicht negativ sein. Bitte eine Gutschrift verwenden.",
   "PURCHASE_INVOICE_DUPLICATE_NUMBER": "Zu diesem Lieferanten gibt es bereits eine Rechnung mit dieser Rechnungsnummer.",
