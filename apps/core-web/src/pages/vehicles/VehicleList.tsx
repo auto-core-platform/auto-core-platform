@@ -48,8 +48,10 @@ type VehicleRow = VehicleListRow & {
   custom_fields?: Record<string, unknown>
 }
 
+const STOCK_INVENTORY_ROLES: readonly string[] = ['USED', 'NEW', 'DEMO']
+
 function isStockRole(role?: string | null) {
-  return role === 'USED' || role === 'NEW' || role === 'DEMO'
+  return role != null && STOCK_INVENTORY_ROLES.includes(role)
 }
 
 function getCustomerLabel(

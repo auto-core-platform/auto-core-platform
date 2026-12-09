@@ -158,9 +158,9 @@ export function useVehicles(
           const url = buildDataTableUrl('/api/vehicles', queryParams, {
             searchFallbackFilterFields: ['make', 'model', 'vin', 'plate'],
             maxPageSize: MAX_VEHICLE_LIST_PAGE_SIZE,
+            extraParams: options?.vehicleKind ? { vehicleKind: options.vehicleKind } : undefined,
           })
-          const withKind = options?.vehicleKind ? `${url}${url.includes('?') ? '&' : '?'}vehicleKind=${options.vehicleKind}` : url
-          const response = await fetchWithAuth(withKind)
+          const response = await fetchWithAuth(url)
           if (!response.ok) throw new Error('Failed to fetch vehicles')
           return response.json()
         }),
