@@ -44,8 +44,8 @@ async function mockBill(page: Page, options: Options = {}) {
     const released = state.status === 'CANCELLED'
     await route.fulfill(json(released ? [{
       purchaseOrderItemId: 'poi-1', purchaseOrderId: 'po-1', purchaseOrderNumber: 'PO-2026-001',
-      catalogItemId: 'cat-1', catalogItemName: 'Bremsbeläge vorne', quantityReceived: 2, quantityInvoiced: 0,
-      quantityPending: 2, lastUnitCost: 50,
+      catalogItemId: 'cat-1', catalogItemName: 'Bremsbeläge vorne', quantityReceived: 2, quantityInvoiced: 2,
+      quantityPending: 0, lastUnitCost: 50,
     }] : []))
   })
   await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-invoices/${BILL_ID}/cancel`), async (route) => {
@@ -120,7 +120,8 @@ test.describe('AUT-1539: Gebuchte Eingangsrechnung stornieren und als Entwurf ko
     await expect(page.getByRole('button', { name: CANCEL.action })).toHaveCount(0)
     await expect(page.getByRole('button', { name: DE_FINANCE.actions.markAsPaid })).toHaveCount(0)
     expect(requests.cancel).toEqual([{ reason: 'Zahlendreher in der Nummer' }])
-    await testInfo.attach('purchase-bill-cancelled-history-de', { body: await page.screenshot(), contentType: 'image/png' })
+    // full page: the history card sits below the fold of the viewport
+    await testInfo.attach('purchase-bill-cancelled-history-de', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 
   test('WHEN Als Entwurf kopieren THEN der neue Entwurf mit Kopf und Positionen öffnet sich', async ({ page }, testInfo) => {
