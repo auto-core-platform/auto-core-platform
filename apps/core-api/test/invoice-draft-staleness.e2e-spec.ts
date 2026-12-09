@@ -1,0 +1,201 @@
+import { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import {
+  createWorkshopInvoicingSuite,
+  createWorkshopVehicle,
+  disposeWorkshopInvoicingSuite,
+} from './helpers/workshop-invoicing-suite.js';
+
+describe('Workshop invoice draft staleness (e2e, AUT-2422)', () => {
+  let app: INestApplication;
+  let basePrisma: PrismaService;
+  let prisma: PrismaService;
+  let tenantId: string;
+  let authToken: string;
+  let customerId: string;
+
+  beforeAll(async () => {
+    ({ app, basePrisma, prisma, tenantId, authToken, customerId } =
+      await createWorkshopInvoicingSuite());
+  });
+
+  afterAll(async () => {
+    await disposeWorkshopInvoicingSuite({ app, basePrisma, prisma, tenantId });
+  });
+
+  const api = () => request(app.getHttpServer());
+  const auth = (req: request.Test) =>
+    req.set('Authorization', `Bearer ${authToken}`);
+
+  type LineInput = { description: string; unitPrice: number; id?: string };
+
+  async function saveLines(
+    orderId: string,
+    taskId: string,
+    version: number,
+    lines: LineInput[],
+  ) {
+    const res = await auth(
+      api().patch(`/api/workshop/orders/${orderId}/tasks/${taskId}/line-items`),
+    )
+      .send({
+        expectedLineItemsVersion: version,
+        items: lines.map((line, index) => ({
+          type: 'LABOR',
+          itemNo: `LAB-${index}`,
+          description: line.description,
+          qty: 1,
+          unitPrice: line.unitPrice,
+          ...(line.id ? { id: line.id } : {}),
+        })),
+      })
+      .expect(200);
+    return res.body.tasks[0].lineItems as Array<{
+      id: string;
+      description: string;
+    }>;
+  }
+
+  /** A COMPLETED order with one labor line and a draft invoice made from it. */
+  async function createOrderWithDraft() {
+    const vehicleId = await createWorkshopVehicle(prisma, customerId);
+    const order = await auth(api().post('/api/workshop/orders'))
+      .send({ customerId, vehicleId, odometer: 1000, fuelLevel: 50 })
+      .expect(201);
+    const orderId = order.body.id as string;
+    const task = await auth(api().post(`/api/workshop/orders/${orderId}/tasks`))
+      .send({ title: 'Service' })
+      .expect(201);
+    const taskId = task.body.id as string;
+    const first = await saveLines(orderId, taskId, 0, [
+      { description: 'Inspection', unitPrice: 100 },
+    ]);
+    await auth(api().patch(`/api/workshop/orders/${orderId}/tasks/${taskId}`))
+      .send({ status: 'DONE' })
+      .expect(200);
+    const draft = await auth(api().post('/api/invoices/drafts'))
+      .send({ workshopOrderId: orderId })
+      .expect(201);
+    return {
+      orderId,
+      taskId,
+      invoiceId: draft.body.id as string,
+      firstLine: first[0],
+    };
+  }
+
+  async function addLoanerLine(
+    orderId: string,
+    taskId: string,
+    firstLine: { id: string; description: string },
+  ) {
+    await saveLines(orderId, taskId, 1, [
+      { ...firstLine, unitPrice: 100 },
+      { description: 'Loaner car', unitPrice: 50 },
+    ]);
+  }
+
+  it('refuses to issue a draft that no longer matches the order and leaves it unnumbered', async () => {
+    const { orderId, taskId, invoiceId, firstLine } =
+      await createOrderWithDraft();
+    await addLoanerLine(orderId, taskId, firstLine);
+
+    const res = await auth(
+      api().patch(`/api/invoices/${invoiceId}/issue`),
+    ).expect(409);
+
+    expect(res.body.code).toBe('INVOICE_DRAFT_STALE');
+    expect(res.body.changes.added).toEqual(['Loaner car']);
+    const invoice = await prisma.invoice.findFirstOrThrow({
+      where: { id: invoiceId },
+    });
+    expect(invoice.status).toBe('DRAFT');
+    expect(invoice.invoice_number).toBeNull();
+  });
+
+  it('regenerates the draft from the current order and issues it with the correct totals', async () => {
+    const { orderId, taskId, invoiceId, firstLine } =
+      await createOrderWithDraft();
+    await addLoanerLine(orderId, taskId, firstLine);
+
+    const regenerated = await auth(
+      api().patch(`/api/invoices/${invoiceId}/regenerate`),
+    ).expect(200);
+    expect(
+      regenerated.body.items
+        .map((i: { description: string }) => i.description)
+        .sort(),
+    ).toEqual(['Inspection', 'Loaner car']);
+
+    const issued = await auth(
+      api().patch(`/api/invoices/${invoiceId}/issue`),
+    ).expect(200);
+    expect(issued.body.status).toBe('ISSUED');
+    expect(issued.body.invoice_number).toBeTruthy();
+    expect(Number(issued.body.total_net)).toBeCloseTo(150);
+  });
+
+  it('issues a draft that matches its order as before', async () => {
+    const { invoiceId } = await createOrderWithDraft();
+    const issued = await auth(
+      api().patch(`/api/invoices/${invoiceId}/issue`),
+    ).expect(200);
+    expect(issued.body.status).toBe('ISSUED');
+    expect(Number(issued.body.total_net)).toBeCloseTo(100);
+  });
+
+  it('discards a draft so the order can create a new one', async () => {
+    const { orderId, invoiceId } = await createOrderWithDraft();
+
+    await auth(api().delete(`/api/invoices/${invoiceId}`)).expect(200);
+
+    expect(await prisma.invoice.count({ where: { id: invoiceId } })).toBe(0);
+    const again = await auth(api().post('/api/invoices/drafts'))
+      .send({ workshopOrderId: orderId })
+      .expect(201);
+    expect(again.body.id).not.toBe(invoiceId);
+  });
+
+  it('leaves no reservation without a line when regenerate is refused for open part work and the draft is discarded', async () => {
+    const { orderId, taskId, invoiceId, firstLine } =
+      await createOrderWithDraft();
+    await addLoanerLine(orderId, taskId, firstLine);
+    const added = await prisma.workshopTaskLineItem.findFirstOrThrow({
+      where: { workshop_task_id: taskId, description: 'Loaner car' },
+    });
+    await prisma.partsReservation.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_task_line_item_id: added.id,
+        quantity: 1,
+        kind: 'ON_HAND',
+        status: 'OPEN',
+      },
+    });
+    const before = await prisma.partsReservation.count();
+
+    await auth(api().patch(`/api/invoices/${invoiceId}/regenerate`)).expect(
+      409,
+    );
+    await auth(api().delete(`/api/invoices/${invoiceId}`)).expect(200);
+
+    expect(await prisma.partsReservation.count()).toBe(before);
+    const reservations = await prisma.partsReservation.findMany({
+      include: { workshop_task_line_item: { select: { id: true } } },
+    });
+    expect(reservations.every((r) => r.workshop_task_line_item?.id)).toBe(true);
+  });
+
+  it('never discards an issued invoice', async () => {
+    const { invoiceId } = await createOrderWithDraft();
+    await auth(api().patch(`/api/invoices/${invoiceId}/issue`)).expect(200);
+
+    await auth(api().delete(`/api/invoices/${invoiceId}`)).expect(400);
+
+    const invoice = await prisma.invoice.findFirstOrThrow({
+      where: { id: invoiceId },
+    });
+    expect(invoice.status).toBe('ISSUED');
+  });
+});
