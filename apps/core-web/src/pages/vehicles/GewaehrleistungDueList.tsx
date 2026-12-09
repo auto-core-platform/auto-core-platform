@@ -22,9 +22,9 @@ function WarrantyEndsCell({ label, expiredDays }: { label: string; expiredDays: 
   const { t } = useTranslation('vehicles')
   if (expiredDays === 0) return <>{label}</>
   return (
-    <span className="flex flex-wrap items-center gap-x-2">
+    <span className="flex flex-col items-start gap-0.5 max-md:items-end max-md:text-right">
       <span>{label}</span>
-      <span className="font-medium text-destructive">{t('gewaehrleistungDue.expiredSince', { count: expiredDays })}</span>
+      <span className="text-xs font-medium text-destructive max-md:max-w-28">{t('gewaehrleistungDue.expiredSince', { count: expiredDays })}</span>
     </span>
   )
 }
@@ -202,7 +202,7 @@ export default function GewaehrleistungDueList() {
         columns={columns}
         data={pageRows}
         pageCount={Math.max(1, Math.ceil(filteredRows.length / tableState.pagination.pageSize))}
-        emptyStateMessage={t('gewaehrleistungDue.empty')}
+        emptyStateMessage={windowDays === 'expired' ? t('gewaehrleistungDue.emptyExpired') : t('gewaehrleistungDue.empty')}
         searchPlaceholder={t('gewaehrleistungDue.searchPlaceholder')}
         rowBehaviour={{
           getRowHref: (row) => `/vehicles/${row.vehicleId}`,

@@ -60,6 +60,11 @@ test.describe('Gewährleistung fällig: abgelaufene Fristen (AUT-1770)', () => {
       await expect(page.getByText('abgelaufen seit 1 Tag', { exact: true })).toBeVisible()
       await expect(page.getByText('abgelaufen seit 30 Tagen', { exact: true })).toBeVisible()
       expect(requests.list.some((url) => url.searchParams.get('expiredWithinDays') === '30' && !url.searchParams.has('endsWithinDays'))).toBe(true)
+      // The title stays on one line: a squeezed card would wrap the plate character by character.
+      const title = rowLocator(page, viewport.width).first().getByText('W-GW02', { exact: false }).first()
+      const titleBox = await title.boundingBox()
+      expect(titleBox?.width).toBeGreaterThan(80)
+      expect(titleBox?.height).toBeLessThan(30)
       await expectNoPageScroll(page)
       await testInfo.attach(`gewaehrleistung-due-expired-de-${viewport.width}`, {
         body: await page.screenshot(),
@@ -83,6 +88,7 @@ test.describe('Gewährleistung fällig: abgelaufene Fristen (AUT-1770)', () => {
     await page.getByLabel(deVehicles.gewaehrleistungDue.windowAria).selectOption('expired')
 
     await expect(page.getByTestId('data-table-count')).toHaveText('0 Treffer')
+    await expect(page.getByText(deVehicles.gewaehrleistungDue.emptyExpired)).toBeVisible()
     await expect(rowLocator(page, 375)).toHaveCount(0)
     await expectNoPageScroll(page)
     await testInfo.attach('gewaehrleistung-due-expired-empty-de-375', {

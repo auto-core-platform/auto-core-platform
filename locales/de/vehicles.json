@@ -201,6 +201,7 @@
     "expiredSince_other": "abgelaufen seit {{count}} Tagen",
     "loadError": "Gewährleistungsfälligkeiten konnten nicht geladen werden.",
     "empty": "Keine fälligen Fahrzeuge im gewählten Zeitraum.",
+    "emptyExpired": "Keine abgelaufenen Fristen in den letzten 30 Tagen.",
     "searchPlaceholder": "Fahrzeug, Kunde oder Frist",
     "columns": {
       "vehicle": "Fahrzeug",

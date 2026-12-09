@@ -88,10 +88,10 @@ export function resolveGewaehrleistungDueCursorLimit(limit?: string): number {
 export function gewaehrleistungDueFilterContext(
   query: GewaehrleistungDueRange,
 ) {
-  return {
-    endsWithinDays: query.endsWithinDays,
-    expiredWithinDays: query.expiredWithinDays,
-  };
+  // Undefined keys stay out so open cursor chains of the upcoming windows keep their hash.
+  return query.expiredWithinDays === undefined
+    ? { endsWithinDays: query.endsWithinDays }
+    : { expiredWithinDays: query.expiredWithinDays };
 }
 
 /** Same visibility as the unpaged list: tenant, active site, consumer sales inside the window. */
