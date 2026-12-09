@@ -640,6 +640,10 @@ test.describe('Pickerl contact dialog: grant phone consent (AUT-1814)', () => {
     await row.getByRole('button', { name: 'Kontakt erfassen' }).click()
     await expect(page.getByLabel('Kunde widerruft Einwilligung')).toBeVisible()
     await expect(page.getByLabel('Kunde willigt in Telefon-Erinnerungen ein (Pickerl/Service)')).toHaveCount(0)
+    await testInfo.attach('pickerl-contact-grant-consent-hidden-with-consent-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
   })
 
   test('a restricted customer shows the error and the row stays unchanged (375px)', async ({ page }, testInfo) => {
@@ -663,6 +667,7 @@ test.describe('Pickerl contact dialog: grant phone consent (AUT-1814)', () => {
     await checkbox.click()
     await page.getByRole('button', { name: 'Speichern' }).click()
     await expect(page.getByText('Verarbeitung eingeschränkt oder Kunde hat widersprochen.')).toBeVisible()
+    await expect(page.locator('[data-sonner-toast][data-mounted="true"][data-visible="true"]')).toBeVisible()
     await expect(page.getByRole('dialog')).toBeVisible()
     await testInfo.attach('pickerl-contact-grant-consent-blocked-de-375', {
       body: await page.screenshot(),

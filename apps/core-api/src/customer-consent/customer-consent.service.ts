@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -1010,35 +1011,23 @@ export class CustomerConsentService {
     textVersion: string;
     textSnapshot: string;
     textLanguage?: string | null;
+    /** Site of the vehicle the contact belongs to; selects the controller when several legal entities are active. */
+    siteId?: string | null;
     tx: Prisma.TransactionClient;
   }): Promise<void> {
     const { tenantId, customerId, tx } = params;
-    const textVersion = params.textVersion.trim();
-    const textSnapshot = params.textSnapshot.trim();
-    if (!textVersion || !textSnapshot) {
-      throw new BadRequestException(
-        'Marketing consent requires text_version and text_snapshot.',
-      );
-    }
-    const controllerId = await this.assertPhoneGrantAllowed(tx, {
+    const wording = readGrantWording(params);
+    await this.assertPhoneGrantAllowed(tx, { tenantId, customerId });
+    const controllerId = await resolveGrantControllerId(tx, {
       tenantId,
+      firebaseUid: params.actorUserId ?? null,
+      siteId: params.siteId ?? null,
+    });
+    const state = await this.lockActiveGrantState(tx, {
+      tenantId,
+      controllerId,
       customerId,
     });
-    await this.ensureCommunicationStateRowInTx(
-      tx,
-      tenantId,
-      controllerId,
-      customerId,
-    );
-    const state = await this.lockCommunicationState(
-      tx,
-      tenantId,
-      controllerId,
-      customerId,
-    );
-    if (state.processing_status !== 'ACTIVE') {
-      throwPhoneConsentBlocked();
-    }
 
     let changed = false;
     for (const purpose of PHONE_PICKERL_PURPOSES) {
@@ -1049,9 +1038,7 @@ export class CustomerConsentService {
         purpose,
         actorMemberId: params.actorMemberId,
         actorUserId: params.actorUserId ?? null,
-        textVersion,
-        textSnapshot,
-        textLanguage: params.textLanguage ?? null,
+        ...wording,
       });
       changed = changed || grantedNow;
     }
@@ -1061,6 +1048,28 @@ export class CustomerConsentService {
         data: { revision: state.revision + 1 },
       });
     }
+  }
+
+  private async lockActiveGrantState(
+    tx: Prisma.TransactionClient,
+    p: { tenantId: string; controllerId: string; customerId: string },
+  ) {
+    await this.ensureCommunicationStateRowInTx(
+      tx,
+      p.tenantId,
+      p.controllerId,
+      p.customerId,
+    );
+    const state = await this.lockCommunicationState(
+      tx,
+      p.tenantId,
+      p.controllerId,
+      p.customerId,
+    );
+    if (state.processing_status !== 'ACTIVE') {
+      throwPhoneConsentBlocked();
+    }
+    return state;
   }
 
   private async grantPhonePurpose(
@@ -1129,7 +1138,7 @@ export class CustomerConsentService {
   private async assertPhoneGrantAllowed(
     tx: Prisma.TransactionClient,
     params: { tenantId: string; customerId: string },
-  ): Promise<string> {
+  ): Promise<void> {
     const customer = await tx.customer.findFirst({
       where: { tenant_id: params.tenantId, id: params.customerId },
       select: { legacy_restricted_at: true, custom_fields: true },
@@ -1140,11 +1149,6 @@ export class CustomerConsentService {
     if (isMarketingContactBlocked(customer)) {
       throwPhoneConsentBlocked();
     }
-    return resolveControllerLegalEntityId(
-      this.prisma,
-      params.tenantId,
-      undefined,
-    );
   }
 
   private async revokePhonePickerlConsentsForController(params: {
@@ -1330,6 +1334,78 @@ function hasActivePhoneConsentOnAnyController(
     }
   }
   return false;
+}
+
+/**
+ * The controller a phone consent is recorded for: the legal entity of the vehicle's site, else the only
+ * legal entity the actor has an active site membership for. Mirrors the site-membership rule of the
+ * customer-detail path (`resolveConsentActorMemberId`) but reads inside the transaction.
+ */
+async function resolveGrantControllerId(
+  tx: Prisma.TransactionClient,
+  params: {
+    tenantId: string;
+    firebaseUid: string | null;
+    siteId: string | null;
+  },
+): Promise<string> {
+  const forbidden = () =>
+    new ForbiddenException(
+      'Active site membership is required for this controller.',
+    );
+  const user = params.firebaseUid
+    ? await tx.user.findUnique({
+        where: { firebaseUid: params.firebaseUid },
+        select: { id: true },
+      })
+    : null;
+  if (!user) {
+    throw forbidden();
+  }
+  const memberships = await tx.siteMembership.findMany({
+    where: {
+      tenant_id: params.tenantId,
+      user_id: user.id,
+      is_active: true,
+      site: { is_active: true, legal_entity: { is_active: true } },
+    },
+    select: { site_id: true, site: { select: { legal_entity_id: true } } },
+  });
+  const allowed = new Set(memberships.map((m) => m.site.legal_entity_id));
+  const bySite = memberships.find((m) => m.site_id === params.siteId);
+  if (bySite) {
+    return bySite.site.legal_entity_id;
+  }
+  if (allowed.size === 1) {
+    return [...allowed][0];
+  }
+  if (allowed.size === 0) {
+    throw forbidden();
+  }
+  throw new BadRequestException({
+    code: 'COMMUNICATION_CONTROLLER_REQUIRED',
+    message:
+      'controller_legal_entity_id is required when more than one legal entity is active.',
+  });
+}
+
+function readGrantWording(params: {
+  textVersion: string;
+  textSnapshot: string;
+  textLanguage?: string | null;
+}): { textVersion: string; textSnapshot: string; textLanguage: string | null } {
+  const textVersion = params.textVersion.trim();
+  const textSnapshot = params.textSnapshot.trim();
+  if (!textVersion || !textSnapshot) {
+    throw new BadRequestException(
+      'Marketing consent requires text_version and text_snapshot.',
+    );
+  }
+  return {
+    textVersion,
+    textSnapshot,
+    textLanguage: params.textLanguage ?? null,
+  };
 }
 
 function throwPhoneConsentBlocked(): never {

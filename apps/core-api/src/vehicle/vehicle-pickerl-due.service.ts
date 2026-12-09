@@ -238,7 +238,11 @@ export class VehiclePickerlDueService {
     p: {
       dto: RecordPickerlContactDto;
       scope: VehiclePickerlContactScope;
-      vehicle: { id: string; customer_id: string | null };
+      vehicle: {
+        id: string;
+        customer_id: string | null;
+        site_id: string | null;
+      };
       channel: PickerlContactChannel;
       dueMonth: string | null;
       contactedAt: Date;
@@ -264,6 +268,7 @@ export class VehiclePickerlDueService {
       dto,
       tenantId: scope.tenantId,
       customerId: vehicle.customer_id,
+      siteId: vehicle.site_id,
       actorMemberId: p.actorMemberId,
       actorUserId: scope.userId ?? null,
       tx,
@@ -294,6 +299,7 @@ export class VehiclePickerlDueService {
     dto: RecordPickerlContactDto;
     tenantId: string;
     customerId: string | null;
+    siteId: string | null;
     actorMemberId: string | null;
     actorUserId: string | null;
     tx: Prisma.TransactionClient;
@@ -318,6 +324,7 @@ export class VehiclePickerlDueService {
         textVersion: dto.phone_consent_text_version ?? '',
         textSnapshot: dto.phone_consent_text_snapshot ?? '',
         textLanguage: dto.phone_consent_text_language,
+        siteId: params.siteId,
       });
     }
   }
@@ -389,6 +396,12 @@ function assertContactAllowed(params: {
   customerId: string | null;
 }): void {
   const { dto } = params;
+  if (dto.grant_phone_consent && dto.revoke_phone_consent) {
+    throw new BadRequestException({
+      code: 'PICKERL_CONSENT_BLOCKED',
+      message: 'Phone consent cannot be granted and revoked in one contact.',
+    });
+  }
   if (dto.grant_phone_consent && !params.customerId) {
     throw new BadRequestException({
       code: 'PICKERL_CONSENT_BLOCKED',

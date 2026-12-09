@@ -1110,5 +1110,171 @@ describe('Pickerl Due (e2e)', () => {
         .send({ channel: 'PHONE', grant_phone_consent: true, ...wording })
         .expect(404);
     });
+
+    it.each(['TECH', 'DEMO'] as const)(
+      'answers 403 to a %s member granting consent and writes no ledger rows',
+      async (role) => {
+        const authService = app.get(AuthService);
+        const uid = `e2e-grant-${role.toLowerCase()}-${Date.now()}`;
+        const user = await basePrisma.user.create({
+          data: { firebaseUid: uid, email: `${uid}@test.local` },
+        });
+        await seedTestTenantMember(basePrisma, {
+          tenantId,
+          userId: user.id,
+          role,
+        });
+        const token = authService.createTestToken({
+          sub: uid,
+          email: user.email,
+          tenantId,
+          role,
+        });
+        const countConsents = () =>
+          runWithTenantContext(tenantId, () =>
+            basePrisma.customerConsent.count({
+              where: { tenant_id: tenantId, customer_id: grantCustomerId },
+            }),
+          );
+        const before = await countConsents();
+        await request(app.getHttpServer())
+          .post(`/api/vehicles/${grantVehicleId}/pickerl-contacts`)
+          .set('Authorization', `Bearer ${token}`)
+          .send({ channel: 'PHONE', grant_phone_consent: true, ...wording })
+          .expect(403);
+        expect(await countConsents()).toBe(before);
+        const logs = await runWithTenantContext(tenantId, () =>
+          basePrisma.pickerlContactLog.count({
+            where: {
+              tenant_id: tenantId,
+              vehicle_id: grantVehicleId,
+              actor_member: { user_id: user.id },
+            },
+          }),
+        );
+        expect(logs).toBe(0);
+      },
+    );
+
+    it('rejects granting and revoking in one contact', async () => {
+      const res = await request(app.getHttpServer())
+        .post(`/api/vehicles/${grantVehicleId}/pickerl-contacts`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          channel: 'PHONE',
+          grant_phone_consent: true,
+          revoke_phone_consent: true,
+          ...wording,
+        })
+        .expect(400);
+      expect(res.body.code).toBe('PICKERL_CONSENT_BLOCKED');
+    });
+
+    describe('tenant with two active legal entities', () => {
+      let secondLeId: string;
+      let siteVehicleId: string;
+      let siteCustomerId: string;
+      let noSiteVehicleId: string;
+
+      beforeAll(async () => {
+        const todayYear = new Date().getUTCFullYear();
+        await runWithTenantContext(tenantId, async () => {
+          const le = await basePrisma.legalEntity.create({
+            data: {
+              tenant_id: tenantId,
+              name: 'Second GmbH',
+              country_iso: 'AT',
+              is_active: true,
+            },
+          });
+          secondLeId = le.id;
+          const site = await basePrisma.site.create({
+            data: {
+              tenant_id: tenantId,
+              legal_entity_id: le.id,
+              code: 'S2',
+              name: 'Second Site',
+              is_active: true,
+            },
+          });
+          const admin = await basePrisma.user.findUniqueOrThrow({
+            where: { firebaseUid: adminFirebaseUid },
+          });
+          await basePrisma.siteMembership.create({
+            data: {
+              tenant_id: tenantId,
+              user_id: admin.id,
+              site_id: site.id,
+              is_active: true,
+            },
+          });
+          const make = async (plate: string, siteId: string | null) => {
+            const customer = await basePrisma.customer.create({
+              data: {
+                tenant_id: tenantId,
+                type: 'PRIVATE',
+                first_name: 'Multi',
+                last_name: plate,
+                phone: '+43660999000',
+              },
+            });
+            const vehicle = await basePrisma.vehicle.create({
+              data: {
+                tenant_id: tenantId,
+                customer_id: customer.id,
+                site_id: siteId,
+                make: 'Seat',
+                model: 'Leon',
+                year: 2020,
+                plate,
+                inventory_role: 'CUSTOMER',
+                first_registration_date: FIXTURE_FIRST_REGISTRATION,
+              },
+            });
+            await basePrisma.vehicleInspectionRecord.create({
+              data: {
+                tenant_id: tenantId,
+                vehicle_id: vehicle.id,
+                inspection_type: 'PICKERL_57A',
+                inspected_on: new Date(Date.UTC(todayYear - 2, 7, 1)),
+                plaketten_valid_until_year: todayYear - 1,
+                plaketten_valid_until_month: 8,
+              },
+            });
+            return { vehicleId: vehicle.id, customerId: customer.id };
+          };
+          const withSite = await make('W-MULTI-1', site.id);
+          siteVehicleId = withSite.vehicleId;
+          siteCustomerId = withSite.customerId;
+          noSiteVehicleId = (await make('W-MULTI-2', null)).vehicleId;
+        });
+      });
+
+      it('records the consent for the legal entity of the vehicle site', async () => {
+        await request(app.getHttpServer())
+          .post(`/api/vehicles/${siteVehicleId}/pickerl-contacts`)
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({ channel: 'PHONE', grant_phone_consent: true, ...wording })
+          .expect(201);
+        const events = await runWithTenantContext(tenantId, () =>
+          basePrisma.customerConsent.findMany({
+            where: { tenant_id: tenantId, customer_id: siteCustomerId },
+          }),
+        );
+        expect(events).toHaveLength(2);
+        expect(
+          events.every((e) => e.controller_legal_entity_id === secondLeId),
+        ).toBe(true);
+      });
+
+      it('asks for the controller when the vehicle has no site', async () => {
+        const res = await request(app.getHttpServer())
+          .post(`/api/vehicles/${noSiteVehicleId}/pickerl-contacts`)
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({ channel: 'PHONE', grant_phone_consent: true, ...wording })
+          .expect(400);
+        expect(res.body.code).toBe('COMMUNICATION_CONTROLLER_REQUIRED');
+      });
+    });
   });
 });

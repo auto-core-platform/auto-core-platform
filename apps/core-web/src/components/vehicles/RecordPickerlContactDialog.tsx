@@ -14,6 +14,8 @@ import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
 import { InfoHint } from '@/components/ui/info-hint'
 import { getErrorMessage } from '@/lib/error-utils'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import {
   Select,
   SelectContent,
@@ -61,7 +63,8 @@ function GrantConsentField({
   onCheckedChange: (checked: boolean) => void
 }) {
   const { t } = useTranslation('vehicles')
-  if (!visible) return null
+  const canRecordConsent = can(useAccess(), 'customer.consent.record')
+  if (!visible || !canRecordConsent) return null
   return (
     <div className="flex items-start gap-3 rounded-md border border-border p-3">
       <Checkbox
