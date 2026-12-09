@@ -62,6 +62,7 @@
     "accountNumber": "Kontonr.",
     "supportedBrands": "Unterstützte Marken",
     "billNumber": "Rechnungs-Nr.",
+    "internalNumber": "Belegnr.",
     "issueDate": "Rechnungsdatum",
     "dueDate": "Fällig am",
     "totalAmount": "Gesamtbetrag",
@@ -136,12 +137,14 @@
       "ACCOUNTING_MAPPING_INCOMPLETE": "Kontenzuordnung unvollständig",
       "MISSING_OWNERSHIP_EVIDENCE": "Eigentumsnachweis fehlt",
       "CANCELLED_DOCUMENT": "Storniert",
-      "INACTIVE_SITE_BLOCKED": "Inaktiver Standort"
+      "INACTIVE_SITE_BLOCKED": "Inaktiver Standort",
+      "MISSING_CREDITOR_ACCOUNT": "Kreditorenkonto fehlt"
     },
     "documentKind": {
       "INVOICE": "Rechnung",
       "CREDIT_NOTE": "Gutschrift",
-      "STOCK_ADJUSTMENT": "Bestandsveränderung"
+      "STOCK_ADJUSTMENT": "Bestandsveränderung",
+      "PURCHASE_INVOICE": "Eingangsrechnung"
     },
     "whatToDoLabel": "Was tun?",
     "whatToDoHint": "Was tun? Hinweis zum Grund {{reason}}",
@@ -155,7 +158,8 @@
       "ACCOUNTING_MAPPING_INCOMPLETE": "Erlöskonto für die Kategorie im Exportprofil hinterlegen.",
       "MISSING_OWNERSHIP_EVIDENCE": "Im Beleg Rechtsträger, Standort und Nummer prüfen und ergänzen.",
       "CANCELLED_DOCUMENT": "Wird nicht exportiert, keine Aktion nötig.",
-      "INACTIVE_SITE_BLOCKED": "Beleg einem aktiven Standort zuordnen."
+      "INACTIVE_SITE_BLOCKED": "Beleg einem aktiven Standort zuordnen.",
+      "MISSING_CREDITOR_ACCOUNT": "Kreditorenkonto beim Lieferanten hinterlegen (nur Ziffern)."
     },
     "profileGaps": {
       "editProfile": "Profil bearbeiten",
@@ -335,6 +339,27 @@
       "orderNumber": "Bestell-Nr.",
       "created": "Angelegt",
       "unbilledReceipts": "Nicht abgerechnete Wareneingänge",
+      "history": {
+        "title": "Verlauf",
+        "empty": "Noch kein Verlauf",
+        "loadError": "Verlauf konnte nicht geladen werden",
+        "system": "System",
+        "unknownActor": "Unbekannt",
+        "change": "{{from}} → {{to}}",
+        "added": "{{quantity}} × {{price}}",
+        "received": "{{quantity}} Stk.",
+        "reversed": "{{quantity}} Stk. zurück",
+        "event": {
+          "ORDER_CREATED": "Bestellung angelegt",
+          "ORDER_SENT": "Gesendet",
+          "ITEM_ADDED": "Position hinzugefügt",
+          "ITEM_REMOVED": "Position entfernt",
+          "QUANTITY_CHANGED": "Menge geändert",
+          "PRICE_CHANGED": "EK geändert",
+          "GOODS_RECEIVED": "Wareneingang",
+          "GOODS_RECEIPT_REVERSED": "Wareneingang storniert"
+        }
+      },
       "totalNet": "Summe netto",
       "openValue": "Offener Wert",
       "vendorCard": "Lieferant",
@@ -358,6 +383,8 @@
       "createBill_other": "Eingangsrechnung anlegen ({{count}} Positionen)",
       "cannotDeleteReceived": "Empfangene Positionen können nicht gelöscht werden",
       "deleteItem": "Position löschen",
+      "editCost": "Stückkosten ändern",
+      "costLockedReceived": "Nach Wareneingang nicht mehr änderbar",
       "lineActionsHeader": "Aktionen für Position",
       "editOrder": "Bestellung ändern",
       "readOnlyCompleted": "Nur lesbar",
@@ -368,6 +395,10 @@
       },
       "deleteItemConfirm": "Diese Position wirklich löschen?",
       "toast": {
+        "invalidCost": "Ungültiger Preis",
+        "invalidCostHint": "Bitte geben Sie einen Preis ab 0 ein, z. B. 17,50",
+        "costUpdated": "Stückkosten aktualisiert",
+        "updateCostFailed": "Stückkosten konnten nicht gespeichert werden",
         "invalidQuantity": "Ungültige Menge",
         "positiveQuantity": "Bitte geben Sie eine positive Zahl ein",
         "quantityUpdated": "Menge auf {{qty}} aktualisiert",
@@ -388,9 +419,24 @@
       "receiveDialog": {
         "title": "Wareneingang für {{orderNumber}}",
         "receiveNow": "Jetzt empfangen",
-        "maxRemaining": "Höchstens {{remaining}} offen",
         "warehouse": "Ziellager",
-        "warehousePlaceholder": "Lager wählen"
+        "warehousePlaceholder": "Lager wählen",
+        "overDelivery": {
+          "title": "Mehrlieferung",
+          "hintLabel": "Hinweis zur Mehrlieferung",
+          "explain": "Annehmen erhöht die Bestellmenge und bucht alles ein. Zurücksenden bucht nur den offenen Rest ein und vermerkt die Mehrmenge an der Position für die Rechnungsprüfung.",
+          "accept": "Annehmen",
+          "reject": "Zurücksenden",
+          "pickDecision": "Bitte für Mehrmengen wählen",
+          "excess_one": "{{count}} Stück mehr als bestellt",
+          "excess_other": "{{count}} Stück mehr als bestellt"
+        }
+      },
+      "overDelivery": {
+        "accepted_one": "{{count}} Stück Mehrlieferung angenommen",
+        "accepted_other": "{{count}} Stück Mehrlieferung angenommen",
+        "rejected_one": "{{count}} Stück an Lieferant zurückgesendet",
+        "rejected_other": "{{count}} Stück an Lieferant zurückgesendet"
       },
       "onOrderSuggestion": "{{qty}} bestellt",
       "alreadyOrderedPurchaseOrder": "Bereits {{qty}} Stk. bei {{partner}} bestellt ({{number}})",
@@ -515,6 +561,28 @@
         "amountInvalid": "Bitte einen Betrag über 0 eingeben.",
         "exceedsOpen": "Maximal {{open}} möglich.",
         "reasonRequired": "Bitte einen Grund angeben."
+      }
+    },
+    "document": {
+      "title": "Originalbeleg",
+      "retention": "PDF, JPG oder PNG bis 10 MB. Bis zum Buchen ersetzbar, danach unveränderbar. Aufbewahrung wie bei Ausgangsrechnungen.",
+      "hintLabel": "Hinweis zum Originalbeleg",
+      "dropTitle": "Beleg hier ablegen",
+      "choose": "Datei wählen",
+      "replace": "Beleg ersetzen",
+      "uploading": "Wird hochgeladen…",
+      "empty": "Kein Beleg angehängt",
+      "open": "Öffnen",
+      "download": "Herunterladen",
+      "previewTitle": "Vorschau Originalbeleg",
+      "previewAlt": "Originalbeleg {{name}}",
+      "previewLoading": "Beleg wird geladen…",
+      "previewFailed": "Beleg konnte nicht geladen werden",
+      "toast": {
+        "uploaded": "Beleg angehängt",
+        "uploadFailed": "Beleg konnte nicht hochgeladen werden",
+        "invalidType": "Nur PDF, JPG oder PNG",
+        "tooLarge": "Datei ist größer als 10 MB"
       }
     },
     "due": {
