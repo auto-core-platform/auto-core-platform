@@ -1453,16 +1453,16 @@ test.describe('Stock Transfer partial receipt (AUT-1676)', () => {
       name: 'the rest is returned THEN the detail shows "Abgeschlossen mit Differenz" and open 0',
       qty: ['3.000', '2.500', '0.500'] as [string, string, string],
       differenceCount: 1,
-      attachment: 'stock-transfer-detail-difference-de-1280',
+      slug: 'difference',
     },
     {
       name: 'everything is received THEN the status stays plain "Abgeschlossen" without difference',
       qty: ['3.000', '3.000', '0.000'] as [string, string, string],
       differenceCount: 0,
-      attachment: 'stock-transfer-detail-full-receipt-de-1280',
+      slug: 'full-receipt',
     },
   ]
-  for (const { name, qty, differenceCount, attachment } of closedCases) {
+  for (const { name, qty, differenceCount, slug } of closedCases) {
     test(`WHEN ${name} (1280px)`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width: 1280, height: 900 })
       await routeTransferDetail(page, transferWith(BIN_DETAIL_ID, 'TR-2026-0001', 'COMPLETED', qty), {
@@ -1473,7 +1473,7 @@ test.describe('Stock Transfer partial receipt (AUT-1676)', () => {
       await expect(main.getByText(DE_STATUS.COMPLETED).or(main.getByText(deInventory.stockTransfers.progress.difference)).first()).toBeVisible()
       await expect(main.getByText(deInventory.stockTransfers.progress.difference)).toHaveCount(differenceCount)
       await expect(main.getByTestId('outstanding-qty')).toHaveText('0')
-      await testInfo.attach(attachment, { body: await page.screenshot(), contentType: 'image/png' })
+      await testInfo.attach(`stock-transfer-detail-${slug}-de-1280`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
 
