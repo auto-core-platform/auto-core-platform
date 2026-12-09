@@ -264,6 +264,9 @@ describe('VehicleStockReportsPage', () => {
       },
       isLoading: false,
     } as unknown as ReturnType<typeof vehicleStockApi.useVehicleStockMarginReport>)
+    vi.mocked(vehicleStockApi.fetchAllVehicleStockMarginRows).mockResolvedValue({
+      rows: [row('VS-N', 'NEW'), row('VS-D', 'DEMO'), row('VS-U', null)], capped: false,
+    })
     renderPage()
     fireEvent.click(screen.getByRole('tab', { name: 'Rohertrag' }))
     const table = within(screen.getByRole('table'))

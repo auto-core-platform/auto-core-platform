@@ -63,11 +63,12 @@ for (const { name, width, height } of [
     await page.goto('/vehicle-stock/reports');
     await page.getByRole('tab', { name: 'Rohertrag' }).click();
 
-    const table = page.getByRole('table');
-    await expect(table.getByText('Neu', { exact: true })).toBeVisible();
-    await expect(table.getByText('Vorführwagen')).toBeVisible();
-    await expect(table.getByText('Unbekannt')).toBeVisible();
-    await expect(table.getByText('Gebraucht')).toHaveCount(0);
+    // Phones show cards, wider screens the table; both name the role of each sale.
+    const results = page.locator('#main-content').getByRole(width < 768 ? 'list' : 'table');
+    await expect(results).toContainText('Neu');
+    await expect(results).toContainText('Vorführwagen');
+    await expect(results).toContainText('Unbekannt');
+    await expect(results).not.toContainText('Gebraucht');
     expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0);
     expect(errors).toEqual([]);
     await testInfo.attach(`vehicle-stock-margin-roles-de-${name}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
