@@ -185,7 +185,6 @@
       "createInvoiceLinkedConfirm": "This creates a draft invoice linked to this sales order. Review and finalize it from the draft editor.",
       "openInvoice": "Open invoice",
       "invoiceCardTitle": "Invoice",
-      "invoiceDraftNumber": "Draft",
       "openInvoiceDraft": "Open invoice draft",
       "invoiceDraftCreated": "Invoice draft created",
       "invoiceCreateFailed": "Failed to create invoice",

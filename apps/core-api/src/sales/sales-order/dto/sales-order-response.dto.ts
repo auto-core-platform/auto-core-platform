@@ -12,6 +12,12 @@ export class SalesOrderInvoiceSummaryDto {
   @ApiProperty({ type: String, required: false, nullable: true })
   invoice_number?: string | null;
 
+  @ApiProperty({
+    required: false,
+    description: 'Draft number, set until the invoice is finalized.',
+  })
+  draft_number?: string;
+
   @ApiProperty({ enum: InvoiceStatus, enumName: 'InvoiceStatus' })
   status!: InvoiceStatus;
 }

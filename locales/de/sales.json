@@ -185,7 +185,6 @@
       "createInvoiceLinkedConfirm": "Zu diesem Kundenauftrag wird ein Rechnungsentwurf angelegt. Prüfen Sie den Entwurf und stellen Sie die Rechnung anschließend aus.",
       "openInvoice": "Rechnung öffnen",
       "invoiceCardTitle": "Rechnung",
-      "invoiceDraftNumber": "Entwurf",
       "openInvoiceDraft": "Rechnungsentwurf öffnen",
       "invoiceDraftCreated": "Rechnungsentwurf erstellt",
       "invoiceCreateFailed": "Rechnung konnte nicht erstellt werden",

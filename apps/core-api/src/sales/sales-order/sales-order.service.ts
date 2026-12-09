@@ -32,6 +32,7 @@ import {
   findDefaultSalesOrders,
   findPaginatedSalesOrders,
   isSalesOrderFindManyArgs,
+  SALES_ORDER_INVOICE_SELECT,
   type PublicSalesOrder,
 } from '../helpers/sales-order-query.helpers.js';
 import {
@@ -213,9 +214,7 @@ export class SalesOrderService {
         },
         customer: true,
         vehicle: true,
-        invoice: {
-          select: { id: true, invoice_number: true, status: true },
-        },
+        invoice: SALES_ORDER_INVOICE_SELECT,
       },
     });
     if (!order) throw new NotFoundException(`Sales Order ${id} not found`);

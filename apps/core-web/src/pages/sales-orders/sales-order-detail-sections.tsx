@@ -5,6 +5,7 @@ import type { SalesOrder } from '@/api/types'
 import { useAccess } from '@/access/use-access'
 import { createSalesOrderLineReleasePicksAction } from '@/features/actions/sales-order-row-actions'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { formatInvoiceNumber } from '@/lib/format/display'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { openInvoiceLabelKey, salesOrderInvoiceHref } from './sales-order-invoice-link'
 import { Button } from '@/components/ui/button'
@@ -23,7 +24,7 @@ export function SalesOrderInvoiceCard({ invoice }: { invoice: NonNullable<SalesO
       </CardHeader>
       <CardContent className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-medium text-lg">{invoice.invoice_number ?? t('orders.detail.invoiceDraftNumber')}</span>
+          <span className="font-medium text-lg">{formatInvoiceNumber(invoice)}</span>
           <StatusBadge status={invoice.status} />
         </div>
         <Button variant="link" className="px-0 max-sm:min-h-11" asChild>

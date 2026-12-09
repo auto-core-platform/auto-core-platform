@@ -416,6 +416,7 @@ function watchPageHealth(page: Page) {
   })
   return { consoleErrors, pageErrors, failedResponses, createInvoiceRequests }
 }
+
 test.describe('Sales order free line (AUT-1623)', () => {
   test.use({ viewport: PHONE })
 
@@ -499,7 +500,7 @@ test.describe('Sales order with an existing invoice draft (AUT-1595)', () => {
     const order = {
       ...createMockSalesOrder({ id: 'so-has-draft', status: 'CONFIRMED' }),
       items: [],
-      invoice: { id: 'inv-draft-1', invoice_number: 'RE-D-14', status: 'DRAFT' },
+      invoice: { id: 'inv-draft-1', invoice_number: null, draft_number: 'RE-D-14', status: 'DRAFT' },
     }
     await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${order.id}`), (route) =>
       route.fulfill({ json: order }),
@@ -569,7 +570,7 @@ test.describe('Sales order with an existing invoice draft (AUT-1595)', () => {
     expect(health.failedResponses).toEqual([])
     expect(health.pageErrors).toEqual([])
     expect(health.consoleErrors).toEqual([])
-    await card.scrollIntoViewIfNeeded()
+    await card.evaluate((el) => el.scrollIntoView({ block: 'center' }))
     await testInfo.attach('sales-order-issued-invoice-card-de-375', { body: await card.screenshot(), contentType: 'image/png' })
 
     await card.getByRole('link', { name: deSales.orders.detail.openInvoice }).click()

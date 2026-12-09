@@ -38079,6 +38079,10 @@
             "type": "string",
             "nullable": true
           },
+          "draft_number": {
+            "type": "string",
+            "description": "Draft number, set until the invoice is finalized."
+          },
           "status": {
             "allOf": [
               {

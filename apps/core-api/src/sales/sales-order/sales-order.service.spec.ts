@@ -4,6 +4,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
+import { SALES_ORDER_INVOICE_SELECT } from '../helpers/sales-order-query.helpers.js';
 import { InvoiceStatus, Prisma, SalesOrderStatus } from '@prisma/client';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import { SiteContextService } from '../../site/site-context.service.js';
@@ -334,7 +335,12 @@ describe('SalesOrderService', () => {
       id: 'so-1',
       items: [],
       vehicle: null,
-      invoice: { id: 'inv-1', invoice_number: 'RE-D-14', status: 'DRAFT' },
+      invoice: {
+        id: 'inv-1',
+        invoice_number: null,
+        draft_number: 'RE-D-14',
+        status: 'DRAFT',
+      },
     });
 
     const result = await service.findOne('so-1');
@@ -342,15 +348,14 @@ describe('SalesOrderService', () => {
     expect(mockPrisma.salesOrder.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         include: expect.objectContaining({
-          invoice: {
-            select: { id: true, invoice_number: true, status: true },
-          },
+          invoice: SALES_ORDER_INVOICE_SELECT,
         }),
       }),
     );
     expect(result.invoice).toEqual({
       id: 'inv-1',
-      invoice_number: 'RE-D-14',
+      invoice_number: null,
+      draft_number: 'RE-D-14',
       status: 'DRAFT',
     });
   });
@@ -395,17 +400,16 @@ describe('SalesOrderService', () => {
   });
 
   it('rejects item changes on an order with a linked invoice', async () => {
-    jest
-      .spyOn(service, 'findOne')
-      .mockResolvedValue(
-        foundSalesOrder({
-          invoice: {
-            id: 'inv-1',
-            invoice_number: 'RE-1',
-            status: InvoiceStatus.DRAFT,
-          },
-        }),
-      );
+    jest.spyOn(service, 'findOne').mockResolvedValue(
+      foundSalesOrder({
+        invoice: {
+          id: 'inv-1',
+          invoice_number: 'RE-1',
+          draft_number: 'RE-D-1',
+          status: InvoiceStatus.DRAFT,
+        },
+      }),
+    );
     await expect(service.update('so-1', { items: [] })).rejects.toMatchObject({
       response: { code: 'SALES_ORDER_INVOICED_LOCKED' },
     });
@@ -475,6 +479,7 @@ describe('SalesOrderService', () => {
         invoice: {
           id: 'inv-existing',
           invoice_number: null,
+          draft_number: 'RE-D-2',
           status: InvoiceStatus.DRAFT,
         },
       }),
@@ -673,13 +678,11 @@ describe('SalesOrderService', () => {
       });
       const free = line('item-free', null, 'Altbatterie Pfand', 15);
       const catalog = line('item-cat', 'cat-1', 'Brake pads', 10);
-      jest
-        .spyOn(service, 'findOne')
-        .mockResolvedValue(
-          foundSalesOrder({
-            items: freeFirst ? [free, catalog] : [catalog, free],
-          }),
-        );
+      jest.spyOn(service, 'findOne').mockResolvedValue(
+        foundSalesOrder({
+          items: freeFirst ? [free, catalog] : [catalog, free],
+        }),
+      );
       const invoiceTransaction = {
         site: {
           findFirst: jest
