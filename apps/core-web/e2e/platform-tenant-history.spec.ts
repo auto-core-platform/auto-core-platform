@@ -103,7 +103,10 @@ for (const viewport of [
       await mockPlatform(page, tenant, []);
 
       const sheet = await openDetail(page, tenant.name);
-      await expect(sheet.getByTestId("platform-tenant-history-empty")).toHaveText(T.history.emptyState);
+      const empty = sheet.getByTestId("platform-tenant-history-empty");
+      await expect(empty).toHaveText(T.history.emptyState);
+      await empty.scrollIntoViewIfNeeded();
+      await expect(empty).toBeInViewport();
       await shot(page, testInfo, `tenant-history-empty-de-${viewport.label}`);
 
       await sheet.getByRole("button", { name: T.deactivate.button }).click();
@@ -121,7 +124,9 @@ for (const viewport of [
       await expect(entries.nth(0)).toContainText(ACTOR);
       await expect(entries.nth(0)).toContainText(`${T.history.fields.isActive}: ${T.form.statusInactive} → ${T.form.statusActive}`);
       await expect(entries.nth(1)).toContainText(`${T.history.fields.isActive}: ${T.form.statusActive} → ${T.form.statusInactive}`);
-      await entries.first().scrollIntoViewIfNeeded();
+      await entries.last().scrollIntoViewIfNeeded();
+      await expect(entries.first()).toBeInViewport();
+      await expect(entries.nth(1)).toBeInViewport();
       await shot(page, testInfo, `tenant-history-two-entries-de-${viewport.label}`);
 
       await page.keyboard.press("Escape");
@@ -140,7 +145,8 @@ for (const viewport of [
       const section = sheet.getByTestId("platform-tenant-history");
       await expect(section.getByTestId("platform-tenant-history-error")).toBeVisible();
       await expect(sheet.getByTestId("platform-tenant-history-empty")).toHaveCount(0);
-      await section.scrollIntoViewIfNeeded();
+      await section.getByTestId("platform-tenant-history-error").scrollIntoViewIfNeeded();
+      await expect(section.getByTestId("platform-tenant-history-error")).toBeInViewport();
       await shot(page, testInfo, `tenant-history-error-de-${viewport.label}`);
     });
   });
