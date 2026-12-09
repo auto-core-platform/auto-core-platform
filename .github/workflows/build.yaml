@@ -20,6 +20,11 @@ on:
   push:
     branches:
       - main
+  # Merge queue: the queue builds a temporary gh-readonly-queue/main/* branch (PR + main + queued PRs) and
+  # needs these same checks to report there. Runs like a push (all paths, full build), never publishes baselines.
+  merge_group:
+    types:
+      - checks_requested
   workflow_dispatch:
 
 # PR runs cancel superseded runs of the same PR. Push runs on main are keyed by commit SHA and never

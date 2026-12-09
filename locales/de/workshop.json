@@ -328,7 +328,8 @@
           "PENDING_PICK": "Angefordert",
           "STAGED": "Bereitgelegt",
           "CONSUMED": "Ausgegeben",
-          "CANCELLED": "Storniert"
+          "CANCELLED": "Storniert",
+          "NONE": "Ohne Status"
         }
       },
       "media": {
@@ -415,7 +416,9 @@
       "partRequest": {
         "validation": {
           "descriptionRequired": "Teil oder Beschreibung angeben.",
-          "quantityMin": "Menge muss mindestens 0,01 sein."
+          "quantityMin": "Menge muss mindestens 0,01 sein.",
+          "quantityMax": "Menge zu groß (max. {{max}}).",
+          "quantityDecimals": "Menge: max. 3 Nachkommastellen."
         },
         "toast": {
           "submitted": "Teileanfrage gesendet",

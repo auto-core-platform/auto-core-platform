@@ -42,6 +42,14 @@ export class InventoryVendorCostDto {
   last_cost!: number;
 }
 
+export class InventoryDefaultLocationDto {
+  @ApiProperty({ type: String, nullable: true })
+  warehouse_root_id!: string | null;
+
+  @ApiProperty()
+  location_id!: string;
+}
+
 export class InventorySuccessorRefDto {
   @ApiProperty()
   id!: string;
@@ -91,6 +99,9 @@ export class InventoryItemResponseDto {
 
   @ApiProperty({ type: String, nullable: true, required: false })
   default_location?: string | null;
+
+  @ApiProperty({ type: [InventoryDefaultLocationDto], required: false })
+  default_locations?: InventoryDefaultLocationDto[];
 
   @ApiProperty({ type: 'integer', format: 'int64' })
   revision!: number;
