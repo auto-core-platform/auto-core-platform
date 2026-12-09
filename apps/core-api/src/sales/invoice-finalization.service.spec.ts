@@ -128,6 +128,16 @@ describe('InvoiceFinalizationService', () => {
       } as never,
     );
 
+    expect(tx.invoice.findFirst).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        include: expect.objectContaining({
+          items: {
+            orderBy: [{ position: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+          },
+        }),
+      }),
+    );
     expect(result.status).toBe(InvoiceStatus.FINALIZED);
     expect(tx.salesOrder.updateMany).toHaveBeenCalledWith({
       where: {

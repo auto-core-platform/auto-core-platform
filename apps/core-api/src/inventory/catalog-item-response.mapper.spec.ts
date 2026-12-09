@@ -20,6 +20,7 @@ function makeCatalogItem(): Prisma.CatalogItemGetPayload<
     external_article_id: null,
     ean: null,
     oem_numbers: null,
+    oem_normalized: [],
     specs: null,
     superseded_by_id: null,
     brand_id: 1,

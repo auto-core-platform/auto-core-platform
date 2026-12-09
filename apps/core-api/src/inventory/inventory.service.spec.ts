@@ -17,6 +17,16 @@ const termMatch = (term: string) => ({
   ],
 });
 
+/** Every word must match; the whole input may instead be an exact EAN or a normalised OEM number (AUT-1448). */
+const wordsOrCode = (search: string) => ({
+  tenant_id: 'tenant-1',
+  OR: [
+    { AND: search.split(' ').map(termMatch) },
+    { ean: search },
+    { oem_normalized: { has: search.toUpperCase().replace(/[^A-Z0-9]/g, '') } },
+  ],
+});
+
 describe('InventoryService', () => {
   let service: InventoryService;
   let prisma: PrismaService;
@@ -609,6 +619,22 @@ describe('InventoryService', () => {
       );
     });
 
+    it('also matches the search by exact EAN and normalised OEM number, tenant-scoped', async () => {
+      await service.findAll({ page: 1, limit: 10, search: '04e-115 561' });
+
+      expect(prisma.catalogItem.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: 'tenant-1',
+            OR: expect.arrayContaining([
+              { ean: '04e-115 561' },
+              { oem_normalized: { has: '04E115561' } },
+            ]),
+          }),
+        }),
+      );
+    });
+
     it('should filter to brands the vendor supports (vendorId)', async () => {
       await service.findAll({ page: 1, limit: 10, vendorId: 'vendor-1' });
 
@@ -678,10 +704,7 @@ describe('InventoryService', () => {
 
       expect(prisma.catalogItem.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: {
-            tenant_id: 'tenant-1',
-            AND: [termMatch('bosch')],
-          },
+          where: wordsOrCode(search),
         }),
       );
     });
@@ -699,7 +722,9 @@ describe('InventoryService', () => {
           -1,
         )[0].where;
         expect(where.tenant_id).toBe('tenant-1');
-        expect(where.AND).toContainEqual(
+        // Codes of 4+ characters also match EAN/OEM, which wraps the word clauses in an OR (AUT-1448).
+        const words = where.AND ?? where.OR[0].AND;
+        expect(words).toContainEqual(
           expect.objectContaining({
             OR: expect.arrayContaining([
               { sku_search: { contains: normalized, mode: 'insensitive' } },
@@ -725,10 +750,7 @@ describe('InventoryService', () => {
 
         expect(prisma.catalogItem.findMany).toHaveBeenCalledWith(
           expect.objectContaining({
-            where: {
-              tenant_id: 'tenant-1',
-              AND: search.split(' ').map(termMatch),
-            },
+            where: wordsOrCode(search),
           }),
         );
       },
