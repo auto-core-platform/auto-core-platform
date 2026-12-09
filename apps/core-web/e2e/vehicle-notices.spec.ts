@@ -58,6 +58,19 @@ async function mockVehicle(page: Page) {
   await mockJson(page, '/api/inspection-source-connections', { data: [{ id: 'conn-1' }] })
 }
 
+/** Console errors, page errors and failed (>= 400) API responses of the open-campaigns flow. */
+function collectBrowserErrors(page: Page) {
+  const errors: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.push(`console: ${message.text()}`)
+  })
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+  page.on('response', (response) => {
+    if (response.status() >= 400 && response.url().includes('/api/vehicle-notices/open')) errors.push(`http ${response.status()}: ${response.url()}`)
+  })
+  return errors
+}
+
 async function attach(page: Page, testInfo: TestInfo, name: string) {
   await testInfo.attach(name, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 }
@@ -275,6 +288,32 @@ test.describe('Vehicle notices (AUT-642)', () => {
     await expect(page.getByRole('button', { name: deVehicles.notices.dismiss })).toHaveCount(0)
     await expect(page.getByRole('checkbox')).toHaveCount(0)
     await attach(page, testInfo, 'open-campaigns-read-only-de-375')
+  })
+
+  test('375px: "Offene Aktionen" shows due date, remaining time and overdue marking (Vienna day)', async ({ page }, testInfo) => {
+    // 06.12.2026 23:30 UTC is already 07.12.2026 in Vienna: 15.11. is 22 days overdue, 31.03.2027 is 114 days away.
+    await page.clock.setFixedTime(new Date('2026-12-06T23:30:00Z'))
+    const browserErrors = collectBrowserErrors(page)
+    const vehicleRef = { id: vehicle.id, make: 'Skoda', model: 'Octavia', plate: 'W-642QA', vin: null }
+    await mockJson(page, '/api/vehicle-notices/open', {
+      data: [
+        { ...campaign, id: 'n-rc', type: 'RECALL', title: 'Synthetic recall', external_ref: 'SYN-RC-77', due_date: '2026-11-15', vehicle: vehicleRef },
+        { ...campaign, id: 'n-camp', title: 'Synthetic campaign', due_date: '2027-03-31', due_mileage: 120000, vehicle: vehicleRef },
+      ],
+      total: 2,
+      page: 1,
+      limit: 25,
+    })
+    await page.goto('/vehicles/open-campaigns')
+
+    const due = page.getByTestId('open-campaign-due')
+    await expect(due.first()).toContainText('15.11.2026')
+    await expect(due.first()).toContainText('Überfällig seit 22 Tagen')
+    await expect(due.nth(1)).toContainText('In 114 Tagen')
+    await expect(due.nth(1)).toContainText('120')
+    await expectNoPageScroll(page)
+    expect(browserErrors).toEqual([])
+    await attach(page, testInfo, 'open-campaigns-due-overdue-de-375')
   })
 
   for (const [slug, term] of [

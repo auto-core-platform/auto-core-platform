@@ -258,6 +258,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'STOCK_TRANSFER_CROSS_LEGAL_ENTITY',
   'STOCK_TRANSFER_NO_TRANSIT_LOCATION',
   'STOCK_ADJUST_ZERO_QUANTITY',
+  // AUT-1466: unit outside the fixed list. The item dialogs show the message as a toast.
+  'INVENTORY_UNIT_INVALID',
   // AUT-1467: piece-counted items accept whole quantities only. Dialogs show it at the quantity field.
   'STOCK_QUANTITY_NOT_WHOLE',
   'STOCK_QUANTITY_TOO_LARGE',
