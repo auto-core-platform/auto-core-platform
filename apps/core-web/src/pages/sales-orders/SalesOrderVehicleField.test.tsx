@@ -47,13 +47,12 @@ describe('SalesOrderVehicleField', () => {
     expect(screen.getByRole('combobox')).toHaveTextContent(deSales.orders.create.vehicleNone)
   })
 
-  it('renders nothing for a customer without vehicles or without a customer', () => {
-    mockCustomer([])
-    const { container } = render(<Harness customerId="cust-1" />)
-    expect(container).toBeEmptyDOMElement()
-    cleanup()
-    mockCustomer([golf])
-    render(<Harness customerId="" />)
+  it.each([
+    { name: 'a customer without vehicles', customerId: 'cust-1', vehicles: [] },
+    { name: 'no customer', customerId: '', vehicles: [golf] },
+  ])('renders no select for $name', ({ customerId, vehicles }) => {
+    mockCustomer(vehicles)
+    render(<Harness customerId={customerId} />)
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
   })
 })

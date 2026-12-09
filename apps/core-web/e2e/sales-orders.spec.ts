@@ -122,7 +122,7 @@ test.describe('Sales orders delete (AUT-933)', () => {
 })
 
 /** Collects what the AUT-1628 acceptance criterion "no new console or network errors" forbids. */
-function collectFlowErrors(page: Page) {
+function collectFlowErrors(page: Page, apiPattern = /\/api\/sales-orders/) {
   const errors: string[] = []
   page.on('console', (message) => {
     // Resource-load errors of unmocked, unrelated endpoints are covered by the response check below.
@@ -130,7 +130,7 @@ function collectFlowErrors(page: Page) {
   })
   page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
   page.on('response', (res) => {
-    if (/\/api\/sales-orders/.test(res.url()) && res.status() >= 400) errors.push(`${res.request().method()} ${res.url()} ${res.status()}`)
+    if (apiPattern.test(res.url()) && res.status() >= 400) errors.push(`${res.request().method()} ${res.url()} ${res.status()}`)
   })
   return errors
 }
@@ -811,14 +811,7 @@ test.describe('Sales order vehicle (AUT-1626)', () => {
 
   test('picks one of the customer vehicles, saves it and shows the plate in list and detail', async ({ page }, testInfo) => {
     const bodies: Array<Record<string, unknown>> = []
-    const errors: string[] = []
-    page.on('console', (message) => {
-      if (message.type() === 'error') errors.push(`console: ${message.text()}`)
-    })
-    page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
-    page.on('response', (response) => {
-      if (response.url().includes('/api/') && response.status() >= 400) errors.push(`http ${response.status()}: ${response.url()}`)
-    })
+    const errors = collectFlowErrors(page, /\/api\//)
     await mockScopeContextHandshake(page)
     await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
     await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
