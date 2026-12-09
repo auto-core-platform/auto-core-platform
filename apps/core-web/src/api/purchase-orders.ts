@@ -134,7 +134,12 @@ export function useReceiveGoods() {
       warehouseRootId,
     }: {
       orderId: string;
-      items: { itemId: string; quantity: number; locationId?: string }[];
+      items: {
+        itemId: string;
+        quantity: number;
+        locationId?: string;
+        overDelivery?: "ACCEPT" | "REJECT";
+      }[];
       warehouseRootId?: string;
     }) => {
       const res = await fetchWithAuth(`${PO_API}/${orderId}/receive`, {

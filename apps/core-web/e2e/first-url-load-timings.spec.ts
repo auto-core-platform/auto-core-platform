@@ -180,6 +180,14 @@ async function setupApiMocks(page: Page, purchaseOrderDelayMs = SIMULATED_API_RT
       })
       return
     }
+    if (path === '/api/sales/invoices/billable-orders') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ total: 0, sales_order_total: 0, workshop_order_total: 0, sales_orders: [], workshop_orders: [] }),
+      })
+      return
+    }
     if (path === '/api/sales/invoices') {
       await route.fulfill({
         status: 200,

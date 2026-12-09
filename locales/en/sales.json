@@ -16,6 +16,18 @@
       "description": "Finalized and draft customer invoices across sales channels.",
       "newInvoice": "Invoice",
       "saveViewTitle": "Invoices",
+      "backlog": {
+        "title": "To bill ({{count}})",
+        "regionLabel": "Completed orders without an invoice",
+        "salesOrder": "Sales order",
+        "workshopOrder": "Work order",
+        "createInvoice": "Create invoice",
+        "creating": "Creating…",
+        "createFailed": "Could not create the invoice",
+        "loadFailed": "Orders to bill could not be loaded",
+        "retry": "Reload",
+        "more": "+ {{count}} more"
+      },
       "quickFilters": {
         "label": "Status filter",
         "draft": "Drafts",
@@ -200,6 +212,7 @@
       "releaseLinePicks": "Reset line",
       "picksReleased": "Picking reset",
       "noItems": "No items on this order.",
+      "tableAria": "Order line items",
       "orderTotal": "Order Total"
     },
     "create": {
@@ -212,6 +225,8 @@
       "addLine": "Add line",
       "searchParts": "Search parts...",
       "noParts": "No parts found.",
+      "freeLine": "Add free line",
+      "freeLineNamed": "Add free line “{{text}}”",
       "lineLabel": "line {{index}}",
       "lineNamed": "{{description}} (line {{index}})",
       "columns": {
@@ -231,6 +246,7 @@
       "noItemsAddItem": "No items added. Click \"Add Item\" to start.",
       "removeLineAria": "Remove {{label}}",
       "rowNumber": "#",
+      "tableAria": "Line items",
       "errors": {
         "descriptionRequired": "Description required",
         "quantityPositive": "Quantity must be greater than 0",

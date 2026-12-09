@@ -19,8 +19,9 @@ function useIsTablet() {
 function tabletColumnIds<TData extends object>(columns: readonly LegacyColumnDef<TData>[]): string[] {
   return columns.flatMap((column) => {
     if ('columns' in column) return tabletColumnIds(column.columns ?? [])
-    if (!getDataTableColumnMeta(column).hideOnTablet || !('accessorKey' in column)) return []
-    return [column.id ?? String(column.accessorKey).replaceAll('.', '_')]
+    if (!getDataTableColumnMeta(column).hideOnTablet) return []
+    if ('accessorKey' in column) return [column.id ?? String(column.accessorKey).replaceAll('.', '_')]
+    return 'accessorFn' in column && column.id ? [column.id] : []
   })
 }
 

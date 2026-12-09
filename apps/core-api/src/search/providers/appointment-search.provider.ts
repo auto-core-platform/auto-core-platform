@@ -90,7 +90,7 @@ function toResult({ row, score }: ScoredRow<AppointmentRow>): SearchResult {
 /** Scheduled workshop orders (appointments). TECH sees them with customer contact fields redacted. */
 export class AppointmentSearchProvider implements SearchProvider {
   readonly type = 'appointment';
-  readonly allowedRoles = ['OWNER', 'ADMIN', 'SALES', 'TECH', 'DEMO'] as const;
+  readonly allowedRoles = ['OWNER', 'ADMIN', 'SALES', 'DEMO'] as const;
 
   constructor(private readonly prisma: PrismaService) {}
 
