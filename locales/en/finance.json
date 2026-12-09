@@ -677,6 +677,7 @@
       "emailPlaceholder": "vendor@example.com",
       "addEmail": "Add email",
       "vendorEmailAria": "Vendor email",
+      "emailInvalid": "Not a valid email address",
       "accountNumberLabel": "Account #:",
       "accountNumberPlaceholder": "Account number",
       "addAccountNumber": "Add account number",

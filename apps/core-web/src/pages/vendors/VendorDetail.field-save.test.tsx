@@ -28,6 +28,7 @@ const vendor = {
 type Gate = { resolve: (status: number) => void }
 
 let putGate: Gate | null
+let emailRefusal = false
 
 function jsonResponse(status: number, body: unknown) {
   return { ok: status < 400, status, json: async () => body } as Response
@@ -64,8 +65,12 @@ async function rename(next: string) {
 
 beforeEach(() => {
   putGate = null
+  emailRefusal = false
   vi.mocked(fetchWithAuth).mockImplementation((input, init) => {
     const url = String(input)
+    if (init?.method === 'PUT' && emailRefusal) {
+      return Promise.resolve(jsonResponse(400, { statusCode: 400, message: ['email must be an email'] }))
+    }
     if (init?.method === 'PUT') {
       return new Promise<Response>((resolve) => {
         putGate = { resolve: (status) => resolve(jsonResponse(status, { message: 'no' })) }
@@ -115,5 +120,46 @@ describe('vendor name save (ADR-0036 R1)', () => {
       'Alt',
       'Andere',
     ])
+  })
+})
+
+async function enterEmail(next: string) {
+  fireEvent.click(screen.getByRole('button', { name: vendor.email }))
+  const input = screen.getByLabelText(deFinance.vendors.detail.vendorEmailAria)
+  fireEvent.change(input, { target: { value: next } })
+  fireEvent.keyDown(input, { key: 'Enter' })
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+  return input
+}
+
+const putCalls = () => vi.mocked(fetchWithAuth).mock.calls.filter(([, init]) => init?.method === 'PUT')
+
+describe('vendor email save (AUT-1839)', () => {
+  it('shows the reason at the field, keeps the input and sends no request for a malformed email', async () => {
+    renderDetail()
+    await screen.findByRole('heading', { name: 'Alt' })
+
+    const input = await enterEmail('kein-mail')
+
+    expect(screen.getByRole('alert')).toHaveTextContent(deFinance.vendors.detail.emailInvalid)
+    expect(input).toHaveValue('kein-mail')
+    expect(putCalls()).toHaveLength(0)
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+
+  it('shows the reason at the field on a server 400, keeps the input and offers no retry', async () => {
+    emailRefusal = true
+    renderDetail()
+    await screen.findByRole('heading', { name: 'Alt' })
+
+    const input = await enterEmail('a@b.co')
+
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(deFinance.vendors.detail.emailInvalid))
+    expect(input).toHaveValue('a@b.co')
+    expect(putCalls()).toHaveLength(1)
+    expect(toast.error).not.toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: /erneut|retry/i })).not.toBeInTheDocument()
   })
 })

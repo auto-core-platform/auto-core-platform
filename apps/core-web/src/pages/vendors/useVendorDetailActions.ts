@@ -6,6 +6,7 @@ import type { Vendor } from '@/api/types'
 import { isVendorUpdateOptimisticEligible } from '@/features/interaction/parts-purchasing-update-eligibility'
 import { useOptimisticFieldSave } from '@/features/interaction/use-optimistic-field-save'
 import { getPermissionAwareErrorMessage } from '@/lib/error-utils'
+import { isVendorEmailRefused } from './vendor-email-field'
 
 type EditableVendorField = 'name' | 'email' | 'account_number'
 
@@ -22,7 +23,9 @@ export function useVendorDetailActions(vendor: Vendor | undefined) {
       if (!vendor) return Promise.reject(new Error('missing vendor'))
       return updateVendor.mutateAsync({ id: vendor.id, data: { [field]: value } })
     },
-    isOptimistic: (field, value) => isVendorUpdateOptimisticEligible({ data: { [field]: value } }),
+    // The e-mail is validated by the server: the editor stays open with the input so a refusal is shown at the field.
+    isOptimistic: (field, value) => field !== 'email' && isVendorUpdateOptimisticEligible({ data: { [field]: value } }),
+    isShownAtField: (error) => isVendorEmailRefused(error),
     successMessage: t('vendors.detail.toast.updated', { ns: 'finance' }),
     failureMessage: t('vendors.detail.toast.updateFailed', { ns: 'finance' }),
   })
