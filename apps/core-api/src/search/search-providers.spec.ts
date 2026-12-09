@@ -1814,10 +1814,18 @@ describe('fuzzy matching (AUT-1248)', () => {
       id: `x${i}`,
       sku: `X${i}`,
       name: `Bremsscheibe ${i}`,
+      ean: null,
+      oem_normalized: [],
     }));
     const findMany = candidateOnlyMock('name', [
       ...decoys,
-      { id: 'p1', sku: 'BB-1', name: 'Bremsbelag vorne' },
+      {
+        id: 'p1',
+        sku: 'BB-1',
+        name: 'Bremsbelag vorne',
+        ean: null,
+        oem_normalized: [],
+      },
     ]);
     const results = await provider(
       createSearchProviders({
