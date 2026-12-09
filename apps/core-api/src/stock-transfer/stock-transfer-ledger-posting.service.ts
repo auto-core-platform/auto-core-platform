@@ -1,15 +1,11 @@
-import {
-  Inject,
-  Injectable,
-  NotFoundException,
-  UnprocessableEntityException,
-} from '@nestjs/common';
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { LocationType, Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import {
   LedgerService,
   RecordTransactionParams,
 } from '../inventory/ledger.service.js';
+import { transferError } from './stock-transfer-errors.js';
 import { buildTransferLedgerPair } from './stock-transfer-ledger.helpers.js';
 import { TRANSFER_ENABLED_LOCATION_TYPES } from './stock-transfer.constants.js';
 import { StockTransferWithSitesAndLines } from './stock-transfer-serializer.js';
@@ -174,7 +170,8 @@ export class StockTransferLedgerPostingService {
       select: { id: true },
     });
     if (!transit) {
-      throw new UnprocessableEntityException(
+      throw transferError(
+        'STOCK_TRANSFER_NO_TRANSIT_LOCATION',
         `The from-site ${fromSiteId} has no system in_transit location.`,
       );
     }

@@ -901,6 +901,30 @@ describe('StockTransferDetail', () => {
       await waitFor(() => expect(toast.error).toHaveBeenCalledWith(detail.toast.actionFailed))
     })
 
+    it('marks the position the server names when a receive fails', async () => {
+      const mutations = setup(shipped)
+      mutations.receive.mutateAsync.mockRejectedValue({
+        response: {
+          status: 422,
+          data: {
+            code: 'STOCK_TRANSFER_RECEIVE_EXCEEDS_OUTSTANDING',
+            lineId: shipped.lines[0].id,
+            sku: 'SKU-1',
+            outstanding: '3',
+          },
+        },
+      })
+      renderPage()
+
+      fireEvent.change(within(lineRow('SKU-1')).getByPlaceholderText(detail.receiveQtyPlaceholder), {
+        target: { value: '9' },
+      })
+      fireEvent.click(screen.getByRole('button', { name: actions.receiveStock }))
+
+      await waitFor(() => expect(within(lineRow('SKU-1')).getByRole('alert')).toBeInTheDocument())
+      expect(within(lineRow('SKU-1')).getByRole('alert')).toHaveTextContent('SKU-1')
+    })
+
     it('rejects returning without a quantity', () => {
       const mutations = setup(shipped)
       renderPage()

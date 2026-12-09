@@ -1,0 +1,58 @@
+import { UnprocessableEntityException } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
+
+/** AUT-1674: every 422 of approve/ship/receive/return carries a public code; params never hold ids except `lineId`. */
+export const STOCK_TRANSFER_ERROR_CODES = [
+  'STOCK_TRANSFER_INSUFFICIENT_STOCK',
+  'STOCK_TRANSFER_DEST_BIN_FROZEN',
+  'STOCK_TRANSFER_RECEIVE_EXCEEDS_OUTSTANDING',
+  'STOCK_TRANSFER_RETURN_EXCEEDS_UNRECEIVED',
+  'STOCK_TRANSFER_SOURCE_BIN_INVALID',
+  'STOCK_TRANSFER_SOURCE_BIN_FROZEN',
+  'STOCK_TRANSFER_DEST_BIN_INVALID',
+  'STOCK_TRANSFER_LINE_NOT_IN_TRANSFER',
+  'STOCK_TRANSFER_NOTHING_SHIPPED',
+  'STOCK_TRANSFER_APPROVED_QTY_INVALID',
+  'STOCK_TRANSFER_SHIP_NO_APPROVED_LINES',
+  'STOCK_TRANSFER_SHIP_LINE_MISSING',
+  'STOCK_TRANSFER_SHIP_NO_SOURCE_ALLOWED',
+  'STOCK_TRANSFER_SHIP_SOURCE_REQUIRED',
+  'STOCK_TRANSFER_DUPLICATE_LINE',
+  'STOCK_TRANSFER_SITE_INACTIVE',
+  'STOCK_TRANSFER_CROSS_LEGAL_ENTITY',
+  'STOCK_TRANSFER_NO_TRANSIT_LOCATION',
+] as const;
+
+export type StockTransferErrorCode =
+  (typeof STOCK_TRANSFER_ERROR_CODES)[number];
+
+export function transferError(
+  code: StockTransferErrorCode,
+  message: string,
+  params: Record<string, string> = {},
+): UnprocessableEntityException {
+  return new UnprocessableEntityException({ code, message, ...params });
+}
+
+/** Part number of a line, falling back to an empty string when the join is missing. */
+export function lineSku(line: {
+  catalog_item?: { sku: string | null } | null;
+}): string {
+  return line.catalog_item?.sku ?? '';
+}
+
+export async function loadLocationCodes(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  ids: string[],
+): Promise<Map<string, string>> {
+  const unique = [...new Set(ids)];
+  if (unique.length === 0) {
+    return new Map();
+  }
+  const rows = await tx.storageLocation.findMany({
+    where: { tenant_id: tenantId, id: { in: unique } },
+    select: { id: true, code: true },
+  });
+  return new Map(rows.map((row) => [row.id, row.code]));
+}

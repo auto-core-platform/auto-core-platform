@@ -1,5 +1,6 @@
-import { UnprocessableEntityException } from '@nestjs/common';
 import { LocationType, Prisma } from '@prisma/client';
+
+import { loadLocationCodes, transferError } from './stock-transfer-errors.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -7,8 +8,10 @@ export function assertUniqueLineIds(ids: string[]): void {
   const seen = new Set<string>();
   for (const id of ids) {
     if (seen.has(id)) {
-      throw new UnprocessableEntityException(
+      throw transferError(
+        'STOCK_TRANSFER_DUPLICATE_LINE',
         `Duplicate line id ${id} in request.`,
+        { lineId: id },
       );
     }
     seen.add(id);
@@ -27,11 +30,26 @@ export async function assertSourceBinsValid(
   const unique = [...new Set(locationIds)];
   const locations = await tx.storageLocation.findMany({
     where: { tenant_id: tenantId, site_id: fromSiteId, id: { in: unique } },
-    select: { id: true, site_id: true, type: true, deletedAt: true },
+    select: {
+      id: true,
+      code: true,
+      site_id: true,
+      type: true,
+      deletedAt: true,
+    },
   });
   if (locations.length !== unique.length) {
-    throw new UnprocessableEntityException(
+    const foundIds = new Set(locations.map((location) => location.id));
+    const missingId = unique.find((id) => !foundIds.has(id));
+    const codes = await loadLocationCodes(
+      tx,
+      tenantId,
+      missingId ? [missingId] : [],
+    );
+    throw transferError(
+      'STOCK_TRANSFER_SOURCE_BIN_INVALID',
       'Source location not found on the from-site.',
+      { locationCode: (missingId && codes.get(missingId)) || '' },
     );
   }
   for (const location of locations) {
@@ -40,8 +58,10 @@ export async function assertSourceBinsValid(
       location.type !== LocationType.bin ||
       location.deletedAt
     ) {
-      throw new UnprocessableEntityException(
-        `Location ${location.id} is not an active bin on the from-site.`,
+      throw transferError(
+        'STOCK_TRANSFER_SOURCE_BIN_INVALID',
+        'Location is not an active bin on the from-site.',
+        { locationCode: location.code },
       );
     }
   }
@@ -59,11 +79,26 @@ export async function assertDestBinsValid(
   const unique = [...new Set(locationIds)];
   const locations = await tx.storageLocation.findMany({
     where: { tenant_id: tenantId, site_id: toSiteId, id: { in: unique } },
-    select: { id: true, site_id: true, type: true, deletedAt: true },
+    select: {
+      id: true,
+      code: true,
+      site_id: true,
+      type: true,
+      deletedAt: true,
+    },
   });
   if (locations.length !== unique.length) {
-    throw new UnprocessableEntityException(
+    const foundIds = new Set(locations.map((location) => location.id));
+    const missingId = unique.find((id) => !foundIds.has(id));
+    const codes = await loadLocationCodes(
+      tx,
+      tenantId,
+      missingId ? [missingId] : [],
+    );
+    throw transferError(
+      'STOCK_TRANSFER_DEST_BIN_INVALID',
       'Destination location not found on the to-site.',
+      { locationCode: (missingId && codes.get(missingId)) || '' },
     );
   }
   for (const location of locations) {
@@ -72,8 +107,10 @@ export async function assertDestBinsValid(
       location.type !== LocationType.bin ||
       location.deletedAt
     ) {
-      throw new UnprocessableEntityException(
-        `Location ${location.id} is not an active bin on the to-site.`,
+      throw transferError(
+        'STOCK_TRANSFER_DEST_BIN_INVALID',
+        'Location is not an active bin on the to-site.',
+        { locationCode: location.code },
       );
     }
   }
@@ -87,7 +124,13 @@ export async function assertShipAvailability(
   tx: Prisma.TransactionClient,
   tenantId: string,
   siteId: string,
-  demands: Array<{ itemId: string; locationId: string; quantity: Decimal }>,
+  demands: Array<{
+    lineId: string;
+    sku: string;
+    itemId: string;
+    locationId: string;
+    quantity: Decimal;
+  }>,
 ): Promise<void> {
   const demandsByStock = new Map<string, Decimal>();
   for (const demand of demands) {
@@ -109,22 +152,65 @@ export async function assertShipAvailability(
     },
     select: { id: true },
   });
-  const sortedIds = candidateStocks.map((stock) => stock.id).sort();
-  if (sortedIds.length === 0) {
-    throw new UnprocessableEntityException(
-      'No stock rows found for the requested source bins.',
+  const lockedStocks = await lockStockRows(
+    tx,
+    tenantId,
+    candidateStocks.map((stock) => stock.id).sort(),
+  );
+  const locationCodes = await loadLocationCodes(
+    tx,
+    tenantId,
+    demands.map((demand) => demand.locationId),
+  );
+
+  for (const demand of demands) {
+    const stock = lockedStocks.find(
+      (row) =>
+        row.catalog_item_id === demand.itemId &&
+        row.location_id === demand.locationId,
     );
+    const available = stock
+      ? new Decimal(stock.quantity_on_hand).minus(
+          new Decimal(stock.quantity_reserved),
+        )
+      : new Decimal(0);
+    const required = demandsByStock.get(
+      `${demand.itemId}:${demand.locationId}`,
+    )!;
+    if (available.lt(required)) {
+      throw transferError(
+        'STOCK_TRANSFER_INSUFFICIENT_STOCK',
+        'Insufficient available stock at the source bin.',
+        {
+          lineId: demand.lineId,
+          sku: demand.sku,
+          locationCode: locationCodes.get(demand.locationId) ?? '',
+          available: Decimal.max(available, 0).toString(),
+          requested: required.toString(),
+        },
+      );
+    }
+  }
+}
+
+type LockedStockRow = {
+  id: string;
+  catalog_item_id: string;
+  location_id: string;
+  quantity_on_hand: Decimal;
+  quantity_reserved: Decimal;
+};
+
+async function lockStockRows(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  sortedIds: string[],
+): Promise<LockedStockRow[]> {
+  if (sortedIds.length === 0) {
+    return [];
   }
   // eslint-disable-next-line no-restricted-syntax -- ADR-0021 lock hierarchy: sorted stock-row locks under the site locks.
-  const lockedStocks = await tx.$queryRaw<
-    Array<{
-      id: string;
-      catalog_item_id: string;
-      location_id: string;
-      quantity_on_hand: Decimal;
-      quantity_reserved: Decimal;
-    }>
-  >`
+  return tx.$queryRaw<LockedStockRow[]>`
       SELECT id, catalog_item_id, location_id, quantity_on_hand, quantity_reserved
       FROM "inventory_stocks"
       WHERE tenant_id = ${tenantId}
@@ -132,21 +218,4 @@ export async function assertShipAvailability(
       ORDER BY id
       FOR UPDATE
     `;
-
-  for (const [key, quantity] of demandsByStock) {
-    const [itemId, locationId] = key.split(':');
-    const stock = lockedStocks.find(
-      (row) => row.catalog_item_id === itemId && row.location_id === locationId,
-    );
-    const available = stock
-      ? new Decimal(stock.quantity_on_hand).minus(
-          new Decimal(stock.quantity_reserved),
-        )
-      : new Decimal(0);
-    if (available.lt(quantity)) {
-      throw new UnprocessableEntityException(
-        `Insufficient available stock for item ${itemId} at location ${locationId}.`,
-      );
-    }
-  }
 }
