@@ -395,6 +395,15 @@ describe('MechanicQueuePage', () => {
       expect(screen.getByRole('button', { name: 'Come to work' })).toBeInTheDocument()
     })
 
+    it('shows the clock state as a status chip (AUT-1494)', () => {
+      setupDefaultMocks()
+      asMock(hrApi.useHrMeClock).mockReturnValue(createClockQueryMock(linkedClock))
+
+      renderQueuePage()
+
+      expect(screen.getByTestId('mechanic-queue-punch-chip')).toHaveTextContent(/clocked out/i)
+    })
+
     it('punches CLOCK_IN when Come to work is clicked', () => {
       const mutate = vi.fn()
       setupDefaultMocks()
@@ -456,6 +465,7 @@ describe('MechanicQueuePage', () => {
 
       expect(screen.queryByRole('button', { name: 'Come to work' })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Pause' })).not.toBeInTheDocument()
+      expect(screen.queryByTestId('mechanic-queue-punch-chip')).not.toBeInTheDocument()
       expect(toast.error).toHaveBeenCalledTimes(0)
     })
 

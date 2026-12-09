@@ -13742,6 +13742,10 @@ export interface components {
             bay?: components["schemas"]["MechanicBayDto"] | null;
             sequence: number;
             scheduledDate?: string | null;
+            /** @description Order appointment start (ISO instant). No customer data. */
+            orderScheduledStartAt?: string | null;
+            /** @description Order promised completion / pickup time (ISO instant). */
+            orderScheduledEndAt?: string | null;
             /** @description True when the requesting mechanic has an open labor entry. */
             hasOpenLaborEntry: boolean;
             /** Format: date-time */
