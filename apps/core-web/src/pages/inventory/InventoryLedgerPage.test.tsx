@@ -60,6 +60,7 @@ vi.mock('@/api/inventory', () => ({
         quantity: '4',
         type: 'PURCHASE_RECEIPT',
         reference_id: 'manual-receipt',
+        reference: { kind: 'MANUAL_RECEIPT', number: null, document_id: null },
         created_by_name: null,
         balance_after: '4',
         cost_basis: '5.5',
@@ -73,6 +74,7 @@ vi.mock('@/api/inventory', () => ({
         quantity: '-2',
         type: 'ADJUSTMENT',
         reference_id: 'manual-adjustment',
+        reference: { kind: 'MANUAL_ADJUSTMENT', number: null, document_id: null },
         cost_basis: '5.5',
         extended_value: '-11',
         reason: 'BREAKAGE',
@@ -186,7 +188,7 @@ describe('InventoryLedgerPage', () => {
     renderPage()
     const rows = within(screen.getByTestId('inventory-ledger-table')).getAllByRole('row')
     const adjRow = rows.find((r) => r.textContent?.includes('Heruntergefallen'))
-    const receiptRow = rows.find((r) => r.textContent?.includes('manual-receipt'))
+    const receiptRow = rows.find((r) => r.textContent?.includes('Manuell eingebucht'))
     if (!adjRow || !receiptRow) throw new Error('ledger rows not rendered')
 
     expect(within(adjRow).getByText('Anna Lager')).toBeVisible()
