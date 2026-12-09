@@ -517,6 +517,11 @@ export const CANONICAL_EN_MESSAGES = {
     'Cannot complete: parts not yet issued ({{parts}}). Inform the parts desk.',
   CREDIT_DATE_BEFORE_INVOICE:
     'The credit date cannot be before the invoice date.',
+  PICKERL_CONTACT_IN_FUTURE: 'The contact time cannot be in the future.',
+  PICKERL_CONTACT_TOO_OLD:
+    'The contact time is more than 12 months before the due month.',
+  PICKERL_DUE_MONTH_INVALID:
+    'Use the current or previous due month of this vehicle.',
   PICK_STOCK_SHORTAGE:
     '{{itemNo}}: {{requested}} needed, {{pickable}} available.',
   BRAND_LOGO_TOO_LARGE:

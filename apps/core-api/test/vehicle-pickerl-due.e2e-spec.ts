@@ -123,15 +123,24 @@ describe('Pickerl Due (e2e)', () => {
       // 1. OVERDUE
       const v1 = await basePrisma.vehicle.create({
         data: {
-          tenant_id: tenantId, customer_id: customer.id,
-          make: 'VW', model: 'Overdue', year: 2020, plate: 'W-OVERDUE', inventory_role: 'CUSTOMER',
+          tenant_id: tenantId,
+          customer_id: customer.id,
+          make: 'VW',
+          model: 'Overdue',
+          year: 2020,
+          plate: 'W-OVERDUE',
+          inventory_role: 'CUSTOMER',
           first_registration_date: FIXTURE_FIRST_REGISTRATION,
         },
       });
       await basePrisma.vehicleInspectionRecord.create({
         data: {
-          tenant_id: tenantId, vehicle_id: v1.id, inspection_type: 'PICKERL_57A', inspected_on: new Date('2020-01-01'),
-          plaketten_valid_until_year: todayYear - 1, plaketten_valid_until_month: 1,
+          tenant_id: tenantId,
+          vehicle_id: v1.id,
+          inspection_type: 'PICKERL_57A',
+          inspected_on: new Date('2020-01-01'),
+          plaketten_valid_until_year: todayYear - 1,
+          plaketten_valid_until_month: 1,
         },
       });
 
@@ -139,14 +148,22 @@ describe('Pickerl Due (e2e)', () => {
       const future30 = pickerlWindows.due30;
       const v2 = await basePrisma.vehicle.create({
         data: {
-          tenant_id: tenantId, customer_id: customer.id,
-          make: 'VW', model: 'Due30', year: 2020, plate: 'W-DUE30', inventory_role: 'CUSTOMER',
+          tenant_id: tenantId,
+          customer_id: customer.id,
+          make: 'VW',
+          model: 'Due30',
+          year: 2020,
+          plate: 'W-DUE30',
+          inventory_role: 'CUSTOMER',
           first_registration_date: FIXTURE_FIRST_REGISTRATION,
         },
       });
       await basePrisma.vehicleInspectionRecord.create({
         data: {
-          tenant_id: tenantId, vehicle_id: v2.id, inspection_type: 'PICKERL_57A', inspected_on: new Date('2020-01-01'),
+          tenant_id: tenantId,
+          vehicle_id: v2.id,
+          inspection_type: 'PICKERL_57A',
+          inspected_on: new Date('2020-01-01'),
           plaketten_valid_until_year: future30.year,
           plaketten_valid_until_month: future30.month,
         },
@@ -156,14 +173,22 @@ describe('Pickerl Due (e2e)', () => {
       const future60 = pickerlWindows.due60;
       const v3 = await basePrisma.vehicle.create({
         data: {
-          tenant_id: tenantId, customer_id: customer.id,
-          make: 'VW', model: 'Due60', year: 2020, plate: 'W-DUE60', inventory_role: 'CUSTOMER',
+          tenant_id: tenantId,
+          customer_id: customer.id,
+          make: 'VW',
+          model: 'Due60',
+          year: 2020,
+          plate: 'W-DUE60',
+          inventory_role: 'CUSTOMER',
           first_registration_date: FIXTURE_FIRST_REGISTRATION,
         },
       });
       await basePrisma.vehicleInspectionRecord.create({
         data: {
-          tenant_id: tenantId, vehicle_id: v3.id, inspection_type: 'PICKERL_57A', inspected_on: new Date('2020-01-01'),
+          tenant_id: tenantId,
+          vehicle_id: v3.id,
+          inspection_type: 'PICKERL_57A',
+          inspected_on: new Date('2020-01-01'),
           plaketten_valid_until_year: future60.year,
           plaketten_valid_until_month: future60.month,
         },
@@ -173,14 +198,22 @@ describe('Pickerl Due (e2e)', () => {
       const future90 = pickerlWindows.due90;
       const v4 = await basePrisma.vehicle.create({
         data: {
-          tenant_id: tenantId, customer_id: customer.id,
-          make: 'VW', model: 'Due90', year: 2020, plate: 'W-DUE90', inventory_role: 'CUSTOMER',
+          tenant_id: tenantId,
+          customer_id: customer.id,
+          make: 'VW',
+          model: 'Due90',
+          year: 2020,
+          plate: 'W-DUE90',
+          inventory_role: 'CUSTOMER',
           first_registration_date: FIXTURE_FIRST_REGISTRATION,
         },
       });
       await basePrisma.vehicleInspectionRecord.create({
         data: {
-          tenant_id: tenantId, vehicle_id: v4.id, inspection_type: 'PICKERL_57A', inspected_on: new Date('2020-01-01'),
+          tenant_id: tenantId,
+          vehicle_id: v4.id,
+          inspection_type: 'PICKERL_57A',
+          inspected_on: new Date('2020-01-01'),
           plaketten_valid_until_year: future90.year,
           plaketten_valid_until_month: future90.month,
         },
@@ -190,14 +223,22 @@ describe('Pickerl Due (e2e)', () => {
       const future120 = pickerlWindows.ok;
       const v5 = await basePrisma.vehicle.create({
         data: {
-          tenant_id: tenantId, customer_id: customer.id,
-          make: 'VW', model: 'OK', year: 2020, plate: 'W-OK', inventory_role: 'CUSTOMER',
+          tenant_id: tenantId,
+          customer_id: customer.id,
+          make: 'VW',
+          model: 'OK',
+          year: 2020,
+          plate: 'W-OK',
+          inventory_role: 'CUSTOMER',
           first_registration_date: FIXTURE_FIRST_REGISTRATION,
         },
       });
       await basePrisma.vehicleInspectionRecord.create({
         data: {
-          tenant_id: tenantId, vehicle_id: v5.id, inspection_type: 'PICKERL_57A', inspected_on: new Date('2020-01-01'),
+          tenant_id: tenantId,
+          vehicle_id: v5.id,
+          inspection_type: 'PICKERL_57A',
+          inspected_on: new Date('2020-01-01'),
           plaketten_valid_until_year: future120.year,
           plaketten_valid_until_month: future120.month,
         },
@@ -206,8 +247,13 @@ describe('Pickerl Due (e2e)', () => {
       // 6. UNKNOWN (no inspection)
       await basePrisma.vehicle.create({
         data: {
-          tenant_id: tenantId, customer_id: customer.id,
-          make: 'VW', model: 'Unknown', year: 2020, plate: 'W-UNKNOWN', inventory_role: 'CUSTOMER',
+          tenant_id: tenantId,
+          customer_id: customer.id,
+          make: 'VW',
+          model: 'Unknown',
+          year: 2020,
+          plate: 'W-UNKNOWN',
+          inventory_role: 'CUSTOMER',
           first_registration_date: FIXTURE_FIRST_REGISTRATION,
         },
       });
@@ -215,8 +261,13 @@ describe('Pickerl Due (e2e)', () => {
       // 6b. First Pickerl: no inspection record, EZ 3 years + 1 month ago (AUT-1802)
       await basePrisma.vehicle.create({
         data: {
-          tenant_id: tenantId, customer_id: customer.id,
-          make: 'Hyundai', model: 'i30', year: 2023, plate: 'W-NEU1', inventory_role: 'CUSTOMER',
+          tenant_id: tenantId,
+          customer_id: customer.id,
+          make: 'Hyundai',
+          model: 'i30',
+          year: 2023,
+          plate: 'W-NEU1',
+          inventory_role: 'CUSTOMER',
           first_registration_date: firstPickerlRegistration(new Date()),
         },
       });
@@ -225,7 +276,11 @@ describe('Pickerl Due (e2e)', () => {
       await basePrisma.vehicle.create({
         data: {
           tenant_id: tenantId,
-          make: 'VW', model: 'Stock', year: 2020, plate: 'W-STOCK', inventory_role: 'USED',
+          make: 'VW',
+          model: 'Stock',
+          year: 2020,
+          plate: 'W-STOCK',
+          inventory_role: 'USED',
           first_registration_date: FIXTURE_FIRST_REGISTRATION,
         },
       });
@@ -325,7 +380,9 @@ describe('Pickerl Due (e2e)', () => {
         .set('Authorization', `Bearer ${adminToken}`)
         .expect(200);
 
-      expect(res.body.meta.total).toBe(expectedPickerlWindowPlates(window).length);
+      expect(res.body.meta.total).toBe(
+        expectedPickerlWindowPlates(window).length,
+      );
     },
   );
 
@@ -759,6 +816,47 @@ describe('Pickerl Due (e2e)', () => {
       expect(auditEntry?.occurred_at).toBeTruthy();
       expect(auditEntry?.actor_user_id).toBe(adminFirebaseUid);
       expect(auditEntry?.actor_email).toBe(adminEmail);
+    });
+
+    it('rejects a contact time in the future with PICKERL_CONTACT_IN_FUTURE (AUT-1806)', async () => {
+      const future = new Date(Date.now() + 24 * 3_600_000).toISOString();
+      const res = await request(app.getHttpServer())
+        .post(`/api/vehicles/${contactVehicleId}/pickerl-contacts`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ channel: 'EMAIL', contacted_at: future })
+        .expect(400);
+      expect(res.body.code).toBe('PICKERL_CONTACT_IN_FUTURE');
+    });
+
+    it('rejects a contact time far before the due month with PICKERL_CONTACT_TOO_OLD (AUT-1806)', async () => {
+      const res = await request(app.getHttpServer())
+        .post(`/api/vehicles/${contactVehicleId}/pickerl-contacts`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ channel: 'EMAIL', contacted_at: '1999-01-01T10:00:00Z' })
+        .expect(400);
+      expect(res.body.code).toBe('PICKERL_CONTACT_TOO_OLD');
+    });
+
+    it('rejects month 13 and foreign due months with PICKERL_DUE_MONTH_INVALID, accepts the current one (AUT-1806)', async () => {
+      for (const dueMonth of ['2026-13', '1999-01']) {
+        const res = await request(app.getHttpServer())
+          .post(`/api/vehicles/${contactVehicleId}/pickerl-contacts`)
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({ channel: 'EMAIL', due_month: dueMonth })
+          .expect(400);
+        expect(res.body.code).toBe('PICKERL_DUE_MONTH_INVALID');
+      }
+      const vehicle = await request(app.getHttpServer())
+        .get(`/api/vehicles/${contactVehicleId}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+      const currentDueMonth = vehicle.body.pickerl_due.due_month as string;
+      const ok = await request(app.getHttpServer())
+        .post(`/api/vehicles/${contactVehicleId}/pickerl-contacts`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ channel: 'EMAIL', due_month: currentDueMonth })
+        .expect(201);
+      expect(ok.body.due_month).toBe(currentDueMonth);
     });
 
     it('creates no NotificationOutbox row when recording a contact (Anti-criterion 4)', async () => {
