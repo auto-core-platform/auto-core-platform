@@ -62,6 +62,8 @@ test('reports CSV export over the row cap shows a notice', async ({ page }, test
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'CSV exportieren' }).click()]);
   expect(download.suggestedFilename()).toContain('standzeit');
   await expect(page.getByText('Export auf 2.000 Zeilen begrenzt – Filter eingrenzen')).toBeVisible();
+  await expect(page.locator('[data-sonner-toast]')).toHaveAttribute('data-mounted', 'true');
+  await expect(page.locator('[data-sonner-toast]')).toHaveCSS('opacity', '1');
   await testInfo.attach('vehicle-stock-reports-csv-capped-notice-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
 });
 
@@ -76,5 +78,7 @@ test('reports CSV export failure shows an error and no file', async ({ page }, t
 
   await page.getByRole('button', { name: 'CSV exportieren' }).click();
   await expect(page.getByText('CSV-Export fehlgeschlagen. Bitte erneut versuchen.')).toBeVisible();
+  await expect(page.locator('[data-sonner-toast]')).toHaveAttribute('data-mounted', 'true');
+  await expect(page.locator('[data-sonner-toast]')).toHaveCSS('opacity', '1');
   await testInfo.attach('vehicle-stock-reports-csv-failed-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
 });
