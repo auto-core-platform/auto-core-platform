@@ -48,14 +48,11 @@ export function toJobReservation(
 }
 
 export function withJobReservations<
-  T extends { items?: Array<{ parts_reservation?: JobReservationRow | null }> },
+  T extends { items: Array<{ parts_reservation?: JobReservationRow | null }> },
 >(order: T) {
-  if (!order.items) {
-    return order;
-  }
   return {
     ...order,
-    items: order.items.map(({ parts_reservation, ...item }) => ({
+    items: (order.items ?? []).map(({ parts_reservation, ...item }) => ({
       ...item,
       job_reservation: toJobReservation(parts_reservation),
     })),
