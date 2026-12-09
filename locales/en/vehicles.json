@@ -200,7 +200,6 @@
     "empty": "No due vehicles in the selected window.",
     "searchPlaceholder": "Vehicle, sale, customer or deadline",
     "columns": {
-      "sale": "Sale",
       "vehicle": "Vehicle",
       "customer": "Customer",
       "phone": "Phone",

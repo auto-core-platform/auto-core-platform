@@ -200,7 +200,6 @@
     "empty": "Keine fälligen Fahrzeuge im gewählten Zeitraum.",
     "searchPlaceholder": "Fahrzeug, Verkauf, Kunde oder Frist",
     "columns": {
-      "sale": "Verkauf",
       "vehicle": "Fahrzeug",
       "customer": "Kunde",
       "phone": "Telefon",

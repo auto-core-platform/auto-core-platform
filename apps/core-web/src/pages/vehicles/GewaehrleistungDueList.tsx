@@ -44,7 +44,6 @@ function contactFields(row: VehicleGewaehrleistungDueRow) {
 
 type DueRow = {
   id: string
-  saleNumber: string
   vehicleId: string
   vehicle: string
   customer: string
@@ -90,7 +89,6 @@ export default function GewaehrleistungDueList() {
     () =>
       listState.rows.map((row) => ({
         id: row.id,
-        saleNumber: row.sale_number,
         vehicleId: row.vehicle.id,
         vehicle: `${row.vehicle.plate || `${row.vehicle.make} ${row.vehicle.model}`} · ${row.vehicle.year}`,
         customer: customerName(row) || emDash,
@@ -143,20 +141,6 @@ export default function GewaehrleistungDueList() {
         ),
       },
       {
-        accessorKey: 'saleNumber',
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('gewaehrleistungDue.columns.sale')} />
-        ),
-        cell: ({ row }) => (
-          <Link
-            to={`/vehicle-stock/sales/${row.original.id}`}
-            className="inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline"
-          >
-            {row.original.saleNumber}
-          </Link>
-        ),
-      },
-      {
         accessorKey: 'customer',
         meta: { mobile: 'subtitle' },
         header: ({ column }) => (
@@ -190,10 +174,21 @@ export default function GewaehrleistungDueList() {
       },
       {
         accessorKey: 'saleNumber',
+        meta: { mobile: 'additional' },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('gewaehrleistungDue.columns.saleNumber')} />
         ),
-        cell: ({ row }) => row.original.saleNumber || emDash,
+        cell: ({ row }) =>
+          row.original.saleNumber ? (
+            <Link
+              to={`/vehicle-stock/sales/${row.original.id}`}
+              className="inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline"
+            >
+              {row.original.saleNumber}
+            </Link>
+          ) : (
+            emDash
+          ),
       },
       {
         accessorKey: 'handedOver',
