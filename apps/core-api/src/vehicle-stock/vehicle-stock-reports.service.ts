@@ -209,6 +209,42 @@ function averagePercent(
   return calculateMarginPercent(margin, salePrice).toFixed(2);
 }
 
+type AskingFiguresVehicle = {
+  tax_scheme: VehicleTaxScheme | null;
+  stock_cost_basis: Prisma.Decimal | null;
+  sales: { sale_price: Prisma.Decimal }[];
+  purchases: {
+    listings: {
+      price_gross_eur: Prisma.Decimal | null;
+      vat_display: VehicleListingVatDisplay | null;
+    }[];
+  }[];
+};
+
+/** Asking price (listing of the current cycle, else draft) and the calculated profit at that price. */
+function askingFigures(vehicle: AskingFiguresVehicle) {
+  const listing = vehicle.purchases[0]?.listings[0];
+  const asking = pickAskingPrice(
+    listing?.price_gross_eur,
+    vehicle.sales[0]?.sale_price,
+  );
+  const marginTaxed =
+    vehicle.tax_scheme === VehicleTaxScheme.MARGIN ||
+    (vehicle.tax_scheme === null &&
+      asking?.source === 'LISTING' &&
+      listing?.vat_display === VehicleListingVatDisplay.MARGIN);
+  const profit =
+    asking && vehicle.stock_cost_basis
+      ? calculateAskingProfit(
+          asking.price,
+          vehicle.stock_cost_basis,
+          marginTaxed,
+          DEFAULT_VAT_RATE,
+        )
+      : null;
+  return { asking, profit };
+}
+
 @Injectable()
 export class VehicleStockReportsService {
   constructor(
@@ -331,25 +367,7 @@ export class VehicleStockReportsService {
     let profitTotal = new Prisma.Decimal(0);
     const data = vehicles.map((vehicle) => {
       const age = daysInStock(vehicle.stock_received_at, asOf);
-      const listing = vehicle.purchases[0]?.listings[0];
-      const asking = pickAskingPrice(
-        listing?.price_gross_eur,
-        vehicle.sales[0]?.sale_price,
-      );
-      const marginTaxed =
-        vehicle.tax_scheme === VehicleTaxScheme.MARGIN ||
-        (vehicle.tax_scheme === null &&
-          asking?.source === 'LISTING' &&
-          listing?.vat_display === VehicleListingVatDisplay.MARGIN);
-      const profit =
-        asking && vehicle.stock_cost_basis
-          ? calculateAskingProfit(
-              asking.price,
-              vehicle.stock_cost_basis,
-              marginTaxed,
-              DEFAULT_VAT_RATE,
-            )
-          : null;
+      const { asking, profit } = askingFigures(vehicle);
       if (profit) profitTotal = profitTotal.add(profit);
       return {
         id: vehicle.id,

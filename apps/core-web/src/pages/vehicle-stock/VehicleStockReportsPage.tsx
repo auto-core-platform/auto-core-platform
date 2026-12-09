@@ -138,6 +138,26 @@ function AgeBucketButtons({ actions, record, runContext, access, bucket, summary
   })
 }
 
+function calcProfitSummary(summary: { page_calculated_profit_total: string } | undefined, t: ReportsTranslate, formatMoney: (value: string | null) => string): string {
+  return t('reports.calcProfitSummary', { amount: formatMoney(summary?.page_calculated_profit_total ?? '0.00') })
+}
+
+function askingPriceCell(row: VehicleStockAgeReportRow, t: ReportsTranslate, formatMoney: (value: string | null) => string): ReportCell {
+  const text = formatMoney(row.asking_price)
+  return row.asking_price_source ? { text, title: t(`reports.askingSource.${row.asking_price_source}`) } : text
+}
+
+function ageCard(row: VehicleStockAgeReportRow, t: ReportsTranslate, formatMoney: (value: string | null) => string, emDash: string): ReportCard {
+  return {
+    title: `${row.make} ${row.model} (${row.year})`,
+    subtitle: [row.plate ?? row.vin, row.location].filter(Boolean).join(' · ') || emDash,
+    trailing: row.days_in_stock === null ? t('reports.dateMissing') : t('reports.daysUnit', { count: row.days_in_stock }),
+    trailingSub: formatMoney(row.cost_basis),
+    detail: `${t('reports.ageTable.askingPrice')} ${formatMoney(row.asking_price)} · ${t('reports.ageTable.calcProfit')} ${formatMoney(row.calculated_profit)}`,
+    detailTitle: row.asking_price_source ? t(`reports.askingSource.${row.asking_price_source}`) : undefined,
+  }
+}
+
 export default function VehicleStockReportsPage() {
   const { t } = useTranslation('vehicleStock')
   useEffect(() => {
@@ -278,19 +298,10 @@ export default function VehicleStockReportsPage() {
               formatRole(row.inventory_role), row.stock_status ? formatStockStatus(row.stock_status) : emDash,
               row.days_in_stock === null ? t('reports.dateMissing') : t('reports.daysUnit', { count: row.days_in_stock }),
               formatMoney(row.cost_basis),
-              row.asking_price_source
-                ? { text: formatMoney(row.asking_price), title: t(`reports.askingSource.${row.asking_price_source}`) }
-                : formatMoney(row.asking_price),
+              askingPriceCell(row, t, formatMoney),
               formatMoney(row.calculated_profit), row.location ?? emDash,
             ])}
-            cards={ageRows.map((row) => ({
-              title: `${row.make} ${row.model} (${row.year})`,
-              subtitle: [row.plate ?? row.vin, row.location].filter(Boolean).join(' · ') || emDash,
-              trailing: row.days_in_stock === null ? t('reports.dateMissing') : t('reports.daysUnit', { count: row.days_in_stock }),
-              trailingSub: formatMoney(row.cost_basis),
-              detail: `${t('reports.ageTable.askingPrice')} ${formatMoney(row.asking_price)} · ${t('reports.ageTable.calcProfit')} ${formatMoney(row.calculated_profit)}`,
-              detailTitle: row.asking_price_source ? t(`reports.askingSource.${row.asking_price_source}`) : undefined,
-            }))}
+            cards={ageRows.map((row) => ageCard(row, t, formatMoney, emDash))}
             onRowClick={(index) => navigate(`/vehicle-stock/${ageRows[index].id}`)}
           />
           <p className="text-sm text-muted-foreground">
@@ -299,7 +310,7 @@ export default function VehicleStockReportsPage() {
               cost: formatMoney(ageReport.data?.summary.over_90_cost_basis ?? '0.00'),
             })}
             {' · '}
-            {t('reports.calcProfitSummary', { amount: formatMoney(ageReport.data?.summary.page_calculated_profit_total ?? '0.00') })}
+            {calcProfitSummary(ageReport.data?.summary, t, formatMoney)}
           </p>
         </>
       ) : (
