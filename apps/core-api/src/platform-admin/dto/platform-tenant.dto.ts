@@ -7,7 +7,6 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
-  Matches,
   Max,
   Min,
 } from 'class-validator';
@@ -72,8 +71,6 @@ export class CreatePlatformTenantDto {
   })
   @Transform(({ value }) => trimIfString(value as unknown))
   @IsString()
-  @IsNotEmpty()
-  @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
   slug!: string;
 }
 
@@ -108,8 +105,6 @@ export class UpdatePlatformTenantDto {
   @IsOptional()
   @Transform(({ value }) => trimIfString(value as unknown))
   @IsString()
-  @IsNotEmpty()
-  @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
   slug?: string;
 
   @ApiPropertyOptional()

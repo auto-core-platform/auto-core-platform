@@ -228,6 +228,8 @@ describe('AUT-1087: accounting export booking rows use per-rate VAT, not informa
         ]),
       },
       inventoryTransaction: { findMany: jest.fn().mockResolvedValue([]) },
+      purchaseInvoice: { findMany: jest.fn().mockResolvedValue([]) },
+      legalEntity: { findMany: jest.fn().mockResolvedValue([]) },
       accountingExport: { findMany: jest.fn().mockResolvedValue([]) },
     } as unknown as PrismaService;
     return { prisma, date, snapshot };
@@ -277,6 +279,8 @@ describe('AUT-1087: accounting export booking rows use per-rate VAT, not informa
       },
       creditNote: { findMany: jest.fn().mockResolvedValue([]) },
       inventoryTransaction: { findMany: jest.fn().mockResolvedValue([]) },
+      purchaseInvoice: { findMany: jest.fn().mockResolvedValue([]) },
+      legalEntity: { findMany: jest.fn().mockResolvedValue([]) },
       accountingExport: { findMany: jest.fn().mockResolvedValue([]) },
     } as unknown as PrismaService;
 
@@ -696,6 +700,8 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
       inventoryTransaction: {
         findMany: jest.fn().mockResolvedValue([valuedNew, alreadyExported]),
       },
+      purchaseInvoice: { findMany: jest.fn().mockResolvedValue([]) },
+      legalEntity: { findMany: jest.fn().mockResolvedValue([]) },
       accountingExport: {
         findMany: jest.fn().mockResolvedValue([
           {

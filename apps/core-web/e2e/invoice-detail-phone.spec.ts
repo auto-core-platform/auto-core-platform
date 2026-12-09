@@ -553,7 +553,11 @@ test.describe('Invoice detail paid and outstanding amounts (AUT-1099)', () => {
     const badge = page.getByText(deSales.invoices.paymentState.partiallyPaid)
     // The settlement card shows its own "Offen: € 70,00", so the amount is asserted on the totals row itself.
     const paidRow = page.getByText(deSales.invoices.detail.totals.paid, { exact: true }).locator('..')
-    const outstandingRow = page.getByText(deSales.invoices.detail.totals.outstanding, { exact: true }).locator('..')
+    // "Offen" is also the status badge, so only the totals row with an amount counts.
+    const outstandingRow = page
+      .getByText(deSales.invoices.detail.totals.outstanding, { exact: true })
+      .locator('..')
+      .filter({ hasText: /€/ })
     const subjects = [badge, paidRow, outstandingRow]
 
     await page.setViewportSize({ width: 1280, height: 800 })
@@ -917,3 +921,51 @@ test.describe('Invoice detail Positionen table overflow (AUT-1109)', () => {
   })
 })
 
+test.describe('Invoice PDF toast language (AUT-1604)', () => {
+  test('WHEN the PDF download starts in DE THEN the loading toast is German, the download succeeds and there are no console or network errors', async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await mockShellEndpoints(page)
+    const errors = collectFlowErrors(page)
+    let releasePost: () => void = () => {}
+    const postHeld = new Promise<void>((resolve) => {
+      releasePost = resolve
+    })
+    // POST starts generation (held so the loading toast stays visible), GET then serves the finished PDF.
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/pdf`), async (route) => {
+      if (route.request().method() === 'POST') {
+        await postHeld
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ mode: 'cached' }) })
+        return
+      }
+      await route.fulfill({ status: 200, contentType: 'application/pdf', body: '%PDF-1.4\n%%EOF\n' })
+    })
+    // The invoice detail page loads its workshop order next to the invoice; unmocked it would answer 502.
+    await mockJson(page, '/api/workshop/orders/wo-phone-1', {
+      id: 'wo-phone-1',
+      order_number: 'WO-2026-0001',
+      tasks: [],
+    })
+    await openInvoice(page)
+
+    await page.getByRole('button', { name: deSales.invoices.detail.downloadPdf }).click()
+
+    const loadingToast = page.locator('[data-sonner-toast]').filter({ hasText: deCommon.pdf.preparing })
+    await expect(loadingToast).toBeVisible()
+    await expect(loadingToast).toHaveAttribute('data-mounted', 'true')
+    // Sonner fades the toast in; the screenshot is only readable once it is fully opaque.
+    await expect(loadingToast).toHaveCSS('opacity', '1')
+    await expect(page.getByText('Preparing PDF')).toHaveCount(0)
+    await testInfo.attach('aut-1604-pdf-preparing-toast-de-375', {
+      body: await loadingToast.screenshot(),
+      contentType: 'image/png',
+    })
+
+    releasePost()
+    await expect(
+      page.locator('[data-sonner-toast]').filter({ hasText: deSales.invoices.detail.pdfSuccess }),
+    ).toBeVisible()
+    expect(errors).toEqual([])
+  })
+})

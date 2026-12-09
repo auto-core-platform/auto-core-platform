@@ -12,6 +12,7 @@ import { SaveCurrentViewButton } from './SaveCurrentViewButton'
 import { SavedViewRenameHost } from './SavedViewRenameHost'
 import { SavedViewsMenu } from './SavedViewsMenu'
 
+vi.mock('@/pages/sales/InvoiceBacklogPanel', () => ({ InvoiceBacklogPanel: () => null }))
 vi.mock('@/api/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/client')>()),
   fetchWithAuth: vi.fn(),

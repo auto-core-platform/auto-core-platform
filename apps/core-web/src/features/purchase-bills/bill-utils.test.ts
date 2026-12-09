@@ -2,11 +2,16 @@
 import { describe, expect, it } from 'vitest'
 import type { UnbilledReceiptItem } from '@/api/types'
 import {
+  calculateTotalDifference,
+  formatDocumentTotalInput,
+  parseDocumentTotal,
   appendFreeTextLine,
   applyBillLineUpdates,
   buildInvoiceItems,
   hasMissingUnitCost,
+  isDueBeforeInvoiceDate,
   purchaseCostOf,
+  getBillLineLimitError,
   calculateBillTotals,
   groupReceiptSummaries,
   mapInvoiceLinesToBillLines,
@@ -31,6 +36,50 @@ describe('parseNumber', () => {
 
   it('returns the fallback for non-numeric input', () => {
     expect(parseNumber('abc', 7)).toBe(7)
+  })
+})
+
+describe('parseDocumentTotal', () => {
+  it.each([
+    ['140', 140],
+    [' 140,00 ', 140],
+    ['133.2', 133.2],
+    ['0', 0],
+    ['', null],
+    ['abc', null],
+    ['-5', null],
+  ])('parses %j as %j', (input, expected) => {
+    expect(parseDocumentTotal(input)).toBe(expected)
+  })
+})
+
+describe('formatDocumentTotalInput', () => {
+  it.each([
+    ['133.20', '133,20'],
+    ['140.00', '140,00'],
+    ['1234.5', '1234,50'],
+    [null, ''],
+    [undefined, ''],
+  ])('formats %j as %j', (stored, expected) => {
+    expect(formatDocumentTotalInput(stored)).toBe(expected)
+  })
+
+  it('round-trips through parseDocumentTotal', () => {
+    expect(parseDocumentTotal(formatDocumentTotalInput('133.20'))).toBe(133.2)
+  })
+})
+
+describe('calculateTotalDifference', () => {
+  it('is null while no document total is entered', () => {
+    expect(calculateTotalDifference('', 133.2)).toBeNull()
+  })
+
+  it('is the document total minus the calculated total in cents', () => {
+    expect(calculateTotalDifference('140', 133.2)).toBe(6.8)
+  })
+
+  it('is exactly zero when both match despite float noise', () => {
+    expect(calculateTotalDifference('133,20', 111 + 111 * 0.2)).toBe(0)
   })
 })
 
@@ -287,5 +336,30 @@ describe('hasMissingUnitCost', () => {
     expect(hasMissingUnitCost([{ ...manualLine, unitCost: 0 }])).toBe(true)
     expect(hasMissingUnitCost([{ ...manualLine, unitCost: 17 }])).toBe(false)
     expect(hasMissingUnitCost([{ ...manualLine, source: 'receipt', unitCost: 0 }])).toBe(false)
+  })
+})
+
+describe('isDueBeforeInvoiceDate', () => {
+  it('is true only when both dates are set and due is earlier', () => {
+    expect(isDueBeforeInvoiceDate('2026-12-06', '2025-01-01')).toBe(true)
+    expect(isDueBeforeInvoiceDate('2026-12-06', '2026-12-06')).toBe(false)
+    expect(isDueBeforeInvoiceDate('', '2025-01-01')).toBe(false)
+  })
+})
+
+describe('getBillLineLimitError', () => {
+  it('accepts a normal line', () => {
+    expect(getBillLineLimitError({ ...manualLine, quantity: 10, unitCost: 17 })).toBeNull()
+  })
+
+  it('flags a too large quantity, price and line total', () => {
+    expect(getBillLineLimitError({ ...manualLine, quantity: 100000000 })).toEqual({ key: 'qty', max: 99999 })
+    expect(getBillLineLimitError({ ...manualLine, quantity: -100000000 })).toEqual({ key: 'qty', max: 99999 })
+    expect(getBillLineLimitError({ ...manualLine, quantity: 1, unitCost: -100000 })?.key).toBe('unitCost')
+    expect(getBillLineLimitError({ ...manualLine, quantity: 1, unitCost: 100000 })).toEqual({
+      key: 'unitCost',
+      max: 99999.99,
+    })
+    expect(getBillLineLimitError({ ...manualLine, quantity: 99999, unitCost: 5000, taxRate: 20 })?.key).toBe('total')
   })
 })

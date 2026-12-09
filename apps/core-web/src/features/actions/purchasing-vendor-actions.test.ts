@@ -30,6 +30,8 @@ function poRecord(overrides: Partial<PurchaseOrderDetailActionRecord> = {}): Pur
         catalog_item_id: 'cat-1',
         quantity: 2,
         quantity_received: 0,
+        quantity_over_accepted: 0,
+        quantity_rejected: 0,
         unit_cost: '10',
       },
     ],
@@ -51,6 +53,36 @@ describe('purchasing and vendor permission predicates', () => {
   it.each(['TECH', null] as const)('denies role %j for purchase orders and vendors', (role) => {
     expect(canManagePurchaseOrders(accessForRole(role))).toBe(false)
     expect(canManageVendors(accessForRole(role))).toBe(false)
+  })
+})
+
+describe('purchase order actions per role (AUT-1554)', () => {
+  const detail = createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>)
+  const list = createPurchaseOrderListActions(passthroughT as TFunction<'finance'>)
+  const po = poRecord({ status: 'DRAFT', unbilledCount: 1 })
+  const detailActions = [detail.markAsSent, detail.createBill, detail.receive, detail.quickAdd, detail.edit, detail.deleteItem, detail.remove]
+
+  it.each(['ACCOUNTING', 'DEMO', 'TECH'] as const)('offers %s no purchase order action', (role) => {
+    expect(filterEntityActions([list.create], accessForRole(role), {})).toEqual([])
+    expect(filterEntityActions([list.remove], accessForRole(role), po)).toEqual([])
+    expect(filterEntityActions(detailActions, accessForRole(role), po)).toEqual([])
+  })
+
+  it.each(['ACCOUNTING', 'DEMO'] as const)('offers %s no vendor.newPurchaseOrder action', (role) => {
+    const vendorDetail = createVendorDetailActions(passthroughT as TFunction<'finance'>)
+    expect(filterEntityActions([vendorDetail.newPurchaseOrder], accessForRole(role), { id: 'vendor-1', name: 'Nordteile' })).toEqual([])
+  })
+
+  it('keeps the actions for a role holding the permissions', () => {
+    expect(filterEntityActions([list.create], accessForRole('SALES'), {}).map((a) => a.id)).toEqual(['purchaseOrder.create'])
+    expect(filterEntityActions(detailActions, accessForRole('SALES'), po).map((a) => a.id)).toEqual([
+      'purchaseOrder.markAsSent',
+      'purchaseOrder.createBill',
+      'purchaseOrder.receive',
+      'purchaseOrder.quickAdd',
+      'purchaseOrder.deleteItem',
+      'purchaseOrder.delete',
+    ])
   })
 })
 
@@ -132,6 +164,19 @@ describe('purchase order registry actions (Scenarios 1 & 3)', () => {
     ])
   })
 
+  it('AUT-1559: disables send and receive, but keeps them visible, for an order without items', () => {
+    const detail = createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>)
+    const empty = poRecord({ status: 'DRAFT', items: [] })
+    expect(detail.markAsSent.isEnabled(empty)).toBe(false)
+    expect(detail.receive.isEnabled(empty)).toBe(false)
+    const mode = (a: typeof detail.markAsSent) =>
+      typeof a.whenUnavailable === 'function' ? a.whenUnavailable(empty) : a.whenUnavailable
+    expect(mode(detail.markAsSent)).toBe('disable')
+    expect(mode(detail.receive)).toBe('disable')
+    expect(detail.markAsSent.isEnabled(poRecord())).toBe(true)
+    expect(detail.receive.isEnabled(poRecord())).toBe(true)
+  })
+
   it('excludes all purchase order and vendor actions from Cmd+K for TECH', () => {
     const poDetail = createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>)
     const poList = createPurchaseOrderListActions(passthroughT as TFunction<'finance'>)
@@ -170,6 +215,8 @@ describe('purchase order registry actions (Scenarios 1 & 3)', () => {
           catalog_item_id: 'c1',
           quantity: 2,
           quantity_received: 0,
+          quantity_over_accepted: 0,
+          quantity_rejected: 0,
           unit_cost: '5',
           catalog_item: { id: 'c1', sku: 'SKU-1', name: 'Filter', retail_price: '10', unit: 'pcs', revision: 1 },
         },
@@ -178,6 +225,8 @@ describe('purchase order registry actions (Scenarios 1 & 3)', () => {
           catalog_item_id: 'c2',
           quantity: 2,
           quantity_received: 1,
+          quantity_over_accepted: 0,
+          quantity_rejected: 0,
           unit_cost: '5',
           catalog_item: { id: 'c2', sku: 'SKU-2', name: 'Plug', retail_price: '10', unit: 'pcs', revision: 1 },
         },

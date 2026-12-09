@@ -1,5 +1,6 @@
 import type { PurchaseInvoiceLine, PurchaseInvoiceLineDto, UnbilledReceiptItem } from '@/api/types'
 import { generateId } from '@/lib/id'
+import { formatNumber } from '@/lib/format'
 import type { BillLine, ReceiptSummary } from './types'
 
 export const DEFAULT_TAX_RATE = 20
@@ -34,6 +35,27 @@ export function calculateBillTotals(lines: BillLine[]) {
     taxTotal,
     grandTotal: subtotal + taxTotal,
   }
+}
+
+/** The gross amount typed from the paper bill; null when empty or not a non-negative number. */
+export function parseDocumentTotal(value: string): number | null {
+  const normalized = value.trim().replace(',', '.')
+  if (!normalized) return null
+  const parsed = Number(normalized)
+  return Number.isFinite(parsed) && parsed >= 0 ? Math.round(parsed * 100) / 100 : null
+}
+
+/** Stored decimal string ("133.20") as the user types it in the app locale ("133,20"); '' when unset. */
+export function formatDocumentTotalInput(stored: string | null | undefined): string {
+  if (!stored || !Number.isFinite(Number(stored))) return ''
+  return formatNumber(stored, { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false })
+}
+
+/** Document total minus calculated total in cents precision; null while no document total is entered. */
+export function calculateTotalDifference(documentTotal: string, grandTotal: number): number | null {
+  const entered = parseDocumentTotal(documentTotal)
+  if (entered === null) return null
+  return (Math.round(entered * 100) - Math.round(grandTotal * 100)) / 100
 }
 
 export function groupReceiptSummaries(unbilledItems: UnbilledReceiptItem[]): ReceiptSummary[] {
@@ -120,6 +142,11 @@ export function appendFreeTextLine(currentLines: BillLine[], description: string
   ]
 }
 
+/** True when both yyyy-MM-dd dates are set and the due date lies before the bill date. */
+export function isDueBeforeInvoiceDate(invoiceDate: string, dueDate: string): boolean {
+  return Boolean(invoiceDate && dueDate && dueDate < invoiceDate)
+}
+
 /** A manually added line without a purchase cost must be filled in before saving. */
 export function hasMissingUnitCost(lines: BillLine[]): boolean {
   return lines.some((line) => line.source === 'manual' && !(line.unitCost > 0))
@@ -129,4 +156,20 @@ export function hasMissingUnitCost(lines: BillLine[]): boolean {
 export function purchaseCostOf(item: { cost_price?: number | null }): number {
   const cost = Number(item.cost_price ?? 0)
   return Number.isFinite(cost) && cost > 0 ? cost : 0
+}
+
+/** Mirrors the purchase invoice caps in core-api (purchase/purchase-invoice.helpers.ts). */
+const MAX_BILL_QTY = 99999
+const MAX_BILL_UNIT_COST = 99999.99
+const MAX_BILL_TOTAL = 99999999.99
+
+type BillLineLimitError = { key: 'qty' | 'unitCost' | 'total'; max: number }
+
+/** First cap the line exceeds, so the row can say why the bill would be rejected. */
+export function getBillLineLimitError(line: BillLine): BillLineLimitError | null {
+  if (Math.abs(line.quantity) > MAX_BILL_QTY) return { key: 'qty', max: MAX_BILL_QTY }
+  if (Math.abs(line.unitCost) > MAX_BILL_UNIT_COST) return { key: 'unitCost', max: MAX_BILL_UNIT_COST }
+  const lineTotal = line.quantity * line.unitCost * (1 + line.taxRate / 100)
+  if (Math.abs(lineTotal) > MAX_BILL_TOTAL) return { key: 'total', max: MAX_BILL_TOTAL }
+  return null
 }

@@ -30,12 +30,29 @@ import {
   transformInventoryListItem,
   type CatalogItemWithStocksAndBrand,
 } from './inventory-item.transform.js';
+import { loadOnOrder, withOnOrder } from './inventory-on-order.js';
 import { findStockAtOtherMemberSites } from './inventory-other-sites.js';
 import { toCatalogItemResponseDto } from './catalog-item-response.mapper.js';
 
-function buildCatalogItemInclude(tenantId: string, siteId: string) {
+function buildCatalogItemInclude(
+  tenantId: string,
+  siteId: string,
+  withBrandVendors = false,
+) {
   return {
-    brand: true,
+    // Other-brand search hits name the vendors that supply the brand.
+    brand: withBrandVendors
+      ? {
+          include: {
+            vendors: {
+              where: { tenant_id: tenantId },
+              select: { id: true, name: true },
+              take: 10,
+              orderBy: { name: 'asc' as const },
+            },
+          },
+        }
+      : true,
     stocks: {
       where: {
         tenant_id: tenantId,
@@ -98,6 +115,10 @@ export interface InventoryQueryParams {
   location?: string;
   brand?: string;
   brandId?: number;
+  /** Only parts whose brand the vendor supports. */
+  vendorId?: string;
+  /** Only parts whose brand the vendor does not support. */
+  notVendorId?: string;
   sortField?: string;
   sortDirection?: 'asc' | 'desc';
   cursor?: string;
@@ -164,6 +185,19 @@ function buildLegacyInventoryWhere(
   if (params.brandId) {
     where.brand_id = params.brandId;
   }
+  if (params.vendorId || params.notVendorId) {
+    where.brand = {
+      ...(where.brand as object),
+      vendors: {
+        ...(params.vendorId
+          ? { some: { id: params.vendorId, tenant_id: tenantId } }
+          : {}),
+        ...(params.notVendorId
+          ? { none: { id: params.notVendorId, tenant_id: tenantId } }
+          : {}),
+      },
+    };
+  }
   if (params.location) {
     where.stocks = {
       some: {
@@ -188,6 +222,8 @@ function inventoryListFilterContext(
     location: params.location ?? '',
     brand: params.brand ?? '',
     brandId: params.brandId ?? null,
+    vendorId: params.vendorId ?? '',
+    notVendorId: params.notVendorId ?? '',
   };
 }
 
@@ -293,8 +329,17 @@ export class InventoryService {
       params.take || params.pageSize || params.limit || 10,
     );
     const pageCount = Math.ceil(total / resolvedPageSize);
+    const onOrder = await loadOnOrder(
+      this.prisma,
+      context.tenantId,
+      context.siteId,
+      items.map((item) => item.id),
+    );
     const transformedItems = items.map((item) =>
-      transformInventoryListItem(item, this.atpService, context.siteId),
+      withOnOrder(
+        transformInventoryListItem(item, this.atpService, context.siteId),
+        onOrder,
+      ),
     );
 
     return {
@@ -315,14 +360,14 @@ export class InventoryService {
     return this.scopeContext.read(
       scopeContextHeader,
       { id: 'InventoryController.findAll' },
-      ({ tx, tenantId, siteId, scopeContextDigest }) => {
+      async ({ tx, tenantId, siteId, scopeContextDigest }) => {
         const { field, direction, config } = resolveInventoryCursorSort(
           params.sortField,
           params.sortDirection,
         );
         const limit = parseInventoryCursorLimit(params);
         const baseWhere = buildLegacyInventoryWhere(tenantId, siteId, params);
-        return fetchKeysetListPage(
+        const page = await fetchKeysetListPage(
           {
             endpoint: INVENTORY_CURSOR_ENDPOINT,
             tenantId,
@@ -340,7 +385,11 @@ export class InventoryService {
             findMany: (where, orderBy, take) =>
               tx.catalogItem.findMany({
                 where,
-                include: buildCatalogItemInclude(tenantId, siteId),
+                include: buildCatalogItemInclude(
+                  tenantId,
+                  siteId,
+                  Boolean(params.notVendorId),
+                ),
                 orderBy,
                 take,
               }),
@@ -350,6 +399,16 @@ export class InventoryService {
               item[prismaField as keyof typeof item],
           },
         );
+        const onOrder = await loadOnOrder(
+          tx,
+          tenantId,
+          siteId,
+          page.data.map((row) => row.id),
+        );
+        return {
+          ...page,
+          data: page.data.map((row) => withOnOrder(row, onOrder)),
+        };
       },
     );
   }
@@ -402,7 +461,11 @@ export class InventoryService {
     return Promise.all([
       this.prisma.catalogItem.findMany({
         where,
-        include: buildCatalogItemInclude(tenantId, siteId),
+        include: buildCatalogItemInclude(
+          tenantId,
+          siteId,
+          Boolean(params.notVendorId),
+        ),
         orderBy: buildInventoryOrderBy(params.sortField, params.sortDirection),
         skip,
         take: pageSize,
@@ -429,11 +492,20 @@ export class InventoryService {
     const successor = item.superseded_by
       ? await this.resolveAvailableSuccessor(item, context)
       : null;
-    return transformInventoryDetailItem(
-      item,
-      this.atpService,
+    const onOrder = await loadOnOrder(
+      this.prisma,
+      context.tenantId,
       context.siteId,
-      successor,
+      [item.id],
+    );
+    return withOnOrder(
+      transformInventoryDetailItem(
+        item,
+        this.atpService,
+        context.siteId,
+        successor,
+      ),
+      onOrder,
     );
   }
 

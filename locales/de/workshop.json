@@ -246,7 +246,17 @@
       "taskSequence": "Aufgabe {{sequence}}",
       "noPlate": "Kein Kennzeichen",
       "bay": "Hebebühne: {{name}}",
-      "scheduled": "Geplant: {{date}}",
+      "schedule": {
+        "todayAt": "Heute {{time}}",
+        "tomorrowAt": "Morgen {{time}}",
+        "today": "Heute",
+        "tomorrow": "Morgen",
+        "overdueYesterday": "Überfällig seit gestern",
+        "overdueSince": "Überfällig seit {{date}}",
+        "dateAt": "{{date}}, {{time}}",
+        "readyByTime": "Fertig bis {{time}}",
+        "readyByDateTime": "Fertig bis {{date}}, {{time}}"
+      },
       "scanLabel": "Etikett scannen",
       "leaveLink": "Mein Urlaub",
       "parts": {
@@ -274,7 +284,8 @@
         "title": "Diagnose & Notizen",
         "placeholder": "Befunde, Messwerte oder Notizen hier festhalten…",
         "sending": "Wird gesendet …",
-        "sendFinding": "Befund an Berater senden"
+        "sendFinding": "Befund an Berater senden",
+        "sendAddition": "Ergänzung senden"
       },
       "complaint": {
         "title": "Kundenanliegen"
@@ -292,6 +303,13 @@
       },
       "header": {
         "backAria": "Zurück zur Warteschlange",
+        "labor": {
+          "runningSince": "läuft seit {{time}}",
+          "total": "gesamt {{actual}} Std.",
+          "totalOf": "gesamt {{actual}} von {{planned}} Std.",
+          "overrun": "Vorgabe überschritten – Befund an Berater?",
+          "overrunAction": "Zum Befund"
+        },
         "order": "Auftrag {{orderNumber}}",
         "start": "Starten",
         "resume": "Fortsetzen",
@@ -339,7 +357,10 @@
         "upload": "Foto / Video hochladen",
         "uploaded": "Hochgeladen ✓",
         "failed": "Hochladen fehlgeschlagen. Bitte versuchen Sie es erneut.",
-        "acceptedTypes": "Erlaubt: JPEG, PNG, WebP, MP4, MOV"
+        "acceptedTypes": "Erlaubt: JPEG, PNG, WebP, MP4, MOV",
+        "attached_one": "{{count}} Datei wird mit dem Befund gesendet",
+        "attached_other": "{{count}} Dateien werden mit dem Befund gesendet",
+        "attachedList": "Angehängte Dateien"
       },
       "requestPart": {
         "title": "Teil anfordern",
@@ -428,8 +449,17 @@
       "finding": {
         "toast": {
           "notesSaveFailed": "Diagnose-Notizen konnten nicht gespeichert werden",
-          "sentToAdvisor": "Feststellung an Serviceberater gesendet",
-          "sendFailed": "Feststellung konnte nicht gesendet werden"
+          "sentToAdvisor": "Befund an Berater gesendet",
+          "sendFailed": "Befund konnte nicht gesendet werden"
+        },
+        "sentAt": "Befund gesendet um {{time}}",
+        "status": {
+          "PENDING": "wartet auf Berater",
+          "APPROVED": "freigegeben",
+          "REJECTED": "abgelehnt",
+          "EXPIRED": "abgelaufen",
+          "EXECUTED": "erledigt",
+          "FAILED": "fehlgeschlagen"
         }
       },
       "mediaToast": {

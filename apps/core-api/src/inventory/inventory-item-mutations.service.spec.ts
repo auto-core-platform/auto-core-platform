@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import {
   LocationType,
+  Prisma,
   StockAdjustmentReason,
   TransactionType,
 } from '@prisma/client';
@@ -194,6 +195,59 @@ describe('InventoryItemMutationsService', () => {
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(auditService.recordTenantMutation).not.toHaveBeenCalled();
     });
+  });
+
+  it('books the automatic average (not cost_price) when no unit cost is entered', async () => {
+    prisma.catalogItem.findFirst.mockResolvedValue({
+      id: 'item-1',
+      cost_price: 5,
+    });
+
+    await service.receiveStock('item-1', { locationId: 'loc-1', quantity: 2 });
+
+    const [bookings] = ledgerService.recordTransactions.mock.calls[0] as [
+      Array<{ costBasis: number | null }>,
+    ];
+    expect(bookings[0].costBasis).toBe(10);
+  });
+
+  it('books the last EK when no average exists and null when nothing is known', async () => {
+    prisma.catalogItem.findFirst.mockResolvedValue({ id: 'item-1' });
+    tx.inventoryValuation.findFirst.mockResolvedValue(null);
+    valuationService.resolveLastEk.mockResolvedValueOnce(new Prisma.Decimal('7.5'));
+
+    await service.receiveStock('item-1', { locationId: 'loc-1', quantity: 1 });
+    await service.receiveStock('item-1', { locationId: 'loc-1', quantity: 1 });
+
+    const calls = ledgerService.recordTransactions.mock.calls as Array<
+      [Array<{ costBasis: number | null }>]
+    >;
+    expect(calls[0][0][0].costBasis).toBe(7.5);
+    expect(calls[1][0][0].costBasis).toBeNull();
+  });
+
+  it('books an entered unit cost and reference on the receipt', async () => {
+    prisma.catalogItem.findFirst.mockResolvedValue({
+      id: 'item-1',
+      cost_price: 5,
+    });
+
+    await service.receiveStock('item-1', {
+      locationId: 'loc-1',
+      quantity: 4,
+      unitCost: 12.5,
+      reference: 'LS-2024-17',
+    });
+
+    expect(ledgerService.recordTransactions).toHaveBeenCalledWith(
+      [
+        expect.objectContaining({
+          costBasis: 12.5,
+          referenceId: 'LS-2024-17',
+        }),
+      ],
+      tx,
+    );
   });
 
   it('records an adjustment with a stable ledger reference and audit reason', async () => {

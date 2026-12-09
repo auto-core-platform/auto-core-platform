@@ -1,4 +1,5 @@
 import { ValidationPipe } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { SystemPrismaService } from '../prisma/system-prisma.service.js';
 import {
   CreatePlatformTenantDto,
@@ -64,6 +65,37 @@ describe('PlatformAdminService', () => {
       mockSystemPrisma as unknown as SystemPrismaService,
       mockTenantMembers as unknown as TenantMemberService,
     );
+  });
+
+  describe('slug validation (AUT-1507)', () => {
+    it.each(['Autohaus Gruber', 'Default Workshop', 'a--b', '-a', ''])(
+      'create rejects %p with PLATFORM_TENANT_SLUG_INVALID',
+      async (slug) => {
+        await expect(service.create({ name: 'X', slug })).rejects.toMatchObject(
+          { response: { code: 'PLATFORM_TENANT_SLUG_INVALID' } },
+        );
+        expect(mockSystemPrisma.$transaction).not.toHaveBeenCalled();
+      },
+    );
+
+    it('update rejects an invalid slug with PLATFORM_TENANT_SLUG_INVALID', async () => {
+      await expect(
+        service.update('tenant-1', { slug: 'Default Workshop' }),
+      ).rejects.toMatchObject({
+        response: { code: 'PLATFORM_TENANT_SLUG_INVALID' },
+      });
+      expect(mockSystemPrisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('DTO no longer answers with a generic regex message', async () => {
+      const pipe = new ValidationPipe({ whitelist: true, transform: true });
+      await expect(
+        pipe.transform(
+          { name: 'X', slug: 'Autohaus Gruber' },
+          { type: 'body', metatype: CreatePlatformTenantDto },
+        ),
+      ).resolves.toMatchObject({ slug: 'Autohaus Gruber' });
+    });
   });
 
   describe('listMembers', () => {
@@ -356,5 +388,57 @@ describe('PlatformAdminService', () => {
     expect(other.id).toBe('tenant-1');
     expect(own.id).toBe('tenant-1');
     expect(mockSystemPrisma.tenant.update).toHaveBeenCalledTimes(2);
+  });
+
+  describe('slug already taken (AUT-1508)', () => {
+    const p2002 = () =>
+      new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+        code: 'P2002',
+        clientVersion: 'test',
+      });
+
+    it('create names the existing tenant and suggests a free slug', async () => {
+      mockSystemPrisma.$transaction.mockRejectedValue(p2002());
+      mockSystemPrisma.tenant.findFirst.mockResolvedValue({
+        name: 'Default Workshop',
+      });
+      mockSystemPrisma.tenant.findMany.mockResolvedValue([
+        { slug: 'default-workshop-2' },
+      ]);
+
+      await expect(
+        service.create({ name: 'Second', slug: ' Default-Workshop ' }),
+      ).rejects.toMatchObject({
+        status: 409,
+        response: {
+          code: 'PLATFORM_TENANT_SLUG_TAKEN',
+          existingTenantName: 'Default Workshop',
+          suggestedSlug: 'default-workshop-3',
+        },
+      });
+      expect(mockSystemPrisma.tenant.findFirst).toHaveBeenCalledWith({
+        where: { slug: 'default-workshop' },
+        select: { name: true },
+      });
+    });
+
+    it('update excludes the edited tenant from the lookup', async () => {
+      mockSystemPrisma.$transaction.mockRejectedValue(p2002());
+      mockSystemPrisma.tenant.findFirst.mockResolvedValue({ name: 'Other' });
+      mockSystemPrisma.tenant.findMany.mockResolvedValue([]);
+
+      await expect(
+        service.update('tenant-1', { slug: 'other' }),
+      ).rejects.toMatchObject({
+        response: {
+          code: 'PLATFORM_TENANT_SLUG_TAKEN',
+          suggestedSlug: 'other-2',
+        },
+      });
+      expect(mockSystemPrisma.tenant.findFirst).toHaveBeenCalledWith({
+        where: { slug: 'other', id: { not: 'tenant-1' } },
+        select: { name: true },
+      });
+    });
   });
 });
