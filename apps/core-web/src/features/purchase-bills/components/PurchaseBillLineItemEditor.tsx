@@ -17,8 +17,9 @@ import { PurchaseBillQuickCostButtons } from './PurchaseBillQuickCostButtons'
 import { PurchaseBillSuggestionList } from './PurchaseBillSuggestionList'
 import { useQuickEntryDismiss } from '../hooks/useQuickEntryDismiss'
 import { formatCurrency } from '@/lib/utils'
+import { formatNumber } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { parseNumber } from '../bill-utils'
+import { getBillLineLimitError, parseNumber } from '../bill-utils'
 import { PurchaseBillPriceDeviation } from './PurchaseBillPriceDeviation'
 import type { PurchaseBillFormModel } from '../form-model'
 
@@ -122,6 +123,7 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
               const lineNet = line.quantity * line.unitCost
               const lineTax = lineNet * (line.taxRate / 100)
               const lineTotal = lineNet + lineTax
+              const limitError = getBillLineLimitError(line)
               return (
                 <TableRow key={line.tempId}>
                   <TableCell className="text-muted-foreground">{index + 1}</TableCell>
@@ -167,7 +169,16 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
                     line={line}
                     onChange={(updates) => form.updateLine(line.tempId, updates)}
                   />
-                  <TableCell className="text-right font-medium">{formatCurrency(lineTotal)}</TableCell>
+                  <TableCell className="text-right font-medium">
+                    {formatCurrency(lineTotal)}
+                    {limitError && (
+                      <p role="alert" className="text-xs font-normal text-destructive">
+                        {t(`purchaseBills.form.lineLimit.${limitError.key}`, {
+                          max: formatNumber(limitError.max),
+                        })}
+                      </p>
+                    )}
+                  </TableCell>
                   <TableCell>
                     <Button
                       type="button"
