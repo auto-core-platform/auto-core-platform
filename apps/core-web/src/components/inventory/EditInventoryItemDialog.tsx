@@ -19,7 +19,6 @@ import { Label } from '@/components/ui/label'
 import { trimInventoryTextFields } from './blank-field-errors'
 import { getErrorMessage } from '@/lib/error-utils'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { DEFAULT_INVENTORY_UNIT, INVENTORY_UNITS, type InventoryUnit } from '@/lib/inventory-unit'
 
 type EditInventoryItemDialogProps = {
   item: InventoryItemDetail
@@ -37,16 +36,15 @@ export function EditInventoryItemDialog({ item, open, onOpenChange }: EditInvent
   const [errors, setErrors] = React.useState<{ sku?: boolean; name?: boolean }>({})
   const [brandId, setBrandId] = React.useState<number | undefined>(item.brand_id ?? undefined)
 
-  const itemUnit = INVENTORY_UNITS.find((unit) => unit === item.unit) ?? DEFAULT_INVENTORY_UNIT
-  const [unit, setUnit] = React.useState<InventoryUnit>(itemUnit)
+  const [unit, setUnit] = React.useState<string>(item.unit)
 
   React.useEffect(() => {
     if (open) {
       setBrandId(item.brand_id ?? undefined)
-      setUnit(itemUnit)
+      setUnit(item.unit)
       setErrors({})
     }
-  }, [item.brand_id, itemUnit, open])
+  }, [item.brand_id, item.unit, open])
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -65,7 +63,8 @@ export function EditInventoryItemDialog({ item, open, onOpenChange }: EditInvent
         cost_price: Number(formData.get('cost_price')),
         retail_price: Number(formData.get('retail_price')),
         brandId,
-        unit,
+        // Only a changed unit is sent: a stored unit outside the list must not be rewritten by an unrelated edit.
+        ...(unit === item.unit ? {} : { unit }),
       })
       toast.success(t('dialogs.editItem.success'))
       onOpenChange(false)

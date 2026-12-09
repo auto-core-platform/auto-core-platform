@@ -199,7 +199,7 @@ export function AddItemDialog({
                             <Input id="name" name="name" placeholder={t('inventory:addItemDialog.namePlaceholder')} required {...fieldProps('name')} />
                             {renderError("name")}
                         </div>
-                        <InventoryUnitSelect id="unit" value={unit} onChange={setUnit} />
+                        <InventoryUnitSelect id="unit" value={unit} onChange={(next) => setUnit(INVENTORY_UNITS.find((candidate) => candidate === next) ?? DEFAULT_INVENTORY_UNIT)} />
                         <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
                             <div className="grid min-w-0 gap-2">
                                 <Label htmlFor="cost_price">{t('inventory:addItemDialog.costPrice')}</Label>

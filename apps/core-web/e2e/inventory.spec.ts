@@ -2061,7 +2061,7 @@ test.describe('Inventory — unit of measure (AUT-1466)', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await expect(page.getByTestId('inventory-ledger-table').getByText('+12 l')).toBeVisible();
     expect(errors, 'console or network errors').toEqual([]);
-    await testInfo.attach('aut1466-inventory-ledger-unit-l-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+    await testInfo.attach('aut1466-inventory-ledger-unit-l-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
   });
 
   test('WHEN a litre item is edited THEN the select starts at Liter and the changed unit is patched', async ({ page }, testInfo) => {
