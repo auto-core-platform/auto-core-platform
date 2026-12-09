@@ -9,7 +9,7 @@ import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { TableSkeleton } from '@/components/ui/skeleton-presets'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { fetchAllVehicleStockAgeRows, fetchAllVehicleStockMarginRows, type VehicleStockMarginReportFilters, type VehicleStockAgeReportRow, type VehicleStockMarginReportRow } from '@/api/vehicle-stock'
+import { fetchAllVehicleStockAgeRows, fetchAllVehicleStockMarginRows, type VehicleStockMarginReportFilters, type VehicleStockAgeReportResponse, type VehicleStockAgeReportRow, type VehicleStockMarginReportRow } from '@/api/vehicle-stock'
 import { downloadCsv, serializeCsv } from '@/lib/csv'
 import { INFINITE_LIST_ROW_CAP } from '@/lib/infinite-list-query'
 import { toast } from 'sonner'
@@ -163,6 +163,33 @@ const MARGIN_HEADER_KEYS = [
   'reports.marginTable.taxation',
 ] as const
 
+type AgeTotals = VehicleStockAgeReportResponse['summary']['totals']
+
+function AgeTotalsCard({ totals, t, formatMoney, emDash }: {
+  totals: AgeTotals | undefined
+  t: ReportsTranslate
+  formatMoney: (value: string | null) => string
+  emDash: string
+}) {
+  const share = totals?.over_90_share_percent
+  const over90 = totals
+    ? t('reports.ageTotals.over90Detail', {
+        count: totals.over_90_count,
+        cost: formatMoney(totals.over_90_cost_basis),
+        share: share === null || share === undefined ? emDash : formatPercent(share, { maximumFractionDigits: 1 }),
+      })
+    : emDash
+  const avg = totals?.average_days_in_stock
+  return (
+    <Card><CardContent role="group" aria-label={t('reports.ageTotals.aria')} className="flex flex-wrap gap-x-8 gap-y-2 py-4 text-sm">
+      <span>{t('reports.ageTotals.vehicles')}: <strong>{totals ? totals.count : emDash}</strong></span>
+      <span>{t('reports.ageTotals.stockValue')}: <strong>{formatMoney(totals?.cost_basis ?? null)}</strong></span>
+      <span>{t('reports.ageTotals.avgDays')}: <strong>{avg === null || avg === undefined ? emDash : t('reports.daysUnit', { count: Math.round(avg) })}</strong></span>
+      <span>{t('reports.ageTotals.over90')}: <strong>{over90}</strong></span>
+    </CardContent></Card>
+  )
+}
+
 export default function VehicleStockReportsPage() {
   const { t } = useTranslation('vehicleStock')
   useEffect(() => {
@@ -269,6 +296,7 @@ export default function VehicleStockReportsPage() {
               </SelectContent>
             </Select>
           </div>
+          <AgeTotalsCard totals={ageReport.data?.summary.totals} t={t} formatMoney={formatMoney} emDash={emDash} />
           <ReportTable
             loading={isLoading}
             headers={ageHeaders}
@@ -286,12 +314,6 @@ export default function VehicleStockReportsPage() {
             }))}
             onRowClick={(index) => navigate(`/vehicle-stock/${ageRows[index].id}`)}
           />
-          <p className="text-sm text-muted-foreground">
-            {t('reports.over90Summary', {
-              count: ageReport.data?.summary.over_90_count ?? 0,
-              cost: formatMoney(ageReport.data?.summary.over_90_cost_basis ?? '0.00'),
-            })}
-          </p>
         </>
       ) : (
         <>
