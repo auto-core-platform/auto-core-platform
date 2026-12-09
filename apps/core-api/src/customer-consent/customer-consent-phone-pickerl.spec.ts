@@ -305,11 +305,11 @@ describe('CustomerConsentService.revokePhonePickerlConsents', () => {
         actorMemberId: 'member-1',
         tx: tx as never,
       });
-    return { tx, run };
+    return { tx, run, recordTenantMutation };
   }
 
   it('does not restamp retain_until or bump revision when all purposes are already REVOKED', async () => {
-    const { tx, run } = buildRevokeHarness({
+    const { tx, run, recordTenantMutation } = buildRevokeHarness({
       PICKERL_REMINDER: { sequence: 2, status: 'REVOKED' },
       SERVICE_REMINDER: { sequence: 3, status: 'REVOKED' },
     });
@@ -317,6 +317,7 @@ describe('CustomerConsentService.revokePhonePickerlConsents', () => {
     await run();
 
     expect(tx.customerConsent.create).not.toHaveBeenCalled();
+    expect(recordTenantMutation).not.toHaveBeenCalled();
     expect(tx.customerConsent.updateMany).not.toHaveBeenCalled();
     expect(tx.customerCommunicationState.update).not.toHaveBeenCalled();
   });
