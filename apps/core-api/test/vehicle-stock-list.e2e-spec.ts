@@ -242,7 +242,16 @@ describe('Vehicle stock trading (e2e)', () => {
         '91_180': expect.any(Number),
         over_180: expect.any(Number),
       },
+      totals: {
+        count: expect.any(Number),
+        cost_basis: expect.any(String),
+        average_days_in_stock: expect.any(Number),
+        over_90_count: expect.any(Number),
+        over_90_cost_basis: expect.any(String),
+        over_90_share_percent: expect.any(Number),
+      },
     });
+    expect(ageResponse.body.summary.totals.count).toBeGreaterThanOrEqual(1);
 
     const otherTenantResponse = await request(app.getHttpServer())
       .get('/api/vehicle-stock/reports/stock-age')
