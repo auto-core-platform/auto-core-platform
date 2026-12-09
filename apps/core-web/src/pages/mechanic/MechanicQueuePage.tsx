@@ -73,7 +73,6 @@ export default function MechanicQueuePage() {
         <div className="min-w-0">
           <h1 className="truncate whitespace-nowrap text-xl font-semibold tracking-tight sm:text-2xl">{t('mechanic.queue.title')}</h1>
           <p className="text-muted-foreground max-sm:hidden">{t('mechanic.queue.description')}</p>
-          <MechanicQueuePunchChip clockResponse={clockResponse} clockError={clockError} />
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <MechanicQueuePunch
@@ -93,10 +92,10 @@ export default function MechanicQueuePage() {
               <span className="max-sm:sr-only">{t('mechanic.queue.scanLabel')}</span>
             </Button>
           ) : null}
-          <Button asChild variant="outline" className="min-h-11 gap-2">
+          <Button asChild variant="outline" className="min-h-11 min-w-11 gap-2">
             <Link to={MECHANIC_ROUTE_PATHS.leave} data-testid="mechanic-leave-link">
               <CalendarDays className="h-4 w-4" aria-hidden="true" />
-              {t('mechanic.queue.leaveLink')}
+              <span className="max-sm:sr-only">{t('mechanic.queue.leaveLink')}</span>
             </Link>
           </Button>
           <Button
@@ -117,6 +116,7 @@ export default function MechanicQueuePage() {
           </Button>
         </div>
       </div>
+      <MechanicQueuePunchChip clockResponse={clockResponse} clockError={clockError} />
 
       <Input
         type="search"

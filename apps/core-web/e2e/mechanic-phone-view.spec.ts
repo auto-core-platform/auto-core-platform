@@ -60,6 +60,21 @@ function collectFlowErrors(page: Page) {
   return errors;
 }
 
+/** At phone width the full title must be visible (not ellipsised) and the status chip must not sit under an action button. */
+async function expectPhoneHeadReadable(page: Page) {
+  const heading = page.getByRole('heading', { name: deWorkshop.mechanic.queue.title });
+  expect(await heading.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  const chip = await page.getByTestId('mechanic-queue-punch-chip').boundingBox();
+  const buttons = await page.locator('main').getByRole('button').or(page.getByTestId('mechanic-leave-link')).evaluateAll((els) =>
+    els.map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0 && r.y < 150).map((r) => ({ x: r.x, y: r.y, w: r.width, h: r.height })),
+  );
+  expect(chip).not.toBeNull();
+  for (const b of buttons) {
+    const overlap = chip!.x < b.x + b.w && chip!.x + chip!.width > b.x && chip!.y < b.y + b.h && chip!.y + chip!.height > b.y;
+    expect(overlap).toBe(false);
+  }
+}
+
 async function expectPhoneLayout(page: Page) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
@@ -129,6 +144,7 @@ test.describe('Mechanic phone view (AUT-739)', () => {
     const card = page.getByRole('link', { name: /Demo task/ });
     await expect(card).toBeVisible();
     expect((await card.boundingBox())?.y).toBeLessThan(250);
+    await expectPhoneHeadReadable(page);
     // The head has no punch buttons; only the status chip and the bottom bar "Stempeln".
     await expect(page.locator('main').getByRole('button', { name: 'Pause' })).toBeHidden();
     await expect(page.getByRole('button', { name: 'Stempeln' })).toHaveCount(1);
@@ -156,6 +172,7 @@ test.describe('Mechanic phone view (AUT-739)', () => {
     const card = page.getByRole('link', { name: /Demo task/ });
     await expect(card).toBeVisible();
     expect((await card.boundingBox())?.y).toBeLessThan(250);
+    await expectPhoneHeadReadable(page);
     await expectPhoneLayout(page);
     await testInfo.attach('mechanic-queue-scan-head-de-390x844', { body: await page.screenshot(), contentType: 'image/png' });
     expect(errors).toEqual([]);
@@ -163,6 +180,7 @@ test.describe('Mechanic phone view (AUT-739)', () => {
 
   test('queue: tablet head keeps the title on one line (AUT-1494)', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 768, height: 1024 });
+    const errors = collectFlowErrors(page);
     await mockMechanicApis(page);
     await new AutoCorePage(page, '').navigate('/mechanic/queue');
 
@@ -170,6 +188,7 @@ test.describe('Mechanic phone view (AUT-739)', () => {
     await expect(heading).toBeVisible();
     expect((await heading.boundingBox())?.height).toBeLessThan(40);
     await testInfo.attach('mechanic-queue-head-de-768x1024', { body: await page.screenshot(), contentType: 'image/png' });
+    expect(errors).toEqual([]);
   });
 
   test('queue header still fits at tablet portrait width (768px)', async ({ page }) => {
