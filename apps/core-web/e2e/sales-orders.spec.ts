@@ -772,6 +772,18 @@ test.describe('Sales order net / VAT / gross (AUT-1625)', () => {
     })
   }
 
+  test('detail columns stay inside the card just above the table breakpoint (1200px)', async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 800 })
+    const order = { ...createMockSalesOrder({ id: 'so-tax-4', total_amount: '99.00' }), items: parts }
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${order.id}`), (route) =>
+      route.fulfill({ json: order }),
+    )
+    await page.goto(`/sales-orders/${order.id}`)
+    const table = (await page.getByRole('table', { name: deSales.orders.detail.tableAria }).boundingBox())!
+    const net = (await page.getByRole('columnheader', { name: deSales.orders.detail.columns.total, exact: true }).boundingBox())!
+    expect(net.x + net.width).toBeLessThanOrEqual(table.x + table.width)
+  })
+
   test('list header names the column net', async ({ page }, testInfo) => {
     const order = { ...createMockSalesOrder({ id: 'so-tax-2', total_amount: '99.00' }), items: parts }
     await mockCursorList(page, { path: '/api/sales-orders', rows: [order] })
