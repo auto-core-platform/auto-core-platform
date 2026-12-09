@@ -441,7 +441,17 @@
     "empty": "No open campaigns.",
     "previous": "Previous",
     "next": "Next",
-    "pageOf": "Page {{page}} of {{pageCount}}"
+    "pageOf": "Page {{page}} of {{pageCount}}",
+    "selectRow": "Select row",
+    "selectAll": "Select all",
+    "selected": "{{count}} selected",
+    "bulk": {
+      "markDone": "Mark selected done",
+      "confirmTitle": "Mark {{count}} notices done?",
+      "confirmDescription": "The notices are marked done without an order.",
+      "done": "{{count}} notices closed.",
+      "partial": "{{failed}} of {{count}} notices could not be closed."
+    }
   },
   "customerContact": {
     "noCall": "Do not call"

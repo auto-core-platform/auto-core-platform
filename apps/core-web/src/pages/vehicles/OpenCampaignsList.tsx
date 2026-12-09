@@ -12,6 +12,14 @@ import { Label } from '@/components/ui/label'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { PHONE_TOUCH_CONTROLS } from '@/lib/touch-targets'
 import { cn } from '@/lib/utils'
+import {
+  CampaignBulkBar,
+  CampaignResolveDialog,
+  CampaignRowActions,
+  CampaignSelectBox,
+  useOpenCampaignActions,
+  type OpenCampaignActionState,
+} from './OpenCampaignActions'
 import { formatVehicleNoticeType } from './vehicle-notice-model'
 
 const PAGE_SIZE = 25
@@ -35,31 +43,43 @@ function FilterField({
   )
 }
 
-function CampaignRow({ row }: { row: OpenVehicleNoticesResponse['data'][number] }) {
+function CampaignRow({
+  row,
+  state,
+}: {
+  row: OpenVehicleNoticesResponse['data'][number]
+  state: OpenCampaignActionState
+}) {
   const { t } = useTranslation('vehicles')
   return (
-    <li className='rounded-md border p-3 text-sm'>
-      <div className='flex flex-wrap items-center gap-2'>
-        <Badge variant='outline'>{formatVehicleNoticeType(row.type)}</Badge>
-        {row.external_ref ? <span className='font-mono text-xs'>{row.external_ref}</span> : null}
-        <span className='break-words font-medium'>{row.title}</span>
-      </div>
-      <div className='mt-1 flex flex-wrap items-center gap-x-3 text-muted-foreground'>
-        <Link
-          className='underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center'
-          to={`/vehicles/${row.vehicle.id}`}
-        >
-          {[row.vehicle.make, row.vehicle.model].join(' ')}
-          {row.vehicle.plate ? ` · ${row.vehicle.plate}` : ''}
-        </Link>
-        {row.workshop_order_id ? (
+    <li className='flex items-start gap-1 rounded-md border p-3 text-sm'>
+      {state.canManage ? <CampaignSelectBox row={row} state={state} /> : null}
+      <div className='min-w-0 flex-1'>
+        <div className='flex flex-wrap items-center gap-2'>
+          <Badge variant='outline'>{formatVehicleNoticeType(row.type)}</Badge>
+          {row.external_ref ? <span className='font-mono text-xs'>{row.external_ref}</span> : null}
+          <span className='break-words font-medium'>{row.title}</span>
+        </div>
+        <div className='mt-1 flex flex-wrap items-center gap-x-3 text-muted-foreground'>
           <Link
             className='underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center'
-            to={`/workshop/orders/${row.workshop_order_id}`}
+            to={`/vehicles/${row.vehicle.id}`}
           >
-            {t('notices.planned', { number: row.workshop_order_number ?? '' })}
+            {[row.vehicle.make, row.vehicle.model].join(' ')}
+            {row.vehicle.plate ? ` · ${row.vehicle.plate}` : ''}
           </Link>
-        ) : null}
+          {row.workshop_order_id ? (
+            <Link
+              className='underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center'
+              to={`/workshop/orders/${row.workshop_order_id}`}
+            >
+              {t('notices.planned', {
+                number: row.workshop_order_number ?? '',
+              })}
+            </Link>
+          ) : null}
+        </div>
+        {state.canManage ? <CampaignRowActions row={row} state={state} /> : null}
       </div>
     </li>
   )
@@ -150,6 +170,7 @@ export default function OpenCampaignsList() {
   const { code, make, page, filters, onCode, onMake, onPage } = useCampaignFilters()
   const query = useOpenVehicleNotices(filters)
   const rows = query.data?.data ?? []
+  const state = useOpenCampaignActions(rows)
   const pageCount = Math.max(1, Math.ceil((query.data?.total ?? 0) / PAGE_SIZE))
 
   return (
@@ -160,12 +181,14 @@ export default function OpenCampaignsList() {
         <FilterField id='open-campaigns-make' label={t('openCampaigns.filters.make')} value={make} onChange={onMake} />
       </div>
       <CampaignsStatus isError={query.isError} isEmpty={query.isSuccess && rows.length === 0} />
+      {state.canManage && rows.length > 0 ? <CampaignBulkBar rows={rows} state={state} /> : null}
       <ul className='space-y-3' data-testid='open-campaigns-list'>
         {rows.map((row) => (
-          <CampaignRow key={row.id} row={row} />
+          <CampaignRow key={row.id} row={row} state={state} />
         ))}
       </ul>
       {pageCount > 1 ? <CampaignsPager page={page} pageCount={pageCount} onPage={onPage} /> : null}
+      <CampaignResolveDialog state={state} />
     </div>
   )
 }

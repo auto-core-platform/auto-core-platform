@@ -105,6 +105,24 @@ export function useResolveVehicleNotice(vehicleId: string) {
   )
 }
 
+/** Resolves a notice from a cross-vehicle list: the vehicle is part of the call, not of the hook. */
+export function useResolveOpenNotice() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...vehicleNoticeKeys.all, 'resolve-open'],
+    mutationFn: (input: { vehicleId: string; id: string; data: ResolveVehicleNoticeDto }) =>
+      requestNotice<VehicleNotice>(
+        `${noticesUrl(input.vehicleId)}/${encodeURIComponent(input.id)}/resolve`,
+        { method: 'POST', body: JSON.stringify(input.data) },
+        'Failed to resolve vehicle notice',
+      ),
+    onSuccess: (_result, input) => {
+      void queryClient.invalidateQueries({ queryKey: vehicleNoticeKeys.all })
+      void queryClient.invalidateQueries({ queryKey: vehicleKeys.detail(input.vehicleId) })
+    },
+  })
+}
+
 /** Adds the campaign task of an open campaign or recall notice to a workshop order. */
 export function useAddNoticeTask(vehicleId: string, orderId: string) {
   const queryClient = useQueryClient()

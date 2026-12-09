@@ -112,6 +112,76 @@ test.describe('Vehicle notices (AUT-642)', () => {
     await attach(page, testInfo, 'open-campaigns-list-de-375')
   })
 
+  test('375px: "Offene Aktionen" resolves a row and a selection without leaving the list', async ({ page }, testInfo) => {
+    const second = { ...campaign, id: 'notice-campaign-2', title: 'Synthetic second campaign' }
+    const third = { ...campaign, id: 'notice-campaign-3', title: 'Synthetic third campaign' }
+    let open = [campaign, second, third]
+    const resolved: { id: string; body: unknown }[] = []
+    const withVehicle = (notice: typeof campaign) => ({
+      ...notice,
+      vehicle: { id: vehicle.id, make: 'Skoda', model: 'Octavia', plate: 'W-642QA', vin: null },
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-notices/open'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: open.map(withVehicle), total: open.length, page: 1, limit: 25 }),
+      }),
+    )
+    await page.route(new RegExp(`/api/vehicles/${vehicle.id}/notices/[^/]+/resolve$`), (route) => {
+      const id = route.request().url().split('/notices/')[1]!.split('/')[0]!
+      resolved.push({ id, body: route.request().postDataJSON() })
+      open = open.filter((notice) => notice.id !== id)
+      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id }) })
+    })
+    await page.goto('/vehicles/open-campaigns')
+    await page.getByLabel(deVehicles.openCampaigns.filters.code).fill('SYN-CAMP')
+
+    const list = page.getByTestId('open-campaigns-list')
+    await expect(list.getByText(campaign.title)).toBeVisible()
+    expect(await controlsShorterThan44(list)).toEqual([])
+    await attach(page, testInfo, 'open-campaigns-row-actions-de-375')
+
+    await list.getByRole('listitem').filter({ hasText: campaign.title }).getByRole('button', { name: deVehicles.notices.markDone }).click()
+    await expect(page.getByRole('heading', { name: deVehicles.notices.resolveDialog.title })).toBeVisible()
+    await attach(page, testInfo, 'open-campaigns-resolve-dialog-de-375')
+    await page.getByRole('dialog').getByRole('button', { name: deVehicles.notices.resolveDialog.confirm }).click()
+
+    await expect(list.getByText(campaign.title)).toHaveCount(0)
+    await expect(page).toHaveURL(/\/vehicles\/open-campaigns$/)
+    await expect(page.getByLabel(deVehicles.openCampaigns.filters.code)).toHaveValue('SYN-CAMP')
+    expect(resolved).toEqual([{ id: campaign.id, body: { status: 'DONE', workshop_order_id: null } }])
+    await attach(page, testInfo, 'open-campaigns-row-resolved-de-375')
+
+    await page.getByRole('checkbox', { name: deVehicles.openCampaigns.selectAll }).click()
+    await expect(page.getByText('2 ausgewählt')).toBeVisible()
+    await page.getByRole('button', { name: deVehicles.openCampaigns.bulk.markDone }).click()
+    await expect(page.getByRole('alertdialog')).toBeVisible()
+    await attach(page, testInfo, 'open-campaigns-bulk-confirm-de-375')
+    await page.getByRole('alertdialog').getByRole('button', { name: deVehicles.notices.markDone }).click()
+
+    await expect(page.getByText(deVehicles.openCampaigns.empty)).toBeVisible()
+    expect(resolved.map((entry) => entry.id)).toEqual([campaign.id, second.id, third.id])
+    await attach(page, testInfo, 'open-campaigns-bulk-resolved-de-375')
+  })
+
+  test('375px: "Offene Aktionen" shows no resolve actions to read-only roles', async ({ page }, testInfo) => {
+    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'DEMO'))
+    await mockJson(page, '/api/vehicle-notices/open', {
+      data: [{ ...campaign, vehicle: { id: vehicle.id, make: 'Skoda', model: 'Octavia', plate: 'W-642QA', vin: null } }],
+      total: 1,
+      page: 1,
+      limit: 25,
+    })
+    await page.goto('/vehicles/open-campaigns')
+
+    await expect(page.getByText(campaign.title)).toBeVisible()
+    await expect(page.getByRole('button', { name: deVehicles.notices.markDone })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: deVehicles.notices.dismiss })).toHaveCount(0)
+    await expect(page.getByRole('checkbox')).toHaveCount(0)
+    await attach(page, testInfo, 'open-campaigns-read-only-de-375')
+  })
+
   test('375px: "Offene Aktionen" shows the empty state', async ({ page }) => {
     await mockJson(page, '/api/vehicle-notices/open', { data: [], total: 0, page: 1, limit: 25 })
     await page.goto('/vehicles/open-campaigns')

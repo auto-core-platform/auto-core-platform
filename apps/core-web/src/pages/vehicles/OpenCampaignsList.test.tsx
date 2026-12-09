@@ -1,12 +1,35 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { toast } from 'sonner'
+import * as useAccessModule from '@/access/use-access'
+import { accessForRole } from '@/access/test-access'
+import type { FixtureRole } from '@/access/role-permissions'
+import { requestEntityActionConfirm } from '@/features/actions/action-confirm-host'
 import * as noticesApi from '@/api/vehicle-notices'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { deVehicles } from '@/test/de-vehicles'
 import OpenCampaignsList from './OpenCampaignsList'
 
 vi.mock('@/api/vehicle-notices')
+vi.mock('@/access/use-access')
+vi.mock('@/features/actions/action-confirm-host', () => ({ requestEntityActionConfirm: vi.fn() }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock('./NoticeResolveDialog', () => ({
+  NoticeResolveDialog: ({
+    plannedOrderId,
+    onConfirm,
+  }: {
+    plannedOrderId: string | null
+    onConfirm: (orderId: string | null) => void
+  }) => (
+    <button data-testid='resolve-dialog' onClick={() => onConfirm(plannedOrderId)}>
+      resolve:{plannedOrderId ?? 'none'}
+    </button>
+  ),
+}))
+
+const resolveMutation = vi.fn()
 
 const item = (id: string) =>
   ({
@@ -28,7 +51,12 @@ function mockQuery(state: Record<string, unknown>) {
   } as never)
 }
 
-function renderList() {
+function renderList(role: FixtureRole = 'SALES') {
+  vi.mocked(useAccessModule.useAccess).mockReturnValue(accessForRole(role))
+  vi.mocked(noticesApi.useResolveOpenNotice).mockReturnValue({
+    mutateAsync: resolveMutation,
+    isPending: false,
+  } as never)
   return render(
     <MemoryRouter>
       <OpenCampaignsList />
@@ -87,5 +115,90 @@ describe('OpenCampaignsList', () => {
     fireEvent.click(screen.getByRole('button', { name: deVehicles.openCampaigns.next }))
 
     expect(noticesApi.useOpenVehicleNotices).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }))
+  })
+
+  it('marks a campaign done from the row with the shared dialog and keeps the page', async () => {
+    resolveMutation.mockResolvedValue({})
+    mockQuery({ data: { data: [item('a')], total: 60 }, isSuccess: true })
+
+    renderList()
+    fireEvent.click(screen.getByRole('button', { name: deVehicles.notices.markDone }))
+    expect(screen.getByTestId('resolve-dialog').textContent).toBe('resolve:none')
+    fireEvent.click(screen.getByTestId('resolve-dialog'))
+
+    await waitFor(() =>
+      expect(resolveMutation).toHaveBeenCalledWith({
+        vehicleId: 'v-1',
+        id: 'a',
+        data: { status: 'DONE', workshop_order_id: null },
+      }),
+    )
+    expect(toast.success).toHaveBeenCalledWith(deVehicles.notices.resolved)
+    expect(noticesApi.useOpenVehicleNotices).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }))
+  })
+
+  it('dismisses a campaign from the row after confirmation without an order', async () => {
+    resolveMutation.mockResolvedValue({})
+    mockQuery({ data: { data: [item('a')], total: 1 }, isSuccess: true })
+
+    renderList()
+    fireEvent.click(screen.getByRole('button', { name: deVehicles.notices.dismiss }))
+    expect(resolveMutation).not.toHaveBeenCalled()
+    vi.mocked(requestEntityActionConfirm).mock.calls[0]![0].onConfirm()
+
+    await waitFor(() =>
+      expect(resolveMutation).toHaveBeenCalledWith({ vehicleId: 'v-1', id: 'a', data: { status: 'DISMISSED' } }),
+    )
+  })
+
+  it('shows a toast when resolving fails', async () => {
+    resolveMutation.mockRejectedValue(new Error('boom'))
+    mockQuery({ data: { data: [item('a')], total: 1 }, isSuccess: true })
+
+    renderList()
+    fireEvent.click(screen.getByRole('button', { name: deVehicles.notices.dismiss }))
+    vi.mocked(requestEntityActionConfirm).mock.calls[0]![0].onConfirm()
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deVehicles.notices.resolveFailed))
+  })
+
+  it('marks the selected campaigns done in one go and reports partial failures', async () => {
+    resolveMutation.mockResolvedValueOnce({}).mockRejectedValueOnce(new Error('boom'))
+    mockQuery({ data: { data: [item('a'), item('b')], total: 2 }, isSuccess: true })
+
+    renderList()
+    fireEvent.click(screen.getByRole('checkbox', { name: deVehicles.openCampaigns.selectAll }))
+    expect(screen.getByText('2 ausgewählt')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: deVehicles.openCampaigns.bulk.markDone }))
+    vi.mocked(requestEntityActionConfirm).mock.calls[0]![0].onConfirm()
+
+    await waitFor(() => expect(resolveMutation).toHaveBeenCalledTimes(2))
+    expect(resolveMutation).toHaveBeenCalledWith({ vehicleId: 'v-1', id: 'a', data: { status: 'DONE' } })
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith('1 von 2 Hinweisen konnten nicht abgeschlossen werden.'),
+    )
+    expect(screen.getByText('1 ausgewählt')).toBeTruthy()
+  })
+
+  it('reports a fully successful bulk run', async () => {
+    resolveMutation.mockResolvedValue({})
+    mockQuery({ data: { data: [item('a')], total: 1 }, isSuccess: true })
+
+    renderList()
+    fireEvent.click(screen.getByRole('checkbox', { name: new RegExp(deVehicles.openCampaigns.selectRow) }))
+    fireEvent.click(screen.getByRole('button', { name: deVehicles.openCampaigns.bulk.markDone }))
+    vi.mocked(requestEntityActionConfirm).mock.calls[0]![0].onConfirm()
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('1 Hinweise abgeschlossen.'))
+  })
+
+  it('hides every action and the selection from roles that cannot manage notices', () => {
+    mockQuery({ data: { data: [item('a')], total: 1 }, isSuccess: true })
+
+    renderList('DEMO')
+
+    expect(screen.queryByRole('button', { name: deVehicles.notices.markDone })).toBeNull()
+    expect(screen.queryByRole('button', { name: deVehicles.notices.dismiss })).toBeNull()
+    expect(screen.queryByRole('checkbox')).toBeNull()
   })
 })

@@ -441,7 +441,17 @@
     "empty": "Keine offenen Aktionen.",
     "previous": "Zurück",
     "next": "Weiter",
-    "pageOf": "Seite {{page}} von {{pageCount}}"
+    "pageOf": "Seite {{page}} von {{pageCount}}",
+    "selectRow": "Zeile auswählen",
+    "selectAll": "Alle auswählen",
+    "selected": "{{count}} ausgewählt",
+    "bulk": {
+      "markDone": "Ausgewählte erledigen",
+      "confirmTitle": "{{count}} Hinweise erledigen?",
+      "confirmDescription": "Die Hinweise werden ohne Auftrag als erledigt markiert.",
+      "done": "{{count}} Hinweise abgeschlossen.",
+      "partial": "{{failed}} von {{count}} Hinweisen konnten nicht abgeschlossen werden."
+    }
   },
   "customerContact": {
     "noCall": "Nicht anrufen"
