@@ -92,9 +92,13 @@ for (const viewport of [
   })
 }
 
-test('WHEN the order link is clicked THEN the workshop order detail route opens', async ({ page }) => {
+test('WHEN the order link is clicked THEN the workshop order detail route opens', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await openInvoice(page)
   await page.getByRole('link', { name: 'WO-2026-0006' }).click()
   await expect(page).toHaveURL(/\/workshop\/orders\/wo-links-1$/)
+  await testInfo.attach('invoice-detail-order-link-opened-de-1280', {
+    body: await page.screenshot(),
+    contentType: 'image/png',
+  })
 })
