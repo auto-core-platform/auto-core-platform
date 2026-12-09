@@ -419,9 +419,24 @@
       "receiveDialog": {
         "title": "Wareneingang für {{orderNumber}}",
         "receiveNow": "Jetzt empfangen",
-        "maxRemaining": "Höchstens {{remaining}} offen",
         "warehouse": "Ziellager",
-        "warehousePlaceholder": "Lager wählen"
+        "warehousePlaceholder": "Lager wählen",
+        "overDelivery": {
+          "title": "Mehrlieferung",
+          "hintLabel": "Hinweis zur Mehrlieferung",
+          "explain": "Annehmen erhöht die Bestellmenge und bucht alles ein. Zurücksenden bucht nur den offenen Rest ein und vermerkt die Mehrmenge an der Position für die Rechnungsprüfung.",
+          "accept": "Annehmen",
+          "reject": "Zurücksenden",
+          "pickDecision": "Bitte für Mehrmengen wählen",
+          "excess_one": "{{count}} Stück mehr als bestellt",
+          "excess_other": "{{count}} Stück mehr als bestellt"
+        }
+      },
+      "overDelivery": {
+        "accepted_one": "{{count}} Stück Mehrlieferung angenommen",
+        "accepted_other": "{{count}} Stück Mehrlieferung angenommen",
+        "rejected_one": "{{count}} Stück an Lieferant zurückgesendet",
+        "rejected_other": "{{count}} Stück an Lieferant zurückgesendet"
       },
       "onOrderSuggestion": "{{qty}} bestellt",
       "alreadyOrderedPurchaseOrder": "Bereits {{qty}} Stk. bei {{partner}} bestellt ({{number}})",

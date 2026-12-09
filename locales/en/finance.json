@@ -419,9 +419,24 @@
       "receiveDialog": {
         "title": "Receive goods for {{orderNumber}}",
         "receiveNow": "Receive now",
-        "maxRemaining": "At most {{remaining}} open",
         "warehouse": "Target warehouse",
-        "warehousePlaceholder": "Select warehouse"
+        "warehousePlaceholder": "Select warehouse",
+        "overDelivery": {
+          "title": "Over-delivery",
+          "hintLabel": "Over-delivery hint",
+          "explain": "Accept raises the ordered quantity and books everything in. Return books only the open rest and notes the extra units on the line for invoice checking.",
+          "accept": "Accept",
+          "reject": "Return",
+          "pickDecision": "Choose for extra units",
+          "excess_one": "{{count}} unit more than ordered",
+          "excess_other": "{{count}} units more than ordered"
+        }
+      },
+      "overDelivery": {
+        "accepted_one": "{{count}} unit over-delivery accepted",
+        "accepted_other": "{{count}} units over-delivery accepted",
+        "rejected_one": "{{count}} unit returned to vendor",
+        "rejected_other": "{{count}} units returned to vendor"
       },
       "onOrderSuggestion": "{{qty}} on order",
       "alreadyOrderedPurchaseOrder": "Already {{qty}} pcs ordered from {{partner}} ({{number}})",
