@@ -138,6 +138,27 @@ test.describe('AUT-1457: column menu on a tablet', () => {
     expect(errors, 'console, page and network errors').toEqual([]);
     await testInfo.attach('inventory-column-menu-available-shown-de-768', { body: await page.screenshot(), contentType: 'image/png' });
   });
+  test('WHEN a tablet visitor resets the columns THEN a shown tablet column is hidden again and ?cols= is cleared', async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
+    await page.setViewportSize({ width: 768, height: 1024 });
+    // Closing the menu leaves the pointer on a row, which prefetches that part's detail.
+    await page.route(/\/api\/inventory\/item-\d+$/, (route) => route.fulfill({ json: createMockInventoryItem({ id: 'item-0' }) }));
+    await openParts(page, '/inventory?cols=name');
+    const available = new RegExp(DE_INVENTORY.partsList.columns.available);
+    await page.getByRole('button', { name: DE_COMMON.dataTable.columns, exact: true }).click();
+    await page.getByRole('menuitemcheckbox', { name: available }).click();
+    await expect(page.getByRole('menuitemcheckbox', { name: available })).toHaveAttribute('aria-checked', 'true');
+
+    await page.getByRole('menuitem', { name: DE_COMMON.dataTable.reset }).click();
+    await expect(page.getByRole('menuitemcheckbox', { name: available })).toHaveAttribute('aria-checked', 'false');
+    await page.keyboard.press('Escape');
+
+    await expect(page.getByRole('columnheader', { name: available })).toHaveCount(0);
+    await expect(page.getByRole('columnheader', { name: new RegExp(DE_INVENTORY.partsList.columns.description) })).toBeVisible();
+    await expect.poll(() => new URL(page.url()).searchParams.get('cols'), { message: 'cols is cleared' }).toBeNull();
+    expect(errors, 'console, page and network errors').toEqual([]);
+    await testInfo.attach('inventory-column-menu-reset-de-768', { body: await page.screenshot(), contentType: 'image/png' });
+  });
 });
 
 test.describe('AUT-1457: ?cols= means the same on every width', () => {

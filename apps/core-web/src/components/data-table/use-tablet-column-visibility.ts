@@ -48,13 +48,17 @@ export function useTabletColumnVisibility<TData extends object>(
     (update) => {
       if (!active) return setBase(update)
       const next = functionalUpdate(update, effective)
+      // "Reset" sends a state without the column: back to the tablet default, and out of the stored layout.
+      const reset = tabletIds.filter((id) => !(id in next))
       const turnedOn = tabletIds.filter((id) => next[id] === true && effective[id] !== true)
       const turnedOff = tabletIds.filter((id) => next[id] === false && effective[id] !== false)
-      setShown((previous) => new Set([...previous, ...turnedOn].filter((id) => !turnedOff.includes(id))))
+      setShown((previous) => new Set([...previous, ...turnedOn].filter((id) => !turnedOff.includes(id) && !reset.includes(id))))
       // Only what the stored layout has to know changes: a column turned on that `?cols=` hides, and every other column.
       setBase((previous) => ({
         ...next,
-        ...Object.fromEntries(tabletIds.map((id) => [id, turnedOn.includes(id) ? true : previous[id]])),
+        ...Object.fromEntries(
+          tabletIds.filter((id) => !reset.includes(id)).map((id) => [id, turnedOn.includes(id) ? true : previous[id]]),
+        ),
       }))
     },
     [active, effective, setBase, tabletIds],

@@ -69,4 +69,23 @@ describe('useTabletColumnVisibility', () => {
     const stored = (setBase.mock.calls[0][0] as (previous: Record<string, boolean>) => Record<string, boolean>)(base)
     expect(stored.status).toBe(true)
   })
+
+  it('goes back to the tablet default on reset and drops the column from the stored layout', () => {
+    mockTablet(true)
+    const base = { sku: true, status: false }
+    const setBase = vi.fn()
+    const { result, rerender } = renderHook(({ stored }) => useTabletColumnVisibility(columns, stored, setBase), {
+      initialProps: { stored: base },
+    })
+    act(() => result.current.setColumnVisibility((previous) => ({ ...previous, status: true })))
+    rerender({ stored: { sku: true, status: true } })
+    expect(result.current.columnVisibility.status).toBe(true)
+
+    act(() => result.current.setColumnVisibility({}))
+    rerender({ stored: { sku: true, status: true } })
+
+    expect(result.current.columnVisibility.status).toBe(false)
+    const stored = (setBase.mock.calls.at(-1)![0] as (previous: Record<string, boolean>) => Record<string, boolean>)(base)
+    expect(stored).toEqual({})
+  })
 })
