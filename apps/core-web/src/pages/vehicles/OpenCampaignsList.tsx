@@ -127,11 +127,27 @@ function CampaignsPager({
 }
 
 function useCampaignFilters() {
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [search, setSearch] = useState('')
-  const [code, setCode] = useState(() => searchParams.get('code') ?? '')
+  // The code lives in the URL so a palette hit works while the list is already open.
+  const code = searchParams.get('code') ?? ''
   const [make, setMake] = useState('')
   const [page, setPage] = useState(1)
+  const [seenCode, setSeenCode] = useState(code)
+  if (seenCode !== code) {
+    setSeenCode(code)
+    setPage(1)
+  }
+  const setCode = (value: string) =>
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        if (value) next.set('code', value)
+        else next.delete('code')
+        return next
+      },
+      { replace: true },
+    )
   const setFilter = (apply: (value: string) => void) => (value: string) => {
     apply(value)
     setPage(1)

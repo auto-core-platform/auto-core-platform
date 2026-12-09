@@ -71,14 +71,18 @@ export class VehicleNoticeSearchProvider implements SearchProvider {
             status: 'OPEN',
             type: { in: CAMPAIGN_TYPES },
           },
-          distinct: ['external_ref'],
           select: SELECT,
           orderBy: ORDER_BY,
           take: ctx.limit,
         });
-        return notices.flatMap((notice) =>
-          notice.external_ref ? [{ ...notice, id: notice.external_ref }] : [],
-        );
+        // Bounded read (take: limit); one hit per code, deduped here because Prisma's `distinct` reads all rows.
+        const seen = new Set<string>();
+        return notices.flatMap((notice) => {
+          const code = notice.external_ref;
+          if (!code || seen.has(code)) return [];
+          seen.add(code);
+          return [{ ...notice, id: code }];
+        });
       },
     );
     return rows.map(toResult);

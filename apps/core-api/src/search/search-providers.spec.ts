@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Prisma } from '@prisma/client';
 import ts from 'typescript';
+import { OPERATION_TABLE } from '../permissions/operation-table.js';
 import { FUZZY_CANDIDATE_LIMIT } from './fuzzy-match.js';
 import { createSearchProviders } from './search-providers.js';
 import { parseSearchQuery } from './search-query.parser.js';
@@ -2207,8 +2208,9 @@ describe('VehicleNoticeSearchProvider (AUT-1798)', () => {
 
   it('is limited to the roles that may plan open campaigns', () => {
     const p = provider(createSearchProviders({} as never), 'vehicle_notice');
-    expect([...p.allowedRoles].sort()).toEqual(
-      ['ADMIN', 'DEMO', 'OWNER', 'SALES'].sort(),
-    );
+    const operation = OPERATION_TABLE['VehicleNoticeController.listOpen'];
+    if (operation.kind !== 'protected') throw new Error('expected a protected operation');
+    expect(operation.permissions).toEqual(['vehicle.notice.plan']);
+    expect([...p.allowedRoles].sort()).toEqual([...operation.legacy].sort());
   });
 });

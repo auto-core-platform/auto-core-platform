@@ -60900,7 +60900,7 @@
           },
           "id": {
             "type": "string",
-            "format": "uuid"
+            "description": "Entity id (UUID); for type vehicle_notice the campaign code (e.g. UIA-RC-77)."
           },
           "title": {
             "type": "string"
