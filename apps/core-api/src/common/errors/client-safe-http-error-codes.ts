@@ -811,8 +811,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   ],
   STOCK_QUANTITY_TOO_LARGE: ['max'],
   PART_REQUEST_QTY_TOO_LARGE: ['max'],
-  // 1-based position of the invoice line with the invalid VAT rate.
-  INVOICE_ITEM_TAX_RATE_NOT_ALLOWED: ['line'],
+  // 1-based position of the invalid line and the comma-joined rates allowed for the legal entity.
+  INVOICE_ITEM_TAX_RATE_NOT_ALLOWED: ['line', 'rates'],
   PURCHASE_INVOICE_QTY_TOO_LARGE: ['max'],
   PURCHASE_INVOICE_UNIT_PRICE_TOO_LARGE: ['max'],
   PURCHASE_INVOICE_TOTAL_TOO_LARGE: ['max'],

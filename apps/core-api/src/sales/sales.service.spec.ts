@@ -61,6 +61,12 @@ describe('SalesService', () => {
     customer: {
       findFirst: jest.fn(),
     },
+    legalEntity: {
+      findFirst: jest.fn().mockResolvedValue({ country_iso: 'AT' }),
+    },
+    site: {
+      findFirst: jest.fn(),
+    },
     catalogItem: {
       findMany: jest.fn(),
     },

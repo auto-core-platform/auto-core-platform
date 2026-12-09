@@ -10,13 +10,13 @@ import { invoiceEditorLineToPayloadItem } from "./invoice-draft-item-payload"
 type InvoiceEditor = ReturnType<typeof useInvoiceEditor>
 type UpdateInvoiceMutation = ReturnType<typeof useUpdateInvoice>
 
-// Module level on purpose: `useDebouncedAutoSave` keeps `shouldSave` in its callback
+// Stable identity on purpose: `useDebouncedAutoSave` keeps `shouldSave` in its callback
 // dependencies, so a per-render closure would re-arm the debounce timer on every render.
-const shouldSaveDraft = (payload: CreateInvoicePayload) =>
-  Boolean(
+function shouldSaveDraft(payload: CreateInvoicePayload, allowedTaxRates: readonly number[]) {
+  return Boolean(
     payload.customerId &&
       payload.items.length > 0 &&
-      payload.items.every((item) => !invoiceLineHasError({ ...item, tax_rate: item.taxRate })) &&
+      payload.items.every((item) => !invoiceLineHasError({ ...item, tax_rate: item.taxRate }, allowedTaxRates)) &&
       !invoiceTotalIsNegative(
         payload.items.map((item) => ({
           description: item.description,
@@ -26,6 +26,7 @@ const shouldSaveDraft = (payload: CreateInvoicePayload) =>
         })),
       ),
   )
+}
 
 interface UseInvoiceDraftAutosaveOptions {
   invoiceId: string | undefined
@@ -80,6 +81,7 @@ export function useInvoiceDraftAutosave({
       date: new Date(invoice.date),
       dueDate: new Date(invoice.due_date),
       items,
+      allowedTaxRates: invoice.allowed_tax_rates,
     })
     lastSavedRef.current = invoice.customer
       ? JSON.stringify({
@@ -108,10 +110,19 @@ export function useInvoiceDraftAutosave({
     [invoiceId],
   )
 
+  const allowedTaxRatesRef = React.useRef(editor.allowedTaxRates)
+  React.useEffect(() => {
+    allowedTaxRatesRef.current = editor.allowedTaxRates
+  }, [editor.allowedTaxRates])
+  const shouldSave = React.useCallback(
+    (payload: CreateInvoicePayload) => shouldSaveDraft(payload, allowedTaxRatesRef.current),
+    [],
+  )
+
   const { saveStatus, triggerAutoSave, clearPendingSave, abortInFlightSave } = useDebouncedAutoSave({
     save: saveDraft,
     enabled: Boolean(invoiceId && invoice?.status === "DRAFT" && invoice.sales_order_id),
-    shouldSave: shouldSaveDraft,
+    shouldSave,
   })
 
   React.useEffect(() => {

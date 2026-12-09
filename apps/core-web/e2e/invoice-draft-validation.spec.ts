@@ -42,6 +42,7 @@ async function openDraft(
   lang: 'de' | 'en',
   width: number,
   items: typeof draft.items = draft.items,
+  allowedTaxRates: number[] = [20, 13, 10, 0],
 ) {
   const patches: string[] = []
   const problems = watchForErrors(page)
@@ -66,7 +67,7 @@ async function openDraft(
     if (route.request().method() === 'PATCH') {
       patches.push(route.request().postData() ?? '')
     }
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...draft, items }) })
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...draft, items, allowed_tax_rates: allowedTaxRates }) })
   })
   await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders/so-validation-1'), (route) =>
     route.fulfill({
@@ -135,6 +136,8 @@ test.describe('Invoice draft editor line validation (AUT-1583)', () => {
       expect(JSON.parse(patches[0]).items[0].taxRate).toBe(13)
       await expect(page.getByRole('button', { name: copy.invoices.draft.finalize })).toBeEnabled()
       expect(problems).toEqual([])
+      await select.scrollIntoViewIfNeeded()
+      await expect(select).toHaveValue('13')
       await testInfo.attach(`invoice-draft-tax-select-${lang}-${width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -143,12 +146,37 @@ test.describe('Invoice draft editor line validation (AUT-1583)', () => {
 
     test(`${lang} ${width}px: a stored 33 % rate is flagged, finalize stays locked, nothing is saved (AUT-1607)`, async ({ page }, testInfo) => {
       const { patches, problems } = await openDraft(page, lang, width, [{ ...draft.items[0], tax_rate: '33' }])
-      await expect(page.getByText(copy.invoiceEditor.lineItemsTable.errors.taxRate)).toBeVisible()
-      await expect(page.getByRole('button', { name: copy.invoices.draft.finalize })).toBeDisabled()
+      const finalizeButton = page.getByRole('button', { name: copy.invoices.draft.finalize })
+      await expect(finalizeButton).toBeDisabled()
+      await testInfo.attach(`invoice-draft-tax-invalid-finalize-locked-${lang}-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      const error = page.getByText(copy.invoiceEditor.lineItemsTable.errors.taxRate)
+      await error.scrollIntoViewIfNeeded()
+      await expect(error).toBeVisible()
       await page.waitForTimeout(1500)
       expect(patches).toEqual([])
       expect(problems).toEqual([])
       await testInfo.attach(`invoice-draft-tax-invalid-${lang}-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+
+    test(`${lang} ${width}px: a DE legal entity offers 19/7/0 and keeps a 19 % draft editable (AUT-1607)`, async ({ page }, testInfo) => {
+      const { patches, problems } = await openDraft(page, lang, width, [{ ...draft.items[0], tax_rate: '19' }], [19, 7, 0])
+      const select = page.getByLabel(copy.invoiceEditor.lineItemsTable.taxAria.replace('{{index}}', '1'))
+      await expect(select.locator('option')).toHaveText(['19 %', '7 %', '0 %'])
+      await expect(page.getByText(copy.invoiceEditor.lineItemsTable.errors.taxRate)).toHaveCount(0)
+      await expect(page.getByRole('button', { name: copy.invoices.draft.finalize })).toBeEnabled()
+      await select.selectOption('7')
+      await expect.poll(() => patches.length).toBeGreaterThan(0)
+      expect(JSON.parse(patches[0]).items[0].taxRate).toBe(7)
+      expect(problems).toEqual([])
+      await select.scrollIntoViewIfNeeded()
+      await expect(select).toHaveValue('7')
+      await testInfo.attach(`invoice-draft-tax-select-de-entity-${lang}-${width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
       })

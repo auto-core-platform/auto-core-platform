@@ -125,6 +125,7 @@ export default function InvoiceDraftEditPage() {
 
         <InvoiceLineItemsTable
           items={editor.items}
+          allowedTaxRates={editor.allowedTaxRates}
           onUpdateItem={editor.updateItem}
           onRemoveItem={editor.removeItem}
           onOpenPartSearch={partSearch.openPartSearch}

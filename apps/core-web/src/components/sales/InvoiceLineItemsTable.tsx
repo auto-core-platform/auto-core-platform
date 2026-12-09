@@ -22,6 +22,7 @@ import {
 
 interface InvoiceLineItemsTableProps {
   items: InvoiceEditorItem[]
+  allowedTaxRates: readonly number[]
   onUpdateItem: (index: number, changes: Partial<InvoiceEditorItem>) => void
   onRemoveItem: (index: number) => void
   onOpenPartSearch: (index: number) => void
@@ -30,6 +31,7 @@ interface InvoiceLineItemsTableProps {
 
 export function InvoiceLineItemsTable({
   items,
+  allowedTaxRates,
   onUpdateItem,
   onRemoveItem,
   onOpenPartSearch,
@@ -111,20 +113,20 @@ export function InvoiceLineItemsTable({
               </TableCell>
               <TableCell>
                 <select
-                  className={`${mobileNativeSelectClass} min-h-11`}
+                  className={`${mobileNativeSelectClass} min-h-11 min-w-[6rem]`}
                   aria-label={t('invoiceEditor.lineItemsTable.taxAria', { index: index + 1 })}
                   value={item.tax_rate}
                   onChange={(e) => onUpdateItem(index, { tax_rate: Number(e.target.value) })}
-                  aria-invalid={invoiceTaxRateInvalid(item.tax_rate) || undefined}
-                  aria-describedby={invoiceTaxRateInvalid(item.tax_rate) ? `line-${index}-tax-error` : undefined}
+                  aria-invalid={invoiceTaxRateInvalid(item.tax_rate, allowedTaxRates) || undefined}
+                  aria-describedby={invoiceTaxRateInvalid(item.tax_rate, allowedTaxRates) ? `line-${index}-tax-error` : undefined}
                 >
-                  {invoiceTaxRateOptions(item.tax_rate).map((rate) => (
-                    <option key={rate} value={rate}>
+                  {invoiceTaxRateOptions(item.tax_rate, allowedTaxRates).map((rate) => (
+                    <option key={rate} value={rate} disabled={invoiceTaxRateInvalid(rate, allowedTaxRates)}>
                       {rate} %
                     </option>
                   ))}
                 </select>
-                {invoiceTaxRateInvalid(item.tax_rate) && (
+                {invoiceTaxRateInvalid(item.tax_rate, allowedTaxRates) && (
                   <p id={`line-${index}-tax-error`} role="alert" className="mt-1 text-xs text-destructive">
                     {t('invoiceEditor.lineItemsTable.errors.taxRate')}
                   </p>

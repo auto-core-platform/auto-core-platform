@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  DEFAULT_INVOICE_TAX_RATES,
   invoiceLineErrors,
   invoiceLineHasError,
   invoiceTaxRateInvalid,
@@ -22,12 +23,19 @@ describe('invoice line validation', () => {
     expect(invoiceTotalIsNegative([])).toBe(false)
   })
 
-  it('only allows the Austrian VAT rates and keeps a legacy rate visible', () => {
-    expect([20, 13, 10, 0].some(invoiceTaxRateInvalid)).toBe(false)
-    expect(invoiceTaxRateInvalid(33)).toBe(true)
-    expect(invoiceTaxRateOptions(20)).toEqual([20, 13, 10, 0])
-    expect(invoiceTaxRateOptions(33)).toEqual([20, 13, 10, 0, 33])
+  it('validates against the rates of the legal entity and keeps a legacy rate visible', () => {
+    const at = DEFAULT_INVOICE_TAX_RATES
+    const de = [19, 7, 0]
+    expect([20, 13, 10, 0].some((rate) => invoiceTaxRateInvalid(rate, at))).toBe(false)
+    expect(invoiceTaxRateInvalid(33, at)).toBe(true)
+    expect(invoiceTaxRateInvalid(19, at)).toBe(true)
+    expect(invoiceTaxRateInvalid(19, de)).toBe(false)
+    expect(invoiceTaxRateInvalid(13, de)).toBe(true)
+    expect(invoiceTaxRateOptions(20, at)).toEqual([20, 13, 10, 0])
+    expect(invoiceTaxRateOptions(33, at)).toEqual([20, 13, 10, 0, 33])
     expect(invoiceLineHasError({ description: 'A', quantity: 1, tax_rate: 33 })).toBe(true)
     expect(invoiceLineHasError({ description: 'A', quantity: 1, tax_rate: 13 })).toBe(false)
+    expect(invoiceLineHasError({ description: 'A', quantity: 1, tax_rate: 19 }, de)).toBe(false)
+    expect(invoiceLineHasError({ description: 'A', quantity: 1, tax_rate: 13 }, de)).toBe(true)
   })
 })

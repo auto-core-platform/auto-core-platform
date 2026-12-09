@@ -654,7 +654,7 @@ export const PUBLIC_API_ERROR_CODE_PARAMS: Partial<Record<PublicApiErrorCode, re
   INVENTORY_COUNT_POSTING_NO_VALUATION: ["sku","locationCode","blockedLines"],
   INVENTORY_COUNT_UNCOUNTED_LINES: ["uncountedCount"],
   INVENTORY_ITEM_SKU_EXISTS: ["sku","itemId"],
-  INVOICE_ITEM_TAX_RATE_NOT_ALLOWED: ["line"],
+  INVOICE_ITEM_TAX_RATE_NOT_ALLOWED: ["line","rates"],
   LEAVE_BEFORE_HIRE_DATE: ["hiredOn"],
   LEAVE_INSUFFICIENT_BALANCE: ["requestedHours","remainingHours"],
   LEAVE_OVERLAP: ["startOn","endOn"],
