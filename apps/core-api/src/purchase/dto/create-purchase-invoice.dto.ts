@@ -21,9 +21,9 @@ export class CreatePurchaseInvoiceLineDto {
   purchaseOrderItemId?: string;
 
   @ApiProperty()
+  // Blank after trim is rejected in the service with a dedicated error code.
   @TrimText()
   @IsString()
-  @IsNotEmpty()
   description!: string;
 
   @ApiProperty()
@@ -51,9 +51,9 @@ export class CreatePurchaseInvoiceDto {
   vendorId!: string;
 
   @ApiProperty()
+  // Blank after trim is rejected in the service with a dedicated error code.
   @TrimText()
   @IsString()
-  @IsNotEmpty()
   vendorInvoiceNumber!: string;
 
   @ApiProperty()

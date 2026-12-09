@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { createMockListResponse, createMockPurchaseBill, createMockVendor } from './utils/mock-factories';
 import { DE_FINANCE } from './helpers/de-finance';
+import { DE_COMMON } from './helpers/de-common';
 import { trackFlowErrors } from './helpers/flow-errors';
 
 /** AUT-1542: a due date before the bill date is flagged at the field and never auto-saved. */
@@ -42,7 +43,6 @@ for (const viewport of VIEWPORTS) {
 
       await page.locator('#invoiceDate').fill('2026-12-06');
       await page.locator('#dueDate').fill('2025-01-01');
-      await page.waitForTimeout(2000);
 
       const hint = page.getByTestId('due-before-invoice-hint');
       await expect(hint).toHaveText(DE_FINANCE.purchaseBills.form.dueBeforeInvoiceDate);
@@ -53,6 +53,9 @@ for (const viewport of VIEWPORTS) {
         contentType: 'image/png',
       });
 
+      await expect(page.getByText(DE_COMMON.documentSave.invalid)).toBeVisible();
+      await expect(page.getByText(DE_COMMON.documentSave.saved)).toHaveCount(0);
+      await page.waitForTimeout(1200);
       expect(writes.some((body) => body.includes('2025-01-01'))).toBe(false);
 
       await page.locator('#dueDate').fill('2026-12-20');
