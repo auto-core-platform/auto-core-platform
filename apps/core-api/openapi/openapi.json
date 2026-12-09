@@ -59827,6 +59827,10 @@
             "minimum": 0,
             "maximum": 1
           },
+          "fuzzy": {
+            "type": "boolean",
+            "description": "True for a similarity hit (probable typo), ranked after all exact hits."
+          },
           "siteId": {
             "type": "string",
             "format": "uuid",

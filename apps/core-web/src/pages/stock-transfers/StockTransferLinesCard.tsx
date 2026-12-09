@@ -13,6 +13,7 @@ import type { StockTransfer } from '@/api/stock-transfers'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTablePaginationHidden } from '@/components/data-table/data-table-pagination'
+import { InfoHint } from '@/components/ui/info-hint'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -229,15 +230,24 @@ function ReceiveReturnControls({ line, ctx }: LineProps) {
             value={inputs.receiveQtyByLine[line.id] ?? ''}
             onChange={(event) => inputs.setReceiveQty(line.id, event.target.value)}
           />
-          <Select
-            value={inputs.destLocationByLine[line.id] ?? line.destLocationId ?? undefined}
-            onValueChange={(value) => inputs.setDestLocation(line.id, value)}
-          >
-            <SelectTrigger className="h-11 w-full md:h-8">
-              <SelectValue placeholder={t('inventory:stockTransfers.detail.destinationBin')} />
-            </SelectTrigger>
-            <SelectContent>{binOptions(t, bins)}</SelectContent>
-          </Select>
+          {line.destLocationId ? (
+            <div className="flex min-h-11 items-center gap-2 text-sm text-muted-foreground md:min-h-8">
+              <span>{t('inventory:stockTransfers.detail.destinationFixed')}</span>
+              <InfoHint label={t('inventory:stockTransfers.detail.destinationFixedAria')}>
+                {t('inventory:stockTransfers.detail.destinationFixedHint')}
+              </InfoHint>
+            </div>
+          ) : (
+            <Select
+              value={inputs.destLocationByLine[line.id]}
+              onValueChange={(value) => inputs.setDestLocation(line.id, value)}
+            >
+              <SelectTrigger className="h-11 w-full md:h-8">
+                <SelectValue placeholder={t('inventory:stockTransfers.detail.destinationBin')} />
+              </SelectTrigger>
+              <SelectContent>{binOptions(t, bins)}</SelectContent>
+            </Select>
+          )}
         </div>
       ) : null}
       {actions.returnQty ? (
