@@ -15,16 +15,7 @@ import { SiteFormDialog } from '@/components/settings/site-form-dialog'
 import { useSiteEditor } from '@/components/settings/use-site-editor'
 import { DeactivateSiteDialog, SiteActions } from '@/components/settings/site-actions'
 import { SitesTable } from '@/components/settings/sites-table'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
+import { RemoveMembershipDialog } from '@/components/settings/remove-membership-dialog'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import {
@@ -225,27 +216,12 @@ export function SitesSettingsTab() {
         onSubmit={() => void editor.submit()}
       />
 
-      <AlertDialog open={memberToRemove !== null} onOpenChange={(open) => !open && setMemberToRemove(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t('sites.removeDialog.title', { name: memberToRemove?.name })}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t('sites.removeDialog.body', { name: memberToRemove?.name, site: selectedSite?.name })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t('sites.dialog.cancel')}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                if (memberToRemove) void handleRemoveMembership(memberToRemove.userId)
-                setMemberToRemove(null)
-              }}
-            >
-              {t('sites.removeDialog.confirm')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <RemoveMembershipDialog
+        member={memberToRemove}
+        siteName={selectedSite?.name}
+        onClose={() => setMemberToRemove(null)}
+        onConfirm={(userId) => void handleRemoveMembership(userId)}
+      />
 
       <DeactivateSiteDialog
         siteName={selectedSite?.name}
