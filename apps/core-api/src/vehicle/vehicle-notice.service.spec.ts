@@ -127,6 +127,13 @@ describe('VehicleNoticeService', () => {
       });
       expect(args.skip).toBe(10);
       expect(args.take).toBe(10);
+      expect(args.orderBy).toEqual([
+        { type: 'desc' },
+        { due_date: { sort: 'asc', nulls: 'last' } },
+        { vehicle: { plate: { sort: 'asc', nulls: 'last' } } },
+        { external_ref: 'asc' },
+        { id: 'asc' },
+      ]);
       expect(result).toEqual({ data: [], total: 0, page: 2, limit: 10 });
     });
 

@@ -2343,6 +2343,11 @@ model PurchaseOrder {
   items        PurchaseOrderItem[]
   receipts     PurchaseReceipt[]
 
+  /// Expected delivery day (calendar date, no time). Open orders past it count as overdue.
+  expected_delivery_date DateTime? @db.Date
+  /// Set once when the order is marked as sent.
+  sent_at                DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -2351,6 +2356,7 @@ model PurchaseOrder {
   @@index([tenant_id])
   @@index([tenant_id, site_id])
   @@index([tenant_id, site_id, createdAt, id])
+  @@index([tenant_id, site_id, status, expected_delivery_date], map: "purchase_orders_open_delivery_idx")
   @@index([order_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_orders_order_number_trgm_idx")
   @@map("purchase_orders")
 }
@@ -3172,6 +3178,8 @@ model VehiclePurchase {
   key_number                  String?
   registration_certificate_no String?
   first_registration_date     DateTime?                      @map("first_registration_date") @db.Date
+  fuel_type                   String?                        @map("fuel_type")
+  power_kw                    Int?                           @map("power_kw")
   purchase_price              Decimal                        @db.Decimal(12, 2)
   location_id                 String?
   received_at                 DateTime?

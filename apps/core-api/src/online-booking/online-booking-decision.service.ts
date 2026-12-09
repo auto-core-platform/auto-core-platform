@@ -22,7 +22,7 @@ import {
 import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
-import { normalizePlate } from '../vehicle/vehicle-plate.util.js';
+import { formatPlate, normalizePlate } from '../vehicle/vehicle-plate.util.js';
 import { UNKNOWN_VEHICLE_YEAR } from '../vehicle/vehicle-incomplete.util.js';
 import {
   partyWriteContext,
@@ -461,7 +461,7 @@ export class OnlineBookingDecisionService {
         make: '',
         model: '',
         year: UNKNOWN_VEHICLE_YEAR,
-        plate: request.plate,
+        plate: formatPlate(request.plate),
         plate_normalized: normalizePlate(request.plate),
       },
       select: { id: true },

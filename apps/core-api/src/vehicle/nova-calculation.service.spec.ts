@@ -127,6 +127,59 @@ describe('NovaCalculationService', () => {
     });
   });
 
+  it.each([
+    ['ELECTRIC', 'BEV'],
+    ['Elektro', 'BEV'],
+    ['HYDROGEN', 'FCEV'],
+    ['Wasserstoff', 'FCEV'],
+    ['DIESEL', 'ICE'],
+  ] as const)(
+    'maps the %s vehicle to drive type %s for the NoVA calculation',
+    async (fuelType, driveType) => {
+      prisma.vehicle.findFirst.mockResolvedValue({
+        first_registration_date: new Date('2024-03-02T00:00:00.000Z'),
+        co2_wltp_g_km: 120,
+        co2_nedc_g_km: null,
+        fuel_type: fuelType,
+        power_kw: 150,
+        nova_class: 'STANDARD',
+      });
+
+      const result = await service.calculate({
+        vehicleId: 'vehicle-1',
+        netPriceEuro: 40_000,
+      });
+
+      const taxableEventDate = new Intl.DateTimeFormat('sv-SE', {
+        timeZone: 'Europe/Vienna',
+      }).format(new Date());
+      const input = {
+        co2GramsPerKm: 120,
+        emissionCycle: 'WLTP' as const,
+        netPriceEuro: 40_000,
+        driveType,
+        taxableEventDate,
+        firstRegistrationDate: '2024-03-02',
+        vehicleClass: 'passenger_z3' as const,
+        ratedPowerKw: 150,
+      };
+      const tariff = resolveTariffVersion(
+        input.vehicleClass,
+        taxableEventDate,
+      )!;
+      expect(result).toMatchObject({
+        appliedRuleIds: calculateNova(input, tariff.id).appliedRuleIds,
+        novaAmountEuro: calculateNova(input, tariff.id).novaAmountEuro,
+      });
+      // A zero-emission drive type is exempt, a combustion engine with 120 g/km is not.
+      if (driveType === 'ICE') {
+        expect(result.novaAmountEuro).toBeGreaterThan(0);
+      } else {
+        expect(result.novaAmountEuro).toBe(0);
+      }
+    },
+  );
+
   it('returns a tenant scoped 404 when the vehicle cannot be found', async () => {
     prisma.vehicle.findFirst.mockResolvedValue(null);
 

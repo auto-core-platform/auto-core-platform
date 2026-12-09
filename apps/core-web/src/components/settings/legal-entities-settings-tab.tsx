@@ -61,6 +61,10 @@ import {
 } from './accounting-mapping-suggestions'
 import { SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
 import { ShopSuppliesCard } from './ShopSuppliesCard'
+import { LegalEntityAccountingSummary } from './LegalEntityAccountingSummary'
+import { LegalEntitySectionNav } from './LegalEntitySectionNav'
+import type { LegalEntitySection } from './legal-entity-sections'
+import { useSelectedLegalEntity } from './useSelectedLegalEntity'
 
 type SellerFormState = {
   name: string
@@ -1371,32 +1375,44 @@ function LegalEntityNameField({
   )
 }
 
+/** Form sections stay mounted while hidden so a pending autosave survives a section switch. */
+function LegalEntityDetail({
+  entity,
+  section,
+  onSaved,
+}: {
+  entity: LegalEntityRecord
+  section: LegalEntitySection
+  onSaved: (entity: LegalEntityRecord) => void
+}) {
+  return (
+    <div className="space-y-4">
+      <LegalEntitySectionNav entityId={entity.id} section={section} />
+      <div hidden={section !== 'invoice-data'}>
+        <LegalEntitySellerForm entity={entity} onSaved={onSaved} />
+      </div>
+      <div hidden={section !== 'shop-supplies'}>
+        <ShopSuppliesCard entity={entity} onSaved={onSaved} />
+      </div>
+      {section === 'accounting' ? <LegalEntityAccountingSummary entity={entity} /> : null}
+      <div hidden={section !== 'branding'}>
+        <DocumentBrandingSettings entity={entity} />
+      </div>
+    </div>
+  )
+}
+
 export function LegalEntitiesSettingsTab({ initialEntityId = null }: { initialEntityId?: string | null } = {}) {
   const { t } = useTranslation('settings')
   const { data: entities, isLoading } = useLegalEntities()
   const createMutation = useCreateLegalEntity()
   const updateMutation = useUpdateLegalEntity()
-
   const [name, setName] = React.useState('')
   const [countryIso, setCountryIso] = React.useState<'AT' | 'DE'>('AT')
-  const [selectedEntityId, setSelectedEntityId] = React.useState<string | null>(initialEntityId)
-  const [selectedEntity, setSelectedEntity] = React.useState<LegalEntityRecord | null>(null)
+  const { selectedEntityId, section, selectedEntity, setSelectedEntity, openEntity } =
+    useSelectedLegalEntity(entities, initialEntityId)
   const [nameError, setNameError] = React.useState<string | null>(null)
   const [deactivateTarget, setDeactivateTarget] = React.useState<LegalEntityRecord | null>(null)
-
-  React.useEffect(() => {
-    if (entities?.length && (!selectedEntityId || (selectedEntityId === initialEntityId && !entities.some((entity) => entity.id === selectedEntityId)))) {
-      setSelectedEntityId(entities[0].id)
-      setSelectedEntity(entities[0])
-    }
-  }, [entities, selectedEntityId, initialEntityId])
-
-  React.useEffect(() => {
-    const next = entities?.find((entity) => entity.id === selectedEntityId) ?? null
-    if (next) {
-      setSelectedEntity(next)
-    }
-  }, [entities, selectedEntityId])
 
   const handleCreate = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -1406,8 +1422,8 @@ export function LegalEntitiesSettingsTab({ initialEntityId = null }: { initialEn
       const created = await createMutation.mutateAsync({ name: name.trim(), countryIso })
       toast.success(t('legalEntities.toast.created'))
       setName('')
-      setSelectedEntityId(created.id)
       setSelectedEntity(created)
+      openEntity(created.id, section)
     } catch (error) {
       if (getErrorCode(error) === 'LEGAL_ENTITY_NAME_TAKEN') {
         setNameError(getErrorMessage(error, t('legalEntities.toast.createFailed')))
@@ -1454,7 +1470,7 @@ export function LegalEntitiesSettingsTab({ initialEntityId = null }: { initialEn
               setName(value)
               setNameError(null)
             }}
-            onOpenExisting={setSelectedEntityId}
+            onOpenExisting={(id) => openEntity(id, section)}
           />
           <div className="grid gap-2">
             <div className="flex items-center gap-1.5">
@@ -1481,9 +1497,9 @@ export function LegalEntitiesSettingsTab({ initialEntityId = null }: { initialEn
 
       <LegalEntitiesList
         entities={entities ?? []}
-        selectedEntityId={selectedEntityId}
+        selectedEntityId={selectedEntityId ?? null}
         isUpdating={updateMutation.isPending}
-        onSelect={setSelectedEntityId}
+        onSelect={(id) => openEntity(id, section)}
         onToggleActive={(id, isActive) => {
           const target = (entities ?? []).find((entity) => entity.id === id)
           if (isActive && target) {
@@ -1502,16 +1518,8 @@ export function LegalEntitiesSettingsTab({ initialEntityId = null }: { initialEn
         />
       ) : null}
 
-      {selectedEntity ? (
-        <>
-          <LegalEntitySellerForm
-            entity={selectedEntity}
-            onSaved={(updated) => setSelectedEntity(updated)}
-          />
-          <ShopSuppliesCard entity={selectedEntity} onSaved={(updated) => setSelectedEntity(updated)} />
-          <LegalEntityAccountingProfileForm entity={selectedEntity} />
-          <DocumentBrandingSettings entity={selectedEntity} />
-        </>
+      {selectedEntity && selectedEntity.id === selectedEntityId ? (
+        <LegalEntityDetail entity={selectedEntity} section={section} onSaved={setSelectedEntity} />
       ) : null}
     </div>
   )
