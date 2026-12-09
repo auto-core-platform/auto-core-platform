@@ -51,7 +51,8 @@
       "inviteFailed": "Admin konnte nicht eingeladen werden.",
       "createdInviteFailed": "Mandant angelegt, Einladung fehlgeschlagen.",
       "activated": "Mandant aktiviert",
-      "deactivated": "Mandant deaktiviert"
+      "deactivated": "Mandant deaktiviert",
+      "featuresUpdated": "Funktionen aktualisiert"
     },
     "invite": {
       "title": "Admin einladen",
@@ -80,6 +81,24 @@
     "statusDialog": {
       "cancel": "Abbrechen",
       "srDescription": "Bestätigung für Aktivierung oder Deaktivierung des Mandanten."
+    },
+    "features": {
+      "title": "Funktionen",
+      "hintLabel": "Hinweis zu Funktionen",
+      "customFieldsEnabled": {
+        "label": "Zusatzfelder",
+        "description": "Eigene Felder an Kunden und Fahrzeugen."
+      },
+      "publicApiWriteEnabled": {
+        "label": "API-Schreibzugriff",
+        "description": "Öffentliche API darf Daten ändern."
+      },
+      "enableTitle": "{{feature}} einschalten?",
+      "disableTitle": "{{feature}} ausschalten?",
+      "confirmDescription": "Gilt nur für {{name}}.",
+      "confirm": "Bestätigen",
+      "scopeInfo": "Gilt nur für diesen Mandanten und wirkt sofort für alle seine Nutzer.",
+      "srDescription": "Bestätigung für die Änderung der Mandanten-Funktion."
     },
     "members": {
       "title": "Mitglieder",
