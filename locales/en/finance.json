@@ -437,7 +437,11 @@
           "pickDecision": "Choose for extra units",
           "excess_one": "{{count}} unit more than ordered",
           "excess_other": "{{count}} units more than ordered"
-        }
+        },
+        "deliveryNoteNumber": "Delivery note no.",
+        "receivedOn": "Delivery date",
+        "note": "Note",
+        "notePlaceholder": "e.g. box damaged"
       },
       "overDelivery": {
         "accepted_one": "{{count}} unit over-delivery accepted",
@@ -447,7 +451,18 @@
       },
       "onOrderSuggestion": "{{qty}} on order",
       "alreadyOrderedPurchaseOrder": "Already {{qty}} pcs ordered from {{partner}} ({{number}})",
-      "alreadyOrderedTransfer": "Already {{qty}} pcs in transit from {{partner}} ({{number}})"
+      "alreadyOrderedTransfer": "Already {{qty}} pcs in transit from {{partner}} ({{number}})",
+      "receipts": {
+        "title": "Goods receipts",
+        "empty": "No goods receipt booked yet.",
+        "loadError": "Goods receipts could not be loaded",
+        "noDeliveryNote": "—",
+        "colDate": "Date",
+        "colDeliveryNote": "Delivery note",
+        "colQuantities": "Quantities",
+        "colBy": "By",
+        "colNote": "Note"
+      }
     }
   },
   "purchaseBills": {
@@ -572,6 +587,10 @@
         "reasonRequired": "Enter a reason."
       }
     },
+    "skonto": {
+      "summary": "Skonto until {{date}}: {{percent}} = {{amount}}",
+      "summaryNoAmount": "Skonto until {{date}}: {{percent}}"
+    },
     "cancel": {
       "action": "Cancel bill",
       "title": "Cancel bill",
@@ -677,6 +696,22 @@
         "updateFailed": "Failed to update vendor",
         "brandsUpdated": "Supported brands updated",
         "brandsUpdateFailed": "Failed to update brands"
+      },
+      "paymentTerms": {
+        "title": "Payment terms",
+        "netDays": "Net days",
+        "netDaysHint": "Empty = 30 days",
+        "skontoDays": "Skonto days",
+        "skontoPercent": "Skonto %",
+        "save": "Save",
+        "saved": "Payment terms saved",
+        "saveFailed": "Payment terms not saved",
+        "errors": {
+          "number": "Enter a whole number from 0",
+          "percent": "Enter a percent from 0 to 100",
+          "skontoPair": "Skonto days and % go together",
+          "skontoWindow": "Skonto days must be below net days"
+        }
       }
     },
     "dialog": {
@@ -867,6 +902,23 @@
       "amountLabel": "Amount (€)",
       "amountInvalid": "Enter a valid amount.",
       "amountTooHigh": "Maximum {{max}} (transfer remainder or open amount)."
+    },
+    "openSummary_one": "Open: {{count}} transaction · {{amount}}",
+    "openSummary_other": "Open: {{count}} transactions · {{amount}}",
+    "filter": {
+      "searchLabel": "Search transactions",
+      "searchPlaceholder": "Name, reference, bank ref or amount",
+      "dateFrom": "Booking date from",
+      "dateTo": "Booking date to",
+      "clear": "Reset filters",
+      "noResultsTitle": "No matches",
+      "noResultsDescription": "Adjust the search or the period.",
+      "preset": {
+        "month": "This month",
+        "previousMonth": "Last month",
+        "quarter": "Quarter",
+        "all": "All"
+      }
     },
     "ignoreDialog": {
       "title": "Reason for ignoring",

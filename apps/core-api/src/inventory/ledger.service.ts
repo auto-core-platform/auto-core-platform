@@ -17,6 +17,8 @@ import {
   type CursorSortConfig,
 } from '../common/list-cursor/index.js';
 
+import { computeBalanceAfter } from './ledger-balance.js';
+
 import Decimal = Prisma.Decimal;
 
 const HISTORY_SELECT = {
@@ -31,6 +33,8 @@ const HISTORY_SELECT = {
   value_source: true,
   override_reason: true,
   created_by_user_id: true,
+  created_by: { select: { firstName: true, lastName: true } },
+  location_id: true,
   reversal_of_transaction_id: true,
   reversed_by: {
     select: { id: true },
@@ -67,11 +71,22 @@ function extendedValueOf(row: HistoryRow): string | null {
   return computeExtendedValue(row.quantity, row.cost_basis).toString();
 }
 
+// Name only: never expose the e-mail address to other users of the tenant.
+function formatUserDisplayName(
+  user: { firstName: string | null; lastName: string | null } | null,
+): string | null {
+  if (!user) return null;
+  const full = [user.firstName, user.lastName].filter(Boolean).join(' ').trim();
+  return full || null;
+}
+
 const orNull = <T>(value: T | null | undefined): T | null => value ?? null;
 
 function mapHistoryRow(row: HistoryRow) {
   return {
     id: row.id,
+    seq: row.seq,
+    location_id: row.location_id,
     quantity: row.quantity,
     type: row.type,
     reference_id: row.reference_id,
@@ -82,8 +97,36 @@ function mapHistoryRow(row: HistoryRow) {
     value_source: orNull(row.value_source),
     override_reason: orNull(row.override_reason),
     created_by_user_id: orNull(row.created_by_user_id),
+    created_by_name: formatUserDisplayName(row.created_by),
     reversal_of_transaction_id: orNull(row.reversal_of_transaction_id),
     reversed_by_transaction_id: orNull(row.reversed_by?.[0]?.id),
+    createdAt: row.createdAt,
+    item: row.item,
+    location: row.location,
+  };
+}
+
+/** Drops the internal ordering fields and attaches the on-hand quantity after the booking. */
+function withBalance(
+  row: ReturnType<typeof mapHistoryRow>,
+  balances: Map<string, string>,
+) {
+  return {
+    id: row.id,
+    quantity: row.quantity,
+    type: row.type,
+    reference_id: row.reference_id,
+    cost_basis: row.cost_basis,
+    extended_value: row.extended_value,
+    reason: row.reason,
+    note: row.note,
+    value_source: row.value_source,
+    override_reason: row.override_reason,
+    created_by_user_id: row.created_by_user_id,
+    created_by_name: row.created_by_name,
+    balance_after: balances.get(row.id) ?? null,
+    reversal_of_transaction_id: row.reversal_of_transaction_id,
+    reversed_by_transaction_id: row.reversed_by_transaction_id,
     createdAt: row.createdAt,
     item: row.item,
     location: row.location,
@@ -509,7 +552,7 @@ export class LedgerService {
       this.tenantContext.getTenantId(),
       this.siteContext.getSiteId(),
     ]);
-    return await fetchKeysetListPage(
+    const page = await fetchKeysetListPage(
       {
         endpoint: LIST_CURSOR_ENDPOINT.inventoryHistory,
         tenantId,
@@ -530,6 +573,15 @@ export class LedgerService {
           field === 'seq' ? Number(row.seq) : row[field as 'createdAt'],
       },
     );
+    const balances = await computeBalanceAfter(
+      this.prisma,
+      { tenantId, siteId, itemId },
+      page.data,
+    );
+    return {
+      ...page,
+      data: page.data.map((row) => withBalance(row, balances)),
+    };
   }
 
   /** A single transaction of the item (deep links); null when it is not part of this item and scope. */
@@ -548,7 +600,14 @@ export class LedgerService {
       [{ createdAt: 'desc' }],
       1,
     );
-    return row ? mapHistoryRow(row) : null;
+    if (!row) return null;
+    const mapped = mapHistoryRow(row);
+    const balances = await computeBalanceAfter(
+      this.prisma,
+      { tenantId, siteId, itemId },
+      [mapped],
+    );
+    return withBalance(mapped, balances);
   }
 
   private async findHistoryRows(

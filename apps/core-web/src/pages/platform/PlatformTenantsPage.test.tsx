@@ -46,6 +46,12 @@ vi.mock('@/api/platform-tenants', () => ({
     isError: false,
   })),
   useInvitePlatformTenantAdmin: vi.fn(() => ({ mutateAsync: inviteMutateAsync, isPending: false })),
+  usePlatformTenantHistory: vi.fn(() => ({
+    data: { data: [] },
+    error: null,
+    isLoading: false,
+    refetch: vi.fn(),
+  })),
 }))
 
 beforeEach(() => {
@@ -80,7 +86,7 @@ describe('PlatformTenantsPage slug field error (AUT-1507)', () => {
       target: { value: 'Autohaus Gruber' },
     })
     fireEvent.change(within(dialog).getByLabelText(dePlatform.tenants.form.slug), {
-      target: { value: 'Autohaus Gruber' },
+      target: { value: 'autohaus-gruber' },
     })
     fireEvent.click(within(dialog).getByRole('button', { name: dePlatform.tenants.createDialog.submit }))
 
@@ -90,7 +96,7 @@ describe('PlatformTenantsPage slug field error (AUT-1507)', () => {
     expect(within(dialog).getByLabelText(dePlatform.tenants.form.name)).toHaveValue('Autohaus Gruber')
 
     fireEvent.change(within(dialog).getByLabelText(dePlatform.tenants.form.slug), {
-      target: { value: 'autohaus-gruber' },
+      target: { value: 'autohaus-gruber-2' },
     })
     expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument()
   })
@@ -135,6 +141,7 @@ describe('PlatformTenantsPage', () => {
     expect(screen.getByRole('button', { name: dePlatform.tenants.createButton })).toBeInTheDocument()
     expect(screen.getByText('North Branch')).toBeInTheDocument()
     expect(screen.queryByText('Tarif')).not.toBeInTheDocument()
+    expect(screen.getByText(dePlatform.tenants.columns.updatedAt)).toBeInTheDocument()
     expect(vi.mocked(usePlatformTenants)).toHaveBeenCalledWith({
       includeInactive: true,
       search: undefined,
@@ -229,6 +236,40 @@ describe('PlatformTenantsPage', () => {
       }),
     )
     expect(createMutateAsync.mock.calls[0][0]).not.toHaveProperty('plan')
+  })
+
+  it('suggests the slug from the name until edited and blocks an invalid slug before any request', () => {
+    vi.mocked(useAuthSession).mockReturnValue({
+      data: { platformRole: 'SUPER_ADMIN' },
+      isLoading: false,
+    } as ReturnType<typeof useAuthSession>)
+    createMutateAsync.mockClear()
+
+    render(
+      <MemoryRouter initialEntries={['/platform/tenants']}>
+        <Routes>
+          <Route path='/platform/tenants' element={<PlatformTenantsPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: dePlatform.tenants.createButton }))
+    const dialog = screen.getByRole('dialog')
+    const name = within(dialog).getByLabelText(dePlatform.tenants.form.name)
+    const slug = within(dialog).getByLabelText(dePlatform.tenants.form.slug)
+
+    fireEvent.change(name, { target: { value: 'Autohaus Gruber GmbH' } })
+    expect(slug).toHaveValue('autohaus-gruber-gmbh')
+
+    fireEvent.change(slug, { target: { value: 'Autohaus Gruber' } })
+    expect(slug).toHaveAttribute('aria-invalid', 'true')
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(dePlatform.tenants.form.slugInvalid)
+    fireEvent.change(name, { target: { value: 'Anderer Name' } })
+    expect(slug).toHaveValue('Autohaus Gruber')
+
+    fireEvent.click(within(dialog).getByRole('button', { name: dePlatform.tenants.createDialog.submit }))
+    expect(slug).toBeInvalid()
+    expect(createMutateAsync).not.toHaveBeenCalled()
   })
 
   it('updates tenants without a plan field in the sheet or payload', () => {

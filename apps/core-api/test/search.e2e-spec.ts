@@ -530,6 +530,21 @@ describe('Global search (e2e)', () => {
     });
     ids.purchase_invoice = purchaseInvoice.id;
 
+    const requester = await basePrisma.user.findFirstOrThrow({
+      where: { firebaseUid: tenantA.firebaseUid },
+      select: { id: true },
+    });
+    const stockTransfer = await prismaA.stockTransfer.create({
+      data: {
+        tenant_id: tenantA.tenantId,
+        transfer_number: `TR-SRCH-${SUFFIX}`,
+        from_site_id: mainSiteId,
+        to_site_id: branchSiteId,
+        requested_by_user_id: requester.id,
+      },
+    });
+    ids.stock_transfer = stockTransfer.id;
+
     const source = { tenant_id: tenantA.tenantId, source_system: 'synthetic' };
     const legacyImportJob = await prismaA.importJob.create({
       data: {
@@ -897,6 +912,17 @@ describe('Global search (e2e)', () => {
       },
     });
     umlautIds.site = umlautSite.id;
+
+    const umlautTransfer = await prismaA.stockTransfer.create({
+      data: {
+        tenant_id: tenantA.tenantId,
+        transfer_number: `TR-UML-${SUFFIX}`,
+        from_site_id: mainSiteId,
+        to_site_id: umlautSite.id,
+        requested_by_user_id: requester.id,
+      },
+    });
+    umlautIds.stock_transfer = umlautTransfer.id;
     umlautIds.legacy_open_item = await legacyItem(
       'APPLIED',
       `Müller${SUFFIX}-OP`,
@@ -967,6 +993,12 @@ describe('Global search (e2e)', () => {
         `ER-SRCH-${SUFFIX}`,
         'purchase_invoice',
         `/purchase-bills/`,
+      ],
+      [
+        'stock_transfer',
+        `TR-SRCH-${SUFFIX}`,
+        'stock_transfer',
+        `/stock-transfers/`,
       ],
       [
         'employee',
@@ -1057,6 +1089,36 @@ describe('Global search (e2e)', () => {
         const groups = await groupsFor(adminToken, q, { types: 'customer' });
         expect(groups[0].results.map((r) => r.id)).toContain(ids.customer);
       }
+    });
+
+    it('AUT-1248: finds a customer with a typo as a similarity hit, but not a document number with a typo', async () => {
+      const typo = await groupsFor(adminToken, `searchabel${SUFFIX}`, {
+        types: 'customer',
+      });
+      const hit = typo[0].results.find((r) => r.id === ids.customer);
+      expect(hit).toMatchObject({ fuzzy: true });
+      expect(hit!.score).toBeLessThan(0.5);
+      const swapped = await groupsFor(adminToken, `searcahble${SUFFIX}`, {
+        types: 'customer',
+      });
+      expect(
+        swapped[0].results.find((r) => r.id === ids.customer),
+      ).toMatchObject({ fuzzy: true });
+
+      const exact = await groupsFor(adminToken, `searchable${SUFFIX}`, {
+        types: 'customer',
+      });
+      const exactHit = exact[0].results.find((r) => r.id === ids.customer);
+      expect(exactHit).toBeDefined();
+      expect(exactHit!.fuzzy).toBeUndefined();
+
+      const orderTypo = await groupsFor(
+        adminToken,
+        `WO-APP-${Number(SUFFIX) + 1}`,
+      );
+      expect(orderTypo.flatMap((g) => g.results).some((r) => r.fuzzy)).toBe(
+        false,
+      );
     });
 
     it('finds customers and vehicles by incadea external_id (exact and prefix)', async () => {
@@ -1176,6 +1238,7 @@ describe('Global search (e2e)', () => {
         vendor: `VND-${SUFFIX}`,
         purchase_order: `PO-SRCH-${SUFFIX}`,
         purchase_invoice: `ER-SRCH-${SUFFIX}`,
+        stock_transfer: `TR-SRCH-${SUFFIX}`,
         employee: `Searchable Mechanic ${SUFFIX}`,
         user: `User${SUFFIX}`,
         legal_entity: `ATU${SUFFIX}`,

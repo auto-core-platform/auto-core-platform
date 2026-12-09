@@ -20,6 +20,14 @@ import { BrandCombobox } from "@/components/BrandCombobox"
 import { InventoryUnitSelect } from "@/components/inventory/InventoryUnitSelect"
 import { DEFAULT_INVENTORY_UNIT, INVENTORY_UNITS, type InventoryUnit } from "@/lib/inventory-unit"
 import { lookupInventorySku, type CreateInventoryItemInput } from "@/api/inventory"
+import { canReceiveInventoryStock } from "@/features/actions/action-role-predicates"
+import { useActionAccess } from "@/features/actions/use-action-access"
+import {
+    EMPTY_INITIAL_STOCK,
+    InitialStockFields,
+    type InitialStockErrors,
+    parseInitialStock,
+} from "@/components/inventory/InitialStockFields"
 import { validateAddItem, type AddItemDraft, type AddItemField, type AddItemFieldErrors } from "@/components/add-item-form"
 
 /** Looks the SKU up when the field is left; a failed lookup stays silent (the create still answers). */
@@ -62,7 +70,10 @@ export function AddItemDialog({
     useActionParamOpen(INVENTORY_ITEM_CREATE_DIALOG_ACTION_ID, () => setOpen(true))
     const [selectedBrandId, setSelectedBrandId] = React.useState<number | undefined>()
     const [unit, setUnit] = React.useState<InventoryUnit>(DEFAULT_INVENTORY_UNIT)
+    const [initialStock, setInitialStock] = React.useState(EMPTY_INITIAL_STOCK)
+    const canReceive = canReceiveInventoryStock(useActionAccess())
     const [values, setValues] = React.useState<Values>(EMPTY)
+    const [stockErrors, setStockErrors] = React.useState<InitialStockErrors>({})
     const [errors, setErrors] = React.useState<AddItemFieldErrors>({})
     const skuDuplicate = useSkuDuplicate()
 
@@ -77,6 +88,11 @@ export function AddItemDialog({
         })
         setSelectedBrandId(payload.brandId)
         setUnit(INVENTORY_UNITS.find((candidate) => candidate === payload.unit) ?? DEFAULT_INVENTORY_UNIT)
+        setInitialStock(
+            payload.initial_stock
+                ? { locationId: payload.initial_stock.locationId, quantity: String(payload.initial_stock.quantity) }
+                : EMPTY_INITIAL_STOCK,
+        )
         setErrors(draft.errors)
         setOpen(true)
         onDraftConsumed?.()
@@ -90,6 +106,8 @@ export function AddItemDialog({
             setErrors({})
             setSelectedBrandId(undefined)
             setUnit(DEFAULT_INVENTORY_UNIT)
+            setInitialStock(EMPTY_INITIAL_STOCK)
+            setStockErrors({})
         }
     }
 
@@ -103,12 +121,15 @@ export function AddItemDialog({
             cost_price: read('cost_price'),
             retail_price: read('retail_price'),
         })
-        if (!result.input) {
+        const stock = canReceive ? parseInitialStock(initialStock) : null
+        const stockErrors = stock && 'errors' in stock ? stock.errors : {}
+        setStockErrors(stockErrors)
+        if (!result.input || Object.keys(stockErrors).length > 0) {
             setValues({ sku: read('sku'), name: read('name'), cost_price: read('cost_price'), retail_price: read('retail_price') })
             setErrors(result.errors)
             return
         }
-        onCreate({ ...result.input, brandId: selectedBrandId, unit })
+        onCreate({ ...result.input, brandId: selectedBrandId, unit, ...(stock && 'initial_stock' in stock ? { initial_stock: stock.initial_stock } : {}) })
         handleOpenChange(false)
     }
 
@@ -191,6 +212,12 @@ export function AddItemDialog({
                                 {renderError("retail_price")}
                             </div>
                         </div>
+                        {canReceive ? (
+                            <div className="grid min-w-0 gap-2">
+                                <p className="text-sm font-medium">{t('inventory:addItemDialog.initialStock.heading')}</p>
+                                <InitialStockFields draft={initialStock} onChange={setInitialStock} errors={stockErrors} />
+                            </div>
+                        ) : null}
                     </div>
                     <DialogFooter>
                         <Button type="button" variant="outline" className="max-sm:min-h-11" onClick={() => handleOpenChange(false)}>{t('common:actions.cancel')}</Button>

@@ -1,0 +1,136 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import type { AccountingProfileRecord, LegalEntityRecord } from '@/api/site-admin'
+
+import { LegalEntityAccountingProfileForm } from './LegalEntitiesSettingsTab'
+import deSettings from '../../../../../locales/de/settings.json'
+
+const mappings = deSettings.legalEntities.profile.mappings
+const updateMutateAsync = vi.fn()
+let profileFixture: AccountingProfileRecord
+
+vi.mock('@/api/site-admin', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/api/site-admin')>()
+  return {
+    ...actual,
+    useAccountingProfile: () => ({ data: profileFixture, isLoading: false }),
+    useUpdateAccountingProfile: () => ({ mutateAsync: updateMutateAsync }),
+  }
+})
+
+vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => false }))
+
+const entity = {
+  id: 'le-1',
+  tenant_id: 'tenant-1',
+  name: 'Beispiel GmbH',
+  country_iso: 'AT',
+  is_active: true,
+} as unknown as LegalEntityRecord
+
+const category = (key: string, label: string, suggestedRevenueAccount: string | null) => ({
+  key,
+  label,
+  taxMode: 'STANDARD' as const,
+  taxRate: '20.00',
+  suggestedRevenueAccount,
+})
+
+function buildProfile(overrides: Partial<AccountingProfileRecord> = {}): AccountingProfileRecord {
+  return {
+    id: 'p-1',
+    tenant_id: 'tenant-1',
+    legal_entity_id: 'le-1',
+    version: 1,
+    is_enabled: false,
+    profile_code: 'ACP-DATEV-DE-EUR-1',
+    format_version: null,
+    chart: null,
+    account_length: 4,
+    advisor_number: '1',
+    client_number: '1',
+    fiscal_year_start_month: 1,
+    default_debtor_account: '1400',
+    serializer_params: {},
+    serializer_released: false,
+    export_missing_fields: [],
+    mapping_rules: [],
+    required_source_categories: [
+      category('revenue_group:1', 'Teile', '4000'),
+      category('revenue_group:2', 'Reifen', '4099'),
+      category('labor', 'Arbeit', null),
+    ],
+    mapping_readiness: {
+      is_ready: false,
+      missing_fields: ['mapping_rules'],
+      unmapped_categories: ['revenue_group:1', 'revenue_group:2', 'labor'],
+    },
+    ...overrides,
+  } as AccountingProfileRecord
+}
+
+beforeEach(() => {
+  profileFixture = buildProfile()
+  updateMutateAsync.mockReset()
+})
+afterEach(() => cleanup())
+
+describe('LegalEntityAccountingProfileForm revenue account suggestions', () => {
+  it('names the rows without revenue account and marks them as missing', () => {
+    render(<LegalEntityAccountingProfileForm entity={entity} />)
+
+    expect(
+      screen.getByText(
+        `Fehlend: ${mappings.missingNamed.replace('{{count}}', '3').replace('{{names}}', 'Teile, Reifen, Arbeit')}`,
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getAllByText(new RegExp(`^${mappings.rowMissing}`))).toHaveLength(3)
+    expect(screen.getByText(/Vorschlag: 4000/)).toBeInTheDocument()
+  })
+
+  it('fills only empty fields with the suggestions in one click and saves', async () => {
+    profileFixture = buildProfile({
+      mapping_rules: [
+        {
+          sourceCategoryKey: 'revenue_group:2',
+          sourceCategoryLabel: 'Reifen',
+          taxMode: 'STANDARD',
+          taxRate: '20.00',
+          revenueAccount: '4711',
+          taxTreatment: 'automatic',
+          buKey: null,
+        },
+      ],
+    })
+    updateMutateAsync.mockResolvedValue({ ...profileFixture, version: 2 })
+    render(<LegalEntityAccountingProfileForm entity={entity} />)
+
+    fireEvent.click(screen.getByRole('button', { name: mappings.applySuggested }))
+
+    const inputs = screen.getAllByLabelText(mappings.revenueAccount)
+    expect(inputs.map((input) => (input as HTMLInputElement).value)).toEqual(['4000', '4711', ''])
+    expect(
+      within(screen.getByText(/Ohne Erlöskonto|Fehlend/).parentElement as HTMLElement).getByText(/Arbeit/),
+    ).toBeInTheDocument()
+
+    await waitFor(() => expect(updateMutateAsync).toHaveBeenCalled(), { timeout: 3000 })
+    const saved = updateMutateAsync.mock.calls[0][0].mappingRules as Array<{
+      sourceCategoryKey: string
+      revenueAccount: string
+    }>
+    expect(saved.map((rule) => [rule.sourceCategoryKey, rule.revenueAccount]).sort()).toEqual([
+      ['revenue_group:1', '4000'],
+      ['revenue_group:2', '4711'],
+    ])
+  })
+
+  it('disables the apply button when no suggestion is left to apply', () => {
+    profileFixture = buildProfile({
+      required_source_categories: [category('labor', 'Arbeit', null)],
+    })
+    render(<LegalEntityAccountingProfileForm entity={entity} />)
+
+    expect(screen.getByRole('button', { name: mappings.applySuggested })).toBeDisabled()
+  })
+})

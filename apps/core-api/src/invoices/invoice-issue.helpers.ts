@@ -23,6 +23,10 @@ import { generateInvoiceNumber } from '../sales/helpers/invoice-number.helpers.j
 import { extendEstimateRetentionForInvoicedOrder } from '../workshop/workshop-estimate-retention.helpers.js';
 import type { AuditService } from '../audit/audit.service.js';
 import type { CustomerBlockOverrideDto } from '../common/dto/customer-block-override.dto.js';
+import {
+  assertDraftMatchesOrder,
+  loadLockedOrderForDraft,
+} from './invoice-draft-staleness.helpers.js';
 import { assertCustomerNotBlocked } from '../customer/customer-block.helpers.js';
 
 export function assertInvoiceEligibleForIssue(invoice: {
@@ -114,6 +118,13 @@ export async function executeIssueInvoice(
 
   assertInvoiceEligibleForIssue(initialInvoice);
 
+  // AUT-2422: task rows are locked first (as in draft creation), then the invoice row.
+  const lockedOrder = await loadLockedOrderForDraft(
+    tx,
+    tenantId,
+    initialInvoice,
+  );
+
   const commitmentContext = await snapshotCommit.lockCommitmentContext(
     tx,
     tenantId,
@@ -138,6 +149,7 @@ export async function executeIssueInvoice(
 
   assertInvoiceEligibleForIssue(invoice);
   assertInvoicePayerMatchesOrder(invoice);
+  await assertDraftMatchesOrder(tx, tenantId, invoice, lockedOrder);
 
   if (invoice.customer) {
     await assertCustomerNotBlocked({

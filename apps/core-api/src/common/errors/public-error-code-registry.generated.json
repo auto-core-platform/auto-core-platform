@@ -1622,6 +1622,14 @@
       "public": false,
       "params": []
     },
+    "INVOICE_DRAFT_COST_BEARER_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "INVOICE_DRAFT_STALE": {
+      "public": true,
+      "params": []
+    },
     "INVOICE_ITEM_DESCRIPTION_REQUIRED": {
       "public": true,
       "params": []
@@ -1630,11 +1638,28 @@
       "public": true,
       "params": []
     },
+    "INVOICE_ITEM_TAX_RATE_NOT_ALLOWED": {
+      "public": true,
+      "params": [
+        "line",
+        "rates"
+      ]
+    },
+    "INVOICE_NEXT_NUMBER_TOO_LOW": {
+      "public": true,
+      "params": [
+        "highestIssued"
+      ]
+    },
     "INVOICE_NOT_DRAFT": {
       "public": false,
       "params": []
     },
     "INVOICE_PAYMENT_TERMS_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "INVOICE_PREFIX_INVALID": {
       "public": true,
       "params": []
     },
@@ -1766,12 +1791,20 @@
       "public": true,
       "params": []
     },
+    "LEGAL_ENTITY_HAS_ACTIVE_SITES": {
+      "public": true,
+      "params": []
+    },
     "LEGAL_ENTITY_IBAN_INVALID": {
       "public": true,
       "params": []
     },
     "LEGAL_ENTITY_INACTIVE": {
       "public": false,
+      "params": []
+    },
+    "LEGAL_ENTITY_NAME_TAKEN": {
+      "public": true,
       "params": []
     },
     "LEGAL_ENTITY_TAX_NUMBER_INVALID": {
@@ -2345,6 +2378,10 @@
       "public": true,
       "params": []
     },
+    "PUBLIC_API_KEY_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "PUBLIC_API_SITE_INVALID": {
       "public": true,
       "params": []
@@ -2656,6 +2693,10 @@
       "public": true,
       "params": []
     },
+    "SALES_ORDER_NO_ITEMS": {
+      "public": true,
+      "params": []
+    },
     "SALES_ORDER_TAX_RATE_NOT_ALLOWED": {
       "public": true,
       "params": []
@@ -2852,11 +2893,128 @@
       "public": true,
       "params": []
     },
+    "STOCK_QUANTITY_NOT_WHOLE": {
+      "public": true,
+      "params": []
+    },
     "STOCK_QUANTITY_TOO_LARGE": {
       "public": true,
       "params": [
         "max"
       ]
+    },
+    "STOCK_TRANSFER_APPROVED_QTY_INVALID": {
+      "public": true,
+      "params": [
+        "lineId",
+        "sku",
+        "requested"
+      ]
+    },
+    "STOCK_TRANSFER_CROSS_LEGAL_ENTITY": {
+      "public": true,
+      "params": []
+    },
+    "STOCK_TRANSFER_DEST_BIN_FROZEN": {
+      "public": true,
+      "params": [
+        "lineId",
+        "sku",
+        "locationCode"
+      ]
+    },
+    "STOCK_TRANSFER_DEST_BIN_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "STOCK_TRANSFER_DUPLICATE_LINE": {
+      "public": true,
+      "params": [
+        "lineId"
+      ]
+    },
+    "STOCK_TRANSFER_INSUFFICIENT_STOCK": {
+      "public": true,
+      "params": [
+        "lineId",
+        "sku",
+        "locationCode",
+        "available",
+        "requested"
+      ]
+    },
+    "STOCK_TRANSFER_LINE_NOT_IN_TRANSFER": {
+      "public": true,
+      "params": [
+        "lineId"
+      ]
+    },
+    "STOCK_TRANSFER_NOTHING_SHIPPED": {
+      "public": true,
+      "params": [
+        "lineId",
+        "sku"
+      ]
+    },
+    "STOCK_TRANSFER_NO_TRANSIT_LOCATION": {
+      "public": true,
+      "params": []
+    },
+    "STOCK_TRANSFER_RECEIVE_EXCEEDS_OUTSTANDING": {
+      "public": true,
+      "params": [
+        "lineId",
+        "sku",
+        "outstanding"
+      ]
+    },
+    "STOCK_TRANSFER_RETURN_EXCEEDS_UNRECEIVED": {
+      "public": true,
+      "params": [
+        "lineId",
+        "sku",
+        "outstanding"
+      ]
+    },
+    "STOCK_TRANSFER_SHIP_LINE_MISSING": {
+      "public": true,
+      "params": [
+        "lineId",
+        "sku"
+      ]
+    },
+    "STOCK_TRANSFER_SHIP_NO_APPROVED_LINES": {
+      "public": true,
+      "params": []
+    },
+    "STOCK_TRANSFER_SHIP_NO_SOURCE_ALLOWED": {
+      "public": true,
+      "params": [
+        "lineId",
+        "sku"
+      ]
+    },
+    "STOCK_TRANSFER_SHIP_SOURCE_REQUIRED": {
+      "public": true,
+      "params": [
+        "lineId",
+        "sku"
+      ]
+    },
+    "STOCK_TRANSFER_SITE_INACTIVE": {
+      "public": true,
+      "params": []
+    },
+    "STOCK_TRANSFER_SOURCE_BIN_FROZEN": {
+      "public": true,
+      "params": [
+        "lineId",
+        "sku"
+      ]
+    },
+    "STOCK_TRANSFER_SOURCE_BIN_INVALID": {
+      "public": true,
+      "params": []
     },
     "TENANT_INACTIVE": {
       "public": true,
@@ -3232,6 +3390,14 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_PURCHASE_MAKE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PURCHASE_MODEL_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_PURCHASE_STOCK_DATA_DIFFERS": {
       "public": true,
       "params": [
@@ -3241,6 +3407,22 @@
         "newMake",
         "currentModel",
         "newModel"
+      ]
+    },
+    "VEHICLE_PURCHASE_VIN_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PURCHASE_VIN_IN_STOCK": {
+      "public": true,
+      "params": [
+        "vehicleId"
+      ]
+    },
+    "VEHICLE_PURCHASE_YEAR_INVALID": {
+      "public": true,
+      "params": [
+        "maxYear"
       ]
     },
     "VEHICLE_STALE_PROPOSAL": {

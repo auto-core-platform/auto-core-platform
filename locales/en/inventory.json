@@ -57,8 +57,12 @@
       "cost": "Cost",
       "value": "Value",
       "reason": "Reason",
+      "by": "By",
+      "balanceAfter": "Balance after",
       "actions": "Actions"
     },
+    "balanceAfterShort": "Stock {{qty}}",
+    "systemUser": "System",
     "loadingLedger": "Loading ledger…",
     "loadLedgerFailed": "Failed to load ledger.",
     "loadMore": "Load more",
@@ -234,6 +238,10 @@
     "createFailed": "Failed to create item",
     "createUnconfirmed": "Item not confirmed. Check the parts list before creating it again.",
     "created": "Inventory item created",
+    "initialStock": {
+      "heading": "Opening stock (optional)"
+    },
+    "open": "Open",
     "editAgain": "Edit again",
     "errors": {
       "required": "Required",
@@ -452,6 +460,12 @@
       "description": "Request and track same-GmbH stock moves between sites.",
       "newTransfer": "New transfer",
       "saveViewTitle": "Transfers",
+      "quickFilters": {
+        "label": "Status filter",
+        "open": "Open",
+        "all": "All",
+        "todo": "To do ({{count}})"
+      },
       "searchPlaceholder": "Search transfers…",
       "columns": {
         "transferNumber": "Transfer #",
@@ -484,8 +498,13 @@
         "destBin": "Dest bin"
       },
       "confirmSourceBin": "Confirm source bin",
+      "noSourceStock": "No stock at this site",
+      "sourceBinOption": "{{code}} — {{name}} · {{qty}} pcs",
       "receiveQtyPlaceholder": "Receive qty",
       "destinationBin": "Destination bin",
+      "destinationFixed": "Destination fixed",
+      "destinationFixedHint": "The remainder goes to the same bin; move it afterwards in stock.",
+      "destinationFixedAria": "Note on the fixed destination bin",
       "returnQtyPlaceholder": "Return qty",
       "summary": {
         "approved": "Approved {{qty}}",
@@ -518,6 +537,23 @@
         "switchSiteBeforeReceive": "Switch your active site to the destination site before receiving",
         "enterReceiveQty": "Enter receive quantity and destination bin for at least one line",
         "enterReturnQty": "Enter return quantity for at least one line"
+      },
+      "history": {
+        "title": "History",
+        "empty": "No steps yet",
+        "timeUnknown": "Time not recorded",
+        "actorUnknown": "Unknown",
+        "steps": {
+          "REQUESTED": "Requested",
+          "APPROVED": "Approved",
+          "REJECTED": "Rejected",
+          "CANCELLED": "Cancelled",
+          "SHIPPED": "Shipped",
+          "RECEIVED": "Received",
+          "RETURNED": "Returned to stock"
+        },
+        "by": "by {{name}}",
+        "lineQty": "{{qty}} × {{label}}"
       }
     },
     "create": {
@@ -539,7 +575,10 @@
       "createUnconfirmed": "Transfer not confirmed. Check the transfer list before requesting it again.",
       "sourceBinOptional": "Source bin (optional)",
       "requestedQtyAria": "Requested quantity for {{sku}}",
-      "sourceBinAria": "Source bin for {{sku}}"
+      "sourceBinAria": "Source bin for {{sku}}",
+      "availableAtSource": "Source: {{qty}} pcs",
+      "availableAtDest": "Dest.: {{qty}} pcs",
+      "qtyExceedsAvailable": "Only {{qty}} pcs available"
     },
     "errors": {
       "listLoadFailed": "Failed to load stock transfers",
@@ -550,7 +589,8 @@
       "cancelFailed": "Failed to cancel stock transfer",
       "shipFailed": "Failed to ship stock transfer",
       "receiveFailed": "Failed to receive stock transfer",
-      "returnFailed": "Failed to return stock transfer"
+      "returnFailed": "Failed to return stock transfer",
+      "historyLoadFailed": "Could not load history"
     }
   },
   "tyreStorage": {

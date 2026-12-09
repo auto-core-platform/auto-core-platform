@@ -19,7 +19,10 @@ import {
   getSchemaPath,
 } from '@nestjs/swagger';
 import { VehicleStockStatus } from '@prisma/client';
-import { VehicleStockQueryService } from './vehicle-stock-query.service.js';
+import {
+  PURCHASE_DRAFT_FILTER,
+  VehicleStockQueryService,
+} from './vehicle-stock-query.service.js';
 import { PatchVehicleStockDto } from './dto/patch-vehicle-stock.dto.js';
 import { MoveVehicleSiteDto } from './dto/move-vehicle-site.dto.js';
 import { VehicleStockMoveService } from './vehicle-stock-move.service.js';
@@ -85,7 +88,10 @@ export class VehicleStockController {
   @ApiQuery({
     name: 'stock_status',
     required: false,
-    schema: { type: 'string', enum: Object.values(VehicleStockStatus) },
+    schema: {
+      type: 'string',
+      enum: [...Object.values(VehicleStockStatus), PURCHASE_DRAFT_FILTER],
+    },
   })
   @ApiListOffsetPaginationQueries({ includeLimit: true })
   @ApiHeader({
