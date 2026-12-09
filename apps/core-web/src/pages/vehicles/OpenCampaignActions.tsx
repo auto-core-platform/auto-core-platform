@@ -136,6 +136,7 @@ export function CampaignSelectBox({ row, state }: { row: OpenCampaignRow; state:
 /** Select-all and the bulk "Erledigt" button above the list. */
 export function CampaignBulkBar({ rows, state }: { rows: readonly OpenCampaignRow[]; state: OpenCampaignActionState }) {
   const { t } = useTranslation('vehicles')
+  if (!state.canManage || rows.length === 0) return null
   const bulk = createOpenCampaignsBulkActions(t).markDone
   const allSelected = rows.length > 0 && rows.every((row) => state.selected.has(row.id))
   return (

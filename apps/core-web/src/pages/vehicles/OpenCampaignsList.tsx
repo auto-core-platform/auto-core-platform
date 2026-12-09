@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { useOpenVehicleNotices, type OpenNoticeFilters, type OpenVehicleNoticesResponse } from '@/api/vehicle-notices'
@@ -134,15 +134,24 @@ function useCampaignFilters() {
     page,
     limit: PAGE_SIZE,
   }
+  /** Resolving rows can shrink the list below the current page: fall back to the last page that exists. */
+  const clampPage = useCallback((pageCount: number) => setPage((current) => Math.min(current, pageCount)), [])
   return {
     code,
     make,
     page,
     filters,
+    clampPage,
     onCode: setFilter(setCode),
     onMake: setFilter(setMake),
     onPage: (delta: -1 | 1) => setPage((current) => current + delta),
   }
+}
+
+function useClampedPage(settled: boolean, pageCount: number, clampPage: (pageCount: number) => void) {
+  useEffect(() => {
+    if (settled) clampPage(pageCount)
+  }, [settled, pageCount, clampPage])
 }
 
 function CampaignsStatus({ isError, isEmpty }: { isError: boolean; isEmpty: boolean }) {
@@ -167,11 +176,12 @@ export default function OpenCampaignsList() {
   useEffect(() => {
     void ensureNamespaceLoaded('vehicles')
   }, [])
-  const { code, make, page, filters, onCode, onMake, onPage } = useCampaignFilters()
+  const { code, make, page, filters, clampPage, onCode, onMake, onPage } = useCampaignFilters()
   const query = useOpenVehicleNotices(filters)
   const rows = query.data?.data ?? []
   const state = useOpenCampaignActions(rows)
   const pageCount = Math.max(1, Math.ceil((query.data?.total ?? 0) / PAGE_SIZE))
+  useClampedPage(query.isSuccess && !query.isPlaceholderData, pageCount, clampPage)
 
   return (
     <div className={cn('space-y-6', PHONE_TOUCH_CONTROLS)}>
@@ -181,7 +191,7 @@ export default function OpenCampaignsList() {
         <FilterField id='open-campaigns-make' label={t('openCampaigns.filters.make')} value={make} onChange={onMake} />
       </div>
       <CampaignsStatus isError={query.isError} isEmpty={query.isSuccess && rows.length === 0} />
-      {state.canManage && rows.length > 0 ? <CampaignBulkBar rows={rows} state={state} /> : null}
+      <CampaignBulkBar rows={rows} state={state} />
       <ul className='space-y-3' data-testid='open-campaigns-list'>
         {rows.map((row) => (
           <CampaignRow key={row.id} row={row} state={state} />

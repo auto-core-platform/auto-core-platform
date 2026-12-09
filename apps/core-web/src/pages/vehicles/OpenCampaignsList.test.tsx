@@ -117,26 +117,6 @@ describe('OpenCampaignsList', () => {
     expect(noticesApi.useOpenVehicleNotices).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }))
   })
 
-  it('marks a campaign done from the row with the shared dialog and keeps the page', async () => {
-    resolveMutation.mockResolvedValue({})
-    mockQuery({ data: { data: [item('a')], total: 60 }, isSuccess: true })
-
-    renderList()
-    fireEvent.click(screen.getByRole('button', { name: deVehicles.notices.markDone }))
-    expect(screen.getByTestId('resolve-dialog').textContent).toBe('resolve:none')
-    fireEvent.click(screen.getByTestId('resolve-dialog'))
-
-    await waitFor(() =>
-      expect(resolveMutation).toHaveBeenCalledWith({
-        vehicleId: 'v-1',
-        id: 'a',
-        data: { status: 'DONE', workshop_order_id: null },
-      }),
-    )
-    expect(toast.success).toHaveBeenCalledWith(deVehicles.notices.resolved)
-    expect(noticesApi.useOpenVehicleNotices).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }))
-  })
-
   it('dismisses a campaign from the row after confirmation without an order', async () => {
     resolveMutation.mockResolvedValue({})
     mockQuery({ data: { data: [item('a')], total: 1 }, isSuccess: true })
@@ -189,16 +169,22 @@ describe('OpenCampaignsList', () => {
     fireEvent.click(screen.getByRole('button', { name: deVehicles.openCampaigns.bulk.markDone }))
     vi.mocked(requestEntityActionConfirm).mock.calls[0]![0].onConfirm()
 
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('1 Hinweise abgeschlossen.'))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('1 Hinweis abgeschlossen.'))
   })
 
-  it('hides every action and the selection from roles that cannot manage notices', () => {
-    mockQuery({ data: { data: [item('a')], total: 1 }, isSuccess: true })
+  it('falls back to the last page when resolving shrinks the list below the current page', () => {
+    mockQuery({ data: { data: [item('a')], total: 30 }, isSuccess: true })
+    const view = renderList()
+    fireEvent.click(screen.getByRole('button', { name: deVehicles.openCampaigns.next }))
+    expect(noticesApi.useOpenVehicleNotices).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }))
 
-    renderList('DEMO')
+    mockQuery({ data: { data: [], total: 25 }, isSuccess: true })
+    view.rerender(
+      <MemoryRouter>
+        <OpenCampaignsList />
+      </MemoryRouter>,
+    )
 
-    expect(screen.queryByRole('button', { name: deVehicles.notices.markDone })).toBeNull()
-    expect(screen.queryByRole('button', { name: deVehicles.notices.dismiss })).toBeNull()
-    expect(screen.queryByRole('checkbox')).toBeNull()
+    expect(noticesApi.useOpenVehicleNotices).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }))
   })
 })

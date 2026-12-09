@@ -447,10 +447,13 @@
     "selected": "{{count}} ausgewählt",
     "bulk": {
       "markDone": "Ausgewählte erledigen",
-      "confirmTitle": "{{count}} Hinweise erledigen?",
       "confirmDescription": "Die Hinweise werden ohne Auftrag als erledigt markiert.",
-      "done": "{{count}} Hinweise abgeschlossen.",
-      "partial": "{{failed}} von {{count}} Hinweisen konnten nicht abgeschlossen werden."
+      "partial_one": "Der Hinweis konnte nicht abgeschlossen werden.",
+      "partial_other": "{{failed}} von {{count}} Hinweisen konnten nicht abgeschlossen werden.",
+      "confirmTitle_one": "{{count}} Hinweis erledigen?",
+      "confirmTitle_other": "{{count}} Hinweise erledigen?",
+      "done_one": "{{count}} Hinweis abgeschlossen.",
+      "done_other": "{{count}} Hinweise abgeschlossen."
     }
   },
   "customerContact": {
