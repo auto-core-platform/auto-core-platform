@@ -143,7 +143,10 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
   }
 
   async function seedBinStock(siteId: string, locationId: string, qty: number) {
-    await createTenantAwarePrisma(prisma, tenant.tenantId).inventoryStock.create({
+    await createTenantAwarePrisma(
+      prisma,
+      tenant.tenantId,
+    ).inventoryStock.create({
       data: {
         tenant_id: tenant.tenantId,
         site_id: siteId,
@@ -319,9 +322,7 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
       const res = await postTransfer({
         fromSiteId: grzSiteId,
         toSiteId: mainSiteId,
-        lines: [
-          { catalogItemId, requestedQty: 1, sourceLocationId: grzBinId },
-        ],
+        lines: [{ catalogItemId, requestedQty: 1, sourceLocationId: grzBinId }],
       }).expect(201);
 
       expect(res.body.lines[0].sourceLocationId).toBe(grzBinId);
@@ -357,14 +358,10 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
       const res = await postTransfer({
         fromSiteId: mainSiteId,
         toSiteId: grzSiteId,
-        lines: [
-          { catalogItemId, requestedQty: 1, sourceLocationId: grzBinId },
-        ],
+        lines: [{ catalogItemId, requestedQty: 1, sourceLocationId: grzBinId }],
       }).expect(422);
 
-      expect(res.body.message).toMatch(
-        /Source location not found on the from-site/,
-      );
+      expect(res.body.code).toBe('STOCK_TRANSFER_SOURCE_BIN_INVALID');
     });
   });
 
@@ -641,7 +638,9 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
     'AUT-861 S1: transfer %s with 10 distinct quantities pays grouped writes, not per-line writes',
     async (action) => {
       const equal = await statementsForAction(action, 10);
-      expect(equal).toBe(DISTINCT_QUANTITY_BOUND[action].equalQuantityStatements);
+      expect(equal).toBe(
+        DISTINCT_QUANTITY_BOUND[action].equalQuantityStatements,
+      );
 
       const quantities = Array.from({ length: 10 }, (_, index) => index + 2);
       const distinct = await statementsForAction(action, 10, quantities);
@@ -715,7 +714,9 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
       lines: createdLines.map((line, index) => ({
         id: line.id,
         receiveQty:
-          index === 0 ? Number(line.requestedQty) + 1 : Number(line.requestedQty),
+          index === 0
+            ? Number(line.requestedQty) + 1
+            : Number(line.requestedQty),
         destLocationId: grzBinId,
       })),
     }).expect(422);
@@ -827,16 +828,17 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
         },
         select: { id: true },
       });
-      await createTenantAwarePrisma(prisma, tenant.tenantId).siteMembership.create(
-        {
-          data: {
-            tenant_id: tenant.tenantId,
-            user_id: user.id,
-            site_id: grzSiteId,
-            is_active: true,
-          },
+      await createTenantAwarePrisma(
+        prisma,
+        tenant.tenantId,
+      ).siteMembership.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          user_id: user.id,
+          site_id: grzSiteId,
+          is_active: true,
         },
-      );
+      });
       return authService.createTestToken({
         sub: firebaseUid,
         email,
