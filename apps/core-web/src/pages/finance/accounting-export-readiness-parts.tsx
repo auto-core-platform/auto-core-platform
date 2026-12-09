@@ -32,8 +32,6 @@ export const FILTERABLE_REASON_CODES = (
     'CANCELLED_DOCUMENT',
     'INACTIVE_SITE_BLOCKED',
     'MISSING_CREDITOR_ACCOUNT',
-    'MISSING_EXPENSE_ACCOUNT',
-    'INVALID_VAT_RATE',
   ] as AccountingExportBlockerCode[]
 ).filter((code) => code !== 'INACTIVE_SITE_BLOCKED')
 

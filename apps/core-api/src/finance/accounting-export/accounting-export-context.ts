@@ -78,10 +78,6 @@ async function loadCandidateData(
     userMemberships.map((membership) => membership.site_id),
   );
 
-  const rules = allocationRulesForProfile(
-    profile.profile_code,
-    profile.serializer_params,
-  );
   const [candidates, ownershipBlockers] = await Promise.all([
     loadAccountingExportCandidates(
       prisma,
@@ -89,7 +85,10 @@ async function loadCandidateData(
       legalEntityId,
       dateFrom,
       dateTo,
-      rules,
+      allocationRulesForProfile(
+        profile.profile_code,
+        profile.serializer_params,
+      ),
       authorizedSiteIds,
     ),
     loadTenantOwnershipBlockers(
@@ -98,7 +97,6 @@ async function loadCandidateData(
       dateFrom,
       dateTo,
       authorizedSiteIds,
-      rules,
     ),
   ]);
   return { candidates, ownershipBlockers };
@@ -159,6 +157,7 @@ export async function buildValidatedExportContext(
     dto.legalEntityId,
     dateFrom,
     dateTo,
+    allocationRulesForProfile(profile.profile_code, profile.serializer_params),
   );
   await assertCompleteAccountingExportScope(
     prisma,

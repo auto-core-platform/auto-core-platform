@@ -134,9 +134,7 @@
       "MISSING_OWNERSHIP_EVIDENCE": "Eigentumsnachweis fehlt",
       "CANCELLED_DOCUMENT": "Storniert",
       "INACTIVE_SITE_BLOCKED": "Inaktiver Standort",
-      "MISSING_CREDITOR_ACCOUNT": "Kreditorenkonto fehlt",
-      "MISSING_EXPENSE_ACCOUNT": "Aufwandskonto fehlt",
-      "INVALID_VAT_RATE": "USt-Satz nicht exportierbar"
+      "MISSING_CREDITOR_ACCOUNT": "Kreditorenkonto fehlt"
     },
     "documentKind": {
       "INVOICE": "Rechnung",
@@ -157,9 +155,7 @@
       "MISSING_OWNERSHIP_EVIDENCE": "Im Beleg Rechtsträger, Standort und Nummer prüfen und ergänzen.",
       "CANCELLED_DOCUMENT": "Wird nicht exportiert, keine Aktion nötig.",
       "INACTIVE_SITE_BLOCKED": "Beleg einem aktiven Standort zuordnen.",
-      "MISSING_CREDITOR_ACCOUNT": "Kreditorenkonto beim Lieferanten hinterlegen (nur Ziffern).",
-      "MISSING_EXPENSE_ACCOUNT": "Aufwandskonto für Eingangsrechnungen im Exportprofil hinterlegen.",
-      "INVALID_VAT_RATE": "USt-Satz der Positionen auf 0, 7 oder 19 % korrigieren."
+      "MISSING_CREDITOR_ACCOUNT": "Kreditorenkonto beim Lieferanten hinterlegen (nur Ziffern)."
     },
     "profileGaps": {
       "editProfile": "Profil bearbeiten",

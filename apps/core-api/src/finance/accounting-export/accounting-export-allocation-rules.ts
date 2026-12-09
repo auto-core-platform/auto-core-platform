@@ -43,7 +43,7 @@ export type AccountingExportAllocationRules = {
   roundingAccount?: string;
   roundingSteuercode?: string;
   stockAdjustmentAccount?: string;
-  /** DATEV only: incoming bills need Vorsteuer keys no AT profile defines yet. */
+  /** DATEV with an expense account only: AT profiles have no Vorsteuer codes yet, and a profile without the account keeps its export as before. */
   supportsPurchaseInvoices?: boolean;
   /** P&L account that receives the net of incoming bills (AUT-1541). */
   purchaseExpenseAccount?: string;
@@ -66,7 +66,6 @@ export function buildDatevAllocationRules(
     unsupportedCountryMessage:
       'Only DE domestic STANDARD VAT exports are enabled in slice 1.',
     allowManualBu: true,
-    supportsPurchaseInvoices: true,
     marginScheme: {
       enabled: marginScheme?.enabled === true,
       vatAccount: marginScheme?.vatAccount ?? null,
@@ -215,7 +214,10 @@ export function allocationRulesForProfile(
         ? { stockAdjustmentAccount: rounding.stockAdjustmentAccount }
         : {}),
       ...(rounding.purchaseExpenseAccount
-        ? { purchaseExpenseAccount: rounding.purchaseExpenseAccount }
+        ? {
+            purchaseExpenseAccount: rounding.purchaseExpenseAccount,
+            supportsPurchaseInvoices: true,
+          }
         : {}),
     };
   }

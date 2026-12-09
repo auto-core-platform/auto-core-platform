@@ -26,10 +26,7 @@ import {
   marginSchemeAvailability,
 } from './accounting-export-margin.js';
 import { buildExportDocumentDateFilter } from './accounting-export-period.js';
-import {
-  loadPurchaseInvoiceCandidates,
-  loadUnassignedPurchaseInvoiceBlockers,
-} from './accounting-export-purchase-invoices.js';
+import { loadPurchaseInvoiceCandidates } from './accounting-export-purchase-invoices.js';
 import type {
   AccountingExportBlocker,
   AccountingExportBookingRow,
@@ -348,7 +345,6 @@ export async function loadTenantOwnershipBlockers(
   dateFrom: Date,
   dateTo: Date,
   authorizedSiteIds: Set<string>,
-  rules: AccountingExportAllocationRules = DATEV_ALLOCATION_RULES,
 ): Promise<AccountingExportBlocker[]> {
   const dateFilter = buildExportDocumentDateFilter(dateFrom, dateTo);
   const ownershipStatuses = [
@@ -371,29 +367,17 @@ export async function loadTenantOwnershipBlockers(
     orderBy: [{ date: 'asc' }, { id: 'asc' }],
   });
 
-  const purchaseBlockers = rules.supportsPurchaseInvoices
-    ? await loadUnassignedPurchaseInvoiceBlockers(
-        prisma,
-        tenantId,
-        dateFrom,
-        dateTo,
-      )
-    : [];
-
-  return [
-    ...invoices.map((invoice) =>
-      ownershipBlockerForDocument(
-        {
-          id: invoice.id,
-          number: invoice.invoice_number,
-          siteId: invoice.site_id,
-          kind: 'INVOICE',
-        },
-        authorizedSiteIds,
-      ),
+  return invoices.map((invoice) =>
+    ownershipBlockerForDocument(
+      {
+        id: invoice.id,
+        number: invoice.invoice_number,
+        siteId: invoice.site_id,
+        kind: 'INVOICE',
+      },
+      authorizedSiteIds,
     ),
-    ...purchaseBlockers,
-  ];
+  );
 }
 
 function blockRoundedCandidate(

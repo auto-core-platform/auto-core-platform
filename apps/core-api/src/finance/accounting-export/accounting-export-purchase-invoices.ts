@@ -161,7 +161,6 @@ function blocker(
 
 export function collectBlockersForPurchaseInvoice(
   invoice: ExportPurchaseInvoice,
-  rules: AccountingExportAllocationRules,
 ): AccountingExportBlocker[] {
   const blockers: AccountingExportBlocker[] = [];
   if (!ACCOUNT_PATTERN.test(invoice.vendor.account_number.trim())) {
@@ -170,29 +169,6 @@ export function collectBlockersForPurchaseInvoice(
         invoice,
         'MISSING_CREDITOR_ACCOUNT',
         `Vendor ${invoice.vendor.name} has no numeric creditor account.`,
-      ),
-    );
-  }
-  if (!rules.purchaseExpenseAccount) {
-    blockers.push(
-      blocker(
-        invoice,
-        'MISSING_EXPENSE_ACCOUNT',
-        'The export profile has no expense account for incoming bills.',
-      ),
-    );
-  }
-  const badRates = new Set(
-    invoice.lines
-      .map((line) => line.tax_rate.toFixed(2))
-      .filter((rate) => !DATEV_INPUT_TAX_KEY_BY_RATE.has(rate)),
-  );
-  for (const rate of badRates) {
-    blockers.push(
-      blocker(
-        invoice,
-        'INVALID_VAT_RATE',
-        `VAT rate ${rate}% has no input-tax key in the DATEV export.`,
       ),
     );
   }
@@ -248,7 +224,7 @@ export function buildPurchaseInvoiceCandidate(
   rules: AccountingExportAllocationRules,
 ): AccountingExportCandidate {
   const { invoice } = owned;
-  const blockers = collectBlockersForPurchaseInvoice(invoice, rules);
+  const blockers = collectBlockersForPurchaseInvoice(invoice);
   const date = invoice.invoice_date.toISOString().slice(0, 10);
   return {
     id: invoice.id,
@@ -278,6 +254,34 @@ export function buildPurchaseInvoiceCandidate(
   };
 }
 
+/**
+ * Bills of one legal entity that the DATEV export can carry. Posted bills can no
+ * longer be edited, so a bill with a rate that has no input-tax key (the default
+ * line rate is 20 %) is left out instead of blocking the whole export. A bill
+ * that no single legal entity owns is left out too.
+ */
+async function loadEntityPurchaseInvoices(
+  prisma: PrismaService,
+  tenantId: string,
+  legalEntityId: string,
+  dateFrom: Date,
+  dateTo: Date,
+): Promise<OwnedPurchaseInvoice[]> {
+  const owned = await loadOwnedPurchaseInvoices(
+    prisma,
+    tenantId,
+    dateFrom,
+    dateTo,
+  );
+  return owned.filter(
+    (entry) =>
+      entry.legalEntityId === legalEntityId &&
+      entry.invoice.lines.every((line) =>
+        DATEV_INPUT_TAX_KEY_BY_RATE.has(line.tax_rate.toFixed(2)),
+      ),
+  );
+}
+
 /** Candidates of one legal entity; none for profiles without incoming-bill support. */
 export async function loadPurchaseInvoiceCandidates(
   prisma: PrismaService,
@@ -290,15 +294,14 @@ export async function loadPurchaseInvoiceCandidates(
   if (!rules.supportsPurchaseInvoices) {
     return [];
   }
-  const owned = await loadOwnedPurchaseInvoices(
+  const owned = await loadEntityPurchaseInvoices(
     prisma,
     tenantId,
+    legalEntityId,
     dateFrom,
     dateTo,
   );
-  return owned
-    .filter((entry) => entry.legalEntityId === legalEntityId)
-    .map((entry) => buildPurchaseInvoiceCandidate(entry, rules));
+  return owned.map((entry) => buildPurchaseInvoiceCandidate(entry, rules));
 }
 
 /** Site ids of the entity's incoming bills in the period (export scope check). */
@@ -309,38 +312,12 @@ export async function listPurchaseInvoiceSiteIds(
   dateFrom: Date,
   dateTo: Date,
 ): Promise<string[]> {
-  const owned = await loadOwnedPurchaseInvoices(
+  const owned = await loadEntityPurchaseInvoices(
     prisma,
     tenantId,
+    legalEntityId,
     dateFrom,
     dateTo,
   );
-  return owned.flatMap((entry) =>
-    entry.legalEntityId === legalEntityId && entry.siteId ? [entry.siteId] : [],
-  );
-}
-
-/** Bills that no single legal entity owns would drop out of every export. */
-export async function loadUnassignedPurchaseInvoiceBlockers(
-  prisma: PrismaService,
-  tenantId: string,
-  dateFrom: Date,
-  dateTo: Date,
-): Promise<AccountingExportBlocker[]> {
-  const owned = await loadOwnedPurchaseInvoices(
-    prisma,
-    tenantId,
-    dateFrom,
-    dateTo,
-  );
-  return owned
-    .filter((entry) => entry.legalEntityId === null)
-    .map((entry) => ({
-      code: 'MISSING_OWNERSHIP_EVIDENCE' as const,
-      message:
-        'An incoming bill in the selected period cannot be assigned to one legal entity.',
-      documentId: entry.invoice.id,
-      documentKind: 'PURCHASE_INVOICE' as const,
-      documentNumber: entry.invoice.vendor_invoice_number,
-    }));
+  return owned.flatMap((entry) => (entry.siteId ? [entry.siteId] : []));
 }
