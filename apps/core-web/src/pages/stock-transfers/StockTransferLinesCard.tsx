@@ -22,6 +22,7 @@ import {
 } from '@/components/ui/select'
 import { formatNumber } from '@/lib/format'
 import { useIsMobile } from '@/hooks/use-mobile'
+import { defaultApproveQty, lineHasQtyDeviation } from './stock-transfer-detail-logic'
 import type { TransferAccess } from './stock-transfer-detail-logic'
 import { shouldShowSourceBinDetails } from './stock-transfer-permissions'
 import type { TransferLineInputs, useTransferLabels } from './use-stock-transfer-detail'
@@ -56,6 +57,7 @@ function outstandingQty(line: TransferLine) {
 function lineActionsFor(line: TransferLine, access: TransferAccess) {
   const hasOutstanding = outstandingQty(line) > 0
   return {
+    approve: access.canApprove,
     ship: access.showShipControls && Number(line.approvedQty) > 0,
     receive: access.showReceiveControls && hasOutstanding,
     returnQty: access.canReturn && hasOutstanding,
@@ -135,7 +137,7 @@ function binOptions(t: InventoryT, bins: StorageLocation[]) {
   ))
 }
 
-function ShipSourceSelect({ line, ctx }: LineProps) {
+function ShipSourceSelect({ line, ctx, forApproval = false }: LineProps & { forApproval?: boolean }) {
   const { t } = useTranslation(['inventory'])
   const { bins, inputs } = ctx
 
@@ -145,10 +147,47 @@ function ShipSourceSelect({ line, ctx }: LineProps) {
       onValueChange={(value) => inputs.setSourceLocation(line.id, value)}
     >
       <SelectTrigger className="h-11 w-full md:h-8">
-        <SelectValue placeholder={t('inventory:stockTransfers.detail.confirmSourceBin')} />
+        <SelectValue
+          placeholder={
+            forApproval
+              ? t('inventory:stockTransfers.detail.approveSourceBin')
+              : t('inventory:stockTransfers.detail.confirmSourceBin')
+          }
+        />
       </SelectTrigger>
       <SelectContent>{binOptions(t, bins)}</SelectContent>
     </Select>
+  )
+}
+
+function ApproveQtyInput({ line, ctx }: LineProps) {
+  const { t } = useTranslation(['inventory'])
+  const { inputs } = ctx
+
+  return (
+    <Input
+      className="h-11 w-24 md:h-9"
+      type="number"
+      min="0"
+      max={Number(line.requestedQty)}
+      step="0.001"
+      aria-label={t('inventory:stockTransfers.detail.approveQtyLabel', { part: line.sku ?? line.name ?? line.catalogItemId })}
+      value={inputs.approveQtyByLine[line.id] ?? defaultApproveQty(line)}
+      onChange={(event) => inputs.setApproveQty(line.id, event.target.value)}
+    />
+  )
+}
+
+/** Approved quantity: an input while the request is open, afterwards the value, flagged when below the request. */
+function ApprovedQtyCell({ line, ctx }: LineProps) {
+  const { t } = useTranslation(['inventory'])
+  if (lineActionsFor(line, ctx.access).approve) return <ApproveQtyInput line={line} ctx={ctx} />
+  if (!lineHasQtyDeviation(ctx.transfer, line)) return <>{formatQty(line.approvedQty)}</>
+  return (
+    <span className="inline-flex flex-col items-end">
+      <span className="font-medium text-warning">{formatQty(line.approvedQty)}</span>
+      <span className="text-xs text-warning">{t('inventory:stockTransfers.detail.partialApproval')}</span>
+    </span>
   )
 }
 
@@ -207,6 +246,11 @@ function SourceBinContent({ line, ctx }: LineProps) {
           <ShipSourceSelect line={line} ctx={ctx} />
         </div>
       ) : null}
+      {actions.approve && !line.sourceLocationId ? (
+        <div className="mt-2">
+          <ShipSourceSelect line={line} ctx={ctx} forApproval />
+        </div>
+      ) : null}
     </>
   )
 }
@@ -226,6 +270,40 @@ function DestBinContent({ line, ctx }: LineProps) {
   )
 }
 
+/** Phone quantities: approve input, the partial-approval flag and the summary line of the active control set. */
+function PhoneQtyBlock({ line, ctx }: LineProps) {
+  const { t } = useTranslation(['inventory'])
+  const actions = lineActionsFor(line, ctx.access)
+  const hasControls = actions.ship || actions.receive || actions.returnQty || actions.approve
+
+  return (
+    <>
+      {actions.approve ? <ApproveQtyInput line={line} ctx={ctx} /> : null}
+      {lineHasQtyDeviation(ctx.transfer, line) ? (
+        <p className="text-sm font-medium text-warning">
+          {t('inventory:stockTransfers.detail.summary.approved', { qty: formatQty(line.approvedQty) })}
+          {' · '}
+          {t('inventory:stockTransfers.detail.partialApproval')}
+        </p>
+      ) : null}
+      {hasControls ? <p className="text-sm text-muted-foreground">{phoneSummary(t, line, actions)}</p> : null}
+    </>
+  )
+}
+
+function phoneSummary(t: InventoryT, line: TransferLine, actions: ReturnType<typeof lineActionsFor>) {
+  if (actions.approve) {
+    return t('stockTransfers.detail.summary.requested', { qty: formatQty(line.requestedQty) })
+  }
+  if (actions.ship) {
+    return t('stockTransfers.detail.summary.approved', { qty: formatQty(line.approvedQty) })
+  }
+  return t('stockTransfers.detail.summary.shippedOutstanding', {
+    shipped: formatQty(line.shippedQty),
+    outstanding: formatNumber(outstandingQty(line)),
+  })
+}
+
 /**
  * Phone card body: both bins (labelled, wrapping by words so long labels never widen the page) and, below them,
  * the per-line controls with the quantities they act on.
@@ -233,8 +311,6 @@ function DestBinContent({ line, ctx }: LineProps) {
 function LinePhoneDetails({ line, ctx }: LineProps) {
   const { t } = useTranslation(['inventory'])
   const actions = lineActionsFor(line, ctx.access)
-  const hasControls = actions.ship || actions.receive || actions.returnQty
-
   return (
     <div className="space-y-2">
       <dl className="space-y-1 text-sm">
@@ -247,17 +323,11 @@ function LinePhoneDetails({ line, ctx }: LineProps) {
           </div>
         ))}
       </dl>
-      {hasControls ? (
-        <p className="text-sm text-muted-foreground">
-          {actions.ship
-            ? t('inventory:stockTransfers.detail.summary.approved', { qty: formatQty(line.approvedQty) })
-            : t('inventory:stockTransfers.detail.summary.shippedOutstanding', {
-                shipped: formatQty(line.shippedQty),
-                outstanding: formatNumber(outstandingQty(line)),
-              })}
-        </p>
-      ) : null}
+      <PhoneQtyBlock line={line} ctx={ctx} />
       {actions.ship ? <ShipSourceSelect line={line} ctx={ctx} /> : null}
+      {actions.approve && !line.sourceLocationId ? (
+        <ShipSourceSelect line={line} ctx={ctx} forApproval />
+      ) : null}
       {actions.receive || actions.returnQty ? <ReceiveReturnControls line={line} ctx={ctx} /> : null}
     </div>
   )
@@ -302,7 +372,10 @@ function buildLineColumns(
   const quantityColumns: ColumnDef<TransferLine>[] = qtyColumns.map((column) => ({
     id: column.key,
     header: t(`stockTransfers.detail.columns.${column.key}`),
-    cell: ({ row }) => formatQty(row.original[column.field]),
+    cell: ({ row }) =>
+      column.key === 'approved'
+        ? <ApprovedQtyCell line={row.original} ctx={ctx} />
+        : formatQty(row.original[column.field]),
     meta:
       column.key === 'requested'
         ? { numeric: true, mobile: 'trailing' as const }

@@ -97,11 +97,11 @@ export default function StockTransferDetail() {
 
   const { access, memberSiteIds } = useTransferAccess(id, transfer)
   const { data: locations = [] } = useLocations({
-    enabled: access.showShipControls || access.showReceiveControls,
+    enabled: access.canApprove || access.showShipControls || access.showReceiveControls,
   })
   const labels = useTransferLabels(locations)
   const inputs = useTransferLineInputs()
-  const requestActions = useRequestActions(id)
+  const requestActions = useRequestActions(id, inputs)
   const fulfilmentActions = useFulfilmentActions(id, access, inputs)
 
   if (isLoading) {

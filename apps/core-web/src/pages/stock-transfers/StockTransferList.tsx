@@ -16,6 +16,7 @@ import type { PendingCreateRow } from '@/features/interaction/use-list-pending-c
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { formatDate } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { hasQtyDeviation } from './stock-transfer-detail-logic'
 import { StockTransferCreateDialog } from './StockTransferCreateDialog'
 import { useStockTransferPendingCreate } from './useStockTransferPendingCreate'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
@@ -129,7 +130,15 @@ export default function StockTransferList() {
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('stockTransfers.list.columns.status')} />
         ),
-        cell: ({ row }) => (isDataTablePendingRow(row.original) ? null : <StatusBadge status={row.original.status} />),
+        cell: ({ row }) =>
+          isDataTablePendingRow(row.original) ? null : (
+            <span className="inline-flex flex-wrap items-center gap-2">
+              <StatusBadge status={row.original.status} />
+              {hasQtyDeviation(row.original) ? (
+                <span className="text-xs text-warning">{t('stockTransfers.list.partialApproval')}</span>
+              ) : null}
+            </span>
+          ),
       },
       {
         accessorKey: 'createdAt',

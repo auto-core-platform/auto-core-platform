@@ -19,6 +19,7 @@ import type { StockTransfer } from '@/api/stock-transfers'
 import { generateId } from '@/lib/id'
 import { getErrorMessage } from '@/lib/error-utils'
 import {
+  buildApproveLines,
   buildReceiveLines,
   buildReturnLines,
   buildShipLines,
@@ -87,16 +88,19 @@ function lineSetter(update: Dispatch<SetStateAction<QtyByLine>>) {
 
 /** Per-line values the user typed or picked in the lines table. */
 export function useTransferLineInputs() {
+  const [approveQtyByLine, setApproveQtyByLine] = useState<QtyByLine>({})
   const [receiveQtyByLine, setReceiveQtyByLine] = useState<QtyByLine>({})
   const [returnQtyByLine, setReturnQtyByLine] = useState<QtyByLine>({})
   const [destLocationByLine, setDestLocationByLine] = useState<QtyByLine>({})
   const [sourceLocationByLine, setSourceLocationByLine] = useState<QtyByLine>({})
 
   return {
+    approveQtyByLine,
     receiveQtyByLine,
     returnQtyByLine,
     destLocationByLine,
     sourceLocationByLine,
+    setApproveQty: lineSetter(setApproveQtyByLine),
     setReceiveQty: lineSetter(setReceiveQtyByLine),
     setReturnQty: lineSetter(setReturnQtyByLine),
     setDestLocation: lineSetter(setDestLocationByLine),
@@ -108,7 +112,7 @@ export function useTransferLineInputs() {
 export type TransferLineInputs = ReturnType<typeof useTransferLineInputs>
 
 /** Approve, reject and cancel, with the optional reasons typed in the dialogs. */
-export function useRequestActions(id: string) {
+export function useRequestActions(id: string, inputs: TransferLineInputs) {
   const { t } = useTranslation(['inventory', 'common'])
   const approveMutation = useApproveStockTransfer(id)
   const rejectMutation = useRejectStockTransfer(id)
@@ -125,8 +129,13 @@ export function useRequestActions(id: string) {
     approvePending: approveMutation.isPending,
     approve: (transfer: StockTransfer) => {
       if (approveMutation.isPending) return
+      const lines = buildApproveLines(transfer, inputs.approveQtyByLine, inputs.sourceLocationByLine)
+      if (!lines) {
+        toast.error(t('inventory:stockTransfers.detail.toast.approveQtyInvalid'))
+        return
+      }
       return runAction(t('inventory:stockTransfers.detail.toast.approved'), failed, () =>
-        approveMutation.mutateAsync({ expectedVersion: transfer.version }),
+        approveMutation.mutateAsync({ expectedVersion: transfer.version, lines }),
       )
     },
     reject: (transfer: StockTransfer) =>
