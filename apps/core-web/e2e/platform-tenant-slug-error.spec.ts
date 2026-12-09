@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { AutoCorePage } from "./pom/AutoCorePage";
+import { mockPlatformTenantHistory } from "./utils/platform-tenant-history-mock";
 import dePlatform from "../../../locales/de/platform.json" with { type: "json" };
 import deErrors from "../../../locales/de/errors.json" with { type: "json" };
 
@@ -60,6 +61,7 @@ async function openPlatformTenants(page: Page) {
   await page.route(/\/api\/platform\/tenants\/[^/?]+\/members$/, (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
   );
+  await mockPlatformTenantHistory(page);
   for (const path of ["/api/me/sites", "/api/saved-views"]) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
       route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
