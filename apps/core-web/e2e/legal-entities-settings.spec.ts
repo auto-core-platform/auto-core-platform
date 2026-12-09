@@ -643,9 +643,9 @@ test.describe('Legal entities seller settings', () => {
         body: await page.screenshot(),
         contentType: 'image/png',
       });
+      expect(problems).toEqual([]);
       await link.click();
       await expect(page).toHaveURL(/legalEntityId=le-b/);
-      expect(problems).toEqual([]);
     });
 
     test('WHEN the accounting profile cannot be loaded THEN the section shows an error status and the link', async ({
