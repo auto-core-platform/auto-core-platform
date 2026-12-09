@@ -1,3 +1,4 @@
+import { findLatestMechanicFinding } from './mechanic-latest-finding.js';
 import { assertPartRequestQtyWithinLimit } from './part-request-quantity.js';
 import { AtpService } from '../inventory/atp.service.js';
 import { lockReservationRows } from '../workshop/workshop-task.helpers.js';
@@ -225,6 +226,12 @@ export class MechanicExecutionService {
       reservations,
     );
 
+    const latestFinding = await findLatestMechanicFinding(
+      this.prisma,
+      tenantId,
+      taskId,
+    );
+
     // Same authorization as `MechanicFindingService.resolveAuthorizedMedia`, so the UI can show what a finding carries.
     const media = await this.prisma.workshopMedia.findMany({
       where: {
@@ -243,6 +250,7 @@ export class MechanicExecutionService {
         openLaborEntry !== null,
         blockingLineIds,
         runningElsewhere,
+        latestFinding,
       ),
       mediaIds: media.map((row) => row.id),
     };

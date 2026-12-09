@@ -42,10 +42,10 @@ describe('PurchaseOrderCreate explicit create', () => {
     })
   })
 
-  const renderPage = () =>
+  const renderPage = (url = '/purchase-orders/new') =>
     render(
       <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={['/purchase-orders/new']}>
+        <MemoryRouter initialEntries={[url]}>
           <Routes>
             <Route path="/purchase-orders/new" element={<PurchaseOrderCreate />} />
             <Route path="/purchase-orders" element={<p>order-list</p>} />
@@ -89,5 +89,15 @@ describe('PurchaseOrderCreate explicit create', () => {
       vendorId: 'vendor-1',
       vendorName: 'Bosch Automotive',
     })
+  })
+
+  it('a preset vendor does not auto-hand off before the create click', async () => {
+    renderPage('/purchase-orders/new?vendorId=vendor-1')
+    expect(await screen.findByRole('button', { name: /Bosch Automotive/ })).toHaveAttribute('aria-pressed', 'true')
+
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+
+    expect(screen.queryByText('order-list')).not.toBeInTheDocument()
+    expect(takeQueuedPurchaseOrderCreate()).toBeNull()
   })
 })
