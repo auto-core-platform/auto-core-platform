@@ -49,6 +49,26 @@ function VendorRow({
   )
 }
 
+function BrandFilter({ brands, value, onChange }: { brands: Brand[]; value: string; onChange: (value: string) => void }) {
+  const { t } = useTranslation('finance')
+  if (brands.length === 0) return null
+  return (
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger className="w-full sm:w-64 max-sm:min-h-11" aria-label={t('purchaseOrders.create.brandFilter')}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={ALL_BRANDS}>{t('purchaseOrders.create.brandAll')}</SelectItem>
+        {brands.map((brand) => (
+          <SelectItem key={brand.id} value={String(brand.id)}>
+            {brand.name}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  )
+}
+
 export function PurchaseOrderVendorPicker({
   vendors,
   selectedVendorId,
@@ -91,21 +111,7 @@ export function PurchaseOrderVendorPicker({
 
   return (
     <div className="space-y-3">
-      {brands.length > 0 && (
-        <Select value={brandFilter} onValueChange={setBrandFilter}>
-          <SelectTrigger className="w-full sm:w-64 max-sm:min-h-11" aria-label={t('purchaseOrders.create.brandFilter')}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL_BRANDS}>{t('purchaseOrders.create.brandAll')}</SelectItem>
-            {brands.map((brand) => (
-              <SelectItem key={brand.id} value={String(brand.id)}>
-                {brand.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      )}
+      <BrandFilter brands={brands} value={brandFilter} onChange={setBrandFilter} />
       <Command className="rounded-md border" label={t('purchaseOrders.create.searchLabel')} aria-disabled={disabled}>
         <CommandInput
           ref={searchRef}

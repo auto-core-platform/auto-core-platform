@@ -13,9 +13,41 @@ import { PurchaseOrderVendorPicker } from './PurchaseOrderVendorPicker'
 import { rememberVendorId } from './recent-vendors'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 
+function VendorsSkeleton() {
+    const { t: tCommon } = useTranslation('common')
+    return (
+        <div role="status" aria-busy="true" className="space-y-2">
+            <span className="sr-only">{tCommon('shell.loading')}</span>
+            <Skeleton className="h-11 w-full" />
+            <Skeleton className="h-11 w-full" />
+        </div>
+    )
+}
+
+/** Takes focus once a vendor is chosen, so Enter again creates the order. */
+function CreateButton({ ready, isPending, onCreate }: { ready: boolean; isPending: boolean; onCreate: () => void }) {
+    const { t } = useTranslation('finance')
+    const ref = useRef<HTMLButtonElement>(null)
+
+    useEffect(() => {
+        if (ready) ref.current?.focus()
+    }, [ready])
+
+    return (
+        <Button
+            ref={ref}
+            data-action-id={ENTITY_ACTION_IDS.purchaseOrderCreate}
+            className="max-sm:min-h-11 w-full sm:w-auto"
+            onClick={onCreate}
+            disabled={!ready || isPending}
+        >
+            {isPending ? t('shared.creating') : t('purchaseOrders.create.createButton')}
+        </Button>
+    )
+}
+
 export default function PurchaseOrderCreate() {
     const { t } = useTranslation('finance')
-    const { t: tCommon } = useTranslation('common')
     useEffect(() => {
         void ensureNamespaceLoaded('finance')
     }, [])
@@ -30,12 +62,6 @@ export default function PurchaseOrderCreate() {
 
     const selectedVendor = vendors.find((vendor) => vendor.id === selectedVendorId)
     const { saveStatus, triggerAutoSave, isPending } = usePurchaseOrderDraft()
-    const createButtonRef = useRef<HTMLButtonElement>(null)
-
-    useEffect(() => {
-        if (selectedVendorId) createButtonRef.current?.focus()
-    }, [selectedVendorId])
-
     const handlePick = (vendor: Vendor) => {
         rememberVendorId(vendor.id)
         setSelectedVendorId(vendor.id)
@@ -51,30 +77,19 @@ export default function PurchaseOrderCreate() {
             <PageHeader title={t('purchaseOrders.create.title')} actions={<DocumentSaveIndicator status={saveStatus} />} />
 
             {isLoading ? (
-                <div role="status" aria-busy="true" className="space-y-2">
-                    <span className="sr-only">{tCommon('shell.loading')}</span>
-                    <Skeleton className="h-11 w-full" />
-                    <Skeleton className="h-11 w-full" />
-                </div>
+                <VendorsSkeleton />
             ) : (
-                <PurchaseOrderVendorPicker
-                    vendors={vendors}
-                    selectedVendorId={selectedVendorId}
-                    onPick={handlePick}
-                    disabled={isPending}
-                />
-            )}
-
-            {!isLoading && vendors.length > 0 && (
-                <Button
-                    ref={createButtonRef}
-                    data-action-id={ENTITY_ACTION_IDS.purchaseOrderCreate}
-                    className="max-sm:min-h-11 w-full sm:w-auto"
-                    onClick={handleCreatePO}
-                    disabled={!selectedVendorId || isPending}
-                >
-                    {isPending ? t('shared.creating') : t('purchaseOrders.create.createButton')}
-                </Button>
+                <>
+                    <PurchaseOrderVendorPicker
+                        vendors={vendors}
+                        selectedVendorId={selectedVendorId}
+                        onPick={handlePick}
+                        disabled={isPending}
+                    />
+                    {vendors.length > 0 && (
+                        <CreateButton ready={Boolean(selectedVendorId)} isPending={isPending} onCreate={handleCreatePO} />
+                    )}
+                </>
             )}
         </div>
     )
