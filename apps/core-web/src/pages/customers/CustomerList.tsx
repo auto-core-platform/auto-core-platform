@@ -1,7 +1,7 @@
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createCustomerPageActions } from '@/features/actions/customer-vehicle-page-actions'
 import { useRecordActionNavigation } from '@/features/actions/use-record-action-navigation'
-import { useEffect, useMemo } from 'react'
+import { useCallback, useEffect } from 'react'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { useTranslation } from 'react-i18next'
 import { useCustomerListState } from '@/api/customer-list'
@@ -29,11 +29,63 @@ import { CustomerRestrictedFilter } from '@/components/customers/CustomerRestric
 
 export const CUSTOMER_CREATE_DIALOG_ACTION_IDS = [ENTITY_ACTION_IDS.customerCreate, 'create'] as const
 
+type CustomerCellProps = { row: { original: Customer } }
+
+function IconColumnCell({ row }: CustomerCellProps) {
+  return (
+    <div className="w-[50px]">
+      <CustomerIconCell customer={row.original} />
+    </div>
+  )
+}
+
+function ContactColumnCell({ row }: CustomerCellProps) {
+  const isMobile = useIsMobile()
+  const phone = row.original.phone?.trim()
+  const email = row.original.email
+  return (
+    <div className="flex w-full min-w-0 max-w-full flex-col text-sm">
+      {/* Ellipsis keeps each token intact; the tooltip and title keep the full address. */}
+      {email ? (
+        <Tooltip delayDuration={0}>
+          <TooltipTrigger asChild>
+            <span className="block min-w-0 max-w-full truncate" title={email}>
+              {email}
+            </span>
+          </TooltipTrigger>
+          <TooltipContent className="max-w-xs break-words">{email}</TooltipContent>
+        </Tooltip>
+      ) : (
+        <span className="block min-w-0 max-w-full truncate" />
+      )}
+      {phone ? (
+        isMobile ? (
+          <a
+            href={`tel:${phone.replace(/[^\d+]/g, '')}`}
+            className="inline-flex min-h-11 min-w-11 max-w-full items-center text-muted-foreground"
+          >
+            {phone}
+          </a>
+        ) : (
+          <span className="text-muted-foreground">{phone}</span>
+        )
+      ) : null}
+    </div>
+  )
+}
+
+function LocationColumnCell({ row }: CustomerCellProps) {
+  return (
+    <div className="text-sm">
+      {row.original.address_city} {row.original.address_country}
+    </div>
+  )
+}
+
 export default function CustomerList() {
   const { t } = useTranslation('customers')
   const actions = createCustomerPageActions(t)
   const actionNavigation = useRecordActionNavigation()
-  const isMobile = useIsMobile()
   useEffect(() => {
     void ensureNamespaceLoaded('customers')
   }, [])
@@ -57,23 +109,25 @@ export default function CustomerList() {
   const peek = usePeekSearchParam()
   const rowBehaviour = useCustomerListRowBehaviour(peek.openPeek, customers)
 
-  // Memoized so every cell keeps its component identity: DataTable renders `cell` with flexRender,
-  // which mounts it as a component. A new array on every render remounted all cell contents
-  // whenever the list re-rendered for an unrelated reason (for example a site or saved-view query
-  // settling), so a hovered tooltip closed and a focused phone link lost focus.
+  // Stable cell renderers: DataTable mounts `cell` as a component through flexRender, so a new
+  // function on every render remounted every cell whenever the list re-rendered for an unrelated
+  // reason (for example a site or saved-view query settling). A hovered tooltip closed, a focused
+  // phone link lost focus, and the e2e tests measured detached nodes.
   const { dismiss: dismissPending, editFailed: editFailedPending } = pending
-  const customFieldColumns = customFields.columns
-  const columns = useMemo<ColumnDef<Customer>[]>(() => [
+  const renderNameCell = useCallback(
+    ({ row }: CustomerCellProps) => (
+      <CustomerNameCell customer={row.original} onDismiss={dismissPending} onEdit={editFailedPending} />
+    ),
+    [dismissPending, editFailedPending],
+  )
+
+  const columns: ColumnDef<Customer>[] = [
     {
       id: 'icon',
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title="" className="w-[50px]" />
       ),
-      cell: ({ row }) => (
-        <div className="w-[50px]">
-          <CustomerIconCell customer={row.original} />
-        </div>
-      ),
+      cell: IconColumnCell,
       enableSorting: false,
       enableHiding: false,
     },
@@ -84,7 +138,7 @@ export default function CustomerList() {
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('list.columns.name')} />
       ),
-      cell: ({ row }) => <CustomerNameCell customer={row.original} onDismiss={dismissPending} onEdit={editFailedPending} />,
+      cell: renderNameCell,
     },
     {
       id: 'email',
@@ -93,39 +147,7 @@ export default function CustomerList() {
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('list.columns.contact')} />
       ),
-      cell: ({ row }) => {
-        const phone = row.original.phone?.trim()
-        const email = row.original.email
-        return (
-          <div className="flex w-full min-w-0 max-w-full flex-col text-sm">
-            {/* Ellipsis keeps each token intact; the tooltip and title keep the full address. */}
-            {email ? (
-              <Tooltip delayDuration={0}>
-                <TooltipTrigger asChild>
-                  <span className="block min-w-0 max-w-full truncate" title={email}>
-                    {email}
-                  </span>
-                </TooltipTrigger>
-                <TooltipContent className="max-w-xs break-words">{email}</TooltipContent>
-              </Tooltip>
-            ) : (
-              <span className="block min-w-0 max-w-full truncate" />
-            )}
-            {phone ? (
-              isMobile ? (
-                <a
-                  href={`tel:${phone.replace(/[^\d+]/g, '')}`}
-                  className="inline-flex min-h-11 min-w-11 max-w-full items-center text-muted-foreground"
-                >
-                  {phone}
-                </a>
-              ) : (
-                <span className="text-muted-foreground">{phone}</span>
-              )
-            ) : null}
-          </div>
-        )
-      },
+      cell: ContactColumnCell,
     },
     {
       id: 'address_city',
@@ -134,14 +156,10 @@ export default function CustomerList() {
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('list.columns.location')} />
       ),
-      cell: ({ row }) => (
-        <div className="text-sm">
-          {row.original.address_city} {row.original.address_country}
-        </div>
-      ),
+      cell: LocationColumnCell,
     },
-    ...customFieldColumns,
-  ], [t, isMobile, dismissPending, editFailedPending, customFieldColumns])
+    ...customFields.columns,
+  ]
 
   return (
     <>
