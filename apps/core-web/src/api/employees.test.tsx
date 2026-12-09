@@ -40,6 +40,21 @@ describe('employees api hooks', () => {
     vi.clearAllMocks()
   })
 
+  it('walks every page when fetchAll is set (more than 100 employees)', async () => {
+    const row = (id: string) => ({ id })
+    vi.mocked(fetchWithAuth)
+      .mockResolvedValueOnce(createJsonResponse({ data: [row('a')], meta: { total: 2, page: 1, limit: 1, totalPages: 2 } }))
+      .mockResolvedValueOnce(createJsonResponse({ data: [row('b')], meta: { total: 2, page: 2, limit: 1, totalPages: 2 } }))
+    const client = createQueryClient()
+    const { result } = renderHook(() => useEmployees({ limit: 1, fetchAll: true }), { wrapper: createWrapper(client) })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    expect(result.current.data?.data.map((entry) => entry.id)).toEqual(['a', 'b'])
+    expect(vi.mocked(fetchWithAuth).mock.calls.map((call) => call[0])).toEqual([
+      expect.stringContaining('limit=1'),
+      expect.stringContaining('page=2'),
+    ])
+  })
+
   it('requests employees with includeInactive and role filters', async () => {
     vi.mocked(fetchWithAuth).mockResolvedValue(
       createJsonResponse({
