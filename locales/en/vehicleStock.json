@@ -12,6 +12,7 @@
     "title": "Vehicle Stock",
     "description": "Used cars in dealer stock. Open purchases via the “Purchase draft” filter.",
     "reports": "Reports",
+    "sales": "Sales",
     "addVehicle": "Vehicle",
     "saveViewTitle": "Vehicle Stock",
     "searchPlaceholder": "VIN, plate, vehicle, color",
@@ -110,6 +111,24 @@
     "selectVendor": "Select vendor...",
     "receivedSuccess": "Vehicle received into stock",
     "yearRequired": "Enter the year",
+    "registration": {
+      "title": "Registration",
+      "firstRegistration": "First registration",
+      "fuel": "Fuel",
+      "fuelPlaceholder": "Select fuel...",
+      "powerKw": "Power (kW)",
+      "certificateNo": "Registration certificate part I",
+      "keyNumber": "Key number",
+      "fuelTypes": {
+        "petrol": "Petrol",
+        "diesel": "Diesel",
+        "electric": "Electric",
+        "hybrid": "Hybrid",
+        "phev": "Plug-in hybrid",
+        "hydrogen": "Hydrogen",
+        "lpg": "LPG"
+      }
+    },
     "vinInvalid": "VIN: 17 characters, no I, O, Q",
     "makeRequired": "Enter the make",
     "modelRequired": "Enter the model",
@@ -268,6 +287,11 @@
     "pageSummary": "Page {{page}} of {{total}}",
     "daysUnit": "{{count}} days",
     "dateMissing": "Date missing",
+    "askingSource": {
+      "LISTING": "Source: listing",
+      "SALE_DRAFT": "Source: sale draft"
+    },
+    "calcProfitSummary": "Calc. gross profit (page): {{amount}}",
     "ageTotals": {
       "vehicles": "Vehicles",
       "stockValue": "Stock value",
@@ -293,11 +317,13 @@
       "age": "Days in stock",
       "costBasis": "Cost basis",
       "askingPrice": "Asking price",
+      "calcProfit": "Calc. gross profit",
       "location": "Location"
     },
     "marginTable": {
       "invoiceDate": "Invoice date",
       "saleNumber": "Sale number",
+      "buyer": "Buyer",
       "vehicle": "Vehicle",
       "role": "Role",
       "netSale": "Net sale",
@@ -322,6 +348,7 @@
       "daysInStock": "Days in stock",
       "costBasisEur": "Cost basis (EUR)",
       "askingPriceEur": "Asking price (EUR)",
+      "calcProfitEur": "Calc. gross profit (EUR)",
       "location": "Location"
     },
     "csvMargin": {
@@ -473,6 +500,11 @@
         "confirmLabel": "Turn off"
       }
     }
+  },
+  "lookup": {
+    "customerVehicles": "Customer's vehicles",
+    "applied": "Vehicle taken from record",
+    "failed": "Vehicle search failed"
   },
   "stockPrepDialog": {
     "title": "Stock prep",

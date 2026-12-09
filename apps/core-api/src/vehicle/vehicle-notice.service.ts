@@ -41,6 +41,18 @@ const MANUAL_TYPES: VehicleNoticeType[] = [
   VehicleNoticeType.WARNING,
 ];
 const DEFAULT_PAGE_SIZE = 50;
+// Urgency order of the open actions list. Only CAMPAIGN and RECALL are listed
+// and the enum declares CAMPAIGN first, so `type desc` puts recalls on top.
+// Earliest due date next (overdue ones are the earliest, no date goes last),
+// then plate and code; id keeps paging stable.
+const OPEN_NOTICE_URGENCY_ORDER: Prisma.VehicleNoticeOrderByWithRelationInput[] =
+  [
+    { type: 'desc' },
+    { due_date: { sort: 'asc', nulls: 'last' } },
+    { vehicle: { plate: { sort: 'asc', nulls: 'last' } } },
+    { external_ref: 'asc' },
+    { id: 'asc' },
+  ];
 
 @Injectable()
 export class VehicleNoticeService {
@@ -104,7 +116,7 @@ export class VehicleNoticeService {
             },
           },
         },
-        orderBy: [{ external_ref: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+        orderBy: OPEN_NOTICE_URGENCY_ORDER,
         skip: (page - 1) * limit,
         take: limit,
       }),
