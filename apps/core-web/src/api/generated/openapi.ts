@@ -313,6 +313,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory/stock-at-site": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Available stock of up to 50 items at one site of the tenant */
+        get: operations["InventoryController_stockAtSite"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inventory/capped-count": {
         parameters: {
             query?: never;
@@ -1293,6 +1310,38 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["InvoicesController_updateDiscounts"];
+        trace?: never;
+    };
+    "/api/invoices/{id}/regenerate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["InvoicesController_regenerate"];
+        trace?: never;
+    };
+    "/api/invoices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["InvoicesController_discard"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/invoices/{id}/issue": {
@@ -8746,6 +8795,11 @@ export interface components {
         SkuLookupResultDto: {
             exists: boolean;
             itemId: string | null;
+        };
+        InventorySiteItemStockDto: {
+            catalog_item_id: string;
+            /** @description Available quantity at the requested site (staging/transit excluded); 0 when none */
+            quantity_available: number;
         };
         CappedListCountResponseDto: {
             count: number;
@@ -19676,6 +19730,29 @@ export interface operations {
             };
         };
     };
+    InventoryController_stockAtSite: {
+        parameters: {
+            query: {
+                /** @description Comma-separated catalog item ids (max 50) */
+                itemIds: string;
+                siteId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventorySiteItemStockDto"][];
+                };
+            };
+        };
+    };
     InventoryController_cappedCount: {
         parameters: {
             query: {
@@ -21742,6 +21819,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InvoiceResponseDto"];
+                };
+            };
+        };
+    };
+    InvoicesController_regenerate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceResponseDto"];
+                };
+            };
+        };
+    };
+    InvoicesController_discard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
                 };
             };
         };

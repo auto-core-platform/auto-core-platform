@@ -8,7 +8,7 @@ import {
 } from './action-role-predicates'
 import { mapRegistryActionsToPalette } from '@/components/global-search/global-search-context-actions'
 import { createSalesOrderRowActions } from './sales-order-row-actions'
-import { ENTITY_ACTION_IDS, filterEntityActions } from './entity-action'
+import { ENTITY_ACTION_IDS, filterEntityActions, toDataTableContextActions } from './entity-action'
 
 const t = ((key: string) => key) as import('i18next').TFunction<'sales'>
 
@@ -87,11 +87,13 @@ describe('sales order row actions', () => {
 
     const allowed = filterEntityActions(definitions, accessForRole('ADMIN'), draftOrder)
     expect(allowed.map((action) => action.id)).toEqual([
+      ENTITY_ACTION_IDS.salesOrderAdvanceStatus,
       ENTITY_ACTION_IDS.salesOrderCreateInvoice,
       ENTITY_ACTION_IDS.salesOrderDelete,
     ])
     expect(filterEntityActions(definitions, accessForRole('TECH'), draftOrder)).toEqual([])
     expect(filterEntityActions(definitions, accessForRole('ADMIN'), confirmedOrder).map(({ id }) => id)).toEqual([
+      ENTITY_ACTION_IDS.salesOrderAdvanceStatus,
       ENTITY_ACTION_IDS.salesOrderCreateInvoice,
     ])
   })
@@ -151,6 +153,64 @@ describe('sales order row actions', () => {
         .find((action) => action.id === releaseId)
         ?.run(pickedOrder, { navigate: vi.fn(), onDelete: vi.fn(), onReleasePicks, t })
       expect(onReleasePicks).toHaveBeenCalledWith('so-2')
+    })
+  })
+
+  describe('Status weiterschalten', () => {
+    const advanceId = ENTITY_ACTION_IDS.salesOrderAdvanceStatus
+    const advance = definitions.find((action) => action.id === advanceId)!
+    const at = (status: string) => ({ ...confirmedOrder, status }) as unknown as SalesOrder
+
+    it('offers exactly the next step per status and nothing after COMPLETED', () => {
+      expect(advance.labelFor?.(at('DRAFT'))).toBe('orders.detail.advance.confirm')
+      expect(advance.labelFor?.(at('CONFIRMED'))).toBe('orders.detail.advance.start')
+      expect(advance.labelFor?.(at('IN_PROGRESS'))).toBe('orders.detail.advance.complete')
+      const admin = accessForRole('ADMIN')
+      for (const status of ['DRAFT', 'CONFIRMED', 'IN_PROGRESS']) {
+        expect(filterEntityActions(definitions, admin, at(status)).map(({ id }) => id)).toContain(advanceId)
+      }
+      for (const status of ['COMPLETED', 'INVOICED']) {
+        expect(filterEntityActions(definitions, admin, at(status)).map(({ id }) => id)).not.toContain(advanceId)
+      }
+    })
+
+    it('runs the handler with the next status', () => {
+      const onAdvanceStatus = vi.fn()
+      const base = { navigate: vi.fn(), onDelete: vi.fn(), onAdvanceStatus, t }
+      advance.run(at('DRAFT'), base)
+      advance.run(at('CONFIRMED'), base)
+      advance.run(at('IN_PROGRESS'), base)
+      expect(onAdvanceStatus.mock.calls).toEqual([
+        ['so-2', 'CONFIRMED'],
+        ['so-2', 'IN_PROGRESS'],
+        ['so-2', 'COMPLETED'],
+      ])
+    })
+
+    it('shows the step label per status in the row menu and sends the next status on click', () => {
+      const onAdvanceStatus = vi.fn()
+      const admin = accessForRole('ADMIN')
+      const labelAt = (status: string) =>
+        toDataTableContextActions(definitions, admin, at(status), { navigate: vi.fn(), onDelete: vi.fn(), onAdvanceStatus, t })
+          .find(({ id }) => id === advanceId)
+      expect(labelAt('DRAFT')?.label).toBe('orders.detail.advance.confirm')
+      expect(labelAt('CONFIRMED')?.label).toBe('orders.detail.advance.start')
+      expect(labelAt('IN_PROGRESS')?.label).toBe('orders.detail.advance.complete')
+      expect(labelAt('COMPLETED')).toBeUndefined()
+      labelAt('CONFIRMED')?.onClick(at('CONFIRMED'))
+      expect(onAdvanceStatus).toHaveBeenCalledWith('so-2', 'IN_PROGRESS')
+    })
+
+    it('needs sales.order.update and is in Cmd+K exactly like on the page', () => {
+      for (const role of ['OWNER', 'ADMIN', 'SALES', 'TECH', 'DEMO'] as const) {
+        const access = accessForRole(role)
+        const onPage = filterEntityActions(definitions, access, confirmedOrder).map(({ id }) => id)
+        const inPalette = mapRegistryActionsToPalette(definitions, access, confirmedOrder, {} as never, () => '')
+          .filter((action) => !action.disabled)
+          .map(({ id }) => id)
+        expect(inPalette, role).toEqual(onPage)
+        expect(onPage.includes(advanceId), role).toBe(['OWNER', 'ADMIN', 'SALES'].includes(role))
+      }
     })
   })
 })

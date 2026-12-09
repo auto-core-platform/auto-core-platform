@@ -1817,6 +1817,10 @@
       "headerText": "Decorative header text (up to {{max}} characters, two lines)",
       "footerText": "Decorative footer text (up to {{max}} characters)"
     },
+    "footerStale": {
+      "message": "Footer text still has old company data.",
+      "action": "Adjust now"
+    },
     "conflict": {
       "message": "Another session saved newer document branding while you were editing. Your local edits are still shown here.",
       "reload": "Reload latest",

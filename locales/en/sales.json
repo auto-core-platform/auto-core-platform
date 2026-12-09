@@ -212,6 +212,12 @@
         "picked": "Picked",
         "total": "Total"
       },
+      "advance": {
+        "confirm": "Confirm",
+        "start": "Start work",
+        "complete": "Complete",
+        "done": "Status updated"
+      },
       "releasePicks": "Reset picking",
       "releasePicksTitle": "Reset picking?",
       "releasePicksConfirm": "The parts go back to their bins.",

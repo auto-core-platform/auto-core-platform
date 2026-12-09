@@ -382,6 +382,8 @@
   "LIST_CURSOR_STOCK_FILTER_REQUIRED": "Für listenbasiertes Paging beim Fahrzeugbestand ist ein Bestandsstatus-Filter erforderlich (ohne Entwurfszeilen).",
   "KEYS_COMPLETE": "Schlüssel vollständig.",
   "LABOR_CATEGORY_UNKNOWN": "Die Arbeitskategorie wurde nicht gefunden. Bitte prüfen Sie die Kategorie; der Import erfolgt ohne Kategorie.",
+  "INVOICE_DRAFT_COST_BEARER_MISSING": "Andere Kostenträger ohne Entwurf. Verwerfen und neu anlegen.",
+  "INVOICE_DRAFT_STALE": "Auftrag seit dem Entwurf geändert. Entwurf neu erzeugen.",
   "INVOICE_BILL_TO_CHANGED": "Der Rechnungsempfänger des Auftrags wurde nach dem Entwurf geändert. Bitte erstellen Sie den Entwurf neu.",
   "CUSTOMER_BILL_TO_EXTERNAL_ID_UNKNOWN": "Der Rechnungsempfänger wurde nicht gefunden. Bitte prüfen Sie die Nummer; der Kunde wird ohne Rechnungsempfänger importiert.",
   "LABOR_FITMENT_KEY_CONFLICT": "Die externe ID gehört bereits zu einer Zuordnung mit anderer Marke, anderem Modell, Baujahr oder Motor. Bitte prüfen Sie die Zeile.",

@@ -1,8 +1,9 @@
 import { useMemo } from 'react'
+import { useIsMutating } from '@tanstack/react-query'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAccess } from '@/access/use-access'
-import { useSalesOrder } from '@/api/sales-orders'
+import { ADVANCE_STATUS_MUTATION_KEY, useSalesOrder } from '@/api/sales-orders'
 import { Button } from '@/components/ui/button'
 import { formatDate } from '@/lib/format'
 import { ArrowLeft, CheckCircle2 } from 'lucide-react'
@@ -23,6 +24,7 @@ import {
 } from './sales-order-detail-sections'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import {
+  createSalesOrderAdvanceStatusAction,
   createSalesOrderInvoiceAction,
   isSalesOrderInvoiceBlockedByNoItems,
   createSalesOrderReleasePicksAction,
@@ -32,6 +34,7 @@ import { canUpdateSalesOrder } from '@/features/actions/action-role-predicates'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { useSalesLocaleReady, useSalesOrderActions } from './useSalesOrderActions'
 import { useSalesOrderDeleteHandler } from './use-sales-order-delete-handler'
+import { useSalesOrderAdvanceStatusHandler } from './use-sales-order-advance-status-handler'
 import { useSalesOrderReleasePicksHandler } from './use-sales-order-release-picks-handler'
 
 /** Top-right header actions: create the invoice draft, or the disabled "invoiced" marker. */
@@ -139,6 +142,29 @@ function SalesOrderReleasePicksHeaderButton({ order }: { order: SalesOrder }) {
   )
 }
 
+function SalesOrderAdvanceStatusHeaderButton({ order }: { order: SalesOrder }) {
+  const { t } = useTranslation('sales')
+  const access = useAccess()
+  const onAdvanceStatus = useSalesOrderAdvanceStatusHandler()
+  const pending = useIsMutating({ mutationKey: ADVANCE_STATUS_MUTATION_KEY }) > 0
+  const action = useMemo(() => createSalesOrderAdvanceStatusAction(t), [t])
+  const runContext = useMemo(() => ({ onAdvanceStatus }), [onAdvanceStatus])
+
+  return (
+    <RegistryActionButton
+      action={action}
+      label={action.labelFor?.(order)}
+      loading={pending}
+      record={order}
+      runContext={runContext}
+      access={access}
+      variant="outline"
+      size="lg"
+      className="gap-2 max-sm:min-h-11"
+    />
+  )
+}
+
 export default function SalesOrderDetail() {
   const { t } = useTranslation('sales')
   const salesLocaleReady = useSalesLocaleReady()
@@ -187,6 +213,7 @@ export default function SalesOrderDetail() {
         actions={
           <div className="flex flex-wrap items-center justify-end gap-2">
             <SalesOrderReleasePicksHeaderButton order={order} />
+            <SalesOrderAdvanceStatusHeaderButton order={order} />
             <SalesOrderDeleteHeaderButton order={order} />
             <SalesOrderHeaderActions
               order={order}

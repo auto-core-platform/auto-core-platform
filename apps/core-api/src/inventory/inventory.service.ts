@@ -33,6 +33,7 @@ import {
 } from './inventory-item.transform.js';
 import { loadOnOrder, withOnOrder } from './inventory-on-order.js';
 import { findStockAtOtherMemberSites } from './inventory-other-sites.js';
+import { findStockAtSite } from './inventory-site-stock.js';
 import { toCatalogItemResponseDto } from './catalog-item-response.mapper.js';
 
 function buildCatalogItemInclude(
@@ -608,6 +609,16 @@ export class InventoryService {
       activeSiteId: siteId,
       firebaseUid: this.tenantContext.getAuthenticatedUser()?.userId,
       itemId: id,
+    });
+  }
+
+  /** Available stock of the given items at one active site of the tenant (display only, tenant-scoped). */
+  async findStockAtSite(siteId: string, itemIds: string[]) {
+    const tenantId = await this.tenantContext.getTenantId();
+    return findStockAtSite(this.prisma, this.atpService, {
+      tenantId,
+      siteId,
+      itemIds,
     });
   }
 
