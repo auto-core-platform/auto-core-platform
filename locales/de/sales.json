@@ -187,6 +187,7 @@
       "scannerCode": "Scanner-Code",
       "createInvoice": "Rechnung erstellen",
       "createInvoiceTitle": "Rechnungsentwurf erstellen?",
+      "createInvoiceNoItems": "Erst Positionen erfassen",
       "createInvoiceDraftConfirm": "Der Kundenauftrag wird bestätigt und ein Rechnungsentwurf angelegt. Prüfen Sie den Entwurf und stellen Sie die Rechnung anschließend aus.",
       "createInvoiceLinkedConfirm": "Zu diesem Kundenauftrag wird ein Rechnungsentwurf angelegt. Prüfen Sie den Entwurf und stellen Sie die Rechnung anschließend aus.",
       "openInvoiceDraft": "Rechnungsentwurf öffnen",

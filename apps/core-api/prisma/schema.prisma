@@ -402,6 +402,7 @@ model User {
   paymentsRecorded                  Payment[]                    @relation("PaymentRecordedBy")
   purchasePaymentsRecorded          PurchaseInvoicePayment[]     @relation("PurchaseInvoicePaymentRecordedBy")
   purchasePaymentsCancelled         PurchaseInvoicePayment[]     @relation("PurchaseInvoicePaymentCancelledBy")
+  purchaseInvoicesCancelled         PurchaseInvoice[]            @relation("PurchaseInvoiceCancelledBy")
   bankStatementImportsUploaded      BankStatementImport[]        @relation("BankStatementImportUploadedBy")
   landingDemoSignInGrants           LandingDemoSignInGrant[]
   tyreMeasurements                  TyreMeasurement[]
@@ -1491,6 +1492,8 @@ model CatalogItem {
   external_article_id      String?
   ean                      String?
   oem_numbers              Json?
+  // Trigger-maintained (catalog_items_oem_normalized_trg): oem_numbers upper-cased, letters and digits only.
+  oem_normalized           String[]                     @default([])
   specs                    Json?
   superseded_by_id         String?
   superseded_by            CatalogItem?                 @relation("Supersession", fields: [superseded_by_id], references: [id])
@@ -1527,6 +1530,8 @@ model CatalogItem {
   @@index([tenant_id, sku, id])
   @@index([tenant_id, name, id])
   @@index([tenant_id, retail_price, id])
+  @@index([tenant_id, ean], map: "catalog_items_tenant_ean_idx")
+  @@index([oem_normalized], type: Gin, map: "catalog_items_oem_normalized_idx")
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "catalog_items_name_trgm_idx")
   @@index([sku(ops: raw("gin_trgm_ops"))], type: Gin, map: "catalog_items_sku_trgm_idx")
   @@index([sku_search(ops: raw("gin_trgm_ops"))], type: Gin, map: "catalog_items_sku_search_trgm_idx")
@@ -4362,6 +4367,8 @@ enum PurchaseInvoiceStatus {
   DRAFT
   POSTED
   PAID
+  /// Posted, unpaid bill reversed with a reason (AUT-1539): order quantities are released again.
+  CANCELLED
 }
 
 /// ER-YYYY-NNNN counter per tenant and calendar year, assigned when a purchase invoice is posted (AUT-1540).
@@ -4391,6 +4398,10 @@ model PurchaseInvoice {
   invoice_date                     DateTime
   due_date                         DateTime
   total_amount                     Decimal               @db.Decimal(10, 2)
+  cancelled_at                     DateTime?
+  cancelled_by_user_id             String?
+  cancelled_by_user                User?                 @relation("PurchaseInvoiceCancelledBy", fields: [cancelled_by_user_id], references: [id], onDelete: SetNull)
+  cancel_reason                    String?
   /// Gross amount printed on the paper bill (AUT-1534). Null = not entered; posting compares it with total_amount.
   document_total                   Decimal?              @db.Decimal(10, 2)
 

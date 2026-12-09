@@ -22,6 +22,7 @@ import { useMechanicNotesDraft } from "./hooks/useMechanicNotesDraft";
 import { useMediaUpload } from "./hooks/useMediaUpload";
 import { useReceivePartAction } from "./hooks/useReceivePartAction";
 import { useRequestPartForm } from "./hooks/useRequestPartForm";
+import { ClockInStartDialog } from "./components/ClockInStartDialog";
 import { useTaskLifecycle } from "./hooks/useTaskLifecycle";
 import { useVoiceNote } from "./hooks/useVoiceNote";
 import { useSubmitMechanicFinding } from "./hooks/useSubmitMechanicFinding";
@@ -206,6 +207,13 @@ export function MechanicTaskDetailView({
         onOpenChange={lifecycle.setSwitchDialogOpen}
         onSelectReason={lifecycle.setSelectedSwitchReason}
         onConfirm={() => void lifecycle.handleSwitchConfirm()}
+      />
+
+      <ClockInStartDialog
+        open={lifecycle.clockInStartOpen}
+        pending={lifecycle.startTask.isPending}
+        onOpenChange={lifecycle.setClockInStartOpen}
+        onConfirm={() => void lifecycle.handleClockInStart()}
       />
 
       <CompleteTaskDialog
