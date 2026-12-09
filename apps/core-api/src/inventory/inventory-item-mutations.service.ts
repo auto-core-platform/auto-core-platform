@@ -1,3 +1,4 @@
+import { assertInventoryUnit } from './inventory-unit.js';
 import {
   BadRequestException,
   ConflictException,
@@ -420,7 +421,7 @@ export class InventoryItemMutationsService {
           reversal_of_transaction_id: original.id,
         },
         include: {
-          item: { select: { sku: true, name: true } },
+          item: { select: { sku: true, name: true, unit: true } },
           location: { select: { name: true, code: true } },
         },
       });
@@ -473,6 +474,8 @@ export class InventoryItemMutationsService {
     assertCanMutateInventoryStock(
       this.tenantContext.getAuthenticatedUser()?.role,
     );
+    const unit =
+      dto.unit === undefined ? undefined : assertInventoryUnit(dto.unit);
     const tenantId = await this.tenantContext.getTenantId();
     const existing = await this.requireCatalogItem(tenantId, itemId);
 
@@ -510,6 +513,7 @@ export class InventoryItemMutationsService {
             cost_price: dto.cost_price,
             retail_price: dto.retail_price,
             brand_id: dto.brandId ?? null,
+            ...(unit === undefined ? {} : { unit }),
           },
         });
 

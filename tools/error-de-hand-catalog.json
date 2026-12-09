@@ -629,6 +629,7 @@
   "STALE_UNSENT": "Die Mitteilung wurde nicht innerhalb des Sendezeitraums versendet.",
   "STATION_MISMATCH": "Station stimmt nicht überein.",
   "STOCK_ADJUST_INSUFFICIENT_ON_HAND": "Am Platz {{locationName}} liegen nur {{available}} Stk.",
+  "INVENTORY_UNIT_INVALID": "Bitte eine gültige Einheit wählen: Stk., l, m, kg oder Satz.",
   "STOCK_ADJUST_COUNT_CONFLICT": "Bestand an {{locationName}} jetzt {{available}} Stk. – neu zählen.",
   "STOCK_ADJUST_ZERO_QUANTITY": "Die Korrekturmenge darf nicht null sein.",
   "STOCK_QUANTITY_NOT_WHOLE": "Nur ganze Stückzahlen möglich.",

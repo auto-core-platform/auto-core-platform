@@ -56,8 +56,23 @@ async function mockVehicle(page: Page) {
 
 /** React catches render errors in its error boundary without a console error: assert the order page really rendered. */
 async function expectOrderPageRendered(page: Page, orderNumber: string) {
+  // A query that resolves late can still crash the page: let it settle before checking.
+  await page.waitForLoadState('networkidle')
   await expect(page.getByText(orderNumber).first()).toBeVisible()
   await expect(page.getByText(deCommon.errorBoundary.unexpectedTitle)).toHaveCount(0)
+}
+
+/** Console errors, page errors and failed (>= 400) API responses of the open-campaigns flow. */
+function collectBrowserErrors(page: Page) {
+  const errors: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.push(`console: ${message.text()}`)
+  })
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+  page.on('response', (response) => {
+    if (response.status() >= 400 && response.url().includes('/api/vehicle-notices/open')) errors.push(`http ${response.status()}: ${response.url()}`)
+  })
+  return errors
 }
 
 async function attach(page: Page, testInfo: TestInfo, name: string) {
@@ -73,7 +88,8 @@ async function stubBackgroundApi(page: Page) {
     if (url.includes('/api/saved-views')) return route.fulfill({ json: { data: [] } })
     if (url.includes('/finance/settings') || url.includes('/catalog-providers')) return route.fulfill({ json: {} })
     if (url.includes('/measurements?')) return route.fulfill({ json: { data: [], meta: { page: 1, limit: 50, total: 0, totalPages: 0 } } })
-    if (url.includes('/api/me/sites')) return route.fulfill({ json: [] })
+    if (url.includes('/workshop/resources')) return route.fulfill({ json: { mechanics: [], bays: [] } })
+    if (url.includes('/api/me/sites') || url.includes('/api/tyre-sets/')) return route.fulfill({ json: [] })
     return route.fulfill({ json: { data: [] } })
   })
 }
@@ -135,6 +151,32 @@ test.describe('Vehicle notices (AUT-642)', () => {
     expect(await controlsShorterThan44(page.getByTestId('open-campaigns-list'))).toEqual([])
     await expectNoPageScroll(page)
     await attach(page, testInfo, 'open-campaigns-list-de-375')
+  })
+
+  test('375px: "Offene Aktionen" shows due date, remaining time and overdue marking (Vienna day)', async ({ page }, testInfo) => {
+    // 06.12.2026 23:30 UTC is already 07.12.2026 in Vienna: 15.11. is 22 days overdue, 31.03.2027 is 114 days away.
+    await page.clock.setFixedTime(new Date('2026-12-06T23:30:00Z'))
+    const browserErrors = collectBrowserErrors(page)
+    const vehicleRef = { id: vehicle.id, make: 'Skoda', model: 'Octavia', plate: 'W-642QA', vin: null }
+    await mockJson(page, '/api/vehicle-notices/open', {
+      data: [
+        { ...campaign, id: 'n-rc', type: 'RECALL', title: 'Synthetic recall', external_ref: 'SYN-RC-77', due_date: '2026-11-15', vehicle: vehicleRef },
+        { ...campaign, id: 'n-camp', title: 'Synthetic campaign', due_date: '2027-03-31', due_mileage: 120000, vehicle: vehicleRef },
+      ],
+      total: 2,
+      page: 1,
+      limit: 25,
+    })
+    await page.goto('/vehicles/open-campaigns')
+
+    const due = page.getByTestId('open-campaign-due')
+    await expect(due.first()).toContainText('15.11.2026')
+    await expect(due.first()).toContainText('Überfällig seit 22 Tagen')
+    await expect(due.nth(1)).toContainText('In 114 Tagen')
+    await expect(due.nth(1)).toContainText('120')
+    await expectNoPageScroll(page)
+    expect(browserErrors).toEqual([])
+    await attach(page, testInfo, 'open-campaigns-due-overdue-de-375')
   })
 
   for (const [slug, term] of [
@@ -394,6 +436,7 @@ test.describe('Vehicle notices (AUT-642)', () => {
       const message = deWorkshop.vehicleNotices.intakeTaskFailed.replace('{{actions}}', '')
       await expect(page.getByText(message.split(':')[0], { exact: false }).first()).toBeVisible()
       await expect(page.getByText(recall.external_ref, { exact: false }).first()).toBeVisible()
+      await expectOrderPageRendered(page, createdOrder.order_number)
       await attach(page, testInfo, 'service-dialog-notice-task-failed-de-375')
       expect(errors).toEqual([])
     })

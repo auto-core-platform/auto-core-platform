@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/sidebar'
 import { prefetchMainListRoute } from '@/app/route-chunk-prefetch'
 import type { NavAccessContext, NavGroup } from './nav-config'
+import { StockTransferNavBadge } from './StockTransferNavBadge'
 import { useSidebarGroupOpen } from './sidebar-state'
 
 /**
@@ -107,10 +108,11 @@ export function SidebarNavItem({ to, label, badge, active, icon, action, onPrefe
 type NavGroupMenuProps = {
   group: NavGroup
   accessContext?: NavAccessContext
+  activeSiteId?: string | null
 }
 
 /** One group of the navigation, with a link for each visible entry. */
-export function NavGroupMenu({ group, accessContext }: NavGroupMenuProps) {
+export function NavGroupMenu({ group, accessContext, activeSiteId = null }: NavGroupMenuProps) {
   const { t } = useTranslation('nav')
   const location = useLocation()
   const isItemActive = (item: NavGroup['items'][number]) => item.isActive(location.pathname, location.search)
@@ -127,6 +129,7 @@ export function NavGroupMenu({ group, accessContext }: NavGroupMenuProps) {
               label={t(item.labelKey)}
               active={isItemActive(item)}
               icon={<Icon />}
+              badge={item.id === 'stock-transfers' && activeSiteId ? <StockTransferNavBadge activeSiteId={activeSiteId} /> : undefined}
               onPrefetch={accessContext ? () => prefetchMainListRoute(item.to, accessContext) : undefined}
             />
           )
