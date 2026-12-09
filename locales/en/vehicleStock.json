@@ -223,6 +223,10 @@
     "inventoryRolePlaceholder": "Inventory role",
     "stockStatusPlaceholder": "Stock status",
     "ageFilterAria": "Stock age filters",
+    "loadError": {
+      "title": "Report could not be loaded",
+      "retry": "Try again"
+    },
     "empty": "No vehicles for this selection.",
     "paginationPrev": "Previous",
     "paginationNext": "Next",

@@ -207,4 +207,40 @@ describe('VehicleStockReportsPage', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Rohertrag' }))
     expect(screen.getByText('Rohertrag gesamt (1/2 bekannt):')).toBeInTheDocument()
   })
+
+  it('AUT-1716: age tab shows an error with retry and dashes instead of zeros when loading fails', () => {
+    const refetch = vi.fn()
+    vi.mocked(vehicleStockApi.useVehicleStockAgeReport).mockReturnValue({
+      data: undefined, isLoading: false, isError: true, error: new Error('boom'), refetch,
+    } as unknown as ReturnType<typeof vehicleStockApi.useVehicleStockAgeReport>)
+    renderPage()
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Bericht konnte nicht geladen werden')
+    expect(screen.getByRole('button', { name: /Über 90 Tage \(—\)/ })).toBeInTheDocument()
+    expect(screen.getByText('Über 90 Tage: — Fahrzeuge · Kostenbasis —')).toBeInTheDocument()
+    expect(screen.getByText('Seite 1 von —')).toBeInTheDocument()
+    expect(screen.queryByText('Keine Fahrzeuge für diese Auswahl.')).not.toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(screen.queryByText(/\(0\)/)).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
+    expect(refetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('AUT-1716: margin tab shows an error with retry and dashes instead of zeros when loading fails', () => {
+    const refetch = vi.fn()
+    vi.mocked(vehicleStockApi.useVehicleStockMarginReport).mockReturnValue({
+      data: undefined, isLoading: false, isError: true, error: new Error('boom'), refetch,
+    } as unknown as ReturnType<typeof vehicleStockApi.useVehicleStockMarginReport>)
+    renderPage()
+    fireEvent.click(screen.getByRole('tab', { name: 'Rohertrag' }))
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Bericht konnte nicht geladen werden')
+    expect(screen.getByText('Rohertrag gesamt (—/— bekannt):')).toBeInTheDocument()
+    expect(screen.queryByText('€ 0,00')).not.toBeInTheDocument()
+    expect(screen.queryByText('Keine Fahrzeuge für diese Auswahl.')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
+    expect(refetch).toHaveBeenCalledTimes(1)
+  })
 })

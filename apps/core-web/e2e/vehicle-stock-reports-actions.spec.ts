@@ -50,3 +50,36 @@ for (const { name, width, height } of [
     await testInfo.attach(`vehicle-stock-reports-margin-via-cmdk-${name}`, { body: await page.screenshot(), contentType: 'image/png' });
   });
 }
+
+for (const { name, width, height } of [
+  { name: '375', width: 375, height: 800 },
+  { name: '1280', width: 1280, height: 800 },
+]) {
+  test(`reports page: load failure shows an error with retry on both tabs (${name})`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/stock-age'), (route) =>
+      route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/margin'), (route) =>
+      route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }),
+    );
+    await page.goto('/vehicle-stock/reports');
+
+    const alert = page.getByRole('alert').filter({ hasText: 'Bericht konnte nicht geladen werden' });
+    await expect(alert).toBeVisible();
+    await expect(alert.getByRole('button', { name: 'Erneut versuchen' })).toBeVisible();
+    await expect(page.getByText('Über 90 Tage: — Fahrzeuge · Kostenbasis —')).toBeVisible();
+    await expect(page.getByText('Keine Fahrzeuge für diese Auswahl.')).toHaveCount(0);
+    await testInfo.attach(`vehicle-stock-reports-age-error-de-${name}`, { body: await page.screenshot(), contentType: 'image/png' });
+
+    await page.getByRole('tab', { name: 'Rohertrag' }).click();
+    await expect(alert).toBeVisible();
+    await expect(alert.getByRole('button', { name: 'Erneut versuchen' })).toBeVisible();
+    await expect(page.getByText('Rohertrag gesamt (—/— bekannt):')).toBeVisible();
+    await expect(page.getByText('Keine Fahrzeuge für diese Auswahl.')).toHaveCount(0);
+    await testInfo.attach(`vehicle-stock-reports-margin-error-de-${name}`, { body: await page.screenshot(), contentType: 'image/png' });
+  });
+}

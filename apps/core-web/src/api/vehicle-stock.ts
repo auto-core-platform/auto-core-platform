@@ -121,7 +121,7 @@ export function useVehicleStockAgeReport(filters: VehicleStockAgeReportFilters =
       const response = await fetchWithAuth(`/api/vehicle-stock/reports/stock-age${query ? `?${query}` : ''}`, {
         signal: cardRequestSignal(signal, options),
       })
-      if (!response.ok) throw new Error('Failed to fetch stock age report')
+      if (!response.ok) await parseError(response, 'Failed to fetch stock age report')
       return response.json()
     },
   })
@@ -132,7 +132,7 @@ export function useVehicleStockMarginReport(filters: VehicleStockMarginReportFil
     queryKey: vehicleStockKeys.marginReport(filters),
     queryFn: async () => {
       const response = await fetchWithAuth(`/api/vehicle-stock/reports/margin?${reportQuery(filters)}`)
-      if (!response.ok) throw new Error('Failed to fetch vehicle margin report')
+      if (!response.ok) await parseError(response, 'Failed to fetch vehicle margin report')
       return response.json()
     },
     enabled: Boolean(filters.from && filters.to),

@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { Button } from '@/components/ui/button'
+import { translateApiError } from '@/api/api-error'
 import { Card, CardContent } from '@/components/ui/card'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { TableSkeleton } from '@/components/ui/skeleton-presets'
@@ -100,17 +102,19 @@ function exportReportCsv(
 
 type ReportActions = ReturnType<typeof useVehicleStockReportsActions>['actions']
 
-function AgeBucketButtons({ actions, record, runContext, access, bucket, summary }: {
+function AgeBucketButtons({ actions, record, runContext, access, bucket, summary, failed, emDash }: {
   actions: ReportActions['buckets']
   record: VehicleStockReportsActionRecord
   runContext: VehicleStockReportsActionContext
   access: Access
   bucket: string
   summary: { over_90_count: number; bucket_counts: Record<string, number> } | undefined
+  failed: boolean
+  emDash: string
 }) {
   return actions.map((action, index) => {
     const value = VEHICLE_STOCK_REPORT_AGE_BUCKETS[index]
-    const count = value === 'over_90' ? summary?.over_90_count ?? 0 : summary?.bucket_counts[value] ?? 0
+    const count = failed ? emDash : value === 'over_90' ? summary?.over_90_count ?? 0 : summary?.bucket_counts[value] ?? 0
     return (
       <RegistryActionButton key={value} action={action} record={record} runContext={runContext} access={access} showIcon={false} size="sm" variant={bucket === value ? 'default' : 'outline'} label={`${action.label} (${count})`} />
     )
@@ -163,6 +167,9 @@ export default function VehicleStockReportsPage() {
   const activeRows = tab === 'age' ? ageRows : marginRows
   const activeReport = tab === 'age' ? ageReport : marginReport
   const isLoading = activeReport.isLoading
+  const loadFailed = activeReport.isError
+  const ageFailed = ageReport.isError
+  const marginFailed = marginReport.isError
 
   const changeTab = (nextTab: ReportTab) => {
     setTab(nextTab)
@@ -170,6 +177,7 @@ export default function VehicleStockReportsPage() {
   }
 
   const totalPages = activeReport.data?.meta.pageCount ?? 0
+  const pageTotalLabel = loadFailed ? emDash : totalPages
   const actionRecord = { tab, page, pageCount: totalPages }
   const actionContext: VehicleStockReportsActionContext = {
     navigate,
@@ -228,7 +236,7 @@ export default function VehicleStockReportsPage() {
         <>
           <div className="flex flex-wrap gap-2" aria-label={t('reports.ageFilterAria')}>
             <RegistryActionButton action={reportActions.bucketAll} record={actionRecord} runContext={actionContext} access={access} showIcon={false} size="sm" variant={bucket === 'ALL' ? 'default' : 'outline'} />
-            <AgeBucketButtons actions={reportActions.buckets} record={actionRecord} runContext={actionContext} access={access} bucket={bucket} summary={ageReport.data?.summary} />
+            <AgeBucketButtons actions={reportActions.buckets} record={actionRecord} runContext={actionContext} access={access} bucket={bucket} summary={ageReport.data?.summary} failed={ageReport.isError} emDash={emDash} />
             <Select value={inventoryRole} onValueChange={(value) => { setInventoryRole(value); setPage(1) }}>
               <SelectTrigger className="w-44" aria-label={t('reports.inventoryRolePlaceholder')}><SelectValue placeholder={t('reports.inventoryRolePlaceholder')} /></SelectTrigger>
               <SelectContent>
@@ -248,7 +256,7 @@ export default function VehicleStockReportsPage() {
               </SelectContent>
             </Select>
           </div>
-          <ReportTable
+          {ageFailed ? <ReportLoadError error={ageReport.error} onRetry={() => void ageReport.refetch()} /> : <ReportTable
             loading={isLoading}
             headers={ageHeaders}
             rows={ageRows.map((row) => [
@@ -258,11 +266,11 @@ export default function VehicleStockReportsPage() {
               formatMoney(row.cost_basis), formatMoney(row.asking_price), row.location ?? emDash,
             ])}
             onRowClick={(index) => navigate(`/vehicle-stock/${ageRows[index].id}`)}
-          />
+          />}
           <p className="text-sm text-muted-foreground">
             {t('reports.over90Summary', {
-              count: ageReport.data?.summary.over_90_count ?? 0,
-              cost: formatMoney(ageReport.data?.summary.over_90_cost_basis ?? '0.00'),
+              count: ageFailed ? emDash : ageReport.data?.summary.over_90_count ?? 0,
+              cost: ageFailed ? emDash : formatMoney(ageReport.data?.summary.over_90_cost_basis ?? '0.00'),
             })}
           </p>
         </>
@@ -273,14 +281,14 @@ export default function VehicleStockReportsPage() {
             <label className="grid gap-1 text-sm">{t('reports.to')}<input aria-label={t('reports.to')} type="date" className="h-10 rounded-md border px-3" value={to} onChange={(event) => { setTo(event.target.value); setPage(1) }} /></label>
           </div>
           <Card><CardContent className="flex gap-8 py-4 text-sm">
-            <span>{t('reports.marginTotals.sales')}: <strong>{marginReport.data?.totals.count ?? 0}</strong></span>
+            <span>{t('reports.marginTotals.sales')}: <strong>{marginFailed ? emDash : marginReport.data?.totals.count ?? 0}</strong></span>
             <span>{t('reports.marginTotals.grossTotal', {
-              known: marginReport.data?.totals.gross_margin_known_count ?? 0,
-              total: marginReport.data?.totals.count ?? 0,
-            })}: <strong>{formatMoney(marginReport.data?.totals.gross_margin_total ?? '0.00')}</strong></span>
-            <span>{t('reports.marginTotals.grossAverage')}: <strong>{formatMoney(marginReport.data?.totals.gross_margin_average ?? null)}</strong></span>
+              known: marginFailed ? emDash : marginReport.data?.totals.gross_margin_known_count ?? 0,
+              total: marginFailed ? emDash : marginReport.data?.totals.count ?? 0,
+            })}: <strong>{marginFailed ? emDash : formatMoney(marginReport.data?.totals.gross_margin_total ?? '0.00')}</strong></span>
+            <span>{t('reports.marginTotals.grossAverage')}: <strong>{marginFailed ? emDash : formatMoney(marginReport.data?.totals.gross_margin_average ?? null)}</strong></span>
           </CardContent></Card>
-          <ReportTable
+          {marginFailed ? <ReportLoadError error={marginReport.error} onRetry={() => void marginReport.refetch()} /> : <ReportTable
             loading={isLoading}
             headers={marginHeaders}
             rows={marginRows.map((row) => [
@@ -290,22 +298,35 @@ export default function VehicleStockReportsPage() {
               formatMoney(row.gross_margin_eur), row.gross_margin_percent === null ? emDash : formatPercent(Number(row.gross_margin_percent), { maximumFractionDigits: 2 }),
               row.days_to_sell === null ? emDash : t('reports.daysUnit', { count: row.days_to_sell }), formatTaxMode(row.margin_taxed),
             ])}
-          />
+          />}
         </>
       )}
 
       <div className="flex items-center justify-between text-sm">
-        <span>{t('reports.pageSummary', { page, total: totalPages })}</span>
+        <span>{t('reports.pageSummary', { page, total: pageTotalLabel })}</span>
         <div className="flex gap-2">
           <RegistryActionButton action={reportActions.previousPage} record={actionRecord} runContext={actionContext} access={access} showIcon={false} variant="outline" />
           <RegistryActionButton action={reportActions.nextPage} record={actionRecord} runContext={actionContext} access={access} showIcon={false} variant="outline" />
         </div>
       </div>
-      {activeRows.length === 0 && !isLoading ? (
+      {activeRows.length === 0 && !isLoading && !loadFailed ? (
         <Empty className="p-6 md:p-6">
           <EmptyDescription>{t('reports.empty')}</EmptyDescription>
         </Empty>
       ) : null}
+    </div>
+  )
+}
+
+function ReportLoadError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  const { t } = useTranslation('vehicleStock')
+  return (
+    <div role="alert" className="flex flex-col gap-3 rounded-md border border-destructive/40 p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="text-sm">
+        <p className="font-medium text-destructive">{t('reports.loadError.title')}</p>
+        <p className="text-muted-foreground">{translateApiError(error)}</p>
+      </div>
+      <Button type="button" variant="outline" className="min-h-11" onClick={onRetry}>{t('reports.loadError.retry')}</Button>
     </div>
   )
 }
