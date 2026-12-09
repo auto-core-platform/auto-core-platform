@@ -16338,6 +16338,7 @@ export interface components {
             status: "REQUESTED" | "APPROVED" | "SHIPPED" | "COMPLETED" | "REJECTED" | "CANCELLED";
             version: number;
             requestedByUserId: string;
+            requestedByMe: boolean;
             approvedByUserId: string | null;
             shippedByUserId: string | null;
             receivedByUserId: string | null;

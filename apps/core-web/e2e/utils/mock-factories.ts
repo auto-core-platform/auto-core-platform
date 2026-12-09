@@ -669,6 +669,7 @@ export const createMockStockTransfer = (
   status: 'REQUESTED',
   version: 1,
   requestedByUserId: 'user-1',
+  requestedByMe: false,
   approvedByUserId: null,
   shippedByUserId: null,
   receivedByUserId: null,

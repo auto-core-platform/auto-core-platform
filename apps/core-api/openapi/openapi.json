@@ -54538,6 +54538,9 @@
           "requestedByUserId": {
             "type": "string"
           },
+          "requestedByMe": {
+            "type": "boolean"
+          },
           "approvedByUserId": {
             "type": "string",
             "nullable": true
@@ -54583,6 +54586,7 @@
           "status",
           "version",
           "requestedByUserId",
+          "requestedByMe",
           "approvedByUserId",
           "shippedByUserId",
           "receivedByUserId",
