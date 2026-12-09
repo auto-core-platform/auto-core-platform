@@ -102,7 +102,7 @@ test.describe('Vehicle create dialog, quick create (AUT-1764)', () => {
     expect(errors).toEqual([])
   })
 
-  test('WHEN a second vehicle is created after one with extra fields THEN the hidden extra values are not carried over', async ({ page }) => {
+  test('WHEN a second vehicle is created after one with extra fields THEN the hidden extra values are not carried over', async ({ page }, testInfo) => {
     const dialog = await openCreateDialog(page)
     const bodies: Record<string, unknown>[] = []
     await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles'), (route) => {
@@ -124,6 +124,8 @@ test.describe('Vehicle create dialog, quick create (AUT-1764)', () => {
     const second = page.getByRole('dialog', { name: DE_VEHICLES.dialog.addTitle })
     await second.getByLabel(DE_VEHICLES.dialog.make).fill('VW')
     await second.getByLabel(DE_VEHICLES.dialog.model).fill('Golf')
+    await expect(second.getByLabel(FIELD.typenschein)).toBeHidden()
+    await testInfo.attach('aut1764-create-second-vehicle-clean-de-768', { body: await page.screenshot(), contentType: 'image/png' })
     await second.getByRole('button', { name: DE_VEHICLES.dialog.create }).click()
     await expect.poll(() => bodies.length).toBe(2)
     expect(bodies[1]?.typenschein_no ?? null).toBeNull()
