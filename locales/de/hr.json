@@ -344,6 +344,14 @@
         "toast_other": "Gebucht. {{count}} geplante Aufträge betroffen ({{orders}})."
       }
     },
+    "preview": {
+      "unavailable": "Vorschau nicht verfügbar",
+      "noWorkdays": "Keine Arbeitstage im Zeitraum",
+      "insufficient": "Nicht genug Resturlaub",
+      "days_one": "{{count}} Arbeitstag",
+      "days_other": "{{count}} Arbeitstage",
+      "rest": "Rest {{year}}: {{before}} → {{after}} Tage"
+    },
     "grid": {
       "employee": "Mitarbeiter",
       "bookedLeave": "Gebuchter Urlaub",

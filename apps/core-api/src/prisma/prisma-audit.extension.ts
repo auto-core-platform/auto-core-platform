@@ -159,6 +159,7 @@ export const AUDITED_MODELS = new Set([
   'PartsRequisitionLine',
   'LoanerVehicle',
   'LoanerBooking',
+  'StockTransfer',
 ]);
 
 function extractEntityId(value: unknown): string | undefined {
