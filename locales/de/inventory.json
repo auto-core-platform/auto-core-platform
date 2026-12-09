@@ -33,7 +33,6 @@
   "shared": {
     "loading": "Laden…",
     "searching": "Suche…",
-    "units": "{{count}} Stk.",
     "noVehicle": "Kein Fahrzeug",
     "locationCodeName": "{{code}} — {{name}}",
     "binPicker": {
@@ -78,7 +77,22 @@
     "reverseConfirmDescription": "Es wird eine unveränderliche Gegenbuchung mit entgegengesetzter Menge und entgegengesetztem Wert erstellt.",
     "reverseSuccess": "Gegenbuchung gebucht",
     "reverseFailed": "Gegenbuchung konnte nicht gebucht werden",
-    "movementNotFound": "Bewegung nicht in der Liste (anderer Standort?)."
+    "movementNotFound": "Bewegung nicht in der Liste (anderer Standort?).",
+    "reference": {
+      "MANUAL_RECEIPT": "Manuell eingebucht",
+      "MANUAL_ADJUSTMENT": "Manuelle Korrektur",
+      "MANUAL_REVERSAL": "Gegenbuchung",
+      "REVALUATION": "Nachbewertung",
+      "OPENING_STOCK": "Anfangsbestand",
+      "TRANSFER": "Umlagerung",
+      "STOCK_TRANSFER": "Umlagerung {{number}}",
+      "PURCHASE_ORDER": "Bestellung {{number}}",
+      "INVENTORY_COUNT": "Inventur {{number}}",
+      "INVOICE": "Rechnung {{number}}",
+      "DELIVERY_NOTE": "Lieferschein {{number}}",
+      "WORK_ORDER": "Auftrag {{number}}",
+      "OTHER": "Sonstige Buchung"
+    }
   },
   "itemInfoCard": {
     "title": "Artikelinfo",
@@ -114,7 +128,6 @@
       "defaultLocation": "Standardplatz",
       "onOrder": "Bestellt"
     },
-    "quantityPieces": "{{qty}} Stk.",
     "lowStock": "Niedriger Bestand",
     "notAvailable": "k. A.",
     "onOrderPurchaseOrder": "Bestellung {{number}}",
@@ -622,6 +635,13 @@
       "receiveFailed": "Umlagerung konnte nicht empfangen werden",
       "returnFailed": "Umlagerung konnte nicht zurückgebucht werden",
       "historyLoadFailed": "Verlauf konnte nicht geladen werden"
+    },
+    "notices": {
+      "requested": "Neue Anfrage {{number}} aus {{site}}",
+      "approved": "{{number}} freigegeben",
+      "rejected": "{{number}} abgelehnt: {{reason}}",
+      "shipped": "{{number}} versendet ({{count}} Pos.)",
+      "rejectedNoReason": "{{number}} abgelehnt"
     }
   },
   "tyreStorage": {
@@ -879,6 +899,24 @@
       "inkRequired": "Bitte unterschreiben",
       "cmdPrint": "Einlagerungsschein drucken",
       "cmdSign": "Einlagerungsschein unterschreiben"
+    }
+  },
+  "unit": {
+    "label": "Einheit",
+    "quantity": "{{qty}} {{unit}}",
+    "short": {
+      "pcs": "Stk.",
+      "l": "l",
+      "m": "m",
+      "kg": "kg",
+      "set": "Satz"
+    },
+    "option": {
+      "pcs": "Stück (Stk.)",
+      "l": "Liter (l)",
+      "m": "Meter (m)",
+      "kg": "Kilogramm (kg)",
+      "set": "Satz"
     }
   }
 }

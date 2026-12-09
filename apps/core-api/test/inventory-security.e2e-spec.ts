@@ -87,7 +87,7 @@ describe('InventoryController (e2e) Security', () => {
         name: 'Valid Item',
         cost_price: 10.5,
         retail_price: 20.0,
-        unit: 'box',
+        unit: 'l',
         brandId: 1,
       })
       .expect(201)

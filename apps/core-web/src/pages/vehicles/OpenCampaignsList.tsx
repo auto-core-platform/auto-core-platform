@@ -12,6 +12,8 @@ import { Label } from '@/components/ui/label'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { PHONE_TOUCH_CONTROLS } from '@/lib/touch-targets'
 import { cn } from '@/lib/utils'
+import { formatIsoDateOnly, formatOdometerKm } from '@/lib/format'
+import { getCampaignDueState, type CampaignDueState } from './open-campaign-due'
 import { formatVehicleNoticeType } from './vehicle-notice-model'
 
 const PAGE_SIZE = 25
@@ -35,6 +37,29 @@ function FilterField({
   )
 }
 
+function RemainingBadge({ state }: { state: CampaignDueState | null }) {
+  const { t } = useTranslation('vehicles')
+  if (!state) return null
+  const label =
+    state.kind === 'today'
+      ? t('openCampaigns.due.today')
+      : t(state.kind === 'overdue' ? 'openCampaigns.due.overdue' : 'openCampaigns.due.in', { count: state.days })
+  return <Badge variant={state.kind === 'overdue' ? 'destructive' : 'outline'}>{label}</Badge>
+}
+
+function CampaignDue({ row }: { row: OpenVehicleNoticesResponse['data'][number] }) {
+  const { t } = useTranslation('vehicles')
+  const mileage = row.due_mileage ?? null
+  if (!row.due_date && mileage === null) return null
+  return (
+    <div className='mt-1 flex flex-wrap items-center gap-x-3 gap-y-1' data-testid='open-campaign-due'>
+      {row.due_date ? <span>{t('openCampaigns.due.on', { date: formatIsoDateOnly(row.due_date) })}</span> : null}
+      <RemainingBadge state={getCampaignDueState(row.due_date)} />
+      {mileage !== null ? <span>{t('openCampaigns.due.mileage', { mileage: formatOdometerKm(mileage) })}</span> : null}
+    </div>
+  )
+}
+
 function CampaignRow({ row }: { row: OpenVehicleNoticesResponse['data'][number] }) {
   const { t } = useTranslation('vehicles')
   return (
@@ -44,6 +69,7 @@ function CampaignRow({ row }: { row: OpenVehicleNoticesResponse['data'][number] 
         {row.external_ref ? <span className='font-mono text-xs'>{row.external_ref}</span> : null}
         <span className='break-words font-medium'>{row.title}</span>
       </div>
+      <CampaignDue row={row} />
       <div className='mt-1 flex flex-wrap items-center gap-x-3 text-muted-foreground'>
         <Link
           className='underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center'
@@ -101,6 +127,7 @@ function CampaignsPager({
 }
 
 function useCampaignFilters() {
+  const [search, setSearch] = useState('')
   const [code, setCode] = useState('')
   const [make, setMake] = useState('')
   const [page, setPage] = useState(1)
@@ -109,12 +136,15 @@ function useCampaignFilters() {
     setPage(1)
   }
   const filters: OpenNoticeFilters = {
+    search: search.trim() || undefined,
     external_ref: code.trim() || undefined,
     make: make.trim() || undefined,
     page,
     limit: PAGE_SIZE,
   }
   return {
+    search,
+    onSearch: setFilter(setSearch),
     code,
     make,
     page,
@@ -147,7 +177,7 @@ export default function OpenCampaignsList() {
   useEffect(() => {
     void ensureNamespaceLoaded('vehicles')
   }, [])
-  const { code, make, page, filters, onCode, onMake, onPage } = useCampaignFilters()
+  const { search, onSearch, code, make, page, filters, onCode, onMake, onPage } = useCampaignFilters()
   const query = useOpenVehicleNotices(filters)
   const rows = query.data?.data ?? []
   const pageCount = Math.max(1, Math.ceil((query.data?.total ?? 0) / PAGE_SIZE))
@@ -156,6 +186,12 @@ export default function OpenCampaignsList() {
     <div className={cn('space-y-6', PHONE_TOUCH_CONTROLS)}>
       <PageHeader className='mb-0' title={t('openCampaigns.title')} />
       <div className='grid gap-3 sm:grid-cols-2 lg:grid-cols-3'>
+        <FilterField
+          id='open-campaigns-search'
+          label={t('openCampaigns.filters.search')}
+          value={search}
+          onChange={onSearch}
+        />
         <FilterField id='open-campaigns-code' label={t('openCampaigns.filters.code')} value={code} onChange={onCode} />
         <FilterField id='open-campaigns-make' label={t('openCampaigns.filters.make')} value={make} onChange={onMake} />
       </div>

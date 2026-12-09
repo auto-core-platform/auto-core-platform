@@ -5,6 +5,7 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  IsUUID,
   Matches,
   Max,
   Min,
@@ -50,6 +51,13 @@ export class CreateVehicleInspectionRecordDto {
   @IsOptional()
   @IsString()
   notes?: string;
+
+  @ApiPropertyOptional({
+    description: 'AUT-1808: §57a workshop task this record is captured for',
+  })
+  @IsOptional()
+  @IsUUID()
+  workshop_task_id?: string;
 }
 
 export class UpdateVehicleInspectionRecordDto {
@@ -119,6 +127,9 @@ export class VehicleInspectionRecordResponseDto {
 
   @ApiProperty({ type: String, required: false, nullable: true })
   notes?: string | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  workshop_task_id?: string | null;
 
   @ApiProperty({ type: String, required: false, nullable: true })
   created_by_user_id?: string | null;
