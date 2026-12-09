@@ -25,7 +25,7 @@ export function useVendorDetailActions(vendor: Vendor | undefined) {
     },
     // The e-mail is validated by the server: the editor stays open with the input so a refusal is shown at the field.
     isOptimistic: (field, value) => field !== 'email' && isVendorUpdateOptimisticEligible({ data: { [field]: value } }),
-    isShownAtField: (error) => isVendorEmailRefused(error),
+    isShownAtField: (error, field) => field === 'email' && isVendorEmailRefused(error),
     successMessage: t('vendors.detail.toast.updated', { ns: 'finance' }),
     failureMessage: t('vendors.detail.toast.updateFailed', { ns: 'finance' }),
   })
