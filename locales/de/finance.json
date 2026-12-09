@@ -723,6 +723,17 @@
           "skontoWindow": "Skontotage kürzer als Zahlungsziel"
         }
       },
+      "address": {
+        "title": "Anschrift und UID",
+        "street": "Straße",
+        "zip": "PLZ",
+        "city": "Ort",
+        "country": "Land (ISO)",
+        "vatId": "UID-Nummer",
+        "save": "Speichern",
+        "saved": "Anschrift gespeichert",
+        "saveFailed": "Anschrift nicht gespeichert"
+      },
       "bank": {
         "title": "Zahlung",
         "iban": "IBAN",

@@ -723,6 +723,17 @@
           "skontoWindow": "Skonto days must be below net days"
         }
       },
+      "address": {
+        "title": "Address and VAT ID",
+        "street": "Street",
+        "zip": "ZIP",
+        "city": "City",
+        "country": "Country (ISO)",
+        "vatId": "VAT ID",
+        "save": "Save",
+        "saved": "Address saved",
+        "saveFailed": "Address not saved"
+      },
       "bank": {
         "title": "Payment",
         "iban": "IBAN",

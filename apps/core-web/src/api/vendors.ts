@@ -113,6 +113,12 @@ type UpdateVendorVariables = { id: string; data: Partial<Vendor> & {
         paymentTermDays?: number | null
         skontoDays?: number | null
         skontoPercent?: number | null
+        /** AUT-1829: an empty string clears the value. */
+        addressStreet?: string
+        addressZip?: string
+        addressCity?: string
+        addressCountry?: string
+        vatId?: string
     }
 }
 
@@ -150,6 +156,11 @@ export function useUpdateVendor() {
                     paymentTermDays: data.paymentTermDays,
                     skontoDays: data.skontoDays,
                     skontoPercent: data.skontoPercent,
+                    addressStreet: data.addressStreet,
+                    addressZip: data.addressZip,
+                    addressCity: data.addressCity,
+                    addressCountry: data.addressCountry,
+                    vatId: data.vatId,
                 }),
             })
             if (!res.ok) await throwApiResponseError(res, 'Failed to update vendor')

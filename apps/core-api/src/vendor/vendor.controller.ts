@@ -72,6 +72,7 @@ function buildVendorOffsetParams(query: {
 }
 
 @Controller('vendors')
+@UseGuards(PermissionGuard)
 export class VendorController {
   constructor(
     private readonly vendorService: VendorService,
@@ -216,7 +217,6 @@ export class VendorController {
   }
 
   @Get(':id/bank-history')
-  @UseGuards(PermissionGuard)
   @ApiOkResponse({ type: [VendorBankChangeResponseDto] })
   async getBankHistory(@Param('id') id: string) {
     return this.vendorService.getBankHistory(id);
