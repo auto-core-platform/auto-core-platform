@@ -431,6 +431,37 @@ describe('Global search (e2e)', () => {
     });
     ids.invoice = invoice.id;
 
+    const draftInvoice = await prismaA.invoice.create({
+      data: {
+        tenant_id: tenantA.tenantId,
+        site_id: mainSiteId,
+        customer_id: customer.id,
+        status: 'DRAFT',
+        due_date: new Date(),
+        total_net: 10,
+        total_tax: 2,
+        total_gross: 12,
+      },
+    });
+    ids.draftInvoice = draftInvoice.id;
+
+    // No vehicle_id: the plate is only reachable through the workshop order.
+    const orderInvoice = await prismaA.invoice.create({
+      data: {
+        tenant_id: tenantA.tenantId,
+        site_id: mainSiteId,
+        customer_id: customer.id,
+        workshop_order_id: ids.orderMain,
+        invoice_number: `RE-ORD-${SUFFIX}`,
+        status: 'ISSUED',
+        due_date: new Date(),
+        total_net: 10,
+        total_tax: 2,
+        total_gross: 12,
+      },
+    });
+    ids.orderInvoice = orderInvoice.id;
+
     const creditNote = await prismaA.creditNote.create({
       data: {
         tenant_id: tenantA.tenantId,
@@ -914,22 +945,34 @@ describe('Global search (e2e)', () => {
       expect(draft[0].results).toEqual([]);
     });
 
-    it('finds an invoice by a partial number and a draft by its draft number', async () => {
-      const partial = await groupsFor(adminToken, `SRCH-${SUFFIX}`, {
-        types: 'invoice',
-      });
-      expect(partial[0].results.map((r) => r.id)).toContain(ids.invoice);
+    it('finds an invoice by a bare-digit number fragment', async () => {
+      const groups = await groupsFor(adminToken, SUFFIX, { types: 'invoice' });
+      expect(groups[0].results.map((r) => r.id)).toContain(ids.invoice);
+    });
+
+    it('finds a draft invoice by its draft number and titles it with that number', async () => {
       const draft = await prismaA.invoice.findFirst({
-        where: { id: ids.invoice },
+        where: { id: ids.draftInvoice },
         select: { draft_number: true },
       });
-      const byDraft = await groupsFor(adminToken, draft!.draft_number, {
+      const groups = await groupsFor(adminToken, draft!.draft_number, {
         types: 'invoice',
       });
-      expect(byDraft[0].results.map((r) => r.id)).toContain(ids.invoice);
-      expect(byDraft[0].results.find((r) => r.id === ids.invoice)?.title).toBe(
-        `RE-SRCH-${SUFFIX}`,
-      );
+      const hit = groups[0].results.find((r) => r.id === ids.draftInvoice);
+      expect(hit).toMatchObject({
+        type: 'invoice',
+        title: draft!.draft_number,
+        href: `/sales/invoices/${ids.draftInvoice}`,
+      });
+    });
+
+    it('finds an invoice by the plate of its workshop order vehicle and shows the plate', async () => {
+      const groups = await groupsFor(adminToken, PLATE_NORMALIZED, {
+        types: 'invoice',
+      });
+      const hit = groups[0].results.find((r) => r.id === ids.orderInvoice);
+      expect(hit).toBeDefined();
+      expect(hit!.subtitle).toContain(PLATE);
     });
 
     it('returns all 19 groups in registry order for ADMIN', async () => {
@@ -976,18 +1019,35 @@ describe('Global search (e2e)', () => {
     it('finds a part by its SKU however it is typed (AUT-1447)', async () => {
       await prismaA.catalogItem.createMany({
         data: [
-          { tenant_id: tenantA.tenantId, sku: 'OF-1007-MAH', name: `SkuSearch${SUFFIX} Oil Filter`, retail_price: 10 },
-          { tenant_id: tenantA.tenantId, sku: `06J-115-561-B${SUFFIX}`, name: `SkuSearch${SUFFIX} Part`, retail_price: 10 },
+          {
+            tenant_id: tenantA.tenantId,
+            sku: 'OF-1007-MAH',
+            name: `SkuSearch${SUFFIX} Oil Filter`,
+            retail_price: 10,
+          },
+          {
+            tenant_id: tenantA.tenantId,
+            sku: `06J-115-561-B${SUFFIX}`,
+            name: `SkuSearch${SUFFIX} Part`,
+            retail_price: 10,
+          },
         ],
       });
-      for (const q of ['of1007', 'OF 1007', 'of-1007-mah', `06J115561B${SUFFIX}`]) {
+      for (const q of [
+        'of1007',
+        'OF 1007',
+        'of-1007-mah',
+        `06J115561B${SUFFIX}`,
+      ]) {
         const groups = await groupsFor(adminToken, q, { types: 'part' });
         expect(groups[0].results.map((r) => r.subtitle)).toContain(
           q.startsWith('06') ? `06J-115-561-B${SUFFIX}` : 'OF-1007-MAH',
         );
       }
       const other = await groupsFor(tenantBToken, 'of1007', { types: 'part' });
-      expect(other[0].results.map((r) => r.subtitle)).not.toContain('OF-1007-MAH');
+      expect(other[0].results.map((r) => r.subtitle)).not.toContain(
+        'OF-1007-MAH',
+      );
     });
 
     it('finds a customer and a workshop order by id', async () => {

@@ -1098,7 +1098,7 @@ describe('workshop order provider and the TECH restriction', () => {
 });
 
 describe('invoice and part providers', () => {
-  it('matches partial invoice numbers, draft numbers and the workshop order vehicle', async () => {
+  it('matches partial invoice numbers and draft numbers without excluding drafts', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     await provider(
       createSearchProviders({ invoice: { findMany } } as never),
@@ -1130,11 +1130,25 @@ describe('invoice and part providers', () => {
         siteScope: { activeSiteId: 'site-a', siteIds: ['site-a'] },
       }),
     );
-    const or = findMany.mock.calls[0][0].where.AND[0].OR;
-    expect(or.some((c: { vehicle?: unknown }) => c.vehicle)).toBe(true);
-    expect(
-      or.some((c: { workshop_order?: unknown }) => c.workshop_order),
-    ).toBe(true);
+    const clauses = (
+      findMany.mock.calls as [{ where: { AND: [{ OR: unknown[] }] } }][]
+    ).flatMap(([args]) => args.where.AND[0].OR);
+    const plate = { plate_normalized: { equals: 'W90UA' } };
+    expect(clauses).toContainEqual({
+      vehicle: expect.objectContaining({
+        tenant_id: 'tenant-a',
+        OR: expect.arrayContaining([plate]),
+      }),
+    });
+    expect(clauses).toContainEqual({
+      workshop_order: {
+        tenant_id: 'tenant-a',
+        vehicle: expect.objectContaining({
+          tenant_id: 'tenant-a',
+          OR: expect.arrayContaining([plate]),
+        }),
+      },
+    });
   });
 
   it('skips the query for input a part cannot match (email, phone, VIN)', async () => {
@@ -1187,12 +1201,10 @@ describe('invoice and part providers', () => {
     const dec = (n: number) => new Prisma.Decimal(n);
     function partProvider(stocks: unknown[]) {
       const stockFindMany = jest.fn().mockResolvedValue(stocks);
-      const catalogFindMany = jest
-        .fn()
-        .mockResolvedValue([
-          { id: 'p1', sku: 'OF-1007', name: 'Oil Filter' },
-          { id: 'p2', sku: 'OF-1008', name: 'Oil Filter 2' },
-        ]);
+      const catalogFindMany = jest.fn().mockResolvedValue([
+        { id: 'p1', sku: 'OF-1007', name: 'Oil Filter' },
+        { id: 'p2', sku: 'OF-1008', name: 'Oil Filter 2' },
+      ]);
       const part = provider(
         createSearchProviders({
           catalogItem: { findMany: catalogFindMany },

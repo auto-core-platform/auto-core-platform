@@ -48,7 +48,7 @@ type InvoiceRow = {
 };
 
 /** Digits with optional letters/dashes: a full or partial document number such as 2026-0012 or RE-D-13. */
-const NUMBER_FRAGMENT_RE = /^[\w-]*\d[\w-]*$/;
+const NUMBER_FRAGMENT_RE = /^[\w-]+$/;
 
 function matchWhere(
   tenantId: string,
@@ -57,7 +57,7 @@ function matchWhere(
 ): Prisma.InvoiceWhereInput | null {
   const or: Prisma.InvoiceWhereInput[] = [];
   if (query.kind === 'uuid') or.push({ id: query.text.toLowerCase() });
-  if (query.kind === 'number' || NUMBER_FRAGMENT_RE.test(query.text)) {
+  if (NUMBER_FRAGMENT_RE.test(query.text) && /\d/.test(query.text)) {
     or.push({ invoice_number: tierFilter(tier, query.text) });
     or.push({ draft_number: tierFilter(tier, query.text) });
   }
