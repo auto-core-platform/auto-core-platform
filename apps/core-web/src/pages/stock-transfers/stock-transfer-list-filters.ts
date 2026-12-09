@@ -37,7 +37,10 @@ export function filterTransfersByStatusAndTodo(
   filters: readonly Pick<FilterParam, 'field' | 'value'>[],
   activeSiteId: string | null,
 ): StockTransfer[] {
-  const statuses = effectiveTransferStatuses(filters.find((filter) => filter.field === 'status')?.value)
+  const explicitStatus = filters.find((filter) => filter.field === 'status')?.value
+  // A receipt filter ("Abgeschlossen mit Differenz") targets completed transfers, so it lifts the default open-only view.
+  const receiptFilter = filters.some((filter) => filter.field === 'receiptProgress')
+  const statuses = receiptFilter && !explicitStatus ? null : effectiveTransferStatuses(explicitStatus)
   const todo = isTodoFilterActive(filters)
   return rows.filter((row) => {
     if (statuses && !statuses.includes(row.status)) return false
