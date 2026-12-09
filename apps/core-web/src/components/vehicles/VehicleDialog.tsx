@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import type { ReactNode } from 'react'
 import { useForm, type Control } from 'react-hook-form'
 import { Button } from '@/components/ui/button'
@@ -109,6 +109,14 @@ function VehicleMoreDetails({ defaultOpen, forceOpen, children }: { defaultOpen:
     )
 }
 
+function buildVehiclePayload(
+    data: VehicleFormValues,
+    regulatory: VehicleRegulatoryValues,
+    customer: Customer | null,
+): components['schemas']['CreateVehicleDto'] {
+    return { ...data, make: data.make.trim(), model: data.model.trim(), vin: normalizeVin(data.vin), ...regulatory, year: Number(data.year), customer_id: customer?.id || null }
+}
+
 function formValuesFromVehicle(vehicle: Vehicle): VehicleFormValues {
     return {
         make: vehicle.make,
@@ -185,14 +193,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
     )
 
     const form = useForm<VehicleFormValues>({
-        defaultValues: {
-            make: vehicle?.make || DEFAULT_VEHICLE.make,
-            model: vehicle?.model || DEFAULT_VEHICLE.model,
-            year: vehicle?.year || DEFAULT_VEHICLE.year,
-            engine_code: vehicle?.engine_code || DEFAULT_VEHICLE.engine_code,
-            vin: vehicle?.vin || DEFAULT_VEHICLE.vin,
-            plate: vehicle?.plate || DEFAULT_VEHICLE.plate,
-        },
+        defaultValues: vehicle ? formValuesFromVehicle(vehicle) : DEFAULT_VEHICLE,
     })
 
     const isOpen = controlledOpen ?? open
@@ -211,37 +212,28 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
         const errors = findCo2Errors(regulatoryValues)
         setCo2Errors(errors)
         if (Object.keys(errors).length > 0) return
-        return submit({ ...data, make: data.make.trim(), model: data.model.trim(), vin: normalizeVin(data.vin), ...regulatoryValues, year: Number(data.year), customer_id: selectedCustomer?.id || null }, selectedCustomer)
+        return submit(buildVehiclePayload(data, regulatoryValues, selectedCustomer), selectedCustomer)
     }
     const onInvalid = () => setCo2Errors(findCo2Errors(regulatoryValues))
 
+    /** Puts form, owner and extra values back to the stored vehicle, or to an empty (or draft) create. */
+    const applyInitial = useCallback((initialDraft?: VehicleCreateDraft) => {
+        form.reset(vehicle ? formValuesFromVehicle(vehicle) : createFormValues(initialDraft?.payload))
+        setSelectedCustomer(vehicle?.customer || initialDraft?.customer || (vehicle ? null : resetCustomer))
+        setRegulatoryValues(vehicle ? regulatoryFromVehicle(vehicle) : regulatoryFromPayload(initialDraft?.payload))
+    }, [vehicle, resetCustomer, form])
+
     useEffect(() => {
-        if (vehicle) {
-            form.reset(formValuesFromVehicle(vehicle))
-            setSelectedCustomer(vehicle.customer || null)
-            setRegulatoryValues(regulatoryFromVehicle(vehicle))
-        } else {
-            form.reset(createFormValues(draft?.payload))
-            setSelectedCustomer(draft?.customer ?? resetCustomer)
-            setRegulatoryValues(regulatoryFromPayload(draft?.payload))
-        }
-    }, [vehicle, resetCustomer, form, draft])
+        applyInitial(draft)
+    }, [applyInitial, draft])
 
     const handleOpenChange = (newOpen: boolean) => {
         setOpen(newOpen)
         onOpenChange?.(newOpen)
-        if (!newOpen) setCo2Errors({})
-        if (!newOpen && vehicle) {
-            // Edit: drop cancelled input, so hidden "Weitere Angaben" values cannot be saved later.
-            form.reset(formValuesFromVehicle(vehicle))
-            setSelectedCustomer(vehicle.customer || null)
-            setRegulatoryValues(regulatoryFromVehicle(vehicle))
-        }
-        if (!newOpen && !isEdit) {
-            form.reset()
-            setSelectedCustomer(resetCustomer)
-            setRegulatoryValues(EMPTY_REGULATORY)
-        }
+        if (newOpen) return
+        setCo2Errors({})
+        // Drop cancelled input, so hidden "Weitere Angaben" values cannot be saved later.
+        applyInitial()
     }
 
     return (
