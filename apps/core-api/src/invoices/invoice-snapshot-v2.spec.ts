@@ -524,6 +524,42 @@ describe('buildInvoiceSnapshotV2', () => {
     },
   );
 
+  // AUT-1609: supply dates saved on the draft reach the issued snapshot
+  it.each([
+    {
+      label: 'a stored period',
+      from: '2026-08-28T00:00:00.000Z',
+      to: '2026-09-02T00:00:00.000Z',
+      expectedFrom: '2026-08-28',
+      expectedTo: '2026-09-02',
+    },
+    {
+      label: 'a stored single date without an end',
+      from: '2026-08-28T00:00:00.000Z',
+      to: null,
+      expectedFrom: '2026-08-28',
+      expectedTo: '2026-08-28',
+    },
+  ])(
+    'uses the stored supply dates instead of the invoice date for $label',
+    ({ from, to, expectedFrom, expectedTo }) => {
+      const snapshot = buildInvoiceSnapshotV2({
+        invoice: buildInvoice({
+          date: new Date('2026-09-21T10:00:00.000Z'),
+          supply_date_from: new Date(from),
+          supply_date_to: to ? new Date(to) : null,
+        }),
+        seller,
+        siteId: 'site-1',
+        legalEntityId: seller.id,
+        lineAllocations: [buildLineAllocation()],
+      });
+
+      expect(snapshot.supply_date_from).toBe(expectedFrom);
+      expect(snapshot.supply_date_to).toBe(expectedTo);
+    },
+  );
+
   it('prefers customer payment_terms_days over seller payment_terms_days', () => {
     const snapshot = buildInvoiceSnapshotV2({
       invoice: buildInvoice({

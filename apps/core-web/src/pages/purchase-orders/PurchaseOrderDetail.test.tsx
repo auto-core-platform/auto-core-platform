@@ -27,6 +27,9 @@ const navigateMock = vi.hoisted(() => vi.fn())
 const roleMock = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'DEMO' }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(roleMock.role) }))
 vi.mock('@/api/purchase-orders')
+vi.mock('@/api/purchase-order-history', () => ({
+  usePurchaseOrderHistory: () => ({ data: { pages: [{ data: [], nextCursor: null }] }, isLoading: false, isError: false, refetch: vi.fn() }),
+}))
 vi.mock('@/api/inventory')
 vi.mock('@/api/locations')
 vi.mock('@/api/usePurchaseInvoices')
@@ -793,6 +796,37 @@ describe('PurchaseOrderDetail behavior', () => {
       renderPage()
       await typeSearch('oth')
       expect(screen.getByTestId('po-other-brand-suggestion')).toHaveTextContent('Bestellbar bei Alpha +2')
+    })
+
+    it('shows the open on-order quantity in the suggestion and warns with a link after picking the part (AUT-1576)', async () => {
+      setInventory([
+        {
+          ...boschPart,
+          quantity_on_order: 4,
+          on_order_sources: [
+            { kind: 'PURCHASE_ORDER', id: 'po-2', number: 'PO-2026-0002', quantity: 4, partner_name: 'Bosch' },
+          ],
+        },
+      ])
+      renderPage()
+      await typeSearch('brk')
+      expect(screen.getByText('4 bestellt')).toBeInTheDocument()
+
+      fireEvent.click(screen.getByText('BRK-002'))
+
+      const hint = screen.getByTestId('po-already-ordered-hint')
+      expect(within(hint).getByRole('link')).toHaveTextContent('Bereits 4 Stk. bei Bosch bestellt (PO-2026-0002)')
+      expect(within(hint).getByRole('link')).toHaveAttribute('href', '/purchase-orders/po-2')
+    })
+
+    it('shows no on-order text or warning for a part without open orders (AUT-1576)', async () => {
+      renderPage()
+      await typeSearch('brk')
+      expect(screen.queryByText(/bestellt/)).not.toBeInTheDocument()
+
+      fireEvent.click(screen.getByText('BRK-002'))
+
+      expect(screen.queryByTestId('po-already-ordered-hint')).not.toBeInTheDocument()
     })
 
     it('shows the no-parts message when no suggestion matches the vendor brands', async () => {

@@ -35,7 +35,8 @@ export type SalesOrderItemCreateData = {
   /** True when the server assigned the id (new line); false when the client sent it. */
   generatedId?: boolean;
   tenant_id: string;
-  catalog_item_id: string;
+  /** Null for a free line (no stock article). */
+  catalog_item_id: string | null;
   description: string;
   quantity: Prisma.Decimal;
   unit_price: Prisma.Decimal;
@@ -173,7 +174,7 @@ export function formatSalesOrderItem(
   const total = quantity.mul(unitPrice);
   return {
     tenant_id: tenantId,
-    catalog_item_id: item.catalog_item_id as string,
+    catalog_item_id: item.catalog_item_id ?? null,
     description: item.description,
     quantity,
     unit_price: unitPrice,
@@ -201,12 +202,6 @@ export async function prepareReplacementItems(
   const catalogItemIds = replacementItems
     .map((item) => item.catalog_item_id)
     .filter((id): id is string => typeof id === 'string' && id.length > 0);
-
-  if (catalogItemIds.length !== replacementItems.length) {
-    throw new BadRequestException(
-      'Each sales order item must include catalog_item_id',
-    );
-  }
 
   assertNoDuplicateItemIds(replacementItems);
   await assertCatalogItemsBelongToTenant(prisma, catalogItemIds, tenantId);

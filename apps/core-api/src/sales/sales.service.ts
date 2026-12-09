@@ -15,6 +15,7 @@ import {
 } from './helpers/sales-tenant-validation.helpers.js';
 import { DOCUMENT_LINE_ORDER } from './helpers/document-line-order.js';
 import { buildFormattedInvoiceItems } from './helpers/invoice-line-items.helpers.js';
+import { resolveSupplyDatesUpdate } from './helpers/invoice-supply-dates.helpers.js';
 import { reconcileDraftInvoiceItems } from './helpers/invoice-draft-reconciliation.helpers.js';
 import {
   assertInvoiceItemsValid,
@@ -93,6 +94,7 @@ export class SalesService {
           vehicle_id: invoiceData.vehicleId,
           notes: invoiceData.notes,
           internal_notes: invoiceData.internalNotes,
+          ...resolveSupplyDatesUpdate(invoiceData, existing),
           total_net: totalNet,
           total_tax: totalTax,
           total_gross: totalGross,

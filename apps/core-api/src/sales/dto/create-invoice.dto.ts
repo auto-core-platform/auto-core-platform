@@ -6,9 +6,12 @@ import {
   ValidateNested,
   IsOptional,
   IsUUID,
+  Matches,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+
+const SUPPLY_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 export class CreateInvoiceItemDto {
   @ApiPropertyOptional({ format: 'uuid' })
@@ -62,6 +65,28 @@ export class CreateInvoiceDto {
   @IsString()
   @IsOptional()
   internalNotes?: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    example: '2026-11-30',
+    description:
+      'Supply (service) date or start of the supply period, YYYY-MM-DD. null clears it.',
+  })
+  @IsOptional()
+  @Matches(SUPPLY_DATE_PATTERN)
+  supplyDateFrom?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    example: '2026-11-30',
+    description:
+      'End of the supply period, YYYY-MM-DD. null or omitted means a single supply date.',
+  })
+  @IsOptional()
+  @Matches(SUPPLY_DATE_PATTERN)
+  supplyDateTo?: string | null;
 
   @ApiProperty({ type: [CreateInvoiceItemDto] })
   @IsArray()

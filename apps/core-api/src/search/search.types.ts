@@ -51,6 +51,8 @@ export interface SearchResult {
   availableQuantity?: number;
   /** Parts only: bin with the most available stock at the active site. */
   binLocation?: string | null;
+  /** Parts only: open quantity on order or in transit to the active site. */
+  onOrderQuantity?: number;
 }
 
 /** Sites the caller may see: `siteIds` are active memberships of the current tenant, never request input. */

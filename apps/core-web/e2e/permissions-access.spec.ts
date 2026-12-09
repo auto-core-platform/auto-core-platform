@@ -93,7 +93,7 @@ test.describe('AUT-866: permission driven shell', () => {
 
     // Hidden: without `sales.order.delete` the delete action leaves the palette, the invoice action stays.
     await page.evaluate(() =>
-      window.localStorage.setItem('e2e-permissions-override', JSON.stringify(['sales.order.read', 'invoice.read'])),
+      window.localStorage.setItem('e2e-permissions-override', JSON.stringify(['sales.order.read', 'sales.order.invoice', 'invoice.read'])),
     )
     await page.keyboard.press('Escape')
     await openPalette()

@@ -13,6 +13,8 @@ export async function reconcileDraftInvoiceItems(
       vehicle_id?: string | null;
       notes?: string | null;
       internal_notes?: string | null;
+      supply_date_from?: Date | null;
+      supply_date_to?: Date | null;
       total_net: Prisma.Decimal | number;
       total_tax: Prisma.Decimal | number;
       total_gross: Prisma.Decimal | number;
