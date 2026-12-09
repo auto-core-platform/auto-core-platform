@@ -933,6 +933,11 @@ test.describe('Invoice PDF toast language (AUT-1604)', () => {
       await postHeld
       await route.fulfill({ status: 202, contentType: 'application/json', body: '{}' })
     })
+    await mockJson(page, '/api/workshop/orders/wo-phone-1', {
+      id: 'wo-phone-1',
+      order_number: 'WO-2026-0001',
+      tasks: [],
+    })
     await openInvoice(page)
 
     await page.getByRole('button', { name: deSales.invoices.detail.downloadPdf }).click()
