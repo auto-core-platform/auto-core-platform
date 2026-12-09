@@ -202,6 +202,9 @@
     "columns": {
       "vehicle": "Vehicle",
       "customer": "Customer",
+      "phone": "Phone",
+      "email": "Email",
+      "saleNumber": "Sale",
       "handover": "Handover",
       "warrantyEnds": "Warranty ends",
       "presumptionEnds": "Presumption period ends"
@@ -460,5 +463,8 @@
       "DISMISSED": "Dismissed"
     },
     "emptyState": "No cases with this status."
+  },
+  "customerContact": {
+    "noCall": "Do not call"
   }
 }
