@@ -64,25 +64,36 @@ export class VehicleNoticeSearchProvider implements SearchProvider {
       ctx,
       (tier) => matchWhere(ctx.query, tier),
       async (match) => {
-        const notices: NoticeRow[] = await this.prisma.vehicleNotice.findMany({
-          where: {
-            ...match,
-            tenant_id: ctx.tenantId,
-            status: 'OPEN',
-            type: { in: CAMPAIGN_TYPES },
-          },
-          select: SELECT,
-          orderBy: ORDER_BY,
-          take: ctx.limit,
-        });
-        // Bounded read (take: limit); one hit per code, deduped here because Prisma's `distinct` reads all rows.
-        const seen = new Set<string>();
-        return notices.flatMap((notice) => {
-          const code = notice.external_ref;
-          if (!code || seen.has(code)) return [];
-          seen.add(code);
-          return [{ ...notice, id: code }];
-        });
+        // A code has one notice per vehicle, so one code can fill a whole `take: limit` window. Fill the window with
+        // distinct codes instead: re-query with the codes seen so far excluded (at most `limit` bounded queries).
+        const filter = match.external_ref as Prisma.StringFilter;
+        const found = new Map<string, CodeRow>();
+        while (found.size < ctx.limit) {
+          const notices: NoticeRow[] = await this.prisma.vehicleNotice.findMany(
+            {
+              where: {
+                ...match,
+                external_ref: found.size
+                  ? { ...filter, notIn: [...found.keys()] }
+                  : filter,
+                tenant_id: ctx.tenantId,
+                status: 'OPEN',
+                type: { in: CAMPAIGN_TYPES },
+              },
+              select: SELECT,
+              orderBy: ORDER_BY,
+              take: ctx.limit,
+            },
+          );
+          const before = found.size;
+          for (const notice of notices) {
+            const code = notice.external_ref;
+            if (code && !found.has(code))
+              found.set(code, { ...notice, id: code });
+          }
+          if (notices.length < ctx.limit || found.size === before) break;
+        }
+        return [...found.values()].slice(0, ctx.limit);
       },
     );
     return rows.map(toResult);

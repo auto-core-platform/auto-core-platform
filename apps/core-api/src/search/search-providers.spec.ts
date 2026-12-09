@@ -2195,6 +2195,22 @@ describe('VehicleNoticeSearchProvider (AUT-1798)', () => {
     );
   });
 
+  it('shows every matching code once even when one code fills the read window', async () => {
+    const notice = (external_ref: string) => ({ external_ref, type: 'RECALL', title: 'Airbag' });
+    const crowded = Array.from({ length: 5 }, () => notice('BMW-77-A'));
+    const findMany = jest.fn(({ where }) => {
+      const excluded: string[] = where.external_ref.notIn ?? [];
+      if (excluded.length === 0) return Promise.resolve(crowded);
+      return Promise.resolve(excluded.includes('UIA-RC-77') ? [] : [notice('UIA-RC-77')]);
+    });
+
+    const hits = await search(findMany, '77');
+
+    expect(hits.map((hit) => hit.id)).toEqual(['BMW-77-A', 'UIA-RC-77']);
+    expect(findMany.mock.calls.map(([args]) => args.where.external_ref.notIn)).toContainEqual(['BMW-77-A']);
+    for (const [{ take }] of findMany.mock.calls) expect(take).toBe(5);
+  });
+
   it('returns no hit for a notice without a code and issues no query for a uuid', async () => {
     const findMany = jest
       .fn()
