@@ -7,7 +7,7 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { handOffInvoiceDraft } from '@/pages/sales/useInvoicePendingCreate'
 import {
   canDeleteSalesOrder,
-  canOpenBackOfficeDetail,
+  canInvoiceSalesOrder,
   canUpdateSalesOrder,
   hasSalesOrderPicks,
   isSalesOrderDraftDeletable,
@@ -34,7 +34,7 @@ export function createSalesOrderInvoiceAction(
     labelFor: (order) => (order.invoice ? t('orders.detail.openInvoiceDraft') : t('orders.detail.createInvoice')),
     icon: FileText,
     shortcutKey: 'i',
-    isAllowed: canOpenBackOfficeDetail,
+    isAllowed: canInvoiceSalesOrder,
     isEnabled: (order) => order.status !== 'INVOICED' && (order.invoice != null || order.items.length > 0),
     whenUnavailable: (order) => (order.status === 'INVOICED' ? 'hide' : 'disable'),
     confirm: (order) => order.invoice ? null : ({

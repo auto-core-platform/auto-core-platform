@@ -24177,7 +24177,7 @@
             }
           }
         },
-        "summary": "Get settlement state for an invoice (OWNER/ADMIN)",
+        "summary": "Get settlement state for an invoice (OWNER/ADMIN/ACCOUNTING)",
         "tags": [
           "Settlement"
         ]
@@ -28535,6 +28535,41 @@
           "location_id"
         ]
       },
+      "InventoryOnOrderSourceDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "PURCHASE_ORDER",
+              "STOCK_TRANSFER"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string",
+            "description": "Order or transfer number"
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Open quantity (not yet received)"
+          },
+          "partner_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Supplier (order) or origin site (transfer)"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "number",
+          "quantity",
+          "partner_name"
+        ]
+      },
       "InventorySuccessorRefDto": {
         "type": "object",
         "properties": {
@@ -28636,6 +28671,16 @@
           "revision": {
             "type": "integer",
             "format": "int64"
+          },
+          "quantity_on_order": {
+            "type": "number",
+            "description": "Open quantity on order or in transit to this site (sent purchase orders, shipped transfers)"
+          },
+          "on_order_sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryOnOrderSourceDto"
+            }
           },
           "superseded_by": {
             "nullable": true,
@@ -28966,6 +29011,16 @@
           "revision": {
             "type": "integer",
             "format": "int64"
+          },
+          "quantity_on_order": {
+            "type": "number",
+            "description": "Open quantity on order or in transit to this site (sent purchase orders, shipped transfers)"
+          },
+          "on_order_sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryOnOrderSourceDto"
+            }
           },
           "superseded_by": {
             "nullable": true,
@@ -31400,6 +31455,18 @@
           "internalNotes": {
             "type": "string"
           },
+          "supplyDateFrom": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-11-30",
+            "description": "Supply (service) date or start of the supply period, YYYY-MM-DD. null clears it."
+          },
+          "supplyDateTo": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-11-30",
+            "description": "End of the supply period, YYYY-MM-DD. null or omitted means a single supply date."
+          },
           "items": {
             "type": "array",
             "items": {
@@ -32408,6 +32475,18 @@
             "format": "date-time",
             "type": "string"
           },
+          "supply_date_from": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-11-30T00:00:00.000Z",
+            "description": "Supply (service) date or start of the supply period; PDF falls back to the invoice date when empty."
+          },
+          "supply_date_to": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-11-30T00:00:00.000Z",
+            "description": "End of the supply period (equals the start for one day)."
+          },
           "total_net": {
             "type": "string",
             "example": "100.00"
@@ -32651,6 +32730,18 @@
           "due_date": {
             "format": "date-time",
             "type": "string"
+          },
+          "supply_date_from": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-11-30T00:00:00.000Z",
+            "description": "Supply (service) date or start of the supply period; PDF falls back to the invoice date when empty."
+          },
+          "supply_date_to": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-11-30T00:00:00.000Z",
+            "description": "End of the supply period (equals the start for one day)."
           },
           "total_net": {
             "type": "string",
@@ -58677,6 +58768,10 @@
             "type": "string",
             "nullable": true,
             "description": "Parts only: bin with the most available stock at the active site."
+          },
+          "onOrderQuantity": {
+            "type": "number",
+            "description": "Parts only: open quantity on order or in transit to the active site."
           }
         },
         "required": [

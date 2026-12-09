@@ -352,6 +352,8 @@
       "qtyPlaceholder": "Menge",
       "addButton": "+ Hinzufügen",
       "quickAddLabel": "Position hinzufügen",
+      "noItemsHint": "Erst Teile hinzufügen. Ohne Positionen kann die Bestellung weder gesendet noch gebucht werden.",
+      "noItemsHintLabel": "Hinweis zu fehlenden Positionen",
       "createBill_one": "Eingangsrechnung anlegen ({{count}} Position)",
       "createBill_other": "Eingangsrechnung anlegen ({{count}} Positionen)",
       "cannotDeleteReceived": "Empfangene Positionen können nicht gelöscht werden",
@@ -389,7 +391,10 @@
         "maxRemaining": "Höchstens {{remaining}} offen",
         "warehouse": "Ziellager",
         "warehousePlaceholder": "Lager wählen"
-      }
+      },
+      "onOrderSuggestion": "{{qty}} bestellt",
+      "alreadyOrderedPurchaseOrder": "Bereits {{qty}} Stk. bei {{partner}} bestellt ({{number}})",
+      "alreadyOrderedTransfer": "Bereits {{qty}} Stk. unterwegs aus {{partner}} ({{number}})"
     }
   },
   "purchaseBills": {
