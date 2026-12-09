@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { VehicleQueryBuilder } from './vehicle-query.builder.js';
 
 describe('VehicleQueryBuilder', () => {
@@ -108,6 +109,60 @@ describe('VehicleQueryBuilder', () => {
       expect(where.OR).not.toContainEqual({
         plate_normalized: expect.anything(),
       });
+    });
+  });
+
+  describe('buildWhere multi-word search (AUT-1744)', () => {
+    it('adds an AND-over-words branch, OR over fields, scoped to the tenant', () => {
+      const where = VehicleQueryBuilder.buildWhere(tenantId, 'Max  Mustermann');
+      expect(where.tenant_id).toBe(tenantId);
+      const branch = where.OR?.find((entry) => 'AND' in entry);
+      const and = branch?.AND as Prisma.VehicleWhereInput[];
+      expect(and).toHaveLength(2);
+      expect(and[0].OR).toContainEqual({
+        customer: {
+          OR: expect.arrayContaining([
+            { first_name: { contains: 'Max', mode: 'insensitive' } },
+          ]),
+        },
+      });
+      expect(and[1].OR).toContainEqual({
+        customer: {
+          OR: expect.arrayContaining([
+            { last_name: { contains: 'Mustermann', mode: 'insensitive' } },
+          ]),
+        },
+      });
+    });
+
+    it('maps the VW alias to Volkswagen for the make field', () => {
+      const where = VehicleQueryBuilder.buildWhere(tenantId, 'VW Golf');
+      const and = where.OR?.find((entry) => 'AND' in entry)
+        ?.AND as Prisma.VehicleWhereInput[];
+      expect(and[0].OR).toContainEqual({
+        make: { contains: 'Volkswagen', mode: 'insensitive' },
+      });
+      expect(and[1].OR).toContainEqual({
+        model: { contains: 'Golf', mode: 'insensitive' },
+      });
+    });
+
+    it('caps the word branch at 5 distinct words', () => {
+      const search = Array.from({ length: 20 }, (_, i) => `w${i}`).join(' ');
+      const where = VehicleQueryBuilder.buildWhere(tenantId, search);
+      const and = where.OR?.find((entry) => 'AND' in entry)
+        ?.AND as Prisma.VehicleWhereInput[];
+      expect(and).toHaveLength(5);
+    });
+
+    it('ignores duplicate words', () => {
+      const where = VehicleQueryBuilder.buildWhere(tenantId, 'Golf golf GOLF');
+      expect(where.OR?.some((entry) => 'AND' in entry)).toBe(false);
+    });
+
+    it('does not add the word branch for a single word', () => {
+      const where = VehicleQueryBuilder.buildWhere(tenantId, 'Golf');
+      expect(where.OR?.some((entry) => 'AND' in entry)).toBe(false);
     });
   });
 

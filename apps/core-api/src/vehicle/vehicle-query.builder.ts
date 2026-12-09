@@ -30,6 +30,12 @@ export function vehicleKindWhere(kind?: VehicleKind): Prisma.VehicleWhereInput {
   return {};
 }
 
+/** Common short forms typed at the counter that are no substring of the stored make. */
+const MAKE_SEARCH_ALIASES: Record<string, string> = { vw: 'Volkswagen' };
+
+/** Bounds the query size: each word adds ~9 bind parameters (twice per request). */
+const MAX_SEARCH_WORDS = 5;
+
 export class VehicleQueryBuilder {
   static readonly DEFAULT_PAGE = 1;
   static readonly DEFAULT_PAGE_SIZE = 25;
@@ -63,27 +69,72 @@ export class VehicleQueryBuilder {
       });
     }
 
+    const wholeTermFilters = VehicleQueryBuilder.termFilters(search);
+    // AUT-1744: "VW Golf" / "Max Mustermann" – every word must hit some field (AND over words, OR over fields).
+    // Kept as one more OR branch, so the whole-string match above (plates with spaces, VIN) still works and a
+    // single word behaves exactly as before.
+    const seen = new Set<string>();
+    const words = search
+      .split(/\s+/)
+      .filter((word) => {
+        const key = word.toLowerCase();
+        if (!word || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
+      .slice(0, MAX_SEARCH_WORDS);
+    const perWordFilters: Prisma.VehicleWhereInput[] =
+      words.length > 1
+        ? [
+            {
+              AND: words.map((word) => ({
+                OR: VehicleQueryBuilder.termFilters(word, true),
+              })),
+            },
+          ]
+        : [];
+
     return {
       tenant_id: tenantId,
       ...kindWhere,
-      OR: [
-        ...normalizedFilters,
-        { make: { contains: search, mode: 'insensitive' } },
-        { model: { contains: search, mode: 'insensitive' } },
-        { plate: { contains: search, mode: 'insensitive' } },
-        { vin: { contains: search, mode: 'insensitive' } },
-        { engine_code: { contains: search, mode: 'insensitive' } },
-        {
-          customer: {
-            OR: [
-              { first_name: { contains: search, mode: 'insensitive' } },
-              { last_name: { contains: search, mode: 'insensitive' } },
-              { company_name: { contains: search, mode: 'insensitive' } },
-            ],
-          },
-        },
-      ],
+      OR: [...normalizedFilters, ...wholeTermFilters, ...perWordFilters],
     };
+  }
+
+  private static termFilters(
+    term: string,
+    withMakeAlias = false,
+  ): Prisma.VehicleWhereInput[] {
+    const alias = withMakeAlias
+      ? MAKE_SEARCH_ALIASES[term.toLowerCase()]
+      : undefined;
+    const plateNormalized = normalizePlate(term);
+    const plateFilters: Prisma.VehicleWhereInput[] =
+      withMakeAlias && plateNormalized
+        ? [{ plate_normalized: { contains: plateNormalized } }]
+        : [];
+    const aliasFilters: Prisma.VehicleWhereInput[] = alias
+      ? [{ make: { contains: alias, mode: 'insensitive' } }]
+      : [];
+    const filters: Prisma.VehicleWhereInput[] = [
+      ...plateFilters,
+      { make: { contains: term, mode: 'insensitive' } },
+      ...aliasFilters,
+      { model: { contains: term, mode: 'insensitive' } },
+      { plate: { contains: term, mode: 'insensitive' } },
+      { vin: { contains: term, mode: 'insensitive' } },
+      { engine_code: { contains: term, mode: 'insensitive' } },
+      {
+        customer: {
+          OR: [
+            { first_name: { contains: term, mode: 'insensitive' } },
+            { last_name: { contains: term, mode: 'insensitive' } },
+            { company_name: { contains: term, mode: 'insensitive' } },
+          ],
+        },
+      },
+    ];
+    return filters;
   }
 
   static computeOrderBy(
