@@ -627,7 +627,7 @@ test.describe('Pickerl contact dialog: grant phone consent (AUT-1814)', () => {
       grant_phone_consent: true,
       phone_consent_text_version: 'pickerl-phone-v1',
     })
-    expect(posted!.phone_consent_text_snapshot).toContain('Telefon')
+    expect(posted!.phone_consent_text_snapshot).toContain('telefonisch')
     expect(posted!.no_consent_reason).toBeUndefined()
     await expect(row.getByRole('link', { name: '+43660555666' })).toBeVisible()
     await expect(row.getByText('Keine Telefon-Einwilligung – nicht zu Werbezwecken anrufen')).toHaveCount(0)
