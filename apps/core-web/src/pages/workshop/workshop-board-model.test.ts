@@ -40,8 +40,8 @@ describe('workshop-board-model', () => {
       'Neu zuweisen',
     )
     expect(columns).toHaveLength(2)
+    expect(columns[0].id).toBe(WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID)
     expect(columns[0].orders).toHaveLength(1)
-    expect(columns[1].id).toBe(WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID)
     expect(columns[1].orders).toHaveLength(1)
   })
 
@@ -59,8 +59,8 @@ describe('workshop-board-model', () => {
       'Nicht zugewiesen',
       'Neu zuweisen',
     )
-    expect(columns[0].orders.map((o) => o.id)).toEqual(['early', 'late', 'none'])
-    expect(columns[1].orders.map((o) => o.id)).toEqual(['u-early', 'u-none'])
+    expect(columns[1].orders.map((o) => o.id)).toEqual(['early', 'late', 'none'])
+    expect(columns[0].orders.map((o) => o.id)).toEqual(['u-early', 'u-none'])
   })
 
   it('puts orders on an unknown or inactive resource into a reassign column, in both views', () => {
@@ -68,23 +68,25 @@ describe('workshop-board-model', () => {
     const all = [order, { ...order, id: 'o2', mechanicId: null }, orphan]
 
     const mech = buildWorkshopBoardColumns('mechanic', [{ id: 'm1', name: 'Alex' }], all, 'U', 'R')
-    expect(mech[0]).toMatchObject({ id: WORKSHOP_BOARD_REASSIGN_COLUMN_ID, label: 'R' })
-    expect(mech[0].orders.map((o) => o.id)).toEqual(['o3'])
+    expect(mech[0].id).toBe(WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID)
+    expect(mech[1]).toMatchObject({ id: WORKSHOP_BOARD_REASSIGN_COLUMN_ID, label: 'R' })
+    expect(mech[1].orders.map((o) => o.id)).toEqual(['o3'])
     expect(mech.flatMap((c) => c.orders)).toHaveLength(all.length)
 
     const bay = buildWorkshopBoardColumns('bay', [{ id: 'b1', name: 'B1' }], all, 'U', 'R')
-    expect(bay[0].id).toBe(WORKSHOP_BOARD_REASSIGN_COLUMN_ID)
-    expect(bay[0].orders.map((o) => o.id)).toEqual(['o3'])
+    expect(bay[0].id).toBe(WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID)
+    expect(bay[1].id).toBe(WORKSHOP_BOARD_REASSIGN_COLUMN_ID)
+    expect(bay[1].orders.map((o) => o.id)).toEqual(['o3'])
     expect(bay.flatMap((c) => c.orders)).toHaveLength(all.length)
   })
 
   it('keeps every assigned order visible when the resource list is empty (load error)', () => {
     const columns = buildWorkshopBoardColumns('mechanic', [], [order], 'U', 'R')
     expect(columns.map((c) => c.id)).toEqual([
-      WORKSHOP_BOARD_REASSIGN_COLUMN_ID,
       WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID,
+      WORKSHOP_BOARD_REASSIGN_COLUMN_ID,
     ])
-    expect(columns[0].orders).toHaveLength(1)
+    expect(columns[1].orders).toHaveLength(1)
   })
 
   it('omits the reassign column when all resources are known', () => {

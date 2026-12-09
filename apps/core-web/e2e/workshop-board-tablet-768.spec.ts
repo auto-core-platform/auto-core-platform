@@ -238,6 +238,43 @@ async function reloadBoard(page: Page) {
   await expect(page.getByRole('heading', { name: DE_WORKSHOP.board.title })).toBeVisible()
 }
 
+const UNASSIGNED_VIEWPORTS = [
+  { width: 1440, height: 900 },
+  { width: 1024, height: 768 },
+  { width: 768, height: 1024 },
+]
+
+test.describe('AUT-1865: unassigned column first and visible without scrolling', () => {
+  test.use({ hasTouch: true })
+  for (const { width, height } of UNASSIGNED_VIEWPORTS) {
+    test(`${width}×${height} — unassigned column is fully inside the viewport and first`, async ({
+      page,
+    }, testInfo) => {
+      await openBoardAtViewport(page, width, height)
+
+      const column = page.getByTestId('board-column-unassigned')
+      await expect(column).toBeInViewport({ ratio: 1 })
+      const box = await column.boundingBox()
+      expect(box).not.toBeNull()
+      expect(box!.x).toBeGreaterThanOrEqual(0)
+      expect(box!.x + box!.width).toBeLessThanOrEqual(width)
+      expect(box!.y + 40).toBeLessThanOrEqual(height)
+
+      const firstColumnId = await page
+        .locator('[data-testid^="board-column-"]')
+        .first()
+        .getAttribute('data-testid')
+      expect(firstColumnId).toBe('board-column-unassigned')
+      await expect(page.getByTestId('board-unassigned-count')).toHaveText('2')
+
+      await testInfo.attach(`board-unassigned-first-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  }
+})
+
 test.describe('AUT-489: Workshop board at 768px tablet', () => {
   test.use({ hasTouch: true })
   test('768×1024 — stacked columns reachable, no overlap, assign actions work, axe passes', async ({

@@ -820,7 +820,7 @@ test.describe('Blueprint: Workshop Board', () => {
 
     await corePage.navigate('/workshop/board')
 
-    // Columns run Alex Novak, Grok Bot, Unassigned, so the card moves left until it is over Alex Novak.
+    // Columns run Unassigned, Alex Novak, Grok Bot, so the card moves right until it is over Alex Novak.
     const handle = page
       .getByTestId('workshop-order-card-ws-board-002')
       .getByRole('button', { name: workshopOrderMoveAria('WO-2026-0002') })
@@ -831,7 +831,7 @@ test.describe('Blueprint: Workshop Board', () => {
     await expect(liveRegion).toContainText('WO-2026-0002')
 
     for (let step = 0; step < 80; step += 1) {
-      await page.keyboard.press('ArrowLeft')
+      await page.keyboard.press('ArrowRight')
       if ((await liveRegion.textContent())?.includes('Mechaniker Alex Novak')) break
     }
 
@@ -1391,9 +1391,9 @@ test.describe('AUT-1035: Workshop board touch drag-and-drop', () => {
     await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board')
 
     const card = page
-      .getByTestId(`board-column-${MECHANIC_1_ID}`)
-      .getByTestId(`workshop-order-card-${ORDER_1_ID}`)
-    const targetColumn = page.getByTestId('board-column-unassigned')
+      .getByTestId('board-column-unassigned')
+      .getByTestId(`workshop-order-card-${ORDER_2_ID}`)
+    const targetColumn = page.getByTestId('board-column-emp-mech-extra-4')
     await expect(card).toBeVisible()
 
     const scrollRegion = page.getByTestId('horizontal-scroll-area').getByRole('region')
@@ -1402,7 +1402,7 @@ test.describe('AUT-1035: Workshop board touch drag-and-drop', () => {
     const startPoint = { x: cardBox.x + cardBox.width / 3, y: cardBox.y + cardBox.height / 2 }
     const rightEdgePoint = { x: scrollBox.x + scrollBox.width - 12, y: scrollBox.y + 120 }
 
-    // Target column starts scrolled out of view to the right.
+    // Unassigned stays pinned left; the last mechanic column starts scrolled out of view to the right.
     const initialTargetBox = await targetColumn.boundingBox()
     expect(initialTargetBox && initialTargetBox.x >= scrollBox.x + scrollBox.width).toBe(true)
 
@@ -1440,10 +1440,10 @@ test.describe('AUT-1035: Workshop board touch drag-and-drop', () => {
 
     expect(tracker.getAssignCalls()).toBe(1)
     expect(tracker.getLastAssignPayload()).toMatchObject({
-      orderId: ORDER_1_ID,
-      mechanicId: null,
+      orderId: ORDER_2_ID,
+      mechanicId: 'emp-mech-extra-4',
     })
-    await expect(targetColumn.getByTestId(`workshop-order-card-${ORDER_1_ID}`)).toBeVisible()
+    await expect(targetColumn.getByTestId(`workshop-order-card-${ORDER_2_ID}`)).toBeVisible()
     await testInfo.attach('aut-1035-board-touch-autoscroll-1024', {
       body: await page.screenshot(),
       contentType: 'image/png',
