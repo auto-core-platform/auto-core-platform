@@ -6,7 +6,7 @@ import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createVehiclePageActions } from '@/features/actions/customer-vehicle-page-actions'
 import { useRecordActionNavigation } from '@/features/actions/use-record-action-navigation'
 import { useEffect, useMemo } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
@@ -33,13 +33,25 @@ import { useVehiclePendingCreate } from './useVehiclePendingCreate'
 import { VehicleNameCell } from './vehicle-list-cells'
 import { useVehicleListRowBehaviour } from './useVehicleListRowBehaviour'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
+import { Badge } from '@/components/ui/badge'
+import { canOpenVehicleStock } from '@/features/actions/action-role-predicates'
+import { useAccess } from '@/access/use-access'
+import { VehicleKindFilter } from './VehicleKindFilter'
+import { useVehicleKind } from './useVehicleKind'
 
 type VehicleRow = VehicleListRow & {
   year: number
   vin: string
   plate: string
   customer: string
+  isStock: boolean
   custom_fields?: Record<string, unknown>
+}
+
+const STOCK_INVENTORY_ROLES: readonly string[] = ['USED', 'NEW', 'DEMO']
+
+function isStockRole(role?: string | null) {
+  return role != null && STOCK_INVENTORY_ROLES.includes(role)
 }
 
 function getCustomerLabel(
@@ -55,10 +67,25 @@ function getCustomerLabel(
   return `${customer.first_name} ${customer.last_name}`.trim()
 }
 
+function StockBadge({ id, vehicle, linked, t }: { id: string; vehicle: string; linked: boolean; t: TFunction<'vehicles'> }) {
+  const badge = <Badge variant="secondary">{t('list.stockBadge')}</Badge>
+  if (!linked) return badge
+  return (
+    <Link
+      to={`/vehicle-stock/${id}`}
+      aria-label={t('list.stockBadgeAria', { vehicle })}
+      className="inline-flex rounded-md hover:underline max-sm:min-h-11 max-sm:items-center"
+    >
+      {badge}
+    </Link>
+  )
+}
+
 function useVehicleListColumns(
   t: TFunction<'vehicles'>,
   tCommon: TFunction<'common'>,
   canSortCustomer: boolean,
+  canOpenStock: boolean,
   customColumns: ColumnDef<VehicleRow>[],
   dismissPending: (id: string) => void,
   editPending: (id: string) => void,
@@ -120,10 +147,16 @@ function useVehicleListColumns(
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('list.columns.customer')} />
         ),
+        cell: ({ row }) =>
+          row.original.isStock ? (
+            <StockBadge id={row.original.id} vehicle={row.original.vehicle} linked={canOpenStock} t={t} />
+          ) : (
+            row.original.customer
+          ),
       },
       ...customColumns,
     ],
-    [canSortCustomer, customColumns, dismissPending, editPending, t, tCommon],
+    [canSortCustomer, canOpenStock, customColumns, dismissPending, editPending, t, tCommon],
   )
 }
 
@@ -157,7 +190,9 @@ export default function VehicleList() {
   const navigate = useNavigate()
   const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 10, maxPageSize: MAX_VEHICLE_LIST_PAGE_SIZE })
   const customFields = useCustomFieldList<VehicleRow>('VEHICLE')
-  const list = useVehicleListState(queryParams, customFields.params)
+  const { kind, setKind } = useVehicleKind()
+  const list = useVehicleListState(queryParams, customFields.params, kind)
+  const canOpenStock = canOpenVehicleStock(useAccess())
   const canSortCustomer = customFields.filters.size === 0
 
   const rows = useMemo<VehicleRow[]>(() => {
@@ -168,6 +203,7 @@ export default function VehicleList() {
       vin: vehicle.vin || t('shared.notAvailable'),
       plate: vehicle.plate || t('shared.notAvailable'),
       customer: getCustomerLabel(vehicle.customer),
+      isStock: isStockRole(vehicle.inventory_role),
       custom_fields: vehicle.custom_fields,
     }))
   }, [list.vehicles, t])
@@ -178,7 +214,7 @@ export default function VehicleList() {
   const peek = usePeekSearchParam()
   const rowBehaviour = useVehicleListRowBehaviour(t, navigate, peek.openPeek, rows)
 
-  const columns = useVehicleListColumns(t, tCommon, canSortCustomer, customFields.columns, dismissPending, pending.edit)
+  const columns = useVehicleListColumns(t, tCommon, canSortCustomer, canOpenStock, customFields.columns, dismissPending, pending.edit)
 
   return (
     <>
@@ -196,7 +232,12 @@ export default function VehicleList() {
         saveViewTitle={t('list.saveViewTitle')}
         dashboardSource={DASHBOARD_WIDGET_SOURCE_VEHICLES}
         enableMobileCsvExport={customFields.definitions.length > 0}
-        toolbarFilters={<CustomFieldListFilters definitions={customFields.definitions} filters={customFields.filters} onApply={customFields.apply} />}
+        toolbarFilters={
+          <>
+            <VehicleKindFilter value={kind} onChange={setKind} />
+            <CustomFieldListFilters definitions={customFields.definitions} filters={customFields.filters} onApply={customFields.apply} />
+          </>
+        }
         {...list.tableProps}
         pageSizeOptions={VEHICLE_LIST_PAGE_SIZE_OPTIONS}
         searchPlaceholder={t('list.searchPlaceholder')}

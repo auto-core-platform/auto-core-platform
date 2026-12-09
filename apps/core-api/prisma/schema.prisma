@@ -2383,10 +2383,10 @@ model PurchaseOrderItem {
   catalog_item_id   String
   catalog_item      CatalogItem   @relation(fields: [catalog_item_id], references: [id])
 
-  quantity          Decimal @db.Decimal(10, 3)
-  quantity_received Decimal @default(0) @db.Decimal(10, 3)
-  quantity_invoiced Decimal @default(0) @db.Decimal(10, 3)
-  unit_cost         Decimal @db.Decimal(10, 2)
+  quantity               Decimal @db.Decimal(10, 3)
+  quantity_received      Decimal @default(0) @db.Decimal(10, 3)
+  quantity_invoiced      Decimal @default(0) @db.Decimal(10, 3)
+  unit_cost              Decimal @db.Decimal(10, 2)
   // Over-delivery the vendor sent beyond the order: accepted units raised `quantity`, rejected units go back.
   quantity_over_accepted Decimal @default(0) @db.Decimal(10, 3)
   quantity_rejected      Decimal @default(0) @db.Decimal(10, 3)
@@ -3141,6 +3141,14 @@ enum VehicleLedgerEntryType {
   SALE
 }
 
+enum VehicleCostCategory {
+  PAINT
+  TRANSPORT
+  INSPECTION
+  REPAIR
+  OTHER
+}
+
 enum InvoiceTaxMode {
   STANDARD
   MARGIN_SCHEME
@@ -3264,8 +3272,15 @@ model VehicleLedgerEntry {
   workshop_order_id   String?
   workshop_order      WorkshopOrder?         @relation(fields: [tenant_id, workshop_order_id], references: [tenant_id, id], onDelete: SetNull)
   notes               String?
+  // Manually booked external cost (AUT-1706): kind, supplier and receipt of an ADJUSTMENT entry.
+  cost_category       VehicleCostCategory?
+  supplier            String?
+  document_reference  String?
+  // Set on the negative ADJUSTMENT that cancels (storno) the entry it names; one reversal per entry.
+  reversal_of_id      String?
   createdAt           DateTime               @default(now())
 
+  @@unique([tenant_id, reversal_of_id])
   @@index([tenant_id])
   @@index([tenant_id, vehicle_id])
   @@map("vehicle_ledger_entries")
