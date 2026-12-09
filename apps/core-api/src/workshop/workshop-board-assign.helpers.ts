@@ -3,6 +3,25 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
+import { WORKSHOP_BOARD_ERROR_CODES } from './workshop-board-handover.helpers.js';
+
+/**
+ * Site scope of a mechanic (AUT-1858). Employee has no site field; the work schedule is the
+ * only site link. A mechanic belongs to a site when a schedule names it or a schedule has no
+ * site (all sites), and a mechanic without any schedule is not restricted.
+ */
+export function mechanicSiteScope(siteId: string): Prisma.EmployeeWhereInput {
+  return {
+    OR: [
+      { workSchedules: { none: {} } },
+      {
+        workSchedules: {
+          some: { OR: [{ site_id: siteId }, { site_id: null }] },
+        },
+      },
+    ],
+  };
+}
 
 export interface AssignableBoardResources {
   tx: Prisma.TransactionClient;
@@ -28,6 +47,15 @@ export async function assertAssignableBoardResources({
       where: { id: mechanicId, tenant_id: tenantId },
       select: { id: true, role: true, is_active: true },
     });
+    const atSite =
+      mechanic &&
+      (await tx.employee.count({
+        where: {
+          id: mechanicId,
+          tenant_id: tenantId,
+          ...mechanicSiteScope(siteId),
+        },
+      })) > 0;
 
     if (!mechanic) {
       throw new NotFoundException(`Employee ${mechanicId} not found`);
@@ -41,6 +69,13 @@ export async function assertAssignableBoardResources({
 
     if (!mechanic.is_active) {
       throw new NotFoundException(`Employee ${mechanicId} is inactive`);
+    }
+
+    if (!atSite) {
+      throw new UnprocessableEntityException({
+        code: WORKSHOP_BOARD_ERROR_CODES.MECHANIC_NOT_AT_SITE,
+        message: `Employee ${mechanicId} does not work at this site`,
+      });
     }
   }
 

@@ -10,7 +10,10 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { WorkshopOrderStatus } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
-import { assertAssignableBoardResources } from './workshop-board-assign.helpers.js';
+import {
+  assertAssignableBoardResources,
+  mechanicSiteScope,
+} from './workshop-board-assign.helpers.js';
 import {
   applyBoardHandover,
   assertHandoverConfirmed,
@@ -42,7 +45,12 @@ export class WorkshopBoardService {
 
     const [mechanics, bays] = await Promise.all([
       this.prisma.employee.findMany({
-        where: { tenant_id: tenantId, role: 'MECHANIC', is_active: true },
+        where: {
+          tenant_id: tenantId,
+          role: 'MECHANIC',
+          is_active: true,
+          ...mechanicSiteScope(siteId),
+        },
         orderBy: [{ sort_order: 'asc' }, { name: 'asc' }],
         select: {
           id: true,

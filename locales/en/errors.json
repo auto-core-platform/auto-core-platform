@@ -841,6 +841,7 @@
     "WEEKLY_REPORT_RATE_LIMIT": "Weekly report rate limit.",
     "WKO_GUIDANCE_NOT_RIS_VERIFIED": "Interval and tolerance tables follow WKO guidance pages; they are not individually cross-checked against RIS §57a in this engine.",
     "WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED": "The order already has started work. Please confirm the handover.",
+    "WORKSHOP_BOARD_MECHANIC_NOT_AT_SITE": "This mechanic works at a different site.",
     "WORKSHOP_ESTIMATE_NOT_APPROVED": "Estimate {{estimateNumber}} was not approved by the customer. Record the approval or continue with a reason.",
     "WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH": "This email already belongs to a customer with another name.",
     "WORKSHOP_NOTICE_TASK_ALREADY_PLANNED": "A task is already planned for this notice.",

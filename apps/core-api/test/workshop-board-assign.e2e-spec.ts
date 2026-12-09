@@ -23,6 +23,8 @@ describe('Workshop Board Assign (e2e)', () => {
   let orderId: string;
   let mechanicId: string;
   let nonMechanicEmployeeId: string;
+  let foreignMechanicId: string;
+  let siteMechanicId: string;
   let authToken: string;
   let testTenantResult: Awaited<ReturnType<typeof createTestTenant>>;
 
@@ -94,6 +96,45 @@ describe('Workshop Board Assign (e2e)', () => {
       },
     });
     nonMechanicEmployeeId = nonMechanic.id;
+
+    // AUT-1858: the site link of an employee is the work schedule.
+    const mainSite = await prisma.site.findFirstOrThrow({
+      where: { id: siteId, tenant_id: tenantId },
+      select: { legal_entity_id: true },
+    });
+    const otherSite = await prisma.site.create({
+      data: {
+        tenant_id: tenantId,
+        legal_entity_id: mainSite.legal_entity_id,
+        code: 'GRZ',
+        name: 'Graz',
+        is_active: true,
+      },
+    });
+    const foreign = await prisma.employee.create({
+      data: { tenant_id: tenantId, name: 'Graz Mechanic', role: 'MECHANIC', is_active: true },
+    });
+    foreignMechanicId = foreign.id;
+    await prisma.employeeWorkSchedule.create({
+      data: {
+        tenant_id: tenantId,
+        employee_id: foreign.id,
+        site_id: otherSite.id,
+        effective_from: new Date('2020-01-01'),
+      },
+    });
+    const local = await prisma.employee.create({
+      data: { tenant_id: tenantId, name: 'Main Site Mechanic', role: 'MECHANIC', is_active: true },
+    });
+    siteMechanicId = local.id;
+    await prisma.employeeWorkSchedule.create({
+      data: {
+        tenant_id: tenantId,
+        employee_id: local.id,
+        site_id: siteId,
+        effective_from: new Date('2020-01-01'),
+      },
+    });
   });
 
   afterAll(async () => {
@@ -129,6 +170,28 @@ describe('Workshop Board Assign (e2e)', () => {
 
     expect(res.body.id).toBe(orderId);
     expect(res.body.mechanicId).toBeNull();
+  });
+
+  it('lists only mechanics of the active site (or without a site link)', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/api/workshop/resources')
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+
+    const ids = (res.body.mechanics as { id: string }[]).map((m) => m.id);
+    expect(ids).toContain(mechanicId);
+    expect(ids).toContain(siteMechanicId);
+    expect(ids).not.toContain(foreignMechanicId);
+  });
+
+  it('rejects assigning a mechanic of another site with 422 and a code', async () => {
+    const res = await request(app.getHttpServer())
+      .patch('/api/workshop/board/assign')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ orderId, mechanicId: foreignMechanicId })
+      .expect(422);
+
+    expect(res.body.code).toBe('WORKSHOP_BOARD_MECHANIC_NOT_AT_SITE');
   });
 
   it('rejects assigning a non-mechanic employee with 422', async () => {

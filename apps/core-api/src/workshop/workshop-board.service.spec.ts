@@ -1,4 +1,5 @@
 import { WorkshopBoardService } from './workshop-board.service.js';
+import { mechanicSiteScope } from './workshop-board-assign.helpers.js';
 
 describe('WorkshopBoardService.getBoardActive', () => {
   const start = new Date('2026-12-07T07:00:00.000Z');
@@ -90,6 +91,7 @@ describe('WorkshopBoardService.getBoardResources (AUT-1405)', () => {
         tenant_id: 'tenant-1',
         role: 'MECHANIC',
         is_active: true,
+        ...mechanicSiteScope('site-1'),
       });
       expect(result.mechanics.map((m) => m.id)).toEqual(['m1']);
     },
