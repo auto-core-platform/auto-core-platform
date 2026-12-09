@@ -38,7 +38,7 @@ export function ChangeCustomerDialog({
         <div className='space-y-4'>
           <CustomerSearch value={selected} onChange={(customerValue) => onSelect(customerValue)} />
           {showOpenOrders && (
-            <div role='status' className='rounded-md border border-warning/30 bg-warning/10 p-3 text-sm text-warning'>
+            <div role='status' className='rounded-md border border-border bg-muted p-3 text-sm'>
               <p className='font-medium'>
                 {t('detail.changeCustomerDialog.openOrders', { count: openOrders.length, name: currentHolderName })}
               </p>
