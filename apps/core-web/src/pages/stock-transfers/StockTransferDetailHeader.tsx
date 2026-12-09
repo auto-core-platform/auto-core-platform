@@ -25,8 +25,7 @@ import {
 } from '@/features/actions/stock-transfer-actions'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { formatDateTime } from '@/lib/format'
-import { ApproveShortfallDialog } from './ApproveShortfallDialog'
-import { buildPartialApprovalQty, findApprovalShortfalls } from './stock-transfer-approval-shortfall'
+import { useApproveWithShortfallCheck } from './ApproveShortfallDialog'
 import { StockTransferReturnDialog } from './StockTransferReturnDialog'
 import type { TransferAccess } from './stock-transfer-detail-logic'
 import { TransferStatusBadge } from './stock-transfer-progress'
@@ -104,11 +103,7 @@ function TransferActionButtons({
   const actionAccess = useAccess()
   const [rejectOpen, setRejectOpen] = useState(false)
   const [cancelOpen, setCancelOpen] = useState(false)
-  const [shortfallOpen, setShortfallOpen] = useState(false)
-  const shortfalls = useMemo(
-    () => findApprovalShortfalls(transfer, approveQtyByLine),
-    [transfer, approveQtyByLine],
-  )
+  const approveGuard = useApproveWithShortfallCheck({ transfer, access, requestActions, approveQtyByLine })
   const [returnOpen, setReturnOpen] = useState(false)
 
   const [approveAction, rejectAction, cancelAction, shipAction, receiveAction, returnAction] =
@@ -137,13 +132,7 @@ function TransferActionButtons({
 
   const runContext: StockTransferDetailActionContext = useMemo(
     () => ({
-      approve: (target) => {
-        if (shortfalls.length > 0) {
-          setShortfallOpen(true)
-          return
-        }
-        return requestActions.approve(target)
-      },
+      approve: approveGuard.approve,
       openRejectDialog: () => setRejectOpen(true),
       openCancelDialog: () => setCancelOpen(true),
       ship: (target) => fulfilmentActions.ship(target),
@@ -152,7 +141,7 @@ function TransferActionButtons({
         if (fulfilmentActions.hasReturnLines(target)) setReturnOpen(true)
       },
     }),
-    [fulfilmentActions, requestActions, shortfalls],
+    [approveGuard.approve, fulfilmentActions],
   )
 
   usePublishCurrentRecordActions(
@@ -178,17 +167,7 @@ function TransferActionButtons({
         loading={requestActions.approvePending}
       />
 
-      {access.canApprove && shortfalls.length > 0 ? (
-        <ApproveShortfallDialog
-          shortfalls={shortfalls}
-          open={shortfallOpen}
-          onOpenChange={setShortfallOpen}
-          onApproveAnyway={() => void requestActions.approve(transfer)}
-          onApproveAvailable={() =>
-            void requestActions.approve(transfer, buildPartialApprovalQty(shortfalls))
-          }
-        />
-      ) : null}
+      {approveGuard.dialog}
 
       <RegistryActionButton
         action={rejectAction}

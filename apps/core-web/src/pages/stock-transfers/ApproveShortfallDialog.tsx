@@ -1,4 +1,6 @@
+import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { StockTransfer } from '@/api/stock-transfers'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -10,7 +12,13 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { formatNumber } from '@/lib/format'
-import type { ApprovalShortfall } from './stock-transfer-approval-shortfall'
+import {
+  buildPartialApprovalQty,
+  findApprovalShortfalls,
+  type ApprovalShortfall,
+} from './stock-transfer-approval-shortfall'
+import type { TransferAccess } from './stock-transfer-detail-logic'
+import type { useRequestActions } from './use-stock-transfer-detail'
 
 interface ApproveShortfallDialogProps {
   shortfalls: ApprovalShortfall[]
@@ -72,4 +80,43 @@ export function ApproveShortfallDialog({
       </AlertDialogContent>
     </AlertDialog>
   )
+}
+
+/** Approve entry point that asks first when a position exceeds what the source can ship; `dialog` is its UI. */
+export function useApproveWithShortfallCheck({
+  transfer,
+  access,
+  requestActions,
+  approveQtyByLine,
+}: {
+  transfer: StockTransfer
+  access: TransferAccess
+  requestActions: ReturnType<typeof useRequestActions>
+  approveQtyByLine: Record<string, string>
+}) {
+  const [open, setOpen] = useState(false)
+  const shortfalls = useMemo(
+    () => findApprovalShortfalls(transfer, approveQtyByLine),
+    [transfer, approveQtyByLine],
+  )
+  const approve = useCallback(
+    (target: StockTransfer) => {
+      if (shortfalls.length === 0) return requestActions.approve(target)
+      setOpen(true)
+    },
+    [requestActions, shortfalls],
+  )
+  const dialog =
+    access.canApprove && shortfalls.length > 0 ? (
+      <ApproveShortfallDialog
+        shortfalls={shortfalls}
+        open={open}
+        onOpenChange={setOpen}
+        onApproveAnyway={() => void requestActions.approve(transfer)}
+        onApproveAvailable={() =>
+          void requestActions.approve(transfer, buildPartialApprovalQty(shortfalls))
+        }
+      />
+    ) : null
+  return { approve, dialog }
 }
