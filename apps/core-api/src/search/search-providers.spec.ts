@@ -1140,6 +1140,20 @@ describe('invoice and part providers', () => {
     expect(findMany).not.toHaveBeenCalled();
   });
 
+  it('matches a part SKU on its separator-free form and keeps the tenant scope', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await provider(
+      createSearchProviders({ catalogItem: { findMany } } as never),
+      'part',
+    ).search(ctx('OF 1007'));
+    expect(findMany).toHaveBeenCalled();
+    for (const [args] of findMany.mock.calls) {
+      expect(args.where.tenant_id).toBe('tenant-a');
+      expect(JSON.stringify(args.where.OR)).toContain('"sku_search":{');
+      expect(JSON.stringify(args.where.OR)).toContain('OF1007');
+    }
+  });
+
   it('links a part to its ledger with an encoded SKU and no siteId', async () => {
     const findMany = jest
       .fn()
