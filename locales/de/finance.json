@@ -335,6 +335,27 @@
       "orderNumber": "Bestell-Nr.",
       "created": "Angelegt",
       "unbilledReceipts": "Nicht abgerechnete Wareneingänge",
+      "history": {
+        "title": "Verlauf",
+        "empty": "Noch kein Verlauf",
+        "loadError": "Verlauf konnte nicht geladen werden",
+        "system": "System",
+        "unknownActor": "Unbekannt",
+        "change": "{{from}} → {{to}}",
+        "added": "{{quantity}} × {{price}}",
+        "received": "{{quantity}} Stk.",
+        "reversed": "{{quantity}} Stk. zurück",
+        "event": {
+          "ORDER_CREATED": "Bestellung angelegt",
+          "ORDER_SENT": "Gesendet",
+          "ITEM_ADDED": "Position hinzugefügt",
+          "ITEM_REMOVED": "Position entfernt",
+          "QUANTITY_CHANGED": "Menge geändert",
+          "PRICE_CHANGED": "EK geändert",
+          "GOODS_RECEIVED": "Wareneingang",
+          "GOODS_RECEIPT_REVERSED": "Wareneingang storniert"
+        }
+      },
       "totalNet": "Summe netto",
       "openValue": "Offener Wert",
       "vendorCard": "Lieferant",
