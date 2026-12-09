@@ -8760,7 +8760,11 @@ export interface components {
             /** @description End of the supersession chain with its available quantity */
             available_successor?: components["schemas"]["InventoryAvailableSuccessorDto"] | null;
         };
-        ReceiveInventoryStockDto: Record<string, never>;
+        ReceiveInventoryStockDto: {
+            /** Format: uuid */
+            locationId: string;
+            quantity: number;
+        };
         AdjustmentValuationResponseDto: {
             quantityOnHand: string;
             unitCost: string | null;
@@ -13812,6 +13816,10 @@ export interface components {
             taskStatus: "NOT_STARTED" | "IN_PROGRESS" | "WAITING_PARTS" | "WAITING_CUSTOMER" | "PAUSED" | "DONE";
             /** @description Whether the signed-in mechanic has an open LaborEntry (ended_at IS NULL) on this task. */
             hasOpenLaborEntry: boolean;
+            /** @description Start time (ISO) of the signed-in mechanic's open LaborEntry on this task, if any. */
+            laborStartedAt?: string | null;
+            /** @description Whole minutes booked on this task across all labor entries, including the running one up to response time. No prices or costs. */
+            laborMinutesTotal: number;
             /** @description Another task the signed-in mechanic is currently clocked in on (open LaborEntry); null when none. */
             runningTask?: components["schemas"]["MechanicRunningTaskDto"] | null;
             mechanicNotes?: string | null;

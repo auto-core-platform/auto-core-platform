@@ -1,10 +1,18 @@
 import { useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
+import type { ColumnFiltersState } from '@tanstack/react-table'
 import { useTranslation } from 'react-i18next'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { useDeletePurchaseInvoice } from '@/api/usePurchaseInvoices'
 import { usePurchaseInvoiceListState } from '@/api/purchase-invoice-list'
+import {
+    PURCHASE_INVOICE_STATUS_FILTERS,
+    purchaseInvoiceStatusFilter,
+    purchaseInvoiceVendorFilter,
+} from '@/api/purchase-invoice-filters'
 import type { PurchaseInvoice } from '@/api/types'
+import { VendorCombobox } from '@/components/purchase-invoices/VendorCombobox'
+import { DataTableStatusQuickFilter } from '@/components/data-table/data-table-status-quick-filter'
 import { Button } from '@/components/ui/button'
 import { Plus } from 'lucide-react'
 import { toast } from 'sonner'
@@ -19,6 +27,11 @@ import { formatCurrency, formatDate } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { PurchaseBillDueBadge } from './PurchaseBillDueBadge'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
+
+function withColumnFilter(previous: ColumnFiltersState, id: string, value: string | undefined): ColumnFiltersState {
+    const rest = previous.filter((filter) => filter.id !== id)
+    return value ? [...rest, { id, value }] : rest
+}
 
 export default function PurchaseBillsPage() {
     const { t } = useTranslation('finance')
@@ -160,6 +173,21 @@ export default function PurchaseBillsPage() {
                 saveViewTitle={t('purchaseBills.list.saveViewTitle')}
                 dashboardSource={DASHBOARD_WIDGET_SOURCE_PURCHASE_BILLS}
                 {...list.tableProps}
+                toolbarFilters={
+                    <div className="flex flex-wrap items-center gap-2">
+                        <DataTableStatusQuickFilter
+                            statuses={PURCHASE_INVOICE_STATUS_FILTERS}
+                            active={purchaseInvoiceStatusFilter(queryParams)}
+                            onChange={(status) => tableState.setColumnFilters((previous) => withColumnFilter(previous, 'status', status))}
+                        />
+                        <VendorCombobox
+                            value={purchaseInvoiceVendorFilter(queryParams)}
+                            clearLabel={t('purchaseBills.list.vendorFilterAll')}
+                            onChange={(vendorId) => tableState.setColumnFilters((previous) => withColumnFilter(previous, 'vendorId', vendorId))}
+                            onClear={() => tableState.setColumnFilters((previous) => withColumnFilter(previous, 'vendorId', undefined))}
+                        />
+                    </div>
+                }
                 rowBehaviour={{
                   onRowClick: handleRowClick,
                   getRowContextActions: (row) =>
