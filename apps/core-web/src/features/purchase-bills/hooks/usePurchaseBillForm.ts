@@ -36,8 +36,14 @@ import { usePurchaseBillAutosave } from './usePurchaseBillAutosave'
 
 export type PurchaseBillFormProps = {
   initialData?: PurchaseInvoice
+  /** Vendor preselected on a new bill (e.g. from the vendor detail page). */
+  initialVendorId?: string
   onSuccess: (invoice: PurchaseInvoice) => void
   onCancel: () => void
+}
+
+function resolveInitialVendorId(savedVendorId?: string, presetVendorId?: string) {
+  return savedVendorId ?? presetVendorId ?? ''
 }
 
 function formatDateField(value: string | undefined, fallback: () => string) {
@@ -582,10 +588,10 @@ export function useBillPaymentTerms(params: {
   }
 }
 
-export function usePurchaseBillForm({ initialData, onSuccess, onCancel }: PurchaseBillFormProps) {
+export function usePurchaseBillForm({ initialData, initialVendorId, onSuccess, onCancel }: PurchaseBillFormProps) {
   const isEdit = Boolean(initialData)
 
-  const [vendorId, setVendorId] = useState(initialData?.vendor_id ?? '')
+  const [vendorId, setVendorId] = useState(() => resolveInitialVendorId(initialData?.vendor_id, initialVendorId))
   const [vendorInvoiceNumber, setVendorInvoiceNumber] = useState(
     initialData?.vendor_invoice_number ?? '',
   )
