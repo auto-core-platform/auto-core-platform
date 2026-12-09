@@ -2411,6 +2411,13 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_RECEIPT_EXCEEDS_REMAINING": {
+      "public": true,
+      "params": [
+        "sku",
+        "remaining"
+      ]
+    },
     "PUSH_MESSAGE_REJECTED": {
       "public": false,
       "params": []
