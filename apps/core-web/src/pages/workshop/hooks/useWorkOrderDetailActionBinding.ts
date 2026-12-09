@@ -30,6 +30,9 @@ type CheckoutState = Pick<
   | 'setIsCheckoutOpen'
   | 'handleCreateDraftInCheckout'
   | 'requestIssueInvoice'
+  | 'handleRegenerateDraft'
+  | 'handleDiscardDraft'
+  | 'draftMaintenancePending'
   | 'handleReopenTask'
 >
 
@@ -85,8 +88,14 @@ export function useWorkOrderDetailActionBinding({
     isCheckoutOpen: checkout.isCheckoutOpen,
   }
 
-  const { setIsCheckoutOpen, handleCreateDraftInCheckout, requestIssueInvoice, handleReopenTask } =
-    checkout
+  const {
+    setIsCheckoutOpen,
+    handleCreateDraftInCheckout,
+    requestIssueInvoice,
+    handleRegenerateDraft,
+    handleDiscardDraft,
+    handleReopenTask,
+  } = checkout
   const linkRunContext = useMemo<WorkOrderDetailActionContext>(
     () => ({
       navigate,
@@ -102,6 +111,14 @@ export function useWorkOrderDetailActionBinding({
             requestIssueInvoice()
           }
         },
+        regenerateDraftInvoice: () => {
+          setIsCheckoutOpen(true)
+          void handleRegenerateDraft()
+        },
+        discardDraftInvoice: () => {
+          setIsCheckoutOpen(true)
+          void handleDiscardDraft()
+        },
         reopenTask: handleReopenTask,
         addTask: () => newTaskInputRef.current?.focus(),
         openFitmentSearch,
@@ -113,6 +130,8 @@ export function useWorkOrderDetailActionBinding({
     [
       handleCreateDraftInCheckout,
       requestIssueInvoice,
+      handleRegenerateDraft,
+      handleDiscardDraft,
       handleReopenTask,
       navigate,
       order.customer,
@@ -129,6 +148,16 @@ export function useWorkOrderDetailActionBinding({
     : definitions
   useRegistryActionParam(linkDefinitions, record, linkRunContext, access)
 
-  const actionBinding: WorkOrderDetailActionBinding = { definitions, record, access }
+  const draft = useMemo(
+    () => ({
+      page: {
+        regenerateDraftInvoice: () => void handleRegenerateDraft(),
+        discardDraftInvoice: () => void handleDiscardDraft(),
+      },
+      pending: checkout.draftMaintenancePending,
+    }),
+    [handleRegenerateDraft, handleDiscardDraft, checkout.draftMaintenancePending],
+  )
+  const actionBinding: WorkOrderDetailActionBinding = { definitions, record, access, draft }
   return { actionBinding, newTaskInputRef }
 }

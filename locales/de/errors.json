@@ -395,6 +395,8 @@
     "INVOICE_BRANDING_WRITER_DISABLED": "Rechnungen mit Briefpapier sind in dieser Umgebung noch nicht aktiviert. Das Ausstellen ist möglich, sobald die Funktion freigeschaltet ist.",
     "INVOICE_DISCOUNT_INVALID": "Der Rabatt-Typ oder Rabattwert ist ungültig.",
     "INVOICE_DISCOUNT_LINE_NOT_FOUND": "Die Rabattposition gehört nicht zu dieser Rechnung.",
+    "INVOICE_DRAFT_COST_BEARER_MISSING": "Andere Kostenträger ohne Entwurf. Verwerfen und neu anlegen.",
+    "INVOICE_DRAFT_STALE": "Auftrag seit dem Entwurf geändert. Entwurf neu erzeugen.",
     "INVOICE_ITEM_DESCRIPTION_REQUIRED": "Jede Position braucht eine Beschreibung.",
     "INVOICE_ITEM_QUANTITY_INVALID": "Die Menge einer Position muss größer als null sein.",
     "INVOICE_NOT_DRAFT": "Rabatte können nur auf Rechnungsentwürfen geändert werden.",

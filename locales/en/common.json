@@ -489,6 +489,8 @@
     },
     "invoices": {
       "createDraftFailed": "Failed to create draft invoice",
+      "regenerateDraftFailed": "Failed to regenerate draft invoice",
+      "discardDraftFailed": "Failed to discard draft invoice",
       "updateDiscountsFailed": "Failed to update invoice discounts",
       "issueFailed": "Failed to issue invoice"
     },
