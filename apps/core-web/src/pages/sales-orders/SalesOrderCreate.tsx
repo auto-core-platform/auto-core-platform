@@ -97,6 +97,9 @@ function LineRow({
     : t('orders.create.lineLabel', { index: index + 1 })
 
   const id = `line-${index}`
+  // The visible label is hidden in the table layout (from 42rem): name the fields for assistive tech there.
+  const fieldLabel = (column: 'description' | 'qty' | 'price') =>
+    t('orders.create.fieldAria', { field: t(`orders.create.columns.${column}`), label })
   const lineTotal = Number(form.watch(`items.${index}.quantity`)) * Number(form.watch(`items.${index}.unit_price`))
 
   return (
@@ -108,7 +111,7 @@ function LineRow({
         <FormField control={form.control} name={`items.${index}.description`} render={({ field }) => (
             <>
               <CardLabel htmlFor={`${id}-description`}>{t('orders.create.columns.description')}</CardLabel>
-              <Input {...field} id={`${id}-description`} className="min-h-11" aria-invalid={Boolean(errors.description)} />
+              <Input {...field} id={`${id}-description`} aria-label={fieldLabel('description')} className="min-h-11" aria-invalid={Boolean(errors.description)} />
               {fieldError('description')}
               {available === undefined ? null : <SalesOrderStockBadge available={available} />}
             </>
@@ -122,7 +125,7 @@ function LineRow({
           render={({ field }) => (
             <>
               <CardLabel htmlFor={`${id}-quantity`}>{t('orders.create.columns.qty')}</CardLabel>
-              <Input type="number" min="0.001" step="any" {...field} id={`${id}-quantity`} className="min-h-11" aria-invalid={Boolean(errors.quantity)} />
+              <Input type="number" min="0.001" step="any" {...field} id={`${id}-quantity`} aria-label={fieldLabel('qty')} className="min-h-11" aria-invalid={Boolean(errors.quantity)} />
               {fieldError('quantity')}
             </>
           )}
@@ -135,7 +138,7 @@ function LineRow({
           render={({ field }) => (
             <>
               <CardLabel htmlFor={`${id}-price`}>{t('orders.create.columns.price')}</CardLabel>
-              <Input type="number" step="0.01" min="0" {...field} id={`${id}-price`} className="min-h-11" aria-invalid={Boolean(errors.unit_price)} />
+              <Input type="number" step="0.01" min="0" {...field} id={`${id}-price`} aria-label={fieldLabel('price')} className="min-h-11" aria-invalid={Boolean(errors.unit_price)} />
               {fieldError('unit_price')}
             </>
           )}
