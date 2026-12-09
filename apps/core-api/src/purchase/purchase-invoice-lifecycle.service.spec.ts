@@ -1,5 +1,9 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { PurchaseInvoiceStatus } from '@prisma/client';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma, PurchaseInvoiceStatus } from '@prisma/client';
 import { PurchaseInvoiceLifecycleService } from './purchase-invoice-lifecycle.service.js';
 
 describe('PurchaseInvoiceLifecycleService', () => {
@@ -84,6 +88,52 @@ describe('PurchaseInvoiceLifecycleService', () => {
       expect(mockPrisma.purchaseInvoice.updateMany).toHaveBeenCalledWith({
         where: { id: 'inv-1', tenant_id: 't-1', status: PurchaseInvoiceStatus.DRAFT },
         data: { status: PurchaseInvoiceStatus.POSTED },
+      });
+    });
+  });
+
+  describe('post: document total (AUT-1534)', () => {
+    const draft = (documentTotal: string | null) => ({
+      id: 'inv-1',
+      status: PurchaseInvoiceStatus.DRAFT,
+      total_amount: new Prisma.Decimal('133.20'),
+      document_total:
+        documentTotal === null ? null : new Prisma.Decimal(documentTotal),
+    });
+
+    beforeEach(() => {
+      mockPrisma.purchaseInvoiceLine.count.mockResolvedValue(1);
+      mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 1 });
+    });
+
+    it('rejects a differing document total without acknowledgement', async () => {
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValue(draft('140.00'));
+
+      const error: unknown = await service
+        .post('t-1', 'inv-1')
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(ConflictException);
+      expect((error as ConflictException).getResponse()).toMatchObject({
+        code: 'PURCHASE_INVOICE_TOTAL_MISMATCH',
+      });
+      expect(mockPrisma.purchaseInvoice.findFirst).toHaveBeenCalledWith({
+        where: { id: 'inv-1', tenant_id: 't-1' },
+      });
+      expect(mockPrisma.purchaseInvoice.updateMany).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['differs but is acknowledged', '140.00', true],
+      ['matches', '133.20', false],
+      ['was not entered', null, false],
+    ])('posts when the document total %s', async (_name, documentTotal, ack) => {
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValue(
+        draft(documentTotal),
+      );
+
+      await expect(service.post('t-1', 'inv-1', ack)).resolves.toEqual({
+        success: true,
       });
     });
   });

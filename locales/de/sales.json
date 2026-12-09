@@ -44,7 +44,9 @@
       "createFailed": "Rechnungsentwurf konnte nicht angelegt werden."
     },
     "paymentState": {
-      "partiallyPaid": "Teilweise bezahlt"
+      "partiallyPaid": "Teilweise bezahlt",
+      "open": "Offen",
+      "credited": "Gutgeschrieben"
     },
     "newPage": {
       "title": "Verkaufsrechnungen benötigen einen Quellauftrag",

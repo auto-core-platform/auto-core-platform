@@ -24,7 +24,8 @@ const asMock = <T extends (...args: never[]) => unknown>(fn: T) =>
 
 const navigateMock = vi.hoisted(() => vi.fn())
 
-vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
+const roleMock = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'DEMO' }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(roleMock.role) }))
 vi.mock('@/api/purchase-orders')
 vi.mock('@/api/inventory')
 vi.mock('@/api/locations')
@@ -194,7 +195,7 @@ const boschPart = {
   brand: 'Bosch',
 }
 const mergePart = { ...boschPart, id: 'catalog-1', sku: 'BRK-001', name: 'Brake pads' }
-const otherBrandPart = { ...boschPart, id: 'catalog-9', sku: 'OTH-009', name: 'Wiper', brand: 'Other' }
+const otherBrandPart = { ...boschPart, id: 'catalog-9', sku: 'OTH-009', name: 'Wiper', brand: 'Other', brand_vendors: [{ id: 'vendor-2', name: 'Other Supplies' }] }
 
 describe('PurchaseOrderDetail behavior', () => {
   let updateMutateAsync: ReturnType<typeof vi.fn>
@@ -210,8 +211,10 @@ describe('PurchaseOrderDetail behavior', () => {
       isLoading: false,
       error: null,
     })
-  const setInventory = (items: unknown[]) =>
-    asMock(inventoryApi.useInventory).mockReturnValue({ data: { data: items } })
+  const setInventory = (items: unknown[], otherBrandItems: unknown[] = []) =>
+    asMock(inventoryApi.useInventory).mockImplementation((params: { notVendorId?: string }) => ({
+      data: { data: params.notVendorId ? otherBrandItems : items },
+    }))
   const warehouse = (id: string, code: string, name: string) => ({ id, code, name, type: 'warehouse' })
   const setLocations = (rows: unknown[]) =>
     asMock(locationsApi.useLocations).mockReturnValue({ data: rows })
@@ -224,6 +227,7 @@ describe('PurchaseOrderDetail behavior', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    roleMock.role = 'ADMIN'
     updateMutateAsync = vi.fn().mockResolvedValue({})
     updateMutate = vi.fn()
     addMutate = vi.fn()
@@ -355,6 +359,22 @@ describe('PurchaseOrderDetail behavior', () => {
       renderPage()
       expect(screen.queryByRole('button', { name: deFinance.actions.receiveGoods })).not.toBeInTheDocument()
     })
+
+    it.each(['DRAFT', 'SENT', 'PARTIAL'] as const)(
+      'AUT-1554: a read-only role (DEMO) sees a %s order without actions, quick add, editable lines or unlock',
+      (status) => {
+        roleMock.role = 'DEMO'
+        setPo({ ...draftPurchaseOrder, status })
+        renderPage()
+        expect(screen.getByRole('heading', { name: 'PO-2026-0001' })).toBeInTheDocument()
+        expect(screen.queryByPlaceholderText(detail.searchPartsPlaceholder)).not.toBeInTheDocument()
+        expect(screen.queryByTestId('po-edit-order')).not.toBeInTheDocument()
+        for (const name of [deFinance.actions.markAsSent, deFinance.actions.receiveGoods, detail.editOrder]) {
+          expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+        }
+        expect(screen.queryByRole('button', { name: '1' })).not.toBeInTheDocument()
+      },
+    )
 
     it('disables the bill button without unbilled receipts of this order', () => {
       setUnbilled([{ purchaseOrderNumber: 'PO-OTHER' }])
@@ -691,7 +711,7 @@ describe('PurchaseOrderDetail behavior', () => {
   describe('quick add', () => {
     beforeEach(() => {
       vi.useFakeTimers()
-      setInventory([boschPart, otherBrandPart])
+      setInventory([boschPart], [otherBrandPart])
     })
 
     const typeSearch = async (value: string) => {
@@ -715,26 +735,58 @@ describe('PurchaseOrderDetail behavior', () => {
       expect(screen.queryByText(detail.partsGroup)).not.toBeInTheDocument()
       await advance(100)
 
-      expect(inventoryApi.useInventory).toHaveBeenLastCalledWith({
-        search: 'brk',
-        pageSize: 100,
-        brand: undefined,
-      })
+      expect(inventoryApi.useInventory).toHaveBeenCalledWith(
+        { search: 'brk', pageSize: 20, vendorId: draftPurchaseOrder.vendor_id },
+        { enabled: true },
+      )
       expect(screen.getByText(detail.partsGroup)).toBeInTheDocument()
       expect(screen.getByText('BRK-002')).toBeInTheDocument()
       expect(screen.getByText(/25,00/)).toBeInTheDocument()
       expect(screen.getByText('Bestand: 4')).toBeInTheDocument()
-      expect(screen.queryByText('OTH-009')).not.toBeInTheDocument()
+    })
+
+    it('shows parts of other brands greyed out with the vendor that supplies them', async () => {
+      renderPage()
+      await typeSearch('oth')
+      expect(inventoryApi.useInventory).toHaveBeenCalledWith(
+        { search: 'oth', pageSize: 5, notVendorId: draftPurchaseOrder.vendor_id },
+        { enabled: true },
+      )
+      const other = screen.getByTestId('po-other-brand-suggestion')
+      expect(within(other).getByText('OTH-009')).toBeInTheDocument()
+      expect(screen.getByText(/^Nicht bei /)).toBeInTheDocument()
+      expect(other).toHaveTextContent(/Bestellbar bei Other Supplies/)
+      fireEvent.click(other)
+      expect(screen.getByText('Bestand: 4')).toBeInTheDocument()
+      expect(qtyInput()).toBeDisabled()
+    })
+
+    it('says so when no vendor supplies the other brand', async () => {
+      setInventory([boschPart], [{ ...otherBrandPart, brand_vendors: [] }])
+      renderPage()
+      await typeSearch('oth')
+      expect(screen.getByTestId('po-other-brand-suggestion')).toHaveTextContent(/Kein Lieferant für Other/)
+    })
+
+    it('shows the first supplier and the count of further suppliers of the other brand', async () => {
+      setInventory([boschPart], [{
+        ...otherBrandPart,
+        brand_vendors: [{ id: 'v-a', name: 'Alpha' }, { id: 'v-b', name: 'Beta' }, { id: 'v-c', name: 'Gamma' }],
+      }])
+      renderPage()
+      await typeSearch('oth')
+      expect(screen.getByTestId('po-other-brand-suggestion')).toHaveTextContent('Bestellbar bei Alpha +2')
     })
 
     it('shows the no-parts message when no suggestion matches the vendor brands', async () => {
-      setInventory([otherBrandPart])
+      setInventory([], [])
       renderPage()
       await typeSearch('oth')
       expect(screen.getByText(detail.noPartsForBrands)).toBeInTheDocument()
     })
 
     it('shows the no-brands message when the vendor has no brands', async () => {
+      setInventory([], [])
       setPo({ ...draftPurchaseOrder, vendor: { ...draftPurchaseOrder.vendor, supportedBrands: [] } })
       renderPage()
       await typeSearch('brk')
@@ -929,6 +981,27 @@ describe('PurchaseOrderDetail behavior', () => {
       expect(dialog.getByText('Wareneingang für PO-2026-0001')).toBeInTheDocument()
       expect(dialog.getByText('BRK-001')).toBeInTheDocument()
       expect(dialog.queryByText('FIL-005')).not.toBeInTheDocument()
+    })
+
+    it('AUT-1560: marks a quantity above the open remainder and blocks the receipt', () => {
+      const dialog = openDialog()
+      const remaining = draftPurchaseOrder.items[0].quantity - draftPurchaseOrder.items[0].quantity_received
+      const input = dialog.getByRole('spinbutton')
+      fireEvent.change(input, { target: { value: String(remaining + 5) } })
+
+      expect(input).toHaveAttribute('aria-invalid', 'true')
+      expect(dialog.getByRole('alert')).toHaveTextContent(
+        deFinance.purchaseOrders.detail.receiveDialog.maxRemaining.replace('{{remaining}}', String(remaining)),
+      )
+      const confirm = dialog.getByRole('button', { name: deFinance.actions.confirmReceipt })
+      expect(confirm).toBeDisabled()
+      fireEvent.click(confirm)
+      expect(receiveMutate).not.toHaveBeenCalled()
+
+      fireEvent.change(input, { target: { value: String(remaining) } })
+      expect(input).not.toHaveAttribute('aria-invalid')
+      expect(dialog.queryByRole('alert')).not.toBeInTheDocument()
+      expect(confirm).toBeEnabled()
     })
 
     it('does nothing when no quantity is entered', () => {

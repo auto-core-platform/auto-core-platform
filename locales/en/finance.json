@@ -339,7 +339,10 @@
       "lineItems": "Line items",
       "searchPartsPlaceholder": "Search part number or name…",
       "noVendorBrands": "No vendor brands configured.",
-      "noPartsForBrands": "No parts found for this vendor's brands.",
+      "noPartsForBrands": "No parts found.",
+      "otherBrandsGroup": "Not at {{vendor}}",
+      "otherBrandHint": "Orderable from {{vendors}}",
+      "otherBrandNoVendor": "No vendor for {{brand}}",
       "partsGroup": "Parts",
       "unitCostLabel": "Cost {{price}}",
       "unitCostMissing": "No cost",
@@ -379,6 +382,7 @@
       "receiveDialog": {
         "title": "Receive goods for {{orderNumber}}",
         "receiveNow": "Receive now",
+        "maxRemaining": "At most {{remaining}} open",
         "warehouse": "Target warehouse",
         "warehousePlaceholder": "Select warehouse"
       }
@@ -395,7 +399,8 @@
       "deleteFailed": "Failed to delete bill",
       "statusUnpaid": "Unpaid",
       "statusPartiallyPaid": "Partially paid",
-      "openAmount": "Open {{amount}}"
+      "openAmount": "Open {{amount}}",
+      "vendorFilterAll": "All vendors"
     },
     "detail": {
       "loading": "Loading bill details…",
@@ -419,6 +424,10 @@
       "summaryItems": "Items",
       "summaryTax": "Tax",
       "summaryTotal": "Total",
+      "documentTotal": "Document total (gross)",
+      "summaryDifference": "Difference",
+      "postDifferenceDescription": "The total differs from the document by {{difference}}. Post anyway?",
+      "postAnyway": "Post anyway",
       "postConfirmTitle": "Are you sure?",
       "postConfirmDescription": "Posting this bill will lock it for further editing. Are you sure?",
       "vendorBillNumber": "Vendor bill #",

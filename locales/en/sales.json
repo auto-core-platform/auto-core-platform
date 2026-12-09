@@ -44,7 +44,9 @@
       "createFailed": "The invoice draft could not be created."
     },
     "paymentState": {
-      "partiallyPaid": "Partially paid"
+      "partiallyPaid": "Partially paid",
+      "open": "Open",
+      "credited": "Credited"
     },
     "newPage": {
       "title": "Sales invoices need a source order",

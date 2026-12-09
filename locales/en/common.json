@@ -501,6 +501,7 @@
     },
     "purchaseInvoices": {
       "createFailed": "Failed to create bill",
+      "postFailed": "Purchase bill could not be posted",
       "updateFailed": "Failed to save bill",
       "checkNumberFailed": "Failed to check bill number",
       "deleteFailed": "Failed to delete bill"
