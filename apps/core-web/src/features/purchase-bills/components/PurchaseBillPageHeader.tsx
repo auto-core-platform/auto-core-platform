@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { formatCurrency } from '@/lib/utils'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { formatSignedCurrency, summarizePriceDeviations } from '../price-deviation'
 import type { PurchaseBillFormModel } from '../form-model'
 
 export function PurchaseBillPageHeader({ form }: { form: PurchaseBillFormModel }) {
@@ -25,6 +26,7 @@ export function PurchaseBillPageHeader({ form }: { form: PurchaseBillFormModel }
   }, [])
 
   const { isEdit, initialData, onCancel, totals, saveStatus, isPending, isCreating, isPosting } = form
+  const deviationSummary = summarizePriceDeviations(form.lines)
 
   return (
     <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
@@ -89,6 +91,18 @@ export function PurchaseBillPageHeader({ form }: { form: PurchaseBillFormModel }
                     <AlertDialogDescription>
                       {t('purchaseBills.form.postConfirmDescription')}
                     </AlertDialogDescription>
+                    {deviationSummary.count > 0 && (
+                      <p
+                        role="status"
+                        data-testid="post-price-deviation-summary"
+                        className="text-sm font-medium text-destructive"
+                      >
+                        {t('purchaseBills.form.postPriceDeviationSummary', {
+                          count: deviationSummary.count,
+                          total: formatSignedCurrency(deviationSummary.total),
+                        })}
+                      </p>
+                    )}
                   </AlertDialogHeader>
                   <AlertDialogFooter>
                     <AlertDialogCancel>{t('actions.cancel')}</AlertDialogCancel>

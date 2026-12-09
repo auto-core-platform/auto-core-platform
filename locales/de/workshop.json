@@ -280,6 +280,16 @@
         "title": "Kundenanliegen"
       },
       "refreshTask": "Aufgabe aktualisieren",
+      "siblings": {
+        "title": "Weitere Aufgaben an diesem Fahrzeug",
+        "open": "Öffnen"
+      },
+      "handoff": {
+        "next": "Nächste Aufgabe am Fahrzeug: {{title}}",
+        "startNext": "Jetzt starten",
+        "toQueue": "Zur Warteschlange",
+        "noMoreTasks": "Keine weiteren Aufgaben für dich an diesem Fahrzeug"
+      },
       "header": {
         "backAria": "Zurück zur Warteschlange",
         "order": "Auftrag {{orderNumber}}",
@@ -329,7 +339,10 @@
         "upload": "Foto / Video hochladen",
         "uploaded": "Hochgeladen ✓",
         "failed": "Hochladen fehlgeschlagen. Bitte versuchen Sie es erneut.",
-        "acceptedTypes": "Erlaubt: JPEG, PNG, WebP, MP4, MOV"
+        "acceptedTypes": "Erlaubt: JPEG, PNG, WebP, MP4, MOV",
+        "attached_one": "{{count}} Datei wird mit dem Befund gesendet",
+        "attached_other": "{{count}} Dateien werden mit dem Befund gesendet",
+        "attachedList": "Angehängte Dateien"
       },
       "requestPart": {
         "title": "Teil anfordern",

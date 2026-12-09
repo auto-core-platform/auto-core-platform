@@ -1,10 +1,13 @@
-import { render, screen } from '@testing-library/react'
+import { render as baseRender, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import type { PurchaseInvoice } from '@/api/types'
 import { PurchaseBillSummaryCard } from './PurchaseBillSummaryCard'
 
 registerGermanUiForTests()
+
+const render = (ui: React.ReactElement) => baseRender(<MemoryRouter>{ui}</MemoryRouter>)
 
 // Deadline far in the future so the "today" check does not make the test time dependent.
 const bill = (overrides: Record<string, unknown>) =>
