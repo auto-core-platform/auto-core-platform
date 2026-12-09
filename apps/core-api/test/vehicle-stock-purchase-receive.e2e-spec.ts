@@ -240,11 +240,44 @@ describe('Vehicle stock trading (e2e)', () => {
     },
   );
 
-  it('rejects double-stock of the same VIN while IN_STOCK', async () => {
+  it('rejects a draft for a VIN that is already IN_STOCK, also in lower case', async () => {
     const stockVin = vin('DOUBLE01');
-    await createAndReceive({ vin: stockVin, sellerType: 'VENDOR' });
+    const { received } = await createAndReceive({
+      vin: stockVin,
+      sellerType: 'VENDOR',
+    });
 
-    const createRes = await request(app.getHttpServer())
+    for (const sentVin of [stockVin, stockVin.toLowerCase()]) {
+      const refused = await request(app.getHttpServer())
+        .post('/api/vehicle-purchases')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          seller_type: 'VENDOR',
+          vendor_id: vendorId,
+          vin: sentVin,
+          make: 'Volkswagen',
+          model: 'Golf',
+          year: 2018,
+          purchase_price: 9000,
+        })
+        .expect(409);
+      expect(refused.body.code).toBe('VEHICLE_PURCHASE_VIN_IN_STOCK');
+      expect(refused.body.vehicleId).toBe(received.vehicle_id);
+    }
+
+    const check = await request(app.getHttpServer())
+      .get(`/api/vehicle-purchases/vin-check?vin=${stockVin.toLowerCase()}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(check.body).toEqual({
+      inStock: true,
+      vehicleId: received.vehicle_id,
+    });
+  });
+
+  it('rejects receiving a draft whose VIN went IN_STOCK meanwhile with the VIN-in-stock code', async () => {
+    const stockVin = vin('DOUBLE02');
+    const draftRes = await request(app.getHttpServer())
       .post('/api/vehicle-purchases')
       .set('Authorization', `Bearer ${authToken}`)
       .send({
@@ -257,11 +290,17 @@ describe('Vehicle stock trading (e2e)', () => {
         purchase_price: 9000,
       })
       .expect(201);
+    const { received } = await createAndReceive({
+      vin: stockVin,
+      sellerType: 'VENDOR',
+    });
 
-    await request(app.getHttpServer())
-      .post(`/api/vehicle-purchases/${createRes.body.id}/receive`)
+    const refused = await request(app.getHttpServer())
+      .post(`/api/vehicle-purchases/${draftRes.body.id}/receive`)
       .set('Authorization', `Bearer ${authToken}`)
       .expect(409);
+    expect(refused.body.code).toBe('VEHICLE_PURCHASE_VIN_IN_STOCK');
+    expect(refused.body.vehicleId).toBe(received.vehicle_id);
   });
 
   it('capitalizes STOCK_PREP workshop cost without invoicing', async () => {

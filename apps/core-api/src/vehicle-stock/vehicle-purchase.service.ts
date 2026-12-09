@@ -45,6 +45,16 @@ export class VehiclePurchaseService {
     });
   }
 
+  async checkVin(vin: string) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const vehicleId = await ops.findStockVehicleIdByVin(
+      this.prisma,
+      tenantId,
+      vin,
+    );
+    return { inStock: vehicleId !== null, vehicleId };
+  }
+
   async findAll(page = 1, limit = 25, search?: string) {
     const { tenantId, siteId } = await this.currentScope();
     return ops.executeFindAllPurchases(

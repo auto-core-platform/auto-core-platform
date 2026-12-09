@@ -59,10 +59,6 @@ export function StockDetailsPanel({ vehicle, vehicleId }: { vehicle: VehicleStoc
         onDismiss={descriptiveSave.dismiss}
       />
       <div>
-        <div className="text-xs text-muted-foreground">{t('stockDetail.costBasis')}</div>
-        <div className="font-medium">{formatCurrency(vehicle.cost_basis)}</div>
-      </div>
-      <div>
         <div className="text-xs text-muted-foreground">{t('stockDetail.mileage')}</div>
         <InlineEdit
           value={vehicle.mileage != null ? String(vehicle.mileage) : ''}

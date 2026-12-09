@@ -5,7 +5,8 @@ import { DE_VEHICLE_STOCK } from './helpers/de-vehicle-stock';
 import { DE_COMMON } from './helpers/de-common';
 import { deVehicleStock } from '../src/test/de-vehicleStock';
 import { mockCursorList, requestedBlocks } from './utils/cursor-list-mock';
-import { pageOverflow } from './utils/phone-layout';
+import { contentClippedByAncestor, controlsShorterThan44, expectNoPageScroll, pageOverflow } from './utils/phone-layout';
+import { trackErrors } from './utils/track-errors';
 
 /**
  * Blueprint Validation Suite — Vehicle Stock Module
@@ -39,7 +40,7 @@ test.describe('Blueprint: Vehicle Stock Module', () => {
       model: 'A4',
       vin: 'WAUZZZ8K8DA000002',
       plate: null,
-      stock_status: 'ON_ORDER',
+      stock_status: 'PURCHASE_DRAFT',
       draft_purchase_id: 'draft-purchase-123',
     });
     const stockRow = createMockVehicleStockRow();
@@ -55,8 +56,7 @@ test.describe('Blueprint: Vehicle Stock Module', () => {
     await corePage.navigate('/vehicle-stock');
 
     const draftTableRow = page.locator('[data-table-row="true"]').filter({ hasText: 'Audi A4' }).first();
-    await draftTableRow.click({ button: 'right' });
-    await expect(page.getByRole('button', { name: DE_VEHICLE_STOCK.shared.delete })).toBeVisible();
+    await expect(draftTableRow.getByRole('button', { name: deVehicleStock.stockList.draftDelete })).toBeVisible();
 
     const deleteRequest = page.waitForRequest(
       (req) =>
@@ -72,15 +72,14 @@ test.describe('Blueprint: Vehicle Stock Module', () => {
         return route.fallback();
       },
     );
-    await page.getByRole('button', { name: DE_VEHICLE_STOCK.shared.delete }).click();
+    await draftTableRow.getByRole('button', { name: deVehicleStock.stockList.draftDelete }).click();
     const confirm = page.getByRole('alertdialog');
     await expect(confirm.getByText(deVehicleStock.stockList.deleteDraftTitle)).toBeVisible();
     await confirm.getByRole('button', { name: DE_VEHICLE_STOCK.shared.delete }).click();
     await deleteRequest;
 
     const stockTableRow = page.locator('[data-table-row="true"]').filter({ hasText: 'Volkswagen Golf' }).first();
-    await stockTableRow.click({ button: 'right' });
-    await expect(page.getByRole('button', { name: DE_VEHICLE_STOCK.shared.delete })).toHaveCount(0);
+    await expect(stockTableRow.getByRole('button', { name: deVehicleStock.stockList.draftDelete })).toHaveCount(0);
 
     await corePage.openRowDetails('Audi A4');
     await expect(page).toHaveURL(/\/vehicle-stock\/purchases\/draft-purchase-123/);
@@ -89,7 +88,7 @@ test.describe('Blueprint: Vehicle Stock Module', () => {
 
 /**
  * Infinite-scroll pilot (AUT-890, ADR-0035): dealer stock with a draft-free status scrolls in blocks of 50 (cap 2,000);
- * "all statuses" merges the draft purchases in and keeps its pages. Demo data only, every API response is mocked.
+ * "all statuses" keeps its pages. Demo data only, every API response is mocked.
  */
 test.describe('Vehicle stock — infinite list (AUT-890)', () => {
   const stockRows = Array.from({ length: 120 }, (_, index) => {
@@ -112,7 +111,7 @@ test.describe('Vehicle stock — infinite list (AUT-890)', () => {
     const requests = await mockCursorList(page, { path: '/api/vehicle-stock', rows: stockRows });
     await new AutoCorePage(page, DE_VEHICLE_STOCK.stockList.addVehicle).navigate('/vehicle-stock');
 
-    // "All statuses" includes the draft purchases, which only the offset list can merge in: pages stay.
+    // "All statuses" keeps the offset list: pages stay.
     await expect(page.getByText('Marke000')).toBeVisible();
     await expect(pageButtons(page)).toBeVisible();
     expect(requests.list[0].searchParams.get('pagination')).toBeNull();
@@ -324,7 +323,7 @@ test.describe('Vehicle stock — infinite list (AUT-890)', () => {
       model: 'A4',
       vin: 'WAUZZZ8K8DA000002',
       plate: null,
-      stock_status: 'ON_ORDER',
+      stock_status: 'PURCHASE_DRAFT',
       draft_purchase_id: 'draft-purchase-123',
     });
     await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock'), async (route) => {
@@ -358,4 +357,80 @@ test.describe('Vehicle stock — infinite list (AUT-890)', () => {
       contentType: 'image/png',
     });
   });
+});
+
+/** AUT-1694: purchase drafts are marked as drafts and live behind their own filter, not among the vehicles. */
+test.describe('Vehicle stock — purchase drafts (AUT-1694)', () => {
+  const draftRow = createMockVehicleStockRow({
+    id: 'draft-purchase-9',
+    make: 'Skoda',
+    model: 'Octavia',
+    vin: 'TMBJG7NE0J0000009',
+    plate: null,
+    stock_status: 'PURCHASE_DRAFT',
+    draft_purchase_id: 'draft-purchase-9',
+    purchase_number: 'VP-2026-0009',
+    created_at: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString(),
+  });
+  const stockRow = createMockVehicleStockRow();
+
+  async function mockList(page: Page) {
+    const statuses: (string | null)[] = [];
+    for (const path of ['/api/me/sites', '/api/saved-views']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+      );
+    }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock'), async (route) => {
+      const status = new URL(route.request().url()).searchParams.get('stock_status');
+      statuses.push(status);
+      const rows = status === 'PURCHASE_DRAFT' ? [draftRow] : status === 'ON_ORDER' ? [] : [stockRow];
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockListResponse(rows)) });
+    });
+    return statuses;
+  }
+
+  for (const [width, height] of [
+    [1280, 800],
+    [375, 812],
+  ] as const) {
+    test(`WHEN the draft filter is chosen THEN drafts show badge, VP number, age and a delete button (${width}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height });
+      const errors = trackErrors(page);
+      const statuses = await mockList(page);
+      await new AutoCorePage(page, DE_VEHICLE_STOCK.stockList.addVehicle).navigate('/vehicle-stock');
+
+      await expect(page.getByText('Volkswagen Golf')).toBeVisible();
+      await expect(page.getByText('Skoda Octavia')).toHaveCount(0);
+      await testInfo.attach(`vehicle-stock-default-vehicles-only-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+
+      await page.getByRole('combobox', { name: deVehicleStock.stockList.statusFilterAria }).click();
+      await page.getByRole('option', { name: 'Ankauf-Entwurf' }).click();
+
+      const draft = page.getByTestId('stock-draft-status');
+      await expect(draft).toContainText('Ankauf-Entwurf');
+            await expect(page.getByTestId('stock-draft-stale-badge')).toBeVisible();
+      await expect(draft).toBeVisible();
+      const details = page.getByTestId('stock-draft-details');
+      await expect(details).toContainText('VP-2026-0009 · angelegt vor 10 Tagen');
+      await expect(details.getByRole('button', { name: deVehicleStock.stockList.draftDelete })).toBeVisible();
+      await expect(page.getByText('Bestellt')).toHaveCount(0);
+      expect(statuses).toContain('PURCHASE_DRAFT');
+      if (width === 375) {
+        await expectNoPageScroll(page);
+        expect(await contentClippedByAncestor(page.locator('main')), 'clipped content').toEqual([]);
+        expect(await controlsShorterThan44(details), 'controls under 44px').toEqual([]);
+        const title = page.getByText('Skoda Octavia');
+        expect((await title.boundingBox())?.width ?? 0, 'title width').toBeGreaterThan(100);
+      }
+      expect(errors).toEqual([]);
+      await testInfo.attach(`vehicle-stock-draft-filter-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+  }
 });

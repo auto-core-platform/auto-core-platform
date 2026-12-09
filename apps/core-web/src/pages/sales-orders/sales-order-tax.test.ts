@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest'
+import { allowedRatesFor, summarizeTax } from './sales-order-tax'
+
+describe('summarizeTax', () => {
+  it('turns net 99,00 at 20 % into gross 118,80 like the invoice draft', () => {
+    const summary = summarizeTax([
+      { net: 36, rate: 20 },
+      { net: 63, rate: 20 },
+    ])
+    expect(summary).toMatchObject({ net: 99, tax: 19.8, gross: 118.8, complete: true })
+    expect(summary.buckets).toEqual([{ rate: 20, net: 99, tax: 19.8 }])
+  })
+
+  it('groups VAT per rate', () => {
+    const summary = summarizeTax([
+      { net: 100, rate: 20 },
+      { net: 50, rate: 10 },
+      { net: 10, rate: 0 },
+    ])
+    expect(summary.buckets.map((bucket) => bucket.rate)).toEqual([20, 10, 0])
+    expect(summary).toMatchObject({ net: 160, tax: 25, gross: 185 })
+  })
+
+  it('flags lines without a rate as incomplete', () => {
+    expect(summarizeTax([{ net: 10, rate: undefined }])).toMatchObject({ net: 10, complete: false })
+  })
+
+  it('rounds each line before grouping like the invoice draft', () => {
+    expect(summarizeTax([{ net: 0.335, rate: 20 }, { net: 0.335, rate: 20 }]).net).toBe(0.68)
+  })
+
+  it('handles an empty order', () => {
+    expect(summarizeTax([])).toMatchObject({ net: 0, tax: 0, gross: 0, complete: true })
+  })
+})
+
+describe('allowedRatesFor', () => {
+  it('infers the country list from a known rate', () => {
+    expect(allowedRatesFor([undefined, 20])).toEqual([20, 13, 10, 0])
+    expect(allowedRatesFor([7])).toEqual([19, 7, 0])
+  })
+  it.each([[[0, 20]], [[0, 7]]])('ignores 0 %% when inferring (%j)', (rates) => {
+    expect(allowedRatesFor(rates)).toEqual(rates.includes(20) ? [20, 13, 10, 0] : [19, 7, 0])
+  })
+  it('is empty with only 0 % known', () => {
+    expect(allowedRatesFor([0])).toEqual([])
+  })
+  it('is empty without a known rate', () => {
+    expect(allowedRatesFor([undefined])).toEqual([])
+  })
+})

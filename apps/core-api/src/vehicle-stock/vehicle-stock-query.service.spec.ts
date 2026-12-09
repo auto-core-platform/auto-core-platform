@@ -124,12 +124,13 @@ describe('VehicleStockQueryService', () => {
       expect(result.data[0]).toMatchObject({ open_notice_count: 1 });
     });
 
-    it('includes draft purchases when no status or ON_ORDER is queried', async () => {
+    it('lists only draft purchases for PURCHASE_DRAFT and never for other filters', async () => {
       prisma.vehicle.count.mockResolvedValue(1);
       prisma.vehiclePurchase.count.mockResolvedValue(1);
       prisma.vehiclePurchase.findMany.mockResolvedValue([
         {
           id: 'purchase-1',
+          purchase_number: 'VP-1',
           make: 'BMW',
           model: '320d',
           year: 2020,
@@ -137,33 +138,35 @@ describe('VehicleStockQueryService', () => {
           plate: 'ZG-1234',
           color: 'Black',
           mileage: 50000,
+          createdAt: new Date('2026-01-01'),
           updatedAt: new Date(),
         },
       ]);
-      prisma.vehicle.findMany.mockResolvedValue([
-        {
-          id: 'vehicle-1',
-          make: 'Audi',
-          model: 'A4',
-          inventory_role: VehicleInventoryRole.USED,
-          stock_status: VehicleStockStatus.IN_STOCK,
-          _count: { notices: 0 },
-        },
-      ]);
 
-      const result = await service.list({ page: 1, limit: 10 });
+      const drafts = await service.list({
+        page: 1,
+        limit: 10,
+        stock_status: 'PURCHASE_DRAFT',
+      });
 
-      expect(result.meta.total).toBe(2);
-      expect(result.data).toHaveLength(2);
-      expect(result.data[0]).toMatchObject({
+      expect(drafts.meta.total).toBe(1);
+      expect(prisma.vehicle.count).not.toHaveBeenCalled();
+      expect(prisma.vehicle.findMany).not.toHaveBeenCalled();
+      expect(drafts.data[0]).toMatchObject({
         id: 'purchase-1',
         draft_purchase_id: 'purchase-1',
-        stock_status: VehicleStockStatus.ON_ORDER,
+        purchase_number: 'VP-1',
+        stock_status: 'PURCHASE_DRAFT',
       });
-      expect(result.data[1]).toMatchObject({
-        id: 'vehicle-1',
-        draft_purchase_id: null,
-      });
+
+      prisma.vehicle.findMany.mockResolvedValue([]);
+      for (const stock_status of [undefined, 'ON_ORDER']) {
+        prisma.vehiclePurchase.count.mockClear();
+        prisma.vehiclePurchase.findMany.mockClear();
+        await service.list({ page: 1, limit: 10, stock_status });
+        expect(prisma.vehiclePurchase.count).not.toHaveBeenCalled();
+        expect(prisma.vehiclePurchase.findMany).not.toHaveBeenCalled();
+      }
     });
 
     it('limits persisted stock vehicles to the active site lot', async () => {
@@ -195,6 +198,25 @@ describe('VehicleStockQueryService', () => {
 
       expect(result).not.toHaveProperty('identity_resolution_generation');
       expect(result).not.toHaveProperty('identity_resolution_token');
+    });
+
+    it('loads vendor and customer names of purchases for the origin links (AUT-1697)', async () => {
+      prisma.vehicle.findFirst.mockResolvedValue({ id: 'vehicle-1', ledger_entries: [], sales: [], purchases: [] });
+
+      await service.detail('vehicle-1');
+
+      expect(prisma.vehicle.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          include: expect.objectContaining({
+            purchases: expect.objectContaining({
+              include: expect.objectContaining({
+                vendor: { select: { id: true, name: true } },
+                customer: expect.objectContaining({ select: expect.objectContaining({ id: true }) }),
+              }),
+            }),
+          }),
+        }),
+      );
     });
 
     it('does not expose Kaufvertrag archive internals of nested sales', async () => {
@@ -498,6 +520,8 @@ describe('VehicleStockQueryService', () => {
     it('mapDraftVehiclePurchase maps all fields correctly', () => {
       const purchase = {
         id: 'p-1',
+        purchase_number: 'VP-7',
+        createdAt: new Date('2025-12-01'),
         make: 'VW',
         model: 'Golf',
         year: 2021,
@@ -512,13 +536,15 @@ describe('VehicleStockQueryService', () => {
       expect(mapped).toEqual({
         id: 'p-1',
         draft_purchase_id: 'p-1',
+        purchase_number: 'VP-7',
+        created_at: purchase.createdAt,
         make: 'VW',
         model: 'Golf',
         year: 2021,
         vin: 'WVW123',
         plate: 'ZG-5555',
         color: 'Grey',
-        stock_status: VehicleStockStatus.ON_ORDER,
+        stock_status: 'PURCHASE_DRAFT',
         inventory_role: VehicleInventoryRole.USED,
         mileage: 30000,
         location: null,
@@ -542,6 +568,8 @@ describe('VehicleStockQueryService', () => {
         id: 'v-1',
         make: 'VW',
         draft_purchase_id: null,
+        purchase_number: null,
+        created_at: null,
         open_notice_count: 2,
       });
     });
