@@ -2197,6 +2197,7 @@ test.describe('Stock Transfer partial receipt (AUT-1676)', () => {
       transferWith('l-full', 'TR-L-FULL', 'COMPLETED', ['3.000', '3.000', '0.000']),
     ]
     await page.addInitScript((siteId) => window.localStorage.setItem('e2e-active-site-id', siteId), GRZ_SITE_ID)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers/open-steps'), (route) => route.fulfill({ json: { count: 0 } }))
     await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), async (route) => {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MAIN_GRZ_SITES) })
     })
