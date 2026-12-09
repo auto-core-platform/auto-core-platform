@@ -120,6 +120,11 @@ export function appendFreeTextLine(currentLines: BillLine[], description: string
   ]
 }
 
+/** True when both yyyy-MM-dd dates are set and the due date lies before the bill date. */
+export function isDueBeforeInvoiceDate(invoiceDate: string, dueDate: string): boolean {
+  return Boolean(invoiceDate && dueDate && dueDate < invoiceDate)
+}
+
 /** A manually added line without a purchase cost must be filled in before saving. */
 export function hasMissingUnitCost(lines: BillLine[]): boolean {
   return lines.some((line) => line.source === 'manual' && !(line.unitCost > 0))
@@ -129,4 +134,20 @@ export function hasMissingUnitCost(lines: BillLine[]): boolean {
 export function purchaseCostOf(item: { cost_price?: number | null }): number {
   const cost = Number(item.cost_price ?? 0)
   return Number.isFinite(cost) && cost > 0 ? cost : 0
+}
+
+/** Mirrors the purchase invoice caps in core-api (purchase/purchase-invoice.helpers.ts). */
+const MAX_BILL_QTY = 99999
+const MAX_BILL_UNIT_COST = 99999.99
+const MAX_BILL_TOTAL = 99999999.99
+
+type BillLineLimitError = { key: 'qty' | 'unitCost' | 'total'; max: number }
+
+/** First cap the line exceeds, so the row can say why the bill would be rejected. */
+export function getBillLineLimitError(line: BillLine): BillLineLimitError | null {
+  if (Math.abs(line.quantity) > MAX_BILL_QTY) return { key: 'qty', max: MAX_BILL_QTY }
+  if (Math.abs(line.unitCost) > MAX_BILL_UNIT_COST) return { key: 'unitCost', max: MAX_BILL_UNIT_COST }
+  const lineTotal = line.quantity * line.unitCost * (1 + line.taxRate / 100)
+  if (Math.abs(lineTotal) > MAX_BILL_TOTAL) return { key: 'total', max: MAX_BILL_TOTAL }
+  return null
 }

@@ -284,7 +284,8 @@
         "title": "Diagnose & Notizen",
         "placeholder": "Befunde, Messwerte oder Notizen hier festhalten…",
         "sending": "Wird gesendet …",
-        "sendFinding": "Befund an Berater senden"
+        "sendFinding": "Befund an Berater senden",
+        "sendAddition": "Ergänzung senden"
       },
       "complaint": {
         "title": "Kundenanliegen"
@@ -302,6 +303,13 @@
       },
       "header": {
         "backAria": "Zurück zur Warteschlange",
+        "labor": {
+          "runningSince": "läuft seit {{time}}",
+          "total": "gesamt {{actual}} Std.",
+          "totalOf": "gesamt {{actual}} von {{planned}} Std.",
+          "overrun": "Vorgabe überschritten – Befund an Berater?",
+          "overrunAction": "Zum Befund"
+        },
         "order": "Auftrag {{orderNumber}}",
         "start": "Starten",
         "resume": "Fortsetzen",
@@ -441,8 +449,17 @@
       "finding": {
         "toast": {
           "notesSaveFailed": "Diagnose-Notizen konnten nicht gespeichert werden",
-          "sentToAdvisor": "Feststellung an Serviceberater gesendet",
-          "sendFailed": "Feststellung konnte nicht gesendet werden"
+          "sentToAdvisor": "Befund an Berater gesendet",
+          "sendFailed": "Befund konnte nicht gesendet werden"
+        },
+        "sentAt": "Befund gesendet um {{time}}",
+        "status": {
+          "PENDING": "wartet auf Berater",
+          "APPROVED": "freigegeben",
+          "REJECTED": "abgelehnt",
+          "EXPIRED": "abgelaufen",
+          "EXECUTED": "erledigt",
+          "FAILED": "fehlgeschlagen"
         }
       },
       "mediaToast": {
