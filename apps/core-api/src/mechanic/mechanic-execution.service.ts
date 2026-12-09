@@ -1,3 +1,4 @@
+import { assertPartRequestQtyWithinLimit } from './part-request-quantity.js';
 import { AtpService } from '../inventory/atp.service.js';
 import { lockReservationRows } from '../workshop/workshop-task.helpers.js';
 import { reserveNewPartLines } from '../workshop/workshop-line-reservation.helpers.js';
@@ -48,6 +49,7 @@ import {
   QUEUE_ORDER_STATUSES,
   buildScheduledDateFilter,
   mapToMechanicQueueItem,
+  sortMechanicQueueItems,
   mapToMechanicTaskDetail,
   type RunningTaskRecord,
 } from './mechanic-queue.mapper.js';
@@ -131,6 +133,12 @@ export class MechanicExecutionService {
             part_execution_status: true,
           },
         },
+        labor_entries: {
+          where: { employee_id: mechanicId, ended_at: null },
+          select: { started_at: true },
+          orderBy: { started_at: 'desc' },
+          take: 1,
+        },
       },
       orderBy: [
         { sequence: 'asc' },
@@ -139,7 +147,7 @@ export class MechanicExecutionService {
       ],
     });
 
-    return tasks.map(mapToMechanicQueueItem);
+    return sortMechanicQueueItems(tasks.map(mapToMechanicQueueItem));
   }
 
   /**
@@ -787,6 +795,7 @@ export class MechanicExecutionService {
     taskId: string,
     dto: RequestPartDto,
   ): Promise<RequestPartResponseDto> {
+    assertPartRequestQtyWithinLimit(dto.qty);
     const tenantId = await this.tenantContext.getTenantId();
 
     const task = await this.prisma.workshopTask.findFirst({
@@ -810,17 +819,19 @@ export class MechanicExecutionService {
       `Cannot add parts to completed task ${taskId}.`,
     );
 
-    const itemNo = dto.itemNo.trim();
+    const itemNo = (dto.itemNo ?? '').trim();
     // Tenant-scoped lookup: a part number that is a catalog article links the line, so price, stock
     // and picking run as for any catalog line. Anything else stays a requested free-text line.
-    const catalogItem = await this.prisma.catalogItem.findFirst({
-      where: {
-        tenant_id: tenantId,
-        sku: { equals: itemNo, mode: 'insensitive' },
-        superseded_by_id: null,
-      },
-      select: { id: true, sku: true, name: true, retail_price: true },
-    });
+    const catalogItem = itemNo
+      ? await this.prisma.catalogItem.findFirst({
+          where: {
+            tenant_id: tenantId,
+            sku: { equals: itemNo, mode: 'insensitive' },
+            superseded_by_id: null,
+          },
+          select: { id: true, sku: true, name: true, retail_price: true },
+        })
+      : null;
 
     let pushRowIds: string[] = [];
     const lineItem = await this.prisma.$transaction(async (tx) => {

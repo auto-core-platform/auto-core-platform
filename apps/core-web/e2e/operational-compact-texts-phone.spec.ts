@@ -230,9 +230,9 @@ test.describe('AUT-844: Operational compact texts on phone (375px)', () => {
   })
 
   test('dashboard shows compact onboarding and empty widget messages', async ({ page }, testInfo) => {
+    await page.route(AutoCorePage.apiRouteMatcher('/api/dashboard-widgets'), (route) => route.fulfill(json({ data: [] })))
     // Role defaults are put in on a first visit; this test needs the empty state of a user who removed them.
     await page.addInitScript(() => {
-      window.localStorage.setItem('acp:dashboard-widgets:e2e-test-user', '[]')
       window.localStorage.setItem('acp:dashboard-widgets:e2e-test-user:defaults', '1')
     })
     await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) =>
@@ -1212,10 +1212,10 @@ test.describe('AUT-1036: Kompakte Texte follow-up (leftover subtitles and helper
 
 test.describe('AUT-1063: Kompakte Texte third leftover set (1280px and 375px)', () => {
   test.beforeEach(async ({ page }) => {
-    await page.addInitScript(() => {
-      window.localStorage.setItem(
-        'acp:dashboard-widgets:e2e-test-user',
-        JSON.stringify([
+    await page.route(AutoCorePage.apiRouteMatcher('/api/dashboard-widgets'), (route) =>
+      route.fulfill(
+        json({
+          data: [
           {
             id: 'veh-list',
             name: 'Vehicles List',
@@ -1235,9 +1235,10 @@ test.describe('AUT-1063: Kompakte Texte third leftover set (1280px and 375px)', 
             metricCalculation: 'count',
             createdAt: '2026-01-01T00:00:00.000Z',
           },
-        ]),
-      )
-    })
+        ],
+        }),
+      ),
+    )
     await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
       route.fulfill(
         json({

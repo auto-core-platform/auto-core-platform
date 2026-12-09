@@ -9,11 +9,16 @@ const SIDEBAR_GROUPS_STORAGE_KEY = 'acp:sidebar-groups'
 
 type SidebarGroupState = Record<string, boolean>
 
-function readStoredCollapsed(): boolean {
+/** Below this width (phones and tablets) the sidebar starts as an icon rail so the content keeps the full width. */
+export const SIDEBAR_AUTO_COLLAPSE_BELOW_PX = 1024
+
+/** The stored choice, or `null` when this device has not chosen yet. */
+function readStoredCollapsed(): boolean | null {
   try {
-    return window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === 'true'
+    const stored = window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY)
+    return stored === null ? null : stored === 'true'
   } catch {
-    return false
+    return null
   }
 }
 
@@ -45,9 +50,15 @@ function writeStoredGroupState(state: SidebarGroupState) {
   }
 }
 
-/** Whether the sidebar is expanded. Expanded is the default, and the choice is kept per browser. */
+/**
+ * Whether the sidebar is expanded. Without a stored choice it starts expanded on wide screens and
+ * collapsed below 1024 px. An explicit choice is kept per browser and wins on every width.
+ */
 export function useSidebarOpen() {
-  const [open, setOpenState] = useState(() => !readStoredCollapsed())
+  const [open, setOpenState] = useState(() => {
+    const collapsed = readStoredCollapsed()
+    return collapsed === null ? window.innerWidth >= SIDEBAR_AUTO_COLLAPSE_BELOW_PX : !collapsed
+  })
 
   const setOpen = useCallback((nextOpen: boolean) => {
     setOpenState(nextOpen)

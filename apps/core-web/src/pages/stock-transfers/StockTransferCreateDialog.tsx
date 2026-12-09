@@ -18,19 +18,21 @@ import {
   toTransferPayloadLines,
   transferDraftBlocker,
 } from './stock-transfer-create-parts'
-import { useStockTransferCreateForm } from './useStockTransferCreateForm'
+import { useStockTransferCreateForm, type StockTransferCreatePrefill } from './useStockTransferCreateForm'
 import type { StockTransferCreateRequest } from './useStockTransferPendingCreate'
 
 type StockTransferCreateDialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   onCreate: (input: StockTransferCreateRequest) => void
+  prefill?: StockTransferCreatePrefill
 }
 
 export function StockTransferCreateDialog({
   open,
   onOpenChange,
   onCreate,
+  prefill,
 }: StockTransferCreateDialogProps) {
   const { t } = useTranslation(['inventory', 'common'])
   useEffect(() => {
@@ -38,7 +40,7 @@ export function StockTransferCreateDialog({
   }, [])
 
   const submitted = useRef(false)
-  const form = useStockTransferCreateForm(open)
+  const form = useStockTransferCreateForm(open, prefill)
   const { fromSiteId, toSiteId, lines, showSourceBin } = form
 
   useEffect(() => {
