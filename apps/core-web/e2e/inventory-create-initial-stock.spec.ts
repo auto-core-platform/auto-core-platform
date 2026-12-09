@@ -50,6 +50,7 @@ async function mockInventoryPage(
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/price-operations'), (route) =>
     route.fulfill({ json: { data: [], meta: { limit: 50, hasNextPage: false, nextCursor: null } } }),
   )
+  await page.route(/\/api\/inventory\/sku-lookup\//, (route) => route.fulfill({ json: { exists: false, itemId: null } }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill({ json: [BIN] }))
   await mockCursorList(page, { path: '/api/inventory', rows: listRows })
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), async (route) => {
