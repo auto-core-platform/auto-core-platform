@@ -12,6 +12,7 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
+import { VendorAddressCard } from './VendorAddressCard'
 import { VendorBankCard } from './VendorBankCard'
 import { VendorPaymentTermsCard } from './VendorPaymentTermsCard'
 import {
@@ -106,6 +107,10 @@ export default function VendorDetail() {
             failures={failures}
             onRetryField={retryField}
             onDismissField={dismissField}
+          />
+          <VendorAddressCard
+            key={`${vendor.id}:${vendor.address_street}:${vendor.address_zip}:${vendor.address_city}:${vendor.address_country}:${vendor.vat_id}`}
+            vendor={vendor}
           />
           <VendorBankCard key={`${vendor.id}:${vendor.iban}:${vendor.bic}`} vendor={vendor} />
           <VendorPaymentTermsCard
