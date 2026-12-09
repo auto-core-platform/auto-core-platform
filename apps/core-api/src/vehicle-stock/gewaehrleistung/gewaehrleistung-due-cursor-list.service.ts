@@ -13,6 +13,7 @@ import {
   resolveGewaehrleistungDueCursorSort,
   type GewaehrleistungDueCursorQuery,
 } from './gewaehrleistung-due-cursor.js';
+import { attachFollowUpState } from './gewaehrleistung-due-follow-up.js';
 import { gewaehrleistungDueRowSelect } from './gewaehrleistung-due.select.js';
 
 /**
@@ -30,14 +31,14 @@ export class GewaehrleistungDueCursorListService {
     return this.scopeContext.read(
       scopeContextHeader,
       { id: 'VehicleStockController.gewaehrleistungDue' },
-      ({ tx, tenantId, siteId, scopeContextDigest }) => {
+      async ({ tx, tenantId, siteId, scopeContextDigest }) => {
         assertNoGewaehrleistungDueOffsetParams(query);
         const { field, direction, config } =
           resolveGewaehrleistungDueCursorSort(
             query.sortField,
             query.sortDirection,
           );
-        return fetchKeysetListPage(
+        const page = await fetchKeysetListPage(
           {
             endpoint: GEWAEHRLEISTUNG_DUE_CURSOR_ENDPOINT,
             tenantId,
@@ -53,6 +54,8 @@ export class GewaehrleistungDueCursorListService {
               tenantId,
               siteId,
               query.endsWithinDays,
+              new Date(),
+              query.followUpStand,
             ),
           },
           {
@@ -70,6 +73,10 @@ export class GewaehrleistungDueCursorListService {
               row[prismaField as keyof typeof row],
           },
         );
+        return {
+          ...page,
+          data: await attachFollowUpState(tx, { tenantId, siteId }, page.data),
+        };
       },
     );
   }
@@ -78,7 +85,7 @@ export class GewaehrleistungDueCursorListService {
   cappedListCount(
     query: Pick<
       GewaehrleistungDueCursorQuery,
-      'endsWithinDays' | 'page' | 'pageSize'
+      'endsWithinDays' | 'followUpStand' | 'page' | 'pageSize'
     >,
     scopeContextHeader: string | undefined,
   ) {
@@ -94,6 +101,8 @@ export class GewaehrleistungDueCursorListService {
             tenantId,
             siteId,
             query.endsWithinDays,
+            new Date(),
+            query.followUpStand,
           ),
         );
       },

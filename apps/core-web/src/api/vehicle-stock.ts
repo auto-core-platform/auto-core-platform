@@ -54,9 +54,13 @@ export const vehicleStockKeys = {
     [...vehicleStockKeys.all, 'reports', 'margin', filters] as const,
 }
 
+/** Stand filter of the warranty-due list (the API filter `followUpStand`; ACTIVE hides finished cases). */
+export type GewaehrleistungFollowUpStand = 'ALL' | 'ACTIVE' | 'OPEN' | 'IN_PROGRESS' | 'DONE'
+
 export const vehicleGewaehrleistungKeys = {
   all: ['vehicle-gewaehrleistung'] as const,
-  due: (days: 30 | 60 | 90) => ['vehicle-gewaehrleistung', 'due', days] as const,
+  due: (days: 30 | 60 | 90, stand: GewaehrleistungFollowUpStand) =>
+    ['vehicle-gewaehrleistung', 'due', days, stand] as const,
   /** Cursor chain, separate from the unpaged list so one mode never restarts the other. */
   cursorLists: () => [...vehicleGewaehrleistungKeys.all, 'cursor'] as const,
   cursorList: (params: CursorListQueryParams) => [...vehicleGewaehrleistungKeys.cursorLists(), params] as const,
@@ -69,12 +73,16 @@ type CreateVehicleSaleDto = components['schemas']['CreateVehicleSaleDto']
 type PatchVehicleSaleDto = components['schemas']['PatchVehicleSaleDto']
 export type VehicleSaleTradeInInput = components['schemas']['UpsertVehicleSaleTradeInDto']
 
-export function useGewaehrleistungDueList(days: 30 | 60 | 90, { enabled = true }: { enabled?: boolean } = {}) {
+export function useGewaehrleistungDueList(
+  days: 30 | 60 | 90,
+  stand: GewaehrleistungFollowUpStand,
+  { enabled = true }: { enabled?: boolean } = {},
+) {
   return useQuery<GewaehrleistungDueResponse>({
-    queryKey: vehicleGewaehrleistungKeys.due(days),
+    queryKey: vehicleGewaehrleistungKeys.due(days, stand),
     enabled,
     queryFn: async () => {
-      const response = await fetchWithAuth(`/api/vehicle-stock/gewaehrleistung-due?endsWithinDays=${days}`)
+      const response = await fetchWithAuth(`/api/vehicle-stock/gewaehrleistung-due?endsWithinDays=${days}&followUpStand=${stand}`)
       if (!response.ok) throw new Error('Gewährleistungsfälligkeiten konnten nicht geladen werden')
       return response.json() as Promise<GewaehrleistungDueResponse>
     },

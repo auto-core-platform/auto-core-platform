@@ -1,0 +1,119 @@
+import { useEffect, useMemo, useRef, type Dispatch, type SetStateAction } from 'react'
+import type { NavigateFunction } from 'react-router-dom'
+import type { TFunction } from 'i18next'
+import type { PaginationState } from '@tanstack/react-table'
+import type { useGewaehrleistungDueListState } from '@/api/gewaehrleistung-due-list'
+import type { VehicleGewaehrleistungDueRow } from '@/api/vehicle-stock'
+import { useTranslation } from 'react-i18next'
+import { formatDateUtcMedium, localeCompareDisplay, normalizeForSearch } from '@/lib/format'
+
+function formatDueDate(value: string) {
+  return formatDateUtcMedium(`${value.slice(0, 10)}T00:00:00Z`)
+}
+
+function customerName(row: VehicleGewaehrleistungDueRow) {
+  return (
+    row.customer.company_name ||
+    [row.customer.first_name, row.customer.last_name].filter(Boolean).join(' ')
+  )
+}
+
+export type DueRow = {
+  id: string
+  vehicleId: string
+  vehicle: string
+  customer: string
+  handedOver: string
+  handedOverLabel: string
+  warrantyEnds: string
+  warrantyEndsLabel: string
+  presumptionEnds: string
+  presumptionEndsLabel: string
+  followUp: VehicleGewaehrleistungDueRow['follow_up']
+  workOrder: VehicleGewaehrleistungDueRow['work_order']
+}
+
+export function mapDueRow(row: VehicleGewaehrleistungDueRow, emDash: string): DueRow {
+  return {
+    id: row.id,
+    vehicleId: row.vehicle.id,
+    vehicle: `${row.vehicle.plate || `${row.vehicle.make} ${row.vehicle.model}`} · ${row.vehicle.year}`,
+    customer: customerName(row) || emDash,
+    handedOver: row.handed_over_at?.slice(0, 10) ?? '',
+    handedOverLabel: row.handed_over_at ? formatDueDate(row.handed_over_at) : emDash,
+    warrantyEnds: row.gewaehrleistung_ends_on.slice(0, 10),
+    warrantyEndsLabel: formatDueDate(row.gewaehrleistung_ends_on),
+    presumptionEnds: row.presumption_ends_on?.slice(0, 10) ?? '',
+    presumptionEndsLabel: row.presumption_ends_on ? formatDueDate(row.presumption_ends_on) : emDash,
+    followUp: row.follow_up ?? null,
+    workOrder: row.work_order ?? null,
+  }
+}
+
+/** The unpaged list is searched and sorted in the browser. */
+export function filterAndSortRows(
+  rows: DueRow[],
+  search: string | undefined,
+  sortField: string | undefined,
+  sortDirection: 'asc' | 'desc' | undefined,
+): DueRow[] {
+  const term = search?.trim() ? normalizeForSearch(search.trim()) : ''
+  const matchingRows = term
+    ? rows.filter((row) =>
+        [row.vehicle, row.customer, row.handedOverLabel, row.warrantyEndsLabel, row.presumptionEndsLabel].some(
+          (value) => normalizeForSearch(value).includes(term),
+        ),
+      )
+    : rows
+  if (!sortField || !sortDirection) return matchingRows
+  return [...matchingRows].sort((left, right) => {
+    const a = String(left[sortField as keyof DueRow] ?? '')
+    const b = String(right[sortField as keyof DueRow] ?? '')
+    return localeCompareDisplay(a, b) * (sortDirection === 'desc' ? -1 : 1)
+  })
+}
+
+/** A changed filter starts on page 1, so a hit on the old page index is not cut off. */
+export function useResetPageOnChange(
+  filters: (string | number | undefined)[],
+  setPagination: Dispatch<SetStateAction<PaginationState>>,
+) {
+  const filterKey = JSON.stringify(filters)
+  const previous = useRef(filterKey)
+  useEffect(() => {
+    if (previous.current === filterKey) return
+    previous.current = filterKey
+    setPagination((current) => ({ ...current, pageIndex: 0 }))
+  }, [filterKey, setPagination])
+}
+
+type DueQueryParams = { search?: string; sortField?: string; sortDirection?: 'asc' | 'desc' }
+type DueListRows = { infinite: boolean; rows: VehicleGewaehrleistungDueRow[] }
+
+/** Rows of the table: mapped, then (unpaged list only) searched, sorted and cut to the current page. */
+export function useDueTableRows(listState: DueListRows, query: DueQueryParams, { pageIndex, pageSize }: PaginationState) {
+  const { t } = useTranslation('vehicles')
+  const emDash = t('shared.emDash')
+  const rows = useMemo(() => listState.rows.map((row) => mapDueRow(row, emDash)), [listState.rows, emDash])
+  const { search, sortField, sortDirection } = query
+  const filteredRows = useMemo(
+    () => filterAndSortRows(rows, search, sortField, sortDirection),
+    [search, sortField, sortDirection, rows],
+  )
+  // Infinite mode shows every loaded block; the unpaged list is searched, sorted and paged here.
+  const pageRows = listState.infinite ? rows : filteredRows.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize)
+  return { filteredRows, pageRows }
+}
+
+export function dueRowBehaviour(navigate: NavigateFunction, t: TFunction<'vehicles'>) {
+  return {
+    getRowHref: (row: DueRow) => `/vehicles/${row.vehicleId}`,
+    getRowAccessibleName: (row: DueRow) => t('list.rowAria', { vehicle: row.vehicle }),
+    onRowClick: (row: DueRow) => navigate(`/vehicles/${row.vehicleId}`),
+  }
+}
+
+/** Props the table takes from the list state: the infinite view, or the loading flag of the unpaged list. */
+export function dueTableProps(listState: ReturnType<typeof useGewaehrleistungDueListState>) {
+  return listState.infinite ? listState.tableProps : { isLoading: listState.isLoading }
+}

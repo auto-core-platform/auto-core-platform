@@ -1,0 +1,109 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { FollowUpDialog } from './FollowUpDialog'
+import { deVehicles } from '@/test/de-vehicles'
+import { todayInputValue } from '@/lib/date-utils'
+
+const mocks = vi.hoisted(() => ({
+  mutateAsync: vi.fn(),
+  history: { data: { data: [] as unknown[] }, isLoading: false, isError: false },
+  toastSuccess: vi.fn(),
+  toastError: vi.fn(),
+}))
+
+vi.mock('sonner', () => ({ toast: { success: mocks.toastSuccess, error: mocks.toastError } }))
+vi.mock('@/api/follow-up', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/follow-up')>()),
+  useFollowUpHistory: () => mocks.history,
+  useRecordFollowUp: () => ({ mutateAsync: mocks.mutateAsync, isPending: false }),
+}))
+
+afterEach(() => {
+  cleanup()
+  vi.clearAllMocks()
+  mocks.history = { data: { data: [] }, isLoading: false, isError: false }
+})
+
+const renderDialog = (onOpenChange = vi.fn()) =>
+  render(
+    <FollowUpDialog subjectType="GEWAEHRLEISTUNG_SALE" subjectId="sale-1" caseLabel="W-1" open onOpenChange={onOpenChange} />,
+  )
+
+const chooseOutcome = async (label: string) => {
+  fireEvent.click(screen.getByRole('combobox', { name: deVehicles.followUp.outcome }))
+  fireEvent.click(await screen.findByRole('option', { name: label }))
+}
+
+describe('FollowUpDialog', () => {
+  it('needs a result before it can be saved and shows the empty history', () => {
+    renderDialog()
+    expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled()
+    expect(screen.getByText(deVehicles.followUp.history.empty)).toBeInTheDocument()
+  })
+
+  it('saves result, note and resubmission day and closes with a confirmation', async () => {
+    mocks.mutateAsync.mockResolvedValue({})
+    const onOpenChange = vi.fn()
+    renderDialog(onOpenChange)
+    await chooseOutcome(deVehicles.followUp.outcomes.NO_ANSWER)
+    fireEvent.change(screen.getByLabelText(deVehicles.followUp.note), { target: { value: '  Rückruf morgen  ' } })
+    const day = `${todayInputValue().slice(0, 4)}-12-31`
+    fireEvent.change(screen.getByLabelText(deVehicles.followUp.followUpOn), { target: { value: day < todayInputValue() ? todayInputValue() : day } })
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+
+    await waitFor(() =>
+      expect(mocks.mutateAsync).toHaveBeenCalledWith({
+        subject_type: 'GEWAEHRLEISTUNG_SALE',
+        subject_id: 'sale-1',
+        outcome: 'NO_ANSWER',
+        note: 'Rückruf morgen',
+        follow_up_on: day < todayInputValue() ? todayInputValue() : day,
+      }),
+    )
+    expect(mocks.toastSuccess).toHaveBeenCalledWith(deVehicles.followUp.saveSuccess)
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  it('keeps the dialog open and shows an error when saving fails', async () => {
+    mocks.mutateAsync.mockRejectedValue(new Error('x'))
+    const onOpenChange = vi.fn()
+    renderDialog(onOpenChange)
+    await chooseOutcome(deVehicles.followUp.outcomes.REACHED)
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+    await waitFor(() => expect(mocks.toastError).toHaveBeenCalled())
+    expect(onOpenChange).not.toHaveBeenCalledWith(false)
+  })
+
+  it('rejects a resubmission day in the past', async () => {
+    renderDialog()
+    await chooseOutcome(deVehicles.followUp.outcomes.REACHED)
+    fireEvent.change(screen.getByLabelText(deVehicles.followUp.followUpOn), { target: { value: '2000-01-01' } })
+    expect(screen.getByRole('alert')).toHaveTextContent(deVehicles.followUp.followUpOnPast)
+    expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled()
+  })
+
+  it('lists earlier entries with who and when', () => {
+    mocks.history = {
+      data: {
+        data: [
+          {
+            id: 'e1',
+            outcome: 'DECLINED',
+            status: 'DONE',
+            note: 'Kein Bedarf',
+            follow_up_on: null,
+            actor_name: 'Eva Berger',
+            created_at: '2026-12-08T09:00:00.000Z',
+            is_current: true,
+          },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+    }
+    renderDialog()
+    expect(screen.getByText(deVehicles.followUp.outcomes.DECLINED, { selector: 'p' })).toBeInTheDocument()
+    expect(screen.getByText(/Eva Berger/)).toBeInTheDocument()
+    expect(screen.getByText('Kein Bedarf')).toBeInTheDocument()
+  })
+})

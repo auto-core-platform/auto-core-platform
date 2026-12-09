@@ -1,4 +1,8 @@
 import type { Prisma } from '@prisma/client';
+import {
+  followUpStandWhere,
+  type FollowUpStandFilter,
+} from '../../follow-up/follow-up.status.js';
 
 /** Prisma select for gewaehrleistung-due rows (REST + MCP). */
 export const gewaehrleistungDueSaleSelect = {
@@ -52,8 +56,10 @@ export function gewaehrleistungDueWhere(
   tenantId: string,
   siteId: string,
   window: { windowStart: Date; windowEnd: Date },
+  followUpStand?: FollowUpStandFilter,
 ): Prisma.VehicleSaleWhereInput {
   return {
+    ...followUpStandWhere(followUpStand),
     tenant_id: tenantId,
     site_id: siteId,
     vehicle: { is: { tenant_id: tenantId, site_id: siteId } },

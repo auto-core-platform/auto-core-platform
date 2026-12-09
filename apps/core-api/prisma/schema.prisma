@@ -94,6 +94,7 @@ model Tenant {
   vehicleLedgerEntries             VehicleLedgerEntry[]
   vehicleInspectionRecords         VehicleInspectionRecord[]
   pickerlContactLogs               PickerlContactLog[]
+  followUpEntries                  FollowUpEntry[]
   inspectionSourceConnections      InspectionSourceConnection[]
   inspectionExchangeImports        InspectionExchangeImport[]
   inspectionReportIdentities       InspectionReportIdentity[]
@@ -450,6 +451,7 @@ model TenantMember {
   roleAssignments    TenantMemberRoleAssignment[]
   siteMemberships    SiteMembership[]
   pickerlContactLogs PickerlContactLog[]
+  followUpEntries    FollowUpEntry[]
   customerNotes      CustomerNote[]
 
   @@unique([tenant_id, id])
@@ -3223,6 +3225,8 @@ model VehicleSale {
   ledger_entries                       VehicleLedgerEntry[]
   createdAt                            DateTime             @default(now())
   updatedAt                            DateTime             @updatedAt
+
+  follow_up_entries FollowUpEntry[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, sale_number])
@@ -7331,4 +7335,44 @@ model InventoryCountEntry {
 
   @@index([tenant_id, line_id, counted_at])
   @@map("inventory_count_entries")
+}
+
+enum FollowUpSubjectType {
+  GEWAEHRLEISTUNG_SALE
+}
+
+enum FollowUpOutcome {
+  REACHED
+  NO_ANSWER
+  APPOINTMENT_BOOKED
+  DECLINED
+}
+
+enum FollowUpStatus {
+  IN_PROGRESS
+  DONE
+}
+
+/// AUT-1769: generic follow-up history of due lists (Gewährleistung now; Pickerl and campaigns add a subject type
+/// and a nullable subject FK). Append-only; `is_current` marks the latest entry of a subject, which sets its stand.
+model FollowUpEntry {
+  id              String              @id @default(uuid())
+  tenant_id       String
+  tenant          Tenant              @relation(fields: [tenant_id], references: [id])
+  subject_type    FollowUpSubjectType
+  vehicle_sale_id String?
+  vehicle_sale    VehicleSale?        @relation(fields: [tenant_id, vehicle_sale_id], references: [tenant_id, id], onDelete: Cascade)
+  outcome         FollowUpOutcome
+  status          FollowUpStatus
+  is_current      Boolean             @default(true)
+  note            String?             @db.VarChar(500)
+  follow_up_on    DateTime?           @db.Date
+  actor_member_id String?
+  actor_member    TenantMember?       @relation(fields: [tenant_id, actor_member_id], references: [tenant_id, id], onDelete: SetNull)
+  created_at      DateTime            @default(now())
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, vehicle_sale_id, created_at])
+  @@index([tenant_id, vehicle_sale_id, is_current])
+  @@map("follow_up_entries")
 }

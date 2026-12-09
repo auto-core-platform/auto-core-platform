@@ -590,6 +590,10 @@
       "exportDownloadFailed": "Export konnte nicht heruntergeladen werden",
       "checksumMismatch": "Die Datei ist beschädigt oder wurde verändert.",
       "readinessLoadFailed": "Export-Bereitschaft konnte nicht geladen werden"
+    },
+    "followUp": {
+      "loadFailed": "Nachfass-Verlauf konnte nicht geladen werden",
+      "recordFailed": "Nachfassen konnte nicht gespeichert werden"
     }
   },
   "customFields": {

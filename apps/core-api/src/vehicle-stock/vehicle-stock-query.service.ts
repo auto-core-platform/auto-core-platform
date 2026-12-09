@@ -45,6 +45,7 @@ import {
   gewaehrleistungDueWindow,
   viennaIsoDay,
 } from './gewaehrleistung/gewaehrleistung-status.js';
+import { attachFollowUpState } from './gewaehrleistung/gewaehrleistung-due-follow-up.js';
 import { gewaehrleistungDueWhere } from './gewaehrleistung/gewaehrleistung-due.select.js';
 import { toGewaehrleistungReadFields } from './vehicle-sale.warranty.js';
 
@@ -554,10 +555,12 @@ export class VehicleStockQueryService {
 
     const data = await this.prisma.vehicleSale.findMany({
       where: {
-        ...gewaehrleistungDueWhere(tenantId, siteId, {
-          windowStart,
-          windowEnd,
-        }),
+        ...gewaehrleistungDueWhere(
+          tenantId,
+          siteId,
+          { windowStart, windowEnd },
+          query.followUpStand,
+        ),
         tenant_id: tenantId,
         site_id: siteId,
       },
@@ -593,7 +596,7 @@ export class VehicleStockQueryService {
     });
 
     return {
-      data,
+      data: await attachFollowUpState(this.prisma, { tenantId, siteId }, data),
       meta: {
         total: data.length,
         page: 1,
