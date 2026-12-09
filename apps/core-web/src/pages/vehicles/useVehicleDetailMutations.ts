@@ -5,9 +5,10 @@ import { useUpdateVehicle } from '@/api/vehicles'
 import type { Customer } from '@/api/types'
 import { isVehicleUpdateOptimisticEligible } from '@/features/interaction/customer-vehicle-update-eligibility'
 import { useOptimisticFieldSave } from '@/features/interaction/use-optimistic-field-save'
+import { parseVinDuplicate } from '@/components/vehicles/vehicle-vin-duplicate'
 import { getErrorMessage } from '@/lib/error-utils'
 import type { VehicleRegulatoryValues } from '@/components/vehicles/VehicleRegulatorySection'
-import type { VehicleDetailResponse } from './vehicle-detail-model'
+import { getCustomerName, getOpenOrdersForHolderChange, type VehicleDetailResponse } from './vehicle-detail-model'
 
 export type EditableVehicleField = 'make' | 'model' | 'year' | 'engine_code' | 'vin' | 'plate'
 
@@ -33,6 +34,8 @@ export function useVehicleFieldSaves(vehicleId: string) {
     successMessage: t('detail.updated'),
     failureMessage: t('detail.updateFailed'),
     describeError: getErrorMessage,
+    // A taken VIN is named at the FIN field itself.
+    isShownAtField: (error) => parseVinDuplicate(error) !== null,
   })
 
   const saveVehicleField = async (field: EditableVehicleField, nextValue: string) => {
@@ -79,5 +82,15 @@ export function useChangeCustomer(vehicle: VehicleDetailResponse) {
     }
   }
 
-  return { openDialog, dialogProps: { open, onOpenChange: setOpen, selected, onSelect: setSelected, onSave: save } }
+  return { openDialog, dialogProps: {
+      open,
+      onOpenChange: setOpen,
+      selected,
+      onSelect: setSelected,
+      onSave: save,
+      // Only a real holder change leaves open orders with the previous holder.
+      openOrders: (selected?.id ?? null) === (vehicle.customer?.id ?? null) ? [] : getOpenOrdersForHolderChange(vehicle),
+      currentHolderName: vehicle.customer ? getCustomerName(vehicle.customer) : '',
+    },
+  }
 }
