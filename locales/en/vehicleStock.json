@@ -10,7 +10,7 @@
   },
   "stockList": {
     "title": "Vehicle Stock",
-    "description": "Used vehicles in dealer stock, plus draft purchases still on order.",
+    "description": "Used cars in dealer stock. Open purchases via the “Purchase draft” filter.",
     "reports": "Reports",
     "addVehicle": "Vehicle",
     "saveViewTitle": "Vehicle Stock",
@@ -30,7 +30,12 @@
       "status": "Status",
       "rowIndicator": "Vehicle"
     },
-    "openRecallBadge": "Recall open"
+    "openRecallBadge": "Recall open",
+    "draftAge_one": "created {{count}} day ago",
+    "draftAge_other": "created {{count}} days ago",
+    "draftAgeToday": "created today",
+    "draftStale": "Clean up",
+    "draftDelete": "Delete draft"
   },
   "stockDetail": {
     "loading": "Loading stock vehicle...",

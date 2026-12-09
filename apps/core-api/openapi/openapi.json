@@ -13304,7 +13304,8 @@
                 "IN_STOCK",
                 "RESERVED",
                 "IN_PREP",
-                "SOLD"
+                "SOLD",
+                "PURCHASE_DRAFT"
               ]
             }
           },
