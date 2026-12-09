@@ -64,6 +64,7 @@ async function submitVehicle(clicks = 1) {
   fireEvent.click(await screen.findByRole('button', { name: deVehicles.list.addVehicle }))
   fireEvent.change(await screen.findByLabelText(deVehicles.dialog.make), { target: { value: 'Skoda' } })
   fireEvent.change(screen.getByLabelText(deVehicles.dialog.model), { target: { value: 'Octavia' } })
+  fireEvent.change(screen.getByLabelText(deVehicles.dialog.year), { target: { value: '2021' } })
   const submit = screen.getByRole('button', { name: deVehicles.dialog.create })
   for (let i = 0; i < clicks; i += 1) fireEvent.click(submit)
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
