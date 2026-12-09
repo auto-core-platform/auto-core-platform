@@ -25,6 +25,7 @@ export function useSalesOrderDraft(
   })
 
   const customerId = form.watch('customer_id')
+  const vehicleId = form.watch('vehicle_id')
   const notes = form.watch('notes')
   const items = form.watch('items')
 
@@ -74,10 +75,11 @@ export function useSalesOrderDraft(
     }
     triggerAutoSave({
       customer_id: customerId,
+      vehicle_id: vehicleId,
       notes,
       items,
     })
-  }, [customerId, notes, items, form.formState.isDirty, triggerAutoSave, markInvalid])
+  }, [customerId, vehicleId, notes, items, form.formState.isDirty, triggerAutoSave, markInvalid])
 
   const finish = async () => {
     if (hasInvalidLines(items)) {
@@ -87,6 +89,7 @@ export function useSalesOrderDraft(
     await triggerAutoSave(
       {
         customer_id: customerId,
+        vehicle_id: vehicleId,
         notes,
         items,
       },

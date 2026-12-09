@@ -73,9 +73,10 @@ export function SalesOrderVehicleCard({ vehicle }: { vehicle: NonNullable<SalesO
         <CardTitle className="text-base font-semibold">{t('orders.detail.vehicle')}</CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="font-medium">
+        <Link to={`/vehicles/${vehicle.id}`} className="font-medium underline-offset-2 hover:underline">
+          {vehicle.plate ? `${vehicle.plate} · ` : ''}
           {vehicle.make} {vehicle.model}
-        </div>
+        </Link>
         <div className="text-sm text-muted-foreground">{vehicle.year}</div>
         <div className="mt-2 text-sm">{t('orders.detail.vinLabel', { vin: vehicle.vin })}</div>
       </CardContent>

@@ -11,6 +11,8 @@ export interface SalesOrderItemForm {
 
 export interface SalesOrderForm {
   customer_id: string
+  /** Optional vehicle of the customer; empty string means none. */
+  vehicle_id: string
   notes: string
   items: SalesOrderItemForm[]
 }
@@ -18,6 +20,7 @@ export interface SalesOrderForm {
 /** Request body of a sales order draft: the form with numeric fields normalized. */
 export type SalesOrderPayload = {
   customer_id: string
+  vehicle_id: string | null
   notes: string
   items: Array<{
     id?: string

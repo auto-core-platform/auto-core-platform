@@ -65,6 +65,7 @@ describe('toSalesOrderPayload', () => {
   it('omits the tax rate of new lines so the server applies the legal entity default', () => {
     const payload = toSalesOrderPayload({
       customer_id: 'cust-1',
+      vehicle_id: '',
       notes: '',
       items: [
         { catalog_item_id: 'c1', description: 'Filter', quantity: 1, unit_price: 10 },
@@ -74,5 +75,11 @@ describe('toSalesOrderPayload', () => {
 
     expect(payload.items[0]).not.toHaveProperty('tax_rate')
     expect(payload.items[1]).toMatchObject({ id: 'l2', tax_rate: 0 })
+  })
+
+  it('sends the chosen vehicle, or null when none is chosen', () => {
+    const base = { customer_id: 'cust-1', notes: '', items: [] }
+    expect(toSalesOrderPayload({ ...base, vehicle_id: 'veh-1' }).vehicle_id).toBe('veh-1')
+    expect(toSalesOrderPayload({ ...base, vehicle_id: '' }).vehicle_id).toBeNull()
   })
 })

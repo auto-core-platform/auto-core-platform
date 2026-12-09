@@ -35,7 +35,8 @@ function customerDisplayName(customer: SalesOrder['customer']): string {
 }
 
 function vehicleDisplayName(vehicle: NonNullable<SalesOrder['vehicle']>): string {
-  return `${vehicle.make} ${vehicle.model}`
+  const plate = vehicle.plate?.trim()
+  return plate || `${vehicle.make} ${vehicle.model}`
 }
 
 export default function SalesOrderList() {

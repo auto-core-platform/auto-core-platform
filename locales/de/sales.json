@@ -203,6 +203,8 @@
       "title": "Neuer Kundenauftrag",
       "description": "Auftragsentwurf für einen Kunden anlegen.",
       "customerDetails": "Kundendaten",
+      "vehicleLabel": "Fahrzeug (optional)",
+      "vehicleNone": "Kein Fahrzeug",
       "selectCustomer": "Kunde auswählen",
       "lineItems": "Positionen",
       "addLine": "Position hinzufügen",

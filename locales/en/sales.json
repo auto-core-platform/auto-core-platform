@@ -203,6 +203,8 @@
       "title": "New Sales Order",
       "description": "Create a draft order for a customer.",
       "customerDetails": "Customer Details",
+      "vehicleLabel": "Vehicle (optional)",
+      "vehicleNone": "No vehicle",
       "selectCustomer": "Select customer",
       "lineItems": "Line Items",
       "addLine": "Add line",

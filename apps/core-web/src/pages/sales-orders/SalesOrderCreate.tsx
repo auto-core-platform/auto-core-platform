@@ -17,6 +17,7 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import type { Customer, InventoryItem } from '@/api/types'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { calculateOrderTotal, getLineErrors, type SalesOrderForm } from './sales-order-form'
+import { SalesOrderVehicleField } from './SalesOrderVehicleField'
 import { SalesOrderItemSearch } from './SalesOrderItemSearch'
 import { useSalesOrderDraft } from './useSalesOrderDraft'
 import { useSalesOrderCreateGuards } from './useSalesOrderCreateGuards'
@@ -159,6 +160,7 @@ export function SalesOrderLinesCard({ form, lines }: { form: UseFormReturn<Sales
 export function toSalesOrderPayload(data: SalesOrderForm) {
   return {
     customer_id: data.customer_id,
+    vehicle_id: data.vehicle_id || null,
     notes: data.notes,
     items: data.items.map(({ order_item_id, ...item }) => ({
       ...item,
@@ -184,6 +186,7 @@ export default function SalesOrderCreate() {
   const form = useForm<SalesOrderForm>({
     defaultValues: {
       customer_id: '',
+      vehicle_id: '',
       notes: legacyDocNo ? t('legacyHistory.correctionNote', { ns: 'common', number: legacyDocNo }) : '',
       items: [],
     },
@@ -241,6 +244,7 @@ export default function SalesOrderCreate() {
                           onChange={(customer) => {
                             setSelectedCustomer(customer)
                             field.onChange(customer?.id ?? '')
+                            form.setValue('vehicle_id', '', { shouldDirty: true })
                             form.clearErrors('customer_id')
                           }}
                         />
@@ -250,6 +254,7 @@ export default function SalesOrderCreate() {
                   </FormItem>
                 )}
               />
+              <SalesOrderVehicleField form={form} />
               <div className="mt-4">
                 <FormField
                   control={form.control}

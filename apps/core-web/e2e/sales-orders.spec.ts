@@ -433,3 +433,104 @@ test.describe('Sales order with an existing invoice draft (AUT-1595)', () => {
     await expect(page).toHaveURL(/\/sales\/invoices\/inv-draft-2\/edit/)
   })
 })
+
+test.describe('Sales order vehicle (AUT-1626)', () => {
+  test.use({ viewport: PHONE })
+
+  const golf = { id: 'veh-golf', make: 'VW', model: 'Golf', year: 2018, vin: 'WVWZZZ1JZXW000001', plate: 'W-12345A' }
+  const polo = { id: 'veh-polo', make: 'VW', model: 'Polo', year: 2020, vin: 'WVWZZZ1JZXW000002', plate: 'W-67890B' }
+
+  async function mockOrderApis(page: import('@playwright/test').Page, vehicles: unknown[], bodies: Array<Record<string, unknown>>) {
+    const customer = createMockCustomer({ id: 'cust-so-1', first_name: 'Markus', last_name: 'Gruber' })
+    const part = createMockInventoryItem({ id: 'part-1', sku: 'BRK-1', name: 'Brake pads', price: 40 })
+    const saved = () => ({
+      ...createMockSalesOrder({ id: 'so-veh-1', order_number: 'SO-2026-0700', status: 'DRAFT', customer }),
+      vehicle_id: (bodies.at(-1)?.vehicle_id as string | null) ?? null,
+      vehicle: vehicles.find((v) => (v as { id: string }).id === bodies.at(-1)?.vehicle_id) ?? null,
+      items: [{ id: 'line-1' }],
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) =>
+      route.fulfill({ json: createMockListResponse([customer]) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers/cust-so-1'), (route) =>
+      route.fulfill({ json: { ...customer, vehicles } }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
+      route.fulfill({ json: createMockListResponse([part]) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders'), async (route) => {
+      if (route.request().method() === 'POST') {
+        bodies.push(route.request().postDataJSON())
+        await route.fulfill({ status: 201, json: saved() })
+        return
+      }
+      await route.fulfill({ json: createMockListResponse([saved()]) })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders/so-veh-1'), (route) =>
+      route.fulfill({ json: saved() }),
+    )
+  }
+
+  test('picks one of the customer vehicles, saves it and shows the plate in list and detail', async ({ page }, testInfo) => {
+    const bodies: Array<Record<string, unknown>> = []
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    await mockOrderApis(page, [golf, polo], bodies)
+
+    await new AutoCorePage(page, deSales.orders.create.title).navigate('/sales-orders/new')
+    await expect(page.getByRole('combobox', { name: deSales.orders.create.vehicleLabel })).toHaveCount(0)
+    await page.getByRole('combobox').first().click()
+    await page.getByRole('option', { name: /Markus Gruber/i }).click()
+
+    const vehicleSelect = page.getByRole('combobox', { name: deSales.orders.create.vehicleLabel })
+    await expect(vehicleSelect).toBeVisible()
+    await vehicleSelect.click()
+    await expect(page.getByRole('option', { name: /W-67890B/ })).toBeVisible()
+    await page.getByRole('option', { name: /W-12345A/ }).click()
+    await expect(vehicleSelect).toContainText('W-12345A')
+    expect((await vehicleSelect.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    await testInfo.attach('sales-order-vehicle-picked-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await page.getByRole('button', { name: deSales.orders.create.addLine }).click()
+    await page.getByRole('option', { name: /BRK-1/ }).click()
+    await expect.poll(() => bodies.at(-1)?.vehicle_id).toBe('veh-golf')
+
+    await page.getByRole('button', { name: deSales.orders.create.done }).click()
+    await expect(page).toHaveURL(/\/sales-orders\/so-veh-1$/)
+    const vehicleLink = page.getByRole('link', { name: /W-12345A/ })
+    await expect(vehicleLink).toHaveAttribute('href', '/vehicles/veh-golf')
+    await testInfo.attach('sales-order-detail-vehicle-link-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await page.goto('/sales-orders')
+    await expect(page.locator('[data-table-row="true"]').filter({ hasText: 'SO-2026-0700' })).toContainText('W-12345A')
+    await testInfo.attach('sales-order-list-plate-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
+  })
+
+  test('preselects the only vehicle and hides the field for a customer without vehicles', async ({ page }, testInfo) => {
+    const bodies: Array<Record<string, unknown>> = []
+    await mockOrderApis(page, [golf], bodies)
+
+    await new AutoCorePage(page, deSales.orders.create.title).navigate('/sales-orders/new')
+    await page.getByRole('combobox').first().click()
+    await page.getByRole('option', { name: /Markus Gruber/i }).click()
+    const vehicleSelect = page.getByRole('combobox', { name: deSales.orders.create.vehicleLabel })
+    await expect(vehicleSelect).toContainText('W-12345A')
+    await expect.poll(() => bodies.at(-1)?.vehicle_id).toBe('veh-golf')
+    await testInfo.attach('sales-order-vehicle-preselected-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('customer without vehicles shows no vehicle field and sends none', async ({ page }, testInfo) => {
+    const bodies: Array<Record<string, unknown>> = []
+    await mockOrderApis(page, [], bodies)
+
+    await new AutoCorePage(page, deSales.orders.create.title).navigate('/sales-orders/new')
+    await page.getByRole('combobox').first().click()
+    await page.getByRole('option', { name: /Markus Gruber/i }).click()
+    await expect.poll(() => bodies.at(-1)?.customer_id).toBe('cust-so-1')
+    await expect(page.getByRole('combobox', { name: deSales.orders.create.vehicleLabel })).toHaveCount(0)
+    expect(bodies.at(-1)?.vehicle_id).toBeNull()
+    await testInfo.attach('sales-order-no-vehicles-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})
