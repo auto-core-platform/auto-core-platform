@@ -1,6 +1,8 @@
 import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { useEffect } from 'react'
-import { formatDateShort } from '@/lib/format'
+import { formatTimeInZone } from '@/lib/format'
+import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
+import { formatQueueReadyBy, formatQueueSchedule } from './mechanic-queue-schedule'
 import {
   cancelIntentPrefetch,
   scheduleIntentPrefetch,
@@ -16,10 +18,29 @@ import { getMechanicQueuePartsReadiness } from './mechanic-queue-view'
 interface MechanicQueueCardProps {
   item: MechanicQueueItem
   onPrefetch?: () => void
+  timeZone?: string
 }
 
 function formatVehicle(item: MechanicQueueItem) {
   return formatVehicleLabel(item.vehicle)
+}
+
+function MechanicQueueRunBadge({ item, timeZone }: { item: MechanicQueueItem; timeZone?: string }) {
+  const { t } = useTranslation('workshop')
+  if (item.hasOpenLaborEntry) {
+    const time = formatTimeInZone(item.laborStartedAt ?? null, timeZone ?? DEFAULT_TIME_ZONE)
+    return (
+      <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground">
+        {time ? t('mechanic.queue.runningSince', { time }) : t('mechanic.queue.runningSection')}
+      </span>
+    )
+  }
+  if (item.taskStatus !== 'IN_PROGRESS') return null
+  return (
+    <span className="rounded-full border px-2 py-0.5 text-xs font-medium text-muted-foreground">
+      {t('mechanic.queue.interrupted')}
+    </span>
+  )
 }
 
 function PartsIndicator({ item }: { item: MechanicQueueItem }) {
@@ -38,10 +59,13 @@ function PartsIndicator({ item }: { item: MechanicQueueItem }) {
   return <span className="text-sm text-muted-foreground">{t('mechanic.queue.parts.none')}</span>
 }
 
-export function MechanicQueueCard({ item, onPrefetch }: MechanicQueueCardProps) {
+export function MechanicQueueCard({ item, onPrefetch, timeZone }: MechanicQueueCardProps) {
   const { t } = useTranslation('workshop')
   const hoverIntentKey = `mechanic-task-hover:${item.taskId}`
   const focusIntentKey = `mechanic-task-focus:${item.taskId}`
+
+  const scheduleLabel = formatQueueSchedule(item, t)
+  const readyByLabel = formatQueueReadyBy(item, t)
 
   useEffect(() => {
     return () => {
@@ -49,6 +73,8 @@ export function MechanicQueueCard({ item, onPrefetch }: MechanicQueueCardProps) 
       cancelIntentPrefetch(focusIntentKey)
     }
   }, [focusIntentKey, hoverIntentKey])
+
+  const isRunning = item.hasOpenLaborEntry
 
   return (
     <Link
@@ -74,7 +100,12 @@ export function MechanicQueueCard({ item, onPrefetch }: MechanicQueueCardProps) 
         cancelIntentPrefetch(focusIntentKey)
       }}
     >
-      <Card className="min-h-[72px] p-4 transition-colors hover:bg-muted/50">
+      <Card
+        className={`min-h-[72px] p-4 transition-colors hover:bg-muted/50 ${
+          isRunning ? 'border-primary bg-primary/5' : ''
+        }`}
+        data-running={isRunning ? 'true' : undefined}
+      >
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -85,6 +116,7 @@ export function MechanicQueueCard({ item, onPrefetch }: MechanicQueueCardProps) 
               ) : null}
               <h2 className="truncate font-semibold text-foreground">{item.taskTitle}</h2>
               <StatusBadge status={item.taskStatus} />
+              <MechanicQueueRunBadge item={item} timeZone={timeZone} />
             </div>
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
               <span>{item.orderNumber}</span>
@@ -96,11 +128,8 @@ export function MechanicQueueCard({ item, onPrefetch }: MechanicQueueCardProps) 
 
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground md:shrink-0 md:justify-end">
             {item.bay ? <span>{t('mechanic.queue.bay', { name: item.bay.name })}</span> : null}
-            {item.scheduledDate ? (
-              <span>
-                {t('mechanic.queue.scheduled', { date: formatDateShort(item.scheduledDate) })}
-              </span>
-            ) : null}
+            {scheduleLabel ? <span className="font-medium text-foreground">{scheduleLabel}</span> : null}
+            {readyByLabel ? <span>{readyByLabel}</span> : null}
           </div>
         </div>
       </Card>

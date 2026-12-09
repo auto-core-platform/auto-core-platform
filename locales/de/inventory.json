@@ -26,6 +26,10 @@
     "allSets": "Alle Sätze",
     "dueForSwap": "Fällig zum Wechsel"
   },
+  "supersession": {
+    "supersededBy": "Ersetzt durch {{sku}}",
+    "availableNow": "Aktuell verfügbar:"
+  },
   "shared": {
     "loading": "Laden…",
     "searching": "Suche…",
@@ -58,6 +62,10 @@
     },
     "loadingLedger": "Bestandsbuch wird geladen…",
     "loadLedgerFailed": "Bestandsbuch konnte nicht geladen werden.",
+    "loadMore": "Weitere laden",
+    "loadingMore": "Weitere Buchungen werden geladen…",
+    "loadMoreFailed": "Weitere Buchungen konnten nicht geladen werden.",
+    "retryLoadMore": "Erneut versuchen",
     "noLedgerActivity": "Noch keine Buchungen im Bestandsbuch.",
     "reverseAction": "Gegenbuchung",
     "reversedBadge": "Storniert",
@@ -82,7 +90,8 @@
     "category": "Kategorie",
     "location": "Lagerort",
     "transferWorkflowHint": "Verwenden Sie eine Umlagerung, um Mengen zu verschieben und Buchungen zu erzeugen.",
-    "notAvailable": "k. A."
+    "notAvailable": "k. A.",
+    "onOrder": "Bestellt / unterwegs"
   },
   "partsList": {
     "title": "Lager",
@@ -98,11 +107,14 @@
       "storageLocation": "Lagerort",
       "available": "Verfügbar",
       "price": "Preis",
-      "defaultLocation": "Standardplatz"
+      "defaultLocation": "Standardplatz",
+      "onOrder": "Bestellt"
     },
     "quantityPieces": "{{qty}} Stk.",
     "lowStock": "Niedriger Bestand",
-    "notAvailable": "k. A."
+    "notAvailable": "k. A.",
+    "onOrderPurchaseOrder": "Bestellung {{number}}",
+    "onOrderTransfer": "Umlagerung {{number}}"
   },
   "bulk": {
     "heading": "Auswahl",
@@ -180,6 +192,14 @@
     "moveInfo": "Umlagern verschiebt Bestand innerhalb des Standorts. Zwischen Standorten: Umlagerung unter Umlagerungen.",
     "moveInfoLabel": "Hinweis zu Umlagern"
   },
+  "otherSites": {
+    "title": "Bestand an anderen Standorten",
+    "siteQuantity": "{{site}}: {{count}} Stk.",
+    "request": "Umlagerung anfordern",
+    "requestAria": "Umlagerung aus {{site}} anfordern",
+    "failed": "Bestand anderer Standorte nicht ladbar",
+    "requestFailed": "Umlagerung konnte nicht angelegt werden"
+  },
   "moveStock": {
     "action": "Umlagern",
     "paletteDescription": "Bestand umlagern",
@@ -187,6 +207,7 @@
     "from": "Von Lagerplatz",
     "to": "Nach Lagerplatz",
     "selectBin": "Lagerplatz wählen",
+    "defaultBin": "Standardplatz",
     "quantity": "Menge",
     "setDefault": "Als Standardplatz setzen",
     "submit": "Umlagern",
@@ -210,6 +231,8 @@
     "costPrice": "Einkaufspreis (€)",
     "retailPrice": "Verkaufspreis (€)",
     "submit": "Anlegen",
+    "skuExists": "{{sku}} existiert bereits.",
+    "skuExistsOpen": "Artikel öffnen",
     "createFailed": "Artikel konnte nicht angelegt werden",
     "createUnconfirmed": "Artikel nicht bestätigt. Bitte prüfen Sie die Artikelliste, bevor Sie ihn erneut anlegen.",
     "created": "Lagerartikel angelegt",
@@ -244,17 +267,35 @@
       "validationManualValueRequired": "Bitte geben Sie einen Stückwert und eine Begründung für die Überschreibung ein.",
       "success": "Bestand korrigiert",
       "failed": "Bestand konnte nicht korrigiert werden",
+      "modeLabel": "Art der Korrektur",
+      "modeCount": "Gezählte Menge",
+      "modeDelta": "Zu- oder Abgang",
+      "countedQuantity": "Gezählte Menge",
+      "countedQuantityHint": "Ist-Menge am Lagerplatz. Die Differenz wird gebucht.",
+      "countSummary": "Aktuell: {{current}} Stk. → Gezählt: {{counted}} → Differenz {{difference}}",
       "currentStock": "Aktueller Bestand: {{onHand}}"
     },
     "receiveStock": {
       "title": "Wareneingang buchen",
       "storageBin": "Lagerplatz",
       "selectBin": "Lagerplatz wählen",
+      "defaultBin": "Standardplatz",
       "quantity": "Menge",
       "validationRequired": "Bitte wählen Sie einen Lagerplatz und geben Sie eine positive Menge ein.",
       "success": "Wareneingang gebucht",
       "failed": "Wareneingang konnte nicht gebucht werden",
-      "submit": "Einbuchen"
+      "submit": "Einbuchen",
+      "unitCost": "Einstandspreis (€/Stk.)",
+      "usedValue": "Verwendeter Stückwert",
+      "valueEntered": "Eingegeben",
+      "valueNone": "Kein Durchschnitt vorhanden",
+      "valueTotal": "Gesamtwert",
+      "reference": "Referenz / Lieferschein",
+      "referencePlaceholder": "Optional",
+      "purchaseOrderHint": "Bei einer Bestellung bitte dort den Wareneingang buchen: Menge, Preis und Beleg kommen aus der Bestellung. Hier buchen Sie nur Ware ohne Bestellung.",
+      "purchaseOrderLink": "Zu den Bestellungen",
+      "invalidCost": "Der Einstandspreis muss 0 oder größer sein.",
+      "purchaseOrderHintLabel": "Hinweis zu Bestellungen"
     },
     "editItem": {
       "title": "Artikel bearbeiten",

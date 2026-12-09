@@ -12,6 +12,7 @@ const termMatch = (term: string) => ({
   OR: [
     { name: { contains: term, mode: 'insensitive' } },
     { sku: { contains: term, mode: 'insensitive' } },
+    { sku_search: { contains: term, mode: 'insensitive' } },
     { brand: { name: { contains: term, mode: 'insensitive' } } },
   ],
 });
@@ -40,7 +41,10 @@ describe('InventoryService', () => {
     },
     brand: { findFirst: jest.fn() },
     inventoryStock: { findMany: jest.fn() },
+    siteMembership: { findMany: jest.fn() },
     inventoryTransaction: { groupBy: jest.fn() },
+    purchaseOrderItem: { findMany: jest.fn().mockResolvedValue([]) },
+    stockTransferLine: { findMany: jest.fn().mockResolvedValue([]) },
   };
 
   beforeEach(async () => {
@@ -52,7 +56,12 @@ describe('InventoryService', () => {
         { provide: PrismaService, useValue: mockPrismaService },
         {
           provide: TenantContextService,
-          useValue: { getTenantId: jest.fn().mockResolvedValue('tenant-1') },
+          useValue: {
+            getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+            getAuthenticatedUser: jest
+              .fn()
+              .mockReturnValue({ userId: 'uid-1' }),
+          },
         },
         {
           provide: SiteContextService,
@@ -134,7 +143,7 @@ describe('InventoryService', () => {
       ).rejects.toBeInstanceOf(ConflictException);
     });
 
-    it('rejects of-1007-mah when OF-1007-MAH exists with CATALOG_ITEM_SKU_TAKEN', async () => {
+    it('rejects of-1007-mah when OF-1007-MAH exists with INVENTORY_ITEM_SKU_EXISTS and the existing item', async () => {
       mockPrismaService.catalogItem.findMany.mockResolvedValue([
         { id: 'x', sku: 'OF-1007-MAH' },
       ]);
@@ -145,13 +154,17 @@ describe('InventoryService', () => {
 
       expect(error).toBeInstanceOf(ConflictException);
       expect((error as ConflictException).getResponse()).toMatchObject({
-        code: 'CATALOG_ITEM_SKU_TAKEN',
+        code: 'INVENTORY_ITEM_SKU_EXISTS',
+        sku: 'of-1007-mah',
+        itemId: 'x',
       });
       expect(mockPrismaService.catalogItem.create).not.toHaveBeenCalled();
     });
 
-    it('maps a unique-index race to CATALOG_ITEM_SKU_TAKEN', async () => {
-      mockPrismaService.catalogItem.findMany.mockResolvedValue([]);
+    it('maps a unique-index race to INVENTORY_ITEM_SKU_EXISTS', async () => {
+      mockPrismaService.catalogItem.findMany
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([{ id: 'x', sku: 'ABC' }]);
       mockPrismaService.catalogItem.create.mockRejectedValue({ code: 'P2002' });
 
       const error: unknown = await service
@@ -160,7 +173,24 @@ describe('InventoryService', () => {
 
       expect(error).toBeInstanceOf(ConflictException);
       expect((error as ConflictException).getResponse()).toMatchObject({
-        code: 'CATALOG_ITEM_SKU_TAKEN',
+        code: 'INVENTORY_ITEM_SKU_EXISTS',
+        itemId: 'x',
+      });
+    });
+
+    it('still answers INVENTORY_ITEM_SKU_EXISTS (itemId null) when the unique index fires but the capped lookup finds no holder', async () => {
+      mockPrismaService.catalogItem.findMany.mockResolvedValue([]);
+      mockPrismaService.catalogItem.create.mockRejectedValue({ code: 'P2002' });
+
+      const error: unknown = await service
+        .createItem({ ...base, sku: '0986' })
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(ConflictException);
+      expect((error as ConflictException).getResponse()).toMatchObject({
+        code: 'INVENTORY_ITEM_SKU_EXISTS',
+        sku: '0986',
+        itemId: null,
       });
     });
   });
@@ -240,6 +270,48 @@ describe('InventoryService', () => {
       await expect(service.findStockByLocation('x')).rejects.toBeInstanceOf(
         NotFoundException,
       );
+    });
+  });
+
+  describe('findStockAtOtherSites', () => {
+    it('throws NotFound for an item of another tenant', async () => {
+      mockPrismaService.catalogItem.findFirst.mockResolvedValue(null);
+      await expect(service.findStockAtOtherSites('x')).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      expect(mockPrismaService.siteMembership.findMany).not.toHaveBeenCalled();
+    });
+
+    it('lists member-site stock for the item', async () => {
+      mockPrismaService.catalogItem.findFirst.mockResolvedValue({
+        id: 'item-1',
+      });
+      mockPrismaService.siteMembership.findMany.mockResolvedValue([
+        { site: { id: 'site-2', code: 'GRZ', name: 'Graz' } },
+      ]);
+      mockPrismaService.inventoryStock.findMany.mockResolvedValue([
+        {
+          id: 's1',
+          site_id: 'site-2',
+          location_id: 'l1',
+          quantity_on_hand: new Prisma.Decimal(12),
+          quantity_reserved: new Prisma.Decimal(0),
+        },
+      ]);
+      await expect(service.findStockAtOtherSites('item-1')).resolves.toEqual([
+        {
+          site_id: 'site-2',
+          site_code: 'GRZ',
+          site_name: 'Graz',
+          quantity_available: 12,
+        },
+      ]);
+      expect(
+        mockPrismaService.siteMembership.findMany.mock.calls[0][0].where,
+      ).toMatchObject({
+        tenant_id: 'tenant-1',
+        site_id: { not: 'site-1' },
+      });
     });
   });
 
@@ -349,7 +421,112 @@ describe('InventoryService', () => {
     });
   });
 
+  describe('findOne supersession (AUT-1472)', () => {
+    const stock = (qty: number) => ({
+      quantity_on_hand: new Prisma.Decimal(qty),
+      quantity_reserved: new Prisma.Decimal(0),
+      location: { name: 'A1', site_id: 'site-1', type: 'bin' },
+    });
+    const row = (id: string, sku: string, next: string | null, qty = 0) => ({
+      id,
+      sku,
+      name: sku,
+      brand: { name: 'VW' },
+      brand_id: 1,
+      retail_price: 10,
+      cost_price: 5,
+      defaultLocations: [],
+      stocks: qty ? [stock(qty)] : [],
+      superseded_by: next ? { id: next, sku: `sku-${next}` } : null,
+      revision: BigInt(1),
+    });
+
+    it('WHEN the item is superseded THEN detail names the direct successor and the available end of the chain with quantity, tenant-scoped', async () => {
+      const fm = mockPrismaService.catalogItem.findFirst;
+      fm.mockResolvedValueOnce(row('a', '06J-C', 'b'))
+        .mockResolvedValueOnce(row('b', '06J-Q', 'c'))
+        .mockResolvedValueOnce(row('c', '06J-B', null, 23));
+
+      const result = await service.findOne('a');
+
+      expect(result.superseded_by).toEqual({ id: 'b', sku: 'sku-b' });
+      expect(result.available_successor).toEqual({
+        id: 'c',
+        sku: '06J-B',
+        quantity_available: 23,
+      });
+      expect(fm).toHaveBeenCalledTimes(3);
+      for (const call of fm.mock.calls) {
+        expect(call[0].where.tenant_id).toBe('tenant-1');
+      }
+    });
+
+    it('WHEN the item is not superseded THEN no successor is returned and no extra query runs', async () => {
+      mockPrismaService.catalogItem.findFirst.mockResolvedValueOnce(
+        row('a', 'X', null, 3),
+      );
+      const result = await service.findOne('a');
+      expect(result.superseded_by).toBeNull();
+      expect(result.available_successor).toBeNull();
+      expect(mockPrismaService.catalogItem.findFirst).toHaveBeenCalledTimes(1);
+    });
+
+    it('WHEN the chain is a cycle THEN it terminates without a successor', async () => {
+      mockPrismaService.catalogItem.findFirst
+        .mockResolvedValueOnce(row('a', 'A', 'b'))
+        .mockResolvedValueOnce(row('b', 'B', 'a'));
+      const result = await service.findOne('a');
+      expect(result.available_successor).toBeNull();
+    });
+  });
+
   describe('findAll', () => {
+    it('adds the open on-order quantity of the active site to each row (AUT-1576)', async () => {
+      mockPrismaService.catalogItem.findMany.mockResolvedValue([
+        {
+          id: '1',
+          sku: 'OF-1007',
+          name: 'Oil filter',
+          brand: { name: 'Mahle' },
+          brand_id: 1,
+          retail_price: 10,
+          cost_price: 4,
+          defaultLocations: [],
+          stocks: [],
+          superseded_by: null,
+          revision: BigInt(1),
+        },
+      ]);
+      mockPrismaService.catalogItem.count.mockResolvedValue(1);
+      mockPrismaService.purchaseOrderItem.findMany.mockResolvedValueOnce([
+        {
+          catalog_item_id: '1',
+          quantity: new Prisma.Decimal(4),
+          quantity_received: new Prisma.Decimal(0),
+          purchase_order: {
+            id: 'po-1',
+            order_number: 'PO-2026-0002',
+            vendor: { name: 'Mahle' },
+          },
+        },
+      ]);
+
+      const result = await service.findAll({ page: 1, pageSize: 10 });
+
+      expect(result.data[0]).toMatchObject({
+        quantity_on_order: 4,
+        on_order_sources: [
+          { kind: 'PURCHASE_ORDER', number: 'PO-2026-0002', quantity: 4 },
+        ],
+      });
+      expect(
+        mockPrismaService.purchaseOrderItem.findMany.mock.calls[0][0].where,
+      ).toMatchObject({
+        tenant_id: 'tenant-1',
+        purchase_order: { site_id: 'site-1' },
+      });
+    });
+
     it('should return paginated items with meta data', async () => {
       const mockItems = [
         {
@@ -380,7 +557,7 @@ describe('InventoryService', () => {
           retail_price: 200,
           defaultLocations: [],
           stocks: [],
-          superseded_by: { id: '3' },
+          superseded_by: { id: '3', sku: 'SKU-3' },
           revision: BigInt(20),
         },
       ];
@@ -404,7 +581,11 @@ describe('InventoryService', () => {
             quantity_available: 8,
             warehouse_location: 'Loc 1',
             revision: 10,
+            quantity_on_order: 0,
+            on_order_sources: [],
             default_location: null,
+            default_locations: [],
+            superseded_by: null,
           },
           {
             id: '2',
@@ -419,7 +600,11 @@ describe('InventoryService', () => {
             quantity_available: 0,
             warehouse_location: 'N/A',
             revision: 20,
+            quantity_on_order: 0,
+            on_order_sources: [],
             default_location: null,
+            default_locations: [],
+            superseded_by: { id: '3', sku: 'SKU-3' },
           },
         ],
         meta: {
@@ -450,6 +635,69 @@ describe('InventoryService', () => {
       );
     });
 
+    it('should filter to brands the vendor supports (vendorId)', async () => {
+      await service.findAll({ page: 1, limit: 10, vendorId: 'vendor-1' });
+
+      expect(prisma.catalogItem.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            tenant_id: 'tenant-1',
+            brand: {
+              vendors: { some: { id: 'vendor-1', tenant_id: 'tenant-1' } },
+            },
+          },
+        }),
+      );
+    });
+
+    it('should filter to brands the vendor does not support (notVendorId)', async () => {
+      await service.findAll({ page: 1, limit: 10, notVendorId: 'vendor-1' });
+
+      expect(prisma.catalogItem.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            tenant_id: 'tenant-1',
+            brand: {
+              vendors: { none: { id: 'vendor-1', tenant_id: 'tenant-1' } },
+            },
+          },
+        }),
+      );
+    });
+
+    it('should combine vendorId and notVendorId in one brand relation filter', async () => {
+      await service.findAll({
+        page: 1,
+        limit: 10,
+        vendorId: 'vendor-1',
+        notVendorId: 'vendor-2',
+      });
+
+      const where = (prisma.catalogItem.findMany as jest.Mock).mock.calls.at(
+        -1,
+      )[0].where;
+      expect(where.brand.vendors).toEqual({
+        some: { id: 'vendor-1', tenant_id: 'tenant-1' },
+        none: { id: 'vendor-2', tenant_id: 'tenant-1' },
+      });
+    });
+
+    it('should load the supplying vendors of each brand only for notVendorId searches', async () => {
+      await service.findAll({ page: 1, limit: 10, notVendorId: 'vendor-1' });
+      const withVendors = (
+        prisma.catalogItem.findMany as jest.Mock
+      ).mock.calls.at(-1)[0].include.brand;
+      expect(withVendors.include.vendors.where).toEqual({
+        tenant_id: 'tenant-1',
+      });
+
+      await service.findAll({ page: 1, limit: 10 });
+      expect(
+        (prisma.catalogItem.findMany as jest.Mock).mock.calls.at(-1)[0].include
+          .brand,
+      ).toBe(true);
+    });
+
     it('should support fuzzy search across name, sku, and brand', async () => {
       const search = 'bosch';
       await service.findAll({ page: 1, limit: 10, search });
@@ -459,6 +707,38 @@ describe('InventoryService', () => {
           where: wordsOrCode(search),
         }),
       );
+    });
+
+    it.each([
+      ['of1007', 'of1007'],
+      ['06J115561B', '06J115561B'],
+      ['of-1007-mah', 'of1007mah'],
+    ])(
+      'should search %s on the separator-free sku column',
+      async (search, normalized) => {
+        await service.findAll({ page: 1, limit: 10, search });
+
+        const where = (prisma.catalogItem.findMany as jest.Mock).mock.calls.at(
+          -1,
+        )[0].where;
+        expect(where.tenant_id).toBe('tenant-1');
+        expect(where.AND).toContainEqual(
+          expect.objectContaining({
+            OR: expect.arrayContaining([
+              { sku_search: { contains: normalized, mode: 'insensitive' } },
+            ]),
+          }),
+        );
+      },
+    );
+
+    it('should skip the normalized sku clause when a term has no letters or digits', async () => {
+      await service.findAll({ page: 1, limit: 10, search: '--' });
+
+      const where = (prisma.catalogItem.findMany as jest.Mock).mock.calls.at(
+        -1,
+      )[0].where;
+      expect(JSON.stringify(where.AND ?? [])).not.toContain('sku_search');
     });
 
     it.each(['Mahle Oil', 'Oil Filter Mahle', 'Bosch Wiper'])(
@@ -561,6 +841,26 @@ describe('InventoryService', () => {
       expect(result.meta.page).toBe(5);
       expect(result.meta.total).toBe(10);
       expect(result.meta.pageCount).toBe(1);
+    });
+  });
+  describe('findBySku (AUT-1459)', () => {
+    it('returns the holder of the part number (trimmed, case-insensitive), or null', async () => {
+      mockPrismaService.catalogItem.findMany.mockResolvedValueOnce([
+        { id: 'item-42', sku: 'OF-1007-MAH' },
+      ]);
+      await expect(service.findBySku(' of-1007-mah ')).resolves.toEqual({
+        id: 'item-42',
+      });
+      expect(mockPrismaService.catalogItem.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            tenant_id: 'tenant-1',
+            sku: { contains: 'OF-1007-MAH', mode: 'insensitive' },
+          },
+        }),
+      );
+      mockPrismaService.catalogItem.findMany.mockResolvedValueOnce([]);
+      await expect(service.findBySku('B')).resolves.toBeNull();
     });
   });
 });

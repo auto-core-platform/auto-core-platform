@@ -78,6 +78,30 @@ export class MechanicQueueItemDto {
   @ApiProperty({ type: String, required: false, nullable: true })
   scheduledDate?: string | null;
 
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description: 'Order appointment start (ISO instant). No customer data.',
+  })
+  orderScheduledStartAt?: string | null;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description: 'Order promised completion / pickup time (ISO instant).',
+  })
+  orderScheduledEndAt?: string | null;
+
+  @ApiProperty({
+    description: 'True when the requesting mechanic has an open labor entry.',
+  })
+  hasOpenLaborEntry!: boolean;
+
+  @ApiProperty({ type: Date, required: false, nullable: true })
+  laborStartedAt?: Date | null;
+
   @ApiProperty({ type: [MechanicPartLineDto] })
   partLines!: MechanicPartLineDto[];
 

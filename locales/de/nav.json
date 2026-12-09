@@ -127,6 +127,8 @@
     "placeholder": "Teile, Kunden, Fahrzeuge, Aufträge…",
     "emptyNoMatch": "Keine Teile, Kunden, Fahrzeuge, Aufträge oder Befehle passen zu „{{query}}“.",
     "emptyHint": "Vollständigen Namen (Vor- und Nachname), Kennzeichen, FIN oder Auftragsnummer versuchen.",
+    "emptyMechanic": "Keine Ihrer Aufgaben passt zu „{{query}}“.",
+    "emptyMechanicHint": "Aufgabentitel, Kennzeichen oder Auftragsnummer versuchen.",
     "unavailable": "Suche vorübergehend nicht verfügbar.",
     "groupUnavailable": "Diese Ergebnisse sind vorübergehend nicht verfügbar.",
     "part": {
@@ -134,7 +136,8 @@
       "noBin": "Kein Platz",
       "receive": "Einbuchen",
       "move": "Umlagern",
-      "adjust": "Korrigieren"
+      "adjust": "Korrigieren",
+      "onOrder": "{{quantity}} bestellt"
     },
     "otherSite": "Anderer Standort",
     "recent": "Zuletzt geöffnet",
@@ -146,6 +149,7 @@
       "stockVehicle": "Fahrzeugbestand",
       "tyreSet": "Reifensätze",
       "workshopOrder": "Werkstattaufträge",
+      "mechanicTask": "Meine Aufgaben",
       "appointment": "Termine",
       "estimate": "Kostenvoranschläge",
       "salesOrder": "Kundenaufträge",
@@ -252,6 +256,7 @@
     "mechanicTask": "Aufgabe",
     "login": "Anmelden",
     "notFound": "Seite nicht gefunden",
-    "tyrePrepare": "Reifen vorbereiten"
+    "tyrePrepare": "Reifen vorbereiten",
+    "mechanicLeave": "Mein Urlaub"
   }
 }

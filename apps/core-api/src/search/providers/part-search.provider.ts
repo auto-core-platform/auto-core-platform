@@ -3,6 +3,8 @@ import {
   catalogCodeWhere,
   describeCodeMatch,
 } from '../../inventory/catalog-code-match.js';
+import { normalizeIdentifier } from '../../common/utils/identifier-search.util.js';
+import { loadOnOrder } from '../../inventory/inventory-on-order.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
   collectMatches,
@@ -59,16 +61,22 @@ function matchWhere(
   if (!NAME_OR_SKU_KINDS.has(query.kind)) {
     return byCode.length > 0 ? { OR: byCode } : null;
   }
+  const normalized = normalizeIdentifier(query.text);
   return {
     OR: [
       { sku: tierFilter(tier, query.text) },
+      ...(normalized ? [{ sku_search: tierFilter(tier, normalized) }] : []),
       nameWhere(query, tier),
       ...byCode,
     ],
   };
 }
 
-type PartStock = { availableQuantity: number; binLocation: string | null };
+type PartStock = {
+  availableQuantity: number;
+  binLocation: string | null;
+  onOrderQuantity?: number;
+};
 
 type StockRow = {
   catalog_item_id: string;
@@ -177,11 +185,23 @@ export class PartSearchProvider implements SearchProvider {
       },
     });
     const summary = summarizeStocks(stocks);
+    const onOrder = await loadOnOrder(
+      this.prisma,
+      ctx.tenantId,
+      activeSiteId,
+      rows.map(({ row }) => row.id),
+    );
     // Parts that have no stock row at the site show "0", not nothing.
     for (const { row } of rows) {
       if (!summary.has(row.id)) {
         summary.set(row.id, { availableQuantity: 0, binLocation: null });
       }
+    }
+    for (const [id, stock] of summary) {
+      summary.set(id, {
+        ...stock,
+        onOrderQuantity: onOrder.get(id)?.quantity_on_order ?? 0,
+      });
     }
     return summary;
   }

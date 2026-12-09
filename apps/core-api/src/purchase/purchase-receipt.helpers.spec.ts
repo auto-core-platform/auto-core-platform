@@ -120,20 +120,50 @@ describe('purchase-receipt.helpers', () => {
       ).toThrow(new BadRequestException('Item poi-1 not found in DB'));
     });
 
-    it('throws BadRequestException if receiving more than ordered', () => {
+    it('ACCEPT keeps the full quantity and reports the excess over the rest', () => {
+      const [item] = aggregateAndValidateReceiptItems(
+        [{ itemId: 'poi-1', quantity: 10, overDelivery: 'ACCEPT' }],
+        poItems,
+        currentItemsMap,
+      );
+
+      expect(item.quantity.toString()).toBe('10');
+      expect(item.excess.toString()).toBe('2');
+    });
+
+    it('REJECT trims the booked quantity to the open rest', () => {
+      const [item] = aggregateAndValidateReceiptItems(
+        [{ itemId: 'poi-1', quantity: 10, overDelivery: 'REJECT' }],
+        poItems,
+        currentItemsMap,
+      );
+
+      expect(item.quantity.toString()).toBe('8');
+      expect(item.excess.toString()).toBe('2');
+    });
+
+    it('throws PURCHASE_RECEIPT_EXCEEDS_REMAINING with sku and open remainder if receiving more than ordered', () => {
       const receivedItems = [{ itemId: 'poi-1', quantity: 9 }];
 
-      expect(() =>
+      let thrown: unknown;
+      try {
         aggregateAndValidateReceiptItems(
           receivedItems,
           poItems,
-          currentItemsMap,
-        ),
-      ).toThrow(
-        new BadRequestException(
-          'Cannot receive more than ordered for item poi-1',
-        ),
-      );
+          new Map([
+            ['poi-1', { ...poItems[0], catalog_item: { sku: 'SKU-1' } }],
+          ]),
+        );
+      } catch (error) {
+        thrown = error;
+      }
+
+      expect(thrown).toBeInstanceOf(BadRequestException);
+      expect((thrown as BadRequestException).getResponse()).toMatchObject({
+        code: 'PURCHASE_RECEIPT_EXCEEDS_REMAINING',
+        sku: 'SKU-1',
+        remaining: '8',
+      });
     });
   });
 
