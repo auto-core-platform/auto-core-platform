@@ -178,6 +178,9 @@
       "marketingWithoutConsentWarning": "Warning: A marketing call without consent is logged in the audit log for administrators.",
       "revokeConsent": "Customer revokes consent",
       "revokeConsentHint": "Phone consent will be deactivated immediately.",
+      "grantConsent": "Customer consents to phone reminders (inspection/service)",
+      "grantConsentInfoLabel": "Consent wording",
+      "grantConsentWording": "The customer agrees to be called by the workshop with reminders about inspection and service appointments. Consent can be withdrawn at any time.",
       "saveSuccess": "Contact logged.",
       "saveError": "Could not save the contact. Please try again.",
       "channels": {
@@ -207,10 +210,9 @@
     "windowAria": "Period",
     "windowDays": "{{count}} days",
     "windowExpired": "Expired (30 days)",
-    "loadError": "Could not load warranty due list.",
     "empty": "No due vehicles in the selected window.",
     "emptyExpired": "No expired deadlines in the last 30 days.",
-    "searchPlaceholder": "Vehicle, customer or deadline",
+    "searchPlaceholder": "Vehicle, sale, customer, deadline",
     "columns": {
       "vehicle": "Vehicle",
       "customer": "Customer",
@@ -364,12 +366,18 @@
     "b2b": "B2B — warranty per contract",
     "dataUnknown": "Warranty data unknown.",
     "noSale": "No completed vehicle sale warranty on file.",
+    "saleLink": "Sale {{number}}",
+    "invoiceLink": "Invoice",
+    "invoiceLinkNumber": "Invoice {{number}}",
     "repairsNote": "Extensions from repairs are not tracked.",
     "repairsNoteAria": "Show extension note"
   },
   "gewaehrleistungFristen": {
     "basisfrist": "Base period until {{date}}",
     "presumption": "Presumption period until {{date}}",
+    "shortened": "Shortened to 1 year (agreed)",
+    "warranty_one": "Warranty {{count}} month",
+    "warranty_other": "Warranty {{count}} months",
     "expired": "Expired"
   },
   "dashboardWidgets": {

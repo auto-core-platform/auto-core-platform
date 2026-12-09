@@ -655,6 +655,7 @@
       "create": "Lieferant",
       "saveViewTitle": "Lieferanten",
       "searchPlaceholder": "Lieferanten durchsuchen…",
+      "brandFilter": "Marke",
       "deleteConfirmTitle": "Lieferant löschen",
       "deleteConfirm": "Diesen Lieferanten wirklich löschen?",
       "deleted": "Lieferant gelöscht",
@@ -689,10 +690,10 @@
         "account_number": "Kontonummer"
       },
       "tabs": {
-        "activeOrders": "Aktive Bestellungen",
-        "invoiceHistory": "Rechnungsverlauf",
-        "supportedBrands": "Unterstützte Marken",
-        "vendorArticles": "Lieferanten-Artikelnummern"
+        "activeOrders": "Bestellungen",
+        "invoiceHistory": "Rechnungen",
+        "supportedBrands": "Marken",
+        "vendorArticles": "Artikel"
       },
       "openOrderAria": "Bestellung {{number}} öffnen",
       "noActiveOrders": "Keine aktiven Bestellungen",
@@ -723,6 +724,17 @@
           "skontoPair": "Skontotage und Skonto % zusammen",
           "skontoWindow": "Skontotage kürzer als Zahlungsziel"
         }
+      },
+      "address": {
+        "title": "Anschrift und UID",
+        "street": "Straße",
+        "zip": "PLZ",
+        "city": "Ort",
+        "country": "Land (ISO)",
+        "vatId": "UID-Nummer",
+        "save": "Speichern",
+        "saved": "Anschrift gespeichert",
+        "saveFailed": "Anschrift nicht gespeichert"
       },
       "bank": {
         "title": "Zahlung",

@@ -188,10 +188,10 @@ describe('VendorDetail Price List & Articles integration', () => {
     )
   })
 
-  it('renders "Lieferanten-Artikelnummern" tab with mapped articles', () => {
+  it('renders "Artikel" tab with mapped articles', () => {
     renderComponent()
 
-    const tabTrigger = screen.getByRole('tab', { name: /Lieferanten-Artikelnummern/i })
+    const tabTrigger = screen.getByRole('tab', { name: /Artikel/i })
     expect(tabTrigger).toBeInTheDocument()
 
     fireEvent.click(tabTrigger)

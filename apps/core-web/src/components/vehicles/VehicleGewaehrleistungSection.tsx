@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { InfoHint } from '@/components/ui/info-hint'
 import type { VehicleSale } from '@/api/vehicle-stock'
 import { StatusBadge } from '@/components/status/StatusBadge'
+import { GewaehrleistungSaleLinks } from '@/components/vehicles/GewaehrleistungSaleLinks'
 import { GewaehrleistungFristen } from '@/components/vehicles/GewaehrleistungFristen'
 import { gewaehrleistungStatusBadge } from '@/lib/vehicle-sale-warranty'
 
@@ -44,6 +45,7 @@ export function VehicleGewaehrleistungSection({ sales }: VehicleGewaehrleistungS
           <GewaehrleistungFristen sale={sale} />
         ) : <p className="text-sm">{t('gewaehrleistungSection.dataUnknown')}</p>
       ) : null}
+      {sale ? <GewaehrleistungSaleLinks sale={sale} /> : null}
     </section>
   )
 }

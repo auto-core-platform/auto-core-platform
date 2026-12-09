@@ -12,6 +12,7 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
+import { VendorAddressCard } from './VendorAddressCard'
 import { VendorBankCard } from './VendorBankCard'
 import { VendorPaymentTermsCard } from './VendorPaymentTermsCard'
 import {
@@ -120,6 +121,10 @@ export default function VendorDetail() {
             onRetryField={retryField}
             onDismissField={dismissField}
           />
+          <VendorAddressCard
+            key={`${vendor.id}:${vendor.address_street}:${vendor.address_zip}:${vendor.address_city}:${vendor.address_country}:${vendor.vat_id}`}
+            vendor={vendor}
+          />
           <VendorBankCard key={`${vendor.id}:${vendor.iban}:${vendor.bic}`} vendor={vendor} />
           <VendorPaymentTermsCard
             key={`${vendor.id}:${vendor.payment_term_days}:${vendor.skonto_days}:${vendor.skonto_percent}`}
@@ -127,7 +132,7 @@ export default function VendorDetail() {
           />
         </div>
 
-        <div className='lg:col-span-2'>
+        <div className='min-w-0 lg:col-span-2'>
           <Tabs defaultValue='orders'>
             <TabsList>
               <TabsTrigger value='orders'>{t('vendors.detail.tabs.activeOrders', { ns: 'finance' })}</TabsTrigger>

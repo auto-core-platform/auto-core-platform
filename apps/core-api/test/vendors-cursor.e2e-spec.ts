@@ -367,4 +367,57 @@ describe('Suppliers cursor list (AUT-961 e2e)', () => {
     });
     expect(offset.body.meta.scopeContextDigest).toBeUndefined();
   });
+
+  // AUT-1847: the brand filter finds suppliers by supportedBrands, not by name, in the caller tenant only.
+  it('filters the list, the count and the offset list by brand inside the tenant', async () => {
+    const brandName = `Bosch-${Date.now()}`;
+    const brand = await prisma.brand.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        name: brandName,
+        normalized_name: brandName.toLowerCase(),
+        isPartManufacturer: true,
+      },
+    });
+    const otherBrand = await prisma.brand.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        name: `${brandName}-other`,
+        normalized_name: `${brandName.toLowerCase()}-other`,
+        isPartManufacturer: true,
+      },
+    });
+    await seedVendors([{ name: 'Autoteile Berger' }, { name: 'Ohne Marke' }]);
+    const berger = await prisma.vendor.findFirstOrThrow({
+      where: { tenant_id: tenant.tenantId, name: 'Autoteile Berger' },
+    });
+    await prisma.vendor.update({
+      where: { id: berger.id },
+      data: { supportedBrands: { connect: [{ id: brand.id }] } },
+    });
+    const brandIds = String(brand.id);
+
+    const page = await list({ brandIds }).expect(200);
+    expect((page.body.data as { name: string }[]).map((r) => r.name)).toEqual([
+      'Autoteile Berger',
+    ]);
+    const counted = await count({ brandIds }).expect(200);
+    expect(counted.body.count).toBe(1);
+    const none = await list({ brandIds: String(otherBrand.id) }).expect(200);
+    expect(none.body.data).toEqual([]);
+    const both = await list({
+      brandIds: `${brand.id},${otherBrand.id}`,
+    }).expect(200);
+    expect(both.body.data).toHaveLength(1);
+
+    const offset = await request(app.getHttpServer())
+      .get(VENDORS)
+      .query({ page: '1', pageSize: '10', brandIds })
+      .set('Authorization', bearer)
+      .expect(200);
+    expect((offset.body.data as { name: string }[]).map((r) => r.name)).toEqual(
+      ['Autoteile Berger'],
+    );
+    expect(offset.body.meta.total).toBe(1);
+  });
 });
