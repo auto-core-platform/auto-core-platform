@@ -2,6 +2,7 @@ import { createE2eApp } from './helpers/e2e-suite.js';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
+import { SCOPE_CONTEXT_HEADER } from '../src/auth/scope-context/scope-context.constants.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { viennaIsoDay } from '../src/vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
 import {
@@ -130,6 +131,43 @@ describe('Vehicle Gewaehrleistung due list (e2e)', () => {
       .expect(400);
   });
 
+  it('returns Basisfristen that expired in the last 30 days, oldest first, without running or other-scope sales', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/api/vehicle-stock/gewaehrleistung-due?expiredWithinDays=30')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+
+    expect(response.body.data.map((sale: { id: string }) => sale.id)).toEqual([
+      '00000000-0000-4000-8000-000000000010',
+      '00000000-0000-4000-8000-000000000009',
+    ]);
+  });
+
+  it('serves the expired window in cursor mode with the same two rows', async () => {
+    const handshake = await request(app.getHttpServer())
+      .post('/api/auth/scope-context')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    const response = await request(app.getHttpServer())
+      .get('/api/vehicle-stock/gewaehrleistung-due')
+      .query({ expiredWithinDays: '30', pagination: 'cursor' })
+      .set('Authorization', `Bearer ${token}`)
+      .set(SCOPE_CONTEXT_HEADER, handshake.body.scopeContext as string)
+      .expect(200);
+    expect(response.body.data).toHaveLength(2);
+  });
+
+  it.each([
+    'expiredWithinDays=45',
+    'expiredWithinDays=30&endsWithinDays=30',
+    '',
+  ])('rejects an invalid expired or combined window (%s)', async (queryString) => {
+    await request(app.getHttpServer())
+      .get(`/api/vehicle-stock/gewaehrleistung-due?${queryString}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(400);
+  });
+
   async function seedDueSales(
     scopeTenantId: string,
     saleSiteId: string,
@@ -212,6 +250,35 @@ describe('Vehicle Gewaehrleistung due list (e2e)', () => {
         days: 91,
         consumer: true,
         site_id: saleSiteId,
+      },
+      // Expired fixtures: yesterday and the 30-day edge are in the expired view, day 31 is not.
+      {
+        id: makeSaleId(9),
+        sequence: 9,
+        days: -1,
+        consumer: true,
+        site_id: saleSiteId,
+      },
+      {
+        id: makeSaleId(10),
+        sequence: 10,
+        days: -30,
+        consumer: true,
+        site_id: saleSiteId,
+      },
+      {
+        id: makeSaleId(11),
+        sequence: 11,
+        days: -31,
+        consumer: true,
+        site_id: saleSiteId,
+      },
+      {
+        id: makeSaleId(12),
+        sequence: 12,
+        days: -1,
+        consumer: true,
+        site_id: excludedSiteId ?? saleSiteId,
       },
     ];
     await Promise.all(
