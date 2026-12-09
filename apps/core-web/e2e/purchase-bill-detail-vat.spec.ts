@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { DE_FINANCE } from './helpers/de-finance'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { trackFlowErrors } from './helpers/flow-errors'
 import { createMockPurchaseBill, createMockVendor } from './utils/mock-factories'
 
 const BILL_ID = 'bill-vat-1'
@@ -43,6 +44,16 @@ const line = (over: Record<string, unknown>) => ({
 })
 
 test.describe('AUT-1532: Eingangsrechnung Detail mit Netto, USt und Brutto', () => {
+  // Acceptance criterion: no new console or network errors while the new lines/totals UI renders.
+  let flowErrors: ReturnType<typeof trackFlowErrors>
+  test.beforeEach(({ page }) => {
+    flowErrors = trackFlowErrors(page)
+  })
+  test.afterEach(() => {
+    expect(flowErrors.consoleErrors, 'console errors').toEqual([])
+    expect(flowErrors.failedResponses, 'failed purchase-invoice responses').toEqual([])
+  })
+
   test('WHEN gebuchte Rechnung mit 12 x 53,00 THEN Zeile zeigt USt-Satz, Netto, Brutto und Summenblock', async ({ page }, testInfo) => {
     await mockBill(page, [line({})], '763.20')
     await openBill(page)
@@ -52,6 +63,8 @@ test.describe('AUT-1532: Eingangsrechnung Detail mit Netto, USt und Brutto', () 
       await expect(table.getByRole('columnheader', { name })).toBeVisible()
     }
     const row = table.getByRole('row', { name: /Bremsscheibe/ })
+    // Columns: description, quantity, unit price, USt (%), net, gross
+    await expect(row.getByRole('cell').nth(3)).toHaveText('20')
     await expect(row).toContainText('636,00')
     await expect(row).toContainText('763,20')
 
