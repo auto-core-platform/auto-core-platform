@@ -100,8 +100,8 @@ test.describe('Rechnung ausstellen needs confirmation (AUT-2024)', () => {
     await mockOrderAndInvoice(page, issueRequests)
     const { dialog } = await openIssueDialog(page, 'en')
     const summary = dialog.getByTestId('issue-confirm-summary')
-    await expect(summary).toContainText(/120\.00/)
-    await expect(summary).toContainText(/20\.00/)
+    await expect(summary).toContainText(/€\s*120,00/)
+    await expect(summary).toContainText(/€\s*20,00/)
     await testInfo.attach('aut-2024-issue-confirm-en-375', { body: await page.screenshot(), contentType: 'image/png' })
 
     await dialog.getByRole('button', { name: enCommon.actions.cancel }).click()
