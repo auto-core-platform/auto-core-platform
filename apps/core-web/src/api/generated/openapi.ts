@@ -4095,6 +4095,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vehicle-stock/{vehicleId}/costs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Book external cost on a stock vehicle */
+        post: operations["VehicleStockController_createCost"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-stock/{vehicleId}/costs/{entryId}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel (storno) a booked external cost entry */
+        post: operations["VehicleStockController_reverseCost"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-stock/{vehicleId}/photos": {
         parameters: {
             query?: never;
@@ -8924,6 +8958,13 @@ export interface components {
         /** @enum {string} */
         TransactionType: "PURCHASE_RECEIPT" | "SALE_ISSUE" | "ADJUSTMENT" | "TRANSFER_IN" | "TRANSFER_OUT" | "INITIAL_BALANCE" | "WORKSHOP_CONSUMPTION";
         /** @enum {string} */
+        LedgerReferenceKind: "MANUAL_RECEIPT" | "MANUAL_ADJUSTMENT" | "MANUAL_REVERSAL" | "REVALUATION" | "OPENING_STOCK" | "TRANSFER" | "STOCK_TRANSFER" | "PURCHASE_ORDER" | "INVENTORY_COUNT" | "INVOICE" | "DELIVERY_NOTE" | "WORK_ORDER" | "OTHER";
+        InventoryTransactionReferenceDto: {
+            kind: components["schemas"]["LedgerReferenceKind"];
+            number: string | null;
+            document_id: string | null;
+        };
+        /** @enum {string} */
         StockAdjustmentReason: "INVENTORY_COUNT" | "BREAKAGE" | "SHRINKAGE" | "FOUND" | "BOOKING_ERROR" | "OTHER";
         InventoryTransactionItemDto: {
             sku: string;
@@ -8938,6 +8979,7 @@ export interface components {
             quantity: string;
             type: components["schemas"]["TransactionType"];
             reference_id?: string | null;
+            reference?: components["schemas"]["InventoryTransactionReferenceDto"];
             cost_basis?: string | null;
             extended_value?: string | null;
             reason?: components["schemas"]["StockAdjustmentReason"] | null;
@@ -9284,6 +9326,13 @@ export interface components {
             items: components["schemas"]["PurchaseOrderItemResponseDto"][];
             /** Format: date-time */
             createdAt: string;
+            /**
+             * Format: date-time
+             * @description Expected delivery day (UTC midnight of the calendar date)
+             */
+            expected_delivery_date: string | null;
+            /** Format: date-time */
+            sent_at: string | null;
         };
         ReceiveItemDto: {
             /**
@@ -9385,6 +9434,12 @@ export interface components {
              * @example site-uuid
              */
             expectedSiteId?: string;
+            /**
+             * Format: date
+             * @description Expected delivery day (YYYY-MM-DD); null clears it. Not allowed on completed orders.
+             * @example 2026-12-24
+             */
+            expectedDeliveryDate?: string | null;
         };
         AddPurchaseOrderItemsDto: {
             /** @description Items to add to the purchase order */
@@ -10221,12 +10276,19 @@ export interface components {
             customer_id?: string | null;
             /** Format: date */
             first_registration_date?: string | null;
+            mileage?: number | null;
+            color?: string | null;
             co2_wltp_g_km?: number | null;
             co2_nedc_g_km?: number | null;
             typenschein_no?: string | null;
             nova_class?: string | null;
             emission_class?: string | null;
             customer?: components["schemas"]["CustomerResponseDto"] | null;
+            /**
+             * @description CUSTOMER, or dealer stock (USED/NEW/DEMO). Null when the stock location is outside the caller sites.
+             * @enum {string|null}
+             */
+            inventory_role?: "CUSTOMER" | "USED" | "NEW" | "DEMO" | null;
             pickerl_due?: components["schemas"]["PickerlDueDto"];
             /** @description Detail only: parties active today, each with role and customer. */
             parties?: components["schemas"]["VehiclePartyResponseDto"][];
@@ -10796,6 +10858,10 @@ export interface components {
             year: number;
             vin?: string | null;
             plate?: string | null;
+            /** Format: date */
+            first_registration_date?: string | null;
+            mileage?: number | null;
+            color?: string | null;
         };
         CustomerVehiclePartyVehicleDto: {
             id: string;
@@ -12258,12 +12324,19 @@ export interface components {
             customer_id?: string | null;
             /** Format: date */
             first_registration_date?: string | null;
+            mileage?: number | null;
+            color?: string | null;
             co2_wltp_g_km?: number | null;
             co2_nedc_g_km?: number | null;
             typenschein_no?: string | null;
             nova_class?: string | null;
             emission_class?: string | null;
             customer?: components["schemas"]["CustomerResponseDto"] | null;
+            /**
+             * @description CUSTOMER, or dealer stock (USED/NEW/DEMO). Null when the stock location is outside the caller sites.
+             * @enum {string|null}
+             */
+            inventory_role?: "CUSTOMER" | "USED" | "NEW" | "DEMO" | null;
             pickerl_due?: components["schemas"]["PickerlDueDto"];
             /** @description Detail only: parties active today, each with role and customer. */
             parties?: components["schemas"]["VehiclePartyResponseDto"][];
@@ -12314,12 +12387,19 @@ export interface components {
             customer_id?: string | null;
             /** Format: date */
             first_registration_date?: string | null;
+            mileage?: number | null;
+            color?: string | null;
             co2_wltp_g_km?: number | null;
             co2_nedc_g_km?: number | null;
             typenschein_no?: string | null;
             nova_class?: string | null;
             emission_class?: string | null;
             customer: components["schemas"]["CustomerResponseDto"] | null;
+            /**
+             * @description CUSTOMER, or dealer stock (USED/NEW/DEMO). Null when the stock location is outside the caller sites.
+             * @enum {string|null}
+             */
+            inventory_role?: "CUSTOMER" | "USED" | "NEW" | "DEMO" | null;
             pickerl_due?: components["schemas"]["PickerlDueDto"];
             /** @description Detail only: parties active today, each with role and customer. */
             parties?: components["schemas"]["VehiclePartyResponseDto"][];
@@ -13783,6 +13863,10 @@ export interface components {
             mileage?: number;
             key_number?: string;
             registration_certificate_no?: string;
+            /** Format: date */
+            first_registration_date?: string;
+            fuel_type?: string;
+            power_kw?: number;
             purchase_price: number;
             location_id?: string;
         };
@@ -13801,6 +13885,10 @@ export interface components {
             mileage?: number;
             key_number?: string;
             registration_certificate_no?: string;
+            /** Format: date */
+            first_registration_date?: string;
+            fuel_type?: string;
+            power_kw?: number;
             purchase_price?: number;
             location_id?: Record<string, never>;
             /** @description Target site ID to retarget vehicle purchase to (DRAFT only) */
@@ -13900,6 +13988,8 @@ export interface components {
             first_name: string | null;
             last_name: string | null;
             company_name: string | null;
+            email: string | null;
+            phone: string | null;
         };
         GewaehrleistungDueListItemDto: {
             id: string;
@@ -13915,6 +14005,8 @@ export interface components {
             gewaehrleistung_rule_version: string | null;
             vehicle: components["schemas"]["GewaehrleistungDueVehicleDto"];
             customer: components["schemas"]["GewaehrleistungDueCustomerDto"];
+            /** @description False when the customer has no active phone consent or is contact-blocked: do not call. */
+            phone_consent_allowed: boolean;
         };
         GewaehrleistungDueListResponseDto: {
             data: components["schemas"]["GewaehrleistungDueListItemDto"][];
@@ -13942,6 +14034,9 @@ export interface components {
             age_bucket: "0_30" | "31_60" | "61_90" | "91_180" | "over_180" | null;
             cost_basis: string;
             asking_price: string | null;
+            /** @enum {string|null} */
+            asking_price_source: "LISTING" | "SALE_DRAFT" | null;
+            calculated_profit: string | null;
             location: string | null;
         };
         VehicleStockReportPaginationMetaDto: {
@@ -13963,6 +14058,7 @@ export interface components {
         VehicleStockAgeReportSummaryDto: {
             over_90_count: number;
             over_90_cost_basis: string;
+            page_calculated_profit_total: string;
             bucket_counts: {
                 [key: string]: number;
             };
@@ -13977,6 +14073,7 @@ export interface components {
             id: string;
             sale_number: string;
             vehicle_id: string;
+            buyer_name: string;
             make: string;
             model: string;
             year: number;
@@ -13996,6 +14093,9 @@ export interface components {
             gross_margin_unknown_count: number;
             gross_margin_total: string;
             gross_margin_average: string | null;
+            gross_margin_percent_average: string | null;
+            sale_price_total: string;
+            days_to_sell_average: string | null;
             by_inventory_role: {
                 [key: string]: components["schemas"]["VehicleStockMarginRoleTotalsDto"];
             };
@@ -14036,6 +14136,22 @@ export interface components {
             toSiteId: string;
             toLocationId: string;
             expectedLocationId: string;
+        };
+        /** @enum {string} */
+        VehicleCostCategory: "PAINT" | "TRANSPORT" | "INSPECTION" | "REPAIR" | "OTHER";
+        CreateVehicleCostDto: {
+            /** @description Net amount in EUR, at most two decimals */
+            amount: number;
+            category: components["schemas"]["VehicleCostCategory"];
+            supplier?: string;
+            /** @description Receipt or invoice number */
+            documentReference?: string;
+            /**
+             * Format: date
+             * @description Defaults to today
+             */
+            postingDate?: string;
+            notes?: string;
         };
         VehicleMediaDto: {
             /** Format: uuid */
@@ -16064,6 +16180,11 @@ export interface components {
             carryoverMinutes: number;
             leaveBalanceYear: number;
             remainingLeaveMinutes: number;
+            /**
+             * @description Average working minutes per workday of the current work schedule; basis for showing leave minutes as days.
+             * @example 480
+             */
+            averageWorkdayMinutes: number;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -16155,6 +16276,11 @@ export interface components {
             employee: components["schemas"]["HrMeEmployeeDto"];
             clockState: components["schemas"]["AttendanceState"];
             remainingLeaveMinutes: number;
+            /**
+             * @description Average working minutes per workday of the current work schedule (480 without one); basis for showing leave minutes as days.
+             * @example 480
+             */
+            averageWorkdayMinutes: number;
             timezone: string;
         };
         /** @enum {string} */
@@ -16638,6 +16764,8 @@ export interface components {
             receivedByUserId: string | null;
             rejectReason: string | null;
             cancelReason: string | null;
+            /** @enum {string|null} */
+            returnReason: "TRANSPORT_DAMAGE" | "NOT_ARRIVED" | "WRONG_DELIVERY" | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -16716,6 +16844,8 @@ export interface components {
         ReturnStockTransferDto: {
             expectedVersion: number;
             idempotencyKey: string;
+            /** @enum {string} */
+            reason: "TRANSPORT_DAMAGE" | "NOT_ARRIVED" | "WRONG_DELIVERY";
             lines: components["schemas"]["ReturnStockTransferLineDto"][];
         };
         InventoryCountEntryResponseDto: {
@@ -16825,6 +16955,23 @@ export interface components {
             /** @description Value of those differences at cost price. */
             totalValue: string;
         };
+        PlatformTenantOnboardingStepsDto: {
+            adminInvited: boolean;
+            legalEntity: boolean;
+            site: boolean;
+            financeSettings: boolean;
+            firstData: boolean;
+        };
+        PlatformTenantOnboardingDto: {
+            steps: components["schemas"]["PlatformTenantOnboardingStepsDto"];
+            doneCount: number;
+            totalCount: number;
+            /**
+             * @description First open setup step, null when setup is complete
+             * @enum {string|null}
+             */
+            nextStep: "adminInvited" | "legalEntity" | "site" | "financeSettings" | "firstData" | null;
+        };
         PlatformTenantResponseDto: {
             /** Format: uuid */
             id: string;
@@ -16834,6 +16981,7 @@ export interface components {
             customFieldsEnabled: boolean;
             publicApiWriteEnabled: boolean;
             memberCount: number;
+            onboarding: components["schemas"]["PlatformTenantOnboardingDto"];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -20468,7 +20616,7 @@ export interface operations {
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: string;
-                status?: "DRAFT" | "SENT" | "PARTIAL" | "COMPLETED" | "open" | "in_transit" | "all";
+                status?: "DRAFT" | "SENT" | "PARTIAL" | "COMPLETED" | "open" | "in_transit" | "all" | "OVERDUE";
             };
             header?: {
                 /** @description Required in cursor mode (ADR-0038). */
@@ -27348,10 +27496,13 @@ export interface operations {
     };
     VehicleStockController_gewaehrleistungDueCappedCount: {
         parameters: {
-            query: {
+            query?: {
                 /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
                 cursor?: string;
-                endsWithinDays: 30 | 60 | 90;
+                /** @description Required unless expiredWithinDays is set. */
+                endsWithinDays?: 30 | 60 | 90;
+                /** @description Expired Basisfrist of the last 30 days (today excluded). Mutually exclusive with endsWithinDays. */
+                expiredWithinDays?: 30;
                 /** @description Cursor mode only. Default 50, maximum 100. */
                 limit?: string;
                 /** @description Not accepted in cursor mode (400 LIST_CURSOR_PARAM_FORBIDDEN). */
@@ -27382,10 +27533,13 @@ export interface operations {
     };
     VehicleStockController_gewaehrleistungDue: {
         parameters: {
-            query: {
+            query?: {
                 /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
                 cursor?: string;
-                endsWithinDays: 30 | 60 | 90;
+                /** @description Required unless expiredWithinDays is set. */
+                endsWithinDays?: 30 | 60 | 90;
+                /** @description Expired Basisfrist of the last 30 days (today excluded). Mutually exclusive with endsWithinDays. */
+                expiredWithinDays?: 30;
                 /** @description Cursor mode only. Default 50, maximum 100. */
                 limit?: string;
                 /** @description Not accepted in cursor mode (400 LIST_CURSOR_PARAM_FORBIDDEN). */
@@ -27472,6 +27626,49 @@ export interface operations {
                 "application/json": components["schemas"]["MoveVehicleSiteDto"];
             };
         };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleStockController_createCost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateVehicleCostDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleStockController_reverseCost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entryId: string;
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             201: {
                 headers: {
@@ -29772,6 +29969,8 @@ export interface operations {
             query?: {
                 /** @description Same search as the customer vehicle list */
                 search?: string;
+                /** @description Vehicle kind: `customer` (customer vehicles), `stock` (dealer stock USED/NEW/DEMO) or `all` (default). */
+                vehicleKind?: "customer" | "stock" | "all";
             };
             header: {
                 "X-ACP-Scope-Context": string;
@@ -29807,6 +30006,8 @@ export interface operations {
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: string;
+                /** @description Vehicle kind: customer, stock (dealer stock) or all (default). */
+                vehicleKind?: "customer" | "stock" | "all";
             };
             header?: {
                 /** @description Required in cursor mode (ADR-0038). */
@@ -30225,6 +30426,8 @@ export interface operations {
                 /** @description Vehicle make, case-insensitive. */
                 make?: string;
                 page?: number;
+                /** @description Licence plate (any spelling), VIN part or customer name (first and last name in any order). */
+                search?: string;
                 type?: components["schemas"]["VehicleActionNoticeType"];
             };
             header?: never;
@@ -32254,7 +32457,7 @@ export interface operations {
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 /** @description Sort field; default is creation order */
-                sortField?: "name" | "slug" | "memberCount" | "isActive";
+                sortField?: "name" | "slug" | "memberCount" | "isActive" | "createdAt";
             };
             header?: never;
             path?: never;

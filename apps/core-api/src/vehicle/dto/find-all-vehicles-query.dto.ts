@@ -1,5 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsIn, IsOptional, IsString } from 'class-validator';
+import { VEHICLE_KINDS, type VehicleKind } from '../vehicle-query.builder.js';
 
 export class FindAllVehiclesQueryDto {
   @ApiPropertyOptional({
@@ -9,6 +10,15 @@ export class FindAllVehiclesQueryDto {
   @IsOptional()
   @IsString()
   search?: string;
+
+  @ApiPropertyOptional({
+    enum: VEHICLE_KINDS,
+    description:
+      'Vehicle kind: `customer` (customer vehicles), `stock` (dealer stock USED/NEW/DEMO) or `all` (default).',
+  })
+  @IsOptional()
+  @IsIn(VEHICLE_KINDS)
+  vehicleKind?: VehicleKind;
 
   @ApiPropertyOptional({ type: String, description: 'Page number' })
   @IsOptional()
@@ -66,4 +76,13 @@ export class VehiclesCappedCountQueryDto {
   @IsOptional()
   @IsString()
   search?: string;
+
+  @ApiPropertyOptional({
+    enum: VEHICLE_KINDS,
+    description:
+      'Vehicle kind: `customer` (customer vehicles), `stock` (dealer stock USED/NEW/DEMO) or `all` (default).',
+  })
+  @IsOptional()
+  @IsIn(VEHICLE_KINDS)
+  vehicleKind?: VehicleKind;
 }

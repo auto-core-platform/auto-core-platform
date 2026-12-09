@@ -7,6 +7,8 @@ interface BuildDataTableUrlOptions {
   exactFilterMap?: Record<string, string>
   /** Cap of the endpoint; the page size is never sent above it. */
   maxPageSize?: number
+  /** Fixed extra query params appended as given (e.g. a server-side kind filter). */
+  extraParams?: Record<string, string>
 }
 
 /** The search text of a list: the search box, else the first non-empty fallback filter (old links and saved views). */
@@ -60,6 +62,10 @@ export function buildDataTableUrl(
         params.append(queryName, value)
       }
     }
+  }
+
+  for (const [name, value] of Object.entries(options.extraParams ?? {})) {
+    params.append(name, value)
   }
 
   const query = params.toString()

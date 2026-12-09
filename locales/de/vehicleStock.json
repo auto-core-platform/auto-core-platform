@@ -12,6 +12,7 @@
     "title": "Fahrzeugbestand",
     "description": "Gebrauchtwagen im Händlerbestand. Offene Ankäufe über den Filter „Ankauf-Entwurf“.",
     "reports": "Berichte",
+    "sales": "Verkäufe",
     "addVehicle": "Fahrzeug",
     "saveViewTitle": "Fahrzeugbestand",
     "searchPlaceholder": "FIN, Kennzeichen, Fahrzeug, Farbe",
@@ -83,6 +84,34 @@
       "color": "Farbe",
       "key_number": "Schlüsselnummer",
       "registration_certificate_no": "Zulassungsbescheinigung"
+    },
+    "cost": {
+      "add": "Kosten erfassen",
+      "title": "Fremdkosten erfassen",
+      "amount": "Betrag netto (€)",
+      "amountInvalid": "Gültigen Betrag eingeben, z. B. 350,00.",
+      "category": "Art",
+      "categories": {
+        "PAINT": "Lackierer",
+        "TRANSPORT": "Transport",
+        "INSPECTION": "Pickerl extern",
+        "REPAIR": "Reparatur extern",
+        "OTHER": "Sonstiges"
+      },
+      "supplier": "Lieferant",
+      "document": "Belegnummer",
+      "date": "Datum",
+      "notes": "Notiz",
+      "save": "Buchen",
+      "booked": "Kosten gebucht.",
+      "bookFailed": "Kosten konnten nicht gebucht werden.",
+      "reverse": "Stornieren",
+      "reverseTitle": "Kostenbuchung stornieren?",
+      "reverseDescription": "Die Kostenbasis sinkt wieder um diesen Betrag. Es entsteht eine Gegenbuchung im Journal.",
+      "keep": "Behalten",
+      "reversed": "Kosten storniert.",
+      "reverseFailed": "Kosten konnten nicht storniert werden.",
+      "reversal": "Storno"
     }
   },
   "purchase": {
@@ -110,6 +139,24 @@
     "selectVendor": "Lieferant wählen…",
     "receivedSuccess": "Fahrzeug in den Bestand eingebucht",
     "yearRequired": "Baujahr angeben",
+    "registration": {
+      "title": "Zulassung",
+      "firstRegistration": "Erstzulassung",
+      "fuel": "Kraftstoff",
+      "fuelPlaceholder": "Kraftstoff wählen…",
+      "powerKw": "Leistung (kW)",
+      "certificateNo": "Zulassungsbescheinigung Teil I",
+      "keyNumber": "Schlüsselnummer",
+      "fuelTypes": {
+        "petrol": "Benzin",
+        "diesel": "Diesel",
+        "electric": "Elektro",
+        "hybrid": "Hybrid",
+        "phev": "Plug-in-Hybrid",
+        "hydrogen": "Wasserstoff",
+        "lpg": "Autogas"
+      }
+    },
     "vinInvalid": "FIN: 17 Zeichen, ohne I, O, Q",
     "makeRequired": "Marke angeben",
     "modelRequired": "Modell angeben",
@@ -271,6 +318,11 @@
     "pageSummary": "Seite {{page}} von {{total}}",
     "daysUnit": "{{count}} Tage",
     "dateMissing": "Datum fehlt",
+    "askingSource": {
+      "LISTING": "Quelle: Inserat",
+      "SALE_DRAFT": "Quelle: Verkaufsentwurf"
+    },
+    "calcProfitSummary": "Kalk. Rohertrag (Seite): {{amount}}",
     "ageTotals": {
       "vehicles": "Fahrzeuge",
       "stockValue": "Bestandswert",
@@ -282,7 +334,10 @@
     "marginTotals": {
       "sales": "Verkäufe",
       "grossTotal": "Rohertrag gesamt ({{known}}/{{total}} bekannt)",
-      "grossAverage": "Rohertrag Ø"
+      "grossAverage": "Rohertrag Ø",
+      "netRevenue": "Nettoumsatz",
+      "grossAveragePercent": "Rohertrag Ø %",
+      "daysToSell": "Ø Standzeit bis Verkauf"
     },
     "ageTable": {
       "vehicle": "Fahrzeug",
@@ -293,11 +348,13 @@
       "age": "Standzeit",
       "costBasis": "Kostenbasis",
       "askingPrice": "Angebotspreis",
+      "calcProfit": "Kalk. Rohertrag",
       "location": "Standort"
     },
     "marginTable": {
       "invoiceDate": "Rechnungsdatum",
       "saleNumber": "Verkaufsnummer",
+      "buyer": "Käufer",
       "vehicle": "Fahrzeug",
       "role": "Rolle",
       "netSale": "Nettoverkauf",
@@ -322,6 +379,7 @@
       "daysInStock": "Standzeit (Tage)",
       "costBasisEur": "Kostenbasis (EUR)",
       "askingPriceEur": "Angebotspreis (EUR)",
+      "calcProfitEur": "Kalk. Rohertrag (EUR)",
       "location": "Standort"
     },
     "csvMargin": {
@@ -472,6 +530,27 @@
         "description": "Das Angebot wird vom Portal genommen.",
         "confirmLabel": "Deaktivieren"
       }
+    }
+  },
+  "lookup": {
+    "customerVehicles": "Fahrzeuge des Kunden",
+    "applied": "Fahrzeug aus Akte übernommen",
+    "failed": "Fahrzeugsuche fehlgeschlagen"
+  },
+  "stockPrepDialog": {
+    "title": "Bestandsaufbereitung",
+    "scope": "Umfang",
+    "budget": "Budget (€)",
+    "dueDate": "Fertig bis",
+    "note": "Notiz",
+    "submit": "Auftrag anlegen",
+    "budgetNote": "Budget: {{budget}} €",
+    "tasksFailed": "Aufgaben konnten nicht angelegt werden",
+    "scopes": {
+      "prep": "Aufbereitung",
+      "service": "Service",
+      "pickerl": "§57a-Begutachtung",
+      "repairs": "Reparaturen laut Ankaufsprotokoll"
     }
   }
 }

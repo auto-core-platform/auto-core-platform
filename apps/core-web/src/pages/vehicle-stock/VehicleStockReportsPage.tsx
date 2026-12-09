@@ -1,7 +1,7 @@
 import type { Access } from '@/access/access'
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import type { UseQueryResult } from '@tanstack/react-query'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
@@ -11,13 +11,13 @@ import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { TableSkeleton } from '@/components/ui/skeleton-presets'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { fetchAllVehicleStockAgeRows, fetchAllVehicleStockMarginRows, useVehicleStockAgeReport, useVehicleStockMarginReport, type VehicleStockAgeBucket, type VehicleStockMarginReportResponse, type VehicleStockAgeReportFilters, type VehicleStockMarginReportFilters, type VehicleStockAgeReportRow, type VehicleStockMarginReportRow } from '@/api/vehicle-stock'
+import { fetchAllVehicleStockAgeRows, fetchAllVehicleStockMarginRows, useVehicleStockAgeReport, useVehicleStockMarginReport, type VehicleStockAgeBucket, type VehicleStockAgeReportFilters, type VehicleStockMarginReportFilters, type VehicleStockMarginReportResponse, type VehicleStockAgeReportRow, type VehicleStockMarginReportRow } from '@/api/vehicle-stock'
 import { downloadCsv, serializeCsv } from '@/lib/csv'
 import { INFINITE_LIST_ROW_CAP } from '@/lib/infinite-list-query'
 import { toast } from 'sonner'
 import { formatCurrency, formatDate, formatNumber, formatPercent } from '@/lib/format'
 import type { TFunction } from 'i18next'
-import { yearToDateInputRange } from '@/lib/date-utils'
+import { useVehicleStockReportsUrlState } from './use-vehicle-stock-reports-url-state'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { usePublishVehicleStockReportsRecord } from '@/features/actions/vehicle-stock-reports-palette-state'
 import { useVehicleStockReportsActions } from '@/features/actions/use-vehicle-stock-reports-actions'
@@ -59,12 +59,13 @@ export function serializeStockAgeCsv(rows: VehicleStockAgeReportRow[], t: Report
     t('reports.csvAge.daysInStock'),
     t('reports.csvAge.costBasisEur'),
     t('reports.csvAge.askingPriceEur'),
+    t('reports.csvAge.calcProfitEur'),
     t('reports.csvAge.location'),
   ]
   const body = rows.map((row) => [
     row.make, row.model, String(row.year), row.vin ?? '', row.plate ?? '', inventoryRoleLabel(row.inventory_role, t),
     row.stock_status ?? '', row.days_in_stock === null ? '' : String(row.days_in_stock),
-    csvAmount(row.cost_basis), csvAmount(row.asking_price), row.location ?? '',
+    csvAmount(row.cost_basis), csvAmount(row.asking_price), csvAmount(row.calculated_profit), row.location ?? '',
   ])
   return serializeCsv([header, ...body])
 }
@@ -141,6 +142,26 @@ function AgeBucketButtons({ actions, record, runContext, access, bucket, summary
   })
 }
 
+function calcProfitSummary(report: { summary: { page_calculated_profit_total: string } } | undefined, t: ReportsTranslate, formatMoney: (value: string | null) => string): string {
+  return t('reports.calcProfitSummary', { amount: formatMoney(report?.summary.page_calculated_profit_total ?? '0.00') })
+}
+
+function askingPriceCell(row: VehicleStockAgeReportRow, t: ReportsTranslate, formatMoney: (value: string | null) => string): ReportCell {
+  const text = formatMoney(row.asking_price)
+  return row.asking_price_source ? { text, title: t(`reports.askingSource.${row.asking_price_source}`) } : text
+}
+
+function ageCard(row: VehicleStockAgeReportRow, t: ReportsTranslate, formatMoney: (value: string | null) => string, emDash: string): ReportCard {
+  return {
+    title: `${row.make} ${row.model} (${row.year})`,
+    subtitle: [row.plate ?? row.vin, row.location].filter(Boolean).join(' · ') || emDash,
+    trailing: row.days_in_stock === null ? t('reports.dateMissing') : t('reports.daysUnit', { count: row.days_in_stock }),
+    trailingSub: formatMoney(row.cost_basis),
+    detail: `${t('reports.ageTable.askingPrice')} ${formatMoney(row.asking_price)} · ${t('reports.ageTable.calcProfit')} ${formatMoney(row.calculated_profit)}`,
+    detailTitle: row.asking_price_source ? t(`reports.askingSource.${row.asking_price_source}`) : undefined,
+  }
+}
+
 type AgeTotals = NonNullable<ReturnType<typeof useVehicleStockAgeReport>['data']>['summary']['totals']
 
 function AgeTotalsCard({ totals, t, formatMoney, emDash }: {
@@ -175,15 +196,8 @@ export default function VehicleStockReportsPage() {
   }, [])
 
   const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
-  const [tab, setTab] = useState<ReportTab>('age')
-  const [bucket, setBucket] = useState(searchParams.get('bucket') ?? 'ALL')
-  const [inventoryRole, setInventoryRole] = useState('ALL')
-  const [stockStatus, setStockStatus] = useState('ALL')
-  const [page, setPage] = useState(1)
-  const [defaultRange] = useState(() => yearToDateInputRange())
-  const [from, setFrom] = useState(defaultRange.from)
-  const [to, setTo] = useState(defaultRange.to)
+  const { state: urlState, update } = useVehicleStockReportsUrlState()
+  const { tab, bucket, inventoryRole, stockStatus, page, from, to } = urlState
 
   const emDash = t('shared.emDash')
 
@@ -215,10 +229,7 @@ export default function VehicleStockReportsPage() {
   const activeReport = tab === 'age' ? ageReport : marginReport
   const isLoading = activeReport.isLoading
 
-  const changeTab = (nextTab: ReportTab) => {
-    setTab(nextTab)
-    setPage(1)
-  }
+  const changeTab = (nextTab: ReportTab) => update({ tab: nextTab, page: 1 })
 
   const totalPages = activeReport.data?.meta.pageCount ?? 0
   const actionRecord = { tab, page, pageCount: totalPages }
@@ -226,8 +237,8 @@ export default function VehicleStockReportsPage() {
     navigate,
     exportCsv: () => { void exportReportCsv(tab, ageExportFilters, { from, to }, t) },
     changeTab,
-    setBucket: (next) => { setBucket(next); setPage(1) },
-    changePage: (delta) => setPage((current) => current + delta),
+    setBucket: (next) => update({ bucket: next, page: 1 }),
+    changePage: (delta) => update({ page: Math.max(1, page + delta) }),
   }
   const { access, actions: reportActions } = useVehicleStockReportsActions(t, actionRecord, actionContext, !isLoading)
   usePublishVehicleStockReportsRecord(tab, page, totalPages)
@@ -241,12 +252,14 @@ export default function VehicleStockReportsPage() {
     t('reports.ageTable.age'),
     t('reports.ageTable.costBasis'),
     t('reports.ageTable.askingPrice'),
+    t('reports.ageTable.calcProfit'),
     t('reports.ageTable.location'),
   ]
 
   const marginHeaders = [
     t('reports.marginTable.invoiceDate'),
     t('reports.marginTable.saleNumber'),
+    t('reports.marginTable.buyer'),
     t('reports.marginTable.vehicle'),
     t('reports.marginTable.role'),
     t('reports.marginTable.netSale'),
@@ -280,7 +293,7 @@ export default function VehicleStockReportsPage() {
           <div className="flex flex-wrap gap-2" aria-label={t('reports.ageFilterAria')}>
             <RegistryActionButton action={reportActions.bucketAll} record={actionRecord} runContext={actionContext} access={access} showIcon={false} size="sm" variant={bucket === 'ALL' ? 'default' : 'outline'} />
             <AgeBucketButtons actions={reportActions.buckets} record={actionRecord} runContext={actionContext} access={access} bucket={bucket} summary={ageReport.data?.summary} failed={ageReport.isError} emDash={emDash} />
-            <Select value={inventoryRole} onValueChange={(value) => { setInventoryRole(value); setPage(1) }}>
+            <Select value={inventoryRole} onValueChange={(value) => update({ inventoryRole: value, page: 1 })}>
               <SelectTrigger className="w-44" aria-label={t('reports.inventoryRolePlaceholder')}><SelectValue placeholder={t('reports.inventoryRolePlaceholder')} /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="ALL">{t('reports.inventoryRoleAll')}</SelectItem>
@@ -289,7 +302,7 @@ export default function VehicleStockReportsPage() {
                 <SelectItem value="DEMO">{t('reports.roles.DEMO')}</SelectItem>
               </SelectContent>
             </Select>
-            <Select value={stockStatus} onValueChange={(value) => { setStockStatus(value); setPage(1) }}>
+            <Select value={stockStatus} onValueChange={(value) => update({ stockStatus: value, page: 1 })}>
               <SelectTrigger className="w-44" aria-label={t('reports.stockStatusPlaceholder')}><SelectValue placeholder={t('reports.stockStatusPlaceholder')} /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="ALL">{t('reports.stockStatusAll')}</SelectItem>
@@ -308,30 +321,28 @@ export default function VehicleStockReportsPage() {
               `${row.make} ${row.model} (${row.year})`, row.vin ?? emDash, row.plate ?? emDash,
               formatRole(row.inventory_role), row.stock_status ? formatStockStatus(row.stock_status) : emDash,
               row.days_in_stock === null ? t('reports.dateMissing') : t('reports.daysUnit', { count: row.days_in_stock }),
-              formatMoney(row.cost_basis), formatMoney(row.asking_price), row.location ?? emDash,
+              formatMoney(row.cost_basis),
+              askingPriceCell(row, t, formatMoney),
+              formatMoney(row.calculated_profit), row.location ?? emDash,
             ])}
-            cards={ageRows.map((row) => ({
-              title: `${row.make} ${row.model} (${row.year})`,
-              subtitle: [row.plate ?? row.vin, row.location].filter(Boolean).join(' · ') || emDash,
-              trailing: row.days_in_stock === null ? t('reports.dateMissing') : t('reports.daysUnit', { count: row.days_in_stock }),
-              trailingSub: formatMoney(row.cost_basis),
-            }))}
+            cards={ageRows.map((row) => ageCard(row, t, formatMoney, emDash))}
             onRowClick={(index) => navigate(`/vehicle-stock/${ageRows[index].id}`)}
           />
+          <p className="text-sm text-muted-foreground">{calcProfitSummary(ageReport.data, t, formatMoney)}</p>
         </>
       ) : (
         <>
           <div className="flex flex-wrap items-end gap-3">
-            <label className="grid gap-1 text-sm">{t('reports.from')}<input aria-label={t('reports.from')} type="date" className="h-10 rounded-md border px-3" value={from} onChange={(event) => { setFrom(event.target.value); setPage(1) }} /></label>
-            <label className="grid gap-1 text-sm">{t('reports.to')}<input aria-label={t('reports.to')} type="date" className="h-10 rounded-md border px-3" value={to} onChange={(event) => { setTo(event.target.value); setPage(1) }} /></label>
+            <label className="grid gap-1 text-sm">{t('reports.from')}<input aria-label={t('reports.from')} type="date" className="h-10 rounded-md border px-3" value={from} onChange={(event) => { if (event.target.value) update({ from: event.target.value, page: 1 }) }} /></label>
+            <label className="grid gap-1 text-sm">{t('reports.to')}<input aria-label={t('reports.to')} type="date" className="h-10 rounded-md border px-3" value={to} onChange={(event) => { if (event.target.value) update({ to: event.target.value, page: 1 }) }} /></label>
           </div>
-          <MarginTotals report={marginReport} formatMoney={formatMoney} emDash={emDash} />
+          <MarginTotalsCard report={marginReport} formatMoney={formatMoney} emDash={emDash} />
           <ReportTable
             query={marginReport}
             loading={isLoading}
             headers={marginHeaders}
             rows={marginRows.map((row) => [
-              formatDate(row.invoice_date), row.sale_number,
+              formatDate(row.invoice_date), row.sale_number, row.buyer_name,
               `${row.make} ${row.model} (${row.year})`, formatRole(row.inventory_role),
               formatMoney(row.sale_price), formatMoney(row.cost_basis_snapshot),
               formatMoney(row.gross_margin_eur), row.gross_margin_percent === null ? emDash : formatPercent(Number(row.gross_margin_percent), { maximumFractionDigits: 2 }),
@@ -339,11 +350,11 @@ export default function VehicleStockReportsPage() {
             ])}
             cards={marginRows.map((row) => ({
               title: `${row.make} ${row.model} (${row.year})`,
-              subtitle: `${row.sale_number} · ${formatDate(row.invoice_date)}`,
+              subtitle: `${row.sale_number} · ${row.buyer_name} · ${formatDate(row.invoice_date)}`,
               trailing: formatMoney(row.gross_margin_eur),
               trailingSub: row.gross_margin_percent === null ? emDash : formatPercent(Number(row.gross_margin_percent), { maximumFractionDigits: 2 }),
             }))}
-            onRowClick={(index) => navigate(`/vehicle-stock/${marginRows[index].vehicle_id}`)}
+            onRowClick={(index) => navigate(`/vehicle-stock/sales/${marginRows[index].id}`)}
           />
         </>
       )}
@@ -367,25 +378,31 @@ function pageTotalLabel(failed: boolean, totalPages: number, emDash: string) {
   return failed ? emDash : totalPages
 }
 
-function marginTotalsView(report: UseQueryResult<VehicleStockMarginReportResponse>, formatMoney: MoneyFormatter, emDash: string) {
-  const totals = report.data?.totals
-  const show = (value: string | number) => (report.isError ? emDash : value)
-  return {
-    count: show(totals?.count ?? 0),
-    known: show(totals?.gross_margin_known_count ?? 0),
-    total: show(formatMoney(totals?.gross_margin_total ?? '0.00')),
-    average: show(formatMoney(totals?.gross_margin_average ?? null)),
-  }
-}
-
-function MarginTotals({ report, formatMoney, emDash }: { report: UseQueryResult<VehicleStockMarginReportResponse>; formatMoney: MoneyFormatter; emDash: string }) {
+function MarginTotalsCard({ report, formatMoney, emDash }: { report: UseQueryResult<VehicleStockMarginReportResponse>; formatMoney: MoneyFormatter; emDash: string }) {
   const { t } = useTranslation('vehicleStock')
-  const view = marginTotalsView(report, formatMoney, emDash)
+  const failed = report.isError
+  const totals = report.data?.totals
+  const percent = totals?.gross_margin_percent_average
+  const days = totals?.days_to_sell_average
+  const show = (value: string) => (failed ? emDash : value)
+  const items: Array<[string, string]> = [
+    [t('reports.marginTotals.sales'), show(String(totals?.count ?? 0))],
+    [t('reports.marginTotals.netRevenue'), show(formatMoney(totals?.sale_price_total ?? '0.00'))],
+    [t('reports.marginTotals.grossTotal', { known: failed ? emDash : (totals?.gross_margin_known_count ?? 0), total: failed ? emDash : (totals?.count ?? 0) }), show(formatMoney(totals?.gross_margin_total ?? '0.00'))],
+    [t('reports.marginTotals.grossAverage'), show(formatMoney(totals?.gross_margin_average ?? null))],
+    [t('reports.marginTotals.grossAveragePercent'), failed || percent == null ? emDash : formatPercent(Number(percent), { maximumFractionDigits: 1 })],
+    [t('reports.marginTotals.daysToSell'), failed || days == null ? emDash : t('reports.daysUnit', { count: Math.round(Number(days)) })],
+  ]
   return (
-    <Card><CardContent className="flex gap-8 py-4 text-sm">
-      <span>{t('reports.marginTotals.sales')}: <strong>{view.count}</strong></span>
-      <span>{t('reports.marginTotals.grossTotal', { known: view.known, total: view.count })}: <strong>{view.total}</strong></span>
-      <span>{t('reports.marginTotals.grossAverage')}: <strong>{view.average}</strong></span>
+    <Card><CardContent className="py-4 text-sm">
+      <dl data-testid="margin-totals" className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-6">
+        {items.map(([label, value]) => (
+          <div key={label} className="grid gap-0.5">
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="font-semibold">{value}</dd>
+          </div>
+        ))}
+      </dl>
     </CardContent></Card>
   )
 }
@@ -400,7 +417,9 @@ function ReportEmpty({ report, rows }: { report: ReportQuery; rows: unknown[] })
   )
 }
 
-type ReportCard = { title: string; subtitle: string; trailing: string; trailingSub: string }
+type ReportCell = string | { text: string; title: string }
+
+type ReportCard = { title: string; subtitle: string; trailing: string; trailingSub: string; detail?: string; detailTitle?: string }
 
 /** Phone (below md, like DataTable list mode): one tappable card per row, so vehicle and key figures are visible without sideways scrolling. */
 function ReportCards({ cards, loading, onRowClick }: { cards: ReportCard[]; loading: boolean; onRowClick?: (index: number) => void }) {
@@ -413,6 +432,7 @@ function ReportCards({ cards, loading, onRowClick }: { cards: ReportCard[]; load
             <span className="min-w-0 flex-1">
               <span className="block break-words font-medium">{card.title}</span>
               <span className="block break-words text-sm text-muted-foreground">{card.subtitle}</span>
+              {card.detail ? <span className="block break-words text-sm text-muted-foreground" title={card.detailTitle}>{card.detail}</span> : null}
             </span>
             <span className="shrink-0 text-right tabular-nums">
               <span className="block font-medium">{card.trailing}</span>
@@ -435,7 +455,7 @@ function ReportTable({
 }: {
   query: ReportQuery
   headers: string[]
-  rows: string[][]
+  rows: ReportCell[][]
   loading: boolean
   cards: ReportCard[]
   onRowClick?: (index: number) => void
@@ -451,8 +471,8 @@ function ReportTable({
         </TableHeader>
         <TableBody>
           {loading ? <TableSkeleton cols={headers.length} /> : rows.map((row, index) => (
-            <TableRow key={`${row[0]}-${index}`} className={onRowClick ? 'cursor-pointer' : undefined} onClick={() => onRowClick?.(index)}>
-              {row.map((cell, cellIndex) => <TableCell key={`${headers[cellIndex]}-${index}`} className="whitespace-nowrap">{cell}</TableCell>)}
+            <TableRow key={`${typeof row[0] === 'string' ? row[0] : row[0].text}-${index}`} className={onRowClick ? 'cursor-pointer' : undefined} onClick={() => onRowClick?.(index)}>
+              {row.map((cell, cellIndex) => <TableCell key={`${headers[cellIndex]}-${index}`} className="whitespace-nowrap" title={typeof cell === 'string' ? undefined : cell.title}>{typeof cell === 'string' ? cell : cell.text}</TableCell>)}
             </TableRow>
           ))}
         </TableBody>

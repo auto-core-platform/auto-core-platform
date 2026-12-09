@@ -12,6 +12,7 @@
     "title": "Vehicle Stock",
     "description": "Used cars in dealer stock. Open purchases via the “Purchase draft” filter.",
     "reports": "Reports",
+    "sales": "Sales",
     "addVehicle": "Vehicle",
     "saveViewTitle": "Vehicle Stock",
     "searchPlaceholder": "VIN, plate, vehicle, color",
@@ -83,6 +84,34 @@
       "color": "Color",
       "key_number": "Key number",
       "registration_certificate_no": "Registration certificate"
+    },
+    "cost": {
+      "add": "Add cost",
+      "title": "Book external cost",
+      "amount": "Net amount (€)",
+      "amountInvalid": "Enter a valid amount, e.g. 350.00.",
+      "category": "Type",
+      "categories": {
+        "PAINT": "Paint shop",
+        "TRANSPORT": "Transport",
+        "INSPECTION": "External inspection",
+        "REPAIR": "External repair",
+        "OTHER": "Other"
+      },
+      "supplier": "Supplier",
+      "document": "Receipt number",
+      "date": "Date",
+      "notes": "Note",
+      "save": "Book",
+      "booked": "Cost booked.",
+      "bookFailed": "Could not book the cost.",
+      "reverse": "Cancel",
+      "reverseTitle": "Cancel this cost entry?",
+      "reverseDescription": "The cost basis drops by this amount again. A counter entry is added to the ledger.",
+      "keep": "Keep",
+      "reversed": "Cost cancelled.",
+      "reverseFailed": "Could not cancel the cost.",
+      "reversal": "Cancellation"
     }
   },
   "purchase": {
@@ -110,6 +139,24 @@
     "selectVendor": "Select vendor...",
     "receivedSuccess": "Vehicle received into stock",
     "yearRequired": "Enter the year",
+    "registration": {
+      "title": "Registration",
+      "firstRegistration": "First registration",
+      "fuel": "Fuel",
+      "fuelPlaceholder": "Select fuel...",
+      "powerKw": "Power (kW)",
+      "certificateNo": "Registration certificate part I",
+      "keyNumber": "Key number",
+      "fuelTypes": {
+        "petrol": "Petrol",
+        "diesel": "Diesel",
+        "electric": "Electric",
+        "hybrid": "Hybrid",
+        "phev": "Plug-in hybrid",
+        "hydrogen": "Hydrogen",
+        "lpg": "LPG"
+      }
+    },
     "vinInvalid": "VIN: 17 characters, no I, O, Q",
     "makeRequired": "Enter the make",
     "modelRequired": "Enter the model",
@@ -271,6 +318,11 @@
     "pageSummary": "Page {{page}} of {{total}}",
     "daysUnit": "{{count}} days",
     "dateMissing": "Date missing",
+    "askingSource": {
+      "LISTING": "Source: listing",
+      "SALE_DRAFT": "Source: sale draft"
+    },
+    "calcProfitSummary": "Calc. gross profit (page): {{amount}}",
     "ageTotals": {
       "vehicles": "Vehicles",
       "stockValue": "Stock value",
@@ -282,7 +334,10 @@
     "marginTotals": {
       "sales": "Sales",
       "grossTotal": "Total gross margin ({{known}}/{{total}} known)",
-      "grossAverage": "Avg. gross margin"
+      "grossAverage": "Avg. gross margin",
+      "netRevenue": "Net revenue",
+      "grossAveragePercent": "Avg. gross margin %",
+      "daysToSell": "Avg. days to sell"
     },
     "ageTable": {
       "vehicle": "Vehicle",
@@ -293,11 +348,13 @@
       "age": "Days in stock",
       "costBasis": "Cost basis",
       "askingPrice": "Asking price",
+      "calcProfit": "Calc. gross profit",
       "location": "Location"
     },
     "marginTable": {
       "invoiceDate": "Invoice date",
       "saleNumber": "Sale number",
+      "buyer": "Buyer",
       "vehicle": "Vehicle",
       "role": "Role",
       "netSale": "Net sale",
@@ -322,6 +379,7 @@
       "daysInStock": "Days in stock",
       "costBasisEur": "Cost basis (EUR)",
       "askingPriceEur": "Asking price (EUR)",
+      "calcProfitEur": "Calc. gross profit (EUR)",
       "location": "Location"
     },
     "csvMargin": {
@@ -472,6 +530,27 @@
         "description": "The offer comes off the portal.",
         "confirmLabel": "Turn off"
       }
+    }
+  },
+  "lookup": {
+    "customerVehicles": "Customer's vehicles",
+    "applied": "Vehicle taken from record",
+    "failed": "Vehicle search failed"
+  },
+  "stockPrepDialog": {
+    "title": "Stock prep",
+    "scope": "Scope",
+    "budget": "Budget (€)",
+    "dueDate": "Ready by",
+    "note": "Note",
+    "submit": "Create order",
+    "budgetNote": "Budget: €{{budget}}",
+    "tasksFailed": "Tasks could not be created",
+    "scopes": {
+      "prep": "Reconditioning",
+      "service": "Service",
+      "pickerl": "§57a inspection",
+      "repairs": "Repairs per purchase report"
     }
   }
 }
