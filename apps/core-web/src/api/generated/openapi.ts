@@ -9033,6 +9033,8 @@ export interface components {
         PurchaseInvoiceLinePurchaseOrderItemDto: {
             id: string;
             purchase_order_id: string;
+            /** @example 17.00 */
+            unit_cost: string;
             purchase_order: components["schemas"]["PurchaseInvoiceLinePurchaseOrderDto"];
         };
         PurchaseInvoiceLineResponseDto: {
