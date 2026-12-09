@@ -86,7 +86,7 @@ export default function VendorDetail() {
               <FileUp className='mr-2 h-4 w-4' /> {t('vendors.detail.importPriceList', { ns: 'finance' })}
             </Link>
           </Button>
-          <VendorStatusToggle isInactive={isInactive} disabled={isUpdating} onChange={(isActive) => void setActive(isActive)} />
+          <VendorStatusToggle vendorId={vendor.id} isInactive={isInactive} disabled={isUpdating} onChange={(isActive) => void setActive(isActive)} />
           {canCreatePurchaseOrder(access) && !isInactive && (
             <Button className='max-sm:min-h-11' asChild>
               <Link

@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
-import { Clock, FileUp, Package, PackageCheck, Pencil, Plus, Receipt, ReceiptText, Send, Trash2 } from 'lucide-react'
+import { Clock, FileUp, Power, Package, PackageCheck, Pencil, Plus, Receipt, ReceiptText, Send, Trash2 } from 'lucide-react'
 
 import type { PurchaseOrder, Vendor } from '@/api/types'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
@@ -52,6 +52,8 @@ export type VendorDetailActionContext = {
   navigate: NavigateFunction
   onDelete: (vendorId: string) => void | Promise<void>
 }
+
+type VendorStatusActionContext = { onSetActive: (isActive: boolean) => void | Promise<void> }
 
 export function purchaseOrderItemDeleteActionId(itemId: string): string {
   return `${ENTITY_ACTION_IDS.purchaseOrderDeleteItem}.${itemId.replaceAll('-', '')}`
@@ -301,7 +303,18 @@ export function createVendorDetailActions(t: TFunction<'finance'>) {
     },
   }
 
-  return { importPriceList, newPurchaseOrder, newPurchaseBill }
+  /** AUT-1835: deactivates an active vendor and reactivates an inactive one; the page chooses the label from the status. */
+  const toggleActive: EntityActionDefinition<Pick<Vendor, 'id' | 'is_active'>, VendorStatusActionContext> = {
+    id: ENTITY_ACTION_IDS.vendorToggleActive,
+    kind: 'run',
+    label: t('vendors.detail.deactivate'),
+    icon: Power,
+    isAllowed: canManageVendors,
+    isEnabled: () => true,
+    run: (vendor, { onSetActive }) => onSetActive(!vendor.is_active),
+  }
+
+  return { importPriceList, newPurchaseOrder, newPurchaseBill, toggleActive }
 }
 
 type DetailMarkSent = { orderId: string; run: () => void | Promise<void> }

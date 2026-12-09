@@ -258,6 +258,7 @@ export const ENTITY_ACTION_IDS = {
   vendorImportPriceList: 'vendor.importPriceList',
   vendorNewPurchaseOrder: 'vendor.newPurchaseOrder',
   vendorNewPurchaseBill: 'vendor.newPurchaseBill',
+  vendorToggleActive: 'vendor.toggleActive',
   legacyDocumentDownloadPdf: 'legacyDocument.downloadPdf',
   legacyDocumentCreateCorrection: 'legacyDocument.createCorrection',
   dashboardAddWidget: 'dashboard.addWidget',

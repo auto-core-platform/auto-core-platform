@@ -1,8 +1,9 @@
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAccess } from '@/access/use-access'
-import { canManageVendors } from '@/features/actions/action-role-predicates'
+import { createVendorDetailActions } from '@/features/actions/purchasing-vendor-actions'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { InfoHint } from '@/components/ui/info-hint'
 
 /** "Inactive" badge with its hint next to the vendor id (AUT-1835). Renders nothing for an active vendor. */
@@ -21,25 +22,30 @@ export function VendorInactiveBadge({ isInactive }: { isInactive: boolean }) {
 
 /** Deactivate or reactivate the vendor; inactive vendors leave the pickers for new documents (AUT-1835). */
 export function VendorStatusToggle({
+  vendorId,
   isInactive,
   disabled,
   onChange,
 }: {
+  vendorId: string
   isInactive: boolean
   disabled: boolean
   onChange: (isActive: boolean) => void
 }) {
   const { t } = useTranslation('finance')
   const access = useAccess()
-  if (!canManageVendors(access)) return null
+  const { toggleActive } = useMemo(() => createVendorDetailActions(t), [t])
   return (
-    <Button
+    <RegistryActionButton
+      action={toggleActive}
+      record={{ id: vendorId, is_active: !isInactive }}
+      runContext={{ onSetActive: onChange }}
+      access={access}
+      label={t(isInactive ? 'vendors.detail.activate' : 'vendors.detail.deactivate')}
+      showIcon={false}
       variant='outline'
       className='max-sm:min-h-11'
       disabled={disabled}
-      onClick={() => onChange(isInactive)}
-    >
-      {t(isInactive ? 'vendors.detail.activate' : 'vendors.detail.deactivate')}
-    </Button>
+    />
   )
 }
