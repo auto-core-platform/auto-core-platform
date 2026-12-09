@@ -95,7 +95,7 @@ for (const viewport of [
 
       await page.getByRole("button", { name: T.createButton }).click();
       const dialog = page.getByRole("dialog", { name: T.createDialog.title });
-      await dialog.getByLabel(T.form.name).fill("Second Workshop");
+      await dialog.getByLabel(T.form.name, { exact: true }).fill("Second Workshop");
       await dialog.getByLabel(T.form.slug).fill("Default-Workshop");
       await dialog.getByRole("button", { name: T.createDialog.submit }).click();
 
@@ -146,7 +146,7 @@ test("create: taken slug error is shown in English", async ({ page }, testInfo) 
   await openTenants(page);
   await page.getByRole("button", { name: enPlatform.tenants.createButton }).click();
   const dialog = page.getByRole("dialog", { name: enPlatform.tenants.createDialog.title });
-  await dialog.getByLabel(enPlatform.tenants.form.name).fill("Second Workshop");
+  await dialog.getByLabel(enPlatform.tenants.form.name, { exact: true }).fill("Second Workshop");
   await dialog.getByLabel(enPlatform.tenants.form.slug).fill("default-workshop");
   await dialog.getByRole("button", { name: enPlatform.tenants.createDialog.submit }).click();
   await expect(dialog.getByRole("alert")).toContainText('This short name is already taken (tenant "Default Workshop").');

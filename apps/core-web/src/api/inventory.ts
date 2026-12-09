@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import { useInfiniteQuery, useQuery, useMutation, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query'
-import type { InventoryItem, InventoryOtherSiteStock, InventoryResponse, InventoryStockByLocation, InventoryTransaction } from './types'
+import type { InventoryItem, InventoryOtherSiteStock, InventoryResponse, InventorySiteItemStock, InventoryStockByLocation, InventoryTransaction } from './types'
 import { throwApiResponseError } from './api-error'
 import { fetchWithAuth } from './client'
 import { useCursorList } from './cursor-list'
@@ -47,6 +47,7 @@ export const inventoryKeys = {
     detail: (itemId: string) => [...inventoryKeys.all, 'detail', itemId] as const,
     stockByLocation: (itemId: string) => [...inventoryKeys.all, 'stock-by-location', itemId] as const,
     otherSites: (itemId: string) => [...inventoryKeys.all, 'stock-other-sites', itemId] as const,
+    stockAtSite: (siteId: string, itemIds: string[]) => [...inventoryKeys.all, 'stock-at-site', siteId, itemIds] as const,
     history: (itemId: string) => [...inventoryKeys.all, 'history', itemId] as const,
     adjustmentValuation: (itemId: string, locationId: string) => [...inventoryKeys.all, 'adjustment-valuation', itemId, locationId] as const,
     sku: (sku?: string, itemId?: string) => [...inventoryKeys.all, 'sku', sku ?? '', itemId ?? ''] as const,
@@ -501,5 +502,22 @@ export function useCreateInventoryItem() {
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: inventoryKeys.all })
         },
+    })
+}
+
+/** Available stock of up to 50 items at one site of the tenant (display only; staging/transit excluded). */
+export function useInventoryStockAtSite(siteId: string, itemIds: string[], enabled = true) {
+    const ids = [...new Set(itemIds)].sort()
+    return useQuery<InventorySiteItemStock[]>({
+        queryKey: inventoryKeys.stockAtSite(siteId, ids),
+        queryFn: async () => {
+            const searchParams = new URLSearchParams({ siteId, itemIds: ids.join(',') })
+            const response = await fetchWithAuth(`/api/inventory/stock-at-site?${searchParams.toString()}`)
+            if (!response.ok) {
+                throw await parseApiError(response, 'Failed to fetch stock at site')
+            }
+            return response.json() as Promise<InventorySiteItemStock[]>
+        },
+        enabled: enabled && Boolean(siteId) && ids.length > 0,
     })
 }

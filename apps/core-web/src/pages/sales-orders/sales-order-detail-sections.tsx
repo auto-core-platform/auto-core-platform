@@ -5,6 +5,9 @@ import type { SalesOrder } from '@/api/types'
 import { useAccess } from '@/access/use-access'
 import { createSalesOrderLineReleasePicksAction } from '@/features/actions/sales-order-row-actions'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { formatInvoiceNumber } from '@/lib/format/display'
+import { StatusBadge } from '@/components/status/StatusBadge'
+import { openInvoiceLabelKey, salesOrderInvoiceHref } from './sales-order-invoice-link'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
@@ -12,6 +15,29 @@ import { cn, formatCurrency } from '@/lib/utils'
 import { CardLabel, LINE_ROW_BASE, LineHeaderRow } from './sales-order-line-layout'
 
 const ITEM_COLUMNS = '@xl:grid-cols-[minmax(0,1fr)_5rem_7rem_7rem_7rem]'
+
+export function SalesOrderInvoiceCard({ invoice }: { invoice: NonNullable<SalesOrder['invoice']> }) {
+  const { t } = useTranslation('sales')
+
+  return (
+    <Card data-testid="sales-order-invoice-card">
+      <CardHeader>
+        <CardTitle className="text-base font-semibold">{t('orders.detail.invoiceCardTitle')}</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-medium text-lg">{formatInvoiceNumber(invoice)}</span>
+          <StatusBadge status={invoice.status} />
+        </div>
+        <Button variant="link" className="px-0 max-sm:min-h-11" asChild>
+          <Link to={salesOrderInvoiceHref(invoice)}>
+            {t(openInvoiceLabelKey(invoice))}
+          </Link>
+        </Button>
+      </CardContent>
+    </Card>
+  )
+}
 
 export function SalesOrderCustomerCard({ customer }: { customer: SalesOrder['customer'] }) {
   const { t } = useTranslation('sales')

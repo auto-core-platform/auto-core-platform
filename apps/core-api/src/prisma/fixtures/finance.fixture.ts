@@ -38,7 +38,7 @@ export async function seedFinance(
       next_workshop_order_number: 1,
       workshop_order_prefix: `WO-${currentYear}-`,
       next_sales_order_number: 1,
-      sales_order_prefix: `SO-${currentYear}-`,
+      sales_order_prefix: 'SO-{YYYY}-',
     },
   });
 

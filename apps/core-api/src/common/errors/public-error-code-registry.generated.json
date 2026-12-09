@@ -1618,6 +1618,14 @@
       "public": false,
       "params": []
     },
+    "INVOICE_DRAFT_COST_BEARER_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "INVOICE_DRAFT_STALE": {
+      "public": true,
+      "params": []
+    },
     "INVOICE_ITEM_DESCRIPTION_REQUIRED": {
       "public": true,
       "params": []
@@ -1625,6 +1633,13 @@
     "INVOICE_ITEM_QUANTITY_INVALID": {
       "public": true,
       "params": []
+    },
+    "INVOICE_ITEM_TAX_RATE_NOT_ALLOWED": {
+      "public": true,
+      "params": [
+        "line",
+        "rates"
+      ]
     },
     "INVOICE_NEXT_NUMBER_TOO_LOW": {
       "public": true,
@@ -1772,12 +1787,20 @@
       "public": true,
       "params": []
     },
+    "LEGAL_ENTITY_HAS_ACTIVE_SITES": {
+      "public": true,
+      "params": []
+    },
     "LEGAL_ENTITY_IBAN_INVALID": {
       "public": true,
       "params": []
     },
     "LEGAL_ENTITY_INACTIVE": {
       "public": false,
+      "params": []
+    },
+    "LEGAL_ENTITY_NAME_TAKEN": {
+      "public": true,
       "params": []
     },
     "LEGAL_ENTITY_TAX_NUMBER_INVALID": {
@@ -2022,6 +2045,10 @@
       "params": []
     },
     "MEASUREMENT_CONFLICT": {
+      "public": true,
+      "params": []
+    },
+    "MECHANIC_ATTENDANCE_REQUIRED": {
       "public": true,
       "params": []
     },
@@ -2347,6 +2374,10 @@
       "public": true,
       "params": []
     },
+    "PUBLIC_API_KEY_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "PUBLIC_API_SITE_INVALID": {
       "public": true,
       "params": []
@@ -2359,6 +2390,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_CANCEL_REASON_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_INVOICE_DUE_BEFORE_INVOICE_DATE": {
       "public": true,
       "params": []
@@ -2367,7 +2402,19 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_HAS_PAYMENTS": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_INVOICE_LINE_DESCRIPTION_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_NOT_CANCELLABLE": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_NOT_COPYABLE": {
       "public": true,
       "params": []
     },
@@ -2642,6 +2689,10 @@
       "public": true,
       "params": []
     },
+    "SALES_ORDER_NO_ITEMS": {
+      "public": true,
+      "params": []
+    },
     "SALES_ORDER_TAX_RATE_NOT_ALLOWED": {
       "public": true,
       "params": []
@@ -2835,6 +2886,10 @@
       "params": []
     },
     "STOCK_MOVE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "STOCK_QUANTITY_NOT_WHOLE": {
       "public": true,
       "params": []
     },

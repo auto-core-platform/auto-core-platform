@@ -271,6 +271,7 @@ test.describe("Blueprint: Purchase Order Detail", () => {
       if (route.request().method() !== "GET") return route.fallback();
       return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
     };
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}/receipts`), json([]));
     await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}`), json(mockPO));
     await page.route(AutoCorePage.apiRouteMatcher("/api/vendors"), json(createMockListResponse([mockVendor])));
     await page.route(AutoCorePage.apiRouteMatcher("/api/inventory"), json(createMockListResponse([])));
@@ -462,6 +463,10 @@ test.describe("Blueprint: Purchase Order Detail", () => {
       },
     );
     await page.route(
+      AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}/receipts`),
+      (route) => route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
+    );
+    await page.route(
       AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}/receive`),
       async (route) => {
         received = true;
@@ -541,6 +546,173 @@ test.describe("Blueprint: Purchase Order Detail", () => {
     await testInfo.attach("po-receive-bill-enabled-de-1280", { body: await page.screenshot(), contentType: "image/png" });
   });
 
+  // AUT-1563: every goods receipt is its own document (delivery note, date, note, user).
+  for (const viewport of [
+    { name: "1280", width: 1280, height: 900 },
+    { name: "375", width: 375, height: 812 },
+  ]) {
+    test(`AUT-1563: WHEN two partial deliveries are booked THEN the receipts list shows both with delivery note, date, quantities and note (de-${viewport.name})`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      const mockVendor = createMockVendor({ id: VENDOR_ID, name: "Nordstern Ersatzteile GmbH" });
+      const item = {
+        id: "item-1",
+        catalog_item_id: "cat-1",
+        quantity: 10,
+        quantity_received: 0,
+        unit_cost: 15.0,
+        catalog_item: { sku: "TEST-SKU-1", name: "Test Part" },
+      };
+      let order = createMockPurchaseOrder({
+        id: PO_ID,
+        order_number: "PO-2026-0002",
+        status: "SENT",
+        vendor_id: VENDOR_ID,
+        vendor: mockVendor,
+        items: [item],
+      });
+      const receipts: unknown[] = [];
+      const receiveBodies: Array<Record<string, unknown>> = [];
+      const flowErrors: string[] = [];
+      page.on("console", (message) => {
+        if (message.type() === "error") flowErrors.push(`console: ${message.text()}`);
+      });
+      page.on("pageerror", (error) => flowErrors.push(`pageerror: ${error.message}`));
+      page.on("response", (response) => {
+        if (response.status() >= 400) flowErrors.push(`${response.status()} ${response.url()}`);
+      });
+      const json = (body: () => unknown) => (route: import("@playwright/test").Route) =>
+        route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body()) });
+      await mockScopeContextHandshake(page);
+      await page.route(AutoCorePage.apiRouteMatcher("/api/me/sites"), json(() => []));
+      await page.route(AutoCorePage.apiRouteMatcher("/api/saved-views"), json(() => []));
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}`), json(() => order));
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}/receipts`), json(() => receipts));
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}/receive`), async (route) => {
+        const body = route.request().postDataJSON() as {
+          items: Array<{ itemId: string; quantity: number }>;
+          deliveryNoteNumber?: string;
+          receivedOn?: string;
+          note?: string;
+        };
+        receiveBodies.push(body);
+        const quantity = body.items[0].quantity;
+        const received = order.items[0].quantity_received + quantity;
+        order = {
+          ...order,
+          status: received >= 10 ? "COMPLETED" : "PARTIAL",
+          items: [{ ...order.items[0], quantity_received: received }],
+        };
+        receipts.push({
+          id: `receipt-${receipts.length + 1}`,
+          delivery_note_number: body.deliveryNoteNumber ?? null,
+          received_on: body.receivedOn,
+          note: body.note ?? null,
+          received_by: { id: "user-1", name: "Anna Teile" },
+          createdAt: new Date().toISOString(),
+          lines: [{ purchase_order_item_id: "item-1", quantity }],
+        });
+        await json(() => order)(route);
+      });
+      await page.route(AutoCorePage.apiRouteMatcher("/api/vendors"), json(() => createMockListResponse([mockVendor])));
+      await page.route(AutoCorePage.apiRouteMatcher("/api/inventory"), json(() => createMockListResponse([])));
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/unbilled-receipts`), json(() => []));
+      await page.route(
+        AutoCorePage.apiRouteMatcher("/api/inventory/locations"),
+        json(() => [createMockStorageLocation({ id: "wh-parts", code: "WH-VIE-01", name: "Teilelager", type: "warehouse" })]),
+      );
+
+      await page.goto(`/purchase-orders/${PO_ID}`);
+      const receiptsTitle = DE_FINANCE.purchaseOrders.detail.receipts.title;
+      await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.receipts.empty)).toBeVisible();
+
+      const bookReceipt = async (fields: { deliveryNote: string; date: string; note: string; quantity: string }) => {
+        await page.getByRole("button", { name: DE_FINANCE.actions.receiveGoods }).click();
+        const dialog = page.getByRole("dialog");
+        await dialog.getByRole("spinbutton").fill(fields.quantity);
+        await dialog.getByLabel(DE_FINANCE.purchaseOrders.detail.receiveDialog.deliveryNoteNumber).fill(fields.deliveryNote);
+        await dialog.getByLabel(DE_FINANCE.purchaseOrders.detail.receiveDialog.receivedOn).fill(fields.date);
+        await dialog.getByLabel(DE_FINANCE.purchaseOrders.detail.receiveDialog.note).fill(fields.note);
+        await testInfo.attach(`receipt-dialog-fields-${fields.deliveryNote}-de-${viewport.name}`, {
+          body: await page.screenshot(),
+          contentType: "image/png",
+        });
+        const confirm = dialog.getByRole("button", { name: DE_FINANCE.actions.confirmReceipt });
+        const box = await confirm.boundingBox();
+        expect(box?.height ?? 0).toBeGreaterThanOrEqual(viewport.width === 375 ? 44 : 36);
+        await confirm.click();
+        await expect(dialog).toBeHidden();
+      };
+
+      await bookReceipt({ deliveryNote: "LS-4711", date: "2026-12-01", note: "Karton beschädigt", quantity: "6" });
+      await bookReceipt({ deliveryNote: "LS-4712", date: "2026-12-03", note: "Rest", quantity: "4" });
+
+      expect(receiveBodies[0]).toMatchObject({ deliveryNoteNumber: "LS-4711", receivedOn: "2026-12-01", note: "Karton beschädigt" });
+      expect(receiveBodies[1]).toMatchObject({ deliveryNoteNumber: "LS-4712", receivedOn: "2026-12-03" });
+      const list = page.getByTestId("purchase-order-receipts");
+      const rows = list.getByRole("listitem");
+      await expect(rows).toHaveCount(2);
+      await expect(rows.nth(0)).toContainText("LS-4711");
+      await expect(rows.nth(0)).toContainText("6 × TEST-SKU-1");
+      await expect(rows.nth(0)).toContainText("Karton beschädigt");
+      await expect(rows.nth(0)).toContainText("Anna Teile");
+      await expect(rows.nth(1)).toContainText("LS-4712");
+      await expect(rows.nth(1)).toContainText("4 × TEST-SKU-1");
+      // The success toast carries an action and stays; its stack is not part of the list layout checked here.
+      await page.evaluate(() => document.querySelectorAll("[data-sonner-toaster]").forEach((node) => node.remove()));
+      await expectNoPageScroll(page);
+      await list.scrollIntoViewIfNeeded();
+      await expect(page.getByText(receiptsTitle, { exact: true })).toBeVisible();
+      await testInfo.attach(`receipts-list-two-deliveries-de-${viewport.name}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: "image/png",
+      });
+      expect(flowErrors).toEqual([]);
+    });
+  }
+
+  test("AUT-1563: WHEN the order has no goods receipt THEN the receipts card shows the empty state", async ({ page }, testInfo) => {
+    const mockVendor = createMockVendor({ id: VENDOR_ID, name: "Nordstern Ersatzteile GmbH" });
+    const order = createMockPurchaseOrder({ id: PO_ID, order_number: "PO-2026-0005", status: "SENT", vendor_id: VENDOR_ID, vendor: mockVendor, items: [] });
+    const json = (body: unknown) => (route: import("@playwright/test").Route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+    await mockScopeContextHandshake(page);
+    await page.route(AutoCorePage.apiRouteMatcher("/api/me/sites"), json([]));
+    await page.route(AutoCorePage.apiRouteMatcher("/api/saved-views"), json([]));
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}`), json(order));
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}/receipts`), json([]));
+    await page.route(AutoCorePage.apiRouteMatcher("/api/vendors"), json(createMockListResponse([mockVendor])));
+    await page.route(AutoCorePage.apiRouteMatcher("/api/inventory"), json(createMockListResponse([])));
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/unbilled-receipts`), json([]));
+
+    await page.goto(`/purchase-orders/${PO_ID}`);
+    await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.receipts.empty)).toBeVisible();
+    await testInfo.attach("receipts-list-empty-de-1280", { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
+  });
+
+  test("AUT-1563: WHEN the receipts cannot be loaded THEN the card shows an error message and the order stays usable", async ({ page }, testInfo) => {
+    const mockVendor = createMockVendor({ id: VENDOR_ID, name: "Nordstern Ersatzteile GmbH" });
+    const order = createMockPurchaseOrder({ id: PO_ID, order_number: "PO-2026-0006", status: "SENT", vendor_id: VENDOR_ID, vendor: mockVendor, items: [] });
+    const json = (body: unknown) => (route: import("@playwright/test").Route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+    await mockScopeContextHandshake(page);
+    await page.route(AutoCorePage.apiRouteMatcher("/api/me/sites"), json([]));
+    await page.route(AutoCorePage.apiRouteMatcher("/api/saved-views"), json([]));
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}`), json(order));
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}/receipts`), (route) =>
+      route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ message: "boom" }) }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher("/api/vendors"), json(createMockListResponse([mockVendor])));
+    await page.route(AutoCorePage.apiRouteMatcher("/api/inventory"), json(createMockListResponse([])));
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/unbilled-receipts`), json([]));
+
+    await page.goto(`/purchase-orders/${PO_ID}`);
+    await expect(page.getByRole("alert").filter({ hasText: DE_FINANCE.purchaseOrders.detail.receipts.loadError })).toBeVisible();
+    await expect(page.getByRole("button", { name: DE_FINANCE.actions.receiveGoods })).toBeVisible();
+    await testInfo.attach("receipts-list-error-de-1280", { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
+  });
+
   // AUT-1284: a site with several warehouses never guesses the receipt target.
   for (const viewport of [
     { name: "1280", width: 1280, height: 900 },
@@ -584,6 +756,7 @@ test.describe("Blueprint: Purchase Order Detail", () => {
       await page.route(AutoCorePage.apiRouteMatcher("/api/me/sites"), json([]));
       await page.route(AutoCorePage.apiRouteMatcher("/api/saved-views"), json([]));
       await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}`), json(order));
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}/receipts`), json([]));
       await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}/receive`), async (route) => {
         receiveBody = route.request().postDataJSON();
         await json({ ...order, status: "COMPLETED" })(route);
@@ -857,6 +1030,7 @@ async function setupQuickAdd(
     ] as typeof order.items;
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(order) });
   });
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${poId}/receipts`), json(() => []));
   await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${poId}`), json(() => order));
   await page.route(AutoCorePage.apiRouteMatcher("/api/vendors"), json(() => createMockListResponse([vendor])));
   await page.route(AutoCorePage.apiRouteMatcher("/api/inventory"), (route) => {
@@ -967,6 +1141,9 @@ test.describe('AUT-1565: order value', () => {
   test('detail shows line totals, net total and open value', async ({ page }, testInfo) => {
     const errors = collectAppErrors(page);
     await mockScopeContextHandshake(page);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-dear/receipts'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    )
     await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-dear'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(dear) }),
     );

@@ -5,6 +5,9 @@ import {
   IsArray,
   IsInt,
   IsOptional,
+  IsNumber,
+  Max,
+  Min,
 } from 'class-validator';
 
 export class CreateVendorDto {
@@ -24,4 +27,22 @@ export class CreateVendorDto {
   @IsInt({ each: true })
   @IsOptional()
   brandIds?: number[];
+
+  @IsInt()
+  @Min(0)
+  @Max(365)
+  @IsOptional()
+  paymentTermDays?: number | null;
+
+  @IsInt()
+  @Min(0)
+  @Max(365)
+  @IsOptional()
+  skontoDays?: number | null;
+
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(100)
+  @IsOptional()
+  skontoPercent?: number | null;
 }
