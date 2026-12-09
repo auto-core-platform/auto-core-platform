@@ -5,8 +5,9 @@ import { listingGrossPrice } from './vehicle-sale-price-insight'
 
 /** Gross listing price of the vehicle, only for a new sale (a stored sale keeps its own price). */
 export function useNewSaleListingPrice(vehicleId: string, routeSaleId: string): number | null {
-  const { data: listing } = useVehicleListing(vehicleId)
-  return routeSaleId === 'new' ? listingGrossPrice(listing) : null
+  // An empty id keeps the query disabled: a stored sale never requests the listing.
+  const { data: listing } = useVehicleListing(routeSaleId === 'new' ? vehicleId : '')
+  return listingGrossPrice(listing)
 }
 
 /** Sale price input: a new sale starts at the listing price; typing or a stored sale wins over it. */
