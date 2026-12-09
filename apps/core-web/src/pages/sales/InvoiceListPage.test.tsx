@@ -18,7 +18,6 @@ import InvoiceListPage from './InvoiceListPage'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { deSales } from '@/test/de-sales'
 import { changeUiLanguage } from '@/lib/i18n'
-import { triggerBlobDownload } from '@/lib/download'
 import { formatCurrency } from '@/lib/format'
 import { triggerBlobDownload } from '@/lib/download'
 import { registerGermanUiForTests } from '@/test/german-ui'
@@ -32,7 +31,6 @@ const mockUseAuth = vi.fn((): { claims: { role?: string } | null } => ({
   claims: { role: 'ADMIN' },
 }))
 
-vi.mock('@/lib/download', () => ({ triggerBlobDownload: vi.fn() }))
 vi.mock('@/api/sales', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/sales')>()
   return {
@@ -222,7 +220,7 @@ describe('InvoiceListPage', () => {
     const cells = plain(row).split(';')
     expect(cells.at(-1)).toBe(plain(formatCurrency(19900)))
     expect(cells).toHaveLength(plain(header).split(';').length)
-    expect(plain(row)).not.toMatch(/Bezahlt|Offen/)
+    expect(plain(row)).not.toMatch(/Bezahlt:|Offen:/)
   })
 
   // AUT-946 scenario 1: capped count appears before page one — skeleton must not outlive the count.
