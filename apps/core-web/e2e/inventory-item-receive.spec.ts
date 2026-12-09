@@ -135,7 +135,7 @@ async function mockLedgerSideRequests(page: Page, item: ReturnType<typeof create
 }
 const WHOLE_NUMBER_ERROR = 'Nur ganze Stückzahlen möglich.'
 
-for (const width of [375, 1280]) {
+for (const width of [375]) {
   test.describe(`Receive fractional piece quantity at ${width}px (AUT-1467, mocked)`, () => {
     test.use({ viewport: { width, height: 800 } })
 

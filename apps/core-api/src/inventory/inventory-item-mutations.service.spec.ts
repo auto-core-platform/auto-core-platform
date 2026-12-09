@@ -330,6 +330,29 @@ describe('InventoryItemMutationsService', () => {
       );
     });
 
+    it('lets a whole count of a piece item repair fractional stock', async () => {
+      prisma.catalogItem.findFirst.mockResolvedValue({
+        id: 'item-1',
+        unit: 'pcs',
+      });
+      const bin = { quantity_on_hand: '17.5', location: { name: 'Bin 1' } };
+      tx.inventoryStock.findFirst
+        .mockResolvedValueOnce(bin)
+        .mockResolvedValueOnce(bin)
+        .mockResolvedValueOnce({ ...bin, quantity_on_hand: '17' });
+
+      await service.adjustStock('item-1', {
+        ...base,
+        countedQuantity: 17,
+        expectedQuantity: 17.5,
+      });
+
+      expect(ledgerService.recordTransactions).toHaveBeenCalledWith(
+        [expect.objectContaining({ quantity: -0.5, locationId: 'loc-1' })],
+        tx,
+      );
+    });
+
     it('answers 409 with the current stock when the bin changed since opening', async () => {
       prisma.catalogItem.findFirst.mockResolvedValue({ id: 'item-1' });
       tx.inventoryStock.findFirst.mockResolvedValue({
