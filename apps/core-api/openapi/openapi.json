@@ -46219,6 +46219,40 @@
           "blocksCompletion"
         ]
       },
+      "MechanicLatestFindingDto": {
+        "type": "object",
+        "properties": {
+          "proposalId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "APPROVED",
+              "REJECTED",
+              "EXPIRED",
+              "EXECUTED",
+              "FAILED"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "text": {
+            "type": "string",
+            "description": "Trimmed finding text that was sent."
+          }
+        },
+        "required": [
+          "proposalId",
+          "status",
+          "createdAt",
+          "text"
+        ]
+      },
       "MechanicTaskDetailDto": {
         "type": "object",
         "properties": {
@@ -46305,6 +46339,16 @@
             "items": {
               "$ref": "#/components/schemas/MechanicTaskLineItemDto"
             }
+          },
+          "latestFinding": {
+            "nullable": true,
+            "description": "Latest finding sent to the advisor for this task (any status), or null.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MechanicLatestFindingDto"
+              }
+            ]
           },
           "createdAt": {
             "format": "date-time",
@@ -46485,12 +46529,29 @@
           "actionType": {
             "type": "string",
             "example": "workshop_order.mechanic_finding"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "APPROVED",
+              "REJECTED",
+              "EXPIRED",
+              "EXECUTED",
+              "FAILED"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [
           "proposalId",
           "traceId",
-          "actionType"
+          "actionType",
+          "status",
+          "createdAt"
         ]
       },
       "MechanicPartSuggestionDto": {
