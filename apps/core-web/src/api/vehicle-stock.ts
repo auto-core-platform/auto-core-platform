@@ -220,7 +220,16 @@ export type VehicleLedgerEntry = {
   amount: string | number
   posting_date: string
   notes: string | null
+  /** Set on externally booked cost (AUT-1706). */
+  cost_category?: VehicleCostCategory | null
+  supplier?: string | null
+  document_reference?: string | null
+  /** Set on the entry that cancels another one. */
+  reversal_of_id?: string | null
 }
+
+export type VehicleCostCategory = components['schemas']['CreateVehicleCostDto']['category']
+export type CreateVehicleCostInput = components['schemas']['CreateVehicleCostDto']
 
 export type VehicleStockDetail = VehicleStockRow & {
   cost_basis: string | number
@@ -489,6 +498,38 @@ export function usePatchVehicleStock(vehicleId: string) {
     },
   })
   return { ...mutation, mutateAsync: (patch: PatchVehicleStockInput) => mutateAsync({ vehicleId, patch }) }
+}
+
+export function useCreateVehicleCost(vehicleId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...vehicleStockKeys.all, 'cost', 'create'],
+    mutationFn: async (input: CreateVehicleCostInput) => {
+      const response = await fetchWithAuth(`/api/vehicle-stock/${vehicleId}/costs`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(input),
+      })
+      if (!response.ok) await parseError(response, 'Failed to book vehicle cost')
+      return response.json()
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: vehicleStockKeys.all }),
+  })
+}
+
+export function useReverseVehicleCost(vehicleId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...vehicleStockKeys.all, 'cost', 'reverse'],
+    mutationFn: async (entryId: string) => {
+      const response = await fetchWithAuth(`/api/vehicle-stock/${vehicleId}/costs/${entryId}/reverse`, {
+        method: 'POST',
+      })
+      if (!response.ok) await parseError(response, 'Failed to cancel vehicle cost')
+      return response.json()
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: vehicleStockKeys.all }),
+  })
 }
 
 export function vehiclePurchaseDetailQueryOptions(id: string) {

@@ -18,6 +18,7 @@ export type OpenNoticeFilters = {
   action_ref?: string
   state?: OpenNoticeState
   make?: string
+  search?: string
   type?: 'CAMPAIGN' | 'RECALL'
   page: number
   limit: number
@@ -55,6 +56,7 @@ export function useOpenVehicleNotices(filters: OpenNoticeFilters) {
       if (filters.make) params.set('make', filters.make)
       if (filters.action_ref) params.set('action_ref', filters.action_ref)
       if (filters.state) params.set('state', filters.state)
+      if (filters.search) params.set('search', filters.search)
       if (filters.type) params.set('type', filters.type)
       return requestNotice<OpenVehicleNoticesResponse>(
         `/api/vehicle-notices/open?${params.toString()}`,
