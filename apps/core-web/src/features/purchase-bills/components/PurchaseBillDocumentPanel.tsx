@@ -1,0 +1,148 @@
+import { useEffect, useRef, useState } from 'react'
+import type { DragEvent } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Download, ExternalLink, FileUp, Loader2 } from 'lucide-react'
+import { toast } from 'sonner'
+import { useUploadPurchaseInvoiceDocument, usePurchaseInvoiceDocumentBlob } from '@/api/purchase-invoice-document'
+import type { PurchaseInvoice } from '@/api/types'
+import { Button } from '@/components/ui/button'
+import { InfoHint } from '@/components/ui/info-hint'
+import { PURCHASE_DOCUMENT_ACCEPT, validatePurchaseDocumentFile } from '../document-file'
+
+type Props = {
+    invoice: Pick<PurchaseInvoice, 'id' | 'document'>
+    /** True while the bill is a draft: the file can be attached or replaced. */
+    editable: boolean
+}
+
+function useObjectUrl(blob: Blob | undefined): string | null {
+    const [url, setUrl] = useState<string | null>(null)
+    useEffect(() => {
+        if (!blob) return
+        const next = URL.createObjectURL(blob)
+        setUrl(next)
+        return () => {
+            URL.revokeObjectURL(next)
+            setUrl(null)
+        }
+    }, [blob])
+    return url
+}
+
+function DocumentPreview({ url, filename, contentType }: { url: string; filename: string; contentType: string }) {
+    const { t } = useTranslation('finance')
+    return contentType === 'application/pdf' ? (
+        <iframe src={url} title={t('purchaseBills.document.previewTitle')} className="h-[32rem] w-full rounded-md border bg-muted/30" />
+    ) : (
+        <img
+            src={url}
+            alt={t('purchaseBills.document.previewAlt', { name: filename })}
+            className="max-h-[32rem] w-full rounded-md border bg-muted/30 object-contain"
+        />
+    )
+}
+
+function DocumentDropzone({ hasDocument, invoiceId }: { hasDocument: boolean; invoiceId: string }) {
+    const { t } = useTranslation('finance')
+    const upload = useUploadPurchaseInvoiceDocument(invoiceId)
+    const inputRef = useRef<HTMLInputElement>(null)
+    const [dragging, setDragging] = useState(false)
+
+    const send = (file: File | undefined) => {
+        if (!file) return
+        const problem = validatePurchaseDocumentFile(file)
+        if (problem) {
+            toast.error(problem === 'tooLarge' ? t('purchaseBills.document.toast.tooLarge') : t('purchaseBills.document.toast.invalidType'))
+            return
+        }
+        upload.mutate(file, {
+            onSuccess: () => toast.success(t('purchaseBills.document.toast.uploaded')),
+            onError: () => toast.error(t('purchaseBills.document.toast.uploadFailed')),
+        })
+    }
+    const onDrop = (event: DragEvent<HTMLDivElement>) => {
+        event.preventDefault()
+        setDragging(false)
+        send(event.dataTransfer.files[0])
+    }
+
+    return (
+        <div
+            data-testid="purchase-bill-document-dropzone"
+            onDragOver={(event) => {
+                event.preventDefault()
+                setDragging(true)
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={onDrop}
+            className={`flex flex-col items-center gap-2 rounded-md border border-dashed p-4 text-center text-sm ${dragging ? 'border-primary bg-primary/5' : ''}`}
+        >
+            {!hasDocument && <p className="text-muted-foreground">{t('purchaseBills.document.dropTitle')}</p>}
+            <input
+                ref={inputRef}
+                type="file"
+                accept={PURCHASE_DOCUMENT_ACCEPT}
+                className="sr-only"
+                tabIndex={-1}
+                data-testid="purchase-bill-document-input"
+                onChange={(event) => {
+                    send(event.target.files?.[0])
+                    event.target.value = ''
+                }}
+            />
+            <Button type="button" variant="outline" className="min-h-11" disabled={upload.isPending} onClick={() => inputRef.current?.click()}>
+                {upload.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileUp className="mr-2 h-4 w-4" />}
+                {upload.isPending
+                    ? t('purchaseBills.document.uploading')
+                    : hasDocument
+                      ? t('purchaseBills.document.replace')
+                      : t('purchaseBills.document.choose')}
+            </Button>
+        </div>
+    )
+}
+
+/** Original supplier document: attach and preview on a draft, open or download once posted. */
+export function PurchaseBillDocumentPanel({ invoice, editable }: Props) {
+    const { t } = useTranslation('finance')
+    const document = invoice.document ?? null
+    const blob = usePurchaseInvoiceDocumentBlob(invoice.id, document?.uploadedAt)
+    const url = useObjectUrl(blob.data)
+
+    return (
+        <section className="bg-card rounded-lg border p-4 space-y-4" aria-label={t('purchaseBills.document.title')}>
+            <div className="flex items-center gap-1">
+                <h2 className="text-lg font-semibold">{t('purchaseBills.document.title')}</h2>
+                <InfoHint label={t('purchaseBills.document.hintLabel')}>{t('purchaseBills.document.hint')}</InfoHint>
+            </div>
+
+            {editable && <DocumentDropzone hasDocument={Boolean(document)} invoiceId={invoice.id} />}
+
+            {!document && !editable && <p className="text-sm text-muted-foreground">{t('purchaseBills.document.empty')}</p>}
+            {document && blob.isError && <p className="text-sm text-destructive">{t('purchaseBills.document.previewFailed')}</p>}
+            {document && blob.isLoading && <p className="text-sm text-muted-foreground">{t('purchaseBills.document.previewLoading')}</p>}
+            {document && url && (
+                <>
+                    <DocumentPreview url={url} filename={document.filename} contentType={document.contentType} />
+                    <div className="flex flex-wrap items-center gap-2">
+                        <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground" title={document.filename}>
+                            {document.filename}
+                        </span>
+                        <Button variant="outline" className="min-h-11" asChild>
+                            <a href={url} target="_blank" rel="noopener noreferrer">
+                                <ExternalLink className="mr-2 h-4 w-4" />
+                                {t('purchaseBills.document.open')}
+                            </a>
+                        </Button>
+                        <Button variant="outline" className="min-h-11" asChild>
+                            <a href={url} download={document.filename}>
+                                <Download className="mr-2 h-4 w-4" />
+                                {t('purchaseBills.document.download')}
+                            </a>
+                        </Button>
+                    </div>
+                </>
+            )}
+        </section>
+    )
+}

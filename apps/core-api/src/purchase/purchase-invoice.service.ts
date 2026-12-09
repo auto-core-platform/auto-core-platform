@@ -27,6 +27,8 @@ import {
   PoItemWithOrderVendor,
 } from './purchase-invoice.helpers.js';
 
+import { toDetailWithDocument } from './purchase-invoice-document.helpers.js';
+
 import Decimal = Prisma.Decimal;
 
 @Injectable()
@@ -577,6 +579,6 @@ export class PurchaseInvoiceService {
       },
     });
     if (!invoice) throw new NotFoundException('Invoice not found');
-    return withPaymentSummary(invoice, invoice.payments);
+    return toDetailWithDocument(withPaymentSummary(invoice, invoice.payments));
   }
 }

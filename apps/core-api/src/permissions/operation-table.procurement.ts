@@ -105,6 +105,17 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
     'site',
     ['business_state'],
   ),
+  'PurchaseInvoiceController.uploadDocument': op(
+    'purchase.invoice.update',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
+  'PurchaseInvoiceController.downloadDocument': op(
+    'purchase.invoice.read',
+    BACK_OFFICE_DEMO,
+    'site',
+  ),
   'PurchaseInvoiceController.post': op(
     'purchase.invoice.post',
     BACK_OFFICE,

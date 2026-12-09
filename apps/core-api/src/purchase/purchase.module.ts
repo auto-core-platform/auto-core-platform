@@ -11,6 +11,8 @@ import { PrismaModule } from '../prisma/prisma.module.js';
 import { InventoryModule } from '../inventory/inventory.module.js';
 import { DashboardRealtimeModule } from '../dashboard-realtime/dashboard-realtime.module.js';
 
+import { CommonModule } from '../common/common.module.js';
+import { PurchaseInvoiceDocumentService } from './purchase-invoice-document.service.js';
 import { PurchaseInvoiceLifecycleService } from './purchase-invoice-lifecycle.service.js';
 import { PurchaseInvoicePaymentService } from './purchase-invoice-payment.service.js';
 import { PurchaseReceiptService } from './purchase-receipt.service.js';
@@ -20,6 +22,7 @@ import { SiteModule } from '../site/site.module.js';
 
 @Module({
   imports: [
+    CommonModule,
     InventoryModule,
     PrismaModule,
     DashboardRealtimeModule,
@@ -39,6 +42,7 @@ import { SiteModule } from '../site/site.module.js';
     PurchaseInvoiceListService,
     PurchaseOrderListService,
     PurchaseInvoiceLifecycleService,
+    PurchaseInvoiceDocumentService,
     PurchaseInvoicePaymentService,
     PurchaseProposeDraftService,
   ],

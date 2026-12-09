@@ -478,6 +478,28 @@
         "exceedsOpen": "At most {{open}} possible.",
         "reasonRequired": "Enter a reason."
       }
+    },
+    "document": {
+      "title": "Original document",
+      "hint": "PDF, JPG or PNG up to 10 MB. Replaceable until posting, locked afterwards. Retained like outgoing invoices.",
+      "hintLabel": "Note on the original document",
+      "dropTitle": "Drop document here",
+      "choose": "Choose file",
+      "replace": "Replace document",
+      "uploading": "Uploading…",
+      "empty": "No document attached",
+      "open": "Open",
+      "download": "Download",
+      "previewTitle": "Original document preview",
+      "previewAlt": "Original document {{name}}",
+      "previewLoading": "Loading document…",
+      "previewFailed": "Document could not be loaded",
+      "toast": {
+        "uploaded": "Document attached",
+        "uploadFailed": "Document could not be uploaded",
+        "invalidType": "PDF, JPG or PNG only",
+        "tooLarge": "File is larger than 10 MB"
+      }
     }
   },
   "vendors": {
