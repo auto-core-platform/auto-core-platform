@@ -297,7 +297,7 @@ test.describe('Sales order editor save (AUT-1202)', () => {
 
     await expect(page.getByText(deSales.orders.create.customerRequired)).toBeVisible()
     await expect(page.getByRole('combobox').first()).toBeFocused()
-    await expect(page.locator('input[type="number"]')).toHaveCount(2)
+    await expect(page.locator('input[type="number"]')).toHaveCount(3)
     await expect(page).toHaveURL(/\/sales-orders\/new$/)
     expect(writes).toEqual([])
     expect(errors).toEqual([])
@@ -648,6 +648,9 @@ test.describe('Sales order line discount (AUT-1624)', () => {
     // The invoice list the order page warms up in the background.
     await page.route(AutoCorePage.apiRouteMatcher('/api/sales/invoices'), (route) =>
       route.fulfill({ json: createMockListResponse([]) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales/invoices/billable-orders'), (route) =>
+      route.fulfill({ json: [] }),
     )
     await page.route(AutoCorePage.apiRouteMatcher('/api/sales/invoices/capped-count'), (route) =>
       route.fulfill({ json: { count: 0, isCapped: false } }),
