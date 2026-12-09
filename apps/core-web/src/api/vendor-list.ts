@@ -16,9 +16,13 @@ export function isVendorCursorEligible(query: DataTableQueryParams): boolean {
   return query.sortField === undefined || CURSOR_SORT_FIELDS.has(query.sortField)
 }
 
+/** Column id of the brand facet; its URL form is `filter_supportedBrands=1,2` (brand ids). */
+export const VENDOR_BRAND_FILTER_FIELD = 'supportedBrands'
+
 function vendorFilters(query: DataTableQueryParams, includeInactive: boolean) {
   return {
     search: resolveListSearch(query, ['name']) || undefined,
+    brandIds: query.filters.find((filter) => filter.field === VENDOR_BRAND_FILTER_FIELD)?.value || undefined,
     includeInactive: includeInactive ? 'true' : undefined,
   }
 }
@@ -26,6 +30,7 @@ function vendorFilters(query: DataTableQueryParams, includeInactive: boolean) {
 function vendorEpisodeKey(query: DataTableQueryParams, includeInactive: boolean) {
   return JSON.stringify({
     search: vendorFilters(query, includeInactive).search ?? '',
+    brandIds: vendorFilters(query, includeInactive).brandIds ?? '',
     includeInactive,
     sortField: query.sortField ?? '',
     sortDirection: query.sortDirection ?? '',

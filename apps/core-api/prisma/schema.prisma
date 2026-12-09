@@ -2309,6 +2309,12 @@ model Vendor {
   skonto_percent    Decimal? @db.Decimal(5, 2)
   /// AUT-1835: inactive suppliers are hidden from pickers for new documents; existing documents keep them.
   is_active         Boolean  @default(true)
+  /// AUT-1829 address and VAT ID. Country is ISO 3166-1 alpha-2, VAT ID is stored without spaces.
+  address_street    String?
+  address_zip       String?
+  address_city      String?
+  address_country   String?  @db.VarChar(2)
+  vat_id            String?
   supportedBrands   Brand[]  @relation("VendorBrands")
 
   purchase_orders   PurchaseOrder[]

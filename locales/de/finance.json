@@ -655,6 +655,7 @@
       "create": "Lieferant",
       "saveViewTitle": "Lieferanten",
       "searchPlaceholder": "Lieferanten durchsuchen…",
+      "brandFilter": "Marke",
       "deleteConfirmTitle": "Lieferant löschen",
       "deleteConfirm": "Diesen Lieferanten wirklich löschen?",
       "deleted": "Lieferant gelöscht",
@@ -736,6 +737,17 @@
       "inactiveBadge": "Inaktiv",
       "inactiveHintLabel": "Hinweis zu inaktiven Lieferanten",
       "inactiveHint": "Inaktive Lieferanten fehlen in der Auswahl für neue Bestellungen, Rechnungen und Ankäufe. Bestehende Belege bleiben unverändert.",
+      "address": {
+        "title": "Anschrift und UID",
+        "street": "Straße",
+        "zip": "PLZ",
+        "city": "Ort",
+        "country": "Land (ISO)",
+        "vatId": "UID-Nummer",
+        "save": "Speichern",
+        "saved": "Anschrift gespeichert",
+        "saveFailed": "Anschrift nicht gespeichert"
+      },
       "bank": {
         "title": "Zahlung",
         "iban": "IBAN",

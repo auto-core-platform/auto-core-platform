@@ -108,16 +108,19 @@ export function useResolveVehicleNotice(vehicleId: string) {
 }
 
 /** Adds the campaign task of an open campaign or recall notice to a workshop order. */
+export function addNoticeTask(orderId: string, noticeId: string) {
+  return requestNotice<{ id: string }>(
+    `/api/workshop/orders/${encodeURIComponent(orderId)}/notice-tasks`,
+    { method: 'POST', body: JSON.stringify({ notice_id: noticeId }) },
+    'Failed to add campaign task',
+  )
+}
+
 export function useAddNoticeTask(vehicleId: string, orderId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: [...vehicleNoticeKeys.all, 'add-task'],
-    mutationFn: (noticeId: string) =>
-      requestNotice<{ id: string }>(
-        `/api/workshop/orders/${encodeURIComponent(orderId)}/notice-tasks`,
-        { method: 'POST', body: JSON.stringify({ notice_id: noticeId }) },
-        'Failed to add campaign task',
-      ),
+    mutationFn: (noticeId: string) => addNoticeTask(orderId, noticeId),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: vehicleNoticeKeys.forVehicle(vehicleId) })
       void queryClient.invalidateQueries({ queryKey: workshopKeys.all })

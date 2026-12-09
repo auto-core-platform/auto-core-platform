@@ -65,6 +65,7 @@ export function useVendors(
                     const url = queryParams
                         ? buildDataTableUrl(VENDORS_API, queryParams, {
                               searchFallbackFilterFields: ['name'],
+                              exactFilterMap: { supportedBrands: 'brandIds' },
                               extraParams: includeInactive ? { includeInactive: 'true' } : undefined,
                           })
                         : includeInactive
@@ -130,6 +131,12 @@ type UpdateVendorVariables = { id: string; data: Partial<Vendor> & {
         skontoPercent?: number | null
         /** AUT-1835: false deactivates the vendor, true reactivates it. */
         isActive?: boolean
+        /** AUT-1829: an empty string clears the value. */
+        addressStreet?: string
+        addressZip?: string
+        addressCity?: string
+        addressCountry?: string
+        vatId?: string
     }
 }
 
@@ -168,6 +175,11 @@ export function useUpdateVendor() {
                     skontoDays: data.skontoDays,
                     skontoPercent: data.skontoPercent,
                     isActive: data.isActive,
+                    addressStreet: data.addressStreet,
+                    addressZip: data.addressZip,
+                    addressCity: data.addressCity,
+                    addressCountry: data.addressCountry,
+                    vatId: data.vatId,
                 }),
             })
             if (!res.ok) await throwApiResponseError(res, 'Failed to update vendor')

@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import {
   Controller,
   Get,
@@ -37,6 +38,7 @@ import { VendorListService } from './vendor-list.service.js';
 import {
   parseIncludeInactive,
   parseVendorSortDirection,
+  vendorBrandWhere,
 } from './vendor-list-cursor.js';
 import { VendorArticleResponseDto } from './dto/vendor-article-response.dto.js';
 import {
@@ -75,6 +77,7 @@ function buildVendorOffsetParams(query: {
 }
 
 @Controller('vendors')
+@UseGuards(PermissionGuard)
 export class VendorController {
   constructor(
     private readonly vendorService: VendorService,
@@ -98,10 +101,17 @@ export class VendorController {
     required: false,
     schema: { type: 'boolean' },
   })
+  @ApiQuery({
+    name: 'brandIds',
+    required: false,
+    description: 'Comma-separated brand ids; suppliers carrying any of them.',
+    schema: { type: 'string' },
+  })
   @ApiHeader({ name: SCOPE_CONTEXT_HEADER, required: true })
   @ApiOkResponse({ type: CappedListCountResponseDto })
   cappedCount(
     @Query('search') search?: string,
+    @Query('brandIds') brandIds?: string,
     @Query('page') page?: string,
     @Query('pageSize') pageSize?: string,
     @Query('includeInactive') includeInactive?: string,
@@ -111,6 +121,7 @@ export class VendorController {
       {
         search: search || undefined,
         includeInactive: parseIncludeInactive(includeInactive),
+        brandIds: brandIds || undefined,
         page,
         pageSize,
       },
@@ -126,6 +137,12 @@ export class VendorController {
     description:
       'true also lists deactivated suppliers (default: active only).',
     schema: { type: 'boolean' },
+  })
+  @ApiQuery({
+    name: 'brandIds',
+    required: false,
+    description: 'Comma-separated brand ids; suppliers carrying any of them.',
+    schema: { type: 'string' },
   })
   @ApiListOffsetPaginationQueries()
   @ApiListCursorModeQuery()
@@ -151,6 +168,7 @@ export class VendorController {
   })
   async findAll(
     @Query('search') search?: string,
+    @Query('brandIds') brandIds?: string,
     @Query('page') page?: string,
     @Query('pageSize') pageSize?: string,
     @Query('sortField') sortField?: string,
@@ -167,6 +185,7 @@ export class VendorController {
         {
           search: search || undefined,
           includeInactive: withInactive,
+          brandIds: brandIds || undefined,
           page,
           pageSize,
           sortField,
@@ -185,15 +204,17 @@ export class VendorController {
         sortField,
         sortDirection,
       }),
+      vendorBrandWhere(brandIds),
       withInactive,
     );
   }
 
   private async findAllOffset(
     queryParams: QueryParams,
+    brandWhere: Prisma.VendorWhereInput | undefined,
     includeInactive: boolean,
   ) {
-    if (Object.keys(queryParams).length === 0) {
+    if (Object.keys(queryParams).length === 0 && !brandWhere) {
       const result = await this.vendorService.findAll(
         undefined,
         includeInactive,
@@ -214,7 +235,12 @@ export class VendorController {
       ['name', 'email', 'account_number'],
     );
     const result = await this.vendorService.findAll(
-      prismaQuery,
+      brandWhere
+        ? {
+            ...prismaQuery,
+            where: { AND: [prismaQuery.where ?? {}, brandWhere] },
+          }
+        : prismaQuery,
       includeInactive,
     );
     return {
@@ -250,7 +276,6 @@ export class VendorController {
   }
 
   @Get(':id/bank-history')
-  @UseGuards(PermissionGuard)
   @ApiOkResponse({ type: [VendorBankChangeResponseDto] })
   async getBankHistory(@Param('id') id: string) {
     return this.vendorService.getBankHistory(id);

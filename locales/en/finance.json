@@ -655,6 +655,7 @@
       "create": "Vendor",
       "saveViewTitle": "Vendors",
       "searchPlaceholder": "Search vendors…",
+      "brandFilter": "Brand",
       "deleteConfirmTitle": "Delete vendor",
       "deleteConfirm": "Are you sure you want to delete this vendor?",
       "deleted": "Vendor deleted",
@@ -736,6 +737,17 @@
       "inactiveBadge": "Inactive",
       "inactiveHintLabel": "About inactive vendors",
       "inactiveHint": "Inactive vendors are missing from the picker for new orders, bills and vehicle purchases. Existing documents stay unchanged.",
+      "address": {
+        "title": "Address and VAT ID",
+        "street": "Street",
+        "zip": "ZIP",
+        "city": "City",
+        "country": "Country (ISO)",
+        "vatId": "VAT ID",
+        "save": "Save",
+        "saved": "Address saved",
+        "saveFailed": "Address not saved"
+      },
       "bank": {
         "title": "Payment",
         "iban": "IBAN",

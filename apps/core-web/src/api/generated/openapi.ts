@@ -9351,6 +9351,11 @@ export interface components {
             skonto_percent?: string | null;
             /** @description false = deactivated (AUT-1835) */
             is_active: boolean;
+            address_street?: string | null;
+            address_zip?: string | null;
+            address_city?: string | null;
+            address_country?: string | null;
+            vat_id?: string | null;
             supportedBrands?: components["schemas"]["BrandResponseDto"][];
             /** Format: date-time */
             createdAt: string;
@@ -15593,6 +15598,14 @@ export interface components {
             no_consent_reason?: "CUSTOMER_CALLED" | "ACTIVE_ORDER" | "MARKETING_CALL_WITHOUT_CONSENT";
             /** @description When true, immediately revokes active PHONE consents for PICKERL_REMINDER and SERVICE_REMINDER. */
             revoke_phone_consent?: boolean;
+            /** @description When true, records a PHONE consent (PICKERL_REMINDER and SERVICE_REMINDER) given by the customer. Requires the consent text fields; rejected for restricted customers. */
+            grant_phone_consent?: boolean;
+            /** @description Version of the consent wording shown. */
+            phone_consent_text_version?: string;
+            /** @description Consent wording exactly as shown. */
+            phone_consent_text_snapshot?: string;
+            /** @description Language (e.g. de) of the wording. */
+            phone_consent_text_language?: string;
         };
         PickerlContactLogResponseDto: {
             id: string;
@@ -21966,6 +21979,8 @@ export interface operations {
     VendorController_findAll: {
         parameters: {
             query?: {
+                /** @description Comma-separated brand ids; suppliers carrying any of them. */
+                brandIds?: string;
                 /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
                 cursor?: string;
                 /** @description true also lists deactivated suppliers (default: active only). */
@@ -22025,6 +22040,8 @@ export interface operations {
     VendorController_cappedCount: {
         parameters: {
             query: {
+                /** @description Comma-separated brand ids; suppliers carrying any of them. */
+                brandIds?: string;
                 includeInactive?: boolean;
                 page: string;
                 pageSize: string;
