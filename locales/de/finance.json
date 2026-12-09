@@ -802,11 +802,19 @@
     "csv": {
       "currency": "Währung",
       "yes": "Ja",
-      "no": "Nein"
+      "no": "Nein",
+      "nextDue": "Nächste Fälligkeit",
+      "overdueInstalments": "Überfällige Raten",
+      "overdueAmount": "Überfälliger Betrag"
     },
     "pageOf": "Seite {{page}} von {{pages}}",
     "previousPage": "Vorherige Seite",
-    "nextPage": "Nächste Seite"
+    "nextPage": "Nächste Seite",
+    "instalments": {
+      "overdueSummary": "{{count}}/{{total}} Raten überfällig: {{amount}}",
+      "toggle": "Raten ({{count}})",
+      "number": "Rate {{n}}"
+    }
   },
   "receivables": {
     "title": "Offene Posten",

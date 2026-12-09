@@ -1,6 +1,8 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { changeUiLanguage } from '@/lib/i18n'
+import deWorkshop from '../../../../../../locales/de/workshop.json'
+import enWorkshop from '../../../../../../locales/en/workshop.json'
 import { PartsSection } from './PartsSection'
 
 const lines = [
@@ -87,5 +89,32 @@ describe('PartsSection status', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Note on open parts' }))
     expect(screen.getByText(expected)).toBeInTheDocument()
+  })
+})
+
+describe('PartsSection every part status has a label and tone (AUT-1480)', () => {
+  const statuses = ['PENDING_PICK', 'STAGED', 'CONSUMED', 'CANCELLED'] as const
+  const props = { isDone: false, blockedByParts: false, onRequestPart: vi.fn(), onReceivePart: vi.fn(), receivingLineId: null }
+  type Items = React.ComponentProps<typeof PartsSection>['partItems']
+
+  it('has DE/EN labels in the mechanic parts card, including the status-less line', () => {
+    expect(Object.keys(deWorkshop.mechanic.taskDetail.parts.status)).toEqual(expect.arrayContaining([...statuses, 'NONE']))
+    expect(Object.keys(enWorkshop.mechanic.taskDetail.parts.status)).toEqual(expect.arrayContaining([...statuses, 'NONE']))
+  })
+
+  it('renders no "Unknown" badge for any status, with a line-through for cancelled', async () => {
+    await changeUiLanguage('en')
+    const items = [
+      ...statuses.map((status) => ({ id: status, type: 'PART', description: `Part ${status}`, qty: 1, partExecutionStatus: status })),
+      { id: 'free', type: 'PART', description: 'Free text', qty: 1, partExecutionStatus: null },
+    ] as Items
+    render(<PartsSection partItems={items} {...props} />)
+
+    expect(screen.queryByText(/unknown/i)).not.toBeInTheDocument()
+    expect(screen.getByText('Cancelled')).toHaveClass('line-through')
+    expect(screen.getByText('Requested')).toHaveClass('text-warning')
+    expect(screen.getByText('Staged')).toHaveClass('text-success')
+    expect(screen.getByText('Issued')).toHaveClass('text-muted-foreground')
+    expect(screen.getByText('No status')).toBeInTheDocument()
   })
 })
