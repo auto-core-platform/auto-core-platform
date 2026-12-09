@@ -36,7 +36,7 @@
     },
     "picker": {
       "title": "Bill an order",
-      "description": "Pick a completed sales order.",
+      "dialogLabel": "Pick a completed sales order.",
       "searchPlaceholder": "Customer or order no.",
       "loading": "Loading orders…",
       "loadFailed": "Could not load orders.",

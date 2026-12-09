@@ -36,7 +36,7 @@
     },
     "picker": {
       "title": "Auftrag abrechnen",
-      "description": "Abgeschlossene Kundenaufträge wählen.",
+      "dialogLabel": "Abgeschlossene Kundenaufträge wählen.",
       "searchPlaceholder": "Kunde oder Auftragsnr.",
       "loading": "Aufträge werden geladen…",
       "loadFailed": "Aufträge konnten nicht geladen werden.",

@@ -15,6 +15,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { formatDate } from '@/lib/format'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { useInvoiceOrderPicker } from './useInvoiceOrderPicker'
@@ -68,7 +69,7 @@ function InvoiceOrderPickerDialog({ open, onOpenChange, onCreate, onOpenDraft }:
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{t('invoices.picker.title')}</DialogTitle>
-          <DialogDescription>{t('invoices.picker.description')}</DialogDescription>
+          <DialogDescription className="sr-only">{t('invoices.picker.dialogLabel')}</DialogDescription>
         </DialogHeader>
         <Input
           type="search"
@@ -98,6 +99,7 @@ function InvoiceOrderPickerDialog({ open, onOpenChange, onCreate, onOpenDraft }:
                 <Button
                   type="button"
                   variant="outline"
+                  data-action-id={ENTITY_ACTION_IDS.salesOrderCreateInvoice}
                   className="h-auto min-h-11 w-full justify-between gap-3 py-2 text-left"
                   onClick={() => (order.invoice ? onOpenDraft(order) : onCreate(order))}
                 >
@@ -135,7 +137,7 @@ export function NewInvoiceButton({ submit }: { submit: (request: InvoiceDraftCre
   const picker = useInvoiceOrderPicker(submit)
   return (
     <>
-      <Button onClick={picker.openPicker}>
+      <Button data-action-id={ENTITY_ACTION_IDS.salesOrderCreateInvoice} onClick={picker.openPicker}>
         <Plus className="mr-2 h-4 w-4" /> {t('invoices.list.newInvoice')}
       </Button>
       <InvoiceOrderPickerDialog {...picker.dialogProps} />
