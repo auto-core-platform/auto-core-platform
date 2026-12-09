@@ -143,6 +143,7 @@ test.describe('Vehicle lookup in trade-in (AUT-1690)', () => {
     const errors = trackErrors(page);
     await mockBase(page, FOREIGN_ROWS, [GOLF]);
     await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/vehicle-1'), (route) => fulfillJson(route, STOCK_VEHICLE));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/vehicle-1/listing'), (route) => fulfillJson(route, {}));
     await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/vehicle-1/notices'), (route) =>
       fulfillJson(route, { data: [], open_count: 0 }),
     );
