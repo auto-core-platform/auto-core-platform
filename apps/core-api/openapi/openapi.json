@@ -1219,6 +1219,14 @@
             }
           },
           {
+            "name": "notVendorId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "page",
             "required": false,
             "in": "query",
@@ -1280,6 +1288,14 @@
                 "name",
                 "price"
               ]
+            }
+          },
+          {
+            "name": "vendorId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
             }
           },
           {

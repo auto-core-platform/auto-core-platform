@@ -17,6 +17,7 @@ registerGermanUiForTests()
 import * as purchaseOrderApi from '@/api/purchase-orders'
 import * as inventoryApi from '@/api/inventory'
 import * as locationsApi from '@/api/locations'
+import * as vendorsApi from '@/api/vendors'
 import * as purchaseInvoiceApi from '@/api/usePurchaseInvoices'
 
 const asMock = <T extends (...args: never[]) => unknown>(fn: T) =>
@@ -28,6 +29,7 @@ vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') 
 vi.mock('@/api/purchase-orders')
 vi.mock('@/api/inventory')
 vi.mock('@/api/locations')
+vi.mock('@/api/vendors')
 vi.mock('@/api/usePurchaseInvoices')
 vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual<typeof import('react-router-dom')>(
@@ -111,6 +113,14 @@ describe('PurchaseOrderDetail autosave', () => {
       isLoading: false,
     })
     asMock(locationsApi.useLocations).mockReturnValue({ data: [] })
+    asMock(vendorsApi.useVendors).mockReturnValue({
+      data: {
+        data: [
+          { id: 'vendor-1', name: 'Bosch Parts Direct', supportedBrands: [{ id: 1, name: 'Bosch' }] },
+          { id: 'vendor-2', name: 'Other Supplies', supportedBrands: [{ id: 2, name: 'Other' }] },
+        ],
+      },
+    })
     asMock(purchaseInvoiceApi.useUnbilledReceipts).mockReturnValue({
       data: [],
       isLoading: false,
@@ -210,8 +220,10 @@ describe('PurchaseOrderDetail behavior', () => {
       isLoading: false,
       error: null,
     })
-  const setInventory = (items: unknown[]) =>
-    asMock(inventoryApi.useInventory).mockReturnValue({ data: { data: items } })
+  const setInventory = (items: unknown[], otherBrandItems: unknown[] = []) =>
+    asMock(inventoryApi.useInventory).mockImplementation((params: { notVendorId?: string }) => ({
+      data: { data: params.notVendorId ? otherBrandItems : items },
+    }))
   const warehouse = (id: string, code: string, name: string) => ({ id, code, name, type: 'warehouse' })
   const setLocations = (rows: unknown[]) =>
     asMock(locationsApi.useLocations).mockReturnValue({ data: rows })
@@ -691,7 +703,7 @@ describe('PurchaseOrderDetail behavior', () => {
   describe('quick add', () => {
     beforeEach(() => {
       vi.useFakeTimers()
-      setInventory([boschPart, otherBrandPart])
+      setInventory([boschPart], [otherBrandPart])
     })
 
     const typeSearch = async (value: string) => {
@@ -715,26 +727,48 @@ describe('PurchaseOrderDetail behavior', () => {
       expect(screen.queryByText(detail.partsGroup)).not.toBeInTheDocument()
       await advance(100)
 
-      expect(inventoryApi.useInventory).toHaveBeenLastCalledWith({
+      expect(inventoryApi.useInventory).toHaveBeenCalledWith({
         search: 'brk',
-        pageSize: 100,
-        brand: undefined,
+        pageSize: 20,
+        vendorId: draftPurchaseOrder.vendor_id,
       })
       expect(screen.getByText(detail.partsGroup)).toBeInTheDocument()
       expect(screen.getByText('BRK-002')).toBeInTheDocument()
       expect(screen.getByText(/25,00/)).toBeInTheDocument()
       expect(screen.getByText('Bestand: 4')).toBeInTheDocument()
-      expect(screen.queryByText('OTH-009')).not.toBeInTheDocument()
+    })
+
+    it('shows parts of other brands greyed out with the vendor that supplies them', async () => {
+      renderPage()
+      await typeSearch('oth')
+      expect(inventoryApi.useInventory).toHaveBeenCalledWith(
+        { search: 'oth', pageSize: 5, notVendorId: draftPurchaseOrder.vendor_id },
+        { enabled: true },
+      )
+      const other = screen.getByTestId('po-other-brand-suggestion')
+      expect(within(other).getByText('OTH-009')).toBeInTheDocument()
+      expect(other).toHaveTextContent(/Nicht bei .* – bestellbar bei Other Supplies/)
+      fireEvent.click(other)
+      expect(screen.getByText('Bestand: 4')).toBeInTheDocument()
+      expect(qtyInput()).toBeDisabled()
+    })
+
+    it('says so when no vendor supplies the other brand', async () => {
+      asMock(vendorsApi.useVendors).mockReturnValue({ data: { data: [] } })
+      renderPage()
+      await typeSearch('oth')
+      expect(screen.getByTestId('po-other-brand-suggestion')).toHaveTextContent(/kein Lieferant für Other/)
     })
 
     it('shows the no-parts message when no suggestion matches the vendor brands', async () => {
-      setInventory([otherBrandPart])
+      setInventory([], [])
       renderPage()
       await typeSearch('oth')
       expect(screen.getByText(detail.noPartsForBrands)).toBeInTheDocument()
     })
 
     it('shows the no-brands message when the vendor has no brands', async () => {
+      setInventory([], [])
       setPo({ ...draftPurchaseOrder, vendor: { ...draftPurchaseOrder.vendor, supportedBrands: [] } })
       renderPage()
       await typeSearch('brk')

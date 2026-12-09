@@ -77,10 +77,18 @@ describe('InventoryController', () => {
     });
 
     it('should forward a requested sort to inventoryService.findAll', async () => {
-      await controller.findAll('1', '10', undefined, undefined, undefined, undefined, 'sku', 'desc');
+      await controller.findAll('1', '10', undefined, undefined, undefined, undefined, undefined, undefined, 'sku', 'desc');
 
       expect(service.findAll).toHaveBeenCalledWith(
         expect.objectContaining({ sortField: 'sku', sortDirection: 'desc' }),
+      );
+    });
+
+    it('should forward the vendor brand filters to inventoryService.findAll', async () => {
+      await controller.findAll('1', '10', undefined, undefined, undefined, undefined, 'v-1', 'v-2');
+
+      expect(service.findAll).toHaveBeenCalledWith(
+        expect.objectContaining({ vendorId: 'v-1', notVendorId: 'v-2' }),
       );
     });
 

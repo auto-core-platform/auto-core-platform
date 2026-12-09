@@ -557,6 +557,36 @@ describe('InventoryService', () => {
       );
     });
 
+    it('should filter to brands the vendor supports (vendorId)', async () => {
+      await service.findAll({ page: 1, limit: 10, vendorId: 'vendor-1' });
+
+      expect(prisma.catalogItem.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            tenant_id: 'tenant-1',
+            brand: {
+              vendors: { some: { id: 'vendor-1', tenant_id: 'tenant-1' } },
+            },
+          },
+        }),
+      );
+    });
+
+    it('should filter to brands the vendor does not support (notVendorId)', async () => {
+      await service.findAll({ page: 1, limit: 10, notVendorId: 'vendor-1' });
+
+      expect(prisma.catalogItem.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            tenant_id: 'tenant-1',
+            brand: {
+              vendors: { none: { id: 'vendor-1', tenant_id: 'tenant-1' } },
+            },
+          },
+        }),
+      );
+    });
+
     it('should support fuzzy search across name, sku, and brand', async () => {
       const search = 'bosch';
       await service.findAll({ page: 1, limit: 10, search });

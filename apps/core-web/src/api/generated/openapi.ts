@@ -19715,6 +19715,7 @@ export interface operations {
                 cursor?: string;
                 limit?: number;
                 location?: string;
+                notVendorId?: string;
                 page?: number;
                 pageSize?: number;
                 /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */
@@ -19722,6 +19723,7 @@ export interface operations {
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: "sku" | "name" | "price";
+                vendorId?: string;
             };
             header?: {
                 /** @description Required in cursor mode (ADR-0038). */

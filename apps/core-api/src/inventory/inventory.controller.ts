@@ -327,6 +327,12 @@ export class InventoryController {
     required: false,
     schema: { type: 'integer', minimum: 1 },
   })
+  @ApiQuery({ name: 'vendorId', required: false, schema: { type: 'string' } })
+  @ApiQuery({
+    name: 'notVendorId',
+    required: false,
+    schema: { type: 'string' },
+  })
   @ApiInventorySort()
   @ApiPaginatedResponse(InventoryItemResponseDto)
   async findAll(
@@ -336,6 +342,8 @@ export class InventoryController {
     @Query('location') location?: string,
     @Query('brand') brand?: string,
     @Query('brandId') brandId?: string,
+    @Query('vendorId') vendorId?: string,
+    @Query('notVendorId') notVendorId?: string,
     @Query('sortField') sortField?: string,
     @Query('sortDirection') sortDirection?: string,
     @Query('limit') limit?: string,
@@ -354,6 +362,8 @@ export class InventoryController {
           location,
           brand,
           brandId: parsePositiveInt(brandId),
+          vendorId,
+          notVendorId,
           sortField,
           sortDirection: parseSortDirection(sortDirection),
           cursor,
@@ -368,6 +378,8 @@ export class InventoryController {
       location,
       brand,
       brandId: parsePositiveInt(brandId),
+      vendorId,
+      notVendorId,
       sortField,
       sortDirection: parseSortDirection(sortDirection),
     });

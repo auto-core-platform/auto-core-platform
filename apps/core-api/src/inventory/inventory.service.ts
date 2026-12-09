@@ -98,6 +98,10 @@ export interface InventoryQueryParams {
   location?: string;
   brand?: string;
   brandId?: number;
+  /** Only parts whose brand the vendor supports. */
+  vendorId?: string;
+  /** Only parts whose brand the vendor does not support. */
+  notVendorId?: string;
   sortField?: string;
   sortDirection?: 'asc' | 'desc';
   cursor?: string;
@@ -164,6 +168,18 @@ function buildLegacyInventoryWhere(
   if (params.brandId) {
     where.brand_id = params.brandId;
   }
+  if (params.vendorId) {
+    where.brand = {
+      ...(where.brand as object),
+      vendors: { some: { id: params.vendorId, tenant_id: tenantId } },
+    };
+  }
+  if (params.notVendorId) {
+    where.brand = {
+      ...(where.brand as object),
+      vendors: { none: { id: params.notVendorId, tenant_id: tenantId } },
+    };
+  }
   if (params.location) {
     where.stocks = {
       some: {
@@ -188,6 +204,8 @@ function inventoryListFilterContext(
     location: params.location ?? '',
     brand: params.brand ?? '',
     brandId: params.brandId ?? null,
+    vendorId: params.vendorId ?? '',
+    notVendorId: params.notVendorId ?? '',
   };
 }
 

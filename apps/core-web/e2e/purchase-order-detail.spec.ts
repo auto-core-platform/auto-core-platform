@@ -730,6 +730,7 @@ test.describe("Blueprint: Purchase Order Detail", () => {
 async function setupQuickAdd(
   page: import("@playwright/test").Page,
   part: Record<string, unknown>,
+  otherBrandPart?: Record<string, unknown>,
 ) {
   const poId = "po-aut-1552";
   const vendor = createMockVendor({
@@ -770,8 +771,19 @@ async function setupQuickAdd(
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(order) });
   });
   await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${poId}`), json(() => order));
-  await page.route(AutoCorePage.apiRouteMatcher("/api/vendors"), json(() => createMockListResponse([vendor])));
-  await page.route(AutoCorePage.apiRouteMatcher("/api/inventory"), json(() => createMockListResponse([part])));
+  const boschVendor = createMockVendor({
+    id: "vendor-bosch",
+    name: "Brembo Teile",
+    supportedBrands: [{ id: 2, name: "Brembo" }],
+  });
+  await page.route(AutoCorePage.apiRouteMatcher("/api/vendors"), json(() => createMockListResponse([vendor, boschVendor])));
+  await page.route(AutoCorePage.apiRouteMatcher("/api/inventory"), (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const candidates = params.has("notVendorId") ? [otherBrandPart] : params.get("vendorId") === vendor.id ? [part] : [];
+    const term = (params.get("search") ?? "").toLowerCase();
+    const hits = candidates.filter((c) => c && String(c.sku).toLowerCase().includes(term));
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(createMockListResponse(hits)) });
+  });
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${vendor.id}/unbilled-receipts`), json(() => []));
 
   await new AutoCorePage(page, DE_FINANCE.purchaseOrders.list.create).navigate(`/purchase-orders/${poId}`);
@@ -816,5 +828,37 @@ test("AUT-1552: WHEN a part has no purchase price THEN the suggestion says EK fe
   await expect.poll(() => toast.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
   expect(posts).toEqual([]);
   await testInfo.attach("purchase-order-quick-add-ek-missing-toast-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+  expect(errors).toEqual([]);
+});
+
+const brakePad = () => ({
+  ...createMockInventoryItem({ id: "cat-bp", sku: "BP-1020-BOS", name: "Bremsbeläge", price: 80 }),
+  brand: "Brembo",
+  cost_price: 40,
+});
+
+for (const viewport of [{ name: "1280", width: 1280, height: 800 }, { name: "375", width: 375, height: 800 }]) {
+  test(`AUT-1569: WHEN a part of another brand is searched THEN it is greyed with the vendor that supplies it and cannot be added (de-${viewport.name})`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    const { search, errors, posts } = await setupQuickAdd(page, oilFilter({}), brakePad());
+    await search.fill("BP-1020-BOS");
+    const hint = page.getByTestId("po-other-brand-suggestion");
+    await expect(hint).toContainText("BP-1020-BOS");
+    await expect(hint).toContainText("Nicht bei Nordteile – bestellbar bei Brembo Teile");
+    await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.noPartsForBrands)).toHaveCount(0);
+    await testInfo.attach(`purchase-order-other-brand-hint-de-${viewport.name}`, { body: await page.screenshot(), contentType: "image/png" });
+    await search.press("Enter");
+    await expect(page.getByRole("button", { name: DE_FINANCE.purchaseOrders.detail.addButton })).toBeDisabled();
+    expect(posts).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+}
+
+test("AUT-1569: WHEN nothing matches at all THEN the empty state is shown, not a brand hint", async ({ page }, testInfo) => {
+  const { search, errors } = await setupQuickAdd(page, oilFilter({}));
+  await search.fill("ZZZ-9999");
+  await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.noPartsForBrands)).toBeVisible();
+  await expect(page.getByTestId("po-other-brand-suggestion")).toHaveCount(0);
+  await testInfo.attach("purchase-order-no-parts-de-1280", { body: await page.screenshot(), contentType: "image/png" });
   expect(errors).toEqual([]);
 });
