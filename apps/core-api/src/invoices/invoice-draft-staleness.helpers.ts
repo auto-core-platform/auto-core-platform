@@ -23,6 +23,8 @@ import { omitInvoiceSnapshot } from './invoice-response.mapper.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
 
 const INVOICE_DRAFT_STALE_CODE = 'INVOICE_DRAFT_STALE';
+const INVOICE_DRAFT_COST_BEARER_MISSING_CODE =
+  'INVOICE_DRAFT_COST_BEARER_MISSING';
 
 const MAX_LISTED_CHANGES = 5;
 
@@ -182,10 +184,10 @@ async function assertNoUnbilledBearer(
   });
   if (missing.length === 0) return;
   throw new ConflictException({
-    code: INVOICE_DRAFT_STALE_CODE,
+    code: INVOICE_DRAFT_COST_BEARER_MISSING_CODE,
     message:
       'The order has lines for another cost bearer without a draft. Discard this draft and create the drafts again.',
-    changes: { added: missing, removed: [], changed: [] },
+    missingCostBearers: missing,
   });
 }
 

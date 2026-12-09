@@ -1618,6 +1618,10 @@
       "public": false,
       "params": []
     },
+    "INVOICE_DRAFT_COST_BEARER_MISSING": {
+      "public": true,
+      "params": []
+    },
     "INVOICE_DRAFT_STALE": {
       "public": true,
       "params": []

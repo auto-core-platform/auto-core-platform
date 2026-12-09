@@ -395,6 +395,7 @@
     "INVOICE_BRANDING_WRITER_DISABLED": "Branded invoice issuance is disabled in this environment. Finalize will work after operations enable the invoice branding writer.",
     "INVOICE_DISCOUNT_INVALID": "Invoice discount invalid.",
     "INVOICE_DISCOUNT_LINE_NOT_FOUND": "Discount line item does not belong to this invoice.",
+    "INVOICE_DRAFT_COST_BEARER_MISSING": "Other cost bearers have no draft. Discard and recreate.",
     "INVOICE_DRAFT_STALE": "Order changed since the draft. Regenerate the draft.",
     "INVOICE_ITEM_DESCRIPTION_REQUIRED": "Every invoice line needs a description.",
     "INVOICE_ITEM_QUANTITY_INVALID": "Invoice line quantity must be greater than zero.",

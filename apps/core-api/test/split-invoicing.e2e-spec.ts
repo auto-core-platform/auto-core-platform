@@ -282,11 +282,13 @@ describe('Split invoicing per cost bearer (AUT-640, e2e)', () => {
     );
     expect(issue.status).toBe(409);
     expect(issue.body.code).toBe('INVOICE_DRAFT_STALE');
+    expect(issue.body.changes.removed).toEqual(['Labor 2']);
     const regenerate = await asAdmin(
       api().patch(`/api/invoices/${draft.body.id}/regenerate`),
     );
     expect(regenerate.status).toBe(409);
-    expect(regenerate.body.code).toBe('INVOICE_DRAFT_STALE');
+    expect(regenerate.body.code).toBe('INVOICE_DRAFT_COST_BEARER_MISSING');
+    expect(regenerate.body.missingCostBearers).toEqual(['WARRANTY']);
 
     const stored = await prisma.invoice.findFirstOrThrow({
       where: { id: draft.body.id },

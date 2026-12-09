@@ -24,35 +24,44 @@ async function json(page: Page, path: string, body: unknown) {
   )
 }
 
+const originalItem = {
+  id: 'i1', workshop_task_line_item_id: 'line-1', description: 'Oil Filter', quantity: '2', unit_price: '19.90',
+  line_total: '39.80', tax_rate: '20.00',
+}
+const loanerItem = {
+  id: 'i2', workshop_task_line_item_id: 'line-loaner', description: 'Loaner car', quantity: '1', unit_price: '50.00',
+  line_total: '50.00', tax_rate: '20.00',
+}
+
 const staleDraft = {
   id: invoiceId,
   status: 'DRAFT',
   invoice_number: null,
   draft_number: 'RE-D-2422',
-  items: [{ id: 'i1', description: 'Inspection', quantity: '1', unit_price: '100.00', line_total: '100.00', tax_rate: '20.00' }],
+  workshop_order_id: orderId,
+  items: [originalItem],
   customer: { id: 'c1', type: 'PRIVATE', first_name: 'Erika', last_name: 'Muster' },
-  total_net: '100.00',
-  total_tax: '20.00',
-  total_gross: '120.00',
+  total_net: '39.80',
+  total_tax: '7.96',
+  total_gross: '47.76',
 }
 
 const regeneratedDraft = {
   ...staleDraft,
-  items: [
-    ...staleDraft.items,
-    { id: 'i2', description: 'Loaner car', quantity: '1', unit_price: '50.00', line_total: '50.00', tax_rate: '20.00' },
-  ],
-  total_net: '150.00',
-  total_tax: '30.00',
-  total_gross: '180.00',
+  items: [originalItem, loanerItem],
+  total_net: '89.80',
+  total_tax: '17.96',
+  total_gross: '107.76',
 }
+
+const issuedInvoice = { ...regeneratedDraft, status: 'ISSUED', invoice_number: 'RE-2026-2422' }
 
 /** Stateful mocks: issue is refused until the draft is regenerated; discard removes the order's invoice link. */
 async function mockOrderAndStaleDraft(page: Page, calls: Calls) {
-  const state = { regenerated: false, discarded: false }
+  const state = { regenerated: false, discarded: false, issued: false }
   const created = createMockWorkshopOrder({ id: orderId, order_number: 'WO-2026-2422', status: 'COMPLETED' })
-  // The loaner car line was added after the draft: the order has it, the stale draft does not.
-  const orderBase = {
+  // The loaner car line was added after the draft: the order only shows it once the draft is regenerated.
+  const withLoaner = {
     ...created,
     tasks: created.tasks.map((task, index) =>
       index === 0
@@ -70,7 +79,11 @@ async function mockOrderAndStaleDraft(page: Page, calls: Calls) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ ...orderBase, invoice: state.discarded ? null : { id: invoiceId } }),
+      body: JSON.stringify({
+        ...(state.regenerated ? withLoaner : created),
+        status: state.issued ? 'INVOICED' : created.status,
+        invoice: state.discarded ? null : { id: invoiceId },
+      }),
     }),
   )
   await json(page, `/api/workshop/orders/${orderId}/estimates`, [])
@@ -78,17 +91,14 @@ async function mockOrderAndStaleDraft(page: Page, calls: Calls) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(state.regenerated ? regeneratedDraft : staleDraft),
+      body: JSON.stringify(state.issued ? issuedInvoice : state.regenerated ? regeneratedDraft : staleDraft),
     }),
   )
   await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${invoiceId}/issue`), (route) => {
     calls.issue.push(route.request().method())
     if (state.regenerated) {
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ ...regeneratedDraft, status: 'ISSUED', invoice_number: 'RE-2026-2422' }),
-      })
+      state.issued = true
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(issuedInvoice) })
     }
     return route.fulfill({
       status: 409,
@@ -145,20 +155,25 @@ for (const width of [375, 1280]) {
 
       // Let the error toast expire so the success toast is readable in the screenshot.
       await expect(page.getByText(deErrors.codes.INVOICE_DRAFT_STALE)).toHaveCount(0, { timeout: 15000 })
+      await page.getByRole('button', { name: deWorkshop.checkoutSummary.expand.replace('{{task}}', 'General Inspection'), exact: true }).click()
+      await expect(page.getByText('Loaner car')).toHaveCount(0)
       await regenerate.click()
       await expect.poll(() => calls.regenerate).toEqual(['PATCH'])
+      await expect(page.getByText('Loaner car').first()).toBeVisible()
       const regeneratedToast = page.getByText(deWorkshop.checkout.toast.draftRegenerated).first()
       await expect(regeneratedToast).toBeVisible()
+      await regeneratedToast.scrollIntoViewIfNeeded()
       await testInfo.attach(`aut-2422-draft-regenerated-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
-      await page.getByRole('button', { name: deWorkshop.checkoutSummary.expand.replace('{{task}}', 'General Inspection'), exact: true }).click()
-      await expect(page.getByText('Loaner car').first()).toBeVisible()
       await page.getByRole('button', { name: deWorkshop.checkoutSummary.issue, exact: true }).click()
       const dialog = page.getByRole('alertdialog')
       await expect(dialog).toBeVisible()
       await dialog.getByRole('button', { name: deWorkshop.checkoutSummary.issue, exact: true }).click()
       await expect.poll(() => calls.issue).toEqual(['PATCH', 'PATCH'])
-      await expect(page.getByText(/RE-2026-2422/).first()).toBeVisible()
+      await expect(page.getByText('Rechnung: RE-2026-2422')).toBeVisible()
+      await expect(page.getByRole('button', { name: deWorkshop.checkoutSummary.regenerateDraft, exact: true })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: deWorkshop.checkoutSummary.discardDraft, exact: true })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: deWorkshop.checkoutSummary.issue, exact: true })).toHaveCount(0)
       await testInfo.attach(`aut-2422-regenerated-draft-issued-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(errors()).toEqual([])
     })
