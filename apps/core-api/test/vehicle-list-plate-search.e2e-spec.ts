@@ -12,9 +12,17 @@ describe('Vehicle list search normalises plate and VIN (e2e, AUT-1743)', () => {
 
   beforeAll(async () => {
     suite = await createVehicleStockSuite();
+    const owner = await suite.prisma.customer.create({
+      data: {
+        tenant_id: suite.tenantId,
+        first_name: 'Max',
+        last_name: 'Mustermann',
+      },
+    });
     const golf = await suite.prisma.vehicle.create({
       data: {
         tenant_id: suite.tenantId,
+        customer_id: owner.id,
         make: 'Volkswagen',
         model: 'Golf VII',
         year: 2019,
@@ -70,5 +78,24 @@ describe('Vehicle list search normalises plate and VIN (e2e, AUT-1743)', () => {
 
   it('returns nothing for an unknown plate', async () => {
     expect(await ids('search=X99999ZZ')).toEqual([]);
+  });
+
+  it.each(['VW Golf', 'Volkswagen Golf', 'Max Mustermann', 'Mustermann Golf'])(
+    'finds the Golf for the two-word search %s in offset and cursor mode (AUT-1744)',
+    async (search) => {
+      const q = `search=${encodeURIComponent(search)}`;
+      expect(await ids(q)).toContain(golfId);
+      expect(await ids(`${q}&pagination=cursor&limit=10`)).toContain(golfId);
+    },
+  );
+
+  it('requires every word to match (AUT-1744)', async () => {
+    expect(await ids('search=Mustermann%20Passat')).not.toContain(golfId);
+  });
+
+  it('does not leak the two-word match to another tenant (AUT-1744)', async () => {
+    expect(
+      await ids('search=Max%20Mustermann', suite.otherAuthToken),
+    ).not.toContain(golfId);
   });
 });
