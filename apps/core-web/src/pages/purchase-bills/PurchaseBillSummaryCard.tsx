@@ -36,7 +36,12 @@ export function PurchaseBillSummaryCard({ invoice }: { invoice: PurchaseInvoice 
         <div className="bg-card rounded-lg border p-6">
             <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
                 <div className="min-w-0">
-                    <h1 className="text-2xl font-semibold tracking-tight">{invoice.vendor_invoice_number}</h1>
+                    <h1 className="text-2xl font-semibold tracking-tight">{invoice.invoice_number ?? invoice.vendor_invoice_number}</h1>
+                    {invoice.invoice_number && (
+                        <p className="text-sm text-muted-foreground">
+                            {t('columns.billNumber')} {invoice.vendor_invoice_number}
+                        </p>
+                    )}
                     <p className="text-muted-foreground">
                         {invoice.vendor ? (
                             <Link to={`/vendors/${invoice.vendor.id}`} className="inline-flex min-h-11 items-center font-medium text-primary hover:underline">

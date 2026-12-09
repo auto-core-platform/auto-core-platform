@@ -8,6 +8,10 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import {
+  calendarYearInTimeZone,
+  resolvePrefixYear,
+} from '../helpers/invoice-number.helpers.js';
 import { CreateSalesOrderDto } from './dto/create-sales-order.dto.js';
 import { UpdateSalesOrderDto } from './dto/update-sales-order.dto.js';
 import { SalesOrderStatus, InvoiceStatus, Prisma } from '@prisma/client';
@@ -25,6 +29,7 @@ import {
   assertCustomerBelongsToTenant,
   assertVehicleBelongsToTenant,
 } from '../helpers/sales-tenant-validation.helpers.js';
+import { DOCUMENT_LINE_ORDER } from '../helpers/document-line-order.js';
 import { buildInvoiceDueDate } from '../helpers/invoice-line-items.helpers.js';
 import { ensureSalesOrderInvoiceable } from '../helpers/invoice-sales-order-transition.helpers.js';
 import { computeStandardInvoiceTotals } from '../../invoices/invoice-snapshot-v2.js';
@@ -104,9 +109,10 @@ export class SalesOrderService {
       tenantId,
       siteId,
     );
-    const itemsData = createDto.items.map((item) => ({
+    const itemsData = createDto.items.map((item, position) => ({
       ...formatSalesOrderItem(tenantId, item, taxPolicy),
       id: randomUUID(),
+      position,
     }));
     const totalAmount = sumSalesOrderItemTotals(itemsData);
 
@@ -125,7 +131,7 @@ export class SalesOrderService {
           next_invoice_number: 1,
           invoice_prefix: 'RE-{YYYY}-',
           next_sales_order_number: 1001,
-          sales_order_prefix: `SO-${currentYear}-`,
+          sales_order_prefix: 'SO-{YYYY}-',
           next_workshop_order_number: 1,
           workshop_order_prefix: `WO-${currentYear}-`,
         },
@@ -135,7 +141,7 @@ export class SalesOrderService {
         where: { tenant_id: tenantId },
         data: { next_sales_order_number: { increment: 1 } },
       });
-      const orderNumber = `${settings.sales_order_prefix}${settings.next_sales_order_number - 1}`;
+      const orderNumber = `${resolvePrefixYear(settings.sales_order_prefix, calendarYearInTimeZone(new Date()))}${settings.next_sales_order_number - 1}`;
 
       const { liftCustomerLegacyRestrictionIfPresent } =
         await import('../../customer/customer-legacy-restriction.js');
@@ -210,6 +216,7 @@ export class SalesOrderService {
           include: {
             catalog_item: true,
           },
+          orderBy: [...DOCUMENT_LINE_ORDER],
         },
         customer: true,
         vehicle: true,
@@ -406,7 +413,7 @@ export class SalesOrderService {
         : persistedSiteId;
       const refreshed = await tx.salesOrder.findFirst({
         where: { id, tenant_id: tenantId, site_id: siteIdAfterWrite },
-        include: { items: true },
+        include: { items: { orderBy: [...DOCUMENT_LINE_ORDER] } },
       });
 
       if (!refreshed) {
@@ -433,7 +440,7 @@ export class SalesOrderService {
     }
 
     // 1. Calculate Invoice Totals using the shared snapshot-parity calculation
-    const invoiceItemsData = order.items.map((item) => ({
+    const invoiceItemsData = order.items.map((item, index) => ({
       tenant_id: tenantId,
       catalog_item_id: item.catalog_item_id,
       description: item.description,
@@ -442,6 +449,7 @@ export class SalesOrderService {
       tax_rate: item.tax_rate,
       line_total: item.total,
       revenue_group_name: 'Sales', // Default for now
+      position: index, // display order; legacy rows all carry position 0
     }));
 
     const { totalNet, totalTax, totalGross } = computeStandardInvoiceTotals(

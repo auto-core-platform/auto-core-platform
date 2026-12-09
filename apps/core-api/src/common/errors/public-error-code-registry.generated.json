@@ -2101,6 +2101,10 @@
       "public": false,
       "params": []
     },
+    "MISSING_CREDITOR_ACCOUNT": {
+      "public": false,
+      "params": []
+    },
     "MISSING_LABOR_REFERENCE": {
       "public": false,
       "params": []
@@ -2345,6 +2349,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_CANCEL_REASON_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_INVOICE_DUE_BEFORE_INVOICE_DATE": {
       "public": true,
       "params": []
@@ -2353,7 +2361,19 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_HAS_PAYMENTS": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_INVOICE_LINE_DESCRIPTION_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_NOT_CANCELLABLE": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_NOT_COPYABLE": {
       "public": true,
       "params": []
     },
@@ -2432,6 +2452,10 @@
       "params": []
     },
     "PURCHASE_PAYMENT_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_RECEIPT_ACCEPT_RESERVED": {
       "public": true,
       "params": []
     },

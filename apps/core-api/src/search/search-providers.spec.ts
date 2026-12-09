@@ -52,6 +52,7 @@ function ctx(
   return {
     tenantId: 'tenant-a',
     role: 'ADMIN',
+    authUser: { userId: 'uid-1', email: 'mech@example.test' },
     query: parseSearchQuery(q),
     limit: 5,
     getSiteScope: () => Promise.resolve(scope),
@@ -139,6 +140,19 @@ const PROVIDER_FIXTURES: Record<SearchResultType, ProviderFixture> = {
       site_id: 'site-a',
       customer: null,
       vehicle: { make: 'VW', model: 'Golf', plate: 'W 12345 A' },
+    },
+  },
+  mechanic_task: {
+    model: 'workshopTask',
+    q: 'Ölservice',
+    row: {
+      id: 'task1',
+      title: 'Ölservice',
+      workshop_order: {
+        order_number: 'WO-2026-1',
+        site_id: 'site-a',
+        vehicle: { make: 'VW', model: 'Golf', plate: 'W 12345 A' },
+      },
     },
   },
   appointment: {
@@ -391,7 +405,8 @@ function readAppRoutePatterns(): string[] {
     if (
       ts.isVariableDeclaration(node) &&
       ts.isIdentifier(node.name) &&
-      node.name.text === 'APP_ROUTE_PATHS' &&
+      (node.name.text === 'APP_ROUTE_PATHS' ||
+        node.name.text === 'MECHANIC_ROUTE_PATHS') &&
       node.initializer
     ) {
       const expr = ts.isAsExpression(node.initializer)
@@ -1587,5 +1602,86 @@ describe('legacy open item provider', () => {
     for (const role of ['SALES', 'TECH', 'DEMO', 'API_KEY']) {
       expect(p.allowedRoles).not.toContain(role);
     }
+  });
+});
+
+describe('mechanic task provider and the TECH dead ends (AUT-1495)', () => {
+  const taskRow = {
+    id: 'task-1',
+    title: 'Ölservice',
+    workshop_order: {
+      order_number: 'WO-2026-0004',
+      site_id: 'site-a',
+      vehicle: { make: 'Renault', model: 'Clio', plate: 'W-90UA' },
+    },
+  };
+  const techCtx = (q: string) =>
+    ctx(q, {
+      role: 'TECH',
+      siteScope: { activeSiteId: 'site-a', siteIds: ['site-a'] },
+    });
+  const build = (findMany: jest.Mock) =>
+    provider(
+      createSearchProviders({ workshopTask: { findMany } } as never),
+      'mechanic_task',
+    );
+
+  it('is the only type TECH may receive; records that open blocked pages are office-only', () => {
+    const providers = createSearchProviders({} as never);
+    const forTech = providers.filter((p) => p.allowedRoles.includes('TECH'));
+    expect(forTech.map((p) => p.type)).toEqual(['mechanic_task']);
+    expect(provider(providers, 'mechanic_task').allowedRoles).toEqual(['TECH']);
+  });
+
+  it('opens the mechanic task for a plate hit, scoped to tenant, mechanic and open tasks', async () => {
+    const findMany = jest.fn().mockResolvedValue([taskRow]);
+    const hits = await build(findMany).search(techCtx('W-90UA'));
+
+    expect(hits[0]).toMatchObject({
+      type: 'mechanic_task',
+      id: 'task-1',
+      title: 'Ölservice',
+      subtitle: 'WO-2026-0004 · Renault Clio · W-90UA',
+      href: '/mechanic/tasks/task-1',
+      siteId: 'site-a',
+    });
+    const { where } = findMany.mock.calls[0][0];
+    expect(where.tenant_id).toBe('tenant-a');
+    expect(where.status).toEqual({ not: 'DONE' });
+    expect(where.workshop_order.site_id).toEqual({ in: ['site-a'] });
+    const mechanic = {
+      tenant_id: 'tenant-a',
+      is_active: true,
+      role: 'MECHANIC',
+      user: {
+        OR: [{ firebaseUid: 'uid-1' }, { email: 'mech@example.test' }],
+      },
+    };
+    expect(where.AND[1].OR).toEqual([
+      { mechanic },
+      { mechanic_id: null, workshop_order: { mechanic } },
+    ]);
+  });
+
+  it('finds tasks by title and by order number', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await build(findMany).search(techCtx('Bremsbeläge'));
+    expect(findMany.mock.calls[0][0].where.AND[0].OR).toContainEqual({
+      title: { equals: 'Bremsbeläge', mode: 'insensitive' },
+    });
+    findMany.mockClear();
+    await build(findMany).search(techCtx('WO-2026-0004'));
+    expect(findMany.mock.calls[0][0].where.AND[0].OR).toContainEqual({
+      workshop_order: {
+        order_number: { equals: 'WO-2026-0004', mode: 'insensitive' },
+      },
+    });
+  });
+
+  it('returns nothing without a signed-in user and never queries tasks', async () => {
+    const findMany = jest.fn().mockResolvedValue([taskRow]);
+    const noUser = { ...techCtx('W-90UA'), authUser: null };
+    expect(await build(findMany).search(noUser)).toEqual([]);
+    expect(findMany).not.toHaveBeenCalled();
   });
 });

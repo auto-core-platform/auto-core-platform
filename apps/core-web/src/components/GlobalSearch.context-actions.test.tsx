@@ -222,6 +222,15 @@ function renderOnRoute(path: string, onOpenChange = vi.fn()) {
           }
         />
         <Route
+          path="/sales/invoices"
+          element={
+            <>
+              <GlobalSearch open={true} onOpenChange={onOpenChange} />
+              <EntityActionConfirmHost />
+            </>
+          }
+        />
+        <Route
           path="/dashboard"
           element={
             <>
@@ -807,6 +816,12 @@ describe('GlobalSearch context actions', () => {
     renderOnRoute('/dashboard')
     fireEvent.click(screen.getByRole('option', { name: /Add widget/ }))
     expect(mockNavigate).toHaveBeenCalledWith('/dashboard?action=dashboard.addWidget', { replace: true })
+  })
+
+  it('offers "Bill an order" on the invoice list and opens the order picker through ?action= (AUT-1593)', () => {
+    renderOnRoute('/sales/invoices')
+    fireEvent.click(screen.getByRole('option', { name: /Bill an order/ }))
+    expect(mockNavigate).toHaveBeenCalledWith('/sales/invoices?action=invoice.createFromOrder', { replace: true })
   })
 
   describe('tyre label scan (AUT-1136)', () => {

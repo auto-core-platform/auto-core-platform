@@ -24,6 +24,50 @@ function FreeTextOffer({ form }: { form: PurchaseBillFormModel }) {
   )
 }
 
+function PartsGroup({
+  form,
+  items,
+  heading,
+  onStaged,
+}: {
+  form: PurchaseBillFormModel
+  items: PurchaseBillFormModel['filteredInventory']
+  heading: string
+  onStaged: () => void
+}) {
+  const { t } = useTranslation('finance')
+  if (items.length === 0) return null
+  return (
+    <CommandGroup heading={heading}>
+      {items.map((item) => (
+        <CommandItem
+          className="max-sm:min-h-11"
+          key={item.id}
+          onSelect={() => {
+            form.stagePart(item)
+            onStaged()
+          }}
+        >
+          <div className="flex w-full items-center justify-between gap-2">
+            <div className="min-w-0">
+              <div className="text-xs font-medium">{item.sku}</div>
+              <div className="truncate text-xs text-muted-foreground">{item.name}</div>
+            </div>
+            <div className="shrink-0 text-right text-xs text-muted-foreground">
+              <div>
+                {purchaseCostOf(item) > 0
+                  ? t('purchaseBills.form.suggestionCost', { amount: formatCurrency(purchaseCostOf(item)) })
+                  : t('purchaseBills.form.suggestionCostUnknown')}
+              </div>
+              <div>{t('shared.stock', { count: item.quantity_available })}</div>
+            </div>
+          </div>
+        </CommandItem>
+      ))}
+    </CommandGroup>
+  )
+}
+
 /** Article suggestions of the quick entry; opens upward on phones so the fixed bottom nav never covers it. */
 export function PurchaseBillSuggestionList({
   form,
@@ -38,34 +82,18 @@ export function PurchaseBillSuggestionList({
       <Command shouldFilter={false}>
         <CommandList className="max-h-64">
           <FreeTextOffer form={form} />
-          {form.filteredInventory.length > 0 && (
-            <CommandGroup heading={t('purchaseOrders.detail.partsGroup')}>
-              {form.filteredInventory.map((item) => (
-                <CommandItem
-                  key={item.id}
-                  onSelect={() => {
-                    form.stagePart(item)
-                    onStaged()
-                  }}
-                >
-                  <div className="flex w-full items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="text-xs font-medium">{item.sku}</div>
-                      <div className="truncate text-xs text-muted-foreground">{item.name}</div>
-                    </div>
-                    <div className="shrink-0 text-right text-xs text-muted-foreground">
-                      <div>
-                        {purchaseCostOf(item) > 0
-                          ? t('purchaseBills.form.suggestionCost', { amount: formatCurrency(purchaseCostOf(item)) })
-                          : t('purchaseBills.form.suggestionCostUnknown')}
-                      </div>
-                      <div>{t('shared.stock', { count: item.quantity_available })}</div>
-                    </div>
-                  </div>
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          )}
+          <PartsGroup
+            form={form}
+            items={form.filteredInventory}
+            heading={t('purchaseBills.form.vendorBrandGroup')}
+            onStaged={onStaged}
+          />
+          <PartsGroup
+            form={form}
+            items={form.otherInventory}
+            heading={t('purchaseBills.form.otherPartsGroup')}
+            onStaged={onStaged}
+          />
         </CommandList>
       </Command>
     </div>

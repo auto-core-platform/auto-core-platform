@@ -361,6 +361,28 @@ describe('toMcpNumberRanges', () => {
     expect(invoice?.next_number).toBe(1);
   });
 
+  it('resolves the {YYYY} placeholder of finance prefixes with the calendar year (AUT-1631)', () => {
+    const ranges = toMcpNumberRanges({
+      calendarYear: 2027,
+      estimateYear: 2027,
+      invoice: null,
+      creditNote: null,
+      workshopEstimate: null,
+      finance: {
+        ...finance,
+        sales_order_prefix: 'SO-{YYYY}-',
+        stock_transfer_prefix: 'TR-{YYYY}-',
+      },
+    });
+
+    expect(
+      ranges.find((range) => range.document === 'sales_order')?.prefix,
+    ).toBe('SO-2027-');
+    expect(
+      ranges.find((range) => range.document === 'stock_transfer')?.prefix,
+    ).toBe('TR-2027-');
+  });
+
   it('reports the finance counters for orders, vehicle documents, and transfers', () => {
     const ranges = toMcpNumberRanges({
       calendarYear: 2026,

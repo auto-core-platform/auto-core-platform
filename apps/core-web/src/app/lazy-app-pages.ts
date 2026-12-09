@@ -20,7 +20,6 @@ export const InventoryCountDetail = lazyWithRetry(() => import('@/pages/inventor
 export const loadStockTransferList = () => import('@/pages/stock-transfers/StockTransferList')
 export const StockTransferList = lazyWithRetry(loadStockTransferList)
 export const StockTransferDetail = lazyWithRetry(() => import('@/pages/stock-transfers/StockTransferDetail'))
-export const SalesInvoiceNewPage = lazyWithRetry(() => import('@/pages/sales/SalesInvoiceNewPage'))
 export const InvoiceDraftEditPage = lazyWithRetry(() => import('@/pages/sales/InvoiceDraftEditPage'))
 export const loadInvoiceListPage = () => import('@/pages/sales/InvoiceListPage')
 export const InvoiceListPage = lazyWithRetry(loadInvoiceListPage)
