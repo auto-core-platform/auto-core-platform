@@ -129,7 +129,7 @@ describe('action-role-predicates', () => {
   it('limits sales order delete to back-office roles and draft orders without an invoice', () => {
         expect(isSalesOrderDraftDeletable({ status: 'DRAFT', invoice: null })).toBe(true)
     expect(isSalesOrderDraftDeletable({ status: 'CONFIRMED', invoice: null })).toBe(false)
-    expect(isSalesOrderDraftDeletable({ status: 'DRAFT', invoice: { id: 'inv-1' } })).toBe(false)
+    expect(isSalesOrderDraftDeletable({ status: 'DRAFT', invoice: { id: 'inv-1', status: 'DRAFT' } })).toBe(false)
   })
 
   it('evaluates workshop order status predicates consistently', () => {

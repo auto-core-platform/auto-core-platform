@@ -36,7 +36,7 @@
         "paid": "Bezahlt"
       },
       "unknownStatusFilter": "Unbekannter Statusfilter ignoriert: {{values}}",
-      "searchPlaceholder": "Rechnungen durchsuchen…",
+      "searchPlaceholder": "Nr., Kunde, Kennz., Auftr., Betrag",
       "balanceSummary": "Bezahlt: {{paid}} · Offen: {{outstanding}}",
       "columns": {
         "invoiceNumber": "Rechnung Nr.",
@@ -190,6 +190,8 @@
       "createInvoiceNoItems": "Erst Positionen erfassen",
       "createInvoiceDraftConfirm": "Der Kundenauftrag wird bestätigt und ein Rechnungsentwurf angelegt. Prüfen Sie den Entwurf und stellen Sie die Rechnung anschließend aus.",
       "createInvoiceLinkedConfirm": "Zu diesem Kundenauftrag wird ein Rechnungsentwurf angelegt. Prüfen Sie den Entwurf und stellen Sie die Rechnung anschließend aus.",
+      "openInvoice": "Rechnung öffnen",
+      "invoiceCardTitle": "Rechnung",
       "openInvoiceDraft": "Rechnungsentwurf öffnen",
       "invoiceDraftCreated": "Rechnungsentwurf erstellt",
       "invoiceCreateFailed": "Rechnung konnte nicht erstellt werden",
@@ -211,6 +213,12 @@
         "price": "Preis",
         "picked": "Kommissioniert",
         "total": "Summe"
+      },
+      "advance": {
+        "confirm": "Bestätigen",
+        "start": "In Arbeit setzen",
+        "complete": "Abschließen",
+        "done": "Status aktualisiert"
       },
       "releasePicks": "Kommissionierung zurücksetzen",
       "releasePicksTitle": "Kommissionierung zurücksetzen?",
@@ -283,7 +291,8 @@
       "errors": {
         "description": "Beschreibung fehlt",
         "quantity": "Menge > 0",
-        "totalNegative": "Summe unter 0. Gutschrift verwenden."
+        "totalNegative": "Summe unter 0. Gutschrift verwenden.",
+        "taxRate": "USt-Satz wählen"
       },
       "addLine": "Position hinzufügen"
     },

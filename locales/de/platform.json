@@ -9,7 +9,8 @@
     "columns": {
       "name": "Name",
       "members": "Mitglieder",
-      "status": "Status"
+      "status": "Status",
+      "updatedAt": "Zuletzt geändert"
     },
     "createDialog": {
       "title": "Mandant anlegen",
@@ -81,6 +82,25 @@
     "statusDialog": {
       "cancel": "Abbrechen",
       "srDescription": "Bestätigung für Aktivierung oder Deaktivierung des Mandanten."
+    },
+    "history": {
+      "title": "Verlauf",
+      "loading": "Lädt…",
+      "loadFailed": "Verlauf konnte nicht geladen werden.",
+      "emptyState": "Noch keine Änderungen.",
+      "created": "Mandant angelegt",
+      "updated": "Mandant geändert",
+      "unknownActor": "Unbekannt",
+      "empty": "leer",
+      "on": "An",
+      "off": "Aus",
+      "fields": {
+        "name": "Name",
+        "slug": "Slug",
+        "isActive": "Status",
+        "customFieldsEnabled": "Eigene Felder",
+        "publicApiWriteEnabled": "Öffentliche API (Schreiben)"
+      }
     },
     "features": {
       "title": "Funktionen",

@@ -60,4 +60,46 @@ describe('ReceivePurchaseOrderDto', () => {
       expect(messages).toContain('quantity must not be less than 0.001');
     }
   });
+
+  const itemId = '550e8400-e29b-41d4-a716-446655440000';
+
+  it('accepts delivery note, delivery date and note', async () => {
+    const dto = plainToInstance(ReceivePurchaseOrderDto, {
+      items: [{ itemId, quantity: 1 }],
+      deliveryNoteNumber: 'LS-4711',
+      receivedOn: '2026-12-01',
+      note: 'Karton beschädigt',
+    });
+
+    expect(await validate(dto)).toEqual([]);
+  });
+
+  it.each(['2026-13-01', '2026-00-10', '2026-02-30'])(
+    'rejects the impossible delivery date %s',
+    async (receivedOn) => {
+      const dto = plainToInstance(ReceivePurchaseOrderDto, {
+        items: [{ itemId, quantity: 1 }],
+        receivedOn,
+      });
+
+      const properties = (await validate(dto)).map((error) => error.property);
+      expect(properties).toEqual(['receivedOn']);
+    },
+  );
+
+  it('rejects a malformed delivery date and over-long texts', async () => {
+    const dto = plainToInstance(ReceivePurchaseOrderDto, {
+      items: [{ itemId, quantity: 1 }],
+      deliveryNoteNumber: 'x'.repeat(101),
+      receivedOn: '01.12.2026',
+      note: 'x'.repeat(501),
+    });
+
+    const properties = (await validate(dto)).map((error) => error.property);
+    expect(properties.sort()).toEqual([
+      'deliveryNoteNumber',
+      'note',
+      'receivedOn',
+    ]);
+  });
 });

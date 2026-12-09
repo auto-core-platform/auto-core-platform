@@ -13,12 +13,17 @@ export type PublicSalesOrder = Omit<SalesOrderWithRelations, 'vehicle'> & {
   > | null;
 };
 
+/** Invoice summary of an order: a draft has no invoice_number yet, only its draft_number. */
+export const SALES_ORDER_INVOICE_SELECT = {
+  select: { id: true, invoice_number: true, draft_number: true, status: true },
+} as const;
+
 export const SALES_ORDER_LIST_INCLUDE = {
   customer: true,
   vehicle: true,
   items: true,
   // List rows and Cmd+K offer "Open invoice" instead of "Create invoice" when one exists.
-  invoice: { select: { id: true, invoice_number: true } },
+  invoice: SALES_ORDER_INVOICE_SELECT,
 } as const;
 
 export function isSalesOrderFindManyArgs(

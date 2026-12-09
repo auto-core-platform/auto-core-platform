@@ -13,6 +13,7 @@ import {
   computeUpdatedLineDiscountValue,
   executeCreateDraftInvoice,
   executeIssueInvoiceWithDiscounts,
+  saveDiscountsBeforeIssueDialog,
 } from './useWorkshopCheckout.logic'
 
 export function createWorkshopCheckoutEventHandlers(params: {
@@ -105,9 +106,16 @@ export function createWorkshopCheckoutEventHandlers(params: {
   }
 
   // Issuing is irreversible: the button only opens the confirmation, the dialog confirm issues.
-  const requestIssueInvoice = () => {
+  const requestIssueInvoice = async () => {
     if (!params.activeInvoiceId || !params.canIssueInvoiceInCheckout) return
-    params.setIsIssueConfirmOpen(true)
+    const saved = await saveDiscountsBeforeIssueDialog({
+      activeInvoiceId: params.activeInvoiceId,
+      fetchedInvoice: params.fetchedInvoice,
+      lineDiscountOverrides: params.lineDiscountOverrides,
+      checkoutLineRowByRowKey: params.checkoutLineRowByRowKey,
+      updateInvoiceDiscount: params.updateInvoiceDiscount,
+    })
+    if (saved) params.setIsIssueConfirmOpen(true)
   }
 
   const confirmIssueInvoice = async () => {

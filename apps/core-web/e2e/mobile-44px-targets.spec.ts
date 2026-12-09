@@ -214,6 +214,7 @@ const MOCK_TRANSFER = {
   status: 'PENDING',
   version: 1,
   requestedByUserId: 'u1',
+  requestedByMe: false,
   approvedByUserId: null,
   shippedByUserId: null,
   receivedByUserId: null,
