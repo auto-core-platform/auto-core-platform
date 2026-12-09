@@ -27,18 +27,17 @@ export const platformTenantKeys = {
   detail: (id: string) => [...platformTenantKeys.all, 'detail', id] as const,
 }
 
-function buildTenantListParams(options?: ListPlatformTenantsOptions) {
+function buildTenantListParams(options: ListPlatformTenantsOptions = {}) {
+  const { search, sortField, sortDirection = 'asc', ...rest } = options
+  const values: Record<string, string | number | boolean | undefined> = {
+    ...rest,
+    search: search || undefined,
+    sortField,
+    sortDirection: sortField && sortDirection,
+  }
   const params = new URLSearchParams()
-  const entries: [string, string | number | boolean | undefined][] = [
-    ['search', options?.search || undefined],
-    ['includeInactive', options?.includeInactive],
-    ['page', options?.page],
-    ['limit', options?.limit],
-    ['sortField', options?.sortField],
-    ['sortDirection', options?.sortField ? (options.sortDirection ?? 'asc') : undefined],
-  ]
-  for (const [key, value] of entries) {
-    if (value !== undefined) params.append(key, String(value))
+  for (const [key, value] of Object.entries(values)) {
+    if (value) params.append(key, String(value))
   }
   return params
 }

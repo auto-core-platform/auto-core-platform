@@ -12,6 +12,7 @@ import {
   useInvitePlatformTenantAdmin,
   usePlatformTenants,
   useUpdatePlatformTenant,
+  type ListPlatformTenantsOptions,
 } from '@/api/platform-tenants'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
@@ -92,6 +93,19 @@ function isTenantSortField(field: string | undefined): field is (typeof TENANT_S
   return TENANT_SORT_FIELDS.some((candidate) => candidate === field)
 }
 
+function toTenantListOptions(params: {
+  search?: string
+  page: number
+  pageSize: number
+  sortField?: string
+  sortDirection?: 'asc' | 'desc'
+}): ListPlatformTenantsOptions {
+  const sort = isTenantSortField(params.sortField)
+    ? { sortField: params.sortField, sortDirection: params.sortDirection }
+    : {}
+  return { includeInactive: true, search: params.search, page: params.page, limit: params.pageSize, ...sort }
+}
+
 function resolveDetailTenant(tenants: PlatformTenant[], selected: PlatformTenant | null) {
   return tenants.find((tenant) => tenant.id === selected?.id) ?? selected
 }
@@ -144,15 +158,7 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
     },
     [setGlobalFilter, setPagination],
   )
-  const { data: responseData, error, isLoading, refetch } = usePlatformTenants({
-    includeInactive: true,
-    search: queryParams.search,
-    page: queryParams.page,
-    limit: queryParams.pageSize,
-    ...(isTenantSortField(queryParams.sortField)
-      ? { sortField: queryParams.sortField, sortDirection: queryParams.sortDirection }
-      : {}),
-  })
+  const { data: responseData, error, isLoading, refetch } = usePlatformTenants(toTenantListOptions(queryParams))
   const createMutation = useCreatePlatformTenant()
   const updateMutation = useUpdatePlatformTenant()
   const inviteMutation = useInvitePlatformTenantAdmin()
