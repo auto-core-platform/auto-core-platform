@@ -3,7 +3,11 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { AuditLogAction, PickerlContactChannel } from '@prisma/client';
+import {
+  AuditLogAction,
+  PickerlContactChannel,
+  type Prisma,
+} from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { AuditService } from '../audit/audit.service.js';
 import { projectVehicleListOperationalFields } from '../common/projections/vehicle-entity.projection.js';
@@ -195,25 +199,12 @@ export class VehiclePickerlDueService {
       this.resolveHasPhoneConsent(scope.tenantId, vehicle.customer_id),
     ]);
 
-    if (
-      channel === PickerlContactChannel.PHONE &&
-      !hasPhoneConsent &&
-      !dto.grant_phone_consent &&
-      !dto.no_consent_reason
-    ) {
-      throw new BadRequestException({
-        code: 'PICKERL_NO_CONSENT_REASON_REQUIRED',
-        message:
-          'A reason is required when logging a phone contact without active phone consent.',
-      });
-    }
-
-    if (dto.grant_phone_consent && !vehicle.customer_id) {
-      throw new BadRequestException({
-        code: 'PICKERL_CONSENT_BLOCKED',
-        message: 'Phone consent needs a customer on the vehicle.',
-      });
-    }
+    assertContactAllowed({
+      channel,
+      hasPhoneConsent,
+      dto,
+      customerId: vehicle.customer_id,
+    });
 
     const created = await this.prisma.$transaction(async (tx) => {
       const row = await tx.pickerlContactLog.create({
@@ -231,28 +222,14 @@ export class VehiclePickerlDueService {
         },
       });
 
-      if (dto.revoke_phone_consent && vehicle.customer_id) {
-        await this.customerConsent.revokePhonePickerlConsents({
-          tenantId: scope.tenantId,
-          customerId: vehicle.customer_id,
-          actorMemberId: actorMember?.id ?? null,
-          actorUserId: scope.userId ?? null,
-          tx,
-        });
-      }
-
-      if (dto.grant_phone_consent && vehicle.customer_id) {
-        await this.customerConsent.grantPhonePickerlConsents({
-          tenantId: scope.tenantId,
-          customerId: vehicle.customer_id,
-          actorMemberId: actorMember?.id ?? null,
-          actorUserId: scope.userId ?? null,
-          textVersion: dto.phone_consent_text_version ?? '',
-          textSnapshot: dto.phone_consent_text_snapshot ?? '',
-          textLanguage: dto.phone_consent_text_language,
-          tx,
-        });
-      }
+      await this.applyPhoneConsentChange({
+        dto,
+        tenantId: scope.tenantId,
+        customerId: vehicle.customer_id,
+        actorMemberId: actorMember?.id ?? null,
+        actorUserId: scope.userId ?? null,
+        tx,
+      });
 
       await this.auditService.recordTenantMutation(
         {
@@ -290,6 +267,38 @@ export class VehiclePickerlDueService {
       actor_name: formatActorName(actorMember?.user),
       phone_consent_allowed: resolvePhoneConsentAfter(dto, hasPhoneConsent),
     };
+  }
+
+  private async applyPhoneConsentChange(params: {
+    dto: RecordPickerlContactDto;
+    tenantId: string;
+    customerId: string | null;
+    actorMemberId: string | null;
+    actorUserId: string | null;
+    tx: Prisma.TransactionClient;
+  }): Promise<void> {
+    const { dto, customerId, tx } = params;
+    if (!customerId) {
+      return;
+    }
+    const base = {
+      tenantId: params.tenantId,
+      customerId,
+      actorMemberId: params.actorMemberId,
+      actorUserId: params.actorUserId,
+      tx,
+    };
+    if (dto.revoke_phone_consent) {
+      await this.customerConsent.revokePhonePickerlConsents(base);
+    }
+    if (dto.grant_phone_consent) {
+      await this.customerConsent.grantPhonePickerlConsents({
+        ...base,
+        textVersion: dto.phone_consent_text_version ?? '',
+        textSnapshot: dto.phone_consent_text_snapshot ?? '',
+        textLanguage: dto.phone_consent_text_language,
+      });
+    }
   }
 
   private async findVehicleForContact(vehicleId: string, tenantId: string) {
@@ -349,6 +358,33 @@ export class VehiclePickerlDueService {
         [customerId],
       );
     return consentMap.get(customerId) ?? false;
+  }
+}
+
+function assertContactAllowed(params: {
+  channel: PickerlContactChannel;
+  hasPhoneConsent: boolean;
+  dto: RecordPickerlContactDto;
+  customerId: string | null;
+}): void {
+  const { dto } = params;
+  if (dto.grant_phone_consent && !params.customerId) {
+    throw new BadRequestException({
+      code: 'PICKERL_CONSENT_BLOCKED',
+      message: 'Phone consent needs a customer on the vehicle.',
+    });
+  }
+  if (
+    params.channel === PickerlContactChannel.PHONE &&
+    !params.hasPhoneConsent &&
+    !dto.grant_phone_consent &&
+    !dto.no_consent_reason
+  ) {
+    throw new BadRequestException({
+      code: 'PICKERL_NO_CONSENT_REASON_REQUIRED',
+      message:
+        'A reason is required when logging a phone contact without active phone consent.',
+    });
   }
 }
 
