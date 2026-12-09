@@ -267,27 +267,29 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
 
   test('AUT-947 scenario 1: WHEN an ADMIN opens /sales/invoices at 375px in DE THEN each card right border is visible and status badge and amounts are inset', async ({
     page,
-  }) => {
+  }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await mockCursorList(page, { path: '/api/sales/invoices', rows: invoiceRows.slice(0, 10), unpaged: 'array' });
     await openList(page, '');
 
     await expectFramedCardsWithRightInset(page, 'Offen');
+    await testInfo.attach('aut-947-invoice-card-inset-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
   test('AUT-947 scenario 2: WHEN the same list is opened at 390px THEN the same inset and complete frame hold', async ({
     page,
-  }) => {
+  }, testInfo) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await mockCursorList(page, { path: '/api/sales/invoices', rows: invoiceRows.slice(0, 10), unpaged: 'array' });
     await openList(page, '');
 
     await expectFramedCardsWithRightInset(page, 'Offen');
+    await testInfo.attach('aut-947-invoice-card-inset-de-390', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
   test('AUT-947 scenario 3: WHEN the list is opened at 375px in EN THEN badge and amount typography still fits inside the card frame with no overflow', async ({
     page,
-  }) => {
+  }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.addInitScript((storageKey) => {
       window.localStorage.setItem(storageKey, 'en');
@@ -296,11 +298,12 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
     await openList(page, '');
 
     await expectFramedCardsWithRightInset(page, 'Open');
+    await testInfo.attach('aut-947-invoice-card-inset-en-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
   test('AUT-947 scenario 4: WHEN the list is opened at desktop ~1400 THEN table layout matches pre-fix desktop behaviour', async ({
     page,
-  }) => {
+  }, testInfo) => {
     await page.setViewportSize({ width: 1400, height: 900 });
     await mockCursorList(page, { path: '/api/sales/invoices', rows: invoiceRows.slice(0, 10), unpaged: 'array' });
     await openList(page, '');
@@ -310,6 +313,7 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
     await expect(page.getByText('RE-2026-0001')).toBeVisible();
     await expect(page.getByText('Offen').first()).toBeVisible();
     expect(await pageOverflow(page)).toBe(0);
+    await testInfo.attach('aut-947-invoice-table-de-1400', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
   test('AUT-1066: WHEN an infinite invoice list returns 403 THEN it shows Keine Berechtigung without empty state or retry loop (desktop and 375px)', async ({
