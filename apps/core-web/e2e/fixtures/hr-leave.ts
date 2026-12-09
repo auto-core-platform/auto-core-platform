@@ -135,3 +135,28 @@ export async function mockEmptyPlanner(page: Page, bookings: unknown[] = []): Pr
     ),
   )
 }
+
+/** AUT-1421: the booking sheet previews the range first; a plausible bookable preview (Mon-Fri, 9 h per day, one part per year) keeps other flows unchanged. */
+/** `everyDay` counts weekends too, for specs that need the server refusal of a range the preview would block. */
+export async function mockBookablePreview(page: Page, options: { everyDay?: boolean } = {}): Promise<void> {
+  await page.route(/\/api\/hr\/leave\/preview/, (route) => {
+    const query = new URL(route.request().url()).searchParams
+    const start = new Date(`${query.get('startOn')}T00:00:00Z`)
+    const end = new Date(`${query.get('endOn')}T00:00:00Z`)
+    const workdaysByYear = new Map<number, number>()
+    for (const day = new Date(start); day <= end; day.setUTCDate(day.getUTCDate() + 1)) {
+      if (!options.everyDay && day.getUTCDay() % 6 === 0) continue
+      workdaysByYear.set(day.getUTCFullYear(), (workdaysByYear.get(day.getUTCFullYear()) ?? 0) + 1)
+    }
+    const parts = [...workdaysByYear].map(([year, workdays]) => ({
+      year,
+      workdays,
+      minutesCharged: workdays * 540,
+      remainingBeforeMinutes: REMAINING_BEFORE,
+      remainingAfterMinutes: REMAINING_BEFORE - workdays * 540,
+      bookable: true,
+    }))
+    const workdays = parts.reduce((sum, part) => sum + part.workdays, 0)
+    return route.fulfill(json({ workdays, minutesCharged: workdays * 540, bookable: workdays > 0, parts }))
+  })
+}

@@ -1,6 +1,7 @@
 import { fetchJsonWithAuth } from "./api-error";
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { siteKeys } from './sites'
+import { tenantMemberKeys } from './tenant-members'
 
 export type LegalEntitySellerReadiness = {
   is_ready: boolean
@@ -221,8 +222,9 @@ export const siteAdminKeys = {
     [...siteAdminKeys.all, 'memberships', siteId] as const,
 }
 
-export function useLegalEntities() {
+export function useLegalEntities(options: { enabled?: boolean } = {}) {
   return useQuery<LegalEntityRecord[]>({
+    enabled: options.enabled ?? true,
     queryKey: siteAdminKeys.legalEntities(),
     queryFn: async () => {
       return fetchJsonWithAuth(
@@ -291,6 +293,19 @@ export function useAccountingProfile(legalEntityId: string | null) {
   });
 }
 
+export function useAccountingProfiles(legalEntityIds: readonly string[]) {
+  return useQueries({
+    queries: legalEntityIds.map((legalEntityId) => ({
+      queryKey: siteAdminKeys.accountingProfile(legalEntityId),
+      queryFn: () =>
+        fetchJsonWithAuth<AccountingProfileRecord>(
+          `/api/legal-entities/${legalEntityId}/accounting-profile`,
+          "Failed to load accounting profile",
+        ),
+    })),
+  })
+}
+
 export function useUpdateAccountingProfile() {
   const queryClient = useQueryClient()
 
@@ -316,8 +331,9 @@ export function useUpdateAccountingProfile() {
   });
 }
 
-export function useAdminSites(includeInactive = true) {
+export function useAdminSites(includeInactive = true, options: { enabled?: boolean } = {}) {
   return useQuery<AdminSiteRecord[]>({
+    enabled: options.enabled ?? true,
     queryKey: siteAdminKeys.sites(includeInactive),
     queryFn: async () => {
       return fetchJsonWithAuth(
@@ -362,6 +378,7 @@ export function useAddSiteMembership() {
       })
       queryClient.invalidateQueries({ queryKey: siteAdminKeys.sites(true) })
       queryClient.invalidateQueries({ queryKey: siteKeys.me() })
+      queryClient.invalidateQueries({ queryKey: tenantMemberKeys.all })
     },
   });
 }
@@ -383,6 +400,7 @@ export function useRemoveSiteMembership() {
       })
       queryClient.invalidateQueries({ queryKey: siteAdminKeys.sites(true) })
       queryClient.invalidateQueries({ queryKey: siteKeys.me() })
+      queryClient.invalidateQueries({ queryKey: tenantMemberKeys.all })
     },
   });
 }

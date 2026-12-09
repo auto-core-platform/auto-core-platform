@@ -1,0 +1,81 @@
+import type { Page } from '@playwright/test';
+import { AutoCorePage } from '../pom/AutoCorePage';
+import { createMockListResponse } from './mock-factories';
+
+/** Shared setup of the vehicle purchase page specs (AUT-1689, AUT-1691). */
+
+/** Console errors, page errors, failed requests and 4xx/5xx responses, except those `isExpected` names. */
+export function watchForErrors(page: Page, isExpected: (url: string, status: number) => boolean = () => false) {
+  const problems: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !message.text().includes('409 (Conflict)')) {
+      problems.push(`console: ${message.text()}`);
+    }
+  });
+  page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
+  page.on('requestfailed', (request) => problems.push(`requestfailed: ${request.url()}`));
+  page.on('response', (response) => {
+    if (response.status() >= 400 && !isExpected(response.url(), response.status())) {
+      problems.push(`${response.status()}: ${response.url()}`);
+    }
+  });
+  return problems;
+}
+
+export function draftPurchase(
+  id: string,
+  fields: {
+    vin: string;
+    year?: number;
+    make?: string;
+    model?: string;
+    purchase_price?: number;
+  },
+) {
+  return {
+    id,
+    status: 'DRAFT',
+    seller_type: 'VENDOR',
+    vendor_id: 'vendor-1',
+    customer_id: null,
+    year: 2020,
+    make: 'Fiat',
+    model: '500',
+    plate: null,
+    color: null,
+    mileage: null,
+    purchase_price: 8000,
+    vehicle_id: null,
+    ...fields,
+  };
+}
+
+/** Sites, saved views, one vendor and the VIN pre-check (`vinInStockVehicleId` set = the VIN is dealer stock). */
+export async function mockPurchaseBase(page: Page, vinInStockVehicleId: string | null = null) {
+  for (const path of ['/api/me/sites', '/api/saved-views']) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: '[]',
+      }),
+    );
+  }
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-purchases/vin-check'), (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        inStock: vinInStockVehicleId !== null,
+        vehicleId: vinInStockVehicleId,
+      }),
+    }),
+  );
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(createMockListResponse([{ id: 'vendor-1', name: 'Synthetic Vendor' }])),
+    }),
+  );
+}

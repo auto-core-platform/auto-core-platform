@@ -903,6 +903,23 @@
       "amountInvalid": "Enter a valid amount.",
       "amountTooHigh": "Maximum {{max}} (transfer remainder or open amount)."
     },
+    "openSummary_one": "Open: {{count}} transaction · {{amount}}",
+    "openSummary_other": "Open: {{count}} transactions · {{amount}}",
+    "filter": {
+      "searchLabel": "Search transactions",
+      "searchPlaceholder": "Name, reference, bank ref or amount",
+      "dateFrom": "Booking date from",
+      "dateTo": "Booking date to",
+      "clear": "Reset filters",
+      "noResultsTitle": "No matches",
+      "noResultsDescription": "Adjust the search or the period.",
+      "preset": {
+        "month": "This month",
+        "previousMonth": "Last month",
+        "quarter": "Quarter",
+        "all": "All"
+      }
+    },
     "ignoreDialog": {
       "title": "Reason for ignoring",
       "quickLabel": "Quick reasons",
