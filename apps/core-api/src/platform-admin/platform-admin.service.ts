@@ -266,7 +266,7 @@ export class PlatformAdminService {
       next_invoice_number: 1,
       invoice_prefix: 'RE-{YYYY}-',
       next_sales_order_number: 1001,
-      sales_order_prefix: `SO-${currentYear}-`,
+      sales_order_prefix: 'SO-{YYYY}-',
       next_workshop_order_number: 1,
       workshop_order_prefix: `WO-${currentYear}-`,
     };
