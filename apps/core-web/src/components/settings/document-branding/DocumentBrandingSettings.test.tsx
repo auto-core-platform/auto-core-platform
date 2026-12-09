@@ -820,3 +820,39 @@ describe("DocumentBrandingSettings", () => {
     expect(fixtures.assetStatus.refetch).toHaveBeenCalledOnce();
   });
 });
+
+describe("DocumentBrandingSettings stale footer hint", () => {
+  const sellerEntity = {
+    ...entity,
+    address_street: "Mariahilfer Straße 99",
+    address_zip: "1010",
+    address_city: "Wien",
+    vat_id: "ATU12345678",
+  } as LegalEntityRecord;
+
+  it("shows the hint with a jump to the footer field after an address change", () => {
+    fixtures.profile.draftTheme = {
+      ...fixtures.profile.activeTheme,
+      footerText: "Example GmbH · Hauptstraße 1 · 1010 Wien · UID ATU12345678",
+    };
+    render(<DocumentBrandingSettings entity={sellerEntity} />);
+    expect(screen.getByText(branding.footerStale.message)).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole("button", { name: branding.footerStale.action }),
+    );
+    expect(document.activeElement?.id).toBe("brand-footer-text");
+  });
+
+  it("shows no hint for an empty footer or a current footer", () => {
+    render(<DocumentBrandingSettings entity={sellerEntity} />);
+    expect(screen.queryByTestId("brand-footer-stale-hint")).toBeNull();
+    cleanup();
+    fixtures.profile.draftTheme = {
+      ...fixtures.profile.activeTheme,
+      footerText:
+        "Example GmbH · Mariahilfer Straße 99 · 1010 Wien · UID ATU12345678",
+    };
+    render(<DocumentBrandingSettings entity={sellerEntity} />);
+    expect(screen.queryByTestId("brand-footer-stale-hint")).toBeNull();
+  });
+});

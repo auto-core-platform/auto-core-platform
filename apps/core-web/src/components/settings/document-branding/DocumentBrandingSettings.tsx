@@ -25,6 +25,7 @@ import {
   uploadInterpolationParams,
   uploadMaxMiB,
 } from "./letterhead-source-messages";
+import { isFooterTextStale } from "./footer-staleness";
 import { LetterheadImport } from "./LetterheadImport";
 import { LetterheadSourceAsset } from "./LetterheadSourceAsset";
 import { DocumentSaveIndicator } from "@/components/document-save/DocumentSaveIndicator";
@@ -845,6 +846,26 @@ export function DocumentBrandingSettings({
             >
               {themeFieldErrors.footerText}
             </p>
+          ) : null}
+          {isFooterTextStale(theme.footerText, entity) ? (
+            <div
+              role="status"
+              data-testid="brand-footer-stale-hint"
+              className="flex flex-wrap items-center gap-2 rounded-md border border-warning/40 bg-warning/10 p-2 text-sm text-warning"
+            >
+              <span>{t("documentBranding.footerStale.message")}</span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-h-11"
+                onClick={() =>
+                  document.getElementById("brand-footer-text")?.focus()
+                }
+              >
+                {t("documentBranding.footerStale.action")}
+              </Button>
+            </div>
           ) : null}
         </div>
       </div>
