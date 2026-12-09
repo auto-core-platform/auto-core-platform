@@ -2333,6 +2333,10 @@
       "public": true,
       "params": []
     },
+    "PUBLIC_API_KEY_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "PUBLIC_API_SITE_INVALID": {
       "public": true,
       "params": []

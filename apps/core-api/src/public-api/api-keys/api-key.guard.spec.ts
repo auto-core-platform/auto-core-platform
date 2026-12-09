@@ -64,6 +64,12 @@ function createContext(
   return { context, request, response };
 }
 
+const INTERNAL_TARGET = {
+  controller: SampleController as object,
+  handler: SampleController.prototype.scoped as object,
+  path: '/api/customers',
+};
+
 describe('ApiKeyAuthGuard', () => {
   let authenticator: {
     verifyToken: jest.Mock;
@@ -147,16 +153,29 @@ describe('ApiKeyAuthGuard', () => {
   });
 
   it('ignores requests without a Bearer token so the session guard can decide', async () => {
-    const { context } = createContext('scoped', {});
+    const { context } = createContext('scoped', {}, INTERNAL_TARGET);
 
     await expect(guard.canActivate(context)).resolves.toBe(true);
     expect(authenticator.verifyToken).not.toHaveBeenCalled();
   });
 
   it('ignores Firebase-style bearer tokens', async () => {
-    const { context } = createContext('scoped', { authorization: 'Bearer eyJhbGciOi.jwt.token' });
+    const { context } = createContext('scoped', { authorization: 'Bearer eyJhbGciOi.jwt.token' }, INTERNAL_TARGET);
 
     await expect(guard.canActivate(context)).resolves.toBe(true);
+    expect(authenticator.verifyToken).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a Firebase session token', { authorization: 'Bearer eyJhbGciOi.jwt.token' }],
+    ['no credential', {}],
+  ])('refuses %s on /public/v1 with PUBLIC_API_KEY_REQUIRED (AUT-2421)', async (_label, headers) => {
+    const { context } = createContext('scoped', headers);
+
+    await expect(guard.canActivate(context)).rejects.toMatchObject({
+      status: 403,
+      response: expect.objectContaining({ code: 'PUBLIC_API_KEY_REQUIRED' }),
+    });
     expect(authenticator.verifyToken).not.toHaveBeenCalled();
   });
 

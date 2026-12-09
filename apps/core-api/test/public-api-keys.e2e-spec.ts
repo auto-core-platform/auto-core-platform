@@ -411,6 +411,32 @@ describe('Public API keys (e2e, AUT-411)', () => {
     });
   });
 
+  describe('session tokens on /public/v1 (AUT-2421)', () => {
+    it.each([
+      '/public/v1/customers',
+      '/public/v1/vehicles',
+      '/public/v1/invoices',
+      '/public/v1/workshop-orders',
+      '/public/v1/stock',
+    ])('refuses an ADMIN session on GET %s with PUBLIC_API_KEY_REQUIRED', async (path) => {
+      const res = await request(app.getHttpServer()).get(path).set('Authorization', adminA).expect(403);
+      expect(res.body.code).toBe('PUBLIC_API_KEY_REQUIRED');
+    });
+
+    it('refuses an ADMIN session on POST /public/v1/appointments', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/public/v1/appointments')
+        .set('Authorization', adminA)
+        .send({})
+        .expect(403);
+      expect(res.body.code).toBe('PUBLIC_API_KEY_REQUIRED');
+    });
+
+    it('keeps a session working on an internal route', async () => {
+      await request(app.getHttpServer()).get('/tenant-api-keys').set('Authorization', adminA).expect(200);
+    });
+  });
+
   describe('every public route is gated by its own scope', () => {
     it.each([
       ['/public/v1/vehicles', 'vehicles:read'],
