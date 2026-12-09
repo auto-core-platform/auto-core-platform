@@ -2,14 +2,15 @@ import { expect, test, type Page, type Route, type TestInfo } from '@playwright/
 import { AutoCorePage } from './pom/AutoCorePage'
 import { expectNoPageScroll } from './utils/phone-layout'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
+import { formatLocalDateInZone } from '../src/lib/format/timezone'
 import { trackErrors } from './utils/track-errors'
 import deVehicleStock from '../../../locales/de/vehicleStock.json' with { type: 'json' }
 
 /** AUT-1697: the stock detail shows price, days in stock, margin, location, plate, kind and the purchase origin. */
 const VEHICLE_ID = 'veh-key-1'
-const DAY_MS = 86_400_000
-// Relative to "now" so the day count never depends on the calendar day the suite runs on.
-const RECEIVED = new Date(Date.now() - 220 * DAY_MS).toISOString()
+// 220 Vienna calendar days before today, at noon UTC: stable across DST changes and the UTC/Vienna midnight gap.
+const viennaToday = formatLocalDateInZone(new Date(), 'Europe/Vienna')
+const RECEIVED = new Date(Date.parse(`${viennaToday}T12:00:00Z`) - 220 * 86_400_000).toISOString()
 
 const stockVehicle = {
   id: VEHICLE_ID, year: 2021, make: 'Volvo', model: 'V60', vin: 'YV1ZZZ', plate: 'W-12345X', color: null,
@@ -40,7 +41,7 @@ async function mockApi(page: Page, opts: { listing: 'price' | 'none'; vehicle?: 
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}/listing`), (route) =>
     opts.listing === 'price'
       ? json(route, { id: 'l1', revision: 1, listing_ref: 'L1', description_language: 'DE', price_display: { price_gross_eur: '24990.00' }, photos: [], channels: [] })
-      : json(route, { message: 'Not found' }, 404),
+      : json(route, { code: 'VEHICLE_STOCK_PURCHASE_REQUIRED', message: 'Stock purchase required' }, 400),
   )
 }
 
@@ -75,17 +76,20 @@ for (const viewport of [{ width: 375, height: 844 }, { width: 1280, height: 800 
 test.describe('Stock detail key figures empty states (AUT-1697)', () => {
   test.use({ viewport: { width: 375, height: 844 } })
 
-  test('WHEN there is no listing, plate, location and purchase THEN placeholders and a listing link show', async ({ page }, testInfo) => {
+  test('WHEN there is no purchase, plate or location THEN placeholders show and the listing is not requested', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
     await mockApi(page, {
       listing: 'none',
       vehicle: { ...stockVehicle, plate: null, location: null, stock_received_at: null, purchases: [] },
     })
     await page.goto(`/vehicle-stock/${VEHICLE_ID}`)
 
-    await expect(page.getByTestId('stock-figure-price').getByRole('link', { name: deVehicleStock.stockDetail.setPrice })).toBeVisible()
+    await expect(page.getByTestId('stock-figure-price')).toContainText('–')
+    await expect(page.getByRole('link', { name: deVehicleStock.stockDetail.setPrice })).toHaveCount(0)
     await expect(page.getByTestId('stock-figure-days')).toContainText(deVehicleStock.stockDetail.noReceivedAt)
     await expect(page.getByTestId('stock-figure-plate')).toContainText(deVehicleStock.stockDetail.noPlate)
     await expect(page.getByTestId('stock-origin')).toContainText(deVehicleStock.stockDetail.noOrigin)
     await shot(page, testInfo, 'stock-detail-key-figures-empty-de-375')
+    expect(errors).toEqual([])
   })
 })

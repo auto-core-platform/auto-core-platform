@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { VehicleStockDetail } from '@/api/vehicle-stock'
 import { deVehicleStock } from '@/test/de-vehicleStock'
-import { listingPrice, originPurchase, StockKeyFigures, StockOriginPanel, stockDays, stockMargin } from './stock-key-figures'
+import { hasListingEligibility, listingPrice, originPurchase, StockKeyFigures, StockOriginPanel, stockDays, stockMargin } from './stock-key-figures'
 
 const listing = vi.hoisted(() => ({ value: { data: null as unknown, isLoading: false, isError: false } }))
 vi.mock('@/api/vehicle-listing', () => ({ useVehicleListing: () => listing.value }))
@@ -12,7 +12,7 @@ const vehicle = {
   id: 'veh-1', make: 'Volvo', model: 'V60', year: 2021, vin: 'YV1', stock_status: 'IN_STOCK',
   inventory_role: 'USED', plate: 'W-12345X', cost_basis: '20000.00', location: { id: 'l1', name: 'Vehicle Lot' },
   stock_received_at: '2026-01-01T10:00:00.000Z',
-  purchases: [],
+  purchases: [{ id: 'p1', purchase_number: 'VP-1', status: 'RECEIVED' }],
 } as unknown as VehicleStockDetail
 
 function renderFigures(v = vehicle) {
@@ -53,6 +53,15 @@ describe('stock key figures (AUT-1697)', () => {
     expect(screen.getByTestId('stock-figure-margin')).toHaveTextContent('–')
     expect(screen.getByTestId('stock-figure-plate')).toHaveTextContent(deVehicleStock.stockDetail.noPlate)
     expect(screen.getByTestId('stock-figure-location')).toHaveTextContent(deVehicleStock.stockDetail.noLocation)
+  })
+
+  it('WHEN no purchase is received or the vehicle is not used THEN no listing is requested and no link shows', () => {
+    expect(hasListingEligibility(vehicle)).toBe(true)
+    expect(hasListingEligibility({ ...vehicle, purchases: [] } as unknown as VehicleStockDetail)).toBe(false)
+    expect(hasListingEligibility({ ...vehicle, inventory_role: 'NEW' } as unknown as VehicleStockDetail)).toBe(false)
+    renderFigures({ ...vehicle, purchases: [] } as unknown as VehicleStockDetail)
+    expect(screen.getByTestId('stock-figure-price')).toHaveTextContent('–')
+    expect(screen.queryByRole('link', { name: deVehicleStock.stockDetail.setPrice })).toBeNull()
   })
 
   it('WHEN the listing fails to load THEN an error text replaces the price', () => {

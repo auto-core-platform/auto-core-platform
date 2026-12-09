@@ -32,6 +32,11 @@ export function stockMargin(price: number | null | undefined, costBasis: string 
 
 type Purchase = VehicleStockDetail['purchases'][number]
 
+/** The listing API only serves used vehicles with a received purchase; anything else would answer 400/404. */
+export function hasListingEligibility(vehicle: Pick<VehicleStockDetail, 'inventory_role' | 'purchases'>): boolean {
+  return vehicle.inventory_role === 'USED' && (vehicle.purchases ?? []).some((p) => p.status === 'RECEIVED')
+}
+
 /** The booked-in purchase wins; cancelled purchases never count as origin. */
 export function originPurchase(purchases: Purchase[] | undefined): Purchase | null {
   const open = (purchases ?? []).filter((p) => p.status !== 'CANCELLED')
@@ -56,7 +61,8 @@ function Figure({ label, testId, children }: { label: string; testId: string; ch
 
 export function StockKeyFigures({ vehicle, vehicleId }: { vehicle: VehicleStockDetail; vehicleId: string }) {
   const { t } = useTranslation('vehicleStock')
-  const listing = useVehicleListing(vehicleId)
+  const listingEligible = hasListingEligibility(vehicle)
+  const listing = useVehicleListing(vehicleId, listingEligible)
   const price = listingPrice(listing.data?.price_display?.price_gross_eur)
   const margin = stockMargin(price, vehicle.cost_basis)
   const days = stockDays(vehicle.stock_received_at)
@@ -82,6 +88,8 @@ export function StockKeyFigures({ vehicle, vehicleId }: { vehicle: VehicleStockD
             formatCurrency(price)
           ) : listing.isError ? (
             t('stockDetail.listingLoadFailed')
+          ) : !listingEligible ? (
+            '–'
           ) : (
             <Link to={`/vehicle-stock/${vehicleId}/listing`} className={link}>
               {listing.isLoading ? '…' : t('stockDetail.setPrice')}
