@@ -1492,6 +1492,8 @@ model CatalogItem {
   external_article_id      String?
   ean                      String?
   oem_numbers              Json?
+  // Trigger-maintained (catalog_items_oem_normalized_trg): oem_numbers upper-cased, letters and digits only.
+  oem_normalized           String[]                     @default([])
   specs                    Json?
   superseded_by_id         String?
   superseded_by            CatalogItem?                 @relation("Supersession", fields: [superseded_by_id], references: [id])
@@ -1528,6 +1530,8 @@ model CatalogItem {
   @@index([tenant_id, sku, id])
   @@index([tenant_id, name, id])
   @@index([tenant_id, retail_price, id])
+  @@index([tenant_id, ean], map: "catalog_items_tenant_ean_idx")
+  @@index([oem_normalized], type: Gin, map: "catalog_items_oem_normalized_idx")
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "catalog_items_name_trgm_idx")
   @@index([sku(ops: raw("gin_trgm_ops"))], type: Gin, map: "catalog_items_sku_trgm_idx")
   @@index([sku_search(ops: raw("gin_trgm_ops"))], type: Gin, map: "catalog_items_sku_search_trgm_idx")
