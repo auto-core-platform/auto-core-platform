@@ -23,6 +23,7 @@ import {
   assertValidCreateLocation,
   buildLotStockPayload,
   buildVehiclePurchaseCreateData,
+  createNewStockVehicleHelper,
   formatPurchaseNumber,
   linkPurchaseToVehicleHelper,
   prepareDraftUpdateData,
@@ -500,11 +501,36 @@ describe('vehicle-purchase.helpers', () => {
     });
   });
 
+  describe('createNewStockVehicleHelper', () => {
+    it('maps a P2002 race to the VIN-in-stock code without querying the aborted transaction', async () => {
+      const tx = {
+        vehicle: {
+          create: jest.fn().mockRejectedValue(
+            new Prisma.PrismaClientKnownRequestError('duplicate', {
+              code: 'P2002',
+              clientVersion: '7.0.0',
+            }),
+          ),
+          findFirst: jest.fn(),
+        },
+      } as any;
+
+      await expect(
+        createNewStockVehicleHelper(tx, 't1', {} as any, 'VIN123'),
+      ).rejects.toMatchObject({
+        response: { code: 'VEHICLE_PURCHASE_VIN_IN_STOCK' },
+      });
+      expect(tx.vehicle.findFirst).not.toHaveBeenCalled();
+    });
+  });
+
   describe('findStockVehicleIdByVin / assertVinNotInStock', () => {
     const clientWith = (found: { id: string } | null) =>
-      ({ vehicle: { findFirst: jest.fn().mockResolvedValue(found) } }) as any;
+      ({
+        vehicle: { findFirst: jest.fn().mockResolvedValue(found) },
+      }) as unknown as Parameters<typeof findStockVehicleIdByVin>[0];
 
-    it('looks up the normalized VIN case-insensitively, scoped by tenant_id and active stock', async () => {
+    it('looks up the normalized (upper-cased) VIN, scoped by tenant_id and active stock', async () => {
       const client = clientWith({ id: 'veh-1' });
 
       await expect(
@@ -514,7 +540,7 @@ describe('vehicle-purchase.helpers', () => {
         expect.objectContaining({
           where: expect.objectContaining({
             tenant_id: 't1',
-            vin: { equals: 'ZFA31200000UA0203', mode: 'insensitive' },
+            vin: 'ZFA31200000UA0203',
             stock_status: { in: ACTIVE_STOCK_STATUSES },
           }),
         }),

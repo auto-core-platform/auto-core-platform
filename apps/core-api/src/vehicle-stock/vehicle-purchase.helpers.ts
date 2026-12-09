@@ -69,7 +69,7 @@ export async function findStockVehicleIdByVin(
   const found = await client.vehicle.findFirst({
     where: {
       tenant_id: tenantId,
-      vin: { equals: vin, mode: 'insensitive' },
+      vin,
       inventory_role: VehicleInventoryRole.USED,
       stock_status: { in: ACTIVE_STOCK_STATUSES },
     },
@@ -488,9 +488,11 @@ export async function createNewStockVehicleHelper(
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === 'P2002'
     ) {
-      const existingId = await findStockVehicleIdByVin(tx, tenantId, vin);
-      if (existingId) throw vinInStockException(existingId);
-      throw new ConflictException('VIN is already in dealer stock');
+      // The failed statement aborted the transaction: no further query may run on `tx`.
+      throw new ConflictException({
+        code: 'VEHICLE_PURCHASE_VIN_IN_STOCK',
+        message: 'VIN is already in dealer stock',
+      });
     }
     throw error;
   }

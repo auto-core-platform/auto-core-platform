@@ -169,8 +169,12 @@ export default function VehiclePurchasePage() {
           }
           setSaveStatus('saved')
         } catch (error) {
-          setSaveStatus('error')
-          if (!learnFromError(error)) toast.error(getErrorMessage(error, t('purchase.saveFailed')))
+          if (learnFromError(error)) {
+            setSaveStatus('idle')
+          } else {
+            setSaveStatus('error')
+            toast.error(getErrorMessage(error, t('purchase.saveFailed')))
+          }
         }
       })()
     }, AUTO_SAVE_DEBOUNCE_MS)
