@@ -117,6 +117,75 @@ test.describe('Mechanic queue card navigation', () => {
     }).toPass({ timeout: 5000 })
   })
 
+  for (const viewport of [
+    { width: 768, height: 1024 },
+    { width: 375, height: 812 },
+  ]) {
+  test(`queue card shows relative appointment time and ready-by time at ${viewport.width}px (AUT-1491)`, async ({ page }, testInfo) => {
+    await page.setViewportSize(viewport)
+    const problems = watchForErrors(page)
+    await mockShellCalls(page)
+    // "Today 10:00" is derived from the browser's own clock and time zone, so labels match on any runner.
+    const [start, end, today] = await page.evaluate(() => {
+      const at = (hour: number) => {
+        const d = new Date()
+        d.setHours(hour, 0, 0, 0)
+        return d
+      }
+      const now = new Date()
+      const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+      return [at(10).toISOString(), at(16).toISOString(), day]
+    })
+    const card = (taskId: string, orderNumber: string, start: string | null, end: string | null) => ({
+      taskId,
+      taskTitle: `Aufgabe ${orderNumber}`,
+      taskStatus: 'NOT_STARTED',
+      orderId: `order-${orderNumber}`,
+      orderNumber,
+      reportedComplaint: null,
+      vehicle: { id: 'v1', make: 'VW', model: 'Golf VII', year: 2018, plate: 'W-12345AB' },
+      bay: null,
+      sequence: 1,
+      scheduledDate: today,
+      orderScheduledStartAt: start,
+      orderScheduledEndAt: end,
+      partLines: [],
+      updatedAt: '2026-08-27T10:00:00.000Z',
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: [
+            card('t-1', 'WO-2026-0004', start, end),
+            card('t-2', 'WO-2026-0005', null, null),
+          ],
+        }),
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ state: 'CLOCKED_OUT', timezone: 'Europe/Vienna', lastEvent: null, todayEvents: [] }),
+      }),
+    )
+    await new AutoCorePage(page, 'Mechanic').navigate('/mechanic/queue')
+
+    const first = page.getByRole('link', { name: /WO-2026-0004/ })
+    await expect(first.getByText('Heute 10:00')).toBeVisible()
+    await expect(first.getByText('Fertig bis 16:00')).toBeVisible()
+    await expect(page.getByText(/Geplant:/)).toHaveCount(0)
+    await expect(page.getByRole('link', { name: /WO-2026-0005/ }).getByText('Heute', { exact: true })).toBeVisible()
+    await testInfo.attach(`mechanic-queue-relative-time-de-${viewport.width}`, {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(problems).toEqual([])
+  })
+  }
+
   test('Gehen with running task time: queue shows no running task afterwards (AUT-1478)', async ({ page }, testInfo) => {
     const problems = watchForErrors(page)
     await mockShellCalls(page)

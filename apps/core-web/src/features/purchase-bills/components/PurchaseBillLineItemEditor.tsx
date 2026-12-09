@@ -18,6 +18,7 @@ import { useQuickEntryDismiss } from '../hooks/useQuickEntryDismiss'
 import { formatCurrency } from '@/lib/utils'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { parseNumber } from '../bill-utils'
+import { PurchaseBillPriceDeviation } from './PurchaseBillPriceDeviation'
 import type { PurchaseBillFormModel } from '../form-model'
 
 export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormModel }) {
@@ -158,6 +159,7 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
                         form.updateLine(line.tempId, { unitCost: parseNumber(event.target.value) })
                       }
                     />
+                    <PurchaseBillPriceDeviation line={line} />
                   </TableCell>
                   <TableCell>
                     <Input
