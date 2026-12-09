@@ -77,6 +77,8 @@
     "unitCost": "Stückkosten",
     "unitPrice": "Stückpreis",
     "lineTotal": "Positionssumme",
+    "netColumn": "Netto",
+    "grossColumn": "Brutto",
     "taxPercent": "USt (%)",
     "quantity": "Menge",
     "invoiceNumber": "Rechnungs-Nr.",
@@ -410,6 +412,13 @@
     "detail": {
       "loading": "Eingangsrechnung wird geladen…",
       "loadFailed": "Eingangsrechnung konnte nicht geladen werden. Möglicherweise wurde sie gelöscht.",
+      "totals": {
+        "title": "Summen",
+        "net": "Netto",
+        "tax": "USt",
+        "gross": "Brutto",
+        "taxRateRow": "USt {{rate}} % auf {{net}}"
+      },
       "lineItems": "Positionen",
       "paidAmount": "Bezahlt",
       "openAmount": "Offen"

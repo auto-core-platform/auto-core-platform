@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -21,6 +22,26 @@ type DiagnosticsSectionProps = {
   canSubmitFinding?: boolean
   submitFindingPending?: boolean
   onSubmitFinding?: () => void
+  mediaSlot?: ReactNode
+}
+
+type SubmitFindingButtonProps = {
+  visible: boolean
+  enabled: boolean
+  pending: boolean
+  onSubmit?: () => void
+}
+
+function SubmitFindingButton({ visible, enabled, pending, onSubmit }: SubmitFindingButtonProps) {
+  const { t } = useTranslation('workshop')
+  if (!visible) return null
+  return (
+    <div className="mt-4 flex justify-end">
+      <Button type="button" className="min-h-11" disabled={!enabled || pending} onClick={onSubmit}>
+        {pending ? t('mechanic.taskDetail.diagnostics.sending') : t('mechanic.taskDetail.diagnostics.sendFinding')}
+      </Button>
+    </div>
+  )
 }
 
 export function DiagnosticsSection({
@@ -39,6 +60,7 @@ export function DiagnosticsSection({
   canSubmitFinding = false,
   submitFindingPending = false,
   onSubmitFinding,
+  mediaSlot = null,
 }: DiagnosticsSectionProps) {
   const { t } = useTranslation('workshop')
 
@@ -70,20 +92,13 @@ export function DiagnosticsSection({
           className="min-h-11 w-full resize-y rounded-md border border-border bg-card px-3 py-2 text-base md:text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
           disabled={disabled}
         />
-        {onSubmitFinding && (
-          <div className="mt-4 flex justify-end">
-            <Button
-              type="button"
-              className="min-h-11"
-              disabled={!canSubmitFinding || submitFindingPending}
-              onClick={onSubmitFinding}
-            >
-              {submitFindingPending
-                ? t('mechanic.taskDetail.diagnostics.sending')
-                : t('mechanic.taskDetail.diagnostics.sendFinding')}
-            </Button>
-          </div>
-        )}
+        <div className="mt-4 empty:hidden">{mediaSlot}</div>
+        <SubmitFindingButton
+          visible={Boolean(onSubmitFinding)}
+          enabled={canSubmitFinding}
+          pending={submitFindingPending}
+          onSubmit={onSubmitFinding}
+        />
       </CardContent>
     </Card>
   )
