@@ -19,6 +19,7 @@ const transactions = Array.from({ length: 25 }, (_, index) => {
     quantity: '1',
     type: 'PURCHASE_RECEIPT',
     reference_id: `REF-${String(number).padStart(2, '0')}`,
+    reference: { kind: 'PURCHASE_ORDER', number: `REF-${String(number).padStart(2, '0')}`, document_id: `po-${number}` },
     cost_basis: '5',
     extended_value: '5',
     createdAt: `2026-01-01T10:${String(number).padStart(2, '0')}:00.000Z`,
@@ -70,9 +71,9 @@ for (const viewport of [
       const errors = trackErrors(page)
       const cursors = await openLedger(page, 'ok')
       const rows = page.getByTestId(list)
-      await expect(rows.getByText('REF-25', { exact: true })).toBeVisible()
-      await expect(rows.getByText('REF-06', { exact: true })).toBeVisible()
-      await expect(rows.getByText('REF-05', { exact: true })).toHaveCount(0)
+      await expect(rows.getByText('Bestellung REF-25', { exact: true })).toBeVisible()
+      await expect(rows.getByText('Bestellung REF-06', { exact: true })).toBeVisible()
+      await expect(rows.getByText('Bestellung REF-05', { exact: true })).toHaveCount(0)
       const loadMore = page.getByTestId('inventory-ledger-load-more')
       await expect(loadMore).toHaveText(ledger.loadMore)
       expect((await loadMore.boundingBox())!.height).toBeGreaterThanOrEqual(44)
@@ -80,8 +81,8 @@ for (const viewport of [
       await testInfo.attach(`ledger-first-page-load-more-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       await loadMore.click()
-      await expect(rows.getByText('REF-01', { exact: true })).toBeVisible()
-      await expect(rows.getByText('REF-25', { exact: true })).toBeVisible()
+      await expect(rows.getByText('Bestellung REF-01', { exact: true })).toBeVisible()
+      await expect(rows.getByText('Bestellung REF-25', { exact: true })).toBeVisible()
       await expect(page.getByTestId('inventory-ledger-load-more')).toHaveCount(0)
       expect(cursors).toEqual([null, 'cursor-2'])
       expect(await pageOverflow(page)).toBe(0)
@@ -92,16 +93,16 @@ for (const viewport of [
     test('WHEN loading more fails THEN an error with retry shows and the loaded entries stay', async ({ page }, testInfo) => {
       await openLedger(page, 'fail')
       const rows = page.getByTestId(list)
-      await expect(rows.getByText('REF-25', { exact: true })).toBeVisible()
+      await expect(rows.getByText('Bestellung REF-25', { exact: true })).toBeVisible()
       await page.getByTestId('inventory-ledger-load-more').click()
       await expect(page.getByRole('alert').filter({ hasText: ledger.loadMoreFailed })).toBeVisible()
-      await expect(rows.getByText('REF-25', { exact: true })).toBeVisible()
+      await expect(rows.getByText('Bestellung REF-25', { exact: true })).toBeVisible()
       const retry = page.getByRole('button', { name: ledger.retryLoadMore })
       await retry.evaluate((node) => node.scrollIntoView({ block: 'center' }))
       await testInfo.attach(`ledger-load-more-failed-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       await retry.click()
-      await expect(rows.getByText('REF-01', { exact: true })).toBeVisible()
+      await expect(rows.getByText('Bestellung REF-01', { exact: true })).toBeVisible()
       await expect(page.getByRole('alert').filter({ hasText: ledger.loadMoreFailed })).toHaveCount(0)
     })
   })

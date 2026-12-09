@@ -29009,6 +29009,49 @@
           "WORKSHOP_CONSUMPTION"
         ]
       },
+      "LedgerReferenceKind": {
+        "type": "string",
+        "enum": [
+          "MANUAL_RECEIPT",
+          "MANUAL_ADJUSTMENT",
+          "MANUAL_REVERSAL",
+          "REVALUATION",
+          "OPENING_STOCK",
+          "TRANSFER",
+          "STOCK_TRANSFER",
+          "PURCHASE_ORDER",
+          "INVENTORY_COUNT",
+          "INVOICE",
+          "DELIVERY_NOTE",
+          "WORK_ORDER",
+          "OTHER"
+        ]
+      },
+      "InventoryTransactionReferenceDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LedgerReferenceKind"
+              }
+            ]
+          },
+          "number": {
+            "type": "string",
+            "nullable": true
+          },
+          "document_id": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "kind",
+          "number",
+          "document_id"
+        ]
+      },
       "StockAdjustmentReason": {
         "type": "string",
         "enum": [
@@ -29069,6 +29112,9 @@
           "reference_id": {
             "type": "string",
             "nullable": true
+          },
+          "reference": {
+            "$ref": "#/components/schemas/InventoryTransactionReferenceDto"
           },
           "cost_basis": {
             "type": "string",
@@ -33255,6 +33301,14 @@
             "format": "date",
             "nullable": true
           },
+          "mileage": {
+            "type": "number",
+            "nullable": true
+          },
+          "color": {
+            "type": "string",
+            "nullable": true
+          },
           "co2_wltp_g_km": {
             "type": "number",
             "nullable": true
@@ -35220,6 +35274,19 @@
             "nullable": true
           },
           "plate": {
+            "type": "string",
+            "nullable": true
+          },
+          "first_registration_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "mileage": {
+            "type": "number",
+            "nullable": true
+          },
+          "color": {
             "type": "string",
             "nullable": true
           }
@@ -40341,6 +40408,14 @@
             "format": "date",
             "nullable": true
           },
+          "mileage": {
+            "type": "number",
+            "nullable": true
+          },
+          "color": {
+            "type": "string",
+            "nullable": true
+          },
           "co2_wltp_g_km": {
             "type": "number",
             "nullable": true
@@ -40535,6 +40610,14 @@
           "first_registration_date": {
             "type": "string",
             "format": "date",
+            "nullable": true
+          },
+          "mileage": {
+            "type": "number",
+            "nullable": true
+          },
+          "color": {
+            "type": "string",
             "nullable": true
           },
           "co2_wltp_g_km": {
@@ -45895,6 +45978,16 @@
           "registration_certificate_no": {
             "type": "string"
           },
+          "first_registration_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "fuel_type": {
+            "type": "string"
+          },
+          "power_kw": {
+            "type": "number"
+          },
           "purchase_price": {
             "type": "number"
           },
@@ -45956,6 +46049,16 @@
           },
           "registration_certificate_no": {
             "type": "string"
+          },
+          "first_registration_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "fuel_type": {
+            "type": "string"
+          },
+          "power_kw": {
+            "type": "number"
           },
           "purchase_price": {
             "type": "number"
@@ -46456,6 +46559,18 @@
             "type": "string",
             "nullable": true
           },
+          "asking_price_source": {
+            "type": "string",
+            "enum": [
+              "LISTING",
+              "SALE_DRAFT"
+            ],
+            "nullable": true
+          },
+          "calculated_profit": {
+            "type": "string",
+            "nullable": true
+          },
           "location": {
             "type": "string",
             "nullable": true
@@ -46480,6 +46595,8 @@
           "age_bucket",
           "cost_basis",
           "asking_price",
+          "asking_price_source",
+          "calculated_profit",
           "location",
           "site_id"
         ]
@@ -46557,6 +46674,9 @@
           "over_90_cost_basis": {
             "type": "string"
           },
+          "page_calculated_profit_total": {
+            "type": "string"
+          },
           "bucket_counts": {
             "type": "object",
             "additionalProperties": {
@@ -46570,6 +46690,7 @@
         "required": [
           "over_90_count",
           "over_90_cost_basis",
+          "page_calculated_profit_total",
           "bucket_counts",
           "totals"
         ]

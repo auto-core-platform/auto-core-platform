@@ -136,6 +136,8 @@ describe('VehicleStockReportsService MCP scope', () => {
         site_id: SITE_OTHER,
         location: null,
         sales: [],
+        purchases: [],
+        tax_scheme: null,
       },
     ]);
 

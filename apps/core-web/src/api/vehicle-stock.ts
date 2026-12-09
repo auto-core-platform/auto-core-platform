@@ -267,6 +267,9 @@ export type VehiclePurchase = {
   mileage: number | null
   key_number: string | null
   registration_certificate_no: string | null
+  first_registration_date: string | null
+  fuel_type: string | null
+  power_kw: number | null
   purchase_price: string | number
   location_id: string | null
   vehicle_id: string | null
@@ -352,6 +355,9 @@ export type CreateVehiclePurchaseInput = {
   mileage?: number
   key_number?: string
   registration_certificate_no?: string
+  first_registration_date?: string
+  fuel_type?: string
+  power_kw?: number
   purchase_price: number
   location_id?: string
 }
