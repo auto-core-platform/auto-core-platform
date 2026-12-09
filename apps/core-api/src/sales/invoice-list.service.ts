@@ -9,6 +9,8 @@ import { invoiceBalanceSelect } from '../finance/receivables/invoice-balance.js'
 import {
   INVOICE_CURSOR_ENDPOINT,
   buildInvoiceListWhere,
+  findInvoiceIdsWithBalance,
+  invoiceListNeedsBalance,
   invoiceListFilterContext,
   resolveInvoiceCursorLimit,
   resolveInvoiceCursorSort,
@@ -24,7 +26,10 @@ export class InvoiceListService {
     return this.scopeContext.read(
       scopeContextHeader,
       { id: 'SalesController.findAll', scope: 'tenant' },
-      ({ tx, tenantId, siteId, scopeContextDigest }) => {
+      async ({ tx, tenantId, siteId, scopeContextDigest }) => {
+        const balanceIds = invoiceListNeedsBalance(query)
+          ? await findInvoiceIdsWithBalance(tx, tenantId)
+          : [];
         const { field, direction, config } = resolveInvoiceCursorSort(
           query.sortField,
           query.sortDirection,
@@ -41,7 +46,12 @@ export class InvoiceListService {
             sortConfig: config,
             cursor: query.cursor,
             limit: resolveInvoiceCursorLimit(query.limit),
-            baseWhere: buildInvoiceListWhere(tenantId, query),
+            baseWhere: buildInvoiceListWhere(
+              tenantId,
+              query,
+              new Date(),
+              balanceIds,
+            ),
           },
           {
             findMany: (where, orderBy, take) => {
@@ -71,8 +81,18 @@ export class InvoiceListService {
     return this.scopeContext.read(
       scopeContextHeader,
       { id: 'SalesController.cappedCount', scope: 'tenant' },
-      ({ tx, tenantId }) =>
-        cappedInvoiceListCount(tx, buildInvoiceListWhere(tenantId, query)),
+      async ({ tx, tenantId }) =>
+        cappedInvoiceListCount(
+          tx,
+          buildInvoiceListWhere(
+            tenantId,
+            query,
+            new Date(),
+            invoiceListNeedsBalance(query)
+              ? await findInvoiceIdsWithBalance(tx, tenantId)
+              : [],
+          ),
+        ),
     );
   }
 }
