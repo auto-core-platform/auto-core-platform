@@ -29,6 +29,8 @@ import type {
 interface WorkshopOrderCardContentProps {
   order: BoardOrder
   isDragging?: boolean
+  /** View-only: no drag affordance. */
+  readOnly?: boolean
   /** The card being dragged keeps its slot in the source column (invisible) so the column height stays stable. */
   isPlaceholder?: boolean
   /** A server-confirmed move is in flight: the card stays put, cannot be moved again and shows pending. */
@@ -160,6 +162,7 @@ function OrderSchedule({ order }: { order: BoardOrder }) {
 export function WorkshopOrderCardContent({
   order,
   isDragging = false,
+  readOnly = false,
   isPlaceholder = false,
   isMoving = false,
   quickAssignTargets = [],
@@ -179,14 +182,15 @@ export function WorkshopOrderCardContent({
       data-testid={`workshop-order-card-${order.id}`}
       aria-busy={isMoving || undefined}
       className={cn(
-        'relative rounded-md border bg-card shadow-sm border-l-4 p-3 cursor-grab active:cursor-grabbing select-none transition-shadow',
+        'relative rounded-md border bg-card shadow-sm border-l-4 p-3 select-none transition-shadow',
+        !readOnly && 'cursor-grab active:cursor-grabbing',
         borderColor,
         isDragging && 'shadow-lg ring-2 ring-muted-foreground/30 touch-none',
         isPlaceholder && 'invisible touch-none',
       )}
       {...dragListeners}
     >
-      <DragGrip orderNumber={order.orderNumber} activatorRef={setActivatorNodeRef} attributes={dragAttributes} />
+      {!readOnly && <DragGrip orderNumber={order.orderNumber} activatorRef={setActivatorNodeRef} attributes={dragAttributes} />}
 
       {/* Order number */}
       <p className="text-xs font-mono text-muted-foreground mb-1">{order.orderNumber}</p>
@@ -267,9 +271,25 @@ interface WorkshopOrderCardProps {
   quickAssignTargets?: BoardAssignmentTarget[]
   taskMechanicNames?: string[]
   onQuickAssign?: (target: BoardAssignmentTarget) => void
+  /** False: view-only card without drag handle, drag listeners or assign menu. */
+  canAssign?: boolean
 }
 
-export function WorkshopOrderCard({
+export function WorkshopOrderCard({ canAssign = true, ...props }: WorkshopOrderCardProps) {
+  if (!canAssign) {
+    return (
+      <WorkshopOrderCardContent
+        order={props.order}
+        isMoving={props.isMoving}
+        taskMechanicNames={props.taskMechanicNames}
+        readOnly
+      />
+    )
+  }
+  return <DraggableWorkshopOrderCard {...props} />
+}
+
+function DraggableWorkshopOrderCard({
   order,
   isPlaceholder = false,
   isMoving = false,
