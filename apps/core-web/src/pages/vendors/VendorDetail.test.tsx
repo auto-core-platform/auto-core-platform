@@ -211,4 +211,38 @@ describe('VendorDetail Price List & Articles integration', () => {
 
     expect(container.querySelector('[data-slot="empty"]')).toHaveTextContent('Lieferant nicht gefunden.')
   })
+
+  describe('AUT-1842 open orders tab', () => {
+    const order = (id: string, status: string, site: { id: string; name: string }) => ({
+      id,
+      order_number: `PO-${id}`,
+      status,
+      createdAt: '2026-01-05T10:00:00.000Z',
+      site,
+      items: [],
+    })
+    const vienna = { id: 's-w', name: 'Wien' }
+    const graz = { id: 's-g', name: 'Graz' }
+
+    it('WHEN open orders exist in two sites THEN both are listed with a site column and a site filter', () => {
+      ;(vendorsApi.useVendor as ReturnType<typeof vi.fn>).mockReturnValue({
+        data: { ...mockVendor, purchase_orders: [order('1', 'SENT', vienna), order('2', 'DRAFT', graz)] },
+        isLoading: false,
+      })
+      renderComponent()
+
+      expect(screen.getByRole('columnheader', { name: 'Standort' })).toBeInTheDocument()
+      expect(screen.getByText('PO-1')).toBeInTheDocument()
+      expect(screen.getByText('PO-2')).toBeInTheDocument()
+      expect(screen.getByText('Graz')).toBeInTheDocument()
+      expect(screen.getByRole('combobox', { name: 'Nach Standort filtern' })).toHaveTextContent('Alle Standorte')
+    })
+
+    it('WHEN the vendor has no open orders THEN the empty state is shown without a site filter', () => {
+      renderComponent()
+
+      expect(screen.getByText('Keine aktiven Bestellungen')).toBeInTheDocument()
+      expect(screen.queryByRole('combobox', { name: 'Nach Standort filtern' })).toBeNull()
+    })
+  })
 })

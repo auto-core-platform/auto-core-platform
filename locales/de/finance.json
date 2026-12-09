@@ -695,6 +695,8 @@
       },
       "openOrderAria": "Bestellung {{number}} öffnen",
       "noActiveOrders": "Keine aktiven Bestellungen",
+      "allSites": "Alle Standorte",
+      "siteFilterAria": "Nach Standort filtern",
       "noPurchaseInvoices": "Keine Eingangsrechnungen",
       "draftShort": "Entwurf",
       "brandsHint": "Änderungen werden automatisch gespeichert. Ausgewählte Marken stehen für Teilebeschaffung bei diesem Lieferanten zur Verfügung.",

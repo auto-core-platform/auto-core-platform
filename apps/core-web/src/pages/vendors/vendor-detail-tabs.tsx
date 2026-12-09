@@ -1,3 +1,4 @@
+import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Mail, Tags } from 'lucide-react'
@@ -6,6 +7,7 @@ import { InlineEdit } from '@/components/inline-edit/InlineEdit'
 import { FieldSaveFailures } from '@/features/interaction/use-optimistic-field-save'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { formatCurrency } from '@/lib/utils'
 import { parseLocalDate } from '@/lib/date-utils'
@@ -18,6 +20,7 @@ export type VendorPurchaseOrderSummary = {
   order_number: string
   status: PurchaseOrderStatus
   createdAt: string
+  site?: { id: string; name: string } | null
   items?: Array<{ quantity: string | number; unit_cost: string | number }>
 }
 
@@ -163,32 +166,79 @@ function OrderRow({ order }: { order: VendorPurchaseOrderSummary }) {
     >
       <TableCell className='font-medium'>{order.order_number}</TableCell>
       <TableCell>{dateLabel(order.createdAt)}</TableCell>
+      <TableCell>{order.site?.name ?? <MissingValue />}</TableCell>
       <TableCell><StatusBadge status={order.status} /></TableCell>
       <TableCell className='text-right'>{formatCurrency(getPurchaseOrderTotal(order))}</TableCell>
     </TableRow>
   )
 }
 
+const ALL_SITES = '_all'
+
+function useSiteFilteredOrders(orders: VendorPurchaseOrderSummary[]) {
+  const [siteId, setSiteId] = useState(ALL_SITES)
+  const sites = useMemo(() => {
+    const byId = new Map<string, string>()
+    for (const order of orders) if (order.site) byId.set(order.site.id, order.site.name)
+    return [...byId].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name))
+  }, [orders])
+  const activeSiteId = sites.some((site) => site.id === siteId) ? siteId : ALL_SITES
+  const visible = activeSiteId === ALL_SITES ? orders : orders.filter((order) => order.site?.id === activeSiteId)
+  return { sites, activeSiteId, setSiteId, visible }
+}
+
+function OrderSiteFilter({
+  sites,
+  value,
+  onChange,
+}: {
+  sites: Array<{ id: string; name: string }>
+  value: string
+  onChange: (value: string) => void
+}) {
+  const { t } = useTranslation(['finance', 'common'])
+  return (
+    <div className='p-3'>
+      <Select value={value} onValueChange={onChange}>
+        <SelectTrigger className='w-full sm:w-64' aria-label={t('vendors.detail.siteFilterAria', { ns: 'finance' })}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={ALL_SITES}>{t('vendors.detail.allSites', { ns: 'finance' })}</SelectItem>
+          {sites.map((site) => (
+            <SelectItem key={site.id} value={site.id}>
+              {site.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  )
+}
+
 export function VendorOrdersTab({ orders }: { orders: VendorPurchaseOrderSummary[] }) {
   const { t } = useTranslation(['finance', 'common'])
+  const { sites, activeSiteId, setSiteId, visible } = useSiteFilteredOrders(orders)
 
   return (
     <Card>
       <CardContent className='p-0'>
+        {sites.length > 1 && <OrderSiteFilter sites={sites} value={activeSiteId} onChange={setSiteId} />}
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead>{t('columns.orderNumber', { ns: 'finance' })}</TableHead>
               <TableHead>{t('columns.date', { ns: 'finance' })}</TableHead>
+              <TableHead>{t('columns.site', { ns: 'finance' })}</TableHead>
               <TableHead>{t('columns.status', { ns: 'finance' })}</TableHead>
               <TableHead className='text-right'>{t('columns.total', { ns: 'finance' })}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {orders.map((order) => (
+            {visible.map((order) => (
               <OrderRow key={order.id} order={order} />
             ))}
-            {orders.length === 0 && <EmptyRow colSpan={4}>{t('vendors.detail.noActiveOrders', { ns: 'finance' })}</EmptyRow>}
+            {visible.length === 0 && <EmptyRow colSpan={5}>{t('vendors.detail.noActiveOrders', { ns: 'finance' })}</EmptyRow>}
           </TableBody>
         </Table>
       </CardContent>

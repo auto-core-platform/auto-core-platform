@@ -53,8 +53,8 @@ export default function VendorDetail() {
     return <VendorMessage>{t('vendors.detail.notFound', { ns: 'finance' })}</VendorMessage>
   }
 
-  const activeOrders = (vendor.purchase_orders ?? [])
-    .filter((order) => order.status !== 'COMPLETED')
+  // Open orders are filtered server-side (AUT-1842); only order them here.
+  const activeOrders = [...(vendor.purchase_orders ?? [])]
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
 
   return (

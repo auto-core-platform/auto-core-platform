@@ -55,6 +55,25 @@ describe('VendorService', () => {
     jest.clearAllMocks();
   });
 
+  describe('findOne open purchase orders (AUT-1842)', () => {
+    it('queries open orders tenant-wide, not by active site and not capped at 20', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'v-1' });
+
+      await service.findOne('v-1');
+
+      const arg = mockPrisma.vendor.findFirst.mock.calls[0][0];
+      expect(arg.where).toEqual({ id: 'v-1', tenant_id: 'tenant-1' });
+      const orders = arg.include.purchase_orders;
+      expect(orders.where).toEqual({
+        tenant_id: 'tenant-1',
+        status: { not: 'COMPLETED' },
+      });
+      expect(orders.where.site_id).toBeUndefined();
+      expect(orders.take).toBeUndefined();
+      expect(orders.include.site).toEqual({ select: { id: true, name: true } });
+    });
+  });
+
   describe('create', () => {
     const base = { name: 'ZZ', email: 'a@b.at', accountNumber: 'ZZ-1' };
 

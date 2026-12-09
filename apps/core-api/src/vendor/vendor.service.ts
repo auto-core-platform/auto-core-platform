@@ -6,7 +6,6 @@ import {
 import { PrismaService } from '../prisma/prisma.service.js';
 import { Vendor, Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
-import { SiteContextService } from '../common/services/site-context.service.js';
 
 /** Skonto needs days and percent together, and its window ends before the net due date. */
 function assertValidPaymentTerms(terms: {
@@ -35,7 +34,6 @@ export class VendorService {
   constructor(
     private prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
-    private readonly siteContext: SiteContextService,
   ) {}
 
   async create(data: {
@@ -127,23 +125,23 @@ export class VendorService {
     include: {
       supportedBrands: true;
       purchase_orders: {
-        include: { items: true };
+        include: { items: true; site: { select: { id: true; name: true } } };
       };
       purchase_invoices: true;
     };
   }> | null> {
     const tenantId = await this.tenantContext.getTenantId();
-    const siteId = await this.siteContext.getSiteId();
+    // site-scope-exempt: vendors are tenant-wide; open orders span all sites like the invoices (AUT-1842)
     return this.prisma.vendor.findFirst({
       where: { id, tenant_id: tenantId },
       include: {
         supportedBrands: true,
         purchase_orders: {
-          where: { site_id: siteId },
+          where: { tenant_id: tenantId, status: { not: 'COMPLETED' } },
           orderBy: { createdAt: 'desc' },
-          take: 20,
           include: {
             items: true,
+            site: { select: { id: true, name: true } },
           },
         },
         purchase_invoices: {
