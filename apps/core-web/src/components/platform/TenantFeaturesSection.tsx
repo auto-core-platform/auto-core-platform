@@ -42,18 +42,23 @@ export function TenantFeaturesSection({ tenant, isPending, onConfirm }: TenantFe
         <InfoHint label={t('tenants.features.hintLabel')}>{t('tenants.features.scopeInfo')}</InfoHint>
       </div>
       {FEATURE_KEYS.map((feature) => (
-        <div key={feature} className='flex items-start gap-3 py-1 max-sm:min-h-11'>
+        <div key={feature} className='flex items-start gap-3'>
           <Checkbox
             id={`tenant-feature-${feature}`}
             checked={tenant[feature]}
             disabled={isPending}
             onCheckedChange={(next) => setPending({ feature, enabled: next === true })}
-            className='mt-0.5'
+            className='mt-3.5 sm:mt-1'
           />
-          <div className='space-y-0.5'>
-            <Label htmlFor={`tenant-feature-${feature}`}>{t(`tenants.features.${feature}.label`)}</Label>
-            <p className='text-xs text-muted-foreground'>{t(`tenants.features.${feature}.description`)}</p>
-          </div>
+          <Label
+            htmlFor={`tenant-feature-${feature}`}
+            className='flex min-h-11 flex-1 cursor-pointer flex-col justify-center gap-0.5 sm:min-h-0 sm:py-1'
+          >
+            <span>{t(`tenants.features.${feature}.label`)}</span>
+            <span className='text-xs font-normal text-muted-foreground'>
+              {t(`tenants.features.${feature}.description`)}
+            </span>
+          </Label>
         </div>
       ))}
 
@@ -71,7 +76,7 @@ export function TenantFeaturesSection({ tenant, isPending, onConfirm }: TenantFe
           </DialogHeader>
           <p className='text-sm'>{t('tenants.features.confirmDescription', { name: tenant.name })}</p>
           <DialogFooter>
-            <Button type='button' variant='outline' className='min-h-11 sm:min-h-9' onClick={() => setPending(null)}>
+            <Button type='button' variant='outline' className='min-h-11 sm:min-h-9' disabled={isPending} onClick={() => setPending(null)}>
               {t('tenants.statusDialog.cancel')}
             </Button>
             <Button

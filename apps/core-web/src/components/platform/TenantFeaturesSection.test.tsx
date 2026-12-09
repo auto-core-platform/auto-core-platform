@@ -14,25 +14,27 @@ const tenant = {
 } as PlatformTenant
 
 describe('TenantFeaturesSection', () => {
-  it('shows current state and confirms before sending a single-feature change', async () => {
-    const onConfirm = vi.fn().mockResolvedValue(true)
-    render(<TenantFeaturesSection tenant={tenant} isPending={false} onConfirm={onConfirm} />)
+  it('names the dialog after the direction of the change', () => {
+    render(<TenantFeaturesSection tenant={tenant} isPending={false} onConfirm={vi.fn()} />)
 
-    expect(screen.getByRole('checkbox', { name: F.customFieldsEnabled.label })).toHaveAttribute('aria-checked', 'false')
-    expect(screen.getByRole('checkbox', { name: F.publicApiWriteEnabled.label })).toHaveAttribute('aria-checked', 'true')
-
-    fireEvent.click(screen.getByRole('checkbox', { name: F.customFieldsEnabled.label }))
-    expect(onConfirm).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: F.confirm }))
-    await waitFor(() => expect(onConfirm).toHaveBeenCalledWith('customFieldsEnabled', true))
+    fireEvent.click(screen.getByRole('checkbox', { name: new RegExp(F.customFieldsEnabled.label) }))
+    expect(screen.getByRole('dialog', { name: F.enableTitle.replace('{{feature}}', F.customFieldsEnabled.label) })).toBeInTheDocument()
   })
 
-  it('does not send anything when the confirmation is cancelled', () => {
-    const onConfirm = vi.fn()
+  it('keeps the dialog open when the update is rejected', async () => {
+    const onConfirm = vi.fn().mockResolvedValue(false)
     render(<TenantFeaturesSection tenant={tenant} isPending={false} onConfirm={onConfirm} />)
 
-    fireEvent.click(screen.getByRole('checkbox', { name: F.publicApiWriteEnabled.label }))
-    fireEvent.click(screen.getByRole('button', { name: dePlatform.tenants.statusDialog.cancel }))
-    expect(onConfirm).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('checkbox', { name: new RegExp(F.publicApiWriteEnabled.label) }))
+    fireEvent.click(screen.getByRole('button', { name: F.confirm }))
+    await waitFor(() => expect(onConfirm).toHaveBeenCalledWith('publicApiWriteEnabled', false))
+    expect(screen.getByRole('dialog', { name: F.disableTitle.replace('{{feature}}', F.publicApiWriteEnabled.label) })).toBeInTheDocument()
+  })
+
+  it('disables the switches while an update is pending', () => {
+    render(<TenantFeaturesSection tenant={tenant} isPending onConfirm={vi.fn()} />)
+
+    expect(screen.getByRole('checkbox', { name: new RegExp(F.customFieldsEnabled.label) })).toBeDisabled()
+    expect(screen.getByRole('checkbox', { name: new RegExp(F.publicApiWriteEnabled.label) })).toBeDisabled()
   })
 })

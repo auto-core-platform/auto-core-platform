@@ -8,6 +8,7 @@ import { toast } from 'sonner'
 import { useAuthSession } from '@/api/auth-session'
 import {
   type PlatformTenant,
+  type UpdatePlatformTenantPayload,
   useCreatePlatformTenant,
   useInvitePlatformTenantAdmin,
   usePlatformTenants,
@@ -311,7 +312,7 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
   }
 
   const saveTenant = async (
-    data: { name?: string; slug?: string; isActive?: boolean; customFieldsEnabled?: boolean; publicApiWriteEnabled?: boolean },
+    data: UpdatePlatformTenantPayload,
     successMessage: string,
   ) => {
     if (!selectedTenant) return false
