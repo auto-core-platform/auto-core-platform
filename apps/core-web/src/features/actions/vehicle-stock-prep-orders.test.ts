@@ -6,7 +6,7 @@ import { prepOrderValue, selectOpenPrepOrders } from './vehicle-stock-prep-order
 import { createVehicleStockDetailActions, type VehicleStockDetailRecord } from './vehicle-stock-actions'
 
 const order = (overrides: Record<string, unknown>) =>
-  ({ id: 'o', status: 'IN_PROGRESS', purpose: 'STOCK_PREP', createdAt: '2026-12-01T00:00:00.000Z', ...overrides }) as unknown as WorkshopOrder
+  ({ id: 'o', vehicle_id: 'veh-1', status: 'IN_PROGRESS', purpose: 'STOCK_PREP', createdAt: '2026-12-01T00:00:00.000Z', ...overrides }) as unknown as WorkshopOrder
 
 describe('selectOpenPrepOrders (AUT-1705)', () => {
   it.each([
@@ -16,15 +16,16 @@ describe('selectOpenPrepOrders (AUT-1705)', () => {
     { status: 'COMPLETED', kept: false },
     { status: 'INVOICED', kept: false },
   ])('keeps a $status stock prep: $kept', ({ status, kept }) => {
-    expect(selectOpenPrepOrders([order({ status })])).toHaveLength(kept ? 1 : 0)
+    expect(selectOpenPrepOrders([order({ status })], 'veh-1')).toHaveLength(kept ? 1 : 0)
   })
 
-  it('drops customer repairs and lists the newest first', () => {
+  it('drops customer repairs and other vehicles and lists the newest first', () => {
     const result = selectOpenPrepOrders([
       order({ id: 'old', createdAt: '2026-11-01T00:00:00.000Z' }),
       order({ id: 'repair', purpose: 'CUSTOMER_REPAIR' }),
       order({ id: 'new', createdAt: '2026-12-05T00:00:00.000Z' }),
-    ])
+      order({ id: 'other-vehicle', vehicle_id: 'veh-2' }),
+    ], 'veh-1')
     expect(result.map((entry) => entry.id)).toEqual(['new', 'old'])
   })
 })

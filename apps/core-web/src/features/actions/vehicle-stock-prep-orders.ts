@@ -7,10 +7,13 @@ import { useWorkshopOrders } from '@/api/workshop'
 const PREP_ORDERS_PAGE_SIZE = 50
 const OPEN_PREP_STATUSES: ReadonlySet<string> = new Set(['SCHEDULED', 'INTAKE', 'IN_PROGRESS'])
 
-/** Running stock-prep orders of the vehicle, newest first. The orders API is tenant- and site-scoped. */
-export function selectOpenPrepOrders(orders: readonly WorkshopOrder[]): WorkshopOrder[] {
+/** Running stock-prep orders of the vehicle, newest first (kept previous data of another vehicle is dropped). The orders API is tenant- and site-scoped. */
+export function selectOpenPrepOrders(orders: readonly WorkshopOrder[], vehicleId: string): WorkshopOrder[] {
   return orders
-    .filter((order) => order.purpose === 'STOCK_PREP' && OPEN_PREP_STATUSES.has(order.status))
+    .filter(
+      (order) =>
+        order.vehicle_id === vehicleId && order.purpose === 'STOCK_PREP' && OPEN_PREP_STATUSES.has(order.status),
+    )
     .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
 }
 
@@ -36,7 +39,7 @@ export function useVehicleStockPrepOrders(vehicleId: string) {
     { page: 1, pageSize: PREP_ORDERS_PAGE_SIZE, filters },
     { enabled: Boolean(vehicleId) },
   )
-  const orders = useMemo(() => selectOpenPrepOrders(query.data?.data ?? []), [query.data?.data])
+  const orders = useMemo(() => selectOpenPrepOrders(query.data?.data ?? [], vehicleId), [query.data?.data, vehicleId])
   return { orders, isLoading: query.isLoading, isError: query.isError, openPrepOrderId: orders[0]?.id ?? null }
 }
 

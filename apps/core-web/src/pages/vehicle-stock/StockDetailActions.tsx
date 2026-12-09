@@ -29,6 +29,7 @@ export function StockUnavailableHint({ vehicle, detailActions }: Pick<Props, 've
 
 export function StockDetailActions({ vehicle, detailActions, runContext, access }: Props) {
   const { openPrepOrderId } = useVehicleStockPrepOrders(vehicle.id)
+  const prepRecord = { ...vehicle, openPrepOrderId }
   const common = { runContext, access, showIcon: false, className: 'max-sm:min-h-11' } as const
   return (
     <>
@@ -36,10 +37,10 @@ export function StockDetailActions({ vehicle, detailActions, runContext, access 
       <RegistryActionButton
         {...common}
         action={detailActions.stockPrep}
-        record={{ ...vehicle, openPrepOrderId }}
+        record={prepRecord}
         variant="outline"
         whenUnavailable="disable"
-        aria-describedby={REASON_ID}
+        aria-describedby={detailActions.stockPrep.isEnabled(prepRecord) ? undefined : REASON_ID}
       />
       <RegistryActionButton
         {...common}
@@ -47,7 +48,7 @@ export function StockDetailActions({ vehicle, detailActions, runContext, access 
         record={vehicle}
         variant="default"
         whenUnavailable="disable"
-        aria-describedby={REASON_ID}
+        aria-describedby={detailActions.sell.isEnabled(vehicle) ? undefined : REASON_ID}
       />
     </>
   )
