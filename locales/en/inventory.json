@@ -631,6 +631,13 @@
       "receiveFailed": "Failed to receive stock transfer",
       "returnFailed": "Failed to return stock transfer",
       "historyLoadFailed": "Could not load history"
+    },
+    "notices": {
+      "requested": "New request {{number}} from {{site}}",
+      "approved": "{{number}} approved",
+      "rejected": "{{number}} rejected: {{reason}}",
+      "shipped": "{{number}} shipped ({{count}} items)",
+      "rejectedNoReason": "{{number}} rejected"
     }
   },
   "tyreStorage": {
