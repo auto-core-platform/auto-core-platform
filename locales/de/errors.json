@@ -389,6 +389,7 @@
     "INVENTORY_COUNT_POSTING_BELOW_RESERVED": "Buchen nicht möglich: Der Bestand von {{sku}} in {{locationCode}} fiele unter den reservierten Bestand.",
     "INVENTORY_COUNT_POSTING_NO_VALUATION": "Buchen nicht möglich: Für {{sku}} in {{locationCode}} gibt es keinen Durchschnitts- oder letzten Einkaufspreis. Bitte zuerst einen Zugang buchen oder einen Preis erfassen.",
     "INVENTORY_COUNT_UNCOUNTED_LINES": "Abschließen nicht möglich: {{uncountedCount}} ungezählt.",
+    "INVENTORY_ITEM_SKU_EXISTS": "{{sku}} existiert bereits.",
     "INVENTORY_REVISION_CONFLICT": "Der Teilstand hat sich geändert. Bitte Vorschau aktualisieren.",
     "INVOICE_BILL_TO_CHANGED": "Der Rechnungsempfänger des Auftrags wurde nach dem Entwurf geändert. Bitte erstellen Sie den Entwurf neu.",
     "INVOICE_BRANDING_WRITER_DISABLED": "Rechnungen mit Briefpapier sind in dieser Umgebung noch nicht aktiviert. Das Ausstellen ist möglich, sobald die Funktion freigeschaltet ist.",

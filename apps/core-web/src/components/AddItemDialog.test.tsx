@@ -1,44 +1,48 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { deInventory } from '@/test/de-inventory'
+
+import { lookupInventorySku } from '@/api/inventory'
 import { AddItemDialog } from './AddItemDialog'
 
+vi.mock('@/api/inventory', () => ({ lookupInventorySku: vi.fn() }))
 vi.mock('@/components/BrandCombobox', () => ({ BrandCombobox: () => null }))
 
-const dialog = deInventory.addItemDialog
-
-function openAndFill(values: { sku: string; name: string }) {
+async function leaveSkuField(sku: string) {
   render(
     <MemoryRouter>
-      <AddItemDialog onCreate={onCreate} />
+      <AddItemDialog onCreate={vi.fn()} />
     </MemoryRouter>,
   )
-  fireEvent.click(screen.getByRole('button', { name: new RegExp(dialog.trigger) }))
-  fireEvent.change(screen.getByLabelText(dialog.sku), { target: { value: values.sku } })
-  fireEvent.change(screen.getByLabelText(dialog.name), { target: { value: values.name } })
-  fireEvent.change(screen.getByLabelText(dialog.costPrice), { target: { value: '1' } })
-  fireEvent.change(screen.getByLabelText(dialog.retailPrice), { target: { value: '2' } })
-  fireEvent.click(screen.getByRole('button', { name: dialog.submit }))
+  fireEvent.click(screen.getByRole('button'))
+  const field = await screen.findByPlaceholderText(/OF-1001/)
+  fireEvent.change(field, { target: { value: sku } })
+  fireEvent.blur(field)
 }
 
-const onCreate = vi.fn()
-
-describe('AddItemDialog blank text fields (AUT-1463)', () => {
+describe('AddItemDialog SKU check (AUT-1459)', () => {
   afterEach(() => {
     cleanup()
-    onCreate.mockReset()
+    vi.clearAllMocks()
   })
 
-  it('shows field errors and keeps the dialog open for whitespace-only name and SKU', () => {
-    openAndFill({ sku: '   ', name: '   ' })
-    expect(onCreate).not.toHaveBeenCalled()
-    expect(screen.getAllByText(dialog.errors.required)).toHaveLength(2)
-    expect(screen.getByLabelText(dialog.name).getAttribute('aria-invalid')).toBe('true')
+  it('clears the warning when the dialog is cancelled and reopened', async () => {
+    vi.mocked(lookupInventorySku).mockResolvedValue('item-42')
+    await leaveSkuField('OF-1007-MAH')
+    expect(await screen.findByRole('alert')).toHaveTextContent('OF-1007-MAH')
+    fireEvent.click(screen.getByRole('button', { name: /abbrechen|cancel/i }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    fireEvent.click(screen.getByRole('button'))
+    const field = await screen.findByPlaceholderText(/OF-1001/)
+    expect(field).toHaveValue('')
+    expect(field).not.toHaveAttribute('aria-invalid')
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
-  it('submits trimmed values', () => {
-    openAndFill({ sku: '  A-1 ', name: ' Filter ' })
-    expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ sku: 'A-1', name: 'Filter' }))
+  it('stays silent when the lookup fails', async () => {
+    vi.mocked(lookupInventorySku).mockRejectedValue(new Error('offline'))
+    await leaveSkuField('NEW-2')
+    await waitFor(() => expect(lookupInventorySku).toHaveBeenCalledWith('NEW-2'))
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 })

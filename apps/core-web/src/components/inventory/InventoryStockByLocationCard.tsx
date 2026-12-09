@@ -11,7 +11,7 @@ import { formatDateTime, formatNumber } from '@/lib/format'
 import { MoveInventoryStockDialog } from './MoveInventoryStockDialog'
 
 type Props = {
-  item: Pick<InventoryItem, 'id' | 'sku' | 'name'>
+  item: Pick<InventoryItem, 'id' | 'sku' | 'name'> & Partial<Pick<InventoryItem, 'default_locations'>>
   canMove: boolean
 }
 

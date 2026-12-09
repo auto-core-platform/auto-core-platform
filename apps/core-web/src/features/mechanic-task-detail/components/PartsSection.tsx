@@ -41,12 +41,11 @@ function PartLineRow({ lineItem, isDone, onReceivePart, receivingLineId }: PartL
         {showOpen ? (
           <span className="text-xs font-medium text-warning">{t('mechanic.taskDetail.parts.open')}</span>
         ) : null}
-        {lineItem.partExecutionStatus && (
-          <StatusBadge
-            status={lineItem.partExecutionStatus}
-            label={t(`mechanic.taskDetail.parts.status.${lineItem.partExecutionStatus}`)}
-          />
-        )}
+        <StatusBadge
+          status={lineItem.partExecutionStatus ?? 'NO_PARTS'}
+          label={t(`mechanic.taskDetail.parts.status.${lineItem.partExecutionStatus ?? 'NONE'}`)}
+          className={lineItem.partExecutionStatus === 'CANCELLED' ? 'line-through' : undefined}
+        />
         {canReceive ? (
           <Button
             className="min-h-11"
