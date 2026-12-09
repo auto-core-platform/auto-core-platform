@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { type MechanicTaskDetail, useCompleteTask, usePauseTask, useStartTask, useSwitchTask } from '@/api/mechanic'
 import { getErrorCode, getErrorMessage, getErrorStatus } from '@/lib/error-utils'
@@ -218,7 +217,6 @@ export function useTaskLifecycle({
   cancelPendingSave,
   onCompleted,
 }: UseTaskLifecycleOptions) {
-  const navigate = useNavigate()
   const startTask = useStartTask()
   const switchTask = useSwitchTask()
   const pauseTask = usePauseTask()
@@ -231,6 +229,7 @@ export function useTaskLifecycle({
     useState<SwitchReason>('SWITCHED_TO_HIGHER_PRIORITY')
   const [switchRetrying, setSwitchRetrying] = useState(false)
   const [completeDialogOpen, setCompleteDialogOpen] = useState(false)
+  const [justCompleted, setJustCompleted] = useState(false)
 
   const openSwitchDialog = () => {
     setSwitchRetrying(false)
@@ -278,7 +277,7 @@ export function useTaskLifecycle({
       onSuccess: () => {
         setCompleteDialogOpen(false)
         onCompleted?.()
-        navigate('/mechanic/queue')
+        setJustCompleted(true)
       },
     })
   }
@@ -289,6 +288,7 @@ export function useTaskLifecycle({
     pauseTask,
     completeTask,
     completeDialogOpen,
+    justCompleted,
     setCompleteDialogOpen,
     pauseDialogOpen,
     setPauseDialogOpen,
