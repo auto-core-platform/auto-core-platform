@@ -33,6 +33,7 @@ export interface HistoryTransfer {
   requested_by_user_id: string;
   approved_by_user_id: string | null;
   shipped_by_user_id: string | null;
+  received_by_user_id?: string | null;
   reject_reason: string | null;
   cancel_reason: string | null;
 }
@@ -176,9 +177,10 @@ export function buildStockTransferHistory(
     const user = id ? usersById.get(id) : undefined;
     return user ? userDisplayName(user) : null;
   };
-  const nameByEmail = (email: string | null) => {
+  /** Audit actor by current email; a changed email falls back to the stored user id. */
+  const nameByEmail = (email: string | null, fallbackUserId: string | null) => {
     const user = email ? usersByEmail.get(email.toLowerCase()) : undefined;
-    return user ? userDisplayName(user) : email;
+    return user ? userDisplayName(user) : (nameById(fallbackUserId) ?? email);
   };
 
   const events: StockTransferHistoryEvent[] = [
@@ -203,7 +205,9 @@ export function buildStockTransferHistory(
       id: kind.toLowerCase(),
       kind,
       occurredAt: row?.occurred_at ?? null,
-      actorName: row ? nameByEmail(row.actor_email) : nameById(fallbackUserId),
+      actorName: row
+        ? nameByEmail(row.actor_email, fallbackUserId)
+        : nameById(fallbackUserId),
       reason,
       lines: [],
     });
@@ -231,7 +235,12 @@ export function buildStockTransferHistory(
         id: `${group.kind.toLowerCase()}-${index}`,
         kind: group.kind,
         occurredAt: group.at,
-        actorName: nameById(group.userId),
+        actorName: nameById(
+          group.userId ??
+            (group.kind === 'RECEIVED'
+              ? (transfer.received_by_user_id ?? null)
+              : null),
+        ),
         reason: null,
         lines: group.lines,
       }),

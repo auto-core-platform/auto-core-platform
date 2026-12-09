@@ -1332,7 +1332,19 @@ test.describe('Stock Transfer detail history (AUT-1681)', () => {
       status: 'COMPLETED',
       version: 5,
       requestedByUserId: 'e2e-test-user',
-      lines: [],
+      lines: [
+        {
+          id: 'line-1',
+          catalogItemId: CATALOG_ITEM_ID,
+          requestedQty: '5.000',
+          approvedQty: '5.000',
+          shippedQty: '5.000',
+          receivedQty: '3.000',
+          returnedQty: '2.000',
+          sourceLocationId: null,
+          destLocationId: null,
+        },
+      ],
     })
 
   for (const size of [

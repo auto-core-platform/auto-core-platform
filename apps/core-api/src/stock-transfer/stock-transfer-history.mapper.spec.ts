@@ -166,3 +166,41 @@ describe('buildStockTransferHistory', () => {
     expect(events.map((e) => e.kind)).toEqual(['REQUESTED']);
   });
 });
+
+describe('buildStockTransferHistory name fallbacks (AUT-1681)', () => {
+  it('uses the stored user when a receipt row or an audit email has no match', () => {
+    const events = buildStockTransferHistory({
+      transfer: { ...transfer, received_by_user_id: 'u-ben' },
+      audit: [
+        {
+          id: 'a1',
+          occurred_at: new Date('2026-12-01T09:00:00Z'),
+          actor_email: 'old-address@example.com',
+          before: { status: 'REQUESTED' },
+          after: { status: 'APPROVED' },
+        },
+      ],
+      ledger: [
+        {
+          ...ledger(
+            'l3',
+            '2026-12-02T10:00:00Z',
+            'TRANSFER_IN',
+            'graz',
+            '2',
+            'u-ben',
+          ),
+          created_by_user_id: null,
+        },
+      ],
+      usersById,
+      usersByEmail,
+    });
+    expect(events.find((e) => e.kind === 'APPROVED')?.actorName).toBe(
+      'Anna Huber',
+    );
+    expect(events.find((e) => e.kind === 'RECEIVED')?.actorName).toBe(
+      'ben@example.com',
+    );
+  });
+});

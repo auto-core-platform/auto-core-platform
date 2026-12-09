@@ -527,7 +527,6 @@
       },
       "history": {
         "title": "History",
-        "loading": "Loading history…",
         "empty": "No steps yet",
         "timeUnknown": "Time not recorded",
         "actorUnknown": "Unknown",
@@ -541,7 +540,6 @@
           "RETURNED": "Returned to stock"
         },
         "by": "by {{name}}",
-        "reason": "Reason: {{reason}}",
         "lineQty": "{{qty}} × {{label}}"
       }
     },

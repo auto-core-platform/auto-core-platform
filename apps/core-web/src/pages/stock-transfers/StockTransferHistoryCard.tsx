@@ -2,7 +2,8 @@ import { useTranslation } from 'react-i18next'
 import { useStockTransferHistory } from '@/api/stock-transfers'
 import type { StockTransferHistoryEvent } from '@/api/stock-transfers'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { formatDateTime } from '@/lib/format'
+import { formatDateTime, formatQuantity } from '@/lib/format'
+import { CardSkeleton } from '@/components/ui/skeleton-presets'
 
 function stepLabel(t: ReturnType<typeof useTranslation<'inventory'[]>>['t'], kind: string): string {
   switch (kind) {
@@ -41,15 +42,12 @@ function HistoryEntry({ event }: { event: StockTransferHistoryEvent }) {
           ? formatDateTime(event.occurredAt)
           : t('inventory:stockTransfers.detail.history.timeUnknown')}
       </p>
-      {event.reason ? (
-        <p className="text-sm">{t('inventory:stockTransfers.detail.history.reason', { reason: event.reason })}</p>
-      ) : null}
       {event.lines.length > 0 ? (
         <ul className="text-sm text-muted-foreground">
           {event.lines.map((line, index) => (
             <li key={`${lineLabel(line)}-${index}`}>
               {t('inventory:stockTransfers.detail.history.lineQty', {
-                qty: Number(line.quantity),
+                qty: formatQuantity(line.quantity),
                 label: lineLabel(line),
               })}
             </li>
@@ -73,7 +71,7 @@ export function StockTransferHistoryCard({ transferId }: { transferId: string })
       </CardHeader>
       <CardContent>
         {isLoading ? (
-          <p className="text-sm text-muted-foreground">{t('inventory:stockTransfers.detail.history.loading')}</p>
+          <CardSkeleton lines={4} />
         ) : error ? (
           <p role="alert" className="text-sm text-destructive">
             {t('inventory:stockTransfers.errors.historyLoadFailed')}

@@ -76,6 +76,7 @@ export class StockTransferHistoryService {
         transfer.requested_by_user_id,
         transfer.approved_by_user_id,
         transfer.shipped_by_user_id,
+        transfer.received_by_user_id,
         ...ledger.map((row) => row.created_by_user_id),
       ].filter((value): value is string => Boolean(value)),
     );

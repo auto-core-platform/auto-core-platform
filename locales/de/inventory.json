@@ -527,7 +527,6 @@
       },
       "history": {
         "title": "Verlauf",
-        "loading": "Verlauf wird geladen …",
         "empty": "Noch keine Schritte",
         "timeUnknown": "Zeit nicht erfasst",
         "actorUnknown": "Unbekannt",
@@ -541,7 +540,6 @@
           "RETURNED": "Zurückgebucht"
         },
         "by": "von {{name}}",
-        "reason": "Grund: {{reason}}",
         "lineQty": "{{qty}} × {{label}}"
       }
     },
