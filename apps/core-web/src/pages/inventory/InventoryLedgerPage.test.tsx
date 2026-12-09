@@ -50,6 +50,7 @@ vi.mock('@/api/inventory', () => ({
     isLoading: false,
     error: null,
   }),
+  useInventoryStockOtherSites: () => ({ data: [], isLoading: false, error: null }),
   useMoveInventoryStock: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useInventoryItemBySku: () => ({ data: null, isLoading: false }),
   useInventoryHistory: () => ({

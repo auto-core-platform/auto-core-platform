@@ -21,7 +21,9 @@ A data processing agreement (AVV) with AUTOSCAN GmbH is required before you enab
     **Installations** tab → enter the `InstallationId` from autoscan. An unknown installation is refused.
   </Step>
   <Step title="Map storage codes">
-    Per installation: autoscan storage code → site, optional warehouse root, optional receiving bin. The root and the bin must belong to the chosen site.
+    Per installation: autoscan storage code → site, optional **Warehouse root**, optional **Receiving bin**. The **Warehouse root** and the **Receiving bin** must belong to the chosen site.
+
+    The **Warehouse root** is the top-level storage area in a site, for example a parts store, tyre store or oil store. Shelves and bins sit below it. When several autoscan storage locations belong to the same branch, map each to its own **Warehouse root**. The scanner then only sees and books stock inside that area. The default bin is kept per **Warehouse root**. If none is set, the site-wide default bin is used when that bin lies inside the area. If the field is left empty, the whole site applies, and only the site-wide default bin counts.
   </Step>
   <Step title="Link users">
     **Users** tab → assign each autoscan `UserId` to a staff member. Without a link, writes are not allowed.
