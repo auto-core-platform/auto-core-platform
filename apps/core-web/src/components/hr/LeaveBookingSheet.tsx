@@ -27,6 +27,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
+import { LeaveMinutesSummary } from '@/components/hr/LeaveMinutesSummary'
 import { LeaveBookingPreview, useLeaveBookingPreview } from '@/components/hr/LeaveBookingPreview'
 import { LeaveMissingHolidaysHint } from '@/components/hr/LeaveMissingHolidaysHint'
 import { LeaveYearSplitHint } from '@/components/hr/LeaveYearSplitHint'
@@ -42,7 +43,8 @@ function hrT(key: string): string {
   return t(key)
 }
 
-type LeaveEmployee = Pick<Employee, 'id' | 'name' | 'role'>
+/** `averageWorkdayMinutes` turns charged minutes into days; unknown (missing) keeps minutes. */
+export type LeaveEmployee = Pick<Employee, 'id' | 'name' | 'role'> & { averageWorkdayMinutes?: number }
 
 const DEFAULT_TIMEZONE = 'UTC'
 
@@ -112,6 +114,11 @@ function getBookingEmployeeName(booking: LeaveRequest, employees: LeaveEmployee[
   return booking.employee?.name ?? employees.find((employee) => employee.id === booking.employeeId)?.name ?? hrT('leave.bookingSheet.employeeFallback')
 }
 
+function getBookingAverageWorkday(booking: LeaveRequest, employee: LeaveEmployee, employees: LeaveEmployee[]): number {
+  const owner = [employee, ...employees].find((candidate) => candidate.id === booking.employeeId)
+  return owner?.averageWorkdayMinutes ?? 0
+}
+
 function LeaveSheetTitles({ scope, t }: { scope: 'view' | 'book' | 'edit'; t: TFunction<'hr'> }) {
   return (
     <div className='space-y-2'>
@@ -152,7 +159,17 @@ function LeaveBookingActions({ cancel }: { cancel?: HrLeaveSheetCancel }) {
   )
 }
 
-function LeaveBookingDetails({ booking, employeeName, t }: { booking: LeaveRequest; employeeName: string; t: TFunction<'hr'> }) {
+function LeaveBookingDetails({
+  booking,
+  employeeName,
+  avgMinutesPerWorkday,
+  t,
+}: {
+  booking: LeaveRequest
+  employeeName: string
+  avgMinutesPerWorkday: number
+  t: TFunction<'hr'>
+}) {
   return (
     <div className='space-y-5' data-testid='leave-booking-details'>
       <div className='space-y-1'>
@@ -169,8 +186,13 @@ function LeaveBookingDetails({ booking, employeeName, t }: { booking: LeaveReque
           <dd className='text-sm'>{formatIsoDateOnly(booking.endOn)}</dd>
         </div>
         <div>
-          <dt className='text-sm font-medium text-muted-foreground'>{t('leave.bookingSheet.chargedMin')}</dt>
-          <dd className='text-sm'>{booking.minutesCharged}</dd>
+          <dt className='text-sm font-medium text-muted-foreground'>{t('leave.bookingSheet.chargedDays')}</dt>
+          <dd className='text-sm'>
+            <LeaveMinutesSummary
+              minutes={booking.minutesCharged}
+              avgMinutesPerWorkday={avgMinutesPerWorkday}
+            />
+          </dd>
         </div>
         <div>
           <dt className='text-sm font-medium text-muted-foreground'>{t('leave.bookingSheet.note')}</dt>
@@ -184,12 +206,14 @@ function LeaveBookingDetails({ booking, employeeName, t }: { booking: LeaveReque
 function LeaveBookingView({
   booking,
   employeeName,
+  avgMinutesPerWorkday,
   cancel,
   onClose,
   t,
 }: {
   booking: LeaveRequest
   employeeName: string
+  avgMinutesPerWorkday: number
   cancel?: HrLeaveSheetCancel
   onClose: () => void
   t: TFunction<'hr'>
@@ -208,7 +232,7 @@ function LeaveBookingView({
           <div className='mb-6'>
             <LeaveBookingActions cancel={cancel} />
           </div>
-          <LeaveBookingDetails booking={booking} employeeName={employeeName} t={t} />
+          <LeaveBookingDetails booking={booking} employeeName={employeeName} avgMinutesPerWorkday={avgMinutesPerWorkday} t={t} />
         </>
       )}
     </>
@@ -451,6 +475,7 @@ export function LeaveBookingSheet({
           <LeaveBookingView
             booking={booking}
             employeeName={getBookingEmployeeName(booking, employees)}
+            avgMinutesPerWorkday={getBookingAverageWorkday(booking, employee, employees)}
             cancel={cancel}
             onClose={() => onOpenChange(false)}
             t={t}
