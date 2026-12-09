@@ -67,6 +67,9 @@ type MockVendorShape = {
   address: string | null;
   account_number: string;
   supportedBrands: MockBrand[];
+  payment_term_days?: number | null;
+  skonto_days?: number | null;
+  skonto_percent?: string | null;
 };
 
 export const createMockVehicle = (overrides: Partial<MockVehicle> = {}): MockVehicle => ({

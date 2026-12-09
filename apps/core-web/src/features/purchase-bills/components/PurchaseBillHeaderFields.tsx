@@ -7,6 +7,7 @@ import { VendorCombobox } from '@/components/purchase-invoices/VendorCombobox'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { useDuplicateBillNumber } from '@/api/usePurchaseBillDuplicate'
 import type { PurchaseBillFormModel } from '../form-model'
+import { SkontoText } from './SkontoText'
 
 export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel }) {
   const { t } = useTranslation('finance')
@@ -87,6 +88,11 @@ export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel
           />
         </div>
       </div>
+      {form.skonto && (
+        <p className="text-sm text-muted-foreground" data-testid="bill-skonto-hint">
+          <SkontoText skonto={form.skonto} />
+        </p>
+      )}
     </>
   )
 }

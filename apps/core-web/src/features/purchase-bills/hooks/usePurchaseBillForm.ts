@@ -27,18 +27,13 @@ import {
   toLocalDateIsoString,
 } from '../bill-utils'
 import type { BillLine, StagedBillItem } from '../types'
+import { computeDueDate, computeSkonto, type VendorPaymentTerms } from '../payment-terms'
 import { usePurchaseBillAutosave } from './usePurchaseBillAutosave'
 
 export type PurchaseBillFormProps = {
   initialData?: PurchaseInvoice
   onSuccess: (invoice: PurchaseInvoice) => void
   onCancel: () => void
-}
-
-function defaultDueDate() {
-  const date = new Date()
-  date.setDate(date.getDate() + 30)
-  return format(date, 'yyyy-MM-dd')
 }
 
 function formatDateField(value: string | undefined, fallback: () => string) {
@@ -378,6 +373,7 @@ export function usePurchaseBillVendorData(
   }, [inventoryResponse?.data, shouldSearchInventory, vendorBrandNames])
 
   return {
+    selectedVendor,
     unbilledItems,
     isUnbilledLoading,
     receiptSummaries,
@@ -530,6 +526,23 @@ export function usePurchaseBillLines(params: {
   }
 }
 
+/** A saved bill keeps its due date; a new one follows invoice date + vendor terms until the user types a date. */
+export function useBillPaymentTerms(params: {
+  savedDueDate: string | undefined
+  invoiceDate: string
+  vendor: VendorPaymentTerms | undefined
+  grossTotal: number
+}) {
+  const [manualDueDate, setDueDate] = useState<string | null>(() =>
+    params.savedDueDate ? formatDateField(params.savedDueDate, () => '') : null,
+  )
+  return {
+    dueDate: manualDueDate ?? computeDueDate(params.invoiceDate, params.vendor),
+    setDueDate,
+    skonto: computeSkonto(params.invoiceDate, params.vendor, params.grossTotal),
+  }
+}
+
 export function usePurchaseBillForm({ initialData, onSuccess, onCancel }: PurchaseBillFormProps) {
   const isEdit = Boolean(initialData)
 
@@ -539,9 +552,6 @@ export function usePurchaseBillForm({ initialData, onSuccess, onCancel }: Purcha
   )
   const [invoiceDate, setInvoiceDate] = useState(() =>
     formatDateField(initialData?.invoice_date, () => format(new Date(), 'yyyy-MM-dd')),
-  )
-  const [dueDate, setDueDate] = useState(() =>
-    formatDateField(initialData?.due_date, defaultDueDate),
   )
   const [receiptFilter, setReceiptFilter] = useState('')
   const [isPosting, setIsPosting] = useState(false)
@@ -621,6 +631,12 @@ export function usePurchaseBillForm({ initialData, onSuccess, onCancel }: Purcha
   })
 
   const totals = useMemo(() => calculateBillTotals(linesManager.lines), [linesManager.lines])
+  const { dueDate, setDueDate, skonto } = useBillPaymentTerms({
+    savedDueDate: initialData?.due_date,
+    invoiceDate,
+    vendor: vendorData.selectedVendor,
+    grossTotal: totals.grandTotal,
+  })
 
   const handleVendorChange = (nextVendorId: string) => {
     if (nextVendorId === vendorId) return
@@ -706,6 +722,7 @@ export function usePurchaseBillForm({ initialData, onSuccess, onCancel }: Purcha
     selectedReceiptIds: linesManager.selectedReceiptIds,
     freeTextCandidate,
     totals,
+    skonto,
     saveStatus,
     isCreating,
     isPosting,

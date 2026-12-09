@@ -29084,6 +29084,19 @@
           "account_number": {
             "type": "string"
           },
+          "payment_term_days": {
+            "type": "number",
+            "nullable": true
+          },
+          "skonto_days": {
+            "type": "number",
+            "nullable": true
+          },
+          "skonto_percent": {
+            "type": "string",
+            "nullable": true,
+            "description": "Decimal string"
+          },
           "supportedBrands": {
             "type": "array",
             "items": {

@@ -3,6 +3,8 @@ import type { PurchaseInvoice } from '@/api/types'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { parseLocalDate } from '@/lib/date-utils'
 import { formatCurrency, formatDate } from '@/lib/format'
+import { SkontoText } from '@/features/purchase-bills/components/SkontoText'
+import { computeSkonto } from '@/features/purchase-bills/payment-terms'
 import { PurchaseBillLinesTable } from './PurchaseBillLinesTable'
 
 function BillDate({ label, value }: { label: string; value: string }) {
@@ -24,6 +26,7 @@ export function PurchaseBillSummaryCard({ invoice }: { invoice: PurchaseInvoice 
     const { t } = useTranslation('finance')
     const hasPayments = parseFloat(invoice.paid_amount) > 0
     const partiallyPaid = hasPayments && invoice.status === 'POSTED'
+    const skonto = computeSkonto(invoice.invoice_date, invoice.vendor, parseFloat(invoice.total_amount))
 
     return (
         <div className="bg-card rounded-lg border p-6">
@@ -50,6 +53,11 @@ export function PurchaseBillSummaryCard({ invoice }: { invoice: PurchaseInvoice 
                 <BillDate label={t('columns.issueDate')} value={invoice.invoice_date} />
                 <BillDate label={t('columns.dueDate')} value={invoice.due_date} />
             </div>
+            {skonto && (
+                <p className="mt-4 text-sm text-muted-foreground" data-testid="bill-skonto-hint">
+                    <SkontoText skonto={skonto} />
+                </p>
+            )}
 
             <PurchaseBillLinesTable lines={invoice.lines} />
         </div>

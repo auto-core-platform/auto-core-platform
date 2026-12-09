@@ -478,6 +478,9 @@
         "exceedsOpen": "Maximal {{open}} möglich.",
         "reasonRequired": "Bitte einen Grund angeben."
       }
+    },
+    "skonto": {
+      "summary": "Skonto bis {{date}}: {{percent}} % = {{amount}}"
     }
   },
   "vendors": {
@@ -538,6 +541,17 @@
         "updateFailed": "Lieferant konnte nicht aktualisiert werden",
         "brandsUpdated": "Unterstützte Marken aktualisiert",
         "brandsUpdateFailed": "Marken konnten nicht aktualisiert werden"
+      },
+      "paymentTerms": {
+        "title": "Zahlungsbedingungen",
+        "netDays": "Zahlungsziel (Tage)",
+        "netDaysHint": "Leer = 30 Tage",
+        "skontoDays": "Skontotage",
+        "skontoPercent": "Skonto %",
+        "save": "Speichern",
+        "saved": "Zahlungsbedingungen gespeichert",
+        "saveFailed": "Zahlungsbedingungen nicht gespeichert",
+        "invalidSkonto": "Skontotage und Skonto % zusammen angeben, Skontotage kürzer als das Zahlungsziel"
       }
     },
     "dialog": {

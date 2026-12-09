@@ -478,6 +478,9 @@
         "exceedsOpen": "At most {{open}} possible.",
         "reasonRequired": "Enter a reason."
       }
+    },
+    "skonto": {
+      "summary": "Skonto until {{date}}: {{percent}}% = {{amount}}"
     }
   },
   "vendors": {
@@ -538,6 +541,17 @@
         "updateFailed": "Failed to update vendor",
         "brandsUpdated": "Supported brands updated",
         "brandsUpdateFailed": "Failed to update brands"
+      },
+      "paymentTerms": {
+        "title": "Payment terms",
+        "netDays": "Net days",
+        "netDaysHint": "Empty = 30 days",
+        "skontoDays": "Skonto days",
+        "skontoPercent": "Skonto %",
+        "save": "Save",
+        "saved": "Payment terms saved",
+        "saveFailed": "Payment terms not saved",
+        "invalidSkonto": "Enter Skonto days and Skonto % together, Skonto days shorter than net days"
       }
     },
     "dialog": {

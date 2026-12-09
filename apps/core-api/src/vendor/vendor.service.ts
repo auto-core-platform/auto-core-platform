@@ -8,6 +8,30 @@ import { Vendor, Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 
+/** Skonto needs days and percent together, and its window ends before the net due date. */
+function assertValidPaymentTerms(terms: {
+  paymentTermDays?: number | null;
+  skontoDays?: number | null;
+  skontoPercent?: number | null;
+}) {
+  const hasDays = terms.skontoDays != null;
+  const hasPercent = terms.skontoPercent != null;
+  if (hasDays !== hasPercent) {
+    throw new BadRequestException(
+      'Skonto days and Skonto percent must be set together',
+    );
+  }
+  if (
+    hasDays &&
+    terms.paymentTermDays != null &&
+    terms.skontoDays! >= terms.paymentTermDays
+  ) {
+    throw new BadRequestException(
+      'Skonto days must be shorter than the payment term',
+    );
+  }
+}
+
 @Injectable()
 export class VendorService {
   constructor(
@@ -21,6 +45,9 @@ export class VendorService {
     email: string;
     accountNumber: string;
     brandIds?: number[];
+    paymentTermDays?: number | null;
+    skontoDays?: number | null;
+    skontoPercent?: number | null;
   }): Promise<Vendor> {
     const tenantId = await this.tenantContext.getTenantId();
 
@@ -38,12 +65,17 @@ export class VendorService {
       }
     }
 
+    assertValidPaymentTerms(data);
+
     const vendor = await this.prisma.vendor.create({
       data: {
         tenant_id: tenantId,
         name: data.name,
         email: data.email,
         account_number: data.accountNumber,
+        payment_term_days: data.paymentTermDays,
+        skonto_days: data.skontoDays,
+        skonto_percent: data.skontoPercent,
         supportedBrands: data.brandIds?.length
           ? {
               connect: data.brandIds.map((id) => ({ id })),
@@ -131,6 +163,9 @@ export class VendorService {
       email?: string;
       accountNumber?: string;
       brandIds?: number[];
+      paymentTermDays?: number | null;
+      skontoDays?: number | null;
+      skontoPercent?: number | null;
     },
   ): Promise<Vendor> {
     const tenantId = await this.tenantContext.getTenantId();
@@ -140,6 +175,21 @@ export class VendorService {
     if (!existing) {
       throw new NotFoundException(`Vendor ${id} not found`);
     }
+
+    assertValidPaymentTerms({
+      paymentTermDays:
+        data.paymentTermDays === undefined
+          ? existing.payment_term_days
+          : data.paymentTermDays,
+      skontoDays:
+        data.skontoDays === undefined ? existing.skonto_days : data.skontoDays,
+      skontoPercent:
+        data.skontoPercent === undefined
+          ? existing.skonto_percent === null
+            ? null
+            : Number(existing.skonto_percent)
+          : data.skontoPercent,
+    });
 
     if (data.brandIds?.length) {
       const validBrandsCount = await this.prisma.brand.count({
@@ -161,6 +211,9 @@ export class VendorService {
         name: data.name,
         email: data.email,
         account_number: data.accountNumber,
+        payment_term_days: data.paymentTermDays,
+        skonto_days: data.skontoDays,
+        skonto_percent: data.skontoPercent,
         supportedBrands: data.brandIds
           ? {
               set: data.brandIds.map((id) => ({ id })),
