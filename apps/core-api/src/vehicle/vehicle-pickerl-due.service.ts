@@ -206,53 +206,17 @@ export class VehiclePickerlDueService {
       customerId: vehicle.customer_id,
     });
 
-    const created = await this.prisma.$transaction(async (tx) => {
-      const row = await tx.pickerlContactLog.create({
-        data: {
-          id: randomUUID(),
-          tenant_id: scope.tenantId,
-          vehicle_id: vehicleId,
-          customer_id: vehicle.customer_id,
-          due_month: dueMonth,
-          contacted_at: contactedAt,
-          channel,
-          outcome: dto.outcome ?? null,
-          no_consent_reason: dto.no_consent_reason ?? null,
-          actor_member_id: actorMember?.id ?? null,
-        },
-      });
-
-      await this.applyPhoneConsentChange({
+    const created = await this.prisma.$transaction((tx) =>
+      this.persistContact(tx, {
         dto,
-        tenantId: scope.tenantId,
-        customerId: vehicle.customer_id,
+        scope,
+        vehicle,
+        channel,
+        dueMonth,
+        contactedAt,
         actorMemberId: actorMember?.id ?? null,
-        actorUserId: scope.userId ?? null,
-        tx,
-      });
-
-      await this.auditService.recordTenantMutation(
-        {
-          entityType: 'PickerlContactLog',
-          entityId: row.id,
-          action: AuditLogAction.CREATE,
-          actorUserId: scope.userId ?? null,
-          source: resolveContactAuditSource(dto.no_consent_reason),
-          after: buildContactAuditAfter({
-            vehicleId,
-            customerId: vehicle.customer_id,
-            dueMonth,
-            contactedAt,
-            channel,
-            dto,
-            actorMemberId: actorMember?.id ?? null,
-          }),
-        },
-        tx,
-      );
-
-      return row;
-    });
+      }),
+    );
 
     return {
       id: created.id,
@@ -267,6 +231,63 @@ export class VehiclePickerlDueService {
       actor_name: formatActorName(actorMember?.user),
       phone_consent_allowed: resolvePhoneConsentAfter(dto, hasPhoneConsent),
     };
+  }
+
+  private async persistContact(
+    tx: Prisma.TransactionClient,
+    p: {
+      dto: RecordPickerlContactDto;
+      scope: VehiclePickerlContactScope;
+      vehicle: { id: string; customer_id: string | null };
+      channel: PickerlContactChannel;
+      dueMonth: string | null;
+      contactedAt: Date;
+      actorMemberId: string | null;
+    },
+  ) {
+    const { dto, scope, vehicle } = p;
+    const row = await tx.pickerlContactLog.create({
+      data: {
+        id: randomUUID(),
+        tenant_id: scope.tenantId,
+        vehicle_id: vehicle.id,
+        customer_id: vehicle.customer_id,
+        due_month: p.dueMonth,
+        contacted_at: p.contactedAt,
+        channel: p.channel,
+        outcome: dto.outcome ?? null,
+        no_consent_reason: dto.no_consent_reason ?? null,
+        actor_member_id: p.actorMemberId,
+      },
+    });
+    await this.applyPhoneConsentChange({
+      dto,
+      tenantId: scope.tenantId,
+      customerId: vehicle.customer_id,
+      actorMemberId: p.actorMemberId,
+      actorUserId: scope.userId ?? null,
+      tx,
+    });
+    await this.auditService.recordTenantMutation(
+      {
+        entityType: 'PickerlContactLog',
+        entityId: row.id,
+        action: AuditLogAction.CREATE,
+        actorUserId: scope.userId ?? null,
+        source: resolveContactAuditSource(dto.no_consent_reason),
+        after: buildContactAuditAfter({
+          vehicleId: vehicle.id,
+          customerId: vehicle.customer_id,
+          dueMonth: p.dueMonth,
+          contactedAt: p.contactedAt,
+          channel: p.channel,
+          dto,
+          actorMemberId: p.actorMemberId,
+        }),
+      },
+      tx,
+    );
+    return row;
   }
 
   private async applyPhoneConsentChange(params: {

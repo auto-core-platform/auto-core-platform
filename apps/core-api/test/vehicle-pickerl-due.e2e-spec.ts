@@ -969,6 +969,18 @@ describe('Pickerl Due (e2e)', () => {
     let blockedVehicleId: string;
     let blockedCustomerId: string;
 
+    const listedPhoneConsent = async (vehicleId: string) => {
+      const res = await request(app.getHttpServer())
+        .get('/api/vehicles/pickerl-due?pageSize=50')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+      const rows = res.body.data as Array<{
+        id: string;
+        phone_consent_allowed: boolean;
+      }>;
+      return rows.find((v) => v.id === vehicleId)?.phone_consent_allowed;
+    };
+
     beforeAll(async () => {
       const todayYear = new Date().getUTCFullYear();
       const createVehicle = async (
@@ -993,7 +1005,7 @@ describe('Pickerl Due (e2e)', () => {
             tenant_id: tenantId,
             vehicle_id: vehicle.id,
             inspection_type: 'PICKERL_57A',
-            inspected_on: new Date('2024-06-01T00:00:00.000Z'),
+            inspected_on: new Date(Date.UTC(todayYear - 2, 5, 1)),
             plaketten_valid_until_year: todayYear - 1,
             plaketten_valid_until_month: month,
           },
@@ -1058,14 +1070,7 @@ describe('Pickerl Due (e2e)', () => {
         expect(event.actor_member_id).not.toBeNull();
       }
 
-      const listRes = await request(app.getHttpServer())
-        .get('/api/vehicles/pickerl-due?pageSize=50')
-        .set('Authorization', `Bearer ${adminToken}`)
-        .expect(200);
-      const row = listRes.body.data.find(
-        (v: { id: string }) => v.id === grantVehicleId,
-      );
-      expect(row.phone_consent_allowed).toBe(true);
+      expect(await listedPhoneConsent(grantVehicleId)).toBe(true);
     });
 
     it('rejects the grant for a restricted customer and records no contact (AUT-1640)', async () => {

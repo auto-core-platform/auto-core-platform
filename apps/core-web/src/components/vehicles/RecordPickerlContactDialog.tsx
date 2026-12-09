@@ -30,6 +30,10 @@ type NoConsentReason = NonNullable<RecordPickerlContactInput['no_consent_reason'
 const OUTCOME_NONE = 'NONE'
 const PHONE_CONSENT_TEXT_VERSION = 'pickerl-phone-v1'
 
+function requiresConsentReason(channel: Channel, hasConsent: boolean): boolean {
+  return channel === 'PHONE' && !hasConsent
+}
+
 function grantConsentFields(
   grant: boolean,
   wording: string,
@@ -45,6 +49,36 @@ function grantConsentFields(
     phone_consent_text_snapshot: wording,
     phone_consent_text_language: language.slice(0, 2),
   }
+}
+
+function GrantConsentField({
+  visible,
+  checked,
+  onCheckedChange,
+}: {
+  visible: boolean
+  checked: boolean
+  onCheckedChange: (checked: boolean) => void
+}) {
+  const { t } = useTranslation('vehicles')
+  if (!visible) return null
+  return (
+    <div className="flex items-start gap-3 rounded-md border border-border p-3">
+      <Checkbox
+        id="pickerl-contact-grant-consent"
+        checked={checked}
+        onCheckedChange={(value) => onCheckedChange(value === true)}
+      />
+      <div className="flex items-center gap-1 leading-none">
+        <Label htmlFor="pickerl-contact-grant-consent" className="cursor-pointer">
+          {t('pickerlDue.contactDialog.grantConsent')}
+        </Label>
+        <InfoHint label={t('pickerlDue.contactDialog.grantConsentInfoLabel')}>
+          {t('pickerlDue.contactDialog.grantConsentWording')}
+        </InfoHint>
+      </div>
+    </div>
+  )
 }
 
 type RecordPickerlContactDialogProps = {
@@ -70,7 +104,7 @@ export function RecordPickerlContactDialog({
   const [grantConsent, setGrantConsent] = useState(false)
 
   const recordMutation = useRecordPickerlContact()
-  const needsConsentReason = channel === 'PHONE' && !phoneConsentAllowed && !grantConsent
+  const needsConsentReason = requiresConsentReason(channel, phoneConsentAllowed || grantConsent)
   const canSubmit = !recordMutation.isPending && (!needsConsentReason || Boolean(noConsentReason))
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -192,23 +226,11 @@ export function RecordPickerlContactDialog({
             </div>
           )}
 
-          {!phoneConsentAllowed && (
-            <div className="flex items-start gap-3 rounded-md border border-border p-3">
-              <Checkbox
-                id="pickerl-contact-grant-consent"
-                checked={grantConsent}
-                onCheckedChange={(checked) => setGrantConsent(checked === true)}
-              />
-              <div className="flex items-center gap-1 leading-none">
-                <Label htmlFor="pickerl-contact-grant-consent" className="cursor-pointer">
-                  {t('vehicles:pickerlDue.contactDialog.grantConsent')}
-                </Label>
-                <InfoHint label={t('vehicles:pickerlDue.contactDialog.grantConsentInfoLabel')}>
-                  {t('vehicles:pickerlDue.contactDialog.grantConsentWording')}
-                </InfoHint>
-              </div>
-            </div>
-          )}
+          <GrantConsentField
+            visible={!phoneConsentAllowed}
+            checked={grantConsent}
+            onCheckedChange={setGrantConsent}
+          />
 
           {phoneConsentAllowed && (
             <div className="flex items-start gap-3 rounded-md border border-border p-3">
