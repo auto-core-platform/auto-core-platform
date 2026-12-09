@@ -12,7 +12,7 @@ import {
 } from './utils/mock-factories';
 
 test.describe('Legal entities seller settings', () => {
-  test('shows seller identity form, readiness, and autosaves updates', async ({ page }) => {
+  test('shows seller identity form, readiness, and autosaves updates', async ({ page }, testInfo) => {
     const corePage = new AutoCorePage(page, 'Legal Entity');
     const mockEntity = createMockLegalEntity();
 
@@ -124,6 +124,13 @@ test.describe('Legal entities seller settings', () => {
 
     await expect(page.getByText(DE_COMMON.documentSave.saved)).toBeVisible({ timeout: 5000 });
     await expect(page.getByText(DE_SETTINGS.legalEntities.seller.ready)).toBeVisible();
+    const autosaveIndicator = page.getByText(DE_COMMON.documentSave.saved);
+    await autosaveIndicator.scrollIntoViewIfNeeded();
+    await expect(autosaveIndicator).toBeInViewport();
+    await testInfo.attach('legal-entity-invoice-data-autosaved-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
 
     await expect(page.getByRole('heading', { name: DE_SETTINGS.legalEntities.profile.title })).toHaveCount(0);
     await page.getByRole('link', { name: DE_SETTINGS.legalEntities.detail.sections.accounting }).click();
