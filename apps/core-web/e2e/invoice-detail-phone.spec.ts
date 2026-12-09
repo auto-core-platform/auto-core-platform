@@ -935,11 +935,12 @@ test.describe('Invoice detail overdue (AUT-1587)', () => {
     await testInfo.attach('aut-1587-invoice-detail-overdue-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  test('WHEN the invoice is not past its due date THEN the detail shows no overdue badge', async ({ page }) => {
+  test('WHEN the invoice is not past its due date THEN the detail shows no overdue badge', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await openInvoice(page, { outstanding: '120.00' }, { ...overdueInvoice, due_date: new Date(Date.now() + 5 * 86_400_000).toISOString() })
 
     await expect(page.getByText('Rechnungsdaten')).toBeVisible()
     await expect(page.getByText(/Überfällig/)).toHaveCount(0)
+    await testInfo.attach('aut-1587-invoice-detail-not-overdue-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })
