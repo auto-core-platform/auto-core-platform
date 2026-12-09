@@ -941,5 +941,42 @@ describe('SettlementService', () => {
     expect(signSpy).not.toHaveBeenCalled();
     expect(retrieveSpy).not.toHaveBeenCalled();
   });
+  describe('assertSettlementAccess role gating (AUT-1603)', () => {
+    type Guard = (t: string, s: string, m?: 'read' | 'write') => Promise<void>;
+    const guardFor = (role: string) => {
+      const { service } = createService({} as PrismaService, { role });
+      return (
+        service as unknown as { assertSettlementAccess: Guard }
+      ).assertSettlementAccess.bind(service);
+    };
+
+    it('lets ACCOUNTING pass the role check for reads', async () => {
+      const prisma = {
+        user: { findFirst: jest.fn().mockResolvedValue({ id: 'u1' }) },
+        siteMembership: { findFirst: jest.fn().mockResolvedValue({ id: 'm' }) },
+      } as unknown as PrismaService;
+      const { service } = createService(prisma, { role: 'ACCOUNTING' });
+      const guard = (
+        service as unknown as { assertSettlementAccess: Guard }
+      ).assertSettlementAccess.bind(service);
+      let message = '';
+      await guard(tenantId, siteId, 'read').catch((e: Error) => {
+        message = e.message;
+      });
+      expect(message).not.toBe('Tenant admin access is required.');
+    });
+
+    it.each(['ACCOUNTING', 'SALES'])(
+      'rejects %s for write actions with 403',
+      async (role) => {
+        await expect(
+          guardFor(role)(tenantId, siteId, 'write'),
+        ).rejects.toThrow('Tenant admin access is required.');
+        await expect(guardFor(role)(tenantId, siteId)).rejects.toThrow(
+          'Tenant admin access is required.',
+        );
+      },
+    );
+  });
 });
 

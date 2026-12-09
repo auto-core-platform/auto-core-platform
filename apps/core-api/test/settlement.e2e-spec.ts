@@ -510,6 +510,52 @@ describe('Settlement credit-note block (e2e)', () => {
       .send({ idempotencyKey: randomUUID(), method: 'CASH' })
       .expect(403);
   });
+
+  it('WHEN ACCOUNTING reads settlement THEN 200, and record/reconcile stay 403', async () => {
+    const invoice = await createIssuedWorkshopInvoice();
+    const stamp = Date.now();
+    const accUser = await tenantPrisma.user.create({
+      data: {
+        email: `acc-aut1603-${stamp}@example.com`,
+        firebaseUid: `fb-acc-aut1603-${stamp}`,
+        active_tenant_id: tenant.tenantId,
+        active_site_id: siteId,
+      },
+    });
+    await tenantPrisma.tenantMember.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        user_id: accUser.id,
+        role: TenantMemberRole.ACCOUNTING,
+        is_active: true,
+      },
+    });
+    await tenantPrisma.siteMembership.create({
+      data: { tenant_id: tenant.tenantId, site_id: siteId, user_id: accUser.id },
+    });
+    const accToken = createTestAuthToken(authService, tenant, {
+      sub: accUser.firebaseUid ?? undefined,
+      email: accUser.email,
+      role: TenantMemberRole.ACCOUNTING,
+    });
+
+    const read = await request(app.getHttpServer())
+      .get(`/api/invoices/${invoice.id}/settlement`)
+      .set('Authorization', `Bearer ${accToken}`)
+      .expect(200);
+    expect(read.body).toHaveProperty('outstanding');
+
+    await request(app.getHttpServer())
+      .post(`/api/invoices/${invoice.id}/settlement`)
+      .set('Authorization', `Bearer ${accToken}`)
+      .send({ idempotencyKey: randomUUID(), method: 'CASH' })
+      .expect(403);
+    await request(app.getHttpServer())
+      .post(`/api/invoices/${invoice.id}/settlement/reconcile`)
+      .set('Authorization', `Bearer ${accToken}`)
+      .send({ idempotencyKey: randomUUID() })
+      .expect(403);
+  });
 });
 
 describe('Settlement REQUIRED_ACP_RKSV fail-closed (e2e)', () => {
