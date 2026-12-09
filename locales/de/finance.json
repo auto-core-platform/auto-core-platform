@@ -469,6 +469,11 @@
       "suggestionCost": "EK {{amount}}",
       "suggestionCostUnknown": "EK unbekannt",
       "unitCostRequired": "Einkaufspreis für manuell hinzugefügte Positionen angeben",
+      "lineLimit": {
+        "qty": "Menge zu groß (max. {{max}})",
+        "unitCost": "Preis zu hoch (max. {{max}})",
+        "total": "Summe zu hoch (max. {{max}})"
+      },
       "importedFrom": "Importiert aus {{number}}",
       "orderUnitCost": "Bestellung {{amount}}",
       "priceDeviation": "{{delta}} ({{percent}}) ggü. Bestellung",
@@ -513,6 +518,13 @@
         "exceedsOpen": "Maximal {{open}} möglich.",
         "reasonRequired": "Bitte einen Grund angeben."
       }
+    },
+    "due": {
+      "overdue_one": "Überfällig ({{count}} Tag)",
+      "overdue_other": "Überfällig ({{count}} Tage)",
+      "soon_one": "Fällig in {{count}} Tag",
+      "soon_other": "Fällig in {{count}} Tagen",
+      "today": "Heute fällig"
     }
   },
   "vendors": {
