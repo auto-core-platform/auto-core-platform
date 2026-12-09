@@ -71,3 +71,28 @@ describe('serializeStockTransfer part labels (AUT-1679)', () => {
     });
   });
 });
+
+describe('serializeStockTransfer requestedByMe (AUT-1678)', () => {
+  const transfer = buildTransfer(undefined);
+
+  it('is true when the viewer is the requester (DB user id)', () => {
+    const result = serializeStockTransfer(transfer, {
+      includeSourceBin: false,
+      viewerUserId: transfer.requested_by_user_id,
+    });
+    expect(result.requestedByMe).toBe(true);
+  });
+
+  it('is false for another viewer and when no viewer is given', () => {
+    expect(
+      serializeStockTransfer(transfer, {
+        includeSourceBin: false,
+        viewerUserId: 'someone-else',
+      }).requestedByMe,
+    ).toBe(false);
+    expect(
+      serializeStockTransfer(transfer, { includeSourceBin: false })
+        .requestedByMe,
+    ).toBe(false);
+  });
+});

@@ -93,6 +93,38 @@ function CheckoutInvoiceProgress({ creatingDraft, issuing }: { creatingDraft: bo
   )
 }
 
+/** AUT-2422: regenerate or discard a draft whose order changed; the same registry actions Cmd+K offers. */
+function DraftMaintenanceButtons({
+  actionBinding,
+  activeInvoiceId,
+  fetchedInvoice,
+  canChange,
+}: CheckoutActionBindingProps &
+  Pick<CheckoutSummaryProps, 'activeInvoiceId' | 'fetchedInvoice'> & { canChange: boolean }) {
+  const { draft } = actionBinding
+  if (!draft || !activeInvoiceId || fetchedInvoice?.status !== 'DRAFT') return null
+  return (
+    <>
+      {[ENTITY_ACTION_IDS.workOrderRegenerateDraftInvoice, ENTITY_ACTION_IDS.workOrderDiscardDraftInvoice].map(
+        (actionId) => (
+          <WorkOrderDetailActionButton
+            key={actionId}
+            binding={actionBinding}
+            actionId={actionId}
+            page={draft.page}
+            whenUnavailable='disable'
+            variant='outline'
+            size='sm'
+            showIcon={false}
+            className='max-md:min-h-11'
+            disabled={!canChange || draft.pending}
+          />
+        ),
+      )}
+    </>
+  )
+}
+
 function CheckoutInvoiceActions({
   activeInvoiceId,
   fetchedInvoice,
@@ -149,6 +181,12 @@ function CheckoutInvoiceActions({
           loading={issuePending}
         />
       )}
+      <DraftMaintenanceButtons
+        actionBinding={actionBinding}
+        activeInvoiceId={activeInvoiceId}
+        fetchedInvoice={fetchedInvoice}
+        canChange={canIssueInvoiceInCheckout}
+      />
       {activeInvoiceId && isInvoiceLoading && (
         <span className='text-xs text-muted-foreground'>{t('checkoutSummary.loadingInvoice')}</span>
       )}

@@ -33,6 +33,7 @@ import {
 } from './inventory-item.transform.js';
 import { loadOnOrder, withOnOrder } from './inventory-on-order.js';
 import { findStockAtOtherMemberSites } from './inventory-other-sites.js';
+import { findStockAtSite } from './inventory-site-stock.js';
 import { toCatalogItemResponseDto } from './catalog-item-response.mapper.js';
 
 function buildCatalogItemInclude(
@@ -611,18 +612,32 @@ export class InventoryService {
     });
   }
 
-  async createItem(data: {
-    sku: string;
-    name: string;
-    cost_price: number;
-    retail_price: number;
-    unit?: string;
-    brandId?: number;
-    revenue_group_id?: number;
-  }) {
+  /** Available stock of the given items at one active site of the tenant (display only, tenant-scoped). */
+  async findStockAtSite(siteId: string, itemIds: string[]) {
+    const tenantId = await this.tenantContext.getTenantId();
+    return findStockAtSite(this.prisma, this.atpService, {
+      tenantId,
+      siteId,
+      itemIds,
+    });
+  }
+
+  async createItem(
+    data: {
+      sku: string;
+      name: string;
+      cost_price: number;
+      retail_price: number;
+      unit?: string;
+      brandId?: number;
+      revenue_group_id?: number;
+    },
+    tx?: Prisma.TransactionClient,
+  ) {
+    const db = tx ?? this.prisma;
     const tenantId = await this.tenantContext.getTenantId();
     if (data.brandId) {
-      const brand = await this.prisma.brand.findFirst({
+      const brand = await db.brand.findFirst({
         where: { id: data.brandId, tenant_id: tenantId },
       });
       if (!brand) {
@@ -633,7 +648,7 @@ export class InventoryService {
     }
 
     if (data.revenue_group_id) {
-      const revenueGroup = await this.prisma.revenueGroup.findFirst({
+      const revenueGroup = await db.revenueGroup.findFirst({
         where: { id: data.revenue_group_id, tenant_id: tenantId },
       });
       if (!revenueGroup) {
@@ -644,10 +659,10 @@ export class InventoryService {
     }
 
     const sku = data.sku.trim();
-    await this.assertSkuFree(tenantId, sku);
+    await this.assertSkuFree(db, tenantId, sku);
 
     try {
-      const catalogItem = await this.prisma.catalogItem.create({
+      const catalogItem = await db.catalogItem.create({
         data: {
           tenant_id: tenantId,
           sku,
@@ -681,8 +696,12 @@ export class InventoryService {
       : null;
   }
 
-  private async assertSkuFree(tenantId: string, sku: string): Promise<void> {
-    const existing = await findSkuConflict(this.prisma, tenantId, sku);
+  private async assertSkuFree(
+    db: Pick<Prisma.TransactionClient, 'catalogItem'>,
+    tenantId: string,
+    sku: string,
+  ): Promise<void> {
+    const existing = await findSkuConflict(db, tenantId, sku);
     if (existing) throw this.skuExistsError(sku, existing.id);
   }
 

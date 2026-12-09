@@ -33,6 +33,8 @@ export interface SerializedStockTransfer {
   status: StockTransferStatus;
   version: number;
   requestedByUserId: string;
+  /** True when the caller (DB user id) filed the request; the UI cannot compare DB ids with the Firebase UID. */
+  requestedByMe: boolean;
   approvedByUserId: string | null;
   shippedByUserId: string | null;
   receivedByUserId: string | null;
@@ -98,7 +100,7 @@ function serializeBins(
  */
 export function serializeStockTransfer(
   transfer: StockTransferWithSitesAndLines,
-  options: { includeSourceBin: boolean },
+  options: { includeSourceBin: boolean; viewerUserId?: string | null },
 ): SerializedStockTransfer {
   const includeSourceBin = options.includeSourceBin;
   return {
@@ -111,6 +113,9 @@ export function serializeStockTransfer(
     status: transfer.status,
     version: transfer.version,
     requestedByUserId: transfer.requested_by_user_id,
+    requestedByMe:
+      !!options.viewerUserId &&
+      transfer.requested_by_user_id === options.viewerUserId,
     approvedByUserId: transfer.approved_by_user_id,
     shippedByUserId: transfer.shipped_by_user_id,
     receivedByUserId: transfer.received_by_user_id,
@@ -178,12 +183,17 @@ export type StockTransferWithSitesAndLines = TransferRow;
 export function redactStoredCommandResponse<T extends SerializedStockTransfer>(
   stored: T,
   includeSourceBin: boolean,
+  viewerUserId?: string | null,
 ): T {
+  const withViewer = {
+    ...stored,
+    requestedByMe: !!viewerUserId && stored.requestedByUserId === viewerUserId,
+  };
   if (includeSourceBin) {
-    return stored;
+    return withViewer;
   }
   return {
-    ...stored,
+    ...withViewer,
     lines: stored.lines.map((line) => ({
       ...line,
       sourceLocationId: null,

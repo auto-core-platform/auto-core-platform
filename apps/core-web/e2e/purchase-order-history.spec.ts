@@ -105,6 +105,9 @@ async function mockOrderPage(
     AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}`),
     (route) => route.fulfill(json(po)),
   );
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}/receipts`), (route) =>
+    route.fulfill({ json: [] }),
+  );
   await page.route(
     AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}/history`),
     historyRoute,

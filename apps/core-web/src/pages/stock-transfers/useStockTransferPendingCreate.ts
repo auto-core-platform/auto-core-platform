@@ -22,6 +22,7 @@ function buildPendingTransfer(localId: string, payload: StockTransferCreateReque
     status: 'REQUESTED',
     version: 0,
     requestedByUserId: '',
+    requestedByMe: false,
     approvedByUserId: null,
     shippedByUserId: null,
     receivedByUserId: null,

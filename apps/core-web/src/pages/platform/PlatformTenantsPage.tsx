@@ -8,6 +8,7 @@ import { toast } from 'sonner'
 import { useAuthSession } from '@/api/auth-session'
 import {
   type PlatformTenant,
+  type UpdatePlatformTenantPayload,
   useCreatePlatformTenant,
   useInvitePlatformTenantAdmin,
   usePlatformTenants,
@@ -35,6 +36,9 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { InfoHint } from '@/components/ui/info-hint'
 import { TenantStatusAction } from '@/components/platform/TenantStatusAction'
+import { formatDateTime } from '@/lib/format'
+import { TenantFeaturesSection, type TenantFeatureKey } from '@/components/platform/TenantFeaturesSection'
+import { PlatformTenantHistorySection } from './PlatformTenantHistorySection'
 import { PlatformTenantPeopleSections } from './PlatformTenantPeopleSections'
 import { TenantSlugField } from './TenantSlugField'
 import { parseSlugTaken, type SlugTaken } from './tenant-slug-taken'
@@ -201,6 +205,14 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
           <StatusBadge status={row.original.isActive ? 'ACTIVE' : 'INACTIVE'} />
         ),
       },
+      {
+        accessorKey: 'updatedAt',
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('tenants.columns.updatedAt')} />,
+        cell: ({ row }) => formatDateTime(row.original.updatedAt),
+        // The list API sorts by name, slug, members and status only.
+        enableSorting: false,
+        meta: { mobile: 'details' },
+      },
     ],
     [t],
   )
@@ -258,7 +270,7 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
   }
 
   const saveTenant = async (
-    data: { name?: string; slug?: string; isActive?: boolean },
+    data: UpdatePlatformTenantPayload,
     successMessage: string,
   ) => {
     if (!selectedTenant) return false
@@ -295,6 +307,9 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
       { isActive: nextIsActive },
       nextIsActive ? t('tenants.toast.activated') : t('tenants.toast.deactivated'),
     )
+
+  const handleFeatureChange = (feature: TenantFeatureKey, enabled: boolean) =>
+    saveTenant({ [feature]: enabled }, t('tenants.toast.featuresUpdated'))
 
   return (
     <div className='space-y-6'>
@@ -401,7 +416,17 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
               onConfirm={handleStatusChange}
             />
           ) : null}
-          {detailTenant ? <PlatformTenantPeopleSections tenant={detailTenant} /> : null}
+          {detailTenant ? (
+            <>
+              <PlatformTenantPeopleSections tenant={detailTenant} />
+              <TenantFeaturesSection
+                tenant={detailTenant}
+                isPending={updateMutation.isPending}
+                onConfirm={handleFeatureChange}
+              />
+              <PlatformTenantHistorySection tenantId={detailTenant.id} />
+            </>
+          ) : null}
         </SheetContent>
       </Sheet>
     </div>

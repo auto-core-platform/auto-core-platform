@@ -56,7 +56,6 @@ export function useTransferAccess(id: string, transfer: StockTransfer | undefine
   const viewerAccess = useAccess()
   const access = getTransferAccess(transfer, memberSiteIds, {
     activeSiteId: session?.activeSiteId ?? null,
-    currentUserId: session?.userId ?? user?.uid ?? null,
     access: viewerAccess,
   })
 

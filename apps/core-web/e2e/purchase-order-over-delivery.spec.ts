@@ -60,6 +60,7 @@ async function openReceiveDialog(
   await page.route(AutoCorePage.apiRouteMatcher("/api/me/sites"), json([]));
   await page.route(AutoCorePage.apiRouteMatcher("/api/saved-views"), json([]));
   await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}`), (route) => json(current)(route));
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}/receipts`), json([]));
   await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}/receive`), async (route) => {
     await onReceive(route, route.request().postDataJSON());
   });

@@ -28,6 +28,7 @@ const baseTransfer: StockTransfer = {
   status: 'REQUESTED',
   version: 1,
   requestedByUserId: 'user-1',
+  requestedByMe: false,
   approvedByUserId: null,
   shippedByUserId: null,
   receivedByUserId: null,
@@ -57,6 +58,8 @@ const baseTransfer: StockTransfer = {
   ],
 }
 
+const requestedByMe: StockTransfer = { ...baseTransfer, requestedByMe: true }
+
 describe('stock-transfer-permissions', () => {
   it('hides source-bin suggestion for destination-only members', () => {
     const memberSiteIds = buildMemberSiteIdSet(['site-to'])
@@ -66,19 +69,27 @@ describe('stock-transfer-permissions', () => {
 
   it('allows destination-only requester to cancel', () => {
     const memberSiteIds = buildMemberSiteIdSet(['site-to'])
-    expect(canCancelTransfer(baseTransfer, memberSiteIds, 'user-1', accessForRole('TECH'))).toBe(true)
+    expect(canCancelTransfer(requestedByMe, memberSiteIds, accessForRole('TECH'))).toBe(true)
+  })
+
+  it('lets a non-admin requester (SALES) cancel own REQUESTED and APPROVED transfers', () => {
+    const memberSiteIds = buildMemberSiteIdSet(['site-to'])
+    for (const status of ['REQUESTED', 'APPROVED'] as const) {
+      expect(canCancelTransfer({ ...requestedByMe, status }, memberSiteIds, accessForRole('SALES'))).toBe(true)
+    }
+    expect(canCancelTransfer({ ...requestedByMe, status: 'SHIPPED' }, memberSiteIds, accessForRole('SALES'))).toBe(false)
   })
 
   it('blocks destination-only non-requester cancel', () => {
     const memberSiteIds = buildMemberSiteIdSet(['site-to'])
-    expect(canCancelTransfer(baseTransfer, memberSiteIds, 'user-2', accessForRole('TECH'))).toBe(false)
-    expect(canCancelTransfer(baseTransfer, memberSiteIds, 'user-2', accessForRole('ADMIN'))).toBe(false)
+    expect(canCancelTransfer(baseTransfer, memberSiteIds, accessForRole('TECH'))).toBe(false)
+    expect(canCancelTransfer(baseTransfer, memberSiteIds, accessForRole('ADMIN'))).toBe(false)
   })
 
   it('allows from-site admin to cancel even when not the requester', () => {
     const memberSiteIds = buildMemberSiteIdSet(['site-from'])
-    expect(canCancelTransfer(baseTransfer, memberSiteIds, 'user-2', accessForRole('ADMIN'))).toBe(true)
-    expect(canCancelTransfer(baseTransfer, memberSiteIds, 'user-2', accessForRole('TECH'))).toBe(false)
+    expect(canCancelTransfer(baseTransfer, memberSiteIds, accessForRole('ADMIN'))).toBe(true)
+    expect(canCancelTransfer(baseTransfer, memberSiteIds, accessForRole('TECH'))).toBe(false)
   })
 
   it('allows from-site admins to approve and ship on the active from site', () => {
@@ -149,13 +160,13 @@ describe('stock transfer admin permission parity with the legacy OWNER/ADMIN rol
     const legacyAdmin = legacyAdminRoles.includes(role)
     const access = accessForRole(role)
     expect(canApproveOrRejectTransfer(baseTransfer, fromSiteMember, access)).toBe(legacyAdmin)
-    expect(canCancelTransfer(baseTransfer, fromSiteMember, 'user-2', access)).toBe(legacyAdmin)
+    expect(canCancelTransfer(baseTransfer, fromSiteMember, access)).toBe(legacyAdmin)
     expect(canReturnTransfer({ ...baseTransfer, status: 'SHIPPED' }, fromSiteMember, access)).toBe(legacyAdmin)
   })
 
   it('grants nothing to a member without a role', () => {
     const access = accessForRole(null)
     expect(canApproveOrRejectTransfer(baseTransfer, fromSiteMember, access)).toBe(false)
-    expect(canCancelTransfer(baseTransfer, fromSiteMember, 'user-2', access)).toBe(false)
+    expect(canCancelTransfer(baseTransfer, fromSiteMember, access)).toBe(false)
   })
 })

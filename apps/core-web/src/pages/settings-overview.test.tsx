@@ -3,6 +3,8 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import deSettings from '../../../../locales/de/settings.json'
+import enSettings from '../../../../locales/en/settings.json'
+import { changeUiLanguage } from '@/lib/i18n'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { getVisibleTabs, type SettingsTab } from './settings-page-tabs'
 import { SettingsOverview } from '@/components/settings/SettingsOverview'
@@ -108,6 +110,41 @@ describe('SettingsOverview (AUT-1051)', () => {
 
     expect(screen.queryByText('Werkstatt-Arbeitsplätze und ihre Reihenfolge verwalten.')).not.toBeInTheDocument()
     expect(screen.queryByText('Zentral verwaltete Fahrzeugmarken und Teilehersteller.')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['Firma', '/settings/legal-entities'],
+    ['IBAN', '/settings/legal-entities'],
+    ['Logo', '/settings/legal-entities'],
+    ['Stundensatz', '/settings/labor'],
+    ['Mitglied einladen', '/settings/team'],
+  ])('finds %s through the page keywords (AUT-1659)', (term, href) => {
+    renderOverview(true)
+    fireEvent.change(screen.getByRole('searchbox', { name: deSettings.overview.searchLabel }), { target: { value: term } })
+
+    expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toContain(href)
+  })
+
+  it('does not offer admin-only pages for IBAN to non-admins (AUT-1659)', () => {
+    renderOverview(false)
+    fireEvent.change(screen.getByRole('searchbox', { name: deSettings.overview.searchLabel }), { target: { value: 'IBAN' } })
+
+    expect(screen.queryAllByRole('link')).toHaveLength(0)
+    expect(screen.getByText(deSettings.overview.empty)).toBeVisible()
+  })
+
+  it.each([
+    ['Company', '/settings/legal-entities'],
+    ['IBAN', '/settings/legal-entities'],
+    ['Logo', '/settings/legal-entities'],
+    ['Hourly rate', '/settings/labor'],
+    ['Invite member', '/settings/team'],
+  ])('finds %s through the page keywords in the English UI (AUT-1659)', async (term, href) => {
+    await changeUiLanguage('en')
+    renderOverview(true)
+    fireEvent.change(screen.getByRole('searchbox', { name: enSettings.overview.searchLabel }), { target: { value: term } })
+
+    expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toContain(href)
   })
 })
 

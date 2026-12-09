@@ -1387,7 +1387,7 @@ describe('StockTransferService', () => {
     ])('replays the winner response after %s', async (_label, loserError) => {
       const winnerResponse = serializeStockTransfer(
         buildTransfer({ status: StockTransferStatus.COMPLETED, version: 2 }),
-        { includeSourceBin: true },
+        { includeSourceBin: true, viewerUserId: userId },
       );
       prisma.stockTransferCommand.findFirst
         .mockResolvedValueOnce(null)
