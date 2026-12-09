@@ -45978,6 +45978,16 @@
             "type": "string",
             "nullable": true
           },
+          "orderScheduledStartAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "Order appointment start (ISO instant). No customer data."
+          },
+          "orderScheduledEndAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "Order promised completion / pickup time (ISO instant)."
+          },
           "hasOpenLaborEntry": {
             "type": "boolean",
             "description": "True when the requesting mechanic has an open labor entry."
