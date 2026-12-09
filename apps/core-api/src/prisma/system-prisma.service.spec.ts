@@ -126,13 +126,15 @@ describe('createSystemPrismaTransactionClient', () => {
     expect((tx as { customer?: unknown }).customer).toBeUndefined();
   });
 
-  it('forwards only auditLog.create so membership writes can audit in the same transaction', async () => {
+  it('forwards only auditLog.create and findMany so platform and membership writes can audit and be read', async () => {
     const tx = createSystemPrismaTransactionClient(fakeClient as never);
 
     await tx.auditLog.create({ data: { tenant_id: 'tenant-a' } } as never);
+    await tx.auditLog.findMany({ where: { tenant_id: 'tenant-a' } });
 
     expect(fakeClient.auditLog.create).toHaveBeenCalledTimes(1);
-    expect('findMany' in tx.auditLog).toBe(false);
+    expect(fakeClient.auditLog.findMany).toHaveBeenCalledTimes(1);
+    expect(Object.keys(tx.auditLog).sort()).toEqual(['create', 'findMany']);
   });
 });
 

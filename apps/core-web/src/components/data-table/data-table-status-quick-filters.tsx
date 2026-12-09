@@ -30,6 +30,32 @@ export function toggleQuickFilter(previous: ColumnFiltersState, statuses: readon
   return next.length > 0 ? [...others, { id: 'status', value: next.join(',') }] : others
 }
 
+export function StatusQuickFilterToggle({
+  pressed,
+  testId,
+  onClick,
+  children,
+}: {
+  pressed: boolean
+  testId: string
+  onClick: () => void
+  children: React.ReactNode
+}) {
+  return (
+    <Button
+      type="button"
+      size="sm"
+      variant={pressed ? 'secondary' : 'outline'}
+      aria-pressed={pressed}
+      onClick={onClick}
+      className={cn('h-11 px-3 md:h-8', pressed && 'ring-1 ring-primary')}
+      data-testid={testId}
+    >
+      {children}
+    </Button>
+  )
+}
+
 export function DataTableStatusQuickFilters({
   statusFilter,
   options,
@@ -49,18 +75,14 @@ export function DataTableStatusQuickFilters({
       {options.map(({ key, label, statuses }) => {
         const active = isQuickFilterActive(values, statuses)
         return (
-          <Button
+          <StatusQuickFilterToggle
             key={key}
-            type="button"
-            size="sm"
-            variant={active ? 'secondary' : 'outline'}
-            aria-pressed={active}
+            pressed={active}
+            testId={`${testIdPrefix}-${key}`}
             onClick={() => onToggle(statuses)}
-            className={cn('h-11 px-3 md:h-8', active && 'ring-1 ring-primary')}
-            data-testid={`${testIdPrefix}-${key}`}
           >
             {label}
-          </Button>
+          </StatusQuickFilterToggle>
         )
       })}
     </div>

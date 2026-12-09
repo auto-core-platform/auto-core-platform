@@ -5,6 +5,7 @@ import {
   ListPlus,
   PackagePlus,
   Receipt,
+  RefreshCw,
   RotateCcw,
   Search,
   ShieldCheck,
@@ -47,6 +48,8 @@ export type WorkOrderDetailPageHandlers = {
   toggleCheckout?: () => void
   createDraftInvoice?: () => void
   issueInvoice?: () => void
+  regenerateDraftInvoice?: () => void
+  discardDraftInvoice?: () => void
   reopenTask?: (taskId: string) => void
   addTask?: () => void
   openFitmentSearch?: (taskId: string) => void
@@ -182,6 +185,24 @@ function checkoutActions(t: TFunction<'workshop'>): WorkOrderDetailActionDefinit
       isAllowed: canOpenBackOfficeDetail,
       isEnabled: canIssueWorkOrderInvoice,
       run: pageOrLink(ENTITY_ACTION_IDS.workOrderIssueInvoice, (page) => page.issueInvoice),
+    },
+    {
+      id: ENTITY_ACTION_IDS.workOrderRegenerateDraftInvoice,
+      kind: 'run',
+      label: t('checkoutSummary.regenerateDraft'),
+      icon: RefreshCw,
+      isAllowed: canOpenBackOfficeDetail,
+      isEnabled: canIssueWorkOrderInvoice,
+      run: pageOrLink(ENTITY_ACTION_IDS.workOrderRegenerateDraftInvoice, (page) => page.regenerateDraftInvoice),
+    },
+    {
+      id: ENTITY_ACTION_IDS.workOrderDiscardDraftInvoice,
+      kind: 'run',
+      label: t('checkoutSummary.discardDraft'),
+      icon: Trash2,
+      isAllowed: canOpenBackOfficeDetail,
+      isEnabled: canIssueWorkOrderInvoice,
+      run: pageOrLink(ENTITY_ACTION_IDS.workOrderDiscardDraftInvoice, (page) => page.discardDraftInvoice),
     },
     {
       id: ENTITY_ACTION_IDS.workOrderReopenTask,

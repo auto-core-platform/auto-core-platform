@@ -70,6 +70,8 @@
     "sellerVendor": "Lieferant",
     "sellerCustomer": "Privatverkäufer",
     "vin": "FIN",
+    "vinInStock": "Fahrzeug ist bereits im Bestand.",
+    "vinInStockLink": "Vorhandenes Fahrzeug öffnen",
     "make": "Marke",
     "model": "Modell",
     "year": "Baujahr",

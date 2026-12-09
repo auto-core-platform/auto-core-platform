@@ -180,6 +180,53 @@ export async function executeCreateDraftInvoice(
   }
 }
 
+type UpdateInvoiceDiscountMutation = {
+  mutateAsync: (args: {
+    invoiceId: string
+    payload: { lineItems: InvoiceLineDiscountUpdate[] }
+  }) => Promise<unknown>
+}
+
+/** Persists pending checkout line-discount edits onto the draft (no-op without edits). */
+async function saveLineDiscountOverrides(params: {
+  activeInvoiceId: string
+  fetchedInvoice: Invoice | null | undefined
+  lineDiscountOverrides: Record<string, DiscountState>
+  checkoutLineRowByRowKey: Map<string, { lineItem: { id: string } }>
+  updateInvoiceDiscount: UpdateInvoiceDiscountMutation
+}): Promise<void> {
+  const { fetchedInvoice, lineDiscountOverrides } = params
+  if (!fetchedInvoice || Object.keys(lineDiscountOverrides).length === 0) return
+  const lineItems = buildInvoiceLineDiscountUpdates(
+    lineDiscountOverrides,
+    params.checkoutLineRowByRowKey,
+    fetchedInvoice.items,
+  )
+  if (lineItems.length === 0) return
+  await params.updateInvoiceDiscount.mutateAsync({
+    invoiceId: params.activeInvoiceId,
+    payload: { lineItems },
+  })
+}
+
+/**
+ * AUT-2423: the issue dialog shows the invoice's totals, so pending discount edits are saved
+ * (the mutation refreshes the cached invoice) before the dialog opens. False = save failed.
+ */
+export async function saveDiscountsBeforeIssueDialog(
+  params: Parameters<typeof saveLineDiscountOverrides>[0],
+): Promise<boolean> {
+  try {
+    await saveLineDiscountOverrides(params)
+    return true
+  } catch (error: unknown) {
+    toast.error(
+      getErrorMessage(error, i18n.t('checkout.toast.invoiceIssueFailed', { ns: 'workshop' })),
+    )
+    return false
+  }
+}
+
 export async function executeIssueInvoiceWithDiscounts(params: {
   activeInvoiceId: string
   fetchedInvoice: Invoice | null | undefined
@@ -211,19 +258,13 @@ export async function executeIssueInvoiceWithDiscounts(params: {
   } = params
 
   try {
-    if (fetchedInvoice && Object.keys(lineDiscountOverrides).length > 0) {
-      const lineItems = buildInvoiceLineDiscountUpdates(
-        lineDiscountOverrides,
-        checkoutLineRowByRowKey,
-        fetchedInvoice.items,
-      )
-      if (lineItems.length > 0) {
-        await updateInvoiceDiscount.mutateAsync({
-          invoiceId: activeInvoiceId,
-          payload: { lineItems },
-        })
-      }
-    }
+    await saveLineDiscountOverrides({
+      activeInvoiceId,
+      fetchedInvoice,
+      lineDiscountOverrides,
+      checkoutLineRowByRowKey,
+      updateInvoiceDiscount,
+    })
 
     const invoice = await issueInvoice.mutateAsync(
       override ? { invoiceId: activeInvoiceId, ...override } : activeInvoiceId,

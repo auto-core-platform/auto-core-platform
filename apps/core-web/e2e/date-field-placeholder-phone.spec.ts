@@ -43,6 +43,13 @@ test.describe('Date filter placeholders on a phone (AUT-791)', () => {
     for (const [name, path] of PAGES) {
       test(`${name} at ${width}px: every date placeholder fits`, async ({ page }) => {
         await page.setViewportSize({ width, height: 812 })
+        // The export-readiness filters only render once a legal entity is loaded.
+        await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), (route) =>
+          route.fulfill({
+            contentType: 'application/json',
+            body: JSON.stringify([{ id: 'entity-1', name: 'Demo GmbH', code: 'DEMO', isActive: true }]),
+          }),
+        )
         await new AutoCorePage(page, '').navigate(path)
         const filterToggle = page.locator('[data-testid="estimate-filters-toggle"], [data-testid="tyre-filters-toggle"]')
         if (await filterToggle.isVisible()) {
