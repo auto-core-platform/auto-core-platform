@@ -401,7 +401,8 @@
       "deleteFailed": "Failed to delete bill",
       "statusUnpaid": "Unpaid",
       "statusPartiallyPaid": "Partially paid",
-      "openAmount": "Open {{amount}}"
+      "openAmount": "Open {{amount}}",
+      "vendorFilterAll": "All vendors"
     },
     "detail": {
       "loading": "Loading bill details…",

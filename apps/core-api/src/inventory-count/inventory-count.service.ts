@@ -6,6 +6,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { assertStockQuantityWithinLimit } from '../inventory/stock-quantity-limit.js';
 import {
   AuditLogAction,
   InventoryCountScope,
@@ -292,6 +293,7 @@ export class InventoryCountService {
     lineId: string,
     dto: WriteInventoryCountEntryDto,
   ): Promise<InventoryCountResponseDto> {
+    assertStockQuantityWithinLimit(dto.quantity);
     const access = await this.access();
     const userId = await this.resolveUserId();
     await this.prisma.$transaction(async (tx) => {
