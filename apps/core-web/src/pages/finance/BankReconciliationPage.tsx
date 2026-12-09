@@ -135,6 +135,7 @@ export default function BankReconciliationPage() {
                     onConfirm={() => void review.handleConfirm()}
                     onIgnore={review.requestIgnore}
                     onRequestUndo={review.requestUndoConfirmation}
+                    onRequestAllocationUndo={review.requestAllocationUndo}
                     canUndoTransaction={review.canUndoTransaction}
                     isConfirming={review.isConfirming}
                     isIgnoring={review.isIgnoring}

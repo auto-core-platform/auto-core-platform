@@ -27,7 +27,6 @@ describe('RequestPartDto (AUT-1485)', () => {
     ['whitespace only', { itemNo: '   ', description: '   ' }],
     ['empty description', { description: '' }],
     ['whitespace description', { description: '   ' }],
-    ['whitespace itemNo', { itemNo: '  ' }],
     ['missing description', { description: undefined }],
     [
       'too long description',
@@ -38,6 +37,15 @@ describe('RequestPartDto (AUT-1485)', () => {
     await expect(validate({ ...valid, ...patch })).rejects.toBeInstanceOf(
       BadRequestException,
     );
+  });
+
+  it.each([
+    ['omitted itemNo', { itemNo: undefined }],
+    ['empty itemNo', { itemNo: '' }],
+    ['whitespace itemNo', { itemNo: '  ' }],
+  ])('accepts %s: the part number is optional (AUT-1484)', async (_name, patch) => {
+    const dto = (await validate({ ...valid, ...patch })) as RequestPartDto;
+    expect(dto.itemNo ?? '').toBe('');
   });
 
   it('accepts values at the length limits unchanged', async () => {
