@@ -17815,6 +17815,20 @@
             }
           },
           {
+            "description": "Vehicle kind: `customer` (customer vehicles), `stock` (dealer stock USED/NEW/DEMO) or `all` (default).",
+            "required": false,
+            "name": "vehicleKind",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "customer",
+                "stock",
+                "all"
+              ]
+            }
+          },
+          {
             "name": "X-ACP-Scope-Context",
             "required": true,
             "in": "header",
@@ -17924,6 +17938,20 @@
             "in": "query",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "vehicleKind",
+            "required": false,
+            "in": "query",
+            "description": "Vehicle kind: customer, stock (dealer stock) or all (default).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "customer",
+                "stock",
+                "all"
+              ]
             }
           },
           {
@@ -33421,6 +33449,17 @@
               }
             ]
           },
+          "inventory_role": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "USED",
+              "NEW",
+              "DEMO"
+            ],
+            "nullable": true,
+            "description": "CUSTOMER, or dealer stock (USED/NEW/DEMO). Null when the stock location is outside the caller sites."
+          },
           "pickerl_due": {
             "$ref": "#/components/schemas/PickerlDueDto"
           },
@@ -40528,6 +40567,17 @@
               }
             ]
           },
+          "inventory_role": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "USED",
+              "NEW",
+              "DEMO"
+            ],
+            "nullable": true,
+            "description": "CUSTOMER, or dealer stock (USED/NEW/DEMO). Null when the stock location is outside the caller sites."
+          },
           "pickerl_due": {
             "$ref": "#/components/schemas/PickerlDueDto"
           },
@@ -40731,6 +40781,17 @@
                 "$ref": "#/components/schemas/CustomerResponseDto"
               }
             ]
+          },
+          "inventory_role": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "USED",
+              "NEW",
+              "DEMO"
+            ],
+            "nullable": true,
+            "description": "CUSTOMER, or dealer stock (USED/NEW/DEMO). Null when the stock location is outside the caller sites."
           },
           "pickerl_due": {
             "$ref": "#/components/schemas/PickerlDueDto"

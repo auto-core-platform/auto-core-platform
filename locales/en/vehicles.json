@@ -23,7 +23,15 @@
       "vin": "VIN",
       "plate": "Plate",
       "customer": "Customer"
-    }
+    },
+    "kind": {
+      "label": "Vehicle type",
+      "customer": "Customer vehicles",
+      "stock": "Stock",
+      "all": "All"
+    },
+    "stockBadge": "Stock",
+    "stockBadgeAria": "Open stock vehicle {{vehicle}}"
   },
   "peek": {
     "titleFallback": "Vehicle",

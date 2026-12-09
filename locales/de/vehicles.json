@@ -23,7 +23,15 @@
       "vin": "FIN",
       "plate": "Kennzeichen",
       "customer": "Kunde"
-    }
+    },
+    "kind": {
+      "label": "Fahrzeugart",
+      "customer": "Kundenfahrzeuge",
+      "stock": "Bestand",
+      "all": "Alle"
+    },
+    "stockBadge": "Bestand",
+    "stockBadgeAria": "Bestandsfahrzeug {{vehicle}} öffnen"
   },
   "peek": {
     "titleFallback": "Fahrzeug",

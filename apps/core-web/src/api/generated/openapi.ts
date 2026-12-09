@@ -10284,6 +10284,11 @@ export interface components {
             nova_class?: string | null;
             emission_class?: string | null;
             customer?: components["schemas"]["CustomerResponseDto"] | null;
+            /**
+             * @description CUSTOMER, or dealer stock (USED/NEW/DEMO). Null when the stock location is outside the caller sites.
+             * @enum {string|null}
+             */
+            inventory_role?: "CUSTOMER" | "USED" | "NEW" | "DEMO" | null;
             pickerl_due?: components["schemas"]["PickerlDueDto"];
             /** @description Detail only: parties active today, each with role and customer. */
             parties?: components["schemas"]["VehiclePartyResponseDto"][];
@@ -12327,6 +12332,11 @@ export interface components {
             nova_class?: string | null;
             emission_class?: string | null;
             customer?: components["schemas"]["CustomerResponseDto"] | null;
+            /**
+             * @description CUSTOMER, or dealer stock (USED/NEW/DEMO). Null when the stock location is outside the caller sites.
+             * @enum {string|null}
+             */
+            inventory_role?: "CUSTOMER" | "USED" | "NEW" | "DEMO" | null;
             pickerl_due?: components["schemas"]["PickerlDueDto"];
             /** @description Detail only: parties active today, each with role and customer. */
             parties?: components["schemas"]["VehiclePartyResponseDto"][];
@@ -12385,6 +12395,11 @@ export interface components {
             nova_class?: string | null;
             emission_class?: string | null;
             customer: components["schemas"]["CustomerResponseDto"] | null;
+            /**
+             * @description CUSTOMER, or dealer stock (USED/NEW/DEMO). Null when the stock location is outside the caller sites.
+             * @enum {string|null}
+             */
+            inventory_role?: "CUSTOMER" | "USED" | "NEW" | "DEMO" | null;
             pickerl_due?: components["schemas"]["PickerlDueDto"];
             /** @description Detail only: parties active today, each with role and customer. */
             parties?: components["schemas"]["VehiclePartyResponseDto"][];
@@ -29954,6 +29969,8 @@ export interface operations {
             query?: {
                 /** @description Same search as the customer vehicle list */
                 search?: string;
+                /** @description Vehicle kind: `customer` (customer vehicles), `stock` (dealer stock USED/NEW/DEMO) or `all` (default). */
+                vehicleKind?: "customer" | "stock" | "all";
             };
             header: {
                 "X-ACP-Scope-Context": string;
@@ -29989,6 +30006,8 @@ export interface operations {
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: string;
+                /** @description Vehicle kind: customer, stock (dealer stock) or all (default). */
+                vehicleKind?: "customer" | "stock" | "all";
             };
             header?: {
                 /** @description Required in cursor mode (ADR-0038). */
