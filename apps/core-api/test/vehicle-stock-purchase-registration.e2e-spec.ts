@@ -22,8 +22,16 @@ describe('Vehicle purchase registration data (e2e)', () => {
     await disposeVehicleStockSuite(suite);
   });
 
+  // Dates come from the clock the sale rules use: first registration three years before handover.
+  const handoverDay = new Date().toISOString().slice(0, 10);
+  const firstRegistrationDay = new Date(
+    Date.UTC(new Date().getUTCFullYear() - 3, 5, 15),
+  )
+    .toISOString()
+    .slice(0, 10);
+
   const registration = {
-    first_registration_date: '2019-03-15',
+    first_registration_date: firstRegistrationDay,
     fuel_type: 'DIESEL',
     power_kw: 110,
     registration_certificate_no: 'ZB-12345',
@@ -38,8 +46,8 @@ describe('Vehicle purchase registration data (e2e)', () => {
         vehicle_id: vehicleId,
         customer_id: suite.buyerId,
         sale_price: 12000,
-        contract_concluded_at: '2026-10-02',
-        handed_over_at: '2026-10-08',
+        contract_concluded_at: handoverDay,
+        handed_over_at: handoverDay,
         gewaehrleistung_shortened_negotiated: true,
       });
   }
@@ -71,7 +79,7 @@ describe('Vehicle purchase registration data (e2e)', () => {
       where: { id: received.vehicle_id },
     });
     expect(vehicle.first_registration_date?.toISOString().slice(0, 10)).toBe(
-      '2019-03-15',
+      firstRegistrationDay,
     );
     expect(vehicle).toMatchObject({
       fuel_type: 'DIESEL',

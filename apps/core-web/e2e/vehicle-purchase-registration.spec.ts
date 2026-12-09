@@ -1,11 +1,27 @@
 import { test, expect } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
-import { createPurchaseMocks, fillPurchaseBase, mockPurchaseBase, watchForErrors } from './utils/vehicle-purchase-mocks';
+import { draftPurchase as sharedDraftPurchase, fillPurchaseBase, mockPurchaseBase, watchForErrors } from './utils/vehicle-purchase-mocks';
 import { deVehicleStock } from '../src/test/de-vehicleStock';
 
 /** AUT-1712: the purchase captures first registration, fuel, power, certificate and key number. */
 const PURCHASE_ID = 'purchase-aut1712';
-const { purchaseUrl, draftPurchase } = createPurchaseMocks(PURCHASE_ID);
+const purchaseUrl = `/api/vehicle-purchases/${PURCHASE_ID}`;
+
+function draftPurchase(overrides: Record<string, unknown> = {}) {
+  return sharedDraftPurchase(PURCHASE_ID, {
+    vin: 'VWZZZ12345678901',
+    year: 2019,
+    make: 'Volkswagen',
+    model: 'Golf VII',
+    purchase_price: 9000,
+    first_registration_date: null,
+    fuel_type: null,
+    power_kw: null,
+    registration_certificate_no: null,
+    key_number: null,
+    ...overrides,
+  });
+}
 const reg = deVehicleStock.purchase.registration;
 
 test.use({ viewport: { width: 375, height: 812 } });

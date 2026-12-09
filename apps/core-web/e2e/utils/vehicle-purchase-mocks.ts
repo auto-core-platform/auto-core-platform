@@ -1,64 +1,79 @@
-import type { Page, Response } from '@playwright/test';
-import { AutoCorePage } from './../pom/AutoCorePage';
+import type { Page } from '@playwright/test';
+import { AutoCorePage } from '../pom/AutoCorePage';
 import { createMockListResponse } from './mock-factories';
 import { deVehicleStock } from '../../src/test/de-vehicleStock';
 
-/** Draft purchase factory for one purchase id; `overrides` replace any field. */
-export function createPurchaseMocks(purchaseId: string) {
-  return {
-    purchaseUrl: `/api/vehicle-purchases/${purchaseId}`,
-    draftPurchase: (overrides: Record<string, unknown> = {}) => ({
-      id: purchaseId,
-      status: 'DRAFT',
-      seller_type: 'VENDOR',
-      vendor_id: 'vendor-1',
-      customer_id: null,
-      vin: 'VWZZZ12345678901',
-      make: 'Volkswagen',
-      model: 'Golf VII',
-      year: 2019,
-      plate: null,
-      color: null,
-      mileage: null,
-      purchase_price: 9000,
-      vehicle_id: null,
-      first_registration_date: null,
-      fuel_type: null,
-      power_kw: null,
-      registration_certificate_no: null,
-      key_number: null,
-      ...overrides,
-    }),
-  };
-}
+/** Shared setup of the vehicle purchase page specs (AUT-1689, AUT-1691). */
 
-/** Console errors, page errors and failed or 4xx/5xx responses; `isExpected` whitelists known responses. */
-export function watchForErrors(
-  page: Page,
-  options: { isExpected?: (response: Response) => boolean; ignoreConsole?: string } = {},
-) {
+/** Console errors, page errors, failed requests and 4xx/5xx responses, except those `isExpected` names. */
+export function watchForErrors(page: Page, isExpected: (url: string, status: number) => boolean = () => false) {
   const problems: string[] = [];
   page.on('console', (message) => {
-    if (message.type() === 'error' && !(options.ignoreConsole && message.text().includes(options.ignoreConsole))) {
+    if (message.type() === 'error' && !message.text().includes('409 (Conflict)')) {
       problems.push(`console: ${message.text()}`);
     }
   });
   page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
   page.on('requestfailed', (request) => problems.push(`requestfailed: ${request.url()}`));
   page.on('response', (response) => {
-    if (response.status() >= 400 && !options.isExpected?.(response)) {
+    if (response.status() >= 400 && !isExpected(response.url(), response.status())) {
       problems.push(`${response.status()}: ${response.url()}`);
     }
   });
   return problems;
 }
 
-export async function mockPurchaseBase(page: Page) {
+export function draftPurchase(
+  id: string,
+  fields: {
+    vin: string;
+    year?: number;
+    make?: string;
+    model?: string;
+    purchase_price?: number;
+    /** Any further purchase field, e.g. the registration data. */
+    [field: string]: unknown;
+  },
+) {
+  return {
+    id,
+    status: 'DRAFT',
+    seller_type: 'VENDOR',
+    vendor_id: 'vendor-1',
+    customer_id: null,
+    year: 2020,
+    make: 'Fiat',
+    model: '500',
+    plate: null,
+    color: null,
+    mileage: null,
+    purchase_price: 8000,
+    vehicle_id: null,
+    ...fields,
+  };
+}
+
+/** Sites, saved views, one vendor and the VIN pre-check (`vinInStockVehicleId` set = the VIN is dealer stock). */
+export async function mockPurchaseBase(page: Page, vinInStockVehicleId: string | null = null) {
   for (const path of ['/api/me/sites', '/api/saved-views']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: '[]',
+      }),
     );
   }
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-purchases/vin-check'), (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        inStock: vinInStockVehicleId !== null,
+        vehicleId: vinInStockVehicleId,
+      }),
+    }),
+  );
   await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), (route) =>
     route.fulfill({
       status: 200,
@@ -68,13 +83,13 @@ export async function mockPurchaseBase(page: Page) {
   );
 }
 
-/** Fills every required purchase field except the ones named in `skip`. */
-export async function fillPurchaseBase(page: Page, skip: Array<'year'> = []) {
+/** Fills the required purchase fields; pass `year: false` to leave the year empty. */
+export async function fillPurchaseBase(page: Page, options: { year?: boolean } = {}) {
   const copy = deVehicleStock.purchase;
   await page.locator('select').filter({ hasText: copy.selectVendor }).selectOption({ label: 'Synthetic Vendor' });
   await page.getByLabel(copy.vin).fill('VWZZZ12345678901');
   await page.getByLabel(copy.make).fill('Volkswagen');
   await page.getByLabel(copy.model).fill('Golf VII');
-  if (!skip.includes('year')) await page.getByLabel(new RegExp(`^${copy.year}`)).fill('2019');
+  if (options.year !== false) await page.getByLabel(new RegExp(`^${copy.year}`)).fill('2019');
   await page.getByLabel(copy.purchasePrice).fill('9000');
 }
