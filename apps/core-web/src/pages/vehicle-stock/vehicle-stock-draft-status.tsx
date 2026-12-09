@@ -19,8 +19,24 @@ export function draftAgeInDays(createdAt: string | null | undefined, now: Date =
 
 type DeleteDraftAction = ReturnType<typeof createVehicleStockDeleteDraftAction>
 
-/** Status cell of a purchase-draft row: draft badge, VP number, age, clean-up hint and a visible delete action. */
-export function DraftStatusCell({
+/** Status cell of a purchase-draft row: only the compact badges, so the phone card keeps its title width. */
+export function DraftStatusCell({ row }: { row: VehicleStockRow }) {
+  const { t } = useTranslation('vehicleStock')
+  const age = draftAgeInDays(row.created_at)
+  return (
+    <span className="flex flex-col items-end gap-1 md:flex-row md:items-center" data-testid="stock-draft-status">
+      <StatusBadge status="PURCHASE_DRAFT" />
+      {age !== null && age > STALE_DRAFT_DAYS ? (
+        <Badge variant="outline" data-testid="stock-draft-stale-badge">
+          {t('stockList.draftStale')}
+        </Badge>
+      ) : null}
+    </span>
+  )
+}
+
+/** Under the vehicle title of a draft row: VP number, age and the visible delete action (not exported to CSV). */
+export function DraftTitleDetails({
   row,
   access,
   deleteAction,
@@ -36,24 +52,20 @@ export function DraftStatusCell({
   const ageLabel = age === null ? null : age === 0 ? t('stockList.draftAgeToday') : t('stockList.draftAge', { count: age })
   const meta = [row.purchase_number, ageLabel].filter(Boolean).join(' · ')
   return (
-    <span className="flex flex-wrap items-center gap-1" data-testid="stock-draft-status">
-      <StatusBadge status="PURCHASE_DRAFT" />
-      {age !== null && age > STALE_DRAFT_DAYS ? (
-        <Badge variant="outline" data-testid="stock-draft-stale-badge">
-          {t('stockList.draftStale')}
-        </Badge>
-      ) : null}
-      {meta ? <span className="text-xs text-muted-foreground">{meta}</span> : null}
-      <RegistryActionButton
-        action={deleteAction}
-        record={row}
-        runContext={deleteContext}
-        access={access}
-        label={t('stockList.draftDelete')}
-        variant="outline"
-        size="sm"
-        className="min-h-11 md:min-h-8"
-      />
+    <span className="mt-1 flex flex-col items-start gap-1" data-testid="stock-draft-details">
+      {meta ? <span className="text-xs font-normal text-muted-foreground">{meta}</span> : null}
+      <span data-csv-skip>
+        <RegistryActionButton
+          action={deleteAction}
+          record={row}
+          runContext={deleteContext}
+          access={access}
+          label={t('stockList.draftDelete')}
+          variant="outline"
+          size="sm"
+          className="min-h-11 md:min-h-8"
+        />
+      </span>
     </span>
   )
 }

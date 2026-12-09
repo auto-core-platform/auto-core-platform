@@ -17,10 +17,10 @@
     "searchPlaceholder": "FIN, Kennzeichen, Fahrzeug, Farbe",
     "statusFilterAria": "Status filtern",
     "allStatuses": "Alle Status",
-    "deleteDraftTitle": "Einkaufsentwurf löschen",
-    "deleteDraftConfirm": "Diesen Einkaufsentwurf wirklich löschen?",
-    "draftDeleted": "Einkaufsentwurf gelöscht",
-    "deleteDraftFailed": "Einkaufsentwurf konnte nicht gelöscht werden",
+    "deleteDraftTitle": "Ankauf-Entwurf löschen",
+    "deleteDraftConfirm": "Diesen Ankauf-Entwurf wirklich löschen?",
+    "draftDeleted": "Ankauf-Entwurf gelöscht",
+    "deleteDraftFailed": "Ankauf-Entwurf konnte nicht gelöscht werden",
     "columns": {
       "make": "Marke",
       "year": "Baujahr",
@@ -31,7 +31,6 @@
       "rowIndicator": "Fahrzeug"
     },
     "openRecallBadge": "Rückruf offen",
-    "draftBadge": "Ankauf-Entwurf",
     "draftAge_one": "angelegt vor {{count}} Tag",
     "draftAge_other": "angelegt vor {{count}} Tagen",
     "draftAgeToday": "heute angelegt",

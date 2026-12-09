@@ -31,7 +31,6 @@
       "rowIndicator": "Vehicle"
     },
     "openRecallBadge": "Recall open",
-    "draftBadge": "Purchase draft",
     "draftAge_one": "created {{count}} day ago",
     "draftAge_other": "created {{count}} days ago",
     "draftAgeToday": "created today",

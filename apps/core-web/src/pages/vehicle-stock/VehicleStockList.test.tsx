@@ -8,6 +8,7 @@ import { SavedViewsProvider } from '@/features/saved-views/SavedViewsProvider'
 import { mockListLayout, settleVirtualizerTimers } from '@/components/data-table/data-table-infinite-test-utils'
 import deCommon from '../../../../../locales/de/common.json'
 import deVehicleStock from '../../../../../locales/de/vehicleStock.json'
+import { buildDataTableCsvFromDom } from '@/components/data-table/data-table-csv'
 import VehicleStockList from './VehicleStockList'
 
 vi.mock('@/api/vehicle-stock', async (importOriginal) => ({
@@ -161,6 +162,16 @@ describe('VehicleStockList paging mode', () => {
     expect(screen.getByText(/VP-2026-0007 · angelegt vor 9 Tagen/)).toBeInTheDocument()
     expect(screen.getByTestId('stock-draft-stale-badge')).toHaveTextContent('Aufräumen')
     expect(screen.getByRole('button', { name: deVehicleStock.stockList.draftDelete })).toBeInTheDocument()
+
+    // CSV: the draft marking and VP number are exported, the action label is not.
+    const columns = ['make', 'stock_status'].map((id) => ({ id, accessorFn: () => '', columnDef: { meta: { label: id } } }))
+    const csv = buildDataTableCsvFromDom(
+      columns as unknown as Parameters<typeof buildDataTableCsvFromDom>[0],
+      Array.from(document.querySelectorAll('[data-table-row]')),
+    )
+    expect(csv).toContain('Ankauf-Entwurf')
+    expect(csv).toContain('VP-2026-0007 · angelegt vor 9 Tagen')
+    expect(csv).not.toContain(deVehicleStock.stockList.draftDelete)
   })
 
   it('WHEN the draft list is empty THEN the table shows its empty state', () => {
@@ -170,5 +181,6 @@ describe('VehicleStockList paging mode', () => {
     })
     renderAt('/vehicle-stock?filter_stock_status=PURCHASE_DRAFT')
     expect(screen.queryByTestId('stock-draft-status')).not.toBeInTheDocument()
+    expect(screen.getByText(deCommon.dataTable.noResults)).toBeInTheDocument()
   })
 })

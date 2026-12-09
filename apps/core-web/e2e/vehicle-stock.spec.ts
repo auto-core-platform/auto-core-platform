@@ -5,7 +5,8 @@ import { DE_VEHICLE_STOCK } from './helpers/de-vehicle-stock';
 import { DE_COMMON } from './helpers/de-common';
 import { deVehicleStock } from '../src/test/de-vehicleStock';
 import { mockCursorList, requestedBlocks } from './utils/cursor-list-mock';
-import { pageOverflow } from './utils/phone-layout';
+import { contentClippedByAncestor, controlsShorterThan44, expectNoPageScroll, pageOverflow } from './utils/phone-layout';
+import { trackErrors } from './utils/track-errors';
 
 /**
  * Blueprint Validation Suite — Vehicle Stock Module
@@ -375,6 +376,11 @@ test.describe('Vehicle stock — purchase drafts (AUT-1694)', () => {
 
   async function mockList(page: Page) {
     const statuses: (string | null)[] = [];
+    for (const path of ['/api/me/sites', '/api/saved-views']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+      );
+    }
     await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock'), async (route) => {
       const status = new URL(route.request().url()).searchParams.get('stock_status');
       statuses.push(status);
@@ -390,6 +396,7 @@ test.describe('Vehicle stock — purchase drafts (AUT-1694)', () => {
   ] as const) {
     test(`WHEN the draft filter is chosen THEN drafts show badge, VP number, age and a delete button (${width}px)`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height });
+      const errors = trackErrors(page);
       const statuses = await mockList(page);
       await new AutoCorePage(page, DE_VEHICLE_STOCK.stockList.addVehicle).navigate('/vehicle-stock');
 
@@ -405,11 +412,21 @@ test.describe('Vehicle stock — purchase drafts (AUT-1694)', () => {
 
       const draft = page.getByTestId('stock-draft-status');
       await expect(draft).toContainText('Ankauf-Entwurf');
-      await expect(draft).toContainText('VP-2026-0009 · angelegt vor 10 Tagen');
-      await expect(page.getByTestId('stock-draft-stale-badge')).toBeVisible();
-      await expect(draft.getByRole('button', { name: deVehicleStock.stockList.draftDelete })).toBeVisible();
+            await expect(page.getByTestId('stock-draft-stale-badge')).toBeVisible();
+      await expect(draft).toBeVisible();
+      const details = page.getByTestId('stock-draft-details');
+      await expect(details).toContainText('VP-2026-0009 · angelegt vor 10 Tagen');
+      await expect(details.getByRole('button', { name: deVehicleStock.stockList.draftDelete })).toBeVisible();
       await expect(page.getByText('Bestellt')).toHaveCount(0);
       expect(statuses).toContain('PURCHASE_DRAFT');
+      if (width === 375) {
+        await expectNoPageScroll(page);
+        expect(await contentClippedByAncestor(page.locator('main')), 'clipped content').toEqual([]);
+        expect(await controlsShorterThan44(details), 'controls under 44px').toEqual([]);
+        const title = page.getByText('Skoda Octavia');
+        expect((await title.boundingBox())?.width ?? 0, 'title width').toBeGreaterThan(100);
+      }
+      expect(errors).toEqual([]);
       await testInfo.attach(`vehicle-stock-draft-filter-de-${width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
