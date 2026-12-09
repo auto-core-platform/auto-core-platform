@@ -36,6 +36,9 @@ describe('LedgerService', () => {
       storageLocation: {
         findMany: jest.fn(),
       },
+      purchaseOrder: { findMany: jest.fn().mockResolvedValue([]) },
+      inventoryCount: { findMany: jest.fn().mockResolvedValue([]) },
+      invoice: { findMany: jest.fn().mockResolvedValue([]) },
       inventoryTransaction: {
         createMany: jest.fn(),
         createManyAndReturn: jest.fn((_, ..._rest) => Promise.resolve([])),
@@ -731,6 +734,9 @@ describe('LedgerService', () => {
       quantity: new Prisma.Decimal('10'),
       type: TransactionType.PURCHASE_RECEIPT,
       reference_id: `ref-${index}`,
+      movement_group_id: null,
+      stock_transfer: null,
+      parts_reservation: null,
       cost_basis: new Prisma.Decimal('12.5'),
       createdAt: new Date(Date.UTC(2026, 0, 1, 0, 0, 100 - index)),
       item: { sku: 'SKU-1', name: 'Item 1', unit: 'l' },
@@ -768,8 +774,36 @@ describe('LedgerService', () => {
         limit: 20,
       });
       expect(result.data).toEqual([
-        expect.objectContaining({ id: rowId(0), extended_value: '125' }),
+        expect.objectContaining({
+          id: rowId(0),
+          extended_value: '125',
+          reference: {
+            kind: 'DELIVERY_NOTE',
+            number: 'ref-0',
+            document_id: null,
+          },
+        }),
       ]);
+      expect(result.data[0]).not.toHaveProperty('reference_input');
+    });
+
+    it('links purchase-order postings by number to the order', async () => {
+      mockPrisma.inventoryTransaction.findMany.mockResolvedValue([
+        { ...makeRow(0), reference_id: 'PO-2026-0003' },
+      ]);
+      mockPrisma.purchaseOrder.findMany.mockResolvedValue([
+        { id: 'po-1', order_number: 'PO-2026-0003' },
+      ]);
+
+      const result = await service.getTransactionHistoryPage(ITEM_ID, {
+        limit: 20,
+      });
+
+      expect(result.data[0].reference).toEqual({
+        kind: 'PURCHASE_ORDER',
+        number: 'PO-2026-0003',
+        document_id: 'po-1',
+      });
     });
 
     it('returns author name and balance after each booking per location', async () => {
@@ -820,7 +854,11 @@ describe('LedgerService', () => {
         limit: 20,
       });
 
-      expect(result.data.map((r) => r.balance_after)).toEqual(['14', '4', '15']);
+      expect(result.data.map((r) => r.balance_after)).toEqual([
+        '14',
+        '4',
+        '15',
+      ]);
       expect(result.data.map((r) => r.created_by_name)).toEqual([
         'Anna Lager',
         null,

@@ -1,3 +1,7 @@
+import {
+  classifyLedgerReference,
+  type LedgerReferenceRow,
+} from './ledger-reference.js';
 import { Injectable, BadRequestException, Inject } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
@@ -36,6 +40,21 @@ const HISTORY_SELECT = {
   created_by: { select: { firstName: true, lastName: true } },
   location_id: true,
   reversal_of_transaction_id: true,
+  movement_group_id: true,
+  stock_transfer: { select: { id: true, transfer_number: true } },
+  parts_reservation: {
+    select: {
+      workshop_task_line_item: {
+        select: {
+          workshop_task: {
+            select: {
+              workshop_order: { select: { id: true, order_number: true } },
+            },
+          },
+        },
+      },
+    },
+  },
   reversed_by: {
     select: { id: true },
   },
@@ -82,8 +101,21 @@ function formatUserDisplayName(
 
 const orNull = <T>(value: T | null | undefined): T | null => value ?? null;
 
+function referenceInputOf(row: HistoryRow): LedgerReferenceRow {
+  return {
+    type: row.type,
+    reference_id: row.reference_id,
+    movement_group_id: row.movement_group_id,
+    stock_transfer: row.stock_transfer,
+    workOrder:
+      row.parts_reservation?.workshop_task_line_item.workshop_task
+        .workshop_order ?? null,
+  };
+}
+
 function mapHistoryRow(row: HistoryRow) {
   return {
+    reference_input: referenceInputOf(row),
     id: row.id,
     seq: row.seq,
     location_id: row.location_id,
@@ -112,6 +144,7 @@ function withBalance(
   balances: Map<string, string>,
 ) {
   return {
+    reference_input: row.reference_input,
     id: row.id,
     quantity: row.quantity,
     type: row.type,
@@ -580,7 +613,11 @@ export class LedgerService {
     );
     return {
       ...page,
-      data: page.data.map((row) => withBalance(row, balances)),
+      data: await this.withReferences(
+        tenantId,
+        siteId,
+        page.data.map((row) => withBalance(row, balances)),
+      ),
     };
   }
 
@@ -607,7 +644,74 @@ export class LedgerService {
       { tenantId, siteId, itemId },
       [mapped],
     );
-    return withBalance(mapped, balances);
+    const [entry] = await this.withReferences(tenantId, siteId, [
+      withBalance(mapped, balances),
+    ]);
+    return entry;
+  }
+
+  /** Replaces the raw reference input by the classified, never-raw `reference` (AUT-1452). */
+  private async withReferences<
+    T extends { reference_input: LedgerReferenceRow },
+  >(tenantId: string, siteId: string, entries: T[]) {
+    const refs = [
+      ...new Set(
+        entries
+          .filter(
+            (e) =>
+              e.reference_input.reference_id &&
+              !e.reference_input.stock_transfer &&
+              (!e.reference_input.workOrder ||
+                e.reference_input.type === 'PURCHASE_RECEIPT'),
+          )
+          .map((e) => e.reference_input.reference_id as string),
+      ),
+    ];
+    const [purchaseOrders, inventoryCounts, invoices] = refs.length
+      ? await Promise.all([
+          this.prisma.purchaseOrder.findMany({
+            where: {
+              tenant_id: tenantId,
+              site_id: siteId,
+              order_number: { in: refs },
+            },
+            select: { id: true, order_number: true },
+          }),
+          this.prisma.inventoryCount.findMany({
+            where: {
+              tenant_id: tenantId,
+              site_id: siteId,
+              count_number: { in: refs },
+            },
+            select: { id: true, count_number: true },
+          }),
+          this.prisma.invoice.findMany({
+            where: {
+              tenant_id: tenantId,
+              site_id: siteId,
+              invoice_number: { in: refs },
+            },
+            select: { id: true, invoice_number: true },
+          }),
+        ])
+      : [[], [], []];
+    const lookups = {
+      purchaseOrders: new Map(
+        purchaseOrders.map((po) => [po.order_number, po.id]),
+      ),
+      inventoryCounts: new Map(
+        inventoryCounts.map((c) => [c.count_number, c.id]),
+      ),
+      invoices: new Map(
+        invoices.flatMap((inv) =>
+          inv.invoice_number ? [[inv.invoice_number, inv.id] as const] : [],
+        ),
+      ),
+    };
+    return entries.map(({ reference_input, ...rest }) => ({
+      ...rest,
+      reference: classifyLedgerReference(reference_input, lookups),
+    }));
   }
 
   private async findHistoryRows(

@@ -29,6 +29,7 @@ import { DASHBOARD_WIDGET_SOURCE_SALES_ORDERS } from '@/features/dashboard-widge
 import { formatDate } from '@/lib/format'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { PageLoader } from '@/components/ui/PageLoader'
+import { vehicleOptionLabel } from './sales-order-form'
 import { useSalesLocaleReady } from './useSalesOrderActions'
 import { useSalesOrderListRowBehaviour } from './useSalesOrderListRowBehaviour'
 
@@ -52,10 +53,6 @@ function customerDisplayName(customer: SalesOrder['customer']): string {
   return customer.type === 'COMPANY'
     ? customer.company_name ?? ''
     : `${customer.first_name} ${customer.last_name}`
-}
-
-function vehicleDisplayName(vehicle: NonNullable<SalesOrder['vehicle']>): string {
-  return `${vehicle.make} ${vehicle.model}`
 }
 
 export default function SalesOrderList() {
@@ -109,7 +106,7 @@ function SalesOrderListContent() {
       enableSorting: false,
       cell: ({ row }) => (
         <span>
-          {row.original.vehicle ? vehicleDisplayName(row.original.vehicle) : t('shared.emDash')}
+          {row.original.vehicle ? vehicleOptionLabel(row.original.vehicle) : t('shared.emDash')}
         </span>
       ),
     },

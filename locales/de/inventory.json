@@ -77,7 +77,22 @@
     "reverseConfirmDescription": "Es wird eine unveränderliche Gegenbuchung mit entgegengesetzter Menge und entgegengesetztem Wert erstellt.",
     "reverseSuccess": "Gegenbuchung gebucht",
     "reverseFailed": "Gegenbuchung konnte nicht gebucht werden",
-    "movementNotFound": "Bewegung nicht in der Liste (anderer Standort?)."
+    "movementNotFound": "Bewegung nicht in der Liste (anderer Standort?).",
+    "reference": {
+      "MANUAL_RECEIPT": "Manuell eingebucht",
+      "MANUAL_ADJUSTMENT": "Manuelle Korrektur",
+      "MANUAL_REVERSAL": "Gegenbuchung",
+      "REVALUATION": "Nachbewertung",
+      "OPENING_STOCK": "Anfangsbestand",
+      "TRANSFER": "Umlagerung",
+      "STOCK_TRANSFER": "Umlagerung {{number}}",
+      "PURCHASE_ORDER": "Bestellung {{number}}",
+      "INVENTORY_COUNT": "Inventur {{number}}",
+      "INVOICE": "Rechnung {{number}}",
+      "DELIVERY_NOTE": "Lieferschein {{number}}",
+      "WORK_ORDER": "Auftrag {{number}}",
+      "OTHER": "Sonstige Buchung"
+    }
   },
   "itemInfoCard": {
     "title": "Artikelinfo",
@@ -474,7 +489,8 @@
         "status": "Status",
         "requested": "Angefragt",
         "lines": "Positionen"
-      }
+      },
+      "partialApproval": "Teilmenge"
     },
     "detail": {
       "loading": "Umlagerung wird geladen…",
@@ -508,17 +524,34 @@
       "returnQtyPlaceholder": "Rückbuchungsmenge",
       "summary": {
         "approved": "Freigegeben {{qty}}",
-        "shippedOutstanding": "Versendet {{shipped}} · offen {{outstanding}}"
+        "shippedOutstanding": "Versendet {{shipped}} · offen {{outstanding}}",
+        "requested": "Angefragt {{qty}}"
       },
       "switchToSourceSite": "Wechseln Sie den aktiven Standort zu {{site}}, um Quell-Lagerplätze zu wählen und zu versenden.",
       "switchToSourceSiteFallback": "dem Quellstandort",
       "switchToDestSite": "Wechseln Sie den aktiven Standort zu {{site}}, um Ware zu empfangen.",
       "switchToDestSiteFallback": "dem Zielstandort",
+      "switchSiteAction": "Zu {{site}} wechseln",
+      "switchSiteActionFallback": "Standort wechseln",
       "rejectDialog": {
         "title": "Umlagerungsanfrage ablehnen?",
         "description": "Der Zielstandort wird informiert, dass diese Anfrage abgelehnt wurde.",
         "reasonOptional": "Grund (optional)"
       },
+      "returnDialog": {
+        "title": "Nicht empfangene Ware zurückbuchen?",
+        "effect": "Die Ware gilt danach als zurück im Quelllager.",
+        "hintLabel": "Hinweis zur Rückbuchung",
+        "reasonLegend": "Grund",
+        "confirm": "Zurückbuchen"
+      },
+      "returnReasons": {
+        "TRANSPORT_DAMAGE": "Transportschaden",
+        "NOT_ARRIVED": "Nicht angekommen",
+        "WRONG_DELIVERY": "Falsch geliefert"
+      },
+      "returnReasonLabel": "Rückbuchungsgrund",
+      "returnSection": "Differenz melden",
       "cancelDialog": {
         "title": "Umlagerung stornieren?",
         "description": "Die Umlagerung wird gestoppt, bevor Ware versendet wurde.",
@@ -536,7 +569,8 @@
         "selectSourceBins": "Wählen Sie für jede freigegebene Position einen Quell-Lagerplatz",
         "switchSiteBeforeReceive": "Wechseln Sie zum Zielstandort, bevor Sie empfangen",
         "enterReceiveQty": "Geben Sie Empfangsmenge und Ziel-Lagerplatz für mindestens eine Position ein",
-        "enterReturnQty": "Geben Sie eine Rückbuchungsmenge für mindestens eine Position ein"
+        "enterReturnQty": "Geben Sie eine Rückbuchungsmenge für mindestens eine Position ein",
+        "approveQtyInvalid": "Freigabemenge: 0 bis angefragte Menge, max. 3 Nachkommastellen"
       },
       "history": {
         "title": "Verlauf",
@@ -554,7 +588,10 @@
         },
         "by": "von {{name}}",
         "lineQty": "{{qty}} × {{label}}"
-      }
+      },
+      "approveSourceBin": "Quell-Lagerplatz (optional)",
+      "approveQtyLabel": "Freigeben: {{part}}",
+      "partialApproval": "Teilmenge"
     },
     "create": {
       "title": "Umlagerung anfordern",
@@ -566,6 +603,7 @@
       "searchPartsPlaceholder": "Nach SKU oder Bezeichnung suchen…",
       "noMatchingParts": "Keine passenden Teile.",
       "partAlreadyAdded": "Teil ist bereits in dieser Anfrage",
+      "swapSites": "Standorte tauschen",
       "selectBothSites": "Bitte wählen Sie Quell- und Zielstandort",
       "sitesMustDiffer": "Quell- und Zielstandort müssen unterschiedlich sein",
       "addAtLeastOneLine": "Fügen Sie mindestens eine Position hinzu",

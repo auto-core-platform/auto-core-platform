@@ -9,6 +9,8 @@ import {
   type VehicleSaleTradeInInput,
   type VehicleSaleTradeInPurchase,
 } from '@/api/vehicle-stock'
+import type { Customer } from '@/api/types'
+import { TradeInVehicleLookup } from '@/components/vehicle-stock/TradeInVehicleLookup'
 import { formatCurrency } from '@/lib/utils'
 import { getErrorMessage } from '@/lib/error-utils'
 import {
@@ -48,6 +50,8 @@ type VehicleSaleTradeInSectionProps = {
   salePrice: number
   purchase: VehicleSaleTradeInPurchase | null
   editable: boolean
+  /** The buyer: their vehicles in the Fahrzeugakte are offered for the trade-in. */
+  customer: Customer | null
   /** Reports the trade-in the form currently holds (null when empty or incomplete), saved or not. */
   onCurrentChange?: (current: TradeInSummary | null) => void
   ref?: Ref<VehicleSaleTradeInHandle>
@@ -58,6 +62,7 @@ export function VehicleSaleTradeInSection({
   salePrice,
   purchase,
   editable,
+  customer,
   onCurrentChange,
   ref,
 }: VehicleSaleTradeInSectionProps) {
@@ -215,6 +220,7 @@ export function VehicleSaleTradeInSection({
       <p className="text-xs text-muted-foreground">
         {saleId ? t('sale.tradeIn.hintWithSale') : t('sale.tradeIn.hintSaveFirst')}
       </p>
+      <TradeInVehicleLookup customer={customer} vin={draft.vin} canEdit={canEdit} autofill={purchase === null} setDraft={setDraft} />
       <div className="grid gap-3 md:grid-cols-2">
         <label className="space-y-1 text-sm">
           <span className="text-muted-foreground">{t('sale.tradeIn.allowanceLabel')}</span>
