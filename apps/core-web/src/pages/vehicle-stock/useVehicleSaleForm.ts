@@ -42,7 +42,7 @@ export function useVehicleSaleForm(
     setGarantieMonthsInput(stored.garantieMonthsInput)
     setGarantieTerms(stored.garantieTerms)
     if (existing.customer) setCustomer(customerFromSale(existing.customer))
-  }, [existing])
+  }, [existing, setSalePrice])
 
   // Only a consumer buyer can agree to a shortened Gewährleistung.
   const changeBuyerIsConsumer = (isConsumer: boolean) => {
