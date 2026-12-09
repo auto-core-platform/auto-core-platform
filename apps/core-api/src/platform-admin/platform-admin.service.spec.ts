@@ -435,7 +435,10 @@ describe('PlatformAdminService', () => {
       ]);
 
       await expect(
-        service.create({ name: 'Second', slug: ' Default-Workshop ' }),
+        service.create(
+          { name: 'Second', slug: ' Default-Workshop ' },
+          superAdmin,
+        ),
       ).rejects.toMatchObject({
         status: 409,
         response: {
@@ -456,7 +459,7 @@ describe('PlatformAdminService', () => {
       mockSystemPrisma.tenant.findMany.mockResolvedValue([]);
 
       await expect(
-        service.update('tenant-1', { slug: 'other' }),
+        service.update('tenant-1', { slug: 'other' }, superAdmin),
       ).rejects.toMatchObject({
         response: {
           code: 'PLATFORM_TENANT_SLUG_TAKEN',
