@@ -19,8 +19,8 @@ const AGE_BY_COST_DESC = {
 };
 const MARGIN_WEAKEST_FIRST = {
   data: [
-    { id: 's-1', sale_number: 'VK-1', vehicle_id: 'v-1', make: 'VW', model: 'Golf', year: 2020, inventory_role: 'USED', invoice_date: '2026-10-05T00:00:00.000Z', sale_price: '9000.00', cost_basis_snapshot: '9500.00', gross_margin_eur: '-500.00', gross_margin_percent: '-5.56', days_to_sell: 40, margin_taxed: false },
-    { id: 's-2', sale_number: 'VK-2', vehicle_id: 'v-2', make: 'Audi', model: 'A4', year: 2021, inventory_role: 'USED', invoice_date: '2026-10-06T00:00:00.000Z', sale_price: '20000.00', cost_basis_snapshot: '17000.00', gross_margin_eur: '3000.00', gross_margin_percent: '15.00', days_to_sell: 20, margin_taxed: true },
+    { id: 's-1', sale_number: 'VK-1', buyer_name: 'Max Muster', vehicle_id: 'v-1', make: 'VW', model: 'Golf', year: 2020, inventory_role: 'USED', invoice_date: '2026-10-05T00:00:00.000Z', sale_price: '9000.00', cost_basis_snapshot: '9500.00', gross_margin_eur: '-500.00', gross_margin_percent: '-5.56', days_to_sell: 40, margin_taxed: false },
+    { id: 's-2', sale_number: 'VK-2', buyer_name: 'Muster GmbH', vehicle_id: 'v-2', make: 'Audi', model: 'A4', year: 2021, inventory_role: 'USED', invoice_date: '2026-10-06T00:00:00.000Z', sale_price: '20000.00', cost_basis_snapshot: '17000.00', gross_margin_eur: '3000.00', gross_margin_percent: '15.00', days_to_sell: 20, margin_taxed: true },
   ],
   meta: META,
   totals: { count: 2, gross_margin_total: '2500.00', gross_margin_average: '1250.00', gross_margin_known_count: 2, gross_margin_unknown_count: 0, by_inventory_role: {} },
