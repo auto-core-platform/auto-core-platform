@@ -4367,6 +4367,8 @@ model PurchaseInvoice {
   invoice_date                     DateTime
   due_date                         DateTime
   total_amount                     Decimal               @db.Decimal(10, 2)
+  /// Gross amount printed on the paper bill (AUT-1534). Null = not entered; posting compares it with total_amount.
+  document_total                   Decimal?              @db.Decimal(10, 2)
 
   lines    PurchaseInvoiceLine[]
   payments PurchaseInvoicePayment[]

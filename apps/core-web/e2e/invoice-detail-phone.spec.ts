@@ -560,7 +560,11 @@ test.describe('Invoice detail paid and outstanding amounts (AUT-1099)', () => {
     const badge = page.getByText(deSales.invoices.paymentState.partiallyPaid)
     // The settlement card shows its own "Offen: € 70,00", so the amount is asserted on the totals row itself.
     const paidRow = page.getByText(deSales.invoices.detail.totals.paid, { exact: true }).locator('..')
-    const outstandingRow = page.getByText(deSales.invoices.detail.totals.outstanding, { exact: true }).locator('..')
+    // "Offen" is also the status badge, so only the totals row with an amount counts.
+    const outstandingRow = page
+      .getByText(deSales.invoices.detail.totals.outstanding, { exact: true })
+      .locator('..')
+      .filter({ hasText: /€/ })
     const subjects = [badge, paidRow, outstandingRow]
 
     await page.setViewportSize({ width: 1280, height: 800 })

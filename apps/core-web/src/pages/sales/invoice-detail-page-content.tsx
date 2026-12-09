@@ -28,6 +28,8 @@ import { useActionDialogParam } from '@/features/actions/use-action-dialog-param
 import { InvoiceDetailHeader } from './InvoiceDetailHeader'
 import { InvoiceLineItemsCard } from './InvoiceLineItemsCard'
 import { InvoiceCustomerRow, InvoiceOriginOrderRow, InvoiceVehicleRow } from './invoice-info-links'
+import { InvoiceWorkshopOrderCard } from './InvoiceWorkshopOrderCard'
+import { isWorkshopDraft } from '@/features/actions/invoice-actions'
 import { RelatedCreditNotesCard } from './RelatedCreditNotesCard'
 import { toNumber } from './invoice-detail-lines'
 import { CustomerCreditNotice } from '@/components/finance/CustomerCreditNotice'
@@ -145,6 +147,8 @@ function InvoiceDetailView({ invoice, settlement, creditNotes, pdf }: InvoiceDet
         onDownloadPdf={pdf.download}
         isDownloadingPdf={pdf.isLoading}
       />
+
+      {isWorkshopDraft(invoice) ? <InvoiceWorkshopOrderCard invoice={invoice} /> : null}
 
       <CustomerCreditNotice amount={invoice.customer_credit_amount} />
 
