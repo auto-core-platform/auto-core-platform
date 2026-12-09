@@ -84,6 +84,34 @@
       "color": "Color",
       "key_number": "Key number",
       "registration_certificate_no": "Registration certificate"
+    },
+    "cost": {
+      "add": "Add cost",
+      "title": "Book external cost",
+      "amount": "Net amount (€)",
+      "amountInvalid": "Enter a valid amount, e.g. 350.00.",
+      "category": "Type",
+      "categories": {
+        "PAINT": "Paint shop",
+        "TRANSPORT": "Transport",
+        "INSPECTION": "External inspection",
+        "REPAIR": "External repair",
+        "OTHER": "Other"
+      },
+      "supplier": "Supplier",
+      "document": "Receipt number",
+      "date": "Date",
+      "notes": "Note",
+      "save": "Book",
+      "booked": "Cost booked.",
+      "bookFailed": "Could not book the cost.",
+      "reverse": "Cancel",
+      "reverseTitle": "Cancel this cost entry?",
+      "reverseDescription": "The cost basis drops by this amount again. A counter entry is added to the ledger.",
+      "keep": "Keep",
+      "reversed": "Cost cancelled.",
+      "reverseFailed": "Could not cancel the cost.",
+      "reversal": "Cancellation"
     }
   },
   "purchase": {

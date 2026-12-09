@@ -3251,6 +3251,18 @@
       "public": false,
       "params": []
     },
+    "VEHICLE_COST_ALREADY_REVERSED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_COST_ENTRY_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_COST_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_EQUIPMENT_OPTION_INVALID": {
       "public": false,
       "params": []
