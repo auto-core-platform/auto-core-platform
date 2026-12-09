@@ -51,7 +51,7 @@ async function screenshotLedger(page: Page, ledger: Locator) {
   await ledger.scrollIntoViewIfNeeded();
   // Let the resized layout paint before capturing (the first capture of a run was blank without this).
   await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
-  await expect(ledger.locator('li, tr').first()).toBeInViewport();
+  await expect(ledger).toBeInViewport();
   const area = await ledger.boundingBox();
   const body = area ? await page.screenshot({ clip: area }) : await ledger.screenshot();
   if (size) await page.setViewportSize(size);
