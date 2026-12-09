@@ -38,9 +38,9 @@
     "unknownItem": "Unknown item",
     "processing": "Processing…",
     "generating": "Generating…",
-    "creating": "Creating…",
     "saving": "Saving…",
-    "loading": "Loading…"
+    "loading": "Loading…",
+    "creating": "Creating…"
   },
   "columns": {
     "document": "Document",
@@ -323,13 +323,17 @@
     },
     "create": {
       "title": "Create purchase order",
-      "stepBrand": "Step 1: Select brand",
-      "stepVendor": "Step 2: Select vendor",
-      "vendorsForBrand": "Showing vendors for {{brand}}",
-      "noVendorsForBrand": "No vendors found for this brand.",
       "createFailed": "Failed to create PO",
       "createUnconfirmed": "Purchase order not confirmed. Check the order list before creating it again.",
       "created": "Purchase order created",
+      "searchLabel": "Vendor",
+      "searchPlaceholder": "Name, account number or brand",
+      "recent": "Recently used",
+      "allVendors": "All vendors",
+      "brandFilter": "Filter by brand",
+      "brandAll": "All brands",
+      "noVendors": "No vendors yet.",
+      "noMatch": "No vendor found.",
       "createButton": "Create purchase order"
     },
     "detail": {
@@ -419,9 +423,24 @@
       "receiveDialog": {
         "title": "Receive goods for {{orderNumber}}",
         "receiveNow": "Receive now",
-        "maxRemaining": "At most {{remaining}} open",
         "warehouse": "Target warehouse",
-        "warehousePlaceholder": "Select warehouse"
+        "warehousePlaceholder": "Select warehouse",
+        "overDelivery": {
+          "title": "Over-delivery",
+          "hintLabel": "Over-delivery hint",
+          "explain": "Accept raises the ordered quantity and books everything in. Return books only the open rest and notes the extra units on the line for invoice checking.",
+          "accept": "Accept",
+          "reject": "Return",
+          "pickDecision": "Choose for extra units",
+          "excess_one": "{{count}} unit more than ordered",
+          "excess_other": "{{count}} units more than ordered"
+        }
+      },
+      "overDelivery": {
+        "accepted_one": "{{count}} unit over-delivery accepted",
+        "accepted_other": "{{count}} units over-delivery accepted",
+        "rejected_one": "{{count}} unit returned to vendor",
+        "rejected_other": "{{count}} units returned to vendor"
       },
       "onOrderSuggestion": "{{qty}} on order",
       "alreadyOrderedPurchaseOrder": "Already {{qty}} pcs ordered from {{partner}} ({{number}})",

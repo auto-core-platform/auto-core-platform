@@ -591,6 +591,7 @@
     "PURCHASE_PAYMENT_EXCEEDS_OPEN_AMOUNT": "Die Zahlung übersteigt den offenen Betrag der Rechnung.",
     "PURCHASE_PAYMENT_INVOICE_NOT_PAYABLE": "Zahlungen sind nur für gebuchte, noch nicht bezahlte Rechnungen möglich.",
     "PURCHASE_PAYMENT_NOT_FOUND": "Die Zahlung wurde nicht gefunden.",
+    "PURCHASE_RECEIPT_ACCEPT_RESERVED": "Die Bestellmenge einer Position mit Reservierung kann nicht erhöht werden. Bitte senden Sie die Mehrmenge zurück.",
     "PURCHASE_RECEIPT_EXCEEDS_REMAINING": "Höchstens {{remaining}} von {{sku}} noch offen.",
     "PUSH_MESSAGE_REJECTED": "Der Push-Dienst hat die Nachricht als ungültig abgelehnt.",
     "PUSH_PROVIDER_UNAVAILABLE": "Der Push-Dienst hat die Nachricht nicht angenommen. Sie wird erneut versucht.",

@@ -49,6 +49,7 @@ describe('search type registry', () => {
       'fz',
       'rf',
       'a',
+      'mt',
       'tm',
       'kv',
       'ka',
