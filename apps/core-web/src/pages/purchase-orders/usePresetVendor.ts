@@ -11,7 +11,6 @@ export function usePresetVendor(vendors: Vendor[], vendorIdFromParams: string, s
         presetVendor,
         vendorStepVendors: presetVendor ? [presetVendor] : brandVendors,
         vendorStepBrand: presetVendor ? null : selectedBrand,
-        step,
         setStep,
         showBrandStep: step === 1 && !presetVendor,
         showVendorStep: step === 2 || Boolean(presetVendor),

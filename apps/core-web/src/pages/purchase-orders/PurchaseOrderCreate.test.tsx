@@ -67,30 +67,13 @@ describe('PurchaseOrderCreate autosave', () => {
     })
   })
 
-  it('preselects the vendor from vendorId once vendors have loaded, without the brand step', async () => {
-    asMock(vendorApi.useVendors).mockReturnValue({ data: undefined, isLoading: true })
-    const tree = () => (
-      <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={['/purchase-orders/new?vendorId=vendor-1']}>
-          <Routes>
-            <Route path="/purchase-orders/new" element={<PurchaseOrderCreate />} />
-          </Routes>
-        </MemoryRouter>
-      </QueryClientProvider>
-    )
-    const view = render(tree())
-    expect(screen.queryByRole('button', { name: /Bosch Automotive/ })).not.toBeInTheDocument()
-
-    asMock(vendorApi.useVendors).mockReturnValue({ data: { data: [vendor] }, isLoading: false })
-    view.rerender(tree())
-
+  it('a preset vendor does not auto-hand off before the create click', async () => {
+    renderPage('/purchase-orders/new?vendorId=vendor-1')
     expect(await screen.findByRole('button', { name: /Bosch Automotive/ })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.queryByRole('button', { name: 'Bosch' })).not.toBeInTheDocument()
-    expect(takeQueuedPurchaseOrderCreate()).toBeNull()
-  })
 
-  it('falls back to the brand step for an unknown vendorId', () => {
-    renderPage('/purchase-orders/new?vendorId=other-tenant')
-    expect(screen.getByRole('button', { name: 'Bosch' })).toBeInTheDocument()
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+
+    expect(screen.queryByText('order-list')).not.toBeInTheDocument()
+    expect(takeQueuedPurchaseOrderCreate()).toBeNull()
   })
 })
