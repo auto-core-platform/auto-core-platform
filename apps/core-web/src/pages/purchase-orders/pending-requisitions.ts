@@ -10,12 +10,30 @@ export type PendingRequisition = {
   unitCostByLine: Record<string, number>
 }
 
-const STORAGE_KEY = 'shortage-pending-requisitions'
+/** Registered in `TENANT_SESSION_STORAGE_PREFIXES`: dropped on logout, user change and tenant or site switch. */
+export const PENDING_REQUISITIONS_STORAGE_KEY = 'acp.shortage-pending-requisitions.v1'
+
+function isPendingRequisition(value: unknown): value is PendingRequisition {
+  const entry = value as Partial<PendingRequisition> | null
+  return (
+    typeof entry === 'object' &&
+    entry !== null &&
+    typeof entry.brandId === 'number' &&
+    typeof entry.make === 'string' &&
+    typeof entry.unitCostByLine === 'object' &&
+    entry.unitCostByLine !== null &&
+    typeof entry.requisition === 'object' &&
+    entry.requisition !== null &&
+    typeof entry.requisition.id === 'string' &&
+    Array.isArray(entry.requisition.lines)
+  )
+}
 
 function readStored(): PendingRequisition[] {
   try {
-    const raw = window.sessionStorage.getItem(STORAGE_KEY)
-    return raw ? (JSON.parse(raw) as PendingRequisition[]) : []
+    const raw = window.sessionStorage.getItem(PENDING_REQUISITIONS_STORAGE_KEY)
+    const parsed: unknown = raw ? JSON.parse(raw) : []
+    return Array.isArray(parsed) ? parsed.filter(isPendingRequisition) : []
   } catch {
     return []
   }
@@ -23,7 +41,7 @@ function readStored(): PendingRequisition[] {
 
 function writeStored(entries: PendingRequisition[]) {
   try {
-    window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(entries))
+    window.sessionStorage.setItem(PENDING_REQUISITIONS_STORAGE_KEY, JSON.stringify(entries))
   } catch {
     // Storage is a convenience for reloads; the page state still holds the entries.
   }

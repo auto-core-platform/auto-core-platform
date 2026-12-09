@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { usePartsShortages } from '@/api/parts-requisitions'
 import { useVendors } from '@/api/vendors'
@@ -20,8 +20,9 @@ export default function PartsShortageQueue() {
   const shortages = usePartsShortages()
   const vendors = useVendors({ page: 1, pageSize: 100, filters: [] })
   const pending = usePendingRequisitions()
-  const pendingBrands = new Set(pending.entries.map((entry) => entry.brandId))
-  const groups = useMemo(() => groupShortagesByMake(shortages.data ?? []), [shortages.data])
+  // Only the lines a pending requisition already covers are hidden; other shortages of the make stay orderable.
+  const pendingLines = new Set(pending.entries.flatMap((entry) => entry.requisition.lines.map((line) => line.workshopTaskLineItemId)))
+  const groups = groupShortagesByMake((shortages.data ?? []).filter((shortage) => !pendingLines.has(shortage.workshopTaskLineItemId)))
 
   return (
     <div className="space-y-6">
@@ -52,9 +53,7 @@ export default function PartsShortageQueue() {
               onDone={pending.clear}
             />
           ))}
-          {groups
-            .filter((group) => group.brandId === null || !pendingBrands.has(group.brandId))
-            .map((group) => (
+          {groups.map((group) => (
               <ShortageGroupCard
                 key={`${group.brandId ?? 'none'}:${group.make}`}
                 group={group}

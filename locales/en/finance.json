@@ -931,6 +931,7 @@
     "ordered": "Purchase order {{orderNumber}} created",
     "requisitionFailed": "Parts request could not be created.",
     "orderFailed": "Purchase order could not be created.",
-    "pendingNotice": "Request raised, order failed. Choose a vendor and order again."
+    "pendingNotice": "Order failed – order again",
+    "discard": "Discard"
   }
 }

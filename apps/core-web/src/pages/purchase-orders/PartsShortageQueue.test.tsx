@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import * as requisitionApi from '@/api/parts-requisitions'
 import * as vendorApi from '@/api/vendors'
 import type { PartsRequisition, PartsShortage } from '@/api/types'
+import { PENDING_REQUISITIONS_STORAGE_KEY } from './pending-requisitions'
 import PartsShortageQueue from './PartsShortageQueue'
 
 registerGermanUiForTests()
@@ -141,5 +142,72 @@ describe('PartsShortageQueue', () => {
       { vehicleMakeBrandId: 7, vendorId: 'v-1', pending: { requisition: sheet, unitCostByLine: { 'line-1': 42.5 } } },
       expect.any(Object),
     )
+  })
+
+  describe('a pending requisition (AUT-1575)', () => {
+    const sheet = {
+      id: 'req-1',
+      lines: [{ id: 'l1', reservationId: 'res-1', workshopTaskLineItemId: 'line-1', itemNo: 'BP-1', description: 'Bremsbeläge', workshopOrderNumber: 'WO-2026-0003', quantity: '1' }],
+    } as unknown as PartsRequisition
+    const otherVwShortage: PartsShortage = { ...brakePads, workshopTaskLineItemId: 'line-9', itemNo: 'ZF-9', description: 'Zündkerzen' }
+
+    const seedPending = () =>
+      window.sessionStorage.setItem(
+        PENDING_REQUISITIONS_STORAGE_KEY,
+        JSON.stringify([{ brandId: 7, make: 'VW', requisition: sheet, unitCostByLine: { 'line-1': 42.5 } }]),
+      )
+
+    it('hides only its own lines: a new shortage of the same make stays orderable', () => {
+      seedPending()
+      setShortages({ data: [brakePads, otherVwShortage] })
+      renderPage()
+      expect(screen.getByTestId('pending-requisition')).toBeInTheDocument()
+      const rows = screen.getAllByTestId('shortage-row')
+      expect(rows).toHaveLength(1)
+      expect(rows[0]).toHaveTextContent('ZF-9 Zündkerzen')
+    })
+
+    it('drops the entry when the retry is rejected for good (409) and the make stays orderable', async () => {
+      seedPending()
+      setShortages({ data: [otherVwShortage] })
+      mutate.mockImplementation((_vars, options) =>
+        options.onError(new requisitionApi.RequisitionOrderError('x', sheet, {}, 409)),
+      )
+      renderPage()
+      fireEvent.click(screen.getAllByRole('combobox')[0])
+      fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
+      fireEvent.click(screen.getAllByRole('button', { name: text.order })[0])
+      expect(screen.queryByTestId('pending-requisition')).not.toBeInTheDocument()
+      expect(screen.getByTestId('shortage-group')).toBeInTheDocument()
+      expect(window.sessionStorage.getItem(PENDING_REQUISITIONS_STORAGE_KEY)).toBe('[]')
+    })
+
+    it('keeps the entry on a transient failure (500)', async () => {
+      seedPending()
+      setShortages({ data: [] })
+      mutate.mockImplementation((_vars, options) =>
+        options.onError(new requisitionApi.RequisitionOrderError('x', sheet, {}, 500)),
+      )
+      renderPage()
+      fireEvent.click(screen.getByRole('combobox'))
+      fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
+      fireEvent.click(screen.getByRole('button', { name: text.order }))
+      expect(screen.getByTestId('pending-requisition')).toBeInTheDocument()
+    })
+
+    it('discards the entry on request', () => {
+      seedPending()
+      setShortages({ data: [] })
+      renderPage()
+      fireEvent.click(screen.getByRole('button', { name: text.discard }))
+      expect(screen.queryByTestId('pending-requisition')).not.toBeInTheDocument()
+    })
+
+    it('ignores stored entries of an unknown shape', () => {
+      window.sessionStorage.setItem(PENDING_REQUISITIONS_STORAGE_KEY, '[{"brandId":7}]')
+      setShortages({ data: [] })
+      renderPage()
+      expect(screen.queryByTestId('pending-requisition')).not.toBeInTheDocument()
+    })
   })
 })

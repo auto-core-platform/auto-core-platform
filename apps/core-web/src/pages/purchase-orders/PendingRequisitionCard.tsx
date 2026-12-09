@@ -2,14 +2,17 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { useOrderShortages } from '@/api/parts-requisitions'
+import { RequisitionOrderError, useOrderShortages } from '@/api/parts-requisitions'
 import type { Vendor } from '@/api/types'
+import { Button } from '@/components/ui/button'
 import { SubmitButtonPending } from '@/components/data-table/data-table-states'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatQuantity } from '@/lib/format'
 import type { PendingRequisition } from './pending-requisitions'
 import { VendorPicker } from './ShortageGroupCard'
+
+const TERMINAL_STATUSES: ReadonlySet<number> = new Set([404, 409, 422])
 
 /** A raised requisition whose order failed: only the vendor can change, the lines and costs are as raised. */
 export function PendingRequisitionCard({
@@ -42,7 +45,13 @@ export function PendingRequisitionCard({
           toast.success(t('shortages.ordered', { orderNumber: purchaseOrder.order_number }))
           void navigate(`/purchase-orders/${purchaseOrder.id}`)
         },
-        onError: (error) => toast.error(getErrorMessage(error, t('shortages.orderFailed'))),
+        onError: (error) => {
+          toast.error(getErrorMessage(error, t('shortages.orderFailed')))
+          // Gone, already ordered or no longer open: the requisition can never be ordered, so it must not block the card.
+          if (error instanceof RequisitionOrderError && error.status !== null && TERMINAL_STATUSES.has(error.status)) {
+            onDone(pending.brandId)
+          }
+        },
       },
     )
 
@@ -71,6 +80,9 @@ export function PendingRequisitionCard({
             onChange={setVendorId}
             id={`pending-${pending.brandId}`}
           />
+          <Button variant="outline" className="max-sm:min-h-11 max-sm:w-full" onClick={() => onDone(pending.brandId)}>
+            {t('shortages.discard')}
+          </Button>
           <SubmitButtonPending
             pending={order.isPending}
             label={t('shortages.order')}

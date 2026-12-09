@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { getErrorMessage, parseHttpError } from '@/lib/error-utils'
+import { getErrorMessage, getHttpErrorStatus, parseHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import type { PartsRequisition, PartsShortage, PurchaseOrder } from './types'
 import { fetchWithAuth } from './client'
@@ -41,9 +41,17 @@ export type ShortageOrderInput = {
 export class RequisitionOrderError extends Error {
   readonly requisition: PartsRequisition
   readonly unitCostByLine: Record<string, number>
+  /** HTTP status of the failed order step; 404, 409 and 422 mean the requisition can never be ordered. */
+  readonly status: number | null
 
-  constructor(message: string, requisition: PartsRequisition, unitCostByLine: Record<string, number>) {
+  constructor(
+    message: string,
+    requisition: PartsRequisition,
+    unitCostByLine: Record<string, number>,
+    status: number | null = null,
+  ) {
     super(message)
+    this.status = status
     this.requisition = requisition
     this.unitCostByLine = unitCostByLine
   }
@@ -99,6 +107,7 @@ export function useOrderShortages() {
           getErrorMessage(error, i18n.t('finance:shortages.orderFailed')),
           sheet,
           unitCostByLine,
+          getHttpErrorStatus(error),
         )
       }
     },
