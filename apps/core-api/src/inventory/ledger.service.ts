@@ -660,7 +660,8 @@ export class LedgerService {
             (e) =>
               e.reference_input.reference_id &&
               !e.reference_input.stock_transfer &&
-              !e.reference_input.workOrder,
+              (!e.reference_input.workOrder ||
+                e.reference_input.type === 'PURCHASE_RECEIPT'),
           )
           .map((e) => e.reference_input.reference_id as string),
       ),

@@ -109,6 +109,14 @@ export function classifyLedgerReference(
   lookups: LedgerReferenceLookups,
 ): LedgerReference {
   const ref = row.reference_id;
+  // A receipt into a job tote also carries the work order; its own document is the PO.
+  const receiptPo =
+    ref && row.type === 'PURCHASE_RECEIPT'
+      ? lookups.purchaseOrders.get(ref)
+      : undefined;
+  if (ref && receiptPo) {
+    return { kind: 'PURCHASE_ORDER', number: ref, document_id: receiptPo };
+  }
   return (
     classifyByRelation(row) ??
     classifyByCode(row) ??

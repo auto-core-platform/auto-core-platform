@@ -122,6 +122,23 @@ describe('classifyLedgerReference', () => {
     ).toBe('OTHER');
   });
 
+  it('prefers the purchase order over the work order for a reserved receipt', () => {
+    expect(
+      classifyLedgerReference(
+        row({
+          type: 'PURCHASE_RECEIPT',
+          reference_id: 'PO-2026-0003',
+          workOrder: { id: 'w1', order_number: 'WO-2026-0001' },
+        }),
+        lookups,
+      ),
+    ).toEqual({
+      kind: 'PURCHASE_ORDER',
+      number: 'PO-2026-0003',
+      document_id: 'po-id',
+    });
+  });
+
   it('falls back to OTHER for unknown references', () => {
     expect(
       classifyLedgerReference(row({ reference_id: 'weird' }), lookups).kind,
