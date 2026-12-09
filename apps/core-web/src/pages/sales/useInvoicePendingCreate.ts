@@ -24,13 +24,17 @@ export function queueInvoiceDraftCreate(request: InvoiceDraftCreateRequest) {
   queuedCreate = request
 }
 
-export function handOffInvoiceDraft(order: SalesOrder, navigate: NavigateFunction) {
+export function invoiceDraftRequestFor(order: SalesOrder): InvoiceDraftCreateRequest {
   const customer = order.customer
   const customerName =
     customer.type === 'COMPANY' && customer.company_name
       ? customer.company_name
       : `${customer.first_name} ${customer.last_name}`.trim()
-  queueInvoiceDraftCreate({ orderId: order.id, customerName })
+  return { orderId: order.id, customerName }
+}
+
+export function handOffInvoiceDraft(order: SalesOrder, navigate: NavigateFunction) {
+  queueInvoiceDraftCreate(invoiceDraftRequestFor(order))
   navigate(APP_ROUTE_PATHS.salesInvoices, { replace: true })
 }
 
