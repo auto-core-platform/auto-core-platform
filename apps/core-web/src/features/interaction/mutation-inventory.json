@@ -486,6 +486,13 @@
       "serverConfirmedReason": "Releasing picks moves stock back to its source bins; the server decides what is still reserved, so the client cannot predict the result."
     },
     {
+      "operationId": "sales.order.advanceStatus",
+      "owningHook": "useAdvanceSalesOrderStatus",
+      "sourceFile": "api/sales-orders.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server validates the allowed status transition and the caller's right; the client cannot predict a rejection."
+    },
+    {
       "operationId": "sales.order.delete",
       "owningHook": "useDeleteSalesOrder",
       "sourceFile": "api/sales-orders.ts",
