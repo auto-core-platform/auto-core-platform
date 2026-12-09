@@ -23438,7 +23438,8 @@ export interface operations {
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: string;
-                status?: "DRAFT" | "CONFIRMED" | "IN_PROGRESS" | "COMPLETED" | "INVOICED";
+                /** @description One or more of DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, comma separated. */
+                status?: string;
             };
             header?: {
                 /** @description Required in cursor mode (ADR-0038). */
@@ -23487,7 +23488,8 @@ export interface operations {
             query?: {
                 params?: string;
                 search?: string;
-                status?: "DRAFT" | "CONFIRMED" | "IN_PROGRESS" | "COMPLETED" | "INVOICED";
+                /** @description One or more of DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, comma separated. */
+                status?: string;
             };
             header: {
                 "X-ACP-Scope-Context": string;

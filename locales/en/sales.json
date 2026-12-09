@@ -146,6 +146,10 @@
       "description": "Manage your sales pipeline and job cards.",
       "newOrder": "New order",
       "searchPlaceholder": "Search orders...",
+      "quickFilters": {
+        "label": "Status filter",
+        "open": "Open"
+      },
       "saveViewTitle": "Sales Orders",
       "deleteConfirmTitle": "Delete sales order",
       "deleteConfirm": "Are you sure you want to delete this sales order?",

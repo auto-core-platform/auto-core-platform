@@ -146,6 +146,10 @@
       "description": "Kundenaufträge anlegen, verfolgen und verrechnen.",
       "newOrder": "Neuer Auftrag",
       "searchPlaceholder": "Aufträge durchsuchen…",
+      "quickFilters": {
+        "label": "Statusfilter",
+        "open": "Offen"
+      },
       "saveViewTitle": "Kundenaufträge",
       "deleteConfirmTitle": "Kundenauftrag löschen",
       "deleteConfirm": "Diesen Kundenauftrag wirklich löschen?",
