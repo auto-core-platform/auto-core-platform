@@ -841,7 +841,11 @@ describe('executeFindAllPurchaseOrdersByTotal', () => {
     expect(prisma.purchaseOrder.findMany).toHaveBeenNthCalledWith(
       2,
       expect.objectContaining({
-        where: { id: { in: ['b', 'a'] }, tenant_id: 'tenant-1' },
+        where: {
+          id: { in: ['b', 'a'] },
+          tenant_id: 'tenant-1',
+          site_id: 'site-1',
+        },
       }),
     );
   });

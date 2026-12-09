@@ -179,7 +179,7 @@ export async function executeFindAllPurchaseOrdersByTotal(
   if (pageIds.length === 0) return { data: [], total: sortedIds.length };
 
   const rows = await prisma.purchaseOrder.findMany({
-    where: { id: { in: pageIds }, tenant_id: tenantId },
+    where: { id: { in: pageIds }, tenant_id: tenantId, site_id: siteId },
     include: { vendor: true, items: true },
   });
   const byId = new Map(rows.map((row) => [row.id, row]));
