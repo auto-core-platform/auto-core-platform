@@ -46164,6 +46164,39 @@
           "pageCount"
         ]
       },
+      "VehicleStockAgeReportTotalsDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number"
+          },
+          "cost_basis": {
+            "type": "string"
+          },
+          "average_days_in_stock": {
+            "type": "number",
+            "nullable": true
+          },
+          "over_90_count": {
+            "type": "number"
+          },
+          "over_90_cost_basis": {
+            "type": "string"
+          },
+          "over_90_share_percent": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "count",
+          "cost_basis",
+          "average_days_in_stock",
+          "over_90_count",
+          "over_90_cost_basis",
+          "over_90_share_percent"
+        ]
+      },
       "VehicleStockAgeReportSummaryDto": {
         "type": "object",
         "properties": {
@@ -46178,12 +46211,16 @@
             "additionalProperties": {
               "type": "number"
             }
+          },
+          "totals": {
+            "$ref": "#/components/schemas/VehicleStockAgeReportTotalsDto"
           }
         },
         "required": [
           "over_90_count",
           "over_90_cost_basis",
-          "bucket_counts"
+          "bucket_counts",
+          "totals"
         ]
       },
       "VehicleStockAgeReportResponseDto": {

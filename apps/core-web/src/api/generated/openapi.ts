@@ -13860,12 +13860,21 @@ export interface components {
             totalPages: number;
             pageCount: number;
         };
+        VehicleStockAgeReportTotalsDto: {
+            count: number;
+            cost_basis: string;
+            average_days_in_stock: number | null;
+            over_90_count: number;
+            over_90_cost_basis: string;
+            over_90_share_percent: number | null;
+        };
         VehicleStockAgeReportSummaryDto: {
             over_90_count: number;
             over_90_cost_basis: string;
             bucket_counts: {
                 [key: string]: number;
             };
+            totals: components["schemas"]["VehicleStockAgeReportTotalsDto"];
         };
         VehicleStockAgeReportResponseDto: {
             data: components["schemas"]["VehicleStockAgeReportRowDto"][];

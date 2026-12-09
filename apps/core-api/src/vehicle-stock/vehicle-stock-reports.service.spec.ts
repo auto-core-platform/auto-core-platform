@@ -93,6 +93,17 @@ describe('VehicleStockReportsService', () => {
       '91_180': 1,
       over_180: 5,
     });
+    expect(report.summary.totals).toEqual({
+      count: 1,
+      cost_basis: '10300.00',
+      average_days_in_stock: expect.any(Number),
+      over_90_count: 1,
+      over_90_cost_basis: '10300.00',
+      over_90_share_percent: 100,
+    });
+    expect(prisma.vehicle.aggregate.mock.calls[1][0].where).toEqual(
+      prisma.vehicle.findMany.mock.calls[0][0].where,
+    );
     expect(report.meta).toMatchObject({ total: 2, page: 2, limit: 10 });
     const pageQuery = prisma.vehicle.findMany.mock.calls[0][0];
     expect(pageQuery).toMatchObject({ skip: 10, take: 10 });

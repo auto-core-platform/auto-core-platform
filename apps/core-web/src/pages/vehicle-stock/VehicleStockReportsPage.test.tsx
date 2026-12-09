@@ -83,6 +83,43 @@ describe('VehicleStockReportsPage', () => {
     })
   })
 
+  it('WHEN the age report has totals THEN the header shows count, stock value, average days and over-90 share', () => {
+    vi.mocked(vehicleStockApi.useVehicleStockAgeReport).mockReturnValue({
+      data: {
+        data: [],
+        meta: { total: 9, page: 1, limit: 25, pageSize: 25, totalPages: 1, pageCount: 1 },
+        summary: {
+          over_90_count: 3, over_90_cost_basis: '53750.00', bucket_counts: {},
+          totals: {
+            count: 9, cost_basis: '148424.00', average_days_in_stock: 72.4,
+            over_90_count: 3, over_90_cost_basis: '53750.00', over_90_share_percent: 33.3,
+          },
+        },
+      },
+      isLoading: false,
+    } as unknown as ReturnType<typeof vehicleStockApi.useVehicleStockAgeReport>)
+    renderPage()
+
+    const totals = within(screen.getByLabelText('Kennzahlen Standzeit'))
+    expect(totals.getByText('9')).toBeInTheDocument()
+    expect(totals.getByText(/€\s148\.424,00/)).toBeInTheDocument()
+    expect(totals.getByText('72 Tage')).toBeInTheDocument()
+    expect(totals.getByText(/3 · €\s53\.750,00 · 33,3\s?%/)).toBeInTheDocument()
+  })
+
+  it('WHEN the age report failed to load THEN the header shows an em dash instead of 0', () => {
+    vi.mocked(vehicleStockApi.useVehicleStockAgeReport).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+    } as unknown as ReturnType<typeof vehicleStockApi.useVehicleStockAgeReport>)
+    renderPage()
+
+    const totals = within(screen.getByLabelText('Kennzahlen Standzeit'))
+    expect(totals.getAllByText('—')).toHaveLength(4)
+    expect(totals.queryByText('0')).not.toBeInTheDocument()
+  })
+
   // Regression: the report grid was a hand-built raw <table>, with a text row as loading state.
   it('WHEN the reports page renders THEN no raw table remains and all rows are still shown', () => {
     const { container } = renderPage()
