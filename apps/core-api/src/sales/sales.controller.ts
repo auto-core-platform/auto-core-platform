@@ -40,7 +40,7 @@ const INVOICE_STATUS_QUERY = {
   name: 'status',
   required: false,
   description:
-    'Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OVERDUE`. Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only.',
+    'Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OPEN` (issued or finalized with a remaining balance) and `OVERDUE` (open and due date passed). Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only.',
   schema: { type: 'string' },
 } as const;
 

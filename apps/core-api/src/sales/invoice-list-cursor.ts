@@ -1,6 +1,10 @@
 import { BadRequestException } from '@nestjs/common';
 import { InvoiceStatus, type Prisma } from '@prisma/client';
 import {
+  computeInvoiceBalance,
+  invoiceBalanceSelect,
+} from '../finance/receivables/invoice-balance.js';
+import {
   GLOBAL_LIST_LIMIT_MAX,
   LIST_CURSOR_ENDPOINT,
   LIST_STATUS_INVALID_CODE,
@@ -50,7 +54,7 @@ const INVOICE_CURSOR_SORTS: Record<InvoiceCursorSortField, CursorSortConfig> = {
 
 export type InvoiceListQuery = {
   search?: string;
-  /** Comma-separated invoice statuses and/or the derived `OVERDUE`. */
+  /** Comma-separated invoice statuses and/or the derived `OPEN` and `OVERDUE`. */
   status?: string;
   sortField?: string;
   sortDirection?: KeysetSortDirection;
@@ -85,8 +89,12 @@ export function resolveInvoiceCursorLimit(limit?: string): number {
   return Math.min(Math.max(1, requested), GLOBAL_LIST_LIMIT_MAX);
 }
 
-/** `OVERDUE` is derived: an issued or finalized invoice whose due date has passed. */
+/**
+ * `OPEN` and `OVERDUE` are derived and need a remaining balance > 0 (credit notes and payments counted, like the
+ * receivables): `OPEN` is an issued or finalized invoice, `OVERDUE` one whose due date has passed as well.
+ */
 const INVOICE_OVERDUE_FILTER = 'OVERDUE';
+const INVOICE_OPEN_FILTER = 'OPEN';
 const OVERDUE_BASE_STATUSES: InvoiceStatus[] = [
   InvoiceStatus.FINALIZED,
   InvoiceStatus.ISSUED,
@@ -95,6 +103,7 @@ const OVERDUE_BASE_STATUSES: InvoiceStatus[] = [
 export type InvoiceStatusFilter = {
   statuses: InvoiceStatus[];
   overdue: boolean;
+  open: boolean;
 };
 
 /** Parses the `status` query. Unknown values are rejected, never silently ignored. */
@@ -111,6 +120,7 @@ export function parseInvoiceStatusFilter(
   const valid = new Set<string>([
     ...Object.values(InvoiceStatus),
     INVOICE_OVERDUE_FILTER,
+    INVOICE_OPEN_FILTER,
   ]);
   if (values.some((value) => !valid.has(value))) {
     throw new BadRequestException({
@@ -123,6 +133,7 @@ export function parseInvoiceStatusFilter(
       values.includes(status),
     ),
     overdue: values.includes(INVOICE_OVERDUE_FILTER),
+    open: values.includes(INVOICE_OPEN_FILTER),
   };
 }
 
@@ -134,6 +145,7 @@ export function invoiceListFilterContext(query: InvoiceListQuery) {
       ? [
           ...filter.statuses,
           ...(filter.overdue ? [INVOICE_OVERDUE_FILTER] : []),
+          ...(filter.open ? [INVOICE_OPEN_FILTER] : []),
         ]
       : [],
   };
@@ -144,9 +156,16 @@ function startOfUtcDay(now: Date): Date {
   return new Date(`${now.toISOString().slice(0, 10)}T00:00:00.000Z`);
 }
 
+/** True when the filter needs the ids of invoices with a remaining balance (see {@link buildInvoiceListWhere}). */
+export function invoiceListNeedsBalance(query: InvoiceListQuery): boolean {
+  const filter = parseInvoiceStatusFilter(query.status);
+  return Boolean(filter && (filter.open || filter.overdue));
+}
+
 function statusWhere(
   filter: InvoiceStatusFilter,
   now: Date,
+  balanceIds: readonly string[],
 ): Prisma.InvoiceWhereInput {
   const overdueBefore = startOfUtcDay(now);
   return {
@@ -154,11 +173,20 @@ function statusWhere(
       ...(filter.statuses.length > 0
         ? [{ status: { in: filter.statuses } }]
         : []),
+      ...(filter.open
+        ? [
+            {
+              status: { in: OVERDUE_BASE_STATUSES },
+              id: { in: [...balanceIds] },
+            },
+          ]
+        : []),
       ...(filter.overdue
         ? [
             {
               status: { in: OVERDUE_BASE_STATUSES },
               due_date: { lt: overdueBefore },
+              id: { in: [...balanceIds] },
             },
           ]
         : []),
@@ -192,6 +220,8 @@ export function buildInvoiceListWhere(
   tenantId: string,
   query: InvoiceListQuery,
   now: Date = new Date(),
+  /** Ids of issued or finalized invoices with a balance > 0; required for `OPEN` and `OVERDUE`. */
+  balanceIds: readonly string[] = [],
 ): Prisma.InvoiceWhereInput {
   const statusFilter = parseInvoiceStatusFilter(query.status);
   const searchWhere = buildInvoiceSearchWhere(tenantId, query);
@@ -200,7 +230,7 @@ export function buildInvoiceListWhere(
   }
   return {
     tenant_id: tenantId,
-    AND: [searchWhere, statusWhere(statusFilter, now)],
+    AND: [searchWhere, statusWhere(statusFilter, now, balanceIds)],
   };
 }
 
@@ -225,4 +255,18 @@ function buildInvoiceSearchWhere(
       ...(statuses.length > 0 ? [{ status: { in: statuses } }] : []),
     ],
   };
+}
+
+/** Ids of issued or finalized invoices with a remaining balance > 0 (credit notes and payments counted). */
+export async function findInvoiceIdsWithBalance(
+  tx: { invoice: Pick<Prisma.TransactionClient['invoice'], 'findMany'> },
+  tenantId: string,
+): Promise<string[]> {
+  const invoices = await tx.invoice.findMany({
+    where: { tenant_id: tenantId, status: { in: OVERDUE_BASE_STATUSES } },
+    select: { id: true, ...invoiceBalanceSelect(tenantId) },
+  });
+  return invoices
+    .filter((invoice) => computeInvoiceBalance(invoice).outstanding.gt(0))
+    .map((invoice) => invoice.id);
 }

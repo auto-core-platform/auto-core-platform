@@ -54,7 +54,7 @@ import { createTyreSetDetailActions, createTyreSetTyreMeasurementAction, createT
 import { createInventoryCountCreateAction, createInventoryCountDetailActions, createInventoryCountLineRecountAction } from './inventory-count-actions'
 import { createStockTransferCreateAction, createStockTransferDetailActions } from './stock-transfer-actions'
 import { createTyrePrepareActions, createTyreReceiptActions, createWorkshopCommandActions, createWorkshopScanLabelAction } from './workshop-command-actions'
-import { invoiceDetailActions, invoiceFinalizeAction } from './invoice-actions'
+import { invoiceDetailActions, invoiceFinalizeAction, invoiceOpenWorkshopOrderAction } from './invoice-actions'
 import { createInvoiceSettlementActions } from './invoice-settlement-actions'
 import { createCreditNoteDraftActions, createCreditNoteListActions, createCreditNotePrintAction } from './credit-note-row-actions'
 import { createSavedViewActions } from './saved-view-actions'
@@ -202,6 +202,7 @@ describe('entity action registry helpers', () => {
       createInvoiceBacklogCreateAction(passthroughT as TFunction<'sales'>, 'sales'),
       createInvoiceBacklogCreateAction(passthroughT as TFunction<'sales'>, 'workshop'),
       createInvoiceBacklogRetryAction(passthroughT as TFunction<'sales'>),
+      invoiceOpenWorkshopOrderAction(passthroughT as TFunction<'sales'>),
       ...Object.values(createInvoiceSettlementActions(passthroughT as TFunction<'finance'>)),
       ...createSavedViewActions(passthroughT as TFunction<'common'>),
       ...createInventoryBulkActions(passthroughT as TFunction<'inventory'>),
