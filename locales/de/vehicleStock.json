@@ -12,6 +12,7 @@
     "title": "Fahrzeugbestand",
     "description": "Gebrauchtwagen im Händlerbestand. Offene Ankäufe über den Filter „Ankauf-Entwurf“.",
     "reports": "Berichte",
+    "sales": "Verkäufe",
     "addVehicle": "Fahrzeug",
     "saveViewTitle": "Fahrzeugbestand",
     "searchPlaceholder": "FIN, Kennzeichen, Fahrzeug, Farbe",
@@ -297,6 +298,7 @@
     "marginTable": {
       "invoiceDate": "Rechnungsdatum",
       "saleNumber": "Verkaufsnummer",
+      "buyer": "Käufer",
       "vehicle": "Fahrzeug",
       "invoiceNumber": "Rechnungsnummer",
       "role": "Rolle",

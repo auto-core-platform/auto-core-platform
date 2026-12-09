@@ -118,6 +118,11 @@ async function exportReportCsv(
   }
 }
 
+/** `?tab=margin` opens the sales list (AUT-1696); everything else starts on the age report. */
+function initialReportTab(searchParams: URLSearchParams): ReportTab {
+  return searchParams.get('tab') === 'margin' ? 'margin' : 'age'
+}
+
 type ReportActions = ReturnType<typeof useVehicleStockReportsActions>['actions']
 
 function AgeBucketButtons({ actions, record, runContext, access, bucket, summary }: {
@@ -172,7 +177,7 @@ export default function VehicleStockReportsPage() {
 
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const [tab, setTab] = useState<ReportTab>('age')
+  const [tab, setTab] = useState<ReportTab>(initialReportTab(searchParams))
   const [bucket, setBucket] = useState(searchParams.get('bucket') ?? 'ALL')
   const [inventoryRole, setInventoryRole] = useState('ALL')
   const [stockStatus, setStockStatus] = useState('ALL')
@@ -243,6 +248,7 @@ export default function VehicleStockReportsPage() {
   const marginHeaders = [
     t('reports.marginTable.invoiceDate'),
     t('reports.marginTable.saleNumber'),
+    t('reports.marginTable.buyer'),
     t('reports.marginTable.vehicle'),
     t('reports.marginTable.invoiceNumber'),
     t('reports.marginTable.role'),
@@ -328,6 +334,7 @@ export default function VehicleStockReportsPage() {
             rows={marginRows.map((row) => [
               formatDate(row.invoice_date),
               <ReportLink key="sale" to={`/vehicle-stock/sales/${row.id}`}>{row.sale_number}</ReportLink>,
+              row.buyer_name,
               <ReportLink key="vehicle" to={`/vehicle-stock/${row.vehicle_id}`}>{`${row.make} ${row.model} (${row.year})`}</ReportLink>,
               row.invoice_number
                 ? <ReportLink key="invoice" to={`/sales/invoices/${row.invoice_id}`}>{row.invoice_number}</ReportLink>
@@ -339,7 +346,7 @@ export default function VehicleStockReportsPage() {
             ])}
             cards={marginRows.map((row) => ({
               title: `${row.make} ${row.model} (${row.year})`,
-              subtitle: `${row.sale_number} · ${formatDate(row.invoice_date)}`,
+              subtitle: `${row.sale_number} · ${row.buyer_name} · ${formatDate(row.invoice_date)}`,
               trailing: formatMoney(row.gross_margin_eur),
               trailingSub: row.gross_margin_percent === null ? emDash : formatPercent(Number(row.gross_margin_percent), { maximumFractionDigits: 2 }),
             }))}
