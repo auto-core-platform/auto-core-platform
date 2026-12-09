@@ -9362,6 +9362,8 @@ export interface components {
             roundingSteuercode?: string | null;
             /** @description Optional ledger account for Bestandsveränderung (valued stock corrections). Unmapped by default. */
             stockAdjustmentAccount?: string | null;
+            /** @description Expense account for incoming bills (DATEV, AUT-1541). 1 to 9 digits. */
+            purchaseExpenseAccount?: string | null;
             rzl?: components["schemas"]["RzlSerializerParamsDto"];
             bmd?: components["schemas"]["BmdSerializerParamsDto"];
             marginScheme?: components["schemas"]["MarginSchemeSerializerParamsDto"];
@@ -10815,7 +10817,7 @@ export interface components {
             message: string;
             documentId?: string;
             /** @enum {string} */
-            documentKind?: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT";
+            documentKind?: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE";
             documentNumber?: string | null;
         };
         AccountingExportOverlapSummaryDto: {
@@ -10906,14 +10908,14 @@ export interface components {
         };
         AccountingExportReadinessDocumentKindDto: {
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT";
+            kind: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE";
             documentCount: number;
             exportableCount: number;
             blockedCount: number;
         };
         AccountingExportReadinessReasonDto: {
             /** @enum {string} */
-            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED";
+            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_EXPENSE_ACCOUNT" | "INVALID_VAT_RATE";
             /** @description Distinct documents in the period blocked by this reason. */
             documentCount: number;
         };
@@ -10942,13 +10944,13 @@ export interface components {
         };
         AccountingExportReadinessDocumentBlockerDto: {
             /** @enum {string} */
-            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED";
+            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_EXPENSE_ACCOUNT" | "INVALID_VAT_RATE";
             message: string;
         };
         AccountingExportReadinessDocumentDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT";
+            kind: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE";
             number: string | null;
             /** @example 2026-01-15 */
             date: string;
@@ -22783,11 +22785,11 @@ export interface operations {
             query: {
                 dateFrom: string;
                 dateTo: string;
-                documentKind?: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT";
+                documentKind?: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE";
                 legalEntityId: string;
                 limit?: number;
                 page?: number;
-                reason?: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED";
+                reason?: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_EXPENSE_ACCOUNT" | "INVALID_VAT_RATE";
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: "number" | "kind" | "date" | "site" | "status" | "party" | "gross";

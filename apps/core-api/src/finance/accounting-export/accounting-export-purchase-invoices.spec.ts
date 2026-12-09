@@ -1,0 +1,427 @@
+import { Prisma, PurchaseInvoiceStatus } from '@prisma/client';
+import type { PrismaService } from '../../prisma/prisma.service.js';
+import {
+  allocationRulesForProfile,
+  buildRzlAllocationRules,
+  DATEV_ALLOCATION_RULES,
+} from './accounting-export-allocation-rules.js';
+import { loadAccountingExportCandidates } from './accounting-export-candidates.js';
+import {
+  buildPurchaseInvoiceCandidate,
+  collectBlockersForPurchaseInvoice,
+  resolvePurchaseInvoiceOwner,
+  type ExportPurchaseInvoice,
+} from './accounting-export-purchase-invoices.js';
+import {
+  assertExportGeneratable,
+  planAccountingExport,
+} from './accounting-export-plan.js';
+import { DEFAULT_DE_PROFILE_CODE } from '../accounting-profile/accounting-profile.codes.js';
+import type { ValidatedExportContext } from './accounting-export-context.js';
+import {
+  accountingExportDocumentHref,
+  buildAccountingExportReadiness,
+} from './accounting-export-readiness.js';
+
+const D = (value: string) => new Prisma.Decimal(value);
+const RULES = allocationRulesForProfile(null, {
+  purchaseExpenseAccount: '3400',
+});
+
+function line(
+  id: string,
+  rate: string,
+  net: string,
+  siteOrder: {
+    site_id: string | null;
+    site: { legal_entity_id: string } | null;
+  } | null = null,
+) {
+  const gross = D(net).mul(D(rate).div(100).plus(1)).toFixed(2);
+  return {
+    id,
+    quantity: D('1'),
+    unit_price: D(net),
+    tax_rate: D(rate),
+    line_total: D(gross),
+    purchase_order_item: siteOrder ? { purchase_order: siteOrder } : null,
+  };
+}
+
+function bill(
+  overrides: Partial<ExportPurchaseInvoice> = {},
+): ExportPurchaseInvoice {
+  return {
+    id: 'pi-1',
+    vendor_invoice_number: 'LR-2026-001',
+    invoice_date: new Date('2026-03-10T00:00:00.000Z'),
+    total_amount: D('119.00'),
+    vendor: { name: 'Teile GmbH', account_number: '70001' },
+    lines: [line('l-1', '19', '100.00')],
+    ...overrides,
+  };
+}
+
+describe('AUT-1541: incoming bills in the accounting export', () => {
+  it('books a bill as one credit row per VAT rate: creditor against expense account with input-tax key', () => {
+    const candidate = buildPurchaseInvoiceCandidate(
+      {
+        invoice: bill({
+          lines: [
+            line('l-1', '19', '100.00'),
+            line('l-2', '19', '50.00'),
+            line('l-3', '7', '10.00'),
+          ],
+        }),
+        legalEntityId: 'le-1',
+        siteId: 'site-1',
+      },
+      RULES,
+    );
+
+    expect(candidate.blockers).toEqual([]);
+    expect(
+      candidate.rows.map((row) => [
+        row.polarity,
+        row.debtorAccount,
+        row.revenueAccount,
+        row.taxRate,
+        row.net,
+        row.tax,
+        row.gross,
+        row.buKey,
+        row.documentNumber,
+      ]),
+    ).toEqual([
+      [
+        'H',
+        '70001',
+        '3400',
+        '7.00',
+        '10.00',
+        '0.70',
+        '10.70',
+        '8',
+        'LR-2026-001',
+      ],
+      [
+        'H',
+        '70001',
+        '3400',
+        '19.00',
+        '150.00',
+        '28.50',
+        '178.50',
+        '9',
+        'LR-2026-001',
+      ],
+    ]);
+    expect(candidate.kind).toBe('PURCHASE_INVOICE');
+    expect(candidate.date).toBe('2026-03-10');
+    expect(candidate.partyName).toBe('Teile GmbH');
+  });
+
+  it('blocks a bill whose vendor has no numeric creditor account, with the vendor named', () => {
+    const blockers = collectBlockersForPurchaseInvoice(
+      bill({ vendor: { name: 'Teile GmbH', account_number: ' ' } }),
+      RULES,
+    );
+    expect(blockers.map((blocker) => blocker.code)).toEqual([
+      'MISSING_CREDITOR_ACCOUNT',
+    ]);
+    expect(blockers[0]).toMatchObject({
+      documentKind: 'PURCHASE_INVOICE',
+      documentId: 'pi-1',
+    });
+  });
+
+  it('blocks every bill while the profile has no expense account', () => {
+    const blockers = collectBlockersForPurchaseInvoice(
+      bill(),
+      allocationRulesForProfile(null, {}),
+    );
+    expect(blockers.map((blocker) => blocker.code)).toEqual([
+      'MISSING_EXPENSE_ACCOUNT',
+    ]);
+  });
+
+  it('blocks a VAT rate without a DATEV input-tax key and exports no rows for it', () => {
+    const candidate = buildPurchaseInvoiceCandidate(
+      {
+        invoice: bill({ lines: [line('l-1', '20', '100.00')] }),
+        legalEntityId: 'le-1',
+        siteId: null,
+      },
+      RULES,
+    );
+    expect(candidate.blockers.map((blocker) => blocker.code)).toEqual([
+      'INVALID_VAT_RATE',
+    ]);
+    expect(candidate.rows).toEqual([]);
+  });
+
+  it('exports a zero-rate bill without a tax key', () => {
+    const candidate = buildPurchaseInvoiceCandidate(
+      {
+        invoice: bill({ lines: [line('l-1', '0', '40.00')] }),
+        legalEntityId: 'le-1',
+        siteId: null,
+      },
+      RULES,
+    );
+    expect(candidate.blockers).toEqual([]);
+    expect(candidate.rows[0]).toMatchObject({ buKey: null, gross: '40.00' });
+  });
+
+  describe('owner of a bill', () => {
+    const order = (legalEntityId: string, siteId: string) => ({
+      site_id: siteId,
+      site: { legal_entity_id: legalEntityId },
+    });
+
+    it('is the legal entity and site of its purchase order', () => {
+      expect(
+        resolvePurchaseInvoiceOwner(
+          bill({ lines: [line('l-1', '19', '10.00', order('le-2', 's-9'))] }),
+          ['le-1', 'le-2'],
+        ),
+      ).toEqual({ legalEntityId: 'le-2', siteId: 's-9' });
+    });
+
+    it('is the only legal entity of the tenant when no line has an order', () => {
+      expect(resolvePurchaseInvoiceOwner(bill(), ['le-1'])).toEqual({
+        legalEntityId: 'le-1',
+        siteId: null,
+      });
+    });
+
+    it('is unassigned when several entities could own it', () => {
+      expect(resolvePurchaseInvoiceOwner(bill(), ['le-1', 'le-2'])).toEqual({
+        legalEntityId: null,
+        siteId: null,
+      });
+      expect(
+        resolvePurchaseInvoiceOwner(
+          bill({
+            lines: [
+              line('l-1', '19', '10.00', order('le-1', 's-1')),
+              line('l-2', '19', '10.00', order('le-2', 's-2')),
+            ],
+          }),
+          ['le-1', 'le-2'],
+        ),
+      ).toEqual({ legalEntityId: null, siteId: null });
+    });
+  });
+
+  describe('loading', () => {
+    function prismaWith(
+      invoices: ExportPurchaseInvoice[],
+      entityIds: string[],
+    ) {
+      const purchaseInvoiceFindMany = jest.fn().mockResolvedValue(invoices);
+      const prisma = {
+        invoice: { findMany: jest.fn().mockResolvedValue([]) },
+        creditNote: { findMany: jest.fn().mockResolvedValue([]) },
+        inventoryTransaction: { findMany: jest.fn().mockResolvedValue([]) },
+        purchaseInvoice: { findMany: purchaseInvoiceFindMany },
+        legalEntity: {
+          findMany: jest
+            .fn()
+            .mockResolvedValue(entityIds.map((id) => ({ id }))),
+        },
+      } as unknown as PrismaService;
+      return { prisma, purchaseInvoiceFindMany };
+    }
+
+    const from = new Date('2026-03-01T00:00:00.000Z');
+    const to = new Date('2026-03-31T00:00:00.000Z');
+
+    it('queries only posted and paid bills of the tenant inside the period', async () => {
+      const { prisma, purchaseInvoiceFindMany } = prismaWith(
+        [bill()],
+        ['le-1'],
+      );
+
+      const candidates = await loadAccountingExportCandidates(
+        prisma,
+        'tenant-1',
+        'le-1',
+        from,
+        to,
+        RULES,
+      );
+
+      expect(candidates.map((candidate) => candidate.kind)).toEqual([
+        'PURCHASE_INVOICE',
+      ]);
+      const where = purchaseInvoiceFindMany.mock.calls[0][0].where;
+      expect(where.tenant_id).toBe('tenant-1');
+      expect(where.status).toEqual({
+        in: [PurchaseInvoiceStatus.POSTED, PurchaseInvoiceStatus.PAID],
+      });
+      expect(where.invoice_date.gte).toEqual(from);
+      expect(where.invoice_date.lt).toEqual(
+        new Date('2026-04-01T00:00:00.000Z'),
+      );
+    });
+
+    it('leaves out bills of another legal entity', async () => {
+      const { prisma } = prismaWith([bill()], ['le-1', 'le-2']);
+      const other = bill({
+        id: 'pi-2',
+        lines: [
+          line('l-9', '19', '10.00', {
+            site_id: 's-2',
+            site: { legal_entity_id: 'le-2' },
+          }),
+        ],
+      });
+      (prisma.purchaseInvoice.findMany as jest.Mock).mockResolvedValue([other]);
+
+      expect(
+        await loadAccountingExportCandidates(
+          prisma,
+          't',
+          'le-1',
+          from,
+          to,
+          RULES,
+        ),
+      ).toEqual([]);
+      expect(
+        await loadAccountingExportCandidates(
+          prisma,
+          't',
+          'le-2',
+          from,
+          to,
+          RULES,
+        ),
+      ).toHaveLength(1);
+    });
+
+    it('does not load bills for RZL profiles, which have no input-tax codes yet', async () => {
+      const { prisma, purchaseInvoiceFindMany } = prismaWith(
+        [bill()],
+        ['le-1'],
+      );
+
+      const candidates = await loadAccountingExportCandidates(
+        prisma,
+        't',
+        'le-1',
+        from,
+        to,
+        buildRzlAllocationRules({ vat20: '1' }),
+      );
+
+      expect(candidates).toEqual([]);
+      expect(purchaseInvoiceFindMany).not.toHaveBeenCalled();
+    });
+
+    it('keeps the DATEV default rules free of an expense account', () => {
+      expect(DATEV_ALLOCATION_RULES.purchaseExpenseAccount).toBeUndefined();
+    });
+  });
+
+  it('lists a bill in the readiness view with vendor, credit amount, purchase-bill link and blockers', () => {
+    const blocked = buildPurchaseInvoiceCandidate(
+      {
+        invoice: bill({ vendor: { name: 'Teile GmbH', account_number: '' } }),
+        legalEntityId: 'le-1',
+        siteId: null,
+      },
+      RULES,
+    );
+    const view = buildAccountingExportReadiness({
+      candidates: [blocked],
+      ownershipBlockers: [],
+      sites: [],
+      filters: { documentKind: 'PURCHASE_INVOICE' },
+      page: 1,
+      limit: 25,
+      hrefFor: accountingExportDocumentHref,
+    });
+
+    expect(view.data).toEqual([
+      expect.objectContaining({
+        kind: 'PURCHASE_INVOICE',
+        number: 'LR-2026-001',
+        partyName: 'Teile GmbH',
+        grossTotal: '-119.00',
+        status: 'BLOCKED',
+        href: '/purchase-bills/pi-1',
+        blockers: [
+          expect.objectContaining({ code: 'MISSING_CREDITOR_ACCOUNT' }),
+        ],
+      }),
+    ]);
+    expect(view.summary.reasons).toEqual([
+      { code: 'MISSING_CREDITOR_ACCOUNT', documentCount: 1 },
+    ]);
+  });
+
+  describe('bills already exported are not exported twice', () => {
+    const dto = {
+      legalEntityId: 'le-1',
+      dateFrom: '2026-03-01',
+      dateTo: '2026-03-31',
+      previewHash: '',
+      profileVersion: 1,
+      idempotencyKey: 'idem',
+      acknowledgeOverlap: false,
+    };
+    const candidate = buildPurchaseInvoiceCandidate(
+      { invoice: bill(), legalEntityId: 'le-1', siteId: null },
+      RULES,
+    );
+    const context = (overlaps: unknown[]) =>
+      ({
+        profile: {
+          version: 1,
+          profile_code: DEFAULT_DE_PROFILE_CODE,
+          is_enabled: true,
+        },
+        sites: [],
+        candidates: [candidate],
+        ownershipBlockers: [],
+        profileBlockers: [],
+        overlaps,
+      }) as unknown as ValidatedExportContext;
+
+    it('lists the bill in the manifest of the run', () => {
+      const plan = planAccountingExport(dto, context([]));
+      expect(plan.manifest).toEqual([
+        expect.objectContaining({
+          id: 'pi-1',
+          kind: 'PURCHASE_INVOICE',
+          number: 'LR-2026-001',
+          lineIds: ['l-1'],
+        }),
+      ]);
+      expect(plan.bookingRows).toHaveLength(1);
+    });
+
+    it('refuses a second run over the same period until the overlap is acknowledged', () => {
+      const overlapping = context([{ id: 'run-1' }]);
+      const plan = planAccountingExport(dto, overlapping);
+      const request = { ...dto, previewHash: plan.previewHash };
+
+      expect(() => assertExportGeneratable(request, overlapping, plan)).toThrow(
+        expect.objectContaining({
+          response: expect.objectContaining({
+            code: 'EXPORT_OVERLAP_NOT_ACKNOWLEDGED',
+          }),
+        }),
+      );
+      expect(() =>
+        assertExportGeneratable(
+          { ...request, acknowledgeOverlap: true },
+          overlapping,
+          plan,
+        ),
+      ).not.toThrow();
+    });
+  });
+});

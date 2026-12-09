@@ -109,6 +109,10 @@ export class AccountingExportReadinessService {
       tenantId,
       currentUser.id,
     );
+    const rules = allocationRulesForProfile(
+      settings.profile?.profile_code ?? null,
+      settings.profile?.serializer_params,
+    );
     const [candidates, ownershipBlockers] = await Promise.all([
       loadAccountingExportCandidates(
         this.prisma,
@@ -116,10 +120,7 @@ export class AccountingExportReadinessService {
         query.legalEntityId,
         dateFrom,
         dateTo,
-        allocationRulesForProfile(
-          settings.profile?.profile_code ?? null,
-          settings.profile?.serializer_params,
-        ),
+        rules,
         authorizedSiteIds,
       ),
       loadTenantOwnershipBlockers(
@@ -128,6 +129,7 @@ export class AccountingExportReadinessService {
         dateFrom,
         dateTo,
         authorizedSiteIds,
+        rules,
       ),
     ]);
 

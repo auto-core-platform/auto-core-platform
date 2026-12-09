@@ -133,12 +133,16 @@
       "ACCOUNTING_MAPPING_INCOMPLETE": "Kontenzuordnung unvollständig",
       "MISSING_OWNERSHIP_EVIDENCE": "Eigentumsnachweis fehlt",
       "CANCELLED_DOCUMENT": "Storniert",
-      "INACTIVE_SITE_BLOCKED": "Inaktiver Standort"
+      "INACTIVE_SITE_BLOCKED": "Inaktiver Standort",
+      "MISSING_CREDITOR_ACCOUNT": "Kreditorenkonto fehlt",
+      "MISSING_EXPENSE_ACCOUNT": "Aufwandskonto fehlt",
+      "INVALID_VAT_RATE": "USt-Satz nicht exportierbar"
     },
     "documentKind": {
       "INVOICE": "Rechnung",
       "CREDIT_NOTE": "Gutschrift",
-      "STOCK_ADJUSTMENT": "Bestandsveränderung"
+      "STOCK_ADJUSTMENT": "Bestandsveränderung",
+      "PURCHASE_INVOICE": "Eingangsrechnung"
     },
     "whatToDoLabel": "Was tun?",
     "whatToDoHint": "Was tun? Hinweis zum Grund {{reason}}",
@@ -152,7 +156,10 @@
       "ACCOUNTING_MAPPING_INCOMPLETE": "Erlöskonto für die Kategorie im Exportprofil hinterlegen.",
       "MISSING_OWNERSHIP_EVIDENCE": "Im Beleg Rechtsträger, Standort und Nummer prüfen und ergänzen.",
       "CANCELLED_DOCUMENT": "Wird nicht exportiert, keine Aktion nötig.",
-      "INACTIVE_SITE_BLOCKED": "Beleg einem aktiven Standort zuordnen."
+      "INACTIVE_SITE_BLOCKED": "Beleg einem aktiven Standort zuordnen.",
+      "MISSING_CREDITOR_ACCOUNT": "Kreditorenkonto beim Lieferanten hinterlegen (nur Ziffern).",
+      "MISSING_EXPENSE_ACCOUNT": "Aufwandskonto für Eingangsrechnungen im Exportprofil hinterlegen.",
+      "INVALID_VAT_RATE": "USt-Satz der Positionen auf 0, 7 oder 19 % korrigieren."
     },
     "profileGaps": {
       "editProfile": "Profil bearbeiten",

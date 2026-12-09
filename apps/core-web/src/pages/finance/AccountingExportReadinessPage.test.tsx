@@ -596,6 +596,9 @@ describe('AccountingExportReadinessPage', () => {
       ['UNSUPPORTED_EXPORT_TAX_MODE', 'actionSettings', '/settings/finance?subtab=accounting-export&legalEntityId=le-berlin'],
       ['ACCOUNTING_MAPPING_INCOMPLETE', 'actionSettings', '/settings/finance?subtab=accounting-export&legalEntityId=le-berlin'],
       ['MISSING_OWNERSHIP_EVIDENCE', 'actionDocument', 'Invoice detail page'],
+      ['MISSING_CREDITOR_ACCOUNT', 'actionDocument', 'Invoice detail page'],
+      ['MISSING_EXPENSE_ACCOUNT', 'actionSettings', '/settings/finance?subtab=accounting-export&legalEntityId=le-berlin'],
+      ['INVALID_VAT_RATE', 'actionDocument', 'Invoice detail page'],
       ['CANCELLED_DOCUMENT', null, null],
     ] as const)('WHEN %s is blocked THEN the row says what to do and links as expected', async (code, action, landing) => {
       mockReadiness({ data: { ...readinessResponse, data: [blockedDoc('doc', code)] } })

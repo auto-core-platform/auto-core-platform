@@ -15,6 +15,9 @@ const BLOCKER_TARGETS: Record<AccountingExportBlockerCode, BlockerTarget> = {
   MISSING_OWNERSHIP_EVIDENCE: 'document',
   CANCELLED_DOCUMENT: 'none',
   INACTIVE_SITE_BLOCKED: 'document',
+  MISSING_CREDITOR_ACCOUNT: 'document',
+  MISSING_EXPENSE_ACCOUNT: 'settings',
+  INVALID_VAT_RATE: 'document',
 }
 
 const settingsHref = (legalEntityId: string) =>
@@ -32,6 +35,9 @@ export function useWhatToDoTexts(): Record<AccountingExportBlockerCode, string> 
     MISSING_OWNERSHIP_EVIDENCE: t('accountingExportReadiness.whatToDo.MISSING_OWNERSHIP_EVIDENCE'),
     CANCELLED_DOCUMENT: t('accountingExportReadiness.whatToDo.CANCELLED_DOCUMENT'),
     INACTIVE_SITE_BLOCKED: t('accountingExportReadiness.whatToDo.INACTIVE_SITE_BLOCKED'),
+    MISSING_CREDITOR_ACCOUNT: t('accountingExportReadiness.whatToDo.MISSING_CREDITOR_ACCOUNT'),
+    MISSING_EXPENSE_ACCOUNT: t('accountingExportReadiness.whatToDo.MISSING_EXPENSE_ACCOUNT'),
+    INVALID_VAT_RATE: t('accountingExportReadiness.whatToDo.INVALID_VAT_RATE'),
   }
 }
 

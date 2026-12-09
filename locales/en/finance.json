@@ -133,12 +133,16 @@
       "ACCOUNTING_MAPPING_INCOMPLETE": "Mapping incomplete",
       "MISSING_OWNERSHIP_EVIDENCE": "Ownership evidence missing",
       "CANCELLED_DOCUMENT": "Cancelled",
-      "INACTIVE_SITE_BLOCKED": "Inactive site"
+      "INACTIVE_SITE_BLOCKED": "Inactive site",
+      "MISSING_CREDITOR_ACCOUNT": "Creditor account missing",
+      "MISSING_EXPENSE_ACCOUNT": "Expense account missing",
+      "INVALID_VAT_RATE": "VAT rate not exportable"
     },
     "documentKind": {
       "INVOICE": "Invoice",
       "CREDIT_NOTE": "Credit note",
-      "STOCK_ADJUSTMENT": "Stock adjustment"
+      "STOCK_ADJUSTMENT": "Stock adjustment",
+      "PURCHASE_INVOICE": "Incoming bill"
     },
     "whatToDoLabel": "What to do?",
     "whatToDoHint": "What to do? Hint for reason {{reason}}",
@@ -152,7 +156,10 @@
       "ACCOUNTING_MAPPING_INCOMPLETE": "Set the revenue account for the category in the export profile.",
       "MISSING_OWNERSHIP_EVIDENCE": "Check and complete legal entity, site and number in the document.",
       "CANCELLED_DOCUMENT": "Not exported, no action needed.",
-      "INACTIVE_SITE_BLOCKED": "Assign the document to an active site."
+      "INACTIVE_SITE_BLOCKED": "Assign the document to an active site.",
+      "MISSING_CREDITOR_ACCOUNT": "Enter the creditor account on the vendor (digits only).",
+      "MISSING_EXPENSE_ACCOUNT": "Set the expense account for incoming bills in the export profile.",
+      "INVALID_VAT_RATE": "Correct the VAT rate of the lines to 0, 7 or 19 %."
     },
     "profileGaps": {
       "editProfile": "Edit profile",

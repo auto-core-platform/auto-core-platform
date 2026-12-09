@@ -6937,7 +6937,8 @@
               "enum": [
                 "INVOICE",
                 "CREDIT_NOTE",
-                "STOCK_ADJUSTMENT"
+                "STOCK_ADJUSTMENT",
+                "PURCHASE_INVOICE"
               ]
             }
           },
@@ -6982,7 +6983,10 @@
                 "ACCOUNTING_MAPPING_INCOMPLETE",
                 "MISSING_OWNERSHIP_EVIDENCE",
                 "CANCELLED_DOCUMENT",
-                "INACTIVE_SITE_BLOCKED"
+                "INACTIVE_SITE_BLOCKED",
+                "MISSING_CREDITOR_ACCOUNT",
+                "MISSING_EXPENSE_ACCOUNT",
+                "INVALID_VAT_RATE"
               ]
             }
           },
@@ -30442,6 +30446,11 @@
             "nullable": true,
             "description": "Optional ledger account for Bestandsveränderung (valued stock corrections). Unmapped by default."
           },
+          "purchaseExpenseAccount": {
+            "type": "string",
+            "nullable": true,
+            "description": "Expense account for incoming bills (DATEV, AUT-1541). 1 to 9 digits."
+          },
           "rzl": {
             "$ref": "#/components/schemas/RzlSerializerParamsDto"
           },
@@ -35634,7 +35643,8 @@
             "enum": [
               "INVOICE",
               "CREDIT_NOTE",
-              "STOCK_ADJUSTMENT"
+              "STOCK_ADJUSTMENT",
+              "PURCHASE_INVOICE"
             ]
           },
           "documentNumber": {
@@ -35984,7 +35994,8 @@
             "enum": [
               "INVOICE",
               "CREDIT_NOTE",
-              "STOCK_ADJUSTMENT"
+              "STOCK_ADJUSTMENT",
+              "PURCHASE_INVOICE"
             ]
           },
           "documentCount": {
@@ -36017,7 +36028,10 @@
               "ACCOUNTING_MAPPING_INCOMPLETE",
               "MISSING_OWNERSHIP_EVIDENCE",
               "CANCELLED_DOCUMENT",
-              "INACTIVE_SITE_BLOCKED"
+              "INACTIVE_SITE_BLOCKED",
+              "MISSING_CREDITOR_ACCOUNT",
+              "MISSING_EXPENSE_ACCOUNT",
+              "INVALID_VAT_RATE"
             ]
           },
           "documentCount": {
@@ -36108,7 +36122,10 @@
               "ACCOUNTING_MAPPING_INCOMPLETE",
               "MISSING_OWNERSHIP_EVIDENCE",
               "CANCELLED_DOCUMENT",
-              "INACTIVE_SITE_BLOCKED"
+              "INACTIVE_SITE_BLOCKED",
+              "MISSING_CREDITOR_ACCOUNT",
+              "MISSING_EXPENSE_ACCOUNT",
+              "INVALID_VAT_RATE"
             ]
           },
           "message": {
@@ -36131,7 +36148,8 @@
             "enum": [
               "INVOICE",
               "CREDIT_NOTE",
-              "STOCK_ADJUSTMENT"
+              "STOCK_ADJUSTMENT",
+              "PURCHASE_INVOICE"
             ]
           },
           "number": {

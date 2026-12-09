@@ -31,10 +31,13 @@ export const FILTERABLE_REASON_CODES = (
     'MISSING_OWNERSHIP_EVIDENCE',
     'CANCELLED_DOCUMENT',
     'INACTIVE_SITE_BLOCKED',
+    'MISSING_CREDITOR_ACCOUNT',
+    'MISSING_EXPENSE_ACCOUNT',
+    'INVALID_VAT_RATE',
   ] as AccountingExportBlockerCode[]
 ).filter((code) => code !== 'INACTIVE_SITE_BLOCKED')
 
-export const DOCUMENT_KINDS: AccountingExportDocumentKind[] = ['INVOICE', 'CREDIT_NOTE', 'STOCK_ADJUSTMENT']
+export const DOCUMENT_KINDS: AccountingExportDocumentKind[] = ['INVOICE', 'CREDIT_NOTE', 'STOCK_ADJUSTMENT', 'PURCHASE_INVOICE']
 
 type Period = { dateFrom: string; dateTo: string }
 
