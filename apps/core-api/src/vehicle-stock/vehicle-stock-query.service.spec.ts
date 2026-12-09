@@ -96,6 +96,7 @@ describe('VehicleStockQueryService', () => {
           stock_status: VehicleStockStatus.IN_STOCK,
           reserved_for_customer: null,
           location: null,
+          listings: [],
           _count: { notices: 1 },
         },
       ]);
@@ -133,6 +134,7 @@ describe('VehicleStockQueryService', () => {
           model: 'A4',
           inventory_role: VehicleInventoryRole.USED,
           stock_status: VehicleStockStatus.IN_STOCK,
+          listings: [],
           _count: { notices: 0 },
         },
       ]);
@@ -446,6 +448,26 @@ describe('VehicleStockQueryService', () => {
       expect(draftWhere.OR).toBeDefined();
     });
 
+    it('buildVehicleListWhere finds stock vehicles by the reserving customer, drafts only by vehicle fields', () => {
+      const { vehicleWhere, draftWhere } = buildVehicleListWhere(
+        'tenant-1',
+        'site-1',
+        undefined,
+        'Hofer',
+      );
+      const contains = { contains: 'Hofer', mode: 'insensitive' };
+      expect(vehicleWhere.OR).toContainEqual({
+        reserved_for_customer: {
+          OR: [
+            { first_name: contains },
+            { last_name: contains },
+            { company_name: contains },
+          ],
+        },
+      });
+      expect(JSON.stringify(draftWhere.OR)).not.toContain('reserved_for');
+    });
+
     it('mapDraftVehiclePurchase maps all fields correctly', () => {
       const purchase = {
         id: 'p-1',
@@ -474,6 +496,8 @@ describe('VehicleStockQueryService', () => {
         mileage: 30000,
         location: null,
         reserved_for_customer: null,
+        stock_received_at: null,
+        listing_price_gross_eur: null,
         open_notice_count: 0,
         updatedAt: purchase.updatedAt,
       });
@@ -485,6 +509,7 @@ describe('VehicleStockQueryService', () => {
         make: 'VW',
         identity_resolution_generation: 'gen-1',
         identity_resolution_token: 'tok-1',
+        listings: [{ price_gross_eur: '24990.00' }],
         _count: { notices: 2 },
       };
 
@@ -492,6 +517,7 @@ describe('VehicleStockQueryService', () => {
       expect(mapped).toEqual({
         id: 'v-1',
         make: 'VW',
+        listing_price_gross_eur: '24990.00',
         draft_purchase_id: null,
         open_notice_count: 2,
       });

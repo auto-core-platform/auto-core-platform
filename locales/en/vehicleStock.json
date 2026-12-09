@@ -14,7 +14,7 @@
     "reports": "Reports",
     "addVehicle": "Vehicle",
     "saveViewTitle": "Vehicle Stock",
-    "searchPlaceholder": "VIN, plate, vehicle, color",
+    "searchPlaceholder": "VIN, plate, vehicle, customer",
     "statusFilterAria": "Filter by status",
     "allStatuses": "All statuses",
     "deleteDraftTitle": "Delete draft purchase",
@@ -28,9 +28,23 @@
       "plate": "Plate",
       "color": "Color",
       "status": "Status",
-      "rowIndicator": "Vehicle"
+      "rowIndicator": "Vehicle",
+      "standingDays": "Days in stock",
+      "price": "Price",
+      "mileage": "km",
+      "kind": "Type",
+      "reservedFor": "Reserved for",
+      "location": "Location"
     },
-    "openRecallBadge": "Recall open"
+    "openRecallBadge": "Recall open",
+    "standingDaysUnit": "{{count}} d",
+    "standingDaysLong": "Long-stander: {{count}} days",
+    "standingDaysAria": "{{count}} days in stock",
+    "kind": {
+      "USED": "Used",
+      "NEW": "New",
+      "DEMO": "Demo"
+    }
   },
   "stockDetail": {
     "loading": "Loading stock vehicle...",

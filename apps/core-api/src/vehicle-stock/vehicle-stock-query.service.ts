@@ -28,6 +28,7 @@ import {
 } from '../common/list-cursor/index.js';
 import {
   resolveVehicleStockCursorSort,
+  reverseSortDirection,
   VEHICLE_STOCK_CURSOR_ENDPOINT,
 } from './vehicle-stock-list-cursor.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
@@ -56,10 +57,12 @@ const STOCK_SORT_WHITELIST = [
   'plate',
   'color',
   'stock_status',
+  'mileage',
+  'stock_received_at',
   'updatedAt',
 ];
 const DRAFT_SORT_WHITELIST = STOCK_SORT_WHITELIST.filter(
-  (field) => field !== 'stock_status',
+  (field) => field !== 'stock_status' && field !== 'stock_received_at',
 );
 const STOCK_STATUS_VALUES = new Set<string>(Object.values(VehicleStockStatus));
 export const DEALER_INVENTORY_ROLES: readonly VehicleInventoryRole[] = [
@@ -82,6 +85,12 @@ const VEHICLE_LIST_INCLUDE = {
     select: RESERVED_CUSTOMER_SELECT,
   },
   location: true,
+  // Newest listing of the vehicle: its gross price is the asking price shown in the list.
+  listings: {
+    select: { price_gross_eur: true },
+    orderBy: { updatedAt: 'desc' },
+    take: 1,
+  },
   // Open campaigns and recalls: the list flags vehicles that must not be handed over yet.
   _count: {
     select: {
@@ -116,15 +125,37 @@ function shouldIncludeDrafts(stockStatus?: VehicleStockStatus): boolean {
   return !stockStatus || stockStatus === VehicleStockStatus.ON_ORDER;
 }
 
+function searchTerms(search: string) {
+  return [
+    { vin: { contains: search, mode: 'insensitive' as const } },
+    { plate: { contains: search, mode: 'insensitive' as const } },
+    { make: { contains: search, mode: 'insensitive' as const } },
+    { model: { contains: search, mode: 'insensitive' as const } },
+    { color: { contains: search, mode: 'insensitive' as const } },
+  ];
+}
+
 function searchClause(search?: string) {
   if (!search) return {};
+  return { OR: searchTerms(search) };
+}
+
+/** Stock vehicles are also found by the customer they are reserved for. */
+function vehicleSearchClause(search?: string): Prisma.VehicleWhereInput {
+  if (!search) return {};
+  const contains = { contains: search, mode: 'insensitive' as const };
   return {
     OR: [
-      { vin: { contains: search, mode: 'insensitive' as const } },
-      { plate: { contains: search, mode: 'insensitive' as const } },
-      { make: { contains: search, mode: 'insensitive' as const } },
-      { model: { contains: search, mode: 'insensitive' as const } },
-      { color: { contains: search, mode: 'insensitive' as const } },
+      ...searchTerms(search),
+      {
+        reserved_for_customer: {
+          OR: [
+            { first_name: contains },
+            { last_name: contains },
+            { company_name: contains },
+          ],
+        },
+      },
     ],
   };
 }
@@ -194,12 +225,21 @@ function buildPaginationMeta(total: number, page: number, limit: number) {
 }
 
 function buildListOrderBy(sortField?: string, sortDirection?: 'asc' | 'desc') {
-  const sorting = sortField
-    ? [{ field: sortField, direction: sortDirection ?? 'asc' }]
-    : [];
+  const direction = sortDirection ?? 'asc';
+  const sorting = sortField ? [{ field: sortField, direction }] : [];
+  // "Standtage" sorts by the receipt date, reversed: most days first is the oldest date first.
+  const vehicleSorting =
+    sortField === 'stock_days'
+      ? [
+          {
+            field: 'stock_received_at',
+            direction: reverseSortDirection(direction),
+          },
+        ]
+      : sorting;
   return {
     vehicleOrderBy: (QueryBuilder.buildOrderBy(
-      sorting,
+      vehicleSorting,
       STOCK_SORT_WHITELIST,
     ) ?? [DEFAULT_ORDER_BY]) as Prisma.VehicleOrderByWithRelationInput[],
     draftOrderBy: (QueryBuilder.buildOrderBy(sorting, DRAFT_SORT_WHITELIST) ?? [
@@ -224,7 +264,7 @@ export function buildVehicleListWhere(
     location: { site_id: siteId },
     inventory_role: { in: [...DEALER_INVENTORY_ROLES] },
     ...(stockStatus ? { stock_status: stockStatus } : {}),
-    ...searchFilter,
+    ...vehicleSearchClause(search),
   };
   // Trade-in drafts are the customer's car, not ordered stock: keep them off the ON_ORDER rows.
   const draftWhere: Prisma.VehiclePurchaseWhereInput = {
@@ -267,6 +307,8 @@ export function mapDraftVehiclePurchase(
     mileage: purchase.mileage,
     location: null,
     reserved_for_customer: null,
+    stock_received_at: null,
+    listing_price_gross_eur: null,
     open_notice_count: 0,
     updatedAt: purchase.updatedAt,
   };
@@ -277,9 +319,10 @@ export function mapStockVehicle(
     include: typeof VEHICLE_LIST_INCLUDE;
   }>,
 ) {
-  const { _count, ...row } = vehicle;
+  const { _count, listings, ...row } = vehicle;
   return {
     ...stripVehicleIdentityResolutionState(row),
+    listing_price_gross_eur: listings[0]?.price_gross_eur ?? null,
     draft_purchase_id: null,
     open_notice_count: _count.notices,
   };
