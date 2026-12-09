@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { StockTransferStatus } from '@prisma/client';
+import { StockTransferReturnReason, StockTransferStatus } from '@prisma/client';
 
 export class StockTransferLineResponseDto {
   @ApiProperty()
@@ -93,6 +93,9 @@ export class StockTransferResponseDto {
 
   @ApiProperty({ type: String, nullable: true })
   cancelReason!: string | null;
+
+  @ApiProperty({ enum: StockTransferReturnReason, nullable: true })
+  returnReason!: StockTransferReturnReason | null;
 
   @ApiProperty({ type: String, format: 'date-time' })
   createdAt!: Date;

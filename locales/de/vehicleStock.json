@@ -278,7 +278,10 @@
     "marginTotals": {
       "sales": "Verkäufe",
       "grossTotal": "Rohertrag gesamt ({{known}}/{{total}} bekannt)",
-      "grossAverage": "Rohertrag Ø"
+      "grossAverage": "Rohertrag Ø",
+      "netRevenue": "Nettoumsatz",
+      "grossAveragePercent": "Rohertrag Ø %",
+      "daysToSell": "Ø Standzeit bis Verkauf"
     },
     "ageTable": {
       "vehicle": "Fahrzeug",
@@ -472,6 +475,22 @@
         "description": "Das Angebot wird vom Portal genommen.",
         "confirmLabel": "Deaktivieren"
       }
+    }
+  },
+  "stockPrepDialog": {
+    "title": "Bestandsaufbereitung",
+    "scope": "Umfang",
+    "budget": "Budget (€)",
+    "dueDate": "Fertig bis",
+    "note": "Notiz",
+    "submit": "Auftrag anlegen",
+    "budgetNote": "Budget: {{budget}} €",
+    "tasksFailed": "Aufgaben konnten nicht angelegt werden",
+    "scopes": {
+      "prep": "Aufbereitung",
+      "service": "Service",
+      "pickerl": "§57a-Begutachtung",
+      "repairs": "Reparaturen laut Ankaufsprotokoll"
     }
   }
 }
