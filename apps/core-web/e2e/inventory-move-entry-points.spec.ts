@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { inventoryHistoryPage } from './helpers/inventory-history-page';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { DE_INVENTORY } from './helpers/de-inventory';
 import { mockCursorList } from './utils/cursor-list-mock';
@@ -37,12 +38,14 @@ async function mockBackend(page: Page, role: string, moveBodies: unknown[], coun
     counts.history += 1;
     const moved = moveBodies.length > 0;
     return route.fulfill({
-      json: moved
+      json: inventoryHistoryPage(
+        moved
         ? [
             { id: 'mv-out', type: 'TRANSFER_OUT', quantity: '-1', createdAt: '2026-01-02T10:00:00.000Z', item: { sku: item.sku, name: item.name }, location: { name: 'Fach 01', code: 'A01' } },
             { id: 'mv-in', type: 'TRANSFER_IN', quantity: '1', createdAt: '2026-01-02T10:00:00.000Z', item: { sku: item.sku, name: item.name }, location: { name: 'Fach 02', code: 'A02' } },
           ]
         : [],
+      ),
     });
   });
   await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/stock-other-sites`), (route) => route.fulfill({ json: [] }));
