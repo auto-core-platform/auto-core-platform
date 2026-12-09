@@ -1,0 +1,84 @@
+import { expect, test } from '@playwright/test'
+import { AutoCorePage } from './pom/AutoCorePage'
+import { DE_WORKSHOP } from './helpers/de-workshop'
+
+const TASK_ID = '22222222-2222-2222-2222-222222222222'
+
+function taskBody(mechanicNotes: string) {
+  return JSON.stringify({
+    taskId: TASK_ID,
+    taskTitle: 'Bremsbeläge vorne erneuern',
+    taskStatus: 'IN_PROGRESS',
+    mechanicNotes,
+    orderId: 'order-1',
+    orderNumber: 'WO-2026-0001',
+    reportedComplaint: 'Bremsen quietschen',
+    odometer: 80000,
+    vehicle: { id: 'v1', make: 'BMW', model: '320d', year: 2022, vin: 'VIN123', plate: 'W-TEST-1' },
+    bay: null,
+    sequence: 1,
+    scheduledDate: null,
+    lineItems: [],
+    createdAt: '2026-04-28T10:00:00.000Z',
+    updatedAt: '2026-04-28T10:00:00.000Z',
+  })
+}
+
+test.describe('Mechanic finding sent state', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
+
+  test('shows sent time and status and blocks resending unchanged text', async ({ page }, testInfo) => {
+    const corePage = new AutoCorePage(page, 'Mechanic')
+    const notes = 'Bremsscheiben unter Mindestmaß'
+    let findingPosts = 0
+
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}`), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: taskBody(notes) })
+    })
+    await page.route(
+      AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}/diagnostics`),
+      async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ taskId: TASK_ID, mechanicNotes: notes }),
+        })
+      },
+    )
+    await page.route(
+      AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}/findings`),
+      async (route) => {
+        findingPosts += 1
+        await route.fulfill({
+          status: 201,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            proposalId: 'p1',
+            traceId: 't1',
+            actionType: 'workshop_order.mechanic_finding',
+            status: 'PENDING',
+            createdAt: '2026-12-08T07:41:00.000Z',
+          }),
+        })
+      },
+    )
+
+    await corePage.navigate(`/mechanic/tasks/${TASK_ID}`)
+
+    const diag = DE_WORKSHOP.mechanic.taskDetail.diagnostics
+    const send = page.getByRole('button', { name: diag.sendFinding })
+    await send.click()
+
+    const status = page.getByRole('status').filter({ hasText: 'Befund gesendet um 08:41' })
+    await expect(status).toContainText('wartet auf Berater')
+    const addition = page.getByRole('button', { name: diag.sendAddition })
+    await expect(addition).toBeDisabled()
+    expect(findingPosts).toBe(1)
+
+    await status.scrollIntoViewIfNeeded()
+    await testInfo.attach('mechanic-finding-sent-pending-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+})

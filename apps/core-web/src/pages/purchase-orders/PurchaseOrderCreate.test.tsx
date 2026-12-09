@@ -33,10 +33,10 @@ describe('PurchaseOrderCreate vendor search', () => {
     asMock(vendorApi.useVendors).mockReturnValue({ data: { data: vendors }, isLoading: false })
   })
 
-  const renderPage = () =>
+  const renderPage = (url = '/purchase-orders/new') =>
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <MemoryRouter initialEntries={['/purchase-orders/new']}>
+        <MemoryRouter initialEntries={[url]}>
           <Routes>
             <Route path="/purchase-orders/new" element={<PurchaseOrderCreate />} />
             <Route path="/purchase-orders" element={<p>order-list</p>} />
@@ -82,5 +82,15 @@ describe('PurchaseOrderCreate vendor search', () => {
 
     expect(await screen.findByText('order-list')).toBeInTheDocument()
     expect(takeQueuedPurchaseOrderCreate()).toEqual({ vendorId: 'vendor-3', vendorName: 'Birner' })
+  })
+
+  it('a preset vendor is preselected but does not hand off before the create click', async () => {
+    renderPage('/purchase-orders/new?vendorId=vendor-3')
+    expect(await screen.findByRole('button', { name: 'Bestellung anlegen' })).toBeEnabled()
+
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+
+    expect(screen.queryByText('order-list')).not.toBeInTheDocument()
+    expect(takeQueuedPurchaseOrderCreate()).toBeNull()
   })
 })

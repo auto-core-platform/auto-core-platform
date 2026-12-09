@@ -57,8 +57,10 @@ export default function PurchaseOrderCreate() {
     const vendors: Vendor[] = vendorsResponse?.data ?? []
 
     const vendorIdFromParams = searchParams.get('vendorId') ?? ''
-    const initialVendorExists = vendors.some((v) => v.id === vendorIdFromParams)
-    const [selectedVendorId, setSelectedVendorId] = useState<string>(initialVendorExists ? vendorIdFromParams : '')
+    const [chosenVendorId, setSelectedVendorId] = useState<string>('')
+    // A vendor from `?vendorId=` is preselected once the vendors have loaded; it never creates by itself.
+    const presetVendorId = vendors.find((v) => v.id === vendorIdFromParams)?.id ?? ''
+    const selectedVendorId = chosenVendorId || presetVendorId
 
     const selectedVendor = vendors.find((vendor) => vendor.id === selectedVendorId)
     const { saveStatus, triggerAutoSave, isPending } = usePurchaseOrderDraft()
