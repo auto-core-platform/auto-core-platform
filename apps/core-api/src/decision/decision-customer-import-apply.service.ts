@@ -216,11 +216,12 @@ export class DecisionCustomerImportApplier {
     changes: ChangeImportPlan[],
     traceId: string,
   ): Promise<ImportWriteResult> {
-    try {
-      await chunkedPromiseAll(
-        changes,
-        (plan) =>
-          this.agentProposals.persistPendingAction({
+    const proposedRowNos = new Set<number>();
+    await chunkedPromiseAll(
+      changes,
+      async (plan) => {
+        try {
+          await this.agentProposals.persistPendingAction({
             action_type: IMPORT_ACTION_TYPE,
             payload_json: {
               import_job_id: params.jobId,
@@ -235,16 +236,17 @@ export class DecisionCustomerImportApplier {
             },
             tier: AgentPolicyTier.PROPOSE,
             trace_id: traceId,
-          }),
-        DECISION_LIVE_MAX_CONCURRENT_CALLS,
-      );
-      return emptyImportWrite(params.totals);
-    } catch (error) {
-      this.logger.warn(
-        `Decision live proposal failed; rules outcome kept: ${errorName(error)}`,
-      );
-      return { ...emptyImportWrite(params.totals), proposalFailed: true };
-    }
+          });
+          proposedRowNos.add(plan.change.row_no);
+        } catch (error) {
+          this.logger.warn(
+            `Decision live proposal failed; rules outcome kept: ${errorName(error)}`,
+          );
+        }
+      },
+      DECISION_LIVE_MAX_CONCURRENT_CALLS,
+    );
+    return { ...emptyImportWrite(params.totals), proposedRowNos };
   }
 
   private async askForImportCase(
