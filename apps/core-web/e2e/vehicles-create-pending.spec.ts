@@ -5,6 +5,8 @@ import { DE_VEHICLES } from './helpers/de-vehicles'
 import { expectListPeekForRecord } from './helpers/peek-list'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { createMockVehicleListItem } from './utils/mock-factories'
+import deCustomers from '../../../locales/de/customers.json' with { type: 'json' }
+import { createMockCustomer } from './utils/mock-factories'
 import { trackErrors } from './utils/track-errors'
 
 /** AUT-1742: a created vehicle turns into a real, clickable row without a manual "Liste aktualisieren". */
@@ -78,4 +80,90 @@ test.describe('Vehicle create replaces the pending row (AUT-1742)', () => {
       await expect(alert).toBeHidden()
     })
   }
+
+  /** AUT-1751: the toast after "Fahrzeug anlegen" offers the next step on the new record. */
+  async function mockCreateFlow(page: Page, created: ReturnType<typeof createMockVehicleListItem>) {
+    const rows: Vehicle[] = []
+    const customer = createMockCustomer({ id: 'cust-1751', first_name: 'Max', last_name: 'Mustermann' })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
+    await mockCursorList(page, { path: '/api/vehicles', rows })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) =>
+      route.fulfill({ json: { data: [customer], meta: { total: 1, page: 1, pageSize: 10, pageCount: 1 } } }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles'), async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback()
+      rows.unshift(created)
+      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(created) })
+    })
+    const detail = { ...created, sales_orders: [], workshop_orders: [], invoices: [] }
+    for (const [path, body] of [
+      [`/api/vehicles/${created.id}`, detail],
+      [`/api/vehicles/${created.id}/parties`, { data: [], suggested_bill_to: null }],
+      [`/api/vehicles/${created.id}/inspection-records`, []],
+      [`/api/vehicles/${created.id}/pickerl-open-order`, null],
+      [`/api/vehicles/${created.id}/notices`, { data: [] }],
+      [`/api/vehicles/${created.id}/notices?status=OPEN`, { data: [] }],
+      ['/api/inspection-source-connections', { data: [] }],
+      [`/api/tyre-sets/by-vehicle/${created.id}`, []],
+      ['/api/tyre-sets/by-customer/cust-1751', []],
+    ] as const) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+        route.request().method() === 'GET' ? route.fulfill({ json: body }) : route.fallback(),
+      )
+    }
+  }
+
+  test('WHEN a vehicle with a customer is created THEN the toast opens it and starts the service order in one click', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    const customer = createMockCustomer({ id: 'cust-1751', first_name: 'Max', last_name: 'Mustermann' })
+    const created = createMockVehicleListItem({ id: 'veh-1751', make: 'Skoda', model: 'Octavia', customer })
+    await mockCreateFlow(page, created)
+
+    await new AutoCorePage(page, '').navigate('/vehicles')
+    await page.getByRole('button', { name: DE_VEHICLES.list.addVehicle, exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('textbox', { name: DE_VEHICLES.dialog.make }).fill('Skoda')
+    await dialog.getByRole('textbox', { name: DE_VEHICLES.dialog.model }).fill('Octavia')
+    await dialog.getByRole('combobox').filter({ hasText: deCustomers.search.selectPlaceholder }).click()
+    await page.getByRole('option', { name: /Max Mustermann/ }).click()
+    await dialog.getByRole('button', { name: DE_VEHICLES.dialog.create }).click()
+
+    const toast = page.locator('[data-sonner-toast]', { hasText: DE_VEHICLES.dialog.created })
+    await expect(toast.getByRole('button', { name: DE_COMMON.actions.open })).toBeVisible()
+    await expect(toast.getByRole('button', { name: DE_VEHICLES.detail.serviceOrder })).toBeVisible()
+    await testInfo.attach('aut1751-vehicle-created-toast-with-customer-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await toast.getByRole('button', { name: DE_VEHICLES.detail.serviceOrder }).click()
+    await expect(page).toHaveURL(/\/vehicles\/veh-1751/)
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await testInfo.attach('aut1751-vehicle-created-service-order-dialog-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(errors).toEqual([])
+  })
+
+  test('WHEN a vehicle without a customer is created THEN the toast only offers Öffnen and opens the vehicle', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    const created = createMockVehicleListItem({ id: 'veh-1751', make: 'Skoda', model: 'Octavia' })
+    await mockCreateFlow(page, { ...created, customer: null } as typeof created)
+
+    await fillAndSubmit(page)
+
+    const toast = page.locator('[data-sonner-toast]', { hasText: DE_VEHICLES.dialog.created })
+    await expect(toast.getByRole('button', { name: DE_COMMON.actions.open })).toBeVisible()
+    await expect(toast.getByRole('button', { name: DE_VEHICLES.detail.serviceOrder })).toHaveCount(0)
+    await testInfo.attach('aut1751-vehicle-created-toast-no-customer-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await toast.getByRole('button', { name: DE_COMMON.actions.open }).click()
+    await expect(page).toHaveURL(/\/vehicles\/veh-1751$/)
+    expect(errors).toEqual([])
+  })
 })
