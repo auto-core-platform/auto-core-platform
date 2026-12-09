@@ -540,7 +540,9 @@
       "recordPickerlContactFailed": "Pickerl-Kontakt konnte nicht gespeichert werden"
     },
     "vendors": {
-      "articlesLoadFailed": "Lieferantenartikel konnten nicht geladen werden"
+      "articlesLoadFailed": "Lieferantenartikel konnten nicht geladen werden",
+      "invoicesLoadFailed": "Rechnungen konnten nicht geladen werden",
+      "payablesLoadFailed": "Verbindlichkeiten konnten nicht geladen werden"
     },
     "workshop": {
       "deleteTaskFailed": "Aufgabe konnte nicht gelöscht werden",

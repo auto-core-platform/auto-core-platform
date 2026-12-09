@@ -10,6 +10,10 @@ import VendorDetail from './VendorDetail'
 
 const roleMock = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'ACCOUNTING' | 'DEMO' }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(roleMock.role) }))
+vi.mock('@/api/vendor-payables', () => ({
+  useVendorPayables: () => ({ data: undefined, error: null }),
+  useVendorInvoices: () => ({ data: undefined, error: null }),
+}))
 vi.mock('@/api/vendors', () => ({
   useVendor: vi.fn(),
   useUpdateVendor: vi.fn(),

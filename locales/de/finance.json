@@ -91,7 +91,9 @@
     "lastCost": "Letzter EK",
     "lastRrp": "Letzter UVP",
     "creditQty": "Gutschriftmenge",
-    "deliveryDate": "Liefertermin"
+    "deliveryDate": "Liefertermin",
+    "openAmount": "Offen",
+    "overdueAmount": "Überfällig"
   },
   "accountingExportReadiness": {
     "title": "Buchhaltungsexport-Bereitschaft",
@@ -722,6 +724,22 @@
           "skontoPair": "Skontotage und Skonto % zusammen",
           "skontoWindow": "Skontotage kürzer als Zahlungsziel"
         }
+      },
+      "payables": {
+        "title": "Verbindlichkeiten",
+        "open": "Offen",
+        "overdue": "Überfällig",
+        "openCount_one": "{{count}} offene Rechnung",
+        "openCount_other": "{{count}} offene Rechnungen",
+        "overdueOf": "davon überfällig {{amount}} ({{count}})",
+        "none": "Keine offenen Verbindlichkeiten"
+      },
+      "invoices": {
+        "openOnly": "Nur offene",
+        "prev": "Zurück",
+        "next": "Weiter",
+        "page": "Seite {{page}} von {{pages}}",
+        "noOpen": "Keine offenen Rechnungen"
       }
     },
     "dialog": {

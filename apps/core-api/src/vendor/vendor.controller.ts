@@ -32,6 +32,12 @@ import {
   VendorResponseDto,
 } from './dto/vendor-response.dto.js';
 import { VendorListService } from './vendor-list.service.js';
+import { VendorPayablesService } from './vendor-payables.service.js';
+import {
+  VendorInvoicePageDto,
+  VendorPayablesDto,
+  VendorPayablesRowDto,
+} from './dto/vendor-payables.dto.js';
 import { parseVendorSortDirection } from './vendor-list-cursor.js';
 import { VendorArticleResponseDto } from './dto/vendor-article-response.dto.js';
 import {
@@ -73,6 +79,7 @@ export class VendorController {
   constructor(
     private readonly vendorService: VendorService,
     private readonly vendorList: VendorListService,
+    private readonly vendorPayables: VendorPayablesService,
   ) {}
 
   @Post()
@@ -191,6 +198,16 @@ export class VendorController {
     };
   }
 
+  @Get('payables')
+  @ApiOperation({
+    operationId: 'VendorController_payablesByVendor',
+    summary: 'Open and overdue amount per supplier (AUT-1841)',
+  })
+  @ApiOkResponse({ type: [VendorPayablesRowDto] })
+  payablesByVendor() {
+    return this.vendorPayables.byVendor();
+  }
+
   @Get(':id')
   @ApiOkResponse({ type: VendorResponseDto })
   async findOne(@Param('id') id: string) {
@@ -204,6 +221,38 @@ export class VendorController {
     @Body() updateVendorDto: UpdateVendorDto,
   ) {
     return this.vendorService.update(id, updateVendorDto);
+  }
+
+  @Get(':id/payables')
+  @ApiOperation({
+    operationId: 'VendorController_getPayables',
+    summary: 'Open and overdue amount of one supplier (AUT-1841)',
+  })
+  @ApiOkResponse({ type: VendorPayablesDto })
+  getPayables(@Param('id') id: string) {
+    return this.vendorPayables.forVendor(id);
+  }
+
+  @Get(':id/invoices')
+  @ApiOperation({
+    operationId: 'VendorController_getInvoices',
+    summary: 'Paged bill history of one supplier (AUT-1841)',
+  })
+  @ApiQuery({ name: 'page', required: false, schema: { type: 'integer' } })
+  @ApiQuery({ name: 'pageSize', required: false, schema: { type: 'integer' } })
+  @ApiQuery({ name: 'openOnly', required: false, schema: { type: 'boolean' } })
+  @ApiOkResponse({ type: VendorInvoicePageDto })
+  getInvoices(
+    @Param('id') id: string,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+    @Query('openOnly') openOnly?: string,
+  ) {
+    return this.vendorPayables.listInvoices(id, {
+      page: positiveInt(page),
+      pageSize: positiveInt(pageSize),
+      openOnly: openOnly === 'true',
+    });
   }
 
   @Get(':id/articles')

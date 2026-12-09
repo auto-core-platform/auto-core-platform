@@ -196,41 +196,6 @@ export function VendorOrdersTab({ orders }: { orders: VendorPurchaseOrderSummary
   )
 }
 
-export function VendorInvoicesTab({ invoices }: { invoices: VendorPurchaseInvoiceSummary[] }) {
-  const { t } = useTranslation(['finance', 'common'])
-  const dateLabel = useDateLabel()
-
-  return (
-    <Card>
-      <CardContent className='p-0'>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t('columns.invoiceNumber', { ns: 'finance' })}</TableHead>
-              <TableHead>{t('columns.date', { ns: 'finance' })}</TableHead>
-              <TableHead>{t('columns.status', { ns: 'finance' })}</TableHead>
-              <TableHead className='text-right'>{t('columns.total', { ns: 'finance' })}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {invoices.map((invoice) => (
-              <TableRow key={invoice.id}>
-                <TableCell className='font-medium'>
-                  {invoice.invoice_number || invoice.vendor_invoice_number || t('vendors.detail.draftShort', { ns: 'finance' })}
-                </TableCell>
-                <TableCell>{dateLabel(invoice.invoice_date)}</TableCell>
-                <TableCell><StatusBadge status={invoice.status} /></TableCell>
-                <TableCell className='text-right'>{formatCurrency(toNumber(invoice.total_amount))}</TableCell>
-              </TableRow>
-            ))}
-            {invoices.length === 0 && <EmptyRow colSpan={4}>{t('vendors.detail.noPurchaseInvoices', { ns: 'finance' })}</EmptyRow>}
-          </TableBody>
-        </Table>
-      </CardContent>
-    </Card>
-  )
-}
-
 export function VendorBrandsTab({
   vendor,
   brandIds,

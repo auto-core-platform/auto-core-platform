@@ -2,6 +2,8 @@ import { useMemo } from 'react'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { useTranslation } from 'react-i18next'
 import { useDeleteVendor } from '@/api/vendors'
+import { useVendorPayablesByVendor, type VendorPayablesRow } from '@/api/vendor-payables'
+import { formatCurrency } from '@/lib/utils'
 import { useVendorListState } from '@/api/vendor-list'
 import { VendorDialog } from './VendorDialog'
 import { Badge } from '@/components/ui/badge'
@@ -36,9 +38,17 @@ function VendorNameCell({ vendor, onDismiss }: { vendor: Vendor; onDismiss: (loc
     )
 }
 
+type PayablesByVendor = Map<string, VendorPayablesRow> | undefined
+
+function payablesCell(vendor: Vendor, payables: PayablesByVendor, field: 'open_amount' | 'overdue_amount') {
+    if (isDataTablePendingRow(vendor) || !payables) return null
+    return formatCurrency(Number(payables.get(vendor.id)?.[field] ?? 0))
+}
+
 function useVendorColumns(
     onDismiss: (localId: string) => void,
     t: ReturnType<typeof useTranslation<'finance'>>['t'],
+    payables: PayablesByVendor,
 ): ColumnDef<Vendor>[] {
     return useMemo(() => [
         {
@@ -69,7 +79,19 @@ function useVendorColumns(
                 </div>
             ),
         },
-    ], [onDismiss, t])
+        {
+            id: 'openAmount',
+            header: t('columns.openAmount'),
+            enableSorting: false,
+            cell: ({ row }) => payablesCell(row.original, payables, 'open_amount'),
+        },
+        {
+            id: 'overdueAmount',
+            header: t('columns.overdueAmount'),
+            enableSorting: false,
+            cell: ({ row }) => payablesCell(row.original, payables, 'overdue_amount'),
+        },
+    ], [onDismiss, t, payables])
 }
 
 function useVendorDelete(t: ReturnType<typeof useTranslation<'finance'>>['t']) {
@@ -94,7 +116,8 @@ export default function VendorList() {
     const data = list.vendors
     const pending = useVendorPendingCreate(data, list.dataUpdatedAt)
     const hasPendingRows = pending.rows.length !== data.length
-    const columns = useVendorColumns(pending.dismiss, t)
+    const { data: payables } = useVendorPayablesByVendor()
+    const columns = useVendorColumns(pending.dismiss, t, payables)
 
     return (
         <>

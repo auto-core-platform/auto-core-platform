@@ -177,6 +177,13 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
   'VendorController.cappedCount': op('vendor.read', BACK_OFFICE_DEMO, 'tenant'),
   'VendorController.findOne': op('vendor.read', BACK_OFFICE_DEMO, 'tenant'),
   'VendorController.update': op('vendor.update', BACK_OFFICE, 'tenant'),
+  'VendorController.payablesByVendor': op(
+    'vendor.read',
+    BACK_OFFICE_DEMO,
+    'tenant',
+  ),
+  'VendorController.getPayables': op('vendor.read', BACK_OFFICE_DEMO, 'tenant'),
+  'VendorController.getInvoices': op('vendor.read', BACK_OFFICE_DEMO, 'tenant'),
   'VendorController.getArticles': op('vendor.read', BACK_OFFICE_DEMO, 'tenant'),
   'VendorController.remove': op('vendor.delete', BACK_OFFICE, 'tenant', [
     'business_state',

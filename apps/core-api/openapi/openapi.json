@@ -3944,6 +3944,31 @@
         ]
       }
     },
+    "/api/vendors/payables": {
+      "get": {
+        "operationId": "VendorController_payablesByVendor",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VendorPayablesRowDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open and overdue amount per supplier (AUT-1841)",
+        "tags": [
+          "Vendor"
+        ]
+      }
+    },
     "/api/vendors/{id}": {
       "get": {
         "operationId": "VendorController_findOne",
@@ -4034,6 +4059,92 @@
             "description": "Vendor not found."
           }
         },
+        "tags": [
+          "Vendor"
+        ]
+      }
+    },
+    "/api/vendors/{id}/payables": {
+      "get": {
+        "operationId": "VendorController_getPayables",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorPayablesDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open and overdue amount of one supplier (AUT-1841)",
+        "tags": [
+          "Vendor"
+        ]
+      }
+    },
+    "/api/vendors/{id}/invoices": {
+      "get": {
+        "operationId": "VendorController_getInvoices",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "openOnly",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorInvoicePageDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Paged bill history of one supplier (AUT-1841)",
         "tags": [
           "Vendor"
         ]
@@ -32635,9 +32746,135 @@
           "meta"
         ]
       },
+      "VendorPayablesRowDto": {
+        "type": "object",
+        "properties": {
+          "open_amount": {
+            "type": "string",
+            "description": "Open amount of all posted bills"
+          },
+          "overdue_amount": {
+            "type": "string",
+            "description": "Part of the open amount past its due date"
+          },
+          "open_count": {
+            "type": "number"
+          },
+          "overdue_count": {
+            "type": "number"
+          },
+          "vendor_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "open_amount",
+          "overdue_amount",
+          "open_count",
+          "overdue_count",
+          "vendor_id"
+        ]
+      },
       "UpdateVendorDto": {
         "type": "object",
         "properties": {}
+      },
+      "VendorPayablesDto": {
+        "type": "object",
+        "properties": {
+          "open_amount": {
+            "type": "string",
+            "description": "Open amount of all posted bills"
+          },
+          "overdue_amount": {
+            "type": "string",
+            "description": "Part of the open amount past its due date"
+          },
+          "open_count": {
+            "type": "number"
+          },
+          "overdue_count": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "open_amount",
+          "overdue_amount",
+          "open_count",
+          "overdue_count"
+        ]
+      },
+      "VendorInvoiceRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "invoice_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "vendor_invoice_number": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "POSTED",
+              "PAID",
+              "CANCELLED"
+            ]
+          },
+          "invoice_date": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "due_date": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "total_amount": {
+            "type": "string",
+            "description": "Decimal string"
+          },
+          "open_amount": {
+            "type": "string",
+            "description": "Decimal string; 0.00 unless the bill is posted"
+          },
+          "is_overdue": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "invoice_number",
+          "vendor_invoice_number",
+          "status",
+          "invoice_date",
+          "due_date",
+          "total_amount",
+          "open_amount",
+          "is_overdue"
+        ]
+      },
+      "VendorInvoicePageDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VendorInvoiceRowDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PaginationMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
       },
       "VendorArticleCatalogItemDto": {
         "type": "object",

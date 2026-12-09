@@ -17,11 +17,11 @@ import {
   VendorArticlesTab,
   VendorBrandsTab,
   VendorContactCard,
-  VendorInvoicesTab,
   VendorOrdersTab,
   type VendorDetailResponse,
 } from './vendor-detail-tabs'
 import { useVendorDetailActions } from './useVendorDetailActions'
+import { VendorInvoicesTab, VendorPayablesSummary } from './vendor-invoices-tab'
 
 function VendorMessage({ children }: { children: string }) {
   return (
@@ -102,7 +102,8 @@ export default function VendorDetail() {
       />
 
       <div className='grid grid-cols-1 lg:grid-cols-3 gap-6 items-start'>
-        <div className='space-y-6 lg:col-span-1'>
+        <div className='min-w-0 space-y-6 lg:col-span-1'>
+          <VendorPayablesSummary vendorId={vendor.id} />
           <VendorContactCard
             vendor={vendor}
             onSaveField={saveField}
@@ -116,9 +117,9 @@ export default function VendorDetail() {
           />
         </div>
 
-        <div className='lg:col-span-2'>
+        <div className='min-w-0 lg:col-span-2'>
           <Tabs defaultValue='orders'>
-            <TabsList>
+            <TabsList className='max-w-full justify-start overflow-x-auto'>
               <TabsTrigger value='orders'>{t('vendors.detail.tabs.activeOrders', { ns: 'finance' })}</TabsTrigger>
               <TabsTrigger value='invoices'>{t('vendors.detail.tabs.invoiceHistory', { ns: 'finance' })}</TabsTrigger>
               <TabsTrigger value='brands'>{t('vendors.detail.tabs.supportedBrands', { ns: 'finance' })}</TabsTrigger>
@@ -129,7 +130,7 @@ export default function VendorDetail() {
               <VendorOrdersTab orders={activeOrders} />
             </TabsContent>
             <TabsContent value='invoices' className='mt-4'>
-              <VendorInvoicesTab invoices={vendor.purchase_invoices ?? []} />
+              <VendorInvoicesTab vendorId={vendor.id} />
             </TabsContent>
             <TabsContent value='brands' className='mt-4'>
               <VendorBrandsTab vendor={vendor} brandIds={brandIds} isUpdating={isUpdating} onChange={changeBrands} />
