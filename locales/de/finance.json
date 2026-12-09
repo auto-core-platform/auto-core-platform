@@ -657,6 +657,7 @@
       "create": "Lieferant",
       "saveViewTitle": "Lieferanten",
       "searchPlaceholder": "Lieferanten durchsuchen…",
+      "brandFilter": "Marke",
       "deleteConfirmTitle": "Lieferant löschen",
       "deleteConfirm": "Diesen Lieferanten wirklich löschen?",
       "deleted": "Lieferant gelöscht",
@@ -738,6 +739,17 @@
         "next": "Weiter",
         "page": "Seite {{page}} von {{pages}}",
         "noOpen": "Keine offenen Rechnungen"
+      },
+      "address": {
+        "title": "Anschrift und UID",
+        "street": "Straße",
+        "zip": "PLZ",
+        "city": "Ort",
+        "country": "Land (ISO)",
+        "vatId": "UID-Nummer",
+        "save": "Speichern",
+        "saved": "Anschrift gespeichert",
+        "saveFailed": "Anschrift nicht gespeichert"
       },
       "bank": {
         "title": "Zahlung",

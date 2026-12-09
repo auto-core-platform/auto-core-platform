@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import {
   Controller,
   Get,
@@ -40,7 +41,10 @@ import {
   VendorPayablesDto,
   VendorPayablesRowDto,
 } from './dto/vendor-payables.dto.js';
-import { parseVendorSortDirection } from './vendor-list-cursor.js';
+import {
+  parseVendorSortDirection,
+  vendorBrandWhere,
+} from './vendor-list-cursor.js';
 import { VendorArticleResponseDto } from './dto/vendor-article-response.dto.js';
 import {
   ApiListCursorModeQuery,
@@ -78,6 +82,7 @@ function buildVendorOffsetParams(query: {
 }
 
 @Controller('vendors')
+@UseGuards(PermissionGuard)
 export class VendorController {
   constructor(
     private readonly vendorService: VendorService,
@@ -97,22 +102,40 @@ export class VendorController {
     summary: 'Bounded match count for the supplier list (ADR-0035)',
   })
   @ApiQuery({ name: 'search', required: false, schema: { type: 'string' } })
+  @ApiQuery({
+    name: 'brandIds',
+    required: false,
+    description: 'Comma-separated brand ids; suppliers carrying any of them.',
+    schema: { type: 'string' },
+  })
   @ApiHeader({ name: SCOPE_CONTEXT_HEADER, required: true })
   @ApiOkResponse({ type: CappedListCountResponseDto })
   cappedCount(
     @Query('search') search?: string,
+    @Query('brandIds') brandIds?: string,
     @Query('page') page?: string,
     @Query('pageSize') pageSize?: string,
     @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
   ) {
     return this.vendorList.cappedListCount(
-      { search: search || undefined, page, pageSize },
+      {
+        search: search || undefined,
+        brandIds: brandIds || undefined,
+        page,
+        pageSize,
+      },
       scopeContext,
     );
   }
 
   @Get()
   @ApiQuery({ name: 'search', required: false, schema: { type: 'string' } })
+  @ApiQuery({
+    name: 'brandIds',
+    required: false,
+    description: 'Comma-separated brand ids; suppliers carrying any of them.',
+    schema: { type: 'string' },
+  })
   @ApiListOffsetPaginationQueries()
   @ApiListCursorModeQuery()
   @ApiQuery({
@@ -137,6 +160,7 @@ export class VendorController {
   })
   async findAll(
     @Query('search') search?: string,
+    @Query('brandIds') brandIds?: string,
     @Query('page') page?: string,
     @Query('pageSize') pageSize?: string,
     @Query('sortField') sortField?: string,
@@ -150,6 +174,7 @@ export class VendorController {
       return this.vendorList.findAllWithCursor(
         {
           search: search || undefined,
+          brandIds: brandIds || undefined,
           page,
           pageSize,
           sortField,
@@ -168,11 +193,15 @@ export class VendorController {
         sortField,
         sortDirection,
       }),
+      vendorBrandWhere(brandIds),
     );
   }
 
-  private async findAllOffset(queryParams: QueryParams) {
-    if (Object.keys(queryParams).length === 0) {
+  private async findAllOffset(
+    queryParams: QueryParams,
+    brandWhere?: Prisma.VendorWhereInput,
+  ) {
+    if (Object.keys(queryParams).length === 0 && !brandWhere) {
       const result = await this.vendorService.findAll();
       return {
         data: result.data,
@@ -189,7 +218,14 @@ export class VendorController {
       ['name', 'email', 'account_number', 'createdAt'],
       ['name', 'email', 'account_number'],
     );
-    const result = await this.vendorService.findAll(prismaQuery);
+    const result = await this.vendorService.findAll(
+      brandWhere
+        ? {
+            ...prismaQuery,
+            where: { AND: [prismaQuery.where ?? {}, brandWhere] },
+          }
+        : prismaQuery,
+    );
     return {
       data: result.data,
       meta: {
@@ -265,7 +301,6 @@ export class VendorController {
   }
 
   @Get(':id/bank-history')
-  @UseGuards(PermissionGuard)
   @ApiOkResponse({ type: [VendorBankChangeResponseDto] })
   async getBankHistory(@Param('id') id: string) {
     return this.vendorService.getBankHistory(id);
