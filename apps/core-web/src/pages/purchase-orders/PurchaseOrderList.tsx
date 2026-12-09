@@ -28,6 +28,7 @@ import { useFinanceRemovableList } from '@/features/actions/use-finance-removabl
 import { getErrorMessage } from '@/lib/error-utils'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { usePurchaseOrderPendingCreate } from './usePurchaseOrderPendingCreate'
+import { PurchaseOrderDeliveryCell, PurchaseOrderDeliveryHeader } from './PurchaseOrderDeliveryDate'
 
 function withStatusFilter(previous: ColumnFiltersState, status: string | undefined): ColumnFiltersState {
     const rest = previous.filter((filter) => filter.id !== 'status')
@@ -110,6 +111,13 @@ export default function PurchaseOrderList() {
             accessorKey: 'createdAt',
             header: ({ column }) => <DataTableColumnHeader column={column} title={t('columns.date')} />,
             cell: ({ row }) => (isDataTablePendingRow(row.original) ? null : formatDate(row.original.createdAt)),
+        },
+        {
+            accessorKey: 'expected_delivery_date',
+            id: 'expected_delivery_date',
+            meta: { mobile: 'details' },
+            header: ({ column }) => <PurchaseOrderDeliveryHeader column={column} />,
+            cell: ({ row }) => (isDataTablePendingRow(row.original) ? null : <PurchaseOrderDeliveryCell po={row.original} />),
         },
         {
             accessorKey: 'items',
