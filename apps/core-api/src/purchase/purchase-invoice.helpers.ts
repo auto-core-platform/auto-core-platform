@@ -51,6 +51,49 @@ export function aggregatePoItemTotals(
   return poItemTotals;
 }
 
+/** Plausibility caps, below the numeric(10,3) / numeric(10,2) column limits (AUT-1543). */
+const MAX_PURCHASE_INVOICE_QTY = 99999;
+const MAX_PURCHASE_INVOICE_UNIT_PRICE = 99999.99;
+const MAX_PURCHASE_INVOICE_TOTAL = 99999999.99;
+
+function assertWithinLimit(value: number, max: number, code: string): void {
+  if (value > max) {
+    throw new BadRequestException({
+      code,
+      message: `Value must not exceed ${max}.`,
+      max,
+    });
+  }
+}
+
+/** Throws 400 with a field-specific code instead of a database overflow (500). */
+function assertPurchaseInvoiceAmountsWithinLimits(
+  line: Pick<LineInput, 'quantity' | 'unitPrice'>,
+  lineTotal: number,
+  runningTotal: number,
+): void {
+  assertWithinLimit(
+    line.quantity,
+    MAX_PURCHASE_INVOICE_QTY,
+    'PURCHASE_INVOICE_QTY_TOO_LARGE',
+  );
+  assertWithinLimit(
+    line.unitPrice,
+    MAX_PURCHASE_INVOICE_UNIT_PRICE,
+    'PURCHASE_INVOICE_UNIT_PRICE_TOO_LARGE',
+  );
+  assertWithinLimit(
+    lineTotal,
+    MAX_PURCHASE_INVOICE_TOTAL,
+    'PURCHASE_INVOICE_TOTAL_TOO_LARGE',
+  );
+  assertWithinLimit(
+    runningTotal,
+    MAX_PURCHASE_INVOICE_TOTAL,
+    'PURCHASE_INVOICE_TOTAL_TOO_LARGE',
+  );
+}
+
 export function calculateLineAmounts(
   items: LineInput[],
   tenantId: string,
@@ -62,6 +105,7 @@ export function calculateLineAmounts(
     const lineTax = lineNet * (taxRate / 100);
     const lineTotal = lineNet + lineTax;
     totalAmount += lineTotal;
+    assertPurchaseInvoiceAmountsWithinLimits(line, lineTotal, totalAmount);
 
     return {
       tenant_id: tenantId,

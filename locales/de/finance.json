@@ -439,6 +439,11 @@
       "suggestionCost": "EK {{amount}}",
       "suggestionCostUnknown": "EK unbekannt",
       "unitCostRequired": "Einkaufspreis für manuell hinzugefügte Positionen angeben",
+      "lineLimit": {
+        "qty": "Menge zu groß (max. {{max}})",
+        "unitCost": "Preis zu hoch (max. {{max}})",
+        "total": "Summe zu hoch (max. {{max}})"
+      },
       "importedFrom": "Importiert aus {{number}}",
       "toast": {
         "billCreated": "Eingangsrechnung angelegt",

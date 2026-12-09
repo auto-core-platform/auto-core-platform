@@ -222,6 +222,10 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'STOCK_LOCATION_NOT_STOCKABLE',
   // AUT-1486: part request quantity cap. The request dialog shows the message at the quantity field.
   'PART_REQUEST_QTY_TOO_LARGE',
+  // AUT-1543: purchase invoice caps. The bill form shows the message at the line.
+  'PURCHASE_INVOICE_QTY_TOO_LARGE',
+  'PURCHASE_INVOICE_UNIT_PRICE_TOO_LARGE',
+  'PURCHASE_INVOICE_TOTAL_TOO_LARGE',
   // AS-5c sales picks (AUT-1203). The sales order screen shows the message inline.
   'SALES_PICK_INVALID_QUANTITY',
   'SALES_PICK_LINE_NOT_PICKABLE',
@@ -797,6 +801,9 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'available',
   ],
   PART_REQUEST_QTY_TOO_LARGE: ['max'],
+  PURCHASE_INVOICE_QTY_TOO_LARGE: ['max'],
+  PURCHASE_INVOICE_UNIT_PRICE_TOO_LARGE: ['max'],
+  PURCHASE_INVOICE_TOTAL_TOO_LARGE: ['max'],
   WORKSHOP_PICK_STAGING_INCOMPLETE: ['lineId', 'itemNo'],
   WORKSHOP_PICK_SOURCE_BIN_MISSING: ['itemNo'],
   WORKSHOP_PICK_STOCK_MISSING: ['itemNo'],

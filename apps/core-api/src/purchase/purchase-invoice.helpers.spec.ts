@@ -50,6 +50,50 @@ describe('purchase-invoice.helpers', () => {
     });
   });
 
+  describe('calculateLineAmounts caps (AUT-1543)', () => {
+    const line = (quantity: number, unitPrice: number) => [
+      { description: 'x', quantity, unitPrice },
+    ];
+    const codeOf = (fn: () => unknown) => {
+      try {
+        fn();
+      } catch (e) {
+        return (e as { getResponse: () => { code: string } }).getResponse()
+          .code;
+      }
+      return null;
+    };
+
+    it('rejects a too large quantity with 400 code', () => {
+      expect(
+        codeOf(() => calculateLineAmounts(line(100000000, 1), 't')),
+      ).toBe('PURCHASE_INVOICE_QTY_TOO_LARGE');
+    });
+
+    it('rejects a too large unit price', () => {
+      expect(codeOf(() => calculateLineAmounts(line(1, 100000), 't'))).toBe(
+        'PURCHASE_INVOICE_UNIT_PRICE_TOO_LARGE',
+      );
+    });
+
+    it('rejects a line total beyond the column limit', () => {
+      expect(
+        codeOf(() => calculateLineAmounts(line(99999, 99999), 't')),
+      ).toBe('PURCHASE_INVOICE_TOTAL_TOO_LARGE');
+    });
+
+    it('rejects an invoice total beyond the column limit', () => {
+      const items = Array.from({ length: 9 }, () => line(99999, 9000)[0]);
+      expect(codeOf(() => calculateLineAmounts(items, 't'))).toBe(
+        'PURCHASE_INVOICE_TOTAL_TOO_LARGE',
+      );
+    });
+
+    it('accepts values at the limits', () => {
+      expect(() => calculateLineAmounts(line(99999, 800), 't')).not.toThrow();
+    });
+  });
+
   describe('calculateLineAmounts', () => {
     it('should compute net, tax, and line total with default 20% tax rate', () => {
       const lines = [
