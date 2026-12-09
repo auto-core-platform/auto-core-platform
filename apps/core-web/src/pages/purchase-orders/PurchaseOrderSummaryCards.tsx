@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import type { PurchaseOrder } from "@/api/types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatCurrency, formatDate } from '@/lib/format';
+import { PurchaseOrderDeliveryFields } from './PurchaseOrderDeliveryCard';
 import { purchaseOrderOpenValue, purchaseOrderTotal } from './purchase-order-total';
 import { PurchaseOrderHistoryCard } from "./PurchaseOrderHistoryCard";
 
@@ -33,6 +34,7 @@ export function PurchaseOrderSummaryCards({
               {formatDate(po.createdAt)}
             </div>
           </div>
+          <PurchaseOrderDeliveryFields po={po} />
           <div>
             <div className="text-muted-foreground">{t("columns.items")}</div>
             <div className="font-medium">{po.items.length}</div>

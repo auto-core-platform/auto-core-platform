@@ -520,7 +520,8 @@
       "addItemsFailed": "Positionen konnten nicht hinzugefügt werden",
       "updateItemFailed": "Bestellposition konnte nicht aktualisiert werden",
       "deleteItemFailed": "Bestellposition konnte nicht gelöscht werden",
-      "deleteFailed": "Bestellung konnte nicht gelöscht werden"
+      "deleteFailed": "Bestellung konnte nicht gelöscht werden",
+      "updateDeliveryFailed": "Liefertermin konnte nicht gespeichert werden"
     },
     "sales": {
       "fetchInvoiceFailed": "Rechnung konnte nicht geladen werden",

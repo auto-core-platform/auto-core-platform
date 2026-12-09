@@ -137,9 +137,14 @@ export function ShopSuppliesCard({
         </div>
       </div>
 
-      <Button type="submit" className="min-h-11" disabled={!touched || hasErrors || updateMutation.isPending}>
-        {t('legalEntities.shopSupplies.save')}
-      </Button>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="submit" className="min-h-11" disabled={!touched || hasErrors || updateMutation.isPending}>
+          {t('legalEntities.shopSupplies.save')}
+        </Button>
+        <p role="status" className="text-sm text-muted-foreground">
+          {touched ? t('legalEntities.shopSupplies.state.unsaved') : t('legalEntities.shopSupplies.state.saved')}
+        </p>
+      </div>
     </form>
   )
 }
