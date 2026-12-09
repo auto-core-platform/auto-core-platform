@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
+import { inventoryHistoryPage } from './helpers/inventory-history-page';
 import { mockCursorList } from './utils/cursor-list-mock';
 import { mockInventoryPageChrome } from './utils/inventory-chrome-mock';
 import { expectNoPageScroll } from './utils/phone-layout';
@@ -61,7 +62,7 @@ test('WHEN the article detail is opened THEN "Bestellt / unterwegs" shows the op
   await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}`), (route) => route.fulfill({ json: { ...item, cost_price: 4.5 } }));
   await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/stock-other-sites`), (route) => route.fulfill({ json: [] }));
   await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/stock-by-location`), (route) => route.fulfill({ json: [] }));
-  await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/history`), (route) => route.fulfill({ json: [] }));
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/history`), (route) => route.fulfill({ json: inventoryHistoryPage([]) }));
   await new AutoCorePage(page, 'Artikel').navigate(`/inventory/${ITEM_ID}/ledger?sku=${SKU}`);
 
   await expect(page.getByText('Bestellt / unterwegs')).toBeVisible();
