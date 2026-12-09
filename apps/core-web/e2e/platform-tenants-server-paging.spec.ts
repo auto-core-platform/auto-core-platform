@@ -93,7 +93,7 @@ for (const viewport of [
       await expect(page.getByText('Autohaus 150').first()).toBeVisible()
       await expect(page.getByText('Autohaus 141').first()).toBeVisible()
       await testInfo.attach(`platform-tenants-last-page-15-de-${viewport.name}`, {
-        body: await page.screenshot(),
+        body: await page.screenshot({ fullPage: true }),
         contentType: 'image/png',
       })
       expect(requests.at(-1)?.searchParams.get('page')).toBe('15')

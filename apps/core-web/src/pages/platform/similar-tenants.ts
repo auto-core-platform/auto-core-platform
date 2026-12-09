@@ -25,23 +25,27 @@ export function findSimilarTenants(tenants: PlatformTenant[], name: string) {
 }
 
 const LOOKUP_PAGE_SIZE = 100
+/** Safety cap: 2000 candidate rows. Beyond that a duplicate among very many matches can be missed. */
 const LOOKUP_MAX_PAGES = 20
+const MIN_TOKEN_LENGTH = 3
 
 /**
- * The server search is a plain `contains`, so it needs an exact fragment: the longest ASCII run of the name's
- * words (legal forms excluded). "Müller" and "Muller" both contain "ller", so accents do not hide a duplicate.
+ * The server search is a plain `contains` that knows no accents, but the duplicate check folds them
+ * ("Muller" = "Müller", "Strauss" = "Strauß"). Only runs of consonants other than "s" survive any such
+ * folding, so the token is the longest of those; without a usable token the lookup pages through all tenants.
  */
 function pickSearchToken(name: string) {
   const runs = name
     .split(/[^\p{L}\p{N}]+/u)
     .filter((word) => !LEGAL_FORMS.has(word.toLowerCase()))
-    .flatMap((word) => word.match(/[A-Za-z0-9]+/g) ?? [])
-    .filter((run) => run.length >= 2)
+    .flatMap((word) => word.match(/[bcdfghjklmnpqrtvwxz0-9]+/gi) ?? [])
+    .filter((run) => run.length >= MIN_TOKEN_LENGTH)
   return runs.sort((a, b) => b.length - a.length)[0]
 }
 
-/** Candidates come from the API (not from the visible table page): all pages of the token search, all statuses. */
+/** Candidates come from the API (not from the visible table page): all result pages, all statuses. */
 export async function fetchSimilarTenants(name: string) {
+  if (!normalizeTenantName(name)) return []
   const search = pickSearchToken(name)
   const found: PlatformTenant[] = []
   for (let page = 1; page <= LOOKUP_MAX_PAGES; page += 1) {

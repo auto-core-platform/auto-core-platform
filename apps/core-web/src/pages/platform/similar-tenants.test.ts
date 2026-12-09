@@ -48,7 +48,7 @@ describe('fetchSimilarTenants', () => {
 
     const similar = await fetchSimilarTenants('Autohaus Gruber')
 
-    expect(fetchPlatformTenants).toHaveBeenCalledWith({ search: 'Autohaus', includeInactive: true, page: 1, limit: 100 })
+    expect(fetchPlatformTenants).toHaveBeenCalledWith({ search: undefined, includeInactive: true, page: 1, limit: 100 })
     expect(similar.map((row) => row.name)).toEqual(['Autohaus Gruber GmbH'])
   })
 
@@ -63,14 +63,24 @@ describe('fetchSimilarTenants', () => {
     expect(similar.map((row) => row.name)).toEqual(['Autohaus Gruber GmbH'])
   })
 
-  it('searches an ASCII fragment for names with umlauts, so Muller finds Müller', async () => {
-    vi.mocked(fetchPlatformTenants).mockResolvedValue(page([tenant('Muller GmbH')], 1, 1))
+  it.each([
+    ['Muller GmbH', 'Müller GmbH'],
+    ['Müller GmbH', 'Muller GmbH'],
+    ['Strauss KFZ', 'Strauß KFZ'],
+    ['Cafe Brandl', 'Café Brandl'],
+  ])('finds the accented or plain twin: typed "%s", stored "%s"', async (typed, stored) => {
+    vi.mocked(fetchPlatformTenants).mockImplementation(async (options) => {
+      const rows = [tenant(stored)].filter((row) => !options?.search || row.name.toLowerCase().includes(options.search.toLowerCase()))
+      return page(rows, 1, 1)
+    })
 
-    const similar = await fetchSimilarTenants('Müller GmbH')
+    expect((await fetchSimilarTenants(typed)).map((row) => row.name)).toEqual([stored])
+  })
 
-    expect(fetchPlatformTenants).toHaveBeenLastCalledWith(expect.objectContaining({ search: 'ller' }))
-    expect(similar).toHaveLength(1)
-    await fetchSimilarTenants('Öztürk')
-    expect(fetchPlatformTenants).toHaveBeenLastCalledWith(expect.objectContaining({ search: 'zt' }))
+  it('does not query the API for a name that is only a legal form', async () => {
+    vi.mocked(fetchPlatformTenants).mockClear()
+
+    expect(await fetchSimilarTenants('GmbH')).toEqual([])
+    expect(fetchPlatformTenants).not.toHaveBeenCalled()
   })
 })
