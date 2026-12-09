@@ -433,3 +433,88 @@ test.describe('Sales order with an existing invoice draft (AUT-1595)', () => {
     await expect(page).toHaveURL(/\/sales\/invoices\/inv-draft-2\/edit/)
   })
 })
+
+test.describe('Sales order net / VAT / gross (AUT-1625)', () => {
+  const line = (id: string, description: string, quantity: string, unit_price: string, total: string, tax_rate = 20) => ({
+    id,
+    description,
+    quantity,
+    unit_price,
+    total,
+    tax_rate,
+    picked_quantity: '0',
+  })
+  const parts = [line('l1', 'Ölfilter', '2.00', '18.00', '36.00'), line('l2', 'Öl', '1.00', '63.00', '63.00')]
+
+  for (const [label, viewport] of [
+    ['375', PHONE],
+    ['1280', { width: 1280, height: 800 }],
+  ] as const) {
+    test(`detail shows net, VAT and gross ${label}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport)
+      const order = { ...createMockSalesOrder({ id: 'so-tax-1', total_amount: '99.00' }), items: parts }
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${order.id}`), (route) =>
+        route.fulfill({ json: order }),
+      )
+      await page.goto(`/sales-orders/${order.id}`)
+
+      const totals = page.getByTestId('order-totals')
+      await expect(totals).toContainText(deSales.orders.totals.net)
+      await expect(page.getByTestId('order-total-net')).toContainText('99,00')
+      await expect(page.getByTestId('order-total-tax-20')).toContainText('19,80')
+      await expect(page.getByTestId('order-total-gross')).toContainText('118,80')
+      await expect(page.getByRole('columnheader', { name: deSales.orders.detail.columns.tax })).toBeVisible()
+      await totals.scrollIntoViewIfNeeded()
+      await testInfo.attach(`sales-order-detail-net-vat-gross-de-${label}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  }
+
+  test('list header names the column net', async ({ page }, testInfo) => {
+    const order = { ...createMockSalesOrder({ id: 'so-tax-2', total_amount: '99.00' }), items: parts }
+    await mockCursorList(page, { path: '/api/sales-orders', rows: [order] })
+    await new AutoCorePage(page, deSales.orders.list.title).navigate('/sales-orders')
+    await expect(page.getByRole('columnheader', { name: deSales.orders.list.columns.total })).toBeVisible()
+    expect(deSales.orders.list.columns.total).toBe('Netto')
+    await testInfo.attach('sales-order-list-net-header-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('editor shows the VAT column and gross once the server assigned the rate', async ({ page }, testInfo) => {
+    await page.setViewportSize(PHONE)
+    const customer = createMockCustomer({ id: 'cust-tax', first_name: 'Ada', last_name: 'Lovelace' })
+    const part = createMockInventoryItem({ id: 'part-tax', sku: 'OIL-1', name: 'Oil', price: 63 })
+    const saved = () => ({
+      ...createMockSalesOrder({ id: 'so-tax-3', customer, total_amount: '63.00' }),
+      items: [line('l1', 'OIL-1 - Oil', '1.00', '63.00', '63.00')],
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) =>
+      route.fulfill({ json: createMockListResponse([customer]) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
+      route.fulfill({ json: createMockListResponse([part]) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders'), (route) =>
+      route.request().method() === 'POST'
+        ? route.fulfill({ status: 201, json: saved() })
+        : route.fulfill({ json: createMockListResponse([]) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders/so-tax-3'), (route) => route.fulfill({ json: saved() }))
+
+    await new AutoCorePage(page, deSales.orders.create.title).navigate('/sales-orders/new')
+    await page.getByRole('combobox').first().click()
+    await page.getByRole('option', { name: /Ada Lovelace/i }).click()
+    await page.getByRole('button', { name: deSales.orders.create.addLine }).click()
+    await page.getByRole('option', { name: /OIL-1/ }).click()
+
+    await expect(page.getByTestId('order-total-gross')).toContainText('75,60')
+    await expect(page.getByTestId('order-total-tax-20')).toContainText('12,60')
+    const rate = page.getByTestId('sales-order-tax-rate-0')
+    await expect(rate).toContainText('20 %')
+    await rate.click()
+    await expect(page.getByRole('option')).toHaveText(['20 %', '13 %', '10 %', '0 %'])
+    await page.keyboard.press('Escape')
+    await testInfo.attach('sales-order-editor-vat-column-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})

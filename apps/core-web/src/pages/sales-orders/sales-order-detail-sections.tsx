@@ -10,6 +10,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { formatCurrency } from '@/lib/utils'
+import { OrderTotalsFooter } from '@/components/sales/OrderTotalsFooter'
+import { summarizeTax } from './sales-order-tax'
 
 export function SalesOrderCustomerCard({ customer }: { customer: SalesOrder['customer'] }) {
   const { t } = useTranslation('sales')
@@ -126,7 +128,7 @@ function SalesOrderItemRows({ items, onReleaseLine }: { items: SalesOrder['items
   if (items.length === 0) {
     return (
       <TableRow>
-        <TableCell colSpan={5} className="py-6 text-center text-muted-foreground">
+        <TableCell colSpan={6} className="py-6 text-center text-muted-foreground">
           {t('orders.detail.noItems')}
         </TableCell>
       </TableRow>
@@ -160,6 +162,7 @@ function SalesOrderItemRows({ items, onReleaseLine }: { items: SalesOrder['items
         </span>
       </TableCell>
       <TableCell>{formatCurrency(Number(item.unit_price))}</TableCell>
+      <TableCell>{Number(item.tax_rate)} %</TableCell>
       <TableCell className="text-right">{formatCurrency(Number(item.total))}</TableCell>
     </TableRow>
   ))
@@ -181,6 +184,7 @@ export function SalesOrderItemsCard({ order, onReleaseLine }: { order: SalesOrde
               <TableHead>{t('orders.detail.columns.qty')}</TableHead>
               <TableHead>{t('orders.detail.columns.picked')}</TableHead>
               <TableHead>{t('orders.detail.columns.price')}</TableHead>
+              <TableHead>{t('orders.detail.columns.tax')}</TableHead>
               <TableHead className="text-right">{t('orders.detail.columns.total')}</TableHead>
             </TableRow>
           </TableHeader>
@@ -188,10 +192,11 @@ export function SalesOrderItemsCard({ order, onReleaseLine }: { order: SalesOrde
             <SalesOrderItemRows items={order.items} onReleaseLine={onReleaseLine} />
           </TableBody>
         </Table>
-        <div className="p-4 flex justify-end items-center gap-4 border-t bg-muted/50">
-          <span className="text-muted-foreground font-medium">{t('orders.detail.totalAmount')}</span>
-          <span className="text-2xl font-bold">{formatCurrency(Number(order.total_amount))}</span>
-        </div>
+        <OrderTotalsFooter
+          summary={summarizeTax(
+            order.items.map((item) => ({ net: Number(item.total), rate: Number(item.tax_rate) })),
+          )}
+        />
       </CardContent>
     </Card>
   )

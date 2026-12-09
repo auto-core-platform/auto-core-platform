@@ -153,7 +153,7 @@
         "customer": "Customer",
         "vehicle": "Vehicle",
         "status": "Status",
-        "total": "Total"
+        "total": "Net"
       }
     },
     "detail": {
@@ -187,7 +187,8 @@
         "qty": "Qty",
         "price": "Price",
         "picked": "Picked",
-        "total": "Total"
+        "total": "Net",
+        "tax": "VAT"
       },
       "releasePicks": "Reset picking",
       "releasePicksTitle": "Reset picking?",
@@ -195,8 +196,7 @@
       "releaseLinePicks": "Reset line",
       "picksReleased": "Picking reset",
       "noItems": "No items on this order.",
-      "orderTotal": "Order Total",
-      "totalAmount": "Total Amount:"
+      "orderTotal": "Order Total"
     },
     "create": {
       "backAria": "Go back",
@@ -214,8 +214,8 @@
         "description": "Description",
         "qty": "Qty",
         "price": "Price",
-        "tax": "Tax",
-        "total": "Total"
+        "tax": "VAT",
+        "total": "Net"
       },
       "done": "Done",
       "descriptionPlaceholder": "Description",
@@ -225,7 +225,6 @@
       "searchPartsBySku": "Search parts by SKU or Name...",
       "noItemsAddItem": "No items added. Click \"Add Item\" to start.",
       "removeLineAria": "Remove {{label}}",
-      "totalAmount": "Total Amount:",
       "rowNumber": "#",
       "errors": {
         "descriptionRequired": "Description required",
@@ -238,7 +237,13 @@
         "message": "The entered lines are not saved yet.",
         "stay": "Stay",
         "discard": "Discard"
-      }
+      },
+      "taxRateAria": "VAT rate line {{index}}"
+    },
+    "totals": {
+      "net": "Net",
+      "tax": "VAT {{rate}} %",
+      "gross": "Gross"
     }
   },
   "invoiceEditor": {

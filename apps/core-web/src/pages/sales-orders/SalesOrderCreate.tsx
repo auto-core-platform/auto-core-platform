@@ -16,7 +16,10 @@ import { formatCurrency } from '@/lib/utils'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import type { Customer, InventoryItem } from '@/api/types'
 import { PageHeader } from '@/components/layout/PageHeader'
-import { calculateOrderTotal, getLineErrors, type SalesOrderForm } from './sales-order-form'
+import { getLineErrors, type SalesOrderForm } from './sales-order-form'
+import { allowedRatesFor, summarizeTax } from './sales-order-tax'
+import { OrderTotalsFooter } from '@/components/sales/OrderTotalsFooter'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { SalesOrderItemSearch } from './SalesOrderItemSearch'
 import { useSalesOrderDraft } from './useSalesOrderDraft'
 import { useSalesOrderCreateGuards } from './useSalesOrderCreateGuards'
@@ -27,10 +30,12 @@ function LineRow({
   form,
   index,
   remove,
+  allowedRates,
 }: {
   form: UseFormReturn<SalesOrderForm>
   index: number
   remove: (index: number) => void
+  allowedRates: readonly number[]
 }) {
   const { t } = useTranslation('sales')
   const description = String(form.watch(`items.${index}.description`) ?? '').trim()
@@ -81,6 +86,30 @@ function LineRow({
           )}
         />
       </TableCell>
+      <TableCell>
+        <FormField
+          control={form.control}
+          name={`items.${index}.tax_rate`}
+          render={({ field }) => (
+            <Select
+              value={field.value === undefined ? '' : String(field.value)}
+              onValueChange={(value) => field.onChange(Number(value))}
+              disabled={allowedRates.length === 0}
+            >
+              <SelectTrigger aria-label={t('orders.create.taxRateAria', { index: index + 1 })} data-testid={`sales-order-tax-rate-${index}`}>
+                <SelectValue placeholder="–" />
+              </SelectTrigger>
+              <SelectContent>
+                {allowedRates.map((rate) => (
+                  <SelectItem key={rate} value={String(rate)}>
+                    {rate} %
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        />
+      </TableCell>
       <TableCell className="font-medium">
         {formatCurrency(
           Number(form.watch(`items.${index}.quantity`)) * Number(form.watch(`items.${index}.unit_price`)),
@@ -105,7 +134,11 @@ function LineRow({
 export function SalesOrderLinesCard({ form, lines }: { form: UseFormReturn<SalesOrderForm>; lines: Lines }) {
   const { t } = useTranslation('sales')
   const { fields, append, remove } = lines
-  const currentTotal = calculateOrderTotal(form.watch('items'))
+  const items = form.watch('items')
+  const allowedRates = allowedRatesFor(items.map((item) => item?.tax_rate))
+  const summary = summarizeTax(
+    items.map((item) => ({ net: Number(item.quantity) * Number(item.unit_price), rate: item.tax_rate })),
+  )
 
   const addItem = (item: InventoryItem) =>
     append({
@@ -129,6 +162,7 @@ export function SalesOrderLinesCard({ form, lines }: { form: UseFormReturn<Sales
               <TableHead className="w-[40%]">{t('orders.create.columns.description')}</TableHead>
               <TableHead className="w-[15%]">{t('orders.create.columns.qty')}</TableHead>
               <TableHead className="w-[15%]">{t('orders.create.columns.price')}</TableHead>
+              <TableHead className="w-[12%]">{t('orders.create.columns.tax')}</TableHead>
               <TableHead className="w-[15%]">{t('orders.create.columns.total')}</TableHead>
               <TableHead className="w-[50px]" />
             </TableRow>
@@ -136,21 +170,18 @@ export function SalesOrderLinesCard({ form, lines }: { form: UseFormReturn<Sales
           <TableBody>
             {fields.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
                   {t('orders.create.noItemsAddItem')}
                 </TableCell>
               </TableRow>
             ) : (
               fields.map((item, index) => (
-                <LineRow key={item.id} form={form} index={index} remove={remove} />
+                <LineRow key={item.id} form={form} index={index} remove={remove} allowedRates={allowedRates} />
               ))
             )}
           </TableBody>
         </Table>
-        <div className="p-4 flex justify-end items-center gap-4 border-t bg-muted/50">
-          <span className="text-muted-foreground font-medium">{t('orders.create.totalAmount')}</span>
-          <span className="text-2xl font-bold">{formatCurrency(currentTotal)}</span>
-        </div>
+        <OrderTotalsFooter summary={summary} />
       </CardContent>
     </Card>
   )

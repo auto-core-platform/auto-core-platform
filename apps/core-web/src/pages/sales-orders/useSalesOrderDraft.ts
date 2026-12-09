@@ -33,7 +33,7 @@ export function useSalesOrderDraft(
     const serialized = JSON.stringify(payload)
     if (serialized === lastSavedRef.current) return
 
-    let saved: { id: string; items: { id: string }[] }
+    let saved: { id: string; items: { id: string; tax_rate?: number }[] }
     if (orderIdRef.current) {
       saved = await updateMutationRef.current.mutateAsync({
         id: orderIdRef.current,
@@ -50,6 +50,7 @@ export function useSalesOrderDraft(
     const sentItems = payload.items.map((row, index) => ({
       ...row,
       id: row.id ?? saved.items?.[index]?.id,
+      tax_rate: row.tax_rate ?? saved.items?.[index]?.tax_rate,
     }))
     lastSavedRef.current = JSON.stringify({ ...payload, items: sentItems })
 
@@ -59,6 +60,13 @@ export function useSalesOrderDraft(
     for (const { index, id } of attachSavedItemIds(sentRows, form.getValues('items'), saved.items ?? [])) {
       form.setValue(`items.${index}.order_item_id`, id, { shouldDirty: false })
     }
+    // Show the rate the server applied (entity default) on lines that had none, so net/VAT/gross are known.
+    sentRows.forEach((row, index) => {
+      const rate = saved.items?.[index]?.tax_rate
+      if (row.tax_rate === undefined && rate !== undefined && form.getValues(`items.${index}.tax_rate`) === undefined) {
+        form.setValue(`items.${index}.tax_rate`, Number(rate), { shouldDirty: false })
+      }
+    })
   }, [toPayload, form])
 
   const { saveStatus, triggerAutoSave, markInvalid } = useDebouncedAutoSave<SalesOrderForm>({
