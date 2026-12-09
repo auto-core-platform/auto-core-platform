@@ -19,6 +19,9 @@ export class PurchaseInvoiceLinePurchaseOrderItemDto {
   @ApiProperty()
   purchase_order_id!: string;
 
+  @ApiProperty({ type: String, example: '17.00' })
+  unit_cost!: string;
+
   @ApiProperty({ type: () => PurchaseInvoiceLinePurchaseOrderDto })
   purchase_order!: PurchaseInvoiceLinePurchaseOrderDto;
 }
