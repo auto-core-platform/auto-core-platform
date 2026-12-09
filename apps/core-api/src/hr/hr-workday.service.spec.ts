@@ -340,6 +340,17 @@ describe('HrWorkdayService', () => {
       // Mon 21.12. to Thu 31.12.: 9 weekdays x 540 min without holidays
       expect(await count([])).toBe(9 * 540);
       expect(await count([christmas])).toBe(8 * 540);
+
+      const withHoliday = await service.countChargeable(
+        't1',
+        'emp-1',
+        '2026-12-21',
+        '2026-12-31',
+        'Europe/Vienna',
+        hours,
+        [christmas],
+      );
+      expect(withHoliday).toEqual({ minutes: 8 * 540, workdays: 8 });
     });
 
     it('charges a short holiday with reduced hours as full schedule minutes', async () => {

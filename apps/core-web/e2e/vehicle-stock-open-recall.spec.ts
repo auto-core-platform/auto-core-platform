@@ -58,6 +58,7 @@ async function mockApi(page: Page, notices: unknown[]) {
   // The sale's trade-in section looks up the buyer's vehicles (VIN search).
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles'), (route) => json(route, createMockListResponse([])))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-sales/${SALE_ID}`), (route) => json(route, sale))
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}/listing`), (route) => json(route, {}))
 }
 
 async function shot(page: Page, testInfo: import('@playwright/test').TestInfo, name: string) {
