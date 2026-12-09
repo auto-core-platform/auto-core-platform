@@ -82,10 +82,12 @@ for (const { name, width, height } of [
     await page.goto('/vehicle-stock/reports');
 
     const picker = page.getByRole('combobox', { name: 'Standort' });
+    await expect(page.getByTestId('reports-site-scope')).toHaveCount(0);
     await picker.click();
     await page.getByRole('option', { name: 'Alle meine Standorte' }).click();
     await expect(page.getByTestId('reports-site-scope')).toHaveText('Alle Standorte');
-    await expect(page.getByRole('columnheader', { name: 'Standort' }).last()).toBeVisible();
+    await expect(page.getByRole('columnheader', { name: 'Standort', exact: true })).toBeVisible();
+    await expect(page.getByRole('columnheader', { name: 'Stellplatz' })).toBeVisible();
     await expect(page.getByRole('cell', { name: 'Wien' })).toBeVisible();
     await expect(page.getByRole('cell', { name: 'Graz' })).toBeVisible();
     expect(requestedSites).toContain('ALL');

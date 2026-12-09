@@ -219,7 +219,7 @@ export default function VehicleStockReportsPage() {
         <div className="min-w-0 max-sm:w-full">
           <h1 className="text-2xl font-semibold tracking-tight">{t('reports.title')}</h1>
           <p className="text-muted-foreground">{t('reports.description')}</p>
-          <ReportSiteScopeLabel name={scope.selectedName} allLabel={t('reports.scopeAll')} siteLabel={t('reports.scopeSite', { name: scope.selectedName })} />
+          <ReportSiteScopeLabel isAll={scope.isAll} name={scope.selectedName} allLabel={t('reports.scopeAll')} siteLabel={t('reports.scopeSite', { name: scope.selectedName })} />
         </div>
         <div className="flex gap-2 max-sm:flex-wrap">
           <RegistryActionButton action={reportActions.stock} record={actionRecord} runContext={actionContext} access={access} showIcon={false} variant="outline" />

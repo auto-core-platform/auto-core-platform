@@ -20,8 +20,9 @@ export function useReportSiteScope() {
   return {
     sites,
     value,
-    /** Only sent when the user picked a scope; the API defaults to the active site. */
-    siteId: choice ?? undefined,
+    /** `ALL` is always sent, so the request matches the picker; otherwise the API defaults to the active site. */
+    siteId: value === ALL_REPORT_SITES ? ALL_REPORT_SITES : (choice ?? undefined),
+    isAll: value === ALL_REPORT_SITES,
     select: setChoice,
     /** Name of the selected site, or null for all sites. */
     selectedName: value === ALL_REPORT_SITES ? null : siteName(value),
@@ -33,10 +34,12 @@ export function useReportSiteScope() {
 }
 
 /** Header line naming the site scope of a report. */
-export function ReportSiteScopeLabel({ name, allLabel, siteLabel }: { name: string | null; allLabel: string; siteLabel: string }) {
+export function ReportSiteScopeLabel({ isAll, name, allLabel, siteLabel }: { isAll: boolean; name: string | null; allLabel: string; siteLabel: string }) {
+  // While the site names load there is nothing true to say yet, so show nothing.
+  if (!isAll && !name) return null
   return (
     <p className="text-sm font-medium" data-testid="reports-site-scope">
-      {name ? siteLabel : allLabel}
+      {isAll ? allLabel : siteLabel}
     </p>
   )
 }

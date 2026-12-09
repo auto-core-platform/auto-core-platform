@@ -244,7 +244,7 @@
       "age": "Standzeit",
       "costBasis": "Kostenbasis",
       "askingPrice": "Angebotspreis",
-      "location": "Standort"
+      "location": "Stellplatz"
     },
     "marginTable": {
       "invoiceDate": "Rechnungsdatum",
@@ -271,7 +271,7 @@
       "daysInStock": "Standzeit (Tage)",
       "costBasisEur": "Kostenbasis (EUR)",
       "askingPriceEur": "Angebotspreis (EUR)",
-      "location": "Standort"
+      "location": "Stellplatz"
     },
     "csvMargin": {
       "invoiceDate": "Rechnungsdatum",
