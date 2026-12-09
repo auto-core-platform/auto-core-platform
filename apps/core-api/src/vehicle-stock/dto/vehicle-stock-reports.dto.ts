@@ -139,6 +139,17 @@ export class VehicleStockMarginReportRowDto {
   @ApiProperty() margin_taxed!: boolean;
 }
 
+export class VehicleStockAgeReportTotalsDto {
+  @ApiProperty() count!: number;
+  @ApiProperty() cost_basis!: string;
+  @ApiProperty({ type: Number, nullable: true }) average_days_in_stock!:
+    number | null;
+  @ApiProperty() over_90_count!: number;
+  @ApiProperty() over_90_cost_basis!: string;
+  @ApiProperty({ type: Number, nullable: true }) over_90_share_percent!:
+    number | null;
+}
+
 export class VehicleStockAgeReportSummaryDto {
   @ApiProperty() over_90_count!: number;
   @ApiProperty() over_90_cost_basis!: string;
@@ -147,6 +158,8 @@ export class VehicleStockAgeReportSummaryDto {
     '0_30' | '31_60' | '61_90' | '91_180' | 'over_180',
     number
   >;
+  @ApiProperty({ type: VehicleStockAgeReportTotalsDto })
+  totals!: VehicleStockAgeReportTotalsDto;
 }
 
 export class VehicleStockAgeReportResponseDto {
@@ -183,6 +196,11 @@ export class VehicleStockMarginReportTotalsDto {
   @ApiProperty() gross_margin_unknown_count!: number;
   @ApiProperty() gross_margin_total!: string;
   @ApiProperty({ type: String, nullable: true }) gross_margin_average!:
+    string | null;
+  @ApiProperty({ type: String, nullable: true }) gross_margin_percent_average!:
+    string | null;
+  @ApiProperty() sale_price_total!: string;
+  @ApiProperty({ type: String, nullable: true }) days_to_sell_average!:
     string | null;
   // prettier-ignore
   @ApiProperty({ type: 'object', additionalProperties: { $ref: '#/components/schemas/VehicleStockMarginRoleTotalsDto' } })

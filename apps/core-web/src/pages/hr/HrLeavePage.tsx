@@ -5,7 +5,6 @@ import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import { useAccess } from '@/access/use-access'
-import type { Employee } from '@/api/employees'
 import { useEmployees } from '@/api/employees'
 import {
   useCancelLeave,
@@ -15,7 +14,7 @@ import {
   useTeamLeave,
 } from '@/api/hr'
 import { useMonthHolidays } from '@/components/hr/useMonthHolidays'
-import { LeaveBookingSheet } from '@/components/hr/LeaveBookingSheet'
+import { LeaveBookingSheet, type LeaveEmployee } from '@/components/hr/LeaveBookingSheet'
 import { TeamLeaveMonthGrid } from '@/components/hr/TeamLeaveMonthGrid'
 import { DataTable } from '@/components/data-table/DataTable'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -29,10 +28,9 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { LeaveYearSwitcher } from './LeaveYearSwitcher'
 import { RemainingLeaveBadge } from './RemainingLeaveBadge'
 import { useLeaveBookingDetail } from './useLeaveBookingDetail'
+import { ownAverageWorkday, toLeaveEmployees, withOwnAverage } from './leave-employees'
 import { useLeaveTableColumns } from './useLeaveTableColumns'
 import { useOwnLeaveRows } from './useOwnLeaveRows'
-
-type LeaveEmployee = Pick<Employee, 'id' | 'name' | 'role'>
 
 const DEFAULT_TIMEZONE = 'UTC'
 
@@ -119,15 +117,17 @@ export default function HrLeavePage() {
     defaultPageSize: 10,
   })
 
+  // Own days come from /hr/me (readable by everyone with an employee record), the others from the employee list.
+  const meAverageWorkdayMinutes = ownAverageWorkday(hrMeQuery.data)
   const leaveEmployees: LeaveEmployee[] = useMemo(
-    () => (employeesQuery.data?.data ?? []).map(({ id, name, role }) => ({ id, name, role })),
-    [employeesQuery.data?.data],
+    () => toLeaveEmployees(employeesQuery.data?.data ?? [], hrMeQuery.data),
+    [employeesQuery.data?.data, hrMeQuery.data],
   )
   const { pagedBookings, pageCount } = useOwnLeaveRows(myLeaveQuery.data?.bookings, columnFilters, sorting, pagination)
 
   const selectedEmployee =
     leaveEmployees.find((employee) => employee.id === selectedEmployeeId) ??
-    hrMeQuery.data?.employee ??
+    withOwnAverage(hrMeQuery.data) ??
     leaveEmployees[0]
   const openCreateSheet = useCallback((employeeId?: string, startOn?: string, endOn?: string) => {
     openBookingDetail(null)
@@ -162,7 +162,7 @@ export default function HrLeavePage() {
     onCancelled: closeSheet,
   })
 
-  const tableColumns = useLeaveTableColumns(t, leaveCancelActions)
+  const tableColumns = useLeaveTableColumns(t, leaveCancelActions, meAverageWorkdayMinutes)
 
   if (isMissingEmployee) {
     return (

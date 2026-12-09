@@ -69,8 +69,8 @@ const foreignBooking = {
 }
 
 const employees = [
-  { id: 'employee-1', name: 'Ada Lovelace', role: 'SERVICE_ADVISOR' as const },
-  { id: 'employee-2', name: 'Grace Hopper', role: 'MECHANIC' as const },
+  { id: 'employee-1', name: 'Ada Lovelace', role: 'SERVICE_ADVISOR' as const, averageWorkdayMinutes: 480 },
+  { id: 'employee-2', name: 'Grace Hopper', role: 'MECHANIC' as const, averageWorkdayMinutes: 500 },
 ]
 
 function setupMutations() {
@@ -442,6 +442,26 @@ describe('LeaveBookingSheet', () => {
 
     expect(screen.getByTestId('leave-booking-details')).toHaveTextContent('Grace Hopper')
     expect(screen.queryByRole('button', { name: deHr.leave.cancel })).not.toBeInTheDocument()
+  })
+
+  it('shows the charged leave of a booking in days with the minutes as tooltip', () => {
+    setupMutations()
+    session.role = 'SALES'
+    render(<MemoryRouter><LeaveBookingSheet open onOpenChange={vi.fn()} employee={employees[0]} employees={employees} booking={foreignBooking} /></MemoryRouter>)
+
+    const details = screen.getByTestId('leave-booking-details')
+    expect(within(details).getByText(deHr.leave.bookingSheet.chargedDays)).toBeInTheDocument()
+    expect(within(details).getByText('10 Tage')).toHaveAttribute('title', '5000 Min.')
+    expect(details).not.toHaveTextContent(/5000(?! Min)/)
+  })
+
+  it('shows minutes when the workday of the booking employee is unknown', () => {
+    setupMutations()
+    session.role = 'ACCOUNTING'
+    const unknown = employees.map(({ averageWorkdayMinutes: _ignored, ...rest }) => rest)
+    render(<MemoryRouter><LeaveBookingSheet open onOpenChange={vi.fn()} employee={unknown[0]} employees={unknown} booking={foreignBooking} /></MemoryRouter>)
+
+    expect(within(screen.getByTestId('leave-booking-details')).getByText('5000 Min.')).toBeInTheDocument()
   })
 
   it('cancels a booking of another employee through the registry action after the confirm', () => {
