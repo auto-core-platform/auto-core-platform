@@ -5,6 +5,7 @@ import {
   forwardRef,
 } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
+import { AccountingWriteGuard } from './permissions/accounting-write.guard.js';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { ScheduleModule } from '@nestjs/schedule';
@@ -190,6 +191,11 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     {
       provide: APP_GUARD,
       useClass: JwtAuthGuard,
+    },
+    // AUT-2420: interim ACCOUNTING write restriction; must run after JwtAuthGuard sets request.user.
+    {
+      provide: APP_GUARD,
+      useClass: AccountingWriteGuard,
     },
   ],
 })
