@@ -19,6 +19,9 @@ import {
   MARGIN_SCHEME_LEGAL_NOTES,
   resolveMarginSchemeLegalNote,
 } from './invoice-pdf.layout.js';
+import { createInvoicePdfDateFormatter } from './invoice-pdf-date-format.helpers.js';
+import { resolveInvoicePdfLayoutContext } from './invoice-pdf-layout-context.js';
+import { buildInvoiceHtmlDocumentForSnapshot } from './invoice-pdf-localized.layout.js';
 import { buildInvoiceSnapshotV2 } from './invoice-snapshot-v2.js';
 import { toRenderableInvoiceSnapshot } from './invoice-snapshot-render.adapter.js';
 import type { InvoiceSnapshot } from './invoice-snapshot.js';
@@ -524,6 +527,36 @@ describe('invoice-pdf.layout', () => {
       expect(html).toContain('Rabatt 10%');
       expect(html).not.toContain('revenue_group_name');
       expect(html).not.toContain('8400');
+    });
+
+    // AUT-1709: margin-scheme (§ 24 UStG) invoices show no VAT rate on their lines in either PDF layout.
+    it.each([
+      [
+        'standard layout',
+        (snapshot: InvoiceSnapshot) => buildInvoiceItemsTable(snapshot, escapeHtml),
+      ],
+      [
+        'localized layout',
+        (snapshot: InvoiceSnapshot) => {
+          const html = buildInvoiceHtmlDocumentForSnapshot(
+            snapshot,
+            'RE-2026-0042',
+            escapeHtml,
+            createInvoicePdfDateFormatter(snapshot),
+            resolveInvoicePdfLayoutContext(snapshot),
+          );
+          return /<table>[\s\S]*?<\/table>/.exec(html)?.[0] ?? '';
+        },
+      ],
+    ])('shows no VAT rate or USt column on MARGIN_SCHEME lines (%s)', (_name, render) => {
+      const snapshot = createV2Snapshot();
+      snapshot.tax_mode = 'MARGIN_SCHEME';
+      snapshot.items[0].tax_rate = '20.00';
+
+      const table = render(snapshot);
+      expect(table).toContain('Inspektion inkl. Ölwechsel');
+      expect(table).not.toMatch(/20([.,]00)?\s?%/);
+      expect(table).not.toContain('USt');
     });
 
     it('does not add German discount copy to legacy v1 snapshots', () => {

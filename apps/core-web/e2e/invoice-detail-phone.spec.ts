@@ -1102,6 +1102,7 @@ test.describe('Invoice detail margin scheme lines (AUT-1709)', () => {
       const table = page.getByRole('table')
       await expect(table.getByText('2021 Volvo V60')).toBeVisible()
       await expect(table.getByText('20%')).toHaveCount(0)
+      await expect(table.getByRole('columnheader', { name: 'USt.' })).toHaveCount(0)
       await expect(page.getByText('Differenzbesteuerung gemäß § 24 UStG 1994')).toBeVisible()
       expect(errors).toEqual([])
 

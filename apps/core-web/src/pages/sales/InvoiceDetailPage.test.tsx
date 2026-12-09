@@ -614,6 +614,7 @@ describe('InvoiceDetailPage per-rate VAT breakdown and payment terms (AUT-1094)'
 
     expect(screen.getByText('Volvo V60')).toBeInTheDocument()
     expect(screen.queryByText('20%')).not.toBeInTheDocument()
+    expect(screen.queryByRole('columnheader', { name: 'USt.' })).not.toBeInTheDocument()
   })
 
   it('keeps the line VAT rate column for standard invoices (AUT-1709)', () => {
@@ -625,6 +626,7 @@ describe('InvoiceDetailPage per-rate VAT breakdown and payment terms (AUT-1094)'
     )
 
     expect(screen.getByText('20%')).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'USt.' })).toBeInTheDocument()
   })
 
   // AUT-1109: Positionen table shows scroll cue fades when columns overflow on narrow screens.
