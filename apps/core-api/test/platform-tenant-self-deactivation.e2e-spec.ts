@@ -117,6 +117,31 @@ describe('PATCH /api/platform/tenants/:id self-deactivation (AUT-1504)', () => {
     expect(row.is_active).toBe(true);
   });
 
+  it('returns 403 on the tenant list with sort params for a tenant ADMIN without a platform admin row', async () => {
+    const adminToken = createTestAuthToken(authService, tenant);
+
+    await request(app.getHttpServer())
+      .get('/api/platform/tenants?sortField=name&sortDirection=desc')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(403);
+  });
+
+  it('serves the tenant list sorted by name in both directions', async () => {
+    const fetchNames = async (direction: 'asc' | 'desc') => {
+      const response = await request(app.getHttpServer())
+        .get(`/api/platform/tenants?sortField=name&sortDirection=${direction}&includeInactive=true&limit=100`)
+        .set('Authorization', `Bearer ${superAdminToken}`)
+        .expect(200);
+      return (response.body.data as { name: string }[]).map((row) => row.name);
+    };
+
+    const [asc, desc] = [await fetchNames('asc'), await fetchNames('desc')];
+
+    // Collation-neutral: no JS locale rules, only that the two directions mirror each other.
+    expect(asc.length).toBeGreaterThanOrEqual(2);
+    if (asc.length < 100) expect(desc).toEqual([...asc].reverse());
+  });
+
   it('returns 403 on the platform session for a tenant ADMIN without a platform admin row', async () => {
     const adminToken = createTestAuthToken(authService, tenant);
 

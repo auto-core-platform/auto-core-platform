@@ -55,12 +55,14 @@ export class SearchService {
     dto: SearchQueryDto,
   ): Promise<Promise<SearchGroupDto>[]> {
     const tenantId = await this.tenantContext.getTenantId();
-    const role = this.tenantContext.getAuthenticatedUser()?.role ?? '';
+    const user = this.tenantContext.getAuthenticatedUser();
+    const role = user?.role ?? '';
     const selected = this.selectProviders(role, dto.types);
     let siteScope: Promise<SiteScope> | undefined;
     const ctx: SearchContext = {
       tenantId,
       role,
+      authUser: user ? { userId: user.userId, email: user.email } : null,
       query: parseSearchQuery(dto.q),
       limit: dto.limit ?? SEARCH_DEFAULT_LIMIT,
       getSiteScope: () => (siteScope ??= this.resolveSiteScope()),

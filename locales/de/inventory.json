@@ -58,8 +58,12 @@
       "cost": "Kosten",
       "value": "Wert",
       "reason": "Grund",
+      "by": "Von",
+      "balanceAfter": "Bestand danach",
       "actions": "Aktionen"
     },
+    "balanceAfterShort": "Bestand {{qty}}",
+    "systemUser": "System",
     "loadingLedger": "Bestandsbuch wird geladen…",
     "loadLedgerFailed": "Bestandsbuch konnte nicht geladen werden.",
     "loadMore": "Weitere laden",
@@ -90,7 +94,8 @@
     "category": "Kategorie",
     "location": "Lagerort",
     "transferWorkflowHint": "Verwenden Sie eine Umlagerung, um Mengen zu verschieben und Buchungen zu erzeugen.",
-    "notAvailable": "k. A."
+    "notAvailable": "k. A.",
+    "onOrder": "Bestellt / unterwegs"
   },
   "partsList": {
     "title": "Lager",
@@ -106,11 +111,14 @@
       "storageLocation": "Lagerort",
       "available": "Verfügbar",
       "price": "Preis",
-      "defaultLocation": "Standardplatz"
+      "defaultLocation": "Standardplatz",
+      "onOrder": "Bestellt"
     },
     "quantityPieces": "{{qty}} Stk.",
     "lowStock": "Niedriger Bestand",
-    "notAvailable": "k. A."
+    "notAvailable": "k. A.",
+    "onOrderPurchaseOrder": "Bestellung {{number}}",
+    "onOrderTransfer": "Umlagerung {{number}}"
   },
   "bulk": {
     "heading": "Auswahl",

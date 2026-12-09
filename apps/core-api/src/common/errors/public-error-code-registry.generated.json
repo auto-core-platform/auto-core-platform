@@ -2022,6 +2022,10 @@
       "public": true,
       "params": []
     },
+    "MECHANIC_ATTENDANCE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "MECHANIC_TASK_PARTS_OPEN": {
       "public": true,
       "params": [
@@ -2105,6 +2109,10 @@
       "params": []
     },
     "MIGRATION_UNSUPPORTED_FORMAT_VERSION": {
+      "public": false,
+      "params": []
+    },
+    "MISSING_CREDITOR_ACCOUNT": {
       "public": false,
       "params": []
     },
@@ -2301,6 +2309,10 @@
       "public": true,
       "params": []
     },
+    "PLATFORM_TENANT_SLUG_INVALID": {
+      "public": true,
+      "params": []
+    },
     "PLATFORM_TENANT_SLUG_TAKEN": {
       "public": true,
       "params": [
@@ -2336,6 +2348,10 @@
       "public": true,
       "params": []
     },
+    "PUBLIC_API_KEY_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "PUBLIC_API_SITE_INVALID": {
       "public": true,
       "params": []
@@ -2348,6 +2364,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_CANCEL_REASON_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_INVOICE_DUE_BEFORE_INVOICE_DATE": {
       "public": true,
       "params": []
@@ -2356,7 +2376,19 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_HAS_PAYMENTS": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_INVOICE_LINE_DESCRIPTION_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_NOT_CANCELLABLE": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_NOT_COPYABLE": {
       "public": true,
       "params": []
     },
@@ -2435,6 +2467,10 @@
       "params": []
     },
     "PURCHASE_PAYMENT_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_RECEIPT_ACCEPT_RESERVED": {
       "public": true,
       "params": []
     },
@@ -2624,6 +2660,10 @@
       ]
     },
     "SALES_ORDER_INVOICED_LOCKED": {
+      "public": true,
+      "params": []
+    },
+    "SALES_ORDER_NO_ITEMS": {
       "public": true,
       "params": []
     },

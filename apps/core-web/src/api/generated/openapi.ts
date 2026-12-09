@@ -607,6 +607,26 @@ export interface paths {
         patch: operations["PurchaseController_update"];
         trace?: never;
     };
+    "/api/purchase-orders/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Purchase order history
+         * @description History of one order, newest first, paged by cursor: created, lines added, removed or changed (quantity and unit cost, old and new), sent and goods received, each with user and time.
+         */
+        get: operations["PurchaseController_getHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchase-orders/{id}/items": {
         parameters: {
             query?: never;
@@ -705,6 +725,24 @@ export interface paths {
         patch: operations["PurchaseInvoiceController_update"];
         trace?: never;
     };
+    "/api/purchase-invoices/{id}/document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open or download the original supplier document */
+        get: operations["PurchaseInvoiceController_downloadDocument"];
+        put?: never;
+        /** Attach or replace the original supplier document (draft only) */
+        post: operations["PurchaseInvoiceController_uploadDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchase-invoices/{id}/post": {
         parameters: {
             query?: never;
@@ -719,6 +757,38 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["PurchaseInvoiceController_post"];
+        trace?: never;
+    };
+    "/api/purchase-invoices/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["PurchaseInvoiceController_cancel"];
+        trace?: never;
+    };
+    "/api/purchase-invoices/{id}/copy-as-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PurchaseInvoiceController_copyAsDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/purchase-invoices/{id}/pay": {
@@ -1152,6 +1222,23 @@ export interface paths {
         };
         get?: never;
         put: operations["SalesController_finalize"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/invoices/billable-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Completed sales and workshop orders without an invoice (tenant and site scoped) */
+        get: operations["SalesController_billableOrders"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -8690,6 +8777,8 @@ export interface components {
             value_source?: components["schemas"]["StockAdjustmentValueSource"] | null;
             override_reason?: string | null;
             created_by_user_id?: string | null;
+            created_by_name?: string | null;
+            balance_after?: string | null;
             reversal_of_transaction_id?: string | null;
             reversed_by_transaction_id?: string | null;
             /** Format: date-time */
@@ -8732,6 +8821,17 @@ export interface components {
             warehouse_root_id: string | null;
             location_id: string;
         };
+        InventoryOnOrderSourceDto: {
+            /** @enum {string} */
+            kind: "PURCHASE_ORDER" | "STOCK_TRANSFER";
+            id: string;
+            /** @description Order or transfer number */
+            number: string;
+            /** @description Open quantity (not yet received) */
+            quantity: number;
+            /** @description Supplier (order) or origin site (transfer) */
+            partner_name: string | null;
+        };
         InventorySuccessorRefDto: {
             id: string;
             sku: string;
@@ -8761,6 +8861,9 @@ export interface components {
             default_locations?: components["schemas"]["InventoryDefaultLocationDto"][];
             /** Format: int64 */
             revision: number;
+            /** @description Open quantity on order or in transit to this site (sent purchase orders, shipped transfers) */
+            quantity_on_order?: number;
+            on_order_sources?: components["schemas"]["InventoryOnOrderSourceDto"][];
             /** @description Direct successor (only set for superseded items) */
             superseded_by?: components["schemas"]["InventorySuccessorRefDto"] | null;
             /** @description End of the supersession chain with its available quantity */
@@ -8847,6 +8950,9 @@ export interface components {
             default_locations?: components["schemas"]["InventoryDefaultLocationDto"][];
             /** Format: int64 */
             revision: number;
+            /** @description Open quantity on order or in transit to this site (sent purchase orders, shipped transfers) */
+            quantity_on_order?: number;
+            on_order_sources?: components["schemas"]["InventoryOnOrderSourceDto"][];
             /** @description Direct successor (only set for superseded items) */
             superseded_by?: components["schemas"]["InventorySuccessorRefDto"] | null;
         };
@@ -8990,6 +9096,10 @@ export interface components {
             catalog_item?: components["schemas"]["CatalogItemResponseDto"];
             quantity: number;
             quantity_received: number;
+            /** @description Over-delivery accepted into the order quantity */
+            quantity_over_accepted: number;
+            /** @description Over-delivery returned to the vendor */
+            quantity_rejected: number;
             /** @example 12.50 */
             unit_cost: string;
         };
@@ -9016,6 +9126,11 @@ export interface components {
              * @description Free-stock bin for unlinked or released items. Required when a linked reservation slice was released.
              */
             locationId?: string;
+            /**
+             * @description Decision when quantity exceeds the open rest. ACCEPT raises the ordered quantity and books everything; REJECT books only the rest and notes the excess as returned to the vendor. Required (PURCHASE_RECEIPT_EXCEEDS_REMAINING) when the quantity exceeds the rest.
+             * @enum {string}
+             */
+            overDelivery?: "ACCEPT" | "REJECT";
         };
         ReceivePurchaseOrderDto: {
             items: components["schemas"]["ReceiveItemDto"][];
@@ -9032,6 +9147,33 @@ export interface components {
         PurchaseOrderCursorPageResponseDto: {
             data: components["schemas"]["PurchaseOrderResponseDto"][];
             meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
+        /** @enum {string} */
+        PurchaseOrderHistoryEventType: "ORDER_CREATED" | "ORDER_SENT" | "ITEM_ADDED" | "ITEM_REMOVED" | "QUANTITY_CHANGED" | "PRICE_CHANGED" | "GOODS_RECEIVED" | "GOODS_RECEIPT_REVERSED";
+        PurchaseOrderHistoryActorDto: {
+            userId: string | null;
+            email: string | null;
+            /** @description True when a job or script wrote the change, not a user. */
+            isSystem: boolean;
+        };
+        PurchaseOrderHistoryEventDto: {
+            id: string;
+            type: components["schemas"]["PurchaseOrderHistoryEventType"];
+            /** Format: date-time */
+            occurredAt: string;
+            actor: components["schemas"]["PurchaseOrderHistoryActorDto"] | null;
+            itemId: string | null;
+            /** @description SKU and name of the line, when the line is known. */
+            itemLabel: string | null;
+            /** @description Old quantity or unit cost. Null when the event has no previous value. */
+            from: string | null;
+            /** @description New quantity or unit cost, or the quantity received (negative when reversed). */
+            to: string | null;
+        };
+        PurchaseOrderHistoryResponseDto: {
+            data: components["schemas"]["PurchaseOrderHistoryEventDto"][];
+            /** @description Cursor of the next (older) page. Null when nothing is left. */
+            nextCursor: string | null;
         };
         UpdatePurchaseOrderDto: {
             /**
@@ -9080,7 +9222,7 @@ export interface components {
             items: components["schemas"]["CreatePurchaseInvoiceLineDto"][];
         };
         /** @enum {string} */
-        PurchaseInvoiceStatus: "DRAFT" | "POSTED" | "PAID";
+        PurchaseInvoiceStatus: "DRAFT" | "POSTED" | "PAID" | "CANCELLED";
         PurchaseInvoiceLinePurchaseOrderDto: {
             id: string;
             order_number: string;
@@ -9128,10 +9270,20 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        PurchaseInvoiceDocumentResponseDto: {
+            filename: string;
+            /** @enum {string} */
+            contentType: "application/pdf" | "image/jpeg" | "image/png";
+            sizeBytes: number;
+            /** @example 2026-12-09T10:00:00.000Z */
+            uploadedAt: string;
+        };
         PurchaseInvoiceResponseDto: {
             id: string;
             vendor_id: string;
             vendor: components["schemas"]["VendorResponseDto"];
+            /** @description Internal ER-YYYY-NNNN number, assigned when the bill is posted. */
+            invoice_number?: string | null;
             vendor_invoice_number: string;
             status: components["schemas"]["PurchaseInvoiceStatus"];
             /** Format: date-time */
@@ -9150,8 +9302,13 @@ export interface components {
             /** @example 100.00 */
             open_amount: string;
             lines: components["schemas"]["PurchaseInvoiceLineResponseDto"][];
+            cancelled_at?: string | null;
+            cancelled_by_user?: components["schemas"]["PurchaseInvoicePaymentUserDto"] | null;
+            cancel_reason?: string | null;
             /** @description Payment history (detail only). */
             payments?: components["schemas"]["PurchaseInvoicePaymentResponseDto"][];
+            /** @description Original supplier document (detail only). */
+            document?: components["schemas"]["PurchaseInvoiceDocumentResponseDto"] | null;
             /** Format: date-time */
             createdAt: string;
         };
@@ -9166,6 +9323,10 @@ export interface components {
         PostPurchaseInvoiceDto: {
             /** @description Confirms posting although the bill total differs from the document total. */
             acknowledgeTotalDifference?: boolean;
+        };
+        CancelPurchaseInvoiceDto: {
+            /** @description Why the posted bill is reversed. */
+            reason: string;
         };
         RecordPurchaseInvoicePaymentDto: {
             /**
@@ -9407,6 +9568,8 @@ export interface components {
             roundingSteuercode?: string | null;
             /** @description Optional ledger account for Bestandsveränderung (valued stock corrections). Unmapped by default. */
             stockAdjustmentAccount?: string | null;
+            /** @description Expense account for incoming bills (DATEV, AUT-1541). 1 to 9 digits. */
+            purchaseExpenseAccount?: string | null;
             rzl?: components["schemas"]["RzlSerializerParamsDto"];
             bmd?: components["schemas"]["BmdSerializerParamsDto"];
             marginScheme?: components["schemas"]["MarginSchemeSerializerParamsDto"];
@@ -10008,6 +10171,25 @@ export interface components {
         CustomerBlockOverrideDto: {
             overrideCustomerBlock?: boolean;
             blockOverrideReason?: string;
+        };
+        BillableOrderDto: {
+            id: string;
+            order_number: string;
+            customer_name: string;
+            /** Format: date-time */
+            completed_at: string;
+        };
+        BillableOrdersResponseDto: {
+            /** @description Completed sales orders without an invoice. */
+            sales_order_total: number;
+            /** @description Completed workshop orders without an invoice. */
+            workshop_order_total: number;
+            /** @description Sum of both order types. */
+            total: number;
+            /** @description Capped preview. */
+            sales_orders: components["schemas"]["BillableOrderDto"][];
+            /** @description Capped preview. */
+            workshop_orders: components["schemas"]["BillableOrderDto"][];
         };
         InvoiceCursorPageResponseDto: {
             data: components["schemas"]["InvoiceResponseDto"][];
@@ -10910,7 +11092,7 @@ export interface components {
             message: string;
             documentId?: string;
             /** @enum {string} */
-            documentKind?: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT";
+            documentKind?: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE";
             documentNumber?: string | null;
         };
         AccountingExportOverlapSummaryDto: {
@@ -11001,14 +11183,14 @@ export interface components {
         };
         AccountingExportReadinessDocumentKindDto: {
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT";
+            kind: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE";
             documentCount: number;
             exportableCount: number;
             blockedCount: number;
         };
         AccountingExportReadinessReasonDto: {
             /** @enum {string} */
-            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED";
+            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT";
             /** @description Distinct documents in the period blocked by this reason. */
             documentCount: number;
         };
@@ -11037,13 +11219,13 @@ export interface components {
         };
         AccountingExportReadinessDocumentBlockerDto: {
             /** @enum {string} */
-            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED";
+            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT";
             message: string;
         };
         AccountingExportReadinessDocumentDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT";
+            kind: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE";
             number: string | null;
             /** @example 2026-01-15 */
             date: string;
@@ -13910,7 +14092,13 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        StartTaskDto: {
+            /** @description Clock in first when the mechanic is not clocked in. Without it, starting while clocked out, paused or at the doctor returns 409 MECHANIC_ATTENDANCE_REQUIRED. */
+            clockIn?: boolean;
+        };
         SwitchTaskDto: {
+            /** @description Clock in first when the mechanic is not clocked in. Without it, starting while clocked out, paused or at the doctor returns 409 MECHANIC_ATTENDANCE_REQUIRED. */
+            clockIn?: boolean;
             /**
              * @description Pause reason applied to the task being vacated. Determines the resulting status of the previous task.
              * @enum {string}
@@ -17752,7 +17940,7 @@ export interface components {
         };
         SearchResultDto: {
             /** @enum {string} */
-            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "appointment" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "legacy_open_item" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "employee" | "user" | "legal_entity" | "site";
+            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "mechanic_task" | "appointment" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "legacy_open_item" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "employee" | "user" | "legal_entity" | "site";
             /** Format: uuid */
             id: string;
             title: string;
@@ -17770,10 +17958,12 @@ export interface components {
             availableQuantity?: number;
             /** @description Parts only: bin with the most available stock at the active site. */
             binLocation?: string | null;
+            /** @description Parts only: open quantity on order or in transit to the active site. */
+            onOrderQuantity?: number;
         };
         SearchGroupDto: {
             /** @enum {string} */
-            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "appointment" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "legacy_open_item" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "employee" | "user" | "legal_entity" | "site";
+            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "mechanic_task" | "appointment" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "legacy_open_item" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "employee" | "user" | "legal_entity" | "site";
             results: components["schemas"]["SearchResultDto"][];
             /**
              * @description Set when this type failed; the other groups are still valid.
@@ -19932,7 +20122,7 @@ export interface operations {
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: string;
-                status?: "DRAFT" | "SENT" | "PARTIAL" | "COMPLETED" | "open" | "all";
+                status?: "DRAFT" | "SENT" | "PARTIAL" | "COMPLETED" | "open" | "in_transit" | "all";
             };
             header?: {
                 /** @description Required in cursor mode (ADR-0038). */
@@ -20116,6 +20306,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PurchaseOrderResponseDto"];
+                };
+            };
+        };
+    };
+    PurchaseController_getHistory: {
+        parameters: {
+            query?: {
+                /** @description nextCursor of the previous page. The history is read newest first. */
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrderHistoryResponseDto"];
                 };
             };
         };
@@ -20415,6 +20629,60 @@ export interface operations {
             };
         };
     };
+    PurchaseInvoiceController_downloadDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+        };
+    };
+    PurchaseInvoiceController_uploadDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description PDF, JPG or PNG, at most 10 MB
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseInvoiceDocumentResponseDto"];
+                };
+            };
+        };
+    };
     PurchaseInvoiceController_post: {
         parameters: {
             query?: never;
@@ -20431,6 +20699,52 @@ export interface operations {
         };
         responses: {
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseInvoiceResponseDto"];
+                };
+            };
+        };
+    };
+    PurchaseInvoiceController_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelPurchaseInvoiceDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseInvoiceResponseDto"];
+                };
+            };
+        };
+    };
+    PurchaseInvoiceController_copyAsDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -21347,6 +21661,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InvoiceResponseDto"];
+                };
+            };
+        };
+    };
+    SalesController_billableOrders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillableOrdersResponseDto"];
                 };
             };
         };
@@ -22925,11 +23258,11 @@ export interface operations {
             query: {
                 dateFrom: string;
                 dateTo: string;
-                documentKind?: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT";
+                documentKind?: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE";
                 legalEntityId: string;
                 limit?: number;
                 page?: number;
-                reason?: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED";
+                reason?: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT";
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: "number" | "kind" | "date" | "site" | "status" | "party" | "gross";
@@ -23458,7 +23791,8 @@ export interface operations {
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: string;
-                status?: "DRAFT" | "CONFIRMED" | "IN_PROGRESS" | "COMPLETED" | "INVOICED";
+                /** @description One or more of DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, comma separated. */
+                status?: string;
             };
             header?: {
                 /** @description Required in cursor mode (ADR-0038). */
@@ -23507,7 +23841,8 @@ export interface operations {
             query?: {
                 params?: string;
                 search?: string;
-                status?: "DRAFT" | "CONFIRMED" | "IN_PROGRESS" | "COMPLETED" | "INVOICED";
+                /** @description One or more of DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, comma separated. */
+                status?: string;
             };
             header: {
                 "X-ACP-Scope-Context": string;
@@ -27201,7 +27536,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["StartTaskDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -31411,6 +31750,9 @@ export interface operations {
                 page?: number;
                 /** @description Search by tenant name or slug */
                 search?: string;
+                sortDirection?: "asc" | "desc";
+                /** @description Sort field; default is creation order */
+                sortField?: "name" | "slug" | "memberCount" | "isActive";
             };
             header?: never;
             path?: never;

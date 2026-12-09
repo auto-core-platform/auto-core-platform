@@ -41,6 +41,7 @@ import {
   toPurchaseOrderItemCreateData,
   toPurchaseOrderItemNestedCreateData,
 } from './purchase-order-guards.helpers.js';
+import { recordPurchaseCreateAudit } from './purchase-order-audit.helpers.js';
 import { executeFindOnePurchaseOrder } from './purchase-order-query.helpers.js';
 import { mapNestedCatalogItemsForHttp } from '../inventory/catalog-item-response.mapper.js';
 
@@ -191,7 +192,7 @@ export async function executeCreatePurchaseOrder(
   return prisma.$transaction(async (tx) => {
     await lockSitesAndAssertActive(tx, tenantId, [siteId]);
 
-    return createPurchaseOrderWithAllocatedNumber(
+    const order = await createPurchaseOrderWithAllocatedNumber(
       tx,
       tenantId,
       new Date(),
@@ -212,6 +213,9 @@ export async function executeCreatePurchaseOrder(
           include: { items: true },
         }),
     );
+    await recordPurchaseCreateAudit(tx, 'PurchaseOrder', [order]);
+    await recordPurchaseCreateAudit(tx, 'PurchaseOrderItem', order.items);
+    return order;
   });
 }
 
@@ -239,13 +243,14 @@ export async function executeAddItemsToPurchaseOrder(
   );
 
   return prisma.$transaction(async (tx) => {
-    await Promise.all(
+    const created = await Promise.all(
       items.map((i) =>
         tx.purchaseOrderItem.create({
           data: toPurchaseOrderItemCreateData(tenantId, i, orderId),
         }),
       ),
     );
+    await recordPurchaseCreateAudit(tx, 'PurchaseOrderItem', created);
 
     return syncPurchaseOrderStatusAndFetch(
       tx,

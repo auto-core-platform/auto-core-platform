@@ -1651,6 +1651,7 @@
                 "PARTIAL",
                 "COMPLETED",
                 "open",
+                "in_transit",
                 "all"
               ]
             }
@@ -1958,6 +1959,47 @@
             "description": ""
           }
         },
+        "tags": [
+          "Purchase"
+        ]
+      }
+    },
+    "/api/purchase-orders/{id}/history": {
+      "get": {
+        "description": "History of one order, newest first, paged by cursor: created, lines added, removed or changed (quantity and unit cost, old and new), sent and goods received, each with user and time.",
+        "operationId": "PurchaseController_getHistory",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "nextCursor of the previous page. The history is read newest first.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseOrderHistoryResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Purchase order history",
         "tags": [
           "Purchase"
         ]
@@ -2536,6 +2578,99 @@
         ]
       }
     },
+    "/api/purchase-invoices/{id}/document": {
+      "post": {
+        "operationId": "PurchaseInvoiceController_uploadDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "PDF, JPG or PNG, at most 10 MB"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseInvoiceDocumentResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Attach or replace the original supplier document (draft only)",
+        "tags": [
+          "PurchaseInvoice"
+        ]
+      },
+      "get": {
+        "operationId": "PurchaseInvoiceController_downloadDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open or download the original supplier document",
+        "tags": [
+          "PurchaseInvoice"
+        ]
+      }
+    },
     "/api/purchase-invoices/{id}/post": {
       "patch": {
         "operationId": "PurchaseInvoiceController_post",
@@ -2561,6 +2696,76 @@
         },
         "responses": {
           "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseInvoiceResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "PurchaseInvoice"
+        ]
+      }
+    },
+    "/api/purchase-invoices/{id}/cancel": {
+      "patch": {
+        "operationId": "PurchaseInvoiceController_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelPurchaseInvoiceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseInvoiceResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "PurchaseInvoice"
+        ]
+      }
+    },
+    "/api/purchase-invoices/{id}/copy-as-draft": {
+      "post": {
+        "operationId": "PurchaseInvoiceController_copyAsDraft",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
             "description": "",
             "content": {
               "application/json": {
@@ -4037,6 +4242,28 @@
             }
           }
         },
+        "tags": [
+          "Sales"
+        ]
+      }
+    },
+    "/api/sales/invoices/billable-orders": {
+      "get": {
+        "operationId": "SalesController_billableOrders",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillableOrdersResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Completed sales and workshop orders without an invoice (tenant and site scoped)",
         "tags": [
           "Sales"
         ]
@@ -6980,7 +7207,8 @@
               "enum": [
                 "INVOICE",
                 "CREDIT_NOTE",
-                "STOCK_ADJUSTMENT"
+                "STOCK_ADJUSTMENT",
+                "PURCHASE_INVOICE"
               ]
             }
           },
@@ -7025,7 +7253,8 @@
                 "ACCOUNTING_MAPPING_INCOMPLETE",
                 "MISSING_OWNERSHIP_EVIDENCE",
                 "CANCELLED_DOCUMENT",
-                "INACTIVE_SITE_BLOCKED"
+                "INACTIVE_SITE_BLOCKED",
+                "MISSING_CREDITOR_ACCOUNT"
               ]
             }
           },
@@ -8048,15 +8277,9 @@
             "name": "status",
             "required": false,
             "in": "query",
+            "description": "One or more of DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, comma separated.",
             "schema": {
-              "type": "string",
-              "enum": [
-                "DRAFT",
-                "CONFIRMED",
-                "IN_PROGRESS",
-                "COMPLETED",
-                "INVOICED"
-              ]
+              "type": "string"
             }
           },
           {
@@ -8117,15 +8340,9 @@
             "name": "status",
             "required": false,
             "in": "query",
+            "description": "One or more of DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, comma separated.",
             "schema": {
-              "type": "string",
-              "enum": [
-                "DRAFT",
-                "CONFIRMED",
-                "IN_PROGRESS",
-                "COMPLETED",
-                "INVOICED"
-              ]
+              "type": "string"
             }
           },
           {
@@ -14151,6 +14368,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartTaskDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -21093,6 +21320,33 @@
             "description": "Search by tenant name or slug",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "sortDirection",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "sortField",
+            "required": false,
+            "in": "query",
+            "description": "Sort field; default is creation order",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "name",
+                "slug",
+                "memberCount",
+                "isActive"
+              ]
             }
           }
         ],
@@ -28383,6 +28637,14 @@
             "type": "string",
             "nullable": true
           },
+          "created_by_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "balance_after": {
+            "type": "string",
+            "nullable": true
+          },
           "reversal_of_transaction_id": {
             "type": "string",
             "nullable": true
@@ -28535,6 +28797,41 @@
           "location_id"
         ]
       },
+      "InventoryOnOrderSourceDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "PURCHASE_ORDER",
+              "STOCK_TRANSFER"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string",
+            "description": "Order or transfer number"
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Open quantity (not yet received)"
+          },
+          "partner_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Supplier (order) or origin site (transfer)"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "number",
+          "quantity",
+          "partner_name"
+        ]
+      },
       "InventorySuccessorRefDto": {
         "type": "object",
         "properties": {
@@ -28636,6 +28933,16 @@
           "revision": {
             "type": "integer",
             "format": "int64"
+          },
+          "quantity_on_order": {
+            "type": "number",
+            "description": "Open quantity on order or in transit to this site (sent purchase orders, shipped transfers)"
+          },
+          "on_order_sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryOnOrderSourceDto"
+            }
           },
           "superseded_by": {
             "nullable": true,
@@ -28966,6 +29273,16 @@
           "revision": {
             "type": "integer",
             "format": "int64"
+          },
+          "quantity_on_order": {
+            "type": "number",
+            "description": "Open quantity on order or in transit to this site (sent purchase orders, shipped transfers)"
+          },
+          "on_order_sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryOnOrderSourceDto"
+            }
           },
           "superseded_by": {
             "nullable": true,
@@ -29323,6 +29640,14 @@
           "quantity_received": {
             "type": "number"
           },
+          "quantity_over_accepted": {
+            "type": "number",
+            "description": "Over-delivery accepted into the order quantity"
+          },
+          "quantity_rejected": {
+            "type": "number",
+            "description": "Over-delivery returned to the vendor"
+          },
           "unit_cost": {
             "type": "string",
             "example": "12.50"
@@ -29333,6 +29658,8 @@
           "catalog_item_id",
           "quantity",
           "quantity_received",
+          "quantity_over_accepted",
+          "quantity_rejected",
           "unit_cost"
         ]
       },
@@ -29397,6 +29724,14 @@
             "type": "string",
             "format": "uuid",
             "description": "Free-stock bin for unlinked or released items. Required when a linked reservation slice was released."
+          },
+          "overDelivery": {
+            "type": "string",
+            "enum": [
+              "ACCEPT",
+              "REJECT"
+            ],
+            "description": "Decision when quantity exceeds the open rest. ACCEPT raises the ordered quantity and books everything; REJECT books only the rest and notes the excess as returned to the vendor. Required (PURCHASE_RECEIPT_EXCEEDS_REMAINING) when the quantity exceeds the rest."
           }
         },
         "required": [
@@ -29457,6 +29792,118 @@
         "required": [
           "data",
           "meta"
+        ]
+      },
+      "PurchaseOrderHistoryEventType": {
+        "type": "string",
+        "enum": [
+          "ORDER_CREATED",
+          "ORDER_SENT",
+          "ITEM_ADDED",
+          "ITEM_REMOVED",
+          "QUANTITY_CHANGED",
+          "PRICE_CHANGED",
+          "GOODS_RECEIVED",
+          "GOODS_RECEIPT_REVERSED"
+        ]
+      },
+      "PurchaseOrderHistoryActorDto": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "isSystem": {
+            "type": "boolean",
+            "description": "True when a job or script wrote the change, not a user."
+          }
+        },
+        "required": [
+          "userId",
+          "email",
+          "isSystem"
+        ]
+      },
+      "PurchaseOrderHistoryEventDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseOrderHistoryEventType"
+              }
+            ]
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "actor": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseOrderHistoryActorDto"
+              }
+            ]
+          },
+          "itemId": {
+            "type": "string",
+            "nullable": true
+          },
+          "itemLabel": {
+            "type": "string",
+            "nullable": true,
+            "description": "SKU and name of the line, when the line is known."
+          },
+          "from": {
+            "type": "string",
+            "nullable": true,
+            "description": "Old quantity or unit cost. Null when the event has no previous value."
+          },
+          "to": {
+            "type": "string",
+            "nullable": true,
+            "description": "New quantity or unit cost, or the quantity received (negative when reversed)."
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "occurredAt",
+          "actor",
+          "itemId",
+          "itemLabel",
+          "from",
+          "to"
+        ]
+      },
+      "PurchaseOrderHistoryResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseOrderHistoryEventDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Cursor of the next (older) page. Null when nothing is left."
+          }
+        },
+        "required": [
+          "data",
+          "nextCursor"
         ]
       },
       "UpdatePurchaseOrderDto": {
@@ -29574,7 +30021,8 @@
         "enum": [
           "DRAFT",
           "POSTED",
-          "PAID"
+          "PAID",
+          "CANCELLED"
         ]
       },
       "PurchaseInvoiceLinePurchaseOrderDto": {
@@ -29753,6 +30201,35 @@
           "createdAt"
         ]
       },
+      "PurchaseInvoiceDocumentResponseDto": {
+        "type": "object",
+        "properties": {
+          "filename": {
+            "type": "string"
+          },
+          "contentType": {
+            "type": "string",
+            "enum": [
+              "application/pdf",
+              "image/jpeg",
+              "image/png"
+            ]
+          },
+          "sizeBytes": {
+            "type": "number"
+          },
+          "uploadedAt": {
+            "type": "string",
+            "example": "2026-12-09T10:00:00.000Z"
+          }
+        },
+        "required": [
+          "filename",
+          "contentType",
+          "sizeBytes",
+          "uploadedAt"
+        ]
+      },
       "PurchaseInvoiceResponseDto": {
         "type": "object",
         "properties": {
@@ -29764,6 +30241,11 @@
           },
           "vendor": {
             "$ref": "#/components/schemas/VendorResponseDto"
+          },
+          "invoice_number": {
+            "type": "string",
+            "nullable": true,
+            "description": "Internal ER-YYYY-NNNN number, assigned when the bill is posted."
           },
           "vendor_invoice_number": {
             "type": "string"
@@ -29807,12 +30289,39 @@
               "$ref": "#/components/schemas/PurchaseInvoiceLineResponseDto"
             }
           },
+          "cancelled_at": {
+            "type": "string",
+            "nullable": true
+          },
+          "cancelled_by_user": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseInvoicePaymentUserDto"
+              }
+            ]
+          },
+          "cancel_reason": {
+            "type": "string",
+            "nullable": true
+          },
           "payments": {
             "description": "Payment history (detail only).",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/PurchaseInvoicePaymentResponseDto"
             }
+          },
+          "document": {
+            "nullable": true,
+            "description": "Original supplier document (detail only).",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseInvoiceDocumentResponseDto"
+              }
+            ]
           },
           "createdAt": {
             "format": "date-time",
@@ -29878,6 +30387,18 @@
             "description": "Confirms posting although the bill total differs from the document total."
           }
         }
+      },
+      "CancelPurchaseInvoiceDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Why the posted bill is reversed."
+          }
+        },
+        "required": [
+          "reason"
+        ]
       },
       "RecordPurchaseInvoicePaymentDto": {
         "type": "object",
@@ -30607,6 +31128,11 @@
             "type": "string",
             "nullable": true,
             "description": "Optional ledger account for Bestandsveränderung (valued stock corrections). Unmapped by default."
+          },
+          "purchaseExpenseAccount": {
+            "type": "string",
+            "nullable": true,
+            "description": "Expense account for incoming bills (DATEV, AUT-1541). 1 to 9 digits."
           },
           "rzl": {
             "$ref": "#/components/schemas/RzlSerializerParamsDto"
@@ -32568,6 +33094,68 @@
             "maxLength": 500
           }
         }
+      },
+      "BillableOrderDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "order_number": {
+            "type": "string"
+          },
+          "customer_name": {
+            "type": "string"
+          },
+          "completed_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "order_number",
+          "customer_name",
+          "completed_at"
+        ]
+      },
+      "BillableOrdersResponseDto": {
+        "type": "object",
+        "properties": {
+          "sales_order_total": {
+            "type": "number",
+            "description": "Completed sales orders without an invoice."
+          },
+          "workshop_order_total": {
+            "type": "number",
+            "description": "Completed workshop orders without an invoice."
+          },
+          "total": {
+            "type": "number",
+            "description": "Sum of both order types."
+          },
+          "sales_orders": {
+            "description": "Capped preview.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BillableOrderDto"
+            }
+          },
+          "workshop_orders": {
+            "description": "Capped preview.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BillableOrderDto"
+            }
+          }
+        },
+        "required": [
+          "sales_order_total",
+          "workshop_order_total",
+          "total",
+          "sales_orders",
+          "workshop_orders"
+        ]
       },
       "InvoiceCursorPageResponseDto": {
         "type": "object",
@@ -35862,7 +36450,8 @@
             "enum": [
               "INVOICE",
               "CREDIT_NOTE",
-              "STOCK_ADJUSTMENT"
+              "STOCK_ADJUSTMENT",
+              "PURCHASE_INVOICE"
             ]
           },
           "documentNumber": {
@@ -36212,7 +36801,8 @@
             "enum": [
               "INVOICE",
               "CREDIT_NOTE",
-              "STOCK_ADJUSTMENT"
+              "STOCK_ADJUSTMENT",
+              "PURCHASE_INVOICE"
             ]
           },
           "documentCount": {
@@ -36245,7 +36835,8 @@
               "ACCOUNTING_MAPPING_INCOMPLETE",
               "MISSING_OWNERSHIP_EVIDENCE",
               "CANCELLED_DOCUMENT",
-              "INACTIVE_SITE_BLOCKED"
+              "INACTIVE_SITE_BLOCKED",
+              "MISSING_CREDITOR_ACCOUNT"
             ]
           },
           "documentCount": {
@@ -36336,7 +36927,8 @@
               "ACCOUNTING_MAPPING_INCOMPLETE",
               "MISSING_OWNERSHIP_EVIDENCE",
               "CANCELLED_DOCUMENT",
-              "INACTIVE_SITE_BLOCKED"
+              "INACTIVE_SITE_BLOCKED",
+              "MISSING_CREDITOR_ACCOUNT"
             ]
           },
           "message": {
@@ -36359,7 +36951,8 @@
             "enum": [
               "INVOICE",
               "CREDIT_NOTE",
-              "STOCK_ADJUSTMENT"
+              "STOCK_ADJUSTMENT",
+              "PURCHASE_INVOICE"
             ]
           },
           "number": {
@@ -46513,9 +47106,22 @@
           "updatedAt"
         ]
       },
+      "StartTaskDto": {
+        "type": "object",
+        "properties": {
+          "clockIn": {
+            "type": "boolean",
+            "description": "Clock in first when the mechanic is not clocked in. Without it, starting while clocked out, paused or at the doctor returns 409 MECHANIC_ATTENDANCE_REQUIRED."
+          }
+        }
+      },
       "SwitchTaskDto": {
         "type": "object",
         "properties": {
+          "clockIn": {
+            "type": "boolean",
+            "description": "Clock in first when the mechanic is not clocked in. Without it, starting while clocked out, paused or at the doctor returns 409 MECHANIC_ATTENDANCE_REQUIRED."
+          },
           "previousPauseReason": {
             "type": "string",
             "enum": [
@@ -58687,6 +59293,7 @@
               "stock_vehicle",
               "tyre_set",
               "workshop_order",
+              "mechanic_task",
               "appointment",
               "estimate",
               "sales_order",
@@ -58739,6 +59346,10 @@
             "type": "string",
             "nullable": true,
             "description": "Parts only: bin with the most available stock at the active site."
+          },
+          "onOrderQuantity": {
+            "type": "number",
+            "description": "Parts only: open quantity on order or in transit to the active site."
           }
         },
         "required": [
@@ -58761,6 +59372,7 @@
               "stock_vehicle",
               "tyre_set",
               "workshop_order",
+              "mechanic_task",
               "appointment",
               "estimate",
               "sales_order",

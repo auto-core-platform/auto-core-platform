@@ -230,7 +230,7 @@ export class FinanceService {
         next_invoice_number: DEFAULT_NEXT_INVOICE_NUMBER,
         invoice_prefix: DEFAULT_INVOICE_PREFIX,
         next_sales_order_number: 1001,
-        sales_order_prefix: `SO-${currentYear}-`,
+        sales_order_prefix: 'SO-{YYYY}-',
         next_workshop_order_number: 1,
         workshop_order_prefix: `WO-${currentYear}-`,
       },

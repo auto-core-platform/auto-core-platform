@@ -150,6 +150,37 @@ describe('SalesService', () => {
     expect(result.vehicle).not.toHaveProperty('identity_resolution_token');
   });
 
+  it('AUT-1629: findOne loads invoice lines in document order and returns them unchanged', async () => {
+    const lines = ['E', 'D', 'C', 'B', 'A'].map((id, position) => ({
+      id,
+      position,
+    }));
+    mockPrisma.invoice.findFirst.mockResolvedValue({
+      id: 'invoice-1',
+      vehicle: null,
+      items: lines,
+    });
+
+    const result = await service.findOne('invoice-1');
+
+    expect(mockPrisma.invoice.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        include: expect.objectContaining({
+          items: {
+            orderBy: [{ position: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+          },
+        }),
+      }),
+    );
+    expect(result.items.map((item: { id: string }) => item.id)).toEqual([
+      'E',
+      'D',
+      'C',
+      'B',
+      'A',
+    ]);
+  });
+
   it('returns 409 when finalizing a stale DRAFT invoice', async () => {
     mockPrisma.invoice.findFirst.mockResolvedValue({
       id: 'inv-1',

@@ -1,3 +1,4 @@
+import { catalogCodeWhere } from './catalog-code-match.js';
 import { splitSearchTerms } from '../workshop/workshop-customer-name-search.helpers.js';
 import {
   Injectable,
@@ -30,6 +31,7 @@ import {
   transformInventoryListItem,
   type CatalogItemWithStocksAndBrand,
 } from './inventory-item.transform.js';
+import { loadOnOrder, withOnOrder } from './inventory-on-order.js';
 import { findStockAtOtherMemberSites } from './inventory-other-sites.js';
 import { toCatalogItemResponseDto } from './catalog-item-response.mapper.js';
 
@@ -157,12 +159,12 @@ function buildLegacyInventoryWhere(
   if (terms.length) {
     // Every word must match SKU, name or brand ("Mahle Oil" / "Oil Filter Mahle").
     // The SKU also matches on its separator-free form ("of1007" finds "OF-1007-MAH", AUT-1447).
-    where.AND = terms.map((term) => {
+    const termMatch = terms.map((term) => {
       const normalized = normalizeIdentifier(term);
       return {
         OR: [
-          { name: { contains: term, mode: 'insensitive' } },
-          { sku: { contains: term, mode: 'insensitive' } },
+          { name: { contains: term, mode: 'insensitive' as const } },
+          { sku: { contains: term, mode: 'insensitive' as const } },
           ...(normalized
             ? [
                 {
@@ -173,10 +175,14 @@ function buildLegacyInventoryWhere(
                 },
               ]
             : []),
-          { brand: { name: { contains: term, mode: 'insensitive' } } },
+          { brand: { name: { contains: term, mode: 'insensitive' as const } } },
         ],
       };
     });
+    // A scanned EAN or an OEM number matches the whole input instead of word by word.
+    const codeMatch = catalogCodeWhere(params.search);
+    if (codeMatch.length) where.OR = [{ AND: termMatch }, ...codeMatch];
+    else where.AND = termMatch;
   }
   if (params.brand) {
     where.brand = { name: { equals: params.brand, mode: 'insensitive' } };
@@ -328,8 +334,17 @@ export class InventoryService {
       params.take || params.pageSize || params.limit || 10,
     );
     const pageCount = Math.ceil(total / resolvedPageSize);
+    const onOrder = await loadOnOrder(
+      this.prisma,
+      context.tenantId,
+      context.siteId,
+      items.map((item) => item.id),
+    );
     const transformedItems = items.map((item) =>
-      transformInventoryListItem(item, this.atpService, context.siteId),
+      withOnOrder(
+        transformInventoryListItem(item, this.atpService, context.siteId),
+        onOrder,
+      ),
     );
 
     return {
@@ -350,14 +365,14 @@ export class InventoryService {
     return this.scopeContext.read(
       scopeContextHeader,
       { id: 'InventoryController.findAll' },
-      ({ tx, tenantId, siteId, scopeContextDigest }) => {
+      async ({ tx, tenantId, siteId, scopeContextDigest }) => {
         const { field, direction, config } = resolveInventoryCursorSort(
           params.sortField,
           params.sortDirection,
         );
         const limit = parseInventoryCursorLimit(params);
         const baseWhere = buildLegacyInventoryWhere(tenantId, siteId, params);
-        return fetchKeysetListPage(
+        const page = await fetchKeysetListPage(
           {
             endpoint: INVENTORY_CURSOR_ENDPOINT,
             tenantId,
@@ -389,6 +404,16 @@ export class InventoryService {
               item[prismaField as keyof typeof item],
           },
         );
+        const onOrder = await loadOnOrder(
+          tx,
+          tenantId,
+          siteId,
+          page.data.map((row) => row.id),
+        );
+        return {
+          ...page,
+          data: page.data.map((row) => withOnOrder(row, onOrder)),
+        };
       },
     );
   }
@@ -472,11 +497,20 @@ export class InventoryService {
     const successor = item.superseded_by
       ? await this.resolveAvailableSuccessor(item, context)
       : null;
-    return transformInventoryDetailItem(
-      item,
-      this.atpService,
+    const onOrder = await loadOnOrder(
+      this.prisma,
+      context.tenantId,
       context.siteId,
-      successor,
+      [item.id],
+    );
+    return withOnOrder(
+      transformInventoryDetailItem(
+        item,
+        this.atpService,
+        context.siteId,
+        successor,
+      ),
+      onOrder,
     );
   }
 

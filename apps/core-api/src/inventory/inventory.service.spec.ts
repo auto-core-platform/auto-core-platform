@@ -17,6 +17,16 @@ const termMatch = (term: string) => ({
   ],
 });
 
+/** Every word must match; the whole input may instead be an exact EAN or a normalised OEM number (AUT-1448). */
+const wordsOrCode = (search: string) => ({
+  tenant_id: 'tenant-1',
+  OR: [
+    { AND: search.split(' ').map(termMatch) },
+    { ean: search },
+    { oem_normalized: { has: search.toUpperCase().replace(/[^A-Z0-9]/g, '') } },
+  ],
+});
+
 describe('InventoryService', () => {
   let service: InventoryService;
   let prisma: PrismaService;
@@ -33,6 +43,8 @@ describe('InventoryService', () => {
     inventoryStock: { findMany: jest.fn() },
     siteMembership: { findMany: jest.fn() },
     inventoryTransaction: { groupBy: jest.fn() },
+    purchaseOrderItem: { findMany: jest.fn().mockResolvedValue([]) },
+    stockTransferLine: { findMany: jest.fn().mockResolvedValue([]) },
   };
 
   beforeEach(async () => {
@@ -469,6 +481,52 @@ describe('InventoryService', () => {
   });
 
   describe('findAll', () => {
+    it('adds the open on-order quantity of the active site to each row (AUT-1576)', async () => {
+      mockPrismaService.catalogItem.findMany.mockResolvedValue([
+        {
+          id: '1',
+          sku: 'OF-1007',
+          name: 'Oil filter',
+          brand: { name: 'Mahle' },
+          brand_id: 1,
+          retail_price: 10,
+          cost_price: 4,
+          defaultLocations: [],
+          stocks: [],
+          superseded_by: null,
+          revision: BigInt(1),
+        },
+      ]);
+      mockPrismaService.catalogItem.count.mockResolvedValue(1);
+      mockPrismaService.purchaseOrderItem.findMany.mockResolvedValueOnce([
+        {
+          catalog_item_id: '1',
+          quantity: new Prisma.Decimal(4),
+          quantity_received: new Prisma.Decimal(0),
+          purchase_order: {
+            id: 'po-1',
+            order_number: 'PO-2026-0002',
+            vendor: { name: 'Mahle' },
+          },
+        },
+      ]);
+
+      const result = await service.findAll({ page: 1, pageSize: 10 });
+
+      expect(result.data[0]).toMatchObject({
+        quantity_on_order: 4,
+        on_order_sources: [
+          { kind: 'PURCHASE_ORDER', number: 'PO-2026-0002', quantity: 4 },
+        ],
+      });
+      expect(
+        mockPrismaService.purchaseOrderItem.findMany.mock.calls[0][0].where,
+      ).toMatchObject({
+        tenant_id: 'tenant-1',
+        purchase_order: { site_id: 'site-1' },
+      });
+    });
+
     it('should return paginated items with meta data', async () => {
       const mockItems = [
         {
@@ -523,6 +581,8 @@ describe('InventoryService', () => {
             quantity_available: 8,
             warehouse_location: 'Loc 1',
             revision: 10,
+            quantity_on_order: 0,
+            on_order_sources: [],
             default_location: null,
             default_locations: [],
             superseded_by: null,
@@ -540,6 +600,8 @@ describe('InventoryService', () => {
             quantity_available: 0,
             warehouse_location: 'N/A',
             revision: 20,
+            quantity_on_order: 0,
+            on_order_sources: [],
             default_location: null,
             default_locations: [],
             superseded_by: { id: '3', sku: 'SKU-3' },
@@ -554,6 +616,22 @@ describe('InventoryService', () => {
       });
       expect(prisma.catalogItem.findMany).toHaveBeenCalledWith(
         expect.objectContaining({ skip: 0, take: 10 }),
+      );
+    });
+
+    it('also matches the search by exact EAN and normalised OEM number, tenant-scoped', async () => {
+      await service.findAll({ page: 1, limit: 10, search: '04e-115 561' });
+
+      expect(prisma.catalogItem.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: 'tenant-1',
+            OR: expect.arrayContaining([
+              { ean: '04e-115 561' },
+              { oem_normalized: { has: '04E115561' } },
+            ]),
+          }),
+        }),
       );
     });
 
@@ -606,9 +684,9 @@ describe('InventoryService', () => {
 
     it('should load the supplying vendors of each brand only for notVendorId searches', async () => {
       await service.findAll({ page: 1, limit: 10, notVendorId: 'vendor-1' });
-      const withVendors = (prisma.catalogItem.findMany as jest.Mock).mock.calls.at(
-        -1,
-      )[0].include.brand;
+      const withVendors = (
+        prisma.catalogItem.findMany as jest.Mock
+      ).mock.calls.at(-1)[0].include.brand;
       expect(withVendors.include.vendors.where).toEqual({
         tenant_id: 'tenant-1',
       });
@@ -626,10 +704,7 @@ describe('InventoryService', () => {
 
       expect(prisma.catalogItem.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: {
-            tenant_id: 'tenant-1',
-            AND: [termMatch('bosch')],
-          },
+          where: wordsOrCode(search),
         }),
       );
     });
@@ -647,7 +722,9 @@ describe('InventoryService', () => {
           -1,
         )[0].where;
         expect(where.tenant_id).toBe('tenant-1');
-        expect(where.AND).toContainEqual(
+        // Codes of 4+ characters also match EAN/OEM, which wraps the word clauses in an OR (AUT-1448).
+        const words = where.AND ?? where.OR[0].AND;
+        expect(words).toContainEqual(
           expect.objectContaining({
             OR: expect.arrayContaining([
               { sku_search: { contains: normalized, mode: 'insensitive' } },
@@ -673,10 +750,7 @@ describe('InventoryService', () => {
 
         expect(prisma.catalogItem.findMany).toHaveBeenCalledWith(
           expect.objectContaining({
-            where: {
-              tenant_id: 'tenant-1',
-              AND: search.split(' ').map(termMatch),
-            },
+            where: wordsOrCode(search),
           }),
         );
       },

@@ -3,6 +3,7 @@ import type { PurchaseOrder } from "@/api/types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatCurrency, formatDate } from '@/lib/format';
 import { purchaseOrderOpenValue, purchaseOrderTotal } from './purchase-order-total';
+import { PurchaseOrderHistoryCard } from "./PurchaseOrderHistoryCard";
 
 export function PurchaseOrderSummaryCards({
   po,
@@ -67,6 +68,8 @@ export function PurchaseOrderSummaryCards({
           )}
         </CardContent>
       </Card>
+
+      <PurchaseOrderHistoryCard orderId={po.id} />
     </div>
   );
 }
