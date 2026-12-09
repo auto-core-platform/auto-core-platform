@@ -559,6 +559,7 @@
     "PLATFORM_TENANT_NOT_FOUND": "Der Mandant wurde nicht gefunden.",
     "PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN": "Ihr eigener Mandant kann nicht deaktiviert werden. Sie würden sich aussperren.",
     "PLATFORM_TENANT_SLUG_INVALID": "Der Slug darf nur Kleinbuchstaben, Ziffern und Bindestriche enthalten, z. B. autohaus-gruber.",
+    "PLATFORM_TENANT_SLUG_TAKEN": "Dieser Kurzname ist schon vergeben (Mandant „{{existingTenantName}}“).",
     "PRICE_JUMP_EXCEEDED": "Die Preisänderung überschreitet den erlaubten Schwellenwert. Bitte prüfen Sie den neuen Preis.",
     "PRISMA_P2000": "Ein eingegebener Wert ist zu lang.",
     "PRISMA_P2002": "Ein Eintrag mit diesem Wert existiert bereits.",

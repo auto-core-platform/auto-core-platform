@@ -7,3 +7,4 @@ const TENANT_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export function isValidTenantSlug(slug: string): boolean {
   return TENANT_SLUG_PATTERN.test(slug);
 }
+export const PLATFORM_TENANT_SLUG_TAKEN_CODE = 'PLATFORM_TENANT_SLUG_TAKEN';

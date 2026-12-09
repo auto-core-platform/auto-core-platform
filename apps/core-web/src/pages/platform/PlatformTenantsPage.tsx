@@ -29,41 +29,20 @@ import {
 } from '@/components/ui/sheet'
 import { PageLoader } from '@/components/ui/PageLoader'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
-import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
+import { getErrorMessage } from '@/lib/error-utils'
 import { ensureNamespaceLoaded, translateEnum } from '@/lib/i18n'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { InfoHint } from '@/components/ui/info-hint'
 import { TenantStatusAction } from '@/components/platform/TenantStatusAction'
 import { PlatformTenantPeopleSections } from './PlatformTenantPeopleSections'
+import { TenantSlugField } from './TenantSlugField'
+import { parseSlugTaken, type SlugTaken } from './tenant-slug-taken'
 import { PlatformTenantCreateDialog } from './PlatformTenantCreateDialog'
-import { SlugField } from './PlatformTenantSlugField'
 
 type TenantFormState = {
   name: string
   slug: string
   adminEmail: string
-}
-
-const SLUG_INVALID_CODE = 'PLATFORM_TENANT_SLUG_INVALID'
-
-/** The field message when the API rejected the slug, otherwise null (caller shows a toast). */
-function getSlugFieldError(error: unknown): string | null {
-  return getErrorCode(error) === SLUG_INVALID_CODE ? getErrorMessage(error) : null
-}
-
-type SlugForm = 'create' | 'edit'
-type SlugErrors = Record<SlugForm, string | null>
-type SlugErrorState = { set: (form: SlugForm, message: string | null) => void }
-
-/** Slug rejections show at the slug field; every other failure is a toast with the given fallback. */
-function reportTenantError(error: unknown, state: SlugErrorState, form: SlugForm, fallback: string) {
-  const slugError = getSlugFieldError(error)
-  state.set(form, slugError)
-  if (slugError === null) toast.error(getErrorMessage(error, fallback))
-}
-
-function slugSetter(setForm: React.Dispatch<React.SetStateAction<TenantFormState>>) {
-  return (slug: string) => setForm((previous) => ({ ...previous, slug }))
 }
 
 const defaultTenantFormState: TenantFormState = {
@@ -253,11 +232,9 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
   const [createFormState, setCreateFormState] = React.useState<TenantFormState>(defaultTenantFormState)
   const [selectedTenant, setSelectedTenant] = React.useState<PlatformTenant | null>(null)
   const [editFormState, setEditFormState] = React.useState<TenantFormState>(defaultTenantFormState)
+  const [createSlugTaken, setCreateSlugTaken] = React.useState<SlugTaken | null>(null)
+  const [editSlugTaken, setEditSlugTaken] = React.useState<SlugTaken | null>(null)
   const [sheetOpen, setSheetOpen] = React.useState(false)
-  const [slugErrors, setSlugErrors] = React.useState<SlugErrors>({ create: null, edit: null })
-  const slugState: SlugErrorState = {
-    set: (form, message) => setSlugErrors((previous) => ({ ...previous, [form]: message })),
-  }
 
   const tenants = React.useMemo(() => responseData?.data ?? [], [responseData?.data])
   const detailTenant = resolveDetailTenant(tenants, selectedTenant)
@@ -309,7 +286,6 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
   }
 
   const createTenant = async () => {
-    slugState.set('create', null)
     try {
       const created = await createMutation.mutateAsync({
         name: createFormState.name.trim(),
@@ -318,6 +294,7 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
       toast.success(t('tenants.toast.created'))
       const adminEmail = createFormState.adminEmail.trim()
       setCreateFormState(defaultTenantFormState)
+      setCreateSlugTaken(null)
       setCreateOpen(false)
       setSelectedTenant(created)
       setEditFormState(toEditFormState(created))
@@ -326,13 +303,19 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
         await inviteFirstAdmin(created.id, adminEmail)
       }
     } catch (createError: unknown) {
-      reportTenantError(createError, slugState, 'create', t('tenants.toast.createFailed'))
+      const taken = parseSlugTaken(createError, t('tenants.toast.createFailed'))
+      if (taken) {
+        setCreateSlugTaken(taken)
+        return
+      }
+      toast.error(getErrorMessage(createError, t('tenants.toast.createFailed')))
     }
   }
 
   const openSimilarTenant = (tenant: PlatformTenant) => {
     setCreateOpen(false)
     setSelectedTenant(tenant)
+    setEditSlugTaken(null)
     setEditFormState(toEditFormState(tenant))
     setSheetOpen(true)
   }
@@ -342,7 +325,6 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
     successMessage: string,
   ) => {
     if (!selectedTenant) return false
-    slugState.set('edit', null)
 
     try {
       const updatedTenant = await updateMutation.mutateAsync({ id: selectedTenant.id, data })
@@ -350,9 +332,15 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
       toast.success(successMessage)
       setSelectedTenant(updatedTenant)
       setEditFormState(toEditFormState(updatedTenant))
+      setEditSlugTaken(null)
       return true
     } catch (updateError: unknown) {
-      reportTenantError(updateError, slugState, 'edit', t('tenants.toast.updateFailed'))
+      const taken = parseSlugTaken(updateError, t('tenants.toast.updateFailed'))
+      if (taken) {
+        setEditSlugTaken(taken)
+        return false
+      }
+      toast.error(getErrorMessage(updateError, t('tenants.toast.updateFailed')))
       return false
     }
   }
@@ -395,8 +383,8 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
         rowBehaviour={{
           onRowClick: (tenant) => {
             setSelectedTenant(tenant)
+            setEditSlugTaken(null)
             setEditFormState(toEditFormState(tenant))
-            slugState.set('edit', null)
             setSheetOpen(true)
           },
         }}
@@ -407,16 +395,22 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
         open={createOpen}
         onOpenChange={setCreateOpen}
         form={createFormState}
+        slugTaken={createSlugTaken}
+        onSlugEdited={() => setCreateSlugTaken(null)}
         onFormChange={(patch) => setCreateFormState((previous) => ({ ...previous, ...patch }))}
         isPending={createMutation.isPending}
         tenants={tenants}
         onCreate={createTenant}
-        slugError={slugErrors.create}
-        onClearSlugError={() => slugState.set('create', null)}
         onOpenSimilar={openSimilarTenant}
       />
 
-      <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
+      <Sheet
+        open={sheetOpen}
+        onOpenChange={(open) => {
+          setSheetOpen(open)
+          if (!open) setEditSlugTaken(null)
+        }}
+      >
         <SheetContent side='right' className='w-full overflow-y-auto sm:max-w-xl'>
           <SheetHeader className='mb-6'>
             <SheetTitle>{t('tenants.editSheet.title')}</SheetTitle>
@@ -440,12 +434,14 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
                 />
               </div>
 
-              <SlugField
+              <TenantSlugField
                 id='tenant-edit-slug'
                 value={editFormState.slug}
-                error={slugErrors.edit}
-                onClearError={() => slugState.set('edit', null)}
-                onValueChange={slugSetter(setEditFormState)}
+                taken={editSlugTaken}
+                onChange={(slug) => {
+                  setEditSlugTaken(null)
+                  setEditFormState((previous) => ({ ...previous, slug }))
+                }}
               />
 
               <div className='rounded-md border border-border bg-muted/50 px-3 py-2 text-sm text-muted-foreground'>

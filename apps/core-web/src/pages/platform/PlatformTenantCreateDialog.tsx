@@ -11,7 +11,8 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { SlugField } from './PlatformTenantSlugField'
+import { TenantSlugField } from './TenantSlugField'
+import type { SlugTaken } from './tenant-slug-taken'
 import { PlatformTenantSimilarWarning } from './PlatformTenantSimilarWarning'
 import { useSimilarTenantGuard } from './similar-tenants'
 
@@ -21,12 +22,12 @@ type Props = {
   open: boolean
   onOpenChange: (open: boolean) => void
   form: TenantCreateForm
+  slugTaken: SlugTaken | null
+  onSlugEdited: () => void
   onFormChange: (patch: Partial<TenantCreateForm>) => void
   isPending: boolean
   tenants: PlatformTenant[]
   onCreate: () => Promise<void>
-  slugError: string | null
-  onClearSlugError: () => void
   onOpenSimilar: (tenant: PlatformTenant) => void
 }
 
@@ -61,13 +62,15 @@ export function PlatformTenantCreateDialog(props: Props) {
             />
           </div>
 
-          <SlugField
+          <TenantSlugField
             id='tenant-slug'
             value={form.slug}
-            error={props.slugError}
             placeholder={t('tenants.createDialog.slugPlaceholder')}
-            onClearError={props.onClearSlugError}
-            onValueChange={(slug) => onFormChange({ slug })}
+            taken={props.slugTaken}
+            onChange={(slug) => {
+              props.onSlugEdited()
+              onFormChange({ slug })
+            }}
           />
 
           <div className='space-y-2'>
