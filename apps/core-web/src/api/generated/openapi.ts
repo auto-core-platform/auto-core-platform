@@ -8792,7 +8792,11 @@ export interface components {
             /** @description End of the supersession chain with its available quantity */
             available_successor?: components["schemas"]["InventoryAvailableSuccessorDto"] | null;
         };
-        ReceiveInventoryStockDto: Record<string, never>;
+        ReceiveInventoryStockDto: {
+            /** Format: uuid */
+            locationId: string;
+            quantity: number;
+        };
         AdjustmentValuationResponseDto: {
             quantityOnHand: string;
             unitCost: string | null;

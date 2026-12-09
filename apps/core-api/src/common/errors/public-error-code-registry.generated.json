@@ -2345,6 +2345,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_DUE_BEFORE_INVOICE_DATE": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_INVOICE_DUPLICATE_NUMBER": {
       "public": true,
       "params": []
@@ -2353,11 +2357,19 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_LINE_DESCRIPTION_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_INVOICE_NOT_CANCELLABLE": {
       "public": true,
       "params": []
     },
     "PURCHASE_INVOICE_NOT_COPYABLE": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_NUMBER_REQUIRED": {
       "public": true,
       "params": []
     },
@@ -2376,6 +2388,10 @@
       "params": [
         "max"
       ]
+    },
+    "PURCHASE_INVOICE_UNIT_PRICE_NEGATIVE": {
+      "public": true,
+      "params": []
     },
     "PURCHASE_INVOICE_UNIT_PRICE_TOO_LARGE": {
       "public": true,
@@ -2788,6 +2804,12 @@
     "STOCK_MOVE_INVALID": {
       "public": true,
       "params": []
+    },
+    "STOCK_QUANTITY_TOO_LARGE": {
+      "public": true,
+      "params": [
+        "max"
+      ]
     },
     "TENANT_INACTIVE": {
       "public": true,
