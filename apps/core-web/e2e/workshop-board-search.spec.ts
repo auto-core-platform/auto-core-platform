@@ -77,7 +77,7 @@ test.describe('Workshop board search', () => {
     })
   }
 
-  test('WHEN the page is reloaded or navigated back THEN search and view are kept', async ({ page }) => {
+  test('WHEN the page is reloaded or navigated back THEN search and view are kept', async ({ page }, testInfo) => {
     await openBoard(page)
     await page.getByRole('searchbox', { name: search.label }).fill('Pichler')
     await page.getByRole('radio', { name: DE_WORKSHOP.board.viewMode.byBay }).click()
@@ -88,6 +88,7 @@ test.describe('Workshop board search', () => {
     await expect(page.getByTestId('board-column-bay-1')).toBeVisible()
     await expect(page.getByRole('searchbox', { name: search.label })).toHaveValue('Pichler')
     await expect(card(page, 'o4')).toHaveAttribute('data-search-match', 'true')
+    await testInfo.attach('board-search-reload-bay-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 
     await page.goBack()
     await expect(page).toHaveURL(/view=mechanic/)
