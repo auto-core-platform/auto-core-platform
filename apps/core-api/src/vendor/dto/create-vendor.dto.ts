@@ -6,6 +6,7 @@ import {
   IsOptional,
   IsNumber,
   Max,
+  MaxLength,
   Min,
 } from 'class-validator';
 import { TrimmedNonEmptyString } from '../../common/decorators/trimmed-non-empty-string.decorator.js';
@@ -46,4 +47,14 @@ export class CreateVendorDto {
   @Max(100)
   @IsOptional()
   skontoPercent?: number | null;
+
+  @IsString()
+  @MaxLength(42)
+  @IsOptional()
+  iban?: string | null;
+
+  @IsString()
+  @MaxLength(16)
+  @IsOptional()
+  bic?: string | null;
 }
