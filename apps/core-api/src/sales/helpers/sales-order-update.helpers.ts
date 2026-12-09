@@ -273,6 +273,38 @@ export function assertNoDuplicateItemIds(items: Array<{ id?: string }>): void {
   }
 }
 
+type StoredLine = Parameters<typeof isUnchangedLine>[0] & {
+  position: number;
+};
+
+/** Writes changed fields; an unchanged line only gets a position write when it moved. */
+async function updateReconciledLines(
+  tx: Prisma.TransactionClient,
+  where: { sales_order_id: string; tenant_id: string },
+  lines: SalesOrderItemCreateData[],
+  storedById: Map<string, StoredLine>,
+): Promise<void> {
+  for (const item of lines) {
+    const stored = storedById.get(item.id as string)!;
+    const unchanged = isUnchangedLine(stored, item);
+    if (unchanged && stored.position === item.position) continue;
+    await tx.salesOrderItem.updateMany({
+      where: { ...where, id: item.id as string },
+      data: unchanged
+        ? { position: item.position }
+        : {
+            catalog_item_id: item.catalog_item_id,
+            description: item.description,
+            quantity: item.quantity,
+            unit_price: item.unit_price,
+            tax_rate: item.tax_rate,
+            total: item.total,
+            position: item.position,
+          },
+    });
+  }
+}
+
 /**
  * Diffs the stored lines against the requested ones: updates matching ids,
  * inserts lines with a new id and deletes stored lines missing from the request.
@@ -308,9 +340,7 @@ export async function reconcileSalesOrderItems(
   const toInsert: SalesOrderItemCreateData[] = [];
   const toUpdate: SalesOrderItemCreateData[] = [];
 
-  const positionById = new Map<string, number>();
   for (const [index, item] of params.items.entries()) {
-    if (item.id) positionById.set(item.id, index);
     item.position = index;
     const stored = item.id ? existingById.get(item.id) : undefined;
     if (stored) {
@@ -362,30 +392,7 @@ export async function reconcileSalesOrderItems(
       where: { ...where, id: { in: deleteIds } },
     });
   }
-  for (const item of toUpdate) {
-    const storedLine = existingById.get(item.id as string)!;
-    if (isUnchangedLine(storedLine, item)) {
-      if (storedLine.position !== item.position) {
-        await tx.salesOrderItem.updateMany({
-          where: { ...where, id: item.id as string },
-          data: { position: item.position },
-        });
-      }
-      continue;
-    }
-    await tx.salesOrderItem.updateMany({
-      where: { ...where, id: item.id as string },
-      data: {
-        catalog_item_id: item.catalog_item_id,
-        description: item.description,
-        quantity: item.quantity,
-        unit_price: item.unit_price,
-        tax_rate: item.tax_rate,
-        total: item.total,
-        position: item.position,
-      },
-    });
-  }
+  await updateReconciledLines(tx, where, toUpdate, existingById);
   if (toInsert.length > 0) {
     await tx.salesOrderItem.createMany({
       data: toInsert.map((item) => ({

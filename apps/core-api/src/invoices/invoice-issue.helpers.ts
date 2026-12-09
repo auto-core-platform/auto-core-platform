@@ -17,9 +17,8 @@ import {
   bindStatusUpdateMany,
   guardedStatusUpdate,
 } from '../common/utils/status-transition.js';
-import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
-import { omitInvoiceSnapshot } from './invoice-response.mapper.js';
 import { DOCUMENT_LINE_ORDER } from '../sales/helpers/document-line-order.js';
+import { reloadInvoiceForResponse } from './invoice-reload.helpers.js';
 import { generateInvoiceNumber } from '../sales/helpers/invoice-number.helpers.js';
 import { extendEstimateRetentionForInvoicedOrder } from '../workshop/workshop-estimate-retention.helpers.js';
 import type { AuditService } from '../audit/audit.service.js';
@@ -213,24 +212,5 @@ export async function executeIssueInvoice(
     );
   }
 
-  const updated = await tx.invoice.findFirst({
-    where: { id: invoiceId, tenant_id: tenantId },
-    include: {
-      items: { orderBy: [...DOCUMENT_LINE_ORDER] },
-      customer: true,
-      vehicle: true,
-      workshop_order: true,
-    },
-  });
-
-  if (!updated) {
-    throw new NotFoundException('Invoice not found');
-  }
-
-  return omitInvoiceSnapshot({
-    ...updated,
-    vehicle: updated.vehicle
-      ? stripVehicleIdentityResolutionState(updated.vehicle)
-      : updated.vehicle,
-  });
+  return reloadInvoiceForResponse(tx, { id: invoiceId, tenant_id: tenantId });
 }
