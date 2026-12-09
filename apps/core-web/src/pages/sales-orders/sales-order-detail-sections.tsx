@@ -12,9 +12,11 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
 import { cn, formatCurrency } from '@/lib/utils'
+import { OrderTotalsFooter } from '@/components/sales/OrderTotalsFooter'
+import { summarizeTax } from './sales-order-tax'
 import { CardLabel, LINE_ROW_BASE, LineHeaderRow } from './sales-order-line-layout'
 
-const ITEM_COLUMNS = '@xl:grid-cols-[minmax(0,1fr)_5rem_7rem_7rem_7rem]'
+const ITEM_COLUMNS = '@xl:grid-cols-[minmax(0,1fr)_3.5rem_7rem_5.5rem_3.5rem_6rem]'
 
 export function SalesOrderInvoiceCard({ invoice }: { invoice: NonNullable<SalesOrder['invoice']> }) {
   const { t } = useTranslation('sales')
@@ -195,6 +197,10 @@ function SalesOrderItemRows({ items, onReleaseLine }: { items: SalesOrder['items
         <CardLabel>{t('orders.detail.columns.price')}</CardLabel>
         {formatCurrency(Number(item.unit_price))}
       </div>
+      <div role="cell">
+        <CardLabel>{t('orders.detail.columns.tax')}</CardLabel>
+        {Number(item.tax_rate)} %
+      </div>
       <div role="cell" className="@xl:text-right">
         <CardLabel>{t('orders.detail.columns.total')}</CardLabel>
         {formatCurrency(Number(item.total))}
@@ -218,14 +224,16 @@ export function SalesOrderItemsCard({ order, onReleaseLine }: { order: SalesOrde
             <span role="columnheader">{t('orders.detail.columns.qty')}</span>
             <span role="columnheader">{t('orders.detail.columns.picked')}</span>
             <span role="columnheader">{t('orders.detail.columns.price')}</span>
+            <span role="columnheader">{t('orders.detail.columns.tax')}</span>
             <span role="columnheader" className="text-right">{t('orders.detail.columns.total')}</span>
           </LineHeaderRow>
           <SalesOrderItemRows items={order.items} onReleaseLine={onReleaseLine} />
         </div>
-        <div className="p-4 flex justify-end items-center gap-4 border-t bg-muted/50">
-          <span className="text-muted-foreground font-medium">{t('orders.detail.totalAmount')}</span>
-          <span className="text-2xl font-bold">{formatCurrency(Number(order.total_amount))}</span>
-        </div>
+        <OrderTotalsFooter
+          summary={summarizeTax(
+            order.items.map((item) => ({ net: Number(item.total), rate: Number(item.tax_rate) })),
+          )}
+        />
       </CardContent>
     </Card>
   )

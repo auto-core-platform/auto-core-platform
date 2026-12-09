@@ -82,7 +82,7 @@ export function buildReceiveLines(
     .map((line) => ({
       id: line.id,
       receiveQty: Number(receiveQtyByLine[line.id] ?? '0'),
-      destLocationId: destLocationByLine[line.id] ?? line.destLocationId ?? '',
+      destLocationId: line.destLocationId ?? destLocationByLine[line.id] ?? '',
     }))
     .filter((line) => line.receiveQty && line.destLocationId)
 }

@@ -240,6 +240,10 @@
     "createFailed": "Artikel konnte nicht angelegt werden",
     "createUnconfirmed": "Artikel nicht bestätigt. Bitte prüfen Sie die Artikelliste, bevor Sie ihn erneut anlegen.",
     "created": "Lagerartikel angelegt",
+    "initialStock": {
+      "heading": "Anfangsbestand (optional)"
+    },
+    "open": "Öffnen",
     "editAgain": "Erneut bearbeiten",
     "errors": {
       "required": "Pflichtfeld",
@@ -458,6 +462,12 @@
       "description": "Umlagerungen innerhalb derselben GmbH zwischen Standorten anfordern und verfolgen.",
       "newTransfer": "Neue Umlagerung",
       "saveViewTitle": "Umlagerungen",
+      "quickFilters": {
+        "label": "Statusfilter",
+        "open": "Offen",
+        "all": "Alle",
+        "todo": "Zu erledigen ({{count}})"
+      },
       "searchPlaceholder": "Umlagerungen suchen…",
       "columns": {
         "transferNumber": "Umlagerung #",
@@ -495,6 +505,9 @@
       "sourceBinOption": "{{code}} — {{name}} · {{qty}} Stk.",
       "receiveQtyPlaceholder": "Empfangsmenge",
       "destinationBin": "Ziel-Lagerplatz",
+      "destinationFixed": "Ziel festgelegt",
+      "destinationFixedHint": "Rest geht auf denselben Platz; danach im Lager umlagern.",
+      "destinationFixedAria": "Hinweis zum festgelegten Ziel-Lagerplatz",
       "returnQtyPlaceholder": "Rückbuchungsmenge",
       "summary": {
         "approved": "Freigegeben {{qty}}",
