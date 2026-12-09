@@ -81,6 +81,7 @@ model Tenant {
   purchaseOrders                   PurchaseOrder[]
   purchaseOrderItems               PurchaseOrderItem[]
   purchaseOrderSequences           PurchaseOrderSequence[]
+  purchaseInvoiceSequences         PurchaseInvoiceSequence[]
   tyreSetSequence                  TyreSetSequence?
   customers                        Customer[]
   customerContactPoints            CustomerContactPoint[]
@@ -2359,6 +2360,9 @@ model PurchaseOrderItem {
   quantity_received Decimal @default(0) @db.Decimal(10, 3)
   quantity_invoiced Decimal @default(0) @db.Decimal(10, 3)
   unit_cost         Decimal @db.Decimal(10, 2)
+  // Over-delivery the vendor sent beyond the order: accepted units raised `quantity`, rejected units go back.
+  quantity_over_accepted Decimal @default(0) @db.Decimal(10, 3)
+  quantity_rejected      Decimal @default(0) @db.Decimal(10, 3)
 
   purchase_invoice_lines PurchaseInvoiceLine[]
   parts_reservation      PartsReservation?
@@ -4354,6 +4358,19 @@ enum PurchaseInvoiceStatus {
   DRAFT
   POSTED
   PAID
+}
+
+/// ER-YYYY-NNNN counter per tenant and calendar year, assigned when a purchase invoice is posted (AUT-1540).
+model PurchaseInvoiceSequence {
+  id        String @id @default(uuid())
+  tenant_id String
+  tenant    Tenant @relation(fields: [tenant_id], references: [id])
+  year      Int
+  current   Int    @default(0)
+
+  @@unique([tenant_id, year])
+  @@index([tenant_id])
+  @@map("purchase_invoice_sequences")
 }
 
 model PurchaseInvoice {

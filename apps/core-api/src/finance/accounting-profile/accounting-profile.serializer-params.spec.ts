@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import {
+  mergeAccountingProfileSerializerParams,
   parseAccountingProfileSerializerParams,
   serializeAccountingProfileSerializerParams,
 } from './accounting-profile.serializer-params.js';
@@ -37,9 +38,7 @@ describe('accounting-profile serializer params (RZL)', () => {
       vat13: '13',
       vat10: null,
     });
-    expect(
-      serializeAccountingProfileSerializerParams(parsed),
-    ).toEqual({
+    expect(serializeAccountingProfileSerializerParams(parsed)).toEqual({
       rzl: {
         firmNumber: 'FN-9',
         costCenterLength: null,
@@ -65,5 +64,37 @@ describe('accounting-profile serializer params (RZL)', () => {
         rzl: { steuercodes: ['20'] },
       }),
     ).toThrow('serializerParams.rzl.steuercodes must be an object');
+  });
+});
+
+describe('AUT-1541: purchase expense account', () => {
+  it('keeps a numeric expense account through parse, merge and storage', () => {
+    const parsed = parseAccountingProfileSerializerParams({
+      purchaseExpenseAccount: '3400',
+    });
+    expect(parsed).toEqual({ purchaseExpenseAccount: '3400' });
+    expect(serializeAccountingProfileSerializerParams(parsed)).toEqual({
+      purchaseExpenseAccount: '3400',
+    });
+    expect(
+      mergeAccountingProfileSerializerParams(
+        { purchaseExpenseAccount: '3400' },
+        { roundingAccount: '4900' },
+      ),
+    ).toEqual({ purchaseExpenseAccount: '3400', roundingAccount: '4900' });
+    expect(
+      mergeAccountingProfileSerializerParams(
+        { purchaseExpenseAccount: '3400' },
+        { purchaseExpenseAccount: null },
+      ),
+    ).toEqual({});
+  });
+
+  it('rejects an expense account that is not 1 to 9 digits', () => {
+    expect(() =>
+      parseAccountingProfileSerializerParams({
+        purchaseExpenseAccount: '34-00',
+      }),
+    ).toThrow(BadRequestException);
   });
 });

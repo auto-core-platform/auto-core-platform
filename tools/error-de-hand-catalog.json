@@ -209,6 +209,7 @@
   "PURCHASE_PAYMENT_INVOICE_NOT_PAYABLE": "Zahlungen sind nur für gebuchte, noch nicht bezahlte Rechnungen möglich.",
   "PURCHASE_PAYMENT_NOT_FOUND": "Die Zahlung wurde nicht gefunden.",
   "PURCHASE_ORDER_COMPLETED_READ_ONLY": "Diese Bestellung ist abgeschlossen und kann nicht mehr geändert werden. Legen Sie stattdessen eine neue Bestellung beim Lieferanten an.",
+  "PURCHASE_RECEIPT_ACCEPT_RESERVED": "Die Bestellmenge einer Position mit Reservierung kann nicht erhöht werden. Bitte senden Sie die Mehrmenge zurück.",
   "PURCHASE_ORDER_NO_ITEMS": "Fügen Sie zuerst Positionen hinzu, bevor Sie die Bestellung senden.",
   "RECEIPT_WAREHOUSE_REQUIRED": "Dieser Standort hat mehrere Lager. Bitte wählen Sie das Ziellager für den Wareneingang.",
   "FISCAL_PATH_DISABLED": "Fiskalpfad ist deaktiviert.",
@@ -821,5 +822,6 @@
   "PURCHASE_INVOICE_DUPLICATE_NUMBER": "Zu diesem Lieferanten gibt es bereits eine Rechnung mit dieser Rechnungsnummer.",
   "PURCHASE_INVOICE_TOTAL_MISMATCH": "Die Summe weicht vom Betrag laut Beleg ab. Bitte bestätigen.",
   "RECEIVABLES_EXPORT_TOO_LARGE": "Der Export umfasst mehr als 50.000 offene Posten. Bitte die Filter einschränken.",
-  "WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH": "Diese E-Mail gehört bereits einem Kunden mit anderem Namen."
+  "WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH": "Diese E-Mail gehört bereits einem Kunden mit anderem Namen.",
+  "MISSING_CREDITOR_ACCOUNT": "Beim Lieferanten fehlt das Kreditorenkonto."
 }

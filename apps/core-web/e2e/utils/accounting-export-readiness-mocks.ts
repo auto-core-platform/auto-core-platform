@@ -13,6 +13,8 @@ export type MockReadinessDocument = {
   status?: 'EXPORTABLE' | 'BLOCKED';
   /** Blocker of a BLOCKED document; default CANCELLED_DOCUMENT. */
   blockerCode?: string;
+  /** Link of the document row; default the sales invoice page. */
+  href?: string;
 };
 
 export type MockReadinessOptions = {
@@ -71,7 +73,7 @@ function toRow(doc: MockReadinessDocument) {
     grossTotal: doc.grossTotal ?? null,
     status,
     blockers: status === 'BLOCKED' ? [{ code: doc.blockerCode ?? 'CANCELLED_DOCUMENT', message: 'x' }] : [],
-    href: `/sales/invoices/${doc.id}`,
+    href: doc.href ?? `/sales/invoices/${doc.id}`,
   };
 }
 

@@ -62,6 +62,7 @@
     "accountNumber": "Account #",
     "supportedBrands": "Supported brands",
     "billNumber": "Bill #",
+    "internalNumber": "Doc. no.",
     "issueDate": "Issue date",
     "dueDate": "Due date",
     "totalAmount": "Total amount",
@@ -136,12 +137,14 @@
       "ACCOUNTING_MAPPING_INCOMPLETE": "Mapping incomplete",
       "MISSING_OWNERSHIP_EVIDENCE": "Ownership evidence missing",
       "CANCELLED_DOCUMENT": "Cancelled",
-      "INACTIVE_SITE_BLOCKED": "Inactive site"
+      "INACTIVE_SITE_BLOCKED": "Inactive site",
+      "MISSING_CREDITOR_ACCOUNT": "Creditor account missing"
     },
     "documentKind": {
       "INVOICE": "Invoice",
       "CREDIT_NOTE": "Credit note",
-      "STOCK_ADJUSTMENT": "Stock adjustment"
+      "STOCK_ADJUSTMENT": "Stock adjustment",
+      "PURCHASE_INVOICE": "Incoming bill"
     },
     "whatToDoLabel": "What to do?",
     "whatToDoHint": "What to do? Hint for reason {{reason}}",
@@ -155,7 +158,8 @@
       "ACCOUNTING_MAPPING_INCOMPLETE": "Set the revenue account for the category in the export profile.",
       "MISSING_OWNERSHIP_EVIDENCE": "Check and complete legal entity, site and number in the document.",
       "CANCELLED_DOCUMENT": "Not exported, no action needed.",
-      "INACTIVE_SITE_BLOCKED": "Assign the document to an active site."
+      "INACTIVE_SITE_BLOCKED": "Assign the document to an active site.",
+      "MISSING_CREDITOR_ACCOUNT": "Enter the creditor account on the vendor (digits only)."
     },
     "profileGaps": {
       "editProfile": "Edit profile",
@@ -415,12 +419,27 @@
       "receiveDialog": {
         "title": "Receive goods for {{orderNumber}}",
         "receiveNow": "Receive now",
-        "maxRemaining": "At most {{remaining}} open",
         "warehouse": "Target warehouse",
         "warehousePlaceholder": "Select warehouse",
         "receiveAll": "Receive all",
         "takeRest": "Take remaining",
-        "quantityRequired": "Enter at least one quantity"
+        "quantityRequired": "Enter at least one quantity",
+        "overDelivery": {
+          "title": "Over-delivery",
+          "hintLabel": "Over-delivery hint",
+          "explain": "Accept raises the ordered quantity and books everything in. Return books only the open rest and notes the extra units on the line for invoice checking.",
+          "accept": "Accept",
+          "reject": "Return",
+          "pickDecision": "Choose for extra units",
+          "excess_one": "{{count}} unit more than ordered",
+          "excess_other": "{{count}} units more than ordered"
+        }
+      },
+      "overDelivery": {
+        "accepted_one": "{{count}} unit over-delivery accepted",
+        "accepted_other": "{{count}} units over-delivery accepted",
+        "rejected_one": "{{count}} unit returned to vendor",
+        "rejected_other": "{{count}} units returned to vendor"
       },
       "onOrderSuggestion": "{{qty}} on order",
       "alreadyOrderedPurchaseOrder": "Already {{qty}} pcs ordered from {{partner}} ({{number}})",

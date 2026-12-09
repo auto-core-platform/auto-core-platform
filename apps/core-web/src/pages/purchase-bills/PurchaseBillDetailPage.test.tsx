@@ -139,6 +139,14 @@ describe('PurchaseBillDetailPage (AUT-659)', () => {
     }
   })
 
+  it('WHEN the bill has an internal number THEN it is the heading and the vendor number stays visible', () => {
+    mockQuery({ data: { ...postedBill, invoice_number: 'ER-2026-0042' }, isLoading: false, error: null })
+    renderPage()
+
+    expect(screen.getByRole('heading', { name: 'ER-2026-0042' })).toBeInTheDocument()
+    expect(screen.getByText(/ER-2026-17/)).toBeInTheDocument()
+  })
+
   // AUT-1533: linked records are links.
   it('WHEN a line has a purchase order THEN vendor and order number are links, free lines show no link', () => {
     mockQuery({
