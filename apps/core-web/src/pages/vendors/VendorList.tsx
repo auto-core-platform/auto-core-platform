@@ -2,7 +2,8 @@ import { useMemo } from 'react'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { useTranslation } from 'react-i18next'
 import { useDeleteVendor } from '@/api/vendors'
-import { useVendorListState } from '@/api/vendor-list'
+import { useBrands } from '@/api/brands'
+import { VENDOR_BRAND_FILTER_FIELD, useVendorListState } from '@/api/vendor-list'
 import { VendorDialog } from './VendorDialog'
 import { Badge } from '@/components/ui/badge'
 import { DataTablePendingIcon, InteractionErrorMarker, isDataTablePendingRow } from '@/components/data-table/data-table-states'
@@ -39,6 +40,7 @@ function VendorNameCell({ vendor, onDismiss }: { vendor: Vendor; onDismiss: (loc
 function useVendorColumns(
     onDismiss: (localId: string) => void,
     t: ReturnType<typeof useTranslation<'finance'>>['t'],
+    brandOptions: { value: string; label: string }[],
 ): ColumnDef<Vendor>[] {
     return useMemo(() => [
         {
@@ -56,9 +58,10 @@ function useVendorColumns(
             cell: ({ row }) => (isDataTablePendingRow(row.original) ? null : row.original.account_number),
         },
         {
-            accessorKey: 'supportedBrands',
+            accessorKey: VENDOR_BRAND_FILTER_FIELD,
             header: t('columns.supportedBrands'),
             enableSorting: false,
+            meta: { filter: { type: 'faceted', title: t('vendors.list.brandFilter'), options: brandOptions } },
             cell: ({ row }) => isDataTablePendingRow(row.original) ? null : (
                 <div className="flex flex-wrap gap-1">
                     {row.original.supportedBrands?.map((brand) => (
@@ -69,7 +72,7 @@ function useVendorColumns(
                 </div>
             ),
         },
-    ], [onDismiss, t])
+    ], [onDismiss, t, brandOptions])
 }
 
 function useVendorDelete(t: ReturnType<typeof useTranslation<'finance'>>['t']) {
@@ -94,7 +97,12 @@ export default function VendorList() {
     const data = list.vendors
     const pending = useVendorPendingCreate(data, list.dataUpdatedAt)
     const hasPendingRows = pending.rows.length !== data.length
-    const columns = useVendorColumns(pending.dismiss, t)
+    const brands = useBrands()
+    const brandOptions = useMemo(
+        () => (brands.data ?? []).map((brand) => ({ value: String(brand.id), label: brand.name })),
+        [brands.data],
+    )
+    const columns = useVendorColumns(pending.dismiss, t, brandOptions)
 
     return (
         <>
