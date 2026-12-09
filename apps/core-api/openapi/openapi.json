@@ -46110,6 +46110,18 @@
             "type": "string",
             "nullable": true
           },
+          "asking_price_source": {
+            "type": "string",
+            "enum": [
+              "LISTING",
+              "SALE_DRAFT"
+            ],
+            "nullable": true
+          },
+          "calculated_profit": {
+            "type": "string",
+            "nullable": true
+          },
           "location": {
             "type": "string",
             "nullable": true
@@ -46130,6 +46142,8 @@
           "age_bucket",
           "cost_basis",
           "asking_price",
+          "asking_price_source",
+          "calculated_profit",
           "location"
         ]
       },
@@ -46173,6 +46187,9 @@
           "over_90_cost_basis": {
             "type": "string"
           },
+          "page_calculated_profit_total": {
+            "type": "string"
+          },
           "bucket_counts": {
             "type": "object",
             "additionalProperties": {
@@ -46183,6 +46200,7 @@
         "required": [
           "over_90_count",
           "over_90_cost_basis",
+          "page_calculated_profit_total",
           "bucket_counts"
         ]
       },

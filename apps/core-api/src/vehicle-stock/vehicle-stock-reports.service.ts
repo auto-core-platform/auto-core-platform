@@ -7,8 +7,10 @@ import {
   InvoiceStatus,
   Prisma,
   VehicleInventoryRole,
+  VehicleListingVatDisplay,
   VehicleSaleStatus,
   VehicleStockStatus,
+  VehicleTaxScheme,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -18,9 +20,11 @@ import type {
   VehicleStockMarginReportQueryDto,
 } from './dto/vehicle-stock-reports.dto.js';
 import {
+  calculateAskingProfit,
   calculateGrossMargin,
   calculateMarginPercent,
   daysInStock,
+  pickAskingPrice,
   stockAgeBucket,
 } from './vehicle-stock-reports.math.js';
 
@@ -29,6 +33,7 @@ const DEALER_ROLES = [
   VehicleInventoryRole.NEW,
   VehicleInventoryRole.DEMO,
 ] as const;
+const ASKING_PRICE_VAT_RATE = new Prisma.Decimal(20);
 const DEFAULT_PAGE_SIZE = 25;
 const MAX_PAGE_SIZE = 100;
 
@@ -234,6 +239,16 @@ export class VehicleStockReportsService {
             take: 1,
             select: { sale_price: true },
           },
+          listings: {
+            where: {
+              tenant_id: tenantId,
+              site_id: siteId,
+              price_gross_eur: { not: null },
+            },
+            orderBy: { updatedAt: 'desc' },
+            take: 1,
+            select: { price_gross_eur: true, vat_display: true },
+          },
         },
         orderBy: [
           { stock_received_at: { sort: 'asc', nulls: 'last' } },
@@ -265,32 +280,57 @@ export class VehicleStockReportsService {
       number
     >;
     const asOf = new Date();
+    let profitTotal = new Prisma.Decimal(0);
+    const data = vehicles.map((vehicle) => {
+      const age = daysInStock(vehicle.stock_received_at, asOf);
+      const listing = vehicle.listings[0];
+      const asking = pickAskingPrice(
+        listing?.price_gross_eur,
+        vehicle.sales[0]?.sale_price,
+      );
+      const marginTaxed =
+        vehicle.tax_scheme === VehicleTaxScheme.MARGIN ||
+        (vehicle.tax_scheme === null &&
+          asking?.source === 'LISTING' &&
+          listing?.vat_display === VehicleListingVatDisplay.MARGIN);
+      const profit =
+        asking && vehicle.stock_cost_basis
+          ? calculateAskingProfit(
+              asking.price,
+              vehicle.stock_cost_basis,
+              marginTaxed,
+              ASKING_PRICE_VAT_RATE,
+            )
+          : null;
+      if (profit) profitTotal = profitTotal.add(profit);
+      return {
+        id: vehicle.id,
+        make: vehicle.make,
+        model: vehicle.model,
+        year: vehicle.year,
+        vin: vehicle.vin,
+        plate: vehicle.plate,
+        inventory_role: vehicle.inventory_role,
+        stock_status: vehicle.stock_status,
+        days_in_stock: age,
+        missing_stock_in_date: vehicle.stock_received_at === null,
+        stock_in_date: vehicle.stock_received_at?.toISOString() ?? null,
+        age_bucket: stockAgeBucket(age),
+        cost_basis: asDecimal(vehicle.stock_cost_basis).toFixed(2),
+        asking_price: asking?.price.toFixed(2) ?? null,
+        asking_price_source: asking?.source ?? null,
+        calculated_profit: profit?.toFixed(2) ?? null,
+        location: vehicle.location?.name ?? null,
+      };
+    });
     return {
-      data: vehicles.map((vehicle) => {
-        const age = daysInStock(vehicle.stock_received_at, asOf);
-        return {
-          id: vehicle.id,
-          make: vehicle.make,
-          model: vehicle.model,
-          year: vehicle.year,
-          vin: vehicle.vin,
-          plate: vehicle.plate,
-          inventory_role: vehicle.inventory_role,
-          stock_status: vehicle.stock_status,
-          days_in_stock: age,
-          missing_stock_in_date: vehicle.stock_received_at === null,
-          stock_in_date: vehicle.stock_received_at?.toISOString() ?? null,
-          age_bucket: stockAgeBucket(age),
-          cost_basis: asDecimal(vehicle.stock_cost_basis).toFixed(2),
-          asking_price: vehicle.sales[0]?.sale_price.toFixed(2) ?? null,
-          location: vehicle.location?.name ?? null,
-        };
-      }),
+      data,
       meta: paginationMeta(total, page, limit),
       summary: {
         over_90_count: summary._count.id,
         over_90_cost_basis: asDecimal(summary._sum.stock_cost_basis).toFixed(2),
         bucket_counts: bucketCounts,
+        page_calculated_profit_total: profitTotal.toFixed(2),
       },
     };
   }

@@ -29,6 +29,80 @@ describe('VehicleStockReportsService', () => {
     );
   });
 
+  it('uses the listing price over the draft price and calculates the profit by tax scheme', async () => {
+    const base = {
+      make: 'VW',
+      model: 'Golf',
+      year: 2020,
+      vin: null,
+      plate: null,
+      inventory_role: 'USED',
+      stock_status: 'IN_STOCK',
+      stock_received_at: new Date('2026-01-01T00:00:00Z'),
+      location: null,
+    };
+    prisma.vehicle.findMany.mockResolvedValue([
+      {
+        ...base,
+        id: 'listing-std',
+        tax_scheme: 'STANDARD',
+        stock_cost_basis: new Prisma.Decimal('10000'),
+        sales: [{ sale_price: new Prisma.Decimal('12000') }],
+        listings: [
+          {
+            price_gross_eur: new Prisma.Decimal('24990'),
+            vat_display: 'STANDARD',
+          },
+        ],
+      },
+      {
+        ...base,
+        id: 'draft-margin',
+        tax_scheme: 'MARGIN',
+        stock_cost_basis: new Prisma.Decimal('10000'),
+        sales: [{ sale_price: new Prisma.Decimal('12000') }],
+        listings: [],
+      },
+      {
+        ...base,
+        id: 'no-price',
+        tax_scheme: null,
+        stock_cost_basis: new Prisma.Decimal('10000'),
+        sales: [],
+        listings: [],
+      },
+    ]);
+    prisma.vehicle.count.mockResolvedValue(0);
+    prisma.vehicle.aggregate.mockResolvedValue({
+      _count: { id: 0 },
+      _sum: { stock_cost_basis: null },
+    });
+
+    const report = await service.stockAge({});
+
+    expect(report.data[0]).toMatchObject({
+      asking_price: '24990.00',
+      asking_price_source: 'LISTING',
+      calculated_profit: '10825.00',
+    });
+    expect(report.data[1]).toMatchObject({
+      asking_price: '12000.00',
+      asking_price_source: 'SALE_DRAFT',
+      calculated_profit: '1666.67',
+    });
+    expect(report.data[2]).toMatchObject({
+      asking_price: null,
+      asking_price_source: null,
+      calculated_profit: null,
+    });
+    expect(report.summary.page_calculated_profit_total).toBe('12491.67');
+    const query = prisma.vehicle.findMany.mock.calls[0][0];
+    expect(query.include.listings.where).toMatchObject({
+      tenant_id: 'tenant-1',
+      site_id: 'site-1',
+    });
+  });
+
   it('pages stock age in Prisma and aggregates aged stock by the current cycle snapshot', async () => {
     const stockReceivedAt = new Date('2026-07-01T00:00:00Z');
     prisma.vehicle.findMany.mockResolvedValue([
@@ -45,6 +119,7 @@ describe('VehicleStockReportsService', () => {
         stock_cost_basis: new Prisma.Decimal('10300'),
         location: { name: 'Halle 1' },
         sales: [],
+        listings: [],
       },
       {
         id: 'vehicle-2',
@@ -59,6 +134,7 @@ describe('VehicleStockReportsService', () => {
         stock_cost_basis: null,
         location: null,
         sales: [],
+        listings: [],
       },
     ]);
     prisma.vehicle.count

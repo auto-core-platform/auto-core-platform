@@ -53,12 +53,13 @@ export function serializeStockAgeCsv(rows: VehicleStockAgeReportRow[], t: Report
     t('reports.csvAge.daysInStock'),
     t('reports.csvAge.costBasisEur'),
     t('reports.csvAge.askingPriceEur'),
+    t('reports.csvAge.calcProfitEur'),
     t('reports.csvAge.location'),
   ]
   const body = rows.map((row) => [
     row.make, row.model, String(row.year), row.vin ?? '', row.plate ?? '', inventoryRoleLabel(row.inventory_role, t),
     row.stock_status ?? '', row.days_in_stock === null ? '' : String(row.days_in_stock),
-    csvAmount(row.cost_basis), csvAmount(row.asking_price), row.location ?? '',
+    csvAmount(row.cost_basis), csvAmount(row.asking_price), csvAmount(row.calculated_profit), row.location ?? '',
   ])
   return serializeCsv([header, ...body])
 }
@@ -190,6 +191,7 @@ export default function VehicleStockReportsPage() {
     t('reports.ageTable.age'),
     t('reports.ageTable.costBasis'),
     t('reports.ageTable.askingPrice'),
+    t('reports.ageTable.calcProfit'),
     t('reports.ageTable.location'),
   ]
 
@@ -255,7 +257,11 @@ export default function VehicleStockReportsPage() {
               `${row.make} ${row.model} (${row.year})`, row.vin ?? emDash, row.plate ?? emDash,
               formatRole(row.inventory_role), row.stock_status ? formatStockStatus(row.stock_status) : emDash,
               row.days_in_stock === null ? t('reports.dateMissing') : t('reports.daysUnit', { count: row.days_in_stock }),
-              formatMoney(row.cost_basis), formatMoney(row.asking_price), row.location ?? emDash,
+              formatMoney(row.cost_basis),
+              row.asking_price_source
+                ? { text: formatMoney(row.asking_price), title: t(`reports.askingSource.${row.asking_price_source}`) }
+                : formatMoney(row.asking_price),
+              formatMoney(row.calculated_profit), row.location ?? emDash,
             ])}
             onRowClick={(index) => navigate(`/vehicle-stock/${ageRows[index].id}`)}
           />
@@ -264,6 +270,8 @@ export default function VehicleStockReportsPage() {
               count: ageReport.data?.summary.over_90_count ?? 0,
               cost: formatMoney(ageReport.data?.summary.over_90_cost_basis ?? '0.00'),
             })}
+            {' · '}
+            {t('reports.calcProfitSummary', { amount: formatMoney(ageReport.data?.summary.page_calculated_profit_total ?? '0.00') })}
           </p>
         </>
       ) : (
@@ -310,6 +318,8 @@ export default function VehicleStockReportsPage() {
   )
 }
 
+type ReportCell = string | { text: string; title: string }
+
 function ReportTable({
   headers,
   rows,
@@ -317,7 +327,7 @@ function ReportTable({
   onRowClick,
 }: {
   headers: string[]
-  rows: string[][]
+  rows: ReportCell[][]
   loading: boolean
   onRowClick?: (index: number) => void
 }) {
@@ -329,8 +339,8 @@ function ReportTable({
         </TableHeader>
         <TableBody>
           {loading ? <TableSkeleton cols={headers.length} /> : rows.map((row, index) => (
-            <TableRow key={`${row[0]}-${index}`} className={onRowClick ? 'cursor-pointer' : undefined} onClick={() => onRowClick?.(index)}>
-              {row.map((cell, cellIndex) => <TableCell key={`${headers[cellIndex]}-${index}`} className="whitespace-nowrap">{cell}</TableCell>)}
+            <TableRow key={`${typeof row[0] === 'string' ? row[0] : row[0].text}-${index}`} className={onRowClick ? 'cursor-pointer' : undefined} onClick={() => onRowClick?.(index)}>
+              {row.map((cell, cellIndex) => <TableCell key={`${headers[cellIndex]}-${index}`} className="whitespace-nowrap" title={typeof cell === 'string' ? undefined : cell.title}>{typeof cell === 'string' ? cell : cell.text}</TableCell>)}
             </TableRow>
           ))}
         </TableBody>

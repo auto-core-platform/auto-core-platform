@@ -13850,6 +13850,9 @@ export interface components {
             age_bucket: "0_30" | "31_60" | "61_90" | "91_180" | "over_180" | null;
             cost_basis: string;
             asking_price: string | null;
+            /** @enum {string|null} */
+            asking_price_source: "LISTING" | "SALE_DRAFT" | null;
+            calculated_profit: string | null;
             location: string | null;
         };
         VehicleStockReportPaginationMetaDto: {
@@ -13863,6 +13866,7 @@ export interface components {
         VehicleStockAgeReportSummaryDto: {
             over_90_count: number;
             over_90_cost_basis: string;
+            page_calculated_profit_total: string;
             bucket_counts: {
                 [key: string]: number;
             };
