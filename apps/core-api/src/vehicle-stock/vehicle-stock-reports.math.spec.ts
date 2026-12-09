@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import {
+  averageDaysInStock,
   calculateGrossMargin,
   calculateMarginPercent,
   daysInStock,
@@ -68,5 +69,19 @@ describe('vehicle stock report calculations', () => {
       .toDecimalPlaces(2);
 
     expect(gross.toFixed(2)).toBe('416.67');
+  });
+
+  describe('averageDaysInStock', () => {
+    const asOf = new Date('2026-12-09T12:00:00Z');
+    it.each([
+      ['mixed dates', ['2026-12-09', '2026-12-04'], 2.5],
+      ['ignores missing dates', ['2026-12-04', null, null], 5],
+      ['rounds to one decimal', ['2026-12-09', '2026-12-09', '2026-12-08'], 0.3],
+      ['empty list', [], null],
+      ['only missing dates', [null], null],
+    ] as const)('%s', (_name, dates, expected) => {
+      const parsed = dates.map((d) => (d ? new Date(`${d}T00:00:00Z`) : null));
+      expect(averageDaysInStock(parsed, asOf)).toBe(expected);
+    });
   });
 });

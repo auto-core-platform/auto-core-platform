@@ -17,10 +17,12 @@ export const DE_VEHICLES = {
     vinInvalid: vehiclesDe.dialog.vinInvalid,
     create: vehiclesDe.dialog.create,
     saveFailed: vehiclesDe.dialog.saveFailed,
+    created: vehiclesDe.dialog.created,
   },
   detail: {
     vehicleInfo: vehiclesDe.detail.vehicleInfo,
     editVehicle: vehiclesDe.detail.editVehicle,
+    serviceOrder: vehiclesDe.detail.serviceOrder,
   },
   dashboardWidgets: {
     pickerlDueTitle: vehiclesDe.dashboardWidgets.pickerlDueTitle,

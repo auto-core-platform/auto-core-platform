@@ -152,6 +152,13 @@ export class HrMeResponseDto {
   @ApiProperty()
   remainingLeaveMinutes!: number;
 
+  @ApiProperty({
+    description:
+      'Average working minutes per workday of the current work schedule (480 without one); basis for showing leave minutes as days.',
+    example: 480,
+  })
+  averageWorkdayMinutes!: number;
+
   @ApiProperty()
   timezone!: string;
 }

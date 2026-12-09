@@ -1,4 +1,5 @@
 import {
+  ArrowRightLeft,
   Building2,
   Calendar,
   Car,
@@ -63,6 +64,7 @@ export const SEARCH_TYPE_REGISTRY: Record<SearchResultType, SearchTypeEntry> = {
   vendor: { icon: Truck, labelKey: 'nav:globalSearch.groups.vendor', prefix: 'l' },
   purchase_order: { icon: ShoppingCart, labelKey: 'nav:globalSearch.groups.purchaseOrder', prefix: 'b' },
   purchase_invoice: { icon: ReceiptText, labelKey: 'nav:globalSearch.groups.purchaseInvoice', prefix: 'er' },
+  stock_transfer: { icon: ArrowRightLeft, labelKey: 'nav:globalSearch.groups.stockTransfer', prefix: 'um' },
   employee: { icon: Users, labelKey: 'nav:globalSearch.groups.employee', prefix: 'm' },
   user: { icon: UserCheck, labelKey: 'nav:globalSearch.groups.user', prefix: 'u' },
   legal_entity: { icon: Building2, labelKey: 'nav:globalSearch.groups.legalEntity', prefix: 'f' },

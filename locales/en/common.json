@@ -668,5 +668,13 @@
       "currentQuarter": "Current quarter",
       "fiscalYearToDate": "Fiscal year to date"
     }
+  },
+  "remainingDays": {
+    "today": "today",
+    "tomorrow": "tomorrow",
+    "inDays": "in {{count}} days",
+    "overdueOne": "1 day ago",
+    "overdue": "{{count}} days ago",
+    "expired": "expired"
   }
 }

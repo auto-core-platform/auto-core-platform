@@ -86,6 +86,22 @@ describe('Vehicle Gewaehrleistung due list (e2e)', () => {
     });
   });
 
+  it('returns buyer phone and email and flags missing phone consent', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/api/vehicle-stock/gewaehrleistung-due?endsWithinDays=30')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+
+    const [row] = response.body.data as Array<{
+      customer: { email: string | null; phone: string | null };
+      phone_consent_allowed: boolean;
+    }>;
+    expect(row.customer.phone).toBe('+43 660 1234567');
+    expect(row.customer.email).toBe('buyer@example.test');
+    // The seeded buyer has no phone consent ledger: the list must warn instead of inviting a call.
+    expect(row.phone_consent_allowed).toBe(false);
+  });
+
   it.each([
     [60, [
       '00000000-0000-4000-8000-000000000001',
@@ -165,6 +181,8 @@ describe('Vehicle Gewaehrleistung due list (e2e)', () => {
         type: 'PRIVATE',
         first_name: 'Synthetic',
         last_name: 'Buyer',
+        email: 'buyer@example.test',
+        phone: '+43 660 1234567',
       },
     });
     // Seeds sit on the Europe/Vienna day, the day the due-list window starts from.

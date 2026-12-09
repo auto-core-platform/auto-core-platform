@@ -29,7 +29,7 @@ test.use({ viewport: { width: 375, height: 812 } });
 
 function draftPurchase(year: number) {
   return sharedDraftPurchase(PURCHASE_ID, {
-    vin: 'VWZZZ12345678901',
+    vin: 'WVWZZZ1JZXW000001',
     year,
     make: 'Volkswagen',
     model: 'Golf VII',
@@ -75,7 +75,7 @@ test.describe('Vehicle purchase year (AUT-1689)', () => {
       .locator('select')
       .filter({ hasText: deVehicleStock.purchase.selectVendor })
       .selectOption({ label: 'Synthetic Vendor' });
-    await page.getByLabel(deVehicleStock.purchase.vin).fill('VWZZZ12345678901');
+    await page.getByLabel(deVehicleStock.purchase.vin).fill('WVWZZZ1JZXW000001');
     await page.getByLabel(deVehicleStock.purchase.make).fill('Volkswagen');
     await page.getByLabel(deVehicleStock.purchase.model).fill('Golf VII');
     await page.getByLabel(deVehicleStock.purchase.purchasePrice).fill('9000');
