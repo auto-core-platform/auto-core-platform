@@ -120,6 +120,15 @@ describe('Inventory item mutations (e2e)', () => {
       -99_999_999,
       { quantity: -99_999_999, reason: StockAdjustmentReason.SHRINKAGE },
     ],
+    [
+      'adjust',
+      99_999_999,
+      {
+        countedQuantity: 99_999_999,
+        expectedQuantity: 0,
+        reason: StockAdjustmentReason.INVENTORY_COUNT,
+      },
+    ],
   ])(
     'answers %s with quantity %s with 400 STOCK_QUANTITY_TOO_LARGE, not 500',
     async (route, _quantity, body) => {
