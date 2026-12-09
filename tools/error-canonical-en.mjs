@@ -500,6 +500,7 @@ export const CANONICAL_EN_MESSAGES = {
     'The current stocktake status does not allow this action.',
   STOCK_ADJUST_INSUFFICIENT_ON_HAND:
     'Only {{available}} pcs at {{locationName}}.',
+  INVENTORY_UNIT_INVALID: 'Choose a valid unit: pcs, l, m, kg or set.',
   STOCK_ADJUST_COUNT_CONFLICT:
     'Stock at {{locationName}} now {{available}} pcs. Count again.',
   STOCK_ADJUST_ZERO_QUANTITY: 'The correction quantity must not be zero.',

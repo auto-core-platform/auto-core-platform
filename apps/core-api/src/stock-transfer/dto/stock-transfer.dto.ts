@@ -209,3 +209,9 @@ export class ReturnStockTransferDto {
   @Type(() => ReturnStockTransferLineDto)
   lines!: ReturnStockTransferLineDto[];
 }
+
+export class StockTransferOpenStepsQueryDto {
+  @ApiProperty()
+  @IsUUID()
+  siteId!: string;
+}

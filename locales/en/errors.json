@@ -391,6 +391,7 @@
     "INVENTORY_COUNT_UNCOUNTED_LINES": "Cannot complete: {{uncountedCount}} uncounted.",
     "INVENTORY_ITEM_SKU_EXISTS": "{{sku}} already exists.",
     "INVENTORY_REVISION_CONFLICT": "Inventory revision conflict.",
+    "INVENTORY_UNIT_INVALID": "Choose a valid unit: pcs, l, m, kg or set.",
     "INVOICE_BILL_TO_CHANGED": "The bill-to customer of the order changed after the draft was created. Create the draft again.",
     "INVOICE_BRANDING_WRITER_DISABLED": "Branded invoice issuance is disabled in this environment. Finalize will work after operations enable the invoice branding writer.",
     "INVOICE_DISCOUNT_INVALID": "Invoice discount invalid.",

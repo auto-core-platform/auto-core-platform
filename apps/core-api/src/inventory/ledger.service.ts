@@ -63,6 +63,7 @@ const HISTORY_SELECT = {
     select: {
       sku: true,
       name: true,
+      unit: true,
     },
   },
   location: {

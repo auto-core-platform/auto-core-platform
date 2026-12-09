@@ -214,6 +214,7 @@ describe('VehicleService', () => {
       order_number: 'WO-57A-1',
       site_id: 'site-1',
       site: { name: 'Graz' },
+      tasks: [{ id: 'task-1', status: 'NOT_STARTED' }],
     });
 
     await expect(service.findOpenPickerlWorkshopOrder(vehicleId)).resolves.toEqual({
@@ -222,6 +223,8 @@ describe('VehicleService', () => {
       site_id: 'site-1',
       site_name: 'Graz',
       is_active_site: true,
+      pickerl_task_id: 'task-1',
+      pickerl_task_status: 'NOT_STARTED',
     });
 
     expect(prisma.workshopOrder.findFirst).toHaveBeenCalledWith({
@@ -245,6 +248,12 @@ describe('VehicleService', () => {
         order_number: true,
         site_id: true,
         site: { select: { name: true } },
+        tasks: {
+          where: { tenant_id: tenantId, title: '§57a Begutachtung' },
+          orderBy: { createdAt: 'asc' },
+          take: 1,
+          select: { id: true, status: true },
+        },
       },
     });
   });
