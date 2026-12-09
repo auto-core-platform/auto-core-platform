@@ -330,6 +330,9 @@
     "notesOptional": "Notiz (optional)",
     "saved": "Pickerl erfasst",
     "saveFailed": "Pickerl konnte nicht gespeichert werden",
+    "openOrder": "Offener §57a-Auftrag:",
+    "markTaskDone": "Aufgabe im Auftrag {{order}} als erledigt markieren",
+    "taskCompleteFailed": "Aufgabe konnte nicht abgeschlossen werden",
     "reason": {
       "toleranceMonthKept": "Innerhalb der Toleranz: Monat bleibt {{month}}",
       "annualByAge": "Fahrzeug ab {{years}} Jahren: jährlich",

@@ -330,6 +330,9 @@
     "notesOptional": "Note (optional)",
     "saved": "Pickerl recorded",
     "saveFailed": "Could not save Pickerl",
+    "openOrder": "Open §57a order:",
+    "markTaskDone": "Mark task in order {{order}} as done",
+    "taskCompleteFailed": "Could not complete the task",
     "reason": {
       "toleranceMonthKept": "Within tolerance: month stays {{month}}",
       "annualByAge": "Vehicle {{years}}+ years old: yearly",
