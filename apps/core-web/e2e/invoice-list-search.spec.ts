@@ -68,11 +68,12 @@ test.describe('Invoice list search (AUT-1590)', () => {
     await attach(page, testInfo, 'invoice-search-empty-de-1280');
   });
 
-  test('WHEN the default sort is used THEN the search term is sent to the cursor API', async ({ page }) => {
+  test('WHEN the default sort is used THEN the search term is sent to the cursor API', async ({ page }, testInfo) => {
     const requests = await mockCursorList(page, { path: '/api/sales/invoices', rows: invoiceRows, unpaged: 'array' });
     await new AutoCorePage(page, DE_SALES.invoices.list.newInvoice).navigate('/sales/invoices?search=1068');
     await expect(page.getByText('RE-2026-0006').or(page.getByText('RE-2026-0007')).first()).toBeVisible();
     const cursorRequest = requests.list.find((url) => url.searchParams.get('pagination') === 'cursor');
     expect(cursorRequest?.searchParams.get('search')).toBe('1068');
+    await testInfo.attach('invoice-search-cursor-amount-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });
