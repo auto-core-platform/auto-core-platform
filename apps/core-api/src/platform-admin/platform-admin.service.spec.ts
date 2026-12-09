@@ -78,9 +78,7 @@ describe('PlatformAdminService', () => {
         id: 'member-1',
       });
 
-      await expect(
-        service.inviteAdmin('tenant-2', dto, caller),
-      ).resolves.toEqual({
+      await expect(service.inviteAdmin('tenant-2', dto, caller)).resolves.toEqual({
         id: 'member-1',
       });
       expect(
@@ -91,9 +89,7 @@ describe('PlatformAdminService', () => {
     it('rejects an unknown tenant with PLATFORM_TENANT_NOT_FOUND', async () => {
       mockSystemPrisma.tenant.findFirst.mockResolvedValue(null);
 
-      await expect(
-        service.inviteAdmin('missing', dto, caller),
-      ).rejects.toMatchObject({
+      await expect(service.inviteAdmin('missing', dto, caller)).rejects.toMatchObject({
         response: { code: 'PLATFORM_TENANT_NOT_FOUND' },
       });
       expect(
@@ -107,9 +103,7 @@ describe('PlatformAdminService', () => {
         is_active: false,
       });
 
-      await expect(
-        service.inviteAdmin('tenant-2', dto, caller),
-      ).rejects.toMatchObject({
+      await expect(service.inviteAdmin('tenant-2', dto, caller)).rejects.toMatchObject({
         response: { code: 'PLATFORM_TENANT_INACTIVE' },
       });
     });

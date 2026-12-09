@@ -16,7 +16,7 @@ export type ListPlatformTenantsOptions = {
   includeInactive?: boolean
   page?: number
   limit?: number
-  sortField?: string
+  sortField?: 'name' | 'slug' | 'memberCount' | 'isActive'
   sortDirection?: 'asc' | 'desc'
 }
 
@@ -43,19 +43,19 @@ function buildTenantListParams(options?: ListPlatformTenantsOptions) {
   return params
 }
 
+export async function fetchPlatformTenants(options?: ListPlatformTenantsOptions): Promise<PlatformTenantsListResponse> {
+  const query = buildTenantListParams(options).toString()
+  return fetchJsonWithAuth(
+    query ? `/api/platform/tenants?${query}` : "/api/platform/tenants",
+    "Failed to fetch tenants",
+  );
+}
+
 export function usePlatformTenants(options?: ListPlatformTenantsOptions) {
   return useQuery<PlatformTenantsListResponse>({
     queryKey: platformTenantKeys.list(options),
     placeholderData: keepPreviousData,
-    queryFn: async () => {
-      const params = buildTenantListParams(options)
-
-      const query = params.toString()
-      return fetchJsonWithAuth(
-        query ? `/api/platform/tenants?${query}` : "/api/platform/tenants",
-        "Failed to fetch tenants",
-      );
-    },
+    queryFn: () => fetchPlatformTenants(options),
   });
 }
 

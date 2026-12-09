@@ -117,6 +117,26 @@ describe('PATCH /api/platform/tenants/:id self-deactivation (AUT-1504)', () => {
     expect(row.is_active).toBe(true);
   });
 
+  it('returns 403 on the tenant list with sort params for a tenant ADMIN without a platform admin row', async () => {
+    const adminToken = createTestAuthToken(authService, tenant);
+
+    await request(app.getHttpServer())
+      .get('/api/platform/tenants?sortField=name&sortDirection=desc')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(403);
+  });
+
+  it('serves the sorted tenant list to the platform admin', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/api/platform/tenants?sortField=name&sortDirection=desc&includeInactive=true&limit=100')
+      .set('Authorization', `Bearer ${superAdminToken}`)
+      .expect(200);
+
+    const names: string[] = response.body.data.map((row: { name: string }) => row.name);
+    expect(names).toEqual([...names].sort((a, b) => b.localeCompare(a)));
+    expect(response.body.meta.total).toBeGreaterThanOrEqual(names.length);
+  });
+
   it('returns 403 on the platform session for a tenant ADMIN without a platform admin row', async () => {
     const adminToken = createTestAuthToken(authService, tenant);
 

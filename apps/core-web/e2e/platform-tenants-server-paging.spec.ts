@@ -76,7 +76,7 @@ for (const viewport of [
       await expect(page.getByText('Autohaus 001').first()).toBeVisible()
       expect(requests[0].searchParams.get('limit')).toBe('10')
 
-      await page.getByRole('searchbox').or(page.getByPlaceholder(/./).first()).first().fill('Autohaus 150')
+      await page.getByPlaceholder(/Mandanten suchen/).fill('Autohaus 150')
       await expect(page.getByText('Autohaus 150').first()).toBeVisible()
       await testInfo.attach(`platform-tenants-search-150th-de-${viewport.name}`, {
         body: await page.screenshot(),

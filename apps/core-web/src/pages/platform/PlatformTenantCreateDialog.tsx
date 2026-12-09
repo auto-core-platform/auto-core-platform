@@ -22,7 +22,6 @@ type Props = {
   form: TenantCreateForm
   onFormChange: (patch: Partial<TenantCreateForm>) => void
   isPending: boolean
-  tenants: PlatformTenant[]
   onCreate: () => Promise<void>
   onOpenSimilar: (tenant: PlatformTenant) => void
 }
@@ -30,7 +29,7 @@ type Props = {
 export function PlatformTenantCreateDialog(props: Props) {
   const { t } = useTranslation('platform')
   const { form, onFormChange, isPending, onCreate } = props
-  const { similarTenants, clear, confirmThen } = useSimilarTenantGuard(props.tenants, form.name)
+  const { similarTenants, clear, confirmThen } = useSimilarTenantGuard(form.name)
   const create = async () => {
     await onCreate()
     clear()

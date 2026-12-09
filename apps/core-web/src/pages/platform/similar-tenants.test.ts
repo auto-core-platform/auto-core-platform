@@ -1,7 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
-import type { PlatformTenant } from '@/api/platform-tenants'
-import { findSimilarTenants } from './similar-tenants'
+import { fetchPlatformTenants, type PlatformTenant } from '@/api/platform-tenants'
+import { fetchSimilarTenants, findSimilarTenants } from './similar-tenants'
+
+vi.mock('@/api/platform-tenants', () => ({ fetchPlatformTenants: vi.fn() }))
 
 function tenant(name: string): PlatformTenant {
   return { id: name, name, slug: name, isActive: true, memberCount: 0 } as PlatformTenant
@@ -30,5 +32,19 @@ describe('findSimilarTenants', () => {
 
   it.each(['GmbH', '  ', '& .'])('finds nothing for a name that is empty after normalising: "%s"', (typed) => {
     expect(findSimilarTenants([tenant('GmbH'), tenant('')], typed)).toEqual([])
+  })
+})
+
+describe('fetchSimilarTenants', () => {
+  it('asks the API, so a similar tenant outside the visible table page is still found', async () => {
+    vi.mocked(fetchPlatformTenants).mockResolvedValue({
+      data: [tenant('Autohaus Gruber GmbH'), tenant('Autohaus Gruber Süd')],
+      meta: { total: 2, page: 1, limit: 100, totalPages: 1 },
+    })
+
+    const similar = await fetchSimilarTenants('Autohaus Gruber')
+
+    expect(fetchPlatformTenants).toHaveBeenCalledWith({ search: 'Autohaus', includeInactive: true, limit: 100 })
+    expect(similar.map((row) => row.name)).toEqual(['Autohaus Gruber GmbH'])
   })
 })

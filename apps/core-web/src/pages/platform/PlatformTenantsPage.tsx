@@ -85,6 +85,13 @@ function TenantStatusRow({
   )
 }
 
+const TENANT_SORT_FIELDS = ['name', 'slug', 'memberCount', 'isActive'] as const
+
+/** Old or hand-edited URLs may carry a sort field the API rejects with 400; those fall back to the default order. */
+function isTenantSortField(field: string | undefined): field is (typeof TENANT_SORT_FIELDS)[number] {
+  return TENANT_SORT_FIELDS.some((candidate) => candidate === field)
+}
+
 function resolveDetailTenant(tenants: PlatformTenant[], selected: PlatformTenant | null) {
   return tenants.find((tenant) => tenant.id === selected?.id) ?? selected
 }
@@ -142,8 +149,9 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
     search: queryParams.search,
     page: queryParams.page,
     limit: queryParams.pageSize,
-    sortField: queryParams.sortField,
-    sortDirection: queryParams.sortDirection,
+    ...(isTenantSortField(queryParams.sortField)
+      ? { sortField: queryParams.sortField, sortDirection: queryParams.sortDirection }
+      : {}),
   })
   const createMutation = useCreatePlatformTenant()
   const updateMutation = useUpdatePlatformTenant()
@@ -303,7 +311,6 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
         form={createFormState}
         onFormChange={(patch) => setCreateFormState((previous) => ({ ...previous, ...patch }))}
         isPending={createMutation.isPending}
-        tenants={tenants}
         onCreate={createTenant}
         onOpenSimilar={openSimilarTenant}
       />

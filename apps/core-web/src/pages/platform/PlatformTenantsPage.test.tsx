@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useAuthSession } from '@/api/auth-session'
 import { usePlatformTenants } from '@/api/platform-tenants'
 import dePlatform from '../../../../../locales/de/platform.json'
@@ -35,6 +35,7 @@ vi.mock('@/api/auth-session', () => ({
 }))
 
 vi.mock('@/api/platform-tenants', () => ({
+  fetchPlatformTenants: vi.fn(async () => ({ data: [], meta: { total: 0, page: 1, limit: 100, totalPages: 1 } })),
   usePlatformTenants: vi.fn(() => platformTenantsResult),
   useCreatePlatformTenant: vi.fn(() => ({ mutateAsync: createMutateAsync, isPending: false })),
   useUpdatePlatformTenant: vi.fn(() => ({ mutateAsync: updateMutateAsync, isPending: false })),
@@ -42,6 +43,10 @@ vi.mock('@/api/platform-tenants', () => ({
 }))
 
 describe('PlatformTenantsPage', () => {
+  afterEach(() => {
+    vi.mocked(usePlatformTenants).mockReturnValue(platformTenantsResult as unknown as ReturnType<typeof usePlatformTenants>)
+  })
+
   it('renders title, data, and top-right + Tenant action for super admins', () => {
     vi.mocked(useAuthSession).mockReturnValue({
       data: {
@@ -98,8 +103,7 @@ describe('PlatformTenantsPage', () => {
       sortField: 'name',
       sortDirection: 'desc',
     })
-    expect(screen.getByText(/15/)).toBeInTheDocument()
-    vi.mocked(usePlatformTenants).mockReturnValue(platformTenantsResult as unknown as ReturnType<typeof usePlatformTenants>)
+    expect(document.body.textContent).toMatch(/Seite\s*2\s*von\s*15/)
   })
 
   it('redirects non-super-admin users to the dashboard', () => {
@@ -122,7 +126,7 @@ describe('PlatformTenantsPage', () => {
     expect(screen.getByText('Dashboard destination')).toBeInTheDocument()
   })
 
-  it('creates tenants without a plan field in the dialog or payload', () => {
+  it('creates tenants without a plan field in the dialog or payload', async () => {
     vi.mocked(useAuthSession).mockReturnValue({
       data: { platformRole: 'SUPER_ADMIN' },
       isLoading: false,
@@ -150,10 +154,12 @@ describe('PlatformTenantsPage', () => {
     })
     fireEvent.click(within(dialog).getByRole('button', { name: dePlatform.tenants.createDialog.submit }))
 
-    expect(createMutateAsync).toHaveBeenCalledWith({
-      name: 'South Branch',
-      slug: 'south-branch',
-    })
+    await waitFor(() =>
+      expect(createMutateAsync).toHaveBeenCalledWith({
+        name: 'South Branch',
+        slug: 'south-branch',
+      }),
+    )
     expect(createMutateAsync.mock.calls[0][0]).not.toHaveProperty('plan')
   })
 
