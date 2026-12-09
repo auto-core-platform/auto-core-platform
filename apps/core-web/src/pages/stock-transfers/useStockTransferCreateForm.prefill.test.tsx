@@ -4,7 +4,7 @@ import { useStockTransferCreateForm } from './useStockTransferCreateForm'
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }))
-vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ data: { activeSiteId: 'site-vie' } }) }))
+vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ data: { activeSiteId: 'site-grz' } }) }))
 vi.mock('@/api/inventory', () => ({ useInventory: () => ({ data: undefined, isFetching: false }) }))
 vi.mock('@/api/locations', () => ({ useLocations: () => ({ data: [] }) }))
 vi.mock('@/api/sites', () => ({
@@ -12,13 +12,13 @@ vi.mock('@/api/sites', () => ({
   useSiteDirectory: () => ({ data: [{ id: 'site-vie' }, { id: 'site-grz' }] }),
 }))
 
-const prefill = { fromSiteId: 'site-grz', part: { id: 'item-1', sku: 'AF-1012-HEL', name: 'Luftfilter' }, quantity: '1' }
+const prefill = { fromSiteId: 'site-vie', part: { id: 'item-1', sku: 'AF-1012-HEL', name: 'Luftfilter' }, quantity: '1' }
 
 describe('useStockTransferCreateForm prefill', () => {
   it('starts with source site, active site as destination and the part as line', () => {
     const { result } = renderHook(() => useStockTransferCreateForm(true, prefill))
-    expect(result.current.fromSiteId).toBe('site-grz')
-    expect(result.current.toSiteId).toBe('site-vie')
+    expect(result.current.fromSiteId).toBe('site-vie')
+    expect(result.current.toSiteId).toBe('site-grz')
     expect(result.current.lines).toEqual([
       { catalogItemId: 'item-1', sku: 'AF-1012-HEL', name: 'Luftfilter', requestedQty: '1' },
     ])
@@ -30,7 +30,7 @@ describe('useStockTransferCreateForm prefill', () => {
     act(() => result.current.reset())
     expect(result.current.lines[0].requestedQty).toBe('1')
     const plain = renderHook(() => useStockTransferCreateForm(true))
-    expect(plain.result.current.fromSiteId).toBe('site-grz')
+    expect(plain.result.current.fromSiteId).toBe('site-vie')
     expect(plain.result.current.lines).toEqual([])
   })
 })
@@ -38,15 +38,15 @@ describe('useStockTransferCreateForm prefill', () => {
 describe('useStockTransferCreateForm two sites', () => {
   it('preselects the other site as source and lists every site on both sides', () => {
     const { result } = renderHook(() => useStockTransferCreateForm(true))
-    expect(result.current.toSiteId).toBe('site-vie')
-    expect(result.current.fromSiteId).toBe('site-grz')
+    expect(result.current.toSiteId).toBe('site-grz')
+    expect(result.current.fromSiteId).toBe('site-vie')
     expect(result.current.sites).toHaveLength(2)
   })
 
   it('swaps the direction', () => {
     const { result } = renderHook(() => useStockTransferCreateForm(true))
     act(() => result.current.swapSites())
-    expect(result.current.fromSiteId).toBe('site-vie')
-    expect(result.current.toSiteId).toBe('site-grz')
+    expect(result.current.fromSiteId).toBe('site-grz')
+    expect(result.current.toSiteId).toBe('site-vie')
   })
 })
