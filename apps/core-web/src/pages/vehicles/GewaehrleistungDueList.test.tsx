@@ -18,7 +18,7 @@ describe('GewaehrleistungDueList', () => {
       handed_over_at: '2026-08-01T00:00:00.000Z',
       gewaehrleistung_ends_on: '2026-10-15',
       presumption_ends_on: '2026-10-15',
-      customer: { company_name: 'Example GmbH', first_name: '', last_name: '' },
+      customer: { company_name: 'Example GmbH', first_name: '', last_name: '', phone: null },
       vehicle: { id: `vehicle-${index}`, plate: `AB-${index}`, make: 'Example', model: 'Car', year: 2020 },
     }))
     vi.mocked(dueListApi.useGewaehrleistungDueListState).mockReturnValue({
@@ -38,7 +38,8 @@ describe('GewaehrleistungDueList', () => {
     fireEvent.change(screen.getByLabelText('Zeitraum'), { target: { value: '60' } })
 
     await waitFor(() => expect(screen.getByText('1', { selector: 'span' })).toBeInTheDocument())
-    expect(screen.getByText('AB-0 · 2020')).toBeInTheDocument()
+    expect(screen.getByText('AB-0')).toBeInTheDocument()
+    expect(screen.getAllByText('Example Car · 2020')[0]).toBeInTheDocument()
   })
 
   it('uses the same Basisfrist and Vermutungsfrist terms as the vehicle card', () => {

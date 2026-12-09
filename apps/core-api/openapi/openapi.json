@@ -46234,13 +46234,18 @@
           "company_name": {
             "type": "string",
             "nullable": true
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
           "id",
           "first_name",
           "last_name",
-          "company_name"
+          "company_name",
+          "phone"
         ]
       },
       "GewaehrleistungDueListItemDto": {

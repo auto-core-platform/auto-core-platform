@@ -198,7 +198,7 @@
     "windowDays": "{{count}} days",
     "loadError": "Could not load warranty due list.",
     "empty": "No due vehicles in the selected window.",
-    "searchPlaceholder": "Vehicle, customer or deadline",
+    "searchPlaceholder": "Vehicle, VIN, customer, phone",
     "columns": {
       "vehicle": "Vehicle",
       "customer": "Customer",

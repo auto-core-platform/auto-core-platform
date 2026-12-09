@@ -27,6 +27,7 @@ export const gewaehrleistungDueSaleSelect = {
       first_name: true,
       last_name: true,
       company_name: true,
+      phone: true,
     },
   },
 } satisfies Prisma.VehicleSaleSelect;
@@ -40,6 +41,7 @@ export const gewaehrleistungDueRowSelect = {
       first_name: true,
       last_name: true,
       company_name: true,
+      phone: true,
     },
   },
 } satisfies Prisma.VehicleSaleSelect;

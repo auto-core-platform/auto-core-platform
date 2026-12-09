@@ -13900,6 +13900,7 @@ export interface components {
             first_name: string | null;
             last_name: string | null;
             company_name: string | null;
+            phone: string | null;
         };
         GewaehrleistungDueListItemDto: {
             id: string;

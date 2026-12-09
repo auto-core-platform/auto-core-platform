@@ -94,6 +94,9 @@ export class GewaehrleistungDueCustomerDto {
 
   @ApiProperty({ type: String, nullable: true })
   company_name!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  phone!: string | null;
 }
 
 export class GewaehrleistungDueListItemDto {
