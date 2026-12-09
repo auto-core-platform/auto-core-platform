@@ -56,6 +56,13 @@ for (const { name, width, height } of [
   { name: '1280', width: 1280, height: 800 },
 ]) {
   test(`reports page: load failure shows an error with retry on both tabs (${name})`, async ({ page }, testInfo) => {
+    const unexpectedErrors: string[] = [];
+    page.on('console', (message) => {
+      if (message.type() !== 'error') return;
+      const expected = /status of 500/.test(message.text()) && /\/reports\/(stock-age|margin)/.test(message.location().url);
+      if (!expected) unexpectedErrors.push(message.text());
+    });
+    page.on('pageerror', (error) => unexpectedErrors.push(error.message));
     await page.setViewportSize({ width, height });
     await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
@@ -81,5 +88,11 @@ for (const { name, width, height } of [
     await expect(page.getByText('Rohertrag gesamt (—/— bekannt):')).toBeVisible();
     await expect(page.getByText('Keine Fahrzeuge für diese Auswahl.')).toHaveCount(0);
     await testInfo.attach(`vehicle-stock-reports-margin-error-de-${name}`, { body: await page.screenshot(), contentType: 'image/png' });
+
+    const retried = page.waitForResponse((response) => /\/reports\/margin/.test(response.url()));
+    await alert.getByRole('button', { name: 'Erneut versuchen' }).click();
+    await retried;
+    await expect(alert).toBeVisible();
+    expect(unexpectedErrors, 'no console or page errors besides the forced 500s').toEqual([]);
   });
 }
