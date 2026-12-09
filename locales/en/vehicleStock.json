@@ -422,5 +422,21 @@
         "confirmLabel": "Turn off"
       }
     }
+  },
+  "stockPrepDialog": {
+    "title": "Stock prep",
+    "scope": "Scope",
+    "budget": "Budget (€)",
+    "dueDate": "Ready by",
+    "note": "Note",
+    "submit": "Create order",
+    "budgetNote": "Budget: €{{budget}}",
+    "tasksFailed": "Tasks could not be created",
+    "scopes": {
+      "prep": "Reconditioning",
+      "service": "Service",
+      "pickerl": "§57a inspection",
+      "repairs": "Repairs per purchase report"
+    }
   }
 }
