@@ -735,6 +735,27 @@
         "remove": "Remove",
         "saved": "Contact details saved",
         "saveFailed": "Could not save contact details"
+      },
+      "bank": {
+        "title": "Payment",
+        "iban": "IBAN",
+        "bic": "BIC",
+        "bicHint": "Optional",
+        "ibanPlaceholder": "AT61 1904 3002 3457 3201",
+        "save": "Save",
+        "saved": "Bank details saved",
+        "saveFailed": "Bank details not saved",
+        "auditInfo": "Bank details are fraud-relevant. Every change is logged with user and time.",
+        "historyTitle": "Changes",
+        "historyEmpty": "No changes yet",
+        "historyLoadFailed": "History unavailable",
+        "empty": "empty",
+        "fields": {
+          "iban": "IBAN",
+          "bic": "BIC"
+        },
+        "change": "{{field}} changed on {{date}} by {{actor}}: {{from}} → {{to}}",
+        "unknownActor": "unknown"
       }
     },
     "dialog": {

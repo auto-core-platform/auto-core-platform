@@ -7,8 +7,8 @@ import {
   IsOptional,
   IsNumber,
   Max,
-  Min,
   MaxLength,
+  Min,
   ValidateNested,
   ArrayMaxSize,
 } from 'class-validator';
@@ -67,4 +67,14 @@ export class UpdateVendorDto {
   @Max(100)
   @IsOptional()
   skontoPercent?: number | null;
+
+  @IsString()
+  @MaxLength(42)
+  @IsOptional()
+  iban?: string | null;
+
+  @IsString()
+  @MaxLength(16)
+  @IsOptional()
+  bic?: string | null;
 }

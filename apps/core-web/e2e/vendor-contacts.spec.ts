@@ -18,6 +18,7 @@ async function mockVendor(page: Page, overrides: Record<string, unknown>, option
     ...overrides,
   };
   const saved: SavedBody[] = [];
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/bank-history`), (route) => route.fulfill({ json: [] }));
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/articles`), (route) => route.fulfill({ json: [] }));
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}`), async (route) => {
     if (route.request().method() === "PUT") {

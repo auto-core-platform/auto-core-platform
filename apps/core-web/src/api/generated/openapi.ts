@@ -1213,6 +1213,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vendors/{id}/bank-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VendorController_getBankHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sales/invoices": {
         parameters: {
             query?: never;
@@ -9335,6 +9351,8 @@ export interface components {
             account_number: string;
             phone?: string | null;
             contacts?: components["schemas"]["VendorContactResponseDto"][];
+            iban?: string | null;
+            bic?: string | null;
             payment_term_days?: number | null;
             skonto_days?: number | null;
             /** @description Decimal string */
@@ -10088,6 +10106,17 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        VendorBankChangeResponseDto: {
+            /** @enum {string} */
+            field: "iban" | "bic";
+            /** @description Masked value */
+            oldValue: string | null;
+            /** @description Masked value */
+            newValue: string | null;
+            actorEmail: string | null;
+            /** Format: date-time */
+            occurredAt: string;
         };
         CreateInvoiceItemDto: {
             /** Format: uuid */
@@ -22124,6 +22153,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VendorArticleResponseDto"][];
+                };
+            };
+        };
+    };
+    VendorController_getBankHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorBankChangeResponseDto"][];
                 };
             };
         };

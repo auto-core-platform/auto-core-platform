@@ -50,6 +50,8 @@ describe('PurchaseController', () => {
       tenant_id: 'tenant-1',
       name: 'Vendor',
       email: 'vendor@example.com',
+      iban: null,
+      bic: null,
       payment_term_days: null,
       skonto_days: null,
       skonto_percent: null,
