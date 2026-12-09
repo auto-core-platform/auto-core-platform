@@ -349,42 +349,9 @@ describe('InvoiceDraftEditPage autosave', () => {
       )
       expect(finalizeMutation).toHaveBeenCalledWith('inv-1')
       expect(mockNavigate).toHaveBeenCalledWith('/sales/invoices/inv-1')
-      expect(toast.success).toHaveBeenCalledWith(
-        deSales.invoices.draft.finalizedSuccess,
-        expect.objectContaining({ action: expect.objectContaining({ label: deCommon.actions.open }) }),
-      )
+      expect(toast.success).toHaveBeenCalledWith(deSales.invoices.draft.finalizedSuccess)
     })
     expect(triggerBlobDownload).not.toHaveBeenCalled()
-  })
-
-  it('opens the finalized invoice from the success toast Open action', async () => {
-    asMock(salesApi.useUpdateInvoice).mockReturnValue({
-      mutateAsync: vi.fn().mockResolvedValue(mockInvoice),
-      isPending: false,
-    })
-    asMock(salesApi.useFinalizeInvoice).mockReturnValue({
-      mutateAsync: vi.fn().mockResolvedValue({
-        ...mockInvoice,
-        status: 'FINALIZED',
-        invoice_number: 'RE-2026-0001',
-      }),
-      isPending: false,
-    })
-
-    renderPage()
-
-    openFinalizeDialog()
-    confirmFinalize()
-
-    await waitFor(() => expect(toast.success).toHaveBeenCalled())
-    const [, toastOptions] = vi.mocked(toast.success).mock.calls[0] as unknown as [
-      string,
-      { action: { onClick: () => void } },
-    ]
-    mockNavigate.mockClear()
-    toastOptions.action.onClick()
-
-    expect(mockNavigate).toHaveBeenCalledWith('/sales/invoices/inv-1')
   })
 
   it('labels the finalize action Finalize and offers no Print action', async () => {
@@ -715,28 +682,30 @@ describe('InvoiceDraftEditPage autosave', () => {
     it('shows the invoice and due dates in the date fields', async () => {
       renderPage()
 
-      expect(
-        await screen.findByDisplayValue(format(new Date(mockInvoice.date), 'dd.MM.yyyy')),
-      ).toBeInTheDocument()
-      expect(screen.getByDisplayValue(format(new Date(mockInvoice.due_date), 'dd.MM.yyyy'))).toBeInTheDocument()
+      expect(await screen.findByLabelText(deSales.invoices.draft.invoiceDate)).toHaveValue(
+        format(new Date(mockInvoice.date), 'dd.MM.yyyy'),
+      )
+      expect(screen.getByLabelText(deSales.invoices.draft.dueDate)).toHaveValue(
+        format(new Date(mockInvoice.due_date), 'dd.MM.yyyy'),
+      )
     })
 
     it('updates the invoice date field when another date is picked', async () => {
       renderPage()
 
-      const dateField = await screen.findByDisplayValue(format(new Date(mockInvoice.date), 'dd.MM.yyyy'))
+      const dateField = await screen.findByLabelText(deSales.invoices.draft.invoiceDate)
       fireEvent.change(dateField, { target: { value: '25.09.2026' } })
 
       expect(dateField).toHaveValue('25.09.2026')
     })
 
     it.each([
-      ['invoice date', 'date'],
-      ['due date', 'due_date'],
-    ] as const)('keeps the page and disables finalize when the %s is cleared', async (_label, key) => {
+      ['invoice date', deSales.invoices.draft.invoiceDate],
+      ['due date', deSales.invoices.draft.dueDate],
+    ] as const)('keeps the page and disables finalize when the %s is cleared', async (_label, fieldLabel) => {
       renderPage()
 
-      const dateField = await screen.findByDisplayValue(format(new Date(mockInvoice[key]), 'dd.MM.yyyy'))
+      const dateField = await screen.findByLabelText(fieldLabel)
       fireEvent.change(dateField, { target: { value: '' } })
 
       expect(screen.getByRole('alert')).toHaveTextContent(deSales.invoices.draft.dateRequired)
@@ -1073,7 +1042,7 @@ describe('InvoiceDraftEditPage autosave', () => {
       mockUpdate(updateMutation)
 
       renderPage()
-      fireEvent.change(await screen.findByDisplayValue(format(new Date(mockInvoice.date), 'dd.MM.yyyy')), {
+      fireEvent.change(await screen.findByLabelText(deSales.invoices.draft.invoiceDate), {
         target: { value: '25.09.2026' },
       })
       await waitForDebounce()
@@ -1090,10 +1059,10 @@ describe('InvoiceDraftEditPage autosave', () => {
       )
 
       renderPage()
-      fireEvent.change(await screen.findByDisplayValue(format(new Date(mockInvoice.date), 'dd.MM.yyyy')), {
+      fireEvent.change(await screen.findByLabelText(deSales.invoices.draft.invoiceDate), {
         target: { value: '25.09.2026' },
       })
-      fireEvent.change(screen.getByDisplayValue(format(new Date(mockInvoice.due_date), 'dd.MM.yyyy')), {
+      fireEvent.change(screen.getByLabelText(deSales.invoices.draft.dueDate), {
         target: { value: '20.10.2026' },
       })
       openFinalizeDialog()
@@ -1106,7 +1075,56 @@ describe('InvoiceDraftEditPage autosave', () => {
         'customerId',
         'items',
         'notes',
+        'supplyDateFrom',
+        'supplyDateTo',
       ])
+    })
+
+    it('shows the stored supply period and keeps it unchanged in the payload', async () => {
+      const updateMutation = vi.fn().mockResolvedValue(mockInvoice)
+      mockUpdate(updateMutation)
+      asMock(salesApi.useInvoice).mockReturnValue({
+        data: invoiceWith({ supply_date_from: '2026-08-28T00:00:00.000Z', supply_date_to: '2026-09-02T00:00:00.000Z' }),
+        isLoading: false,
+        error: null,
+      })
+
+      renderPage()
+
+      expect(await screen.findByLabelText(deSales.invoices.draft.supplyDate)).toHaveValue('28.08.2026')
+      expect(screen.getByLabelText(deSales.invoices.draft.supplyDateTo)).toHaveValue('02.09.2026')
+      fireEvent.change(descriptionInput(), { target: { value: 'Brake pads premium' } })
+      await waitFor(() => expect(updateMutation).toHaveBeenCalled())
+      expect(updateMutation.mock.calls[0][0].payload).toEqual(
+        expect.objectContaining({ supplyDateFrom: '2026-08-28', supplyDateTo: '2026-09-02' }),
+      )
+    })
+
+    it('defaults an empty supply date to the invoice date and autosaves a changed one', async () => {
+      const updateMutation = vi.fn().mockResolvedValue(mockInvoice)
+      mockUpdate(updateMutation)
+
+      renderPage()
+
+      const field = await screen.findByLabelText(deSales.invoices.draft.supplyDate)
+      expect(field).toHaveValue(format(new Date(mockInvoice.date), 'dd.MM.yyyy'))
+      fireEvent.change(field, { target: { value: '30.08.2026' } })
+
+      await waitFor(() => expect(updateMutation).toHaveBeenCalled())
+      expect(updateMutation.mock.calls[0][0].payload).toEqual(
+        expect.objectContaining({ supplyDateFrom: '2026-08-30', supplyDateTo: null }),
+      )
+    })
+
+    it('blocks finalize and shows an error when the supply end is before its start', async () => {
+      renderPage()
+
+      fireEvent.change(await screen.findByLabelText(deSales.invoices.draft.supplyDateTo), {
+        target: { value: '01.01.2020' },
+      })
+
+      expect(screen.getByRole('alert')).toHaveTextContent(deSales.invoices.draft.supplyRangeInvalid)
+      expect(screen.getByRole('button', { name: deSales.invoices.draft.finalize })).toBeDisabled()
     })
   })
 })

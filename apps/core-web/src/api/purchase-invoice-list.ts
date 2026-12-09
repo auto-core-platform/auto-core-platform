@@ -3,7 +3,8 @@ import { useCursorList, type CursorListQueryParams } from './cursor-list'
 import { resolveListSearch } from './data-table-query'
 import { useOffsetLatchPage } from './cursor-recovery'
 import { scopedOffsetTableProps, useOffsetScopeGate } from './offset-scope-gate'
-import type { PurchaseInvoice } from './types'
+import { purchaseInvoiceStatusFilter, purchaseInvoiceVendorFilter } from './purchase-invoice-filters'
+import type { PurchaseInvoice, PurchaseInvoiceStatus } from './types'
 import { purchaseInvoiceKeys, usePurchaseInvoices } from './usePurchaseInvoices'
 
 /** Cursor sorts of the incoming bill list (ADR-0035 §3): scalar columns of the row. Status and total stay offset. */
@@ -16,14 +17,24 @@ export function isPurchaseInvoiceCursorEligible(query: DataTableQueryParams): bo
   return query.sortField === undefined || CURSOR_SORT_FIELDS.has(query.sortField)
 }
 
-function purchaseInvoiceFilters(query: DataTableQueryParams): { search?: string } {
+function purchaseInvoiceFilters(query: DataTableQueryParams): {
+  search?: string
+  status?: PurchaseInvoiceStatus
+  vendorId?: string
+} {
   const search = resolveListSearch(query, ['vendor_invoice_number'])?.trim()
-  return search ? { search } : {}
+  return {
+    ...(search ? { search } : {}),
+    ...(purchaseInvoiceStatusFilter(query) ? { status: purchaseInvoiceStatusFilter(query) } : {}),
+    ...(purchaseInvoiceVendorFilter(query) ? { vendorId: purchaseInvoiceVendorFilter(query) } : {}),
+  }
 }
 
 function purchaseInvoiceEpisodeKey(query: DataTableQueryParams) {
   return JSON.stringify({
     search: purchaseInvoiceFilters(query).search ?? '',
+    status: purchaseInvoiceFilters(query).status ?? '',
+    vendorId: purchaseInvoiceFilters(query).vendorId ?? '',
     sortField: query.sortField ?? '',
     sortDirection: query.sortDirection ?? '',
   })
@@ -62,7 +73,7 @@ export function usePurchaseInvoiceListState(query: DataTableQueryParams) {
   const offset = useOffsetLatchPage(episodeKey, offsetLatched, query.page)
   const scope = useOffsetScopeGate(purchaseInvoiceKeys.lists())
   const offsetList = usePurchaseInvoices(
-    { page: offset.page, pageSize: query.pageSize, search: purchaseInvoiceFilters(query).search },
+    { page: offset.page, pageSize: query.pageSize, ...purchaseInvoiceFilters(query) },
     {
       enabled: !infiniteMode && scope.enabled,
       offsetEpisodeKey: episodeKey,
