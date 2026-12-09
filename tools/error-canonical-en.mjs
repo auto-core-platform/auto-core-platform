@@ -150,6 +150,8 @@ export const CANONICAL_EN_MESSAGES = {
     'No rule is configured for contracts before 01/01/2022.',
   GEWAEHRLEISTUNG_SHORTENING_REQUIRES_CONSUMER:
     'Shortening the statutory warranty period requires a consumer purchase.',
+  VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER:
+    'This vehicle is reserved for {{customerName}}. Select that customer as the buyer or release the reservation first.',
   GEWAEHRLEISTUNG_SHORTENING_VEHICLE_TOO_NEW:
     'First registration must be more than one year before handover.',
   CUSTOMER_VAT_ID_INVALID:

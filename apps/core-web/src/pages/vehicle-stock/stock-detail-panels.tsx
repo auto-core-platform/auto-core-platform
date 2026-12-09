@@ -1,6 +1,5 @@
 import { useTranslation } from 'react-i18next'
 
-import type { Customer } from '@/api/types'
 import type { VehicleStockDetail } from '@/api/vehicle-stock'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
@@ -15,6 +14,7 @@ import {
 import { FieldSaveFailures } from '@/features/interaction/use-optimistic-field-save'
 import { formatCurrency } from '@/lib/utils'
 import { useVehicleStockFieldSaves } from './useVehicleStockFieldSaves'
+import { toReservedCustomer } from './reserved-customer'
 
 function RegistrationCertificateField({
   value,
@@ -39,19 +39,6 @@ function RegistrationCertificateField({
       />
     </div>
   )
-}
-
-function toReservedCustomer(vehicle: VehicleStockDetail): Customer | null {
-  const reserved = vehicle.reserved_for_customer
-  if (!reserved) return null
-  return {
-    id: reserved.id,
-    first_name: reserved.first_name,
-    last_name: reserved.last_name,
-    company_name: reserved.company_name,
-    type: reserved.company_name ? 'COMPANY' : 'PRIVATE',
-    email: '',
-  } as Customer
 }
 
 export function StockDetailsPanel({ vehicle, vehicleId }: { vehicle: VehicleStockDetail; vehicleId: string }) {

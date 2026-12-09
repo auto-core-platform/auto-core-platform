@@ -95,6 +95,7 @@
     "backAria": "Zurück zum Fahrzeugbestand",
     "backToVehicleAria": "Zurück zum Fahrzeug",
     "viewStock": "Bestand anzeigen",
+    "reservedBuyerHint": "Reserviert für {{name}}",
     "buyer": "Käufer",
     "salePriceGross": "Verkaufspreis (brutto)",
     "gewaehrleistung": "Gewährleistung",
