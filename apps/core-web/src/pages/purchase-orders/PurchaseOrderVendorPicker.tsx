@@ -1,0 +1,117 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import type { Brand, Vendor } from '@/api/types'
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { readRecentVendorIds } from './recent-vendors'
+
+const ALL_BRANDS = 'all'
+
+function vendorBrands(vendor: Vendor): Brand[] {
+  return vendor.supportedBrands ?? []
+}
+
+/** Only brands that have at least one vendor, so the filter never leads to an empty list. */
+function brandsWithVendors(vendors: Vendor[]): Brand[] {
+  const byId = new Map<number, Brand>()
+  for (const vendor of vendors) for (const brand of vendorBrands(vendor)) byId.set(brand.id, brand)
+  return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name))
+}
+
+function VendorRow({ vendor, prefix, onPick }: { vendor: Vendor; prefix: string; onPick: (vendor: Vendor) => void }) {
+  const brandNames = vendorBrands(vendor).map((brand) => brand.name)
+  return (
+    <CommandItem
+      value={`${prefix}${vendor.id}`}
+      keywords={[vendor.name, vendor.account_number, ...brandNames]}
+      onSelect={() => onPick(vendor)}
+      className="min-h-11 flex-col items-start gap-0.5"
+    >
+      <span className="font-medium">{vendor.name}</span>
+      <span className="text-xs text-muted-foreground">
+        {[vendor.account_number, ...brandNames].filter(Boolean).join(' · ')}
+      </span>
+    </CommandItem>
+  )
+}
+
+export function PurchaseOrderVendorPicker({
+  vendors,
+  onPick,
+  disabled,
+}: {
+  vendors: Vendor[]
+  onPick: (vendor: Vendor) => void
+  disabled: boolean
+}) {
+  const { t } = useTranslation('finance')
+  const [brandFilter, setBrandFilter] = useState(ALL_BRANDS)
+  const [recentIds] = useState(readRecentVendorIds)
+  const searchRef = useRef<HTMLInputElement>(null)
+  const hasVendors = vendors.length > 0
+  useEffect(() => {
+    searchRef.current?.focus()
+  }, [hasVendors])
+
+  const brands = useMemo(() => brandsWithVendors(vendors), [vendors])
+  const visible = useMemo(
+    () =>
+      brandFilter === ALL_BRANDS
+        ? vendors
+        : vendors.filter((vendor) => vendorBrands(vendor).some((brand) => String(brand.id) === brandFilter)),
+    [vendors, brandFilter],
+  )
+  const recent = useMemo(
+    () =>
+      recentIds
+        .map((id) => visible.find((vendor) => vendor.id === id))
+        .filter((vendor): vendor is Vendor => Boolean(vendor)),
+    [recentIds, visible],
+  )
+
+  if (vendors.length === 0) {
+    return <p className="text-muted-foreground">{t('purchaseOrders.create.noVendors')}</p>
+  }
+
+  return (
+    <div className="space-y-3">
+      {brands.length > 0 && (
+        <Select value={brandFilter} onValueChange={setBrandFilter}>
+          <SelectTrigger className="w-full sm:w-64 max-sm:min-h-11" aria-label={t('purchaseOrders.create.brandFilter')}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL_BRANDS}>{t('purchaseOrders.create.brandAll')}</SelectItem>
+            {brands.map((brand) => (
+              <SelectItem key={brand.id} value={String(brand.id)}>
+                {brand.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
+      <Command className="rounded-md border" label={t('purchaseOrders.create.searchLabel')} aria-disabled={disabled}>
+        <CommandInput
+          ref={searchRef}
+          aria-label={t('purchaseOrders.create.searchLabel')}
+          placeholder={t('purchaseOrders.create.searchPlaceholder')}
+        />
+        <CommandList className="max-h-[50vh]">
+          <CommandEmpty>{t('purchaseOrders.create.noMatch')}</CommandEmpty>
+          {recent.length > 0 && (
+            <CommandGroup heading={t('purchaseOrders.create.recent')}>
+              {recent.map((vendor) => (
+                <VendorRow key={vendor.id} vendor={vendor} prefix="recent-" onPick={onPick} />
+              ))}
+            </CommandGroup>
+          )}
+          <CommandGroup heading={t('purchaseOrders.create.allVendors')}>
+            {visible.map((vendor) => (
+              <VendorRow key={vendor.id} vendor={vendor} prefix="" onPick={onPick} />
+            ))}
+          </CommandGroup>
+        </CommandList>
+      </Command>
+    </div>
+  )
+}

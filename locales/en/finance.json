@@ -38,7 +38,6 @@
     "unknownItem": "Unknown item",
     "processing": "Processing…",
     "generating": "Generating…",
-    "creating": "Creating…",
     "saving": "Saving…",
     "loading": "Loading…"
   },
@@ -316,14 +315,17 @@
     },
     "create": {
       "title": "Create purchase order",
-      "stepBrand": "Step 1: Select brand",
-      "stepVendor": "Step 2: Select vendor",
-      "vendorsForBrand": "Showing vendors for {{brand}}",
-      "noVendorsForBrand": "No vendors found for this brand.",
       "createFailed": "Failed to create PO",
       "createUnconfirmed": "Purchase order not confirmed. Check the order list before creating it again.",
       "created": "Purchase order created",
-      "createButton": "Create purchase order"
+      "searchLabel": "Vendor",
+      "searchPlaceholder": "Name, account number or brand",
+      "recent": "Recently used",
+      "allVendors": "All vendors",
+      "brandFilter": "Filter by brand",
+      "brandAll": "All brands",
+      "noVendors": "No vendors yet.",
+      "noMatch": "No vendor found."
     },
     "detail": {
       "loadError": "Error loading order",

@@ -1,14 +1,12 @@
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import PurchaseOrderCreate from './PurchaseOrderCreate'
 import * as vendorApi from '@/api/vendors'
-import * as brandApi from '@/api/brands'
 import { takeQueuedPurchaseOrderCreate } from './usePurchaseOrderPendingCreate'
 
 vi.mock('@/api/vendors')
-vi.mock('@/api/brands')
 vi.mock('sonner', () => ({
   toast: {
     success: vi.fn(),
@@ -19,32 +17,25 @@ vi.mock('sonner', () => ({
 const asMock = <T extends (...args: never[]) => unknown>(fn: T) =>
   fn as unknown as ReturnType<typeof vi.fn>
 
-const brand = { id: 1, name: 'Bosch', isVehicleMake: false, isPartManufacturer: true, logoUrl: null }
-const vendor = {
-  id: 'vendor-1',
-  name: 'Bosch Automotive',
-  email: 'bosch@example.com',
-  supportedBrands: [brand],
-}
+const bosch = { id: 1, name: 'Bosch', isVehicleMake: false, isPartManufacturer: true, logoUrl: null }
+const fiat = { id: 2, name: 'Fiat', isVehicleMake: true, isPartManufacturer: false, logoUrl: null }
+const vendors = [
+  { id: 'vendor-1', name: 'Bosch Automotive', email: 'b@example.com', account_number: 'K-1001', supportedBrands: [bosch] },
+  { id: 'vendor-2', name: 'Mahle Filter', email: 'm@example.com', account_number: 'K-2002', supportedBrands: [bosch, fiat] },
+  { id: 'vendor-3', name: 'Birner', email: 'bi@example.com', account_number: 'K-3003', supportedBrands: [] },
+]
 
-describe('PurchaseOrderCreate autosave', () => {
-  let queryClient: QueryClient
-
+describe('PurchaseOrderCreate vendor search', () => {
   beforeEach(() => {
-    queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    })
+    window.localStorage.clear()
     vi.clearAllMocks()
-    asMock(brandApi.useBrands).mockReturnValue({ data: [brand], isLoading: false })
-    asMock(vendorApi.useVendors).mockReturnValue({
-      data: { data: [vendor] },
-      isLoading: false,
-    })
+    takeQueuedPurchaseOrderCreate()
+    asMock(vendorApi.useVendors).mockReturnValue({ data: { data: vendors }, isLoading: false })
   })
 
   const renderPage = () =>
     render(
-      <QueryClientProvider client={queryClient}>
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <MemoryRouter initialEntries={['/purchase-orders/new']}>
           <Routes>
             <Route path="/purchase-orders/new" element={<PurchaseOrderCreate />} />
@@ -54,16 +45,56 @@ describe('PurchaseOrderCreate autosave', () => {
       </QueryClientProvider>,
     )
 
-  it('hands the vendor to the order list 750ms after it is selected, without creating yet', async () => {
+  const search = (text: string) =>
+    fireEvent.change(screen.getByRole('combobox', { name: 'Lieferant' }), { target: { value: text } })
+
+  it('shows the vendor search directly, without brand tiles', () => {
     renderPage()
+    expect(screen.getByRole('combobox', { name: 'Lieferant' })).toBeInTheDocument()
+    expect(screen.getAllByRole('option')).toHaveLength(3)
+  })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Bosch' }))
-    fireEvent.click(screen.getByText('Bosch Automotive'))
+  it.each([
+    ['name', 'Mahle', 'Mahle Filter'],
+    ['account number', 'K-3003', 'Birner'],
+    ['brand', 'Fiat', 'Mahle Filter'],
+  ])('finds a vendor by %s and creates it on Enter', async (_label, term, expected) => {
+    renderPage()
+    search(term)
+    const options = screen.getAllByRole('option')
+    expect(options).toHaveLength(1)
+    expect(options[0]).toHaveTextContent(expected)
 
-    expect(await screen.findByText('order-list', undefined, { timeout: 2000 })).toBeInTheDocument()
-    expect(takeQueuedPurchaseOrderCreate()).toEqual({
-      vendorId: 'vendor-1',
-      vendorName: 'Bosch Automotive',
-    })
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Lieferant' }), { key: 'Enter' })
+
+    expect(await screen.findByText('order-list')).toBeInTheDocument()
+    expect(takeQueuedPurchaseOrderCreate()?.vendorName).toBe(expected)
+  })
+
+  it('shows an empty state when nothing matches', () => {
+    renderPage()
+    search('zzzz')
+    expect(screen.getByText('Kein Lieferant gefunden.')).toBeInTheDocument()
+  })
+
+  it('lists recently used vendors first', () => {
+    window.localStorage.setItem('purchase-order-recent-vendors', JSON.stringify(['vendor-3']))
+    renderPage()
+    const recent = screen.getByRole('group', { name: 'Zuletzt genutzt' })
+    expect(within(recent).getByText('Birner')).toBeInTheDocument()
+    expect(screen.getAllByRole('option')[0]).toHaveTextContent('Birner')
+  })
+
+  it('offers only brands that have vendors as filter', () => {
+    renderPage()
+    fireEvent.click(screen.getByRole('combobox', { name: 'Marke filtern' }))
+    expect(screen.getByRole('option', { name: 'Fiat' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Bosch' })).toBeInTheDocument()
+  })
+
+  it('shows an empty message when there are no vendors', () => {
+    asMock(vendorApi.useVendors).mockReturnValue({ data: { data: [] }, isLoading: false })
+    renderPage()
+    expect(screen.getByText('Keine Lieferanten angelegt.')).toBeInTheDocument()
   })
 })
