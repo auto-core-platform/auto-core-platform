@@ -1045,8 +1045,8 @@ export class SettlementService {
     mode: 'read' | 'write' = 'write',
   ) {
     const user = this.tenantContext.getAuthenticatedUser();
-    // Reads are gated by the operation table (invoice.settlement.read);
-    // mutations additionally require a tenant admin role.
+    // Role permissions are enforced by PermissionGuard (operation table) on
+    // the controllers; mutations additionally require a tenant admin role.
     const allowed =
       mode === 'read'
         ? !!user
