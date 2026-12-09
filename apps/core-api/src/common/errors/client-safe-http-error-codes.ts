@@ -10,6 +10,7 @@ import { IMPORT_ERROR_CODES } from '../../import/import.constants.js';
  * with WARRANTY_CLAIM_ERROR_CODES in warranty-claim.rules.ts.
  */
 export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
+  'PICKERL_ORDER_AT_OTHER_SITE',
   'LIST_CURSOR_INVALID',
   'LIST_CURSOR_SORT_UNSUPPORTED',
   'LIST_CURSOR_STOCK_FILTER_REQUIRED',

@@ -440,6 +440,8 @@ describe('Workshop Intake Module (e2e)', () => {
         open_pickerl_order: {
           id: firstOrder.body.id,
           order_number: firstOrder.body.order_number,
+          site_id: expect.any(String),
+          site_name: expect.any(String),
         },
       }),
     );

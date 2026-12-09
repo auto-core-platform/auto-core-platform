@@ -2308,6 +2308,10 @@
       "public": false,
       "params": []
     },
+    "PICKERL_ORDER_AT_OTHER_SITE": {
+      "public": true,
+      "params": []
+    },
     "PICK_STOCK_SHORTAGE": {
       "public": true,
       "params": [

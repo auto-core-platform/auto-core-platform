@@ -562,6 +562,7 @@
     "PART_REQUEST_QTY_TOO_LARGE": "Menge zu groß (max. {{max}}).",
     "PICKERL_57A_PREP": "Pickerl-§57a-Vorbereitung.",
     "PICKERL_NO_CONSENT_REASON_REQUIRED": "Für einen Telefonkontakt ohne Telefon-Einwilligung muss ein Grund angegeben werden.",
+    "PICKERL_ORDER_AT_OTHER_SITE": "Für dieses Fahrzeug ist an einem anderen Standort bereits ein §57a-Auftrag offen. Bitte bestätigen, um einen weiteren anzulegen.",
     "PICK_STOCK_SHORTAGE": "{{itemNo}}: {{requested}} benötigt, {{pickable}} verfügbar.",
     "PLAN_STALE": "Die Vorschau ist veraltet oder wurde noch nicht geprüft. Bitte prüfen Sie den Befehl erneut.",
     "PLATFORM_TENANT_INACTIVE": "Der Mandant ist deaktiviert. Bitte aktivieren Sie ihn zuerst.",
