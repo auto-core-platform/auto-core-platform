@@ -21,10 +21,10 @@ export class PickerlDueListQueryDto {
 
   @ApiProperty({
     required: false,
-    enum: ['OK', 'DUE_SOON', 'OVERDUE', 'UNKNOWN'],
+    enum: ['OK', 'DUE_SOON', 'IN_GRACE', 'OVERDUE', 'UNKNOWN'],
   })
   @IsOptional()
-  @IsIn(['OK', 'DUE_SOON', 'OVERDUE', 'UNKNOWN'])
+  @IsIn(['OK', 'DUE_SOON', 'IN_GRACE', 'OVERDUE', 'UNKNOWN'])
   status?: PickerlDueStatus;
 
   @ApiProperty({
@@ -83,10 +83,10 @@ export class PickerlDueListExportQueryDto {
 
   @ApiProperty({
     required: false,
-    enum: ['OK', 'DUE_SOON', 'OVERDUE', 'UNKNOWN'],
+    enum: ['OK', 'DUE_SOON', 'IN_GRACE', 'OVERDUE', 'UNKNOWN'],
   })
   @IsOptional()
-  @IsIn(['OK', 'DUE_SOON', 'OVERDUE', 'UNKNOWN'])
+  @IsIn(['OK', 'DUE_SOON', 'IN_GRACE', 'OVERDUE', 'UNKNOWN'])
   status?: PickerlDueStatus;
 
   @ApiProperty({

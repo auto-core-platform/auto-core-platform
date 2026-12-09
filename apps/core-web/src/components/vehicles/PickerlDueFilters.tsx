@@ -83,6 +83,7 @@ export function PickerlDueFilters({
           <SelectItem value={STATUS_ALL}>{t('pickerlDue.statusAll')}</SelectItem>
           <SelectItem value="OK">{t('pickerlDue.statusOk')}</SelectItem>
           <SelectItem value="DUE_SOON">{t('pickerlDue.statusDueSoon')}</SelectItem>
+          <SelectItem value="IN_GRACE">{t('pickerlDue.statusInGrace')}</SelectItem>
           <SelectItem value="OVERDUE">{t('pickerlDue.statusOverdue')}</SelectItem>
           <SelectItem value="UNKNOWN">{t('pickerlDue.statusUnknown')}</SelectItem>
         </SelectContent>

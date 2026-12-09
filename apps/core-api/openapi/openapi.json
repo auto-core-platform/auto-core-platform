@@ -17667,6 +17667,7 @@
               "enum": [
                 "OK",
                 "DUE_SOON",
+                "IN_GRACE",
                 "OVERDUE",
                 "UNKNOWN"
               ]
@@ -17750,6 +17751,7 @@
               "enum": [
                 "OK",
                 "DUE_SOON",
+                "IN_GRACE",
                 "OVERDUE",
                 "UNKNOWN"
               ]
@@ -33160,6 +33162,7 @@
         "enum": [
           "OK",
           "DUE_SOON",
+          "IN_GRACE",
           "OVERDUE",
           "UNKNOWN"
         ]
@@ -33244,6 +33247,18 @@
                 "$ref": "#/components/schemas/PickerlDueStatus"
               }
             ]
+          },
+          "latest_valid_until": {
+            "type": "string",
+            "nullable": true,
+            "description": "Last day the sticker is still tolerated (YYYY-MM-DD, 2027 cap included); null while UNKNOWN",
+            "example": "2026-12-31"
+          },
+          "days_remaining": {
+            "type": "number",
+            "nullable": true,
+            "description": "Days left until latest_valid_until; set only while DUE_SOON or IN_GRACE",
+            "example": 25
           },
           "rule_id": {
             "type": "string"
