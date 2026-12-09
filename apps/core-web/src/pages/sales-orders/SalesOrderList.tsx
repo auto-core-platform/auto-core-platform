@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { salesOrderMobileDetail, useSalesOrderListState } from '@/api/sales-order-list'
 import { Button } from '@/components/ui/button'
 import { Plus } from 'lucide-react'
+import { useAccess } from '@/access/use-access'
+import { canCreateSalesOrder } from '@/features/actions/action-role-predicates'
 import { Link } from 'react-router-dom'
 import { formatCurrency } from '@/lib/utils'
 import { useIsMobile } from '@/hooks/use-mobile'
@@ -53,6 +55,7 @@ function SalesOrderListContent() {
   const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
   const list = useSalesOrderListState(queryParams)
   const data = list.orders
+  const access = useAccess()
   const rowBehaviour = useSalesOrderListRowBehaviour(data)
 
   const statusFilter = queryParams.filters.find((filter) => filter.field === 'status')?.value
@@ -124,11 +127,13 @@ function SalesOrderListContent() {
         <div className="min-w-0 max-sm:w-full">
           <h1 className="text-2xl font-semibold tracking-tight">{t('orders.list.title')}</h1>
         </div>
-        <Button asChild>
-          <Link to="/sales-orders/new">
-            <Plus className="mr-2 h-4 w-4" /> {t('orders.list.newOrder')}
-          </Link>
-        </Button>
+        {canCreateSalesOrder(access) && (
+          <Button asChild>
+            <Link to="/sales-orders/new">
+              <Plus className="mr-2 h-4 w-4" /> {t('orders.list.newOrder')}
+            </Link>
+          </Button>
+        )}
       </div>
 
       <DataTable

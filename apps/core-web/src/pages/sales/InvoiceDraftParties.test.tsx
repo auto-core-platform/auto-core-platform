@@ -28,6 +28,10 @@ const editorWith = (overrides: Partial<Editor> = {}) =>
     setDate: vi.fn(),
     dueDate: new Date(2026, 9, 5),
     setDueDate: vi.fn(),
+    supplyDate: new Date(2026, 8, 19),
+    setSupplyDate: vi.fn(),
+    supplyDateTo: null,
+    setSupplyDateTo: vi.fn(),
     ...overrides,
   }) as unknown as Editor
 
@@ -81,5 +85,28 @@ describe('InvoiceDraftParties', () => {
     render(<InvoiceDraftParties editor={editorWith({ dueDate: null })} />)
 
     expect(screen.getByRole('alert')).toHaveTextContent(deSales.invoices.draft.dateRequired)
+  })
+
+  it('shows the supply date and passes a change to the editor', () => {
+    const editor = editorWith()
+    render(<InvoiceDraftParties editor={editor} />)
+
+    const field = screen.getByLabelText(deSales.invoices.draft.supplyDate)
+    expect(field).toHaveValue('19.09.2026')
+    fireEvent.change(field, { target: { value: '18.09.2026' } })
+
+    expect(editor.setSupplyDate).toHaveBeenCalledWith(new Date(2026, 8, 18))
+  })
+
+  it('lets the optional supply end stay empty without an error', () => {
+    render(<InvoiceDraftParties editor={editorWith({ supplyDate: null })} />)
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('shows a range error when the supply end is before the supply date', () => {
+    render(<InvoiceDraftParties editor={editorWith({ supplyDateTo: new Date(2026, 8, 1) })} />)
+
+    expect(screen.getByRole('alert')).toHaveTextContent(deSales.invoices.draft.supplyRangeInvalid)
   })
 })
