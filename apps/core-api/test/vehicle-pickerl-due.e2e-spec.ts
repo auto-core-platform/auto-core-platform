@@ -3,6 +3,8 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { SystemPrismaService } from '../src/prisma/system-prisma.service.js';
+import { grantDemoSignIn } from './helpers/demo-sign-in-grant.js';
 import {
   cleanupTestTenantGraph,
   createTestAuthToken,
@@ -1137,11 +1139,23 @@ describe('Pickerl Due (e2e)', () => {
             }),
           );
         const before = await countConsents();
-        await request(app.getHttpServer())
-          .post(`/api/vehicles/${grantVehicleId}/pickerl-contacts`)
-          .set('Authorization', `Bearer ${token}`)
-          .send({ channel: 'PHONE', grant_phone_consent: true, ...wording })
-          .expect(403);
+        const cleanupDemoGrant =
+          role === 'DEMO'
+            ? await grantDemoSignIn(
+                app.get(SystemPrismaService),
+                basePrisma,
+                uid,
+              )
+            : async () => undefined;
+        try {
+          await request(app.getHttpServer())
+            .post(`/api/vehicles/${grantVehicleId}/pickerl-contacts`)
+            .set('Authorization', `Bearer ${token}`)
+            .send({ channel: 'PHONE', grant_phone_consent: true, ...wording })
+            .expect(403);
+        } finally {
+          await cleanupDemoGrant();
+        }
         expect(await countConsents()).toBe(before);
         const logs = await runWithTenantContext(tenantId, () =>
           basePrisma.pickerlContactLog.count({
