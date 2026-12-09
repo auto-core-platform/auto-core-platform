@@ -1,5 +1,6 @@
 import { fetchJsonWithAuth } from "./api-error";
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { siteKeys } from './sites'
 import type { components } from './generated/openapi'
 
 export type TenantMemberRole = components['schemas']['TenantMemberRole']
@@ -137,9 +138,7 @@ export function useSetTenantMemberSites() {
     },
     onSuccess: (sites, variables) => {
       queryClient.setQueryData(tenantMemberKeys.sites(variables.id), sites)
-      // Site memberships are also listed per site under "Standorte".
-      queryClient.invalidateQueries({ queryKey: ['site-admin'] })
-      queryClient.invalidateQueries({ queryKey: ['sites'] })
+      queryClient.invalidateQueries({ queryKey: siteKeys.all })
     },
   });
 }
