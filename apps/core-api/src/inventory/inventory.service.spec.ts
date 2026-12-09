@@ -658,9 +658,9 @@ describe('InventoryService', () => {
 
     it('should load the supplying vendors of each brand only for notVendorId searches', async () => {
       await service.findAll({ page: 1, limit: 10, notVendorId: 'vendor-1' });
-      const withVendors = (prisma.catalogItem.findMany as jest.Mock).mock.calls.at(
-        -1,
-      )[0].include.brand;
+      const withVendors = (
+        prisma.catalogItem.findMany as jest.Mock
+      ).mock.calls.at(-1)[0].include.brand;
       expect(withVendors.include.vendors.where).toEqual({
         tenant_id: 'tenant-1',
       });

@@ -10,6 +10,8 @@ export type LedgerReferenceKind =
   | 'STOCK_TRANSFER'
   | 'PURCHASE_ORDER'
   | 'INVENTORY_COUNT'
+  | 'INVOICE'
+  | 'DELIVERY_NOTE'
   | 'WORK_ORDER'
   | 'OTHER';
 
@@ -32,6 +34,7 @@ export type LedgerReferenceRow = {
 export type LedgerReferenceLookups = {
   purchaseOrders: ReadonlyMap<string, string>;
   inventoryCounts: ReadonlyMap<string, string>;
+  invoices: ReadonlyMap<string, string>;
 };
 
 const FIXED_KINDS: Record<string, LedgerReferenceKind> = {
@@ -40,6 +43,9 @@ const FIXED_KINDS: Record<string, LedgerReferenceKind> = {
   'manual-adjustment-reversal': 'MANUAL_REVERSAL',
   'manual-adjustment-revaluation': 'REVALUATION',
 };
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const none = (kind: LedgerReferenceKind): LedgerReference => ({
   kind,
@@ -83,6 +89,13 @@ export function classifyLedgerReference(
     const countId = lookups.inventoryCounts.get(ref);
     if (countId)
       return { kind: 'INVENTORY_COUNT', number: ref, document_id: countId };
+    const invoiceId = lookups.invoices.get(ref);
+    if (invoiceId)
+      return { kind: 'INVOICE', number: ref, document_id: invoiceId };
+    // Free text the user typed when receiving stock ("Referenz / Lieferschein").
+    if (row.type === 'PURCHASE_RECEIPT' && !UUID_PATTERN.test(ref)) {
+      return { kind: 'DELIVERY_NOTE', number: ref, document_id: null };
+    }
   }
   if (row.type === 'INITIAL_BALANCE') return none('OPENING_STOCK');
   return none('OTHER');

@@ -32,6 +32,10 @@ const history = [
   tx('t3', 'ADJUSTMENT', 'SEED_SCRIPT', { kind: 'OPENING_STOCK', number: null, document_id: null }, '2026-11-20T12:00:00.000Z'),
   tx('t4', 'TRANSFER_IN', GROUP_ID, { kind: 'TRANSFER', number: null, document_id: null }, '2026-11-20T13:00:00.000Z'),
   tx('t5', 'PURCHASE_RECEIPT', 'PO-2026-0003', { kind: 'PURCHASE_ORDER', number: 'PO-2026-0003', document_id: 'po-1' }, '2026-11-20T14:00:00.000Z'),
+  tx('t7', 'SALE_ISSUE', 'RE-2026-0042', { kind: 'INVOICE', number: 'RE-2026-0042', document_id: 'inv-1' }, '2026-11-20T16:00:00.000Z'),
+  tx('t8', 'PURCHASE_RECEIPT', 'LS-4711', { kind: 'DELIVERY_NOTE', number: 'LS-4711', document_id: null }, '2026-11-20T17:00:00.000Z'),
+  tx('t10', 'TRANSFER_OUT', 'ST-1', { kind: 'STOCK_TRANSFER', number: 'ST-2026-0001', document_id: 'st-1' }, '2026-11-20T18:00:00.000Z'),
+  tx('t11', 'ADJUSTMENT', 'CNT-2026-0001', { kind: 'INVENTORY_COUNT', number: 'CNT-2026-0001', document_id: 'cnt-1' }, '2026-11-20T19:00:00.000Z'),
   tx('t6', 'WORKSHOP_CONSUMPTION', 'WO-CONSUME-x', { kind: 'WORK_ORDER', number: 'WO-2026-0001', document_id: 'wo-1' }, '2026-11-20T15:00:00.000Z'),
 ];
 
@@ -70,6 +74,10 @@ for (const viewport of [
       await expect(list.getByText('Umlagerung', { exact: true })).toBeVisible();
       await expect(list.getByRole('link', { name: 'Bestellung PO-2026-0003' })).toHaveAttribute('href', '/purchase-orders/po-1');
       await expect(list.getByRole('link', { name: 'Auftrag WO-2026-0001' })).toHaveAttribute('href', '/workshop/orders/wo-1');
+      await expect(list.getByRole('link', { name: 'Rechnung RE-2026-0042' })).toHaveAttribute('href', '/sales/invoices/inv-1');
+      await expect(list.getByRole('link', { name: 'Umlagerung ST-2026-0001' })).toHaveAttribute('href', '/stock-transfers/st-1');
+      await expect(list.getByRole('link', { name: 'Inventur CNT-2026-0001' })).toHaveAttribute('href', '/inventory-counts/cnt-1');
+      await expect(list.getByText('Lieferschein LS-4711')).toBeVisible();
       for (const raw of ['manual-receipt', 'manual-adjustment', 'SEED_SCRIPT', GROUP_ID]) {
         await expect(page.getByText(raw)).toHaveCount(0);
       }
@@ -80,19 +88,43 @@ for (const viewport of [
   });
 }
 
+test.describe('Bestandsbuch Referenz in English', () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  test('WHEN the ledger opens in EN THEN references are translated, linked and never raw', async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
+    await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'en'));
+    await open(page, history);
+    const list = page.getByTestId('inventory-ledger-mobile-list');
+    await expect(list.getByText('Manual receipt')).toBeVisible();
+    await expect(list.getByText('Opening stock')).toBeVisible();
+    await expect(list.getByText('Bin transfer')).toBeVisible();
+    await expect(list.getByText('Delivery note LS-4711')).toBeVisible();
+    await expect(list.getByRole('link', { name: 'Purchase order PO-2026-0003' })).toHaveAttribute('href', '/purchase-orders/po-1');
+    await expect(list.getByRole('link', { name: 'Work order WO-2026-0001' })).toHaveAttribute('href', '/workshop/orders/wo-1');
+    await expect(list.getByRole('link', { name: 'Invoice RE-2026-0042' })).toHaveAttribute('href', '/sales/invoices/inv-1');
+    for (const raw of ['manual-receipt', 'manual-adjustment', 'SEED_SCRIPT', GROUP_ID]) {
+      await expect(page.getByText(raw)).toHaveCount(0);
+    }
+    expect(await pageOverflow(page)).toBe(0);
+    await testInfo.attach('ledger-reference-translated-en-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
+    expect(errors).toEqual([]);
+  });
+});
+
 test.describe('Bestandsbuch Referenz empty and unknown', () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
   test('EMPTY: WHEN there are no postings THEN the empty text shows', async ({ page }, testInfo) => {
     await open(page, []);
     await expect(page.getByText('Noch keine Buchungen im Bestandsbuch.').first()).toBeVisible();
-    await testInfo.attach('ledger-reference-empty-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+    await testInfo.attach('ledger-reference-empty-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
   });
 
   test('UNKNOWN: WHEN a reference is not classifiable THEN a neutral label shows, not the raw value', async ({ page }, testInfo) => {
     await open(page, [tx('t9', 'ADJUSTMENT', 'weird-code', { kind: 'OTHER', number: null, document_id: null }, '2026-11-20T10:00:00.000Z')]);
     await expect(page.getByTestId('inventory-ledger-mobile-list').getByText('Sonstige Buchung')).toBeVisible();
     await expect(page.getByText('weird-code')).toHaveCount(0);
-    await testInfo.attach('ledger-reference-other-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+    await testInfo.attach('ledger-reference-other-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
   });
 });

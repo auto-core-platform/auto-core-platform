@@ -4,7 +4,9 @@ import {
   toJsonSafeCatalogItem,
 } from './catalog-item-response.mapper.js';
 
-function makeCatalogItem(): Prisma.CatalogItemGetPayload<Record<string, never>> {
+function makeCatalogItem(): Prisma.CatalogItemGetPayload<
+  Record<string, never>
+> {
   return {
     id: 'cat-1',
     tenant_id: 'tenant-1',
@@ -31,7 +33,10 @@ function makeCatalogItem(): Prisma.CatalogItemGetPayload<Record<string, never>> 
 describe('catalog-item-response.mapper embed helpers', () => {
   it('serializes embedded catalog_item revision for JSON responses', () => {
     const item = makeCatalogItem();
-    const embedded = embedCatalogItemForHttp({ catalog_item: item, id: 'line-1' });
+    const embedded = embedCatalogItemForHttp({
+      catalog_item: item,
+      id: 'line-1',
+    });
     expect(JSON.stringify(embedded)).toContain('"revision":7');
     expect(embedded.catalog_item.revision).toBe(7);
   });

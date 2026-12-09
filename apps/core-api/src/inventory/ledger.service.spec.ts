@@ -38,6 +38,7 @@ describe('LedgerService', () => {
       },
       purchaseOrder: { findMany: jest.fn().mockResolvedValue([]) },
       inventoryCount: { findMany: jest.fn().mockResolvedValue([]) },
+      invoice: { findMany: jest.fn().mockResolvedValue([]) },
       inventoryTransaction: {
         createMany: jest.fn(),
         createManyAndReturn: jest.fn((_, ..._rest) => Promise.resolve([])),
@@ -773,7 +774,11 @@ describe('LedgerService', () => {
         expect.objectContaining({
           id: rowId(0),
           extended_value: '125',
-          reference: { kind: 'OTHER', number: null, document_id: null },
+          reference: {
+            kind: 'DELIVERY_NOTE',
+            number: 'ref-0',
+            document_id: null,
+          },
         }),
       ]);
       expect(result.data[0]).not.toHaveProperty('reference_input');

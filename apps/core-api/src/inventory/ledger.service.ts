@@ -600,12 +600,13 @@ export class LedgerService {
           .filter(
             (e) =>
               e.reference_input.reference_id &&
-              !e.reference_input.stock_transfer,
+              !e.reference_input.stock_transfer &&
+              !e.reference_input.workOrder,
           )
           .map((e) => e.reference_input.reference_id as string),
       ),
     ];
-    const [purchaseOrders, inventoryCounts] = refs.length
+    const [purchaseOrders, inventoryCounts, invoices] = refs.length
       ? await Promise.all([
           this.prisma.purchaseOrder.findMany({
             where: {
@@ -623,14 +624,27 @@ export class LedgerService {
             },
             select: { id: true, count_number: true },
           }),
+          this.prisma.invoice.findMany({
+            where: {
+              tenant_id: tenantId,
+              site_id: siteId,
+              invoice_number: { in: refs },
+            },
+            select: { id: true, invoice_number: true },
+          }),
         ])
-      : [[], []];
+      : [[], [], []];
     const lookups = {
       purchaseOrders: new Map(
         purchaseOrders.map((po) => [po.order_number, po.id]),
       ),
       inventoryCounts: new Map(
         inventoryCounts.map((c) => [c.count_number, c.id]),
+      ),
+      invoices: new Map(
+        invoices.flatMap((inv) =>
+          inv.invoice_number ? [[inv.invoice_number, inv.id] as const] : [],
+        ),
       ),
     };
     return entries.map(({ reference_input, ...rest }) => ({

@@ -85,6 +85,8 @@
       "STOCK_TRANSFER": "Transfer {{number}}",
       "PURCHASE_ORDER": "Purchase order {{number}}",
       "INVENTORY_COUNT": "Count {{number}}",
+      "INVOICE": "Invoice {{number}}",
+      "DELIVERY_NOTE": "Delivery note {{number}}",
       "WORK_ORDER": "Work order {{number}}",
       "OTHER": "Other posting"
     }

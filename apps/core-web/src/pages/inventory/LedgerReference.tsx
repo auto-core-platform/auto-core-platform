@@ -9,6 +9,7 @@ const DOCUMENT_ROUTES: Partial<Record<LedgerReferenceData['kind'], string>> = {
   PURCHASE_ORDER: APP_ROUTE_PATHS.purchaseOrderDetail,
   STOCK_TRANSFER: APP_ROUTE_PATHS.stockTransferDetail,
   INVENTORY_COUNT: APP_ROUTE_PATHS.inventoryCountDetail,
+  INVOICE: APP_ROUTE_PATHS.salesInvoiceDetail,
   WORK_ORDER: APP_ROUTE_PATHS.workshopOrderDetail,
 }
 

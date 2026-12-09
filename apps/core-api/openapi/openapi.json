@@ -28456,6 +28456,8 @@
           "STOCK_TRANSFER",
           "PURCHASE_ORDER",
           "INVENTORY_COUNT",
+          "INVOICE",
+          "DELIVERY_NOTE",
           "WORK_ORDER",
           "OTHER"
         ]

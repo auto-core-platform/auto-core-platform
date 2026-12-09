@@ -85,6 +85,8 @@
       "STOCK_TRANSFER": "Umlagerung {{number}}",
       "PURCHASE_ORDER": "Bestellung {{number}}",
       "INVENTORY_COUNT": "Inventur {{number}}",
+      "INVOICE": "Rechnung {{number}}",
+      "DELIVERY_NOTE": "Lieferschein {{number}}",
       "WORK_ORDER": "Auftrag {{number}}",
       "OTHER": "Sonstige Buchung"
     }

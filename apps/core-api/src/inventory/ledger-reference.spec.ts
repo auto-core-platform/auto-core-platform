@@ -6,6 +6,7 @@ import {
 const lookups = {
   purchaseOrders: new Map([['PO-2026-0003', 'po-id']]),
   inventoryCounts: new Map([['CNT-1', 'cnt-id']]),
+  invoices: new Map([['INV-2026-0007', 'inv-id']]),
 };
 
 const row = (over: Partial<LedgerReferenceRow>): LedgerReferenceRow => ({
@@ -53,10 +54,18 @@ describe('classifyLedgerReference', () => {
         row({ type: 'PURCHASE_RECEIPT', reference_id: 'PO-2026-0003' }),
         lookups,
       ),
-    ).toEqual({ kind: 'PURCHASE_ORDER', number: 'PO-2026-0003', document_id: 'po-id' });
+    ).toEqual({
+      kind: 'PURCHASE_ORDER',
+      number: 'PO-2026-0003',
+      document_id: 'po-id',
+    });
     expect(
       classifyLedgerReference(row({ reference_id: 'CNT-1' }), lookups),
-    ).toEqual({ kind: 'INVENTORY_COUNT', number: 'CNT-1', document_id: 'cnt-id' });
+    ).toEqual({
+      kind: 'INVENTORY_COUNT',
+      number: 'CNT-1',
+      document_id: 'cnt-id',
+    });
   });
 
   it('links stock transfers and work orders by their relation', () => {
@@ -75,7 +84,42 @@ describe('classifyLedgerReference', () => {
         }),
         lookups,
       ),
-    ).toEqual({ kind: 'WORK_ORDER', number: 'WO-2026-0001', document_id: 'w1' });
+    ).toEqual({
+      kind: 'WORK_ORDER',
+      number: 'WO-2026-0001',
+      document_id: 'w1',
+    });
+  });
+
+  it('links sales issues to their invoice by number', () => {
+    expect(
+      classifyLedgerReference(
+        row({ type: 'SALE_ISSUE', reference_id: 'INV-2026-0007' }),
+        lookups,
+      ),
+    ).toEqual({
+      kind: 'INVOICE',
+      number: 'INV-2026-0007',
+      document_id: 'inv-id',
+    });
+  });
+
+  it('keeps the delivery note a user typed on a manual receipt', () => {
+    expect(
+      classifyLedgerReference(
+        row({ type: 'PURCHASE_RECEIPT', reference_id: 'LS-4711' }),
+        lookups,
+      ),
+    ).toEqual({ kind: 'DELIVERY_NOTE', number: 'LS-4711', document_id: null });
+    expect(
+      classifyLedgerReference(
+        row({
+          type: 'PURCHASE_RECEIPT',
+          reference_id: '3f2a9c1e-7b4d-4e86-9a15-c0d2e8b6f471',
+        }),
+        lookups,
+      ).kind,
+    ).toBe('OTHER');
   });
 
   it('falls back to OTHER for unknown references', () => {
