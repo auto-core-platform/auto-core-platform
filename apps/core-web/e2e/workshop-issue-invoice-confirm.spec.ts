@@ -78,6 +78,11 @@ test.describe('Rechnung ausstellen needs confirmation (AUT-2024)', () => {
     const { dialog, copy } = await openIssueDialog(page, 'de')
 
     await expect(dialog.getByText('Erika Muster')).toBeVisible()
+    // AUT-2423: totals come from the invoice (items are empty, so client-side lines would show 0).
+    const summary = dialog.getByTestId('issue-confirm-summary')
+    await expect(summary).toContainText(/100,00\s*€/)
+    await expect(summary).toContainText(/20,00\s*€/)
+    await expect(summary).toContainText(/120,00\s*€/)
     expect(issueRequests).toEqual([])
     expect(await pageOverflow(page)).toBe(0)
     expect(await controlsShorterThan44(dialog), 'dialog controls under 44px').toEqual([])
@@ -94,6 +99,9 @@ test.describe('Rechnung ausstellen needs confirmation (AUT-2024)', () => {
     await page.setViewportSize({ width: 375, height: 812 })
     await mockOrderAndInvoice(page, issueRequests)
     const { dialog } = await openIssueDialog(page, 'en')
+    const summary = dialog.getByTestId('issue-confirm-summary')
+    await expect(summary).toContainText(/120\.00/)
+    await expect(summary).toContainText(/20\.00/)
     await testInfo.attach('aut-2024-issue-confirm-en-375', { body: await page.screenshot(), contentType: 'image/png' })
 
     await dialog.getByRole('button', { name: enCommon.actions.cancel }).click()

@@ -2061,6 +2061,9 @@ describe("WorkshopOrderDetails Characterization", () => {
           id: "inv-draft-1",
           status: "DRAFT",
           items: [{ id: "line-1", unit_price: 100, qty: 1, tax_rate: 20 }],
+          total_net: "112.50",
+          total_tax: "11.25",
+          total_gross: "123.75",
           customer: { type: "PRIVATE", first_name: "Erika", last_name: "Muster" },
         },
         isLoading: false,
@@ -2076,6 +2079,10 @@ describe("WorkshopOrderDetails Characterization", () => {
       const summary = within(dialog).getByTestId("issue-confirm-summary");
       expect(within(summary).getByText("Erika Muster")).toBeInTheDocument();
       expect(within(summary).getByText(deWorkshop.estimateList.columns.total)).toBeInTheDocument();
+      // AUT-2423: dialog totals equal the invoice total_net/tax/gross (10 % VAT, not the line's 20 %).
+      expect(summary.textContent).toMatch(/112,50/);
+      expect(summary.textContent).toMatch(/11,25/);
+      expect(summary.textContent).toMatch(/123,75/);
 
       fireEvent.click(within(dialog).getByRole("button", { name: deCommon.actions.cancel }));
       expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
