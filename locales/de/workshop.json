@@ -240,11 +240,21 @@
       "emptyDescription": "Zugewiesene Arbeiten erscheinen hier.",
       "clockLoadError": "Zeiterfassung konnte nicht geladen werden",
       "punchError": "Stempeln fehlgeschlagen",
+      "runningSection": "Läuft gerade",
+      "runningSince": "Läuft seit {{time}}",
+      "interrupted": "Unterbrochen",
       "taskSequence": "Aufgabe {{sequence}}",
       "noPlate": "Kein Kennzeichen",
       "bay": "Hebebühne: {{name}}",
       "scheduled": "Geplant: {{date}}",
-      "scanLabel": "Etikett scannen"
+      "scanLabel": "Etikett scannen",
+      "leaveLink": "Mein Urlaub",
+      "parts": {
+        "none": "Keine Teile",
+        "ready": "Teile bereit",
+        "open_one": "{{count}} Teil offen",
+        "open_other": "{{count}} Teile offen"
+      }
     },
     "taskDetail": {
       "loading": "Aufgabe wird geladen…",
@@ -282,8 +292,6 @@
         "order": "Auftrag {{orderNumber}}",
         "start": "Starten",
         "resume": "Fortsetzen",
-        "switchHere": "Hier weitermachen",
-        "switchTitle": "Von einer anderen Aufgabe zu dieser wechseln",
         "pause": "Pausieren",
         "complete": "Abschließen",
         "completeBlocked": "Erst Teile ausgeben lassen"
@@ -331,10 +339,15 @@
       },
       "requestPart": {
         "title": "Teil anfordern",
-        "itemNo": "Teilenummer / SKU",
-        "itemNoPlaceholder": "z. B. OIL-FILTER-01",
-        "description": "Beschreibung",
-        "descriptionPlaceholder": "z. B. Ölfilter — 2.0 TDI",
+        "search": "Teil oder Beschreibung",
+        "searchPlaceholder": "z. B. Ölfilter Continental",
+        "noMatch": "Kein Treffer. Freitext senden.",
+        "partNo": "Teilenummer: {{itemNo}}",
+        "inStock": "lagernd",
+        "outOfStock": "nicht lagernd",
+        "quantityDecrease": "Menge verringern",
+        "quantityIncrease": "Menge erhöhen",
+        "requiredLegend": "Pflichtfeld",
         "quantity": "Menge",
         "submit": "Anfrage senden"
       },
@@ -370,6 +383,7 @@
       "switch": {
         "title": "Zu dieser Aufgabe wechseln",
         "description": "Wie ist der Status der Aufgabe, die Sie verlassen?",
+        "descriptionRunning": "„{{title}}“ ({{orderNumber}}{{plate}}) läuft seit {{time}}. Wie geht es dort weiter?",
         "retrying": "Keine aktive Aufgabe zum Wechseln — Start wird versucht…",
         "confirm": "Wechsel bestätigen",
         "reasons": {
@@ -397,8 +411,7 @@
       },
       "partRequest": {
         "validation": {
-          "itemNoRequired": "Teilenummer ist erforderlich.",
-          "descriptionRequired": "Beschreibung ist erforderlich.",
+          "descriptionRequired": "Teil oder Beschreibung angeben.",
           "quantityMin": "Menge muss mindestens 0,01 sein."
         },
         "toast": {

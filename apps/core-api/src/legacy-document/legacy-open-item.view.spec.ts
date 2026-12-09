@@ -44,6 +44,127 @@ describe('legacy open item view', () => {
     expect(isOpenItemOverdue('2026-01-01', '-120.00', TODAY)).toBe(false);
   });
 
+  it('is overdue when the earliest instalment is past, with the overdue part and next rate', () => {
+    const view = toLegacyOpenItemView(
+      row({
+        remaining_amount: new Prisma.Decimal('600.00'),
+        due_date: new Date('2026-12-15T00:00:00Z'),
+        payload_json: {
+          item_type: 'INVOICE',
+          instalments: [
+            { due_date: '2026-12-15', remaining_amount: '300.00' },
+            { due_date: '2026-11-15', remaining_amount: '300.00' },
+          ],
+        },
+      }),
+      TODAY,
+    );
+    expect(view.overdue).toBe(true);
+    expect(view.overdue_instalment_count).toBe(1);
+    expect(view.overdue_amount).toBe('300.00');
+    expect(view.next_due_date).toBe('2026-12-15');
+    expect(view.instalments.map((entry) => entry.overdue)).toEqual([
+      true,
+      false,
+    ]);
+  });
+
+  it('is not overdue while every instalment lies ahead, even if due_date is past', () => {
+    const view = toLegacyOpenItemView(
+      row({
+        payload_json: {
+          instalments: [{ due_date: '2026-12-20', remaining_amount: '70.00' }],
+        },
+      }),
+      TODAY,
+    );
+    expect(view.overdue).toBe(false);
+    expect(view.overdue_amount).toBe('0.00');
+    expect(view.next_due_date).toBe('2026-12-20');
+  });
+
+  it('ignores a paid instalment (remaining 0.00) for overdue, count and next date', () => {
+    const view = toLegacyOpenItemView(
+      row({
+        remaining_amount: new Prisma.Decimal('600.00'),
+        payload_json: {
+          instalments: [
+            { due_date: '2026-11-15', remaining_amount: '0.00' },
+            { due_date: '2026-12-15', remaining_amount: '600.00' },
+          ],
+        },
+      }),
+      TODAY,
+    );
+    expect(view.overdue).toBe(false);
+    expect(view.overdue_instalment_count).toBe(0);
+    expect(view.instalments).toHaveLength(1);
+    expect(view.next_due_date).toBe('2026-12-15');
+  });
+
+  it('never marks instalments of a credit overdue', () => {
+    const view = toLegacyOpenItemView(
+      row({
+        remaining_amount: new Prisma.Decimal('-100.00'),
+        payload_json: {
+          instalments: [
+            { due_date: '2026-11-01', remaining_amount: '-100.00' },
+          ],
+        },
+      }),
+      TODAY,
+    );
+    expect(view.overdue).toBe(false);
+    expect(view.overdue_instalment_count).toBe(0);
+  });
+
+  it('ignores a negative instalment of a receivable, like the SQL column does', () => {
+    const view = toLegacyOpenItemView(
+      row({
+        remaining_amount: new Prisma.Decimal('600.00'),
+        payload_json: {
+          instalments: [
+            { due_date: '2026-11-15', remaining_amount: '-100.00' },
+            { due_date: '2026-12-20', remaining_amount: '700.00' },
+          ],
+        },
+      }),
+      TODAY,
+    );
+    expect(view.overdue).toBe(false);
+    expect(view.overdue_instalment_count).toBe(0);
+    expect(view.next_due_date).toBe('2026-12-20');
+    expect(view.instalments.map((entry) => entry.overdue)).toEqual([
+      false,
+      false,
+    ]);
+  });
+
+  it('falls back to the due date without instalments', () => {
+    const view = toLegacyOpenItemView(row(), TODAY);
+    expect(view.instalments).toEqual([]);
+    expect(view.next_due_date).toBe('2026-10-14');
+    expect(view.overdue).toBe(true);
+  });
+
+  it('lists the instalments in the CSV', () => {
+    const line = legacyOpenItemCsvLine(
+      toLegacyOpenItemView(
+        row({
+          payload_json: {
+            instalments: [
+              { due_date: '2026-11-15', remaining_amount: '30.00' },
+              { due_date: '2026-12-15', remaining_amount: '40.00' },
+            ],
+          },
+        }),
+        TODAY,
+      ),
+      legacyOpenItemCsvLabels('en'),
+    );
+    expect(line.trimEnd().endsWith(';Yes;2026-12-15;1;30.00')).toBe(true);
+  });
+
   it('keeps an unknown due date visible as null', () => {
     const view = toLegacyOpenItemView(row({ due_date: null }), TODAY);
     expect(view.due_date).toBeNull();
@@ -65,19 +186,19 @@ describe('legacy open item view', () => {
     ).trimEnd();
 
   it('marks a positive past-due item as overdue in the CSV and a credit as not', () => {
-    expect(csvLine({})).toMatch(/;Ja$/);
+    expect(csvLine({})).toMatch(/;Ja;14\.10\.2026;0;0,00$/);
     expect(csvLine({ remaining_amount: new Prisma.Decimal('-70.00') })).toMatch(
-      /;Nein$/,
+      /;Nein;14\.10\.2026;0;0,00$/,
     );
-    expect(csvLine({}, 'en')).toMatch(/;Yes$/);
+    expect(csvLine({}, 'en')).toMatch(/;Yes;2026-10-14;0;0\.00$/);
   });
 
   it('writes a German header with BOM, semicolons and translated columns', () => {
     expect(legacyOpenItemsCsvHeader(legacyOpenItemCsvLabels('de'))).toBe(
-      '\uFEFFKunde;Art;Beleg;Belegdatum;Fällig;Währung;Ursprung;Rest;Überfällig\r\n',
+      '\uFEFFKunde;Art;Beleg;Belegdatum;Fällig;Währung;Ursprung;Rest;Überfällig;Nächste Fälligkeit;Überfällige Raten;Überfälliger Betrag\r\n',
     );
     expect(legacyOpenItemsCsvHeader(legacyOpenItemCsvLabels('en'))).toBe(
-      '\uFEFFCustomer;Type;Document;Doc. date;Due;Currency;Original;Remaining;Overdue\r\n',
+      '\uFEFFCustomer;Type;Document;Doc. date;Due;Currency;Original;Remaining;Overdue;Next due;Overdue instalments;Overdue amount\r\n',
     );
   });
 
@@ -89,10 +210,10 @@ describe('legacy open item view', () => {
       remaining_amount: new Prisma.Decimal('-12.00'),
     };
     expect(csvLine(overrides)).toBe(
-      "Muster GmbH;Gutschrift;'=SUM(A1);30.09.2026;14.10.2026;EUR;-12,00;-12,00;Nein",
+      "Muster GmbH;Gutschrift;'=SUM(A1);30.09.2026;14.10.2026;EUR;-12,00;-12,00;Nein;14.10.2026;0;0,00",
     );
     expect(csvLine(overrides, 'en')).toBe(
-      "Muster GmbH;Credit memo;'=SUM(A1);2026-09-30;2026-10-14;EUR;-12.00;-12.00;No",
+      "Muster GmbH;Credit memo;'=SUM(A1);2026-09-30;2026-10-14;EUR;-12.00;-12.00;No;2026-10-14;0;0.00",
     );
   });
 
@@ -107,6 +228,6 @@ describe('legacy open item view', () => {
           last_name: null,
         },
       }),
-    ).toBe('"A;B";Rechnung;OLD-001;30.09.2026;;EUR;120,00;70,00;Nein');
+    ).toBe('"A;B";Rechnung;OLD-001;30.09.2026;;EUR;120,00;70,00;Nein;;0;0,00');
   });
 });

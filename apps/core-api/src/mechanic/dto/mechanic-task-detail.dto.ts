@@ -63,6 +63,23 @@ export class MechanicTaskLineItemDto {
   blocksCompletion!: boolean;
 }
 
+export class MechanicRunningTaskDto {
+  @ApiProperty()
+  taskId!: string;
+
+  @ApiProperty()
+  taskTitle!: string;
+
+  @ApiProperty()
+  orderNumber!: string;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  plate?: string | null;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  startedAt!: Date;
+}
+
 export class MechanicTaskDetailDto {
   @ApiProperty()
   taskId!: string;
@@ -93,6 +110,15 @@ export class MechanicTaskDetailDto {
       'Whole minutes booked on this task across all labor entries, including the running one up to response time. No prices or costs.',
   })
   laborMinutesTotal!: number;
+
+  @ApiProperty({
+    type: () => MechanicRunningTaskDto,
+    required: false,
+    nullable: true,
+    description:
+      'Another task the signed-in mechanic is currently clocked in on (open LaborEntry); null when none.',
+  })
+  runningTask?: MechanicRunningTaskDto | null;
 
   @ApiProperty({ type: String, required: false, nullable: true })
   mechanicNotes?: string | null;

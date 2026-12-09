@@ -140,6 +140,20 @@
       "CREDIT_NOTE": "Gutschrift",
       "STOCK_ADJUSTMENT": "Bestandsveränderung"
     },
+    "whatToDoLabel": "Was tun?",
+    "whatToDoHint": "Was tun? Hinweis zum Grund {{reason}}",
+    "actionSettings": "Exportprofil öffnen",
+    "actionDocument": "Beleg öffnen",
+    "whatToDo": {
+      "LEGACY_DOCUMENT_UNSUPPORTED": "Wird nicht exportiert, keine Aktion nötig.",
+      "UNSUPPORTED_EXPORT_TAX_MODE": "Mit diesem Profil nicht exportierbar. Manuell buchen oder Differenzbesteuerung im Profil aktivieren (nur DATEV).",
+      "EXPORT_PROFILE_COUNTRY_MISMATCH": "Exportprofil auf das Land des Rechtsträgers umstellen (DE: DATEV, AT: RZL oder BMD).",
+      "UNSUPPORTED_EXPORT_COUNTRY": "Land des Belegs mit dem Exportprofil abgleichen.",
+      "ACCOUNTING_MAPPING_INCOMPLETE": "Erlöskonto für die Kategorie im Exportprofil hinterlegen.",
+      "MISSING_OWNERSHIP_EVIDENCE": "Im Beleg Rechtsträger, Standort und Nummer prüfen und ergänzen.",
+      "CANCELLED_DOCUMENT": "Wird nicht exportiert, keine Aktion nötig.",
+      "INACTIVE_SITE_BLOCKED": "Beleg einem aktiven Standort zuordnen."
+    },
     "profileGaps": {
       "editProfile": "Profil bearbeiten",
       "profileMissing": "Kein Buchhaltungsprofil angelegt",
@@ -615,6 +629,14 @@
     "suggestedLabel": "Vorschlag: {{amount}}",
     "partialBadge": "Teilweise",
     "partialSummary": "Zugeordnet {{allocated}} · Rest {{remaining}}",
+    "allocations": {
+      "heading": "Zugeordnete Rechnungen",
+      "paletteUndo": "{{invoice}} aufheben",
+      "invoiceFallback": "Rechnung",
+      "confirmedBy": "Bestätigt von {{name}} am {{date}}",
+      "confirmedAt": "Bestätigt am {{date}}",
+      "undo": "Aufheben"
+    },
     "remainingInvoiceLabel": "Rest Rechnung: {{amount}}",
     "remainingTransferLabel": "Rest Überweisung: {{amount}}",
     "topSuggestionBadge": "Bester Treffer",
@@ -780,11 +802,19 @@
     "csv": {
       "currency": "Währung",
       "yes": "Ja",
-      "no": "Nein"
+      "no": "Nein",
+      "nextDue": "Nächste Fälligkeit",
+      "overdueInstalments": "Überfällige Raten",
+      "overdueAmount": "Überfälliger Betrag"
     },
     "pageOf": "Seite {{page}} von {{pages}}",
     "previousPage": "Vorherige Seite",
-    "nextPage": "Nächste Seite"
+    "nextPage": "Nächste Seite",
+    "instalments": {
+      "overdueSummary": "{{count}}/{{total}} Raten überfällig: {{amount}}",
+      "toggle": "Raten ({{count}})",
+      "number": "Rate {{n}}"
+    }
   },
   "receivables": {
     "title": "Offene Posten",
