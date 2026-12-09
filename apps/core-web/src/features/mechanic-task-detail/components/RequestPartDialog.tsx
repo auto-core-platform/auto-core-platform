@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/utils'
-import { stepPartQuantity, type PartRequestFieldError, type PartRequestFieldErrors } from '../part-request'
+import { MAX_PART_REQUEST_QTY, stepPartQuantity, type PartRequestFieldError, type PartRequestFieldErrors } from '../part-request'
 import type { PartRequestForm } from '../types'
 
 const SUGGESTION_DEBOUNCE_MS = 250
@@ -37,7 +37,7 @@ function FieldError({ id, error }: { id: string; error?: PartRequestFieldError }
   if (!error) return null
   return (
     <p id={id} role="alert" className="mt-1 text-sm text-destructive">
-      {t(`mechanic.taskDetail.partRequest.validation.${error}`)}
+      {t(`mechanic.taskDetail.partRequest.validation.${error}`, { max: MAX_PART_REQUEST_QTY })}
     </p>
   )
 }
@@ -117,6 +117,7 @@ function QuantityField({
           id="part-qty"
           type="number"
           min="0.01"
+          max={MAX_PART_REQUEST_QTY}
           step="0.01"
           aria-required="true"
           aria-invalid={error ? true : undefined}
