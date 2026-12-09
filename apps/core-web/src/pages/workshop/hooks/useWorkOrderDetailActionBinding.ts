@@ -99,7 +99,7 @@ export function useWorkOrderDetailActionBinding({
         issueInvoice: () => {
           setIsCheckoutOpen(true)
           if (!isCustomerBlocked(customerBlockOf(order.customer).blockLevel)) {
-            requestIssueInvoice()
+            void requestIssueInvoice()
           }
         },
         reopenTask: handleReopenTask,
