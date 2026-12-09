@@ -39,12 +39,12 @@ describe('getSaveErrorMessage', () => {
 
   it('keeps domain error codes for 4xx', () => {
     const message = getSaveErrorMessage(httpError(400, { code: 'VEHICLE_HAS_ACTIVE_ORDER' }))
-    expect(message).not.toBe(i18n.t('common:documentSave.conflict'))
+    expect(message).toBe(i18n.t('errors:codes.VEHICLE_HAS_ACTIVE_ORDER'))
   })
 
   it('does not claim a network problem for a 400 without fields', () => {
-    expect(getSaveErrorMessage(httpError(400, { code: 'HTTP_400' }))).not.toBe(
-      i18n.t('common:documentSave.checkConnection'),
+    expect(getSaveErrorMessage(httpError(400, { code: 'HTTP_400' }))).toBe(
+      i18n.t('errors:codes.HTTP_400'),
     )
   })
 })

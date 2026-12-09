@@ -42,6 +42,10 @@ async function shot(page: Page, testInfo: TestInfo, name: string) {
 }
 
 test.describe('Purchase bill autosave errors (AUT-1544)', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+  })
+
   test('400 with field list names the field, not the connection', async ({ page }, testInfo) => {
     await openDraft(page, {
       status: 400,
@@ -54,18 +58,18 @@ test.describe('Purchase bill autosave errors (AUT-1544)', () => {
     })
     await expect(page.getByText('Eingabe ungültig: items.0.taxRate')).toBeVisible()
     await expect(page.getByText(deCommon.documentSave.checkConnection)).toHaveCount(0)
-    await shot(page, testInfo, 'purchase-bill-autosave-400-fields-de')
+    await shot(page, testInfo, 'purchase-bill-autosave-400-fields-de-1280')
   })
 
   test('409 asks to reload', async ({ page }, testInfo) => {
     await openDraft(page, { status: 409, body: { statusCode: 409, code: 'HTTP_409' } })
     await expect(page.getByText(deCommon.documentSave.conflict)).toBeVisible()
-    await shot(page, testInfo, 'purchase-bill-autosave-409-de')
+    await shot(page, testInfo, 'purchase-bill-autosave-409-de-1280')
   })
 
   test('lost connection keeps the connection hint', async ({ page }, testInfo) => {
     await openDraft(page, 'abort')
     await expect(page.getByText(deCommon.documentSave.checkConnection)).toBeVisible()
-    await shot(page, testInfo, 'purchase-bill-autosave-offline-de')
+    await shot(page, testInfo, 'purchase-bill-autosave-offline-de-1280')
   })
 })
