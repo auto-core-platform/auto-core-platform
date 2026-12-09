@@ -226,6 +226,7 @@
       "total": "Total",
       "internalNotes": "Internal Notes",
       "addItem": "Add Item",
+      "stock": {"available": "{{count}} available", "none": "out of stock", "location": "Bin {{location}}"},
       "searchPartsBySku": "Search parts by SKU or Name...",
       "noItemsAddItem": "No items added. Click \"Add Item\" to start.",
       "removeLineAria": "Remove {{label}}",
@@ -247,6 +248,7 @@
   },
   "invoiceEditor": {
     "lineItemsTable": {
+      "tableAria": "Line items",
       "description": "Item / description",
       "qty": "Qty",
       "price": "Price (€)",
