@@ -198,6 +198,11 @@ export class VehicleStockMarginReportTotalsDto {
   @ApiProperty({ type: String, nullable: true }) gross_margin_percent_average!:
     string | null;
   @ApiProperty() sale_price_total!: string;
+  @ApiProperty({ type: String, nullable: true }) sale_price_average!:
+    string | null;
+  @ApiProperty() cost_basis_total!: string;
+  @ApiProperty({ type: String, nullable: true }) cost_basis_average!:
+    string | null;
   @ApiProperty({ type: String, nullable: true }) days_to_sell_average!:
     string | null;
   // prettier-ignore

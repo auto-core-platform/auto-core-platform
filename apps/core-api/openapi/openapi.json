@@ -46651,6 +46651,17 @@
           "sale_price_total": {
             "type": "string"
           },
+          "sale_price_average": {
+            "type": "string",
+            "nullable": true
+          },
+          "cost_basis_total": {
+            "type": "string"
+          },
+          "cost_basis_average": {
+            "type": "string",
+            "nullable": true
+          },
           "days_to_sell_average": {
             "type": "string",
             "nullable": true
@@ -46670,6 +46681,9 @@
           "gross_margin_average",
           "gross_margin_percent_average",
           "sale_price_total",
+          "sale_price_average",
+          "cost_basis_total",
+          "cost_basis_average",
           "days_to_sell_average",
           "by_inventory_role"
         ]
