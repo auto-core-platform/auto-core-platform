@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
@@ -16,6 +17,14 @@ const WINDOWS: readonly GewaehrleistungDueWindow[] = [30, 60, 90, 'expired']
 
 function parseWindow(value: string): GewaehrleistungDueWindow {
   return value === 'expired' ? 'expired' : (Number(value) as 30 | 60 | 90)
+}
+
+function windowOptionLabel(t: TFunction<'vehicles'>, window: GewaehrleistungDueWindow) {
+  return window === 'expired' ? t('gewaehrleistungDue.windowExpired') : t('gewaehrleistungDue.windowDays', { count: window })
+}
+
+function emptyKey(window: GewaehrleistungDueWindow) {
+  return window === 'expired' ? 'gewaehrleistungDue.emptyExpired' : 'gewaehrleistungDue.empty'
 }
 
 function WarrantyEndsCell({ label, expiredDays }: { label: string; expiredDays: number }) {
@@ -188,9 +197,7 @@ export default function GewaehrleistungDueList() {
         >
           {WINDOWS.map((days) => (
             <option key={days} value={days}>
-              {days === 'expired'
-                ? t('gewaehrleistungDue.windowExpired')
-                : t('gewaehrleistungDue.windowDays', { count: days })}
+              {windowOptionLabel(t, days)}
             </option>
           ))}
         </select>
@@ -202,7 +209,7 @@ export default function GewaehrleistungDueList() {
         columns={columns}
         data={pageRows}
         pageCount={Math.max(1, Math.ceil(filteredRows.length / tableState.pagination.pageSize))}
-        emptyStateMessage={windowDays === 'expired' ? t('gewaehrleistungDue.emptyExpired') : t('gewaehrleistungDue.empty')}
+        emptyStateMessage={t(emptyKey(windowDays))}
         searchPlaceholder={t('gewaehrleistungDue.searchPlaceholder')}
         rowBehaviour={{
           getRowHref: (row) => `/vehicles/${row.vehicleId}`,
