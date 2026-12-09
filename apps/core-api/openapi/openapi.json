@@ -1236,6 +1236,14 @@
             }
           },
           {
+            "name": "notVendorId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "page",
             "required": false,
             "in": "query",
@@ -1297,6 +1305,14 @@
                 "name",
                 "price"
               ]
+            }
+          },
+          {
+            "name": "vendorId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -3875,7 +3891,7 @@
             "name": "status",
             "required": false,
             "in": "query",
-            "description": "Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OVERDUE`. Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only.",
+            "description": "Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OPEN` (issued or finalized with a remaining balance) and `OVERDUE` (open and due date passed). Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only.",
             "schema": {
               "type": "string"
             }
@@ -4042,7 +4058,7 @@
             "name": "status",
             "required": false,
             "in": "query",
-            "description": "Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OVERDUE`. Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only.",
+            "description": "Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OPEN` (issued or finalized with a remaining balance) and `OVERDUE` (open and due date passed). Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only.",
             "schema": {
               "type": "string"
             }
@@ -28472,6 +28488,21 @@
           "quantity_available"
         ]
       },
+      "InventoryBrandVendorDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
       "InventoryVendorCostDto": {
         "type": "object",
         "properties": {
@@ -28557,6 +28588,13 @@
           "brand_id": {
             "type": "number",
             "nullable": true
+          },
+          "brand_vendors": {
+            "description": "Vendors supplying the brand; only set when notVendorId is used.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryBrandVendorDto"
+            }
           },
           "price": {
             "type": "number"
@@ -28880,6 +28918,13 @@
           "brand_id": {
             "type": "number",
             "nullable": true
+          },
+          "brand_vendors": {
+            "description": "Vendors supplying the brand; only set when notVendorId is used.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryBrandVendorDto"
+            }
           },
           "price": {
             "type": "number"
