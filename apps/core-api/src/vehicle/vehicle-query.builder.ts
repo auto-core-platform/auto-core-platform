@@ -49,9 +49,16 @@ export class VehicleQueryBuilder {
     // AUT-1744: "VW Golf" / "Max Mustermann" – every word must hit some field (AND over words, OR over fields).
     // Kept as one more OR branch, so the whole-string match above (plates with spaces, VIN) still works and a
     // single word behaves exactly as before.
-    const words = [
-      ...new Set(search.toLowerCase().split(/\s+/).filter(Boolean)),
-    ].slice(0, MAX_SEARCH_WORDS);
+    const seen = new Set<string>();
+    const words = search
+      .split(/\s+/)
+      .filter((word) => {
+        const key = word.toLowerCase();
+        if (!word || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
+      .slice(0, MAX_SEARCH_WORDS);
     const perWordFilters: Prisma.VehicleWhereInput[] =
       words.length > 1
         ? [
