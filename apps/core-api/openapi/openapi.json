@@ -28624,7 +28624,21 @@
       },
       "ReceiveInventoryStockDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "number",
+            "minimum": 0.001,
+            "maximum": 100000
+          }
+        },
+        "required": [
+          "locationId",
+          "quantity"
+        ]
       },
       "AdjustmentValuationResponseDto": {
         "type": "object",
@@ -28662,11 +28676,14 @@
             "format": "uuid"
           },
           "quantity": {
-            "type": "number"
+            "type": "number",
+            "minimum": -100000,
+            "maximum": 100000
           },
           "countedQuantity": {
             "type": "number",
-            "minimum": 0
+            "minimum": 0,
+            "maximum": 100000
           },
           "expectedQuantity": {
             "type": "number",
@@ -28710,7 +28727,8 @@
           },
           "quantity": {
             "type": "number",
-            "minimum": 0.001
+            "minimum": 0.001,
+            "maximum": 100000
           },
           "setAsDefault": {
             "type": "boolean",
@@ -54379,7 +54397,8 @@
           "quantity": {
             "type": "number",
             "example": 8,
-            "minimum": 0
+            "minimum": 0,
+            "maximum": 100000
           },
           "installationId": {
             "type": "string",
