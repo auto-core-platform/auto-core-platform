@@ -503,6 +503,7 @@ describe('InventoryService', () => {
             warehouse_location: 'Loc 1',
             revision: 10,
             default_location: null,
+            default_locations: [],
             superseded_by: null,
           },
           {
@@ -519,6 +520,7 @@ describe('InventoryService', () => {
             warehouse_location: 'N/A',
             revision: 20,
             default_location: null,
+            default_locations: [],
             superseded_by: { id: '3', sku: 'SKU-3' },
           },
         ],

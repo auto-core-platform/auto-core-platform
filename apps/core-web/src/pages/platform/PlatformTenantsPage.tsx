@@ -17,14 +17,6 @@ import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -43,6 +35,7 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { InfoHint } from '@/components/ui/info-hint'
 import { TenantStatusAction } from '@/components/platform/TenantStatusAction'
 import { PlatformTenantInviteSection } from './PlatformTenantInviteSection'
+import { PlatformTenantCreateDialog } from './PlatformTenantCreateDialog'
 
 type TenantFormState = {
   name: string
@@ -211,9 +204,7 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
     }
   }
 
-  const handleCreate = async (event: React.FormEvent) => {
-    event.preventDefault()
-
+  const createTenant = async () => {
     try {
       const created = await createMutation.mutateAsync({
         name: createFormState.name.trim(),
@@ -232,6 +223,13 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
     } catch (createError: unknown) {
       toast.error(getErrorMessage(createError, t('tenants.toast.createFailed')))
     }
+  }
+
+  const openSimilarTenant = (tenant: PlatformTenant) => {
+    setCreateOpen(false)
+    setSelectedTenant(tenant)
+    setEditFormState(toEditFormState(tenant))
+    setSheetOpen(true)
   }
 
   const saveTenant = async (
@@ -299,64 +297,16 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
         {...tableState}
       />
 
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t('tenants.createDialog.title')}</DialogTitle>
-            <DialogDescription>
-              {t('tenants.createDialog.description')}
-            </DialogDescription>
-          </DialogHeader>
-
-          <form onSubmit={handleCreate} className='space-y-4'>
-            <div className='space-y-2'>
-              <Label htmlFor='tenant-name'>{t('tenants.form.name')}</Label>
-              <Input
-                id='tenant-name'
-                value={createFormState.name}
-                onChange={(event) => setCreateFormState((previous) => ({
-                  ...previous,
-                  name: event.target.value,
-                }))}
-                required
-              />
-            </div>
-
-            <div className='space-y-2'>
-              <Label htmlFor='tenant-slug'>{t('tenants.form.slug')}</Label>
-              <Input
-                id='tenant-slug'
-                value={createFormState.slug}
-                onChange={(event) => setCreateFormState((previous) => ({
-                  ...previous,
-                  slug: event.target.value,
-                }))}
-                placeholder={t('tenants.createDialog.slugPlaceholder')}
-                required
-              />
-            </div>
-
-            <div className='space-y-2'>
-              <Label htmlFor='tenant-admin-email'>{t('tenants.createDialog.adminEmail')}</Label>
-              <Input
-                id='tenant-admin-email'
-                type='email'
-                value={createFormState.adminEmail}
-                onChange={(event) => setCreateFormState((previous) => ({
-                  ...previous,
-                  adminEmail: event.target.value,
-                }))}
-              />
-            </div>
-
-            <DialogFooter>
-              <Button type='submit' disabled={createMutation.isPending}>
-                {t('tenants.createDialog.submit')}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+      <PlatformTenantCreateDialog
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        form={createFormState}
+        onFormChange={(patch) => setCreateFormState((previous) => ({ ...previous, ...patch }))}
+        isPending={createMutation.isPending}
+        tenants={tenants}
+        onCreate={createTenant}
+        onOpenSimilar={openSimilarTenant}
+      />
 
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
         <SheetContent side='right' className='w-full sm:max-w-xl'>

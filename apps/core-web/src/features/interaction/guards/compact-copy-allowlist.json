@@ -106,8 +106,6 @@
     "pages/mechanic/MechanicQueuePage.tsx::page-header-subtitle",
     "pages/not-found/NotFoundCard.tsx::key:notFound.description",
     "pages/platform/PlatformTenantsPage.tsx::dialog-description",
-    "pages/platform/PlatformTenantsPage.tsx::dialog-description",
-    "pages/platform/PlatformTenantsPage.tsx::key:tenants.createDialog.description",
     "pages/platform/PlatformTenantsPage.tsx::key:tenants.editSheet.description",
     "pages/purchase-bills/PurchaseBillLinesTable.tsx::key:columns.description",
     "pages/purchase-bills/PurchaseBillSummaryCard.tsx::page-header-subtitle",

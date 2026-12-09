@@ -5,12 +5,42 @@ import { useSidebarGroupOpen, useSidebarOpen } from './sidebar-state'
 const COLLAPSED_KEY = 'acp:sidebar-collapsed'
 const GROUPS_KEY = 'acp:sidebar-groups'
 
+function setViewportWidth(width: number) {
+  Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: width })
+}
+
 beforeEach(() => {
   window.localStorage.clear()
+  setViewportWidth(1280)
 })
 
 describe('useSidebarOpen', () => {
   it('starts expanded when nothing is stored', () => {
+    const { result } = renderHook(() => useSidebarOpen())
+
+    expect(result.current[0]).toBe(true)
+  })
+
+  it.each([768, 1023])('starts collapsed at %i px when nothing is stored', (width) => {
+    setViewportWidth(width)
+
+    const { result } = renderHook(() => useSidebarOpen())
+
+    expect(result.current[0]).toBe(false)
+  })
+
+  it('starts expanded at 1024 px when nothing is stored', () => {
+    setViewportWidth(1024)
+
+    const { result } = renderHook(() => useSidebarOpen())
+
+    expect(result.current[0]).toBe(true)
+  })
+
+  it('keeps an explicit expanded choice on a tablet', () => {
+    setViewportWidth(768)
+    window.localStorage.setItem(COLLAPSED_KEY, 'false')
+
     const { result } = renderHook(() => useSidebarOpen())
 
     expect(result.current[0]).toBe(true)
