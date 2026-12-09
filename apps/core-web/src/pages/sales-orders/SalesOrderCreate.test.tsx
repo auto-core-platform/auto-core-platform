@@ -223,6 +223,16 @@ describe('SalesOrderCreate autosave', () => {
     await waitFor(() => expect(price).toHaveFocus())
   })
 
+  it('keeps the free line below the hits and reachable with the keyboard', async () => {
+    asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    await addLine()
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.addLine }))
+    const options = await screen.findAllByRole('option')
+    expect(options).toHaveLength(2)
+    expect(options[0]).toHaveTextContent('OIL-1')
+    expect(options[1]).toHaveTextContent(deSales.orders.create.freeLine)
+  })
+
   it('offers a free line without search text and keeps it empty for entry', async () => {
     asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
     renderPage()
