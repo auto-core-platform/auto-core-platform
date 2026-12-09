@@ -109,6 +109,29 @@ async function mockApis(
   await page.addInitScript(() => {
     window.localStorage.setItem("e2e-bank-reconciliation-enabled", "true");
   });
+  // The open sum follows the stage: untouched 251,40, partially allocated rest 47,40, nothing left when done.
+  await page.route(
+    AutoCorePage.apiRouteMatcher(
+      "/api/bank-reconciliation/transactions/summary",
+    ),
+    (route) => {
+      const open = {
+        open: ["1", "251.40"],
+        partial: ["1", "47.40"],
+        done: ["0", "0.00"],
+      }[stageRef.stage];
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          unmatchedCount: Number(open[0]),
+          unmatchedOpenAmount: open[1],
+          matchedCount: stageRef.stage === "open" ? 0 : 1,
+          ignoredCount: 0,
+        }),
+      });
+    },
+  );
   await page.route(
     AutoCorePage.apiRouteMatcher("/api/bank-reconciliation/imports/accounts"),
     (route) =>
