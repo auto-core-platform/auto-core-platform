@@ -1,22 +1,25 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { useBillableOrders, type BillableOrder } from '@/api/invoice-backlog'
+import { useBillableOrders } from '@/api/invoice-backlog'
 import { useCreateInvoiceFromOrder } from '@/api/sales-orders'
 import { useCreateInvoiceFromWorkshopOrder } from '@/api/workshop'
-import { can } from '@/access/access'
 import { useActionAccess } from '@/features/actions/use-action-access'
-import { Button } from '@/components/ui/button'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import {
+  createInvoiceBacklogCreateAction,
+  createInvoiceBacklogRetryAction,
+  type InvoiceBacklogRecord,
+} from '@/features/actions/invoice-backlog-actions'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { getErrorMessage } from '@/lib/error-utils'
 
-type BacklogKind = 'sales' | 'workshop'
+type BacklogRow = InvoiceBacklogRecord
 
-type BacklogRow = BillableOrder & { kind: BacklogKind }
-
-function BacklogRowItem({ row, canCreate }: { row: BacklogRow; canCreate: boolean }) {
+function BacklogRowItem({ row }: { row: BacklogRow }) {
   const { t } = useTranslation('sales')
   const navigate = useNavigate()
+  const access = useActionAccess()
   const createFromSales = useCreateInvoiceFromOrder()
   const createFromWorkshop = useCreateInvoiceFromWorkshopOrder()
   const mutation = row.kind === 'sales' ? createFromSales : createFromWorkshop
@@ -25,6 +28,7 @@ function BacklogRowItem({ row, canCreate }: { row: BacklogRow; canCreate: boolea
     row.id,
   )
 
+  const action = createInvoiceBacklogCreateAction(t, row.kind)
   const create = () => {
     mutation.mutate(row.id, {
       onSuccess: (invoice: { id: string }) => {
@@ -50,17 +54,16 @@ function BacklogRowItem({ row, canCreate }: { row: BacklogRow; canCreate: boolea
           {row.customer_name ? ` · ${row.customer_name}` : ''}
         </p>
       </div>
-      {canCreate && (
-        <Button
-          type="button"
-          variant="outline"
-          className="min-h-11 max-sm:w-full"
-          disabled={mutation.isPending}
-          onClick={create}
-        >
-          {mutation.isPending ? t('invoices.list.backlog.creating') : t('invoices.list.backlog.createInvoice')}
-        </Button>
-      )}
+      <RegistryActionButton
+        action={action}
+        record={row}
+        runContext={{ onCreate: create }}
+        access={access}
+        label={mutation.isPending ? t('invoices.list.backlog.creating') : undefined}
+        loading={mutation.isPending}
+        showIcon={false}
+        className="min-h-11 max-sm:w-full"
+      />
     </li>
   )
 }
@@ -70,25 +73,30 @@ export function InvoiceBacklogPanel() {
   const { t } = useTranslation('sales')
   const access = useActionAccess()
   const { data, isError, refetch } = useBillableOrders()
+  const retryAction = createInvoiceBacklogRetryAction(t)
 
   if (isError) {
     return (
       <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive" data-testid="invoice-backlog-error">
         <span>{t('invoices.list.backlog.loadFailed')}</span>
-        <Button type="button" variant="outline" className="min-h-11" onClick={() => void refetch()}>
-          {t('invoices.list.backlog.retry')}
-        </Button>
+        <RegistryActionButton
+          action={retryAction}
+          record={undefined}
+          runContext={{ onRetry: () => void refetch() }}
+          access={access}
+          showIcon={false}
+          className="min-h-11"
+        />
       </div>
     )
   }
-  if (!data || data.total === 0) return null
+  if (!data || !Array.isArray(data.sales_orders) || !Array.isArray(data.workshop_orders) || !data.total) return null
 
   const rows: BacklogRow[] = [
     ...data.sales_orders.map((order) => ({ ...order, kind: 'sales' as const })),
     ...data.workshop_orders.map((order) => ({ ...order, kind: 'workshop' as const })),
   ]
   const hidden = data.total - rows.length
-  const canCreate = can(access, 'sales.order.invoice') && can(access, 'workshop.order.invoice')
 
   return (
     <section
@@ -101,7 +109,7 @@ export function InvoiceBacklogPanel() {
       </h2>
       <ul className="mt-2 max-h-72 divide-y overflow-auto">
         {rows.map((row) => (
-          <BacklogRowItem key={`${row.kind}-${row.id}`} row={row} canCreate={canCreate} />
+          <BacklogRowItem key={`${row.kind}-${row.id}`} row={row} />
         ))}
       </ul>
       {hidden > 0 && (

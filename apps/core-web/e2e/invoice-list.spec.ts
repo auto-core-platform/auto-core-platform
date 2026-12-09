@@ -317,6 +317,13 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
   }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     let listCalls = 0;
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales/invoices/billable-orders'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ total: 0, sales_order_total: 0, workshop_order_total: 0, sales_orders: [], workshop_orders: [] }),
+      });
+    });
     await page.route(AutoCorePage.apiRouteMatcher('/api/sales/invoices/capped-count'), async (route) => {
       await route.fulfill({
         status: 403,
@@ -362,6 +369,13 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
     page,
   }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales/invoices/billable-orders'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ total: 0, sales_order_total: 0, workshop_order_total: 0, sales_orders: [], workshop_orders: [] }),
+      });
+    });
     let listCalls = 0;
     await page.route(AutoCorePage.apiRouteMatcher('/api/sales/invoices/capped-count'), async (route) => {
       await route.fulfill({
