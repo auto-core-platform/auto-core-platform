@@ -4,6 +4,15 @@ import { DE_VEHICLES } from './helpers/de-vehicles'
 import { e2eCappedCountBody } from './utils/cursor-list-mock'
 import { createMockListResponse, createMockVehicleListItem } from './utils/mock-factories'
 import { trackErrors } from './utils/track-errors'
+import { VEHICLE_REGULATORY_FIELDS, VEHICLE_REGULATORY_SECTION } from '../src/components/vehicles/vehicle-regulatory-copy'
+
+const FIELD = {
+  firstRegistration: VEHICLE_REGULATORY_FIELDS.firstRegistrationDate.de,
+  co2Wltp: VEHICLE_REGULATORY_FIELDS.co2Wltp.de,
+  co2Nedc: VEHICLE_REGULATORY_FIELDS.co2Nedc.de,
+  typenschein: VEHICLE_REGULATORY_FIELDS.typenscheinNo.de,
+  section: VEHICLE_REGULATORY_SECTION.de,
+}
 
 /** AUT-1764: the create dialog shows only core fields; the rest sits under "Weitere Angaben". */
 const ok = (body: unknown) => (route: { fulfill: (o: object) => Promise<void> }) =>
@@ -39,17 +48,17 @@ test.describe('Vehicle create dialog, quick create (AUT-1764)', () => {
       tops.push(box?.y ?? -1)
     }
     expect(tops.every((top, index) => index === 0 || top >= tops[index - 1])).toBe(true)
-    await expect(dialog.getByLabel('Erstzulassung', { exact: true })).toBeHidden()
-    await expect(dialog.getByText('Zulassung & Emissionen')).toBeHidden()
-    const scrolls = await dialog.evaluate((node) => node.scrollHeight > node.clientHeight + 1)
+    await expect(dialog.getByLabel(FIELD.firstRegistration, { exact: true })).toBeHidden()
+    await expect(dialog.getByText(FIELD.section)).toBeHidden()
+    const scrolls = await dialog.locator('.dialog-body').evaluate((node) => node.scrollHeight > node.clientHeight + 1)
     expect(scrolls).toBe(false)
     await testInfo.attach('aut1764-create-core-fields-de-768', { body: await page.screenshot(), contentType: 'image/png' })
 
     const toggle = dialog.getByRole('button', { name: DE_VEHICLES.dialog.moreDetails })
     expect((await toggle.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
     await toggle.click()
-    await expect(dialog.getByLabel('Erstzulassung', { exact: true })).toBeVisible()
-    await expect(dialog.getByLabel('CO₂ WLTP (g/km)')).toBeVisible()
+    await expect(dialog.getByLabel(FIELD.firstRegistration, { exact: true })).toBeVisible()
+    await expect(dialog.getByLabel(FIELD.co2Wltp)).toBeVisible()
     await testInfo.attach('aut1764-create-more-details-open-de-768', { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors).toEqual([])
   })
@@ -73,6 +82,7 @@ test.describe('Vehicle create dialog, quick create (AUT-1764)', () => {
   })
 
   test('WHEN the core fields are filled THEN the vehicle is created with the minimum clicks', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
     const dialog = await openCreateDialog(page)
     let body: Record<string, unknown> | undefined
     await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles'), (route) => {
@@ -89,6 +99,31 @@ test.describe('Vehicle create dialog, quick create (AUT-1764)', () => {
     await expect(dialog).toBeHidden()
     await expect.poll(() => body?.make).toBe('Skoda')
     expect(body?.plate).toBe('W-1764')
+    expect(errors).toEqual([])
+  })
+
+  test('WHEN CO₂ or the year is invalid THEN the message shows at the field, the section opens and nothing is sent', async ({ page }, testInfo) => {
+    const dialog = await openCreateDialog(page)
+    let posts = 0
+    page.on('request', (request) => { if (request.method() === 'POST' && request.url().includes('/api/vehicles')) posts += 1 })
+    await dialog.getByRole('button', { name: DE_VEHICLES.dialog.moreDetails }).click()
+    await dialog.getByLabel(FIELD.co2Wltp).fill('700')
+    await dialog.getByLabel(FIELD.co2Nedc).fill('-5')
+    await dialog.getByRole('button', { name: DE_VEHICLES.dialog.moreDetails }).click()
+    await expect(dialog.getByLabel(FIELD.co2Wltp)).toBeHidden()
+    await dialog.getByLabel(DE_VEHICLES.dialog.make).fill('Skoda')
+    await dialog.getByLabel(DE_VEHICLES.dialog.model).fill('Octavia')
+    for (const year of ['2020.5', '1800']) {
+      await dialog.getByLabel(DE_VEHICLES.dialog.year).fill(year)
+      await dialog.getByRole('button', { name: DE_VEHICLES.dialog.create }).click()
+      await expect(dialog.getByText(DE_VEHICLES.dialog.yearInvalid)).toBeVisible()
+    }
+    await dialog.getByLabel(DE_VEHICLES.dialog.year).fill('2020')
+    await dialog.getByRole('button', { name: DE_VEHICLES.dialog.create }).click()
+    await expect(dialog.getByLabel(FIELD.co2Wltp)).toBeVisible()
+    await expect(dialog.getByText(DE_VEHICLES.dialog.co2OutOfRange)).toHaveCount(2)
+    expect(posts).toBe(0)
+    await testInfo.attach('aut1764-create-co2-range-errors-de-768', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })
 
@@ -106,15 +141,15 @@ test.describe('Vehicle edit dialog, extra fields (AUT-1764)', () => {
   }
 
   test('WHEN an extra field is filled THEN the edit dialog opens with "Weitere Angaben" expanded', async ({ page }, testInfo) => {
-    const dialog = await openEdit(page, { typenschein_no: 'TS-PW-1', co2_wltp_g_km: 118 })
-    await expect(dialog.getByLabel('Typenschein-Nr.')).toHaveValue('TS-PW-1')
+    const dialog = await openEdit(page, { engine_code: null, typenschein_no: 'TS-PW-1', co2_wltp_g_km: 118 })
+    await expect(dialog.getByLabel(FIELD.typenschein)).toHaveValue('TS-PW-1')
     await testInfo.attach('aut1764-edit-extra-filled-open-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('WHEN no extra field is filled THEN the edit dialog keeps "Weitere Angaben" collapsed', async ({ page }, testInfo) => {
     const dialog = await openEdit(page, { engine_code: null, first_registration_date: null, co2_wltp_g_km: null, co2_nedc_g_km: null, typenschein_no: null, nova_class: null, emission_class: null })
     await expect(dialog.getByRole('button', { name: DE_VEHICLES.dialog.moreDetails })).toHaveAttribute('aria-expanded', 'false')
-    await expect(dialog.getByLabel('Typenschein-Nr.')).toBeHidden()
+    await expect(dialog.getByLabel(FIELD.typenschein)).toBeHidden()
     await testInfo.attach('aut1764-edit-extra-empty-collapsed-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })

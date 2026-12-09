@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Vehicle } from '@/api/types'
-import { hasVehicleExtraDetails } from './vehicle-extra-details'
+import { findCo2Errors, hasVehicleExtraDetails } from './vehicle-extra-details'
 
 const base = { make: 'VW', model: 'Golf', year: 2020 } as Vehicle
 
@@ -18,5 +18,18 @@ describe('hasVehicleExtraDetails', () => {
         ['emission_class', 'Euro 6d'],
     ])('is true when %s is filled', (field, value) => {
         expect(hasVehicleExtraDetails({ ...base, [field]: value } as Vehicle)).toBe(true)
+    })
+})
+
+describe('findCo2Errors', () => {
+    it.each([
+        [{ co2_wltp_g_km: 700 }, ['co2_wltp_g_km']],
+        [{ co2_nedc_g_km: -5 }, ['co2_nedc_g_km']],
+        [{ co2_wltp_g_km: 12.5, co2_nedc_g_km: 601 }, ['co2_wltp_g_km', 'co2_nedc_g_km']],
+        [{ co2_wltp_g_km: 0, co2_nedc_g_km: 600 }, []],
+        [{ co2_wltp_g_km: null }, []],
+        [{}, []],
+    ])('%j -> %j', (values, expected) => {
+        expect(Object.keys(findCo2Errors(values))).toEqual(expected)
     })
 })

@@ -266,7 +266,8 @@
     "moreDetails": "Weitere Angaben",
     "requiredNote": "* Pflichtfeld",
     "yearRequired": "Baujahr angeben",
-    "yearInvalid": "Baujahr zwischen 1900 und 2100 angeben"
+    "yearInvalid": "Baujahr als ganze Zahl von 1900 bis 2100 angeben",
+    "co2OutOfRange": "CO₂ als ganze Zahl von 0 bis 600 angeben"
   },
   "pickerlSection": {
     "warnings": {

@@ -21,7 +21,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { ChevronDown } from 'lucide-react'
-import { hasVehicleExtraDetails } from './vehicle-extra-details'
+import { findCo2Errors, hasVehicleExtraDetails, type Co2Errors } from './vehicle-extra-details'
 import type { components } from '@/api/generated/openapi'
 import type { Customer, Vehicle } from '@/api/types'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
@@ -93,16 +93,20 @@ function regulatoryFromVehicle(
 function validateYear(value: unknown, required: string, invalid: string): true | string {
     if (String(value ?? '').trim() === '') return required
     const year = Number(value)
-    return (year >= 1900 && year <= 2100) || invalid
+    return (Number.isInteger(year) && year >= 1900 && year <= 2100) || invalid
 }
 
-/** Visual required marker via CSS, so the accessible label text stays the plain field name. */
+/** Visual required marker via CSS `::after` (the asterisk is not part of the label's DOM text). */
 const REQUIRED_LABEL_CLASS = "after:ml-1 after:text-destructive after:content-['*']"
 
-function VehicleMoreDetails({ defaultOpen, children }: { defaultOpen: boolean; children: ReactNode }) {
+function VehicleMoreDetails({ defaultOpen, forceOpen, children }: { defaultOpen: boolean; forceOpen: Co2Errors; children: ReactNode }) {
     const { t } = useTranslation('vehicles')
+    const [open, setOpen] = useState(defaultOpen)
+    useEffect(() => {
+        if (Object.keys(forceOpen).length > 0) setOpen(true)
+    }, [forceOpen])
     return (
-        <Collapsible defaultOpen={defaultOpen} className="space-y-4">
+        <Collapsible open={open} onOpenChange={setOpen} className="space-y-4">
             <CollapsibleTrigger asChild>
                 <Button type="button" variant="ghost" className="group -ml-2 min-h-11 gap-1 px-2" data-testid="vehicle-dialog-more-details">
                     <ChevronDown className="h-4 w-4 transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" />
@@ -144,6 +148,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
     const [open, setOpen] = useState(false)
     const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(vehicle?.customer || resetCustomer)
     const isEdit = !!vehicle
+    const [co2Errors, setCo2Errors] = useState<Co2Errors>({})
     const [regulatoryValues, setRegulatoryValues] = useState<VehicleRegulatoryValues>(
         () => regulatoryFromVehicle(vehicle),
     )
@@ -171,8 +176,13 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
             setSelectedCustomer(resetCustomer)
         },
     })
-    const onSubmit = (data: VehicleFormValues) =>
-        submit({ ...data, make: data.make.trim(), model: data.model.trim(), vin: normalizeVin(data.vin), ...regulatoryValues, year: Number(data.year), customer_id: selectedCustomer?.id || null })
+    const onSubmit = (data: VehicleFormValues) => {
+        const errors = findCo2Errors(regulatoryValues)
+        setCo2Errors(errors)
+        if (Object.keys(errors).length > 0) return
+        return submit({ ...data, make: data.make.trim(), model: data.model.trim(), vin: normalizeVin(data.vin), ...regulatoryValues, year: Number(data.year), customer_id: selectedCustomer?.id || null })
+    }
+    const onInvalid = () => setCo2Errors(findCo2Errors(regulatoryValues))
 
     useEffect(() => {
         if (vehicle) {
@@ -213,7 +223,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                     <form
                         id="vehicle-dialog-form"
                         noValidate
-                        onSubmit={form.handleSubmit(onSubmit)}
+                        onSubmit={form.handleSubmit(onSubmit, onInvalid)}
                         className="space-y-4"
                     >
                         <VehicleCustomerField
@@ -300,7 +310,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                             />
                         </div>
 
-                        <VehicleMoreDetails defaultOpen={hasVehicleExtraDetails(vehicle)}>
+                        <VehicleMoreDetails defaultOpen={hasVehicleExtraDetails(vehicle)} forceOpen={co2Errors}>
                                 <FormField
                                 control={form.control}
                                 name="engine_code"
@@ -317,9 +327,12 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                             <VehicleRegulatorySection
                                 mode="form"
                                 values={regulatoryValues}
-                                onChange={(patch) =>
+                                co2Errors={co2Errors}
+                                co2ErrorMessage={t('vehicles:dialog.co2OutOfRange')}
+                                onChange={(patch) => {
+                                    setCo2Errors({})
                                     setRegulatoryValues((current) => ({ ...current, ...patch }))
-                                }
+                                }}
                             />
                         </VehicleMoreDetails>
 
