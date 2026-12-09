@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Mail, Pencil, Phone, Plus, Trash2 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import type { Vendor } from '@/api/types'
@@ -73,14 +74,12 @@ function ContactPersonRow({ contact }: { contact: VendorContact }) {
 
 type DialogProps = {
   vendor: Vendor
-  open: boolean
-  onOpenChange: (open: boolean) => void
   onSave: (payload: VendorContactsSave) => Promise<void>
 }
 
 const BLANK_ROW: VendorContact = { name: '', role: '', phone: '', email: '' }
 
-function VendorContactsDialogForm({ vendor, onOpenChange, onSave }: Omit<DialogProps, 'open'>) {
+function VendorContactsDialogForm({ vendor, onOpenChange, onSave }: DialogProps & { onOpenChange: (open: boolean) => void }) {
   const { t } = useTranslation('finance')
   const [email, setEmail] = useState(vendor.email)
   const [phone, setPhone] = useState(vendor.phone ?? '')
@@ -122,16 +121,16 @@ function VendorContactsDialogForm({ vendor, onOpenChange, onSave }: Omit<DialogP
             <Input aria-label={t('vendors.detail.contacts.role')} placeholder={t('vendors.detail.contacts.rolePlaceholder')} maxLength={120} value={row.role ?? ''} onChange={(e) => setRow(index, { role: e.target.value })} />
             <Input aria-label={t('vendors.detail.contacts.phone')} placeholder={t('vendors.detail.contacts.phone')} type='tel' maxLength={40} value={row.phone ?? ''} onChange={(e) => setRow(index, { phone: e.target.value })} />
             <Input aria-label={t('vendors.detail.contacts.email')} placeholder={t('vendors.detail.contacts.email')} type='email' value={row.email ?? ''} onChange={(e) => setRow(index, { email: e.target.value })} />
-            <Button type='button' variant='ghost' size='sm' className='justify-self-start' onClick={() => setRows((current) => current.filter((_, i) => i !== index))}>
+            <button type='button' className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'justify-self-start')} onClick={() => setRows((current) => current.filter((_, i) => i !== index))}>
               <Trash2 className='mr-1 h-4 w-4' aria-hidden='true' />
               {t('vendors.detail.contacts.remove')}
-            </Button>
+            </button>
           </fieldset>
         ))}
-        <Button type='button' variant='outline' size='sm' onClick={() => setRows((current) => [...current, { ...BLANK_ROW }])}>
+        <button type='button' className={buttonVariants({ variant: 'outline', size: 'sm' })} onClick={() => setRows((current) => [...current, { ...BLANK_ROW }])}>
           <Plus className='mr-1 h-4 w-4' aria-hidden='true' />
           {t('vendors.detail.contacts.add')}
-        </Button>
+        </button>
       </div>
       <DialogFooter>
         <Button type='button' variant='outline' onClick={() => onOpenChange(false)}>{t('actions.cancel')}</Button>
@@ -141,15 +140,21 @@ function VendorContactsDialogForm({ vendor, onOpenChange, onSave }: Omit<DialogP
   )
 }
 
-function VendorContactsDialog({ open, onOpenChange, ...rest }: DialogProps) {
+function VendorContactsDialog({ vendor, onSave }: DialogProps) {
   const { t } = useTranslation('finance')
+  const [open, setOpen] = useState(false)
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button type='button' variant='ghost' size='icon' aria-label={t('vendors.detail.contacts.edit')}>
+          <Pencil className='h-4 w-4' aria-hidden='true' />
+        </Button>
+      </DialogTrigger>
       <DialogContent className='max-h-[90dvh] overflow-y-auto sm:max-w-[480px]'>
         <DialogHeader>
           <DialogTitle>{t('vendors.detail.contacts.dialogTitle')}</DialogTitle>
         </DialogHeader>
-        <VendorContactsDialogForm {...rest} onOpenChange={onOpenChange} />
+        <VendorContactsDialogForm vendor={vendor} onSave={onSave} onOpenChange={setOpen} />
       </DialogContent>
     </Dialog>
   )
@@ -158,7 +163,6 @@ function VendorContactsDialog({ open, onOpenChange, ...rest }: DialogProps) {
 /** E-mail, switchboard phone and contact persons as `mailto:`/`tel:` links; edited only through the pencil. */
 export function VendorContactDetails({ vendor, onSave }: { vendor: Vendor; onSave: DialogProps['onSave'] }) {
   const { t } = useTranslation('finance')
-  const [editing, setEditing] = useState(false)
   const contacts = vendor.contacts ?? []
 
   return (
@@ -172,9 +176,7 @@ export function VendorContactDetails({ vendor, onSave }: { vendor: Vendor; onSav
             <div className='text-sm text-muted-foreground'>{t('vendors.detail.contacts.noPhone')}</div>
           )}
         </div>
-        <Button type='button' variant='ghost' size='icon' aria-label={t('vendors.detail.contacts.edit')} onClick={() => setEditing(true)}>
-          <Pencil className='h-4 w-4' aria-hidden='true' />
-        </Button>
+        <VendorContactsDialog vendor={vendor} onSave={onSave} />
       </div>
       <div className='space-y-2 pt-2 border-t'>
         <div className='text-sm font-medium'>{t('vendors.detail.contacts.persons')}</div>
@@ -188,9 +190,6 @@ export function VendorContactDetails({ vendor, onSave }: { vendor: Vendor; onSav
           </ul>
         )}
       </div>
-      {editing ? (
-        <VendorContactsDialog vendor={vendor} open onOpenChange={setEditing} onSave={onSave} />
-      ) : null}
     </div>
   )
 }
