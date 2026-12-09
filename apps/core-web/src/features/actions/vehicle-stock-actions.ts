@@ -11,6 +11,7 @@ import {
   PackageCheck,
   Plus,
   Trash2,
+  Undo2,
   Wrench,
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -19,6 +20,7 @@ import type { VehicleStockDetail, VehicleStockRow } from '@/api/vehicle-stock'
 import { useCreateWorkshopOrder } from '@/api/workshop'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { getErrorMessage } from '@/lib/error-utils'
+import { can } from '@/access/access'
 import { canOpenVehicleStock } from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 
@@ -72,6 +74,53 @@ export function isVehicleStockSellable(
   vehicle: Pick<VehicleStockDetailRecord, 'stock_status'>,
 ): boolean {
   return vehicle.stock_status === 'IN_STOCK' || vehicle.stock_status === 'RESERVED'
+}
+
+export type VehicleCostActionRecord = {
+  stock_status: string | null
+  /** The ledger entry a cancel acts on. */
+  entryId?: string
+}
+
+export type VehicleCostActionContext = {
+  openDialog: () => void
+  reverse: (entryId: string) => void | Promise<void>
+}
+
+/** External cost can be booked or cancelled while the vehicle is in stock; a sold vehicle's margin is closed. */
+export function isVehicleCostBookable(vehicle: Pick<VehicleCostActionRecord, 'stock_status'>): boolean {
+  return vehicle.stock_status !== null && vehicle.stock_status !== 'SOLD'
+}
+
+export function createVehicleCostActions(t: TFunction<'vehicleStock'>) {
+  const add: EntityActionDefinition<VehicleCostActionRecord, VehicleCostActionContext> = {
+    id: ENTITY_ACTION_IDS.vehicleStockCostAdd,
+    kind: 'dialog',
+    label: t('stockDetail.cost.add'),
+    icon: Plus,
+    isAllowed: (access) => can(access, 'vehicle_stock.cost.create'),
+    isEnabled: isVehicleCostBookable,
+    run: (_record, { openDialog }) => openDialog(),
+  }
+
+  const reverse: EntityActionDefinition<VehicleCostActionRecord, VehicleCostActionContext> = {
+    id: ENTITY_ACTION_IDS.vehicleStockCostReverse,
+    kind: 'run',
+    label: t('stockDetail.cost.reverse'),
+    icon: Undo2,
+    destructive: true,
+    confirm: {
+      title: t('stockDetail.cost.reverseTitle'),
+      description: t('stockDetail.cost.reverseDescription'),
+      confirmLabel: t('stockDetail.cost.reverse'),
+      cancelLabel: t('stockDetail.cost.keep'),
+    },
+    isAllowed: (access) => can(access, 'vehicle_stock.cost.reverse'),
+    isEnabled: (record) => isVehicleCostBookable(record) && Boolean(record.entryId),
+    run: (record, { reverse: reverseCost }) => (record.entryId ? reverseCost(record.entryId) : undefined),
+  }
+
+  return { add, reverse }
 }
 
 export function createVehicleStockListActions(t: TFunction<'vehicleStock'>) {

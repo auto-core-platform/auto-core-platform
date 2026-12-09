@@ -22,6 +22,8 @@ import { VehicleStockStatus } from '@prisma/client';
 import { VehicleStockQueryService } from './vehicle-stock-query.service.js';
 import { PatchVehicleStockDto } from './dto/patch-vehicle-stock.dto.js';
 import { MoveVehicleSiteDto } from './dto/move-vehicle-site.dto.js';
+import { CreateVehicleCostDto } from './dto/vehicle-cost.dto.js';
+import { VehicleCostService } from './vehicle-cost.service.js';
 import { VehicleStockMoveService } from './vehicle-stock-move.service.js';
 import { VehicleStockReportsService } from './vehicle-stock-reports.service.js';
 import {
@@ -58,6 +60,7 @@ export class VehicleStockController {
   constructor(
     private readonly stock: VehicleStockQueryService,
     private readonly moves: VehicleStockMoveService,
+    private readonly costs: VehicleCostService,
     private readonly reports: VehicleStockReportsService,
     private readonly gewaehrleistungDueCursorList: GewaehrleistungDueCursorListService,
   ) {}
@@ -220,5 +223,23 @@ export class VehicleStockController {
     @Body() dto: MoveVehicleSiteDto,
   ) {
     return this.moves.moveAcrossSites(vehicleId, dto);
+  }
+
+  @Post(':vehicleId/costs')
+  @ApiOperation({ summary: 'Book external cost on a stock vehicle' })
+  createCost(
+    @Param('vehicleId') vehicleId: string,
+    @Body() dto: CreateVehicleCostDto,
+  ) {
+    return this.costs.create(vehicleId, dto);
+  }
+
+  @Post(':vehicleId/costs/:entryId/reverse')
+  @ApiOperation({ summary: 'Cancel (storno) a booked external cost entry' })
+  reverseCost(
+    @Param('vehicleId') vehicleId: string,
+    @Param('entryId') entryId: string,
+  ) {
+    return this.costs.reverse(vehicleId, entryId);
   }
 }

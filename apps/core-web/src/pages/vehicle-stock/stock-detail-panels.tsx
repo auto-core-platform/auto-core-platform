@@ -1,7 +1,13 @@
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 
 import type { Customer } from '@/api/types'
-import type { VehicleStockDetail } from '@/api/vehicle-stock'
+import { useReverseVehicleCost, type VehicleLedgerEntry, type VehicleStockDetail } from '@/api/vehicle-stock'
+import { useAccess } from '@/access/use-access'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { createVehicleCostActions, type VehicleCostActionContext } from '@/features/actions/vehicle-stock-actions'
+import { getErrorMessage } from '@/lib/error-utils'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
@@ -15,6 +21,8 @@ import {
 import { FieldSaveFailures } from '@/features/interaction/use-optimistic-field-save'
 import { formatCurrency } from '@/lib/utils'
 import { useVehicleStockFieldSaves } from './useVehicleStockFieldSaves'
+import { VehicleCostDialog, useCostCategoryLabel } from './VehicleCostDialog'
+import { isReversibleCost } from './vehicle-cost-form'
 
 function RegistrationCertificateField({
   value,
@@ -138,12 +146,59 @@ export function StockDetailsPanel({ vehicle, vehicleId }: { vehicle: VehicleStoc
   )
 }
 
-export function StockLedgerPanel({ entries }: { entries: VehicleStockDetail['ledger_entries'] }) {
+function LedgerEntryLabel({ entry }: { entry: VehicleLedgerEntry }) {
   const { t } = useTranslation('vehicleStock')
+  const categoryLabel = useCostCategoryLabel()
+  if (!entry.cost_category) return <>{entry.entry_type}</>
+  const detail = [entry.supplier, entry.document_reference].filter(Boolean).join(' · ')
+  return (
+    <>
+      <div>
+        {entry.reversal_of_id ? t('stockDetail.cost.reversal') + ': ' : ''}
+        {categoryLabel(entry.cost_category)}
+      </div>
+      {detail ? <div className="text-xs text-muted-foreground">{detail}</div> : null}
+    </>
+  )
+}
+
+export function StockLedgerPanel({ vehicleId, vehicle }: { vehicleId: string; vehicle: VehicleStockDetail }) {
+  const { t } = useTranslation('vehicleStock')
+  const access = useAccess()
+  const reverse = useReverseVehicleCost(vehicleId)
+  const entries = vehicle.ledger_entries
+  const [costOpen, setCostOpen] = useState(false)
+  const actions = useMemo(() => createVehicleCostActions(t), [t])
+  const runContext = useMemo<VehicleCostActionContext>(
+    () => ({
+      openDialog: () => setCostOpen(true),
+      reverse: async (entryId) => {
+        try {
+          await reverse.mutateAsync(entryId)
+          toast.success(t('stockDetail.cost.reversed'))
+        } catch (error) {
+          toast.error(getErrorMessage(error, t('stockDetail.cost.reverseFailed')))
+        }
+      },
+    }),
+    [reverse, t],
+  )
+  const canReverse = actions.reverse.isAllowed(access) && actions.reverse.isEnabled({ ...vehicle, entryId: 'any' })
 
   return (
     <div className="rounded-lg border p-4 space-y-3">
-      <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{t('stockDetail.ledger')}</h2>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{t('stockDetail.ledger')}</h2>
+        <RegistryActionButton
+          action={actions.add}
+          record={vehicle}
+          runContext={runContext}
+          access={access}
+          showIcon={false}
+          size="sm"
+          className="max-sm:min-h-11"
+        />
+      </div>
       {entries.length === 0 ? (
         <Empty className="p-6 md:p-6">
           <EmptyDescription>{t('stockDetail.noLedger')}</EmptyDescription>
@@ -154,18 +209,38 @@ export function StockLedgerPanel({ entries }: { entries: VehicleStockDetail['led
             <TableRow>
               <TableHead>{t('stockDetail.ledgerType')}</TableHead>
               <TableHead className="text-right">{t('stockDetail.ledgerAmount')}</TableHead>
+              {canReverse ? <TableHead className="w-0" /> : null}
             </TableRow>
           </TableHeader>
           <TableBody>
             {entries.map((entry) => (
               <TableRow key={entry.id}>
-                <TableCell>{entry.entry_type}</TableCell>
+                <TableCell>
+                  <LedgerEntryLabel entry={entry} />
+                </TableCell>
                 <TableCell className="text-right">{formatCurrency(entry.amount)}</TableCell>
+                {canReverse ? (
+                  <TableCell className="text-right">
+                    {isReversibleCost(entry, entries) ? (
+                      <RegistryActionButton
+                        action={actions.reverse}
+                        record={{ ...vehicle, entryId: entry.id }}
+                        runContext={runContext}
+                        access={access}
+                        variant="ghost"
+                        showIcon={false}
+                        size="sm"
+                        className="max-sm:min-h-11"
+                      />
+                    ) : null}
+                  </TableCell>
+                ) : null}
               </TableRow>
             ))}
           </TableBody>
         </Table>
       )}
+      <VehicleCostDialog vehicleId={vehicleId} open={costOpen} onOpenChange={setCostOpen} />
     </div>
   )
 }
