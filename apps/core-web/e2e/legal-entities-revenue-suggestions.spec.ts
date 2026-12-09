@@ -1,7 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { DE_COMMON, DE_SETTINGS } from './helpers/de-settings';
-import { createMockAccountingProfile, createMockLegalEntity } from './utils/mock-factories';
+import { mockCommonSettingsApi } from './utils/settings-api-mocks';
+import { createMockAccountingProfile, createMockLegalEntity, createMockListResponse } from './utils/mock-factories';
 
 const mappings = DE_SETTINGS.legalEntities.profile.mappings;
 
@@ -65,7 +66,16 @@ test.describe('Accounting profile revenue account suggestions', () => {
       },
     );
 
-    await corePage.navigate('/settings/legal-entities');
+    await mockCommonSettingsApi(page);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/finance/accounting-exports'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(createMockListResponse([])),
+      }),
+    );
+    await corePage.navigate(`/settings/finance?legalEntityId=${entity.id}`);
+    await page.getByRole('tab', { name: DE_SETTINGS.finance.subTabs.accountingExport }).click();
 
     await expect(page.getByText(/Ohne Erlöskonto \(3\): Teile, Reifen, Arbeit/)).toBeVisible();
     await expect(page.getByLabel(mappings.revenueAccount).first()).toBeVisible();

@@ -84,6 +84,12 @@ function TransferRouteCard({ transfer }: { transfer: StockTransfer }) {
             <p>{transfer.rejectReason}</p>
           </div>
         ) : null}
+        {transfer.returnReason ? (
+          <div>
+            <p className="text-muted-foreground">{t('inventory:stockTransfers.detail.returnReasonLabel')}</p>
+            <p>{t(`inventory:stockTransfers.detail.returnReasons.${transfer.returnReason}`)}</p>
+          </div>
+        ) : null}
         {transfer.cancelReason ? (
           <div>
             <p className="text-muted-foreground">{t('inventory:stockTransfers.detail.cancelReason')}</p>

@@ -52,6 +52,12 @@ async function mockApi(page: Page, notices: unknown[]) {
   )
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}`), (route) => json(route, stockVehicle))
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => json(route, createMockListResponse([])))
+  // The trade-in section reads the buyer's vehicles from the customer detail.
+  await page.route(/\/api\/customers\/[^/?]+(\?.*)?$/, (route) =>
+    json(route, { id: 'buyer-1', type: 'PRIVATE', first_name: 'Test', last_name: 'Customer', email: null, vehicles: [], workshop_orders: [] }),
+  );
+  // The sale's trade-in section looks up the buyer's vehicles (VIN search).
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles'), (route) => json(route, createMockListResponse([])))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-sales/${SALE_ID}`), (route) => json(route, sale))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}/listing`), (route) => json(route, {}))
 }

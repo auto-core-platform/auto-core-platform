@@ -89,6 +89,18 @@ export function createVehicleStockListActions(t: TFunction<'vehicleStock'>) {
     },
   }
 
+  const sales: EntityActionDefinition<object, VehicleStockListActionContext> = {
+    id: ENTITY_ACTION_IDS.vehicleStockSales,
+    kind: 'navigate',
+    label: t('stockList.sales'),
+    icon: BarChart3,
+    isAllowed: canOpenVehicleStock,
+    isEnabled: () => true,
+    run: (_record, { navigate }) => {
+      navigate(`${APP_ROUTE_PATHS.vehicleStockReports}?tab=margin`)
+    },
+  }
+
   const createPurchase: EntityActionDefinition<object, VehicleStockListActionContext> = {
     id: ENTITY_ACTION_IDS.vehicleStockCreatePurchase,
     kind: 'navigate',
@@ -101,7 +113,7 @@ export function createVehicleStockListActions(t: TFunction<'vehicleStock'>) {
     },
   }
 
-  return { reports, createPurchase }
+  return { reports, sales, createPurchase }
 }
 
 export function createVehicleStockDeleteDraftAction(
