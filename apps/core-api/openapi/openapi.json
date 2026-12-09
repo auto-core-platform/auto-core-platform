@@ -1651,6 +1651,7 @@
                 "PARTIAL",
                 "COMPLETED",
                 "open",
+                "in_transit",
                 "all"
               ]
             }
@@ -2695,6 +2696,76 @@
         },
         "responses": {
           "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseInvoiceResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "PurchaseInvoice"
+        ]
+      }
+    },
+    "/api/purchase-invoices/{id}/cancel": {
+      "patch": {
+        "operationId": "PurchaseInvoiceController_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelPurchaseInvoiceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseInvoiceResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "PurchaseInvoice"
+        ]
+      }
+    },
+    "/api/purchase-invoices/{id}/copy-as-draft": {
+      "post": {
+        "operationId": "PurchaseInvoiceController_copyAsDraft",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
             "description": "",
             "content": {
               "application/json": {
@@ -8293,15 +8364,9 @@
             "name": "status",
             "required": false,
             "in": "query",
+            "description": "One or more of DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, comma separated.",
             "schema": {
-              "type": "string",
-              "enum": [
-                "DRAFT",
-                "CONFIRMED",
-                "IN_PROGRESS",
-                "COMPLETED",
-                "INVOICED"
-              ]
+              "type": "string"
             }
           },
           {
@@ -8362,15 +8427,9 @@
             "name": "status",
             "required": false,
             "in": "query",
+            "description": "One or more of DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, comma separated.",
             "schema": {
-              "type": "string",
-              "enum": [
-                "DRAFT",
-                "CONFIRMED",
-                "IN_PROGRESS",
-                "COMPLETED",
-                "INVOICED"
-              ]
+              "type": "string"
             }
           },
           {
@@ -14396,6 +14455,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartTaskDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -21338,6 +21407,33 @@
             "description": "Search by tenant name or slug",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "sortDirection",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "sortField",
+            "required": false,
+            "in": "query",
+            "description": "Sort field; default is creation order",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "name",
+                "slug",
+                "memberCount",
+                "isActive"
+              ]
             }
           }
         ],
@@ -28628,6 +28724,14 @@
             "type": "string",
             "nullable": true
           },
+          "created_by_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "balance_after": {
+            "type": "string",
+            "nullable": true
+          },
           "reversal_of_transaction_id": {
             "type": "string",
             "nullable": true
@@ -29572,6 +29676,19 @@
           "account_number": {
             "type": "string"
           },
+          "payment_term_days": {
+            "type": "number",
+            "nullable": true
+          },
+          "skonto_days": {
+            "type": "number",
+            "nullable": true
+          },
+          "skonto_percent": {
+            "type": "string",
+            "nullable": true,
+            "description": "Decimal string"
+          },
           "supportedBrands": {
             "type": "array",
             "items": {
@@ -29979,6 +30096,14 @@
           "dueDate": {
             "type": "string"
           },
+          "skontoDeadline": {
+            "type": "string",
+            "nullable": true
+          },
+          "skontoPercent": {
+            "type": "number",
+            "nullable": true
+          },
           "documentTotal": {
             "type": "number",
             "nullable": true,
@@ -30004,7 +30129,8 @@
         "enum": [
           "DRAFT",
           "POSTED",
-          "PAID"
+          "PAID",
+          "CANCELLED"
         ]
       },
       "PurchaseInvoiceLinePurchaseOrderDto": {
@@ -30247,6 +30373,15 @@
             "format": "date-time",
             "type": "string"
           },
+          "skonto_deadline": {
+            "type": "string",
+            "nullable": true
+          },
+          "skonto_percent": {
+            "type": "string",
+            "nullable": true,
+            "example": "2.00"
+          },
           "total_amount": {
             "type": "string",
             "example": "100.00"
@@ -30270,6 +30405,23 @@
             "items": {
               "$ref": "#/components/schemas/PurchaseInvoiceLineResponseDto"
             }
+          },
+          "cancelled_at": {
+            "type": "string",
+            "nullable": true
+          },
+          "cancelled_by_user": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseInvoicePaymentUserDto"
+              }
+            ]
+          },
+          "cancel_reason": {
+            "type": "string",
+            "nullable": true
           },
           "payments": {
             "description": "Payment history (detail only).",
@@ -30352,6 +30504,18 @@
             "description": "Confirms posting although the bill total differs from the document total."
           }
         }
+      },
+      "CancelPurchaseInvoiceDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Why the posted bill is reversed."
+          }
+        },
+        "required": [
+          "reason"
+        ]
       },
       "RecordPurchaseInvoicePaymentDto": {
         "type": "object",
@@ -47058,9 +47222,22 @@
           "updatedAt"
         ]
       },
+      "StartTaskDto": {
+        "type": "object",
+        "properties": {
+          "clockIn": {
+            "type": "boolean",
+            "description": "Clock in first when the mechanic is not clocked in. Without it, starting while clocked out, paused or at the doctor returns 409 MECHANIC_ATTENDANCE_REQUIRED."
+          }
+        }
+      },
       "SwitchTaskDto": {
         "type": "object",
         "properties": {
+          "clockIn": {
+            "type": "boolean",
+            "description": "Clock in first when the mechanic is not clocked in. Without it, starting while clocked out, paused or at the doctor returns 409 MECHANIC_ATTENDANCE_REQUIRED."
+          },
           "previousPauseReason": {
             "type": "string",
             "enum": [

@@ -759,6 +759,38 @@ export interface paths {
         patch: operations["PurchaseInvoiceController_post"];
         trace?: never;
     };
+    "/api/purchase-invoices/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["PurchaseInvoiceController_cancel"];
+        trace?: never;
+    };
+    "/api/purchase-invoices/{id}/copy-as-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PurchaseInvoiceController_copyAsDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchase-invoices/{id}/pay": {
         parameters: {
             query?: never;
@@ -8761,6 +8793,8 @@ export interface components {
             value_source?: components["schemas"]["StockAdjustmentValueSource"] | null;
             override_reason?: string | null;
             created_by_user_id?: string | null;
+            created_by_name?: string | null;
+            balance_after?: string | null;
             reversal_of_transaction_id?: string | null;
             reversed_by_transaction_id?: string | null;
             /** Format: date-time */
@@ -9064,6 +9098,10 @@ export interface components {
             name: string;
             email: string;
             account_number: string;
+            payment_term_days?: number | null;
+            skonto_days?: number | null;
+            /** @description Decimal string */
+            skonto_percent?: string | null;
             supportedBrands?: components["schemas"]["BrandResponseDto"][];
             /** Format: date-time */
             createdAt: string;
@@ -9199,12 +9237,14 @@ export interface components {
             vendorInvoiceNumber: string;
             invoiceDate: string;
             dueDate: string;
+            skontoDeadline?: string | null;
+            skontoPercent?: number | null;
             /** @description Gross total printed on the paper bill. Omit to keep, null to clear. */
             documentTotal?: number | null;
             items: components["schemas"]["CreatePurchaseInvoiceLineDto"][];
         };
         /** @enum {string} */
-        PurchaseInvoiceStatus: "DRAFT" | "POSTED" | "PAID";
+        PurchaseInvoiceStatus: "DRAFT" | "POSTED" | "PAID" | "CANCELLED";
         PurchaseInvoiceLinePurchaseOrderDto: {
             id: string;
             order_number: string;
@@ -9272,6 +9312,9 @@ export interface components {
             invoice_date: string;
             /** Format: date-time */
             due_date: string;
+            skonto_deadline?: string | null;
+            /** @example 2.00 */
+            skonto_percent?: string | null;
             /** @example 100.00 */
             total_amount: string;
             /**
@@ -9284,6 +9327,9 @@ export interface components {
             /** @example 100.00 */
             open_amount: string;
             lines: components["schemas"]["PurchaseInvoiceLineResponseDto"][];
+            cancelled_at?: string | null;
+            cancelled_by_user?: components["schemas"]["PurchaseInvoicePaymentUserDto"] | null;
+            cancel_reason?: string | null;
             /** @description Payment history (detail only). */
             payments?: components["schemas"]["PurchaseInvoicePaymentResponseDto"][];
             /** @description Original supplier document (detail only). */
@@ -9302,6 +9348,10 @@ export interface components {
         PostPurchaseInvoiceDto: {
             /** @description Confirms posting although the bill total differs from the document total. */
             acknowledgeTotalDifference?: boolean;
+        };
+        CancelPurchaseInvoiceDto: {
+            /** @description Why the posted bill is reversed. */
+            reason: string;
         };
         RecordPurchaseInvoicePaymentDto: {
             /**
@@ -14057,7 +14107,13 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        StartTaskDto: {
+            /** @description Clock in first when the mechanic is not clocked in. Without it, starting while clocked out, paused or at the doctor returns 409 MECHANIC_ATTENDANCE_REQUIRED. */
+            clockIn?: boolean;
+        };
         SwitchTaskDto: {
+            /** @description Clock in first when the mechanic is not clocked in. Without it, starting while clocked out, paused or at the doctor returns 409 MECHANIC_ATTENDANCE_REQUIRED. */
+            clockIn?: boolean;
             /**
              * @description Pause reason applied to the task being vacated. Determines the resulting status of the previous task.
              * @enum {string}
@@ -20081,7 +20137,7 @@ export interface operations {
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: string;
-                status?: "DRAFT" | "SENT" | "PARTIAL" | "COMPLETED" | "open" | "all";
+                status?: "DRAFT" | "SENT" | "PARTIAL" | "COMPLETED" | "open" | "in_transit" | "all";
             };
             header?: {
                 /** @description Required in cursor mode (ADR-0038). */
@@ -20658,6 +20714,52 @@ export interface operations {
         };
         responses: {
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseInvoiceResponseDto"];
+                };
+            };
+        };
+    };
+    PurchaseInvoiceController_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelPurchaseInvoiceDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseInvoiceResponseDto"];
+                };
+            };
+        };
+    };
+    PurchaseInvoiceController_copyAsDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -23733,7 +23835,8 @@ export interface operations {
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: string;
-                status?: "DRAFT" | "CONFIRMED" | "IN_PROGRESS" | "COMPLETED" | "INVOICED";
+                /** @description One or more of DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, comma separated. */
+                status?: string;
             };
             header?: {
                 /** @description Required in cursor mode (ADR-0038). */
@@ -23782,7 +23885,8 @@ export interface operations {
             query?: {
                 params?: string;
                 search?: string;
-                status?: "DRAFT" | "CONFIRMED" | "IN_PROGRESS" | "COMPLETED" | "INVOICED";
+                /** @description One or more of DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, comma separated. */
+                status?: string;
             };
             header: {
                 "X-ACP-Scope-Context": string;
@@ -27476,7 +27580,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["StartTaskDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -31686,6 +31794,9 @@ export interface operations {
                 page?: number;
                 /** @description Search by tenant name or slug */
                 search?: string;
+                sortDirection?: "asc" | "desc";
+                /** @description Sort field; default is creation order */
+                sortField?: "name" | "slug" | "memberCount" | "isActive";
             };
             header?: never;
             path?: never;

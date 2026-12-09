@@ -109,6 +109,48 @@ describe('invoice-draft-reconciliation.helpers', () => {
     });
   });
 
+  it('AUT-1629: saves positions and reloads the draft lines in document order', async () => {
+    tx.invoice.updateMany.mockResolvedValue({ count: 1 });
+    tx.invoice.findFirst.mockResolvedValue({ id: 'inv-1', items: [] });
+    const line = (description: string, position: number) => ({
+      tenant_id: 'tenant-1',
+      description,
+      quantity: 1,
+      unit_price: 1,
+      tax_rate: 20,
+      revenue_group_name: null,
+      position,
+    });
+
+    await reconcileDraftInvoiceItems(tx as never, {
+      invoiceId: 'inv-1',
+      tenantId: 'tenant-1',
+      headerData: {
+        customer_id: 'customer-1',
+        total_net: 2,
+        total_tax: 0.4,
+        total_gross: 2.4,
+      },
+      formattedItems: [line('B', 0), line('A', 1)],
+    });
+
+    expect(tx.invoiceItem.createMany).toHaveBeenCalledWith({
+      data: [
+        expect.objectContaining({ description: 'B', position: 0 }),
+        expect.objectContaining({ description: 'A', position: 1 }),
+      ],
+    });
+    expect(tx.invoice.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        include: {
+          items: {
+            orderBy: [{ position: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+          },
+        },
+      }),
+    );
+  });
+
   it('rejects updates when invoice is no longer draft', async () => {
     tx.invoice.updateMany.mockResolvedValue({ count: 0 });
 
