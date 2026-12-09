@@ -93,6 +93,8 @@ describe('PurchaseInvoice (e2e)', () => {
     await prisma.purchaseInvoicePayment.deleteMany();
     await prisma.purchaseInvoiceLine.deleteMany();
     await prisma.purchaseInvoice.deleteMany();
+    await prisma.purchaseReceiptLine.deleteMany();
+    await prisma.purchaseReceipt.deleteMany();
     await prisma.purchaseOrderItem.deleteMany();
     await prisma.purchaseOrder.deleteMany();
     await prisma.catalogItem.deleteMany();
