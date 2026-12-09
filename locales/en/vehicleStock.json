@@ -187,6 +187,7 @@
     "backAria": "Back to vehicle stock",
     "backToVehicleAria": "Back to vehicle",
     "viewStock": "View stock",
+    "reservedBuyerHint": "Reserved for {{name}}",
     "buyer": "Buyer",
     "salePriceGross": "Sale price (gross)",
     "priceInsight": {

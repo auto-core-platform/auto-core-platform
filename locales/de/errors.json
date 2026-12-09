@@ -817,6 +817,7 @@
     "VEHICLE_PURCHASE_VIN_INVALID": "Die FIN muss 17 Zeichen haben (A–Z ohne I, O, Q und 0–9).",
     "VEHICLE_PURCHASE_VIN_IN_STOCK": "Dieses Fahrzeug ist bereits im Bestand. Bitte öffnen Sie das vorhandene Fahrzeug.",
     "VEHICLE_PURCHASE_YEAR_INVALID": "Das Baujahr darf nicht nach {{maxYear}} liegen.",
+    "VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER": "Das Fahrzeug ist für {{customerName}} reserviert. Wählen Sie diesen Kunden als Käufer oder heben Sie zuerst die Reservierung auf.",
     "VEHICLE_STALE_PROPOSAL": "Die Fahrzeugdaten wurden seit der Erstellung dieses Vorschlags geändert. Bitte neu laden und erneut vorschlagen.",
     "VEHICLE_STOCK_PURCHASE_REQUIRED": "Ausstattung kann nur für ein Fahrzeug mit erfasstem Bestandseinkauf gespeichert werden.",
     "VEHICLE_VIN_DUPLICATE": "Diese FIN gehört zu {{existingVehicleLabel}}.",
