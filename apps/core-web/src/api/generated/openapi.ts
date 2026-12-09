@@ -13866,6 +13866,8 @@ export interface components {
             first_name: string | null;
             last_name: string | null;
             company_name: string | null;
+            email: string | null;
+            phone: string | null;
         };
         GewaehrleistungDueListItemDto: {
             id: string;
@@ -13881,6 +13883,8 @@ export interface components {
             gewaehrleistung_rule_version: string | null;
             vehicle: components["schemas"]["GewaehrleistungDueVehicleDto"];
             customer: components["schemas"]["GewaehrleistungDueCustomerDto"];
+            /** @description False when the customer has no active phone consent or is contact-blocked: do not call. */
+            phone_consent_allowed: boolean;
         };
         GewaehrleistungDueListResponseDto: {
             data: components["schemas"]["GewaehrleistungDueListItemDto"][];

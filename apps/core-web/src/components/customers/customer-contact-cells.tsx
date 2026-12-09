@@ -1,0 +1,66 @@
+import { Mail, Phone } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
+import { Badge } from '@/components/ui/badge'
+
+const LINK_CLASS =
+  'inline-flex min-h-11 items-center gap-1.5 text-primary underline-offset-4 hover:underline md:min-h-0'
+
+/** Customer name as a real link to the customer (new tab with Ctrl+click); plain text without an id. */
+export function CustomerNameLink({ customerId, name }: { customerId: string | null; name: string }) {
+  if (!customerId) return <span>{name}</span>
+  return (
+    <Link
+      to={`/customers/${customerId}`}
+      className={LINK_CLASS}
+      data-testid="customer-name-link"
+      onClick={(event) => event.stopPropagation()}
+    >
+      {name}
+    </Link>
+  )
+}
+
+/**
+ * Phone of a customer. Only with phone consent it is a `tel:` link; without it the number stays plain text with a
+ * "do not call" badge, so nobody calls without permission.
+ */
+export function CustomerPhoneCell({
+  phone,
+  phoneConsentAllowed,
+  emDash,
+}: {
+  phone: string | null
+  phoneConsentAllowed: boolean
+  emDash: string
+}) {
+  const { t } = useTranslation('vehicles')
+  if (!phone) return <span>{emDash}</span>
+  if (phoneConsentAllowed) {
+    return (
+      <a href={`tel:${phone}`} className={LINK_CLASS} onClick={(event) => event.stopPropagation()}>
+        <Phone className="h-3.5 w-3.5 shrink-0" />
+        <span>{phone}</span>
+      </a>
+    )
+  }
+  return (
+    <div className="space-y-1">
+      <div className="text-muted-foreground">{phone}</div>
+      <Badge variant="destructive" data-testid="customer-no-call-badge">
+        {t('customerContact.noCall')}
+      </Badge>
+    </div>
+  )
+}
+
+/** E-mail of a customer as a `mailto:` link. */
+export function CustomerEmailCell({ email, emDash }: { email: string | null; emDash: string }) {
+  if (!email) return <span>{emDash}</span>
+  return (
+    <a href={`mailto:${email}`} className={LINK_CLASS} onClick={(event) => event.stopPropagation()}>
+      <Mail className="h-3.5 w-3.5 shrink-0" />
+      <span className="break-all">{email}</span>
+    </a>
+  )
+}
