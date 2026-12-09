@@ -2,6 +2,7 @@ import type { Access } from '@/access/access'
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { useIsMobile } from '@/hooks/use-mobile'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { Card, CardContent } from '@/components/ui/card'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
@@ -257,6 +258,12 @@ export default function VehicleStockReportsPage() {
               row.days_in_stock === null ? t('reports.dateMissing') : t('reports.daysUnit', { count: row.days_in_stock }),
               formatMoney(row.cost_basis), formatMoney(row.asking_price), row.location ?? emDash,
             ])}
+            cards={ageRows.map((row) => ({
+              title: `${row.make} ${row.model} (${row.year})`,
+              subtitle: [row.plate ?? row.vin, row.location].filter(Boolean).join(' · ') || emDash,
+              trailing: row.days_in_stock === null ? t('reports.dateMissing') : t('reports.daysUnit', { count: row.days_in_stock }),
+              trailingSub: formatMoney(row.cost_basis),
+            }))}
             onRowClick={(index) => navigate(`/vehicle-stock/${ageRows[index].id}`)}
           />
           <p className="text-sm text-muted-foreground">
@@ -290,6 +297,13 @@ export default function VehicleStockReportsPage() {
               formatMoney(row.gross_margin_eur), row.gross_margin_percent === null ? emDash : formatPercent(Number(row.gross_margin_percent), { maximumFractionDigits: 2 }),
               row.days_to_sell === null ? emDash : t('reports.daysUnit', { count: row.days_to_sell }), formatTaxMode(row.margin_taxed),
             ])}
+            cards={marginRows.map((row) => ({
+              title: `${row.make} ${row.model} (${row.year})`,
+              subtitle: `${row.sale_number} · ${formatDate(row.invoice_date)}`,
+              trailing: formatMoney(row.gross_margin_eur),
+              trailingSub: row.gross_margin_percent === null ? emDash : formatPercent(Number(row.gross_margin_percent), { maximumFractionDigits: 2 }),
+            }))}
+            onRowClick={(index) => navigate(`/vehicle-stock/${marginRows[index].vehicle_id}`)}
           />
         </>
       )}
@@ -310,17 +324,46 @@ export default function VehicleStockReportsPage() {
   )
 }
 
+type ReportCard = { title: string; subtitle: string; trailing: string; trailingSub: string }
+
+/** Phone (below md, like DataTable list mode): one tappable card per row, so vehicle and key figures are visible without sideways scrolling. */
+function ReportCards({ cards, loading, onRowClick }: { cards: ReportCard[]; loading: boolean; onRowClick?: (index: number) => void }) {
+  if (loading) return <div className="space-y-2" aria-hidden="true">{[0, 1, 2].map((key) => <div key={key} className="h-14 animate-pulse rounded-md border bg-muted/40" />)}</div>
+  return (
+    <ul className="divide-y rounded-md border" data-report-cards="true">
+      {cards.map((card, index) => (
+        <li key={`${card.title}-${card.subtitle}-${index}`}>
+          <button type="button" className="flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left" onClick={() => onRowClick?.(index)}>
+            <span className="min-w-0 flex-1">
+              <span className="block break-words font-medium">{card.title}</span>
+              <span className="block break-words text-sm text-muted-foreground">{card.subtitle}</span>
+            </span>
+            <span className="shrink-0 text-right tabular-nums">
+              <span className="block font-medium">{card.trailing}</span>
+              <span className="block text-sm text-muted-foreground">{card.trailingSub}</span>
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 function ReportTable({
   headers,
   rows,
   loading,
+  cards,
   onRowClick,
 }: {
   headers: string[]
   rows: string[][]
   loading: boolean
+  cards: ReportCard[]
   onRowClick?: (index: number) => void
 }) {
+  const isPhone = useIsMobile()
+  if (isPhone) return <ReportCards cards={cards} loading={loading} onRowClick={onRowClick} />
   return (
     <div className="rounded-md border">
       <Table>
