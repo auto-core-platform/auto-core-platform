@@ -88,10 +88,7 @@ describe('MechanicController', () => {
         { provide: WorkshopInspectionService, useValue: mockInspectionService },
         { provide: MechanicFindingService, useValue: mockFindingService },
         { provide: MechanicPartHandoverService, useValue: mockPartHandover },
-        {
-          provide: MechanicPartSuggestionService,
-          useValue: mockPartSuggestions,
-        },
+        { provide: MechanicPartSuggestionService, useValue: mockPartSuggestions },
       ],
     }).compile();
 
@@ -268,11 +265,7 @@ describe('MechanicController', () => {
 
     const result = await controller.suggestParts(TASK_ID, 'öl');
 
-    expect(mockPartSuggestions.search).toHaveBeenCalledWith(
-      MECHANIC_ID,
-      TASK_ID,
-      'öl',
-    );
+    expect(mockPartSuggestions.search).toHaveBeenCalledWith(MECHANIC_ID, TASK_ID, 'öl');
     expect(result).toEqual({ data });
   });
 

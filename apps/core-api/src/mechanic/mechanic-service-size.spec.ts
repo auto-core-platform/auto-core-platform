@@ -12,10 +12,9 @@ describe('mechanic domain service size', () => {
     expect(files.length).toBeGreaterThan(0);
 
     for (const file of files) {
-      const lineCount = readFileSync(
-        join(import.meta.dirname, file),
-        'utf8',
-      ).split('\n').length;
+      const lineCount = readFileSync(join(import.meta.dirname, file), 'utf8').split(
+        '\n',
+      ).length;
       expect({
         file,
         overLimit: lineCount >= MAX_DOMAIN_SERVICE_LINES,

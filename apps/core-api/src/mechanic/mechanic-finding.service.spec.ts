@@ -93,9 +93,7 @@ describe('MechanicFindingService', () => {
   });
 
   it('rejects foreign media ids for the task', async () => {
-    (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
-      OPEN_TASK,
-    );
+    (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(OPEN_TASK);
     (mockPrisma.workshopMedia.findMany as jest.Mock).mockResolvedValue([
       {
         id: 'media-authorized',
@@ -112,9 +110,7 @@ describe('MechanicFindingService', () => {
   });
 
   it('creates a pending agent proposal with finding evidence', async () => {
-    (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
-      OPEN_TASK,
-    );
+    (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(OPEN_TASK);
     (mockPrisma.workshopMedia.findMany as jest.Mock).mockResolvedValue([]);
     mockAgentProposals.persistPendingAction.mockResolvedValue({
       id: 'proposal-1',
@@ -138,9 +134,7 @@ describe('MechanicFindingService', () => {
   });
 
   it('includes all authorized task media when no media_ids are sent', async () => {
-    (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
-      OPEN_TASK,
-    );
+    (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(OPEN_TASK);
     (mockPrisma.workshopMedia.findMany as jest.Mock).mockResolvedValue([
       {
         id: 'media-1',
@@ -179,9 +173,7 @@ describe('MechanicFindingService', () => {
   });
 
   it('replays the same proposal for duplicate command_id', async () => {
-    (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
-      OPEN_TASK,
-    );
+    (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(OPEN_TASK);
     (mockPrisma.workshopMedia.findMany as jest.Mock).mockResolvedValue([]);
     (mockPrisma.agentProposal.findFirst as jest.Mock).mockResolvedValue({
       id: 'proposal-existing',
@@ -204,9 +196,7 @@ describe('MechanicFindingService', () => {
   });
 
   it('rejects duplicate command_id when the stored fingerprint differs', async () => {
-    (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
-      OPEN_TASK,
-    );
+    (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(OPEN_TASK);
     (mockPrisma.workshopMedia.findMany as jest.Mock).mockResolvedValue([]);
     (mockPrisma.agentProposal.findFirst as jest.Mock).mockResolvedValue({
       id: 'proposal-existing',

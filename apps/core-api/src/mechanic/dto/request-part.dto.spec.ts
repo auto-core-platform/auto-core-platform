@@ -32,10 +32,7 @@ describe('RequestPartDto (AUT-1485)', () => {
       'too long description',
       { description: 'x'.repeat(REQUEST_PART_DESCRIPTION_MAX_LENGTH + 1) },
     ],
-    [
-      'too long itemNo',
-      { itemNo: 'x'.repeat(REQUEST_PART_ITEM_NO_MAX_LENGTH + 1) },
-    ],
+    ['too long itemNo', { itemNo: 'x'.repeat(REQUEST_PART_ITEM_NO_MAX_LENGTH + 1) }],
   ])('rejects %s with 400', async (_name, patch) => {
     await expect(validate({ ...valid, ...patch })).rejects.toBeInstanceOf(
       BadRequestException,
@@ -46,22 +43,15 @@ describe('RequestPartDto (AUT-1485)', () => {
     ['omitted itemNo', { itemNo: undefined }],
     ['empty itemNo', { itemNo: '' }],
     ['whitespace itemNo', { itemNo: '  ' }],
-  ])(
-    'accepts %s: the part number is optional (AUT-1484)',
-    async (_name, patch) => {
-      const dto = (await validate({ ...valid, ...patch })) as RequestPartDto;
-      expect(dto.itemNo ?? '').toBe('');
-    },
-  );
+  ])('accepts %s: the part number is optional (AUT-1484)', async (_name, patch) => {
+    const dto = (await validate({ ...valid, ...patch })) as RequestPartDto;
+    expect(dto.itemNo ?? '').toBe('');
+  });
 
   it('accepts values at the length limits unchanged', async () => {
     const itemNo = 'x'.repeat(REQUEST_PART_ITEM_NO_MAX_LENGTH);
     const description = 'x'.repeat(REQUEST_PART_DESCRIPTION_MAX_LENGTH);
-    const dto = (await validate({
-      ...valid,
-      itemNo,
-      description,
-    })) as RequestPartDto;
+    const dto = (await validate({ ...valid, itemNo, description })) as RequestPartDto;
     expect(dto).toMatchObject({ itemNo, description });
   });
 });

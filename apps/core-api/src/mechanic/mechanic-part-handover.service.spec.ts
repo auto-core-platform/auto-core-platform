@@ -1,18 +1,15 @@
 import { jest } from '@jest/globals';
-import {
-  ForbiddenException,
-  UnprocessableEntityException,
-} from '@nestjs/common';
+import { ForbiddenException, UnprocessableEntityException } from '@nestjs/common';
 import { Prisma, WorkshopTaskStatus } from '@prisma/client';
 
-const executeConsumeReservation =
-  jest.fn<(...args: unknown[]) => Promise<unknown>>();
+const executeConsumeReservation = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 jest.unstable_mockModule(
   '../parts-requisition/parts-requisition-lifecycle.helpers.js',
   () => ({ executeConsumeReservation }),
 );
-const { MechanicPartHandoverService } =
-  await import('./mechanic-part-handover.service.js');
+const { MechanicPartHandoverService } = await import(
+  './mechanic-part-handover.service.js'
+);
 
 const TENANT_ID = 'tenant-1';
 const SITE_ID = 'site-1';
@@ -22,12 +19,8 @@ const LINE_ID = 'line-1';
 
 describe('MechanicPartHandoverService', () => {
   const tx = {
-    workshopTask: {
-      findFirst: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
-    },
-    partsReservation: {
-      findMany: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
-    },
+    workshopTask: { findFirst: jest.fn<(...args: unknown[]) => Promise<unknown>>() },
+    partsReservation: { findMany: jest.fn<(...args: unknown[]) => Promise<unknown>>() },
   };
   const prisma = {
     $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
@@ -35,14 +28,8 @@ describe('MechanicPartHandoverService', () => {
   const ledger = {};
   const service = new MechanicPartHandoverService(
     prisma as never,
-    {
-      getTenantId: jest
-        .fn<() => Promise<string>>()
-        .mockResolvedValue(TENANT_ID),
-    } as never,
-    {
-      getSiteId: jest.fn<() => Promise<string>>().mockResolvedValue(SITE_ID),
-    } as never,
+    { getTenantId: jest.fn<() => Promise<string>>().mockResolvedValue(TENANT_ID) } as never,
+    { getSiteId: jest.fn<() => Promise<string>>().mockResolvedValue(SITE_ID) } as never,
     ledger as never,
   );
 

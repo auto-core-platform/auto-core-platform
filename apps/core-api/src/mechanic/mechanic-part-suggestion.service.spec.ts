@@ -62,12 +62,10 @@ describe('MechanicPartSuggestionService', () => {
     const where = prisma.catalogItem.findMany.mock.calls[0][0].where;
     expect(where.tenant_id).toBe('tenant-1');
     expect(where.AND).toHaveLength(2);
-    expect(prisma.inventoryStock.findMany.mock.calls[0][0].where).toMatchObject(
-      {
-        tenant_id: 'tenant-1',
-        site_id: 'site-1',
-      },
-    );
+    expect(prisma.inventoryStock.findMany.mock.calls[0][0].where).toMatchObject({
+      tenant_id: 'tenant-1',
+      site_id: 'site-1',
+    });
     expect(JSON.stringify(result)).not.toMatch(/price/i);
   });
 });
