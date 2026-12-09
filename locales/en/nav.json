@@ -85,6 +85,9 @@
     "legacyOpenItems": "Legacy open items",
     "workshopBookingRequests": "Booking requests"
   },
+  "navKeywords": {
+    "openCampaigns": "recall campaign manufacturer action recall code"
+  },
   "search": {
     "label": "Search",
     "openAria": "Open search",
@@ -164,6 +167,7 @@
       "purchaseOrder": "Purchase orders",
       "purchaseInvoice": "Purchase bills",
       "stockTransfer": "Stock transfers",
+      "vehicleNotice": "Campaigns",
       "employee": "Employees",
       "user": "Users",
       "legalEntity": "Legal entities",

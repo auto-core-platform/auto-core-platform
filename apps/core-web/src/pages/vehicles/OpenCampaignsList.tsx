@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useOpenVehicleNotices, type OpenNoticeFilters, type OpenVehicleNoticesResponse } from '@/api/vehicle-notices'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Badge } from '@/components/ui/badge'
@@ -101,7 +101,8 @@ function CampaignsPager({
 }
 
 function useCampaignFilters() {
-  const [code, setCode] = useState('')
+  const [searchParams] = useSearchParams()
+  const [code, setCode] = useState(() => searchParams.get('code') ?? '')
   const [make, setMake] = useState('')
   const [page, setPage] = useState(1)
   const setFilter = (apply: (value: string) => void) => (value: string) => {

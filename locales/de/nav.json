@@ -85,6 +85,9 @@
     "legacyOpenItems": "Offene Posten Vorsystem",
     "workshopBookingRequests": "Buchungsanfragen"
   },
+  "navKeywords": {
+    "openCampaigns": "Rückruf Kampagne Herstelleraktion Recall Aktionscode"
+  },
   "search": {
     "label": "Suche",
     "openAria": "Suche öffnen",
@@ -164,6 +167,7 @@
       "purchaseOrder": "Bestellungen",
       "purchaseInvoice": "Eingangsrechnungen",
       "stockTransfer": "Umlagerungen",
+      "vehicleNotice": "Aktionen",
       "employee": "Mitarbeiter",
       "user": "Benutzer",
       "legalEntity": "Firmen",

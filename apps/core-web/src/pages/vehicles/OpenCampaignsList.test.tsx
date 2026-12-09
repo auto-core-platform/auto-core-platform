@@ -28,9 +28,9 @@ function mockQuery(state: Record<string, unknown>) {
   } as never)
 }
 
-function renderList() {
+function renderList(url = '/') {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[url]}>
       <OpenCampaignsList />
     </MemoryRouter>,
   )
@@ -50,6 +50,15 @@ describe('OpenCampaignsList', () => {
 
     expect(screen.getByText('Synthetic campaign a')).toBeTruthy()
     expect(screen.getByRole('link', { name: /Skoda Octavia/ }).getAttribute('href')).toBe('/vehicles/v-1')
+  })
+
+  it('starts filtered on the campaign code from the URL (AUT-1798)', () => {
+    mockQuery({ data: { data: [item('a')], total: 1 }, isSuccess: true })
+
+    renderList('/vehicles/open-campaigns?code=UIA-RC-77')
+
+    expect((screen.getByLabelText(deVehicles.openCampaigns.filters.code) as HTMLInputElement).value).toBe('UIA-RC-77')
+    expect(vi.mocked(noticesApi.useOpenVehicleNotices).mock.calls[0][0]).toMatchObject({ external_ref: 'UIA-RC-77' })
   })
 
   it('passes the campaign code and make filters to the query', () => {

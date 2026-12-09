@@ -545,6 +545,17 @@ describe('Global search (e2e)', () => {
     });
     ids.stock_transfer = stockTransfer.id;
 
+    await prismaA.vehicleNotice.create({
+      data: {
+        tenant_id: tenantA.tenantId,
+        vehicle_id: ids.vehicle,
+        type: 'RECALL',
+        title: 'Airbag',
+        external_ref: `UIA-RC-${SUFFIX}`,
+      },
+    });
+    ids.vehicle_notice = `UIA-RC-${SUFFIX}`;
+
     const source = { tenant_id: tenantA.tenantId, source_system: 'synthetic' };
     const legacyImportJob = await prismaA.importJob.create({
       data: {
@@ -1001,6 +1012,12 @@ describe('Global search (e2e)', () => {
         `/stock-transfers/`,
       ],
       [
+        'vehicle_notice',
+        `uia-rc-${SUFFIX}`.toLowerCase(),
+        'vehicle_notice',
+        `/vehicles/open-campaigns?code=`,
+      ],
+      [
         'employee',
         `Searchable Mechanic ${SUFFIX}`,
         'employee',
@@ -1239,6 +1256,7 @@ describe('Global search (e2e)', () => {
         purchase_order: `PO-SRCH-${SUFFIX}`,
         purchase_invoice: `ER-SRCH-${SUFFIX}`,
         stock_transfer: `TR-SRCH-${SUFFIX}`,
+        vehicle_notice: `UIA-RC-${SUFFIX}`,
         employee: `Searchable Mechanic ${SUFFIX}`,
         user: `User${SUFFIX}`,
         legal_entity: `ATU${SUFFIX}`,

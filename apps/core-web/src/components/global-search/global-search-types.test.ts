@@ -63,6 +63,7 @@ describe('search type registry', () => {
       'b',
       'er',
       'um',
+      'ak',
       'm',
       'u',
       'f',
