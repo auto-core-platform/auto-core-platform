@@ -98,7 +98,7 @@ export function WorkshopOrderIntakeDialog({
   const [existingOrderConflict, setExistingOrderConflict] = useState<ExistingOrderConflict | null>(
     null,
   )
-  // Only the existing-vehicle tab shows the banner, so only there tasks are taken over.
+  // The banner shows for any selected vehicle; the task checkboxes only on the existing-vehicle tab.
   const noticeTasks = useIntakeNoticeTasks(selectedVehicle?.id, activeTab === 'existing')
   const blockOverride = useIntakeOrderBlockOverride({
     activeTab,

@@ -80,6 +80,7 @@ function StartServiceDialogForm({
 
     const mutation = useCreateWorkshopOrder()
     const noticeTasks = useIntakeNoticeTasks(vehicleId)
+    const [attachingTasks, setAttachingTasks] = useState(false)
     const navigate = useNavigate()
     const [conflict, setConflict] = useState<ExistingOrderConflict | null>(null)
 
@@ -93,7 +94,10 @@ function StartServiceDialogForm({
         mutation.mutate(data, {
             onSuccess: async (order) => {
                 toast.success(t('startService.success'))
+                setAttachingTasks(true)
                 await noticeTasks.attach(order.id)
+                noticeTasks.reset()
+                setAttachingTasks(false)
                 onOpenChange(false)
                 reset()
                 onCreated?.(order)
@@ -171,8 +175,8 @@ function StartServiceDialogForm({
                 ) : null}
 
                 <div className="flex justify-end pt-4">
-                    <Button type="submit" disabled={mutation.isPending}>
-                        {mutation.isPending ? t('startService.creating') : t('startService.submit')}
+                    <Button type="submit" disabled={mutation.isPending || attachingTasks}>
+                        {mutation.isPending || attachingTasks ? t('startService.creating') : t('startService.submit')}
                     </Button>
                 </div>
             </form>
