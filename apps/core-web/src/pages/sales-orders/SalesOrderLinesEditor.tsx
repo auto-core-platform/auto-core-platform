@@ -1,9 +1,10 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, type MutableRefObject } from 'react'
 import { useFieldArray, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import type { SalesOrder } from '@/api/types'
 import { useAccess } from '@/access/use-access'
 import { DocumentSaveIndicator } from '@/components/document-save/DocumentSaveIndicator'
+import { useBeforeUnloadGuard } from '@/hooks/useBeforeUnloadGuard'
 import { InfoHint } from '@/components/ui/info-hint'
 import { canUpdateSalesOrder } from '@/features/actions/action-role-predicates'
 import { SalesOrderLinesCard, toSalesOrderPayload } from './SalesOrderCreate'
@@ -22,12 +23,36 @@ export function toItemsPayload(data: SalesOrderForm): SalesOrderPayload {
 }
 
 /** Same line editor as the create page, saved automatically into the stored order. */
-export function SalesOrderLinesEditor({ order }: { order: SalesOrder }) {
+export type SalesOrderEditorFlush = () => Promise<boolean>
+
+export function SalesOrderLinesEditor({
+  order,
+  flushRef,
+  onBlockedChange,
+}: {
+  order: SalesOrder
+  /** Filled with the flush of pending edits: the invoice hand-off waits for it. */
+  flushRef: MutableRefObject<SalesOrderEditorFlush | null>
+  /** True while a save is running, failed or the lines are invalid: no invoice from this state. */
+  onBlockedChange: (blocked: boolean) => void
+}) {
   const form = useForm<SalesOrderForm>({
     defaultValues: { customer_id: order.customer.id, notes: '', items: orderItemsToForm(order.items) },
   })
   const lines = useFieldArray({ control: form.control, name: 'items' })
-  const { saveStatus } = useSalesOrderDraft(form, toItemsPayload, order.id)
+  const { saveStatus, flush, hasUnsavedEntries } = useSalesOrderDraft(form, toItemsPayload, order.id)
+  const blocked = saveStatus === 'saving' || saveStatus === 'error' || saveStatus === 'invalid'
+  useEffect(() => {
+    flushRef.current = flush
+    return () => {
+      flushRef.current = null
+    }
+  })
+  useEffect(() => {
+    onBlockedChange(blocked)
+    return () => onBlockedChange(false)
+  }, [blocked, onBlockedChange])
+  useBeforeUnloadGuard(blocked || hasUnsavedEntries())
   const access = useAccess()
   const releasePicks = useSalesOrderReleasePicksHandler()
   const storedItems = useMemo(() => Object.fromEntries(order.items.map((item) => [item.id, item])), [order.items])

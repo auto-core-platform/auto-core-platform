@@ -5,6 +5,7 @@ import { useCreateSalesOrder, useUpdateSalesOrder } from '@/api/sales-orders'
 import { useDebouncedAutoSave } from '@/hooks/useDebouncedAutoSave'
 import { hasInvalidLines, type SalesOrderForm, type SalesOrderPayload } from './sales-order-form'
 import { attachSavedItemIds } from './sales-order-item-ids'
+import { useSaveOnLeave, useSerializedSave } from './useSalesOrderSaveQueue'
 
 /** Debounced draft autosave for the sales order form, plus the "done" navigation. */
 export function useSalesOrderDraft(
@@ -32,7 +33,13 @@ export function useSalesOrderDraft(
   const notes = form.watch('notes')
   const items = form.watch('items')
 
-  const saveDraft = useCallback(async (snapshot: SalesOrderForm, signal: AbortSignal) => {
+  // Stored order (detail page): saves run one after the other on the live form and are never aborted, so
+  // leaving the page cannot cancel a request halfway or send a new line twice.
+  const saveDraftNow = useCallback(async (given: SalesOrderForm, givenSignal: AbortSignal | undefined) => {
+    const stored = Boolean(existingOrderId)
+    const snapshot = stored ? form.getValues() : given
+    const signal = stored ? undefined : givenSignal
+    if (stored && hasInvalidLines(snapshot.items)) return
     const payload = toPayload(snapshot)
     const serialized = JSON.stringify(payload)
     if (serialized === lastSavedRef.current) return
@@ -63,7 +70,10 @@ export function useSalesOrderDraft(
     for (const { index, id } of attachSavedItemIds(sentRows, form.getValues('items'), saved.items ?? [])) {
       form.setValue(`items.${index}.order_item_id`, id, { shouldDirty: false })
     }
-  }, [toPayload, form])
+  }, [toPayload, form, existingOrderId])
+
+  const saveDraft = useSerializedSave(saveDraftNow, Boolean(existingOrderId))
+  useSaveOnLeave(form, existingOrderId, saveDraft)
 
   const { saveStatus, triggerAutoSave, markInvalid } = useDebouncedAutoSave<SalesOrderForm>({
     save: saveDraft,
@@ -111,5 +121,15 @@ export function useSalesOrderDraft(
     return JSON.stringify(toPayload(values)) !== lastSavedRef.current
   }
 
-  return { saveStatus, finish, hasUnsavedEntries }
+  /** True once the server holds the current lines: flushes a pending save first. */
+  const flush = async () => {
+    if (hasInvalidLines(form.getValues('items'))) {
+      markInvalid()
+      return false
+    }
+    await triggerAutoSave(form.getValues(), { immediate: true })
+    return !hasUnsavedEntries()
+  }
+
+  return { saveStatus, finish, hasUnsavedEntries, flush }
 }

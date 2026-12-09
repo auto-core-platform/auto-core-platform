@@ -98,7 +98,7 @@ function LineRow({
       <TableCell>
         <FormField control={form.control} name={`items.${index}.description`} render={({ field }) => (
             <>
-              <Input {...field} aria-label={fieldLabel('description')} aria-invalid={Boolean(errors.description)} />
+              <Input className="min-w-40" {...field} aria-label={fieldLabel('description')} aria-invalid={Boolean(errors.description)} />
               {fieldError('description')}
             </>
           )}
@@ -110,7 +110,7 @@ function LineRow({
           name={`items.${index}.quantity`}
           render={({ field }) => (
             <>
-              <Input type="number" min="0.001" step="any" {...field} aria-label={fieldLabel('qty')} aria-invalid={Boolean(errors.quantity)} />
+              <Input className="min-w-20" type="number" min="0.001" step="any" {...field} aria-label={fieldLabel('qty')} aria-invalid={Boolean(errors.quantity)} />
               {fieldError('quantity')}
             </>
           )}
@@ -122,7 +122,7 @@ function LineRow({
           name={`items.${index}.unit_price`}
           render={({ field }) => (
             <>
-              <Input type="number" step="0.01" min="0" {...field} aria-label={fieldLabel('price')} aria-invalid={Boolean(errors.unit_price)} />
+              <Input className="min-w-24" type="number" step="0.01" min="0" {...field} aria-label={fieldLabel('price')} aria-invalid={Boolean(errors.unit_price)} />
               {fieldError('unit_price')}
             </>
           )}

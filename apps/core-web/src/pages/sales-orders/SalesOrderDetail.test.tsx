@@ -138,7 +138,10 @@ describe('SalesOrderDetail create invoice', () => {
     const dialog = await screen.findByRole('alertdialog')
     fireEvent.click(within(dialog).getByRole('button', { name: deSales.orders.detail.createInvoice }))
 
-    expect(screen.getByRole('button', { name: deSales.orders.detail.createInvoice })).toBeDisabled()
+    // The editor saves pending lines first, so the hand-off follows asynchronously.
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: deSales.orders.detail.createInvoice })).toBeDisabled(),
+    )
     expect(takeQueuedInvoiceDraftCreate()).toEqual({
       orderId: 'so-1',
       customerName: 'Test Customer',

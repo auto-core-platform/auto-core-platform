@@ -21,7 +21,12 @@ import {
   SalesOrderScannerCard,
   SalesOrderVehicleCard,
 } from './sales-order-detail-sections'
-import { isSalesOrderEditable, SalesOrderLinesEditor, SalesOrderLockedNotice } from './SalesOrderLinesEditor'
+import {
+  isSalesOrderEditable,
+  SalesOrderLinesEditor,
+  SalesOrderLockedNotice,
+  type SalesOrderEditorFlush,
+} from './SalesOrderLinesEditor'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import {
   createSalesOrderInvoiceAction,
@@ -31,6 +36,7 @@ import {
 import { canUpdateSalesOrder } from '@/features/actions/action-role-predicates'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { useSalesLocaleReady, useSalesOrderActions } from './useSalesOrderActions'
+import { useSalesOrderInvoiceAfterSave } from './useSalesOrderInvoiceAfterSave'
 import { useSalesOrderDeleteHandler } from './use-sales-order-delete-handler'
 import { useSalesOrderReleasePicksHandler } from './use-sales-order-release-picks-handler'
 
@@ -100,12 +106,20 @@ function SalesOrderDeleteHeaderButton({ order }: { order: SalesOrder }) {
   )
 }
 
-function SalesOrderItemsWithPicking({ order }: { order: SalesOrder }) {
+function SalesOrderItemsWithPicking({
+  order,
+  flushRef,
+  onBlockedChange,
+}: {
+  order: SalesOrder
+  flushRef: React.MutableRefObject<SalesOrderEditorFlush | null>
+  onBlockedChange: (blocked: boolean) => void
+}) {
   const access = useAccess()
   const releasePicks = useSalesOrderReleasePicksHandler()
   const canRelease = order.status !== 'INVOICED' && canUpdateSalesOrder(access)
   if (canUpdateSalesOrder(access) && isSalesOrderEditable(order)) {
-    return <SalesOrderLinesEditor key={order.id} order={order} />
+    return <SalesOrderLinesEditor key={order.id} order={order} flushRef={flushRef} onBlockedChange={onBlockedChange} />
   }
   return (
     <div className="space-y-2">
@@ -149,6 +163,8 @@ export default function SalesOrderDetail() {
     currentLabel: order?.order_number ?? t('orders.detail.breadcrumbFallback'),
   })
   const { createInvoice, saveNotes, handingOffInvoice } = useSalesOrderActions()
+  const { flushRef, editorBlocked, setEditorBlocked, createInvoiceAfterSave } =
+    useSalesOrderInvoiceAfterSave(createInvoice)
 
   if (!salesLocaleReady) {
     return <DetailSkeleton />
@@ -188,8 +204,8 @@ export default function SalesOrderDetail() {
             <SalesOrderDeleteHeaderButton order={order} />
             <SalesOrderHeaderActions
               order={order}
-              pending={handingOffInvoice}
-              onCreateInvoice={createInvoice}
+              pending={handingOffInvoice || editorBlocked}
+              onCreateInvoice={createInvoiceAfterSave}
             />
           </div>
         }
@@ -208,7 +224,7 @@ export default function SalesOrderDetail() {
         </div>
 
         <div className="lg:col-span-2">
-          <SalesOrderItemsWithPicking order={order} />
+          <SalesOrderItemsWithPicking order={order} flushRef={flushRef} onBlockedChange={setEditorBlocked} />
         </div>
       </div>
     </div>

@@ -18,6 +18,7 @@ type Line = {
   tax_rate: string
   picked_quantity: string
 }
+type Patch = { items: Array<Record<string, unknown>> }
 
 const line = (id: string, description: string, quantity: number, price: number): Line => ({
   id,
@@ -30,61 +31,95 @@ const line = (id: string, description: string, quantity: number, price: number):
   picked_quantity: '0',
 })
 
+/** Collects page errors, console errors and failed order/inventory calls of the flow. */
+function collectErrors(page: Page) {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+  page.on('console', (message) => {
+    // Failed requests are reported by the response listener below, only for the endpoints of this flow.
+    if (message.type() === 'error' && !message.text().includes('Failed to load resource')) {
+      errors.push(`console: ${message.text()}`)
+    }
+  })
+  page.on('response', (res) => {
+    if (/\/api\/(sales-orders|inventory)/.test(res.url()) && res.status() >= 400 && res.request().method() !== 'PATCH') {
+      errors.push(`${res.status()} ${res.url()}`)
+    }
+  })
+  return errors
+}
+
 /** Stateful sales order API: the PATCH replaces the lines like the real diff-based update. */
-async function mockOrder(page: Page, overrides: Record<string, unknown>, lines: Line[], patches: Array<{ items: Array<Record<string, unknown>> }>) {
+async function mockOrder(
+  page: Page,
+  options: {
+    overrides?: Record<string, unknown>
+    lines: Line[]
+    patches?: Patch[]
+    failPatch?: boolean
+    events?: string[]
+  },
+) {
+  const { overrides = {}, patches = [], failPatch = false, events } = options
   const part = createMockInventoryItem({ id: 'part-1', sku: 'OIL-2', name: 'Motoroil', price: 25 })
-  let items = lines
-  const order = () => ({ ...createMockSalesOrder({ id: ORDER_ID, ...overrides }), items })
+  let items = options.lines
+  const order = () => ({
+    ...createMockSalesOrder({ id: ORDER_ID, ...overrides }),
+    items,
+    total_amount: String(items.reduce((sum, row) => sum + Number(row.total), 0)),
+  })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
     route.fulfill({ json: createMockListResponse([part]) }),
   )
   await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${ORDER_ID}`), async (route) => {
-    if (route.request().method() === 'PATCH') {
-      const body = route.request().postDataJSON() as { items: Array<Record<string, unknown>> }
-      patches.push(body)
-      items = body.items.map((row, index) =>
-        line(
-          String(row.id ?? `new-${index}`),
-          String(row.description),
-          Number(row.quantity),
-          Number(row.unit_price),
-        ),
-      )
+    if (route.request().method() !== 'PATCH') {
       await route.fulfill({ json: order() })
       return
     }
+    events?.push('PATCH')
+    if (failPatch) {
+      await route.fulfill({ status: 500, json: { message: 'boom' } })
+      return
+    }
+    const body = route.request().postDataJSON() as Patch
+    patches.push(body)
+    items = body.items.map((row, index) =>
+      line(String(row.id ?? `new-${index}`), String(row.description), Number(row.quantity), Number(row.unit_price)),
+    )
     await route.fulfill({ json: order() })
   })
 }
+
+const isPatch = (res: { request: () => { method: () => string } }) => res.request().method() === 'PATCH'
 
 test.describe('Sales order detail editor (AUT-1620)', () => {
   test.use({ viewport: PHONE })
 
   test('draft without invoice: add a line, change the quantity, reload keeps it', async ({ page }, testInfo) => {
-    const patches: Array<{ items: Array<Record<string, unknown>> }> = []
-    const errors: string[] = []
-    page.on('pageerror', (error) => errors.push(error.message))
-    page.on('response', (res) => {
-      if (res.url().includes('/api/sales-orders') && res.status() >= 400) errors.push(`${res.status()} ${res.url()}`)
-    })
-    await mockOrder(page, { status: 'DRAFT' }, [line('line-1', 'Bremsscheibe', 1, 80)], patches)
+    const patches: Patch[] = []
+    const errors = collectErrors(page)
+    await mockOrder(page, { overrides: { status: 'DRAFT' }, lines: [line('line-1', 'Bremsscheibe', 1, 80)], patches })
 
     await page.goto(`/sales-orders/${ORDER_ID}`)
     await expect(page.getByRole('heading', { name: deSales.orders.create.lineItems })).toBeVisible()
-    await expect(page.locator('input[type="number"]').first()).toHaveValue('1')
+    const price = page.locator('input[type="number"]').nth(1)
+    await expect(price).toHaveValue('80')
+    expect((await price.boundingBox())!.width).toBeGreaterThanOrEqual(80)
 
-    const added = page.waitForResponse((res) => res.request().method() === 'PATCH')
+    const added = page.waitForResponse(isPatch)
     await page.getByRole('button', { name: deSales.orders.create.addLine }).click()
     await page.getByRole('option', { name: /OIL-2/ }).click()
     await added
     expect(patches[0].items).toHaveLength(2)
     expect(patches[0].items[0]).toMatchObject({ id: 'line-1', quantity: 1 })
 
-    const changed = page.waitForResponse((res) => res.request().method() === 'PATCH')
+    const changed = page.waitForResponse(isPatch)
     await page.locator('input[type="number"]').first().fill('3')
     await changed
     expect(patches[patches.length - 1].items[0]).toMatchObject({ id: 'line-1', quantity: 3 })
-    await expect(page.getByText(deCommon.documentSave.saved)).toBeVisible()
+    await expect(page.locator('span', { hasText: deCommon.documentSave.saved })).toBeVisible()
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
     await testInfo.attach('sales-order-detail-line-added-qty-changed-de-375', {
       body: await page.screenshot({ fullPage: true }),
@@ -97,14 +132,75 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
     expect(errors).toEqual([])
   })
 
-  test('order with an invoice is read-only and says why', async ({ page }, testInfo) => {
-    const patches: Array<{ items: Array<Record<string, unknown>> }> = []
-    await mockOrder(
-      page,
-      { status: 'CONFIRMED', invoice: { id: 'inv-1', invoice_number: 'R-2026-1' } },
-      [line('line-1', 'Bremsscheibe', 1, 80)],
+  test('draft without invoice: remove a line and change the price, reload keeps it', async ({ page }, testInfo) => {
+    const patches: Patch[] = []
+    const errors = collectErrors(page)
+    await mockOrder(page, {
+      overrides: { status: 'DRAFT' },
+      lines: [line('line-1', 'Bremsscheibe', 1, 80), line('line-2', 'Bremsbelag', 2, 30)],
       patches,
-    )
+    })
+
+    await page.goto(`/sales-orders/${ORDER_ID}`)
+    await expect(page.getByRole('row')).toHaveCount(3)
+
+    const priced = page.waitForResponse(isPatch)
+    await page.locator('input[type="number"]').nth(1).fill('95')
+    await priced
+    expect(patches[0].items[0]).toMatchObject({ id: 'line-1', unit_price: 95 })
+
+    const removed = page.waitForResponse(isPatch)
+    await page.getByRole('button', { name: /Bremsbelag.*entfernen/ }).click()
+    await removed
+    expect(patches[1].items).toHaveLength(1)
+    expect(patches[1].items[0]).toMatchObject({ id: 'line-1', unit_price: 95 })
+    await expect(page.locator('span', { hasText: deCommon.documentSave.saved })).toBeVisible()
+    await testInfo.attach('sales-order-detail-line-removed-price-changed-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+
+    await page.reload()
+    await expect(page.getByRole('row')).toHaveCount(2)
+    await expect(page.locator('input[type="number"]').nth(1)).toHaveValue('95')
+    await expect(page.locator('input[value="Bremsbelag"]')).toHaveCount(0)
+    expect(errors).toEqual([])
+  })
+
+  test('creating the invoice right after an edit saves the edit first', async ({ page }, testInfo) => {
+    const patches: Patch[] = []
+    const events: string[] = []
+    await mockOrder(page, {
+      overrides: { status: 'DRAFT' },
+      lines: [line('line-1', 'Bremsscheibe', 1, 80)],
+      patches,
+      events,
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${ORDER_ID}/create-invoice`), async (route) => {
+      events.push('INVOICE')
+      await route.fulfill({ status: 201, json: { id: 'inv-new', invoice_number: null } })
+    })
+
+    await page.goto(`/sales-orders/${ORDER_ID}`)
+    await page.locator('input[type="number"]').first().fill('5')
+    await page.locator('[data-action-id="salesOrder.createInvoice"]').click()
+    await testInfo.attach('sales-order-detail-invoice-confirm-after-edit-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await page.getByRole('alertdialog').getByRole('button', { name: deSales.orders.detail.createInvoice }).click()
+
+    await expect.poll(() => events).toEqual(['PATCH', 'INVOICE'])
+    expect(patches[0].items[0]).toMatchObject({ id: 'line-1', quantity: 5 })
+  })
+
+  test('order with an invoice is read-only and says why', async ({ page }, testInfo) => {
+    const patches: Patch[] = []
+    await mockOrder(page, {
+      overrides: { status: 'CONFIRMED', invoice: { id: 'inv-1', invoice_number: 'R-2026-1' } },
+      lines: [line('line-1', 'Bremsscheibe', 1, 80)],
+      patches,
+    })
 
     await page.goto(`/sales-orders/${ORDER_ID}`)
     await expect(page.getByTestId('sales-order-locked-notice')).toContainText(deSales.orders.detail.lockedTitle)
@@ -120,20 +216,12 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
   })
 
   test('draft without lines shows the empty state and a failed save shows the error', async ({ page }, testInfo) => {
-    const part = createMockInventoryItem({ id: 'part-1', sku: 'OIL-2', name: 'Motoroil', price: 25 })
-    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
-      route.fulfill({ json: createMockListResponse([part]) }),
-    )
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${ORDER_ID}`), async (route) => {
-      if (route.request().method() === 'PATCH') {
-        await route.fulfill({ status: 500, json: { message: 'boom' } })
-        return
-      }
-      await route.fulfill({ json: { ...createMockSalesOrder({ id: ORDER_ID }), items: [] } })
-    })
+    await mockOrder(page, { lines: [], failPatch: true })
 
     await page.goto(`/sales-orders/${ORDER_ID}`)
-    await expect(page.getByText(deSales.orders.create.noItemsAddItem)).toBeVisible()
+    const empty = page.getByText(deSales.orders.create.noItemsAddItem)
+    await expect(empty).toBeVisible()
+    await empty.scrollIntoViewIfNeeded()
     await testInfo.attach('sales-order-detail-empty-lines-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
