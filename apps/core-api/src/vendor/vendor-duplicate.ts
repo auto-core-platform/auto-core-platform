@@ -8,7 +8,11 @@ export type ExistingVendorRef = { id: string; name: string };
 
 /** Surrounding spaces never make an account number different. Spaces only, like btrim in the unique index. */
 export function normalizeVendorAccountNumber(value: string): string {
-  return value.replace(/^ +| +$/g, '');
+  let start = 0;
+  let end = value.length;
+  while (start < end && value[start] === ' ') start += 1;
+  while (end > start && value[end - 1] === ' ') end -= 1;
+  return value.slice(start, end);
 }
 
 /**
