@@ -2383,6 +2383,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_TOTAL_MISMATCH": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_INVOICE_TOTAL_TOO_LARGE": {
       "public": true,
       "params": [
@@ -2426,6 +2430,13 @@
     "PURCHASE_PAYMENT_NOT_FOUND": {
       "public": true,
       "params": []
+    },
+    "PURCHASE_RECEIPT_EXCEEDS_REMAINING": {
+      "public": true,
+      "params": [
+        "sku",
+        "remaining"
+      ]
     },
     "PUSH_MESSAGE_REJECTED": {
       "public": false,

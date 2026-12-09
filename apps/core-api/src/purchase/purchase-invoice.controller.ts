@@ -14,6 +14,7 @@ import {
   ApiCreatedResponse,
   ApiExtraModels,
   ApiHeader,
+  ApiBody,
   ApiOkResponse,
   ApiOperation,
   ApiQuery,
@@ -28,7 +29,10 @@ import {
   resolvePurchaseInvoiceOffsetPaging,
 } from './purchase-invoice-list-cursor.js';
 import { PurchaseInvoiceService } from './purchase-invoice.service.js';
-import { CreatePurchaseInvoiceDto } from './dto/create-purchase-invoice.dto.js';
+import {
+  CreatePurchaseInvoiceDto,
+  PostPurchaseInvoiceDto,
+} from './dto/create-purchase-invoice.dto.js';
 import {
   PurchaseInvoiceCursorPageResponseDto,
   PurchaseInvoicePaginatedResponseDto,
@@ -218,9 +222,10 @@ export class PurchaseInvoiceController {
   }
 
   @Patch(':id/post')
+  @ApiBody({ type: PostPurchaseInvoiceDto, required: false })
   @ApiOkResponse({ type: PurchaseInvoiceResponseDto })
-  post(@Param('id') id: string) {
-    return this.service.post(id);
+  post(@Param('id') id: string, @Body() dto: PostPurchaseInvoiceDto = {}) {
+    return this.service.post(id, dto);
   }
 
   @Patch(':id/cancel')

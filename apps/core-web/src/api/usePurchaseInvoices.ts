@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { 
     UnbilledReceiptItem, 
     CreatePurchaseInvoiceDto, 
@@ -120,6 +120,29 @@ export function usePurchaseInvoice(id: string) {
     })
 }
 
+async function patchInvoiceJson(path: string, body: unknown, failedMessage: string) {
+    const response = await fetchWithAuth(path, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+    })
+    if (!response.ok) await throwHttpError(response, failedMessage)
+    return response.json() as Promise<PurchaseInvoice>
+}
+
+function invoiceMutationOptions<TVariables>(
+    queryClient: QueryClient,
+    run: (variables: TVariables) => Promise<PurchaseInvoice>,
+) {
+    return {
+        mutationFn: run,
+        onSuccess: (data: PurchaseInvoice) => {
+            queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.all })
+            queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.detail(data.id) })
+        },
+    }
+}
+
 export function useCreatePurchaseInvoice() {
     const queryClient = useQueryClient()
     return useMutation({
@@ -164,17 +187,14 @@ export function usePostPurchaseInvoice() {
     const queryClient = useQueryClient()
     return useMutation({
         mutationKey: [...purchaseInvoiceKeys.all, 'post'],
-        mutationFn: async (id: string) => {
-            const response = await fetchWithAuth(`/api/purchase-invoices/${id}/post`, {
-                method: 'PATCH',
-            })
-            if (!response.ok) throw new Error('Failed to post purchase invoice')
-            return response.json() as Promise<PurchaseInvoice>
-        },
-        onSuccess: (data) => {
-            queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.all })
-            queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.detail(data.id) })
-        },
+        ...invoiceMutationOptions(queryClient,
+        ({ id, acknowledgeTotalDifference }: { id: string; acknowledgeTotalDifference: boolean }) =>
+            patchInvoiceJson(
+                `/api/purchase-invoices/${id}/post`,
+                { acknowledgeTotalDifference },
+                i18n.t('common:apiErrors.purchaseInvoices.postFailed'),
+            ),
+        ),
     })
 }
 
@@ -182,19 +202,14 @@ export function usePayPurchaseInvoice() {
     const queryClient = useQueryClient()
     return useMutation({
         mutationKey: [...purchaseInvoiceKeys.all, 'pay'],
-        mutationFn: async ({ id, payload }: { id: string; payload: RecordPurchaseInvoicePaymentDto }) => {
-            const response = await fetchWithAuth(`/api/purchase-invoices/${id}/pay`, {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload),
-            })
-            if (!response.ok) await throwHttpError(response, i18n.t('finance:purchaseBills.payment.recordFailed'))
-            return response.json() as Promise<PurchaseInvoice>
-        },
-        onSuccess: (data) => {
-            queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.all })
-            queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.detail(data.id) })
-        },
+        ...invoiceMutationOptions(queryClient,
+        ({ id, payload }: { id: string; payload: RecordPurchaseInvoicePaymentDto }) =>
+            patchInvoiceJson(
+                `/api/purchase-invoices/${id}/pay`,
+                payload,
+                i18n.t('finance:purchaseBills.payment.recordFailed'),
+            ),
+        ),
     })
 }
 
@@ -202,19 +217,14 @@ export function useCancelPurchaseInvoicePayment() {
     const queryClient = useQueryClient()
     return useMutation({
         mutationKey: [...purchaseInvoiceKeys.all, 'cancel-payment'],
-        mutationFn: async ({ id, paymentId, reason }: { id: string; paymentId: string; reason: string }) => {
-            const response = await fetchWithAuth(`/api/purchase-invoices/${id}/payments/${paymentId}/cancel`, {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ reason }),
-            })
-            if (!response.ok) await throwHttpError(response, i18n.t('finance:purchaseBills.payment.cancelFailed'))
-            return response.json() as Promise<PurchaseInvoice>
-        },
-        onSuccess: (data) => {
-            queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.all })
-            queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.detail(data.id) })
-        },
+        ...invoiceMutationOptions(queryClient,
+        ({ id, paymentId, reason }: { id: string; paymentId: string; reason: string }) =>
+            patchInvoiceJson(
+                `/api/purchase-invoices/${id}/payments/${paymentId}/cancel`,
+                { reason },
+                i18n.t('finance:purchaseBills.payment.cancelFailed'),
+            ),
+        ),
     })
 }
 

@@ -324,7 +324,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         labelKey: 'modules.purchaseOrders',
         to: APP_ROUTE_PATHS.purchaseOrders,
         icon: ShoppingCart,
-        isVisible: alwaysVisible,
+        isVisible: (context) => hasPermission(context, 'purchase.order.read'),
         isActive: prefixMatch('/purchase-orders'),
       },
       {

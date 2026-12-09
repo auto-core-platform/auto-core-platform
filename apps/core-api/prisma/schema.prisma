@@ -4374,6 +4374,8 @@ model PurchaseInvoice {
   cancelled_by_user_id             String?
   cancelled_by_user                User?                 @relation("PurchaseInvoiceCancelledBy", fields: [cancelled_by_user_id], references: [id], onDelete: SetNull)
   cancel_reason                    String?
+  /// Gross amount printed on the paper bill (AUT-1534). Null = not entered; posting compares it with total_amount.
+  document_total                   Decimal?              @db.Decimal(10, 2)
 
   lines    PurchaseInvoiceLine[]
   payments PurchaseInvoicePayment[]
