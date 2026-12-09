@@ -842,8 +842,8 @@ test.describe('Blueprint: Workshop Planner', () => {
     await corePage.navigate('/workshop/planner?date=2026-08-21&action=create&vehicleId=veh-foreign')
     await expect(page.getByText(P.createSheet.toastVehicleNotFound)).toBeVisible()
     await expect(page.getByTestId('planner-selected-vehicle')).toHaveCount(0)
-    expect(problems).toEqual([])
     await page.waitForTimeout(400)
+    expect(problems).toEqual([])
     await testInfo.attach('aut-1767-vehicle-unknown-de', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
