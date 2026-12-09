@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route, type TestInfo } from '@playwright/test'
+import { expect, test, type Page, type Route } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_VEHICLE_STOCK } from './helpers/de-vehicle-stock'
 import { createMockListResponse } from './utils/mock-factories'
@@ -32,9 +32,6 @@ async function mockApi(page: Page, orders: (route: Route) => Promise<void>, stoc
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), orders)
 }
 
-const shot = async (page: Page, testInfo: TestInfo, name: string) =>
-  testInfo.attach(name, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
-
 const open = (page: Page) => new AutoCorePage(page, DE_VEHICLE_STOCK.stockList.addVehicle).navigate(`/vehicle-stock/${VEHICLE_ID}`)
 
 test.describe('Stock detail links the running stock prep (AUT-1705)', () => {
@@ -52,7 +49,7 @@ test.describe('Stock detail links the running stock prep (AUT-1705)', () => {
       await expect(page.getByRole('button', { name: deVehicleStock.stockDetail.openPrep })).toBeEnabled()
       await expect(page.getByRole('button', { name: deVehicleStock.stockDetail.stockPrep, exact: true })).toHaveCount(0)
       if (width === 375) await expectNoPageScroll(page)
-      await shot(page, testInfo, `stock-detail-prep-order-de-${width}`)
+      await testInfo.attach(`stock-detail-prep-order-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
       expect(errors).toEqual([])
     })
   }
@@ -63,7 +60,7 @@ test.describe('Stock detail links the running stock prep (AUT-1705)', () => {
 
     await page.getByRole('button', { name: deVehicleStock.stockDetail.openPrep }).click()
     await expect(page).toHaveURL(/\/workshop\/orders\/wo-prep-1$/)
-    await shot(page, testInfo, 'stock-detail-prep-order-opened-de-1280')
+    await testInfo.attach('stock-detail-prep-order-opened-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 
   test('WHEN no stock prep is running THEN the panel says so and the button starts one', async ({ page }, testInfo) => {
@@ -73,7 +70,7 @@ test.describe('Stock detail links the running stock prep (AUT-1705)', () => {
 
     await expect(page.getByTestId('stock-prep-panel')).toContainText(deVehicleStock.stockDetail.prep.none)
     await expect(page.getByRole('button', { name: deVehicleStock.stockDetail.stockPrep, exact: true })).toBeEnabled()
-    await shot(page, testInfo, 'stock-detail-prep-order-empty-de-375')
+    await testInfo.attach('stock-detail-prep-order-empty-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 
   test('WHEN the orders cannot be loaded THEN the panel shows an error and the detail still renders', async ({ page }, testInfo) => {
@@ -83,7 +80,7 @@ test.describe('Stock detail links the running stock prep (AUT-1705)', () => {
 
     await expect(page.getByTestId('stock-prep-panel')).toContainText(deVehicleStock.stockDetail.prep.loadFailed)
     await expect(page.getByRole('heading', { name: /Fiat 500/ })).toBeVisible()
-    await shot(page, testInfo, 'stock-detail-prep-order-error-de-375')
+    await testInfo.attach('stock-detail-prep-order-error-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
   test('WHEN the vehicle is in preparation without a running order THEN the disabled button names its reason', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 900 })
@@ -93,6 +90,6 @@ test.describe('Stock detail links the running stock prep (AUT-1705)', () => {
     const button = page.getByRole('button', { name: deVehicleStock.stockDetail.stockPrep, exact: true })
     await expect(button).toBeDisabled()
     await expect(button).toHaveAttribute('title', deVehicleStock.stockDetail.unavailableReason)
-    await shot(page, testInfo, 'stock-detail-prep-button-disabled-de-375')
+    await testInfo.attach('stock-detail-prep-button-disabled-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 })
