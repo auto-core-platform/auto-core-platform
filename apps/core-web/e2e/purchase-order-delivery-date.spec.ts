@@ -140,8 +140,9 @@ test.describe('AUT-1567: purchase order delivery date', () => {
     await testInfo.attach('purchase-order-detail-date-failed-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
-  test('WHEN a draft order is opened THEN the sent date reads not sent yet', async ({ page }) => {
+  test('WHEN a draft order is opened THEN the sent date reads not sent yet', async ({ page }, testInfo) => {
     await openDetail(page, noDate as typeof overdue);
     await expect(page.getByTestId('purchase-order-sent-at')).toHaveText(DELIVERY.notSent);
+    await testInfo.attach('purchase-order-detail-draft-not-sent-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });
