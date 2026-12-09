@@ -212,6 +212,8 @@
       "addLine": "Add line",
       "searchParts": "Search parts...",
       "noParts": "No parts found.",
+      "freeLine": "Add free line",
+      "freeLineNamed": "Add free line “{{text}}”",
       "lineLabel": "line {{index}}",
       "lineNamed": "{{description}} (line {{index}})",
       "columns": {

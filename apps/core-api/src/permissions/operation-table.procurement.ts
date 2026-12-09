@@ -47,6 +47,11 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO,
     'site',
   ),
+  'PurchaseController.getHistory': op(
+    'purchase.order.read',
+    BACK_OFFICE_DEMO,
+    'site',
+  ),
   'PurchaseController.update': op(
     'purchase.order.update',
     BACK_OFFICE,
