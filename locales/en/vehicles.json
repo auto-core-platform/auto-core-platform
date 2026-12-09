@@ -478,13 +478,36 @@
     "filters": {
       "search": "Plate, VIN, customer",
       "code": "Campaign code",
-      "make": "Make"
+      "make": "Make",
+      "state": "Status"
     },
     "loadFailed": "Campaigns could not be loaded.",
     "empty": "No open campaigns.",
     "previous": "Previous",
     "next": "Next",
     "pageOf": "Page {{page}} of {{pageCount}}",
+    "summaryTitle": "By campaign",
+    "total": "Results: {{count}}",
+    "noRef": "No code",
+    "summaryDue": "Due {{date}}",
+    "progress": "Done {{done}} of {{total}}",
+    "selectAction": "Show cases of campaign {{name}}",
+    "counts": {
+      "total": "Vehicles",
+      "open": "Open",
+      "planned": "Planned",
+      "done": "Done",
+      "dismissed": "Dismissed"
+    },
+    "states": {
+      "active": "Open + planned",
+      "OPEN": "Open",
+      "PLANNED": "Planned",
+      "DONE": "Done",
+      "DISMISSED": "Dismissed"
+    },
+    "emptyState": "No cases for these filters.",
+    "moreActions": "Showing {{shown}} of {{total}} campaigns. Narrow down with search or code.",
     "due": {
       "on": "Due {{date}}",
       "mileage": "Due at {{mileage}}",
