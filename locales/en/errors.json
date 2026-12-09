@@ -491,6 +491,7 @@
     "MCP_COMMAND_IDEMPOTENCY_CONFLICT": "This Idempotency-Key was already used with different data.",
     "MCP_COMMAND_IN_FLIGHT": "A request with this key is still being processed. Retry shortly with the same key.",
     "MEASUREMENT_CONFLICT": "Measurement conflict.",
+    "MECHANIC_ATTENDANCE_REQUIRED": "You are not clocked in. Clock in first.",
     "MECHANIC_TASK_PARTS_OPEN": "Cannot complete: parts not yet issued ({{parts}}). Inform the parts desk.",
     "MESSAGE_INCOMPLETE": "The outbox row has no sender name, subject or body",
     "MESSAGE_INVALID": "The outbox row has a value that is unsafe in an email header",

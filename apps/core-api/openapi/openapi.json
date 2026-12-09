@@ -14368,6 +14368,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartTaskDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -47035,9 +47045,22 @@
           "updatedAt"
         ]
       },
+      "StartTaskDto": {
+        "type": "object",
+        "properties": {
+          "clockIn": {
+            "type": "boolean",
+            "description": "Clock in first when the mechanic is not clocked in. Without it, starting while clocked out, paused or at the doctor returns 409 MECHANIC_ATTENDANCE_REQUIRED."
+          }
+        }
+      },
       "SwitchTaskDto": {
         "type": "object",
         "properties": {
+          "clockIn": {
+            "type": "boolean",
+            "description": "Clock in first when the mechanic is not clocked in. Without it, starting while clocked out, paused or at the doctor returns 409 MECHANIC_ATTENDANCE_REQUIRED."
+          },
           "previousPauseReason": {
             "type": "string",
             "enum": [

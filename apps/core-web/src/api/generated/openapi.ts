@@ -14070,7 +14070,13 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        StartTaskDto: {
+            /** @description Clock in first when the mechanic is not clocked in. Without it, starting while clocked out, paused or at the doctor returns 409 MECHANIC_ATTENDANCE_REQUIRED. */
+            clockIn?: boolean;
+        };
         SwitchTaskDto: {
+            /** @description Clock in first when the mechanic is not clocked in. Without it, starting while clocked out, paused or at the doctor returns 409 MECHANIC_ATTENDANCE_REQUIRED. */
+            clockIn?: boolean;
             /**
              * @description Pause reason applied to the task being vacated. Determines the resulting status of the previous task.
              * @enum {string}
@@ -27508,7 +27514,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["StartTaskDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {
