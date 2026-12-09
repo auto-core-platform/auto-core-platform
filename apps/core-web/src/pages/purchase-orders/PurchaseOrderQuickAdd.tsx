@@ -77,7 +77,7 @@ function PartSuggestions({
   const { t } = useTranslation("finance");
 
   return (
-    <div className="absolute left-0 right-0 top-full z-20 mt-1 rounded-md border bg-popover shadow-md">
+    <div className="absolute left-0 top-full z-20 mt-1 w-[calc(100vw-4rem)] rounded-md sm:w-full border bg-popover shadow-md">
       <Command shouldFilter={false}>
         <CommandList className="max-h-64">
           {items.length === 0 && otherBrandSuggestions.length === 0 && (

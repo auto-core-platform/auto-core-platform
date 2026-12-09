@@ -841,6 +841,8 @@ async function expectOtherBrandHint(page: import("@playwright/test").Page, width
   await expect(hint).toContainText("BP-1020-BOS");
   await expect(hint).toContainText("Bestellbar bei Brembo Teile");
   await expect(page.getByText("Nicht bei Nordteile")).toBeVisible();
+  await hint.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await expect(hint).toBeInViewport();
   await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.noPartsForBrands)).toHaveCount(0);
   await attach(await page.screenshot());
   await search.press("Enter");

@@ -46,6 +46,7 @@ function buildCatalogItemInclude(
             vendors: {
               where: { tenant_id: tenantId },
               select: { id: true, name: true },
+              take: 10,
               orderBy: { name: 'asc' as const },
             },
           },
@@ -374,7 +375,11 @@ export class InventoryService {
             findMany: (where, orderBy, take) =>
               tx.catalogItem.findMany({
                 where,
-                include: buildCatalogItemInclude(tenantId, siteId),
+                include: buildCatalogItemInclude(
+                  tenantId,
+                  siteId,
+                  Boolean(params.notVendorId),
+                ),
                 orderBy,
                 take,
               }),

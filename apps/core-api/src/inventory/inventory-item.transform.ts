@@ -105,6 +105,7 @@ export function transformInventoryListItem(
     tenantId: item.tenant_id,
   });
   const available = totals.quantityAvailable.toNumber();
+  const brandVendors = toBrandVendors(item);
 
   let status: 'IN_STOCK' | 'OUT_OF_STOCK' | 'SUPERSEDED';
   if (item.superseded_by) {
@@ -121,7 +122,7 @@ export function transformInventoryListItem(
     name: item.name,
     brand: item.brand?.name || '',
     brand_id: item.brand_id,
-    ...(toBrandVendors(item) ? { brand_vendors: toBrandVendors(item) } : {}),
+    ...(brandVendors ? { brand_vendors: brandVendors } : {}),
     price: Number(item.retail_price),
     cost_price: item.cost_price == null ? null : Number(item.cost_price),
     vendor_costs: toVendorCosts(item.vendorArticles),
