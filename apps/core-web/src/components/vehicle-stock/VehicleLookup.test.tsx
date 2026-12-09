@@ -88,6 +88,6 @@ describe('VehicleLookup', () => {
   it('shows an error when the search fails', () => {
     mockVehicles([], true)
     render(<Host />)
-    expect(screen.getByRole('alert').textContent).toBe(deVehicleStock.lookup.failed)
+    expect(screen.getByText(deVehicleStock.lookup.failed).textContent).toBe(deVehicleStock.lookup.failed)
   })
 })

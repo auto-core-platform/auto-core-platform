@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { useVehicleLookup } from '@/api/vehicle-lookup'
 import type { Customer } from '@/api/types'
 import {
+  applyLookupFields,
   customerSearchTerm,
   findVehicleByVin,
   lookupFieldsFromVehicle,
@@ -79,11 +80,19 @@ export function VehicleLookup({ customer, vin, disabled, onApply }: VehicleLooku
         </div>
       ) : null}
       {hasError ? (
-        <p role="alert" className="text-destructive">{t('lookup.failed')}</p>
+        <p aria-live="polite" className="text-destructive">{t('lookup.failed')}</p>
       ) : null}
       {applied ? (
         <p role="status" className="text-success">{t('lookup.applied')}</p>
       ) : null}
     </div>
+  )
+}
+
+/** A stable `onApply` that merges the Akte fields into a form held in state. */
+export function useLookupApplier<T extends Record<string, string>>(setForm: Dispatch<SetStateAction<T>>) {
+  return useCallback(
+    (fields: LookupFields, mode: 'all' | 'empty') => setForm((current) => applyLookupFields(current, fields, mode)),
+    [setForm],
   )
 }

@@ -70,6 +70,10 @@ async function mockSalePage(
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${VEHICLE_ID}/notices`), (route) =>
     fulfillJson(route, { data: [], open_count: 0 }),
   );
+  // The trade-in section looks up the buyer's vehicles.
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles'), (route) =>
+    fulfillJson(route, { data: [], meta: { total: 0, page: 1, pageSize: 50, pageCount: 1 } }),
+  );
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-sales/${SALE_ID}`), async (route) => {
     if (route.request().method() === 'PATCH') return onPatch(route);
     return fulfillJson(route, sale);

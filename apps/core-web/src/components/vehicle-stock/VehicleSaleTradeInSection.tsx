@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useImperativeHandle, useRef, useState, type ChangeEvent, type Ref } from 'react'
+import { useEffect, useImperativeHandle, useRef, useState, type ChangeEvent, type Ref } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -10,8 +10,7 @@ import {
   type VehicleSaleTradeInPurchase,
 } from '@/api/vehicle-stock'
 import type { Customer } from '@/api/types'
-import { VehicleLookup } from '@/components/vehicle-stock/VehicleLookup'
-import { applyLookupFields, type LookupFields } from '@/lib/vehicle-lookup'
+import { VehicleLookup, useLookupApplier } from '@/components/vehicle-stock/VehicleLookup'
 import { formatCurrency } from '@/lib/utils'
 import { getErrorMessage } from '@/lib/error-utils'
 import {
@@ -52,7 +51,7 @@ type VehicleSaleTradeInSectionProps = {
   purchase: VehicleSaleTradeInPurchase | null
   editable: boolean
   /** The buyer: their vehicles in the Fahrzeugakte are offered for the trade-in. */
-  customer?: Customer | null
+  customer: Customer | null
   /** Reports the trade-in the form currently holds (null when empty or incomplete), saved or not. */
   onCurrentChange?: (current: TradeInSummary | null) => void
   ref?: Ref<VehicleSaleTradeInHandle>
@@ -63,7 +62,7 @@ export function VehicleSaleTradeInSection({
   salePrice,
   purchase,
   editable,
-  customer = null,
+  customer,
   onCurrentChange,
   ref,
 }: VehicleSaleTradeInSectionProps) {
@@ -196,10 +195,7 @@ export function VehicleSaleTradeInSection({
   const handleFieldChange = (field: keyof TradeInDraft) => (event: ChangeEvent<HTMLInputElement>) =>
     setDraft((current) => ({ ...current, [field]: event.target.value }))
 
-  const applyLookup = useCallback(
-    (fields: LookupFields, mode: 'all' | 'empty') => setDraft((current) => applyLookupFields(current, fields, mode)),
-    [],
-  )
+  const applyLookup = useLookupApplier(setDraft)
 
   const validationMessage = result.status === 'invalid' ? result.message : null
   const invalidField = result.status === 'invalid' ? result.field : null
