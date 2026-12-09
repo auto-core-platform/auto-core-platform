@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { Prisma, VehicleInventoryRole } from '@prisma/client';
 import { normalizePlate } from './vehicle-plate.util.js';
 
 export interface VehiclePaginationParams {
@@ -6,6 +6,28 @@ export interface VehiclePaginationParams {
   pageSize: number;
   skip: number;
   take: number;
+}
+
+/** List filter: customer vehicles, dealer stock (USED/NEW/DEMO) or both (AUT-1758). */
+export const VEHICLE_KINDS = ['customer', 'stock', 'all'] as const;
+export type VehicleKind = (typeof VEHICLE_KINDS)[number];
+
+export function vehicleKindWhere(kind?: VehicleKind): Prisma.VehicleWhereInput {
+  if (kind === 'customer') {
+    return { inventory_role: VehicleInventoryRole.CUSTOMER };
+  }
+  if (kind === 'stock') {
+    return {
+      inventory_role: {
+        in: [
+          VehicleInventoryRole.USED,
+          VehicleInventoryRole.NEW,
+          VehicleInventoryRole.DEMO,
+        ],
+      },
+    };
+  }
+  return {};
 }
 
 export class VehicleQueryBuilder {
@@ -18,9 +40,11 @@ export class VehicleQueryBuilder {
   static buildWhere(
     tenantId: string,
     search?: string,
+    kind?: VehicleKind,
   ): Prisma.VehicleWhereInput {
+    const kindWhere = vehicleKindWhere(kind);
     if (!search) {
-      return { tenant_id: tenantId };
+      return { tenant_id: tenantId, ...kindWhere };
     }
 
     // Same normalisation as the global search (AUT-662): "W 12345AB" / "w12345ab" find "W-12345AB",
@@ -41,6 +65,7 @@ export class VehicleQueryBuilder {
 
     return {
       tenant_id: tenantId,
+      ...kindWhere,
       OR: [
         ...normalizedFilters,
         { make: { contains: search, mode: 'insensitive' } },

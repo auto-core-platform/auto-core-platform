@@ -30,14 +30,18 @@ import {
   vehicleListFilterContext,
   type VehicleCursorQuery,
 } from './vehicle-list-cursor.js';
-import { VehicleQueryBuilder } from './vehicle-query.builder.js';
+import {
+  VehicleQueryBuilder,
+  type VehicleKind,
+} from './vehicle-query.builder.js';
 
 function buildVehicleListWhere(
   tenantId: string,
   search: string | undefined,
   legacyEntityIds: string[],
+  kind?: VehicleKind,
 ): Prisma.VehicleWhereInput {
-  const baseWhere = VehicleQueryBuilder.buildWhere(tenantId, search);
+  const baseWhere = VehicleQueryBuilder.buildWhere(tenantId, search, kind);
   return {
     ...baseWhere,
     tenant_id: tenantId,
@@ -138,7 +142,12 @@ export class VehicleListService {
             cursor: query.cursor,
             limit: resolveVehicleCursorLimit(query.limit),
             baseWhere: {
-              ...buildVehicleListWhere(tenantId, query.search, legacyEntityIds),
+              ...buildVehicleListWhere(
+                tenantId,
+                query.search,
+                legacyEntityIds,
+                query.vehicleKind,
+              ),
               AND: customFilters,
             },
           },
@@ -189,7 +198,7 @@ export class VehicleListService {
 
   /** Same resolver as the list, no keyset and no sort (ADR-0035 §5). */
   async cappedListCount(
-    query: Pick<VehicleCursorQuery, 'search'>,
+    query: Pick<VehicleCursorQuery, 'search' | 'vehicleKind'>,
     scopeContextHeader: string | undefined,
     customFields?: URLSearchParams,
   ) {
@@ -209,7 +218,12 @@ export class VehicleListService {
             })
           : [];
         return cappedVehicleListCount(tx, {
-          ...buildVehicleListWhere(tenantId, query.search, legacyEntityIds),
+          ...buildVehicleListWhere(
+            tenantId,
+            query.search,
+            legacyEntityIds,
+            query.vehicleKind,
+          ),
           AND: buildCustomFieldListFilters(activeDefs, customFields),
         });
       },

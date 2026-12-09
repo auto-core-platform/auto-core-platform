@@ -3,6 +3,41 @@ import { VehicleQueryBuilder } from './vehicle-query.builder.js';
 describe('VehicleQueryBuilder', () => {
   const tenantId = 'tenant-123';
 
+  describe('buildWhere vehicle kind (AUT-1758)', () => {
+    it('scopes customer vehicles to the CUSTOMER role and keeps tenant_id', () => {
+      expect(
+        VehicleQueryBuilder.buildWhere(tenantId, undefined, 'customer'),
+      ).toEqual({
+        tenant_id: tenantId,
+        inventory_role: 'CUSTOMER',
+      });
+    });
+
+    it('scopes stock to USED, NEW and DEMO', () => {
+      expect(
+        VehicleQueryBuilder.buildWhere(tenantId, undefined, 'stock'),
+      ).toEqual({
+        tenant_id: tenantId,
+        inventory_role: { in: ['USED', 'NEW', 'DEMO'] },
+      });
+    });
+
+    it('adds no role filter for all or an omitted kind', () => {
+      const expected = { tenant_id: tenantId };
+      expect(
+        VehicleQueryBuilder.buildWhere(tenantId, undefined, 'all'),
+      ).toEqual(expected);
+      expect(VehicleQueryBuilder.buildWhere(tenantId)).toEqual(expected);
+    });
+
+    it('combines the kind with a search', () => {
+      const where = VehicleQueryBuilder.buildWhere(tenantId, 'civic', 'stock');
+      expect(where.tenant_id).toBe(tenantId);
+      expect(where.inventory_role).toEqual({ in: ['USED', 'NEW', 'DEMO'] });
+      expect(where.OR).toBeDefined();
+    });
+  });
+
   describe('buildWhere', () => {
     it('returns tenant_id only when search is not provided', () => {
       expect(VehicleQueryBuilder.buildWhere(tenantId)).toEqual({

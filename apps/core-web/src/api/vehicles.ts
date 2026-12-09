@@ -50,6 +50,9 @@ type VehicleListResponse = {
   }
 }
 
+/** Kind filter of the vehicle list (AUT-1758): customer vehicles, dealer stock or both. */
+export type VehicleKind = 'customer' | 'stock' | 'all'
+
 export const vehicleKeys = {
   all: ['vehicles'] as const,
   lists: () => [...vehicleKeys.all, 'list'] as const,
@@ -141,11 +144,11 @@ export function useOpenPickerlWorkshopOrder(vehicleId: string) {
 
 export function useVehicles(
   queryParams?: DataTableQueryParams,
-  options?: { enabled?: boolean; offsetEpisodeKey?: string; fresh?: boolean; scopeDigest?: string },
+  options?: { enabled?: boolean; offsetEpisodeKey?: string; fresh?: boolean; scopeDigest?: string; vehicleKind?: VehicleKind },
 ) {
   const scopeDigest = options?.scopeDigest
   return useQuery<VehicleListResponse>({
-    queryKey: scopedOffsetKey(vehicleKeys.list(queryParams), scopeDigest),
+    queryKey: scopedOffsetKey([...vehicleKeys.list(queryParams), options?.vehicleKind ?? 'all'], scopeDigest),
     enabled: options?.enabled ?? true,
     ...(options?.fresh ? { staleTime: 0 } : {}),
     placeholderData: keepPreviousData,
@@ -156,7 +159,8 @@ export function useVehicles(
             searchFallbackFilterFields: ['make', 'model', 'vin', 'plate'],
             maxPageSize: MAX_VEHICLE_LIST_PAGE_SIZE,
           })
-          const response = await fetchWithAuth(url)
+          const withKind = options?.vehicleKind ? `${url}${url.includes('?') ? '&' : '?'}vehicleKind=${options.vehicleKind}` : url
+          const response = await fetchWithAuth(withKind)
           if (!response.ok) throw new Error('Failed to fetch vehicles')
           return response.json()
         }),
