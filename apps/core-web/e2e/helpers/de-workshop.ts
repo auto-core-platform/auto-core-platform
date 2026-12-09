@@ -8,6 +8,7 @@ export const DE_WORKSHOP = {
     unassigned: deWorkshop.board.unassigned,
     reassign: deWorkshop.board.reassign,
     emptyColumn: deWorkshop.board.emptyColumn,
+    completed: deWorkshop.board.completed,
     emptyResources: deWorkshop.board.emptyResources,
     loadError: deWorkshop.board.loadError,
     assignError: deWorkshop.board.assignError,

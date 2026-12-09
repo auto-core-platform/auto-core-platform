@@ -12620,8 +12620,21 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        BoardCompletedOrderDto: {
+            id: string;
+            orderNumber: string;
+            customer?: components["schemas"]["BoardCustomerDto"] | null;
+            vehicle: components["schemas"]["BoardVehicleDto"];
+            /**
+             * Format: date-time
+             * @description Last order update, used as the completion time.
+             */
+            completedAt: string;
+        };
         BoardActiveResponseDto: {
             data: components["schemas"]["BoardOrderDto"][];
+            /** @description Completed orders without a live invoice (ready for pickup); not assignable. */
+            completed: components["schemas"]["BoardCompletedOrderDto"][];
         };
         AssignBoardDto: {
             /** @description Workshop order ID to assign */

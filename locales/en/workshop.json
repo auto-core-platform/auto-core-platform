@@ -214,6 +214,16 @@
       "cancel": "Cancel",
       "openOnly": "Open tasks only",
       "all": "Hand over all"
+    },
+    "completed": {
+      "title": "Done – ready for pickup",
+      "emptyTitle": "No finished cars",
+      "readyAt": "done since {{time}}",
+      "readyOn": "done since {{date}}, {{time}}",
+      "openOrder": "Open order {{orderNumber}}",
+      "hintAria": "About “Done – ready for pickup”",
+      "info": "Completed, not yet invoiced. Cannot be assigned.",
+      "open": "Open"
     }
   },
   "mechanic": {

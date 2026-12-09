@@ -7,7 +7,7 @@ import {
 import type { AssignBoardDto } from './dto/assign-board.dto.js';
 import { PartsStatus } from './dto/board-response.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { WorkshopOrderStatus } from '@prisma/client';
+import { InvoiceStatus, WorkshopOrderStatus } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { assertAssignableBoardResources } from './workshop-board-assign.helpers.js';
@@ -23,6 +23,9 @@ const ACTIVE_ORDER_STATUSES: WorkshopOrderStatus[] = [
   WorkshopOrderStatus.INTAKE,
   WorkshopOrderStatus.IN_PROGRESS,
 ];
+
+/** Cap for the "ready for pickup" list so a backlog of uncollected orders cannot bloat the board payload. */
+const COMPLETED_BOARD_LIMIT = 50;
 
 @Injectable()
 export class WorkshopBoardService {
@@ -230,7 +233,66 @@ export class WorkshopBoardService {
       };
     });
 
-    return { data };
+    const completed = await this.getCompletedUninvoiced(tenantId, siteId);
+
+    return { data, completed };
+  }
+
+  /**
+   * Completed orders of the site that have no live invoice yet ("ready for pickup"). Kept apart
+   * from the draggable `data` list: they cannot be assigned. `completedAt` is the last order
+   * update, the closest available stamp of the COMPLETED transition.
+   */
+  private async getCompletedUninvoiced(tenantId: string, siteId: string) {
+    const orders = await this.prisma.workshopOrder.findMany({
+      where: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        status: WorkshopOrderStatus.COMPLETED,
+        invoices: { none: { status: { not: InvoiceStatus.CANCELLED } } },
+      },
+      select: {
+        id: true,
+        order_number: true,
+        updatedAt: true,
+        customer: {
+          select: {
+            id: true,
+            type: true,
+            first_name: true,
+            last_name: true,
+            company_name: true,
+          },
+        },
+        vehicle: {
+          select: {
+            id: true,
+            make: true,
+            model: true,
+            year: true,
+            plate: true,
+          },
+        },
+      },
+      orderBy: { updatedAt: 'desc' },
+      take: COMPLETED_BOARD_LIMIT,
+    });
+
+    return orders.map((order) => ({
+      id: order.id,
+      orderNumber: order.order_number,
+      customer: order.customer
+        ? {
+            id: order.customer.id,
+            type: order.customer.type,
+            firstName: order.customer.first_name,
+            lastName: order.customer.last_name,
+            companyName: order.customer.company_name,
+          }
+        : null,
+      vehicle: order.vehicle,
+      completedAt: order.updatedAt,
+    }));
   }
 
   async assignBoard(dto: AssignBoardDto) {

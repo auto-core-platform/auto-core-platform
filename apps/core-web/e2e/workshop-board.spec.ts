@@ -197,6 +197,63 @@ test.describe('Blueprint: Workshop Board', () => {
     await expect(page.getByText(/Maria Müller/i)).toBeVisible()
   })
 
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 375, height: 800 },
+  ]) {
+    test(`Board shows finished uninvoiced cars in the pickup section (${viewport.width}px)`, async ({ page }, testInfo) => {
+      const corePage = new AutoCorePage(page, DE_WORKSHOP.board.title)
+      await page.setViewportSize(viewport)
+      await setupBoardRoutes(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/active'), async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            ...mockBoardActiveResponse,
+            completed: [
+              {
+                id: 'ws-done-005',
+                orderNumber: 'WO-2026-0005',
+                customer: { id: 'cust-5', type: 'PRIVATE', firstName: 'Anna', lastName: 'Leitner', companyName: null },
+                vehicle: { id: 'veh-5', make: 'Skoda', model: 'Fabia', year: 2019, plate: 'MD-818UA' },
+                completedAt: new Date().toISOString(),
+              },
+            ],
+          }),
+        })
+      })
+      await corePage.navigate('/workshop/board')
+
+      const section = page.getByTestId('board-column-completed')
+      await section.scrollIntoViewIfNeeded()
+      await expect(section.getByText(DE_WORKSHOP.board.completed.title)).toBeVisible()
+      await expect(section.getByText('MD-818UA')).toBeVisible()
+      await expect(section.getByText(/fertig seit \d{2}:\d{2}/)).toBeVisible()
+      await expect(section.getByRole('link', { name: /WO-2026-0005/ })).toHaveAttribute('href', '/workshop/orders/ws-done-005')
+      await expect(page.getByTestId('board-column-unassigned')).not.toContainText('WO-2026-0005')
+
+      await testInfo.attach(`board-completed-section-de-${viewport.width}`, {
+        body: await section.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  }
+
+  test('Board shows the empty pickup section when no finished cars exist', async ({ page }, testInfo) => {
+    const corePage = new AutoCorePage(page, DE_WORKSHOP.board.title)
+    await setupBoardRoutes(page)
+    await corePage.navigate('/workshop/board')
+
+    const section = page.getByTestId('board-column-completed')
+    await section.scrollIntoViewIfNeeded()
+    await expect(section.getByText(DE_WORKSHOP.board.completed.emptyTitle)).toBeVisible()
+    await testInfo.attach('board-completed-section-empty-de-1280', {
+      body: await section.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
   test('Board renders bay swimlane columns when switching to Bay view', async ({ page }) => {
     const corePage = new AutoCorePage(page, DE_WORKSHOP.board.title)
 

@@ -51,6 +51,49 @@ describe('WorkshopBoardService.getBoardActive', () => {
     });
   });
 
+  it('returns completed, uninvoiced orders separately with tenant/site scope (AUT-1861)', async () => {
+    const done = new Date('2026-12-07T14:30:00.000Z');
+    const findMany = jest
+      .fn()
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([
+        {
+          id: 'o9',
+          order_number: 'WO-2026-0005',
+          updatedAt: done,
+          customer: null,
+          vehicle: { id: 'v9', make: 'Skoda', model: 'Fabia', year: 2019, plate: 'MD-818UA' },
+        },
+      ]);
+    const { service } = build(findMany);
+
+    const result = await service.getBoardActive();
+
+    expect(result.data).toEqual([]);
+    expect(result.completed).toEqual([
+      {
+        id: 'o9',
+        orderNumber: 'WO-2026-0005',
+        customer: null,
+        vehicle: { id: 'v9', make: 'Skoda', model: 'Fabia', year: 2019, plate: 'MD-818UA' },
+        completedAt: done,
+      },
+    ]);
+    const where = findMany.mock.calls[1][0].where;
+    expect(where).toMatchObject({
+      tenant_id: 'tenant-1',
+      site_id: 'site-1',
+      status: 'COMPLETED',
+    });
+    expect(where.invoices).toEqual({ none: { status: { not: 'CANCELLED' } } });
+  });
+
+  it('returns an empty completed list when nothing is waiting for pickup', async () => {
+    const { service } = build(jest.fn().mockResolvedValue([]));
+    const result = await service.getBoardActive();
+    expect(result.completed).toEqual([]);
+  });
+
   it('returns null for unplanned orders', async () => {
     const { service } = build(
       jest.fn().mockResolvedValue([

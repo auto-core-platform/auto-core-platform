@@ -13,6 +13,7 @@ import type { BoardViewMode } from '@/components/workshop/BoardViewToggle'
 import { useDndSensors } from '@/hooks/useDndSensors'
 import { createWorkshopBoardAnnouncements } from './workshop-board-announcements'
 import { WorkshopBoardColumn } from './WorkshopBoardColumn'
+import { WorkshopBoardCompletedSection } from './WorkshopBoardCompletedSection'
 import { WorkshopBoardEmptyResources } from './WorkshopBoardEmptyResources'
 import { WorkshopBoardLoadError } from '@/components/workshop/WorkshopBoardLoadError'
 import { createWorkshopBoardDragHandlers } from './workshop-board-drag-handlers'
@@ -55,6 +56,7 @@ export default function WorkshopBoard() {
   )
 
   const orders = React.useMemo(() => boardData?.data ?? [], [boardData])
+  const completedOrders = React.useMemo(() => boardData?.completed ?? [], [boardData])
 
   const mechanicNameById = React.useMemo(
     () => new Map((resourcesData?.mechanics ?? []).map((mechanic) => [mechanic.id, mechanic.name])),
@@ -138,6 +140,7 @@ export default function WorkshopBoard() {
                   onQuickAssign={performBoardAssign}
                 />
               ))}
+              <WorkshopBoardCompletedSection orders={completedOrders} />
             </HorizontalScrollArea>
 
             <DragOverlay dropAnimation={null}>

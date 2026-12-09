@@ -41560,6 +41560,40 @@
           "updatedAt"
         ]
       },
+      "BoardCompletedOrderDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "customer": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BoardCustomerDto"
+              }
+            ]
+          },
+          "vehicle": {
+            "$ref": "#/components/schemas/BoardVehicleDto"
+          },
+          "completedAt": {
+            "format": "date-time",
+            "type": "string",
+            "description": "Last order update, used as the completion time."
+          }
+        },
+        "required": [
+          "id",
+          "orderNumber",
+          "vehicle",
+          "completedAt"
+        ]
+      },
       "BoardActiveResponseDto": {
         "type": "object",
         "properties": {
@@ -41568,10 +41602,18 @@
             "items": {
               "$ref": "#/components/schemas/BoardOrderDto"
             }
+          },
+          "completed": {
+            "description": "Completed orders without a live invoice (ready for pickup); not assignable.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BoardCompletedOrderDto"
+            }
           }
         },
         "required": [
-          "data"
+          "data",
+          "completed"
         ]
       },
       "AssignBoardDto": {
