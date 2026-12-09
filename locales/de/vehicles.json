@@ -202,9 +202,13 @@
     "columns": {
       "vehicle": "Fahrzeug",
       "customer": "Kunde",
+      "phone": "Telefon",
+      "email": "E-Mail",
+      "saleNumber": "Verkauf",
       "handover": "Übergabe",
       "warrantyEnds": "Basisfrist bis",
-      "presumptionEnds": "Vermutungsfrist bis"
+      "presumptionEnds": "Vermutungsfrist bis",
+      "remaining": "Restlaufzeit"
     }
   },
   "novaPreview": {
@@ -447,5 +451,8 @@
       "in_one": "In {{count}} Tag",
       "in_other": "In {{count}} Tagen"
     }
+  },
+  "customerContact": {
+    "noCall": "Nicht anrufen"
   }
 }

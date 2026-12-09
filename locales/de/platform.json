@@ -10,6 +10,8 @@
       "name": "Name",
       "members": "Mitglieder",
       "status": "Status",
+      "onboarding": "Einrichtung",
+      "createdAt": "Angelegt am",
       "updatedAt": "Zuletzt geändert"
     },
     "createDialog": {
@@ -82,6 +84,24 @@
     "statusDialog": {
       "cancel": "Abbrechen",
       "srDescription": "Bestätigung für Aktivierung oder Deaktivierung des Mandanten."
+    },
+    "onboarding": {
+      "progressLabel": "{{done}} von {{total}} Schritten erledigt",
+      "title": "Einrichtung",
+      "hintLabel": "Hinweis zur Einrichtung",
+      "hintText": "Ein Mandant ist startklar, wenn Admin, Rechtsträger, Standort, Finanzeinstellungen und erste Kundendaten vorhanden sind.",
+      "done": "erledigt",
+      "open": "offen",
+      "filterOpen": "Einrichtung offen",
+      "filterCapped": "Nur die neuesten {{count}} Mandanten geprüft.",
+      "steps": {
+        "adminInvited": "Admin eingeladen",
+        "legalEntity": "Rechtsträger angelegt",
+        "site": "Standort angelegt",
+        "financeSettings": "Finanzeinstellungen genutzt",
+        "firstData": "Erster Kunde angelegt"
+      },
+      "upNext": "Als Nächstes"
     },
     "history": {
       "title": "Verlauf",
