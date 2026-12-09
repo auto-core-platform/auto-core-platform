@@ -112,6 +112,19 @@ describe('VehicleQueryBuilder', () => {
       });
     });
 
+    it('caps the word branch at 5 distinct words', () => {
+      const search = Array.from({ length: 20 }, (_, i) => `w${i}`).join(' ');
+      const where = VehicleQueryBuilder.buildWhere(tenantId, search);
+      const and = where.OR?.find((entry) => 'AND' in entry)
+        ?.AND as Prisma.VehicleWhereInput[];
+      expect(and).toHaveLength(5);
+    });
+
+    it('ignores duplicate words', () => {
+      const where = VehicleQueryBuilder.buildWhere(tenantId, 'Golf golf GOLF');
+      expect(where.OR?.some((entry) => 'AND' in entry)).toBe(false);
+    });
+
     it('does not add the word branch for a single word', () => {
       const where = VehicleQueryBuilder.buildWhere(tenantId, 'Golf');
       expect(where.OR?.some((entry) => 'AND' in entry)).toBe(false);

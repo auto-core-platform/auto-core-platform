@@ -5,7 +5,7 @@ import {
   disposeVehicleStockSuite,
 } from './helpers/vehicle-stock-suite.js';
 
-describe('Vehicle list search normalises plate and VIN (e2e, AUT-1743)', () => {
+describe('Vehicle list search normalises plate, VIN and multi-word search (e2e, AUT-1743, AUT-1744)', () => {
   let suite: Awaited<ReturnType<typeof createVehicleStockSuite>>;
   let golfId: string;
   let scopeContext: string;

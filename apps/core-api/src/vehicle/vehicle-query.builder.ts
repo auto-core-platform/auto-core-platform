@@ -11,6 +11,9 @@ export interface VehiclePaginationParams {
 /** Common short forms typed at the counter that are no substring of the stored make. */
 const MAKE_SEARCH_ALIASES: Record<string, string> = { vw: 'Volkswagen' };
 
+/** Bounds the query size: each word adds ~9 bind parameters (twice per request). */
+const MAX_SEARCH_WORDS = 5;
+
 export class VehicleQueryBuilder {
   static readonly DEFAULT_PAGE = 1;
   static readonly DEFAULT_PAGE_SIZE = 25;
@@ -46,7 +49,9 @@ export class VehicleQueryBuilder {
     // AUT-1744: "VW Golf" / "Max Mustermann" – every word must hit some field (AND over words, OR over fields).
     // Kept as one more OR branch, so the whole-string match above (plates with spaces, VIN) still works and a
     // single word behaves exactly as before.
-    const words = search.split(/\s+/).filter(Boolean);
+    const words = [
+      ...new Set(search.toLowerCase().split(/\s+/).filter(Boolean)),
+    ].slice(0, MAX_SEARCH_WORDS);
     const perWordFilters: Prisma.VehicleWhereInput[] =
       words.length > 1
         ? [
