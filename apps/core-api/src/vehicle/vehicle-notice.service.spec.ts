@@ -175,7 +175,6 @@ describe('VehicleNoticeService', () => {
             vehicle: {
               make: 'VW',
               make_brand_id: null,
-              make_brand_id: null,
               makeBrand: null,
             },
           },
