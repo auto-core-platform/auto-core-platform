@@ -182,6 +182,8 @@ test.describe('Mechanic phone view (AUT-739)', () => {
     await page.setViewportSize({ width: 768, height: 1024 });
     const errors = collectFlowErrors(page);
     await mockMechanicApis(page);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json({ data: [] })));
     await new AutoCorePage(page, '').navigate('/mechanic/queue');
 
     const heading = page.getByRole('heading', { name: deWorkshop.mechanic.queue.title });

@@ -35,7 +35,7 @@ export function MechanicQueuePunch({
   )
 }
 
-/** Read-only clock state below lg, shown under the title. */
+/** Read-only clock state below lg, shown under the head row. */
 export function MechanicQueuePunchChip({
   clockResponse,
   clockError,
@@ -43,7 +43,7 @@ export function MechanicQueuePunchChip({
   if (!clockResponse || getErrorStatus(clockError) === 403) return null
 
   return (
-    <div className="mt-1 lg:hidden" data-testid="mechanic-queue-punch-chip">
+    <div className="-mt-1 lg:hidden" data-testid="mechanic-queue-punch-chip">
       <StatusBadge status={clockResponse.state} />
     </div>
   )
