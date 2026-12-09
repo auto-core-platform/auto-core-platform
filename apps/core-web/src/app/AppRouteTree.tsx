@@ -166,6 +166,7 @@ export function AppRoutes() {
                 <Route path={APP_ROUTE_PATHS.vendorDetail} element={<Lazy.VendorDetail />} />
                 <Route path={APP_ROUTE_PATHS.purchaseOrders} element={<Lazy.PurchaseOrderList />} />
                 <Route path={APP_ROUTE_PATHS.purchaseOrderNew} element={<Lazy.PurchaseOrderCreate />} />
+                <Route path={APP_ROUTE_PATHS.purchaseOrderShortages} element={<RequirePermission anyOf={['parts.requisition.purchase']}><Lazy.PartsShortageQueue /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.purchaseOrderDetail} element={<Lazy.PurchaseOrderDetail />} />
                 <Route path={APP_ROUTE_PATHS.purchaseBills} element={<Lazy.PurchaseBillsPage />} />
                 <Route path={APP_ROUTE_PATHS.purchaseBillNew} element={<Lazy.PurchaseBillCreatePage />} />

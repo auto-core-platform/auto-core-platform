@@ -6,6 +6,10 @@ import {
   embedCatalogItemForHttp,
   mapNestedCatalogItemsForHttp,
 } from '../inventory/catalog-item-response.mapper.js';
+import {
+  JOB_RESERVATION_SELECT,
+  withJobReservations,
+} from './purchase-order-job-reservation.mapper.js';
 
 export function buildLegacyPurchaseOrderWhere(
   tenantId: string,
@@ -97,11 +101,16 @@ export async function executeFindOnePurchaseOrder(
     include: {
       vendor: { include: { supportedBrands: true } },
       items: {
-        include: { catalog_item: true },
+        include: {
+          catalog_item: true,
+          parts_reservation: { select: JOB_RESERVATION_SELECT },
+        },
       },
     },
   });
-  return order ? mapNestedCatalogItemsForHttp(order) : null;
+  return order
+    ? withJobReservations(mapNestedCatalogItemsForHttp(order))
+    : null;
 }
 
 export async function executeFindAllPurchaseOrders(

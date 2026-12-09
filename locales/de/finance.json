@@ -312,7 +312,8 @@
       "deleteConfirmTitle": "Bestellung löschen",
       "deleteConfirm": "Diese Bestellung wirklich löschen?",
       "deleted": "Bestellung gelöscht",
-      "deleteFailed": "Bestellung konnte nicht gelöscht werden"
+      "deleteFailed": "Bestellung konnte nicht gelöscht werden",
+      "shortages": "Fehlteile"
     },
     "create": {
       "title": "Bestellung anlegen",
@@ -378,8 +379,11 @@
         "title": "Wareneingang für {{orderNumber}}",
         "receiveNow": "Jetzt empfangen",
         "warehouse": "Ziellager",
-        "warehousePlaceholder": "Lager wählen"
-      }
+        "warehousePlaceholder": "Lager wählen",
+        "toTote": "→ Auftragskiste {{code}}",
+        "toStock": "→ Lager"
+      },
+      "forOrder": "für"
     }
   },
   "purchaseBills": {
@@ -886,5 +890,22 @@
     "label": "Guthaben Kunde",
     "noteLabel": "Hinweis zum Guthaben",
     "note": "Rückzahlung oder Verrechnung außerhalb von ACP erfassen."
+  },
+  "shortages": {
+    "title": "Offene Teileanforderungen",
+    "loadFailed": "Teileanforderungen konnten nicht geladen werden.",
+    "empty": "Keine offenen Teileanforderungen.",
+    "noPlate": "ohne Kennzeichen",
+    "appointment": "Termin {{date}}",
+    "selectLine": "{{item}} auswählen",
+    "missing": "Fehlt: {{quantity}}",
+    "noCatalogItem": "Kein Katalogartikel zugeordnet.",
+    "noBrand": "Marke des Fahrzeugs unbekannt.",
+    "noVendors": "Kein Lieferant für diese Marke.",
+    "vendorPlaceholder": "Lieferant wählen",
+    "order": "Bestellen",
+    "ordered": "Bestellung {{orderNumber}} angelegt",
+    "requisitionFailed": "Teileanforderung konnte nicht angelegt werden.",
+    "orderFailed": "Bestellung konnte nicht angelegt werden."
   }
 }

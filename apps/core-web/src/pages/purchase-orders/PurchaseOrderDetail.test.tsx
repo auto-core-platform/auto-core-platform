@@ -924,6 +924,41 @@ describe('PurchaseOrderDetail behavior', () => {
       return within(screen.getByRole('dialog'))
     }
 
+    describe('job reservations (AUT-1575)', () => {
+      const withJob = {
+        ...draftPurchaseOrder,
+        items: [
+          {
+            ...draftPurchaseOrder.items[0],
+            job_reservation: {
+              status: 'ORDERED',
+              workshopOrderId: 'wo-3',
+              workshopOrderNumber: 'WO-2026-0003',
+              plate: 'W-7741UA',
+              scheduledStartAt: '2026-12-09T08:00:00.000Z',
+              toteId: 'tote-3',
+              toteCode: 'TOTE-003',
+            },
+          },
+        ],
+      }
+
+      it('links the job on the line and names the tote in the receive dialog', () => {
+        setPo(withJob)
+        renderPage()
+        expect(screen.getByTestId('job-reservation')).toHaveTextContent('für WO-2026-0003 · W-7741UA · Termin 09.12.')
+        fireEvent.click(screen.getByRole('button', { name: deFinance.actions.receiveGoods }))
+        const dialog = within(screen.getByRole('dialog'))
+        expect(dialog.getByTestId('receive-target')).toHaveTextContent('→ Auftragskiste TOTE-003')
+      })
+
+      it('targets the stock for an item without job', () => {
+        const dialog = openDialog()
+        expect(dialog.getByTestId('receive-target')).toHaveTextContent('→ Lager')
+        expect(screen.queryByTestId('job-reservation')).not.toBeInTheDocument()
+      })
+    })
+
     it('lists only lines with a remaining quantity', () => {
       const dialog = openDialog()
       expect(dialog.getByText('Wareneingang für PO-2026-0001')).toBeInTheDocument()

@@ -155,5 +155,9 @@ export function toShortageResponse(
     siteId: line.workshop_task.workshop_order.site_id,
     vehicleMake: line.workshop_task.workshop_order.vehicle.make,
     vehicleMakeBrandId: line.workshop_task.workshop_order.vehicle.make_brand_id,
+    plate: line.workshop_task.workshop_order.vehicle.plate,
+    scheduledStartAt: line.workshop_task.workshop_order.scheduled_start_at,
+    catalogItemId: line.catalog_item_id,
+    suggestedUnitCost: line.catalog_item?.cost_price?.toString() ?? null,
   };
 }

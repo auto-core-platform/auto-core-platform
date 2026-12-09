@@ -1,0 +1,51 @@
+import { useEffect, useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
+import { usePartsShortages } from '@/api/parts-requisitions'
+import { useVendors } from '@/api/vendors'
+import { PageHeader } from '@/components/layout/PageHeader'
+import { Empty, EmptyDescription } from '@/components/ui/empty'
+import { Skeleton } from '@/components/ui/skeleton'
+import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { groupShortagesByMake } from './shortage-groups'
+import { ShortageGroupCard } from './ShortageGroupCard'
+
+/** Open part requests of workshop orders, ordered per vehicle make and vendor (AUT-1575). */
+export default function PartsShortageQueue() {
+  const { t } = useTranslation('finance')
+  useEffect(() => {
+    void ensureNamespaceLoaded('finance')
+  }, [])
+  const shortages = usePartsShortages()
+  const vendors = useVendors({ page: 1, pageSize: 100, filters: [] })
+  const groups = useMemo(() => groupShortagesByMake(shortages.data ?? []), [shortages.data])
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title={t('shortages.title')}
+      />
+      {shortages.isLoading ? (
+        <div role="status" aria-busy="true" className="space-y-3">
+          <span className="sr-only">{t('shared.loading')}</span>
+          <Skeleton className="h-32 w-full" />
+        </div>
+      ) : shortages.error ? (
+        <Empty>
+          <EmptyDescription>{t('shortages.loadFailed')}</EmptyDescription>
+        </Empty>
+      ) : groups.length === 0 ? (
+        <Empty>
+          <EmptyDescription>{t('shortages.empty')}</EmptyDescription>
+        </Empty>
+      ) : (
+        groups.map((group) => (
+          <ShortageGroupCard
+            key={`${group.brandId ?? 'none'}:${group.make}`}
+            group={group}
+            vendors={vendors.data?.data ?? []}
+          />
+        ))
+      )}
+    </div>
+  )
+}

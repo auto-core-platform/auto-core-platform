@@ -1,5 +1,5 @@
-import { CalendarPlus, CalendarSearch, CircleDot, ClipboardList, Package, ReceiptText, Truck, Wrench } from 'lucide-react'
-import type { Access } from '@/access/access'
+import { CalendarPlus, PackageSearch, CalendarSearch, CircleDot, ClipboardList, Package, ReceiptText, Truck, Wrench } from 'lucide-react'
+import { canAny, type Access } from '@/access/access'
 import { canCreateTyreSet, canCreateWorkshopEntry, canEditInventoryItems } from '@/features/actions/action-role-predicates'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { buildActionDialogHref } from '@/features/actions/use-action-dialog-param'
@@ -66,6 +66,13 @@ export function getGlobalSearchQuickActionSections(
       icon: Truck,
       label: i18n.t('nav:globalSearch.quickActions.createPurchaseOrder.label'),
       description: i18n.t('nav:globalSearch.quickActions.createPurchaseOrder.description'),
+    },
+    {
+      href: APP_ROUTE_PATHS.purchaseOrderShortages,
+      icon: PackageSearch,
+      label: i18n.t('nav:globalSearch.quickActions.orderShortages.label'),
+      description: i18n.t('nav:globalSearch.quickActions.orderShortages.description'),
+      isAllowed: (access?: Access | null) => Boolean(access && canAny(access, ['parts.requisition.purchase'])),
     },
     {
       href: '/purchase-bills/new',

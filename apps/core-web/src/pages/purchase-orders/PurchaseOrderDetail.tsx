@@ -41,6 +41,7 @@ import { PurchaseOrderEditGate } from "./PurchaseOrderEditGate";
 import { usePurchaseOrderEditAccess, type PurchaseOrderEditAccess } from "./usePurchaseOrderEditAccess";
 import { ReceiveWarehouseSelect, warehousesOf } from "./ReceiveWarehouseSelect";
 import { LineItemsTable } from "./PurchaseOrderLineItems";
+import { JobReservationLink, ReceiveTarget } from "./JobReservationLink";
 import { usePurchaseOrderLineEditing } from "./usePurchaseOrderLineEditing";
 import { useMergeFeedback, usePurchaseOrderQuickAdd } from "./usePurchaseOrderQuickAdd";
 import { DetailSkeleton } from '@/components/ui/skeleton-presets'
@@ -287,6 +288,8 @@ function ReceiveGoodsDialog({
                       <div className="text-sm text-muted-foreground">
                         {item.catalog_item?.name}
                       </div>
+                      {item.job_reservation ? <JobReservationLink job={item.job_reservation} /> : null}
+                      <ReceiveTarget item={item} />
                     </TableCell>
                     <TableCell className="text-right">{remaining}</TableCell>
                     <TableCell>

@@ -8968,6 +8968,23 @@ export interface components {
         };
         /** @enum {string} */
         PurchaseOrderStatus: "DRAFT" | "SENT" | "PARTIAL" | "COMPLETED";
+        /** @enum {string} */
+        PartsReservationStatus: "OPEN" | "ORDERED" | "STAGED" | "FULFILLED" | "CANCELLED";
+        PurchaseOrderJobReservationDto: {
+            status: components["schemas"]["PartsReservationStatus"];
+            /** Format: uuid */
+            workshopOrderId: string;
+            workshopOrderNumber: string;
+            plate: string | null;
+            /** Format: date-time */
+            scheduledStartAt: string | null;
+            /**
+             * Format: uuid
+             * @description Staging tote of the job; received goods are booked there.
+             */
+            toteId: string | null;
+            toteCode: string | null;
+        };
         PurchaseOrderItemResponseDto: {
             id: string;
             catalog_item_id: string;
@@ -8976,6 +8993,8 @@ export interface components {
             quantity_received: number;
             /** @example 12.50 */
             unit_cost: string;
+            /** @description Workshop job this item is reserved for; null for plain stock orders. */
+            job_reservation?: components["schemas"]["PurchaseOrderJobReservationDto"] | null;
         };
         PurchaseOrderResponseDto: {
             id: string;
@@ -9240,6 +9259,23 @@ export interface components {
             vehicleMake: string;
             /** @description Vehicle-make Brand id used to group the requisition sheet. */
             vehicleMakeBrandId?: number | null;
+            /** @description Licence plate of the workshop order vehicle. */
+            plate: string | null;
+            /**
+             * Format: date-time
+             * @description Scheduled start of the workshop order.
+             */
+            scheduledStartAt: string | null;
+            /**
+             * Format: uuid
+             * @description Catalog item of the line; a line without one cannot be ordered.
+             */
+            catalogItemId: string | null;
+            /**
+             * @description Catalog cost price, offered as a default unit cost.
+             * @example 12.50
+             */
+            suggestedUnitCost: string | null;
         };
         PartsRequisitionItemDto: {
             /** Format: uuid */

@@ -17,6 +17,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatCurrency } from "@/lib/utils";
+import { JobReservationLink } from "./JobReservationLink";
 import type { PurchaseOrderLineEditing } from "./usePurchaseOrderLineEditing";
 
 function QuantityCell({
@@ -112,6 +113,15 @@ function DeleteItemButton({
   );
 }
 
+function ItemNameCell({ item, name }: { item: PurchaseOrderItem; name: string }) {
+  return (
+    <>
+      {name}
+      {item.job_reservation ? <JobReservationLink job={item.job_reservation} /> : null}
+    </>
+  );
+}
+
 function LineItemRow({
   item,
   highlighted,
@@ -139,7 +149,9 @@ function LineItemRow({
       }`}
     >
       <TableCell>{sku}</TableCell>
-      <TableCell>{name}</TableCell>
+      <TableCell>
+        <ItemNameCell item={item} name={name} />
+      </TableCell>
       <TableCell className="text-right">
         <QuantityCell
           item={item}
