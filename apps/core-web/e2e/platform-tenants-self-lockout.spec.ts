@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { mockOnboarding } from "./helpers/platform-onboarding";
 import { AutoCorePage } from "./pom/AutoCorePage";
 import { mockPlatformTenantHistory } from "./utils/platform-tenant-history-mock";
 import dePlatform from "../../../locales/de/platform.json" with { type: "json" };
@@ -16,6 +17,7 @@ const tenants = [
     slug: "own-workshop",
     isActive: true,
     memberCount: 5,
+    onboarding: mockOnboarding(['adminInvited']),
     createdAt: "2026-04-23T10:00:00.000Z",
     updatedAt: "2026-04-23T10:00:00.000Z",
   },
@@ -25,6 +27,7 @@ const tenants = [
     slug: "other-workshop",
     isActive: true,
     memberCount: 2,
+    onboarding: mockOnboarding(['adminInvited']),
     createdAt: "2026-04-24T10:00:00.000Z",
     updatedAt: "2026-04-24T10:00:00.000Z",
   },
