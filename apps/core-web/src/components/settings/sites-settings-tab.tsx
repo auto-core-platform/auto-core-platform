@@ -15,6 +15,16 @@ import { SiteFormDialog } from '@/components/settings/site-form-dialog'
 import { useSiteEditor } from '@/components/settings/use-site-editor'
 import { DeactivateSiteDialog, SiteActions } from '@/components/settings/site-actions'
 import { SitesTable } from '@/components/settings/sites-table'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import {
@@ -70,6 +80,7 @@ export function SitesSettingsTab() {
   const addMembership = useAddSiteMembership()
   const removeMembership = useRemoveSiteMembership()
   const [userToAdd, setUserToAdd] = React.useState('')
+  const [memberToRemove, setMemberToRemove] = React.useState<{ userId: string; name: string } | null>(null)
   const [confirmDeactivate, setConfirmDeactivate] = React.useState(false)
   const editor = useSiteEditor((site) => setSelectedSiteId(site.id))
 
@@ -189,7 +200,7 @@ export function SitesSettingsTab() {
                         variant="outline"
                         size="sm"
                         disabled={removeMembership.isPending}
-                        onClick={() => void handleRemoveMembership(membership.user_id)}
+                        onClick={() => setMemberToRemove({ userId: membership.user_id, name: memberLabel(membership.user) })}
                       >
                         {t('sites.memberships.remove')}
                       </Button>
@@ -213,6 +224,28 @@ export function SitesSettingsTab() {
         onOpenChange={(open) => !open && editor.close()}
         onSubmit={() => void editor.submit()}
       />
+
+      <AlertDialog open={memberToRemove !== null} onOpenChange={(open) => !open && setMemberToRemove(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('sites.removeDialog.title', { name: memberToRemove?.name })}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('sites.removeDialog.body', { name: memberToRemove?.name, site: selectedSite?.name })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('sites.dialog.cancel')}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (memberToRemove) void handleRemoveMembership(memberToRemove.userId)
+                setMemberToRemove(null)
+              }}
+            >
+              {t('sites.removeDialog.confirm')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <DeactivateSiteDialog
         siteName={selectedSite?.name}

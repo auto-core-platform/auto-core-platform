@@ -1,7 +1,18 @@
+import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { TenantMember, TenantMemberRole } from '@/api/tenant-members'
 import { StatusBadge } from '@/components/status/StatusBadge'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -25,6 +36,35 @@ type TeamMemberSheetContentProps = {
   isResending: boolean
 }
 
+type ConfirmDialogProps = {
+  open: boolean
+  title: string
+  body: string
+  confirmLabel: string
+  onOpenChange: (open: boolean) => void
+  onConfirm: () => void
+}
+
+function MemberConfirmDialog({ open, title, body, confirmLabel, onOpenChange, onConfirm }: ConfirmDialogProps) {
+  const { t } = useTranslation('settings')
+  return (
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogDescription>{body}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel className='min-h-11'>{t('team.sheet.cancel')}</AlertDialogCancel>
+          <AlertDialogAction className='min-h-11' onClick={onConfirm}>
+            {confirmLabel}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}
+
 export function TeamMemberSheetContent({
   member,
   access,
@@ -36,6 +76,10 @@ export function TeamMemberSheetContent({
   isResending,
 }: TeamMemberSheetContentProps) {
   const { t } = useTranslation('settings')
+  const [draftRole, setDraftRole] = React.useState<TenantMemberRole | null>(null)
+  const [confirm, setConfirm] = React.useState<'role' | 'deactivate' | null>(null)
+  const pendingRole = draftRole && draftRole !== member.role ? draftRole : null
+  const name = getDisplayName(member)
 
   return (
     <div className='space-y-6'>
@@ -47,9 +91,9 @@ export function TeamMemberSheetContent({
       <div className='space-y-2'>
         <Label>{t('team.sheet.role')}</Label>
         <Select
-          value={member.role}
+          value={pendingRole ?? member.role}
           disabled={isPending || access.locked}
-          onValueChange={(nextRole) => onRoleChange(nextRole as TenantMemberRole)}
+          onValueChange={(nextRole) => setDraftRole(nextRole as TenantMemberRole)}
         >
           <SelectTrigger aria-label={t('team.sheet.roleAria')}>
             <SelectValue />
@@ -62,6 +106,11 @@ export function TeamMemberSheetContent({
             ))}
           </SelectContent>
         </Select>
+        {pendingRole ? (
+          <Button className='min-h-11' disabled={isPending} onClick={() => setConfirm('role')}>
+            {t('team.sheet.saveRole')}
+          </Button>
+        ) : null}
         {access.lockReason ? (
           <p className='text-sm text-muted-foreground' data-testid='team-member-lock-hint'>
             {t(`team.sheet.lock.${access.lockReason}`)}
@@ -83,15 +132,43 @@ export function TeamMemberSheetContent({
         )}
       </div>
 
-      <SheetFooter>
+      <SheetFooter className='mt-8'>
         <Button
           variant={member.isActive ? 'destructive' : 'default'}
-          onClick={onToggleActive}
+          className='min-h-11'
+          onClick={member.isActive ? () => setConfirm('deactivate') : onToggleActive}
           disabled={isPending || access.locked}
         >
           {member.isActive ? t('team.sheet.deactivate') : t('team.sheet.reactivate')}
         </Button>
       </SheetFooter>
+
+      <MemberConfirmDialog
+        open={confirm === 'role'}
+        title={t('team.sheet.roleChange.title')}
+        body={t('team.sheet.roleChange.body', {
+          name,
+          from: formatTenantMemberRole(member.role),
+          to: pendingRole ? formatTenantMemberRole(pendingRole) : '',
+        })}
+        confirmLabel={t('team.sheet.roleChange.confirm')}
+        onOpenChange={(open) => !open && setConfirm(null)}
+        onConfirm={() => {
+          setConfirm(null)
+          if (pendingRole) onRoleChange(pendingRole)
+        }}
+      />
+      <MemberConfirmDialog
+        open={confirm === 'deactivate'}
+        title={t('team.sheet.deactivateDialog.title', { name })}
+        body={t('team.sheet.deactivateDialog.body')}
+        confirmLabel={t('team.sheet.deactivateDialog.confirm')}
+        onOpenChange={(open) => !open && setConfirm(null)}
+        onConfirm={() => {
+          setConfirm(null)
+          onToggleActive()
+        }}
+      />
     </div>
   )
 }

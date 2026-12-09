@@ -183,6 +183,9 @@ describe('TeamSettingsTab', () => {
     })
     fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false, pointerType: 'mouse' })
     fireEvent.click(await screen.findByRole('option', { name: 'Administrator' }))
+    expect(updateMutateAsync).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: deSettings.team.sheet.saveRole }))
+    fireEvent.click(await screen.findByRole('button', { name: deSettings.team.sheet.roleChange.confirm }))
 
     await waitFor(() => {
       expect(updateMutateAsync).toHaveBeenCalledWith({
@@ -194,6 +197,42 @@ describe('TeamSettingsTab', () => {
     await waitFor(() => {
       expect(toast.error).toHaveBeenCalledWith(deSettings.team.toast.roleFailed)
     })
+  })
+
+  it('cancelling the role confirmation changes nothing (AUT-1645)', async () => {
+    Object.assign(Element.prototype, {
+      hasPointerCapture: () => false,
+      setPointerCapture: () => undefined,
+      releasePointerCapture: () => undefined,
+    })
+    openSheet()
+    fireEvent.pointerDown(await screen.findByLabelText(deSettings.team.sheet.roleAria), {
+      button: 0,
+      ctrlKey: false,
+      pointerType: 'mouse',
+    })
+    fireEvent.click(await screen.findByRole('option', { name: 'Administrator' }))
+    fireEvent.click(screen.getByRole('button', { name: deSettings.team.sheet.saveRole }))
+    fireEvent.click(await screen.findByRole('button', { name: deSettings.team.sheet.cancel }))
+
+    expect(updateMutateAsync).not.toHaveBeenCalled()
+  })
+
+  it('asks with the name before deactivating and keeps the member on cancel (AUT-1645)', async () => {
+    openSheet()
+    fireEvent.click(await screen.findByRole('button', { name: deSettings.team.sheet.deactivate }))
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('Sam Owner deaktivieren?')
+    expect(updateMutateAsync).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: deSettings.team.sheet.cancel }))
+    expect(updateMutateAsync).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: deSettings.team.sheet.deactivate }))
+    updateMutateAsync.mockResolvedValueOnce({ ...tenantMembersResult.data.data[0], isActive: false })
+    fireEvent.click(await screen.findByRole('button', { name: deSettings.team.sheet.deactivateDialog.confirm }))
+    await waitFor(() =>
+      expect(updateMutateAsync).toHaveBeenCalledWith({ id: 'member-1', data: { isActive: false } }),
+    )
   })
 
   async function submitInvite() {

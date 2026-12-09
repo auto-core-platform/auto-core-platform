@@ -1076,6 +1076,11 @@
       "title": "Deactivate {{name}}?",
       "confirm": "Deactivate",
       "consequence": "Not possible while open orders, transfers, stock or vehicles remain at the site."
+    },
+    "removeDialog": {
+      "title": "Remove {{name}}?",
+      "body": "{{name}} loses access to {{site}}.",
+      "confirm": "Remove"
     }
   },
   "bays": {
@@ -1160,6 +1165,18 @@
       "lock": {
         "self": "Only another admin can change your own role.",
         "ownerOnly": "Only an owner can change an owner."
+      },
+      "saveRole": "Save role",
+      "cancel": "Cancel",
+      "roleChange": {
+        "title": "Change role?",
+        "body": "{{name}} changes from {{from}} to {{to}}. Sessions end and the person signs in again.",
+        "confirm": "Change role"
+      },
+      "deactivateDialog": {
+        "title": "Deactivate {{name}}?",
+        "body": "The person is signed out and can no longer sign in. Assigned tasks stay in place.",
+        "confirm": "Deactivate"
       }
     },
     "toast": {
