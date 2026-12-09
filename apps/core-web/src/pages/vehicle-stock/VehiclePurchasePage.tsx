@@ -25,6 +25,8 @@ import { createVehiclePurchaseActions } from '@/features/actions/vehicle-stock-a
 import { getErrorMessage } from '@/lib/error-utils'
 import { StockDataDiffDialog } from './StockDataDiffDialog'
 import { PurchaseYearField } from './PurchaseYearField'
+import { PurchaseFieldError } from './PurchaseFieldError'
+import { purchaseFieldA11y, toPurchaseIdentity, validatePurchaseIdentity } from './purchase-validation'
 import { useReceiveWithStockDiff } from './useReceiveWithStockDiff'
 
 const AUTO_SAVE_DEBOUNCE_MS = 750
@@ -60,7 +62,8 @@ const emptyForm: PurchaseForm = {
 function toPayload(form: PurchaseForm): CreateVehiclePurchaseInput | null {
   const year = Number(form.year)
   const purchase_price = Number(form.purchase_price)
-  if (!form.vin || !form.make || !form.model || !year || !purchase_price) {
+  const identity = toPurchaseIdentity(form)
+  if (!identity || !year || !purchase_price) {
     return null
   }
   if (form.seller_type === 'VENDOR' && !form.vendor_id) return null
@@ -69,9 +72,7 @@ function toPayload(form: PurchaseForm): CreateVehiclePurchaseInput | null {
     seller_type: form.seller_type,
     vendor_id: form.seller_type === 'VENDOR' ? form.vendor_id : undefined,
     customer_id: form.seller_type === 'CUSTOMER' ? form.customer_id : undefined,
-    vin: form.vin,
-    make: form.make,
-    model: form.model,
+    ...identity,
     year,
     plate: form.plate || undefined,
     color: form.color || undefined,
@@ -142,6 +143,7 @@ export default function VehiclePurchasePage() {
   }, [existing])
 
   const payload = useMemo(() => toPayload(form), [form])
+  const identityErrors = useMemo(() => validatePurchaseIdentity(form), [form])
   const isDraft = !existing || existing.status === 'DRAFT'
 
   useEffect(() => {
@@ -287,29 +289,36 @@ export default function VehiclePurchasePage() {
           <span className="text-muted-foreground">{t('purchase.vin')}</span>
           <Input
             disabled={!isDraft}
+            {...purchaseFieldA11y(identityErrors, 'vin')}
             value={form.vin}
             onChange={(event) => setForm((current) => ({ ...current, vin: event.target.value }))}
           />
+          <PurchaseFieldError field="vin" errors={identityErrors} />
         </label>
         <label className="space-y-1 text-sm">
           <span className="text-muted-foreground">{t('purchase.make')}</span>
           <Input
             disabled={!isDraft}
+            {...purchaseFieldA11y(identityErrors, 'make')}
             value={form.make}
             onChange={(event) => setForm((current) => ({ ...current, make: event.target.value }))}
           />
+          <PurchaseFieldError field="make" errors={identityErrors} />
         </label>
         <label className="space-y-1 text-sm">
           <span className="text-muted-foreground">{t('purchase.model')}</span>
           <Input
             disabled={!isDraft}
+            {...purchaseFieldA11y(identityErrors, 'model')}
             value={form.model}
             onChange={(event) => setForm((current) => ({ ...current, model: event.target.value }))}
           />
+          <PurchaseFieldError field="model" errors={identityErrors} />
         </label>
         <PurchaseYearField
           form={form}
           disabled={!isDraft}
+          error={identityErrors}
           onChange={(year) => setForm((current) => ({ ...current, year }))}
         />
         <label className="space-y-1 text-sm">

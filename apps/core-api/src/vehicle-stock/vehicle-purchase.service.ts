@@ -4,6 +4,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { VehicleLedgerService } from './vehicle-ledger.service.js';
+import { assertPurchaseIdentityInput } from './vehicle-purchase.identity.js';
 import * as ops from './vehicle-purchase.helpers.js';
 import type { CreateVehiclePurchaseDto } from './dto/create-vehicle-purchase.dto.js';
 import type { PatchVehiclePurchaseDto } from './dto/patch-vehicle-purchase.dto.js';
@@ -36,6 +37,7 @@ export class VehiclePurchaseService {
   }
 
   async create(dto: CreateVehiclePurchaseDto) {
+    assertPurchaseIdentityInput(dto);
     const { tenantId, siteId } = await this.currentScope();
     return ops.executeCreatePurchaseFlow({
       prisma: this.prisma,
@@ -69,6 +71,7 @@ export class VehiclePurchaseService {
   }
 
   async updateDraft(id: string, dto: PatchVehiclePurchaseDto) {
+    assertPurchaseIdentityInput(dto);
     const { tenantId, siteId } = await this.currentScope();
     const purchase = await this.findOne(id);
     assertNotTradeInKind(purchase.acquisition_kind, 'edited');

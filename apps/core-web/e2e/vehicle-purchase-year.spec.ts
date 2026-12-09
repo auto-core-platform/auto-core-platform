@@ -51,7 +51,7 @@ function draftPurchase(year: number) {
     seller_type: 'VENDOR',
     vendor_id: 'vendor-1',
     customer_id: null,
-    vin: 'VWZZZ12345678901',
+    vin: 'WVWZZZ1JZXW000001',
     make: 'Volkswagen',
     model: 'Golf VII',
     year,
@@ -103,7 +103,7 @@ test.describe('Vehicle purchase year (AUT-1689)', () => {
 
     // Everything but the year is filled, vendor included: the year is the only missing field.
     await page.locator('select').filter({ hasText: deVehicleStock.purchase.selectVendor }).selectOption({ label: 'Synthetic Vendor' });
-    await page.getByLabel(deVehicleStock.purchase.vin).fill('VWZZZ12345678901');
+    await page.getByLabel(deVehicleStock.purchase.vin).fill('WVWZZZ1JZXW000001');
     await page.getByLabel(deVehicleStock.purchase.make).fill('Volkswagen');
     await page.getByLabel(deVehicleStock.purchase.model).fill('Golf VII');
     await page.getByLabel(deVehicleStock.purchase.purchasePrice).fill('9000');

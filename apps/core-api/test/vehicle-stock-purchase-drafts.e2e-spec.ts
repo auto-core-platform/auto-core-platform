@@ -43,6 +43,68 @@ describe('Vehicle stock trading (e2e)', () => {
     });
   });
 
+  describe('purchase identity validation (AUT-1692)', () => {
+    const validBody = () => ({
+      seller_type: 'VENDOR',
+      vendor_id: vendorId,
+      vin: vin('IDENT1'),
+      make: 'Volkswagen',
+      model: 'Passat',
+      year: 2016,
+      purchase_price: 8000,
+    });
+    const tooLateYear = () => new Date().getUTCFullYear() + 2;
+
+    it.each([
+      ['VIN 123', { vin: '123' }, 'VEHICLE_PURCHASE_VIN_INVALID'],
+      ['blank VIN', { vin: '   ' }, 'VEHICLE_PURCHASE_VIN_INVALID'],
+      ['blank make', { make: '   ' }, 'VEHICLE_PURCHASE_MAKE_REQUIRED'],
+      ['blank model', { model: '   ' }, 'VEHICLE_PURCHASE_MODEL_REQUIRED'],
+      ['year 2099', { year: 2099 }, 'VEHICLE_PURCHASE_YEAR_INVALID'],
+    ])(
+      'rejects %s on POST and PATCH with 400 and a code',
+      async (_l, bad, code) => {
+        const res = await request(app.getHttpServer())
+          .post('/api/vehicle-purchases')
+          .set('Authorization', `Bearer ${authToken}`)
+          .send({ ...validBody(), ...bad })
+          .expect(400);
+        expect(res.body.code).toBe(code);
+
+        const created = await request(app.getHttpServer())
+          .post('/api/vehicle-purchases')
+          .set('Authorization', `Bearer ${authToken}`)
+          .send({ ...validBody(), vin: vin(`IDP${code.length}${_l.length}`) })
+          .expect(201);
+        const patched = await request(app.getHttpServer())
+          .patch(`/api/vehicle-purchases/${created.body.id}`)
+          .set('Authorization', `Bearer ${authToken}`)
+          .send(bad)
+          .expect(400);
+        expect(patched.body.code).toBe(code);
+      },
+    );
+
+    it('rejects a year after next year but accepts next year', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/api/vehicle-purchases')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ ...validBody(), year: tooLateYear() })
+        .expect(400);
+      expect(res.body.code).toBe('VEHICLE_PURCHASE_YEAR_INVALID');
+
+      await request(app.getHttpServer())
+        .post('/api/vehicle-purchases')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          ...validBody(),
+          vin: vin('IDNEXT'),
+          year: new Date().getUTCFullYear() + 1,
+        })
+        .expect(201);
+    });
+  });
+
   it('lists draft purchases as ON_ORDER rows on the stock list', async () => {
     const draftVin = vin('DRAFT1');
     const createRes = await request(app.getHttpServer())
