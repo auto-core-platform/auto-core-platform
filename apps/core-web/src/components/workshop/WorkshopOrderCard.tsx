@@ -264,6 +264,8 @@ interface WorkshopOrderCardProps {
   order: BoardOrder
   isPlaceholder?: boolean
   isMoving?: boolean
+  /** Board search/filter result: `true` highlights the card, `false` dims it, `undefined` = no filter active. */
+  searchMatch?: boolean
   quickAssignTargets?: BoardAssignmentTarget[]
   taskMechanicNames?: string[]
   onQuickAssign?: (target: BoardAssignmentTarget) => void
@@ -273,6 +275,7 @@ export function WorkshopOrderCard({
   order,
   isPlaceholder = false,
   isMoving = false,
+  searchMatch,
   quickAssignTargets = [],
   taskMechanicNames = [],
   onQuickAssign,
@@ -283,18 +286,24 @@ export function WorkshopOrderCard({
   })
 
   return (
-    <WorkshopOrderCardContent
-      order={order}
-      isPlaceholder={isPlaceholder}
-      isMoving={isMoving}
-      quickAssignTargets={quickAssignTargets}
-      taskMechanicNames={taskMechanicNames}
-      onQuickAssign={onQuickAssign}
-      setNodeRef={setNodeRef}
-      setActivatorNodeRef={setActivatorNodeRef}
-      dragAttributes={attributes}
-      dragListeners={listeners}
-    />
+    <div
+      data-testid={`board-card-match-${order.id}`}
+      data-search-match={searchMatch === undefined ? undefined : String(searchMatch)}
+      className={cn('rounded-md', searchMatch === true && 'ring-2 ring-primary', searchMatch === false && 'opacity-40')}
+    >
+      <WorkshopOrderCardContent
+        order={order}
+        isPlaceholder={isPlaceholder}
+        isMoving={isMoving}
+        quickAssignTargets={quickAssignTargets}
+        taskMechanicNames={taskMechanicNames}
+        onQuickAssign={onQuickAssign}
+        setNodeRef={setNodeRef}
+        setActivatorNodeRef={setActivatorNodeRef}
+        dragAttributes={attributes}
+        dragListeners={listeners}
+      />
+    </div>
   )
 }
 

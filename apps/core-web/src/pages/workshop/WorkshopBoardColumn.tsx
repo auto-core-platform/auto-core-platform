@@ -23,6 +23,7 @@ export function WorkshopBoardColumn({
   label,
   orders,
   activeId,
+  matchingIds,
   quickAssignTargets,
   pendingMoves,
   mechanicNameById,
@@ -32,6 +33,8 @@ export function WorkshopBoardColumn({
   label: string
   orders: BoardOrder[]
   activeId: string | null
+  /** Ids of cards that match the board search/filters; `null` = no filter, nothing is dimmed. */
+  matchingIds: ReadonlySet<string> | null
   quickAssignTargets: BoardAssignmentTarget[]
   pendingMoves: PendingBoardMoves
   mechanicNameById: ReadonlyMap<string, string>
@@ -79,6 +82,7 @@ export function WorkshopBoardColumn({
             order={order}
             isPlaceholder={order.id === activeId}
             isMoving={pendingMoves.has(order.id)}
+            searchMatch={matchingIds === null ? undefined : matchingIds.has(order.id)}
             quickAssignTargets={quickAssignTargets}
             taskMechanicNames={findForeignTaskMechanicNames(order, mechanicNameById, t('orderCard.unknownMechanic'))}
             onQuickAssign={(target) => onQuickAssign(order.id, target)}
