@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { StatusBadge } from '@/components/status/StatusBadge'
-import { Button } from '@/components/ui/button'
+import { PageNav } from '@/components/ui/page-nav'
 import { Card, CardContent } from '@/components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -88,19 +88,7 @@ function OrderPager({
       <span className='text-sm text-muted-foreground'>
         {t('vendors.detail.ordersTotal', { ns: 'finance', count: total })}
       </span>
-      {pageCount > 1 && (
-        <div className='flex items-center gap-2'>
-          <Button variant='outline' size='sm' className='max-sm:min-h-11' disabled={page <= 1} onClick={() => onPage(page - 1)}>
-            {t('dataTable.previous', { ns: 'common' })}
-          </Button>
-          <span className='text-sm'>
-            {t('dataTable.page', { ns: 'common' })} {page} {t('dataTable.of', { ns: 'common' })} {pageCount}
-          </span>
-          <Button variant='outline' size='sm' className='max-sm:min-h-11' disabled={page >= pageCount} onClick={() => onPage(page + 1)}>
-            {t('dataTable.next', { ns: 'common' })}
-          </Button>
-        </div>
-      )}
+      {pageCount > 1 && <PageNav page={page} pageCount={pageCount} onPage={onPage} />}
     </div>
   )
 }
