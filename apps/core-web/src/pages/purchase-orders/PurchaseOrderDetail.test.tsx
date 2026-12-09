@@ -966,6 +966,27 @@ describe('PurchaseOrderDetail behavior', () => {
       expect(dialog.queryByText('FIL-005')).not.toBeInTheDocument()
     })
 
+    it('AUT-1560: marks a quantity above the open remainder and blocks the receipt', () => {
+      const dialog = openDialog()
+      const remaining = draftPurchaseOrder.items[0].quantity - draftPurchaseOrder.items[0].quantity_received
+      const input = dialog.getByRole('spinbutton')
+      fireEvent.change(input, { target: { value: String(remaining + 5) } })
+
+      expect(input).toHaveAttribute('aria-invalid', 'true')
+      expect(dialog.getByRole('alert')).toHaveTextContent(
+        deFinance.purchaseOrders.detail.receiveDialog.maxRemaining.replace('{{remaining}}', String(remaining)),
+      )
+      const confirm = dialog.getByRole('button', { name: deFinance.actions.confirmReceipt })
+      expect(confirm).toBeDisabled()
+      fireEvent.click(confirm)
+      expect(receiveMutate).not.toHaveBeenCalled()
+
+      fireEvent.change(input, { target: { value: String(remaining) } })
+      expect(input).not.toHaveAttribute('aria-invalid')
+      expect(dialog.queryByRole('alert')).not.toBeInTheDocument()
+      expect(confirm).toBeEnabled()
+    })
+
     it('does nothing when no quantity is entered', () => {
       const dialog = openDialog()
       fireEvent.click(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt }))

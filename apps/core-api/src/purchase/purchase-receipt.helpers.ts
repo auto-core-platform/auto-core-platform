@@ -19,6 +19,7 @@ export interface PoItemSummary {
   quantity: number | Decimal;
   quantity_received: number | Decimal;
   unit_cost: number | Decimal;
+  catalog_item?: { sku: string } | null;
 }
 
 export interface ValidatedAggregatedReceiptItem {
@@ -90,9 +91,16 @@ export function aggregateAndValidateReceiptItems(
         .add(quantity)
         .gt(new Decimal(currentItem.quantity))
     ) {
-      throw new BadRequestException(
-        `Cannot receive more than ordered for item ${received.itemId}`,
+      const remaining = new Decimal(currentItem.quantity).sub(
+        new Decimal(currentItem.quantity_received),
       );
+      const sku = currentItem.catalog_item?.sku ?? currentItem.catalog_item_id;
+      throw new BadRequestException({
+        code: 'PURCHASE_RECEIPT_EXCEEDS_REMAINING',
+        message: `Cannot receive more than ordered for ${sku}: ${remaining.toString()} open`,
+        sku,
+        remaining: remaining.toString(),
+      });
     }
   }
 
