@@ -281,7 +281,7 @@ export class VehicleService {
       await throwIfVinDuplicate(
         error,
         (vin) => this.persistence.findVehicleByVin(tenantId, vin, id),
-        data.vin,
+        updateVehicleDto.vin,
       );
       rethrowVehiclePrismaError(error);
     }
