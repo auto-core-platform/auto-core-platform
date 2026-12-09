@@ -377,6 +377,7 @@
         "markedSent": "Purchase order marked as sent",
         "markSentFailed": "Failed to mark as sent",
         "received": "Goods received",
+        "createBill": "Record purchase invoice",
         "receiveFailed": "Failed to receive goods"
       },
       "receiveDialog": {

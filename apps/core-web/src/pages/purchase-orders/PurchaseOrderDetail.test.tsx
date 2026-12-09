@@ -1020,7 +1020,15 @@ describe('PurchaseOrderDetail behavior', () => {
         { orderId: 'po-1', items: [{ itemId: 'item-1', quantity: 1 }] },
         expect.any(Object),
       )
-      expect(toast.success).toHaveBeenCalledWith(detail.toast.received)
+      expect(toast.success).toHaveBeenCalledWith(
+        detail.toast.received,
+        expect.objectContaining({
+          action: expect.objectContaining({ label: detail.toast.createBill }),
+        }),
+      )
+      const { action } = vi.mocked(toast.success).mock.calls[0][1] as unknown as { action: { onClick: () => void } }
+      action.onClick()
+      expect(navigateMock).toHaveBeenCalledWith('/purchase-invoices/new?vendorId=vendor-1&poId=po-1')
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
 
