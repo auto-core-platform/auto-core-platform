@@ -42,6 +42,7 @@ describe('MechanicExecutionService', () => {
   beforeEach(() => {
     jest.resetAllMocks();
     (mockPrisma.partsReservation.findMany as jest.Mock).mockResolvedValue([]);
+    (mockPrisma.laborEntry.findMany as jest.Mock).mockResolvedValue([]);
     (mockPrisma.workshopMedia.findMany as jest.Mock).mockResolvedValue([]);
     process.env.WORKSHOP_MEDIA_BUCKET = 'workshop-media-bucket';
     pushNotifier = {
@@ -380,6 +381,55 @@ describe('MechanicExecutionService', () => {
       expect(result.odometer).toBe(75000);
     });
 
+    it('exposes laborStartedAt and summed minutes across closed and open entries', async () => {
+      jest.useFakeTimers().setSystemTime(new Date('2026-05-01T08:30:00.000Z'));
+      try {
+        (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+          makeFullTask(),
+        );
+        (mockPrisma.laborEntry.findFirst as jest.Mock).mockResolvedValue({
+          id: 'open-entry-1',
+          started_at: new Date('2026-05-01T08:12:00.000Z'),
+        });
+        (mockPrisma.laborEntry.findMany as jest.Mock).mockResolvedValue([
+          {
+            started_at: new Date('2026-04-30T10:00:00.000Z'),
+            ended_at: new Date('2026-04-30T10:10:00.000Z'),
+          },
+          {
+            started_at: new Date('2026-05-01T08:12:00.000Z'),
+            ended_at: null,
+          },
+        ]);
+
+        const result = await service.getMechanicTaskDetail(
+          MECHANIC_ID,
+          TASK_ID,
+        );
+
+        expect(result.laborStartedAt).toBe('2026-05-01T08:12:00.000Z');
+        expect(result.laborMinutesTotal).toBe(28);
+        expect(mockPrisma.laborEntry.findMany).toHaveBeenCalledWith({
+          where: { tenant_id: TENANT_ID, workshop_task_id: TASK_ID },
+          select: { started_at: true, ended_at: true },
+        });
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('returns null laborStartedAt and 0 minutes without labor entries', async () => {
+      (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+        makeFullTask(),
+      );
+      (mockPrisma.laborEntry.findFirst as jest.Mock).mockResolvedValue(null);
+
+      const result = await service.getMechanicTaskDetail(MECHANIC_ID, TASK_ID);
+
+      expect(result.laborStartedAt).toBeNull();
+      expect(result.laborMinutesTotal).toBe(0);
+    });
+
     it('exposes hasOpenLaborEntry=false when mechanic has no open labor on IN_PROGRESS task', async () => {
       (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
         makeFullTask(),
@@ -396,7 +446,7 @@ describe('MechanicExecutionService', () => {
           employee_id: MECHANIC_ID,
           ended_at: null,
         },
-        select: { id: true },
+        select: { id: true, started_at: true },
       });
     });
 
@@ -1660,15 +1710,17 @@ describe('MechanicExecutionService', () => {
           name: 'Ölfilter Continental',
           retail_price: new Prisma.Decimal('12.50'),
         });
-        (mockPrisma.workshopTaskLineItem.create as jest.Mock).mockResolvedValue({
-          id: 'line-2',
-          type: WorkshopLineItemType.PART,
-          catalog_item_id: 'cat-1',
-          item_no: 'OF-1013-CON',
-          description: 'Ölfilter Continental',
-          quantity: new Prisma.Decimal(2),
-          part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
-        });
+        (mockPrisma.workshopTaskLineItem.create as jest.Mock).mockResolvedValue(
+          {
+            id: 'line-2',
+            type: WorkshopLineItemType.PART,
+            catalog_item_id: 'cat-1',
+            item_no: 'OF-1013-CON',
+            description: 'Ölfilter Continental',
+            quantity: new Prisma.Decimal(2),
+            part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
+          },
+        );
         (mockPrisma.inventoryStock.findMany as jest.Mock).mockResolvedValue(
           freeStock > 0
             ? [
@@ -1681,7 +1733,9 @@ describe('MechanicExecutionService', () => {
               ]
             : [],
         );
-        (mockPrisma.catalogItemDefaultLocation.findMany as jest.Mock).mockResolvedValue([]);
+        (
+          mockPrisma.catalogItemDefaultLocation.findMany as jest.Mock
+        ).mockResolvedValue([]);
         (mockPrisma.partsReservation.create as jest.Mock).mockImplementation(
           ({ data }: { data: Record<string, unknown> }) =>
             Promise.resolve({ id: 'reservation-1', ...data }),
@@ -1712,7 +1766,10 @@ describe('MechanicExecutionService', () => {
         });
         const where = (mockPrisma.inventoryStock.findMany as jest.Mock).mock
           .calls[0][0].where;
-        expect(where).toMatchObject({ tenant_id: TENANT_ID, site_id: 'site-1' });
+        expect(where).toMatchObject({
+          tenant_id: TENANT_ID,
+          site_id: 'site-1',
+        });
       });
 
       it('keeps the line a Fehlmenge with no partial booking when stock is short', async () => {

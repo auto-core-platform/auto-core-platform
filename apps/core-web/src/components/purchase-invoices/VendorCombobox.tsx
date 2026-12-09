@@ -25,16 +25,20 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 interface VendorComboboxProps {
     value?: string
     onChange: (vendorId: string) => void
+    /** Filter use: adds an entry that resets the vendor, shown with this label. */
+    clearLabel?: string
+    onClear?: () => void
 }
 
-export function VendorCombobox({ value, onChange }: VendorComboboxProps) {
+export function VendorCombobox({ value, onChange, clearLabel, onClear }: VendorComboboxProps) {
   const { t } = useTranslation('finance')
   useEffect(() => {
     void ensureNamespaceLoaded('finance')
   }, [])
 
   const [open, setOpen] = React.useState(false)
-  const { data: responseData } = useVendors()
+  // As a list filter the vendors load once the picker opens or a vendor is applied, not on every list visit.
+  const { data: responseData } = useVendors(undefined, { enabled: !onClear || open || Boolean(value) })
   
   const vendors = (Array.isArray(responseData) ? responseData : responseData?.data || []) as Vendor[]
 
@@ -47,9 +51,10 @@ export function VendorCombobox({ value, onChange }: VendorComboboxProps) {
           variant="outline"
           role="combobox"
           aria-expanded={open}
-          className="w-full justify-between"
+          aria-label={onClear ? clearLabel : undefined}
+          className={onClear ? "h-11 w-full justify-between md:h-8 md:w-56" : "w-full justify-between"}
         >
-          {selectedVendor ? selectedVendor.name : t('purchaseInvoices.vendorCombobox.placeholder')}
+          {selectedVendor ? selectedVendor.name : (onClear ? clearLabel : t('purchaseInvoices.vendorCombobox.placeholder'))}
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
@@ -59,6 +64,17 @@ export function VendorCombobox({ value, onChange }: VendorComboboxProps) {
           <CommandList>
             <CommandEmpty>{t('purchaseInvoices.vendorCombobox.empty')}</CommandEmpty>
             <CommandGroup>
+              {onClear && (
+                <CommandItem
+                  value={clearLabel}
+                  onSelect={() => {
+                    onClear()
+                    setOpen(false)
+                  }}
+                >
+                  {clearLabel}
+                </CommandItem>
+              )}
               {vendors?.map((vendor) => (
                 <CommandItem
                   key={vendor.id}

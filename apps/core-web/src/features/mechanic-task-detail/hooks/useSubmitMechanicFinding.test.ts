@@ -21,6 +21,8 @@ describe('useSubmitMechanicFinding', () => {
     proposalId: 'p1',
     traceId: 't1',
     actionType: 'workshop_order.mechanic_finding',
+    status: 'PENDING',
+    createdAt: '2026-12-08T08:41:00.000Z',
   })
 
   beforeEach(() => {
@@ -158,7 +160,7 @@ describe('useSubmitMechanicFinding', () => {
     await act(async () => {
       await result.current.submitFinding()
     })
-    expect(toast.error).toHaveBeenCalledWith('Feststellung konnte nicht gesendet werden')
+    expect(toast.error).toHaveBeenCalledWith('Befund konnte nicht gesendet werden')
 
     mutateAsync.mockResolvedValueOnce({
       proposalId: 'p1',
@@ -173,5 +175,69 @@ describe('useSubmitMechanicFinding', () => {
     const secondId = mutateAsync.mock.calls[1]?.[0].payload.command_id
     expect(firstId).toBe(secondId)
     expect(toast.success).toHaveBeenCalled()
+  })
+
+  it('blocks resending unchanged text and re-enables after an edit', async () => {
+    const { result, rerender } = renderHook(
+      ({ notes }) =>
+        useSubmitMechanicFinding({
+          taskId: 'task-1',
+          disabled: false,
+          hasNotes: true,
+          notesValue: notes,
+          flushAndSaveNotes,
+        }),
+      { initialProps: { notes: 'Brake discs worn' } },
+    )
+    expect(result.current.canSubmitFinding).toBe(true)
+
+    await act(async () => {
+      await result.current.submitFinding()
+    })
+    expect(result.current.sentFinding).toMatchObject({ status: 'PENDING' })
+    expect(result.current.canSubmitFinding).toBe(false)
+
+    await act(async () => {
+      await result.current.submitFinding()
+    })
+    expect(mutateAsync).toHaveBeenCalledTimes(1)
+
+    rerender({ notes: 'Brake discs worn, pads too' })
+    expect(result.current.canSubmitFinding).toBe(true)
+  })
+
+  it('seeds the sent state from the server finding and refetches after a send', async () => {
+    const refetchTask = vi.fn().mockResolvedValue(undefined)
+    const { result, rerender } = renderHook(
+      ({ notes }) =>
+        useSubmitMechanicFinding({
+          taskId: 'task-1',
+          disabled: false,
+          hasNotes: true,
+          notesValue: notes,
+          serverFinding: {
+            text: 'Brake discs worn',
+            sentAt: '2026-12-08T07:00:00.000Z',
+            status: 'APPROVED',
+          },
+          refetchTask,
+          flushAndSaveNotes,
+        }),
+      { initialProps: { notes: 'Brake discs worn' } },
+    )
+    expect(result.current.sentFinding).toEqual({
+      sentAt: '2026-12-08T07:00:00.000Z',
+      status: 'APPROVED',
+    })
+    expect(result.current.canSubmitFinding).toBe(false)
+
+    rerender({ notes: 'Brake discs worn, pads too' })
+    expect(result.current.canSubmitFinding).toBe(true)
+
+    await act(async () => {
+      await result.current.submitFinding()
+    })
+    expect(refetchTask).toHaveBeenCalledTimes(1)
+    expect(result.current.sentFinding?.status).toBe('PENDING')
   })
 })

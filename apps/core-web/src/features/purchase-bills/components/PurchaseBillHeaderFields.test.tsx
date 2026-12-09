@@ -15,14 +15,14 @@ vi.mock('@/components/purchase-invoices/VendorCombobox', () => ({
 
 const useDuplicate = vi.mocked(useDuplicateBillNumber)
 
-function renderFields() {
+function renderFields(dates: { invoiceDate?: string; dueDate?: string } = {}) {
   const form = {
     vendorId: 'vendor-1',
     vendorInvoiceNumber: 'UIA-ER-03',
     setVendorInvoiceNumber: vi.fn(),
-    invoiceDate: '2026-03-29',
+    invoiceDate: dates.invoiceDate ?? '2026-03-29',
     setInvoiceDate: vi.fn(),
-    dueDate: '2026-04-28',
+    dueDate: dates.dueDate ?? '2026-04-28',
     setDueDate: vi.fn(),
     handleVendorChange: vi.fn(),
     queueSave: vi.fn(),
@@ -60,5 +60,24 @@ describe('PurchaseBillHeaderFields duplicate hint (AUT-1524)', () => {
   it('does not check before the field was left', () => {
     renderFields()
     expect(useDuplicate).toHaveBeenLastCalledWith('vendor-1', '', 'bill-1')
+  })
+})
+
+describe('PurchaseBillHeaderFields due date hint (AUT-1542)', () => {
+  beforeEach(() => {
+    useDuplicate.mockReturnValue({ data: null } as ReturnType<typeof useDuplicateBillNumber>)
+  })
+
+  it('flags a due date before the bill date at the field', () => {
+    renderFields({ invoiceDate: '2026-12-06', dueDate: '2025-01-01' })
+    expect(screen.getByTestId('due-before-invoice-hint').textContent).toBe(
+      'Fälligkeit liegt vor dem Rechnungsdatum',
+    )
+    expect(screen.getByLabelText('Fällig am').getAttribute('aria-invalid')).toBe('true')
+  })
+
+  it('shows no hint for a valid due date', () => {
+    renderFields()
+    expect(screen.queryByTestId('due-before-invoice-hint')).toBeNull()
   })
 })

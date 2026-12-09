@@ -1,7 +1,11 @@
 import type { ReactNode } from 'react'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { formatTimeInZone } from '@/lib/format'
+import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
 import { Button } from '@/components/ui/button'
+import { FINDING_NOTES_ID } from '../constants'
 import type { SaveState, VoiceNoteState } from '../types'
 import { SaveStateIndicator } from './SaveStateIndicator'
 import { VoiceNoteControls } from './VoiceNoteControls'
@@ -21,24 +25,62 @@ type DiagnosticsSectionProps = {
   onDiscardVoiceDraft: () => void
   canSubmitFinding?: boolean
   submitFindingPending?: boolean
+  sentFinding?: { sentAt: string; status: string } | null
   onSubmitFinding?: () => void
   mediaSlot?: ReactNode
 }
 
-type SubmitFindingButtonProps = {
-  visible: boolean
-  enabled: boolean
-  pending: boolean
-  onSubmit?: () => void
+type SentFinding = NonNullable<DiagnosticsSectionProps['sentFinding']>
+
+function findingStatusLabel(t: TFunction<'workshop'>, status: string): string {
+  switch (status) {
+    case 'APPROVED':
+      return t('mechanic.taskDetail.finding.status.APPROVED')
+    case 'REJECTED':
+      return t('mechanic.taskDetail.finding.status.REJECTED')
+    case 'EXPIRED':
+      return t('mechanic.taskDetail.finding.status.EXPIRED')
+    case 'EXECUTED':
+      return t('mechanic.taskDetail.finding.status.EXECUTED')
+    case 'FAILED':
+      return t('mechanic.taskDetail.finding.status.FAILED')
+    default:
+      return t('mechanic.taskDetail.finding.status.PENDING')
+  }
 }
 
-function SubmitFindingButton({ visible, enabled, pending, onSubmit }: SubmitFindingButtonProps) {
+function SentFindingNote({ sentFinding }: { sentFinding: SentFinding }) {
   const { t } = useTranslation('workshop')
-  if (!visible) return null
+  const time = formatTimeInZone(sentFinding.sentAt, DEFAULT_TIME_ZONE) ?? ''
+  const status = findingStatusLabel(t, sentFinding.status)
   return (
-    <div className="mt-4 flex justify-end">
-      <Button type="button" className="min-h-11" disabled={!enabled || pending} onClick={onSubmit}>
-        {pending ? t('mechanic.taskDetail.diagnostics.sending') : t('mechanic.taskDetail.diagnostics.sendFinding')}
+    <p className="text-sm text-muted-foreground" role="status">
+      {t('mechanic.taskDetail.finding.sentAt', { time })} – {status}
+    </p>
+  )
+}
+
+function FindingSubmitRow({
+  canSubmit,
+  pending,
+  sentFinding,
+  onSubmit,
+}: {
+  canSubmit: boolean
+  pending: boolean
+  sentFinding: SentFinding | null
+  onSubmit: () => void
+}) {
+  const { t } = useTranslation('workshop')
+  let label = t('mechanic.taskDetail.diagnostics.sendFinding')
+  if (pending) label = t('mechanic.taskDetail.diagnostics.sending')
+  else if (sentFinding) label = t('mechanic.taskDetail.diagnostics.sendAddition')
+
+  return (
+    <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
+      {sentFinding && <SentFindingNote sentFinding={sentFinding} />}
+      <Button type="button" className="min-h-11" disabled={!canSubmit || pending} onClick={onSubmit}>
+        {label}
       </Button>
     </div>
   )
@@ -59,6 +101,7 @@ export function DiagnosticsSection({
   onDiscardVoiceDraft,
   canSubmitFinding = false,
   submitFindingPending = false,
+  sentFinding = null,
   onSubmitFinding,
   mediaSlot = null,
 }: DiagnosticsSectionProps) {
@@ -85,6 +128,7 @@ export function DiagnosticsSection({
           onDiscardDraft={onDiscardVoiceDraft}
         />
         <textarea
+          id={FINDING_NOTES_ID}
           value={notesValue}
           onChange={(event) => onNotesChange(event.target.value)}
           placeholder={t('mechanic.taskDetail.diagnostics.placeholder')}
@@ -93,12 +137,14 @@ export function DiagnosticsSection({
           disabled={disabled}
         />
         <div className="mt-4 empty:hidden">{mediaSlot}</div>
-        <SubmitFindingButton
-          visible={Boolean(onSubmitFinding)}
-          enabled={canSubmitFinding}
-          pending={submitFindingPending}
-          onSubmit={onSubmitFinding}
-        />
+        {onSubmitFinding && (
+          <FindingSubmitRow
+            canSubmit={canSubmitFinding}
+            pending={submitFindingPending}
+            sentFinding={sentFinding}
+            onSubmit={onSubmitFinding}
+          />
+        )}
       </CardContent>
     </Card>
   )
