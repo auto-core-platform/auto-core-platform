@@ -27,6 +27,7 @@ import {
   lockPurchaseOrderItems,
   lockPartsReservations,
 } from './purchase-lock.helpers.js';
+import { assertPurchaseOrderItemsWithinLimits } from './purchase-order-limits.js';
 import type { UpdatePurchaseOrderDto } from './dto/update-purchase-order.dto.js';
 import {
   assertPurchaseOrderCanBeDeleted,
@@ -40,6 +41,7 @@ import {
   toPurchaseOrderItemCreateData,
   toPurchaseOrderItemNestedCreateData,
 } from './purchase-order-guards.helpers.js';
+import { recordPurchaseCreateAudit } from './purchase-order-audit.helpers.js';
 import { executeFindOnePurchaseOrder } from './purchase-order-query.helpers.js';
 import { mapNestedCatalogItemsForHttp } from '../inventory/catalog-item-response.mapper.js';
 
@@ -178,6 +180,7 @@ export async function executeCreatePurchaseOrder(
   vendorId: string,
   items: { catalogItemId: string; quantity: number; unitCost: number }[],
 ) {
+  assertPurchaseOrderItemsWithinLimits(items);
   const vendor = await prisma.vendor.findFirst({
     where: { id: vendorId, tenant_id: tenantId },
     include: { supportedBrands: true },
@@ -189,7 +192,7 @@ export async function executeCreatePurchaseOrder(
   return prisma.$transaction(async (tx) => {
     await lockSitesAndAssertActive(tx, tenantId, [siteId]);
 
-    return createPurchaseOrderWithAllocatedNumber(
+    const order = await createPurchaseOrderWithAllocatedNumber(
       tx,
       tenantId,
       new Date(),
@@ -210,6 +213,9 @@ export async function executeCreatePurchaseOrder(
           include: { items: true },
         }),
     );
+    await recordPurchaseCreateAudit(tx, 'PurchaseOrder', [order]);
+    await recordPurchaseCreateAudit(tx, 'PurchaseOrderItem', order.items);
+    return order;
   });
 }
 
@@ -220,6 +226,7 @@ export async function executeAddItemsToPurchaseOrder(
   orderId: string,
   items: { catalogItemId: string; quantity: number; unitCost: number }[],
 ) {
+  assertPurchaseOrderItemsWithinLimits(items);
   const po = await prisma.purchaseOrder.findFirst({
     where: { id: orderId, tenant_id: tenantId, site_id: siteId },
     include: { vendor: { include: { supportedBrands: true } }, items: true },
@@ -236,13 +243,14 @@ export async function executeAddItemsToPurchaseOrder(
   );
 
   return prisma.$transaction(async (tx) => {
-    await Promise.all(
+    const created = await Promise.all(
       items.map((i) =>
         tx.purchaseOrderItem.create({
           data: toPurchaseOrderItemCreateData(tenantId, i, orderId),
         }),
       ),
     );
+    await recordPurchaseCreateAudit(tx, 'PurchaseOrderItem', created);
 
     return syncPurchaseOrderStatusAndFetch(
       tx,
@@ -289,6 +297,13 @@ async function loadAndAssertOrderForMarkAsSent(
     throw new BadRequestException(
       'Only DRAFT purchase orders can be marked as sent',
     );
+  }
+
+  if (order.items.length === 0) {
+    throw new UnprocessableEntityException({
+      code: 'PURCHASE_ORDER_NO_ITEMS',
+      message: 'Add at least one item before marking the order as sent.',
+    });
   }
 
   const persistedSiteId = assertPersistedSiteId(
@@ -490,6 +505,7 @@ export async function executeUpdatePurchaseOrderItem(
   siteId: string,
   updates: { quantity?: number; unitCost?: number },
 ) {
+  assertPurchaseOrderItemsWithinLimits([updates]);
   await lockPurchaseOrderHeader(tx, tenantId, orderId);
   await lockPurchaseOrderItems(tx, tenantId, [itemId]);
 

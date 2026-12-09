@@ -1837,6 +1837,9 @@ model StockTransferCommand {
   @@map("stock_transfer_commands")
 }
 
+/// SQL-only construct in migration SQL — do not drop via Prisma drift: partial expression index
+/// `audit_logs_po_item_delete_order_idx` on (tenant_id, before #> '{purchase_order_id}') for DELETE rows of
+/// PurchaseOrderItem (AUT-1577, removed lines of the purchase order history).
 model AuditLog {
   id              String         @id @default(uuid())
   tenant_id       String
@@ -4367,6 +4370,17 @@ model PurchaseInvoice {
   invoice_date                     DateTime
   due_date                         DateTime
   total_amount                     Decimal               @db.Decimal(10, 2)
+  /// Gross amount printed on the paper bill (AUT-1534). Null = not entered; posting compares it with total_amount.
+  document_total                   Decimal?              @db.Decimal(10, 2)
+
+  /// AUT-1538 original supplier document (PDF/JPG/PNG). Replaceable while DRAFT only; the object itself is create-only.
+  document_storage_bucket String?
+  document_storage_key    String?
+  document_sha256         String?
+  document_filename       String?
+  document_content_type   String?
+  document_size_bytes     Int?
+  document_uploaded_at    DateTime?
 
   lines    PurchaseInvoiceLine[]
   payments PurchaseInvoicePayment[]

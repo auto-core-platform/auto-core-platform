@@ -1098,18 +1098,56 @@ describe('workshop order provider and the TECH restriction', () => {
 });
 
 describe('invoice and part providers', () => {
-  it('searches issued invoices only', async () => {
+  it('matches partial invoice numbers and draft numbers without excluding drafts', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     await provider(
       createSearchProviders({ invoice: { findMany } } as never),
       'invoice',
     ).search(
-      ctx('RE-2026-1', {
+      ctx('2026-0012', {
         siteScope: { activeSiteId: 'site-a', siteIds: ['site-a'] },
       }),
     );
-    expect(findMany.mock.calls[0][0].where.AND).toContainEqual({
-      invoice_number: { not: null },
+    const where = findMany.mock.calls[0][0].where;
+    expect(where.tenant_id).toBe('tenant-a');
+    const or = where.AND[0].OR;
+    expect(or).toContainEqual({
+      invoice_number: { equals: '2026-0012', mode: 'insensitive' },
+    });
+    expect(or).toContainEqual({
+      draft_number: { equals: '2026-0012', mode: 'insensitive' },
+    });
+    expect(JSON.stringify(where)).not.toContain('"not":null');
+  });
+
+  it('finds invoices by plate via the invoice or its workshop order vehicle', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await provider(
+      createSearchProviders({ invoice: { findMany } } as never),
+      'invoice',
+    ).search(
+      ctx('W-90UA', {
+        siteScope: { activeSiteId: 'site-a', siteIds: ['site-a'] },
+      }),
+    );
+    const clauses = (
+      findMany.mock.calls as [{ where: { AND: [{ OR: unknown[] }] } }][]
+    ).flatMap(([args]) => args.where.AND[0].OR);
+    const plate = { plate_normalized: { equals: 'W90UA' } };
+    expect(clauses).toContainEqual({
+      vehicle: expect.objectContaining({
+        tenant_id: 'tenant-a',
+        OR: expect.arrayContaining([plate]),
+      }),
+    });
+    expect(clauses).toContainEqual({
+      workshop_order: {
+        tenant_id: 'tenant-a',
+        vehicle: expect.objectContaining({
+          tenant_id: 'tenant-a',
+          OR: expect.arrayContaining([plate]),
+        }),
+      },
     });
   });
 
@@ -1147,6 +1185,8 @@ describe('invoice and part providers', () => {
       createSearchProviders({
         catalogItem: { findMany },
         inventoryStock: { findMany: jest.fn().mockResolvedValue([]) },
+        purchaseOrderItem: { findMany: jest.fn().mockResolvedValue([]) },
+        stockTransferLine: { findMany: jest.fn().mockResolvedValue([]) },
       } as never),
       'part',
     ).search(ctx('brake'));
@@ -1161,18 +1201,18 @@ describe('invoice and part providers', () => {
 
   describe('part stock of the active site', () => {
     const dec = (n: number) => new Prisma.Decimal(n);
-    function partProvider(stocks: unknown[]) {
+    function partProvider(stocks: unknown[], poLines: unknown[] = []) {
       const stockFindMany = jest.fn().mockResolvedValue(stocks);
-      const catalogFindMany = jest
-        .fn()
-        .mockResolvedValue([
-          { id: 'p1', sku: 'OF-1007', name: 'Oil Filter' },
-          { id: 'p2', sku: 'OF-1008', name: 'Oil Filter 2' },
-        ]);
+      const catalogFindMany = jest.fn().mockResolvedValue([
+        { id: 'p1', sku: 'OF-1007', name: 'Oil Filter' },
+        { id: 'p2', sku: 'OF-1008', name: 'Oil Filter 2' },
+      ]);
       const part = provider(
         createSearchProviders({
           catalogItem: { findMany: catalogFindMany },
           inventoryStock: { findMany: stockFindMany },
+          purchaseOrderItem: { findMany: jest.fn().mockResolvedValue(poLines) },
+          stockTransferLine: { findMany: jest.fn().mockResolvedValue([]) },
         } as never),
         'part',
       );
@@ -1205,6 +1245,28 @@ describe('invoice and part providers', () => {
         site_id: 'site-a',
         location: { type: { notIn: ['staging_tote', 'in_transit'] } },
       });
+    });
+
+    it('reports the open on-order quantity of the part, zero otherwise', async () => {
+      const { part } = partProvider(
+        [],
+        [
+          {
+            catalog_item_id: 'p1',
+            quantity: dec(6),
+            quantity_received: dec(2),
+            purchase_order: {
+              id: 'po1',
+              order_number: 'PO-2026-0002',
+              vendor: { name: 'Mahle' },
+            },
+          },
+        ],
+      );
+      const results = await part.search(ctx('oil filter'));
+
+      expect(results.find((r) => r.id === 'p1')?.onOrderQuantity).toBe(4);
+      expect(results.find((r) => r.id === 'p2')?.onOrderQuantity).toBe(0);
     });
 
     it('shows zero for a part without stock at the site', async () => {

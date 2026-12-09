@@ -39,6 +39,11 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO,
     'site',
   ),
+  'PurchaseController.getHistory': op(
+    'purchase.order.read',
+    BACK_OFFICE_DEMO,
+    'site',
+  ),
   'PurchaseController.update': op(
     'purchase.order.update',
     BACK_OFFICE,
@@ -109,6 +114,17 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'site',
     ['business_state'],
+  ),
+  'PurchaseInvoiceController.uploadDocument': op(
+    'purchase.invoice.update',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
+  'PurchaseInvoiceController.downloadDocument': op(
+    'purchase.invoice.read',
+    BACK_OFFICE_DEMO,
+    'site',
   ),
   'PurchaseInvoiceController.post': op(
     'purchase.invoice.post',

@@ -86,7 +86,7 @@ export class SettlementService {
   async getSettlement(invoiceId: string) {
     const { tenantId, siteId } = await this.resolveScope();
     const invoice = await this.loadInvoiceForSite(tenantId, siteId, invoiceId);
-    await this.assertSettlementAccess(tenantId, siteId);
+    await this.assertSettlementAccess(tenantId, siteId, 'read');
     const legalEntity = await this.prisma.legalEntity.findFirst({
       where: {
         tenant_id: tenantId,
@@ -1039,9 +1039,19 @@ export class SettlementService {
     return { tenantId, siteId };
   }
 
-  private async assertSettlementAccess(tenantId: string, siteId: string) {
+  private async assertSettlementAccess(
+    tenantId: string,
+    siteId: string,
+    mode: 'read' | 'write' = 'write',
+  ) {
     const user = this.tenantContext.getAuthenticatedUser();
-    if (!user || (user.role !== 'OWNER' && user.role !== 'ADMIN')) {
+    // Role permissions are enforced by PermissionGuard (operation table) on
+    // the controllers; mutations additionally require a tenant admin role.
+    const allowed =
+      mode === 'read'
+        ? !!user
+        : !!user && (user.role === 'OWNER' || user.role === 'ADMIN');
+    if (!allowed) {
       throw new ForbiddenException('Tenant admin access is required.');
     }
     await assertSiteReadAccess(
