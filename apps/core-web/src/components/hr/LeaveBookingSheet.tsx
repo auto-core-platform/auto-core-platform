@@ -260,6 +260,51 @@ function LeaveDateRangeFields({
   )
 }
 
+function useLeaveSubmit({
+  formState,
+  isManager,
+  blocked,
+  onBooked,
+  setErrorMessage,
+  t,
+}: {
+  formState: LeaveFormState
+  isManager: boolean
+  blocked: boolean
+  onBooked: () => void
+  setErrorMessage: (message: string | null) => void
+  t: TFunction<'hr'>
+}) {
+  const createLeave = useCreateLeave()
+  const createEmployeeLeave = useCreateEmployeeLeave()
+  const isPending = createLeave.isPending || createEmployeeLeave.isPending
+
+  const book = async () => {
+    const range = { startOn: formState.startOn, endOn: formState.endOn, ...getNotePayload(formState.note) }
+    if (isManager) {
+      const payload: CreateEmployeeLeavePayload = { employeeId: formState.employeeId, ...range }
+      await createEmployeeLeave.mutateAsync(payload)
+      return
+    }
+    const payload: CreateLeavePayload = range
+    await createLeave.mutateAsync(payload)
+  }
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setErrorMessage(null)
+    if (blocked) return
+    try {
+      await book()
+      onBooked()
+    } catch (error) {
+      setErrorMessage(getErrorMessage(error, t('leave.bookingSheet.createFailed'), leaveErrorInterpolation(error)))
+    }
+  }
+
+  return { isPending, handleSubmit }
+}
+
 export function LeaveBookingSheet({
   open,
   onOpenChange,
@@ -277,8 +322,6 @@ export function LeaveBookingSheet({
 
   const access = useAccess()
   const isManager = can(access, 'hr.leave.create')
-  const createLeave = useCreateLeave()
-  const createEmployeeLeave = useCreateEmployeeLeave()
   const minStartOn = getMinStartOn(isManager, timezone)
   const [formState, setFormState] = useState(() =>
     getInitialFormState(employee, initialEmployeeId, initialStartOn, initialEndOn, timezone, minStartOn),
@@ -295,37 +338,17 @@ export function LeaveBookingSheet({
   const planned = useLeavePlannedOrders(formState.employeeId, formState.startOn, formState.endOn, timezone, open && !booking)
 
   const previewState = useLeaveBookingPreview(formState, { isManager, active: open && !booking })
-  const isPending = createLeave.isPending || createEmployeeLeave.isPending
-
-  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    setErrorMessage(null)
-    if (endBeforeStart) return
-
-    try {
-      if (isManager) {
-        const payload: CreateEmployeeLeavePayload = {
-          employeeId: formState.employeeId,
-          startOn: formState.startOn,
-          endOn: formState.endOn,
-          ...getNotePayload(formState.note),
-        }
-        await createEmployeeLeave.mutateAsync(payload)
-      } else {
-        const payload: CreateLeavePayload = {
-          startOn: formState.startOn,
-          endOn: formState.endOn,
-          ...getNotePayload(formState.note),
-        }
-        await createLeave.mutateAsync(payload)
-      }
+  const { isPending, handleSubmit } = useLeaveSubmit({
+    formState,
+    isManager,
+    blocked: endBeforeStart,
+    onBooked: () => {
       onOpenChange(false)
       planned.notify()
-    } catch (error) {
-      const message = getErrorMessage(error, t('leave.bookingSheet.createFailed'), leaveErrorInterpolation(error))
-      setErrorMessage(message)
-    }
-  }
+    },
+    setErrorMessage,
+    t,
+  })
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
