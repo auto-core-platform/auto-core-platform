@@ -50,3 +50,46 @@ for (const { name, width, height } of [
     await testInfo.attach(`vehicle-stock-reports-margin-via-cmdk-${name}`, { body: await page.screenshot(), contentType: 'image/png' });
   });
 }
+
+/** AUT-1717: the margin report shows the role each sale had when it was invoiced. */
+const roleRow = (id: string, role: 'USED' | 'NEW' | 'DEMO' | null) => ({
+  id, sale_number: id, vehicle_id: `v-${id}`, make: 'Audi', model: 'A4', year: 2024,
+  inventory_role: role, invoice_date: '2026-10-05T00:00:00.000Z', sale_price: '9500.00',
+  cost_basis_snapshot: '9000.00', gross_margin_eur: '500.00', gross_margin_percent: '5.26',
+  days_to_sell: 10, margin_taxed: true,
+});
+
+for (const { name, width, height } of [
+  { name: '375', width: 375, height: 800 },
+  { name: '1280', width: 1280, height: 800 },
+]) {
+  test(`margin report shows New, Demo and Unknown roles per sale (${name})`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/stock-age'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(AGE_REPORT) }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/margin'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: [roleRow('VS-N', 'NEW'), roleRow('VS-D', 'DEMO'), roleRow('VS-U', null)],
+          meta: { total: 3, page: 1, limit: 25, pageSize: 25, totalPages: 1, pageCount: 1 },
+          totals: { count: 3, gross_margin_total: '1500.00', gross_margin_average: '500.00', gross_margin_known_count: 3, gross_margin_unknown_count: 0, by_inventory_role: {} },
+        }),
+      }),
+    );
+    await page.goto('/vehicle-stock/reports');
+    await page.getByRole('tab', { name: 'Rohertrag' }).click();
+
+    const table = page.getByRole('table');
+    await expect(table.getByText('Neu', { exact: true })).toBeVisible();
+    await expect(table.getByText('Vorführwagen')).toBeVisible();
+    await expect(table.getByText('Unbekannt')).toBeVisible();
+    await expect(table.getByText('Gebraucht')).toHaveCount(0);
+    await testInfo.attach(`vehicle-stock-margin-roles-de-${name}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
+  });
+}

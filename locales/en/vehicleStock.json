@@ -201,7 +201,8 @@
     "roles": {
       "USED": "Used",
       "NEW": "New",
-      "DEMO": "Demo"
+      "DEMO": "Demo",
+      "UNKNOWN": "Unknown"
     },
     "taxMode": {
       "margin": "Margin",

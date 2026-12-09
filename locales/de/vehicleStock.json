@@ -201,7 +201,8 @@
     "roles": {
       "USED": "Gebraucht",
       "NEW": "Neu",
-      "DEMO": "Vorführwagen"
+      "DEMO": "Vorführwagen",
+      "UNKNOWN": "Unbekannt"
     },
     "taxMode": {
       "margin": "Marge",

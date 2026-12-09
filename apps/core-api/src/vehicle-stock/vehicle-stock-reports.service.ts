@@ -29,6 +29,8 @@ const DEALER_ROLES = [
   VehicleInventoryRole.NEW,
   VehicleInventoryRole.DEMO,
 ] as const;
+/** Margin report buckets; UNKNOWN covers sales invoiced before the role snapshot existed. */
+const MARGIN_ROLE_KEYS = ['USED', 'NEW', 'DEMO', 'UNKNOWN'] as const;
 const DEFAULT_PAGE_SIZE = 25;
 const MAX_PAGE_SIZE = 100;
 
@@ -319,30 +321,7 @@ export class VehicleStockReportsService {
       invoice: { is: invoiceWhere },
       vehicle: { tenant_id: tenantId },
     };
-    const saleRelationWhere: Prisma.VehicleSaleWhereInput = {
-      tenant_id: tenantId,
-      site_id: siteId,
-      status: VehicleSaleStatus.INVOICED,
-      vehicle: { tenant_id: tenantId },
-    };
-    const invoiceWithSnapshotWhere: Prisma.InvoiceWhereInput = {
-      ...invoiceWhere,
-      vehicle_sale: {
-        is: { ...saleRelationWhere, cost_basis_snapshot: { not: null } },
-      },
-    };
-    const knownSnapshotWhere: Prisma.VehicleSaleWhereInput = {
-      ...saleWhere,
-      cost_basis_snapshot: { not: null },
-    };
-    const [
-      sales,
-      count,
-      knownSnapshotCount,
-      saleTotals,
-      invoiceTotals,
-      invoiceTotalsWithSnapshot,
-    ] = await Promise.all([
+    const [sales, summary, ...roleSummaries] = await Promise.all([
       this.prisma.vehicleSale.findMany({
         where: saleWhere,
         include: {
@@ -361,54 +340,19 @@ export class VehicleStockReportsService {
         skip,
         take: limit,
       }),
-      this.prisma.vehicleSale.count({ where: saleWhere }),
-      this.prisma.vehicleSale.count({
-        where: {
-          ...knownSnapshotWhere,
-          tenant_id: tenantId,
-          site_id: siteId,
-        },
-      }),
-      this.prisma.vehicleSale.aggregate({
-        where: saleWhere,
-        _sum: { cost_basis_snapshot: true },
-        _avg: { cost_basis_snapshot: true, days_to_sell_snapshot: true },
-      }),
-      this.prisma.invoice.aggregate({
-        where: {
-          ...invoiceWhere,
-          vehicle_sale: { is: saleRelationWhere },
-        },
-        _sum: { total_net: true },
-        _avg: { total_net: true },
-      }),
-      this.prisma.invoice.aggregate({
-        where: invoiceWithSnapshotWhere,
-        _sum: { total_net: true },
-        _avg: { total_net: true },
-      }),
+      this.marginSummary(tenantId, siteId, invoiceWhere, undefined),
+      ...MARGIN_ROLE_KEYS.map((key) =>
+        this.marginSummary(
+          tenantId,
+          siteId,
+          invoiceWhere,
+          key === 'UNKNOWN' ? null : key,
+        ),
+      ),
     ]);
-    const costTotal = asDecimal(saleTotals._sum.cost_basis_snapshot);
-    const netTotal = asDecimal(invoiceTotalsWithSnapshot._sum.total_net);
-    const grossMarginTotal = netTotal.sub(costTotal);
-    const grossMarginAverage = averageDifference(
-      invoiceTotalsWithSnapshot._avg.total_net,
-      saleTotals._avg.cost_basis_snapshot,
+    const byInventoryRole = Object.fromEntries(
+      MARGIN_ROLE_KEYS.map((key, index) => [key, roleSummaries[index]]),
     );
-    const summary = {
-      gross_margin_total: grossMarginTotal.toFixed(2),
-      gross_margin_average: grossMarginAverage,
-      gross_margin_percent_average: averagePercent(grossMarginTotal, netTotal),
-      sale_price_total: asDecimal(invoiceTotals._sum.total_net).toFixed(2),
-      sale_price_average: invoiceTotals._avg.total_net?.toFixed(2) ?? null,
-      cost_basis_total: costTotal.toFixed(2),
-      cost_basis_average:
-        saleTotals._avg.cost_basis_snapshot?.toFixed(2) ?? null,
-      days_to_sell_average:
-        saleTotals._avg.days_to_sell_snapshot?.toFixed(2) ?? null,
-      gross_margin_known_count: knownSnapshotCount,
-      gross_margin_unknown_count: count - knownSnapshotCount,
-    };
     return {
       data: sales.map((sale) => {
         const salePrice = sale.invoice!.total_net;
@@ -421,7 +365,7 @@ export class VehicleStockReportsService {
           make: sale.vehicle.make,
           model: sale.vehicle.model,
           year: sale.vehicle.year,
-          inventory_role: VehicleInventoryRole.USED,
+          inventory_role: sale.inventory_role_snapshot,
           invoice_date: sale.invoice!.date.toISOString(),
           sale_price: salePrice.toFixed(2),
           cost_basis_snapshot: cost?.toFixed(2) ?? null,
@@ -433,35 +377,94 @@ export class VehicleStockReportsService {
           margin_taxed: sale.invoice!.tax_mode === 'MARGIN_SCHEME',
         };
       }),
-      meta: paginationMeta(count, page, limit),
+      meta: paginationMeta(summary.count, page, limit),
       totals: {
-        count,
+        count: summary.count,
         gross_margin_known_count: summary.gross_margin_known_count,
         gross_margin_unknown_count: summary.gross_margin_unknown_count,
         gross_margin_total: summary.gross_margin_total,
         gross_margin_average: summary.gross_margin_average,
-        by_inventory_role: {
-          USED: { count, ...summary },
-          NEW: emptyRoleTotals(),
-          DEMO: emptyRoleTotals(),
-        },
+        by_inventory_role: byInventoryRole,
       },
     };
   }
-}
 
-function emptyRoleTotals() {
-  return {
-    count: 0,
-    gross_margin_known_count: 0,
-    gross_margin_unknown_count: 0,
-    gross_margin_total: '0.00',
-    gross_margin_average: null,
-    gross_margin_percent_average: null,
-    sale_price_total: '0.00',
-    sale_price_average: null,
-    cost_basis_total: '0.00',
-    cost_basis_average: null,
-    days_to_sell_average: null,
-  };
+  /** Margin figures of the invoiced sales in scope; `role` narrows to one role snapshot (null = unknown). */
+  private async marginSummary(
+    tenantId: string,
+    siteId: string,
+    invoiceWhere: Prisma.InvoiceWhereInput,
+    role: VehicleInventoryRole | null | undefined,
+  ) {
+    const roleWhere: Prisma.VehicleSaleWhereInput =
+      role === undefined ? {} : { inventory_role_snapshot: role };
+    const saleRelationWhere: Prisma.VehicleSaleWhereInput = {
+      tenant_id: tenantId,
+      site_id: siteId,
+      status: VehicleSaleStatus.INVOICED,
+      vehicle: { tenant_id: tenantId },
+      ...roleWhere,
+    };
+    const saleWhere: Prisma.VehicleSaleWhereInput = {
+      ...saleRelationWhere,
+      invoice: { is: invoiceWhere },
+    };
+    const invoiceWithSnapshotWhere: Prisma.InvoiceWhereInput = {
+      ...invoiceWhere,
+      vehicle_sale: {
+        is: { ...saleRelationWhere, cost_basis_snapshot: { not: null } },
+      },
+    };
+    const [count, knownSnapshotCount, saleTotals, invoiceTotals, withSnapshot] =
+      await Promise.all([
+        this.prisma.vehicleSale.count({ where: saleWhere }),
+        this.prisma.vehicleSale.count({
+          where: {
+            ...saleWhere,
+            tenant_id: tenantId,
+            site_id: siteId,
+            cost_basis_snapshot: { not: null },
+          },
+        }),
+        this.prisma.vehicleSale.aggregate({
+          where: saleWhere,
+          _sum: { cost_basis_snapshot: true },
+          _avg: { cost_basis_snapshot: true, days_to_sell_snapshot: true },
+        }),
+        this.prisma.invoice.aggregate({
+          where: {
+            ...invoiceWhere,
+            vehicle_sale: { is: saleRelationWhere },
+          },
+          _sum: { total_net: true },
+          _avg: { total_net: true },
+        }),
+        this.prisma.invoice.aggregate({
+          where: invoiceWithSnapshotWhere,
+          _sum: { total_net: true },
+          _avg: { total_net: true },
+        }),
+      ]);
+    const costTotal = asDecimal(saleTotals._sum.cost_basis_snapshot);
+    const netTotal = asDecimal(withSnapshot._sum.total_net);
+    const grossMarginTotal = netTotal.sub(costTotal);
+    return {
+      count,
+      gross_margin_total: grossMarginTotal.toFixed(2),
+      gross_margin_average: averageDifference(
+        withSnapshot._avg.total_net,
+        saleTotals._avg.cost_basis_snapshot,
+      ),
+      gross_margin_percent_average: averagePercent(grossMarginTotal, netTotal),
+      sale_price_total: asDecimal(invoiceTotals._sum.total_net).toFixed(2),
+      sale_price_average: invoiceTotals._avg.total_net?.toFixed(2) ?? null,
+      cost_basis_total: costTotal.toFixed(2),
+      cost_basis_average:
+        saleTotals._avg.cost_basis_snapshot?.toFixed(2) ?? null,
+      days_to_sell_average:
+        saleTotals._avg.days_to_sell_snapshot?.toFixed(2) ?? null,
+      gross_margin_known_count: knownSnapshotCount,
+      gross_margin_unknown_count: count - knownSnapshotCount,
+    };
+  }
 }

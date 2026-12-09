@@ -13879,8 +13879,8 @@ export interface components {
             make: string;
             model: string;
             year: number;
-            /** @enum {string} */
-            inventory_role: "USED" | "NEW" | "DEMO";
+            /** @enum {string|null} */
+            inventory_role: "USED" | "NEW" | "DEMO" | null;
             invoice_date: string;
             sale_price: string;
             cost_basis_snapshot: string | null;

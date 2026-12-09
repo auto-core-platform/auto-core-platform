@@ -30,7 +30,8 @@ function csvAmount(value: string | null): string {
   return value ? value.replace('.', ',') : ''
 }
 
-function inventoryRoleLabel(role: string, t: ReportsTranslate) {
+function inventoryRoleLabel(role: string | null, t: ReportsTranslate) {
+  if (role === null) return t('reports.roles.UNKNOWN')
   if (role === 'USED' || role === 'NEW' || role === 'DEMO') {
     return t(`reports.roles.${role}`)
   }
@@ -135,7 +136,8 @@ export default function VehicleStockReportsPage() {
 
   const emDash = t('shared.emDash')
 
-  const formatRole = (role: string) => {
+  const formatRole = (role: string | null) => {
+    if (role === null) return t('reports.roles.UNKNOWN')
     const key = `reports.roles.${role}` as 'reports.roles.USED'
     return t(key, { defaultValue: role })
   }

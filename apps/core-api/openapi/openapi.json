@@ -46235,7 +46235,8 @@
               "USED",
               "NEW",
               "DEMO"
-            ]
+            ],
+            "nullable": true
           },
           "invoice_date": {
             "type": "string"
