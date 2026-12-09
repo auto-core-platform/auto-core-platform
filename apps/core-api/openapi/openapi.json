@@ -3778,6 +3778,15 @@
         "operationId": "VendorController_findAll",
         "parameters": [
           {
+            "name": "brandIds",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated brand ids; suppliers carrying any of them.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "cursor",
             "required": false,
             "in": "query",
@@ -3893,6 +3902,15 @@
       "get": {
         "operationId": "VendorController_cappedCount",
         "parameters": [
+          {
+            "name": "brandIds",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated brand ids; suppliers carrying any of them.",
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "name": "page",
             "required": true,
@@ -30389,6 +30407,26 @@
             "nullable": true,
             "description": "Decimal string"
           },
+          "address_street": {
+            "type": "string",
+            "nullable": true
+          },
+          "address_zip": {
+            "type": "string",
+            "nullable": true
+          },
+          "address_city": {
+            "type": "string",
+            "nullable": true
+          },
+          "address_country": {
+            "type": "string",
+            "nullable": true
+          },
+          "vat_id": {
+            "type": "string",
+            "nullable": true
+          },
           "supportedBrands": {
             "type": "array",
             "items": {
@@ -51908,6 +51946,22 @@
           "revoke_phone_consent": {
             "type": "boolean",
             "description": "When true, immediately revokes active PHONE consents for PICKERL_REMINDER and SERVICE_REMINDER."
+          },
+          "grant_phone_consent": {
+            "type": "boolean",
+            "description": "When true, records a PHONE consent (PICKERL_REMINDER and SERVICE_REMINDER) given by the customer. Requires the consent text fields; rejected for restricted customers."
+          },
+          "phone_consent_text_version": {
+            "type": "string",
+            "description": "Version of the consent wording shown."
+          },
+          "phone_consent_text_snapshot": {
+            "type": "string",
+            "description": "Consent wording exactly as shown."
+          },
+          "phone_consent_text_language": {
+            "type": "string",
+            "description": "Language (e.g. de) of the wording."
           }
         }
       },
