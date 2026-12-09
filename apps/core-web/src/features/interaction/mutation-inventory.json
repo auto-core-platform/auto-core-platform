@@ -170,6 +170,13 @@
       "serverConfirmedReason": "Adding lines writes quantities and unit costs and can change the order total. Prices and quantities stay server-confirmed."
     },
     {
+      "operationId": "purchase-order.delivery-date.update",
+      "owningHook": "useUpdatePODeliveryDate",
+      "sourceFile": "api/purchase-orders.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server rejects delivery dates on completed orders and impossible dates, so the saved value is only shown after the server confirms it."
+    },
+    {
       "operationId": "purchase-order.item.update",
       "owningHook": "useUpdatePOItem",
       "sourceFile": "api/purchase-orders.ts",
@@ -345,6 +352,18 @@
       "owningHook": "useCreateVehiclePurchase",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Purchase creation assigns the purchase number and cost basis and checks the fiscal lock date."
+    },
+    {
+      "operationId": "vehicle-stock.cost.create",
+      "owningHook": "useCreateVehicleCost",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Booking external cost changes the cost basis and margin and the server checks the fiscal lock date, site and stock status."
+    },
+    {
+      "operationId": "vehicle-stock.cost.reverse",
+      "owningHook": "useReverseVehicleCost",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Cancelling a cost appends a counter entry that changes the cost basis; the server allows each entry to be cancelled only once."
     },
     {
       "operationId": "vehicle-stock.purchase.update",

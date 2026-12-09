@@ -632,8 +632,8 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
   // show approve/reject/cancel times; every guarded transfer update adds a constant
   // audit snapshot + insert (+3 statements; receive updates the transfer twice, +6).
   const DISTINCT_QUANTITY_BOUND = {
-    approve: { equalQuantityStatements: 20, groupsPerExtraQuantity: 1 },
-    ship: { equalQuantityStatements: 32, groupsPerExtraQuantity: 2 },
+    approve: { equalQuantityStatements: 21, groupsPerExtraQuantity: 1 },
+    ship: { equalQuantityStatements: 33, groupsPerExtraQuantity: 2 },
     receive: { equalQuantityStatements: 36, groupsPerExtraQuantity: 2 },
   } as const;
 
@@ -885,6 +885,7 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
       await postAction(transferId, 'return', {
         expectedVersion: 5,
         idempotencyKey: 'aut1681-ret',
+        reason: 'NOT_ARRIVED',
         lines: [{ id: lineId, returnQty: 1 }],
       }).expect(200);
 
@@ -1075,12 +1076,14 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
         {
           expectedVersion: 3,
           idempotencyKey: 'aut466-grz-only-return',
+          reason: 'NOT_ARRIVED',
           lines: [{ id: lineId, returnQty: 2 }],
         },
         grzOnlyToken,
       ).expect(200);
 
       expect(returned.body.status).toBe('COMPLETED');
+      expect(returned.body.returnReason).toBe('NOT_ARRIVED');
       expect(await onHandAt(mainBinId)).toBe(5);
       expect(await onHandAt(grzBinId)).toBe(0);
     });

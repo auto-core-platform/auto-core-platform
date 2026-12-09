@@ -31,6 +31,30 @@ async function attach(testInfo: TestInfo, name: string, page: Page) {
   await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
 }
 
+/** Collects console errors, page errors and failed API responses of the flow. */
+function collectFlowErrors(page: Page): string[] {
+  const errors: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(`console: ${message.text()}`)
+  })
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+  page.on('response', (response) => {
+    if (response.url().includes('/api/') && response.status() >= 400) {
+      errors.push(`http ${response.status()}: ${response.url()}`)
+    }
+  })
+  return errors
+}
+
+/** Answers the shell requests next to the list calls, so error collection sees only the flow. */
+async function mockShell(page: Page) {
+  for (const path of ['/api/me/sites', '/api/saved-views']) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    )
+  }
+}
+
 /** The unpaged list: every non-cursor request gets all rows in one answer (the cursor mock handles the rest). */
 async function mockUnpagedFallback(page: Page, rows: unknown[]) {
   const unpaged: URL[] = []
@@ -122,6 +146,22 @@ test.describe('Gewährleistung fällig infinite list (AUT-963)', () => {
     await attach(testInfo, 'gewaehrleistung-due-search-unpaged-de-1280', page)
   })
 
+  test('phone cards show vehicle, customer and Basisfrist end at 390px', async ({ page }, testInfo) => {
+    await mockShell(page)
+    await mockCursorList(page, { path: API, rows: dueRows() })
+    const errors = collectFlowErrors(page)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await new AutoCorePage(page, deVehicles.gewaehrleistungDue.title).navigate(PATH)
+
+    const card = rowLocator(page, 390).first()
+    await expect(card).toContainText('W-1000 · 2020')
+    await expect(card).toContainText('Maria Gruber 1')
+    await expect(card).toContainText('10.01.2027')
+    await expectNoPageScroll(page)
+    expect(errors).toEqual([])
+    await attach(testInfo, 'gewaehrleistung-due-card-basisfrist-de-390', page)
+  })
+
   test('shows the empty state at 375px', async ({ page }, testInfo) => {
     await mockCursorList(page, { path: API, rows: [] })
     await page.setViewportSize({ width: 375, height: 812 })
@@ -142,5 +182,47 @@ test.describe('Gewährleistung fällig infinite list (AUT-963)', () => {
     await expect(page.getByRole('button', { name: deCommon.dataTable.loading.retry })).toBeVisible()
     await expectNoPageScroll(page)
     await attach(testInfo, 'gewaehrleistung-due-error-de-375', page)
+  })
+
+  test('a failed unpaged list shows the error and retry, never the empty state', async ({ page }, testInfo) => {
+    let fail = true
+    // Browser "Failed to load resource" lines carry no URL and also come from unrelated, unmocked shell requests, so
+    // network errors are checked per response: only the injected 500 on this endpoint may fail.
+    const problems: string[] = []
+    page.on('console', (message) => {
+      if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
+        problems.push(`console: ${message.text()}`)
+      }
+    })
+    page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
+    page.on('response', (response) => {
+      const url = response.url()
+      if (response.status() >= 400 && url.includes(API) && response.status() !== 500) {
+        problems.push(`${response.status()}: ${url}`)
+      }
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(API), async (route) => {
+      if (fail) {
+        await route.fulfill({ status: 500, contentType: 'application/json', body: '{}' })
+        return
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: dueRows().slice(0, 3), meta: { total: 3, page: 1, pageSize: 3, pageCount: 1 } }),
+      })
+    })
+    await page.setViewportSize({ width: 375, height: 812 })
+    await new AutoCorePage(page, deVehicles.gewaehrleistungDue.title).navigate(`${PATH}?search=W-1000`)
+
+    await expect(page.getByRole('alert')).toContainText(deCommon.dataTable.loading.loadFailed)
+    await expect(page.getByText(deVehicles.gewaehrleistungDue.empty)).toHaveCount(0)
+    await attach(testInfo, 'gewaehrleistung-due-unpaged-error-de-375', page)
+
+    fail = false
+    await page.getByRole('button', { name: deCommon.dataTable.loading.retry }).click()
+    await expect(rowLocator(page, 375).first()).toBeVisible()
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    expect(problems).toEqual([])
   })
 })

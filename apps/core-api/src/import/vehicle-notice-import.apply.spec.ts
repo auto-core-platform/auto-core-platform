@@ -25,6 +25,8 @@ const storedNotice = (
   resolved_at: null,
   resolved_by_user_id: null,
   resolved_workshop_order_id: null,
+  resolution_reason: null,
+  resolution_note: null,
   createdAt: new Date('2020-01-01T00:00:00Z'),
   updatedAt: new Date('2020-01-01T00:00:00Z'),
   ...overrides,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { StockTransfer } from '@/api/stock-transfers'
-import { buildPartialApprovalLines, findApprovalShortfalls } from './stock-transfer-approval-shortfall'
+import { buildPartialApprovalQty, findApprovalShortfalls } from './stock-transfer-approval-shortfall'
 
 function transfer(status: string, lines: Array<[string, string, string | null]>): StockTransfer {
   return {
@@ -23,10 +23,7 @@ describe('stock transfer availability (AUT-1671)', () => {
     ])
     const shortfalls = findApprovalShortfalls(data)
     expect(shortfalls.map((entry) => entry.line.id)).toEqual(['a'])
-    expect(buildPartialApprovalLines(data, shortfalls)).toEqual([
-      { id: 'a', approvedQty: 5 },
-      { id: 'b', approvedQty: 2 },
-    ])
+    expect(buildPartialApprovalQty(shortfalls)).toEqual({ a: '5' })
   })
 
   it('has no shortfall without availability data or after approval', () => {
@@ -52,7 +49,7 @@ describe('stock transfer availability (AUT-1671)', () => {
     } as unknown as StockTransfer
     const shortfalls = findApprovalShortfalls(split)
     expect(shortfalls.map((entry) => entry.available)).toEqual([3])
-    expect(buildPartialApprovalLines(split, shortfalls)).toEqual([{ id: 'a', approvedQty: 3 }])
+    expect(buildPartialApprovalQty(shortfalls)).toEqual({ a: '3' })
   })
 
   it('uses the line source bin when one is set', () => {
@@ -72,5 +69,11 @@ describe('stock transfer availability (AUT-1671)', () => {
       ],
     } as unknown as StockTransfer
     expect(findApprovalShortfalls(fixed).map((entry) => entry.available)).toEqual([1])
+  })
+
+  it('compares the typed approve quantity, not the requested one', () => {
+    const data = transfer('REQUESTED', [['a', '100.000', '5.000']])
+    expect(findApprovalShortfalls(data, { a: '5' })).toEqual([])
+    expect(findApprovalShortfalls(data, { a: '8' }).map((entry) => entry.requested)).toEqual([8])
   })
 })

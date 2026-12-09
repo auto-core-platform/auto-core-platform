@@ -28,6 +28,7 @@ function buildPendingTransfer(localId: string, payload: StockTransferCreateReque
     receivedByUserId: null,
     rejectReason: null,
     cancelReason: null,
+    returnReason: null,
     createdAt: '',
     updatedAt: '',
     lines: [],

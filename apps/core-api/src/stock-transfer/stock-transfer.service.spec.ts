@@ -75,6 +75,7 @@ function buildTransfer(overrides: Record<string, unknown> = {}) {
     received_by_user_id: null,
     reject_reason: null,
     cancel_reason: null,
+    return_reason: null,
     createdAt: new Date('2026-09-14T10:00:00.000Z'),
     updatedAt: new Date('2026-09-14T10:00:00.000Z'),
     from_site: { name: 'Wien' },
@@ -100,6 +101,7 @@ function buildTransactionClient() {
       findFirst: jest.fn(),
       create: jest.fn(),
       updateMany: jest.fn(),
+      count: jest.fn(),
     },
     stockTransferLine: {
       findMany: jest.fn(),
@@ -150,6 +152,7 @@ describe('StockTransferService', () => {
   const realtimeService = {
     emitStockTransferUpdated: jest.fn(),
   } as unknown as Pick<DashboardRealtimeService, 'emitStockTransferUpdated'>;
+  const notificationOutbox = { enqueueInTx: jest.fn() };
 
   let prisma: ReturnType<typeof buildTransactionClient> & {
     $transaction: jest.Mock;
@@ -239,6 +242,7 @@ describe('StockTransferService', () => {
       tenantContext,
       ledgerService as never,
       realtimeService as never,
+      notificationOutbox as never,
     );
   });
 
@@ -320,6 +324,7 @@ describe('StockTransferService', () => {
           service.returnTransfer(transferId, {
             ...version,
             idempotencyKey: 'commit-key',
+            reason: 'NOT_ARRIVED' as const,
             lines: [{ id: 'line-1', returnQty: 1 }],
           }),
       };
@@ -425,6 +430,7 @@ describe('StockTransferService', () => {
       const dto = {
         expectedVersion: 1,
         idempotencyKey: 'replay-key',
+        reason: 'NOT_ARRIVED' as const,
         lines: [
           {
             id: 'line-1',
@@ -624,6 +630,7 @@ describe('StockTransferService', () => {
         return: () =>
           service.returnTransfer(transferId, {
             ...version,
+            reason: 'NOT_ARRIVED' as const,
             lines: lines.map((line) => ({ id: line.id, returnQty: 1 })),
           }),
       };
@@ -1056,6 +1063,23 @@ describe('StockTransferService', () => {
           quantity_reserved: decimal('2'),
         },
       ]);
+    });
+
+    it('notifies the destination site once with the line count (AUT-1682)', async () => {
+      notificationOutbox.enqueueInTx.mockClear();
+
+      await service.ship(transferId, shipDto);
+
+      expect(notificationOutbox.enqueueInTx).toHaveBeenCalledTimes(1);
+      expect(notificationOutbox.enqueueInTx).toHaveBeenCalledWith(
+        tx,
+        expect.objectContaining({
+          tenantId,
+          eventType: 'STOCK_TRANSFER_SHIPPED',
+          recipientKey: `site:${toSiteId}`,
+          payload: expect.objectContaining({ lineCount: 1 }),
+        }),
+      );
     });
 
     it('writes one paired ledger movement against the in-transit location (ruling 34)', async () => {
@@ -1559,6 +1583,7 @@ describe('StockTransferService', () => {
     const returnDto = {
       expectedVersion: 1,
       idempotencyKey: 'key-1',
+      reason: 'TRANSPORT_DAMAGE' as const,
       lines: [{ id: 'line-1', returnQty: 3 }],
     };
 
@@ -1617,6 +1642,72 @@ describe('StockTransferService', () => {
         locationId: sourceBinId,
         type: 'TRANSFER_IN',
       });
+    });
+
+    it('stores the return reason on the transfer within the tenant scope (AUT-1677)', async () => {
+      await service.returnTransfer(transferId, returnDto);
+
+      expect(tx.stockTransfer.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ tenant_id: tenantId }),
+          data: expect.objectContaining({ return_reason: 'TRANSPORT_DAMAGE' }),
+        }),
+      );
+    });
+
+    it('rejects a second partial return with a different reason (AUT-1677)', async () => {
+      tx.stockTransfer.findFirst.mockReset();
+      tx.stockTransfer.findFirst.mockResolvedValue(
+        buildTransfer({
+          status: StockTransferStatus.SHIPPED,
+          return_reason: 'TRANSPORT_DAMAGE',
+          lines: [
+            buildLine({
+              shipped_qty: decimal('5'),
+              returned_qty: decimal('1'),
+              source_location_id: sourceBinId,
+            }),
+          ],
+        }),
+      );
+
+      await expect(
+        service.returnTransfer(transferId, {
+          ...returnDto,
+          idempotencyKey: 'second-return',
+          reason: 'NOT_ARRIVED',
+        }),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(tx.stockTransfer.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('allows a second partial return with the same reason (AUT-1677)', async () => {
+      tx.stockTransfer.findFirst.mockReset();
+      tx.stockTransfer.findFirst.mockResolvedValue(
+        buildTransfer({
+          status: StockTransferStatus.SHIPPED,
+          return_reason: 'TRANSPORT_DAMAGE',
+          lines: [
+            buildLine({
+              shipped_qty: decimal('5'),
+              returned_qty: decimal('1'),
+              source_location_id: sourceBinId,
+            }),
+          ],
+        }),
+      );
+
+      const result = await service.returnTransfer(transferId, {
+        ...returnDto,
+        idempotencyKey: 'second-return-same',
+        lines: [{ id: 'line-1', returnQty: 1 }],
+      });
+      expect(result.returnReason).toBe('TRANSPORT_DAMAGE');
+      expect(tx.stockTransfer.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ return_reason: 'TRANSPORT_DAMAGE' }),
+        }),
+      );
     });
 
     it('allows a from-site OWNER/ADMIN to return (ruling 32)', async () => {
@@ -1711,6 +1802,201 @@ describe('StockTransferService', () => {
         service.cancel(transferId, { expectedVersion: 1 }),
       ).rejects.toBeInstanceOf(ConflictException);
     });
+  });
+
+  describe('in-app notices (AUT-1682)', () => {
+    beforeEach(() => {
+      notificationOutbox.enqueueInTx.mockReset();
+      notificationOutbox.enqueueInTx.mockResolvedValue({ blocked: false });
+      prisma.siteMembership.findMany.mockResolvedValue([
+        {
+          site_id: fromSiteId,
+          tenantMember: { role: 'OWNER' },
+          user: { firebaseUid: 'firebase-1' },
+        },
+        {
+          site_id: toSiteId,
+          tenantMember: { role: 'OWNER' },
+          user: { firebaseUid: 'firebase-2' },
+        },
+      ]);
+    });
+
+    function lastNotice() {
+      expect(notificationOutbox.enqueueInTx).toHaveBeenCalledTimes(1);
+      const [txArg, input] = notificationOutbox.enqueueInTx.mock.calls[0];
+      expect(txArg).toBe(tx);
+      return input;
+    }
+
+    it('a new request notifies the source site in the same transaction', async () => {
+      tx.catalogItem.findMany.mockResolvedValue([{ id: itemId }]);
+      tx.stockTransfer.create.mockResolvedValue(buildTransfer());
+
+      await service.create({
+        fromSiteId,
+        toSiteId,
+        lines: [{ catalogItemId: itemId, requestedQty: 5 }],
+      });
+
+      expect(lastNotice()).toEqual(
+        expect.objectContaining({
+          tenantId,
+          eventType: 'STOCK_TRANSFER_REQUESTED',
+          channel: 'IN_APP',
+          recipientKey: `site:${fromSiteId}`,
+        }),
+      );
+    });
+
+    it('an approval notifies the requesting site', async () => {
+      tx.stockTransfer.findFirst
+        .mockResolvedValueOnce(
+          buildTransfer({ status: StockTransferStatus.REQUESTED }),
+        )
+        .mockResolvedValueOnce(
+          buildTransfer({ status: StockTransferStatus.APPROVED, version: 2 }),
+        );
+
+      await service.approve(transferId, { expectedVersion: 1 });
+
+      expect(lastNotice()).toEqual(
+        expect.objectContaining({
+          eventType: 'STOCK_TRANSFER_APPROVED',
+          recipientKey: `site:${toSiteId}`,
+        }),
+      );
+    });
+
+    it('a rejection notifies the requesting site with the reason', async () => {
+      tx.stockTransfer.findFirst
+        .mockResolvedValueOnce(
+          buildTransfer({ status: StockTransferStatus.REQUESTED }),
+        )
+        .mockResolvedValueOnce(
+          buildTransfer({
+            status: StockTransferStatus.REJECTED,
+            version: 2,
+            reject_reason: 'Nicht auf Lager',
+          }),
+        );
+
+      await service.reject(transferId, {
+        expectedVersion: 1,
+        reason: 'Nicht auf Lager',
+      });
+
+      const input = lastNotice();
+      expect(input.eventType).toBe('STOCK_TRANSFER_REJECTED');
+      expect(input.recipientKey).toBe(`site:${toSiteId}`);
+      expect(input.payload.reason).toBe('Nicht auf Lager');
+    });
+
+    it('a failed state change writes no notice', async () => {
+      tx.stockTransfer.findFirst.mockResolvedValue(
+        buildTransfer({ status: StockTransferStatus.SHIPPED }),
+      );
+
+      await expect(
+        service.reject(transferId, { expectedVersion: 1 }),
+      ).rejects.toThrow();
+
+      expect(notificationOutbox.enqueueInTx).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('recipients of the live notice (AUT-1682)', () => {
+    it('resolves only active members of the two transfer sites in the tenant, one entry per user', async () => {
+      const members = [
+        { site_id: fromSiteId, firebaseUid: 'uid-from-only' },
+        { site_id: toSiteId, firebaseUid: 'uid-to-only' },
+        { site_id: fromSiteId, firebaseUid: 'uid-both' },
+        { site_id: toSiteId, firebaseUid: 'uid-both' },
+        { site_id: fromSiteId, firebaseUid: null },
+      ].map((member) => ({
+        site_id: member.site_id,
+        tenantMember: { role: 'OWNER' },
+        user: { firebaseUid: member.firebaseUid },
+      }));
+      prisma.siteMembership.findMany.mockResolvedValue(members);
+      tx.catalogItem.findMany.mockResolvedValue([{ id: itemId }]);
+      tx.stockTransfer.create.mockResolvedValue(buildTransfer());
+
+      await service.create({
+        fromSiteId,
+        toSiteId,
+        lines: [{ catalogItemId: itemId, requestedQty: 5 }],
+      });
+
+      const recipientQuery = prisma.siteMembership.findMany.mock.calls
+        .map(([args]) => args)
+        .find((args) => args.where.site_id !== undefined);
+      expect(recipientQuery.where).toEqual(
+        expect.objectContaining({
+          tenant_id: tenantId,
+          is_active: true,
+          site_id: { in: [fromSiteId, toSiteId] },
+          tenantMember: { is_active: true },
+        }),
+      );
+      const [, payload] = jest.mocked(realtimeService.emitStockTransferUpdated)
+        .mock.calls[0];
+      expect(
+        payload.recipients.map((r: { firebaseUid: string }) => r.firebaseUid),
+      ).toEqual(['uid-from-only', 'uid-to-only', 'uid-both']);
+    });
+  });
+
+  describe('countOpenSteps (AUT-1682)', () => {
+    function membershipWithRole(role: string, siteId = fromSiteId) {
+      prisma.siteMembership.findMany.mockResolvedValue([
+        { site_id: siteId, tenantMember: { role }, user: {} },
+      ]);
+    }
+
+    it('counts approve and ship steps at the source and receive steps at the destination for an admin', async () => {
+      membershipWithRole('OWNER');
+      prisma.stockTransfer.count.mockResolvedValue(3);
+
+      await expect(service.countOpenSteps(fromSiteId)).resolves.toEqual({
+        count: 3,
+      });
+
+      expect(prisma.stockTransfer.count).toHaveBeenCalledWith({
+        where: {
+          tenant_id: tenantId,
+          OR: [
+            {
+              from_site_id: fromSiteId,
+              status: { in: ['REQUESTED', 'APPROVED'] },
+            },
+            { to_site_id: fromSiteId, status: 'SHIPPED' },
+          ],
+        },
+      });
+    });
+
+    it('leaves out requests a non-admin cannot decide', async () => {
+      membershipWithRole('SALES');
+      prisma.stockTransfer.count.mockResolvedValue(0);
+
+      await service.countOpenSteps(fromSiteId);
+
+      const where = prisma.stockTransfer.count.mock.calls[0][0].where;
+      expect(where.OR[0].status).toEqual({ in: ['APPROVED'] });
+    });
+
+    it.each(['OWNER', 'SALES'])(
+      'is 403 for a %s without membership on the site',
+      async (role) => {
+        membershipWithRole(role, fromSiteId);
+
+        await expect(service.countOpenSteps(thirdSiteId)).rejects.toThrow(
+          ForbiddenException,
+        );
+        expect(prisma.stockTransfer.count).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe('serializer + hashing', () => {
@@ -1975,6 +2261,37 @@ describe.each([
         }),
       ]),
     );
+  });
+});
+
+describe('return command DTO reason (AUT-1677)', () => {
+  const base = {
+    expectedVersion: 1,
+    idempotencyKey: 'reason-key',
+    lines: [{ id: validationLineId, returnQty: 1 }],
+  };
+
+  it('rejects a return without a reason', async () => {
+    const errors = await validate(
+      plainToInstance(ReturnStockTransferDto, base),
+    );
+    expect(errors).toEqual(
+      expect.arrayContaining([expect.objectContaining({ property: 'reason' })]),
+    );
+  });
+
+  it('rejects an unknown reason and accepts a known one', async () => {
+    const bad = await validate(
+      plainToInstance(ReturnStockTransferDto, { ...base, reason: 'OTHER' }),
+    );
+    expect(bad.map((e) => e.property)).toContain('reason');
+    const ok = await validate(
+      plainToInstance(ReturnStockTransferDto, {
+        ...base,
+        reason: 'WRONG_DELIVERY',
+      }),
+    );
+    expect(ok).toHaveLength(0);
   });
 });
 

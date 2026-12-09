@@ -20,7 +20,7 @@ export type ListPlatformTenantsOptions = {
   includeInactive?: boolean
   page?: number
   limit?: number
-  sortField?: 'name' | 'slug' | 'memberCount' | 'isActive'
+  sortField?: 'name' | 'slug' | 'memberCount' | 'isActive' | 'createdAt'
   sortDirection?: 'asc' | 'desc'
 }
 

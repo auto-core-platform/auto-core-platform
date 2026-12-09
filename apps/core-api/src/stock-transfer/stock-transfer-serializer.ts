@@ -1,4 +1,8 @@
-import type { Prisma, StockTransferStatus } from '@prisma/client';
+import type {
+  Prisma,
+  StockTransferReturnReason,
+  StockTransferStatus,
+} from '@prisma/client';
 import { createHash } from 'node:crypto';
 
 export interface SerializedTransferLine {
@@ -44,6 +48,7 @@ export interface SerializedStockTransfer {
   receivedByUserId: string | null;
   rejectReason: string | null;
   cancelReason: string | null;
+  returnReason: StockTransferReturnReason | null;
   createdAt: Date;
   updatedAt: Date;
   lines: SerializedTransferLine[];
@@ -124,6 +129,7 @@ export function serializeStockTransfer(
     receivedByUserId: transfer.received_by_user_id,
     rejectReason: transfer.reject_reason,
     cancelReason: transfer.cancel_reason,
+    returnReason: transfer.return_reason,
     createdAt: transfer.createdAt,
     updatedAt: transfer.updatedAt,
     lines: transfer.lines.map((line) => ({
@@ -156,6 +162,7 @@ type TransferRow = {
   received_by_user_id: string | null;
   reject_reason: string | null;
   cancel_reason: string | null;
+  return_reason: StockTransferReturnReason | null;
   createdAt: Date;
   updatedAt: Date;
   from_site: { name: string } | null;

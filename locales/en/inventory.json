@@ -33,7 +33,6 @@
   "shared": {
     "loading": "Loading…",
     "searching": "Searching…",
-    "units": "{{count}} units",
     "noVehicle": "No vehicle",
     "locationCodeName": "{{code}} — {{name}}",
     "binPicker": {
@@ -78,7 +77,22 @@
     "reverseConfirmDescription": "This creates an immutable counter-booking with opposite quantity and opposite value.",
     "reverseSuccess": "Counter-booking posted",
     "reverseFailed": "Failed to post counter-booking",
-    "movementNotFound": "Movement not in the list (other site?)."
+    "movementNotFound": "Movement not in the list (other site?).",
+    "reference": {
+      "MANUAL_RECEIPT": "Manual receipt",
+      "MANUAL_ADJUSTMENT": "Manual adjustment",
+      "MANUAL_REVERSAL": "Reversal",
+      "REVALUATION": "Revaluation",
+      "OPENING_STOCK": "Opening stock",
+      "TRANSFER": "Bin transfer",
+      "STOCK_TRANSFER": "Transfer {{number}}",
+      "PURCHASE_ORDER": "Purchase order {{number}}",
+      "INVENTORY_COUNT": "Count {{number}}",
+      "INVOICE": "Invoice {{number}}",
+      "DELIVERY_NOTE": "Delivery note {{number}}",
+      "WORK_ORDER": "Work order {{number}}",
+      "OTHER": "Other posting"
+    }
   },
   "itemInfoCard": {
     "title": "Item Info",
@@ -114,7 +128,6 @@
       "defaultLocation": "Default bin",
       "onOrder": "On order"
     },
-    "quantityPieces": "{{qty}} pcs",
     "lowStock": "Low stock",
     "notAvailable": "N/A",
     "onOrderPurchaseOrder": "Order {{number}}",
@@ -475,8 +488,14 @@
         "to": "To",
         "status": "Status",
         "requested": "Requested",
-        "lines": "Lines"
-      }
+        "lines": "Lines",
+        "receiptProgress": "Receipt"
+      },
+      "partialApproval": "Partial"
+    },
+    "progress": {
+      "partial": "Partially received",
+      "difference": "Completed with difference"
     },
     "detail": {
       "loading": "Loading transfer…",
@@ -496,6 +515,7 @@
         "shipped": "Shipped",
         "received": "Received",
         "returned": "Returned",
+        "outstanding": "Open",
         "sourceBin": "Source bin",
         "destBin": "Dest bin",
         "available": "Available"
@@ -511,17 +531,34 @@
       "returnQtyPlaceholder": "Return qty",
       "summary": {
         "approved": "Approved {{qty}}",
-        "shippedOutstanding": "Shipped {{shipped}} · outstanding {{outstanding}}"
+        "shippedOutstanding": "Shipped {{shipped}} · outstanding {{outstanding}}",
+        "requested": "Requested {{qty}}"
       },
       "switchToSourceSite": "Switch your active site to {{site}} to pick source bins and ship.",
       "switchToSourceSiteFallback": "the source site",
       "switchToDestSite": "Switch your active site to {{site}} to receive stock.",
       "switchToDestSiteFallback": "the destination site",
+      "switchSiteAction": "Switch to {{site}}",
+      "switchSiteActionFallback": "Switch site",
       "rejectDialog": {
         "title": "Reject transfer request?",
         "description": "The destination site will be notified that this request was rejected.",
         "reasonOptional": "Reason (optional)"
       },
+      "returnDialog": {
+        "title": "Return unreceived stock?",
+        "effect": "The stock counts as back at the source site.",
+        "hintLabel": "Return info",
+        "reasonLegend": "Reason",
+        "confirm": "Return stock"
+      },
+      "returnReasons": {
+        "TRANSPORT_DAMAGE": "Transport damage",
+        "NOT_ARRIVED": "Not arrived",
+        "WRONG_DELIVERY": "Wrong delivery"
+      },
+      "returnReasonLabel": "Return reason",
+      "returnSection": "Report difference",
       "cancelDialog": {
         "title": "Cancel transfer?",
         "description": "This stops the transfer before any stock has shipped.",
@@ -539,7 +576,8 @@
         "selectSourceBins": "Select a source bin for every approved line before shipping",
         "switchSiteBeforeReceive": "Switch your active site to the destination site before receiving",
         "enterReceiveQty": "Enter receive quantity and destination bin for at least one line",
-        "enterReturnQty": "Enter return quantity for at least one line"
+        "enterReturnQty": "Enter return quantity for at least one line",
+        "approveQtyInvalid": "Approve quantity: 0 up to the requested quantity, max. 3 decimals"
       },
       "availability": {
         "binsLabel": "Available per bin",
@@ -570,7 +608,10 @@
         },
         "by": "by {{name}}",
         "lineQty": "{{qty}} × {{label}}"
-      }
+      },
+      "approveSourceBin": "Source bin (optional)",
+      "approveQtyLabel": "Approve: {{part}}",
+      "partialApproval": "Partial"
     },
     "create": {
       "title": "Request Stock Transfer",
@@ -582,6 +623,7 @@
       "searchPartsPlaceholder": "Search by SKU or name…",
       "noMatchingParts": "No matching parts.",
       "partAlreadyAdded": "Part already added to this transfer request",
+      "swapSites": "Swap sites",
       "selectBothSites": "Select both from and to sites",
       "sitesMustDiffer": "From and to sites must differ",
       "addAtLeastOneLine": "Add at least one line",
@@ -607,6 +649,13 @@
       "receiveFailed": "Failed to receive stock transfer",
       "returnFailed": "Failed to return stock transfer",
       "historyLoadFailed": "Could not load history"
+    },
+    "notices": {
+      "requested": "New request {{number}} from {{site}}",
+      "approved": "{{number}} approved",
+      "rejected": "{{number}} rejected: {{reason}}",
+      "shipped": "{{number}} shipped ({{count}} items)",
+      "rejectedNoReason": "{{number}} rejected"
     }
   },
   "tyreStorage": {
@@ -864,6 +913,24 @@
       "inkRequired": "Please sign",
       "cmdPrint": "Print storage receipt",
       "cmdSign": "Sign storage receipt"
+    }
+  },
+  "unit": {
+    "label": "Unit",
+    "quantity": "{{qty}} {{unit}}",
+    "short": {
+      "pcs": "pcs",
+      "l": "l",
+      "m": "m",
+      "kg": "kg",
+      "set": "set"
+    },
+    "option": {
+      "pcs": "Pieces (pcs)",
+      "l": "Litres (l)",
+      "m": "Metres (m)",
+      "kg": "Kilograms (kg)",
+      "set": "Set"
     }
   }
 }

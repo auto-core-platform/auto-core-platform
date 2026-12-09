@@ -1474,10 +1474,6 @@
       "public": true,
       "params": []
     },
-    "IMPORT_VENDOR_ADDRESS_NOT_STORED": {
-      "public": true,
-      "params": []
-    },
     "IMPORT_VENDOR_NAME_REQUIRED": {
       "public": true,
       "params": []
@@ -1599,6 +1595,10 @@
       ]
     },
     "INVENTORY_REVISION_CONFLICT": {
+      "public": true,
+      "params": []
+    },
+    "INVENTORY_UNIT_INVALID": {
       "public": true,
       "params": []
     },
@@ -2302,6 +2302,10 @@
     },
     "PICKERL_57A_PREP": {
       "public": false,
+      "params": []
+    },
+    "PICKERL_CONSENT_BLOCKED": {
+      "public": true,
       "params": []
     },
     "PICKERL_NO_CONSENT_REASON_REQUIRED": {
@@ -3251,6 +3255,18 @@
       "public": false,
       "params": []
     },
+    "VEHICLE_COST_ALREADY_REVERSED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_COST_ENTRY_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_COST_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_EQUIPMENT_OPTION_INVALID": {
       "public": false,
       "params": []
@@ -3331,6 +3347,10 @@
       "params": []
     },
     "VEHICLE_NOTICE_ORDER_VEHICLE_MISMATCH": {
+      "public": false,
+      "params": []
+    },
+    "VEHICLE_NOTICE_RESOLUTION_REASON_REQUIRED": {
       "public": false,
       "params": []
     },
@@ -3421,6 +3441,12 @@
         "maxYear"
       ]
     },
+    "VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER": {
+      "public": true,
+      "params": [
+        "customerName"
+      ]
+    },
     "VEHICLE_STALE_PROPOSAL": {
       "public": false,
       "params": []
@@ -3429,8 +3455,23 @@
       "public": false,
       "params": []
     },
+    "VEHICLE_VIN_DUPLICATE": {
+      "public": true,
+      "params": [
+        "existingVehicleId",
+        "existingVehicleLabel"
+      ]
+    },
     "VEHICLE_VIN_INVALID": {
       "public": false,
+      "params": []
+    },
+    "VENDOR_BIC_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VENDOR_COUNTRY_INVALID": {
+      "public": true,
       "params": []
     },
     "VENDOR_HAS_LINKED_RECORDS": {
@@ -3441,6 +3482,18 @@
         "vehiclePurchases",
         "vendorArticles"
       ]
+    },
+    "VENDOR_IBAN_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VENDOR_VALIDATION_FAILED": {
+      "public": true,
+      "params": []
+    },
+    "VENDOR_VAT_ID_INVALID": {
+      "public": true,
+      "params": []
     },
     "WARRANTY_CLAIM_CLOSED": {
       "public": true,

@@ -25,22 +25,21 @@ export function shippableQty(line: TransferLine): number {
   return bins.reduce((max, bin) => Math.max(max, Number(bin.qty)), 0)
 }
 
-/** Positions whose requested quantity exceeds what the source site has available. */
-export function findApprovalShortfalls(transfer: StockTransfer): ApprovalShortfall[] {
+/** Positions whose quantity to approve (typed, else requested) exceeds what one bin can ship. */
+export function findApprovalShortfalls(
+  transfer: StockTransfer,
+  approveQtyByLine: Record<string, string> = {},
+): ApprovalShortfall[] {
   if (transfer.status !== 'REQUESTED') return []
   return transfer.lines.flatMap((line) => {
     if (line.availableQty == null) return []
-    const requested = Number(line.requestedQty)
+    const requested = Number(approveQtyByLine[line.id] ?? line.requestedQty)
     const available = shippableQty(line)
-    return available < requested ? [{ line, requested, available }] : []
+    return Number.isFinite(requested) && available < requested ? [{ line, requested, available }] : []
   })
 }
 
-/** "Approve what is available": short positions get the available quantity, the rest the requested one. */
-export function buildPartialApprovalLines(transfer: StockTransfer, shortfalls: ApprovalShortfall[]) {
-  const availableById = new Map(shortfalls.map((entry) => [entry.line.id, entry.available]))
-  return transfer.lines.map((line) => ({
-    id: line.id,
-    approvedQty: availableById.get(line.id) ?? Number(line.requestedQty),
-  }))
+/** "Approve what is available": quantity overrides per short position, for the approve action to merge in. */
+export function buildPartialApprovalQty(shortfalls: ApprovalShortfall[]): Record<string, string> {
+  return Object.fromEntries(shortfalls.map((entry) => [entry.line.id, String(entry.available)]))
 }

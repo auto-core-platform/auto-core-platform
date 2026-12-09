@@ -565,6 +565,8 @@
       "mechanicDoubleBookedDescription": "This mechanic already has {{orderNumber}} in this window. You can still schedule.",
       "bayOccupiedTitle": "Bay occupied",
       "bayOccupiedDescription": "This bay overlaps with {{orderNumber}}. Choose another slot.",
+      "vehicleNoCustomer": "No customer linked.",
+      "toastVehicleNotFound": "Vehicle not found. Please search.",
       "toastSelectVehicle": "Select a vehicle linked to a customer.",
       "toastScheduled": "Workshop order scheduled.",
       "toastCreateFailed": "Failed to create workshop order"
@@ -2082,7 +2084,9 @@
     "taskAdded": "Task on this order",
     "plannedElsewhere": "Planned on another order",
     "taskAddedToast": "Task added.",
-    "taskFailed": "The task could not be added."
+    "taskFailed": "The task could not be added.",
+    "takeAsTask": "Add as task",
+    "intakeTaskFailed": "Order created, task missing: {{actions}}. Add it on the order."
   },
   "publicBooking": {
     "pageTitle": "Book appointment",

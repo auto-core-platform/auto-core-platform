@@ -31,6 +31,25 @@ type VehicleSellability = {
   inventory_role: VehicleInventoryRole | null;
   stock_status: VehicleStockStatus | null;
   reserved_for_customer_id: string | null;
+  reserved_for_customer?: {
+    first_name: string;
+    last_name: string;
+    company_name: string | null;
+  } | null;
+};
+
+export const VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER =
+  'VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER';
+
+const reservedForName = (vehicle: VehicleSellability): string => {
+  const customer = vehicle.reserved_for_customer;
+  if (!customer) {
+    return '';
+  }
+  return (
+    customer.company_name?.trim() ||
+    `${customer.first_name} ${customer.last_name}`.trim()
+  );
 };
 
 const isReservedForAnotherBuyer = (
@@ -61,7 +80,11 @@ export function assertVehicleIsSellable(
     throw new ConflictException('Vehicle is not available for sale');
   }
   if (isReservedForAnotherBuyer(vehicle, buyerId)) {
-    throw new ConflictException('Vehicle is reserved for a different customer');
+    throw new ConflictException({
+      code: VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER,
+      message: 'Vehicle is reserved for a different customer',
+      customerName: reservedForName(vehicle),
+    });
   }
 }
 

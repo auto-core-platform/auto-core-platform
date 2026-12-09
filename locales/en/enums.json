@@ -543,6 +543,13 @@
     "WARNING": "Warning",
     "SERVICE_DUE": "Service due"
   },
+  "vehicleNoticeResolutionReason": {
+    "OTHER_DEALER": "Done at another dealer",
+    "VEHICLE_SOLD": "Vehicle sold/exported",
+    "NOT_AFFECTED": "Not affected per manufacturer",
+    "CUSTOMER_DECLINED": "Customer declines",
+    "OTHER": "Other"
+  },
   "vehicleNoticeStatus": {
     "OPEN": "Open",
     "DONE": "Done",

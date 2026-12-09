@@ -6,7 +6,6 @@ import { useStockTransfers, type StockTransfer } from '@/api/stock-transfers'
 import { useAccess } from '@/access/use-access'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
-import { StatusBadge } from '@/components/status/StatusBadge'
 import { DataTablePendingIcon, InteractionErrorMarker, isDataTablePendingRow } from '@/components/data-table/data-table-states'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
@@ -16,6 +15,8 @@ import type { PendingCreateRow } from '@/features/interaction/use-list-pending-c
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { formatDate } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { receiptProgress, TransferStatusBadge } from './stock-transfer-progress'
+import { hasQtyDeviation } from './stock-transfer-detail-logic'
 import { StockTransferCreateDialog } from './StockTransferCreateDialog'
 import { useStockTransferPendingCreate } from './useStockTransferPendingCreate'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
@@ -79,6 +80,7 @@ export default function StockTransferList() {
       },
       {
         accessorKey: 'fromSiteName',
+        meta: { mobile: 'subtitle' as const },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('stockTransfers.list.columns.from')} />
         ),
@@ -93,10 +95,40 @@ export default function StockTransferList() {
       },
       {
         accessorKey: 'status',
+        meta: { mobile: 'status' as const },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('stockTransfers.list.columns.status')} />
         ),
-        cell: ({ row }) => (isDataTablePendingRow(row.original) ? null : <StatusBadge status={row.original.status} />),
+        cell: ({ row }) =>
+          isDataTablePendingRow(row.original) ? null : (
+            <span className="inline-flex flex-wrap items-center gap-2">
+              <TransferStatusBadge transfer={row.original} />
+              {hasQtyDeviation(row.original) ? (
+                <span className="text-xs text-warning">{t('stockTransfers.list.partialApproval')}</span>
+              ) : null}
+            </span>
+          ),
+      },
+      {
+        accessorKey: 'receiptProgress',
+        header: t('stockTransfers.list.columns.receiptProgress'),
+        enableSorting: false,
+        cell: ({ row }) => {
+          const progress = receiptProgress(row.original)
+          return progress ? t(`stockTransfers.progress.${progress === 'PARTIAL' ? 'partial' : 'difference'}`) : ''
+        },
+        meta: {
+          defaultHidden: true,
+          mobile: 'hidden' as const,
+          filter: {
+            type: 'faceted' as const,
+            title: t('stockTransfers.list.columns.receiptProgress'),
+            options: [
+              { value: 'PARTIAL', label: t('stockTransfers.progress.partial') },
+              { value: 'DIFFERENCE', label: t('stockTransfers.progress.difference') },
+            ],
+          },
+        },
       },
       {
         accessorKey: 'createdAt',
