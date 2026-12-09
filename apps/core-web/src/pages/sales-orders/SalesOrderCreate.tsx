@@ -215,11 +215,12 @@ export default function SalesOrderCreate() {
     },
   })
   const lines = useFieldArray({ control: form.control, name: 'items' })
-  const { saveStatus, finish, hasUnsavedEntries } = useSalesOrderDraft(form, toSalesOrderPayload)
+  const { saveStatus, finish, hasUnsavedEntries, discardEmptyDraft } = useSalesOrderDraft(form, toSalesOrderPayload)
   const { customerFieldRef, done: handleDone, navigate, leaveDialog } = useSalesOrderCreateGuards(
     form,
     finish,
     hasUnsavedEntries,
+    discardEmptyDraft,
   )
 
   useEffect(() => {
