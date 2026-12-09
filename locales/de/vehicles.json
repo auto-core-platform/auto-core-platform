@@ -438,5 +438,12 @@
     "previous": "Zurück",
     "next": "Weiter",
     "pageOf": "Seite {{page}} von {{pageCount}}"
+  },
+  "plateConflict": {
+    "message": "Kennzeichen ist bei {{vehicle}} eingetragen",
+    "messageWithCustomer": "Kennzeichen ist bei {{vehicle}} ({{customer}}) eingetragen",
+    "open": "Fahrzeug öffnen",
+    "createAnyway": "Trotzdem anlegen",
+    "saveAnyway": "Trotzdem speichern"
   }
 }

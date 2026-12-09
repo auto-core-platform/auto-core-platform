@@ -438,5 +438,12 @@
     "previous": "Previous",
     "next": "Next",
     "pageOf": "Page {{page}} of {{pageCount}}"
+  },
+  "plateConflict": {
+    "message": "Plate is already on {{vehicle}}",
+    "messageWithCustomer": "Plate is already on {{vehicle}} ({{customer}})",
+    "open": "Open vehicle",
+    "createAnyway": "Create anyway",
+    "saveAnyway": "Save anyway"
   }
 }

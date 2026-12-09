@@ -30,6 +30,9 @@ import {
   type VehicleRegulatoryValues,
 } from '@/components/vehicles/VehicleRegulatorySection'
 import { useTranslation } from 'react-i18next'
+import { useVehiclePlateGuard } from './use-vehicle-plate-guard'
+import { VehiclePlateField } from './VehiclePlateField'
+import { VehiclePlateConflictNotice } from './VehiclePlateConflictNotice'
 
 interface VehicleDialogProps {
     vehicle?: Vehicle & { customer?: Customer | null }
@@ -144,8 +147,15 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
             setSelectedCustomer(resetCustomer)
         },
     })
-    const onSubmit = (data: VehicleFormValues) =>
+    const submitVehicle = (data: VehicleFormValues) =>
         submit({ ...data, make: data.make.trim(), model: data.model.trim(), vin: normalizeVin(data.vin), ...regulatoryValues, year: Number(data.year), customer_id: selectedCustomer?.id || null })
+
+    const { plateConflict, guardedSubmit, openConflicting, confirmAnyway } = useVehiclePlateGuard({
+        form,
+        vehicle,
+        submitVehicle,
+        closeDialog: () => handleOpenChange(false),
+    })
 
     useEffect(() => {
         if (vehicle) {
@@ -167,6 +177,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
     }, [vehicle, resetCustomer, form])
 
     const handleOpenChange = (newOpen: boolean) => {
+        plateConflict.clear()
         setOpen(newOpen)
         onOpenChange?.(newOpen)
         if (!newOpen && !isEdit) {
@@ -185,7 +196,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                 <Form {...form}>
                     <form
                         id="vehicle-dialog-form"
-                        onSubmit={form.handleSubmit(onSubmit)}
+                        onSubmit={form.handleSubmit(guardedSubmit)}
                         className="space-y-4"
                     >
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -233,20 +244,15 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                                     </FormItem>
                                 )}
                             />
-                            <FormField
-                                control={form.control}
-                                name="plate"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>{t('vehicles:dialog.plate')}</FormLabel>
-                                        <FormControl>
-                                            <Input {...field} value={field.value ?? ''} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
+                            <VehiclePlateField control={form.control} onLeave={plateConflict.check} onType={plateConflict.clear} />
                         </div>
+
+                        <VehiclePlateConflictNotice
+                            conflict={plateConflict.conflict}
+                            isEdit={isEdit}
+                            onOpen={openConflicting}
+                            onConfirm={confirmAnyway}
+                        />
 
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <FormField

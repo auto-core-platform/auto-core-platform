@@ -25,6 +25,7 @@ import {
 import { FieldSaveFailures } from '@/features/interaction/use-optimistic-field-save'
 import { useVehicleFieldSaves, type EditableVehicleField } from './useVehicleDetailMutations'
 import { useUpdateVehicle } from '@/api/vehicles'
+import { useVehiclePlateInlineSave } from './useVehiclePlateInlineSave'
 import { VehicleIncompleteNotice } from '@/features/vehicle-incomplete/VehicleIncompleteNotice'
 import { CustomFieldsSection } from '@/components/custom-fields/CustomFieldsSection'
 
@@ -79,6 +80,11 @@ export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
   const { t } = useTranslation('vehicles')
   const updateVehicle = useUpdateVehicle()
   const { saveRegulatoryField, saveVehicleField, failures, retry, dismiss } = useVehicleFieldSaves(vehicle.id)
+  const plateSave = useVehiclePlateInlineSave({
+    vehicleId: vehicle.id,
+    currentPlate: vehicle.plate,
+    save: (nextValue) => saveVehicleField('plate', nextValue),
+  })
   const firstRegistrationDate = getFirstRegistrationDate(vehicle)
   const requiredText = z.string().trim().min(1, t('detail.requiredText'))
 
@@ -167,7 +173,7 @@ export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
               <div className='text-muted-foreground'>{label}</div>
               <InlineEdit
                 value={value}
-                onSave={(nextValue) => saveVehicleField(field, nextValue)}
+                onSave={(nextValue) => (field === 'plate' ? plateSave.savePlate(nextValue) : saveVehicleField(field, nextValue))}
                 placeholder={placeholder}
                 emptyText={emptyText}
                 ariaLabel={ariaLabel}
@@ -176,6 +182,7 @@ export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
             </div>
           ))}
         </div>
+        {plateSave.notice}
 
         <CapabilityGate capability="pickerl57a">
           <VehiclePickerlSection vehicleId={vehicle.id} pickerlDue={vehicle.pickerl_due} />
