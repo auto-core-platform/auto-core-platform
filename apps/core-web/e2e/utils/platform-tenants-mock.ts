@@ -1,4 +1,4 @@
-import { type Page, type TestInfo } from "@playwright/test";
+import { type Page } from "@playwright/test";
 import { AutoCorePage } from "../pom/AutoCorePage";
 import { ensureDefaultScopeContextHandshake } from "./scope-context-handshake";
 import dePlatform from "../../../../locales/de/platform.json" with { type: "json" };
@@ -92,8 +92,4 @@ export async function openTenantDetail(page: Page, name: string) {
   await page.goto("/platform/tenants");
   await page.locator('[data-table-row="true"]').filter({ hasText: name }).first().click();
   return page.getByRole("dialog", { name: dePlatform.tenants.editSheet.title });
-}
-
-export async function attachShot(page: Page, testInfo: TestInfo, name: string) {
-  await testInfo.attach(name, { body: await page.screenshot(), contentType: "image/png" });
 }

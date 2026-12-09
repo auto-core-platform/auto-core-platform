@@ -1,6 +1,5 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page, type TestInfo } from "@playwright/test";
 import {
-  attachShot as shot,
   createPlatformMockTenant,
   mockPlatformTenants as mockTenants,
   openTenantDetail as openDetail,
@@ -9,6 +8,10 @@ import {
 import dePlatform from "../../../locales/de/platform.json" with { type: "json" };
 
 /** AUT-1503: a tenant is only deactivated through its own confirmation dialog, never through "save". */
+
+async function shot(page: Page, testInfo: TestInfo, name: string) {
+  await testInfo.attach(name, { body: await page.screenshot(), contentType: "image/png" });
+}
 
 const T = dePlatform.tenants;
 

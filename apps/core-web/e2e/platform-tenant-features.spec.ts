@@ -1,7 +1,6 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page, type TestInfo } from "@playwright/test";
 import { AutoCorePage } from "./pom/AutoCorePage";
 import {
-  attachShot as shot,
   createPlatformMockTenant,
   mockPlatformTenants,
   openTenantDetail,
@@ -10,6 +9,10 @@ import {
 import dePlatform from "../../../locales/de/platform.json" with { type: "json" };
 
 /** AUT-1514: platform operators see and change a tenant's feature switches (confirmed, per tenant). */
+
+async function shot(page: Page, testInfo: TestInfo, name: string) {
+  await testInfo.attach(name, { body: await page.screenshot(), contentType: "image/png" });
+}
 
 const T = dePlatform.tenants;
 const F = T.features;
