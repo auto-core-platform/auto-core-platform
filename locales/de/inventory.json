@@ -545,7 +545,10 @@
       "createUnconfirmed": "Umlagerung nicht bestätigt. Bitte prüfen Sie die Umlagerungsliste, bevor Sie sie erneut anfordern.",
       "sourceBinOptional": "Quell-Lagerplatz (optional)",
       "requestedQtyAria": "Angefragte Menge für {{sku}}",
-      "sourceBinAria": "Quell-Lagerplatz für {{sku}}"
+      "sourceBinAria": "Quell-Lagerplatz für {{sku}}",
+      "availableAtSource": "Quelle: {{qty}} Stk.",
+      "availableAtDest": "Ziel: {{qty}} Stk.",
+      "qtyExceedsAvailable": "Nur {{qty}} Stk. verfügbar"
     },
     "errors": {
       "listLoadFailed": "Umlagerungen konnten nicht geladen werden",

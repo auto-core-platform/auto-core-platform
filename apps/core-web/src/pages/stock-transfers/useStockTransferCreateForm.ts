@@ -6,6 +6,7 @@ import { useInventory } from '@/api/inventory'
 import { useLocations } from '@/api/locations'
 import { useMySites, useSiteDirectory } from '@/api/sites'
 import { buildMemberSiteIdSet, canSuggestSourceBin, resolveDefaultToSiteId } from './stock-transfer-permissions'
+import { useTransferPartStock } from './useTransferPartStock'
 import type { DraftLine } from './stock-transfer-create-parts'
 
 /** Optional start values, e.g. from the item detail: source site and one part with its quantity. */
@@ -50,6 +51,8 @@ export function useStockTransferCreateForm(open: boolean, prefill?: StockTransfe
     { enabled: open && searchQuery.trim().length > 0 },
   )
 
+  const partStock = useTransferPartStock(open, fromSiteId, toSiteId, inventoryResponse?.data, lines)
+
   useEffect(() => {
     if (!open) return
     setToSiteId(defaultToSiteId)
@@ -91,7 +94,10 @@ export function useStockTransferCreateForm(open: boolean, prefill?: StockTransfe
     reset,
     showSourceBin,
     sourceBins: locations.filter((location) => location.type === 'bin'),
-    inventoryResults: inventoryResponse?.data ?? [],
+    inventoryResults: partStock.sortedResults,
+    sourceResultAvailable: partStock.sourceResultAvailable,
+    destResultAvailable: partStock.destResultAvailable,
+    sourceLineAvailable: partStock.sourceLineAvailable,
     isSearchingInventory,
     availableFromSites: siteDirectory.filter((site) => site.id !== toSiteId),
     availableToSites: siteDirectory.filter((site) => site.id !== fromSiteId),

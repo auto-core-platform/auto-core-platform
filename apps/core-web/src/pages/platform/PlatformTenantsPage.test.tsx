@@ -53,6 +53,12 @@ vi.mock('@/api/platform-tenants', () => ({
     isError: false,
   })),
   useInvitePlatformTenantAdmin: vi.fn(() => ({ mutateAsync: inviteMutateAsync, isPending: false })),
+  usePlatformTenantHistory: vi.fn(() => ({
+    data: { data: [] },
+    error: null,
+    isLoading: false,
+    refetch: vi.fn(),
+  })),
 }))
 
 beforeEach(() => {
@@ -142,6 +148,7 @@ describe('PlatformTenantsPage', () => {
     expect(screen.getByRole('button', { name: dePlatform.tenants.createButton })).toBeInTheDocument()
     expect(screen.getByText('North Branch')).toBeInTheDocument()
     expect(screen.queryByText('Tarif')).not.toBeInTheDocument()
+    expect(screen.getByText(dePlatform.tenants.columns.updatedAt)).toBeInTheDocument()
     expect(vi.mocked(usePlatformTenants)).toHaveBeenCalledWith({
       includeInactive: true,
       search: undefined,

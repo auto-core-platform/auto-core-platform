@@ -1,5 +1,6 @@
 import { type Page } from "@playwright/test";
 import { AutoCorePage } from "../pom/AutoCorePage";
+import { mockPlatformTenantHistory } from "./platform-tenant-history-mock";
 import { ensureDefaultScopeContextHandshake } from "./scope-context-handshake";
 import { mockOnboarding } from "../helpers/platform-onboarding";
 import dePlatform from "../../../../locales/de/platform.json" with { type: "json" };
@@ -54,6 +55,7 @@ export async function mockPlatformTenants(page: Page, tenants: PlatformMockTenan
   const patches: Record<string, unknown>[] = [];
 
   await ensureDefaultScopeContextHandshake(page);
+  await mockPlatformTenantHistory(page);
   await page.addInitScript(() => window.localStorage.setItem("e2e-platform-role", "SUPER_ADMIN"));
   await page.route(/\/api\/platform\/tenants\/[^/?]+$/, async (route) => {
     const request = route.request();

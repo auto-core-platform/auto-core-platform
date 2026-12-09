@@ -110,6 +110,8 @@ export function StockTransferCreateDialog({
           onQueryChange={form.setSearchQuery}
           isSearching={form.isSearchingInventory}
           results={form.inventoryResults}
+          sourceAvailable={form.sourceResultAvailable}
+          destAvailable={form.destResultAvailable}
           onPick={form.addLine}
         />
 
@@ -119,6 +121,7 @@ export function StockTransferCreateDialog({
               <DraftLineRow
                 key={line.catalogItemId}
                 line={line}
+                available={form.sourceLineAvailable?.get(line.catalogItemId)}
                 showSourceBin={showSourceBin}
                 sourceBins={form.sourceBins}
                 onChange={(patch) => form.updateLine(line.catalogItemId, patch)}

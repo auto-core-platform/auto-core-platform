@@ -11,7 +11,8 @@
       "members": "Mitglieder",
       "status": "Status",
       "onboarding": "Einrichtung",
-      "createdAt": "Angelegt am"
+      "createdAt": "Angelegt am",
+      "updatedAt": "Zuletzt geändert"
     },
     "createDialog": {
       "title": "Mandant anlegen",
@@ -100,6 +101,25 @@
         "firstData": "Erster Kunde angelegt"
       },
       "upNext": "Als Nächstes"
+    },
+    "history": {
+      "title": "Verlauf",
+      "loading": "Lädt…",
+      "loadFailed": "Verlauf konnte nicht geladen werden.",
+      "emptyState": "Noch keine Änderungen.",
+      "created": "Mandant angelegt",
+      "updated": "Mandant geändert",
+      "unknownActor": "Unbekannt",
+      "empty": "leer",
+      "on": "An",
+      "off": "Aus",
+      "fields": {
+        "name": "Name",
+        "slug": "Slug",
+        "isActive": "Status",
+        "customFieldsEnabled": "Eigene Felder",
+        "publicApiWriteEnabled": "Öffentliche API (Schreiben)"
+      }
     },
     "features": {
       "title": "Funktionen",

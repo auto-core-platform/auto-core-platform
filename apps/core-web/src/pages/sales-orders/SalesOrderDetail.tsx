@@ -17,11 +17,13 @@ import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { PageHeader } from '@/components/layout/PageHeader'
 import {
   SalesOrderCustomerCard,
+  SalesOrderInvoiceCard,
   SalesOrderItemsCard,
   SalesOrderNotesCard,
   SalesOrderScannerCard,
   SalesOrderVehicleCard,
 } from './sales-order-detail-sections'
+import { openInvoiceLabelKey } from './sales-order-invoice-link'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import {
   createSalesOrderAdvanceStatusAction,
@@ -64,7 +66,7 @@ export function SalesOrderHeaderActions({
     <div className="flex flex-col items-end gap-1">
     <RegistryActionButton
       action={createSalesOrderInvoiceAction(t)}
-      label={order.invoice ? t('orders.detail.openInvoiceDraft') : undefined}
+      label={order.invoice ? t(openInvoiceLabelKey(order.invoice)) : undefined}
       record={order}
       runContext={{ navigate, onCreateInvoice }}
       access={access}
@@ -228,6 +230,7 @@ export default function SalesOrderDetail() {
         <div className="space-y-6 lg:col-span-1">
           <SalesOrderCustomerCard customer={order.customer} />
           {order.vehicle && <SalesOrderVehicleCard vehicle={order.vehicle} />}
+          {order.invoice && <SalesOrderInvoiceCard invoice={order.invoice} />}
           <SalesOrderScannerCard order={order} />
           <SalesOrderNotesCard
             notes={order.notes}

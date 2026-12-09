@@ -164,14 +164,23 @@ describe('Accounting mapping tax-rate normalization (e2e)', () => {
     await teardownTestApp(app, prisma);
   });
 
-  it('keeps one rule per category after saving over legacy "20" rules and books the saved revenue account on the invoice', async () => {
-    // Legacy state: rules stored with the Decimal text "20" next to the seed rules.
+  it('keeps one rule per category after saving over legacy "19" rules and books the saved revenue account on the invoice', async () => {
+    // The first revenue group sets the entity's required rate: DE standard rate 19 %.
+    await tenantPrisma.revenueGroup.create({
+      data: {
+        tenant_id: tenantA.tenantId,
+        name: 'de-standard',
+        tax_rate: 19,
+        account_number: '4000',
+      },
+    });
+    // Legacy state: rules stored with the Decimal text "19" next to the seed rules.
     const legacyRules = [
       {
         sourceCategoryKey: 'labor',
         sourceCategoryLabel: 'Labor',
         taxMode: 'STANDARD',
-        taxRate: '20',
+        taxRate: '19',
         revenueAccount: '8999',
         taxTreatment: 'automatic',
       },
@@ -186,8 +195,8 @@ describe('Accounting mapping tax-rate normalization (e2e)', () => {
       .get(profilePath)
       .set('Authorization', `Bearer ${authTokenA}`)
       .expect(200);
-    // The legacy "20" rule is reported normalized, so the settings UI finds it.
-    expect(loaded.body.mapping_rules[0].taxRate).toBe('20.00');
+    // The legacy "19" rule is reported normalized, so the settings UI finds it.
+    expect(loaded.body.mapping_rules[0].taxRate).toBe('19.00');
 
     // Save like the settings UI: one rule per required category, using the category's own rate.
     const rules = (
@@ -238,7 +247,7 @@ describe('Accounting mapping tax-rate normalization (e2e)', () => {
     for (const item of items) {
       expect(item.accounting_snapshot).toMatchObject({
         revenueAccount: '8123',
-        taxRate: '20.00',
+        taxRate: '19.00',
       });
     }
   });
