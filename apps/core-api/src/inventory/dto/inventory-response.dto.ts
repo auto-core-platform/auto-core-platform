@@ -35,12 +35,28 @@ export class AvailabilityCheckResultDto {
   is_superseded!: boolean;
 }
 
+export class SkuLookupResultDto {
+  @ApiProperty()
+  exists!: boolean;
+
+  @ApiProperty({ type: String, nullable: true })
+  itemId!: string | null;
+}
+
 export class InventoryVendorCostDto {
   @ApiProperty()
   vendor_id!: string;
 
   @ApiProperty({ description: 'Latest supplier unit cost (net)' })
   last_cost!: number;
+}
+
+export class InventoryDefaultLocationDto {
+  @ApiProperty({ type: String, nullable: true })
+  warehouse_root_id!: string | null;
+
+  @ApiProperty()
+  location_id!: string;
 }
 
 export class InventorySuccessorRefDto {
@@ -92,6 +108,9 @@ export class InventoryItemResponseDto {
 
   @ApiProperty({ type: String, nullable: true, required: false })
   default_location?: string | null;
+
+  @ApiProperty({ type: [InventoryDefaultLocationDto], required: false })
+  default_locations?: InventoryDefaultLocationDto[];
 
   @ApiProperty({ type: 'integer', format: 'int64' })
   revision!: number;

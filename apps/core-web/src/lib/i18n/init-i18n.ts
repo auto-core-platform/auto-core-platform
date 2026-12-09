@@ -20,10 +20,16 @@ export type InitI18nOptions = {
 /** Every namespace the app can render. A switch has to cover all of them, not only the ones loaded so far. */
 const APP_NAMESPACES: readonly AppNamespace[] = [...PRELOAD_NAMESPACES, ...LAZY_NAMESPACES]
 
-async function loadBundle(language: UiLanguage, namespace: AppNamespace): Promise<void> {
+/**
+ * `silent` skips the store's 'added' event. Each event re-renders every translated component, so the
+ * 20-odd bundles of a language switch arriving in one burst exceeded React's nested update limit and
+ * crashed the page. A bundle for a language that is not active yet is not on screen, so nothing has to
+ * re-render for it; the switch itself re-renders once.
+ */
+async function loadBundle(language: UiLanguage, namespace: AppNamespace, silent = false): Promise<void> {
   if (!i18n.hasResourceBundle(language, namespace)) {
     const resources = await loadNamespace(language, namespace)
-    i18n.addResourceBundle(language, namespace, resources, true, true)
+    i18n.addResourceBundle(language, namespace, resources, true, true, { silent })
   }
   if (import.meta.env.MODE !== 'production' && typeof document !== 'undefined') {
     const dataset = document.documentElement.dataset
@@ -120,7 +126,7 @@ export async function changeUiLanguage(nextLanguage: UiLanguage): Promise<void> 
   // namespace that was not loaded yet would otherwise stay in the fallback language.
   const namespacesToLoad = new Set<AppNamespace>([...APP_NAMESPACES, ...listLoadedNamespaces(current)])
 
-  await Promise.all([...namespacesToLoad].map((namespace) => loadBundle(nextLanguage, namespace)))
+  await Promise.all([...namespacesToLoad].map((namespace) => loadBundle(nextLanguage, namespace, true)))
 
   await i18n.changeLanguage(nextLanguage)
   syncDocumentLang(nextLanguage)

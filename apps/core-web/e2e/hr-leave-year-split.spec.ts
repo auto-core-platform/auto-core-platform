@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockEmptyPlanner } from './fixtures/hr-leave'
 
@@ -8,6 +8,12 @@ import { mockEmptyPlanner } from './fixtures/hr-leave'
  */
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
 const EMPLOYEE_ID = '11111111-1111-4111-8111-111111111111'
+/** Below lg the team calendar shows one week: page through the weeks until the day's cell is rendered. */
+async function pageToDay(page: Page, testId: string, direction: 'Nächste Woche' | 'Vorherige Woche') {
+  const cell = page.getByTestId(testId)
+  const next = page.getByRole('button', { name: direction })
+  for (let i = 0; i < 6 && (await cell.count()) === 0 && (await next.count()) > 0; i += 1) await next.click()
+}
 const LEAVE_URL = /\/api\/hr\/leave(\?|$)/
 
 const workday = (weekday: number, isWorking: boolean) => ({
@@ -109,15 +115,19 @@ test.describe('Leave over New Year (AUT-1419)', () => {
       expect(posted).toEqual([{ employeeId: EMPLOYEE_ID, startOn: '2026-12-28', endOn: '2027-01-08' }])
       await testInfo.attach(`hr-leave-year-split-booked-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       const calendar = page.getByTestId(`leave-cell-${EMPLOYEE_ID}-2026-12-30`)
+      await pageToDay(page, `leave-cell-${EMPLOYEE_ID}-2026-12-30`, 'Nächste Woche')
       await calendar.scrollIntoViewIfNeeded()
       await expect(calendar).toContainText('Gebucht')
+      await pageToDay(page, `leave-cell-${EMPLOYEE_ID}-2026-12-27`, 'Vorherige Woche')
       await expect(page.getByTestId(`leave-cell-${EMPLOYEE_ID}-2026-12-27`)).not.toContainText('Gebucht')
       await testInfo.attach(`hr-leave-year-split-calendar-dec-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       await page.getByRole('region', { name: 'Teamurlaub' }).getByRole('button', { name: 'Weiter' }).click()
       const january = page.getByTestId(`leave-cell-${EMPLOYEE_ID}-2027-01-05`)
+      await pageToDay(page, `leave-cell-${EMPLOYEE_ID}-2027-01-05`, 'Nächste Woche')
       await january.scrollIntoViewIfNeeded()
       await expect(january).toContainText('Gebucht')
+      await pageToDay(page, `leave-cell-${EMPLOYEE_ID}-2027-01-09`, 'Nächste Woche')
       await expect(page.getByTestId(`leave-cell-${EMPLOYEE_ID}-2027-01-09`)).not.toContainText('Gebucht')
       await testInfo.attach(`hr-leave-year-split-calendar-jan-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(problems).toEqual([])
