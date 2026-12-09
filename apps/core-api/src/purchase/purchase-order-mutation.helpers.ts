@@ -647,8 +647,16 @@ export async function executeUpdatePurchaseOrder(
 /** `YYYY-MM-DD` to a calendar day; rejects impossible dates such as 2026-02-31. */
 function parseDeliveryDay(value: string): Date {
   const day = new Date(`${value}T00:00:00.000Z`);
-  if (Number.isNaN(day.getTime()) || day.toISOString().slice(0, 10) !== value) {
-    throw new BadRequestException('expectedDeliveryDate is not a valid date');
+  const year = day.getUTCFullYear();
+  if (
+    Number.isNaN(day.getTime()) ||
+    day.toISOString().slice(0, 10) !== value ||
+    year < 2000 ||
+    year > 2100
+  ) {
+    throw new BadRequestException(
+      'expectedDeliveryDate must be a valid date between 2000 and 2100',
+    );
   }
   return day;
 }
@@ -664,14 +672,18 @@ async function updateExpectedDeliveryDate(
       'The delivery date of a completed purchase order cannot be changed.',
     );
   }
-  await prisma.purchaseOrder.updateMany({
+  const day = value === null ? null : parseDeliveryDay(value);
+  const result = await prisma.purchaseOrder.updateMany({
     where: {
       id: existing.id,
       tenant_id: tenantId,
       status: { not: PurchaseOrderStatus.COMPLETED },
     },
-    data: {
-      expected_delivery_date: value === null ? null : parseDeliveryDay(value),
-    },
+    data: { expected_delivery_date: day },
   });
+  if (result.count === 0) {
+    throw new ConflictException(
+      'Purchase order was completed concurrently. Please refresh.',
+    );
+  }
 }

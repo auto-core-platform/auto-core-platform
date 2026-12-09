@@ -9,7 +9,13 @@ import { Input } from '@/components/ui/input'
 import { canManagePurchaseOrders } from '@/features/actions/action-role-predicates'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDate } from '@/lib/format'
-import { deliveryDayOf, isPurchaseOrderOverdue } from './purchase-order-delivery'
+import { deliveryDayOf, isPlausibleDeliveryDay, isPurchaseOrderOverdue } from './purchase-order-delivery'
+
+/** Orders sent before `sent_at` existed have none: only a draft is "not sent yet". */
+function sentAtLabel(po: PurchaseOrder, notSent: string) {
+  if (po.sent_at) return formatDate(po.sent_at)
+  return po.status === 'DRAFT' ? notSent : '–'
+}
 
 /** Sent date and expected delivery day of the order; the day stays editable until the order is completed. */
 export function PurchaseOrderDeliveryFields({ po }: { po: PurchaseOrder }) {
@@ -19,6 +25,18 @@ export function PurchaseOrderDeliveryFields({ po }: { po: PurchaseOrder }) {
   const [failedSaves, setFailedSaves] = useState(0)
   const day = deliveryDayOf(po)
   const editable = canManagePurchaseOrders(access) && po.status !== 'COMPLETED'
+
+  // A native date input fires `change` per typed segment; only a finished entry (blur or Enter) is saved.
+  const commit = (input: HTMLInputElement) => {
+    const value = input.value
+    if (value === day && !input.validity.badInput) return
+    // A half-typed date reads as empty with `badInput`: revert instead of clearing the stored day.
+    if (input.validity.badInput || (value && !isPlausibleDeliveryDay(value))) {
+      setFailedSaves((count) => count + 1)
+      return
+    }
+    save(value)
+  }
 
   const save = (value: string) => {
     update.mutate(
@@ -38,7 +56,7 @@ export function PurchaseOrderDeliveryFields({ po }: { po: PurchaseOrder }) {
       <div>
         <div className="text-muted-foreground">{t('purchaseOrders.delivery.sentAt')}</div>
         <div className="font-medium" data-testid="purchase-order-sent-at">
-          {po.sent_at ? formatDate(po.sent_at) : t('purchaseOrders.delivery.notSent')}
+          {sentAtLabel(po, t('purchaseOrders.delivery.notSent'))}
         </div>
       </div>
       <div>
@@ -53,8 +71,10 @@ export function PurchaseOrderDeliveryFields({ po }: { po: PurchaseOrder }) {
               type="date"
               className="w-auto"
               defaultValue={day}
-              disabled={update.isPending}
-              onChange={(event) => save(event.target.value)}
+              onBlur={(event) => commit(event.currentTarget)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') commit(event.currentTarget)
+              }}
             />
           ) : (
             <span id="purchase-order-delivery-date" className="font-medium">

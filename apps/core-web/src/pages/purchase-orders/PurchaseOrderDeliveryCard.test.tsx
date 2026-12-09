@@ -36,13 +36,46 @@ describe('PurchaseOrderDeliveryFields', () => {
     expect((screen.getByLabelText(deFinance.purchaseOrders.delivery.date) as HTMLInputElement).value).toBe(dayOffset(-1))
   })
 
-  it('WHEN a date is picked THEN it is sent as YYYY-MM-DD and clearing sends null', () => {
+  it('WHEN a date is picked and the field loses focus THEN it is sent as YYYY-MM-DD', () => {
     render(<PurchaseOrderDeliveryFields po={order({})} />)
     const input = screen.getByLabelText(deFinance.purchaseOrders.delivery.date)
     fireEvent.change(input, { target: { value: '2026-12-24' } })
+    fireEvent.blur(input)
     expect(mutate).toHaveBeenLastCalledWith({ id: 'po-1', expectedDeliveryDate: '2026-12-24' }, expect.any(Object))
+  })
+
+  it('WHEN a stored date is cleared and confirmed with Enter THEN null is sent', () => {
+    render(<PurchaseOrderDeliveryFields po={order({ expected_delivery_date: '2026-12-24T00:00:00.000Z' })} />)
+    const input = screen.getByLabelText(deFinance.purchaseOrders.delivery.date)
     fireEvent.change(input, { target: { value: '' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
     expect(mutate).toHaveBeenLastCalledWith({ id: 'po-1', expectedDeliveryDate: null }, expect.any(Object))
+  })
+
+  it('WHEN a date is typed segment by segment THEN nothing is saved until the entry is finished', () => {
+    render(<PurchaseOrderDeliveryFields po={order({ expected_delivery_date: '2026-12-01T00:00:00.000Z' })} />)
+    const input = screen.getByLabelText(deFinance.purchaseOrders.delivery.date)
+    for (const partial of ['2026-12-16', '0002-12-16', '0020-12-16', '0202-12-16']) {
+      fireEvent.change(input, { target: { value: partial } })
+    }
+    expect(mutate).not.toHaveBeenCalled()
+    fireEvent.change(input, { target: { value: '2027-12-16' } })
+    fireEvent.blur(input)
+    expect(mutate).toHaveBeenCalledTimes(1)
+    expect(mutate).toHaveBeenLastCalledWith({ id: 'po-1', expectedDeliveryDate: '2027-12-16' }, expect.any(Object))
+  })
+
+  it('WHEN the year is implausible THEN it is not sent', () => {
+    render(<PurchaseOrderDeliveryFields po={order({})} />)
+    const input = screen.getByLabelText(deFinance.purchaseOrders.delivery.date)
+    fireEvent.change(input, { target: { value: '0002-12-16' } })
+    fireEvent.blur(input)
+    expect(mutate).not.toHaveBeenCalled()
+  })
+
+  it.each([['SENT'], ['PARTIAL'], ['COMPLETED']] as const)('WHEN a %s order has no sent date (sent before it was recorded) THEN it does not read "not sent yet"', (status) => {
+    render(<PurchaseOrderDeliveryFields po={order({ status, sent_at: null })} />)
+    expect(screen.getByTestId('purchase-order-sent-at').textContent).toBe('–')
   })
 
   it('WHEN the order is a draft without dates THEN the sent date reads "not sent yet"', () => {

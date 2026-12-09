@@ -1045,6 +1045,28 @@ describe('PurchaseService', () => {
       ).rejects.toBeInstanceOf(ConflictException);
     });
 
+    it.each(['0002-12-16', '2101-01-01'])(
+      'WHEN the year of %s is implausible THEN it is rejected with 400',
+      async (value) => {
+        open(PurchaseOrderStatus.SENT);
+        await expect(
+          service.updatePurchaseOrder('po-1', { expectedDeliveryDate: value }),
+        ).rejects.toBeInstanceOf(BadRequestException);
+      },
+    );
+
+    it('WHEN the order completes concurrently THEN the update answers 409 instead of a silent no-op', async () => {
+      open(PurchaseOrderStatus.SENT);
+      mockPrismaService.purchaseOrder.updateMany.mockResolvedValue({
+        count: 0,
+      });
+      await expect(
+        service.updatePurchaseOrder('po-1', {
+          expectedDeliveryDate: '2026-12-24',
+        }),
+      ).rejects.toBeInstanceOf(ConflictException);
+    });
+
     it('WHEN the date does not exist THEN it is rejected with 400', async () => {
       open(PurchaseOrderStatus.SENT);
       await expect(

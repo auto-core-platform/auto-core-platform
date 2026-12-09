@@ -18,3 +18,9 @@ export function isPurchaseOrderOverdue(
   const day = deliveryDayOf(po)
   return OPEN_DELIVERY_STATUSES.has(po.status) && day !== '' && day < now.toISOString().slice(0, 10)
 }
+
+/** Same window the API accepts (years 2000-2100), so a half-typed year never reaches the server. */
+export function isPlausibleDeliveryDay(day: string): boolean {
+  const year = Number(day.slice(0, 4))
+  return year >= 2000 && year <= 2100
+}

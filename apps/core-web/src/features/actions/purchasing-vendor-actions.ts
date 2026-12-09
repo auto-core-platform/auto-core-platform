@@ -48,6 +48,9 @@ export function purchaseOrderItemDeleteActionId(itemId: string): string {
   return `${ENTITY_ACTION_IDS.purchaseOrderDeleteItem}.${itemId.replaceAll('-', '')}`
 }
 
+/** The purchase order list with the derived overdue filter applied (the table reads `filter_<column>` from the URL). */
+export const PURCHASE_ORDER_OVERDUE_HREF = `${APP_ROUTE_PATHS.purchaseOrders}?filter_status=OVERDUE`
+
 export function createPurchaseOrderListActions(t: TFunction<'finance'>) {
   const create: EntityActionDefinition<Record<string, never>, Pick<PurchaseOrderListActionContext, 'navigate'>> = {
     id: ENTITY_ACTION_IDS.purchaseOrderCreate,

@@ -1,9 +1,10 @@
 import { test, expect, type Page } from '@playwright/test';
 import { DE_FINANCE } from './helpers/de-finance';
 import { AutoCorePage } from './pom/AutoCorePage';
-import { mockCursorList } from './utils/cursor-list-mock';
+import { mockCursorList, mockScopeContextHandshake } from './utils/cursor-list-mock';
 import { expectNoPageScroll } from './utils/phone-layout';
-import { createMockPurchaseOrder, createMockVendor } from './utils/mock-factories';
+import { trackErrors } from './utils/track-errors';
+import { createMockListResponse, createMockPurchaseOrder, createMockVendor } from './utils/mock-factories';
 
 const DELIVERY = DE_FINANCE.purchaseOrders.delivery;
 const OVERDUE_LABEL = 'Überfällig';
@@ -12,6 +13,16 @@ const OVERDUE_LABEL = 'Überfällig';
 const dayFromToday = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
 const asApiDate = (day: string) => `${day}T00:00:00.000Z`;
 const deDate = (day: string) => day.split('-').reverse().join('.');
+
+/** Background calls of the app shell and the detail page that are not part of the flow: answered empty, so the error tracker only sees real failures. */
+async function mockShell(page: Page) {
+  const empty = (route: { fulfill: (options: { json: unknown }) => Promise<void> }) => route.fulfill({ json: [] });
+  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), empty);
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), empty);
+  await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }));
+  await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) => route.fulfill({ json: createMockListResponse([]) }));
+  await page.route(/\/api\/vendors\/[^/]+\/unbilled-receipts/, empty);
+}
 
 const vendor = createMockVendor({ id: 'vendor-d1', name: 'Nordteile' });
 const overdue = createMockPurchaseOrder({
@@ -39,6 +50,8 @@ const filterRows = <T extends { status: string; expected_delivery_date?: string 
 
 test.describe('AUT-1567: purchase order delivery date', () => {
   test('WHEN a sent order is past its delivery day THEN the list marks it overdue and shows the date', async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
+    await mockShell(page);
     await mockCursorList(page, { path: '/api/purchase-orders', rows: [overdue, onTime, noDate], filterRows });
     await page.goto('/purchase-orders');
 
@@ -48,6 +61,7 @@ test.describe('AUT-1567: purchase order delivery date', () => {
     await expect(row.getByText(OVERDUE_LABEL, { exact: true })).toBeVisible();
     await expect(page.getByRole('row').filter({ hasText: onTime.order_number }).getByText(OVERDUE_LABEL)).toHaveCount(0);
     await testInfo.attach('purchase-order-list-overdue-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+    expect(errors).toEqual([]);
   });
 
   test('WHEN the list is opened on a phone THEN the overdue marker is visible without page scroll', async ({ page }, testInfo) => {
@@ -61,20 +75,51 @@ test.describe('AUT-1567: purchase order delivery date', () => {
     await testInfo.attach('purchase-order-list-overdue-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
-  test('WHEN the overdue filter is applied THEN only overdue orders remain and the chip removes the filter', async ({ page }, testInfo) => {
-    const requests = await mockCursorList(page, { path: '/api/purchase-orders', rows: [overdue, onTime, noDate], filterRows });
+  test('WHEN the overdue filter is applied THEN only overdue orders remain, the search stays and the chip removes the filter', async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
+    await mockShell(page);
+    const requests = await mockCursorList(page, {
+      path: '/api/purchase-orders',
+      rows: [overdue, onTime, noDate],
+      filterRows: (rows, params) => filterRows(rows, params).filter((row) => !params.get('search') || row.order_number.includes(params.get('search') as string)),
+    });
     await page.goto('/purchase-orders');
     await expect(page.getByText(onTime.order_number)).toBeVisible();
 
+    const search = page.getByPlaceholder(DE_FINANCE.purchaseOrders.list.searchPlaceholder);
+    await search.fill('PO-2026-01');
+    await expect(search).toHaveValue('PO-2026-01');
     await page.getByTestId('purchase-order-overdue-filter').click();
     await expect(page.getByText(onTime.order_number)).toHaveCount(0);
     await expect(page.getByText(overdue.order_number)).toBeVisible();
+    await expect(search).toHaveValue('PO-2026-01');
     await expect(page.getByTestId('status-filter-chip-OVERDUE')).toBeVisible();
-    expect(requests.list.some((url) => url.searchParams.get('status') === 'OVERDUE')).toBe(true);
+    expect(requests.list.some((url) => url.searchParams.get('status') === 'OVERDUE' && url.searchParams.get('search') === 'PO-2026-01')).toBe(true);
     await testInfo.attach('purchase-order-list-overdue-filter-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
 
     await page.getByTestId('status-filter-chip-OVERDUE').click();
     await expect(page.getByText(onTime.order_number)).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test('WHEN "Überfällig" is chosen in Cmd+K THEN the list shows only overdue orders', async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
+    await mockShell(page);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/search/stream'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: '' }),
+    );
+    await mockCursorList(page, { path: '/api/purchase-orders', rows: [overdue, onTime, noDate], filterRows });
+    await page.goto('/purchase-orders');
+    await expect(page.getByText(onTime.order_number)).toBeVisible();
+
+    await page.keyboard.press('ControlOrMeta+k');
+    const palette = page.getByRole('dialog');
+    await palette.getByText(OVERDUE_LABEL, { exact: true }).click();
+    await expect(page.getByTestId('status-filter-chip-OVERDUE')).toBeVisible();
+    await expect(page.getByText(onTime.order_number)).toHaveCount(0);
+    await expect(page.getByText(overdue.order_number)).toBeVisible();
+    await testInfo.attach('purchase-order-list-overdue-palette-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+    expect(errors).toEqual([]);
   });
 
   test('WHEN no order is overdue THEN the filtered list shows the empty state', async ({ page }, testInfo) => {
@@ -90,6 +135,8 @@ test.describe('AUT-1567: purchase order delivery date', () => {
   async function openDetail(page: Page, initial: typeof overdue, patchStatus = 200) {
     let current = initial;
     const patches: unknown[] = [];
+    await mockScopeContextHandshake(page);
+    await mockShell(page);
     await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${initial.id}`), async (route) => {
       if (route.request().method() === 'PATCH') {
         const body = JSON.parse(route.request().postData() || '{}');
@@ -102,9 +149,6 @@ test.describe('AUT-1567: purchase order delivery date', () => {
       }
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(current) });
     });
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${vendor.id}/unbilled-receipts`), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
-    );
     await page.goto(`/purchase-orders/${initial.id}`);
     await expect(page.getByRole('heading', { name: initial.order_number, exact: true })).toBeVisible();
     return patches;
@@ -119,21 +163,45 @@ test.describe('AUT-1567: purchase order delivery date', () => {
   });
 
   test('WHEN a new delivery day is picked THEN it is saved and the overdue marker disappears', async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
+    await mockShell(page);
     const patches = await openDetail(page, overdue);
     const next = dayFromToday(7);
     await page.setViewportSize({ width: 375, height: 812 });
     await expectNoPageScroll(page);
     await page.getByLabel(DELIVERY.date).fill(next);
+    await page.getByLabel(DELIVERY.date).press('Enter');
 
     await expect(page.getByText(DELIVERY.saved)).toBeVisible();
     expect(patches).toEqual([{ expectedDeliveryDate: next }]);
     await expect(page.getByText(OVERDUE_LABEL, { exact: true })).toHaveCount(0);
     await testInfo.attach('purchase-order-detail-date-saved-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+    expect(errors).toEqual([]);
+  });
+
+  test('WHEN a date is typed with the keyboard THEN only the finished entry is saved', async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
+    await mockShell(page);
+    const patches = await openDetail(page, { ...overdue, expected_delivery_date: null } as typeof overdue);
+    const input = page.getByLabel(DELIVERY.date);
+    const target = new Date(Date.now() + 14 * 86_400_000);
+    const day = target.toISOString().slice(0, 10);
+    await input.focus();
+    // en-US date field: month, day, year segments
+    await page.keyboard.type(`${String(target.getUTCMonth() + 1).padStart(2, '0')}${String(target.getUTCDate()).padStart(2, '0')}${target.getUTCFullYear()}`);
+    await expect(input).toBeFocused();
+    expect(patches).toEqual([]);
+    await input.press('Enter');
+    await expect(page.getByText(DELIVERY.saved)).toBeVisible();
+    expect(patches).toEqual([{ expectedDeliveryDate: day }]);
+    await testInfo.attach('purchase-order-detail-date-typed-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+    expect(errors).toEqual([]);
   });
 
   test('WHEN saving the delivery day fails THEN an error is shown and the old date stays', async ({ page }, testInfo) => {
     await openDetail(page, overdue, 500);
     await page.getByLabel(DELIVERY.date).fill(dayFromToday(7));
+    await page.getByLabel(DELIVERY.date).press('Enter');
 
     await expect(page.locator('[data-sonner-toast][data-type="error"]')).toBeVisible();
     await expect(page.getByLabel(DELIVERY.date)).toHaveValue(dayFromToday(-1));

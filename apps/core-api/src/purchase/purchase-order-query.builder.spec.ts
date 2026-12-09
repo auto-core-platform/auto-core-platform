@@ -3,6 +3,24 @@ import type { FindPurchaseOrdersQueryDto } from './dto/find-purchase-orders-quer
 
 describe('PurchaseOrderQueryBuilder', () => {
   describe('usesAdvancedQuery', () => {
+    it('WHEN status is OVERDUE without any paging THEN the advanced path is used (the legacy path cannot filter it)', () => {
+      expect(
+        PurchaseOrderQueryBuilder.usesAdvancedQuery({ status: 'OVERDUE' }),
+      ).toBe(true);
+      const prismaQuery = PurchaseOrderQueryBuilder.toPrismaQuery({
+        status: 'OVERDUE',
+      });
+      expect(prismaQuery.where).toEqual({
+        AND: [
+          {},
+          {
+            status: { in: ['SENT', 'PARTIAL'] },
+            expected_delivery_date: { lt: expect.any(Date) },
+          },
+        ],
+      });
+    });
+
     it('returns false when only open or all status is provided', () => {
       expect(
         PurchaseOrderQueryBuilder.usesAdvancedQuery({ status: 'open' }),

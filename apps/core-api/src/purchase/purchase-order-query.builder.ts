@@ -39,7 +39,11 @@ export interface PurchaseOrderPaginatedResponse {
 
 export class PurchaseOrderQueryBuilder {
   static usesAdvancedQuery(query: FindPurchaseOrdersQueryDto): boolean {
-    return Object.keys(this.toQueryParams(query)).length > 0;
+    // OVERDUE is a derived filter the legacy (status-only) list path cannot express.
+    return (
+      query.status === PURCHASE_ORDER_OVERDUE_FILTER ||
+      Object.keys(this.toQueryParams(query)).length > 0
+    );
   }
 
   static toLegacyStatus(query: FindPurchaseOrdersQueryDto): string | undefined {

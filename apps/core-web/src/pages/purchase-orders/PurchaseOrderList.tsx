@@ -145,7 +145,7 @@ export default function PurchaseOrderList() {
                         action={listActions.filterOverdue}
                         access={access}
                         active={getSingleStatusFilter(queryParams.filters) === 'OVERDUE'}
-                        onActivate={() => tableState.setColumnFilters([{ id: 'status', value: 'OVERDUE' }])}
+                        onActivate={() => tableState.setColumnFilters((previous) => [...previous.filter((filter) => filter.id !== 'status'), { id: 'status', value: 'OVERDUE' }])}
                         onRemove={() => tableState.setColumnFilters((previous) => removeStatusFromColumnFilters(previous, 'OVERDUE'))}
                     />
                 }
