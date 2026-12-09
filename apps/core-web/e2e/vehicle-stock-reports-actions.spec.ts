@@ -57,10 +57,14 @@ for (const { name, width, height } of [
 ]) {
   test(`reports page: load failure shows an error with retry on both tabs (${name})`, async ({ page }, testInfo) => {
     const unexpectedErrors: string[] = [];
+    // Resource-load failures are judged per request below (the smoke shard has no backend, so unrelated unmocked calls answer 502).
     page.on('console', (message) => {
-      if (message.type() !== 'error') return;
-      const expected = /status of 500/.test(message.text()) && /\/reports\/(stock-age|margin)/.test(message.location().url);
-      if (!expected) unexpectedErrors.push(message.text());
+      if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) unexpectedErrors.push(message.text());
+    });
+    page.on('response', (response) => {
+      const { pathname } = new URL(response.url());
+      const forced = /\/api\/vehicle-stock\/reports\/(stock-age|margin)$/.test(pathname) && response.status() === 500;
+      if (pathname.startsWith('/api/vehicle-stock/') && response.status() >= 400 && !forced) unexpectedErrors.push(`${response.status()} ${pathname}`);
     });
     page.on('pageerror', (error) => unexpectedErrors.push(error.message));
     await page.setViewportSize({ width, height });
@@ -93,6 +97,6 @@ for (const { name, width, height } of [
     await alert.getByRole('button', { name: 'Erneut versuchen' }).click();
     await retried;
     await expect(alert).toBeVisible();
-    expect(unexpectedErrors, 'no console or page errors besides the forced 500s').toEqual([]);
+    expect(unexpectedErrors, 'no console, page or vehicle-stock network errors besides the forced 500s').toEqual([]);
   });
 }
