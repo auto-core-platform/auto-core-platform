@@ -1,6 +1,6 @@
 import type { Access } from '@/access/access'
-import { useEffect, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { Card, CardContent } from '@/components/ui/card'
@@ -12,6 +12,7 @@ import { useVehicleStockAgeReport, useVehicleStockMarginReport, type VehicleStoc
 import { downloadCsv, serializeCsv } from '@/lib/csv'
 import { formatCurrency, formatDate, formatPercent } from '@/lib/format'
 import type { TFunction } from 'i18next'
+import { useVehicleStockReportsUrlState } from './use-vehicle-stock-reports-url-state'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { usePublishVehicleStockReportsRecord } from '@/features/actions/vehicle-stock-reports-palette-state'
 import { useVehicleStockReportsActions } from '@/features/actions/use-vehicle-stock-reports-actions'
@@ -124,14 +125,8 @@ export default function VehicleStockReportsPage() {
   }, [])
 
   const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
-  const [tab, setTab] = useState<ReportTab>('age')
-  const [bucket, setBucket] = useState(searchParams.get('bucket') ?? 'ALL')
-  const [inventoryRole, setInventoryRole] = useState('ALL')
-  const [stockStatus, setStockStatus] = useState('ALL')
-  const [page, setPage] = useState(1)
-  const [from, setFrom] = useState(() => `${new Date().getFullYear()}-01-01`)
-  const [to, setTo] = useState(() => new Date().toISOString().slice(0, 10))
+  const { state: urlState, update } = useVehicleStockReportsUrlState()
+  const { tab, bucket, inventoryRole, stockStatus, page, from, to } = urlState
 
   const emDash = t('shared.emDash')
 
@@ -164,10 +159,7 @@ export default function VehicleStockReportsPage() {
   const activeReport = tab === 'age' ? ageReport : marginReport
   const isLoading = activeReport.isLoading
 
-  const changeTab = (nextTab: ReportTab) => {
-    setTab(nextTab)
-    setPage(1)
-  }
+  const changeTab = (nextTab: ReportTab) => update({ tab: nextTab, page: 1 })
 
   const totalPages = activeReport.data?.meta.pageCount ?? 0
   const actionRecord = { tab, page, pageCount: totalPages }
@@ -175,8 +167,8 @@ export default function VehicleStockReportsPage() {
     navigate,
     exportCsv: () => exportReportCsv(tab, ageRows, marginRows, t),
     changeTab,
-    setBucket: (next) => { setBucket(next); setPage(1) },
-    changePage: (delta) => setPage((current) => current + delta),
+    setBucket: (next) => update({ bucket: next, page: 1 }),
+    changePage: (delta) => update({ page: Math.max(1, page + delta) }),
   }
   const { access, actions: reportActions } = useVehicleStockReportsActions(t, actionRecord, actionContext, !isLoading)
   usePublishVehicleStockReportsRecord(tab, page, totalPages)
@@ -229,7 +221,7 @@ export default function VehicleStockReportsPage() {
           <div className="flex flex-wrap gap-2" aria-label={t('reports.ageFilterAria')}>
             <RegistryActionButton action={reportActions.bucketAll} record={actionRecord} runContext={actionContext} access={access} showIcon={false} size="sm" variant={bucket === 'ALL' ? 'default' : 'outline'} />
             <AgeBucketButtons actions={reportActions.buckets} record={actionRecord} runContext={actionContext} access={access} bucket={bucket} summary={ageReport.data?.summary} />
-            <Select value={inventoryRole} onValueChange={(value) => { setInventoryRole(value); setPage(1) }}>
+            <Select value={inventoryRole} onValueChange={(value) => update({ inventoryRole: value, page: 1 })}>
               <SelectTrigger className="w-44" aria-label={t('reports.inventoryRolePlaceholder')}><SelectValue placeholder={t('reports.inventoryRolePlaceholder')} /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="ALL">{t('reports.inventoryRoleAll')}</SelectItem>
@@ -238,7 +230,7 @@ export default function VehicleStockReportsPage() {
                 <SelectItem value="DEMO">{t('reports.roles.DEMO')}</SelectItem>
               </SelectContent>
             </Select>
-            <Select value={stockStatus} onValueChange={(value) => { setStockStatus(value); setPage(1) }}>
+            <Select value={stockStatus} onValueChange={(value) => update({ stockStatus: value, page: 1 })}>
               <SelectTrigger className="w-44" aria-label={t('reports.stockStatusPlaceholder')}><SelectValue placeholder={t('reports.stockStatusPlaceholder')} /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="ALL">{t('reports.stockStatusAll')}</SelectItem>
@@ -269,8 +261,8 @@ export default function VehicleStockReportsPage() {
       ) : (
         <>
           <div className="flex flex-wrap items-end gap-3">
-            <label className="grid gap-1 text-sm">{t('reports.from')}<input aria-label={t('reports.from')} type="date" className="h-10 rounded-md border px-3" value={from} onChange={(event) => { setFrom(event.target.value); setPage(1) }} /></label>
-            <label className="grid gap-1 text-sm">{t('reports.to')}<input aria-label={t('reports.to')} type="date" className="h-10 rounded-md border px-3" value={to} onChange={(event) => { setTo(event.target.value); setPage(1) }} /></label>
+            <label className="grid gap-1 text-sm">{t('reports.from')}<input aria-label={t('reports.from')} type="date" className="h-10 rounded-md border px-3" value={from} onChange={(event) => { if (event.target.value) update({ from: event.target.value, page: 1 }) }} /></label>
+            <label className="grid gap-1 text-sm">{t('reports.to')}<input aria-label={t('reports.to')} type="date" className="h-10 rounded-md border px-3" value={to} onChange={(event) => { if (event.target.value) update({ to: event.target.value, page: 1 }) }} /></label>
           </div>
           <Card><CardContent className="flex gap-8 py-4 text-sm">
             <span>{t('reports.marginTotals.sales')}: <strong>{marginReport.data?.totals.count ?? 0}</strong></span>
