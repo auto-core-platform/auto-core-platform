@@ -57,11 +57,6 @@ export async function computeBalanceAfter(
     ]);
   }
   const result = new Map<string, string>();
-  const base = {
-    tenant_id: scope.tenantId,
-    site_id: scope.siteId,
-    item_id: scope.itemId,
-  };
   await Promise.all(
     [...byLocation].map(async ([locationId, group]) => {
       const sorted = [...group].sort(compare);
@@ -70,11 +65,19 @@ export async function computeBalanceAfter(
       const [opening, window] = await Promise.all([
         prisma.inventoryTransaction.aggregate({
           _sum: { quantity: true },
-          where: { ...base, location_id: locationId, ...before(oldest) },
+          where: {
+            tenant_id: scope.tenantId,
+            site_id: scope.siteId,
+            item_id: scope.itemId,
+            location_id: locationId,
+            ...before(oldest),
+          },
         }),
         prisma.inventoryTransaction.findMany({
           where: {
-            ...base,
+            tenant_id: scope.tenantId,
+            site_id: scope.siteId,
+            item_id: scope.itemId,
             location_id: locationId,
             AND: [atOrAfter(oldest), atOrBefore(newest)],
           },
