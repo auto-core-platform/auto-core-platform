@@ -42,7 +42,7 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
 
     test('ACCOUNTING list shows no-access, no request and no menu entry', async ({ page }, testInfo) => {
       const result = await openAs(page, 'ACCOUNTING', '/vendors')
-      await expect(page.getByRole('status')).toBeVisible()
+      await expect(page.getByRole('status').filter({ hasText: 'Kein Zugriff' })).toBeVisible()
       await expect(page.getByRole('link', { name: 'Lieferanten', exact: true })).toHaveCount(0)
       await expect(page.getByRole('button', { name: /^Lieferant$/ })).toHaveCount(0)
       expect(result.vendorRequests).toBe(0)
@@ -52,7 +52,7 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
 
     test('ACCOUNTING detail by link shows the same no-access state and no action', async ({ page }, testInfo) => {
       const result = await openAs(page, 'ACCOUNTING', '/vendors/vendor-1')
-      await expect(page.getByRole('status')).toBeVisible()
+      await expect(page.getByRole('status').filter({ hasText: 'Kein Zugriff' })).toBeVisible()
       await expect(page.locator('[data-action-id^="vendor."]')).toHaveCount(0)
       expect(result.vendorRequests).toBe(0)
       expect(result.consoleErrors).toEqual([])
@@ -82,7 +82,7 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       await expect(page.getByTestId('vendor-payment-terms-form').getByRole('button')).toHaveCount(0)
       await expect(page.getByTestId('vendor-bank-form').getByRole('button')).toHaveCount(0)
       expect(result.consoleErrors).toEqual([])
-      await testInfo.attach(`vendors-demo-detail-read-only-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await testInfo.attach(`vendors-demo-detail-read-only-${label}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
     })
   })
 }
