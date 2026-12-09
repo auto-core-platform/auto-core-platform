@@ -6,6 +6,10 @@ import type {
 } from './customer-propose.payload.js';
 import type { CustomerProposeAddress } from './customer-propose.schema.js';
 import {
+  assertCustomerNameOnUpdate,
+  assertCustomerNamePresent,
+} from './customer-name.validation.js';
+import {
   assertCustomerVatIdFormat,
   normalizeCustomerVatId,
 } from './customer-vat-id.validation.js';
@@ -93,12 +97,51 @@ function storedValue(customer: Customer, key: string): unknown {
   return (customer as unknown as Record<string, unknown>)[key];
 }
 
+/** Customer.address_country DB default; a create without a country is an AT customer. */
+const DEFAULT_CUSTOMER_COUNTRY = 'AT';
+
+/**
+ * The REST write rules (name and UID format) for the fields of a proposal.
+ * `customer` is null for a create. Runs when the proposal is created and again
+ * when it is executed, because the customer can change in between.
+ */
+export function assertCustomerProposalFieldsValid(
+  customer: Customer | null,
+  fields: CustomerProposalFields,
+): void {
+  if (customer === null) {
+    assertCustomerNamePresent({
+      type: fields.customer_type as CustomerType | undefined,
+      company_name: fields.company_name,
+      first_name: fields.first_name,
+      last_name: fields.last_name,
+    });
+    assertCustomerVatIdFormat(
+      fields.address?.country ?? DEFAULT_CUSTOMER_COUNTRY,
+      fields.vat_id,
+    );
+    return;
+  }
+  assertCustomerNameOnUpdate(customer, {
+    type: fields.customer_type as CustomerType | undefined,
+    company_name: fields.company_name,
+    first_name: fields.first_name,
+    last_name: fields.last_name,
+  });
+  if (fields.vat_id !== undefined || fields.address?.country !== undefined) {
+    assertCustomerVatIdFormat(
+      fields.address?.country ?? customer.address_country,
+      fields.vat_id ?? customer.vat_id,
+    );
+  }
+}
+
 /** The customer row a create proposal writes. */
 export function toCustomerCreateData(
   fields: CustomerCreateFields,
   tenantId: string,
 ): Prisma.CustomerUncheckedCreateInput {
-  assertCustomerVatIdFormat(fields.address?.country ?? null, fields.vat_id);
+  assertCustomerProposalFieldsValid(null, fields);
   const data: Prisma.CustomerUncheckedCreateInput = {
     tenant_id: tenantId,
     type: fields.customer_type as CustomerType,
@@ -122,6 +165,7 @@ export function toCustomerUpdateData(
   customer: Customer,
   changes: CustomerProposalFields,
 ): Prisma.CustomerUncheckedUpdateInput {
+  assertCustomerProposalFieldsValid(customer, changes);
   const data: Prisma.CustomerUncheckedUpdateInput = {};
   if (changes.customer_type !== undefined) {
     data.type = changes.customer_type as CustomerType;
@@ -137,10 +181,6 @@ export function toCustomerUpdateData(
     data.default_bill_to_customer_id = changes.default_bill_to_customer_id;
   }
   if (changes.address) {
-    assertCustomerVatIdFormat(
-      changes.address.country ?? customer.address_country,
-      customer.vat_id,
-    );
     assignAddress(data, changes.address);
   }
   if (

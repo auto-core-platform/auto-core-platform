@@ -398,7 +398,8 @@
       "deleteFailed": "Eingangsrechnung konnte nicht gelöscht werden",
       "statusUnpaid": "Unbezahlt",
       "statusPartiallyPaid": "Teilweise bezahlt",
-      "openAmount": "Offen {{amount}}"
+      "openAmount": "Offen {{amount}}",
+      "vendorFilterAll": "Alle Lieferanten"
     },
     "detail": {
       "loading": "Eingangsrechnung wird geladen…",
@@ -451,6 +452,7 @@
       "suggestionCost": "EK {{amount}}",
       "suggestionCostUnknown": "EK unbekannt",
       "unitCostRequired": "Einkaufspreis für manuell hinzugefügte Positionen angeben",
+      "dueBeforeInvoiceDate": "Fälligkeit liegt vor dem Rechnungsdatum",
       "lineLimit": {
         "qty": "Menge zu groß (max. {{max}})",
         "unitCost": "Preis zu hoch (max. {{max}})",
