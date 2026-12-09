@@ -1,5 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+} from '@nestjs/common';
 import {
   LocationType,
   StockAdjustmentReason,
@@ -216,6 +220,142 @@ describe('InventoryItemMutationsService', () => {
     expect(error).toBeInstanceOf(BadRequestException);
     expect((error as BadRequestException).getResponse()).toMatchObject({
       code: 'STOCK_ADJUST_ZERO_QUANTITY',
+    });
+  });
+
+  describe('count mode', () => {
+    const base = {
+      locationId: 'loc-1',
+      reason: StockAdjustmentReason.INVENTORY_COUNT,
+    };
+
+    it('books counted minus on-hand as the ledger delta', async () => {
+      prisma.catalogItem.findFirst.mockResolvedValue({ id: 'item-1' });
+      tx.inventoryStock.findFirst
+        .mockResolvedValueOnce({
+          quantity_on_hand: '8',
+          location: { name: 'Bin 1' },
+        })
+        .mockResolvedValueOnce({
+          quantity_on_hand: '8',
+          location: { name: 'Bin 1' },
+        })
+        .mockResolvedValueOnce({
+          quantity_on_hand: '6',
+          location: { name: 'Bin 1' },
+        });
+
+      await service.adjustStock('item-1', {
+        ...base,
+        countedQuantity: 6,
+        expectedQuantity: 8,
+      });
+
+      expect(ledgerService.recordTransactions).toHaveBeenCalledWith(
+        [expect.objectContaining({ quantity: -2, locationId: 'loc-1' })],
+        tx,
+      );
+    });
+
+    it('answers 409 with the current stock when the bin changed since opening', async () => {
+      prisma.catalogItem.findFirst.mockResolvedValue({ id: 'item-1' });
+      tx.inventoryStock.findFirst.mockResolvedValue({
+        quantity_on_hand: '7',
+        location: { name: 'Bin 1' },
+      });
+
+      const error = await service
+        .adjustStock('item-1', {
+          ...base,
+          countedQuantity: 6,
+          expectedQuantity: 8,
+        })
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(ConflictException);
+      expect((error as ConflictException).getResponse()).toMatchObject({
+        code: 'STOCK_ADJUST_COUNT_CONFLICT',
+        locationName: 'Bin 1',
+        available: '7',
+      });
+      expect(ledgerService.recordTransactions).not.toHaveBeenCalled();
+    });
+
+    it('names the bin in the 409 even when the bin has no stock row yet', async () => {
+      prisma.catalogItem.findFirst.mockResolvedValue({ id: 'item-1' });
+      tx.inventoryStock.findFirst.mockResolvedValue(null);
+
+      const error = await service
+        .adjustStock('item-1', {
+          ...base,
+          countedQuantity: 2,
+          expectedQuantity: 8,
+        })
+        .catch((e: unknown) => e);
+
+      expect((error as ConflictException).getResponse()).toMatchObject({
+        code: 'STOCK_ADJUST_COUNT_CONFLICT',
+        locationName: 'Bin 1',
+        available: '0',
+      });
+    });
+
+    it('rolls back with 409 when a booking slips in after the check', async () => {
+      prisma.catalogItem.findFirst.mockResolvedValue({ id: 'item-1' });
+      tx.inventoryStock.findFirst
+        .mockResolvedValueOnce({
+          quantity_on_hand: '8',
+          location: { name: 'Bin 1' },
+        })
+        .mockResolvedValueOnce({
+          quantity_on_hand: '8',
+          location: { name: 'Bin 1' },
+        })
+        .mockResolvedValueOnce({
+          quantity_on_hand: '5',
+          location: { name: 'Bin 1' },
+        });
+
+      await expect(
+        service.adjustStock('item-1', {
+          ...base,
+          countedQuantity: 6,
+          expectedQuantity: 8,
+        }),
+      ).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it('rejects a count equal to the current stock as zero correction', async () => {
+      prisma.catalogItem.findFirst.mockResolvedValue({ id: 'item-1' });
+      tx.inventoryStock.findFirst.mockResolvedValue({
+        quantity_on_hand: '8',
+        location: { name: 'Bin 1' },
+      });
+
+      const error = await service
+        .adjustStock('item-1', {
+          ...base,
+          countedQuantity: 8,
+          expectedQuantity: 8,
+        })
+        .catch((e: unknown) => e);
+      expect((error as BadRequestException).getResponse()).toMatchObject({
+        code: 'STOCK_ADJUST_ZERO_QUANTITY',
+      });
+    });
+
+    it('rejects mixing quantity with countedQuantity and a count without expectedQuantity', async () => {
+      await expect(
+        service.adjustStock('item-1', {
+          ...base,
+          quantity: 1,
+          countedQuantity: 6,
+          expectedQuantity: 8,
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      await expect(
+        service.adjustStock('item-1', { ...base, countedQuantity: 6 }),
+      ).rejects.toBeInstanceOf(BadRequestException);
     });
   });
 

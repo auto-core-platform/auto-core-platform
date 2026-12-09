@@ -163,6 +163,50 @@ for (const viewport of [
       expect(errors).toEqual([])
     })
 
+    test('a similar tenant name warns with a link; cancel creates nothing, confirm creates', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await mockPlatform(page, {
+        platformRole: 'SUPER_ADMIN',
+        initial: [tenantRow('tenant-1', 'Autohaus Gruber GmbH', 'autohaus-gruber', 2)],
+      })
+      await page.goto('/platform/tenants')
+      await page.waitForLoadState('networkidle')
+
+      await page.getByRole('button', { name: T.createButton }).click()
+      const dialog = page.getByRole('dialog', { name: T.createDialog.title })
+      await dialog.getByLabel(T.form.name).fill('Autohaus Gruber GmbH')
+      await dialog.getByLabel(T.form.slug).fill('autohaus-gruber-2')
+      await dialog.getByRole('button', { name: T.createDialog.submit }).click()
+
+      const warning = dialog.getByTestId('platform-tenant-similar-warning')
+      await expect(warning).toBeVisible()
+      await expect(warning.getByRole('button', { name: /Autohaus Gruber GmbH \(autohaus-gruber,/ })).toBeVisible()
+      const link = warning.getByRole('button', { name: /angelegt am 01\.12\.2026\)/ })
+      await expect(link).toBeVisible()
+      const [linkBox, dialogBox] = [await link.boundingBox(), await dialog.boundingBox()]
+      expect(linkBox!.x + linkBox!.width).toBeLessThanOrEqual(dialogBox!.x + dialogBox!.width)
+      await testInfo.attach(`platform-tenant-similar-warning-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+
+      await warning.getByRole('button', { name: T.similar.cancel }).click()
+      await expect(warning).toBeHidden()
+      await expect(rowFor(page, 'Autohaus Gruber GmbH')).toHaveCount(1)
+      await dialog.getByRole('button', { name: T.createDialog.submit }).click()
+      await warning.getByRole('button', { name: T.similar.confirm }).click()
+
+      await expect(page.getByRole('dialog', { name: T.editSheet.title })).toBeVisible()
+      await expect(page.getByRole('dialog', { name: T.editSheet.title }).getByLabel(T.form.slug)).toHaveValue(
+        'autohaus-gruber-2',
+      )
+      await testInfo.attach(`platform-tenant-similar-confirmed-created-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(errors).toEqual([])
+    })
+
     test('empty tenant shows the next step and an invite from the detail raises the count', async ({ page }, testInfo) => {
       const errors = trackErrors(page)
       const { invites } = await mockPlatform(page, {
