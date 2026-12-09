@@ -1,10 +1,14 @@
 import { Transform } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayUnique,
+  IsArray,
   IsBoolean,
   IsEmail,
   IsEnum,
   IsInt,
   IsOptional,
+  IsUUID,
   Max,
   Min,
 } from 'class-validator';
@@ -38,6 +42,27 @@ export class InviteTenantMemberDto {
   @ApiProperty({ enum: TenantMemberRole, enumName: 'TenantMemberRole' })
   @IsEnum(TenantMemberRole)
   role!: TenantMemberRole;
+
+  @ApiPropertyOptional({
+    type: [String],
+    description:
+      'Sites the member gets access to; the first one becomes the active site of a new account.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(100)
+  @ArrayUnique()
+  @IsUUID('all', { each: true })
+  siteIds?: string[];
+}
+
+export class TenantMemberSitesDto {
+  @ApiProperty({ type: [String] })
+  @IsArray()
+  @ArrayMaxSize(100)
+  @ArrayUnique()
+  @IsUUID('all', { each: true })
+  siteIds!: string[];
 }
 
 export class UpdateTenantMemberDto {
