@@ -13,7 +13,6 @@ import {
   LIVE_ORDER_STATUSES,
   ORDER_WITH_RELATIONS,
 } from './workshop-intake-query.helpers.js';
-import { PICKERL_TASK_TITLE } from './workshop-pickerl.helpers.js';
 
 const existingOrder = { id: 'wo-7', order_number: 'WO-2026-0007' };
 
@@ -46,6 +45,7 @@ function buildServices(role = 'ADMIN') {
     },
     siteContext: {
       getSiteId: jest.fn().mockResolvedValue('site-1'),
+      listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
     },
     scheduleService: {},
     domainEventStore: { appendInTx: jest.fn() },
@@ -94,7 +94,14 @@ describe('findPickerlDuplicate', () => {
         site_id: 'site-1',
         vehicle_id: 'v-1',
         status: { in: LIVE_ORDER_STATUSES },
-        tasks: { some: { title: PICKERL_TASK_TITLE } },
+        inspections: {
+          some: {
+            inspection_template: {
+              tenant_id: 'tenant-1',
+              code: 'PICKERL_57A_PREP',
+            },
+          },
+        },
       },
       include: ORDER_WITH_RELATIONS,
     });
@@ -443,5 +450,76 @@ describe('resolveCreateBillToCustomerId (AUT-638)', () => {
     await expect(
       resolveCreateBillToCustomerId(prismaWith(null), 'tenant-1', {}, null),
     ).resolves.toBeNull();
+  });
+});
+
+describe('executeCreateWorkshopOrder §57a order at another site', () => {
+  const otherSiteOrder = {
+    id: 'wo-11',
+    order_number: 'WO-2026-0011',
+    site: { name: 'Wien' },
+  };
+
+  function servicesWithOtherSite(found: unknown) {
+    const services = buildServices();
+    services.siteContext.listAuthorizedSiteIds.mockResolvedValue([
+      'site-1',
+      'site-2',
+    ]);
+    services.prisma.workshopOrder.findFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(found);
+    return services;
+  }
+
+  it('rejects creating a second §57a order without confirmation and names the existing order and site', async () => {
+    const services = servicesWithOtherSite(otherSiteOrder);
+
+    await expect(
+      executeCreateWorkshopOrder(services, pickerlDto, jest.fn()),
+    ).rejects.toMatchObject({
+      response: {
+        code: 'PICKERL_ORDER_AT_OTHER_SITE',
+        existing_order: {
+          id: 'wo-11',
+          order_number: 'WO-2026-0011',
+          site_name: 'Wien',
+        },
+      },
+    });
+    expect(services.prisma.$transaction).not.toHaveBeenCalled();
+    expect(services.prisma.workshopOrder.findFirst).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenant_id: 'tenant-1',
+          site_id: { in: ['site-2'] },
+          vehicle_id: 'v-1',
+        }),
+      }),
+    );
+  });
+
+  it('creates the order when the other-site order was confirmed', async () => {
+    const services = servicesWithOtherSite(otherSiteOrder);
+    services.prisma.$transaction.mockRejectedValueOnce(new Error('stop'));
+
+    await expect(
+      executeCreateWorkshopOrder(
+        services,
+        { ...pickerlDto, confirmPickerlOtherSite: true },
+        jest.fn(),
+      ),
+    ).rejects.toThrow('stop');
+    expect(services.prisma.$transaction).toHaveBeenCalled();
+  });
+
+  it('does not look at other sites when the caller has only the active site', async () => {
+    const services = buildServices();
+    services.prisma.$transaction.mockRejectedValueOnce(new Error('stop'));
+
+    await expect(
+      executeCreateWorkshopOrder(services, pickerlDto, jest.fn()),
+    ).rejects.toThrow('stop');
+    expect(services.prisma.workshopOrder.findFirst).toHaveBeenCalledTimes(1);
   });
 });

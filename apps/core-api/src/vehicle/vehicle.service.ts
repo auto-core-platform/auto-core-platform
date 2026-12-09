@@ -96,14 +96,14 @@ export class VehicleService {
 
   async findPickerlDue(query: PickerlDueListQueryDto) {
     const allData = await this.getPickerlDueData(query);
-    const [tenantId, activeSiteId] = await Promise.all([
+    const [tenantId, authorizedSiteIds] = await Promise.all([
       this.tenantContext.getTenantId(),
-      this.siteContext.resolveSiteId(),
+      this.siteContext.listAuthorizedSiteIds(),
     ]);
 
     return this.pickerlDue.findDuePage(allData, query, {
       tenantId,
-      activeSiteId,
+      authorizedSiteIds,
     });
   }
 

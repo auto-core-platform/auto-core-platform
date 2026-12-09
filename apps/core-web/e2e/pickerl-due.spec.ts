@@ -78,6 +78,42 @@ test.describe('Pickerl due list and dashboard widgets', () => {
     await expect(page.getByText(DE_STATUS.UNKNOWN)).toBeVisible()
   })
 
+  test('open §57a order at another site is shown with its site name (AUT-1807)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/pickerl-due'), async (route) => {
+      if (route.request().url().includes('/export')) return route.continue()
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(
+          createMockListResponse([
+            {
+              id: 'v-pk04',
+              make: 'VW',
+              model: 'Golf',
+              plate: 'W-PK04',
+              customer: { first_name: 'A', last_name: 'B', type: 'PRIVATE' },
+              pickerl_due: { status: 'UNKNOWN', due_month: null, last_inspected_on: null, rule_id: 'm1-legacy-pre-2027', warnings: [] },
+              open_pickerl_order: { id: 'wo-11', order_number: 'WO-2026-0011', site_id: 'site-wien', site_name: 'Wien' },
+            },
+          ], 1),
+        ),
+      })
+    })
+
+    await page.goto('/vehicles/pickerl-due')
+    await page.waitForLoadState('networkidle')
+
+    await expect(page.getByText('W-PK04')).toBeVisible()
+    await expect(page.getByRole('button', { name: '§57a-Auftrag öffnen' })).toBeVisible()
+    await expect(page.getByRole('button', { name: '§57a-Auftrag anlegen' })).toHaveCount(0)
+    await expect(page.getByTestId('pickerl-open-order-site')).toHaveText('§57a-Auftrag WO-2026-0011 · Wien')
+    await testInfo.attach('pickerl-due-open-order-other-site-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
   for (const viewport of [
     { name: 'desktop', width: 1280, height: 800 },
     { name: '375', width: 375, height: 800 },

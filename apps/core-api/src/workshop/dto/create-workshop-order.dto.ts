@@ -24,6 +24,14 @@ export class CreateWorkshopOrderDto {
   @IsBoolean()
   createPickerlTask?: boolean;
 
+  @ApiPropertyOptional({
+    description:
+      'Confirms creating a §57a order although one is already open for the vehicle at another site.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmPickerlOtherSite?: boolean;
+
   @ApiPropertyOptional({ format: 'uuid' })
   @ValidateIf(
     (dto: CreateWorkshopOrderDto) =>

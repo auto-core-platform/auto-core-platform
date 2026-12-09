@@ -29,7 +29,11 @@ export type PickerlDueRow = {
   phoneConsentAllowed: boolean
   phone: string
   email: string
-  openPickerlOrder: { id: string; order_number: string } | null
+  openPickerlOrder: {
+    id: string
+    order_number: string
+    site_name?: string | null
+  } | null
 }
 
 export type PickerlDueQueryParams = {
@@ -263,14 +267,27 @@ export function buildPickerlDueColumns({
                 {t('pickerlDue.recordPickerl')}
               </Button>
               {row.original.openPickerlOrder ? (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="max-sm:min-h-11"
-                  onClick={() => onOpenOrder(row.original.openPickerlOrder!.id)}
-                >
-                  {t('pickerlDue.openOrder')}
-                </Button>
+                <>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="max-sm:min-h-11"
+                    onClick={() => onOpenOrder(row.original.openPickerlOrder!.id)}
+                  >
+                    {t('pickerlDue.openOrder')}
+                  </Button>
+                  {row.original.openPickerlOrder.site_name ? (
+                    <span
+                      className="w-full text-right text-xs text-muted-foreground max-sm:text-left"
+                      data-testid="pickerl-open-order-site"
+                    >
+                      {t('pickerlDue.openOrderSite', {
+                        orderNumber: row.original.openPickerlOrder.order_number,
+                        site: row.original.openPickerlOrder.site_name,
+                      })}
+                    </span>
+                  ) : null}
+                </>
               ) : (
                 <Button
                   variant="outline"

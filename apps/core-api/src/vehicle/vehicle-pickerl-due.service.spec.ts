@@ -136,39 +136,50 @@ describe('VehiclePickerlDueService', () => {
   describe('findDuePage', () => {
     const rows = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
 
-    it('returns the requested page with the newest open order per vehicle', async () => {
+    it('returns the requested page with the newest open order per vehicle, including orders at other authorized sites', async () => {
       persistence.findOpenPickerlOrders.mockResolvedValue([
-        { id: 'order-new', order_number: 'WO-2', vehicle_id: 'c' },
-        { id: 'order-old', order_number: 'WO-1', vehicle_id: 'c' },
+        {
+          id: 'order-new',
+          order_number: 'WO-2',
+          vehicle_id: 'c',
+          site_id: 'site-vienna',
+          site: { name: 'Wien' },
+        },
+        { id: 'order-old', order_number: 'WO-1', vehicle_id: 'c', site_id: siteId, site: { name: 'Graz' } },
       ]);
 
       const result = await service.findDuePage(
         rows,
         { page: 2, pageSize: 2 },
-        { tenantId, activeSiteId: siteId },
+        { tenantId, authorizedSiteIds: [siteId, 'site-vienna'] },
       );
 
       expect(persistence.findOpenPickerlOrders).toHaveBeenCalledWith(
         tenantId,
-        siteId,
+        [siteId, 'site-vienna'],
         ['c'],
       );
       expect(result).toEqual({
         data: [
           {
             id: 'c',
-            open_pickerl_order: { id: 'order-new', order_number: 'WO-2' },
+            open_pickerl_order: {
+              id: 'order-new',
+              order_number: 'WO-2',
+              site_id: 'site-vienna',
+              site_name: 'Wien',
+            },
           },
         ],
         meta: { total: 3, page: 2, pageSize: 2, pageCount: 2 },
       });
     });
 
-    it('does not look up open orders without an active site', async () => {
+    it('does not look up open orders without an authorized site', async () => {
       const result = await service.findDuePage(
         rows,
         { page: 1, pageSize: 2 },
-        { tenantId, activeSiteId: null },
+        { tenantId, authorizedSiteIds: [] },
       );
 
       expect(persistence.findOpenPickerlOrders).not.toHaveBeenCalled();
@@ -182,7 +193,7 @@ describe('VehiclePickerlDueService', () => {
       const result = await service.findDuePage(
         rows,
         { page: 5, pageSize: 2 },
-        { tenantId, activeSiteId: siteId },
+        { tenantId, authorizedSiteIds: [siteId, 'site-vienna'] },
       );
 
       expect(persistence.findOpenPickerlOrders).not.toHaveBeenCalled();

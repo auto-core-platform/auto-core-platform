@@ -130,6 +130,7 @@
     "searchPlaceholder": "Kennzeichen, Fahrzeug, Kunde, Telefon oder E-Mail suchen…",
     "recordPickerl": "Pickerl erfasst",
     "openOrder": "§57a-Auftrag öffnen",
+    "openOrderSite": "§57a-Auftrag {{orderNumber}} · {{site}}",
     "createOrder": "§57a-Auftrag anlegen",
     "recordContact": "Kontakt erfassen",
     "callPhone": "Anrufen",

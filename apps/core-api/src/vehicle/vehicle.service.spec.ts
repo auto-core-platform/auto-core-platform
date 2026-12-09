@@ -220,7 +220,14 @@ describe('VehicleService', () => {
         site_id: 'site-1',
         vehicle_id: vehicleId,
         status: { in: ['SCHEDULED', 'INTAKE', 'IN_PROGRESS'] },
-        tasks: { some: { title: '§57a Begutachtung' } },
+        inspections: {
+          some: {
+            inspection_template: {
+              tenant_id: tenantId,
+              code: 'PICKERL_57A_PREP',
+            },
+          },
+        },
       },
       orderBy: { createdAt: 'desc' },
       select: { id: true, order_number: true },

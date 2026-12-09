@@ -130,6 +130,7 @@
     "searchPlaceholder": "Search plate, vehicle, customer, phone, or email…",
     "recordPickerl": "Record Pickerl",
     "openOrder": "Open §57a order",
+    "openOrderSite": "§57a order {{orderNumber}} · {{site}}",
     "createOrder": "Create §57a order",
     "recordContact": "Log contact",
     "callPhone": "Call",

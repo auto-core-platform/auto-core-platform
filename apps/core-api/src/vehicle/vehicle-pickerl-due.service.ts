@@ -30,7 +30,7 @@ export interface VehiclePickerlScope {
 
 export interface VehiclePickerlOpenOrderScope {
   tenantId: string;
-  activeSiteId: string | null;
+  authorizedSiteIds: readonly string[];
 }
 
 export interface VehiclePickerlContactScope {
@@ -146,11 +146,11 @@ export class VehiclePickerlDueService {
     const vehicleIds = pageRows.map((vehicle) => vehicle.id);
 
     const openOrders =
-      vehicleIds.length === 0 || !scope.activeSiteId
+      vehicleIds.length === 0 || scope.authorizedSiteIds.length === 0
         ? []
         : await this.persistence.findOpenPickerlOrders(
             scope.tenantId,
-            scope.activeSiteId,
+            scope.authorizedSiteIds,
             vehicleIds,
           );
     const openOrderByVehicle = indexOpenOrdersByVehicle(openOrders);
@@ -160,7 +160,12 @@ export class VehiclePickerlDueService {
       return {
         ...vehicle,
         open_pickerl_order: openOrder
-          ? { id: openOrder.id, order_number: openOrder.order_number }
+          ? {
+              id: openOrder.id,
+              order_number: openOrder.order_number,
+              site_id: openOrder.site_id,
+              site_name: openOrder.site?.name ?? null,
+            }
           : null,
       };
     });

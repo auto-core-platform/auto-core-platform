@@ -17,6 +17,12 @@ export class OpenPickerlOrderDto {
 
   @ApiProperty()
   order_number!: string;
+
+  @ApiProperty({ format: 'uuid', nullable: true, type: String })
+  site_id!: string | null;
+
+  @ApiProperty({ nullable: true, type: String })
+  site_name!: string | null;
 }
 
 export class VehicleResponseDto extends DryRunMetaDto {
@@ -28,7 +34,7 @@ export class VehicleResponseDto extends DryRunMetaDto {
     required: false,
     nullable: true,
   })
-  open_pickerl_order?: { id: string; order_number: string } | null;
+  open_pickerl_order?: OpenPickerlOrderDto | null;
 
   @ApiProperty()
   id!: string;

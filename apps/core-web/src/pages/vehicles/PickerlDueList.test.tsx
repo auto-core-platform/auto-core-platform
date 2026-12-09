@@ -306,6 +306,8 @@ describe("PickerlDueList", () => {
             open_pickerl_order: {
               id: "order-existing",
               order_number: "WO-57A-1",
+              site_id: "site-vienna",
+              site_name: "Wien",
             },
           },
         ],
@@ -322,6 +324,9 @@ describe("PickerlDueList", () => {
     expect(
       screen.queryByRole("button", { name: "§57a-Auftrag anlegen" }),
     ).not.toBeInTheDocument();
+    expect(screen.getByTestId("pickerl-open-order-site")).toHaveTextContent(
+      "§57a-Auftrag WO-57A-1 · Wien",
+    );
   });
 
   it("renders last contact date, channel, and actor name and enables tel: link when phone consent is active", async () => {

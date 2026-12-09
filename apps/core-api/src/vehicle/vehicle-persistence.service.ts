@@ -17,7 +17,7 @@ import {
   workshopOrdersHistorySlice,
 } from '../common/queries/entity-history.query.js';
 import { DEFAULT_HISTORY_LIMIT } from '../common/utils/history-pagination.util.js';
-import { PICKERL_TASK_TITLE } from '../workshop/workshop-pickerl.helpers.js';
+import { pickerlOrderMatch } from '../workshop/workshop-pickerl.helpers.js';
 import type { ExistingVehicleIdentity } from './vehicle-write.mapper.js';
 import { buildVehicleIdentityGuard } from './vehicle-write.mapper.js';
 import { viennaIsoDay } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
@@ -353,19 +353,25 @@ export class VehiclePersistenceService {
 
   async findOpenPickerlOrders(
     tenantId: string,
-    siteId: string,
+    siteIds: readonly string[],
     vehicleIds: string[],
   ) {
     return this.prisma.workshopOrder.findMany({
       where: {
         tenant_id: tenantId,
-        site_id: siteId,
+        site_id: { in: [...siteIds] },
         vehicle_id: { in: vehicleIds },
         status: { in: OPEN_PICKERL_ORDER_STATUSES },
-        tasks: { some: { title: PICKERL_TASK_TITLE } },
+        ...pickerlOrderMatch(tenantId),
       },
       orderBy: { createdAt: 'desc' },
-      select: { id: true, order_number: true, vehicle_id: true },
+      select: {
+        id: true,
+        order_number: true,
+        vehicle_id: true,
+        site_id: true,
+        site: { select: { name: true } },
+      },
     });
   }
 
@@ -380,7 +386,7 @@ export class VehiclePersistenceService {
         site_id: siteId,
         vehicle_id: vehicleId,
         status: { in: OPEN_PICKERL_ORDER_STATUSES },
-        tasks: { some: { title: PICKERL_TASK_TITLE } },
+        ...pickerlOrderMatch(tenantId),
       },
       orderBy: { createdAt: 'desc' },
       select: { id: true, order_number: true },
