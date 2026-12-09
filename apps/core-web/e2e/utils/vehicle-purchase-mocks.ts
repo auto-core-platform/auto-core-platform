@@ -87,7 +87,7 @@ export async function mockPurchaseBase(page: Page, vinInStockVehicleId: string |
 export async function fillPurchaseBase(page: Page, options: { year?: boolean } = {}) {
   const copy = deVehicleStock.purchase;
   await page.locator('select').filter({ hasText: copy.selectVendor }).selectOption({ label: 'Synthetic Vendor' });
-  await page.getByLabel(copy.vin).fill('VWZZZ12345678901');
+  await page.getByLabel(copy.vin).fill('WVWZZZ1JZXW000001');
   await page.getByLabel(copy.make).fill('Volkswagen');
   await page.getByLabel(copy.model).fill('Golf VII');
   if (options.year !== false) await page.getByLabel(new RegExp(`^${copy.year}`)).fill('2019');

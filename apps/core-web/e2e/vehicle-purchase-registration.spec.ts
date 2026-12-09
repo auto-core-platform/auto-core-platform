@@ -9,7 +9,7 @@ const purchaseUrl = `/api/vehicle-purchases/${PURCHASE_ID}`;
 
 function draftPurchase(overrides: Record<string, unknown> = {}) {
   return sharedDraftPurchase(PURCHASE_ID, {
-    vin: 'VWZZZ12345678901',
+    vin: 'WVWZZZ1JZXW000001',
     year: 2019,
     make: 'Volkswagen',
     model: 'Golf VII',

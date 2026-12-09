@@ -11,8 +11,16 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import { VehiclePurchaseSellerType } from '@prisma/client';
+
+const trim = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim() : value;
+
+const normalizeVin = ({ value }: { value: unknown }) =>
+  typeof value === 'string'
+    ? value.replace(/[\s-]+/g, '').toUpperCase()
+    : value;
 
 export class PatchVehiclePurchaseDto {
   @ApiPropertyOptional({ enum: VehiclePurchaseSellerType })
@@ -34,16 +42,19 @@ export class PatchVehiclePurchaseDto {
 
   @ApiPropertyOptional()
   @IsOptional()
+  @Transform(normalizeVin)
   @IsString()
   vin?: string;
 
   @ApiPropertyOptional()
   @IsOptional()
+  @Transform(trim)
   @IsString()
   make?: string;
 
   @ApiPropertyOptional()
   @IsOptional()
+  @Transform(trim)
   @IsString()
   model?: string;
 

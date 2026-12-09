@@ -3,7 +3,6 @@ import {
   IsDateString,
   IsEnum,
   IsInt,
-  IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
@@ -12,8 +11,16 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import { VehiclePurchaseSellerType } from '@prisma/client';
+
+const trim = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim() : value;
+
+const normalizeVin = ({ value }: { value: unknown }) =>
+  typeof value === 'string'
+    ? value.replace(/[\s-]+/g, '').toUpperCase()
+    : value;
 
 export class CreateVehiclePurchaseDto {
   @ApiProperty({ enum: VehiclePurchaseSellerType })
@@ -31,18 +38,18 @@ export class CreateVehiclePurchaseDto {
   customer_id?: string;
 
   @ApiProperty()
+  @Transform(normalizeVin)
   @IsString()
-  @IsNotEmpty()
   vin!: string;
 
   @ApiProperty()
+  @Transform(trim)
   @IsString()
-  @IsNotEmpty()
   make!: string;
 
   @ApiProperty()
+  @Transform(trim)
   @IsString()
-  @IsNotEmpty()
   model!: string;
 
   @ApiProperty()
