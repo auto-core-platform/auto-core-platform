@@ -183,6 +183,9 @@ describe('TeamSettingsTab', () => {
     })
     fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false, pointerType: 'mouse' })
     fireEvent.click(await screen.findByRole('option', { name: 'Administrator' }))
+    expect(updateMutateAsync).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: deSettings.team.sheet.saveRole }))
+    fireEvent.click(await screen.findByRole('button', { name: deSettings.team.sheet.roleChange.confirm }))
 
     await waitFor(() => {
       expect(updateMutateAsync).toHaveBeenCalledWith({

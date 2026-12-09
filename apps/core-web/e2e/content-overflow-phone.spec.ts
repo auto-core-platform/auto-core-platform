@@ -410,9 +410,14 @@ test.describe('Page content on a phone (AUT-752)', () => {
         await page.goto(`/settings/legal-entities/${entity.id}/accounting`)
         const accountingLink = page.getByRole('link', { name: deSettings.legalEntities.detail.accounting.open })
         await expect(accountingLink).toBeVisible()
+        await accountingLink.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'nearest' }))
+        await expect(accountingLink).toBeInViewport()
         const linkBox = (await accountingLink.boundingBox())!
         expect(linkBox.x + linkBox.width, `Buchhaltungslink extends past ${width}px`).toBeLessThanOrEqual(width)
         expect(linkBox.height, `Buchhaltungslink below 44px at ${width}px`).toBeGreaterThanOrEqual(44)
+        if (navBox) {
+          expect(linkBox.y + linkBox.height, `Buchhaltungslink is covered by bottom nav at ${width}px`).toBeLessThanOrEqual(navBox.y)
+        }
         await expectNoPageScroll(page)
         await testInfo.attach(`settings-legal-entities-accounting-de-${width}`, {
           body: await page.screenshot(),

@@ -2,6 +2,8 @@ import { test, expect } from '@playwright/test';
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' };
 import enSettings from '../../../locales/en/settings.json' with { type: 'json' };
 import { AutoCorePage } from './pom/AutoCorePage';
+import { mockCommonSettingsApi } from './utils/settings-api-mocks';
+import { trackErrors } from './utils/track-errors';
 import { DE_COMMON, DE_SETTINGS } from './helpers/de-settings';
 import { DE_SHELL } from './helpers/de-shell';
 import {
@@ -518,11 +520,48 @@ test.describe('Legal entities seller settings', () => {
     const first = createMockLegalEntity({ id: 'le-a', name: 'Autohaus Alpha GmbH' });
     const second = createMockLegalEntity({ id: 'le-b', name: 'Autohaus Zweig GmbH' });
 
+    const BRANDING = {
+      revision: 1,
+      activeRevision: 1,
+      activeTheme: {
+        schemaVersion: 1,
+        presetId: 'standard-v1',
+        logoAssetId: null,
+        primaryColor: '#111827',
+        secondaryColor: '#E5E7EB',
+        fontId: 'acp-sans-v1',
+        headerBand: 'none',
+        footerBand: 'none',
+        headerText: '',
+        footerText: '',
+      },
+      draftTheme: null,
+      confirmedAt: null,
+      confirmedByUserId: null,
+      capabilities: {
+        extractionAvailable: false,
+        theme: { decorativeTextMaxCodePoints: 120 },
+        uploads: {
+          logo: { maxBytes: 2097152, mimeTypes: ['image/png'], accept: 'image/png', requirementLabel: 'PNG' },
+          source: { maxBytes: 10485760, mimeTypes: ['application/pdf'], accept: 'application/pdf', requirementLabel: 'PDF' },
+        },
+      },
+      draftSourceAssetId: null,
+      draftSourceAsset: null,
+    };
+
     async function mockEntities(page: import('@playwright/test').Page, profileStatus = 200) {
+      await mockCommonSettingsApi(page);
+      await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+      );
       await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), async (route) => {
         await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([first, second]) });
       });
       for (const entity of [first, second]) {
+        await page.route(AutoCorePage.apiRouteMatcher(`/api/legal-entities/${entity.id}/document-branding`), (route) =>
+          route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(BRANDING) }),
+        );
         await page.route(
           AutoCorePage.apiRouteMatcher(`/api/legal-entities/${entity.id}/accounting-profile`),
           async (route) => {
@@ -543,6 +582,7 @@ test.describe('Legal entities seller settings', () => {
     test('WHEN the page opens without an id THEN the first entity and Rechnungsdaten are in the URL and survive a reload', async ({
       page,
     }, testInfo) => {
+      const problems = trackErrors(page);
       await mockEntities(page);
       const corePage = new AutoCorePage(page, 'Legal Entity');
       await corePage.navigate('/settings/legal-entities');
@@ -558,24 +598,31 @@ test.describe('Legal entities seller settings', () => {
       await expect(page).toHaveURL(/\/settings\/legal-entities\/le-b\/shop-supplies$/);
       await expect(page.getByLabel(DE_SETTINGS.legalEntities.shopSupplies.percent)).toBeVisible();
       await expect(page.getByRole('row', { name: new RegExp(second.name) })).toHaveAttribute('data-state', 'selected');
-      await expect(page.getByText(DE_SETTINGS.legalEntities.shopSupplies.state.saved)).toBeVisible();
+      const supplyStatus = page.getByRole('status').filter({ hasText: DE_SETTINGS.legalEntities.shopSupplies.state.saved });
+      await expect(supplyStatus).toBeVisible();
+      await supplyStatus.scrollIntoViewIfNeeded();
+      await expect(supplyStatus).toBeInViewport();
       await testInfo.attach('legal-entity-shop-supplies-reload-de-1280', {
         body: await page.screenshot(),
         contentType: 'image/png',
       });
 
       await page.getByLabel(DE_SETTINGS.legalEntities.shopSupplies.percent).fill('3');
-      await expect(page.getByText(DE_SETTINGS.legalEntities.shopSupplies.state.unsaved)).toBeVisible();
+      const unsavedStatus = page.getByRole('status').filter({ hasText: DE_SETTINGS.legalEntities.shopSupplies.state.unsaved });
+      await expect(unsavedStatus).toBeVisible();
+      await unsavedStatus.scrollIntoViewIfNeeded();
+      await expect(unsavedStatus).toBeInViewport();
       await testInfo.attach('legal-entity-shop-supplies-unsaved-de-1280', {
         body: await page.screenshot(),
         contentType: 'image/png',
       });
+      expect(problems).toEqual([]);
     });
 
     test('WHEN an unknown entity id is opened THEN the URL falls back to the first entity', async ({ page }, testInfo) => {
       await mockEntities(page);
-      await new AutoCorePage(page, 'Legal Entity').navigate('/settings/legal-entities/unknown/branding');
-      await expect(page).toHaveURL(/\/settings\/legal-entities\/le-a\/branding$/);
+      await new AutoCorePage(page, 'Legal Entity').navigate('/settings/legal-entities/unknown/invoice-data');
+      await expect(page).toHaveURL(/\/settings\/legal-entities\/le-a\/invoice-data$/);
       await expect(page.getByRole('row', { name: new RegExp(first.name) })).toHaveAttribute('data-state', 'selected');
       await testInfo.attach('legal-entity-unknown-id-fallback-de-1280', {
         body: await page.screenshot(),
@@ -586,6 +633,7 @@ test.describe('Legal entities seller settings', () => {
     test('WHEN the Buchhaltung section opens THEN it shows status and a link to Finanzen with the entity', async ({
       page,
     }, testInfo) => {
+      const problems = trackErrors(page);
       await mockEntities(page);
       await new AutoCorePage(page, 'Legal Entity').navigate('/settings/legal-entities/le-b/accounting');
       const link = page.getByRole('link', { name: DE_SETTINGS.legalEntities.detail.accounting.open });
@@ -597,6 +645,7 @@ test.describe('Legal entities seller settings', () => {
       });
       await link.click();
       await expect(page).toHaveURL(/legalEntityId=le-b/);
+      expect(problems).toEqual([]);
     });
 
     test('WHEN the accounting profile cannot be loaded THEN the section shows an error status and the link', async ({

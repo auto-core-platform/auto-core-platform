@@ -3,6 +3,8 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { DOCUMENT_LINE_ORDER } from '../sales/helpers/document-line-order.js';
+import { reloadInvoiceForResponse } from './invoice-reload.helpers.js';
 import {
   AuditLogAction,
   DiscountType,
@@ -13,12 +15,10 @@ import {
 import type { AuditService } from '../audit/audit.service.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import { chunkedPromiseAll } from '../common/utils/promise.util.js';
-import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
 import type {
   UpdateInvoiceDiscountLineDto,
   UpdateInvoiceDiscountsDto,
 } from './dto/update-invoice-discounts.dto.js';
-import { omitInvoiceSnapshot } from './invoice-response.mapper.js';
 import { lockInvoiceRowForUpdate } from './invoice-snapshot-commit.service.js';
 import {
   computeStandardInvoiceTotals,
@@ -218,7 +218,7 @@ export async function executeUpdateInvoiceDiscounts(
   const invoice = await tx.invoice.findFirst({
     where: { id: invoiceId, tenant_id: tenantId, site_id: siteId },
     include: {
-      items: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
+      items: { orderBy: [...DOCUMENT_LINE_ORDER] },
       customer: true,
       vehicle: true,
       workshop_order: true,
@@ -344,23 +344,9 @@ export async function executeUpdateInvoiceDiscounts(
     tx,
   );
 
-  const updated = await tx.invoice.findFirst({
-    where: { id: invoiceId, tenant_id: tenantId, site_id: siteId },
-    include: {
-      items: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
-      customer: true,
-      vehicle: true,
-      workshop_order: true,
-    },
-  });
-  if (!updated) {
-    throw new NotFoundException('Invoice not found');
-  }
-
-  return omitInvoiceSnapshot({
-    ...updated,
-    vehicle: updated.vehicle
-      ? stripVehicleIdentityResolutionState(updated.vehicle)
-      : updated.vehicle,
+  return reloadInvoiceForResponse(tx, {
+    id: invoiceId,
+    tenant_id: tenantId,
+    site_id: siteId,
   });
 }

@@ -27,7 +27,7 @@ export function LegalEntityAccountingSummary({ entity }: { entity: LegalEntityRe
     >
       <SettingsSubsectionHeading id="legal-entity-accounting-heading" title={t('legalEntities.profile.title')} />
       <div className="flex items-center gap-3" role="status">
-        {!isReady ? <StatusBadge status="INACTIVE" /> : null}
+        {!isReady && !isError ? <StatusBadge status="INACTIVE" /> : null}
         <span className="text-sm font-medium">
           {isError
             ? t('legalEntities.detail.accounting.loadFailed')

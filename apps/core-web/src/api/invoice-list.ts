@@ -40,8 +40,46 @@ export function formatInvoiceCustomerName(invoice: Invoice) {
   return `${customer.first_name} ${customer.last_name}`.trim()
 }
 
+const normalizePlate = (value: string) => value.replace(/[\s.-]+/g, '').toLowerCase()
+
+/** `1068`, `1068.00`, `1068,00` and `1.068,00` all give `1068.00`, like the API. */
+export function parseSearchAmount(search: string): string | null {
+  const raw = search.replace(/\s|€/g, '')
+  if (!/^\d[\d.,]*$/.test(raw)) return null
+  const grouped = !raw.includes(',') && /^\d{1,3}(\.\d{3})+$/.test(raw)
+  let integer = raw
+  let fraction = ''
+  if (!grouped && /[.,]/.test(raw)) {
+    const at = Math.max(raw.lastIndexOf(','), raw.lastIndexOf('.'))
+    integer = raw.slice(0, at)
+    fraction = raw.slice(at + 1)
+    if (integer.includes(raw[at])) return null
+  }
+  integer = integer.replace(/[.,]/g, '')
+  if (!/^\d+$/.test(integer) || !/^\d{0,2}$/.test(fraction)) return null
+  return `${integer}.${fraction.padEnd(2, '0')}`
+}
+
+function matchesVehicle(invoice: Invoice, search: string) {
+  const vehicle = invoice.vehicle
+  const plate = normalizePlate(search)
+  if (plate.length >= 3 && /\d/.test(plate) && normalizePlate(vehicle?.plate ?? '').includes(plate)) return true
+  const vin = search.replace(/\s+/g, '')
+  return vin.length >= 6 && (vehicle?.vin ?? '').toLowerCase().includes(vin)
+}
+
+function matchesOrderOrAmount(invoice: Invoice, search: string) {
+  const orders = [invoice.sales_order?.order_number, invoice.workshop_order?.order_number]
+  if (orders.some((number) => number?.toLowerCase().includes(search))) return true
+  const amount = parseSearchAmount(search)
+  return amount !== null && Number(invoice.total_gross) === Number(amount)
+}
+
 function matchesSearch(invoice: Invoice, search: string) {
-  return [formatInvoiceNumber(invoice), formatInvoiceCustomerName(invoice), invoice.status].join(' ').toLowerCase().includes(search)
+  return (
+    [formatInvoiceNumber(invoice), formatInvoiceCustomerName(invoice), invoice.status].join(' ').toLowerCase().includes(search) ||
+    matchesVehicle(invoice, search) || matchesOrderOrAmount(invoice, search)
+  )
 }
 
 function sortValue(invoice: Invoice, field: string) {

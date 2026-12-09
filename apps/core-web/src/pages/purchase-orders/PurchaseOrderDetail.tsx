@@ -33,6 +33,9 @@ import type { PurchaseOrder, PurchaseOrderItem } from "@/api/types";
 import { ensureNamespaceLoaded } from "@/lib/i18n";
 import { ENTITY_ACTION_IDS } from "@/features/actions/entity-action";
 import { useActionParamDispatch } from "@/features/actions/use-action-dialog-param";
+import { allRemaining, hasReceiveQuantity, type ReceiveQuantities } from "./receive-quantities";
+import { ListChecksIcon } from "lucide-react";
+import { ReceiveQuantityButton } from "./ReceiveQuantityButton";
 import { PurchaseOrderHeader } from "./PurchaseOrderHeader";
 import { PurchaseOrderSummaryCards } from "./PurchaseOrderSummaryCards";
 import { QuickAddBar } from "./PurchaseOrderQuickAdd";
@@ -47,6 +50,8 @@ import {
   type OverDeliveryDecision,
 } from "./ReceiveOverDelivery";
 import { ReceiveWarehouseSelect, warehousesOf } from "./ReceiveWarehouseSelect";
+import { PurchaseOrderReceipts } from "./PurchaseOrderReceipts";
+import { ReceiveDocumentFields, useReceiveDocument } from "./ReceiveDocumentFields";
 import { LineItemsTable } from "./PurchaseOrderLineItems";
 import { usePurchaseOrderLineEditing } from "./usePurchaseOrderLineEditing";
 import { useMergeFeedback, usePurchaseOrderQuickAdd } from "./usePurchaseOrderQuickAdd";
@@ -161,6 +166,9 @@ export default function PurchaseOrderDetail() {
             editAccess={editAccess}
           />
         </div>
+        <div className="lg:col-span-3">
+          <PurchaseOrderReceipts po={po} />
+        </div>
       </div>
 
       <ReceiveGoodsDialog
@@ -218,9 +226,7 @@ function ReceiveGoodsDialog({
   po: PurchaseOrder;
 }) {
   const { t } = useTranslation("finance");
-  const [receiveQuantities, setReceiveQuantities] = useState<
-    Record<string, number>
-  >({});
+  const [receiveQuantities, setReceiveQuantities] = useState<ReceiveQuantities>({});
   const [decisions, setDecisions] = useState<Record<string, OverDeliveryDecision>>({});
   const receiveGoods = useReceiveGoods();
   const navigate = useNavigate();
@@ -228,12 +234,14 @@ function ReceiveGoodsDialog({
   const locations = useLocations({ enabled: open });
   const warehouses = warehousesOf(locations.data);
   const needsWarehouse = warehouses.length > 1;
+  const receiveDocument = useReceiveDocument();
 
 
   const handleQuantityChange = (itemId: string, qty: number) => {
     setReceiveQuantities((prev) => ({ ...prev, [itemId]: qty }));
   };
 
+  const hasQuantity = hasReceiveQuantity(receiveQuantities);
   const undecided = hasUndecidedExcess(po.items, receiveQuantities, decisions);
   const hasExcess = po.items.some((item) => overDeliveryExcess(item, receiveQuantities[item.id] ?? 0) > 0);
 
@@ -253,6 +261,7 @@ function ReceiveGoodsDialog({
       {
         orderId: po.id,
         items: itemsToReceive,
+        ...receiveDocument.payload,
         ...(needsWarehouse ? { warehouseRootId: warehouseId } : {}),
       },
       {
@@ -266,6 +275,7 @@ function ReceiveGoodsDialog({
           });
           onOpenChange(false);
           setReceiveQuantities({});
+          receiveDocument.reset();
           setDecisions({});
         },
         onError: (error) => {
@@ -288,6 +298,15 @@ function ReceiveGoodsDialog({
           onChange={setWarehouseId}
         />
 
+        <div className="flex justify-end pt-4">
+          <ReceiveQuantityButton
+            variant="secondary"
+            onClick={() => setReceiveQuantities(allRemaining(po.items))}
+          >
+            {t("purchaseOrders.detail.receiveDialog.receiveAll")}
+          </ReceiveQuantityButton>
+        </div>
+
         <div className="py-4">
           <Table>
             <TableHeader>
@@ -296,6 +315,9 @@ function ReceiveGoodsDialog({
                 <TableHead className="text-right">{t("columns.remaining")}</TableHead>
                 <TableHead className="w-[150px] text-right">
                   {t("purchaseOrders.detail.receiveDialog.receiveNow")}
+                </TableHead>
+                <TableHead className="w-12 sm:w-[140px]">
+                  <span className="sr-only">{t("purchaseOrders.detail.receiveDialog.takeRest")}</span>
                 </TableHead>
               </TableRow>
             </TableHeader>
@@ -322,10 +344,19 @@ function ReceiveGoodsDialog({
                           onChange={(qty) => handleQuantityChange(item.id, qty)}
                         />
                       </TableCell>
+                      <TableCell>
+                        <ReceiveQuantityButton
+                          variant="outline"
+                          onClick={() => handleQuantityChange(item.id, remaining)}
+                        >
+                          <ListChecksIcon aria-hidden="true" className="size-4 sm:hidden" />
+                          <span className="max-sm:sr-only">{t("purchaseOrders.detail.receiveDialog.takeRest")}</span>
+                        </ReceiveQuantityButton>
+                      </TableCell>
                     </TableRow>
                     {excess > 0 && (
                       <TableRow>
-                        <TableCell colSpan={3}>
+                        <TableCell colSpan={4}>
                           <OverDeliveryChoice
                             itemId={item.id}
                             excess={excess}
@@ -346,16 +377,26 @@ function ReceiveGoodsDialog({
 
         {hasExcess && <OverDeliveryHint undecided={undecided} />}
 
+        <ReceiveDocumentFields
+          values={receiveDocument.values}
+          onChange={receiveDocument.setValues}
+        />
+
         <DialogFooter>
-          <Button variant="outline" className="max-sm:min-h-11" onClick={() => onOpenChange(false)}>
+          {!hasQuantity ? (
+            <p className="text-sm text-muted-foreground sm:mr-auto sm:self-center">
+              {t("purchaseOrders.detail.receiveDialog.quantityRequired")}
+            </p>
+          ) : null}
+          <Button variant="outline" className="min-h-11" onClick={() => onOpenChange(false)}>
             {t("actions.cancel")}
           </Button>
           <SubmitButtonPending
             pending={receiveGoods.isPending}
             label={t("actions.confirmReceipt")}
             onClick={handleSubmit}
-            disabled={locations.isLoading || (needsWarehouse && !warehouseId) || undecided}
-            className="max-sm:min-h-11"
+            disabled={locations.isLoading || (needsWarehouse && !warehouseId) || !hasQuantity || undecided}
+            className="min-h-11"
           />
         </DialogFooter>
       </DialogContent>

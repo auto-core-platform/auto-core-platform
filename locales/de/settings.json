@@ -1076,6 +1076,11 @@
       "title": "{{name}} deaktivieren?",
       "confirm": "Deaktivieren",
       "consequence": "Nicht möglich, solange offene Aufträge, Umlagerungen, Bestand oder Fahrzeuge am Standort sind."
+    },
+    "removeDialog": {
+      "title": "{{name}} entfernen?",
+      "body": "Verliert den Zugriff auf {{site}}.",
+      "confirm": "Entfernen"
     }
   },
   "bays": {
@@ -1160,6 +1165,18 @@
       "lock": {
         "self": "Eigene Rolle kann nur ein anderer Admin ändern.",
         "ownerOnly": "Nur ein Inhaber ändert einen Inhaber."
+      },
+      "saveRole": "Rolle speichern",
+      "cancel": "Abbrechen",
+      "roleChange": {
+        "title": "Rolle ändern?",
+        "body": "{{name}} wechselt von {{from}} zu {{to}}. Sitzungen werden beendet, die Person meldet sich neu an.",
+        "confirm": "Rolle ändern"
+      },
+      "deactivateDialog": {
+        "title": "{{name}} deaktivieren?",
+        "body": "Die Person wird abgemeldet und kann sich nicht mehr anmelden. Zugewiesene Aufgaben bleiben bestehen.",
+        "confirm": "Deaktivieren"
       }
     },
     "toast": {
@@ -1197,7 +1214,8 @@
       "countryInfoAria": "Hinweis zum Land anzeigen",
       "countryAt": "Österreich (AT)",
       "countryDe": "Deutschland (DE)",
-      "submit": "+ Rechtsträger"
+      "submit": "+ Rechtsträger",
+      "openExisting": "Vorhandenen öffnen"
     },
     "table": {
       "name": "Name",
@@ -1325,7 +1343,11 @@
         "buKey": "BU-Schlüssel",
         "margin": "Differenz",
         "automatic": "Automatisch",
-        "manualBu": "Manueller BU"
+        "manualBu": "Manueller BU",
+        "applySuggested": "Vorgeschlagene Konten übernehmen",
+        "suggestion": "Vorschlag: {{account}}",
+        "rowMissing": "Fehlt",
+        "missingNamed": "Ohne Erlöskonto ({{count}}): {{names}}"
       },
       "version": "Profilversion: {{version}}"
     },
@@ -1372,6 +1394,16 @@
         "open": "Im Buchhaltungsexport bearbeiten",
         "loadFailed": "Status nicht ladbar"
       }
+    },
+    "deactivateDialog": {
+      "blockedTitle": "Deaktivieren nicht möglich",
+      "blocked_one": "Noch 1 aktiver Standort: {{sites}}. Zuerst Standort umziehen oder deaktivieren.",
+      "blocked_other": "Noch {{count}} aktive Standorte: {{sites}}. Zuerst Standorte umziehen oder deaktivieren.",
+      "title": "{{name}} deaktivieren?",
+      "checking": "Standorte werden geprüft …",
+      "confirmText": "Der Rechtsträger wird inaktiv. Reaktivieren ist jederzeit möglich.",
+      "openSites": "Zu den Standorten",
+      "close": "Schließen"
     }
   },
   "accountingExport": {
@@ -1833,6 +1865,10 @@
       "bandSecondary": "Sekundär",
       "headerText": "Dekorativer Kopftext (bis zu {{max}} Zeichen, zwei Zeilen)",
       "footerText": "Dekorativer Fußtext (bis zu {{max}} Zeichen)"
+    },
+    "footerStale": {
+      "message": "Fußtext enthält noch alte Firmendaten.",
+      "action": "Jetzt anpassen"
     },
     "conflict": {
       "message": "Eine andere Sitzung hat neueres Dokumentenbranding gespeichert, während Sie bearbeitet haben. Ihre lokalen Änderungen werden weiterhin hier angezeigt.",

@@ -468,6 +468,11 @@
         "uploadFailed": "Hochladen fehlgeschlagen",
         "storageFailed": "Die Datei konnte nicht gespeichert werden. Bitte versuchen Sie es erneut."
       },
+      "clockInStart": {
+        "title": "Nicht eingestempelt",
+        "message": "Mit „Kommen“ jetzt einstempeln und die Aufgabe starten.",
+        "confirm": "Kommen und starten"
+      },
       "complete": {
         "title": "Aufgabe abschließen?",
         "message": "Danach ist die Aufgabe erledigt und kann nicht mehr geöffnet werden.",
@@ -1153,6 +1158,8 @@
     "invoiceLabel": "Rechnung: {{number}}",
     "createDraft": "Rechnungsentwurf anlegen",
     "issue": "Rechnung ausstellen",
+    "regenerateDraft": "Entwurf neu erzeugen",
+    "discardDraft": "Entwurf verwerfen",
     "creatingDraft": "Entwurf wird erstellt…",
     "issuing": "Wird ausgestellt…",
     "loadingInvoice": "Rechnung wird geladen…",
@@ -1610,7 +1617,11 @@
       "draftInvoiceCreated": "Rechnungsentwurf erstellt ({{number}})",
       "draftInvoiceFailed": "Rechnungsentwurf konnte nicht erstellt werden",
       "invoiceIssued": "Rechnung ausgestellt ({{number}})",
-      "invoiceIssueFailed": "Rechnung konnte nicht ausgestellt werden"
+      "invoiceIssueFailed": "Rechnung konnte nicht ausgestellt werden",
+      "draftRegenerated": "Entwurf neu erzeugt",
+      "draftDiscarded": "Entwurf verworfen",
+      "draftRegenerateFailed": "Entwurf konnte nicht neu erzeugt werden",
+      "draftDiscardFailed": "Entwurf konnte nicht verworfen werden"
     }
   },
   "orderIntake": {

@@ -234,6 +234,7 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
           items: [],
         }),
       );
+      await mockApi(page, `/api/purchase-orders/${PURCHASE_ORDER_ID}/receipts`, []);
       await mockApi(page, '/api/vendors', createMockListResponse([vendor]));
       await mockApi(page, `/api/vendors/${VENDOR_ID}/unbilled-receipts`, []);
       await mockApi(page, '/api/inventory', createMockListResponse([createMockInventoryItem()]));

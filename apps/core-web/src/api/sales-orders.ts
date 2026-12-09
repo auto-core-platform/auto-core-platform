@@ -188,6 +188,29 @@ async function syncSalesOrderListStatus(queryClient: QueryClient, orderId: strin
     }
 }
 
+export const ADVANCE_STATUS_MUTATION_KEY = [...salesOrderKeys.all, 'advance-status'] as const
+
+export function useAdvanceSalesOrderStatus() {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationKey: ADVANCE_STATUS_MUTATION_KEY,
+        mutationFn: async ({ orderId, status }: { orderId: string; status: SalesOrder['status'] }) => {
+            const response = await fetchWithAuth(`/api/sales-orders/${orderId}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ status }),
+            })
+            await throwIfSalesResponseNotOk(response, 'Failed to change sales order status')
+            return orderId
+        },
+        onSuccess: (orderId) => {
+            // Cursor lists never refetch (ADR-0035): write the new status into their rows.
+            void syncSalesOrderListStatus(queryClient, orderId)
+        },
+    })
+}
+
 export function useCreateInvoiceFromOrder() {
     const queryClient = useQueryClient()
     
