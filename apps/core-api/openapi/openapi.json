@@ -784,6 +784,39 @@
         ]
       }
     },
+    "/api/inventory/{id}/stock-other-sites": {
+      "get": {
+        "operationId": "InventoryController_getStockAtOtherSites",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InventoryOtherSiteStockDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Inventory"
+        ]
+      }
+    },
     "/api/inventory/{id}": {
       "get": {
         "operationId": "InventoryController_findOne",
@@ -14274,6 +14307,45 @@
         ]
       }
     },
+    "/api/mechanic/tasks/{taskId}/part-suggestions": {
+      "get": {
+        "operationId": "MechanicController_suggestParts",
+        "parameters": [
+          {
+            "name": "q",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MechanicPartSuggestionListDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Catalog suggestions for a part request (tenant and site scoped, no prices)",
+        "tags": [
+          "mechanic"
+        ]
+      }
+    },
     "/api/mechanic/tasks/{taskId}/parts": {
       "post": {
         "operationId": "MechanicController_requestPart",
@@ -24451,6 +24523,172 @@
         ]
       }
     },
+    "/api/dashboard-widgets": {
+      "get": {
+        "operationId": "DashboardWidgetsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardWidgetsListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "dashboard-widgets"
+        ]
+      },
+      "post": {
+        "operationId": "DashboardWidgetsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDashboardWidgetDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardWidgetDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "dashboard-widgets"
+        ]
+      }
+    },
+    "/api/dashboard-widgets/import": {
+      "post": {
+        "operationId": "DashboardWidgetsController_importWidgets",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportDashboardWidgetsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportDashboardWidgetsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "dashboard-widgets"
+        ]
+      }
+    },
+    "/api/dashboard-widgets/swap": {
+      "post": {
+        "operationId": "DashboardWidgetsController_swap",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SwapDashboardWidgetsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "dashboard-widgets"
+        ]
+      }
+    },
+    "/api/dashboard-widgets/{id}": {
+      "patch": {
+        "operationId": "DashboardWidgetsController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateDashboardWidgetDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardWidgetDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "dashboard-widgets"
+        ]
+      },
+      "delete": {
+        "operationId": "DashboardWidgetsController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "dashboard-widgets"
+        ]
+      }
+    },
     "/api/online-booking/settings": {
       "get": {
         "operationId": "OnlineBookingController_getSettings",
@@ -28120,6 +28358,30 @@
           "last_movement_at"
         ]
       },
+      "InventoryOtherSiteStockDto": {
+        "type": "object",
+        "properties": {
+          "site_id": {
+            "type": "string"
+          },
+          "site_code": {
+            "type": "string"
+          },
+          "site_name": {
+            "type": "string"
+          },
+          "quantity_available": {
+            "type": "number",
+            "description": "Available quantity at this site (staging/transit excluded)"
+          }
+        },
+        "required": [
+          "site_id",
+          "site_code",
+          "site_name",
+          "quantity_available"
+        ]
+      },
       "InventoryVendorCostDto": {
         "type": "object",
         "properties": {
@@ -28134,6 +28396,41 @@
         "required": [
           "vendor_id",
           "last_cost"
+        ]
+      },
+      "InventorySuccessorRefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "sku"
+        ]
+      },
+      "InventoryAvailableSuccessorDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "quantity_available": {
+            "type": "number",
+            "description": "Available quantity at the active site"
+          }
+        },
+        "required": [
+          "id",
+          "sku",
+          "quantity_available"
         ]
       },
       "InventoryItemDetailResponseDto": {
@@ -28189,6 +28486,26 @@
           "revision": {
             "type": "integer",
             "format": "int64"
+          },
+          "superseded_by": {
+            "nullable": true,
+            "description": "Direct successor (only set for superseded items)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InventorySuccessorRefDto"
+              }
+            ]
+          },
+          "available_successor": {
+            "nullable": true,
+            "description": "End of the supersession chain with its available quantity",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InventoryAvailableSuccessorDto"
+              }
+            ]
           }
         },
         "required": [
@@ -28210,6 +28527,9 @@
       "AdjustmentValuationResponseDto": {
         "type": "object",
         "properties": {
+          "quantityOnHand": {
+            "type": "string"
+          },
           "unitCost": {
             "type": "string",
             "nullable": true
@@ -28226,6 +28546,7 @@
           }
         },
         "required": [
+          "quantityOnHand",
           "unitCost",
           "valueSource",
           "canOverrideValue"
@@ -28240,6 +28561,14 @@
           },
           "quantity": {
             "type": "number"
+          },
+          "countedQuantity": {
+            "type": "number",
+            "minimum": 0
+          },
+          "expectedQuantity": {
+            "type": "number",
+            "minimum": 0
           },
           "reason": {
             "allOf": [
@@ -28263,7 +28592,6 @@
         },
         "required": [
           "locationId",
-          "quantity",
           "reason"
         ]
       },
@@ -28457,6 +28785,16 @@
           "revision": {
             "type": "integer",
             "format": "int64"
+          },
+          "superseded_by": {
+            "nullable": true,
+            "description": "Direct successor (only set for superseded items)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InventorySuccessorRefDto"
+              }
+            ]
           }
         },
         "required": [
@@ -35918,6 +36256,25 @@
           "customer_name"
         ]
       },
+      "LegacyOpenItemInstalmentDto": {
+        "type": "object",
+        "properties": {
+          "due_date": {
+            "type": "string"
+          },
+          "remaining_amount": {
+            "type": "string"
+          },
+          "overdue": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "due_date",
+          "remaining_amount",
+          "overdue"
+        ]
+      },
       "LegacyOpenItemResponseDto": {
         "type": "object",
         "properties": {
@@ -35955,6 +36312,22 @@
           },
           "overdue": {
             "type": "boolean"
+          },
+          "next_due_date": {
+            "type": "string",
+            "nullable": true
+          },
+          "instalments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyOpenItemInstalmentDto"
+            }
+          },
+          "overdue_instalment_count": {
+            "type": "number"
+          },
+          "overdue_amount": {
+            "type": "string"
           }
         },
         "required": [
@@ -35968,7 +36341,11 @@
           "currency",
           "original_amount",
           "remaining_amount",
-          "overdue"
+          "overdue",
+          "next_due_date",
+          "instalments",
+          "overdue_instalment_count",
+          "overdue_amount"
         ]
       },
       "LegacyOpenItemCustomerTotalDto": {
@@ -36457,6 +36834,48 @@
           "IGNORED"
         ]
       },
+      "BankTransactionAllocationDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Payment id; pass as allocationId to undo."
+          },
+          "invoice_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "invoice_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "customer_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "amount": {
+            "type": "string",
+            "example": "204.00"
+          },
+          "confirmed_by_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "confirmed_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "invoice_id",
+          "invoice_number",
+          "customer_name",
+          "amount",
+          "confirmed_by_name",
+          "confirmed_at"
+        ]
+      },
       "BankTransactionItemDto": {
         "type": "object",
         "properties": {
@@ -36540,6 +36959,12 @@
             "type": "string",
             "nullable": true
           },
+          "allocations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankTransactionAllocationDto"
+            }
+          },
           "createdAt": {
             "type": "string"
           },
@@ -36580,6 +37005,7 @@
           "unallocated_amount",
           "latest_allocation_amount",
           "latest_allocation_invoice_number",
+          "allocations",
           "createdAt",
           "ignored_reason",
           "ignored_by",
@@ -45474,6 +45900,15 @@
             "type": "string",
             "nullable": true
           },
+          "hasOpenLaborEntry": {
+            "type": "boolean",
+            "description": "True when the requesting mechanic has an open labor entry."
+          },
+          "laborStartedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
           "partLines": {
             "type": "array",
             "items": {
@@ -45493,6 +45928,7 @@
           "orderNumber",
           "vehicle",
           "sequence",
+          "hasOpenLaborEntry",
           "partLines",
           "updatedAt"
         ]
@@ -45509,6 +45945,34 @@
         },
         "required": [
           "data"
+        ]
+      },
+      "MechanicRunningTaskDto": {
+        "type": "object",
+        "properties": {
+          "taskId": {
+            "type": "string"
+          },
+          "taskTitle": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "taskId",
+          "taskTitle",
+          "orderNumber",
+          "startedAt"
         ]
       },
       "MechanicTaskVehicleDto": {
@@ -45628,6 +46092,16 @@
           "hasOpenLaborEntry": {
             "type": "boolean",
             "description": "Whether the signed-in mechanic has an open LaborEntry (ended_at IS NULL) on this task."
+          },
+          "runningTask": {
+            "nullable": true,
+            "description": "Another task the signed-in mechanic is currently clocked in on (open LaborEntry); null when none.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MechanicRunningTaskDto"
+              }
+            ]
           },
           "mechanicNotes": {
             "type": "string",
@@ -45862,16 +46336,58 @@
           "actionType"
         ]
       },
+      "MechanicPartSuggestionDto": {
+        "type": "object",
+        "properties": {
+          "sku": {
+            "type": "string",
+            "description": "SKU / part number of the catalog article"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ean": {
+            "type": "string",
+            "nullable": true
+          },
+          "inStock": {
+            "type": "boolean",
+            "description": "True when the active site has available stock (no prices or quantities exposed)"
+          }
+        },
+        "required": [
+          "sku",
+          "name",
+          "ean",
+          "inStock"
+        ]
+      },
+      "MechanicPartSuggestionListDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MechanicPartSuggestionDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "RequestPartDto": {
         "type": "object",
         "properties": {
           "itemNo": {
             "type": "string",
-            "description": "SKU / part number"
+            "description": "SKU / part number; optional, trimmed. Parts staff resolve it when the mechanic does not know it.",
+            "maxLength": 100
           },
           "description": {
             "type": "string",
-            "description": "Part description"
+            "description": "Part description; trimmed, must not be blank",
+            "maxLength": 500
           },
           "qty": {
             "type": "number",
@@ -45880,7 +46396,6 @@
           }
         },
         "required": [
-          "itemNo",
           "description",
           "qty"
         ]
@@ -58120,6 +58635,263 @@
             "example": "Kopie: Offene Rechnungen"
           }
         }
+      },
+      "DashboardWidgetDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sourceKey": {
+            "type": "string"
+          },
+          "sourceLabel": {
+            "type": "string"
+          },
+          "href": {
+            "type": "string"
+          },
+          "displayType": {
+            "type": "string",
+            "enum": [
+              "list",
+              "donut",
+              "metric"
+            ]
+          },
+          "groupByField": {
+            "type": "string"
+          },
+          "metricCalculation": {
+            "type": "string",
+            "enum": [
+              "count",
+              "sum"
+            ]
+          },
+          "metricField": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "sourceKey",
+          "sourceLabel",
+          "href",
+          "displayType",
+          "createdAt"
+        ]
+      },
+      "DashboardWidgetsListResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DashboardWidgetDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "ImportDashboardWidgetItemDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Offene Aufträge"
+          },
+          "sourceKey": {
+            "type": "string",
+            "example": "workshop-orders"
+          },
+          "sourceLabel": {
+            "type": "string",
+            "example": "Werkstattaufträge"
+          },
+          "href": {
+            "type": "string",
+            "example": "/workshop/orders?filter_status=OPEN"
+          },
+          "displayType": {
+            "type": "string",
+            "enum": [
+              "list",
+              "donut",
+              "metric"
+            ]
+          },
+          "groupByField": {
+            "type": "string"
+          },
+          "metricCalculation": {
+            "type": "string",
+            "enum": [
+              "count",
+              "sum"
+            ]
+          },
+          "metricField": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "Original creation time (ISO 8601)."
+          }
+        },
+        "required": [
+          "name",
+          "sourceKey",
+          "sourceLabel",
+          "href",
+          "displayType"
+        ]
+      },
+      "ImportDashboardWidgetsDto": {
+        "type": "object",
+        "properties": {
+          "widgets": {
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportDashboardWidgetItemDto"
+            }
+          }
+        },
+        "required": [
+          "widgets"
+        ]
+      },
+      "ImportDashboardWidgetsResponseDto": {
+        "type": "object",
+        "properties": {
+          "imported": {
+            "type": "number"
+          },
+          "skipped": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "imported",
+          "skipped"
+        ]
+      },
+      "CreateDashboardWidgetDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Offene Aufträge"
+          },
+          "sourceKey": {
+            "type": "string",
+            "example": "workshop-orders"
+          },
+          "sourceLabel": {
+            "type": "string",
+            "example": "Werkstattaufträge"
+          },
+          "href": {
+            "type": "string",
+            "example": "/workshop/orders?filter_status=OPEN"
+          },
+          "displayType": {
+            "type": "string",
+            "enum": [
+              "list",
+              "donut",
+              "metric"
+            ]
+          },
+          "groupByField": {
+            "type": "string"
+          },
+          "metricCalculation": {
+            "type": "string",
+            "enum": [
+              "count",
+              "sum"
+            ]
+          },
+          "metricField": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "description": "Client-generated id; creating the same id again returns the existing widget."
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "Original creation time (ISO 8601, in the past); keeps the slot of a restored widget."
+          }
+        },
+        "required": [
+          "name",
+          "sourceKey",
+          "sourceLabel",
+          "href",
+          "displayType",
+          "id"
+        ]
+      },
+      "SwapDashboardWidgetsDto": {
+        "type": "object",
+        "properties": {
+          "firstId": {
+            "type": "string"
+          },
+          "secondId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "firstId",
+          "secondId"
+        ]
+      },
+      "UpdateDashboardWidgetDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Offene Aufträge"
+          },
+          "displayType": {
+            "type": "string",
+            "enum": [
+              "list",
+              "donut",
+              "metric"
+            ]
+          },
+          "groupByField": {
+            "type": "string"
+          },
+          "metricCalculation": {
+            "type": "string",
+            "enum": [
+              "count",
+              "sum"
+            ]
+          },
+          "metricField": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "displayType"
+        ]
       },
       "OnlineBookingSettingsResponseDto": {
         "type": "object",

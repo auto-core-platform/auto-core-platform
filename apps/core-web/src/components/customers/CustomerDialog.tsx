@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { Button } from '@/components/ui/button'
 import {
     Dialog,
     DialogContent,
@@ -36,6 +35,7 @@ import { CustomerSalutationFields } from './CustomerSalutationFields'
 import { CustomerPaymentTermsFields } from './CustomerPaymentTermsFields'
 import { CustomerPriceGroupField } from './CustomerPriceGroupField'
 import { useCustomerDialogSubmit } from './use-customer-dialog-submit'
+import { CustomerDialogActions } from './CustomerDialogActions'
 
 interface CustomerDialogProps {
     customer?: Customer
@@ -93,7 +93,7 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
     })
 
     const isOpen = controlledOpen ?? open
-    const { onSubmit, isPending } = useCustomerDialogSubmit({
+    const { onSubmit, onSubmitDefault, isPending } = useCustomerDialogSubmit({
         customer,
         isOpen,
         onCreate,
@@ -137,7 +137,7 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                     <DialogTitle>{isEdit ? t('dialog.editTitle') : t('dialog.addTitle')}</DialogTitle>
                 </DialogHeader>
                 <Form {...form}>
-                    <form id="customer-dialog-form" onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                    <form id="customer-dialog-form" onSubmit={form.handleSubmit(onSubmitDefault)} className="space-y-4">
                         <FormField
                             control={form.control}
                             name="type"
@@ -277,16 +277,13 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                 </Form>
                 <p className="text-xs text-muted-foreground">{t('dialog.requiredHint')}</p>
                 <DialogFooter className="max-sm:gap-2">
-                    <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
-                        {t('dialog.cancel')}
-                    </Button>
-                    <Button
-                        type="submit"
-                        form="customer-dialog-form"
-                        disabled={isPending}
-                    >
-                        {isEdit ? t('dialog.saveChanges') : t('dialog.createCustomer')}
-                    </Button>
+                    <CustomerDialogActions
+                        isEdit={isEdit}
+                        withOpen={!!onCreate}
+                        isPending={isPending}
+                        onCancel={() => handleOpenChange(false)}
+                        onCreateOnly={form.handleSubmit(onSubmit)}
+                    />
                 </DialogFooter>
             </DialogContent>
         </Dialog>

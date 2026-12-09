@@ -45,6 +45,7 @@ async function mockInventory(page: Page) {
     route.fulfill({ json: [{ id: 'bin-a-01', name: 'Regal A, Fach 01', code: 'A01', type: 'bin' }] }),
   );
   await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}`), (route) => route.fulfill({ json: { ...item, cost_price: 4.5 } }));
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/stock-other-sites`), (route) => route.fulfill({ json: [] }));
   await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/stock-by-location`), (route) =>
     route.fulfill({
       json: [{ location_id: 'bin-a-01', location_code: 'A01', location_name: 'Regal A, Fach 01', quantity_on_hand: 14, quantity_reserved: 0, last_movement_at: null }],
