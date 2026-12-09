@@ -25,8 +25,12 @@ const siteState = vi.hoisted(() => ({
 }))
 
 vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ data: { activeSiteId: 'site-wien' } }) }))
-vi.mock('@/api/sites', () => ({
-  useSiteDirectory: () => ({ data: siteState.sites, error: siteState.loadError, isLoading: false }),
+vi.mock('@/api/site-admin', () => ({
+  useAdminSites: () => ({
+    data: siteState.sites.map((site) => ({ ...site, is_active: true })),
+    error: siteState.loadError,
+    isLoading: false,
+  }),
 }))
 
 const updateMutateAsync = vi.fn()
@@ -266,30 +270,6 @@ describe('TeamSettingsTab', () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deSettings.team.toast.inviteFailed))
     expect(screen.getByLabelText(deSettings.team.inviteDialog.email)).toBeInTheDocument()
   })
-  it('invites with the active site preselected and both chosen sites in one request (AUT-1647)', async () => {
-    inviteMutateAsync.mockResolvedValueOnce({ ...invited, emailSent: true, inviteLink: null })
-    render(
-      <MemoryRouter>
-        <TeamSettingsTab />
-      </MemoryRouter>,
-    )
-    fireEvent.click(screen.getByRole('button', { name: deSettings.team.inviteButton }))
-    fireEvent.change(await screen.findByLabelText(deSettings.team.inviteDialog.email), {
-      target: { value: 'neu@autocore.test' },
-    })
-    expect(screen.getByRole('checkbox', { name: 'Wien' })).toBeChecked()
-    expect(screen.getByRole('checkbox', { name: 'Graz' })).not.toBeChecked()
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Graz' }))
-    fireEvent.click(screen.getByRole('button', { name: deSettings.team.inviteDialog.submit }))
-
-    await waitFor(() =>
-      expect(inviteMutateAsync).toHaveBeenCalledWith({
-        email: 'neu@autocore.test',
-        role: 'TECH',
-        siteIds: ['site-wien', 'site-graz'],
-      }),
-    )
-  })
 
   it('shows an empty state in the invite dialog when the tenant has no sites (AUT-1647)', async () => {
     siteState.sites = []
@@ -300,34 +280,6 @@ describe('TeamSettingsTab', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: deSettings.team.inviteButton }))
     expect(await screen.findByText(deSettings.team.sites.empty)).toBeInTheDocument()
-  })
-
-  it('shows the member sites in the details sheet and saves the new selection (AUT-1647)', async () => {
-    setSitesMutateAsync.mockResolvedValueOnce({ siteIds: ['site-wien', 'site-graz'] })
-    openSheet()
-
-    expect(await screen.findByRole('checkbox', { name: 'Wien' })).toBeChecked()
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Graz' }))
-
-    await waitFor(() =>
-      expect(setSitesMutateAsync).toHaveBeenCalledWith({
-        id: 'member-1',
-        siteIds: ['site-wien', 'site-graz'],
-      }),
-    )
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(deSettings.team.toast.sitesUpdated))
-  })
-
-  it('removes a site from the member and reports a failed save (AUT-1647)', async () => {
-    setSitesMutateAsync.mockRejectedValueOnce(new Error('boom'))
-    openSheet()
-
-    fireEvent.click(await screen.findByRole('checkbox', { name: 'Wien' }))
-
-    await waitFor(() =>
-      expect(setSitesMutateAsync).toHaveBeenCalledWith({ id: 'member-1', siteIds: [] }),
-    )
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deSettings.team.toast.sitesFailed))
   })
 
   it('shows the load error for the sites in the details sheet (AUT-1647)', async () => {

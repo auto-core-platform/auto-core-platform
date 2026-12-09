@@ -485,9 +485,10 @@ describe('TenantMemberService', () => {
       mockSystemPrisma.tenantMember.findFirst.mockResolvedValue(membership);
       mockSystemPrisma.siteMembership.findMany
         .mockResolvedValueOnce([{ site_id: 'site-wien' }])
-        .mockResolvedValueOnce([
+        .mockResolvedValue([
           { id: 'm1', site_id: 'site-wien', is_active: true },
         ]);
+      mockSystemPrisma.tenantMember.updateMany.mockClear();
       mockSystemPrisma.site.count.mockResolvedValue(1);
       mockSystemPrisma.siteMembership.createMany.mockResolvedValue({ count: 1 });
       mockSystemPrisma.siteMembership.deleteMany.mockResolvedValue({ count: 1 });
@@ -500,7 +501,28 @@ describe('TenantMemberService', () => {
         service.setSites('membership-1', { siteIds: ['site-graz'] }),
       ).resolves.toEqual({ siteIds: ['site-graz'] });
 
-      expect(mockSystemPrisma.siteMembership.deleteMany).toHaveBeenCalled();
+      expect(mockSystemPrisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(mockSystemPrisma.tenantMember.updateMany).toHaveBeenCalledWith({
+        where: { tenant_id: 'tenant-a', user_id: 'user-1' },
+        data: { scope_epoch: { increment: 1 } },
+      });
+      expect(mockSystemPrisma.siteMembership.createMany).toHaveBeenCalledWith({
+        data: [
+          {
+            tenant_id: 'tenant-a',
+            user_id: 'user-1',
+            site_id: 'site-graz',
+            is_active: true,
+          },
+        ],
+      });
+      expect(mockSystemPrisma.siteMembership.deleteMany).toHaveBeenCalledWith({
+        where: {
+          tenant_id: 'tenant-a',
+          user_id: 'user-1',
+          site_id: { in: ['site-wien'] },
+        },
+      });
       expect(mockDashboardRealtime.emitSiteAccessScopeUpdated).toHaveBeenCalledWith(
         'fb-1',
       );

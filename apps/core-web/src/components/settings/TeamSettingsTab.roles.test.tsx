@@ -10,7 +10,7 @@ const members = [
 ]
 
 vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ data: { activeSiteId: null } }) }))
-vi.mock('@/api/sites', () => ({ useSiteDirectory: () => ({ data: [], error: null, isLoading: false }) }))
+vi.mock('@/api/site-admin', () => ({ useAdminSites: () => ({ data: [], error: null, isLoading: false }) }))
 
 vi.mock('@/api/tenant-members', () => ({
   useTenantMemberSites: () => ({ data: { siteIds: [] }, error: null, isLoading: false }),

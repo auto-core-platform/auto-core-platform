@@ -18,8 +18,9 @@ const member = (id: string, name: string, invitationStatus: 'INVITED' | 'ACCEPTE
   updatedAt: '2026-01-01T00:00:00.000Z',
 })
 const SITES = [
-  { id: 'e2e-site-id', code: 'WIE', name: 'Wien', legalEntityId: 'le-1' },
-  { id: 'site-graz', code: 'GRZ', name: 'Graz', legalEntityId: 'le-1' },
+  { id: 'e2e-site-id', tenant_id: 'tenant-1', code: 'WIE', name: 'Wien', legal_entity_id: 'le-1', is_active: true },
+  { id: 'site-graz', tenant_id: 'tenant-1', code: 'GRZ', name: 'Graz', legal_entity_id: 'le-1', is_active: true },
+  { id: 'site-archived', tenant_id: 'tenant-1', code: 'OLD', name: 'Archiv', legal_entity_id: 'le-1', is_active: false },
 ]
 const list = (data: unknown[]) => ({ data, meta: { total: data.length, page: 1, limit: 100, pageCount: 1 } })
 
@@ -191,7 +192,7 @@ test.describe('Mitglied einladen (AUT-1646)', () => {
 
   test('member details show the sites and add or remove one (AUT-1647)', async ({ page }, testInfo) => {
     const problems = await openTeam(page, [member('m1', 'Anna', 'ACCEPTED')])
-    let siteIds = ['e2e-site-id']
+    let siteIds = ['e2e-site-id', 'site-archived']
     const puts: unknown[] = []
     await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members/m1/sites'), (route) => {
       if (route.request().method() === 'PUT') {
@@ -205,13 +206,14 @@ test.describe('Mitglied einladen (AUT-1646)', () => {
     await page.locator('[data-table-row="true"]').first().click()
     await expect(page.getByRole('checkbox', { name: 'Wien' })).toBeChecked()
     await expect(page.getByRole('checkbox', { name: 'Graz' })).not.toBeChecked()
+    await expect(page.getByRole('checkbox', { name: 'Archiv' })).toHaveCount(0)
     await testInfo.attach('team-member-sites-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
     await page.getByRole('checkbox', { name: 'Graz' }).click()
     await expect(page.getByRole('checkbox', { name: 'Graz' })).toBeChecked()
     await page.getByRole('checkbox', { name: 'Wien' }).click()
     await expect(page.getByRole('checkbox', { name: 'Wien' })).not.toBeChecked()
-    expect(puts).toEqual([{ siteIds: ['e2e-site-id', 'site-graz'] }, { siteIds: ['site-graz'] }])
+    expect(puts).toEqual([{ siteIds: ['e2e-site-id', 'site-archived', 'site-graz'] }, { siteIds: ['site-archived', 'site-graz'] }])
     await testInfo.attach('team-member-sites-changed-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     expect(problems).toEqual([])
   })

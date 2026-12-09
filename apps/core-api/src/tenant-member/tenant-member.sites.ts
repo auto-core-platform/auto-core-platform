@@ -78,6 +78,34 @@ async function applySiteChanges(
   }
 }
 
+interface SiteScope {
+  tenantId: string;
+  userId: string;
+}
+
+/**
+ * Creates the missing memberships for `wanted` and reactivates inactive ones. Only sites that are added or
+ * reactivated must be active sites of the tenant; existing memberships (e.g. at archived sites) stay as they are.
+ */
+async function addSites(
+  db: SiteAssignmentDb,
+  scope: SiteScope,
+  wanted: string[],
+): Promise<{ created: number; reactivated: number }> {
+  const existing = await db.siteMembership.findMany({
+    where: { tenant_id: scope.tenantId, user_id: scope.userId },
+    select: { site_id: true, is_active: true },
+  });
+  const existingBySite = new Map(existing.map((row) => [row.site_id, row]));
+  const create = wanted.filter((siteId) => !existingBySite.has(siteId));
+  const reactivate = wanted.filter(
+    (siteId) => existingBySite.get(siteId)?.is_active === false,
+  );
+  await assertSitesInTenant(db, scope.tenantId, [...create, ...reactivate]);
+  await applySiteChanges(db, scope, { create, reactivate, remove: [] });
+  return { created: create.length, reactivated: reactivate.length };
+}
+
 /**
  * Makes `siteIds` the user's complete set of site memberships in the tenant: missing ones are created
  * (inactive ones reactivated), the others are removed. All writes use the caller's transaction.
@@ -86,39 +114,28 @@ export async function replaceMemberSites(
   db: SiteAssignmentDb,
   input: { tenantId: string; userId: string; siteIds: readonly string[] },
 ): Promise<SiteAssignmentResult> {
-  const { tenantId, userId } = input;
+  const scope = { tenantId: input.tenantId, userId: input.userId };
   const wanted = uniqueIds(input.siteIds);
-  await assertSitesInTenant(db, tenantId, wanted);
+  const added = await addSites(db, scope, wanted);
 
-  const existing = await db.siteMembership.findMany({
-    where: { tenant_id: tenantId, user_id: userId },
-    select: { id: true, site_id: true, is_active: true },
+  const current = await db.siteMembership.findMany({
+    where: { tenant_id: scope.tenantId, user_id: scope.userId },
+    select: { site_id: true },
   });
-  const existingBySite = new Map(existing.map((row) => [row.site_id, row]));
-  const changes = {
-    create: wanted.filter((siteId) => !existingBySite.has(siteId)),
-    reactivate: wanted.filter(
-      (siteId) => existingBySite.get(siteId)?.is_active === false,
-    ),
-    remove: existing
-      .filter((row) => !wanted.includes(row.site_id))
-      .map((row) => row.site_id),
-  };
-  await applySiteChanges(db, { tenantId, userId }, changes);
+  const remove = current
+    .map((row) => row.site_id)
+    .filter((siteId) => !wanted.includes(siteId));
+  await applySiteChanges(db, scope, { create: [], reactivate: [], remove });
 
   return {
-    removedSiteIds: changes.remove,
-    changed:
-      changes.create.length +
-        changes.reactivate.length +
-        changes.remove.length >
-      0,
+    removedSiteIds: remove,
+    changed: added.created + added.reactivated + remove.length > 0,
   };
 }
 
 /**
- * Invitation: adds `siteIds` to the member's sites (existing ones stay) and, when the user has no active
- * site in this tenant yet, makes the first one active so the first sign-in lands there.
+ * Invitation: adds `siteIds` to the member's sites (other memberships are left alone) and, when the user has
+ * no active site in this tenant yet, makes the first one active so the first sign-in lands there.
  */
 export async function assignInviteSites(
   db: SiteAssignmentDb,
@@ -126,14 +143,11 @@ export async function assignInviteSites(
 ): Promise<void> {
   const wanted = uniqueIds(input.siteIds);
   if (wanted.length === 0) return;
-  const current = await db.siteMembership.findMany({
-    where: { tenant_id: input.tenantId, user_id: input.userId },
-    select: { site_id: true },
-  });
-  await replaceMemberSites(db, {
-    ...input,
-    siteIds: [...new Set([...current.map((row) => row.site_id), ...wanted])],
-  });
+  await addSites(
+    db,
+    { tenantId: input.tenantId, userId: input.userId },
+    wanted,
+  );
   await db.user.updateMany({
     where: {
       id: input.userId,

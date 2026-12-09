@@ -70,7 +70,7 @@ export function TeamMemberSheetContent({
         ) : null}
       </div>
 
-      <MemberSitesSection member={member} />
+      <MemberSitesSection member={member} locked={access.locked} />
 
       <div className='space-y-2'>
         <Label>{t('team.sheet.status')}</Label>

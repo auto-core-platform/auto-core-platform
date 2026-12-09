@@ -1,15 +1,15 @@
 import { useTranslation } from 'react-i18next'
 
-import { useSiteDirectory } from '@/api/sites'
 import { Label } from '@/components/ui/label'
 import { getErrorMessage } from '@/lib/error-utils'
 
 import { SiteCheckboxList } from './site-checkbox-list'
+import { useAssignableSites } from './use-assignable-sites'
 
 /** "Standorte" field of the invite dialog; the caller preselects the inviter's active site. */
 export function InviteSitesField({ selectedIds, onChange }: { selectedIds: string[]; onChange: (ids: string[]) => void }) {
   const { t } = useTranslation('settings')
-  const sites = useSiteDirectory()
+  const sites = useAssignableSites()
 
   return (
     <div className='space-y-2'>
@@ -21,7 +21,7 @@ export function InviteSitesField({ selectedIds, onChange }: { selectedIds: strin
       ) : (
         <SiteCheckboxList
           idPrefix='team-invite'
-          sites={sites.data ?? []}
+          sites={sites.sites}
           selectedIds={selectedIds}
           onChange={onChange}
           disabled={sites.isLoading}

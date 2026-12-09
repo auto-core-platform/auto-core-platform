@@ -1,17 +1,17 @@
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
-import { useSiteDirectory } from '@/api/sites'
 import { type TenantMember, useSetTenantMemberSites, useTenantMemberSites } from '@/api/tenant-members'
 import { Label } from '@/components/ui/label'
 import { getErrorMessage } from '@/lib/error-utils'
 
 import { SiteCheckboxList } from './site-checkbox-list'
+import { useAssignableSites } from './use-assignable-sites'
 
 /** Sites of one member in the details sheet: each checkbox change saves the whole selection. */
-export function MemberSitesSection({ member }: { member: TenantMember }) {
+export function MemberSitesSection({ member, locked }: { member: TenantMember; locked: boolean }) {
   const { t } = useTranslation('settings')
-  const directory = useSiteDirectory()
+  const directory = useAssignableSites()
   const memberSites = useTenantMemberSites(member.id)
   const setSites = useSetTenantMemberSites()
 
@@ -37,10 +37,10 @@ export function MemberSitesSection({ member }: { member: TenantMember }) {
       ) : (
         <SiteCheckboxList
           idPrefix={`member-${member.id}`}
-          sites={directory.data ?? []}
+          sites={directory.sites}
           selectedIds={memberSites.data?.siteIds ?? []}
           onChange={(siteIds) => void save(siteIds)}
-          disabled={setSites.isPending || !member.isActive}
+          disabled={setSites.isPending || !member.isActive || locked}
         />
       )}
     </div>

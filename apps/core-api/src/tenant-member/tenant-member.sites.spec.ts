@@ -59,6 +59,25 @@ describe('replaceMemberSites', () => {
     });
   });
 
+  it('keeps a membership at an archived site when it is not being added or removed', async () => {
+    const db = makeDb([
+      { site_id: 'archived', is_active: true },
+      { site_id: 'a', is_active: true },
+    ]);
+    db.site.count.mockResolvedValue(1);
+
+    const result = await replaceMemberSites(db as unknown as Db, {
+      ...input,
+      siteIds: ['archived', 'a', 'b'],
+    });
+
+    expect(result).toEqual({ removedSiteIds: [], changed: true });
+    expect(db.site.count).toHaveBeenCalledWith({
+      where: { tenant_id: 't1', id: { in: ['b'] }, is_active: true },
+    });
+    expect(db.siteMembership.deleteMany).not.toHaveBeenCalled();
+  });
+
   it('reports no change when the set is already current (empty state included)', async () => {
     const db = makeDb([]);
     const result = await replaceMemberSites(db as unknown as Db, {
@@ -86,7 +105,7 @@ describe('replaceMemberSites', () => {
 describe('assignInviteSites', () => {
   it('keeps existing memberships and makes the first invited site active when none is set', async () => {
     const db = makeDb([{ site_id: 'old', is_active: true }]);
-    db.site.count.mockResolvedValue(3);
+    db.site.count.mockResolvedValue(2);
 
     await assignInviteSites(db as unknown as Db, {
       ...input,
@@ -104,6 +123,22 @@ describe('assignInviteSites', () => {
       where: { id: 'u1', active_tenant_id: 't1', active_site_id: null },
       data: { active_site_id: 'a' },
     });
+  });
+
+  it('re-inviting a user with a membership at an archived site only validates the invited sites', async () => {
+    const db = makeDb([
+      { site_id: 'archived', is_active: true },
+      { site_id: 'inactive-row', is_active: false },
+    ]);
+    db.site.count.mockResolvedValue(1);
+
+    await assignInviteSites(db as unknown as Db, { ...input, siteIds: ['a'] });
+
+    expect(db.site.count).toHaveBeenCalledWith({
+      where: { tenant_id: 't1', id: { in: ['a'] }, is_active: true },
+    });
+    expect(db.siteMembership.updateMany).not.toHaveBeenCalled();
+    expect(db.siteMembership.deleteMany).not.toHaveBeenCalled();
   });
 
   it('does nothing without sites', async () => {
