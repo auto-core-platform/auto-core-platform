@@ -478,7 +478,8 @@
     "ADMIN": "Administrator",
     "TECH": "Mechanic",
     "SALES": "Sales",
-    "ACCOUNTING": "Accounting"
+    "ACCOUNTING": "Accounting",
+    "DEMO": "Demo"
   },
   "vehiclePartyRole": {
     "OWNER": "Owner",
