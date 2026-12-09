@@ -9,7 +9,7 @@ import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { TableSkeleton } from '@/components/ui/skeleton-presets'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { fetchAllVehicleStockAgeRows, fetchAllVehicleStockMarginRows, useVehicleStockAgeReport, useVehicleStockMarginReport, type VehicleStockAgeBucket, type VehicleStockAgeReportFilters, type VehicleStockMarginReportFilters, type VehicleStockAgeReportRow, type VehicleStockMarginReportRow } from '@/api/vehicle-stock'
+import { fetchAllVehicleStockAgeRows, fetchAllVehicleStockMarginRows, type VehicleStockMarginReportFilters, type VehicleStockAgeReportRow, type VehicleStockMarginReportRow } from '@/api/vehicle-stock'
 import { downloadCsv, serializeCsv } from '@/lib/csv'
 import { INFINITE_LIST_ROW_CAP } from '@/lib/infinite-list-query'
 import { toast } from 'sonner'
@@ -17,7 +17,8 @@ import { formatCurrency, formatDate, formatNumber, formatPercent } from '@/lib/f
 import type { TFunction } from 'i18next'
 import { yearToDateInputRange } from '@/lib/date-utils'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
-import { ReportSiteScopeLabel, ReportSiteSelect, useReportSiteScope } from '@/features/reports/report-site-scope'
+import { ReportSiteScopeLabel, ReportSiteSelect } from '@/features/reports/report-site-scope'
+import { useVehicleStockReportQueries, type AgeExportFilters } from './useVehicleStockReportQueries'
 import { usePublishVehicleStockReportsRecord } from '@/features/actions/vehicle-stock-reports-palette-state'
 import { useVehicleStockReportsActions } from '@/features/actions/use-vehicle-stock-reports-actions'
 import {
@@ -93,7 +94,6 @@ export function serializeMarginCsv(rows: VehicleStockMarginReportRow[], t: Repor
   return serializeCsv([header, ...body])
 }
 
-type AgeExportFilters = Omit<VehicleStockAgeReportFilters, 'page' | 'limit'>
 type MarginExportFilters = Omit<VehicleStockMarginReportFilters, 'page' | 'limit'>
 
 /** Exports every page of the active report with the same filters (AUT-1719), not just the rendered one. */
@@ -180,16 +180,12 @@ export default function VehicleStockReportsPage() {
   const [from, setFrom] = useState(defaultRange.from)
   const [to, setTo] = useState(defaultRange.to)
 
-  const scope = useReportSiteScope(() => setPage(1))
   const emDash = t('shared.emDash')
 
   const formatRole = (role: string) => {
     const key = `reports.roles.${role}` as 'reports.roles.USED'
     return t(key, { defaultValue: role })
   }
-
-  const formatTaxMode = (marginTaxed: boolean) =>
-    marginTaxed ? t('reports.taxMode.margin') : t('reports.taxMode.standard')
 
   const formatStockStatus = (status: string) => {
     const key = `reports.stockStatus.${status}` as 'reports.stockStatus.IN_STOCK'
@@ -198,14 +194,7 @@ export default function VehicleStockReportsPage() {
 
   const formatMoney = (value: string | null) => (value === null ? emDash : formatCurrency(value))
 
-  const ageExportFilters: AgeExportFilters = {
-    siteId: scope.siteId,
-    ...(bucket !== 'ALL' ? { bucket: bucket as VehicleStockAgeBucket } : {}),
-    ...(inventoryRole !== 'ALL' ? { inventory_role: inventoryRole } : {}),
-    ...(stockStatus !== 'ALL' ? { stock_status: stockStatus } : {}),
-  }
-  const ageReport = useVehicleStockAgeReport({ page, limit: 25, ...ageExportFilters })
-  const marginReport = useVehicleStockMarginReport({ from, to, siteId: scope.siteId, page, limit: 25 })
+  const { scope, ageExportFilters, marginExportFilters, ageReport, marginReport } = useVehicleStockReportQueries({ bucket, inventoryRole, stockStatus, from, to, page })
   const ageRows = ageReport.data?.data ?? []
   const marginRows = marginReport.data?.data ?? []
   const activeRows = tab === 'age' ? ageRows : marginRows
@@ -221,7 +210,7 @@ export default function VehicleStockReportsPage() {
   const actionRecord = { tab, page, pageCount: totalPages }
   const actionContext: VehicleStockReportsActionContext = {
     navigate,
-    exportCsv: () => { void exportReportCsv(tab, ageExportFilters, { from, to, siteId: scope.siteId }, t) },
+    exportCsv: () => { void exportReportCsv(tab, ageExportFilters, marginExportFilters, t) },
     changeTab,
     setBucket: (next) => { setBucket(next); setPage(1) },
     changePage: (delta) => setPage((current) => current + delta),
@@ -249,7 +238,7 @@ export default function VehicleStockReportsPage() {
         </div>
       </div>
 
-      <ReportSiteSelect sites={scope.sites} value={scope.value} onChange={scope.select} label={t('reports.site')} allLabel={t('reports.siteAll')} />
+      <ReportSiteSelect sites={scope.sites} value={scope.value} onChange={(value) => { scope.select(value); setPage(1) }} label={t('reports.site')} allLabel={t('reports.siteAll')} />
 
       <div className="flex gap-2" role="tablist" aria-label={t('reports.tabsAria')}>
         <RegistryActionButton action={reportActions.showAge} record={actionRecord} runContext={actionContext} access={access} showIcon={false} ariaRole="tab" aria-selected={tab === 'age'} variant={tab === 'age' ? 'default' : 'outline'} />
@@ -326,7 +315,7 @@ export default function VehicleStockReportsPage() {
               `${row.make} ${row.model} (${row.year})`, formatRole(row.inventory_role),
               formatMoney(row.sale_price), formatMoney(row.cost_basis_snapshot),
               formatMoney(row.gross_margin_eur), row.gross_margin_percent === null ? emDash : formatPercent(Number(row.gross_margin_percent), { maximumFractionDigits: 2 }),
-              row.days_to_sell === null ? emDash : t('reports.daysUnit', { count: row.days_to_sell }), formatTaxMode(row.margin_taxed), ...siteCell(row.site_id),
+              row.days_to_sell === null ? emDash : t('reports.daysUnit', { count: row.days_to_sell }), marginTaxLabel(row.margin_taxed, t), ...siteCell(row.site_id),
             ])}
             cards={marginRows.map((row) => ({
               title: `${row.make} ${row.model} (${row.year})`,
