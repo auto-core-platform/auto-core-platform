@@ -111,6 +111,24 @@
     "selectVendor": "Lieferant wählen…",
     "receivedSuccess": "Fahrzeug in den Bestand eingebucht",
     "yearRequired": "Baujahr angeben",
+    "registration": {
+      "title": "Zulassung",
+      "firstRegistration": "Erstzulassung",
+      "fuel": "Kraftstoff",
+      "fuelPlaceholder": "Kraftstoff wählen…",
+      "powerKw": "Leistung (kW)",
+      "certificateNo": "Zulassungsbescheinigung Teil I",
+      "keyNumber": "Schlüsselnummer",
+      "fuelTypes": {
+        "petrol": "Benzin",
+        "diesel": "Diesel",
+        "electric": "Elektro",
+        "hybrid": "Hybrid",
+        "phev": "Plug-in-Hybrid",
+        "hydrogen": "Wasserstoff",
+        "lpg": "Autogas"
+      }
+    },
     "vinInvalid": "FIN: 17 Zeichen, ohne I, O, Q",
     "makeRequired": "Marke angeben",
     "modelRequired": "Modell angeben",
