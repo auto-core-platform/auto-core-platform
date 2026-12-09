@@ -76,7 +76,6 @@ import {
   createHrLeavePageActions,
 } from './hr-actions'
 import {
-  createPartsRequisitionDiscardAction,
   createPurchaseOrderDetailActions,
   createPurchaseOrderListActions,
   createVendorDetailActions,
@@ -222,7 +221,6 @@ describe('entity action registry helpers', () => {
       ...Object.values(createVehicleSaleActions(passthroughT as TFunction<'vehicleStock'>)),
       ...listVehicleListingActions(passthroughT as TFunction<'vehicleStock'>),
       ...listVehicleStockReportsActions(passthroughT as TFunction<'vehicleStock'>),
-      createPartsRequisitionDiscardAction(passthroughT as TFunction<'finance'>),
       createPurchaseOrderListActions(passthroughT as TFunction<'finance'>).create,
       createPurchaseOrderListActions(passthroughT as TFunction<'finance'>).remove,
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).markAsSent,

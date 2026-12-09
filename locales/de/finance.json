@@ -1016,8 +1016,6 @@
     "ordered": "Bestellung {{orderNumber}} angelegt",
     "requisitionFailed": "Teileanforderung konnte nicht angelegt werden.",
     "orderFailed": "Bestellung konnte nicht angelegt werden.",
-    "pendingNotice": "Bestellung fehlgeschlagen – erneut bestellen",
-    "discard": "Verwerfen",
-    "discardFailed": "Verwerfen fehlgeschlagen"
+    "pendingNotice": "Bestellung fehlgeschlagen – erneut bestellen"
   }
 }

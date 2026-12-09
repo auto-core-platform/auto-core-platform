@@ -2,14 +2,11 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { RequisitionOrderError, useOrderShortages, useReleaseRequisitionReservations } from '@/api/parts-requisitions'
+import { RequisitionOrderError, useOrderShortages } from '@/api/parts-requisitions'
 import type { Vendor } from '@/api/types'
 import { SubmitButtonPending } from '@/components/data-table/data-table-states'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { getErrorMessage } from '@/lib/error-utils'
-import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
-import { createPartsRequisitionDiscardAction } from '@/features/actions/purchasing-vendor-actions'
-import { useAccess } from '@/access/use-access'
 import { formatQuantity } from '@/lib/format'
 import type { PendingRequisition } from './pending-requisitions'
 import { VendorPicker } from './ShortageGroupCard'
@@ -30,19 +27,9 @@ export function PendingRequisitionCard({
 }) {
   const { t } = useTranslation('finance')
   const navigate = useNavigate()
-  const access = useAccess()
-  const discardAction = createPartsRequisitionDiscardAction(t)
   const order = useOrderShortages()
-  const release = useReleaseRequisitionReservations()
   const [vendorId, setVendorId] = useState('')
   const brandVendors = vendors.filter((vendor) => (vendor.supportedBrands ?? []).some((brand) => brand.id === pending.brandId))
-
-  // Frees the server-side reservations first, so the lines come back to the queue instead of staying reserved unseen.
-  const discard = () =>
-    release.mutate(pending.requisition, {
-      onSuccess: () => onDone(pending.brandId),
-      onError: (error) => toast.error(getErrorMessage(error, t('shortages.discardFailed'))),
-    })
 
   const retry = () =>
     order.mutate(
@@ -91,15 +78,6 @@ export function PendingRequisitionCard({
             value={vendorId}
             onChange={setVendorId}
             id={`pending-${pending.brandId}`}
-          />
-          <RegistryActionButton
-            action={discardAction}
-            record={{ brandId: pending.brandId }}
-            runContext={{ onDiscard: discard }}
-            loading={release.isPending}
-            access={access}
-            showIcon={false}
-            className="max-sm:min-h-11 max-sm:w-full"
           />
           <SubmitButtonPending
             pending={order.isPending}

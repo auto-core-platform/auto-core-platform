@@ -3,7 +3,6 @@ import type { NavigateFunction } from 'react-router-dom'
 import { FileUp, Package, PackageCheck, Pencil, Plus, Receipt, ReceiptText, Send, Trash2 } from 'lucide-react'
 
 import type { PurchaseOrder, Vendor } from '@/api/types'
-import { can } from '@/access/access'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import {
   canCreateBillFromPurchaseOrder,
@@ -54,21 +53,6 @@ export type VendorDetailActionContext = {
 
 export function purchaseOrderItemDeleteActionId(itemId: string): string {
   return `${ENTITY_ACTION_IDS.purchaseOrderDeleteItem}.${itemId.replaceAll('-', '')}`
-}
-
-/** Releases a raised requisition's reservations and drops it from the queue (AUT-1575). */
-export function createPartsRequisitionDiscardAction(
-  t: TFunction<'finance'>,
-): EntityActionDefinition<{ brandId: number }, { onDiscard: () => void }> {
-  return {
-    id: ENTITY_ACTION_IDS.partsRequisitionDiscardPending,
-    kind: 'run',
-    label: t('shortages.discard'),
-    icon: Trash2,
-    isAllowed: (access) => can(access, 'parts.requisition.purchase') && can(access, 'parts.reservation.release'),
-    isEnabled: () => true,
-    run: (_record, { onDiscard }) => onDiscard(),
-  }
 }
 
 export function createPurchaseOrderListActions(t: TFunction<'finance'>) {

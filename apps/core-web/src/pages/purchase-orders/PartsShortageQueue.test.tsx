@@ -15,7 +15,7 @@ registerGermanUiForTests()
 const navigateMock = vi.hoisted(() => vi.fn())
 vi.mock('@/api/parts-requisitions', async () => {
   const actual = await vi.importActual<typeof import('@/api/parts-requisitions')>('@/api/parts-requisitions')
-  return { ...actual, usePartsShortages: vi.fn(), useOrderShortages: vi.fn(), useReleaseRequisitionReservations: vi.fn() }
+  return { ...actual, usePartsShortages: vi.fn(), useOrderShortages: vi.fn() }
 })
 vi.mock('@/access/use-access', async () => {
   const { accessForRole } = await import('@/access/test-access')
@@ -60,7 +60,6 @@ const freeText: PartsShortage = {
 
 describe('PartsShortageQueue', () => {
   let mutate: ReturnType<typeof vi.fn>
-  let release: ReturnType<typeof vi.fn>
 
   const setShortages = (value: { data?: PartsShortage[]; isLoading?: boolean; error?: Error | null }) =>
     asMock(requisitionApi.usePartsShortages).mockReturnValue({ isLoading: false, error: null, ...value })
@@ -75,8 +74,6 @@ describe('PartsShortageQueue', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     window.sessionStorage.clear()
-    release = vi.fn((_req, options) => options.onSuccess())
-    asMock(requisitionApi.useReleaseRequisitionReservations).mockReturnValue({ mutate: release, isPending: false })
     mutate = vi.fn()
     asMock(requisitionApi.useOrderShortages).mockReturnValue({ mutate, isPending: false })
     asMock(vendorApi.useVendors).mockReturnValue({
@@ -213,26 +210,6 @@ describe('PartsShortageQueue', () => {
       fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
       fireEvent.click(screen.getByRole('button', { name: text.order }))
       expect(screen.getByTestId('pending-requisition')).toBeInTheDocument()
-    })
-
-    it('releases the requisition reservations before it drops the entry', () => {
-      seedPending()
-      setShortages({ data: [] })
-      renderPage()
-      fireEvent.click(screen.getByRole('button', { name: text.discard }))
-      expect(release).toHaveBeenCalledWith(sheet, expect.anything())
-      expect(screen.queryByTestId('pending-requisition')).not.toBeInTheDocument()
-      expect(window.sessionStorage.getItem(PENDING_REQUISITIONS_STORAGE_KEY)).toBe('[]')
-    })
-
-    it('keeps the entry and says so when the release fails', () => {
-      seedPending()
-      setShortages({ data: [] })
-      release.mockImplementation((_req, options) => options.onError(new Error('boom')))
-      renderPage()
-      fireEvent.click(screen.getByRole('button', { name: text.discard }))
-      expect(screen.getByTestId('pending-requisition')).toBeInTheDocument()
-      expect(toast.error).toHaveBeenCalledWith(expect.any(String))
     })
 
     it('ignores stored entries of an unknown shape', () => {
