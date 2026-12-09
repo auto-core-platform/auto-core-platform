@@ -360,7 +360,10 @@
       "lineItems": "Line items",
       "searchPartsPlaceholder": "Search part number or name…",
       "noVendorBrands": "No vendor brands configured.",
-      "noPartsForBrands": "No parts found for this vendor's brands.",
+      "noPartsForBrands": "No parts found.",
+      "otherBrandsGroup": "Not at {{vendor}}",
+      "otherBrandHint": "Orderable from {{vendors}}",
+      "otherBrandNoVendor": "No vendor for {{brand}}",
       "partsGroup": "Parts",
       "unitCostLabel": "Cost {{price}}",
       "unitCostMissing": "No cost",
@@ -395,6 +398,7 @@
         "markedSent": "Purchase order marked as sent",
         "markSentFailed": "Failed to mark as sent",
         "received": "Goods received",
+        "createBill": "Record purchase invoice",
         "receiveFailed": "Failed to receive goods"
       },
       "receiveDialog": {

@@ -27,6 +27,7 @@ import {
   lockPurchaseOrderItems,
   lockPartsReservations,
 } from './purchase-lock.helpers.js';
+import { assertPurchaseOrderItemsWithinLimits } from './purchase-order-limits.js';
 import type { UpdatePurchaseOrderDto } from './dto/update-purchase-order.dto.js';
 import {
   assertPurchaseOrderCanBeDeleted,
@@ -179,6 +180,7 @@ export async function executeCreatePurchaseOrder(
   vendorId: string,
   items: { catalogItemId: string; quantity: number; unitCost: number }[],
 ) {
+  assertPurchaseOrderItemsWithinLimits(items);
   const vendor = await prisma.vendor.findFirst({
     where: { id: vendorId, tenant_id: tenantId },
     include: { supportedBrands: true },
@@ -224,6 +226,7 @@ export async function executeAddItemsToPurchaseOrder(
   orderId: string,
   items: { catalogItemId: string; quantity: number; unitCost: number }[],
 ) {
+  assertPurchaseOrderItemsWithinLimits(items);
   const po = await prisma.purchaseOrder.findFirst({
     where: { id: orderId, tenant_id: tenantId, site_id: siteId },
     include: { vendor: { include: { supportedBrands: true } }, items: true },
@@ -495,6 +498,7 @@ export async function executeUpdatePurchaseOrderItem(
   siteId: string,
   updates: { quantity?: number; unitCost?: number },
 ) {
+  assertPurchaseOrderItemsWithinLimits([updates]);
   await lockPurchaseOrderHeader(tx, tenantId, orderId);
   await lockPurchaseOrderItems(tx, tenantId, [itemId]);
 

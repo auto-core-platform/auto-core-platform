@@ -8739,6 +8739,10 @@ export interface components {
             /** @description Available quantity at this site (staging/transit excluded) */
             quantity_available: number;
         };
+        InventoryBrandVendorDto: {
+            id: string;
+            name: string;
+        };
         InventoryVendorCostDto: {
             vendor_id: string;
             /** @description Latest supplier unit cost (net) */
@@ -8764,6 +8768,8 @@ export interface components {
             name: string;
             brand: string;
             brand_id?: number | null;
+            /** @description Vendors supplying the brand; only set when notVendorId is used. */
+            brand_vendors?: components["schemas"]["InventoryBrandVendorDto"][];
             price: number;
             cost_price?: number | null;
             vendor_costs?: components["schemas"]["InventoryVendorCostDto"][];
@@ -8848,6 +8854,8 @@ export interface components {
             name: string;
             brand: string;
             brand_id?: number | null;
+            /** @description Vendors supplying the brand; only set when notVendorId is used. */
+            brand_vendors?: components["schemas"]["InventoryBrandVendorDto"][];
             price: number;
             cost_price?: number | null;
             vendor_costs?: components["schemas"]["InventoryVendorCostDto"][];
@@ -19810,6 +19818,7 @@ export interface operations {
                 cursor?: string;
                 limit?: number;
                 location?: string;
+                notVendorId?: string;
                 page?: number;
                 pageSize?: number;
                 /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */
@@ -19817,6 +19826,7 @@ export interface operations {
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: "sku" | "name" | "price";
+                vendorId?: string;
             };
             header?: {
                 /** @description Required in cursor mode (ADR-0038). */
