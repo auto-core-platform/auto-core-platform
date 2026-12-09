@@ -1647,6 +1647,20 @@ describe('stock transfer provider', () => {
     expect(emptyFind).not.toHaveBeenCalled();
   });
 
+  it('returns a transfer between two member sites once', async () => {
+    const findMany = jest.fn().mockResolvedValue([row]);
+    const hits = await provider(
+      createSearchProviders({ stockTransfer: { findMany } } as never),
+      'stock_transfer',
+    ).search(
+      ctx('TR-2026-0006', {
+        siteScope: { activeSiteId: 'site-b', siteIds: ['site-a', 'site-b'] },
+      }),
+    );
+    expect(findMany.mock.calls.length).toBeGreaterThan(3);
+    expect(hits.map((h) => h.id)).toEqual(['st1']);
+  });
+
   it('ranks an incoming transfer by the active destination site', async () => {
     const findMany = jest.fn().mockResolvedValue([row]);
     const hits = await provider(

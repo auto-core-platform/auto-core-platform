@@ -116,6 +116,10 @@ export class StockTransferSearchProvider implements SearchProvider {
       },
       tiersFor(ctx.query),
     );
-    return rows.map((row) => toResult(row, scope.activeSiteId));
+    // A transfer between two member sites matches the active-site and the other-sites query: keep the first.
+    const seen = new Set<string>();
+    return rows
+      .filter(({ row }) => !seen.has(row.id) && seen.add(row.id))
+      .map((row) => toResult(row, scope.activeSiteId));
   }
 }
