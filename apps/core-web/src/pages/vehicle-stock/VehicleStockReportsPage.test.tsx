@@ -145,7 +145,9 @@ describe('VehicleStockReportsPage', () => {
     } as unknown as ReturnType<typeof vehicleStockApi.useVehicleStockAgeReport>)
     renderPage()
 
-    expect(within(screen.getByRole('table')).getAllByText('—').length).toBeGreaterThanOrEqual(2)
+    const cells = within(screen.getByRole('table')).getAllByRole('cell')
+    // Kostenbasis, Angebotspreis and Kalk. Rohertrag are the 7th to 9th cells.
+    expect([cells[6], cells[7], cells[8]].map((cell) => cell.textContent)).toEqual(['—', '—', '—'])
   })
 
   it('exports the exact visible stock age rows as German semicolon CSV', async () => {

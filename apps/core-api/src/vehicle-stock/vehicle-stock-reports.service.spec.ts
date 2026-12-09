@@ -48,10 +48,14 @@ describe('VehicleStockReportsService', () => {
         tax_scheme: 'STANDARD',
         stock_cost_basis: new Prisma.Decimal('10000'),
         sales: [{ sale_price: new Prisma.Decimal('12000') }],
-        listings: [
+        purchases: [
           {
-            price_gross_eur: new Prisma.Decimal('24990'),
-            vat_display: 'STANDARD',
+            listings: [
+              {
+                price_gross_eur: new Prisma.Decimal('24990'),
+                vat_display: 'STANDARD',
+              },
+            ],
           },
         ],
       },
@@ -61,7 +65,16 @@ describe('VehicleStockReportsService', () => {
         tax_scheme: 'MARGIN',
         stock_cost_basis: new Prisma.Decimal('10000'),
         sales: [{ sale_price: new Prisma.Decimal('12000') }],
-        listings: [],
+        purchases: [],
+      },
+      {
+        // Old cycle's listing is not returned: the current RECEIVED purchase has none.
+        ...base,
+        id: 'new-cycle-no-listing',
+        tax_scheme: 'STANDARD',
+        stock_cost_basis: new Prisma.Decimal('10000'),
+        sales: [{ sale_price: new Prisma.Decimal('12000') }],
+        purchases: [{ listings: [] }],
       },
       {
         ...base,
@@ -69,7 +82,7 @@ describe('VehicleStockReportsService', () => {
         tax_scheme: null,
         stock_cost_basis: new Prisma.Decimal('10000'),
         sales: [],
-        listings: [],
+        purchases: [],
       },
     ]);
     prisma.vehicle.count.mockResolvedValue(0);
@@ -91,13 +104,22 @@ describe('VehicleStockReportsService', () => {
       calculated_profit: '1666.67',
     });
     expect(report.data[2]).toMatchObject({
+      asking_price: '12000.00',
+      asking_price_source: 'SALE_DRAFT',
+      calculated_profit: '0.00',
+    });
+    expect(report.data[3]).toMatchObject({
       asking_price: null,
       asking_price_source: null,
       calculated_profit: null,
     });
     expect(report.summary.page_calculated_profit_total).toBe('12491.67');
     const query = prisma.vehicle.findMany.mock.calls[0][0];
-    expect(query.include.listings.where).toMatchObject({
+    expect(query.include.purchases).toMatchObject({
+      where: { tenant_id: 'tenant-1', status: 'RECEIVED' },
+      take: 1,
+    });
+    expect(query.include.purchases.select.listings.where).toMatchObject({
       tenant_id: 'tenant-1',
       site_id: 'site-1',
     });
@@ -119,7 +141,7 @@ describe('VehicleStockReportsService', () => {
         stock_cost_basis: new Prisma.Decimal('10300'),
         location: { name: 'Halle 1' },
         sales: [],
-        listings: [],
+        purchases: [],
       },
       {
         id: 'vehicle-2',
@@ -134,7 +156,7 @@ describe('VehicleStockReportsService', () => {
         stock_cost_basis: null,
         location: null,
         sales: [],
-        listings: [],
+        purchases: [],
       },
     ]);
     prisma.vehicle.count

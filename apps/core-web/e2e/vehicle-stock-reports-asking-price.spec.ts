@@ -46,7 +46,8 @@ for (const { name, width, height } of [
     const draftRow = page.getByRole('row', { name: /VW Golf/ });
     await expect(draftRow.getByText(/12\.000,00/)).toHaveAttribute('title', 'Quelle: Verkaufsentwurf');
     const noneRow = page.getByRole('row', { name: /VW Polo/ });
-    await expect(noneRow.getByText('—').first()).toBeVisible();
+    await expect(noneRow.getByRole('cell').nth(7)).toHaveText('—');
+    await expect(noneRow.getByRole('cell').nth(8)).toHaveText('—');
     await expect(page.getByText(/Kalk\. Rohertrag \(Seite\): .*4\.491,67/)).toBeVisible();
     expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0);
     await testInfo.attach(`vehicle-stock-reports-asking-price-de-${name}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });

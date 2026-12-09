@@ -8,10 +8,12 @@ import {
   Prisma,
   VehicleInventoryRole,
   VehicleListingVatDisplay,
+  VehiclePurchaseStatus,
   VehicleSaleStatus,
   VehicleStockStatus,
   VehicleTaxScheme,
 } from '@prisma/client';
+import { DEFAULT_VAT_RATE } from './vehicle-sale.finalize.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
@@ -33,7 +35,6 @@ const DEALER_ROLES = [
   VehicleInventoryRole.NEW,
   VehicleInventoryRole.DEMO,
 ] as const;
-const ASKING_PRICE_VAT_RATE = new Prisma.Decimal(20);
 const DEFAULT_PAGE_SIZE = 25;
 const MAX_PAGE_SIZE = 100;
 
@@ -239,15 +240,24 @@ export class VehicleStockReportsService {
             take: 1,
             select: { sale_price: true },
           },
-          listings: {
+          purchases: {
             where: {
               tenant_id: tenantId,
-              site_id: siteId,
-              price_gross_eur: { not: null },
+              status: VehiclePurchaseStatus.RECEIVED,
             },
-            orderBy: { updatedAt: 'desc' },
+            orderBy: [{ received_at: 'desc' }, { createdAt: 'desc' }],
             take: 1,
-            select: { price_gross_eur: true, vat_display: true },
+            select: {
+              listings: {
+                where: {
+                  tenant_id: tenantId,
+                  site_id: siteId,
+                  price_gross_eur: { not: null },
+                },
+                take: 1,
+                select: { price_gross_eur: true, vat_display: true },
+              },
+            },
           },
         },
         orderBy: [
@@ -283,7 +293,7 @@ export class VehicleStockReportsService {
     let profitTotal = new Prisma.Decimal(0);
     const data = vehicles.map((vehicle) => {
       const age = daysInStock(vehicle.stock_received_at, asOf);
-      const listing = vehicle.listings[0];
+      const listing = vehicle.purchases[0]?.listings[0];
       const asking = pickAskingPrice(
         listing?.price_gross_eur,
         vehicle.sales[0]?.sale_price,
@@ -299,7 +309,7 @@ export class VehicleStockReportsService {
               asking.price,
               vehicle.stock_cost_basis,
               marginTaxed,
-              ASKING_PRICE_VAT_RATE,
+              DEFAULT_VAT_RATE,
             )
           : null;
       if (profit) profitTotal = profitTotal.add(profit);
