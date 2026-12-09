@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { FileText } from 'lucide-react'
 
 import { useSalesOrders } from '@/api/sales-orders'
 import type { SalesOrder } from '@/api/types'
-import { Plus } from 'lucide-react'
+import { FileText, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -19,17 +18,10 @@ import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { formatDate } from '@/lib/format'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { useInvoiceOrderPicker } from './useInvoiceOrderPicker'
-import type { InvoiceDraftCreateRequest } from './useInvoicePendingCreate'
+import { invoiceOrderCustomerName, type InvoiceDraftCreateRequest } from './useInvoicePendingCreate'
 
 const PICKER_PAGE_SIZE = 20
 const SEARCH_DEBOUNCE_MS = 250
-
-function customerLabel(order: SalesOrder): string {
-  const { customer } = order
-  return customer.type === 'COMPANY' && customer.company_name
-    ? customer.company_name
-    : `${customer.first_name} ${customer.last_name}`.trim()
-}
 
 type Props = {
   open: boolean
@@ -106,7 +98,7 @@ function InvoiceOrderPickerDialog({ open, onOpenChange, onCreate, onOpenDraft }:
                   <span className="min-w-0">
                     <span className="block font-medium">{order.order_number}</span>
                     <span className="block truncate text-sm font-normal text-muted-foreground">
-                      {[customerLabel(order), order.vehicle?.plate, formatDate(order.createdAt)]
+                      {[invoiceOrderCustomerName(order), order.vehicle?.plate, formatDate(order.createdAt)]
                         .filter(Boolean)
                         .join(' · ')}
                     </span>
@@ -120,12 +112,14 @@ function InvoiceOrderPickerDialog({ open, onOpenChange, onCreate, onOpenDraft }:
             ))}
           </ul>
         )}
-        <p className="text-sm text-muted-foreground">
-          {t('invoices.picker.workshopHint')}{' '}
-          <Link className="underline" to={APP_ROUTE_PATHS.workshopOrders} onClick={() => onOpenChange(false)}>
-            {t('invoices.picker.workshopLink')}
-          </Link>
-        </p>
+        <div className="space-y-2">
+          <p className="text-sm text-muted-foreground">{t('invoices.picker.workshopHint')}</p>
+          <Button variant="outline" asChild className="min-h-11">
+            <Link to={APP_ROUTE_PATHS.workshopOrders} onClick={() => onOpenChange(false)}>
+              {t('invoices.picker.workshopLink')}
+            </Link>
+          </Button>
+        </div>
       </DialogContent>
     </Dialog>
   )
@@ -137,7 +131,7 @@ export function NewInvoiceButton({ submit }: { submit: (request: InvoiceDraftCre
   const picker = useInvoiceOrderPicker(submit)
   return (
     <>
-      <Button data-action-id={ENTITY_ACTION_IDS.salesOrderCreateInvoice} onClick={picker.openPicker}>
+      <Button data-action-id={ENTITY_ACTION_IDS.invoiceCreateFromOrder} onClick={picker.openPicker}>
         <Plus className="mr-2 h-4 w-4" /> {t('invoices.list.newInvoice')}
       </Button>
       <InvoiceOrderPickerDialog {...picker.dialogProps} />

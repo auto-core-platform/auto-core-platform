@@ -95,7 +95,9 @@ test.describe('Invoice order picker (AUT-1593)', () => {
     const { copy, dialog } = await openList(page, 'en', [])
 
     await expect(dialog.getByText(copy.invoices.picker.empty)).toBeVisible()
-    await expect(dialog.getByRole('link', { name: copy.invoices.picker.workshopLink })).toBeVisible()
+    const workshopLink = dialog.getByRole('link', { name: copy.invoices.picker.workshopLink })
+    await expect(workshopLink).toBeVisible()
+    expect((await workshopLink.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
     await testInfo.attach('invoice-order-picker-empty-en-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 

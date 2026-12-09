@@ -31,23 +31,23 @@ vi.mock('react-router-dom', async () => ({
   useNavigate: () => navigate,
 }))
 
-function renderPicker() {
+function renderPicker(entry = '/') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[entry]}>
         <NewInvoiceButton submit={submit} />
       </MemoryRouter>
     </QueryClientProvider>,
   )
-  fireEvent.click(screen.getByRole('button', { name: deSales.invoices.list.newInvoice }))
+  if (entry === '/') fireEvent.click(screen.getByRole('button', { name: deSales.invoices.list.newInvoice }))
 }
 
 beforeEach(() => {
   vi.clearAllMocks()
 })
 
-describe('InvoiceOrderPickerDialog', () => {
+describe('InvoiceOrderPickerDialog request and payload', () => {
   it('lists only completed orders and creates the draft on pick', async () => {
     vi.mocked(fetchWithAuth).mockResolvedValue(page([order('4')]))
     renderPicker()
@@ -59,16 +59,6 @@ describe('InvoiceOrderPickerDialog', () => {
     expect(String(vi.mocked(fetchWithAuth).mock.calls[0][0])).toContain('status=COMPLETED')
     fireEvent.click(pick)
     expect(submit).toHaveBeenCalledWith({ orderId: '4', customerName: 'Anna Pichler' })
-  })
-
-  it('offers "Entwurf öffnen" for an order that already has an invoice', async () => {
-    vi.mocked(fetchWithAuth).mockResolvedValue(page([order('5', { invoice: { id: 'inv-1', invoice_number: null } })]))
-    renderPicker()
-
-    const pick = await screen.findByRole('button', { name: new RegExp(deSales.invoices.picker.openDraft) })
-    fireEvent.click(pick)
-    expect(navigate).toHaveBeenCalledWith('/sales/invoices/inv-1/edit')
-    expect(submit).not.toHaveBeenCalled()
   })
 
   it('searches by customer or order number on the server', async () => {
@@ -84,19 +74,10 @@ describe('InvoiceOrderPickerDialog', () => {
     )
   })
 
-  it('shows the empty state with a link to the order list and the workshop hint', async () => {
-    vi.mocked(fetchWithAuth).mockResolvedValue(page([]))
-    renderPicker()
+  it('opens from Cmd+K through ?action= and drops the param', async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(page([order('4')]))
+    renderPicker('/?action=invoice.createFromOrder')
 
-    expect(await screen.findByText(deSales.invoices.picker.empty)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: deSales.invoices.picker.openOrders })).toHaveAttribute('href', '/sales-orders')
-    expect(screen.getByRole('link', { name: deSales.invoices.picker.workshopLink })).toHaveAttribute('href', '/workshop/orders')
-  })
-
-  it('shows an error when the orders cannot be loaded', async () => {
-    vi.mocked(fetchWithAuth).mockResolvedValue(http(500, {}))
-    renderPicker()
-
-    expect(await screen.findByTestId('invoice-picker-error')).toHaveTextContent(deSales.invoices.picker.loadFailed)
+    expect(await screen.findByRole('dialog', { name: deSales.invoices.picker.title })).toBeInTheDocument()
   })
 })

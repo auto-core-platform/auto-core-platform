@@ -24,13 +24,15 @@ export function queueInvoiceDraftCreate(request: InvoiceDraftCreateRequest) {
   queuedCreate = request
 }
 
-export function invoiceDraftRequestFor(order: SalesOrder): InvoiceDraftCreateRequest {
+export function invoiceOrderCustomerName(order: SalesOrder): string {
   const customer = order.customer
-  const customerName =
-    customer.type === 'COMPANY' && customer.company_name
-      ? customer.company_name
-      : `${customer.first_name} ${customer.last_name}`.trim()
-  return { orderId: order.id, customerName }
+  return customer.type === 'COMPANY' && customer.company_name
+    ? customer.company_name
+    : `${customer.first_name} ${customer.last_name}`.trim()
+}
+
+export function invoiceDraftRequestFor(order: SalesOrder): InvoiceDraftCreateRequest {
+  return { orderId: order.id, customerName: invoiceOrderCustomerName(order) }
 }
 
 export function handOffInvoiceDraft(order: SalesOrder, navigate: NavigateFunction) {

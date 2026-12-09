@@ -83,6 +83,20 @@ export function invoiceDetailActions(t: TFunction<'sales'>) {
   return { downloadPdf, createCreditNote }
 }
 
+/** Invoice list: opens the order picker that creates the draft. */
+export function createInvoiceListActions(t: TFunction<'sales'>) {
+  const createFromOrder: EntityActionDefinition<Record<string, never>, { onOpenPicker: () => void }> = {
+    id: ENTITY_ACTION_IDS.invoiceCreateFromOrder,
+    kind: 'dialog',
+    label: t('invoices.picker.title'),
+    icon: Plus,
+    isAllowed: canOpenBackOfficeDetail,
+    isEnabled: () => true,
+    run: (_record, { onOpenPicker }) => onOpenPicker(),
+  }
+  return { createFromOrder }
+}
+
 export function invoiceFinalizeAction(t: TFunction<'sales'>): EntityActionDefinition<
   Pick<Invoice, 'id' | 'status'>,
   { openFinalize: () => void }
