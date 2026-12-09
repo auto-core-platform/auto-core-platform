@@ -6305,6 +6305,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/stock-transfers/open-steps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Count transfer steps waiting at one site (403 without membership on the site) */
+        get: operations["StockTransferController_openSteps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/stock-transfers/{id}": {
         parameters: {
             query?: never;
@@ -16788,6 +16805,13 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             lines: components["schemas"]["StockTransferLineResponseDto"][];
+        };
+        StockTransferOpenStepsResponseDto: {
+            /**
+             * @description Transfer steps the caller can act on at the site: approve/reject (OWNER/ADMIN) and ship at the source, receive at the destination.
+             * @example 3
+             */
+            count: number;
         };
         StockTransferHistoryLineDto: {
             sku: string | null;
@@ -31998,6 +32022,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockTransferResponseDto"];
+                };
+            };
+        };
+    };
+    StockTransferController_openSteps: {
+        parameters: {
+            query: {
+                siteId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockTransferOpenStepsResponseDto"];
                 };
             };
         };

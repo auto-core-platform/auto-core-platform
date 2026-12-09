@@ -5222,6 +5222,14 @@ enum NotificationEventType {
   ONLINE_BOOKING_OTP
   /// AUT-1483: a mechanic requested a part on a task; in-app notice to the parts staff.
   WORKSHOP_PART_REQUESTED
+  /// AUT-1682: stock transfer requested; in-app notice to the source site.
+  STOCK_TRANSFER_REQUESTED
+  /// AUT-1682: stock transfer approved; in-app notice to the requesting site.
+  STOCK_TRANSFER_APPROVED
+  /// AUT-1682: stock transfer rejected; in-app notice to the requesting site.
+  STOCK_TRANSFER_REJECTED
+  /// AUT-1682: stock transfer shipped; in-app notice to the destination site.
+  STOCK_TRANSFER_SHIPPED
 }
 
 enum NotificationChannel {
