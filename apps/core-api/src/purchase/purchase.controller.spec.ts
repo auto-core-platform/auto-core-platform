@@ -53,6 +53,8 @@ describe('PurchaseController', () => {
       payment_term_days: null,
       skonto_days: null,
       skonto_percent: null,
+      phone: null,
+      contacts: [],
       account_number: '1000',
       createdAt: new Date('2026-01-01T00:00:00.000Z'),
       updatedAt: new Date('2026-01-01T00:00:00.000Z'),

@@ -8,7 +8,13 @@ import {
   IsNumber,
   Max,
   Min,
+  MaxLength,
+  ValidateNested,
+  ArrayMaxSize,
 } from 'class-validator';
+import { Type } from 'class-transformer';
+import { ApiProperty } from '@nestjs/swagger';
+import { VendorContactDto } from './create-vendor.dto.js';
 
 export class UpdateVendorDto {
   @IsString()
@@ -25,6 +31,19 @@ export class UpdateVendorDto {
   @IsNotEmpty()
   @IsOptional()
   accountNumber?: string;
+
+  @IsString()
+  @MaxLength(40)
+  @IsOptional()
+  phone?: string | null;
+
+  @ApiProperty({ type: () => [VendorContactDto], required: false })
+  @IsArray()
+  @ArrayMaxSize(50)
+  @ValidateNested({ each: true })
+  @Type(() => VendorContactDto)
+  @IsOptional()
+  contacts?: VendorContactDto[];
 
   @IsArray()
   @IsInt({ each: true })

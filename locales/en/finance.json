@@ -674,9 +674,6 @@
       "vendorNamePlaceholder": "Vendor name",
       "addVendorName": "Add vendor name",
       "vendorNameAria": "Vendor name",
-      "emailPlaceholder": "vendor@example.com",
-      "addEmail": "Add email",
-      "vendorEmailAria": "Vendor email",
       "accountNumberLabel": "Account #:",
       "accountNumberPlaceholder": "Account number",
       "addAccountNumber": "Add account number",
@@ -684,7 +681,6 @@
       "fieldSaveFailed": "{{record}}: {{field}} was not saved, previous value restored.",
       "fieldLabels": {
         "name": "Name",
-        "email": "Email",
         "account_number": "Account number"
       },
       "tabs": {
@@ -722,6 +718,23 @@
           "skontoPair": "Skonto days and % go together",
           "skontoWindow": "Skonto days must be below net days"
         }
+      },
+      "contacts": {
+        "email": "Email",
+        "phone": "Phone (switchboard)",
+        "noPhone": "No phone on file",
+        "persons": "Contact persons",
+        "none": "No contact persons",
+        "edit": "Edit contact details",
+        "dialogTitle": "Edit contact details",
+        "personN": "Contact person {{n}}",
+        "name": "Name",
+        "role": "Role",
+        "rolePlaceholder": "Role, e.g. field sales",
+        "add": "Add contact person",
+        "remove": "Remove",
+        "saved": "Contact details saved",
+        "saveFailed": "Could not save contact details"
       }
     },
     "dialog": {

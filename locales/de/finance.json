@@ -674,9 +674,6 @@
       "vendorNamePlaceholder": "Lieferantenname",
       "addVendorName": "Lieferantennamen hinzufügen",
       "vendorNameAria": "Lieferantenname",
-      "emailPlaceholder": "lieferant@beispiel.at",
-      "addEmail": "E-Mail hinzufügen",
-      "vendorEmailAria": "Lieferanten-E-Mail",
       "accountNumberLabel": "Kontonr.:",
       "accountNumberPlaceholder": "Kontonummer",
       "addAccountNumber": "Kontonummer hinzufügen",
@@ -684,7 +681,6 @@
       "fieldSaveFailed": "{{record}}: {{field}} nicht gespeichert, vorheriger Wert wiederhergestellt.",
       "fieldLabels": {
         "name": "Name",
-        "email": "E-Mail",
         "account_number": "Kontonummer"
       },
       "tabs": {
@@ -722,6 +718,23 @@
           "skontoPair": "Skontotage und Skonto % zusammen",
           "skontoWindow": "Skontotage kürzer als Zahlungsziel"
         }
+      },
+      "contacts": {
+        "email": "E-Mail",
+        "phone": "Telefon (Zentrale)",
+        "noPhone": "Kein Telefon hinterlegt",
+        "persons": "Ansprechpartner",
+        "none": "Keine Ansprechpartner",
+        "edit": "Kontaktdaten bearbeiten",
+        "dialogTitle": "Kontaktdaten bearbeiten",
+        "personN": "Ansprechpartner {{n}}",
+        "name": "Name",
+        "role": "Funktion",
+        "rolePlaceholder": "Funktion, z. B. Außendienst",
+        "add": "Ansprechpartner hinzufügen",
+        "remove": "Entfernen",
+        "saved": "Kontaktdaten gespeichert",
+        "saveFailed": "Kontaktdaten konnten nicht gespeichert werden"
       }
     },
     "dialog": {

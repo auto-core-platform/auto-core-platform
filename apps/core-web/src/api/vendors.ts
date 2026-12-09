@@ -140,6 +140,8 @@ export function useUpdateVendor() {
                     name: data.name,
                     email: data.email,
                     accountNumber: data.account_number,
+                    phone: data.phone,
+                    contacts: data.contacts,
                     brandIds: data.brandIds,
                     paymentTermDays: data.paymentTermDays,
                     skontoDays: data.skontoDays,

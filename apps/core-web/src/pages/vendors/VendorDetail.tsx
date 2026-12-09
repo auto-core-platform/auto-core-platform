@@ -41,7 +41,7 @@ export default function VendorDetail() {
   const { id } = useParams<{ id: string }>()
   const { data: vendor, isLoading, error } = useVendor<VendorDetailResponse>(id ?? '')
   const { data: articles = [], isLoading: isLoadingArticles } = useVendorArticles(vendor?.id)
-  const { brandIds, saveField, changeBrands, isUpdating, failures, retryField, dismissField } = useVendorDetailActions(vendor)
+  const { brandIds, saveField, saveContacts, changeBrands, isUpdating, failures, retryField, dismissField } = useVendorDetailActions(vendor)
 
   if (isLoading) {
     return <DetailSkeleton label={t('vendors.detail.loading', { ns: 'finance' })} />
@@ -106,6 +106,7 @@ export default function VendorDetail() {
           <VendorContactCard
             vendor={vendor}
             onSaveField={saveField}
+            onSaveContacts={saveContacts}
             failures={failures}
             onRetryField={retryField}
             onDismissField={dismissField}

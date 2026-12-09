@@ -9311,6 +9311,12 @@ export interface components {
             /** @description Items to include in the purchase order */
             items: components["schemas"]["PurchaseOrderItemDto"][];
         };
+        VendorContactResponseDto: {
+            name: string;
+            role?: string | null;
+            phone?: string | null;
+            email?: string | null;
+        };
         BrandResponseDto: {
             id: number;
             name: string;
@@ -9327,6 +9333,8 @@ export interface components {
             name: string;
             email: string;
             account_number: string;
+            phone?: string | null;
+            contacts?: components["schemas"]["VendorContactResponseDto"][];
             payment_term_days?: number | null;
             skonto_days?: number | null;
             /** @description Decimal string */
@@ -10037,7 +10045,10 @@ export interface components {
             /** Format: uuid */
             activeSiteId: string | null;
         };
-        CreateVendorDto: Record<string, never>;
+        VendorContactDto: Record<string, never>;
+        CreateVendorDto: {
+            contacts?: components["schemas"]["VendorContactDto"][];
+        };
         VendorPaginatedResponseDto: {
             data: components["schemas"]["VendorResponseDto"][];
             meta: components["schemas"]["PaginationMetaDto"];
@@ -10046,7 +10057,9 @@ export interface components {
             data: components["schemas"]["VendorResponseDto"][];
             meta: components["schemas"]["ListCursorPageMetaDto"];
         };
-        UpdateVendorDto: Record<string, never>;
+        UpdateVendorDto: {
+            contacts?: components["schemas"]["VendorContactDto"][];
+        };
         VendorArticleCatalogItemDto: {
             /** @example item-uuid */
             id: string;

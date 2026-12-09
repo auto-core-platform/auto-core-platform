@@ -1,9 +1,10 @@
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Mail, Tags } from 'lucide-react'
+import { Tags } from 'lucide-react'
 import { BrandMultiSelect } from '@/components/BrandMultiSelect'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
 import { FieldSaveFailures } from '@/features/interaction/use-optimistic-field-save'
+import { VendorContactDetails, type VendorContactsSave } from './vendor-contact-details'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -69,17 +70,19 @@ function EmptyRow({ colSpan, children }: { colSpan: number; children: string }) 
   )
 }
 
-type VendorField = 'name' | 'email' | 'account_number'
+type VendorField = 'name' | 'account_number'
 
 export function VendorContactCard({
   vendor,
   onSaveField,
+  onSaveContacts,
   failures,
   onRetryField,
   onDismissField,
 }: {
   vendor: Vendor
   onSaveField: (field: VendorField, value: string) => Promise<void> | void
+  onSaveContacts: (payload: VendorContactsSave) => Promise<void>
   failures: Array<{ field: VendorField; value: string }>
   onRetryField: (failure: { field: VendorField; value: string }) => void
   onDismissField: (field: VendorField) => void
@@ -114,16 +117,7 @@ export function VendorContactCard({
             ariaLabel={t('vendors.detail.vendorNameAria', { ns: 'finance' })}
           />
         </div>
-        <div className='flex items-center gap-2'>
-          <Mail className='h-4 w-4 text-muted-foreground' />
-          <InlineEdit
-            value={vendor.email}
-            onSave={(nextValue) => onSaveField('email', nextValue)}
-            placeholder={t('vendors.detail.emailPlaceholder', { ns: 'finance' })}
-            emptyText={t('vendors.detail.addEmail', { ns: 'finance' })}
-            ariaLabel={t('vendors.detail.vendorEmailAria', { ns: 'finance' })}
-          />
-        </div>
+        <VendorContactDetails vendor={vendor} onSave={onSaveContacts} />
         <div className='pt-2 border-t'>
           <span className='text-sm font-medium'>{t('vendors.detail.accountNumberLabel', { ns: 'finance' })}</span>
           <div className='mt-1'>
