@@ -40,6 +40,7 @@ export const mockPrisma = {
   attendanceEvent: { findFirst: jest.fn(), create: jest.fn() },
   laborEntry: {
     findFirst: jest.fn(),
+    findMany: jest.fn(),
     create: jest.fn(),
     update: jest.fn(),
     updateMany: jest.fn(),

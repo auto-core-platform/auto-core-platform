@@ -8,14 +8,24 @@ import {
   Patch,
   Delete,
   Headers,
+  HttpCode,
+  Res,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import type { Response } from 'express';
+import { pipeline } from 'node:stream/promises';
 import {
+  ApiBody,
+  ApiConsumes,
   ApiCreatedResponse,
   ApiExtraModels,
   ApiHeader,
   ApiOkResponse,
   ApiOperation,
+  ApiProduces,
   ApiQuery,
   getSchemaPath,
 } from '@nestjs/swagger';
@@ -27,11 +37,17 @@ import {
   parsePurchaseInvoiceSortDirection,
   resolvePurchaseInvoiceOffsetPaging,
 } from './purchase-invoice-list-cursor.js';
+import { PurchaseInvoiceDocumentService } from './purchase-invoice-document.service.js';
+import { PURCHASE_DOCUMENT_MAX_BYTES } from './purchase-invoice-document.helpers.js';
 import { PurchaseInvoiceService } from './purchase-invoice.service.js';
-import { CreatePurchaseInvoiceDto } from './dto/create-purchase-invoice.dto.js';
+import {
+  CreatePurchaseInvoiceDto,
+  PostPurchaseInvoiceDto,
+} from './dto/create-purchase-invoice.dto.js';
 import {
   PurchaseInvoiceCursorPageResponseDto,
   PurchaseInvoicePaginatedResponseDto,
+  PurchaseInvoiceDocumentResponseDto,
   PurchaseInvoiceResponseDto,
 } from './dto/purchase-invoice-response.dto.js';
 import {
@@ -47,6 +63,7 @@ export class PurchaseInvoiceController {
   constructor(
     private readonly service: PurchaseInvoiceService,
     private readonly list: PurchaseInvoiceListService,
+    private readonly documents: PurchaseInvoiceDocumentService,
   ) {}
 
   @Post()
@@ -216,10 +233,62 @@ export class PurchaseInvoiceController {
     return this.service.update(id, updateDto);
   }
 
+  @Post(':id/document')
+  @HttpCode(200)
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: PURCHASE_DOCUMENT_MAX_BYTES },
+    }),
+  )
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['file'],
+      properties: {
+        file: {
+          type: 'string',
+          format: 'binary',
+          description: 'PDF, JPG or PNG, at most 10 MB',
+        },
+      },
+    },
+  })
+  @ApiOperation({
+    summary: 'Attach or replace the original supplier document (draft only)',
+  })
+  @ApiOkResponse({ type: PurchaseInvoiceDocumentResponseDto })
+  uploadDocument(
+    @Param('id') id: string,
+    @UploadedFile() file: Express.Multer.File | undefined,
+  ) {
+    return this.documents.upload(id, file);
+  }
+
+  @Get(':id/document')
+  @ApiOperation({ summary: 'Open or download the original supplier document' })
+  @ApiProduces('application/pdf', 'image/jpeg', 'image/png')
+  @ApiOkResponse({ schema: { type: 'string', format: 'binary' } })
+  async downloadDocument(@Param('id') id: string, @Res() res: Response) {
+    const { stream, filename, contentType, contentLength } =
+      await this.documents.download(id);
+    res.set({
+      'Content-Type': contentType,
+      'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(filename)}`,
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'private, no-store',
+    });
+    if (contentLength != null) {
+      res.set('Content-Length', contentLength.toString());
+    }
+    await pipeline(stream, res);
+  }
+
   @Patch(':id/post')
+  @ApiBody({ type: PostPurchaseInvoiceDto, required: false })
   @ApiOkResponse({ type: PurchaseInvoiceResponseDto })
-  post(@Param('id') id: string) {
-    return this.service.post(id);
+  post(@Param('id') id: string, @Body() dto: PostPurchaseInvoiceDto = {}) {
+    return this.service.post(id, dto);
   }
 
   @Patch(':id/pay')

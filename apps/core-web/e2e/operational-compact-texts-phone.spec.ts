@@ -2003,8 +2003,9 @@ test.describe('AUT-1112: Kompakte Texte leftovers (per-row repeats and empty-sta
         await mockCursorList(page, { path: '/api/sales/invoices', rows: [issuedInvoice] })
         await page.goto('/sales/invoices?filter_status=ISSUED')
         await expect(page.getByText('RE-2026-0001')).toBeVisible()
-        await expect(page.getByTestId('status-filter-chip-ISSUED')).toHaveText(enumsLocale.status.ISSUED)
-        await expect(page.getByText(enumsLocale.status.ISSUED, { exact: true })).toHaveCount(1)
+        const openLabel = (language === 'de' ? deSales : enSales).invoices.paymentState.open
+        await expect(page.getByTestId('status-filter-chip-ISSUED')).toHaveText(openLabel)
+        await expect(page.locator('[data-table-row]').getByText(openLabel, { exact: true })).toHaveCount(0)
         await testInfo.attach(`aut-1112-invoices-filtered-${language}-${viewport.name}`, {
           body: await page.screenshot(),
           contentType: 'image/png',
@@ -2013,7 +2014,7 @@ test.describe('AUT-1112: Kompakte Texte leftovers (per-row repeats and empty-sta
         await mockCursorList(page, { path: '/api/sales/invoices', rows: [issuedInvoice, draftInvoice] })
         await page.goto('/sales/invoices')
         await expect(page.getByText('RE-D-0002')).toBeVisible()
-        await expect(page.getByText(enumsLocale.status.ISSUED, { exact: true })).toBeVisible()
+        await expect(page.locator('[data-table-row]').getByText(openLabel, { exact: true })).toBeVisible()
         await expect(page.getByText(enumsLocale.status.DRAFT, { exact: true })).toBeVisible()
         await testInfo.attach(`aut-1112-invoices-all-${language}-${viewport.name}`, {
           body: await page.screenshot(),

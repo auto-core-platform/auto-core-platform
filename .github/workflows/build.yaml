@@ -779,15 +779,17 @@ jobs:
         if: matrix.shard == 1
         run: npm run startup-baseline:resolve:test
 
+      # PRs and merge-queue runs compare against main's published baseline; without it the check falls back to the
+      # stale ORIGIN_MAIN_STARTUP_BASELINE constant and rejects every queued PR.
       - name: Resolve main startup baseline (dist)
         id: resolve-dist-baseline
-        if: matrix.shard == 1 && github.event_name == 'pull_request'
+        if: matrix.shard == 1 && contains(fromJSON('["pull_request","merge_group"]'), github.event_name)
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node tools/resolve-main-startup-baseline.mjs --artifact main-startup-baseline-dist
 
       - name: Download main startup baseline (dist)
-        if: matrix.shard == 1 && github.event_name == 'pull_request' && steps.resolve-dist-baseline.outputs.found == 'true'
+        if: matrix.shard == 1 && contains(fromJSON('["pull_request","merge_group"]'), github.event_name) && steps.resolve-dist-baseline.outputs.found == 'true'
         continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -866,7 +868,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -898,13 +900,13 @@ jobs:
 
       - name: Resolve main startup baseline (pwa)
         id: resolve-pwa-baseline
-        if: github.event_name == 'pull_request'
+        if: contains(fromJSON('["pull_request","merge_group"]'), github.event_name)
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node tools/resolve-main-startup-baseline.mjs --artifact main-startup-baseline-pwa
 
       - name: Download main startup baseline (pwa)
-        if: github.event_name == 'pull_request' && steps.resolve-pwa-baseline.outputs.found == 'true'
+        if: contains(fromJSON('["pull_request","merge_group"]'), github.event_name) && steps.resolve-pwa-baseline.outputs.found == 'true'
         continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

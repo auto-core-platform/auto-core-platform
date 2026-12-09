@@ -1,9 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
+import { inventoryHistoryPage } from './helpers/inventory-history-page'
 import { AutoCorePage } from './pom/AutoCorePage';
 import { DE_INVENTORY } from './helpers/de-inventory';
 import { DE_COMMON } from './helpers/de-common';
 import deSettings from '../../../locales/de/settings.json' with { type: 'json' };
 import enSettings from '../../../locales/en/settings.json' with { type: 'json' };
+import enInventory from '../../../locales/en/inventory.json' with { type: 'json' };
 import enCommon from '../../../locales/en/common.json' with { type: 'json' };
 import { e2eCappedCountBody, e2eCursorPageBody, mockCursorList, requestedBlocks } from './utils/cursor-list-mock';
 import { createMockInventoryItem, createMockListResponse } from './utils/mock-factories';
@@ -247,6 +249,108 @@ test.describe('Inventory — brand picker copy (AUT-1458)', () => {
       await expect(page.locator('body')).not.toContainText('brands.combobox');
       expect(problems).toEqual([]);
       await testInfo.attach(`aut-1458-brand-picker-${language}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+  }
+});
+
+/** AUT-1463: whitespace-only SKU/name are refused in the add and edit dialogs with a field error. */
+test.describe('Inventory — blank SKU/name field errors (AUT-1463)', () => {
+  async function mockInventoryPages(page: Page) {
+    await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) =>
+      route.fulfill({ json: { data: [], meta: { total: 0, page: 1, limit: 100, totalPages: 0 } } }),
+    );
+    for (const path of ['/api/me/sites', '/api/saved-views', '/api/inventory/locations']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }));
+    }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/price-operations'), (route) =>
+      route.fulfill({ json: priceDiscoveryPage([]) }),
+    );
+    await mockCursorList(page, { path: '/api/inventory', rows: [createMockInventoryItem({ sku: 'MOCK-SKU-001' })] });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-1'), (route) =>
+      route.fulfill({ json: createMockInventoryItem({ id: 'item-1', sku: 'MOCK-SKU-001', cost_price: 5 }) }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-1/stock-by-location'), (route) =>
+      route.fulfill({ json: [] }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-1/history'), (route) =>
+      route.fulfill({ json: inventoryHistoryPage([]) }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-1/stock-other-sites'), (route) =>
+      route.fulfill({ json: [] }),
+    );
+  }
+
+  function collectProblems(page: Page) {
+    const problems: string[] = [];
+    const writes: string[] = [];
+    page.on('console', (message) => {
+      if (message.type() === 'error') problems.push(`console: ${message.text()}`);
+    });
+    page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
+    page.on('requestfailed', (request) => problems.push(`requestfailed: ${request.url()}`));
+    page.on('response', (response) => {
+      if (response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`);
+    });
+    page.on('request', (request) => {
+      if (['POST', 'PATCH', 'PUT'].includes(request.method()) && request.url().includes('/api/inventory')) {
+        writes.push(`${request.method()} ${request.url()}`);
+      }
+    });
+    return { problems, writes };
+  }
+
+  for (const language of ['de', 'en'] as const) {
+    const copy = language === 'de' ? DE_INVENTORY : enInventory;
+
+    test(`AUT-1463: WHEN add-dialog name and SKU are only spaces (${language}, 375px) THEN field errors show and nothing is sent`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      await page.addInitScript((lng) => window.localStorage.setItem('acp:ui-language', lng), language);
+      await mockInventoryPages(page);
+      const { problems, writes } = collectProblems(page);
+      await page.goto('/inventory');
+      await page.locator('[data-table-row="true"]').first().waitFor();
+
+      await page.getByRole('button', { name: copy.addItemDialog.trigger, exact: true }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByLabel(copy.addItemDialog.sku).fill('   ');
+      await dialog.getByLabel(copy.addItemDialog.name).fill('   ');
+      await dialog.getByLabel(copy.addItemDialog.costPrice).fill('1');
+      await dialog.getByLabel(copy.addItemDialog.retailPrice).fill('2');
+      await dialog.getByRole('button', { name: copy.addItemDialog.submit }).click();
+
+      await expect(dialog.getByText(copy.addItemDialog.errors.required)).toHaveCount(2);
+      expect(writes).toEqual([]);
+      expect(problems).toEqual([]);
+      await testInfo.attach(`aut-1463-blank-name-sku-errors-${language}-375`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+
+    test(`AUT-1463: WHEN edit-dialog name and SKU are only spaces (${language}, 375px) THEN field errors show and no PATCH is sent`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      await page.addInitScript((lng) => window.localStorage.setItem('acp:ui-language', lng), language);
+      await mockInventoryPages(page);
+      const { problems, writes } = collectProblems(page);
+      await page.goto('/inventory/item-1/ledger');
+
+      await page.getByRole('button', { name: copy.actions.edit, exact: true }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByLabel(copy.dialogs.editItem.sku).fill('   ');
+      await dialog.getByLabel(copy.dialogs.editItem.name).fill('   ');
+      await dialog.getByRole('button', { name: copy.actions.saveChanges }).click();
+
+      await expect(dialog.getByText(copy.addItemDialog.errors.required)).toHaveCount(2);
+      expect(writes).toEqual([]);
+      expect(problems).toEqual([]);
+      await testInfo.attach(`aut-1463-edit-blank-name-sku-errors-${language}-375`, {
         body: await page.screenshot(),
         contentType: 'image/png',
       });
@@ -1160,7 +1264,7 @@ test.describe('Inventory ledger on a phone (AUT-973)', () => {
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ledgerItem) }),
     );
     await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ledgerItem.id}/history`), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(rows) }),
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(inventoryHistoryPage(rows)) }),
     );
     await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ledgerItem.id}/stock-by-location`), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
@@ -1307,7 +1411,7 @@ test.describe('Inventory ledger on a phone (AUT-973)', () => {
       await route.fulfill({ status: 404, json: { message: 'Item not found' } });
     });
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/unknown-item/history'), (route) =>
-      route.fulfill({ status: 200, json: [] }),
+      route.fulfill({ status: 200, json: inventoryHistoryPage([]) }),
     );
     await page.goto('/inventory/unknown-item');
 

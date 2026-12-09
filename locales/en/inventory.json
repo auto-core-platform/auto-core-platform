@@ -62,6 +62,10 @@
     },
     "loadingLedger": "Loading ledger…",
     "loadLedgerFailed": "Failed to load ledger.",
+    "loadMore": "Load more",
+    "loadingMore": "Loading more entries…",
+    "loadMoreFailed": "Could not load more entries.",
+    "retryLoadMore": "Retry",
     "noLedgerActivity": "No ledger activity yet.",
     "reverseAction": "Counter-booking",
     "reversedBadge": "Reversed",
@@ -86,7 +90,8 @@
     "category": "Category",
     "location": "Location",
     "transferWorkflowHint": "Use a stock transfer workflow to move quantity and create ledger entries.",
-    "notAvailable": "N/A"
+    "notAvailable": "N/A",
+    "onOrder": "On order / in transit"
   },
   "partsList": {
     "title": "Inventory",
@@ -102,11 +107,14 @@
       "storageLocation": "Storage location",
       "available": "Available",
       "price": "Price",
-      "defaultLocation": "Default bin"
+      "defaultLocation": "Default bin",
+      "onOrder": "On order"
     },
     "quantityPieces": "{{qty}} pcs",
     "lowStock": "Low stock",
-    "notAvailable": "N/A"
+    "notAvailable": "N/A",
+    "onOrderPurchaseOrder": "Order {{number}}",
+    "onOrderTransfer": "Transfer {{number}}"
   },
   "bulk": {
     "heading": "Selection",
@@ -276,7 +284,18 @@
       "validationRequired": "Choose a bin and enter a positive quantity.",
       "success": "Stock received",
       "failed": "Failed to receive stock",
-      "submit": "Receive"
+      "submit": "Receive",
+      "unitCost": "Unit cost (€/pc)",
+      "usedValue": "Unit value used",
+      "valueEntered": "Entered",
+      "valueNone": "No average available",
+      "valueTotal": "Total value",
+      "reference": "Reference / delivery note",
+      "referencePlaceholder": "Optional",
+      "purchaseOrderHint": "For a purchase order, book the goods receipt there: quantity, price and document come from the order. Here you only book goods without an order.",
+      "purchaseOrderLink": "Go to purchase orders",
+      "invalidCost": "Unit cost must be 0 or greater.",
+      "purchaseOrderHintLabel": "Note on purchase orders"
     },
     "editItem": {
       "title": "Edit item",

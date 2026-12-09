@@ -1,6 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { Prisma, WorkshopMediaPurpose } from '@prisma/client';
 import { Test, TestingModule } from '@nestjs/testing';
+import { createHash } from 'node:crypto';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { createGlobalValidationPipe } from '../src/common/index.js';
@@ -360,6 +361,173 @@ describe('Mechanic Execution Engine (e2e)', () => {
       .expect(201);
 
     expect(replay.body.proposalId).toBe(res.body.proposalId);
+  });
+
+  // ─── Mechanic finding de-duplication (AUT-1487) ──────────────────────────
+
+  async function createFindingTask(title: string, notes: string) {
+    return runWithTenantContext(tenantId, async () => {
+      const task = await basePrisma.workshopTask.create({
+        data: {
+          tenant_id: tenantId,
+          workshop_order_id: orderId,
+          title,
+          sequence: 90,
+          status: 'NOT_STARTED',
+          mechanic_notes: notes,
+        },
+      });
+      return task.id;
+    });
+  }
+
+  function postFinding(forTaskId: string, commandId: string) {
+    return request(app.getHttpServer())
+      .post(`/api/mechanic/tasks/${forTaskId}/findings`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ command_id: commandId })
+      .expect(201);
+  }
+
+  function countPendingFindings(forTaskId: string) {
+    return prisma.agentProposal.count({
+      where: {
+        tenant_id: tenantId,
+        action_type: 'workshop_order.mechanic_finding',
+        status: 'PENDING',
+        payload_json: { path: ['workshop_task_id'], equals: forTaskId },
+      },
+    });
+  }
+
+  it('POST /tasks/:taskId/findings with a new command_id and the same text returns the open proposal', async () => {
+    const dedupTaskId = await createFindingTask(
+      'Dedup same text',
+      'Brake discs below minimum thickness',
+    );
+
+    const first = await postFinding(
+      dedupTaskId,
+      '51500000-0000-4000-8000-000000001487',
+    );
+    const second = await postFinding(
+      dedupTaskId,
+      '51500000-0000-4000-8000-000000001488',
+    );
+
+    expect(second.body.proposalId).toBe(first.body.proposalId);
+    expect(second.body.status).toBe('PENDING');
+    expect(second.body.createdAt).toBe(first.body.createdAt);
+    expect(await countPendingFindings(dedupTaskId)).toBe(1);
+  });
+
+  it('POST /tasks/:taskId/findings with changed notes creates a new proposal', async () => {
+    const changedTaskId = await createFindingTask(
+      'Dedup changed text',
+      'Brake discs below minimum thickness',
+    );
+    const first = await postFinding(
+      changedTaskId,
+      '51500000-0000-4000-8000-000000001489',
+    );
+
+    await request(app.getHttpServer())
+      .patch(`/api/mechanic/tasks/${changedTaskId}/diagnostics`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ mechanicNotes: 'Brake discs below minimum, pads worn too' })
+      .expect(200);
+    const second = await postFinding(
+      changedTaskId,
+      '51500000-0000-4000-8000-00000000148a',
+    );
+
+    expect(second.body.proposalId).not.toBe(first.body.proposalId);
+    expect(await countPendingFindings(changedTaskId)).toBe(2);
+  });
+
+  it('POST /tasks/:taskId/findings does not reuse a proposal of another tenant', async () => {
+    const notes = 'Cross tenant identical text';
+    const crossTaskId = await createFindingTask('Dedup cross tenant', notes);
+    const foreign = await createTestTenant(basePrisma, 'mech-dedup-foreign');
+    try {
+      await runWithTenantContext(foreign.tenantId, async () => {
+        await basePrisma.agentProposal.create({
+          data: {
+            tenant_id: foreign.tenantId,
+            trace_id: '51500000-0000-4000-8000-00000000148b',
+            action_type: 'workshop_order.mechanic_finding',
+            status: 'PENDING',
+            payload_json: {
+              workshop_task_id: crossTaskId,
+              finding: {
+                text: notes,
+                text_sha256: createHash('sha256').update(notes).digest('hex'),
+              },
+            },
+          },
+        });
+      });
+
+      const res = await postFinding(
+        crossTaskId,
+        '51500000-0000-4000-8000-00000000148c',
+      );
+
+      expect(res.body.traceId).toBe('51500000-0000-4000-8000-00000000148c');
+      expect(await countPendingFindings(crossTaskId)).toBe(1);
+    } finally {
+      await cleanupTestTenantGraph(basePrisma, foreign.tenantId);
+    }
+  });
+
+  it('GET /tasks/:taskId returns the latest finding with status and text', async () => {
+    const detailTaskId = await createFindingTask(
+      'Latest finding detail',
+      'Wheel bearing play',
+    );
+    const before = await request(app.getHttpServer())
+      .get(`/api/mechanic/tasks/${detailTaskId}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(before.body.latestFinding).toBeNull();
+
+    const sent = await postFinding(
+      detailTaskId,
+      '51500000-0000-4000-8000-00000000148d',
+    );
+    const after = await request(app.getHttpServer())
+      .get(`/api/mechanic/tasks/${detailTaskId}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+
+    expect(after.body.latestFinding).toMatchObject({
+      proposalId: sent.body.proposalId,
+      status: 'PENDING',
+      text: 'Wheel bearing play',
+    });
+  });
+
+  it('POST /tasks/:taskId/findings rejects non-TECH token with 403 and writes nothing', async () => {
+    const deniedTaskId = await createFindingTask(
+      'Finding denied',
+      'Should never be proposed',
+    );
+    const adminToken = createTestAuthToken(app.get(AuthService), fixtureTenant);
+    await request(app.getHttpServer())
+      .post(`/api/mechanic/tasks/${deniedTaskId}/findings`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ command_id: '51500000-0000-4000-8000-00000000148e' })
+      .expect(403);
+
+    expect(
+      await prisma.agentProposal.count({
+        where: {
+          tenant_id: tenantId,
+          action_type: 'workshop_order.mechanic_finding',
+          payload_json: { path: ['workshop_task_id'], equals: deniedTaskId },
+        },
+      }),
+    ).toBe(0);
   });
 
   it('POST /tasks/:taskId/findings attaches only GENERAL workshop media', async () => {
