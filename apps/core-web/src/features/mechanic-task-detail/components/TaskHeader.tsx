@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import type { MechanicTaskDetail } from '@/api/mechanic'
 import type { TaskHeaderActionHandlers, TaskHeaderActionState } from '../task-capabilities'
 import { TaskHeaderActions } from './TaskHeaderActions'
+import { TaskLaborTime } from './TaskLaborTime'
 
 type TaskHeaderProps = {
   task: MechanicTaskDetail
@@ -42,6 +43,9 @@ export function TaskHeader({
           <p className="text-muted-foreground text-sm mt-0.5">
             {t('mechanic.taskDetail.header.order', { orderNumber: task.orderNumber })}
           </p>
+          <div className="mt-2">
+            <TaskLaborTime task={task} isDone={isDone} />
+          </div>
         </div>
       </div>
 

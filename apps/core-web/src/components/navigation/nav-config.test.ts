@@ -55,7 +55,6 @@ const UNGATED_ROUTES = [
   '/inventory',
   '/stock-transfers',
   '/vendors',
-  '/purchase-orders',
   '/purchase-bills',
   '/settings',
   '/settings/finance',
@@ -72,6 +71,8 @@ const RECEIVABLES = '/finance/receivables'
 const LEGACY_OPEN_ITEMS = '/finance/legacy-open-items'
 const PLATFORM = '/platform/tenants'
 const INVENTORY_COUNTS = '/inventory-counts'
+/** Follows `purchase.order.read`: ACCOUNTING and TECH do not hold it (AUT-1554). */
+const PURCHASE_ORDERS = '/purchase-orders'
 
 type RoleCase = {
   name: string
@@ -99,33 +100,33 @@ const ROLE_CASES: RoleCase[] = [
     role: 'OWNER',
     platformRole: null,
     agentFlag: true,
-    gated: [CAMPAIGNS, AGENT, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, RECEIVABLES, LEGACY_OPEN_ITEMS],
+    gated: [PURCHASE_ORDERS, CAMPAIGNS, AGENT, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, RECEIVABLES, LEGACY_OPEN_ITEMS],
   },
   {
     name: 'OWNER, agent flag off',
     role: 'OWNER',
     platformRole: null,
     agentFlag: false,
-    gated: [CAMPAIGNS, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, RECEIVABLES, LEGACY_OPEN_ITEMS],
+    gated: [PURCHASE_ORDERS, CAMPAIGNS, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, RECEIVABLES, LEGACY_OPEN_ITEMS],
   },
   {
     name: 'ADMIN, agent flag on',
     role: 'ADMIN',
     platformRole: null,
     agentFlag: true,
-    gated: [CAMPAIGNS, AGENT, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, RECEIVABLES, LEGACY_OPEN_ITEMS],
+    gated: [PURCHASE_ORDERS, CAMPAIGNS, AGENT, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, RECEIVABLES, LEGACY_OPEN_ITEMS],
   },
   {
     name: 'ADMIN, agent flag off',
     role: 'ADMIN',
     platformRole: null,
     agentFlag: false,
-    gated: [CAMPAIGNS, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, RECEIVABLES, LEGACY_OPEN_ITEMS],
+    gated: [PURCHASE_ORDERS, CAMPAIGNS, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, RECEIVABLES, LEGACY_OPEN_ITEMS],
   },
-  { name: 'SALES, agent flag on', role: 'SALES', platformRole: null, agentFlag: true, gated: [CAMPAIGNS, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES] },
-  { name: 'SALES, agent flag off', role: 'SALES', platformRole: null, agentFlag: false, gated: [CAMPAIGNS, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES] },
-  { name: 'DEMO, agent flag on', role: 'DEMO', platformRole: null, agentFlag: true, gated: [CAMPAIGNS, HR] },
-  { name: 'DEMO, agent flag off', role: 'DEMO', platformRole: null, agentFlag: false, gated: [CAMPAIGNS, HR] },
+  { name: 'SALES, agent flag on', role: 'SALES', platformRole: null, agentFlag: true, gated: [PURCHASE_ORDERS, CAMPAIGNS, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES] },
+  { name: 'SALES, agent flag off', role: 'SALES', platformRole: null, agentFlag: false, gated: [PURCHASE_ORDERS, CAMPAIGNS, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES] },
+  { name: 'DEMO, agent flag on', role: 'DEMO', platformRole: null, agentFlag: true, gated: [PURCHASE_ORDERS, CAMPAIGNS, HR] },
+  { name: 'DEMO, agent flag off', role: 'DEMO', platformRole: null, agentFlag: false, gated: [PURCHASE_ORDERS, CAMPAIGNS, HR] },
   { name: 'ACCOUNTING, agent flag on', role: 'ACCOUNTING', platformRole: null, agentFlag: true, gated: [CREDIT_NOTES, EXPORT_READINESS, RECEIVABLES, LEGACY_OPEN_ITEMS] },
   { name: 'ACCOUNTING, agent flag off', role: 'ACCOUNTING', platformRole: null, agentFlag: false, gated: [CREDIT_NOTES, EXPORT_READINESS, RECEIVABLES, LEGACY_OPEN_ITEMS] },
   { name: 'TECH, agent flag on', role: 'TECH', platformRole: null, agentFlag: true, gated: [] },
@@ -135,14 +136,14 @@ const ROLE_CASES: RoleCase[] = [
     role: 'ADMIN',
     platformRole: 'SUPER_ADMIN',
     agentFlag: true,
-    gated: [CAMPAIGNS, PLATFORM, AGENT, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, RECEIVABLES, LEGACY_OPEN_ITEMS],
+    gated: [PURCHASE_ORDERS, CAMPAIGNS, PLATFORM, AGENT, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, RECEIVABLES, LEGACY_OPEN_ITEMS],
   },
   {
     name: 'SUPER_ADMIN (tenant ADMIN), agent flag off',
     role: 'ADMIN',
     platformRole: 'SUPER_ADMIN',
     agentFlag: false,
-    gated: [CAMPAIGNS, PLATFORM, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, RECEIVABLES, LEGACY_OPEN_ITEMS],
+    gated: [PURCHASE_ORDERS, CAMPAIGNS, PLATFORM, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, RECEIVABLES, LEGACY_OPEN_ITEMS],
   },
 ]
 

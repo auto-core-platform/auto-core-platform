@@ -18,6 +18,8 @@ import { DataTablePendingIcon, InteractionErrorMarker, isDataTablePendingRow } f
 import type { PendingCreateRow } from '@/features/interaction/use-list-pending-create'
 import type { PurchaseOrder } from '@/api/types'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { useAccess } from '@/access/use-access'
+import { canCreatePurchaseOrder } from '@/features/actions/action-role-predicates'
 import { createPurchaseOrderListActions } from '@/features/actions/purchasing-vendor-actions'
 import { toast } from 'sonner'
 import { DASHBOARD_WIDGET_SOURCE_PURCHASE_ORDERS } from '@/features/dashboard-widgets/sources'
@@ -63,6 +65,7 @@ function getPurchaseOrderTableLoadingState(
 }
 
 export default function PurchaseOrderList() {
+    const access = useAccess()
     const { t, rowBehaviourFor } = useFinanceRemovableList(createPurchaseOrderListActions, '/purchase-orders')
     const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
     const list = usePurchaseOrderListState(queryParams)
@@ -121,11 +124,13 @@ export default function PurchaseOrderList() {
                 <div className="min-w-0 max-sm:w-full">
                     <h1 className="text-2xl font-semibold tracking-tight">{t('purchaseOrders.list.title')}</h1>
                 </div>
-                <Button asChild className="max-sm:min-h-11">
-                    <Link to="/purchase-orders/new" data-action-id={ENTITY_ACTION_IDS.purchaseOrderCreate}>
-                        <Plus className="mr-2 h-4 w-4" /> {t('purchaseOrders.list.create')}
-                    </Link>
-                </Button>
+                {canCreatePurchaseOrder(access) && (
+                    <Button asChild className="max-sm:min-h-11">
+                        <Link to="/purchase-orders/new" data-action-id={ENTITY_ACTION_IDS.purchaseOrderCreate}>
+                            <Plus className="mr-2 h-4 w-4" /> {t('purchaseOrders.list.create')}
+                        </Link>
+                    </Button>
+                )}
             </div>
 
             <DataTable

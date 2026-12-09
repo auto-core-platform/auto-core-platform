@@ -303,6 +303,13 @@
       },
       "header": {
         "backAria": "Zurück zur Warteschlange",
+        "labor": {
+          "runningSince": "läuft seit {{time}}",
+          "total": "gesamt {{actual}} Std.",
+          "totalOf": "gesamt {{actual}} von {{planned}} Std.",
+          "overrun": "Vorgabe überschritten – Befund an Berater?",
+          "overrunAction": "Zum Befund"
+        },
         "order": "Auftrag {{orderNumber}}",
         "start": "Starten",
         "resume": "Fortsetzen",
