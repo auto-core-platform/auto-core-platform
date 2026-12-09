@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { AutoCorePage } from './pom/AutoCorePage';
 import { pageOverflow } from './utils/phone-layout';
+import { mockScopeContextHandshake } from './utils/scope-context-handshake';
 import { trackErrors } from './utils/track-errors';
 import { mockVehicleStockReports } from './utils/vehicle-stock-reports-mocks';
 
@@ -57,6 +59,10 @@ for (const { name, width, height } of [
   test(`reports page: margin KPI row shows revenue, margin percent and days to sell (${name})`, async ({ page }, testInfo) => {
     const errors = trackErrors(page);
     await page.setViewportSize({ width, height });
+    await mockScopeContextHandshake(page);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    );
     await mockVehicleStockReports(page, { marginReport: MARGIN_KPI_REPORT });
     await page.goto('/vehicle-stock/reports');
     await page.getByRole('tab', { name: 'Rohertrag' }).click();
