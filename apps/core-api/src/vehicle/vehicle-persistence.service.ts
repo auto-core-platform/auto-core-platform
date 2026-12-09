@@ -1,3 +1,4 @@
+import type { ExistingVinHolder } from './vehicle-vin-duplicate.js';
 import { Inject, Injectable } from '@nestjs/common';
 import {
   ImportEntityType,
@@ -94,6 +95,30 @@ export class VehiclePersistenceService {
       select: { custom_fields: true },
     });
     return row?.custom_fields ?? {};
+  }
+
+  /** The vehicle of the tenant that holds the VIN (AUT-1747), without the one being written. */
+  async findVehicleByVin(
+    tenantId: string,
+    vin: string,
+    excludeVehicleId?: string,
+  ): Promise<ExistingVinHolder | null> {
+    return this.prisma.vehicle.findFirst({
+      where: {
+        tenant_id: tenantId,
+        vin,
+        ...(excludeVehicleId ? { id: { not: excludeVehicleId } } : {}),
+      },
+      select: {
+        id: true,
+        make: true,
+        model: true,
+        plate: true,
+        customer: {
+          select: { first_name: true, last_name: true, company_name: true },
+        },
+      },
+    });
   }
 
   async customerExists(customerId: string, tenantId: string): Promise<boolean> {
@@ -379,7 +404,7 @@ export class VehiclePersistenceService {
     tenantId: string,
     siteId: string,
   ) {
-    return this.prisma.workshopOrder.findFirst({
+    const order = await this.prisma.workshopOrder.findFirst({
       where: {
         tenant_id: tenantId,
         site_id: siteId,
@@ -388,8 +413,25 @@ export class VehiclePersistenceService {
         tasks: { some: { title: PICKERL_TASK_TITLE } },
       },
       orderBy: { createdAt: 'desc' },
-      select: { id: true, order_number: true },
+      select: {
+        id: true,
+        order_number: true,
+        tasks: {
+          where: { tenant_id: tenantId, title: PICKERL_TASK_TITLE },
+          orderBy: { createdAt: 'asc' },
+          take: 1,
+          select: { id: true, status: true },
+        },
+      },
     });
+    if (!order) return null;
+    const task = order.tasks[0];
+    return {
+      id: order.id,
+      order_number: order.order_number,
+      pickerl_task_id: task?.id ?? null,
+      pickerl_task_status: task?.status ?? null,
+    };
   }
 
   async findPickerlContactLogs(tenantId: string, vehicleIds: string[]) {

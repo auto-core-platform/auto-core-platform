@@ -31,6 +31,30 @@ async function attach(testInfo: TestInfo, name: string, page: Page) {
   await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
 }
 
+/** Collects console errors, page errors and failed API responses of the flow. */
+function collectFlowErrors(page: Page): string[] {
+  const errors: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(`console: ${message.text()}`)
+  })
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+  page.on('response', (response) => {
+    if (response.url().includes('/api/') && response.status() >= 400) {
+      errors.push(`http ${response.status()}: ${response.url()}`)
+    }
+  })
+  return errors
+}
+
+/** Answers the shell requests next to the list calls, so error collection sees only the flow. */
+async function mockShell(page: Page) {
+  for (const path of ['/api/me/sites', '/api/saved-views']) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    )
+  }
+}
+
 /** The unpaged list: every non-cursor request gets all rows in one answer (the cursor mock handles the rest). */
 async function mockUnpagedFallback(page: Page, rows: unknown[]) {
   const unpaged: URL[] = []
@@ -120,6 +144,22 @@ test.describe('Gewährleistung fällig infinite list (AUT-963)', () => {
     expect(requests.count).toHaveLength(0)
     await expect(page.getByRole('combobox', { name: deCommon.dataTable.rowsPerPageAria })).toBeVisible()
     await attach(testInfo, 'gewaehrleistung-due-search-unpaged-de-1280', page)
+  })
+
+  test('phone cards show vehicle, customer and Basisfrist end at 390px', async ({ page }, testInfo) => {
+    await mockShell(page)
+    await mockCursorList(page, { path: API, rows: dueRows() })
+    const errors = collectFlowErrors(page)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await new AutoCorePage(page, deVehicles.gewaehrleistungDue.title).navigate(PATH)
+
+    const card = rowLocator(page, 390).first()
+    await expect(card).toContainText('W-1000 · 2020')
+    await expect(card).toContainText('Maria Gruber 1')
+    await expect(card).toContainText('10.01.2027')
+    await expectNoPageScroll(page)
+    expect(errors).toEqual([])
+    await attach(testInfo, 'gewaehrleistung-due-card-basisfrist-de-390', page)
   })
 
   test('shows the empty state at 375px', async ({ page }, testInfo) => {

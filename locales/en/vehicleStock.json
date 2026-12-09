@@ -15,7 +15,7 @@
     "sales": "Sales",
     "addVehicle": "Vehicle",
     "saveViewTitle": "Vehicle Stock",
-    "searchPlaceholder": "VIN, plate, vehicle, color",
+    "searchPlaceholder": "VIN, plate, vehicle, customer",
     "statusFilterAria": "Filter by status",
     "allStatuses": "All statuses",
     "deleteDraftTitle": "Delete draft purchase",
@@ -29,9 +29,23 @@
       "plate": "Plate",
       "color": "Color",
       "status": "Status",
-      "rowIndicator": "Vehicle"
+      "rowIndicator": "Vehicle",
+      "standingDays": "Days in stock",
+      "price": "Price",
+      "mileage": "km",
+      "kind": "Type",
+      "reservedFor": "Reserved for",
+      "location": "Location"
     },
     "openRecallBadge": "Recall open",
+    "standingDaysUnit": "{{count}} d",
+    "standingDaysLong": "Long-stander: {{count}} days",
+    "standingDaysAria": "{{count}} days in stock",
+    "kind": {
+      "USED": "Used",
+      "NEW": "New",
+      "DEMO": "Demo"
+    },
     "draftAge_one": "created {{count}} day ago",
     "draftAge_other": "created {{count}} days ago",
     "draftAgeToday": "created today",
@@ -84,6 +98,46 @@
       "color": "Color",
       "key_number": "Key number",
       "registration_certificate_no": "Registration certificate"
+    },
+    "openPrep": "Open stock prep",
+    "prep": {
+      "title": "Stock prep",
+      "loadFailed": "Stock prep could not be loaded.",
+      "none": "No stock prep running.",
+      "order": "Order",
+      "status": "Status",
+      "appointment": "Appointment",
+      "noAppointment": "No appointment",
+      "value": "Order value (net)"
+    },
+    "unavailableReason": "Only for “In Stock” or “Reserved”.",
+    "cost": {
+      "add": "Add cost",
+      "title": "Book external cost",
+      "amount": "Net amount (€)",
+      "amountInvalid": "Enter a valid amount, e.g. 350.00.",
+      "category": "Type",
+      "categories": {
+        "PAINT": "Paint shop",
+        "TRANSPORT": "Transport",
+        "INSPECTION": "External inspection",
+        "REPAIR": "External repair",
+        "OTHER": "Other"
+      },
+      "supplier": "Supplier",
+      "document": "Receipt number",
+      "date": "Date",
+      "notes": "Note",
+      "save": "Book",
+      "booked": "Cost booked.",
+      "bookFailed": "Could not book the cost.",
+      "reverse": "Cancel",
+      "reverseTitle": "Cancel this cost entry?",
+      "reverseDescription": "The cost basis drops by this amount again. A counter entry is added to the ledger.",
+      "keep": "Keep",
+      "reversed": "Cost cancelled.",
+      "reverseFailed": "Could not cancel the cost.",
+      "reversal": "Cancellation"
     }
   },
   "purchase": {
@@ -145,6 +199,7 @@
     "backAria": "Back to vehicle stock",
     "backToVehicleAria": "Back to vehicle",
     "viewStock": "View stock",
+    "reservedBuyerHint": "Reserved for {{name}}",
     "buyer": "Buyer",
     "salePriceGross": "Sale price (gross)",
     "priceInsight": {
@@ -286,6 +341,11 @@
     "pageSummary": "Page {{page}} of {{total}}",
     "daysUnit": "{{count}} days",
     "dateMissing": "Date missing",
+    "askingSource": {
+      "LISTING": "Source: listing",
+      "SALE_DRAFT": "Source: sale draft"
+    },
+    "calcProfitSummary": "Calc. gross profit (page): {{amount}}",
     "ageTotals": {
       "vehicles": "Vehicles",
       "stockValue": "Stock value",
@@ -311,6 +371,7 @@
       "age": "Days in stock",
       "costBasis": "Cost basis",
       "askingPrice": "Asking price",
+      "calcProfit": "Calc. gross profit",
       "location": "Location"
     },
     "marginTable": {
@@ -318,6 +379,7 @@
       "saleNumber": "Sale number",
       "buyer": "Buyer",
       "vehicle": "Vehicle",
+      "invoiceNumber": "Invoice number",
       "role": "Role",
       "netSale": "Net sale",
       "costBasis": "Cost basis",
@@ -341,6 +403,7 @@
       "daysInStock": "Days in stock",
       "costBasisEur": "Cost basis (EUR)",
       "askingPriceEur": "Asking price (EUR)",
+      "calcProfitEur": "Calc. gross profit (EUR)",
       "location": "Location"
     },
     "csvMargin": {

@@ -107,6 +107,15 @@ export class StockTransferResponseDto {
   lines!: StockTransferLineResponseDto[];
 }
 
+export class StockTransferOpenStepsResponseDto {
+  @ApiProperty({
+    example: 3,
+    description:
+      'Transfer steps the caller can act on at the site: approve/reject (OWNER/ADMIN) and ship at the source, receive at the destination.',
+  })
+  count!: number;
+}
+
 export class StockTransferHistoryLineDto {
   @ApiProperty({ type: String, nullable: true })
   sku!: string | null;

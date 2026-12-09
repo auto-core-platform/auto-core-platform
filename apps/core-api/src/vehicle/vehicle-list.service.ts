@@ -30,17 +30,34 @@ import {
   vehicleListFilterContext,
   type VehicleCursorQuery,
 } from './vehicle-list-cursor.js';
-import { VehicleQueryBuilder } from './vehicle-query.builder.js';
+import {
+  VehicleQueryBuilder,
+  type VehicleKind,
+} from './vehicle-query.builder.js';
 
 function buildVehicleListWhere(
   tenantId: string,
   search: string | undefined,
   legacyEntityIds: string[],
+  kind: VehicleKind | undefined,
+  authorizedSiteIds: readonly string[],
+  customFilters: Prisma.VehicleWhereInput[],
 ): Prisma.VehicleWhereInput {
-  const baseWhere = VehicleQueryBuilder.buildWhere(tenantId, search);
+  const baseWhere = VehicleQueryBuilder.buildWhere(
+    tenantId,
+    search,
+    kind,
+    authorizedSiteIds,
+  );
+  const baseAnd = baseWhere.AND;
   return {
     ...baseWhere,
     tenant_id: tenantId,
+    // The kind conditions and the custom-field filters both live in AND.
+    AND: [
+      ...(Array.isArray(baseAnd) ? baseAnd : baseAnd ? [baseAnd] : []),
+      ...customFilters,
+    ],
     ...(legacyEntityIds.length
       ? { OR: [...(baseWhere.OR ?? []), { id: { in: legacyEntityIds } }] }
       : {}),
@@ -137,10 +154,14 @@ export class VehicleListService {
             sortConfig: config,
             cursor: query.cursor,
             limit: resolveVehicleCursorLimit(query.limit),
-            baseWhere: {
-              ...buildVehicleListWhere(tenantId, query.search, legacyEntityIds),
-              AND: customFilters,
-            },
+            baseWhere: buildVehicleListWhere(
+              tenantId,
+              query.search,
+              legacyEntityIds,
+              query.vehicleKind,
+              authorizedSiteIds,
+              customFilters,
+            ),
           },
           {
             findMany: (where, orderBy, take) =>
@@ -189,7 +210,7 @@ export class VehicleListService {
 
   /** Same resolver as the list, no keyset and no sort (ADR-0035 §5). */
   async cappedListCount(
-    query: Pick<VehicleCursorQuery, 'search'>,
+    query: Pick<VehicleCursorQuery, 'search' | 'vehicleKind'>,
     scopeContextHeader: string | undefined,
     customFields?: URLSearchParams,
   ) {
@@ -201,17 +222,27 @@ export class VehicleListService {
       scopeContextHeader,
       { id: 'VehicleController.cappedCount', scope: 'tenant' },
       async ({ tx, tenantId }) => {
-        const legacyEntityIds = query.search
-          ? await findExternalEntityIds(tx, {
-              tenantId,
-              entityType: ImportEntityType.VEHICLE,
-              externalId: query.search,
-            })
-          : [];
-        return cappedVehicleListCount(tx, {
-          ...buildVehicleListWhere(tenantId, query.search, legacyEntityIds),
-          AND: buildCustomFieldListFilters(activeDefs, customFields),
-        });
+        const [authorizedSiteIds, legacyEntityIds] = await Promise.all([
+          this.siteContext.listAuthorizedSiteIds(),
+          query.search
+            ? findExternalEntityIds(tx, {
+                tenantId,
+                entityType: ImportEntityType.VEHICLE,
+                externalId: query.search,
+              })
+            : Promise.resolve([]),
+        ]);
+        return cappedVehicleListCount(
+          tx,
+          buildVehicleListWhere(
+            tenantId,
+            query.search,
+            legacyEntityIds,
+            query.vehicleKind,
+            authorizedSiteIds,
+            buildCustomFieldListFilters(activeDefs, customFields),
+          ),
+        );
       },
     );
   }
