@@ -27,3 +27,5 @@ export const PREFERRED_VOICE_MIME_TYPES = [
 ]
 
 export const EMPTY_PART_REQUEST_FORM = { itemNo: '', description: '', qty: '1' }
+
+export const FINDING_NOTES_ID = 'mechanic-finding-notes'

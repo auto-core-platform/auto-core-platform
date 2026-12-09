@@ -1,4 +1,5 @@
 import {
+  ConflictException,
   Injectable,
   NotFoundException,
   BadRequestException,
@@ -12,7 +13,11 @@ import { allocatePurchaseInvoiceNumber } from './purchase-invoice-number.util.js
 export class PurchaseInvoiceLifecycleService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async post(tenantId: string, id: string): Promise<{ success: boolean }> {
+  async post(
+    tenantId: string,
+    id: string,
+    acknowledgeTotalDifference = false,
+  ): Promise<{ success: boolean }> {
     return this.prisma.$transaction(async (tx) => {
       // 1. Check if invoice exists and is DRAFT
       const invoice = await tx.purchaseInvoice.findFirst({
@@ -22,6 +27,18 @@ export class PurchaseInvoiceLifecycleService {
       if (!invoice) throw new NotFoundException('Invoice not found');
       if (invoice.status !== PurchaseInvoiceStatus.DRAFT) {
         throw new BadRequestException('Only DRAFT invoices can be posted');
+      }
+
+      if (
+        !acknowledgeTotalDifference &&
+        invoice.document_total &&
+        !invoice.document_total.equals(invoice.total_amount)
+      ) {
+        throw new ConflictException({
+          code: 'PURCHASE_INVOICE_TOTAL_MISMATCH',
+          message:
+            'The bill total differs from the total on the document. Confirm to post anyway.',
+        });
       }
 
       // 2. Count lines atomically

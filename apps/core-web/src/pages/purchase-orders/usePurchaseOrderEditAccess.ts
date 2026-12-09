@@ -1,12 +1,15 @@
 import { useCallback, useState } from "react";
 import type { PurchaseOrder } from "@/api/types";
+import { useAccess } from "@/access/use-access";
+import { canUpdatePurchaseOrder } from "@/features/actions/action-role-predicates";
 
 /**
  * Who may change the lines of a purchase order:
  * DRAFT is open, SENT/PARTIAL only after a deliberate unlock (the vendor already has the order),
- * COMPLETED is read-only.
+ * COMPLETED is read-only. Without `purchase.order.update` nothing is editable and there is no unlock.
  */
 export function usePurchaseOrderEditAccess(po: PurchaseOrder | undefined) {
+  const mayUpdate = canUpdatePurchaseOrder(useAccess());
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [unlockedOrderId, setUnlockedOrderId] = useState<string | null>(null);
   const unlock = useCallback(() => {
@@ -17,12 +20,13 @@ export function usePurchaseOrderEditAccess(po: PurchaseOrder | undefined) {
   const readOnly = status === "COMPLETED";
   const needsUnlock = status === "SENT" || status === "PARTIAL";
   const editable =
-    status === "DRAFT" || (needsUnlock && unlockedOrderId === po?.id);
+    mayUpdate &&
+    (status === "DRAFT" || (needsUnlock && unlockedOrderId === po?.id));
 
   return {
     editable,
     readOnly,
-    canUnlock: needsUnlock && !editable,
+    canUnlock: mayUpdate && needsUnlock && !editable,
     unlock,
     confirmOpen,
     setConfirmOpen,

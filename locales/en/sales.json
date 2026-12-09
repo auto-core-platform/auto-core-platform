@@ -16,6 +16,13 @@
       "description": "Finalized and draft customer invoices across sales channels.",
       "newInvoice": "Invoice",
       "saveViewTitle": "Invoices",
+      "quickFilters": {
+        "label": "Status filter",
+        "draft": "Drafts",
+        "open": "Open",
+        "overdue": "Overdue",
+        "paid": "Paid"
+      },
       "unknownStatusFilter": "Unknown status filter ignored: {{values}}",
       "searchPlaceholder": "Search invoices...",
       "balanceSummary": "Paid: {{paid}} · Outstanding: {{outstanding}}",
@@ -32,7 +39,9 @@
       "createFailed": "The invoice draft could not be created."
     },
     "paymentState": {
-      "partiallyPaid": "Partially paid"
+      "partiallyPaid": "Partially paid",
+      "open": "Open",
+      "credited": "Credited"
     },
     "newPage": {
       "title": "Sales invoices need a source order",
@@ -58,6 +67,8 @@
       "taskSubtotal": "Task Subtotal",
       "creditFully": "Fully credited",
       "creditPartially": "Partially credited",
+      "workshopOrder": "Workshop order",
+      "issueInOrder": "Issue in workshop order",
       "creditNoteGuidance": "Credit notes can only be issued by OWNER or ADMIN.",
       "creditNote": "Credit Note",
       "generatingPdf": "Generating...",
@@ -69,6 +80,7 @@
       "customer": "Customer",
       "date": "Date",
       "dueDate": "Due Date",
+      "supplyDate": "Supply date",
       "paymentTerms": "Payment terms",
       "lineItems": "Line Items",
       "columns": {
@@ -110,6 +122,9 @@
       "emailLabel": "Email: {{email}}",
       "invoiceDate": "Invoice Date",
       "dueDate": "Due Date",
+      "supplyDate": "Supply date",
+      "supplyDateTo": "Supply end (optional)",
+      "supplyRangeInvalid": "End before start",
       "dateRequired": "Date required",
       "subtotal": "Subtotal",
       "taxVat": "Tax (VAT)",

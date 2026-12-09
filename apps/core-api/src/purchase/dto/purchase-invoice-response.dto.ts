@@ -150,6 +150,15 @@ export class PurchaseInvoiceResponseDto {
   @ApiProperty({ type: String, example: '100.00' })
   total_amount!: string;
 
+  @ApiProperty({
+    type: String,
+    example: '100.00',
+    required: false,
+    nullable: true,
+    description: 'Gross total printed on the paper bill (null = not entered).',
+  })
+  document_total?: string | null;
+
   @ApiProperty({ type: String, example: '0.00' })
   paid_amount!: string;
 

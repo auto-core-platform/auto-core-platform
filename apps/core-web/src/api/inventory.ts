@@ -41,7 +41,7 @@ export function isInventoryCursorSort(sortField?: string): boolean {
 
 export const inventoryKeys = {
     all: ['inventory'] as const,
-    list: (params: { page?: number; pageSize?: number; search?: string; brand?: string; location?: string; sortField?: string; sortDirection?: 'asc' | 'desc' }) => [...inventoryKeys.all, 'list', params] as const,
+    list: (params: { page?: number; pageSize?: number; search?: string; brand?: string; vendorId?: string; notVendorId?: string; location?: string; sortField?: string; sortDirection?: 'asc' | 'desc' }) => [...inventoryKeys.all, 'list', params] as const,
     cursorList: (params: InventoryCursorParams) => [...inventoryKeys.all, 'cursor-list', params] as const,
     cappedCount: (filters: InventoryCursorFilters) => [...inventoryKeys.all, 'capped-count', filters] as const,
     detail: (itemId: string) => [...inventoryKeys.all, 'detail', itemId] as const,
@@ -73,6 +73,10 @@ export function useInventory(
         pageSize?: number
         search?: string
         brand?: string
+        /** Only parts of brands this vendor supports (filtered by the API). */
+        vendorId?: string
+        /** Only parts of brands this vendor does not support. */
+        notVendorId?: string
         location?: string
         sortField?: string
         sortDirection?: 'asc' | 'desc'
@@ -93,6 +97,8 @@ export function useInventory(
                 pageSize: params.pageSize,
                 search: params.search,
                 brand: params.brand,
+                vendorId: params.vendorId,
+                notVendorId: params.notVendorId,
                 location: params.location,
                 sortField: params.sortField,
                 sortDirection: params.sortDirection,
