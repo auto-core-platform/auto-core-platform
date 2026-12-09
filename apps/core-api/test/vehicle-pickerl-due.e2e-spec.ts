@@ -811,37 +811,40 @@ describe('Pickerl Due (e2e)', () => {
 
     it('accepts default and explicit posts for a vehicle due more than 12 months ahead and takes the previous due month from the prior record (AUT-1806)', async () => {
       const todayYear = new Date().getUTCFullYear();
-      const farVehicle = await basePrisma.vehicle.create({
-        data: {
-          tenant_id: tenantId,
-          customer_id: consentedCustomerId,
-          make: 'VW',
-          model: 'FarDue',
-          year: 2020,
-          plate: 'W-FARDUE',
-          inventory_role: 'CUSTOMER',
-          first_registration_date: FIXTURE_FIRST_REGISTRATION,
-        },
-      });
-      await basePrisma.vehicleInspectionRecord.createMany({
-        data: [
-          {
+      const farVehicle = await runWithTenantContext(tenantId, async () => {
+        const vehicle = await basePrisma.vehicle.create({
+          data: {
             tenant_id: tenantId,
-            vehicle_id: farVehicle.id,
-            inspection_type: 'PICKERL_57A',
-            inspected_on: new Date(`${todayYear - 3}-06-15`),
-            plaketten_valid_until_year: todayYear - 1,
-            plaketten_valid_until_month: 6,
+            customer_id: consentedCustomerId,
+            make: 'VW',
+            model: 'FarDue',
+            year: 2020,
+            plate: 'W-FARDUE',
+            inventory_role: 'CUSTOMER',
+            first_registration_date: FIXTURE_FIRST_REGISTRATION,
           },
-          {
-            tenant_id: tenantId,
-            vehicle_id: farVehicle.id,
-            inspection_type: 'PICKERL_57A',
-            inspected_on: new Date(`${todayYear - 1}-06-15`),
-            plaketten_valid_until_year: todayYear + 2,
-            plaketten_valid_until_month: 6,
-          },
-        ],
+        });
+        await basePrisma.vehicleInspectionRecord.createMany({
+          data: [
+            {
+              tenant_id: tenantId,
+              vehicle_id: vehicle.id,
+              inspection_type: 'PICKERL_57A',
+              inspected_on: new Date(`${todayYear - 3}-06-15`),
+              plaketten_valid_until_year: todayYear - 1,
+              plaketten_valid_until_month: 6,
+            },
+            {
+              tenant_id: tenantId,
+              vehicle_id: vehicle.id,
+              inspection_type: 'PICKERL_57A',
+              inspected_on: new Date(`${todayYear - 1}-06-15`),
+              plaketten_valid_until_year: todayYear + 2,
+              plaketten_valid_until_month: 6,
+            },
+          ],
+        });
+        return vehicle;
       });
       const url = `/api/vehicles/${farVehicle.id}/pickerl-contacts`;
       const defaults = await request(app.getHttpServer())
