@@ -15,6 +15,7 @@ import { PurchaseOrderSearchProvider } from './providers/purchase-order-search.p
 import { SalesOrderSearchProvider } from './providers/sales-order-search.provider.js';
 import { SiteSearchProvider } from './providers/site-search.provider.js';
 import { StockVehicleSearchProvider } from './providers/stock-vehicle-search.provider.js';
+import { StockTransferSearchProvider } from './providers/stock-transfer-search.provider.js';
 import { TyreSetSearchProvider } from './providers/tyre-set-search.provider.js';
 import { UserSearchProvider } from './providers/user-search.provider.js';
 import { VehicleSaleSearchProvider } from './providers/vehicle-sale-search.provider.js';
@@ -44,6 +45,7 @@ export function createSearchProviders(prisma: PrismaService): SearchProvider[] {
     new VendorSearchProvider(prisma),
     new PurchaseOrderSearchProvider(prisma),
     new PurchaseInvoiceSearchProvider(prisma),
+    new StockTransferSearchProvider(prisma),
     new EmployeeSearchProvider(prisma),
     new UserSearchProvider(prisma),
     new LegalEntitySearchProvider(prisma),
