@@ -28,6 +28,11 @@ import {
   OPEN_NOTICE_DETAIL_LIMIT,
 } from './vehicle-party.query.js';
 import { dayToDate } from './vehicle-party-date.util.js';
+import {
+  buildPickerlDueBuckets,
+  pickerlDueOrderBy,
+  type PickerlDueBucketFilter,
+} from './pickerl/pickerl-due-buckets.js';
 import { withPlateNormalized } from './vehicle-plate.util.js';
 import {
   lockVehicleForPartyWrite,
@@ -357,9 +362,65 @@ export class VehiclePersistenceService {
     };
   }
 
-  async findPickerlCandidates(where: Prisma.VehicleWhereInput) {
+  /** Due months ('YYYY-MM') that have Pickerl contact logs in the tenant (a handful, not one per vehicle). */
+  async findPickerlContactDueMonths(tenantId: string): Promise<string[]> {
+    const rows = await this.prisma.pickerlContactLog.findMany({
+      where: { tenant_id: tenantId, due_month: { not: null } },
+      distinct: ['due_month'],
+      select: { due_month: true },
+    });
+    return rows.flatMap((row) => (row.due_month ? [row.due_month] : []));
+  }
+
+  /**
+   * One page of the Pickerl due list, ranked, filtered and counted in the database (AUT-1820): the
+   * list order is split into status buckets, each counted, and only the buckets the page overlaps are read.
+   */
+  async findPickerlDueRankedPage(
+    tenantId: string,
+    filter: PickerlDueBucketFilter,
+    page: { offset: number; limit: number },
+  ): Promise<{ ids: string[]; total: number }> {
+    const buckets = buildPickerlDueBuckets(tenantId, filter);
+    const counts = await Promise.all(
+      buckets.map((bucket) =>
+        this.prisma.vehicle.count({ where: bucket.where }),
+      ),
+    );
+    const total = counts.reduce((sum, count) => sum + count, 0);
+
+    const pageEnd = page.offset + page.limit;
+    const reads: Promise<string[]>[] = [];
+    let bucketStart = 0;
+    buckets.forEach((bucket, index) => {
+      const bucketEnd = bucketStart + counts[index];
+      const from = Math.max(page.offset, bucketStart);
+      const to = Math.min(pageEnd, bucketEnd);
+      if (from < to) {
+        reads.push(
+          this.prisma.vehicle
+            .findMany({
+              where: bucket.where,
+              orderBy: pickerlDueOrderBy(bucket, filter.today),
+              skip: from - bucketStart,
+              take: to - from,
+              select: { id: true },
+            })
+            .then((rows) => rows.map((row) => row.id)),
+        );
+      }
+      bucketStart = bucketEnd;
+    });
+    const ids = (await Promise.all(reads)).flat();
+    return { ids, total };
+  }
+
+  async findPickerlVehiclesByIds(tenantId: string, ids: string[]) {
+    if (ids.length === 0) {
+      return [];
+    }
     return this.prisma.vehicle.findMany({
-      where,
+      where: { tenant_id: tenantId, id: { in: ids } },
       include: {
         customer: true,
         inspection_records: {

@@ -26,6 +26,7 @@ import {
   type ResolveCustomFields,
 } from './vehicle-persistence.service.js';
 import { VehiclePickerlDueService } from './vehicle-pickerl-due.service.js';
+import { VehiclePickerlQueryBuilder } from './vehicle-pickerl-query.builder.js';
 import { VehiclePickerlBarrierService } from './vehicle-pickerl-barrier.service.js';
 import { rethrowVehiclePrismaError } from './vehicle-prisma-error.util.js';
 import { throwIfVinDuplicate } from './vehicle-vin-duplicate.js';
@@ -85,30 +86,41 @@ export class VehicleService {
     return this.maskVehicleCustomFieldsWithDefs(vehicle, activeDefs);
   }
 
-  async getPickerlDueData(
+  /** One DB-ranked page of the Pickerl due list (list, dashboard cards, MCP). */
+  async getPickerlDuePage(
     query: PickerlDueListQueryDto | PickerlDueListExportQueryDto,
+    page: { offset: number; limit: number },
   ) {
     const tenantId = await this.tenantContext.getTenantId();
     const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
 
-    return this.pickerlDue.listDue(
+    return this.pickerlDue.listDuePage(
       query,
       { tenantId, authorizedSiteIds },
       new Date(),
+      page,
     );
   }
 
   async findPickerlDue(query: PickerlDueListQueryDto) {
-    const allData = await this.getPickerlDueData(query);
+    const { page, pageSize, skip } =
+      VehiclePickerlQueryBuilder.resolvePage(query);
+    const { rows, total } = await this.getPickerlDuePage(query, {
+      offset: skip,
+      limit: pageSize,
+    });
     const [tenantId, activeSiteId] = await Promise.all([
       this.tenantContext.getTenantId(),
       this.siteContext.resolveSiteId(),
     ]);
 
-    return this.pickerlDue.findDuePage(allData, query, {
-      tenantId,
-      activeSiteId,
-    });
+    return {
+      data: await this.pickerlDue.attachOpenOrders(rows, {
+        tenantId,
+        activeSiteId,
+      }),
+      meta: { total, page, pageSize, pageCount: Math.ceil(total / pageSize) },
+    };
   }
 
   async findOpenPickerlWorkshopOrder(vehicleId: string) {
@@ -121,9 +133,16 @@ export class VehicleService {
   }
 
   async exportPickerlDueCsv(query: PickerlDueListExportQueryDto) {
-    const allData = await this.getPickerlDueData(query);
+    const tenantId = await this.tenantContext.getTenantId();
+    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
 
-    return buildPickerlDueCsv(allData);
+    return buildPickerlDueCsv(
+      await this.pickerlDue.listDueAll(
+        query,
+        { tenantId, authorizedSiteIds },
+        new Date(),
+      ),
+    );
   }
 
   async recordPickerlContact(

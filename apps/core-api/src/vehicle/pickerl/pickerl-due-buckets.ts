@@ -1,0 +1,323 @@
+import type { Prisma } from '@prisma/client';
+import {
+  compareUtcDates,
+  endOfMonthUtc,
+  type YearMonth,
+} from './pickerl-date.util.js';
+import { pickerlStatusForDueMonth } from './compute-pickerl-due.js';
+import {
+  resolvePickerlRuleSet,
+  type PickerlRuleSetId,
+} from './pickerl-rule-sets.js';
+
+/**
+ * AUT-1820: the Pickerl due list ranks in the database. A vehicle's final status depends on "today",
+ * so the persisted due month index (`pickerl_due_idx_*`, kept by DB triggers) is split into status
+ * intervals for the given day, and the list is read bucket by bucket in the list order
+ * OVERDUE, DUE_SOON, OK, UNKNOWN with a due month, UNKNOWN without one.
+ */
+export type PickerlDueBucketId =
+  'OVERDUE' | 'DUE_SOON' | 'OK' | 'UNKNOWN_DUE' | 'UNKNOWN_NULL';
+
+export interface PickerlDueBucket {
+  id: PickerlDueBucketId;
+  where: Prisma.VehicleWhereInput;
+  /** Rows of the bucket are listed by due month, then id. */
+  orderByDue: boolean;
+}
+
+export interface PickerlDueBucketFilter {
+  today: Date;
+  /** Window end (last millisecond of today + window days); null without a window. */
+  windowEndDate: Date | null;
+  status?: string;
+  contacted?: 'yes' | 'no' | 'older_than';
+  contactedDays?: number;
+  /** Search clause over all customer vehicles (AUT-1804). */
+  search?: Prisma.VehicleWhereInput | null;
+  /** Due months ('YYYY-MM') that carry contact logs of the tenant; only read with `contacted`. */
+  contactedDueMonths?: readonly string[];
+}
+
+type DueColumn = 'pickerl_due_idx_legacy' | 'pickerl_due_idx_kfg42';
+
+/** One persisted due column per rule set; a new rule set without a column does not compile. */
+const DUE_COLUMN_BY_RULE_SET: Record<PickerlRuleSetId, DueColumn> = {
+  'm1-legacy-pre-2027': 'pickerl_due_idx_legacy',
+  'm1-kfg42-from-2027-05-19': 'pickerl_due_idx_kfg42',
+};
+
+const DEFAULT_CONTACTED_DAYS = 14;
+const SCAN_MONTHS = 14;
+
+interface Interval {
+  gte?: number;
+  lte?: number;
+}
+type RawStatus = 'OVERDUE' | 'DUE_SOON' | 'OK';
+
+export function pickerlDueColumn(today: Date): DueColumn {
+  return DUE_COLUMN_BY_RULE_SET[resolvePickerlRuleSet(today).id];
+}
+
+export function monthIndex({ year, month }: YearMonth): number {
+  return year * 12 + month - 1;
+}
+
+export function parseDueMonthIndex(dueMonth: string): number {
+  const [year, month] = dueMonth.split('-').map(Number);
+  return monthIndex({ year, month });
+}
+
+function fromIndex(idx: number): YearMonth {
+  return { year: Math.floor(idx / 12), month: (idx % 12) + 1 };
+}
+
+/**
+ * Due month index intervals per raw status on `today`. Months before the scanned span are OVERDUE and
+ * months after it are OK; inside, the real tolerance rules (incl. the 2027 transition) decide.
+ */
+function rawStatusIntervals(today: Date): Record<RawStatus, Interval[]> {
+  const ruleSet = resolvePickerlRuleSet(today);
+  const todayIdx = monthIndex({
+    year: today.getUTCFullYear(),
+    month: today.getUTCMonth() + 1,
+  });
+  const first = todayIdx - SCAN_MONTHS;
+  const last = todayIdx + SCAN_MONTHS;
+  const result: Record<RawStatus, Interval[]> = {
+    OVERDUE: [{ lte: first - 1 }],
+    DUE_SOON: [],
+    OK: [{ gte: last + 1 }],
+  };
+  let runStart = first;
+  let runStatus = pickerlStatusForDueMonth(
+    today,
+    fromIndex(first),
+    ruleSet,
+  ) as RawStatus;
+  for (let idx = first + 1; idx <= last + 1; idx += 1) {
+    const status =
+      idx > last
+        ? null
+        : (pickerlStatusForDueMonth(
+            today,
+            fromIndex(idx),
+            ruleSet,
+          ) as RawStatus);
+    if (status !== runStatus) {
+      result[runStatus].push({ gte: runStart, lte: idx - 1 });
+      runStart = idx;
+      runStatus = status as RawStatus;
+    }
+  }
+  return {
+    OVERDUE: mergeIntervals(result.OVERDUE),
+    DUE_SOON: mergeIntervals(result.DUE_SOON),
+    OK: mergeIntervals(result.OK),
+  };
+}
+
+/** Joins touching intervals; a missing bound is open. */
+function mergeIntervals(intervals: Interval[]): Interval[] {
+  const sorted = [...intervals].sort(
+    (left, right) =>
+      (left.gte ?? Number.NEGATIVE_INFINITY) -
+      (right.gte ?? Number.NEGATIVE_INFINITY),
+  );
+  const merged: Interval[] = [];
+  for (const interval of sorted) {
+    const previous = merged[merged.length - 1];
+    if (
+      previous &&
+      previous.lte !== undefined &&
+      (interval.gte ?? Number.NEGATIVE_INFINITY) <= previous.lte + 1
+    ) {
+      previous.lte =
+        interval.lte === undefined
+          ? undefined
+          : Math.max(previous.lte, interval.lte);
+    } else {
+      merged.push({ ...interval });
+    }
+  }
+  return merged;
+}
+
+/** Highest due month index whose month end lies on or before the window end. */
+function maxDueIdxInWindow(windowEndDate: Date): number {
+  const idx = monthIndex({
+    year: windowEndDate.getUTCFullYear(),
+    month: windowEndDate.getUTCMonth() + 1,
+  });
+  return compareUtcDates(endOfMonthUtc(fromIndex(idx)), windowEndDate) <= 0
+    ? idx
+    : idx - 1;
+}
+
+function inIntervals(
+  column: DueColumn,
+  intervals: Interval[],
+): Prisma.VehicleWhereInput {
+  return { OR: intervals.map((interval) => ({ [column]: interval })) };
+}
+
+/**
+ * Contact filter per bucket. A contact counts for a vehicle when its log carries the vehicle's due
+ * month (AUT-1041), so the log months are enumerated and matched against the persisted due index.
+ */
+function contactWhere(
+  filter: PickerlDueBucketFilter,
+  column: DueColumn,
+  nullDue: boolean,
+): Prisma.VehicleWhereInput | null {
+  if (!filter.contacted) {
+    return null;
+  }
+  const matching = (recentFrom?: Date): Prisma.VehicleWhereInput =>
+    nullDue
+      ? {
+          pickerl_contact_logs: {
+            some: {
+              due_month: null,
+              ...(recentFrom ? { contacted_at: { gte: recentFrom } } : {}),
+            },
+          },
+        }
+      : {
+          OR: (filter.contactedDueMonths ?? []).map((dueMonth) => ({
+            [column]: parseDueMonthIndex(dueMonth),
+            pickerl_contact_logs: {
+              some: {
+                due_month: dueMonth,
+                ...(recentFrom ? { contacted_at: { gte: recentFrom } } : {}),
+              },
+            },
+          })),
+        };
+  if (filter.contacted === 'yes') {
+    return matching();
+  }
+  if (filter.contacted === 'no') {
+    return { NOT: matching() };
+  }
+  const days =
+    filter.contactedDays && filter.contactedDays > 0
+      ? filter.contactedDays
+      : DEFAULT_CONTACTED_DAYS;
+  const cutoff = new Date(filter.today.getTime() - days * 86_400_000);
+  // Latest matching contact is older than the cutoff: one exists, none is as new as the cutoff.
+  return { AND: [matching(), { NOT: matching(cutoff) }] };
+}
+
+/** Buckets in list order for the filter; empty buckets are dropped. */
+export function buildPickerlDueBuckets(
+  tenantId: string,
+  filter: PickerlDueBucketFilter,
+): PickerlDueBucket[] {
+  const column = pickerlDueColumn(filter.today);
+  const intervals = rawStatusIntervals(filter.today);
+  const maxIdx = filter.windowEndDate
+    ? maxDueIdxInWindow(filter.windowEndDate)
+    : null;
+  const base: Prisma.VehicleWhereInput[] = [
+    { tenant_id: tenantId, inventory_role: 'CUSTOMER' },
+    ...(filter.search ? [filter.search] : []),
+  ];
+  const windowed: Prisma.VehicleWhereInput[] =
+    maxIdx === null ? [] : [{ [column]: { lte: maxIdx } }];
+  const withDue = (
+    id: PickerlDueBucketId,
+    parts: Prisma.VehicleWhereInput[],
+    options: { windowed: boolean; nullDue: boolean },
+  ): PickerlDueBucket => {
+    const contact = contactWhere(filter, column, options.nullDue);
+    return {
+      id,
+      orderByDue: !options.nullDue,
+      where: {
+        AND: [
+          ...base,
+          ...parts,
+          ...(options.windowed ? windowed : []),
+          ...(contact ? [contact] : []),
+        ],
+      },
+    };
+  };
+  const unforced = { pickerl_forced_unknown: false };
+  const noRecord = { pickerl_record_month_idx: null };
+  const hasRecord = { pickerl_record_month_idx: { not: null } };
+
+  const all: PickerlDueBucket[] = [
+    // A due list without a record never calls a vehicle OVERDUE: that is UNKNOWN (no inspection recorded).
+    withDue(
+      'OVERDUE',
+      [unforced, hasRecord, inIntervals(column, intervals.OVERDUE)],
+      { windowed: false, nullDue: false },
+    ),
+    withDue('DUE_SOON', [unforced, inIntervals(column, intervals.DUE_SOON)], {
+      windowed: true,
+      nullDue: false,
+    }),
+    withDue('OK', [unforced, inIntervals(column, intervals.OK)], {
+      windowed: true,
+      nullDue: false,
+    }),
+    withDue(
+      'UNKNOWN_DUE',
+      [
+        { pickerl_forced_unknown: true },
+        { [column]: { not: null } },
+        {
+          OR: [
+            hasRecord,
+            inIntervals(column, [...intervals.DUE_SOON, ...intervals.OK]),
+          ],
+        },
+      ],
+      { windowed: true, nullDue: false },
+    ),
+    withDue(
+      'UNKNOWN_NULL',
+      [
+        {
+          OR: [
+            { [column]: null },
+            { AND: [noRecord, inIntervals(column, intervals.OVERDUE)] },
+          ],
+        },
+      ],
+      { windowed: false, nullDue: true },
+    ),
+  ];
+
+  return all
+    .filter((bucket) => {
+      if (filter.status === 'UNKNOWN') {
+        return bucket.id.startsWith('UNKNOWN');
+      }
+      if (filter.status) {
+        return bucket.id === filter.status;
+      }
+      return true;
+    })
+    .filter(
+      (bucket) =>
+        // Rows without a due month only appear in a windowed list when UNKNOWN is asked for (AUT-380).
+        !(
+          bucket.id === 'UNKNOWN_NULL' &&
+          filter.windowEndDate &&
+          filter.status !== 'UNKNOWN'
+        ),
+    );
+}
+
+export function pickerlDueOrderBy(
+  bucket: PickerlDueBucket,
+  today: Date,
+): Prisma.VehicleOrderByWithRelationInput[] {
+  return bucket.orderByDue
+    ? [{ [pickerlDueColumn(today)]: 'asc' }, { id: 'asc' }]
+    : [{ id: 'asc' }];
+}

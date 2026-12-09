@@ -13,7 +13,6 @@ import type {
   PickerlContactLogResponseDto,
   RecordPickerlContactDto,
 } from './dto/pickerl-contact.dto.js';
-import type { PickerlDueListQueryDto } from './dto/pickerl-due-list.dto.js';
 import { attachPickerlDue } from './pickerl/attach-pickerl-due.js';
 import { stripVehicleIdentityResolutionState } from './vehicle-identity.util.js';
 import { VehiclePersistenceService } from './vehicle-persistence.service.js';
@@ -22,6 +21,8 @@ import {
   VehiclePickerlQueryBuilder,
   type VehiclePickerlQuery,
 } from './vehicle-pickerl-query.builder.js';
+
+const EXPORT_BATCH_SIZE = 500;
 
 export interface VehiclePickerlScope {
   tenantId: string;
@@ -48,103 +49,133 @@ export class VehiclePickerlDueService {
     private readonly auditService: AuditService,
   ) {}
 
-  async listDue(
+  /**
+   * One page of the Pickerl due list. Status, window, contact filter, sort and count run in the
+   * database (AUT-1820); only the requested rows are loaded and enriched.
+   */
+  async listDuePage(
+    query: VehiclePickerlQuery,
+    scope: VehiclePickerlScope,
+    today: Date,
+    page: { offset: number; limit: number },
+  ) {
+    const contactedDueMonths = query.contacted
+      ? await this.persistence.findPickerlContactDueMonths(scope.tenantId)
+      : undefined;
+    const ranked = await this.persistence.findPickerlDueRankedPage(
+      scope.tenantId,
+      {
+        today,
+        windowEndDate: VehiclePickerlQueryBuilder.resolveWindowEnd(
+          query,
+          today,
+        ),
+        status: query.status,
+        contacted: query.contacted,
+        contactedDays: query.contactedDays,
+        search: VehiclePickerlQueryBuilder.buildSearchWhere(query.search),
+        contactedDueMonths,
+      },
+      page,
+    );
+    const rows = await this.enrichDueRows(ranked.ids, query, scope, today);
+    return { rows, total: ranked.total };
+  }
+
+  /** Every matching row for the CSV export, loaded in id batches. */
+  async listDueAll(
     query: VehiclePickerlQuery,
     scope: VehiclePickerlScope,
     today: Date,
   ) {
-    const { where, windowEndDate } =
-      VehiclePickerlQueryBuilder.buildCustomerWhere(
-        scope.tenantId,
-        query,
-        today,
-      );
-    const vehicles = await this.persistence.findPickerlCandidates(where);
+    const all: Awaited<ReturnType<VehiclePickerlDueService['enrichDueRows']>> =
+      [];
+    for (let offset = 0; ; offset += EXPORT_BATCH_SIZE) {
+      const { rows, total } = await this.listDuePage(query, scope, today, {
+        offset,
+        limit: EXPORT_BATCH_SIZE,
+      });
+      all.push(...rows);
+      if (rows.length === 0 || offset + rows.length >= total) {
+        return all;
+      }
+    }
+  }
 
-    const projected = projectVehicleListOperationalFields(
-      vehicles.map(stripVehicleIdentityResolutionState),
-      scope.authorizedSiteIds,
+  private async enrichDueRows(
+    ids: string[],
+    query: VehiclePickerlQuery,
+    scope: VehiclePickerlScope,
+    today: Date,
+  ) {
+    const vehicles = await this.persistence.findPickerlVehiclesByIds(
+      scope.tenantId,
+      ids,
     );
+    const byId = new Map(vehicles.map((vehicle) => [vehicle.id, vehicle]));
+    const ordered = ids
+      .map((id) => byId.get(id))
+      .filter((vehicle): vehicle is NonNullable<typeof vehicle> =>
+        Boolean(vehicle),
+      );
+    const projected =
+      projectVehicleListOperationalFields(
+        ordered.map(stripPickerlPersistenceColumns),
+        scope.authorizedSiteIds,
+      ) ?? [];
 
     const barrierMap = await this.pickerlBarriers.loadBarrierFlagsByVehicleIds(
       scope.tenantId,
-      (projected || []).map((vehicle) => vehicle.id),
+      projected.map((vehicle) => vehicle.id),
     );
-
-    const withinWindow = (projected || [])
-      .map((vehicle) =>
-        attachPickerlDue(
-          {
-            ...vehicle,
-            pickerl_barriers: barrierMap.get(vehicle.id),
-          },
-          today,
-        ),
-      )
-      .filter((vehicle) =>
-        VehiclePickerlQueryBuilder.isWithinWindow(
-          vehicle.pickerl_due,
-          query,
-          windowEndDate,
-        ),
-      );
-
-    const vehicleIds = withinWindow.map((vehicle) => vehicle.id);
-    const customerIds = withinWindow
+    const withDue = projected.map((vehicle) =>
+      attachPickerlDue(
+        { ...vehicle, pickerl_barriers: barrierMap.get(vehicle.id) },
+        today,
+      ),
+    );
+    const customerIds = withDue
       .map((vehicle) => vehicle.customer_id)
       .filter((id): id is string => Boolean(id));
 
     const [contactLogs, phoneConsentMap] = await Promise.all([
-      this.persistence.findPickerlContactLogs(scope.tenantId, vehicleIds),
+      this.persistence.findPickerlContactLogs(
+        scope.tenantId,
+        withDue.map((vehicle) => vehicle.id),
+      ),
       this.customerConsent.loadPhonePickerlConsentByCustomerIds(
         scope.tenantId,
         customerIds,
       ),
     ]);
 
-    return withinWindow
-      .map((vehicle) => {
-        const dueMonth = vehicle.pickerl_due.due_month ?? null;
-        const latestContact = contactLogs.find(
-          (log) =>
-            log.vehicle_id === vehicle.id &&
-            (log.due_month ?? null) === dueMonth,
-        );
-        return {
-          ...vehicle,
-          last_contacted_at: latestContact
-            ? latestContact.contacted_at.toISOString()
-            : null,
-          last_contact_channel: latestContact?.channel ?? null,
-          last_contact_by: formatActorName(latestContact?.actor_member?.user),
-          last_contact_outcome: latestContact?.outcome ?? null,
-          phone_consent_allowed: vehicle.customer_id
-            ? (phoneConsentMap.get(vehicle.customer_id) ?? false)
-            : false,
-        };
-      })
-      .filter((vehicle) =>
-        VehiclePickerlQueryBuilder.matchesContactedFilter(
-          vehicle.last_contacted_at,
-          query,
-          today,
-        ),
-      )
-      .sort((left, right) =>
-        VehiclePickerlQueryBuilder.compareRows(left, right),
+    return withDue.map((vehicle) => {
+      const dueMonth = vehicle.pickerl_due.due_month ?? null;
+      const latestContact = contactLogs.find(
+        (log) =>
+          log.vehicle_id === vehicle.id && (log.due_month ?? null) === dueMonth,
       );
+      return {
+        ...vehicle,
+        last_contacted_at: latestContact
+          ? latestContact.contacted_at.toISOString()
+          : null,
+        last_contact_channel: latestContact?.channel ?? null,
+        last_contact_by: formatActorName(latestContact?.actor_member?.user),
+        last_contact_outcome: latestContact?.outcome ?? null,
+        phone_consent_allowed: vehicle.customer_id
+          ? (phoneConsentMap.get(vehicle.customer_id) ?? false)
+          : false,
+      };
+    });
   }
 
-  async findDuePage<TRow extends { id: string }>(
-    allData: TRow[],
-    query: PickerlDueListQueryDto,
+  /** Adds the newest open Pickerl order to each row of an already paged list. */
+  async attachOpenOrders<TRow extends { id: string }>(
+    pageRows: TRow[],
     scope: VehiclePickerlOpenOrderScope,
   ) {
-    const { page, pageSize, skip } =
-      VehiclePickerlQueryBuilder.resolvePage(query);
-    const pageRows = allData.slice(skip, skip + pageSize);
     const vehicleIds = pageRows.map((vehicle) => vehicle.id);
-
     const openOrders =
       vehicleIds.length === 0 || !scope.activeSiteId
         ? []
@@ -155,7 +186,7 @@ export class VehiclePickerlDueService {
           );
     const openOrderByVehicle = indexOpenOrdersByVehicle(openOrders);
 
-    const data = pageRows.map((vehicle) => {
+    return pageRows.map((vehicle) => {
       const openOrder = openOrderByVehicle.get(vehicle.id);
       return {
         ...vehicle,
@@ -164,16 +195,6 @@ export class VehiclePickerlDueService {
           : null,
       };
     });
-
-    return {
-      data,
-      meta: {
-        total: allData.length,
-        page,
-        pageSize,
-        pageCount: Math.ceil(allData.length / pageSize),
-      },
-    };
   }
 
   async recordContact(
@@ -329,6 +350,31 @@ export class VehiclePickerlDueService {
       );
     return consentMap.get(customerId) ?? false;
   }
+}
+
+/** Drops the identity state and the persisted due columns (AUT-1820): internal, not part of the row. */
+function stripPickerlPersistenceColumns<
+  T extends {
+    identity_resolution_generation?: string | null;
+    identity_resolution_token?: string | null;
+    pickerl_record_month_idx: number | null;
+    pickerl_forced_unknown: boolean;
+    pickerl_due_idx_legacy: number | null;
+    pickerl_due_idx_kfg42: number | null;
+  },
+>(vehicle: T) {
+  const {
+    pickerl_record_month_idx: recordMonthIdx,
+    pickerl_forced_unknown: forcedUnknown,
+    pickerl_due_idx_legacy: dueIdxLegacy,
+    pickerl_due_idx_kfg42: dueIdxKfg42,
+    ...rest
+  } = vehicle;
+  void recordMonthIdx;
+  void forcedUnknown;
+  void dueIdxLegacy;
+  void dueIdxKfg42;
+  return stripVehicleIdentityResolutionState(rest);
 }
 
 function resolveContactAuditSource(

@@ -141,6 +141,19 @@ export function isInsideToleranceWindow(
   return computeStatus(onDate, dueMonth, tolerance) === 'DUE_SOON';
 }
 
+/** Status of a due month on `onDate` under `ruleSet`, the same decision `computePickerlDue` takes. */
+export function pickerlStatusForDueMonth(
+  onDate: Date,
+  dueMonth: YearMonth,
+  ruleSet: PickerlRuleSet,
+): PickerlDueStatus {
+  return computeStatus(
+    onDate,
+    dueMonth,
+    resolveTolerance(ruleSet, dueMonth, []),
+  );
+}
+
 function computeStatus(
   onDate: Date,
   dueMonth: YearMonth,
