@@ -38,6 +38,15 @@ async function mockVendor(page: Page, options: { rejectWith?: string } = {}) {
   return puts
 }
 
+/** Every failed /api/vendors response of the flow (trackFlowErrors only watches purchase and inventory calls). */
+function trackApiFailures(page: Page) {
+  const failed: string[] = []
+  page.on('response', (res) => {
+    if (res.url().includes('/api/vendors') && res.status() >= 400) failed.push(`${res.request().method()} ${res.url()} ${res.status()}`)
+  })
+  return failed
+}
+
 async function shot(page: Page, testInfo: TestInfo, name: string) {
   await testInfo.attach(name, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 }
@@ -63,6 +72,7 @@ for (const width of [375, 1280]) {
 
     test('WHEN a vendor has no address yet THEN the fields are empty', async ({ page }, testInfo) => {
       const errors = trackFlowErrors(page)
+      const apiFailures = trackApiFailures(page)
       await mockVendor(page)
       await open(page)
 
@@ -72,10 +82,12 @@ for (const width of [375, 1280]) {
       await expectTouchTargets(page, width)
       await shot(page, testInfo, `vendor-address-empty-de-${width}`)
       expect(errors.consoleErrors).toEqual([])
+      expect(apiFailures).toEqual([])
     })
 
     test('WHEN address, country and a spaced UID are saved THEN the UID is sent without spaces and survives a reload', async ({ page }, testInfo) => {
       const errors = trackFlowErrors(page)
+      const apiFailures = trackApiFailures(page)
       const puts = await mockVendor(page)
       await open(page)
 
@@ -98,6 +110,7 @@ for (const width of [375, 1280]) {
       await expect(field(page, L.country)).toHaveValue('AT')
       await shot(page, testInfo, `vendor-address-reloaded-de-${width}`)
       expect(errors.consoleErrors).toEqual([])
+      expect(apiFailures).toEqual([])
     })
 
     test('WHEN the server rejects the UID THEN the German error shows at the UID field', async ({ page }, testInfo) => {

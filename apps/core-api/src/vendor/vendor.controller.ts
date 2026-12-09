@@ -8,6 +8,7 @@ import {
   Put,
   Query,
   Headers,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
@@ -39,6 +40,7 @@ import {
   ApiListOffsetPaginationQueries,
 } from '../common/dto/list-cursor-query.decorator.js';
 import { CappedListCountResponseDto } from '../common/dto/list-cursor-response.dto.js';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { SCOPE_CONTEXT_HEADER } from '../auth/scope-context/scope-context.constants.js';
 
 function positiveInt(value?: string): number | undefined {
@@ -69,6 +71,7 @@ function buildVendorOffsetParams(query: {
 }
 
 @Controller('vendors')
+@UseGuards(PermissionGuard)
 export class VendorController {
   constructor(
     private readonly vendorService: VendorService,

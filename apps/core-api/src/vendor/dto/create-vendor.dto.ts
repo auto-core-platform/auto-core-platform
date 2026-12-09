@@ -63,7 +63,7 @@ export class CreateVendorDto {
   addressCity?: string | null;
 
   @IsString()
-  @MaxLength(2)
+  @MaxLength(64)
   @IsOptional()
   addressCountry?: string | null;
 
