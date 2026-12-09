@@ -1618,6 +1618,7 @@
                 "PARTIAL",
                 "COMPLETED",
                 "open",
+                "in_transit",
                 "all"
               ]
             }

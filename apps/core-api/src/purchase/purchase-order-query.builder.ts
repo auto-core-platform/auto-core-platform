@@ -106,7 +106,15 @@ export class PurchaseOrderQueryBuilder {
         },
       ];
     }
-    if (query.status && query.status !== 'open' && query.status !== 'all') {
+    if (query.status === 'in_transit') {
+      queryParams.filters = [
+        { field: 'status', operator: 'in', value: ['SENT', 'PARTIAL'] },
+      ];
+    } else if (
+      query.status &&
+      query.status !== 'open' &&
+      query.status !== 'all'
+    ) {
       queryParams.filters = [
         { field: 'status', operator: 'equals', value: query.status },
       ];
