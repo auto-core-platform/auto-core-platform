@@ -117,6 +117,10 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'VENDOR_HAS_LINKED_RECORDS',
   'VENDOR_VAT_ID_INVALID',
   'VENDOR_COUNTRY_INVALID',
+  // AUT-1828: the vendor payment card shows each bank field issue at its field.
+  'VENDOR_VALIDATION_FAILED',
+  'VENDOR_IBAN_INVALID',
+  'VENDOR_BIC_INVALID',
   'VEHICLE_ALREADY_EXISTS',
   'RESOURCE_AMBIGUOUS',
   'RESOURCE_MISSING',
@@ -804,6 +808,7 @@ export const CLIENT_SAFE_HTTP_ERROR_STRUCTURED_DETAIL_KEYS: Partial<
   VEHICLE_LISTING_NOT_READY: ['field_issues'],
   ONLINE_BOOKING_CUSTOMER_CANDIDATES: ['candidates'],
   LEGAL_ENTITY_VALIDATION_FAILED: ['field_issues'],
+  VENDOR_VALIDATION_FAILED: ['field_issues'],
 };
 
 /**

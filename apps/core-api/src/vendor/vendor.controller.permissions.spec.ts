@@ -19,6 +19,11 @@ const READS: Route[] = [
   { handler: 'cappedCount', method: 'GET', path: '/api/vendors/capped-count' },
   { handler: 'findOne', method: 'GET', path: '/api/vendors/v1' },
   { handler: 'getArticles', method: 'GET', path: '/api/vendors/v1/articles' },
+  {
+    handler: 'getBankHistory',
+    method: 'GET',
+    path: '/api/vendors/v1/bank-history',
+  },
 ];
 
 function canActivate(role: string, route: Route): Promise<boolean> {

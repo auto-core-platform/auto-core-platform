@@ -37,6 +37,11 @@ function toAddressColumns(data: VendorAddressInput) {
     vat_id: pick(data.vatId, normalizeVendorVatId),
   };
 }
+import {
+  normalizeVendorBank,
+  toVendorBankChanges,
+  type VendorBankChange,
+} from './vendor-bank.js';
 
 /** Skonto needs days and percent together, and its window ends before the net due date. */
 function assertValidPaymentTerms(terms: {
@@ -73,6 +78,8 @@ export class VendorService {
       name: string;
       email: string;
       accountNumber: string;
+      iban?: string | null;
+      bic?: string | null;
       brandIds?: number[];
       paymentTermDays?: number | null;
       skontoDays?: number | null;
@@ -101,6 +108,7 @@ export class VendorService {
       address.address_country ?? null,
       address.vat_id ?? null,
     );
+    const bank = normalizeVendorBank(data);
 
     const vendor = await this.prisma.vendor.create({
       data: {
@@ -108,6 +116,7 @@ export class VendorService {
         name: data.name,
         email: data.email,
         account_number: data.accountNumber,
+        ...bank,
         payment_term_days: data.paymentTermDays,
         skonto_days: data.skontoDays,
         skonto_percent: data.skontoPercent,
@@ -198,6 +207,8 @@ export class VendorService {
       name?: string;
       email?: string;
       accountNumber?: string;
+      iban?: string | null;
+      bic?: string | null;
       brandIds?: number[];
       paymentTermDays?: number | null;
       skontoDays?: number | null;
@@ -211,6 +222,8 @@ export class VendorService {
     if (!existing) {
       throw new NotFoundException(`Vendor ${id} not found`);
     }
+
+    const bank = normalizeVendorBank(data);
 
     assertValidPaymentTerms({
       paymentTermDays:
@@ -250,6 +263,7 @@ export class VendorService {
         name: data.name,
         email: data.email,
         account_number: data.accountNumber,
+        ...bank,
         payment_term_days: data.paymentTermDays,
         skonto_days: data.skontoDays,
         skonto_percent: data.skontoPercent,
@@ -266,6 +280,44 @@ export class VendorService {
     });
 
     return vendor;
+  }
+
+  /** Who changed the IBAN or BIC and when, newest first. Values are masked. */
+  async getBankHistory(vendorId: string): Promise<VendorBankChange[]> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const vendor = await this.prisma.vendor.findFirst({
+      where: { id: vendorId, tenant_id: tenantId },
+      select: { id: true },
+    });
+    if (!vendor) {
+      throw new NotFoundException(`Vendor ${vendorId} not found`);
+    }
+    const rows = await this.prisma.auditLog.findMany({
+      where: {
+        tenant_id: tenantId,
+        entity_type: 'Vendor',
+        entity_id: vendorId,
+        OR: [
+          { action: 'CREATE' },
+          {
+            action: 'UPDATE',
+            OR: [
+              { changed_fields: { array_contains: 'iban' } },
+              { changed_fields: { array_contains: 'bic' } },
+            ],
+          },
+        ],
+      },
+      orderBy: { occurred_at: 'desc' },
+      take: 50,
+      select: {
+        before: true,
+        after: true,
+        actor_email: true,
+        occurred_at: true,
+      },
+    });
+    return toVendorBankChanges(rows);
   }
 
   async remove(id: string): Promise<Vendor> {

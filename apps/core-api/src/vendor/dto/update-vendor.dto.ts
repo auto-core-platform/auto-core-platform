@@ -74,4 +74,14 @@ export class UpdateVendorDto {
   @MaxLength(32)
   @IsOptional()
   vatId?: string | null;
+
+  @IsString()
+  @MaxLength(42)
+  @IsOptional()
+  iban?: string | null;
+
+  @IsString()
+  @MaxLength(16)
+  @IsOptional()
+  bic?: string | null;
 }
