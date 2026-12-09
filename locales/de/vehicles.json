@@ -202,6 +202,9 @@
     "columns": {
       "vehicle": "Fahrzeug",
       "customer": "Kunde",
+      "phone": "Telefon",
+      "email": "E-Mail",
+      "saleNumber": "Verkauf",
       "handover": "Übergabe",
       "warrantyEnds": "Basisfrist bis",
       "presumptionEnds": "Vermutungsfrist bis"
@@ -445,5 +448,8 @@
     "open": "Fahrzeug öffnen",
     "createAnyway": "Trotzdem anlegen",
     "saveAnyway": "Trotzdem speichern"
+  },
+  "customerContact": {
+    "noCall": "Nicht anrufen"
   }
 }

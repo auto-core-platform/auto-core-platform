@@ -255,6 +255,32 @@ describe('workshop-intake.helpers', () => {
       ).not.toThrow();
     });
 
+    it.each([
+      {
+        name: 'stock prep without fuelLevel passes',
+        dto: { purpose: WorkshopOrderPurpose.STOCK_PREP, odometer: 21800 },
+        throws: false,
+      },
+      {
+        name: 'stock prep without odometer is rejected',
+        dto: { purpose: WorkshopOrderPurpose.STOCK_PREP },
+        throws: true,
+      },
+      {
+        name: 'customer repair without fuelLevel is rejected',
+        dto: { purpose: WorkshopOrderPurpose.CUSTOMER_REPAIR, odometer: 1 },
+        throws: true,
+      },
+    ])('$name', ({ dto, throws }) => {
+      const run = () =>
+        validateCreateOrderInput({ vehicleId: 'v-1', ...dto }, false);
+      if (throws) {
+        expect(run).toThrow(BadRequestException);
+      } else {
+        expect(run).not.toThrow();
+      }
+    });
+
     it('passes if not scheduled but odometer and fuelLevel are provided', () => {
       expect(() =>
         validateCreateOrderInput(

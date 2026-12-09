@@ -1,0 +1,260 @@
+import type { StockTransferStatus } from '@prisma/client';
+
+export type StockTransferHistoryKind =
+  | 'REQUESTED'
+  | 'APPROVED'
+  | 'REJECTED'
+  | 'CANCELLED'
+  | 'SHIPPED'
+  | 'RECEIVED'
+  | 'RETURNED';
+
+export interface StockTransferHistoryLine {
+  sku: string | null;
+  name: string | null;
+  quantity: string;
+}
+
+export interface StockTransferHistoryEvent {
+  id: string;
+  kind: StockTransferHistoryKind;
+  /** null when the step happened before step times were recorded. */
+  occurredAt: Date | null;
+  actorName: string | null;
+  reason: string | null;
+  lines: StockTransferHistoryLine[];
+}
+
+export interface HistoryTransfer {
+  createdAt: Date;
+  status: StockTransferStatus;
+  from_site_id: string;
+  to_site_id: string;
+  requested_by_user_id: string;
+  approved_by_user_id: string | null;
+  shipped_by_user_id: string | null;
+  received_by_user_id?: string | null;
+  reject_reason: string | null;
+  cancel_reason: string | null;
+}
+
+export interface HistoryAuditRow {
+  id: string;
+  occurred_at: Date;
+  actor_email: string | null;
+  before: unknown;
+  after: unknown;
+}
+
+export interface HistoryLedgerRow {
+  id: string;
+  createdAt: Date;
+  type: string;
+  site_id: string;
+  quantity: { toString(): string };
+  created_by_user_id: string | null;
+  item: { sku: string; name: string } | null;
+  location: { type: string } | null;
+}
+
+export interface HistoryUser {
+  id: string;
+  email: string;
+  firstName: string | null;
+  lastName: string | null;
+}
+
+const IN_TRANSIT = 'in_transit';
+
+export function userDisplayName(user: HistoryUser): string {
+  const full = [user.firstName, user.lastName]
+    .filter((part): part is string => Boolean(part?.trim()))
+    .join(' ')
+    .trim();
+  return full || user.email;
+}
+
+function statusOf(value: unknown): string | null {
+  if (value && typeof value === 'object') {
+    const status = (value as { status?: unknown }).status;
+    return typeof status === 'string' ? status : null;
+  }
+  return null;
+}
+
+/** First audit row that moved the transfer into `status`. */
+function auditTransition(
+  rows: readonly HistoryAuditRow[],
+  status: string,
+): HistoryAuditRow | undefined {
+  return rows.find(
+    (row) => statusOf(row.after) === status && statusOf(row.before) !== status,
+  );
+}
+
+interface SettlementGroup {
+  kind: 'SHIPPED' | 'RECEIVED' | 'RETURNED';
+  at: Date;
+  userId: string | null;
+  lines: StockTransferHistoryLine[];
+}
+
+type SettlementKind = SettlementGroup['kind'];
+
+function settlementKind(
+  transfer: HistoryTransfer,
+  row: HistoryLedgerRow,
+): SettlementKind | null {
+  if (row.location?.type === IN_TRANSIT) return null;
+  if (row.type === 'TRANSFER_OUT') {
+    return row.site_id === transfer.from_site_id ? 'SHIPPED' : null;
+  }
+  if (row.type !== 'TRANSFER_IN') return null;
+  if (row.site_id === transfer.to_site_id) return 'RECEIVED';
+  return row.site_id === transfer.from_site_id ? 'RETURNED' : null;
+}
+
+function historyLine(row: HistoryLedgerRow): StockTransferHistoryLine {
+  return {
+    sku: row.item?.sku ?? null,
+    name: row.item?.name ?? null,
+    quantity: String(Math.abs(Number(row.quantity.toString()))),
+  };
+}
+
+/** Ship/receive/return are ledger movements; one command shares one timestamp. */
+function settlementGroups(
+  transfer: HistoryTransfer,
+  rows: readonly HistoryLedgerRow[],
+): SettlementGroup[] {
+  const groups = new Map<string, SettlementGroup>();
+  for (const row of rows) {
+    const kind = settlementKind(transfer, row);
+    if (!kind) continue;
+    const key = `${kind}:${row.createdAt.getTime()}:${row.created_by_user_id ?? ''}`;
+    const group = groups.get(key) ?? {
+      kind,
+      at: row.createdAt,
+      userId: row.created_by_user_id,
+      lines: [],
+    };
+    group.lines.push(historyLine(row));
+    groups.set(key, group);
+  }
+  return [...groups.values()];
+}
+
+/** A step without audit row is still shown when the transfer state proves it happened. */
+function hasUndatedStep(
+  transfer: HistoryTransfer,
+  kind: 'APPROVED' | 'REJECTED' | 'CANCELLED',
+  fallbackUserId: string | null,
+): boolean {
+  return kind === 'APPROVED'
+    ? Boolean(fallbackUserId)
+    : transfer.status === kind;
+}
+
+export interface BuildHistoryInput {
+  transfer: HistoryTransfer;
+  audit: readonly HistoryAuditRow[];
+  ledger: readonly HistoryLedgerRow[];
+  usersById: ReadonlyMap<string, HistoryUser>;
+  usersByEmail: ReadonlyMap<string, HistoryUser>;
+}
+
+/**
+ * Timeline of a transfer: who did which step and when. Names only, never IDs.
+ * Approve/reject/cancel times come from the audit log; ship/receive/return
+ * from the ledger (every partial receipt and return is its own entry).
+ * Steps from before times were recorded keep the stored user and no time.
+ */
+export function buildStockTransferHistory(
+  input: BuildHistoryInput,
+): StockTransferHistoryEvent[] {
+  const { transfer, audit, ledger, usersById, usersByEmail } = input;
+  const nameById = (id: string | null) => {
+    const user = id ? usersById.get(id) : undefined;
+    return user ? userDisplayName(user) : null;
+  };
+  /** Audit actor by current email; a changed email falls back to the stored user id. */
+  const nameByEmail = (email: string | null, fallbackUserId: string | null) => {
+    const user = email ? usersByEmail.get(email.toLowerCase()) : undefined;
+    return user ? userDisplayName(user) : (nameById(fallbackUserId) ?? email);
+  };
+
+  const events: StockTransferHistoryEvent[] = [
+    {
+      id: 'requested',
+      kind: 'REQUESTED',
+      occurredAt: transfer.createdAt,
+      actorName: nameById(transfer.requested_by_user_id),
+      reason: null,
+      lines: [],
+    },
+  ];
+
+  const fromAudit = (
+    kind: 'APPROVED' | 'REJECTED' | 'CANCELLED',
+    fallbackUserId: string | null,
+    reason: string | null,
+  ) => {
+    const row = auditTransition(audit, kind);
+    if (!row && !hasUndatedStep(transfer, kind, fallbackUserId)) return;
+    events.push({
+      id: kind.toLowerCase(),
+      kind,
+      occurredAt: row?.occurred_at ?? null,
+      actorName: row
+        ? nameByEmail(row.actor_email, fallbackUserId)
+        : nameById(fallbackUserId),
+      reason,
+      lines: [],
+    });
+  };
+  fromAudit('APPROVED', transfer.approved_by_user_id, null);
+
+  const groups = settlementGroups(transfer, ledger);
+  const shippedGroups = groups.filter((group) => group.kind === 'SHIPPED');
+  if (shippedGroups.length > 0 || transfer.shipped_by_user_id) {
+    const first = shippedGroups[0];
+    events.push({
+      id: 'shipped',
+      kind: 'SHIPPED',
+      occurredAt: first?.at ?? null,
+      actorName: nameById(first?.userId ?? transfer.shipped_by_user_id),
+      reason: null,
+      lines: shippedGroups.flatMap((group) => group.lines),
+    });
+  }
+
+  groups
+    .filter((group) => group.kind !== 'SHIPPED')
+    .forEach((group, index) =>
+      events.push({
+        id: `${group.kind.toLowerCase()}-${index}`,
+        kind: group.kind,
+        occurredAt: group.at,
+        actorName: nameById(
+          group.userId ??
+            (group.kind === 'RECEIVED'
+              ? (transfer.received_by_user_id ?? null)
+              : null),
+        ),
+        reason: null,
+        lines: group.lines,
+      }),
+    );
+
+  fromAudit('REJECTED', null, transfer.reject_reason);
+  fromAudit('CANCELLED', null, transfer.cancel_reason);
+
+  // Stable chronological order; undated legacy steps stay behind their predecessor.
+  let carry = 0;
+  const keyed = events.map((event, index) => {
+    carry = event.occurredAt?.getTime() ?? carry;
+    return { event, key: carry, index };
+  });
+  keyed.sort((a, b) => a.key - b.key || a.index - b.index);
+  return keyed.map(({ event }) => event);
+}

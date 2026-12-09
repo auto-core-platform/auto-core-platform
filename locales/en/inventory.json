@@ -476,7 +476,8 @@
         "status": "Status",
         "requested": "Requested",
         "lines": "Lines"
-      }
+      },
+      "partialApproval": "Partial"
     },
     "detail": {
       "loading": "Loading transfer…",
@@ -510,12 +511,15 @@
       "returnQtyPlaceholder": "Return qty",
       "summary": {
         "approved": "Approved {{qty}}",
-        "shippedOutstanding": "Shipped {{shipped}} · outstanding {{outstanding}}"
+        "shippedOutstanding": "Shipped {{shipped}} · outstanding {{outstanding}}",
+        "requested": "Requested {{qty}}"
       },
       "switchToSourceSite": "Switch your active site to {{site}} to pick source bins and ship.",
       "switchToSourceSiteFallback": "the source site",
       "switchToDestSite": "Switch your active site to {{site}} to receive stock.",
       "switchToDestSiteFallback": "the destination site",
+      "switchSiteAction": "Switch to {{site}}",
+      "switchSiteActionFallback": "Switch site",
       "rejectDialog": {
         "title": "Reject transfer request?",
         "description": "The destination site will be notified that this request was rejected.",
@@ -538,8 +542,29 @@
         "selectSourceBins": "Select a source bin for every approved line before shipping",
         "switchSiteBeforeReceive": "Switch your active site to the destination site before receiving",
         "enterReceiveQty": "Enter receive quantity and destination bin for at least one line",
-        "enterReturnQty": "Enter return quantity for at least one line"
-      }
+        "enterReturnQty": "Enter return quantity for at least one line",
+        "approveQtyInvalid": "Approve quantity: 0 up to the requested quantity, max. 3 decimals"
+      },
+      "history": {
+        "title": "History",
+        "empty": "No steps yet",
+        "timeUnknown": "Time not recorded",
+        "actorUnknown": "Unknown",
+        "steps": {
+          "REQUESTED": "Requested",
+          "APPROVED": "Approved",
+          "REJECTED": "Rejected",
+          "CANCELLED": "Cancelled",
+          "SHIPPED": "Shipped",
+          "RECEIVED": "Received",
+          "RETURNED": "Returned to stock"
+        },
+        "by": "by {{name}}",
+        "lineQty": "{{qty}} × {{label}}"
+      },
+      "approveSourceBin": "Source bin (optional)",
+      "approveQtyLabel": "Approve: {{part}}",
+      "partialApproval": "Partial"
     },
     "create": {
       "title": "Request Stock Transfer",
@@ -551,6 +576,7 @@
       "searchPartsPlaceholder": "Search by SKU or name…",
       "noMatchingParts": "No matching parts.",
       "partAlreadyAdded": "Part already added to this transfer request",
+      "swapSites": "Swap sites",
       "selectBothSites": "Select both from and to sites",
       "sitesMustDiffer": "From and to sites must differ",
       "addAtLeastOneLine": "Add at least one line",
@@ -574,7 +600,8 @@
       "cancelFailed": "Failed to cancel stock transfer",
       "shipFailed": "Failed to ship stock transfer",
       "receiveFailed": "Failed to receive stock transfer",
-      "returnFailed": "Failed to return stock transfer"
+      "returnFailed": "Failed to return stock transfer",
+      "historyLoadFailed": "Could not load history"
     }
   },
   "tyreStorage": {
