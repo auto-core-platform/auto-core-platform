@@ -10,7 +10,7 @@
   },
   "stockList": {
     "title": "Fahrzeugbestand",
-    "description": "Gebrauchtwagen im Händlerbestand plus Entwurfseinkäufe in Bestellung.",
+    "description": "Gebrauchtwagen im Händlerbestand. Offene Ankäufe über den Filter „Ankauf-Entwurf“.",
     "reports": "Berichte",
     "addVehicle": "Fahrzeug",
     "saveViewTitle": "Fahrzeugbestand",
@@ -30,7 +30,13 @@
       "status": "Status",
       "rowIndicator": "Fahrzeug"
     },
-    "openRecallBadge": "Rückruf offen"
+    "openRecallBadge": "Rückruf offen",
+    "draftBadge": "Ankauf-Entwurf",
+    "draftAge_one": "angelegt vor {{count}} Tag",
+    "draftAge_other": "angelegt vor {{count}} Tagen",
+    "draftAgeToday": "heute angelegt",
+    "draftStale": "Aufräumen",
+    "draftDelete": "Entwurf löschen"
   },
   "stockDetail": {
     "loading": "Bestandsfahrzeug wird geladen…",

@@ -16,6 +16,10 @@ vi.mock('@/api/vehicle-stock', async (importOriginal) => ({
   useVehicleStockCursorList: vi.fn(),
   useDeleteVehiclePurchase: () => ({ mutateAsync: vi.fn() }),
 }))
+vi.mock('@/access/use-access', async () => {
+  const { accessForRole } = await import('@/access/test-access')
+  return { useAccess: () => accessForRole('ADMIN') }
+})
 vi.mock('@/auth/AuthProvider', () => ({ useAuth: () => ({ claims: { role: 'ADMIN' } }) }))
 
 const asMock = <T extends (...args: never[]) => unknown>(fn: T) => fn as unknown as ReturnType<typeof vi.fn>
@@ -74,10 +78,11 @@ describe('VehicleStockList paging mode', () => {
 
   afterAll(settleVirtualizerTimers)
 
-  // AUT-890: the API refuses cursor paging for "all statuses" (merged draft purchases), so that view keeps its pages.
+  // AUT-890/AUT-1694: only the draft filter lists purchase drafts, which the API pages by offset; "all statuses" keeps its pages.
   it.each([
     { entry: '/vehicle-stock', infinite: false },
-    { entry: '/vehicle-stock?filter_stock_status=ON_ORDER', infinite: false },
+    { entry: '/vehicle-stock?filter_stock_status=ON_ORDER', infinite: true },
+    { entry: '/vehicle-stock?filter_stock_status=PURCHASE_DRAFT', infinite: false },
     { entry: '/vehicle-stock?filter_stock_status=IN_STOCK&sortField=unknown_col', infinite: false },
     { entry: '/vehicle-stock?filter_stock_status=IN_STOCK&sortField=stock_status', infinite: true },
     { entry: '/vehicle-stock?filter_stock_status=IN_STOCK', infinite: true },
@@ -137,6 +142,33 @@ describe('VehicleStockList paging mode', () => {
     renderAt('/vehicle-stock')
     expect(screen.queryByText(deVehicleStock.stockList.description)).not.toBeInTheDocument()
   })
+
+  // AUT-1694: drafts read as drafts (badge, VP number, age, visible delete), never as "Bestellt".
+  it('WHEN a purchase draft row is listed THEN it shows the draft badge, VP number, age and a visible delete button', () => {
+    const created = new Date(Date.now() - 9 * 24 * 60 * 60 * 1000).toISOString()
+    asMock(vehicleStockApi.useVehicleStock).mockReturnValue({
+      data: {
+        data: [{ ...row, id: 'p-1', draft_purchase_id: 'p-1', purchase_number: 'VP-2026-0007', created_at: created, stock_status: 'PURCHASE_DRAFT' }],
+        meta: { total: 1, page: 1, limit: 10, pageCount: 1 },
+      },
+      isLoading: false,
+    })
+
+    renderAt('/vehicle-stock?filter_stock_status=PURCHASE_DRAFT')
+
+    expect(screen.getByTestId('stock-draft-status')).toHaveTextContent('Ankauf-Entwurf')
+    expect(screen.queryByText('Bestellt')).not.toBeInTheDocument()
+    expect(screen.getByText(/VP-2026-0007 · angelegt vor 9 Tagen/)).toBeInTheDocument()
+    expect(screen.getByTestId('stock-draft-stale-badge')).toHaveTextContent('Aufräumen')
+    expect(screen.getByRole('button', { name: deVehicleStock.stockList.draftDelete })).toBeInTheDocument()
+  })
+
+  it('WHEN the draft list is empty THEN the table shows its empty state', () => {
+    asMock(vehicleStockApi.useVehicleStock).mockReturnValue({
+      data: { data: [], meta: { total: 0, page: 1, limit: 10, pageCount: 1 } },
+      isLoading: false,
+    })
+    renderAt('/vehicle-stock?filter_stock_status=PURCHASE_DRAFT')
+    expect(screen.queryByTestId('stock-draft-status')).not.toBeInTheDocument()
+  })
 })
-
-
