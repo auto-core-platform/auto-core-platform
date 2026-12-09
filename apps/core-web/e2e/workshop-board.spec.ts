@@ -275,11 +275,12 @@ test.describe('Blueprint: Workshop Board', () => {
       await testInfo.attach('status-view-waiting-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     })
 
-    test('WHEN /workshop/board?view=status is opened THEN the status view is selected', async ({ page }) => {
+    test('WHEN /workshop/board?view=status is opened THEN the status view is selected', async ({ page }, testInfo) => {
       await setup(page)
       await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board?view=status')
       await expect(page.getByRole('radio', { name: DE_WORKSHOP.board.viewMode.byStatus })).toBeChecked()
       await expect(page.getByTestId('board-column-scheduled')).toBeVisible()
+      await testInfo.attach('status-view-url-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     })
 
     test('WHEN a card is in the status view THEN it offers no assign menu and no move handle (display only)', async ({ page }, testInfo) => {
