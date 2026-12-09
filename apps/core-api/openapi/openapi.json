@@ -7882,6 +7882,65 @@
         ]
       }
     },
+    "/api/bank-reconciliation/transactions/summary": {
+      "get": {
+        "operationId": "BankReconciliationController_transactionSummary",
+        "parameters": [
+          {
+            "name": "dateFrom",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-11-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "dateTo",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-11-30",
+              "type": "string"
+            }
+          },
+          {
+            "name": "legal_entity_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Name, reference, bank reference or exact amount; terms are ANDed.",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankTransactionSummaryDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "bank-reconciliation"
+        ]
+      }
+    },
     "/api/bank-reconciliation/transactions": {
       "get": {
         "operationId": "BankReconciliationController_listTransactions",
@@ -7891,6 +7950,24 @@
             "required": false,
             "in": "query",
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "dateFrom",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-11-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "dateTo",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-11-30",
               "type": "string"
             }
           },
@@ -7934,6 +8011,16 @@
               "maximum": 100,
               "default": 50,
               "type": "number"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Name, reference, bank reference or exact amount; terms are ANDed.",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
             }
           },
           {
@@ -12667,6 +12754,29 @@
           },
           {
             "name": "search",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-purchases"
+        ]
+      }
+    },
+    "/api/vehicle-purchases/vin-check": {
+      "get": {
+        "operationId": "VehiclePurchaseController_checkVin",
+        "parameters": [
+          {
+            "name": "vin",
             "required": true,
             "in": "query",
             "schema": {
@@ -21882,6 +21992,74 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TenantMemberInviteResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-members"
+        ]
+      }
+    },
+    "/api/tenant-members/{id}/sites": {
+      "get": {
+        "operationId": "TenantMemberController_getSites",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantMemberSitesDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-members"
+        ]
+      },
+      "put": {
+        "operationId": "TenantMemberController_setSites",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantMemberSitesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantMemberSitesDto"
                 }
               }
             }
@@ -38042,6 +38220,31 @@
           "importedCount",
           "duplicateCount",
           "deduplicated"
+        ]
+      },
+      "BankTransactionSummaryDto": {
+        "type": "object",
+        "properties": {
+          "unmatchedCount": {
+            "type": "number"
+          },
+          "unmatchedOpenAmount": {
+            "type": "string",
+            "example": "2326.80",
+            "description": "Sum of the credit amounts not yet allocated."
+          },
+          "matchedCount": {
+            "type": "number"
+          },
+          "ignoredCount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "unmatchedCount",
+          "unmatchedOpenAmount",
+          "matchedCount",
+          "ignoredCount"
         ]
       },
       "BankTransactionStatus": {
@@ -56154,11 +56357,32 @@
                 "$ref": "#/components/schemas/TenantMemberRole"
               }
             ]
+          },
+          "siteIds": {
+            "description": "Sites the member gets access to; the first one becomes the active site of a new account.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
           "email",
           "role"
+        ]
+      },
+      "TenantMemberSitesDto": {
+        "type": "object",
+        "properties": {
+          "siteIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "siteIds"
         ]
       },
       "UpdateTenantMemberDto": {
@@ -59786,6 +60010,10 @@
             "description": "1 exact, 0.8 prefix, 0.5 contains.",
             "minimum": 0,
             "maximum": 1
+          },
+          "fuzzy": {
+            "type": "boolean",
+            "description": "True for a similarity hit (probable typo), ranked after all exact hits."
           },
           "siteId": {
             "type": "string",

@@ -456,6 +456,15 @@ export function useVehiclePurchase(id: string) {
   })
 }
 
+export type PurchaseVinCheck = { inStock: boolean; vehicleId: string | null }
+
+/** Asks whether the VIN already belongs to an active stock vehicle of the tenant. */
+export async function checkPurchaseVin(vin: string): Promise<PurchaseVinCheck> {
+  const response = await fetchWithAuth(`/api/vehicle-purchases/vin-check?vin=${encodeURIComponent(vin)}`)
+  if (!response.ok) await parseError(response, 'Failed to check VIN')
+  return response.json() as Promise<PurchaseVinCheck>
+}
+
 export function useCreateVehiclePurchase() {
   const queryClient = useQueryClient()
   return useMutation({

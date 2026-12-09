@@ -631,4 +631,67 @@ test.describe('AUT-663: global search palette', () => {
     await expect(page.getByText('Zuletzt geöffnet')).toBeVisible();
     await expect(page.getByRole('option', { name: /Erika Musterfrau/ })).toBeVisible();
   });
+
+  const MUSTERMANN = {
+    type: 'customer',
+    id: 'c0000000-0000-4000-8000-000000000010',
+    title: 'Max Mustermann',
+    subtitle: 'max@example.at',
+    href: '/customers/c0000000-0000-4000-8000-000000000010',
+    score: 0.3,
+    fuzzy: true,
+  };
+
+  for (const width of [1440, 375]) {
+    test(`AUT-1248: typo lists the customer under "Meinten Sie …" at ${width}px`, async ({ page }, testInfo) => {
+      await mockSearch(page, [], async () => [{ type: 'customer', results: [MUSTERMANN] }]);
+      await page.setViewportSize({ width, height: 812 });
+      await page.goto('/dashboard');
+
+      const input = await openPalette(page);
+      await input.fill('Musterman');
+
+      const group = page.getByTestId('global-search-did-you-mean');
+      await expect(group.getByText('Meinten Sie …')).toBeVisible();
+      await expect(group.getByRole('option', { name: /Max Mustermann/ })).toBeVisible();
+      await expect(page.getByText(/Keine Teile, Kunden/)).toHaveCount(0);
+      await testInfo.attach(`aut-1248-did-you-mean-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+
+      await group.getByRole('option', { name: /Max Mustermann/ }).click();
+      await expect(page).toHaveURL(/\/customers\/c0000000-0000-4000-8000-000000000010$/);
+    });
+  }
+
+  test('AUT-1248: exact hits stay in their group and no "Meinten Sie …" group appears', async ({ page }, testInfo) => {
+    await mockSearch(page);
+    await page.goto('/dashboard');
+
+    const input = await openPalette(page);
+    await input.fill('muster');
+
+    await expect(page.getByRole('option', { name: /Erika Musterfrau/ })).toBeVisible();
+    await expect(page.getByTestId('global-search-did-you-mean')).toHaveCount(0);
+    await testInfo.attach('aut-1248-exact-hits-no-did-you-mean-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('AUT-1248: no hit at all keeps the empty hint', async ({ page }, testInfo) => {
+    await mockSearch(page, [], async () => []);
+    await page.goto('/dashboard');
+
+    const input = await openPalette(page);
+    await input.fill('zzzzqq');
+
+    await expect(page.getByText(/Keine Teile, Kunden, Fahrzeuge/)).toBeVisible();
+    await expect(page.getByTestId('global-search-did-you-mean')).toHaveCount(0);
+    await testInfo.attach('aut-1248-empty-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
 });

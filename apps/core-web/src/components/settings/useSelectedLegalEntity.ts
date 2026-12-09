@@ -9,8 +9,11 @@ import {
   type LegalEntitySection,
 } from './legal-entity-sections'
 
-/** Selected legal entity and section come from the URL; a missing or unknown id replaces the URL with the first entity. */
-export function useSelectedLegalEntity(entities: LegalEntityRecord[] | undefined) {
+/** Selected legal entity and section come from the URL; a missing or unknown id replaces the URL with the `?entity=` link target or the first entity. */
+export function useSelectedLegalEntity(
+  entities: LegalEntityRecord[] | undefined,
+  initialEntityId: string | null = null,
+) {
   const navigate = useNavigate()
   const { entityId, entitySection } = useParams<{ entityId?: string; entitySection?: string }>()
   const section = parseLegalEntitySection(entitySection)
@@ -26,9 +29,10 @@ export function useSelectedLegalEntity(entities: LegalEntityRecord[] | undefined
     if (!entities?.length) return
     if (entityId && selectedEntity?.id === entityId) return
     if (!entities.some((entity) => entity.id === entityId)) {
-      openEntity(entities[0].id, section, true)
+      const target = entities.find((entity) => entity.id === initialEntityId) ?? entities[0]
+      openEntity(target.id, section, true)
     }
-  }, [entities, openEntity, section, selectedEntity?.id, entityId])
+  }, [entities, initialEntityId, openEntity, section, selectedEntity?.id, entityId])
 
   React.useEffect(() => {
     const next = entities?.find((entity) => entity.id === entityId) ?? null

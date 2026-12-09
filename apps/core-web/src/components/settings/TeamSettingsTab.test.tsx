@@ -15,7 +15,26 @@ vi.mock('@/auth/AuthProvider', () => ({
   useAuth: () => ({ user: { email: authState.email }, claims: { role: authState.role } }),
 }))
 
+const siteState = vi.hoisted(() => ({
+  sites: [
+    { id: 'site-wien', name: 'Wien' },
+    { id: 'site-graz', name: 'Graz' },
+  ] as Array<{ id: string; name: string }>,
+  memberSiteIds: ['site-wien'] as string[],
+  loadError: null as Error | null,
+}))
+
+vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ data: { activeSiteId: 'site-wien' } }) }))
+vi.mock('@/api/site-admin', () => ({
+  useAdminSites: () => ({
+    data: siteState.sites.map((site) => ({ ...site, is_active: true })),
+    error: siteState.loadError,
+    isLoading: false,
+  }),
+}))
+
 const updateMutateAsync = vi.fn()
+const setSitesMutateAsync = vi.fn()
 const inviteMutateAsync = vi.fn()
 const resendMutateAsync = vi.fn()
 
@@ -39,6 +58,8 @@ const tenantMembersResult = {
 }
 
 vi.mock('@/api/tenant-members', () => ({
+  useTenantMemberSites: () => ({ data: { siteIds: siteState.memberSiteIds }, error: null, isLoading: false }),
+  useSetTenantMemberSites: () => ({ mutateAsync: setSitesMutateAsync, isPending: false }),
   useTenantMembers: vi.fn(() => tenantMembersResult),
   useResendTenantMemberInvite: () => ({ mutateAsync: resendMutateAsync, isPending: false }),
   useInviteTenantMember: () => ({ mutateAsync: inviteMutateAsync, isPending: false }),
@@ -80,6 +101,13 @@ describe('TeamSettingsTab', () => {
     updateMutateAsync.mockReset()
     inviteMutateAsync.mockReset()
     resendMutateAsync.mockReset()
+    setSitesMutateAsync.mockReset()
+    siteState.sites = [
+      { id: 'site-wien', name: 'Wien' },
+      { id: 'site-graz', name: 'Graz' },
+    ]
+    siteState.memberSiteIds = ['site-wien']
+    siteState.loadError = null
     authState.email = 'admin@autocore.test'
     authState.role = 'ADMIN'
     tenantMembersResult.data.data[0].role = 'TECH'
@@ -244,5 +272,22 @@ describe('TeamSettingsTab', () => {
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deSettings.team.toast.inviteFailed))
     expect(screen.getByLabelText(deSettings.team.inviteDialog.email)).toBeInTheDocument()
+  })
+
+  it('shows an empty state in the invite dialog when the tenant has no sites (AUT-1647)', async () => {
+    siteState.sites = []
+    render(
+      <MemoryRouter>
+        <TeamSettingsTab />
+      </MemoryRouter>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: deSettings.team.inviteButton }))
+    expect(await screen.findByText(deSettings.team.sites.empty)).toBeInTheDocument()
+  })
+
+  it('shows the load error for the sites in the details sheet (AUT-1647)', async () => {
+    siteState.loadError = new Error('down')
+    openSheet()
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
   })
 })
