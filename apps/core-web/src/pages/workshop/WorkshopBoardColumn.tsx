@@ -28,6 +28,7 @@ export function WorkshopBoardColumn({
   pendingMoves,
   mechanicNameById,
   onQuickAssign,
+  canAssign,
 }: {
   id: string
   label: string
@@ -39,6 +40,7 @@ export function WorkshopBoardColumn({
   pendingMoves: PendingBoardMoves
   mechanicNameById: ReadonlyMap<string, string>
   onQuickAssign: (orderId: string, target: BoardAssignmentTarget) => void
+  canAssign: boolean
 }) {
   const { t } = useTranslation('workshop')
   const { isOver, setNodeRef } = useDroppable({
@@ -81,6 +83,7 @@ export function WorkshopBoardColumn({
             key={order.id}
             order={order}
             isPlaceholder={order.id === activeId}
+            canAssign={canAssign}
             isMoving={pendingMoves.has(order.id)}
             searchMatch={matchingIds === null ? undefined : matchingIds.has(order.id)}
             quickAssignTargets={quickAssignTargets}

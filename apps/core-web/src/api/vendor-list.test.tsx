@@ -78,6 +78,23 @@ describe('supplier list state (AUT-961)', () => {
     })
   })
 
+  it('WHEN a brand filter is set THEN list and count carry brandIds in cursor mode and the offset list in offset mode', async () => {
+    const brandFilter = [{ field: 'supportedBrands', value: '1,2' }]
+    const cursor = renderHook(() => useVendorListState(query({ filters: brandFilter })), { wrapper: wrapper() })
+    await waitFor(() => expect(cursor.result.current.vendors).toEqual([{ id: 'v-1' }]))
+    await waitFor(() => {
+      const urls = vi.mocked(fetchWithAuth).mock.calls.map(urlOf)
+      expect(urls.find((url) => url.pathname === '/api/vendors')?.searchParams.get('brandIds')).toBe('1,2')
+      expect(urls.find((url) => url.pathname === '/api/vendors/capped-count')?.searchParams.get('brandIds')).toBe('1,2')
+    })
+
+    vi.clearAllMocks()
+    mockApi()
+    const offset = renderHook(() => useVendorListState(query({ sortField: 'email', filters: brandFilter })), { wrapper: wrapper() })
+    await waitFor(() => expect(offset.result.current.vendors).toEqual([{ id: 'v-offset' }]))
+    expect(urlOf(vi.mocked(fetchWithAuth).mock.calls[0]).searchParams.get('brandIds')).toBe('1,2')
+  })
+
   it('WHEN the email sort is active THEN the offset list loads and nothing asks for a cursor', async () => {
     const { result } = renderHook(() => useVendorListState(query({ sortField: 'email', sortDirection: 'asc' })), {
       wrapper: wrapper(),

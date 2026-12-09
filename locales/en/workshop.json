@@ -2094,7 +2094,9 @@
     "taskAdded": "Task on this order",
     "plannedElsewhere": "Planned on another order",
     "taskAddedToast": "Task added.",
-    "taskFailed": "The task could not be added."
+    "taskFailed": "The task could not be added.",
+    "takeAsTask": "Add as task",
+    "intakeTaskFailed": "Order created, task missing: {{actions}}. Add it on the order."
   },
   "publicBooking": {
     "pageTitle": "Book appointment",
