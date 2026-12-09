@@ -122,6 +122,23 @@ describe('PurchaseBillDetailPage (AUT-659)', () => {
     expect(totals.getByText(/USt 20 % auf/)).toBeInTheDocument()
   })
 
+  // AUT-1530: overdue hint in the detail summary, never for paid bills.
+  it('WHEN a posted bill is past due THEN the summary shows the overdue badge, a paid bill shows none', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-06T11:00:00Z') })
+    try {
+      mockQuery({ data: { ...postedBill, due_date: '2026-12-01' }, isLoading: false, error: null })
+      renderPage()
+      expect(screen.getByTestId('purchase-bill-due-badge')).toHaveTextContent('Überfällig (5 Tage)')
+      cleanup()
+
+      mockQuery({ data: { ...postedBill, status: 'PAID', due_date: '2026-12-01', paid_amount: '270.00', open_amount: '0.00' }, isLoading: false, error: null })
+      renderPage()
+      expect(screen.queryByTestId('purchase-bill-due-badge')).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   // AUT-1533: linked records are links.
   it('WHEN a line has a purchase order THEN vendor and order number are links, free lines show no link', () => {
     mockQuery({
