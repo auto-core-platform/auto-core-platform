@@ -53,6 +53,7 @@ import {
   mapToMechanicQueueItem,
   sortMechanicQueueItems,
   mapToMechanicTaskDetail,
+  sumLaborMinutes,
   type RunningTaskRecord,
 } from './mechanic-queue.mapper.js';
 import {
@@ -199,7 +200,11 @@ export class MechanicExecutionService {
         employee_id: mechanicId,
         ended_at: null,
       },
-      select: { id: true },
+      select: { id: true, started_at: true },
+    });
+    const laborEntries = await this.prisma.laborEntry.findMany({
+      where: { tenant_id: tenantId, workshop_task_id: taskId },
+      select: { started_at: true, ended_at: true },
     });
 
     const runningElsewhere =
@@ -249,6 +254,10 @@ export class MechanicExecutionService {
         task,
         openLaborEntry !== null,
         blockingLineIds,
+        {
+          startedAt: openLaborEntry?.started_at ?? null,
+          minutesTotal: sumLaborMinutes(laborEntries, new Date()),
+        },
         runningElsewhere,
         latestFinding,
       ),

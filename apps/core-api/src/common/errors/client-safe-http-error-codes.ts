@@ -179,6 +179,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PURCHASE_INVOICE_DUE_BEFORE_INVOICE_DATE',
   'PURCHASE_INVOICE_UNIT_PRICE_NEGATIVE',
   'PURCHASE_INVOICE_QUANTITY_NOT_POSITIVE',
+  'PURCHASE_RECEIPT_EXCEEDS_REMAINING',
   'WEBHOOK_ENDPOINT_REVOKED',
   'EMPLOYEE_USER_ALREADY_LINKED',
   'EMPLOYEE_NOT_FOUND',
@@ -863,6 +864,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   INVENTORY_COUNT_OVERLAP: ['countNumber', 'countId'],
   // Names the SKU and the item that already holds it, so the client can link to it.
   INVENTORY_ITEM_SKU_EXISTS: ['sku', 'itemId'],
+  PURCHASE_RECEIPT_EXCEEDS_REMAINING: ['sku', 'remaining'],
   // Names how many lines still have no count entry.
   INVENTORY_COUNT_UNCOUNTED_LINES: ['uncountedCount'],
   INVENTORY_COUNT_POSTING_ALREADY_BOOKED: [

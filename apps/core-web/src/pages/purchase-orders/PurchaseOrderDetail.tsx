@@ -28,13 +28,12 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import type { PurchaseOrder, PurchaseOrderItem } from "@/api/types";
 import { ensureNamespaceLoaded } from "@/lib/i18n";
 import { ENTITY_ACTION_IDS } from "@/features/actions/entity-action";
 import { useActionParamDispatch } from "@/features/actions/use-action-dialog-param";
-import { allRemaining, hasReceiveQuantity, remainingOf, type ReceiveQuantities } from "./receive-quantities";
+import { allRemaining, hasReceiveQuantity, type ReceiveQuantities } from "./receive-quantities";
 import { ListChecksIcon } from "lucide-react";
 import { ReceiveQuantityButton } from "./ReceiveQuantityButton";
 import { PurchaseOrderHeader } from "./PurchaseOrderHeader";
@@ -42,6 +41,7 @@ import { PurchaseOrderSummaryCards } from "./PurchaseOrderSummaryCards";
 import { QuickAddBar } from "./PurchaseOrderQuickAdd";
 import { PurchaseOrderEditGate } from "./PurchaseOrderEditGate";
 import { usePurchaseOrderEditAccess, type PurchaseOrderEditAccess } from "./usePurchaseOrderEditAccess";
+import { ReceiveQuantityInput, exceedsRemaining, openRemainder } from "./ReceiveQuantityInput";
 import { ReceiveWarehouseSelect, warehousesOf } from "./ReceiveWarehouseSelect";
 import { LineItemsTable } from "./PurchaseOrderLineItems";
 import { usePurchaseOrderLineEditing } from "./usePurchaseOrderLineEditing";
@@ -221,6 +221,10 @@ function ReceiveGoodsDialog({
   const warehouses = warehousesOf(locations.data);
   const needsWarehouse = warehouses.length > 1;
 
+  const hasOverReceipt = po.items.some((item) =>
+    exceedsRemaining(receiveQuantities[item.id], openRemainder(item)),
+  );
+
   const handleQuantityChange = (itemId: string, qty: number) => {
     setReceiveQuantities((prev) => ({ ...prev, [itemId]: qty }));
   };
@@ -234,6 +238,7 @@ function ReceiveGoodsDialog({
 
     if (itemsToReceive.length === 0) return;
     if (needsWarehouse && !warehouseId) return;
+    if (hasOverReceipt) return;
 
     receiveGoods.mutate(
       {
@@ -292,7 +297,7 @@ function ReceiveGoodsDialog({
             </TableHeader>
             <TableBody>
               {po.items.map((item: PurchaseOrderItem) => {
-                const remaining = remainingOf(item);
+                const remaining = openRemainder(item);
                 if (remaining <= 0) return null;
 
                 return (
@@ -305,20 +310,10 @@ function ReceiveGoodsDialog({
                     </TableCell>
                     <TableCell className="text-right">{remaining}</TableCell>
                     <TableCell>
-                      <Input
-                        type="number"
-                        min="0"
-                        max={remaining}
-                        step="0.001"
-                        className="min-h-11 text-right"
-                        placeholder="0"
-                        value={receiveQuantities[item.id] || ""}
-                        onChange={(e) =>
-                          handleQuantityChange(
-                            item.id,
-                            parseFloat(e.target.value) || 0,
-                          )
-                        }
+                      <ReceiveQuantityInput
+                        value={receiveQuantities[item.id]}
+                        remaining={remaining}
+                        onChange={(qty) => handleQuantityChange(item.id, qty)}
                       />
                     </TableCell>
                     <TableCell>
@@ -350,7 +345,7 @@ function ReceiveGoodsDialog({
             pending={receiveGoods.isPending}
             label={t("actions.confirmReceipt")}
             onClick={handleSubmit}
-            disabled={locations.isLoading || (needsWarehouse && !warehouseId) || !hasQuantity}
+            disabled={locations.isLoading || (needsWarehouse && !warehouseId) || !hasQuantity || hasOverReceipt}
             className="min-h-11"
           />
         </DialogFooter>

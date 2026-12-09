@@ -379,6 +379,7 @@
       "receiveDialog": {
         "title": "Wareneingang für {{orderNumber}}",
         "receiveNow": "Jetzt empfangen",
+        "maxRemaining": "Höchstens {{remaining}} offen",
         "warehouse": "Ziellager",
         "warehousePlaceholder": "Lager wählen",
         "receiveAll": "Alles erhalten",
