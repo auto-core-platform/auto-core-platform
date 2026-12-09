@@ -240,6 +240,10 @@
     "createFailed": "Artikel konnte nicht angelegt werden",
     "createUnconfirmed": "Artikel nicht bestätigt. Bitte prüfen Sie die Artikelliste, bevor Sie ihn erneut anlegen.",
     "created": "Lagerartikel angelegt",
+    "initialStock": {
+      "heading": "Anfangsbestand (optional)"
+    },
+    "open": "Öffnen",
     "editAgain": "Erneut bearbeiten",
     "errors": {
       "required": "Pflichtfeld",
@@ -458,6 +462,12 @@
       "description": "Umlagerungen innerhalb derselben GmbH zwischen Standorten anfordern und verfolgen.",
       "newTransfer": "Neue Umlagerung",
       "saveViewTitle": "Umlagerungen",
+      "quickFilters": {
+        "label": "Statusfilter",
+        "open": "Offen",
+        "all": "Alle",
+        "todo": "Zu erledigen ({{count}})"
+      },
       "searchPlaceholder": "Umlagerungen suchen…",
       "columns": {
         "transferNumber": "Umlagerung #",
@@ -494,6 +504,9 @@
       "sourceBinOption": "{{code}} — {{name}} · {{qty}} Stk.",
       "receiveQtyPlaceholder": "Empfangsmenge",
       "destinationBin": "Ziel-Lagerplatz",
+      "destinationFixed": "Ziel festgelegt",
+      "destinationFixedHint": "Rest geht auf denselben Platz; danach im Lager umlagern.",
+      "destinationFixedAria": "Hinweis zum festgelegten Ziel-Lagerplatz",
       "returnQtyPlaceholder": "Rückbuchungsmenge",
       "summary": {
         "approved": "Freigegeben {{qty}}",
@@ -526,6 +539,23 @@
         "switchSiteBeforeReceive": "Wechseln Sie zum Zielstandort, bevor Sie empfangen",
         "enterReceiveQty": "Geben Sie Empfangsmenge und Ziel-Lagerplatz für mindestens eine Position ein",
         "enterReturnQty": "Geben Sie eine Rückbuchungsmenge für mindestens eine Position ein"
+      },
+      "history": {
+        "title": "Verlauf",
+        "empty": "Noch keine Schritte",
+        "timeUnknown": "Zeit nicht erfasst",
+        "actorUnknown": "Unbekannt",
+        "steps": {
+          "REQUESTED": "Angefragt",
+          "APPROVED": "Freigegeben",
+          "REJECTED": "Abgelehnt",
+          "CANCELLED": "Storniert",
+          "SHIPPED": "Versendet",
+          "RECEIVED": "Empfangen",
+          "RETURNED": "Zurückgebucht"
+        },
+        "by": "von {{name}}",
+        "lineQty": "{{qty}} × {{label}}"
       }
     },
     "create": {
@@ -561,7 +591,8 @@
       "cancelFailed": "Umlagerung konnte nicht storniert werden",
       "shipFailed": "Umlagerung konnte nicht versandt werden",
       "receiveFailed": "Umlagerung konnte nicht empfangen werden",
-      "returnFailed": "Umlagerung konnte nicht zurückgebucht werden"
+      "returnFailed": "Umlagerung konnte nicht zurückgebucht werden",
+      "historyLoadFailed": "Verlauf konnte nicht geladen werden"
     }
   },
   "tyreStorage": {

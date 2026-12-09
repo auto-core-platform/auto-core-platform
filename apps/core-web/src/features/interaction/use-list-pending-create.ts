@@ -24,7 +24,7 @@ type Options<TPayload, TRow extends { id: string }> = {
   /** `dataUpdatedAt` of the list query. */
   dataUpdatedAt: number
   describeError: (error: unknown) => string
-  onCreated?: (created: { id: string }) => void
+  onCreated?: (created: { id: string }, payload: TPayload) => void
   /** Called once per refused create, after the row got its failure message. */
   onFailed?: (error: unknown) => void
 }
@@ -59,7 +59,7 @@ export function useListPendingCreate<TPayload, TRow extends { id: string }>({
       void create(payload).then(
         (created) => {
           patch(localId, (entry) => ({ ...entry, settled: { serverId: created.id, settledAt: Date.now() } }))
-          onCreated?.(created)
+          onCreated?.(created, payload)
         },
         (error: unknown) => {
           patch(localId, (entry) => ({ ...entry, row: { ...entry.row, pendingFailure: describeError(error), pendingError: error } }))

@@ -10,7 +10,7 @@ export const ALL_REPORT_SITES = 'ALL'
  * Site scope of a report: the active site by default, one authorized site, or all of them.
  * The choice is local to the page and never switches the active site.
  */
-export function useReportSiteScope() {
+export function useReportSiteScope(onScopeChange?: () => void) {
   const session = useAuthSession()
   const sites = useMySites().data ?? []
   const [choice, setChoice] = useState<string | null>(null)
@@ -23,7 +23,10 @@ export function useReportSiteScope() {
     /** `ALL` is always sent, so the request matches the picker; otherwise the API defaults to the active site. */
     siteId: value === ALL_REPORT_SITES ? ALL_REPORT_SITES : (choice ?? undefined),
     isAll: value === ALL_REPORT_SITES,
-    select: setChoice,
+    select: (next: string) => {
+      setChoice(next)
+      onScopeChange?.()
+    },
     /** Name of the selected site, or null for all sites. */
     selectedName: value === ALL_REPORT_SITES ? null : siteName(value),
     /** Extra table column naming each row's site; empty unless all sites are shown. */

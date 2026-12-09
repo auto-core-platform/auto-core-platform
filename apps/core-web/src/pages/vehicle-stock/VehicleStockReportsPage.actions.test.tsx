@@ -67,8 +67,10 @@ describe('VehicleStockReportsPage registry actions (AUT-1167)', () => {
   })
 
   it('exports with the same CSV from the page button and from the palette link', async () => {
+    vi.mocked(vehicleStockApi.fetchAllVehicleStockAgeRows).mockResolvedValue({ rows: [ageRow] as never, capped: false })
     renderPage()
     fireEvent.click(screen.getByRole('button', { name: /CSV exportieren/i }))
+    await waitFor(() => expect(downloadCsv).toHaveBeenCalledTimes(1))
     const fromButton = vi.mocked(downloadCsv).mock.calls[0]
     cleanup()
     vi.mocked(downloadCsv).mockClear()
