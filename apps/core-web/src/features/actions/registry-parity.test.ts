@@ -31,7 +31,8 @@ import { createWorkshopOrderRowActions } from './work-order-row-actions'
  * Product scope exclusions (Dejan decision, 2026-10-23: "settings/admin and mechanic
  * touch UI out of scope" for Cmd+K action parity).
  * `pages/platform/PlatformTenantsPage.tsx` is the platform-admin tenant config screen
- * and is treated as admin configuration.
+ * and is treated as admin configuration; its extracted create dialog and similar-name
+ * warning (`PlatformTenantCreateDialog.tsx`, `PlatformTenantSimilarWarning.tsx`) are part of it.
  * `features/actions/RegistryActionButton.tsx` is the shared page-button primitive that
  * forwards `data-action-id={action.id}` to the underlying `<Button>`.
  */
@@ -40,6 +41,8 @@ const EXCLUDED_EXACT_PATHS = new Set<string>([
   'pages/settings-page-content.tsx',
   'pages/settings-finance-tab.tsx',
   'pages/platform/PlatformTenantsPage.tsx',
+  'pages/platform/PlatformTenantCreateDialog.tsx',
+  'pages/platform/PlatformTenantSimilarWarning.tsx',
   'features/actions/RegistryActionButton.tsx',
 ])
 

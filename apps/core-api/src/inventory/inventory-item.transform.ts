@@ -13,6 +13,7 @@ type CatalogItemWithStocksAndBrand = Prisma.CatalogItemGetPayload<{
     defaultLocations: {
       select: {
         warehouse_root_id: true;
+        location_id: true;
         location: { select: { name: true } };
       };
     };
@@ -42,13 +43,23 @@ export function filterAtpStocks(
   );
 }
 
-/** List column "Standardplatz": the site-wide default, else the first warehouse default. */
+/** List column "Standardplatz": the site-wide default, else the first warehouse default (rows are ordered). */
 function pickListDefaultLocationName(
   defaults: CatalogItemWithStocksAndBrand['defaultLocations'],
 ): string | null {
   const preferred =
     defaults.find((entry) => entry.warehouse_root_id === null) ?? defaults[0];
   return preferred?.location.name ?? null;
+}
+
+/** All default bins of the article in this site; the client picks per warehouse root (backend rule). */
+function toDefaultLocations(
+  defaults: CatalogItemWithStocksAndBrand['defaultLocations'],
+): { warehouse_root_id: string | null; location_id: string }[] {
+  return defaults.map((entry) => ({
+    warehouse_root_id: entry.warehouse_root_id,
+    location_id: entry.location_id,
+  }));
 }
 
 /** Newest supplier price per vendor (purchase-side price source, before `cost_price`). */
@@ -104,6 +115,7 @@ export function transformInventoryListItem(
     quantity_available: available,
     warehouse_location: eligibleStocks[0]?.location?.name || 'N/A',
     default_location: pickListDefaultLocationName(item.defaultLocations),
+    default_locations: toDefaultLocations(item.defaultLocations),
     revision: catalogItemRevisionToJsonInteger(item.revision),
     superseded_by: item.superseded_by
       ? { id: item.superseded_by.id, sku: item.superseded_by.sku }

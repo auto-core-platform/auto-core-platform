@@ -629,6 +629,37 @@
         ]
       }
     },
+    "/api/inventory/sku-lookup/{sku}": {
+      "get": {
+        "operationId": "InventoryController_lookupSku",
+        "parameters": [
+          {
+            "name": "sku",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkuLookupResultDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Find the item that already holds a part number (trimmed, case-insensitive)",
+        "tags": [
+          "Inventory"
+        ]
+      }
+    },
     "/api/inventory/capped-count": {
       "get": {
         "operationId": "InventoryController_cappedCount",
@@ -28130,6 +28161,22 @@
           "is_superseded"
         ]
       },
+      "SkuLookupResultDto": {
+        "type": "object",
+        "properties": {
+          "exists": {
+            "type": "boolean"
+          },
+          "itemId": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "exists",
+          "itemId"
+        ]
+      },
       "CappedListCountResponseDto": {
         "type": "object",
         "properties": {
@@ -28363,6 +28410,22 @@
           "last_cost"
         ]
       },
+      "InventoryDefaultLocationDto": {
+        "type": "object",
+        "properties": {
+          "warehouse_root_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "location_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "warehouse_root_id",
+          "location_id"
+        ]
+      },
       "InventorySuccessorRefDto": {
         "type": "object",
         "properties": {
@@ -28447,6 +28510,12 @@
           "default_location": {
             "type": "string",
             "nullable": true
+          },
+          "default_locations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryDefaultLocationDto"
+            }
           },
           "revision": {
             "type": "integer",
@@ -28746,6 +28815,12 @@
           "default_location": {
             "type": "string",
             "nullable": true
+          },
+          "default_locations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryDefaultLocationDto"
+            }
           },
           "revision": {
             "type": "integer",
@@ -46356,8 +46431,9 @@
           },
           "qty": {
             "type": "number",
-            "description": "Quantity requested",
-            "minimum": 0.01
+            "description": "Quantity requested (max 3 decimal places)",
+            "minimum": 0.01,
+            "maximum": 999
           }
         },
         "required": [

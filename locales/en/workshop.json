@@ -280,6 +280,16 @@
         "title": "Customer Complaint"
       },
       "refreshTask": "Refresh task",
+      "siblings": {
+        "title": "More tasks on this vehicle",
+        "open": "Open"
+      },
+      "handoff": {
+        "next": "Next task on this vehicle: {{title}}",
+        "startNext": "Start now",
+        "toQueue": "To queue",
+        "noMoreTasks": "No more tasks for you on this vehicle"
+      },
       "header": {
         "backAria": "Back to queue",
         "order": "Order {{orderNumber}}",
@@ -318,7 +328,8 @@
           "PENDING_PICK": "Requested",
           "STAGED": "Staged",
           "CONSUMED": "Issued",
-          "CANCELLED": "Cancelled"
+          "CANCELLED": "Cancelled",
+          "NONE": "No status"
         }
       },
       "media": {
@@ -405,7 +416,9 @@
       "partRequest": {
         "validation": {
           "descriptionRequired": "Enter a part or description.",
-          "quantityMin": "Quantity must be at least 0.01."
+          "quantityMin": "Quantity must be at least 0.01.",
+          "quantityMax": "Quantity too large (max. {{max}}).",
+          "quantityDecimals": "Quantity: max. 3 decimal places."
         },
         "toast": {
           "submitted": "Part request submitted",
