@@ -49,6 +49,7 @@ export default function PurchaseBillsPage() {
     const columns: ColumnDef<PurchaseInvoice>[] = useMemo(() => [
         {
             accessorKey: 'invoice_number',
+            meta: { mobile: 'title' },
             enableSorting: false,
             header: ({ column }) => (
                 <DataTableColumnHeader column={column} title={t('columns.internalNumber')} />
@@ -61,7 +62,7 @@ export default function PurchaseBillsPage() {
         },
         {
             accessorKey: 'vendor_invoice_number',
-            meta: { mobile: 'title' },
+            meta: { mobile: 'additional' },
             header: ({ column }) => (
                 <DataTableColumnHeader column={column} title={t('columns.billNumber')} />
             ),
