@@ -54,6 +54,7 @@ export class StockTransferHistoryService {
         where: {
           tenant_id: access.tenantId,
           stock_transfer_id: id,
+          site_id: { in: [transfer.from_site_id, transfer.to_site_id] },
           type: { in: ['TRANSFER_IN', 'TRANSFER_OUT'] },
         },
         orderBy: [{ createdAt: 'asc' }, { seq: 'asc' }],
