@@ -71,6 +71,14 @@ export async function mockPurchaseBase(page: Page, vinInStockVehicleId: string |
       }),
     }),
   );
+  // A complete VIN also searches the Fahrzeugakte (AUT-1690); none of these specs has a known vehicle.
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles'), (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(createMockListResponse([])),
+    }),
+  );
   await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), (route) =>
     route.fulfill({
       status: 200,
