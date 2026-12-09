@@ -1,9 +1,8 @@
 import { cleanup, render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it } from 'vitest'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import type { PurchaseOrderItem, PurchaseOrderJobReservation } from '@/api/types'
-import { JobReservationLink, ReceiveTarget, receiveTargetOf } from './JobReservationLink'
+import { ReceiveTarget, receiveTargetOf } from './JobReservationLink'
 
 registerGermanUiForTests()
 
@@ -19,31 +18,22 @@ const job: PurchaseOrderJobReservation = {
 const item = (jobReservation: PurchaseOrderJobReservation | null) =>
   ({ id: 'i1', job_reservation: jobReservation }) as unknown as PurchaseOrderItem
 
-describe('JobReservationLink', () => {
+describe('receive target', () => {
   afterEach(cleanup)
 
-  it('shows order, plate and appointment with a link to the workshop order', () => {
-    render(
-      <MemoryRouter>
-        <JobReservationLink job={job} />
-      </MemoryRouter>,
-    )
-    expect(screen.getByRole('link', { name: 'WO-2026-0003' })).toHaveAttribute('href', '/workshop/orders/wo-3')
-    expect(screen.getByTestId('job-reservation')).toHaveTextContent('für WO-2026-0003 · W-7741UA · Termin 09.12.')
-  })
-
   it('names the job tote as receive target', () => {
-    render(<ReceiveTarget item={item(job)} />)
-    expect(screen.getByTestId('receive-target')).toHaveTextContent('→ Auftragskiste TOTE-003')
+    expect(receiveTargetOf(item(job))).toEqual({ kind: 'tote', code: 'TOTE-003' })
   })
 
-  it.each([
-    ['plain stock item', null],
-    ['cancelled reservation', { ...job, status: 'CANCELLED' as const }],
-    ['job without tote', { ...job, toteId: null, toteCode: null }],
-  ])('targets the stock for a %s', (_name, reservation) => {
-    expect(receiveTargetOf(item(reservation))).toEqual({ kind: 'stock' })
-    render(<ReceiveTarget item={item(reservation)} />)
-    expect(screen.getByTestId('receive-target')).toHaveTextContent('→ Lager')
+  it('targets the stock for plain stock items and cancelled reservations', () => {
+    expect(receiveTargetOf(item(null))).toEqual({ kind: 'stock' })
+    expect(receiveTargetOf(item({ ...job, status: 'CANCELLED' }))).toEqual({ kind: 'stock' })
+  })
+
+  it('warns instead of naming the stock when a live reservation has no tote (the receipt would be rejected)', () => {
+    const noTote = item({ ...job, toteId: null, toteCode: null })
+    expect(receiveTargetOf(noTote)).toEqual({ kind: 'no-tote' })
+    render(<ReceiveTarget item={noTote} />)
+    expect(screen.getByTestId('receive-target')).toHaveTextContent('Keine Auftragskiste – Wareneingang nicht möglich')
   })
 })

@@ -56,11 +56,6 @@ async function postJson<T>(url: string, body: unknown, fallback: string): Promis
   return (await response.json()) as T
 }
 
-/** Reservation slice per workshop line of the requisition; the order payload needs the slice ids. */
-export function reservationIdsByLine(requisition: PartsRequisition) {
-  return new Map(requisition.lines.map((line) => [line.workshopTaskLineItemId, line.reservationId]))
-}
-
 /** Raises the requisition sheet for the chosen shortages, then orders it from one vendor (AUT-1575). */
 export function useOrderShortages() {
   const queryClient = useQueryClient()
@@ -80,15 +75,16 @@ export function useOrderShortages() {
           },
           i18n.t('finance:shortages.requisitionFailed'),
         ))
-      const reservationIds = reservationIdsByLine(sheet)
+      const unitCostByLine = new Map(lines.map(({ shortage, unitCost }) => [shortage.workshopTaskLineItemId, unitCost]))
       try {
         return await postJson<PurchaseOrder>(
           `${REQUISITIONS_API}/${sheet.id}/create-purchase-order`,
           {
             vendorId,
-            items: lines.map(({ shortage, unitCost }) => ({
-              reservationId: reservationIds.get(shortage.workshopTaskLineItemId),
-              unitCost,
+            // Always the requisition's own slices: after a failed order the sheet is retried as it was raised.
+            items: sheet.lines.map((line) => ({
+              reservationId: line.reservationId,
+              unitCost: unitCostByLine.get(line.workshopTaskLineItemId),
             })),
           },
           i18n.t('finance:shortages.orderFailed'),
@@ -97,8 +93,11 @@ export function useOrderShortages() {
         throw new RequisitionOrderError(getErrorMessage(error, i18n.t('finance:shortages.orderFailed')), sheet)
       }
     },
-    onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: partsShortageKeys.all })
+    onSettled: (_data, error) => {
+      // A raised requisition hides its lines from the queue; keep them listed so the order can be retried.
+      if (!(error instanceof RequisitionOrderError)) {
+        void queryClient.invalidateQueries({ queryKey: partsShortageKeys.all })
+      }
       void queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all })
     },
   })

@@ -383,7 +383,8 @@
         "warehouse": "Target warehouse",
         "warehousePlaceholder": "Select warehouse",
         "toTote": "→ Job tote {{code}}",
-        "toStock": "→ Stock"
+        "toStock": "→ Stock",
+        "noTote": "No job tote – receipt not possible"
       },
       "forOrder": "for"
     }

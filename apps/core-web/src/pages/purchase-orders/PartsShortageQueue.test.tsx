@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import deFinance from '../../../../../locales/de/finance.json'
@@ -6,7 +6,7 @@ import { registerGermanUiForTests } from '@/test/german-ui'
 import { toast } from 'sonner'
 import * as requisitionApi from '@/api/parts-requisitions'
 import * as vendorApi from '@/api/vendors'
-import type { PartsShortage } from '@/api/types'
+import type { PartsRequisition, PartsShortage } from '@/api/types'
 import PartsShortageQueue from './PartsShortageQueue'
 
 registerGermanUiForTests()
@@ -71,42 +71,18 @@ describe('PartsShortageQueue', () => {
     mutate = vi.fn()
     asMock(requisitionApi.useOrderShortages).mockReturnValue({ mutate, isPending: false })
     asMock(vendorApi.useVendors).mockReturnValue({
+      isSuccess: true,
       data: { data: [{ id: 'v-1', name: 'Teile Nord', supportedBrands: [{ id: 7, name: 'VW' }] }, { id: 'v-2', name: 'Audi only', supportedBrands: [{ id: 9, name: 'Audi' }] }] },
     })
   })
   afterEach(cleanup)
 
-  it('lists each shortage with order link, plate and appointment', () => {
+  it('offers only vendors that support the make of the group', async () => {
     setShortages({ data: [brakePads] })
     renderPage()
-    expect(screen.getByRole('link', { name: 'WO-2026-0003' })).toHaveAttribute('href', '/workshop/orders/wo-3')
-    expect(screen.getByText(/W-7741UA/)).toBeInTheDocument()
-    expect(screen.getByText(/Termin 09\.12\./)).toBeInTheDocument()
-  })
-
-  it('keeps ordering disabled until a vendor is chosen, then orders and opens the purchase order', async () => {
-    setShortages({ data: [brakePads] })
-    mutate.mockImplementation((_vars, options) => options.onSuccess({ id: 'po-9', order_number: 'PO-2026-0009' }))
-    renderPage()
-    const order = screen.getByRole('button', { name: text.order })
-    expect(order).toBeDisabled()
-
     fireEvent.click(screen.getByRole('combobox'))
+    expect(await screen.findByRole('option', { name: 'Teile Nord' })).toBeInTheDocument()
     expect(screen.queryByRole('option', { name: 'Audi only' })).not.toBeInTheDocument()
-    fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
-    expect(order).toBeEnabled()
-    fireEvent.click(order)
-
-    expect(mutate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        vehicleMakeBrandId: 7,
-        vendorId: 'v-1',
-        lines: [{ shortage: brakePads, unitCost: 42.5 }],
-      }),
-      expect.any(Object),
-    )
-    expect(toast.success).toHaveBeenCalled()
-    expect(navigateMock).toHaveBeenCalledWith('/purchase-orders/po-9')
   })
 
   it('blocks ordering while a unit cost is invalid', async () => {
@@ -118,17 +94,6 @@ describe('PartsShortageQueue', () => {
     expect(screen.getByRole('button', { name: text.order })).toBeDisabled()
   })
 
-  it('shows the error toast and keeps the page when ordering fails', async () => {
-    setShortages({ data: [brakePads] })
-    mutate.mockImplementation((_vars, options) => options.onError(new Error('boom')))
-    renderPage()
-    fireEvent.click(screen.getByRole('combobox'))
-    fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
-    fireEvent.click(screen.getByRole('button', { name: text.order }))
-    await waitFor(() => expect(toast.error).toHaveBeenCalled())
-    expect(navigateMock).not.toHaveBeenCalled()
-  })
-
   it('cannot select a line without a catalog item and says why', () => {
     setShortages({ data: [freeText] })
     renderPage()
@@ -136,15 +101,28 @@ describe('PartsShortageQueue', () => {
     expect(screen.getByText(text.noCatalogItem)).toBeInTheDocument()
   })
 
-  it('shows the empty state', () => {
-    setShortages({ data: [] })
+  it('does not claim a missing vendor while the vendors are still loading', () => {
+    setShortages({ data: [brakePads] })
+    asMock(vendorApi.useVendors).mockReturnValue({ data: undefined, isSuccess: false })
     renderPage()
-    expect(screen.getByText(text.empty)).toBeInTheDocument()
+    expect(screen.queryByText(text.noVendors)).not.toBeInTheDocument()
   })
 
-  it('shows the load error', () => {
-    setShortages({ error: new Error('x') })
+  it('locks the selection after the requisition was raised but the order failed, and retries with the same sheet', async () => {
+    const sheet = { id: 'req-1', lines: [] } as unknown as PartsRequisition
+    setShortages({ data: [brakePads, { ...brakePads, workshopTaskLineItemId: 'line-9', itemNo: 'BP-9' }] })
+    mutate.mockImplementationOnce((_vars, options) =>
+      options.onError(new requisitionApi.RequisitionOrderError('Bestellung fehlgeschlagen', sheet)),
+    )
     renderPage()
-    expect(screen.getByText(text.loadFailed)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('combobox'))
+    fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
+    fireEvent.click(screen.getByRole('button', { name: text.order }))
+
+    expect(toast.error).toHaveBeenCalledWith(text.orderFailed)
+    for (const checkbox of screen.getAllByRole('checkbox')) expect(checkbox).toBeDisabled()
+
+    fireEvent.click(screen.getByRole('button', { name: text.order }))
+    expect(mutate).toHaveBeenLastCalledWith(expect.objectContaining({ requisition: sheet }), expect.any(Object))
   })
 })

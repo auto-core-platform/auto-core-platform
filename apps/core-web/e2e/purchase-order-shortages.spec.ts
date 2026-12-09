@@ -133,13 +133,31 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     expect(errors).toEqual([])
   })
 
+  const receiveDialogCases = [
+    { name: 'stock', job: null, target: '→ Lager' },
+    { name: 'no-tote', job: { ...jobReservation, toteId: null, toteCode: null }, target: 'Keine Auftragskiste – Wareneingang nicht möglich' },
+  ]
+  for (const { name, job, target } of receiveDialogCases) {
+    test(`goods receipt names the target for ${name}`, async ({ page }, testInfo) => {
+      await mockShell(page)
+      const po = { ...orderedPo, items: [{ ...orderedPo.items[0], job_reservation: job }] }
+      await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-shortage'), (route) => route.fulfill(json(po)))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/vendors/vendor-vw/unbilled-receipts'), (route) => route.fulfill(json([])))
+      await page.setViewportSize(DESKTOP)
+      await page.goto('/purchase-orders/po-shortage')
+      await page.getByRole('button', { name: DE_FINANCE.actions.receiveGoods }).click()
+      await expect(page.getByTestId('receive-target')).toHaveText(target)
+      await testInfo.attach(`receive-target-${name}-de-1280`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
   test('is usable at 375px with 44px targets', async ({ page }, testInfo) => {
     await mockQueue(page, [shortage])
     await page.setViewportSize(PHONE)
     await page.goto('/purchase-orders/shortages')
     await expect(page.getByTestId('shortage-row')).toBeVisible()
     await expectNoPageScroll(page)
-    for (const target of [page.getByRole('button', { name: text.order }), page.getByRole('combobox', { name: DE_FINANCE.columns.vendor })]) {
+    for (const target of [page.getByRole('checkbox'), page.getByRole('button', { name: text.order }), page.getByRole('combobox', { name: DE_FINANCE.columns.vendor })]) {
       expect((await target.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
     }
     await testInfo.attach('shortages-list-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
@@ -181,12 +199,16 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
 
   test('closes to no access without the ordering permission and hides the entry', async ({ page }, testInfo) => {
     await mockQueue(page, [shortage])
+    await mockCursorList(page, { path: '/api/purchase-orders', rows: [] })
     await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'ACCOUNTING'))
     await page.setViewportSize(DESKTOP)
     await page.goto('/purchase-orders/shortages')
     await expect(page.getByText('Kein Zugriff')).toBeVisible()
     await expect(page.getByTestId('shortage-row')).toHaveCount(0)
     await testInfo.attach('shortages-no-access-accounting-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    await page.goto('/purchase-orders')
+    await expect(page.getByRole('heading', { level: 1, name: DE_FINANCE.purchaseOrders.list.title })).toBeVisible()
+    await expect(page.getByRole('link', { name: DE_FINANCE.purchaseOrders.list.shortages })).toHaveCount(0)
   })
 
   test('is reachable from Cmd+K', async ({ page }, testInfo) => {

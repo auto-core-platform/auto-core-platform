@@ -3,10 +3,16 @@ import { useTranslation } from 'react-i18next'
 import type { PurchaseOrderItem, PurchaseOrderJobReservation } from '@/api/types'
 import { formatDate } from '@/lib/format'
 
-/** Where received goods of an item go: the job tote of its reservation, else the warehouse. */
-export function receiveTargetOf(item: PurchaseOrderItem): { kind: 'tote'; code: string } | { kind: 'stock' } {
+type ReceiveTargetKind = { kind: 'tote'; code: string } | { kind: 'stock' } | { kind: 'no-tote' }
+
+/**
+ * Where received goods of an item go: the job tote of its reservation, else the warehouse.
+ * A live reservation whose job has no tote cannot be received (the API answers 422).
+ */
+export function receiveTargetOf(item: PurchaseOrderItem): ReceiveTargetKind {
   const job = item.job_reservation
-  return job && job.status !== 'CANCELLED' && job.toteCode ? { kind: 'tote', code: job.toteCode } : { kind: 'stock' }
+  if (!job || job.status === 'CANCELLED') return { kind: 'stock' }
+  return job.toteCode ? { kind: 'tote', code: job.toteCode } : { kind: 'no-tote' }
 }
 
 /** "für WO-2026-0003 · W-7741UA · Termin 09.12." with a link to the workshop order. */
@@ -29,10 +35,13 @@ export function ReceiveTarget({ item }: { item: PurchaseOrderItem }) {
   const { t } = useTranslation('finance')
   const target = receiveTargetOf(item)
   return (
-    <div className="text-xs text-muted-foreground" data-testid="receive-target">
-      {target.kind === 'tote'
-        ? t('purchaseOrders.detail.receiveDialog.toTote', { code: target.code })
-        : t('purchaseOrders.detail.receiveDialog.toStock')}
+    <div
+      className={target.kind === 'no-tote' ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'}
+      data-testid="receive-target"
+    >
+      {target.kind === 'tote' && t('purchaseOrders.detail.receiveDialog.toTote', { code: target.code })}
+      {target.kind === 'stock' && t('purchaseOrders.detail.receiveDialog.toStock')}
+      {target.kind === 'no-tote' && t('purchaseOrders.detail.receiveDialog.noTote')}
     </div>
   )
 }

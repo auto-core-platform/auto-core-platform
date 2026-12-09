@@ -31,12 +31,15 @@ function JobSummary({ shortage }: { shortage: PartsShortage }) {
 function ShortageRow({
   shortage,
   selected,
+  locked,
   unitCost,
   onToggle,
   onUnitCost,
 }: {
   shortage: PartsShortage
   selected: boolean
+  /** A raised requisition is waiting for its order: the selection must not change. */
+  locked: boolean
   unitCost: string
   onToggle: () => void
   onUnitCost: (value: string) => void
@@ -49,7 +52,8 @@ function ShortageRow({
       <div className="flex min-h-11 min-w-11 items-center justify-center">
         <Checkbox
           checked={orderable && selected}
-          disabled={!orderable}
+          disabled={!orderable || locked}
+          className="max-sm:h-11 max-sm:w-11"
           onCheckedChange={onToggle}
           aria-label={t('shortages.selectLine', { item: label })}
         />
@@ -76,6 +80,7 @@ function ShortageRow({
             inputMode="decimal"
             className="w-24 text-right max-sm:min-h-11"
             value={unitCost}
+            disabled={locked}
             onChange={(event) => onUnitCost(event.target.value)}
           />
         </div>
@@ -86,16 +91,19 @@ function ShortageRow({
 
 function VendorPicker({
   vendors,
+  loaded,
   value,
   onChange,
   id,
 }: {
   vendors: Vendor[]
+  loaded: boolean
   value: string
   onChange: (id: string) => void
   id: string
 }) {
   const { t } = useTranslation('finance')
+  if (!loaded) return null
   if (vendors.length === 0) return <p className="text-sm text-destructive">{t('shortages.noVendors')}</p>
   return (
     <div className="grid gap-1">
@@ -152,6 +160,7 @@ function useGroupOrder(group: ShortageGroup) {
   return {
     vendorId,
     setVendorId,
+    locked: pendingRequisition !== undefined,
     ready,
     submit,
     isPending: order.isPending,
@@ -168,7 +177,15 @@ function useGroupOrder(group: ShortageGroup) {
   }
 }
 
-export function ShortageGroupCard({ group, vendors }: { group: ShortageGroup; vendors: Vendor[] }) {
+export function ShortageGroupCard({
+  group,
+  vendors,
+  vendorsLoaded,
+}: {
+  group: ShortageGroup
+  vendors: Vendor[]
+  vendorsLoaded: boolean
+}) {
   const { t } = useTranslation('finance')
   const state = useGroupOrder(group)
   const brandVendors = vendors.filter((vendor) => (vendor.supportedBrands ?? []).some((brand) => brand.id === group.brandId))
@@ -185,6 +202,7 @@ export function ShortageGroupCard({ group, vendors }: { group: ShortageGroup; ve
               key={shortage.workshopTaskLineItemId}
               shortage={shortage}
               selected={state.isSelected(shortage)}
+              locked={state.locked}
               unitCost={state.costOf(shortage)}
               onToggle={() => state.toggle(shortage)}
               onUnitCost={(value) => state.setCost(shortage, value)}
@@ -193,7 +211,7 @@ export function ShortageGroupCard({ group, vendors }: { group: ShortageGroup; ve
         </ul>
         {group.brandId === null ? null : (
           <div className="flex flex-wrap items-end justify-between gap-3">
-            <VendorPicker vendors={brandVendors} value={state.vendorId} onChange={state.setVendorId} id={groupId} />
+            <VendorPicker vendors={brandVendors} loaded={vendorsLoaded} value={state.vendorId} onChange={state.setVendorId} id={groupId} />
             <SubmitButtonPending
               pending={state.isPending}
               label={t('shortages.order')}

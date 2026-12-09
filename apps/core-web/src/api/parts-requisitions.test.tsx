@@ -60,7 +60,22 @@ describe('parts requisition hooks', () => {
     vi.mocked(fetchWithAuth).mockClear().mockResolvedValueOnce(json({ id: 'po-2' }))
     await result.current.mutateAsync({ ...input, requisition })
     expect(fetchWithAuth).toHaveBeenCalledTimes(1)
-    expect(vi.mocked(fetchWithAuth).mock.calls[0]?.[0]).toBe('/api/parts-requisitions/req-1/create-purchase-order')
+    const [url, init] = vi.mocked(fetchWithAuth).mock.calls[0] ?? []
+    expect(url).toBe('/api/parts-requisitions/req-1/create-purchase-order')
+    expect(JSON.parse(String(init?.body)).items).toEqual([{ reservationId: 'res-1', unitCost: 12.5 }])
+  })
+
+  it('keeps the shortages cached when only the order step failed, so the lines stay for the retry', async () => {
+    vi.mocked(fetchWithAuth)
+      .mockResolvedValueOnce(json(requisition))
+      .mockResolvedValueOnce(json({ message: 'nope' }, false))
+    const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } })
+    const invalidate = vi.spyOn(client, 'invalidateQueries')
+    const { result } = renderHook(() => useOrderShortages(), {
+      wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+    })
+    await result.current.mutateAsync(input).catch(() => undefined)
+    expect(invalidate).not.toHaveBeenCalledWith({ queryKey: ['parts-requisitions', 'shortages'] })
   })
 
   it('does not order when the requisition cannot be raised', async () => {

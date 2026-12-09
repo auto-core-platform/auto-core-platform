@@ -383,7 +383,8 @@
         "warehouse": "Ziellager",
         "warehousePlaceholder": "Lager wählen",
         "toTote": "→ Auftragskiste {{code}}",
-        "toStock": "→ Lager"
+        "toStock": "→ Lager",
+        "noTote": "Keine Auftragskiste – Wareneingang nicht möglich"
       },
       "forOrder": "für"
     }

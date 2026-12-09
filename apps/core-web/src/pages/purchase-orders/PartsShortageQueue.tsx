@@ -43,6 +43,7 @@ export default function PartsShortageQueue() {
             key={`${group.brandId ?? 'none'}:${group.make}`}
             group={group}
             vendors={vendors.data?.data ?? []}
+            vendorsLoaded={vendors.isSuccess}
           />
         ))
       )}
