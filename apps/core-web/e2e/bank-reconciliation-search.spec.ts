@@ -101,6 +101,9 @@ test.describe("Bank reconciliation search, filter and summary (AUT-1327)", () =>
     await mockApis(page);
     await page.goto("/finance/bank-reconciliation");
 
+    await expect(page.getByText("Noch kein Auszug hochgeladen.")).toHaveCount(
+      0,
+    );
     await expect(page.getByTestId("bank-open-summary")).toContainText(
       /Offen: 3 Umsätze/,
     );

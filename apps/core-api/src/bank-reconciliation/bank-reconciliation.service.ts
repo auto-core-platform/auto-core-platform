@@ -463,6 +463,8 @@ export class BankReconciliationService {
           where: this.listWhere(tenantId, query, {
             status: BankTransactionStatus.UNMATCHED,
             is_credit: true,
+            // The sum is in EUR; foreign-currency credits cannot be allocated and stay out of it.
+            non_eur: false,
           }),
           _sum: { amount: true },
         }),
@@ -470,6 +472,7 @@ export class BankReconciliationService {
           where: this.listWhere(tenantId, query, {
             status: BankTransactionStatus.MATCHED,
             has_open_remainder: true,
+            non_eur: false,
           }),
           select: {
             amount: true,

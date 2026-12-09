@@ -172,8 +172,35 @@ export async function mockFilterableBankList(
   await page.route(/\/api\/bank-reconciliation\/transactions\/[^/]+\/suggestions$/, (route) =>
     route.fulfill(json({ data: [] })),
   )
+  // One imported account, so the import status banner matches the listed transactions.
+  const lastImport = {
+    id: 'imp-1',
+    legal_entity_id: 'le-1',
+    receiving_iban: 'AT611904300234573201',
+    file_name: 'imp-1.xml',
+    statement_id: 'imp-1',
+    uploaded_by: 'Anna Buchhalterin',
+    imported_count: rows.length,
+    duplicate_count: 0,
+    total_entries: rows.length,
+    booking_from: '2026-11-01',
+    booking_to: '2026-11-30',
+    createdAt: '2026-12-01T09:30:00.000Z',
+  }
   await page.route(AutoCorePage.apiRouteMatcher('/api/bank-reconciliation/imports/accounts'), (route) =>
-    route.fulfill(json({ data: [] })),
+    route.fulfill(
+      json({
+        data: [
+          {
+            legal_entity_id: 'le-1',
+            receiving_iban: 'AT611904300234573201',
+            last_import: lastImport,
+            booked_until: '2026-11-30',
+            gaps: [],
+          },
+        ],
+      }),
+    ),
   )
 }
 

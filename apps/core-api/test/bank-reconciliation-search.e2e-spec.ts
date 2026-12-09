@@ -23,16 +23,18 @@ function daysAgo(days: number): string {
 }
 
 const ENTRIES = [
-  ['250.00', daysAgo(1), 'REF-S-1', 'Johanna Huber', 'Anzahlung Auftrag'],
-  ['1250.50', daysAgo(10), 'REF-S-2', 'Muster GmbH', 'RE-2026-0001'],
-  ['2076.80', daysAgo(40), 'REF-S-3', 'Huber Bau KG', 'Sammelzahlung'],
+  ['250.00', daysAgo(1), 'REF-S-1', 'Johanna Huber', 'Anzahlung Auftrag', 'EUR'],
+  ['1250.50', daysAgo(10), 'REF-S-2', 'Muster GmbH', 'RE-2026-0001', 'EUR'],
+  ['2076.80', daysAgo(40), 'REF-S-3', 'Huber Bau KG', 'Sammelzahlung', 'EUR'],
+  // Foreign-currency credit: listed under Offen, but never part of the EUR open sum.
+  ['300.00', daysAgo(2), 'REF-S-4', 'Swiss AG', 'Zahlung Schweiz', 'CHF'],
 ] as const;
 
 function buildStatement(): Buffer {
   const entries = ENTRIES.map(
-    ([amount, date, ref, name, text]) => `
+    ([amount, date, ref, name, text, currency]) => `
       <Ntry>
-        <Amt Ccy="EUR">${amount}</Amt>
+        <Amt Ccy="${currency}">${amount}</Amt>
         <CdtDbtInd>CRDT</CdtDbtInd>
         <Sts>BOOK</Sts>
         <BookgDt><Dt>${date}</Dt></BookgDt>
@@ -161,18 +163,19 @@ describe('Bank Reconciliation search and summary (e2e)', () => {
   it('filters by booking date range', async () => {
     const range = `dateFrom=${daysAgo(15)}&dateTo=${daysAgo(0)}`;
     const res = await get(`transactions?${range}`, ownerA).expect(200);
-    expect(names(res.body)).toEqual(['Johanna Huber', 'Muster GmbH']);
+    expect(names(res.body)).toEqual(['Johanna Huber', 'Muster GmbH', 'Swiss AG']);
     const summary = await get(`transactions/summary?${range}`, ownerA).expect(
       200,
     );
-    expect(summary.body).toMatchObject({ unmatchedCount: 2 });
+    expect(summary.body).toMatchObject({ unmatchedCount: 3 });
     await get('transactions?dateFrom=11.2026', ownerA).expect(400);
   });
 
   it('summary counts and open sum follow the same filters as the list', async () => {
     const all = await get('transactions/summary', ownerA).expect(200);
     expect(all.body).toEqual({
-      unmatchedCount: 3,
+      // The CHF credit is counted and listed, but its 300.00 stays out of the EUR sum.
+      unmatchedCount: 4,
       unmatchedOpenAmount: '3577.30',
       matchedCount: 0,
       ignoredCount: 0,
@@ -202,7 +205,7 @@ describe('Bank Reconciliation search and summary (e2e)', () => {
       const res = await get('transactions/summary', ownerA).expect(200);
       // No settled payment yet, so the whole amount is still open.
       expect(res.body).toEqual({
-        unmatchedCount: 3,
+        unmatchedCount: 4,
         unmatchedOpenAmount: '3577.30',
         matchedCount: 1,
         ignoredCount: 0,
