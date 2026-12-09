@@ -5,10 +5,12 @@ import {
   IsNumber,
   IsOptional,
   Min,
+  Max,
   IsInt,
   IsUUID,
   ValidateNested,
 } from 'class-validator';
+import { MAX_STOCK_QUANTITY_PER_BOOKING } from '../stock-quantity-limit.js';
 import { trimSku } from '../catalog-item-sku.js';
 import { TrimText } from '../../common/validation/trimmed-text.js';
 
@@ -18,6 +20,7 @@ export class InitialStockDto {
 
   @IsNumber()
   @Min(0.001)
+  @Max(MAX_STOCK_QUANTITY_PER_BOOKING)
   quantity!: number;
 }
 

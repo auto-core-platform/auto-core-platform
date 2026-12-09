@@ -85,6 +85,7 @@ export class InventoryItemMutationsService {
     assertCanMutateInventoryStock(
       this.tenantContext.getAuthenticatedUser()?.role,
     );
+    assertStockQuantityWithinLimit(dto.initial_stock.quantity);
     const { initial_stock: initialStock, ...itemData } = dto;
     return await this.prisma.$transaction(async (tx) => {
       const created = await this.inventoryService.createItem(itemData, tx);
@@ -111,6 +112,8 @@ export class InventoryItemMutationsService {
             locationId: initialStock.locationId,
             quantity: initialStock.quantity,
             transactionType: TransactionType.PURCHASE_RECEIPT,
+            referenceId: MANUAL_RECEIPT_REFERENCE,
+            unitCostEntered: null,
           },
         },
         tx,

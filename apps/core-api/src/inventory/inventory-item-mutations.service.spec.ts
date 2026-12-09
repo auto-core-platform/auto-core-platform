@@ -184,6 +184,16 @@ describe('InventoryItemMutationsService', () => {
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
+    it('rejects an opening quantity above the per-booking cap before any write', async () => {
+      await expect(
+        service.createItemWithInitialStock({
+          ...dto,
+          initial_stock: { locationId: 'loc-1', quantity: 100_001 },
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
     it('does not keep the item when the receipt is refused (rollback via thrown error)', async () => {
       inventoryService.createItem.mockResolvedValue({ id: 'item-new' });
       ledgerService.recordTransactions.mockRejectedValueOnce(

@@ -511,6 +511,19 @@ describe('Inventory item mutations (e2e)', () => {
       }
     });
 
+    it('refuses an opening quantity above the per-booking cap and keeps no item', async () => {
+      await request(app.getHttpServer())
+        .post('/api/inventory')
+        .set('Authorization', `Bearer ${authTokenAdmin}`)
+        .send({
+          ...body(binLocationId),
+          initial_stock: { locationId: binLocationId, quantity: 100_001 },
+        })
+        .expect(400);
+
+      expect(await storedItems()).toHaveLength(0);
+    });
+
     it('books the opening receipt with the tenant and the bin site in the same request', async () => {
       const response = await request(app.getHttpServer())
         .post('/api/inventory')
