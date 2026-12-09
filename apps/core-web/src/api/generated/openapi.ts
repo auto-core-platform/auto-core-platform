@@ -15739,6 +15739,11 @@ export interface components {
         VehicleActionNoticeType: "CAMPAIGN" | "RECALL";
         /** @enum {string} */
         VehicleNoticeStatus: "OPEN" | "DONE" | "DISMISSED";
+        /**
+         * @description Why the notice was closed without a workshop order.
+         * @enum {string}
+         */
+        VehicleNoticeResolutionReason: "OTHER_DEALER" | "VEHICLE_SOLD" | "NOT_AFFECTED" | "CUSTOMER_DECLINED" | "OTHER";
         OpenVehicleNoticeVehicleDto: {
             id: string;
             make: string;
@@ -15764,6 +15769,9 @@ export interface components {
             /** @description Workshop order of the campaign task. While OPEN the task is planned; once DONE the order did the work. */
             workshop_order_id: string | null;
             workshop_order_number: string | null;
+            /** @description Why the notice was closed without a workshop order. */
+            resolution_reason: components["schemas"]["VehicleNoticeResolutionReason"] | null;
+            resolution_note: string | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -15794,6 +15802,9 @@ export interface components {
             /** @description Workshop order of the campaign task. While OPEN the task is planned; once DONE the order did the work. */
             workshop_order_id: string | null;
             workshop_order_number: string | null;
+            /** @description Why the notice was closed without a workshop order. */
+            resolution_reason: components["schemas"]["VehicleNoticeResolutionReason"] | null;
+            resolution_note: string | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -15829,6 +15840,10 @@ export interface components {
             workshop_order_id?: string | null;
             /** @description DONE by default. DISMISSED never links an order. */
             status?: components["schemas"]["VehicleNoticeResolution"];
+            /** @description Required when the notice is dismissed or done without a workshop order. Ignored when an order did the work. */
+            resolution_reason?: components["schemas"]["VehicleNoticeResolutionReason"];
+            /** @description Optional note to the reason. Blank counts as none. */
+            resolution_note?: string | null;
         };
         PreviewInspectionImportDto: {
             connection_id: string;

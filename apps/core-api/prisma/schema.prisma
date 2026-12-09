@@ -3471,6 +3471,15 @@ model VehicleParty {
 /// SQL-only construct in migration SQL — do not drop via Prisma drift: partial unique index
 /// `vehicle_notices_external_ref_key` on (`tenant_id`, `vehicle_id`, `type`, `external_ref`) where `external_ref` is set.
 /// The workshop order FK is `ON DELETE SET NULL ("resolved_workshop_order_id")` in migration SQL (column list).
+/// Why a campaign or recall was closed without a workshop order (AUT-1795).
+enum VehicleNoticeResolutionReason {
+  OTHER_DEALER
+  VEHICLE_SOLD
+  NOT_AFFECTED
+  CUSTOMER_DECLINED
+  OTHER
+}
+
 model VehicleNotice {
   id                         String              @id @default(uuid())
   tenant_id                  String
@@ -3490,6 +3499,8 @@ model VehicleNotice {
   resolved_by_user_id        String?
   resolved_workshop_order_id String?
   resolved_workshop_order    WorkshopOrder?      @relation(fields: [tenant_id, resolved_workshop_order_id], references: [tenant_id, id], onDelete: SetNull)
+  resolution_reason          VehicleNoticeResolutionReason?
+  resolution_note            String?
   createdAt                  DateTime            @default(now())
   updatedAt                  DateTime            @updatedAt
 

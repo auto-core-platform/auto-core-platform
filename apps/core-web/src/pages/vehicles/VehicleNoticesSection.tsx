@@ -20,7 +20,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { translateEnum } from '@/lib/i18n/enum-labels'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDateTime, formatIsoDateOnly } from '@/lib/format'
-import { NoticeResolveDialog, type NoticeOrderChoice } from './NoticeResolveDialog'
+import { NoticeResolveDialog, type NoticeOrderChoice, type NoticeResolveConfirm } from './NoticeResolveDialog'
 import { VehicleNoticeDialog } from './VehicleNoticeDialog'
 import { canManageVehicleNotices, formatVehicleNoticeType, isOpenNotice } from './vehicle-notice-model'
 
@@ -44,6 +44,9 @@ function NoticeStatusLine({ notice }: { notice: VehicleNotice }) {
         {translateEnum('vehicleNoticeStatus', notice.status)}
         {notice.resolved_at ? ` · ${formatDateTime(notice.resolved_at)}` : ''}
       </span>
+      {notice.resolution_reason ? (
+        <span>{translateEnum('vehicleNoticeResolutionReason', notice.resolution_reason)}</span>
+      ) : null}
       {notice.workshop_order_id ? (
         <Link
           className='underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center'
@@ -53,6 +56,9 @@ function NoticeStatusLine({ notice }: { notice: VehicleNotice }) {
             number: notice.workshop_order_number ?? '',
           })}
         </Link>
+      ) : null}
+      {notice.resolution_note ? (
+        <p className='basis-full whitespace-pre-wrap break-words'>{notice.resolution_note}</p>
       ) : null}
     </div>
   )
@@ -116,7 +122,9 @@ function NoticeRow({ notice, canManage, busy, ctx }: NoticeRowProps) {
   )
 }
 
-type SectionDialog = { kind: 'edit'; notice: VehicleNotice | null } | { kind: 'resolve'; notice: VehicleNotice }
+type SectionDialog =
+  | { kind: 'edit'; notice: VehicleNotice | null }
+  | { kind: 'resolve'; notice: VehicleNotice; status: 'DONE' | 'DISMISSED' }
 
 function useNoticeActionDispatch(
   notices: VehicleNotice[],
@@ -144,7 +152,21 @@ type NoticeResolution = {
   ctx: VehicleNoticeActionContext
   dialog: SectionDialog | null
   setDialog: (dialog: SectionDialog | null) => void
-  runResolve: (notice: VehicleNotice, status: 'DONE' | 'DISMISSED', workshopOrderId?: string | null) => Promise<void>
+  runResolve: (notice: VehicleNotice, status: 'DONE' | 'DISMISSED', result: NoticeResolveConfirm) => Promise<void>
+}
+
+/** DISMISSED never links an order; DONE sends the chosen order (null = none) and, without one, the reason. */
+function buildResolveBody(status: 'DONE' | 'DISMISSED', { orderId, reason, note }: NoticeResolveConfirm) {
+  return {
+    status,
+    ...(status === 'DONE' ? { workshop_order_id: orderId } : {}),
+    ...(reason
+      ? {
+          resolution_reason: reason,
+          ...(note ? { resolution_note: note } : {}),
+        }
+      : {}),
+  }
 }
 
 /** Dialog state and the resolve call shared by the panel buttons and the Cmd+K links. */
@@ -154,11 +176,11 @@ function useNoticeResolution(
   const { t } = useTranslation('vehicles')
   const [dialog, setDialog] = useState<SectionDialog | null>(null)
   const runResolve = useCallback(
-    async (notice: VehicleNotice, status: 'DONE' | 'DISMISSED', workshopOrderId?: string | null) => {
+    async (notice: VehicleNotice, status: 'DONE' | 'DISMISSED', result: NoticeResolveConfirm) => {
       try {
         await resolveAsync({
           id: notice.id,
-          data: workshopOrderId === undefined ? { status } : { status, workshop_order_id: workshopOrderId },
+          data: buildResolveBody(status, result),
         })
         toast.success(t('notices.resolved'))
         setDialog(null)
@@ -172,10 +194,9 @@ function useNoticeResolution(
   const ctx = useMemo<VehicleNoticeActionContext>(
     () => ({
       onEdit: (target) => setDialog({ kind: 'edit', notice: target }),
-      onResolve: (target, status) =>
-        status === 'DONE' ? setDialog({ kind: 'resolve', notice: target }) : void runResolve(target, status),
+      onResolve: (target, status) => setDialog({ kind: 'resolve', notice: target, status }),
     }),
-    [runResolve],
+    [],
   )
 
   return { ctx, dialog, setDialog, runResolve }
@@ -187,14 +208,14 @@ function NoticeDialogs({
   orders,
   busy,
   onClose,
-  onConfirmDone,
+  onConfirm,
 }: {
   vehicleId: string
   dialog: SectionDialog | null
   orders: readonly NoticeOrderChoice[]
   busy: boolean
   onClose: () => void
-  onConfirmDone: (notice: VehicleNotice, orderId: string | null) => void
+  onConfirm: (notice: VehicleNotice, status: 'DONE' | 'DISMISSED', result: NoticeResolveConfirm) => void
 }) {
   const closeOnDismiss = (next: boolean) => {
     if (!next) onClose()
@@ -210,11 +231,12 @@ function NoticeDialogs({
       {dialog?.kind === 'resolve' ? (
         <NoticeResolveDialog
           open
+          status={dialog.status}
           plannedOrderId={dialog.notice.workshop_order_id ?? null}
           orders={orders}
           busy={busy}
           onOpenChange={closeOnDismiss}
-          onConfirm={(orderId) => onConfirmDone(dialog.notice, orderId)}
+          onConfirm={(result) => onConfirm(dialog.notice, dialog.status, result)}
         />
       ) : null}
     </>
@@ -288,7 +310,7 @@ export function VehicleNoticesSection({
         orders={orders}
         busy={resolve.isPending}
         onClose={() => setDialog(null)}
-        onConfirmDone={(notice, orderId) => void runResolve(notice, 'DONE', orderId)}
+        onConfirm={(notice, status, result) => void runResolve(notice, status, result)}
       />
     </Card>
   )
