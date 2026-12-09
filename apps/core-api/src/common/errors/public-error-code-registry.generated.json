@@ -1591,6 +1591,13 @@
         "uncountedCount"
       ]
     },
+    "INVENTORY_ITEM_SKU_EXISTS": {
+      "public": true,
+      "params": [
+        "sku",
+        "itemId"
+      ]
+    },
     "INVENTORY_REVISION_CONFLICT": {
       "public": true,
       "params": []
@@ -2286,6 +2293,13 @@
     "PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN": {
       "public": true,
       "params": []
+    },
+    "PLATFORM_TENANT_SLUG_TAKEN": {
+      "public": true,
+      "params": [
+        "existingTenantName",
+        "suggestedSlug"
+      ]
     },
     "PRICE_JUMP_EXCEEDED": {
       "public": true,

@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { inventoryHistoryPage } from './helpers/inventory-history-page';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { mockCursorList } from './utils/cursor-list-mock';
 import { createMockInventoryItem } from './utils/mock-factories';
@@ -37,7 +38,7 @@ async function mockDetail(page: import('@playwright/test').Page, withChain = tru
   );
   for (const id of [OLD_ID, NEXT_ID]) {
     await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${id}/stock-by-location`), (route) => route.fulfill({ json: [] }));
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${id}/history`), (route) => route.fulfill({ json: [] }));
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${id}/history`), (route) => route.fulfill({ json: inventoryHistoryPage([]) }));
     await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${id}/stock-other-sites`), (route) => route.fulfill({ json: [] }));
   }
 }
@@ -84,7 +85,7 @@ for (const viewport of [
         route.fulfill({ json: { ...old, status: 'IN_STOCK', quantity_available: 4, superseded_by: null, available_successor: null, cost_price: 4.5 } }),
       );
       await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${OLD_ID}/stock-by-location`), (route) => route.fulfill({ json: [] }));
-      await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${OLD_ID}/history`), (route) => route.fulfill({ json: [] }));
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${OLD_ID}/history`), (route) => route.fulfill({ json: inventoryHistoryPage([]) }));
       await page.goto(`/inventory/${OLD_ID}/ledger`);
       await expect(page.getByText('4 Stk.').first()).toBeVisible();
       await expect(page.getByTestId('superseded-by-link')).toHaveCount(0);
