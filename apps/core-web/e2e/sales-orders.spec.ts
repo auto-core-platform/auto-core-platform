@@ -8,8 +8,8 @@ import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 
 for (const viewport of [
-  { attachment: 'sales-order-create-invoice-no-items-hint-de', width: 1280, height: 800 },
-  { attachment: 'sales-order-create-invoice-no-items-hint-de-375', width: 375, height: 812 },
+  { width: 1280, height: 800 },
+  { width: 375, height: 812 },
 ]) {
   test(`AUT-1630 create-invoice is disabled and explained for an order without items (${viewport.width}px)`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: viewport.width, height: viewport.height })
@@ -28,10 +28,12 @@ for (const viewport of [
     await page.goto(`/sales-orders/${order.id}`)
     await expect(page.locator('[data-action-id="salesOrder.createInvoice"]')).toBeDisabled()
     await expect(page.getByTestId('create-invoice-no-items-hint')).toHaveText(deSales.orders.detail.createInvoiceNoItems)
-    await testInfo.attach(viewport.attachment, {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
+    const body = await page.screenshot()
+    if (viewport.width === 1280) {
+      await testInfo.attach('sales-order-create-invoice-no-items-hint-de', { body, contentType: 'image/png' })
+    } else {
+      await testInfo.attach('sales-order-create-invoice-no-items-hint-de-375', { body, contentType: 'image/png' })
+    }
     expect(errors).toEqual([])
   })
 }
