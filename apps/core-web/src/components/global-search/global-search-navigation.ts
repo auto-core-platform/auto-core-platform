@@ -8,7 +8,7 @@ import { savedViewPath, type SavedView } from '@/features/saved-views/SavedViews
 import type { PaletteContextActionSection } from './global-search-context-actions'
 import { i18n } from '@/lib/i18n'
 import { getVisibleNavGroups, type NavAccessContext } from '@/components/navigation/nav-config'
-import { canSeeOnlineBookingTab, canSeeTyreSettingsTab, getSettingsSectionPath, getVisibleTabs, type SettingsTab } from '@/pages/settings-page-tabs'
+import { canSeeOnlineBookingTab, canSeeTyreSettingsTab, getSettingsSectionPath, getVisibleTabs, SETTINGS_SECTION_META, type SettingsTab } from '@/pages/settings-page-tabs'
 import { filterQuickActionSections, type QuickActionSection } from './global-search-quick-actions'
 import { getGlobalSearchQuickActionSections } from './global-search-quick-actions-data'
 import { parseSearchInput } from './global-search-types'
@@ -42,6 +42,12 @@ const SETTINGS_TAB_LABEL_KEYS: Record<SettingsTab, `tabs.${keyof typeof settings
   notifications: 'tabs.notifications',
 }
 
+/** Settings pages the sidebar links itself keep their keywords, because getSettingsSection leaves them out. */
+function sidebarSettingsKeywords(href: string): string | undefined {
+  const tab = (Object.keys(SETTINGS_TAB_LABEL_KEYS) as SettingsTab[]).find((candidate) => getSettingsSectionPath(candidate) === href)
+  return tab ? i18n.t(`settings:${SETTINGS_SECTION_META[tab].keywordsKey}`) : undefined
+}
+
 /** Sidebar entries the user may see, with the sidebar's own permission filter. */
 export function getNavigationSection(context: NavAccessContext): QuickActionSection {
   return {
@@ -52,6 +58,7 @@ export function getNavigationSection(context: NavAccessContext): QuickActionSect
         icon: item.icon,
         label: i18n.t(`nav:${item.labelKey}`),
         description: i18n.t(`nav:${group.labelKey}`),
+        keywords: sidebarSettingsKeywords(item.to),
       })),
     ),
   }
@@ -77,6 +84,7 @@ export function getSettingsSection(
         icon: Settings,
         label: i18n.t(`settings:${SETTINGS_TAB_LABEL_KEYS[tab]}`),
         description: i18n.t('nav:modules.settings'),
+        keywords: i18n.t(`settings:${SETTINGS_SECTION_META[tab].keywordsKey}`),
       })),
       ...(can(context.access, 'labor.operation.manage')
         ? [

@@ -200,4 +200,18 @@ describe('palette entry "Reifen vorbereiten öffnen" (AUT-1140)', () => {
       expect(prepareHrefs(role, true)).not.toContain('/workshop/tyre-storage/prepare')
     }
   })
+
+  it.each([
+    ['Rechnungsnummern', '/settings/finance'],
+    ['IBAN', '/settings/legal-entities'],
+    ['Stundensatz', '/settings/labor'],
+    ['Mitglied einladen', '/settings/team'],
+  ])('finds %s by the settings page keywords (AUT-1659)', (query, href) => {
+    const sections = getPaletteSections(context('ADMIN'), query)
+    expect(sections.flatMap(hrefs)).toContain(href)
+  })
+
+  it('keeps admin-only settings pages out of the palette for other roles (AUT-1659)', () => {
+    expect(getPaletteSections(context('SALES'), 'IBAN').flatMap(hrefs)).not.toContain('/settings/legal-entities')
+  })
 })

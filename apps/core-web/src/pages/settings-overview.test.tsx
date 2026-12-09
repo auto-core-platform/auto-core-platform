@@ -109,5 +109,26 @@ describe('SettingsOverview (AUT-1051)', () => {
     expect(screen.queryByText('Werkstatt-Arbeitsplätze und ihre Reihenfolge verwalten.')).not.toBeInTheDocument()
     expect(screen.queryByText('Zentral verwaltete Fahrzeugmarken und Teilehersteller.')).not.toBeInTheDocument()
   })
+
+  it.each([
+    ['Firma', '/settings/legal-entities'],
+    ['IBAN', '/settings/legal-entities'],
+    ['Logo', '/settings/legal-entities'],
+    ['Stundensatz', '/settings/labor'],
+    ['Mitglied einladen', '/settings/team'],
+  ])('finds %s through the page keywords (AUT-1659)', (term, href) => {
+    renderOverview(true)
+    fireEvent.change(screen.getByRole('searchbox', { name: deSettings.overview.searchLabel }), { target: { value: term } })
+
+    expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toContain(href)
+  })
+
+  it('does not offer admin-only pages for IBAN to non-admins (AUT-1659)', () => {
+    renderOverview(false)
+    fireEvent.change(screen.getByRole('searchbox', { name: deSettings.overview.searchLabel }), { target: { value: 'IBAN' } })
+
+    expect(screen.queryAllByRole('link')).toHaveLength(0)
+    expect(screen.getByText(deSettings.overview.empty)).toBeVisible()
+  })
 })
 
