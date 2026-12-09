@@ -430,6 +430,7 @@
   "openCampaigns": {
     "title": "Open campaigns",
     "filters": {
+      "search": "Plate, VIN, customer",
       "code": "Campaign code",
       "make": "Make"
     },

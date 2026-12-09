@@ -22,6 +22,7 @@ import type {
   UpdateVehicleNoticeDto,
 } from './dto/vehicle-notice.dto.js';
 import { writeNoticeAudit } from './vehicle-notice-audit.js';
+import { openNoticeVehicleFilter } from './vehicle-notice-search.js';
 import {
   NOTICE_ORDER_SELECT,
   toNoticeResponse,
@@ -85,9 +86,7 @@ export class VehicleNoticeService {
             external_ref: { contains: query.external_ref, mode: 'insensitive' },
           }
         : {}),
-      ...(query.make
-        ? { vehicle: { make: { equals: query.make, mode: 'insensitive' } } }
-        : {}),
+      ...openNoticeVehicleFilter(query),
     };
     const [rows, total] = await Promise.all([
       this.prisma.vehicleNotice.findMany({

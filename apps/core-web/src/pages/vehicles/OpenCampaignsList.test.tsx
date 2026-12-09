@@ -1,23 +1,23 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import * as noticesApi from '@/api/vehicle-notices'
-import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { deVehicles } from '@/test/de-vehicles'
-import OpenCampaignsList from './OpenCampaignsList'
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as noticesApi from "@/api/vehicle-notices";
+import { ensureNamespaceLoaded } from "@/lib/i18n";
+import { deVehicles } from "@/test/de-vehicles";
+import OpenCampaignsList from "./OpenCampaignsList";
 
-vi.mock('@/api/vehicle-notices')
+vi.mock("@/api/vehicle-notices");
 
 const item = (id: string) =>
   ({
     id,
-    type: 'CAMPAIGN',
+    type: "CAMPAIGN",
     title: `Synthetic campaign ${id}`,
-    external_ref: 'SYN-9',
+    external_ref: "SYN-9",
     workshop_order_id: null,
     workshop_order_number: null,
-    vehicle: { id: 'v-1', make: 'Skoda', model: 'Octavia', plate: 'W-1234' },
-  }) as never
+    vehicle: { id: "v-1", make: "Skoda", model: "Octavia", plate: "W-1234" },
+  }) as never;
 
 function mockQuery(state: Record<string, unknown>) {
   vi.mocked(noticesApi.useOpenVehicleNotices).mockReturnValue({
@@ -25,7 +25,7 @@ function mockQuery(state: Record<string, unknown>) {
     isError: false,
     isSuccess: false,
     ...state,
-  } as never)
+  } as never);
 }
 
 function renderList() {
@@ -33,59 +33,101 @@ function renderList() {
     <MemoryRouter>
       <OpenCampaignsList />
     </MemoryRouter>,
-  )
+  );
 }
 
-describe('OpenCampaignsList', () => {
+describe("OpenCampaignsList", () => {
   beforeEach(async () => {
-    vi.clearAllMocks()
-    await ensureNamespaceLoaded('vehicles')
-  })
-  afterEach(cleanup)
+    vi.clearAllMocks();
+    await ensureNamespaceLoaded("vehicles");
+  });
+  afterEach(cleanup);
 
-  it('lists open campaigns with a link to the vehicle', () => {
-    mockQuery({ data: { data: [item('a')], total: 1 }, isSuccess: true })
+  it("lists open campaigns with a link to the vehicle", () => {
+    mockQuery({ data: { data: [item("a")], total: 1 }, isSuccess: true });
 
-    renderList()
+    renderList();
 
-    expect(screen.getByText('Synthetic campaign a')).toBeTruthy()
-    expect(screen.getByRole('link', { name: /Skoda Octavia/ }).getAttribute('href')).toBe('/vehicles/v-1')
-  })
+    expect(screen.getByText("Synthetic campaign a")).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: /Skoda Octavia/ }).getAttribute("href"),
+    ).toBe("/vehicles/v-1");
+  });
 
-  it('passes the campaign code and make filters to the query', () => {
-    mockQuery({ data: { data: [], total: 0 }, isSuccess: true })
+  it("passes the campaign code and make filters to the query", () => {
+    mockQuery({ data: { data: [], total: 0 }, isSuccess: true });
 
-    renderList()
-    fireEvent.change(screen.getByLabelText(deVehicles.openCampaigns.filters.code), { target: { value: ' SYN-9 ' } })
-    fireEvent.change(screen.getByLabelText(deVehicles.openCampaigns.filters.make), { target: { value: 'Skoda' } })
+    renderList();
+    fireEvent.change(
+      screen.getByLabelText(deVehicles.openCampaigns.filters.code),
+      { target: { value: " SYN-9 " } },
+    );
+    fireEvent.change(
+      screen.getByLabelText(deVehicles.openCampaigns.filters.make),
+      { target: { value: "Skoda" } },
+    );
 
     expect(noticesApi.useOpenVehicleNotices).toHaveBeenLastCalledWith(
-      expect.objectContaining({ external_ref: 'SYN-9', make: 'Skoda', page: 1 }),
-    )
-  })
+      expect.objectContaining({
+        external_ref: "SYN-9",
+        make: "Skoda",
+        page: 1,
+      }),
+    );
+  });
 
-  it('shows the empty state', () => {
-    mockQuery({ data: { data: [], total: 0 }, isSuccess: true })
+  it("passes the trimmed search together with code and make and resets to page 1", () => {
+    mockQuery({ data: { data: [], total: 0 }, isSuccess: true });
 
-    renderList()
+    renderList();
+    fireEvent.change(
+      screen.getByLabelText(deVehicles.openCampaigns.filters.code),
+      { target: { value: "SYN-9" } },
+    );
+    fireEvent.change(
+      screen.getByLabelText(deVehicles.openCampaigns.filters.search),
+      { target: { value: " w-12345ab " } },
+    );
 
-    expect(screen.getByText(deVehicles.openCampaigns.empty).textContent).toBe(deVehicles.openCampaigns.empty)
-  })
+    expect(noticesApi.useOpenVehicleNotices).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        search: "w-12345ab",
+        external_ref: "SYN-9",
+        page: 1,
+      }),
+    );
+  });
 
-  it('shows the error state', () => {
-    mockQuery({ isError: true })
+  it("shows the empty state", () => {
+    mockQuery({ data: { data: [], total: 0 }, isSuccess: true });
 
-    renderList()
+    renderList();
 
-    expect(screen.getByRole('alert').textContent).toBe(deVehicles.openCampaigns.loadFailed)
-  })
+    expect(screen.getByText(deVehicles.openCampaigns.empty).textContent).toBe(
+      deVehicles.openCampaigns.empty,
+    );
+  });
 
-  it('pages through the list', () => {
-    mockQuery({ data: { data: [item('a')], total: 60 }, isSuccess: true })
+  it("shows the error state", () => {
+    mockQuery({ isError: true });
 
-    renderList()
-    fireEvent.click(screen.getByRole('button', { name: deVehicles.openCampaigns.next }))
+    renderList();
 
-    expect(noticesApi.useOpenVehicleNotices).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }))
-  })
-})
+    expect(screen.getByRole("alert").textContent).toBe(
+      deVehicles.openCampaigns.loadFailed,
+    );
+  });
+
+  it("pages through the list", () => {
+    mockQuery({ data: { data: [item("a")], total: 60 }, isSuccess: true });
+
+    renderList();
+    fireEvent.click(
+      screen.getByRole("button", { name: deVehicles.openCampaigns.next }),
+    );
+
+    expect(noticesApi.useOpenVehicleNotices).toHaveBeenLastCalledWith(
+      expect.objectContaining({ page: 2 }),
+    );
+  });
+});

@@ -1,184 +1,358 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test'
-import { AutoCorePage } from './pom/AutoCorePage'
-import deEnums from '../../../locales/de/enums.json' with { type: 'json' }
-import deVehicles from '../../../locales/de/vehicles.json' with { type: 'json' }
-import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
-import { createMockCustomer, createMockVehicleListItem, createMockWorkshopOrder } from './utils/mock-factories'
-import { controlsShorterThan44, expectNoPageScroll } from './utils/phone-layout'
+import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { AutoCorePage } from "./pom/AutoCorePage";
+import deEnums from "../../../locales/de/enums.json" with { type: "json" };
+import deVehicles from "../../../locales/de/vehicles.json" with { type: "json" };
+import deWorkshop from "../../../locales/de/workshop.json" with { type: "json" };
+import {
+  createMockCustomer,
+  createMockVehicleListItem,
+  createMockWorkshopOrder,
+} from "./utils/mock-factories";
+import {
+  controlsShorterThan44,
+  expectNoPageScroll,
+} from "./utils/phone-layout";
 
 /** AUT-642: vehicle notices panel, "Offene Aktionen" list and the campaign banner with its quick action. */
 const vehicle = {
-  ...createMockVehicleListItem({ id: 'veh-notices', make: 'Skoda', model: 'Octavia', plate: 'W-642QA' }),
+  ...createMockVehicleListItem({
+    id: "veh-notices",
+    make: "Skoda",
+    model: "Octavia",
+    plate: "W-642QA",
+  }),
   sales_orders: [],
   workshop_orders: [],
   invoices: [],
-  customer: createMockCustomer({ first_name: 'Jane', last_name: 'Smith' }),
-}
+  customer: createMockCustomer({ first_name: "Jane", last_name: "Smith" }),
+};
 
 const campaign = {
-  id: 'notice-campaign',
+  id: "notice-campaign",
   vehicle_id: vehicle.id,
-  type: 'CAMPAIGN',
-  title: 'Synthetic airbag inflator campaign',
+  type: "CAMPAIGN",
+  title: "Synthetic airbag inflator campaign",
   body: null,
-  status: 'OPEN',
+  status: "OPEN",
   due_date: null,
   due_mileage: null,
-  external_ref: 'SYN-CAMP-1',
-  source: 'LEGACY_IMPORT',
+  external_ref: "SYN-CAMP-1",
+  source: "LEGACY_IMPORT",
   resolved_at: null,
   workshop_order_id: null,
   workshop_order_number: null,
-  createdAt: '2020-01-01T00:00:00.000Z',
-  updatedAt: '2020-01-01T00:00:00.000Z',
-}
-const warning = { ...campaign, id: 'notice-warning', type: 'WARNING', title: 'Customer owes a deposit', external_ref: null }
+  createdAt: "2020-01-01T00:00:00.000Z",
+  updatedAt: "2020-01-01T00:00:00.000Z",
+};
+const warning = {
+  ...campaign,
+  id: "notice-warning",
+  type: "WARNING",
+  title: "Customer owes a deposit",
+  external_ref: null,
+};
 
 async function mockJson(page: Page, path: string, body: unknown, status = 200) {
   await page.route(AutoCorePage.apiRouteMatcher(path), (route) => {
-    if (route.request().method() !== 'GET') return route.fallback()
-    return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
-  })
+    if (route.request().method() !== "GET") return route.fallback();
+    return route.fulfill({
+      status,
+      contentType: "application/json",
+      body: JSON.stringify(body),
+    });
+  });
 }
 
 async function mockVehicle(page: Page) {
-  await mockJson(page, `/api/vehicles/${vehicle.id}`, vehicle)
-  await mockJson(page, `/api/vehicles/${vehicle.id}/parties`, { data: [], suggested_bill_to: null })
-  await mockJson(page, `/api/vehicles/${vehicle.id}/inspection-records`, [])
-  await mockJson(page, `/api/vehicles/${vehicle.id}/pickerl-open-order`, null)
-  await mockJson(page, '/api/inspection-source-connections', { data: [{ id: 'conn-1' }] })
+  await mockJson(page, `/api/vehicles/${vehicle.id}`, vehicle);
+  await mockJson(page, `/api/vehicles/${vehicle.id}/parties`, {
+    data: [],
+    suggested_bill_to: null,
+  });
+  await mockJson(page, `/api/vehicles/${vehicle.id}/inspection-records`, []);
+  await mockJson(page, `/api/vehicles/${vehicle.id}/pickerl-open-order`, null);
+  await mockJson(page, "/api/inspection-source-connections", {
+    data: [{ id: "conn-1" }],
+  });
 }
 
 async function attach(page: Page, testInfo: TestInfo, name: string) {
-  await testInfo.attach(name, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+  await testInfo.attach(name, {
+    body: await page.screenshot({ fullPage: true }),
+    contentType: "image/png",
+  });
 }
 
-test.describe('Vehicle notices (AUT-642)', () => {
-  test.use({ viewport: { width: 375, height: 844 } })
+test.describe("Vehicle notices (AUT-642)", () => {
+  test.use({ viewport: { width: 375, height: 844 } });
 
-  test('375px: the notices panel lists open notices first and its actions are 44 px', async ({ page }, testInfo) => {
-    await mockVehicle(page)
-    await mockJson(page, `/api/vehicles/${vehicle.id}/notices`, { data: [campaign, warning], open_count: 2 })
-    await page.goto(`/vehicles/${vehicle.id}`)
+  test("375px: the notices panel lists open notices first and its actions are 44 px", async ({
+    page,
+  }, testInfo) => {
+    await mockVehicle(page);
+    await mockJson(page, `/api/vehicles/${vehicle.id}/notices`, {
+      data: [campaign, warning],
+      open_count: 2,
+    });
+    await page.goto(`/vehicles/${vehicle.id}`);
 
-    const panel = page.getByRole('heading', { name: deVehicles.notices.title }).locator('xpath=ancestor::*[contains(@class,"rounded")][1]')
-    await expect(panel.getByText(campaign.title)).toBeVisible()
-    await expect(panel.getByText(deEnums.vehicleNoticeType.CAMPAIGN)).toBeVisible()
-    await expect(panel.getByRole('button', { name: deVehicles.notices.add })).toBeVisible()
-    expect(await controlsShorterThan44(panel)).toEqual([])
-    await expectNoPageScroll(page)
-    await attach(page, testInfo, 'vehicle-notices-panel-de-375')
-  })
+    const panel = page
+      .getByRole("heading", { name: deVehicles.notices.title })
+      .locator('xpath=ancestor::*[contains(@class,"rounded")][1]');
+    await expect(panel.getByText(campaign.title)).toBeVisible();
+    await expect(
+      panel.getByText(deEnums.vehicleNoticeType.CAMPAIGN),
+    ).toBeVisible();
+    await expect(
+      panel.getByRole("button", { name: deVehicles.notices.add }),
+    ).toBeVisible();
+    expect(await controlsShorterThan44(panel)).toEqual([]);
+    await expectNoPageScroll(page);
+    await attach(page, testInfo, "vehicle-notices-panel-de-375");
+  });
 
-  test('375px: the notices panel shows the empty state', async ({ page }) => {
-    await mockVehicle(page)
-    await mockJson(page, `/api/vehicles/${vehicle.id}/notices`, { data: [], open_count: 0 })
-    await page.goto(`/vehicles/${vehicle.id}`)
+  test("375px: the notices panel shows the empty state", async ({ page }) => {
+    await mockVehicle(page);
+    await mockJson(page, `/api/vehicles/${vehicle.id}/notices`, {
+      data: [],
+      open_count: 0,
+    });
+    await page.goto(`/vehicles/${vehicle.id}`);
 
-    await expect(page.getByText(deVehicles.notices.empty)).toBeVisible()
-  })
+    await expect(page.getByText(deVehicles.notices.empty)).toBeVisible();
+  });
 
-  test('375px: the notices panel shows the error state', async ({ page }) => {
-    await mockVehicle(page)
-    await mockJson(page, `/api/vehicles/${vehicle.id}/notices`, { message: 'down' }, 500)
-    await page.goto(`/vehicles/${vehicle.id}`)
+  test("375px: the notices panel shows the error state", async ({ page }) => {
+    await mockVehicle(page);
+    await mockJson(
+      page,
+      `/api/vehicles/${vehicle.id}/notices`,
+      { message: "down" },
+      500,
+    );
+    await page.goto(`/vehicles/${vehicle.id}`);
 
-    await expect(page.getByRole('alert').filter({ hasText: deVehicles.notices.loadFailed })).toBeVisible()
-  })
+    await expect(
+      page
+        .getByRole("alert")
+        .filter({ hasText: deVehicles.notices.loadFailed }),
+    ).toBeVisible();
+  });
 
-  test('375px: "Offene Aktionen" lists open campaigns and filters by campaign code', async ({ page }, testInfo) => {
-    const seen: string[] = []
-    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-notices/open'), (route) => {
-      seen.push(route.request().url())
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          data: [{ ...campaign, vehicle: { id: vehicle.id, make: 'Skoda', model: 'Octavia', plate: 'W-642QA', vin: null } }],
-          total: 1,
-          page: 1,
-          limit: 25,
-        }),
-      })
-    })
-    await page.goto('/vehicles/open-campaigns')
+  test('375px: "Offene Aktionen" lists open campaigns and filters by campaign code', async ({
+    page,
+  }, testInfo) => {
+    const seen: string[] = [];
+    await page.route(
+      AutoCorePage.apiRouteMatcher("/api/vehicle-notices/open"),
+      (route) => {
+        seen.push(route.request().url());
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            data: [
+              {
+                ...campaign,
+                vehicle: {
+                  id: vehicle.id,
+                  make: "Skoda",
+                  model: "Octavia",
+                  plate: "W-642QA",
+                  vin: null,
+                },
+              },
+            ],
+            total: 1,
+            page: 1,
+            limit: 25,
+          }),
+        });
+      },
+    );
+    await page.goto("/vehicles/open-campaigns");
 
-    await expect(page.getByRole('heading', { name: deVehicles.openCampaigns.title })).toBeVisible()
-    await expect(page.getByText(campaign.title)).toBeVisible()
-    await page.getByLabel(deVehicles.openCampaigns.filters.code).fill('SYN-CAMP')
-    await expect.poll(() => seen.some((url) => url.includes('external_ref=SYN-CAMP'))).toBe(true)
-    expect(await controlsShorterThan44(page.getByTestId('open-campaigns-list'))).toEqual([])
-    await expectNoPageScroll(page)
-    await attach(page, testInfo, 'open-campaigns-list-de-375')
-  })
+    await expect(
+      page.getByRole("heading", { name: deVehicles.openCampaigns.title }),
+    ).toBeVisible();
+    await expect(page.getByText(campaign.title)).toBeVisible();
+    await page
+      .getByLabel(deVehicles.openCampaigns.filters.code)
+      .fill("SYN-CAMP");
+    await expect
+      .poll(() => seen.some((url) => url.includes("external_ref=SYN-CAMP")))
+      .toBe(true);
+    expect(
+      await controlsShorterThan44(page.getByTestId("open-campaigns-list")),
+    ).toEqual([]);
+    await expectNoPageScroll(page);
+    await attach(page, testInfo, "open-campaigns-list-de-375");
+  });
+
+  test('375px: "Offene Aktionen" searches plate, VIN and customer name', async ({
+    page,
+  }, testInfo) => {
+    const seen: string[] = [];
+    await page.route(
+      AutoCorePage.apiRouteMatcher("/api/vehicle-notices/open"),
+      (route) => {
+        seen.push(route.request().url());
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            data: [
+              {
+                ...campaign,
+                vehicle: {
+                  id: vehicle.id,
+                  make: "VW",
+                  model: "Golf",
+                  plate: "W-12345AB",
+                  vin: null,
+                },
+              },
+            ],
+            total: 1,
+            page: 1,
+            limit: 25,
+          }),
+        });
+      },
+    );
+    await page.goto("/vehicles/open-campaigns");
+
+    await page.getByLabel(deVehicles.openCampaigns.filters.make).fill("VW");
+    await page
+      .getByLabel(deVehicles.openCampaigns.filters.search)
+      .fill("w12345ab");
+    await expect
+      .poll(() =>
+        seen.some(
+          (url) => url.includes("search=w12345ab") && url.includes("make=VW"),
+        ),
+      )
+      .toBe(true);
+    await expect(page.getByText(campaign.title)).toBeVisible();
+    await expectNoPageScroll(page);
+    await attach(page, testInfo, "open-campaigns-search-de-375");
+  });
 
   test('375px: "Offene Aktionen" shows the empty state', async ({ page }) => {
-    await mockJson(page, '/api/vehicle-notices/open', { data: [], total: 0, page: 1, limit: 25 })
-    await page.goto('/vehicles/open-campaigns')
+    await mockJson(page, "/api/vehicle-notices/open", {
+      data: [],
+      total: 0,
+      page: 1,
+      limit: 25,
+    });
+    await page.goto("/vehicles/open-campaigns");
 
-    await expect(page.getByText(deVehicles.openCampaigns.empty)).toBeVisible()
-  })
+    await expect(page.getByText(deVehicles.openCampaigns.empty)).toBeVisible();
+  });
 
   test('375px: "Offene Aktionen" shows the error state', async ({ page }) => {
-    await mockJson(page, '/api/vehicle-notices/open', { message: 'down' }, 500)
-    await page.goto('/vehicles/open-campaigns')
+    await mockJson(page, "/api/vehicle-notices/open", { message: "down" }, 500);
+    await page.goto("/vehicles/open-campaigns");
 
-    await expect(page.getByRole('alert').filter({ hasText: deVehicles.openCampaigns.loadFailed })).toBeVisible()
-  })
+    await expect(
+      page
+        .getByRole("alert")
+        .filter({ hasText: deVehicles.openCampaigns.loadFailed }),
+    ).toBeVisible();
+  });
 
-  test('375px: the order warns about the open campaign and adds the campaign task', async ({ page }, testInfo) => {
-    const order = createMockWorkshopOrder({ id: 'ws-notices', order_number: 'WO-642-0001', vehicle: vehicle as never })
-    await mockJson(page, `/api/workshop/orders/${order.id}`, order)
-    await mockJson(page, `/api/workshop/orders/${order.id}/estimates`, [])
-    let planned = false
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${vehicle.id}/notices`), (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          data: [planned ? { ...campaign, workshop_order_id: order.id } : campaign, warning],
-          open_count: 2,
-        }),
-      }),
-    )
-    let posted: unknown = null
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${order.id}/notice-tasks`), (route) => {
-      posted = route.request().postDataJSON()
-      planned = true
-      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 'task-new' }) })
-    })
-    await page.goto(`/workshop/orders/${order.id}`)
-
-    const banner = page.getByTestId('vehicle-notice-banner')
-    await expect(banner).toBeVisible()
-    await expect(banner.getByText(campaign.title)).toBeVisible()
-    await expect(banner.getByText(warning.title)).toBeVisible()
-    expect(await controlsShorterThan44(banner)).toEqual([])
-    await attach(page, testInfo, 'order-campaign-banner-de-375')
-    await banner.getByRole('button', { name: deWorkshop.vehicleNotices.addTask }).click()
-
-    await expect.poll(() => posted).toEqual({ notice_id: campaign.id })
-    await expect(banner.getByText(deWorkshop.vehicleNotices.taskAdded)).toBeVisible()
-    await expect(banner.getByRole('button', { name: deWorkshop.vehicleNotices.addTask })).toHaveCount(0)
-    await attach(page, testInfo, 'order-campaign-task-added-de-375')
-  })
-
-  test('375px: the check-in vehicle step warns about an open recall before the handover', async ({ page }, testInfo) => {
-    const recall = { ...campaign, id: 'notice-recall', type: 'RECALL', title: 'Synthetic brake line recall', external_ref: 'SYN-REC-1' }
+  test("375px: the order warns about the open campaign and adds the campaign task", async ({
+    page,
+  }, testInfo) => {
     const order = createMockWorkshopOrder({
-      id: 'ws-intake-recall',
-      order_number: 'WO-642-0002',
-      status: 'INTAKE',
+      id: "ws-notices",
+      order_number: "WO-642-0001",
       vehicle: vehicle as never,
-    })
+    });
+    await mockJson(page, `/api/workshop/orders/${order.id}`, order);
+    await mockJson(page, `/api/workshop/orders/${order.id}/estimates`, []);
+    let planned = false;
+    await page.route(
+      AutoCorePage.apiRouteMatcher(`/api/vehicles/${vehicle.id}/notices`),
+      (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            data: [
+              planned ? { ...campaign, workshop_order_id: order.id } : campaign,
+              warning,
+            ],
+            open_count: 2,
+          }),
+        }),
+    );
+    let posted: unknown = null;
+    await page.route(
+      AutoCorePage.apiRouteMatcher(
+        `/api/workshop/orders/${order.id}/notice-tasks`,
+      ),
+      (route) => {
+        posted = route.request().postDataJSON();
+        planned = true;
+        return route.fulfill({
+          status: 201,
+          contentType: "application/json",
+          body: JSON.stringify({ id: "task-new" }),
+        });
+      },
+    );
+    await page.goto(`/workshop/orders/${order.id}`);
+
+    const banner = page.getByTestId("vehicle-notice-banner");
+    await expect(banner).toBeVisible();
+    await expect(banner.getByText(campaign.title)).toBeVisible();
+    await expect(banner.getByText(warning.title)).toBeVisible();
+    expect(await controlsShorterThan44(banner)).toEqual([]);
+    await attach(page, testInfo, "order-campaign-banner-de-375");
+    await banner
+      .getByRole("button", { name: deWorkshop.vehicleNotices.addTask })
+      .click();
+
+    await expect.poll(() => posted).toEqual({ notice_id: campaign.id });
+    await expect(
+      banner.getByText(deWorkshop.vehicleNotices.taskAdded),
+    ).toBeVisible();
+    await expect(
+      banner.getByRole("button", { name: deWorkshop.vehicleNotices.addTask }),
+    ).toHaveCount(0);
+    await attach(page, testInfo, "order-campaign-task-added-de-375");
+  });
+
+  test("375px: the check-in vehicle step warns about an open recall before the handover", async ({
+    page,
+  }, testInfo) => {
+    const recall = {
+      ...campaign,
+      id: "notice-recall",
+      type: "RECALL",
+      title: "Synthetic brake line recall",
+      external_ref: "SYN-REC-1",
+    };
+    const order = createMockWorkshopOrder({
+      id: "ws-intake-recall",
+      order_number: "WO-642-0002",
+      status: "INTAKE",
+      vehicle: vehicle as never,
+    });
     const checkIn = {
-      id: '64200000-0000-4000-8000-000000000642',
+      id: "64200000-0000-4000-8000-000000000642",
       workshop_order_id: order.id,
-      status: 'DRAFT',
+      status: "DRAFT",
       revision: 1,
-      condition_json: { schema_version: 1, tyre_season: 'UNKNOWN', exterior_notes: '', interior_notes: '' },
+      condition_json: {
+        schema_version: 1,
+        tyre_season: "UNKNOWN",
+        exterior_notes: "",
+        interior_notes: "",
+      },
       damage_markers_json: [],
-      items_left: '',
+      items_left: "",
       key_count: 0,
       warning_lights: [],
       odometer: 88000,
@@ -187,71 +361,103 @@ test.describe('Vehicle notices (AUT-642)', () => {
       content_sha256: null,
       completed_at: null,
       pdf_sha256: null,
-      created_at: '2020-01-01T00:00:00.000Z',
-      updated_at: '2020-01-01T00:00:00.000Z',
-    }
-    await mockJson(page, `/api/workshop/orders/${order.id}`, order)
-    await mockJson(page, `/api/workshop/orders/${order.id}/check-in`, checkIn)
-    await mockJson(page, `/api/vehicles/${vehicle.id}/notices`, { data: [recall], open_count: 1 })
-    await page.goto(`/workshop/orders/${order.id}/check-in`)
+      created_at: "2020-01-01T00:00:00.000Z",
+      updated_at: "2020-01-01T00:00:00.000Z",
+    };
+    await mockJson(page, `/api/workshop/orders/${order.id}`, order);
+    await mockJson(page, `/api/workshop/orders/${order.id}/check-in`, checkIn);
+    await mockJson(page, `/api/vehicles/${vehicle.id}/notices`, {
+      data: [recall],
+      open_count: 1,
+    });
+    await page.goto(`/workshop/orders/${order.id}/check-in`);
 
-    const banner = page.getByTestId('vehicle-notice-banner')
-    await expect(banner).toBeVisible()
-    await expect(banner.getByText(recall.title)).toBeVisible()
-    await expect(banner.getByText(deEnums.vehicleNoticeType.RECALL)).toBeVisible()
-    expect(await controlsShorterThan44(banner)).toEqual([])
-    await expectNoPageScroll(page)
-    await attach(page, testInfo, 'intake-recall-banner-de-375')
-  })
+    const banner = page.getByTestId("vehicle-notice-banner");
+    await expect(banner).toBeVisible();
+    await expect(banner.getByText(recall.title)).toBeVisible();
+    await expect(
+      banner.getByText(deEnums.vehicleNoticeType.RECALL),
+    ).toBeVisible();
+    expect(await controlsShorterThan44(banner)).toEqual([]);
+    await expectNoPageScroll(page);
+    await attach(page, testInfo, "intake-recall-banner-de-375");
+  });
 
-  test('375px: order creation warns about the open campaign before the order is created', async ({ page }, testInfo) => {
-    await mockVehicle(page)
-    await mockJson(page, `/api/vehicles/${vehicle.id}/notices`, { data: [campaign, warning], open_count: 2 })
-    await page.goto(`/vehicles/${vehicle.id}`)
+  test("375px: order creation warns about the open campaign before the order is created", async ({
+    page,
+  }, testInfo) => {
+    await mockVehicle(page);
+    await mockJson(page, `/api/vehicles/${vehicle.id}/notices`, {
+      data: [campaign, warning],
+      open_count: 2,
+    });
+    await page.goto(`/vehicles/${vehicle.id}`);
 
-    await page.getByRole('button', { name: deVehicles.detail.serviceOrder }).click()
+    await page
+      .getByRole("button", { name: deVehicles.detail.serviceOrder })
+      .click();
 
-    const banner = page.getByRole('dialog').getByTestId('vehicle-notice-banner')
-    await expect(banner).toBeVisible()
-    await expect(banner.getByText(campaign.title)).toBeVisible()
-    await expect(banner.getByText(warning.title)).toBeVisible()
-    await expect(banner.getByRole('button')).toHaveCount(0)
-    await attach(page, testInfo, 'order-creation-banner-de-375')
-  })
+    const banner = page
+      .getByRole("dialog")
+      .getByTestId("vehicle-notice-banner");
+    await expect(banner).toBeVisible();
+    await expect(banner.getByText(campaign.title)).toBeVisible();
+    await expect(banner.getByText(warning.title)).toBeVisible();
+    await expect(banner.getByRole("button")).toHaveCount(0);
+    await attach(page, testInfo, "order-creation-banner-de-375");
+  });
 
-  test('375px: the mechanic tablet shows the campaign banner without the add button', async ({ page }, testInfo) => {
-    const taskId = '8229abb5-16d5-43a0-b5f5-9ce3a5fdc96b'
-    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'TECH'))
+  test("375px: the mechanic tablet shows the campaign banner without the add button", async ({
+    page,
+  }, testInfo) => {
+    const taskId = "8229abb5-16d5-43a0-b5f5-9ce3a5fdc96b";
+    await page.addInitScript(() =>
+      window.localStorage.setItem("e2e-active-role", "TECH"),
+    );
     const task = {
       taskId,
-      taskTitle: 'Demo task',
-      taskStatus: 'IN_PROGRESS',
-      orderId: 'order-1',
-      orderNumber: 'WO-642-0003',
+      taskTitle: "Demo task",
+      taskStatus: "IN_PROGRESS",
+      orderId: "order-1",
+      orderNumber: "WO-642-0003",
       reportedComplaint: null,
-      vehicle: { id: vehicle.id, make: 'Skoda', model: 'Octavia', year: 2018, plate: 'W-642QA', vin: 'VIN123' },
-      bay: { id: 'bay-1', name: 'Bay 01' },
+      vehicle: {
+        id: vehicle.id,
+        make: "Skoda",
+        model: "Octavia",
+        year: 2018,
+        plate: "W-642QA",
+        vin: "VIN123",
+      },
+      bay: { id: "bay-1", name: "Bay 01" },
       sequence: 1,
-      scheduledDate: '2020-01-01',
+      scheduledDate: "2020-01-01",
       partLines: [],
-      updatedAt: '2020-01-01T10:00:00.000Z',
+      updatedAt: "2020-01-01T10:00:00.000Z",
       hasOpenLaborEntry: true,
-      mechanicNotes: '',
+      mechanicNotes: "",
       odometer: 80000,
       lineItems: [],
-      createdAt: '2020-01-01T10:00:00.000Z',
-    }
-    await mockJson(page, `/api/mechanic/tasks/${taskId}`, task)
-    await mockJson(page, '/api/hr/me/clock', { state: 'CLOCKED_IN', timezone: 'Europe/Vienna', lastEvent: null, todayEvents: [] })
-    await mockJson(page, `/api/vehicles/${vehicle.id}/notices`, { data: [campaign, warning], open_count: 2 })
-    await page.goto(`/mechanic/tasks/${taskId}`)
+      createdAt: "2020-01-01T10:00:00.000Z",
+    };
+    await mockJson(page, `/api/mechanic/tasks/${taskId}`, task);
+    await mockJson(page, "/api/hr/me/clock", {
+      state: "CLOCKED_IN",
+      timezone: "Europe/Vienna",
+      lastEvent: null,
+      todayEvents: [],
+    });
+    await mockJson(page, `/api/vehicles/${vehicle.id}/notices`, {
+      data: [campaign, warning],
+      open_count: 2,
+    });
+    await page.goto(`/mechanic/tasks/${taskId}`);
 
-    const banner = page.getByTestId('vehicle-notice-banner')
-    await expect(banner).toBeVisible()
-    await expect(banner.getByText(campaign.title)).toBeVisible()
-    await expect(banner.getByRole('button')).toHaveCount(0)
-    await expectNoPageScroll(page)
-    await attach(page, testInfo, 'mechanic-tablet-banner-de-375')
-  })
-})
-
+    const banner = page.getByTestId("vehicle-notice-banner");
+    await expect(banner).toBeVisible();
+    await expect(banner.getByText(campaign.title)).toBeVisible();
+    await expect(banner.getByRole("button")).toHaveCount(0);
+    await expectNoPageScroll(page);
+    await attach(page, testInfo, "mechanic-tablet-banner-de-375");
+  });
+});
