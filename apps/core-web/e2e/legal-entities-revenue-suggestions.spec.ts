@@ -1,9 +1,25 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { DE_COMMON, DE_SETTINGS } from './helpers/de-settings';
 import { createMockAccountingProfile, createMockLegalEntity } from './utils/mock-factories';
 
 const mappings = DE_SETTINGS.legalEntities.profile.mappings;
+
+/** Console errors, page errors and failed legal-entity list and accounting-profile responses of the flow (unmocked branding/shell calls are not part of it). */
+function trackFlowErrors(page: Page): string[] {
+  const errors: string[] = [];
+  const isFlowUrl = (url: string) => /\/api\/legal-entities(\/[^/]+\/accounting-profile)?$/.test(new URL(url).pathname);
+  page.on('console', (message) => {
+    if (message.type() !== 'error') return;
+    const isNoise = message.text().startsWith('Failed to load resource') && !isFlowUrl(message.location().url);
+    if (!isNoise) errors.push(`console: ${message.text()}`);
+  });
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
+  page.on('response', (response) => {
+    if (response.status() >= 400 && isFlowUrl(response.url())) errors.push(`${response.status()} ${response.url()}`);
+  });
+  return errors;
+}
 
 const category = (key: string, label: string, suggestedRevenueAccount: string | null) => ({
   key,
@@ -28,6 +44,7 @@ test.describe('Accounting profile revenue account suggestions', () => {
         category('labor', 'Arbeit', null),
       ],
     });
+    const errors = trackFlowErrors(page);
     const patches: Array<Record<string, unknown>> = [];
 
     await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), async (route) => {
@@ -51,9 +68,9 @@ test.describe('Accounting profile revenue account suggestions', () => {
     await corePage.navigate('/settings/legal-entities');
 
     await expect(page.getByText(/Ohne Erlöskonto \(3\): Teile, Reifen, Arbeit/)).toBeVisible();
-    await page.getByRole('heading', { name: mappings.title }).scrollIntoViewIfNeeded();
+    await expect(page.getByLabel(mappings.revenueAccount).first()).toBeVisible();
     await testInfo.attach('revenue-suggestions-missing-rows-de-1280', {
-      body: await page.screenshot(),
+      body: await page.screenshot({ fullPage: true }),
       contentType: 'image/png',
     });
 
@@ -64,7 +81,7 @@ test.describe('Accounting profile revenue account suggestions', () => {
     await expect(page.getByText(DE_COMMON.documentSave.saved)).toBeVisible({ timeout: 5000 });
     expect(JSON.stringify(patches.at(-1)?.mappingRules)).toContain('4099');
     await testInfo.attach('revenue-suggestions-applied-de-1280', {
-      body: await page.screenshot(),
+      body: await page.screenshot({ fullPage: true }),
       contentType: 'image/png',
     });
 
@@ -77,5 +94,6 @@ test.describe('Accounting profile revenue account suggestions', () => {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
+    expect(errors).toEqual([]);
   });
 });
