@@ -65,6 +65,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH',
   'SCHEDULE_START_IN_PAST',
   'VEHICLE_PURCHASE_STOCK_DATA_DIFFERS',
+  'VEHICLE_PURCHASE_VIN_IN_STOCK',
   'HUMAN_ONLY_EXCLUDED',
   'WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED',
   'WORKSHOP_PICK_STAGING_INCOMPLETE',
@@ -230,6 +231,25 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'STOCK_MOVE_CROSS_SITE',
   // AUT-1444: bin corrections. The adjust dialog shows the message at the quantity field.
   'STOCK_ADJUST_INSUFFICIENT_ON_HAND',
+  // AUT-1674: stock transfer approve/ship/receive/return failures name part number and bin code.
+  'STOCK_TRANSFER_INSUFFICIENT_STOCK',
+  'STOCK_TRANSFER_DEST_BIN_FROZEN',
+  'STOCK_TRANSFER_RECEIVE_EXCEEDS_OUTSTANDING',
+  'STOCK_TRANSFER_RETURN_EXCEEDS_UNRECEIVED',
+  'STOCK_TRANSFER_SOURCE_BIN_INVALID',
+  'STOCK_TRANSFER_SOURCE_BIN_FROZEN',
+  'STOCK_TRANSFER_DEST_BIN_INVALID',
+  'STOCK_TRANSFER_LINE_NOT_IN_TRANSFER',
+  'STOCK_TRANSFER_NOTHING_SHIPPED',
+  'STOCK_TRANSFER_APPROVED_QTY_INVALID',
+  'STOCK_TRANSFER_SHIP_NO_APPROVED_LINES',
+  'STOCK_TRANSFER_SHIP_LINE_MISSING',
+  'STOCK_TRANSFER_SHIP_NO_SOURCE_ALLOWED',
+  'STOCK_TRANSFER_SHIP_SOURCE_REQUIRED',
+  'STOCK_TRANSFER_DUPLICATE_LINE',
+  'STOCK_TRANSFER_SITE_INACTIVE',
+  'STOCK_TRANSFER_CROSS_LEGAL_ENTITY',
+  'STOCK_TRANSFER_NO_TRANSIT_LOCATION',
   'STOCK_ADJUST_ZERO_QUANTITY',
   // AUT-1467: piece-counted items accept whole quantities only. Dialogs show it at the quantity field.
   'STOCK_QUANTITY_NOT_WHOLE',
@@ -367,6 +387,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'FISCAL_PERIOD_LOCKED',
   'FISCAL_LOCK_DATE_CANNOT_REWIND',
   'FISCAL_LOCK_DATE_MUST_BE_PAST',
+  'INVOICE_PREFIX_INVALID',
+  'INVOICE_NEXT_NUMBER_TOO_LOW',
   // Accounting-export HTTP gates (AUT-1101). Row-level blocker codes stay out.
   'EXPORT_BLOCKED',
   'EXPORT_EMPTY_PERIOD',
@@ -809,6 +831,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   // Names the vehicle of the same tenant that already has the VIN (AUT-1747).
   VEHICLE_VIN_DUPLICATE: ['existingVehicleId', 'existingVehicleLabel'],
   PLATFORM_TENANT_SLUG_TAKEN: ['existingTenantName', 'suggestedSlug'],
+  // Highest issued invoice number of the sequence, so the field can name it (AUT-1652).
+  INVOICE_NEXT_NUMBER_TOO_LOW: ['highestIssued'],
   // Month number (1-12) the fiscal year starts in, so the text can name the boundary.
   EXPORT_RANGE_CROSSES_FISCAL_YEAR: ['fiscalYearStartMonth'],
   PICK_STOCK_SHORTAGE: [
@@ -828,6 +852,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'currentModel',
     'newModel',
   ],
+  // The VIN already belongs to an active dealer-stock vehicle: its id lets the client link to it.
+  VEHICLE_PURCHASE_VIN_IN_STOCK: ['vehicleId'],
   // Parts pick: names the part and the requested/available quantity; lineId marks the drawer row.
   WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED: [
     'lineId',
@@ -896,6 +922,25 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   // Names the SKU and the item that already holds it, so the client can link to it.
   INVENTORY_ITEM_SKU_EXISTS: ['sku', 'itemId'],
   PURCHASE_RECEIPT_EXCEEDS_REMAINING: ['sku', 'remaining'],
+  // AUT-1674: lineId marks the affected position in the transfer detail.
+  STOCK_TRANSFER_INSUFFICIENT_STOCK: [
+    'lineId',
+    'sku',
+    'locationCode',
+    'available',
+    'requested',
+  ],
+  STOCK_TRANSFER_DEST_BIN_FROZEN: ['lineId', 'sku', 'locationCode'],
+  STOCK_TRANSFER_RECEIVE_EXCEEDS_OUTSTANDING: ['lineId', 'sku', 'outstanding'],
+  STOCK_TRANSFER_RETURN_EXCEEDS_UNRECEIVED: ['lineId', 'sku', 'outstanding'],
+  STOCK_TRANSFER_SOURCE_BIN_FROZEN: ['lineId', 'sku'],
+  STOCK_TRANSFER_LINE_NOT_IN_TRANSFER: ['lineId'],
+  STOCK_TRANSFER_NOTHING_SHIPPED: ['lineId', 'sku'],
+  STOCK_TRANSFER_APPROVED_QTY_INVALID: ['lineId', 'sku', 'requested'],
+  STOCK_TRANSFER_SHIP_LINE_MISSING: ['lineId', 'sku'],
+  STOCK_TRANSFER_SHIP_NO_SOURCE_ALLOWED: ['lineId', 'sku'],
+  STOCK_TRANSFER_SHIP_SOURCE_REQUIRED: ['lineId', 'sku'],
+  STOCK_TRANSFER_DUPLICATE_LINE: ['lineId'],
   // Names how many lines still have no count entry.
   INVENTORY_COUNT_UNCOUNTED_LINES: ['uncountedCount'],
   INVENTORY_COUNT_POSTING_ALREADY_BOOKED: [
