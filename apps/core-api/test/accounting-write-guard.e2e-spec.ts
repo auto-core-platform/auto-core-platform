@@ -1,33 +1,27 @@
 import { INestApplication } from '@nestjs/common';
-import { Test, TestingModule } from '@nestjs/testing';
+import { TenantMemberRole } from '@prisma/client';
 import request from 'supertest';
-import { AppModule } from '../src/app.module.js';
 import { AuthService } from '../src/auth/auth.service.js';
-import { createGlobalValidationPipe } from '../src/common/index.js';
-import { PrismaService } from '../src/prisma/prisma.service.js';
 import {
-  cleanupTestTenantGraph,
-  createMemberBearer,
-  createTenantAwarePrisma,
-  createTestAuthToken,
-  createTestTenant,
-} from './tenant-test-utils.js';
-import { teardownTestApp } from './test-lifecycle.js';
+  createVehicleStockSuite,
+  disposeVehicleStockSuite,
+  vin,
+} from './helpers/vehicle-stock-suite.js';
+import type { VehicleStockSuite } from './helpers/vehicle-stock-suite.js';
+import { createMemberBearer } from './tenant-test-utils.js';
 
-jest.setTimeout(60000);
+jest.setTimeout(120000);
 
-type Method = 'get' | 'post' | 'patch' | 'delete';
+type Method = 'get' | 'post' | 'patch';
+type Role = 'OWNER' | 'ADMIN' | 'SALES' | 'ACCOUNTING';
 const MISSING = '00000000-0000-4000-8000-000000000000';
 
 /** AUT-2420: ACCOUNTING may only write where the operation table allows it, also on unguarded controllers. */
 describe('ACCOUNTING write restriction (AUT-2420 e2e)', () => {
+  let suite: VehicleStockSuite;
   let app: INestApplication;
-  let basePrisma: PrismaService;
-  let tenant: Awaited<ReturnType<typeof createTestTenant>>;
-  const bearers = {} as Record<
-    'OWNER' | 'ADMIN' | 'SALES' | 'ACCOUNTING',
-    string
-  >;
+  const bearers = {} as Record<Role, string>;
+  let counter = 0;
 
   const call = (method: Method, url: string, auth: string, body?: object) => {
     const req = request(app.getHttpServer())
@@ -36,101 +30,199 @@ describe('ACCOUNTING write restriction (AUT-2420 e2e)', () => {
     return body ? req.send(body) : req;
   };
 
+  /** A draft vehicle sale the OWNER can finalize. */
+  async function seedDraftSale() {
+    counter += 1;
+    const { received } = await suite.createAndReceive({
+      vin: vin(`WG${counter}`),
+      sellerType: 'VENDOR',
+    });
+    const sale = await call('post', '/api/vehicle-sales', bearers.OWNER, {
+      vehicle_id: received.vehicle_id,
+      customer_id: suite.buyerId,
+      sale_price: 12000,
+    }).expect(201);
+    return sale.body.id as string;
+  }
+
+  const sequenceTotal = async () => {
+    const rows = await suite.prisma.invoiceSequence.findMany({
+      where: { tenant_id: suite.tenantId },
+    });
+    return rows.reduce((sum, row) => sum + row.current, 0);
+  };
+
+  let finalizedInvoiceId: string;
+  let readableSaleId: string;
+
   beforeAll(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
-    app = moduleFixture.createNestApplication();
-    app.setGlobalPrefix('api');
-    app.useGlobalPipes(createGlobalValidationPipe());
-    await app.init();
-    basePrisma = app.get(PrismaService);
-    const authService = app.get(AuthService);
-    tenant = await createTestTenant(basePrisma, 'aut2420');
-    bearers.OWNER = `Bearer ${createTestAuthToken(authService, tenant)}`;
+    suite = await createVehicleStockSuite();
+    app = suite.app;
+    const { basePrisma, prisma, tenantId } = suite;
+    bearers.OWNER = `Bearer ${suite.authToken}`;
+    const owner = await basePrisma.user.findFirstOrThrow({
+      where: { firebaseUid: `e2e-user-${tenantId}` },
+    });
+    const tenant = {
+      tenantId,
+      firebaseUid: owner.firebaseUid ?? '',
+      email: owner.email,
+      role: TenantMemberRole.OWNER,
+    };
     for (const role of ['ADMIN', 'SALES', 'ACCOUNTING'] as const) {
       bearers[role] = await createMemberBearer(
         basePrisma,
-        authService,
+        app.get(AuthService),
         tenant,
         role,
       );
+      // Members work on the owner's site, so only the restriction under test can say 403.
+      const member = await basePrisma.user.findFirstOrThrow({
+        where: { firebaseUid: `e2e-${role.toLowerCase()}-${tenantId}` },
+      });
+      await basePrisma.user.update({
+        where: { id: member.id },
+        data: { active_site_id: owner.active_site_id },
+      });
+      await prisma.siteMembership.create({
+        data: {
+          tenant_id: tenantId,
+          user_id: member.id,
+          site_id: owner.active_site_id as string,
+          is_active: true,
+        },
+      });
     }
+    readableSaleId = await seedDraftSale();
+    const finalized = await call(
+      'post',
+      `/api/vehicle-sales/${readableSaleId}/finalize`,
+      bearers.OWNER,
+    ).expect(201);
+    finalizedInvoiceId = finalized.body.invoice.id as string;
   });
 
   afterAll(async () => {
-    await cleanupTestTenantGraph(
-      createTenantAwarePrisma(basePrisma, tenant.tenantId),
-      tenant.tenantId,
-    );
-    await teardownTestApp(app);
+    await disposeVehicleStockSuite(suite);
   });
 
-  /** One money write per area: vehicle sale, credit note, invoice, purchase invoice, settlement. */
-  const moneyWrites: Array<[string, Method, string, object]> = [
-    [
-      'vehicle sale finalize',
-      'post',
-      `/api/vehicle-sales/${MISSING}/finalize`,
-      {},
-    ],
-    [
-      'vehicle sale create',
-      'post',
-      '/api/vehicle-sales',
-      { vehicleId: MISSING },
-    ],
-    [
-      'credit note finalize',
-      'post',
-      `/api/credit-notes/${MISSING}/finalize`,
-      {},
-    ],
-    ['credit note create', 'post', `/api/invoices/${MISSING}/credit-notes`, {}],
-    ['invoice draft', 'post', '/api/invoices/drafts', {}],
-    ['purchase invoice create', 'post', '/api/purchase-invoices', {}],
-    [
-      'purchase invoice pay',
-      'patch',
-      `/api/purchase-invoices/${MISSING}/pay`,
-      {},
-    ],
-    ['settlement record', 'post', `/api/invoices/${MISSING}/settlement`, {}],
-  ];
-
   describe('ACCOUNTING', () => {
-    it.each(moneyWrites)(
-      'refuses %s with 403',
-      async (_n, method, url, body) => {
-        await call(method, url, bearers.ACCOUNTING, body).expect(403);
+    it('refuses vehicle sale finalize with 403 and consumes no invoice number', async () => {
+      const saleId = await seedDraftSale();
+      const before = await sequenceTotal();
+      const invoicesBefore = await suite.prisma.invoice.count({
+        where: { tenant_id: suite.tenantId },
+      });
+
+      await call(
+        'post',
+        `/api/vehicle-sales/${saleId}/finalize`,
+        bearers.ACCOUNTING,
+      ).expect(403);
+
+      const sale = await suite.prisma.vehicleSale.findFirstOrThrow({
+        where: { id: saleId },
+      });
+      expect(sale.status).toBe('DRAFT');
+      expect(await sequenceTotal()).toBe(before);
+      expect(
+        await suite.prisma.invoice.count({
+          where: { tenant_id: suite.tenantId },
+        }),
+      ).toBe(invoicesBefore);
+    });
+
+    /** One money write per area: vehicle sale, credit note, invoice, purchase invoice, settlement, workshop. */
+    const moneyWrites: Array<[string, Method, () => string]> = [
+      ['vehicle sale create', 'post', () => '/api/vehicle-sales'],
+      [
+        'credit note finalize',
+        'post',
+        () => `/api/credit-notes/${MISSING}/finalize`,
+      ],
+      [
+        'credit note create',
+        'post',
+        () => `/api/invoices/${finalizedInvoiceId}/credit-notes`,
+      ],
+      ['invoice draft', 'post', () => '/api/invoices/drafts'],
+      ['purchase invoice create', 'post', () => '/api/purchase-invoices'],
+      [
+        'purchase invoice pay',
+        'patch',
+        () => `/api/purchase-invoices/${MISSING}/pay`,
+      ],
+      [
+        'settlement record',
+        'post',
+        () => `/api/invoices/${finalizedInvoiceId}/settlement`,
+      ],
+      [
+        'workshop invoice from order',
+        'post',
+        () => `/api/workshop/orders/${MISSING}/create-invoice`,
+      ],
+    ];
+    it.each(moneyWrites)('refuses %s with 403', async (_n, method, url) => {
+      await call(method, url(), bearers.ACCOUNTING, {}).expect(403);
+    });
+
+    it('leaves the finalized invoice without credit notes or settlement', async () => {
+      expect(
+        await suite.prisma.creditNote.count({
+          where: { tenant_id: suite.tenantId },
+        }),
+      ).toBe(0);
+    });
+
+    const allowedReads: Array<[string, () => string]> = [
+      ['credit note list', () => '/api/credit-notes?page=1'],
+      [
+        'invoice settlement',
+        () => `/api/invoices/${finalizedInvoiceId}/settlement`,
+      ],
+      ['vehicle sale detail', () => `/api/vehicle-sales/${readableSaleId}`],
+      [
+        'credit notes of an invoice',
+        () => `/api/invoices/${finalizedInvoiceId}/credit-notes`,
+      ],
+    ];
+    it.each(allowedReads)(
+      'keeps the allowed read %s (200)',
+      async (_n, url) => {
+        await call('get', url(), bearers.ACCOUNTING).expect(200);
       },
     );
-
-    it('keeps an allowed write (saved view)', async () => {
-      await call('post', '/api/saved-views', bearers.ACCOUNTING, {
-        listPath: '/sales/invoices',
-        name: 'Accounting view',
-        href: '/sales/invoices?filter_status=ISSUED',
-      }).expect(201);
-    });
-
-    it('keeps allowed reads', async () => {
-      await call(
-        'get',
-        '/api/saved-views?listPath=%2Fsales%2Finvoices',
-        bearers.ACCOUNTING,
-      ).expect(200);
-    });
   });
 
   describe.each(['OWNER', 'ADMIN', 'SALES'] as const)('role %s', (role) => {
-    it('is not blocked by the accounting restriction on the finalize route', async () => {
+    it('still finalizes a vehicle sale', async () => {
+      const saleId = await seedDraftSale();
       const res = await call(
         'post',
-        `/api/vehicle-sales/${MISSING}/finalize`,
+        `/api/vehicle-sales/${saleId}/finalize`,
         bearers[role],
-      );
-      expect(res.status).not.toBe(403);
+      ).expect(201);
+      expect(res.body.invoice.invoice_number).toBeTruthy();
     });
+
+    it.each([
+      [
+        'purchase invoice pay',
+        'patch',
+        `/api/purchase-invoices/${MISSING}/pay`,
+      ],
+      [
+        'workshop invoice from order',
+        'post',
+        `/api/workshop/orders/${MISSING}/create-invoice`,
+      ],
+    ] as Array<[string, Method, string]>)(
+      'is not refused on %s',
+      async (_n, method, url) => {
+        const res = await call(method, url, bearers[role], {});
+        expect(res.status).not.toBe(403);
+      },
+    );
   });
 });

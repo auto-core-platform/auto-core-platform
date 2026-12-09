@@ -5,11 +5,11 @@ import {
   forwardRef,
 } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
-import { AccountingWriteGuard } from './permissions/accounting-write.guard.js';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { ScheduleModule } from '@nestjs/schedule';
 import { AppController } from './app.controller.js';
+import { AccountingWriteGuard } from './permissions/accounting-write.guard.js';
 import { AppService } from './app.service.js';
 import { TenantContextMiddleware } from './common/services/tenant-context.middleware.js';
 import { InventoryModule } from './inventory/inventory.module.js';
