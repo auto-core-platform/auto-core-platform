@@ -36,7 +36,11 @@ export function useVehiclePlateInlineSave(options: {
       <VehiclePlateConflictNotice
         conflict={plateConflict.conflict}
         isEdit
-        onOpen={() => navigate(`/vehicles/${plateConflict.conflict?.id}`)}
+        onOpen={() => {
+          const id = plateConflict.conflict?.id
+          dismiss()
+          navigate(`/vehicles/${id}`)
+        }}
         onConfirm={() => {
           const value = pending
           plateConflict.acknowledge(value)
