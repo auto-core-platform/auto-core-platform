@@ -37,13 +37,11 @@ describe('PurchaseBillCreatePage vendor preset (AUT-1843)', () => {
     expect(screen.getByTestId('form-vendor')).toHaveTextContent('vendor-1')
   })
 
-  it('leaves the vendor empty for an unknown or foreign vendorId', () => {
-    renderPage('/purchase-bills/new?vendorId=foreign')
-    expect(screen.getByTestId('form-vendor')).toHaveTextContent('empty')
-  })
-
-  it('leaves the vendor empty without a vendorId', () => {
-    renderPage('/purchase-bills/new')
+  it.each([
+    ['an unknown or foreign vendorId', '/purchase-bills/new?vendorId=foreign'],
+    ['no vendorId', '/purchase-bills/new'],
+  ])('leaves the vendor empty for %s', (_label, url) => {
+    renderPage(url)
     expect(screen.getByTestId('form-vendor')).toHaveTextContent('empty')
   })
 
