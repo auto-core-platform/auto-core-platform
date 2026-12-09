@@ -96,7 +96,35 @@
       "noAppointment": "No appointment",
       "value": "Order value (net)"
     },
-    "unavailableReason": "Only for “In Stock” or “Reserved”."
+    "unavailableReason": "Only for “In Stock” or “Reserved”.",
+    "cost": {
+      "add": "Add cost",
+      "title": "Book external cost",
+      "amount": "Net amount (€)",
+      "amountInvalid": "Enter a valid amount, e.g. 350.00.",
+      "category": "Type",
+      "categories": {
+        "PAINT": "Paint shop",
+        "TRANSPORT": "Transport",
+        "INSPECTION": "External inspection",
+        "REPAIR": "External repair",
+        "OTHER": "Other"
+      },
+      "supplier": "Supplier",
+      "document": "Receipt number",
+      "date": "Date",
+      "notes": "Note",
+      "save": "Book",
+      "booked": "Cost booked.",
+      "bookFailed": "Could not book the cost.",
+      "reverse": "Cancel",
+      "reverseTitle": "Cancel this cost entry?",
+      "reverseDescription": "The cost basis drops by this amount again. A counter entry is added to the ledger.",
+      "keep": "Keep",
+      "reversed": "Cost cancelled.",
+      "reverseFailed": "Could not cancel the cost.",
+      "reversal": "Cancellation"
+    }
   },
   "purchase": {
     "title": "Vehicle purchase",
@@ -298,6 +326,11 @@
     "pageSummary": "Page {{page}} of {{total}}",
     "daysUnit": "{{count}} days",
     "dateMissing": "Date missing",
+    "askingSource": {
+      "LISTING": "Source: listing",
+      "SALE_DRAFT": "Source: sale draft"
+    },
+    "calcProfitSummary": "Calc. gross profit (page): {{amount}}",
     "ageTotals": {
       "vehicles": "Vehicles",
       "stockValue": "Stock value",
@@ -323,6 +356,7 @@
       "age": "Days in stock",
       "costBasis": "Cost basis",
       "askingPrice": "Asking price",
+      "calcProfit": "Calc. gross profit",
       "location": "Location"
     },
     "marginTable": {
@@ -353,6 +387,7 @@
       "daysInStock": "Days in stock",
       "costBasisEur": "Cost basis (EUR)",
       "askingPriceEur": "Asking price (EUR)",
+      "calcProfitEur": "Calc. gross profit (EUR)",
       "location": "Location"
     },
     "csvMargin": {

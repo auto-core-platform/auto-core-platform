@@ -55,6 +55,7 @@ import { workshopOrderToListRow } from '@/features/peek/WorkshopOrderPeekContent
 import { createTyreSetTyreMeasurementAction, type TyreSetRowActionContext } from '@/features/actions/tyre-set-row-actions'
 import { createCreditNotePrintAction, type CreditNoteRowActionContext } from '@/features/actions/credit-note-row-actions'
 import {
+  createVehicleCostActions,
   createVehicleStockDetailActions,
   type VehicleStockDetailActionContext,
   type VehicleStockDetailRecord,
@@ -85,7 +86,7 @@ type PaletteContextRunContexts = {
   purchaseOrder?: PurchaseOrderActionContext
   vendor?: VendorDetailActionContext
   invoice?: { onDownloadPdf: (invoice: Invoice) => Promise<unknown>; navigate: NavigateFunction }
-  vehicleStock?: VehicleStockDetailActionContext
+  vehicleStock?: VehicleStockDetailActionContext & { openCostDialog: () => void }
 }
 
 type PaletteRecords = {
@@ -447,13 +448,17 @@ function vehicleStockItems(input: PaletteSectionInput): PaletteContextAction[] {
   if (!vehicleStock || !runContext) return []
   const { back, listing, stockPrep, sell } = createVehicleStockDetailActions(input.translations.vehicleStock)
   const label = `${vehicleStock.year} ${vehicleStock.make} ${vehicleStock.model}`
-  return mapRegistryActionsToPalette(
-    [back, listing, stockPrep, sell],
-    input.access,
-    vehicleStock,
-    runContext,
-    () => input.translations.nav('globalSearch.contextActions.vehicleStock', { vehicle: label }),
-  )
+  const group = () => input.translations.nav('globalSearch.contextActions.vehicleStock', { vehicle: label })
+  return [
+    ...mapRegistryActionsToPalette([back, listing, stockPrep, sell], input.access, vehicleStock, runContext, group),
+    ...mapRegistryActionsToPalette(
+      [createVehicleCostActions(input.translations.vehicleStock).add],
+      input.access,
+      vehicleStock,
+      { openDialog: runContext.openCostDialog },
+      group,
+    ),
+  ]
 }
 
 function purchaseOrderItems(input: PaletteSectionInput): PaletteContextAction[] {

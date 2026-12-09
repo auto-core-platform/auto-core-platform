@@ -56,6 +56,12 @@ describe('VehicleStockDetail (AUT-659)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockPrepOrders({ data: { data: [] } })
+    vi.mocked(vehicleStockApi.useCreateVehicleCost).mockReturnValue(
+      { mutateAsync: vi.fn(), isPending: false } as unknown as ReturnType<typeof vehicleStockApi.useCreateVehicleCost>,
+    )
+    vi.mocked(vehicleStockApi.useReverseVehicleCost).mockReturnValue(
+      { mutateAsync: vi.fn(), isPending: false } as unknown as ReturnType<typeof vehicleStockApi.useReverseVehicleCost>,
+    )
     vi.mocked(vehicleStockApi.usePatchVehicleStock).mockReturnValue(
       { mutateAsync: vi.fn() } as unknown as ReturnType<typeof vehicleStockApi.usePatchVehicleStock>,
     )

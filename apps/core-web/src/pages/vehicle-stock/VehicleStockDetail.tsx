@@ -99,7 +99,7 @@ export default function VehicleStockDetail() {
         <div className="space-y-6">
           <StockPrepPanel vehicleId={vehicleId} />
           <StockOriginPanel purchases={vehicle.purchases} />
-          <StockLedgerPanel entries={vehicle.ledger_entries} />
+          <StockLedgerPanel vehicleId={vehicleId} vehicle={vehicle} />
         </div>
       </div>
     </div>
