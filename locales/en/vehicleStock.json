@@ -288,6 +288,8 @@
       "daysToSell": "Days to sell",
       "taxation": "Taxation"
     },
+    "exportCapped": "Export limited to {{max}} rows – narrow your filter",
+    "exportFailed": "CSV export failed. Please try again.",
     "csvAgeFilename": "vehicle-stock-age.csv",
     "csvMarginFilename": "vehicle-stock-margin.csv",
     "csvAge": {
