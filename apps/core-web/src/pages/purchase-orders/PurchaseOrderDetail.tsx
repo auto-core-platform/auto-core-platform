@@ -35,6 +35,7 @@ import { ensureNamespaceLoaded } from "@/lib/i18n";
 import { ENTITY_ACTION_IDS } from "@/features/actions/entity-action";
 import { useActionParamDispatch } from "@/features/actions/use-action-dialog-param";
 import { allRemaining, hasReceiveQuantity, remainingOf, type ReceiveQuantities } from "./receive-quantities";
+import { ReceiveQuantityButton } from "./ReceiveQuantityButton";
 import { PurchaseOrderHeader } from "./PurchaseOrderHeader";
 import { PurchaseOrderSummaryCards } from "./PurchaseOrderSummaryCards";
 import { QuickAddBar } from "./PurchaseOrderQuickAdd";
@@ -266,14 +267,12 @@ function ReceiveGoodsDialog({
         />
 
         <div className="flex justify-end pt-4">
-          <Button
-            type="button"
+          <ReceiveQuantityButton
             variant="secondary"
-            className="min-h-11"
             onClick={() => setReceiveQuantities(allRemaining(po.items))}
           >
             {t("purchaseOrders.detail.receiveDialog.receiveAll")}
-          </Button>
+          </ReceiveQuantityButton>
         </div>
 
         <div className="py-4">
@@ -322,14 +321,12 @@ function ReceiveGoodsDialog({
                       />
                     </TableCell>
                     <TableCell>
-                      <Button
-                        type="button"
+                      <ReceiveQuantityButton
                         variant="outline"
-                        className="min-h-11"
                         onClick={() => handleQuantityChange(item.id, remaining)}
                       >
                         {t("purchaseOrders.detail.receiveDialog.takeRest")}
-                      </Button>
+                      </ReceiveQuantityButton>
                     </TableCell>
                   </TableRow>
                 );
