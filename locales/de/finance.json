@@ -76,6 +76,7 @@
     "unitCost": "Stückkosten",
     "unitPrice": "Stückpreis",
     "lineTotal": "Positionssumme",
+    "value": "Wert",
     "netColumn": "Netto",
     "grossColumn": "Brutto",
     "taxPercent": "USt (%)",
@@ -355,6 +356,8 @@
           "GOODS_RECEIPT_REVERSED": "Wareneingang storniert"
         }
       },
+      "totalNet": "Summe netto",
+      "openValue": "Offener Wert",
       "vendorCard": "Lieferant",
       "account": "Konto: {{number}}",
       "lineItems": "Positionen",

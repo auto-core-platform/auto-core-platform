@@ -76,6 +76,7 @@
     "unitCost": "Unit cost",
     "unitPrice": "Unit price",
     "lineTotal": "Line total",
+    "value": "Value",
     "netColumn": "Net",
     "grossColumn": "Gross",
     "taxPercent": "Tax (%)",
@@ -355,6 +356,8 @@
           "GOODS_RECEIPT_REVERSED": "Goods receipt reversed"
         }
       },
+      "totalNet": "Total (net)",
+      "openValue": "Open value",
       "vendorCard": "Vendor",
       "account": "Account: {{number}}",
       "lineItems": "Line items",

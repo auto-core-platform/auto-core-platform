@@ -7,7 +7,7 @@ import { accessForRole } from '@/access/test-access'
 import type { FixtureRole } from '@/access/role-permissions'
 import type { LoanerBooking } from '@/api/loaner-vehicles'
 import type { TyreSet } from '@/api/tyre-storage'
-import type { WarrantyClaim, WorkshopOrder } from '@/api/types'
+import type { Invoice, WarrantyClaim, WorkshopOrder } from '@/api/types'
 import type { WorkshopEstimate } from '@/api/workshop-estimates'
 import { downloadCreditNotePdf, type CreditNoteResponseDto } from '@/api/useCreditNotes'
 import { requestEntityActionConfirm } from '@/features/actions/action-confirm-host'
@@ -881,5 +881,45 @@ describe('vehicle notices in Cmd+K (AUT-642)', () => {
     withTarget.item?.children?.[0]?.onSelect()
     expect(withTarget.navigate).toHaveBeenCalledWith('/workshop/orders/order-1?action=workOrder.addNoticeTask.aaaa1111')
     expect(build([]).item).toBeUndefined()
+  })
+})
+
+describe('invoice workshop order action in Cmd+K', () => {
+  const baseInvoice = {
+    id: 'inv-1',
+    status: 'DRAFT',
+    invoice_number: null,
+    workshop_order_id: 'wo-9',
+  } as unknown as Invoice
+
+  it.each([
+    ['workshop draft', baseInvoice, 'OWNER', true],
+    ['workshop draft for sales', baseInvoice, 'SALES', true],
+    ['workshop draft without order read access', baseInvoice, 'TECH', false],
+    ['finalized workshop invoice', { ...baseInvoice, status: 'FINALIZED' } as Invoice, 'OWNER', false],
+    ['draft without workshop order', { ...baseInvoice, workshop_order_id: null } as Invoice, 'OWNER', false],
+  ] as const)('%s', (_name, invoice, role, listed) => {
+    const navigate = vi.fn()
+    const section = buildPaletteContextSection(
+      { entity: 'invoice', id: invoice.id }, accessForRole(role), '', { invoice }, translations,
+      {
+        workshop: { navigate, generatePdf: {} as never, t: translations.workshop },
+        customer: { navigate, onDelete: vi.fn(), t: translations.customers },
+        vehicle: { navigate, t: translations.vehicles },
+        estimate: { navigate },
+        tyreSet: { navigate },
+        creditNote: { t: translations.finance, generateAndDownload: vi.fn() },
+        salesOrder: { navigate, onDelete: vi.fn(), t: translations.sales },
+        invoice: { onDownloadPdf: vi.fn(), navigate },
+      },
+    )
+    const item = section?.items.find((entry) => entry.id === ENTITY_ACTION_IDS.invoiceOpenWorkshopOrder)
+    if (!listed) {
+      expect(item).toBeUndefined()
+      return
+    }
+    expect(item?.label).toBe('Im Werkstattauftrag ausstellen')
+    item!.onSelect()
+    expect(navigate.mock.calls).toEqual([['/workshop/orders/wo-9']])
   })
 })

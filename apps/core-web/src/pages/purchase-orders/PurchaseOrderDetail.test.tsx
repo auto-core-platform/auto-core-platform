@@ -413,6 +413,23 @@ describe('PurchaseOrderDetail behavior', () => {
       expect(row.getByText(/10,00/)).toBeInTheDocument()
     })
 
+    it('shows the line total, the net total and the open value in de-AT format', () => {
+      setPo({
+        ...draftPurchaseOrder,
+        items: [
+          { ...draftPurchaseOrder.items[0], quantity: 8, quantity_received: 3, unit_cost: '67.00' },
+          { ...draftPurchaseOrder.items[0], id: 'item-2', quantity: 1, quantity_received: 0, unit_cost: '1234.50' },
+        ],
+      })
+      renderPage()
+
+      const totals = screen.getAllByTestId('po-line-total').map((cell) => cell.textContent?.replace(/\s/g, ' '))
+      expect(totals[0]).toMatch(/536,00/)
+      expect(totals[1]).toMatch(/1\.234,50/)
+      expect(screen.getByTestId('po-total-net').textContent).toMatch(/1\.770,50/)
+      expect(screen.getByTestId('po-open-value').textContent).toMatch(/1\.569,50/)
+    })
+
     it('falls back for a missing catalog item and a missing unit cost', () => {
       setPo({
         ...draftPurchaseOrder,
