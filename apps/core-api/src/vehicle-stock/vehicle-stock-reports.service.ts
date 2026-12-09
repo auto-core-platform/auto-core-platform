@@ -7,9 +7,13 @@ import {
   InvoiceStatus,
   Prisma,
   VehicleInventoryRole,
+  VehicleListingVatDisplay,
+  VehiclePurchaseStatus,
   VehicleSaleStatus,
   VehicleStockStatus,
+  VehicleTaxScheme,
 } from '@prisma/client';
+import { DEFAULT_VAT_RATE } from './vehicle-sale.finalize.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
@@ -18,9 +22,11 @@ import type {
   VehicleStockMarginReportQueryDto,
 } from './dto/vehicle-stock-reports.dto.js';
 import {
+  calculateAskingProfit,
   calculateGrossMargin,
   calculateMarginPercent,
   daysInStock,
+  pickAskingPrice,
   averageDaysInStock,
   stockAgeBucket,
 } from './vehicle-stock-reports.math.js';
@@ -267,6 +273,62 @@ function averagePercent(
   return calculateMarginPercent(margin, salePrice).toFixed(2);
 }
 
+type AskingFiguresVehicle = {
+  tax_scheme: VehicleTaxScheme | null;
+  stock_cost_basis: Prisma.Decimal | null;
+  sales: { sale_price: Prisma.Decimal }[];
+  purchases: {
+    listings: {
+      price_gross_eur: Prisma.Decimal | null;
+      vat_display: VehicleListingVatDisplay | null;
+    }[];
+  }[];
+};
+
+/** Asking price (listing of the current cycle, else draft) and the calculated profit at that price. */
+function askingFigures(vehicle: AskingFiguresVehicle) {
+  const listing = vehicle.purchases[0]?.listings[0];
+  const asking = pickAskingPrice(
+    listing?.price_gross_eur,
+    vehicle.sales[0]?.sale_price,
+  );
+  const marginTaxed =
+    vehicle.tax_scheme === VehicleTaxScheme.MARGIN ||
+    (vehicle.tax_scheme === null &&
+      asking?.source === 'LISTING' &&
+      listing?.vat_display === VehicleListingVatDisplay.MARGIN);
+  const profit =
+    asking && vehicle.stock_cost_basis
+      ? calculateAskingProfit(
+          asking.price,
+          vehicle.stock_cost_basis,
+          marginTaxed,
+          DEFAULT_VAT_RATE,
+        )
+      : null;
+  return { asking, profit };
+}
+
+/** Listing of the current purchase cycle; its price is the asking price shown in the report. */
+function currentListingSelect(tenantId: string, siteId: string) {
+  return {
+    where: { tenant_id: tenantId, status: VehiclePurchaseStatus.RECEIVED },
+    orderBy: [{ received_at: 'desc' }, { createdAt: 'desc' }],
+    take: 1,
+    select: {
+      listings: {
+        where: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          price_gross_eur: { not: null },
+        },
+        take: 1,
+        select: { price_gross_eur: true, vat_display: true },
+      },
+    },
+  } satisfies Prisma.Vehicle$purchasesArgs;
+}
+
 @Injectable()
 export class VehicleStockReportsService {
   constructor(
@@ -310,12 +372,17 @@ export class VehicleStockReportsService {
           take: 1,
           select: { sale_price: true },
         },
+        purchases: currentListingSelect(tenantId, siteId),
       },
     });
     return pageIdsByValue(
       vehicles.map((vehicle) => ({
         id: vehicle.id,
-        value: vehicle.sales[0]?.sale_price ?? null,
+        value:
+          pickAskingPrice(
+            vehicle.purchases[0]?.listings[0]?.price_gross_eur,
+            vehicle.sales[0]?.sale_price,
+          )?.price ?? null,
       })),
       sort.direction,
       skip,
@@ -423,6 +490,7 @@ export class VehicleStockReportsService {
             take: 1,
             select: { sale_price: true },
           },
+          purchases: currentListingSelect(tenantId, siteId),
         },
         orderBy: ageOrderBy(sort),
         ...(pageIds ? {} : { skip, take: limit }),
@@ -469,34 +537,41 @@ export class VehicleStockReportsService {
       number
     >;
     const asOf = new Date();
+    let profitTotal = new Prisma.Decimal(0);
+    const data = vehicles.map((vehicle) => {
+      const age = daysInStock(vehicle.stock_received_at, asOf);
+      const { asking, profit } = askingFigures(vehicle);
+      if (profit) profitTotal = profitTotal.add(profit);
+      return {
+        id: vehicle.id,
+        make: vehicle.make,
+        model: vehicle.model,
+        year: vehicle.year,
+        vin: vehicle.vin,
+        plate: vehicle.plate,
+        inventory_role: vehicle.inventory_role,
+        stock_status: vehicle.stock_status,
+        days_in_stock: age,
+        missing_stock_in_date: vehicle.stock_received_at === null,
+        stock_in_date: vehicle.stock_received_at?.toISOString() ?? null,
+        age_bucket: stockAgeBucket(age),
+        cost_basis: asDecimal(vehicle.stock_cost_basis).toFixed(2),
+        asking_price: asking?.price.toFixed(2) ?? null,
+        asking_price_source: asking?.source ?? null,
+        calculated_profit: profit?.toFixed(2) ?? null,
+        location: vehicle.location?.name ?? null,
+      };
+    });
     const totalCount = totalsAggregate._count.id;
     const over90Count = totalsOver90._count.id;
     return {
-      data: vehicles.map((vehicle) => {
-        const age = daysInStock(vehicle.stock_received_at, asOf);
-        return {
-          id: vehicle.id,
-          make: vehicle.make,
-          model: vehicle.model,
-          year: vehicle.year,
-          vin: vehicle.vin,
-          plate: vehicle.plate,
-          inventory_role: vehicle.inventory_role,
-          stock_status: vehicle.stock_status,
-          days_in_stock: age,
-          missing_stock_in_date: vehicle.stock_received_at === null,
-          stock_in_date: vehicle.stock_received_at?.toISOString() ?? null,
-          age_bucket: stockAgeBucket(age),
-          cost_basis: asDecimal(vehicle.stock_cost_basis).toFixed(2),
-          asking_price: vehicle.sales[0]?.sale_price.toFixed(2) ?? null,
-          location: vehicle.location?.name ?? null,
-        };
-      }),
+      data,
       meta: paginationMeta(total, page, limit),
       summary: {
         over_90_count: summary._count.id,
         over_90_cost_basis: asDecimal(summary._sum.stock_cost_basis).toFixed(2),
         bucket_counts: bucketCounts,
+        page_calculated_profit_total: profitTotal.toFixed(2),
         totals: {
           count: totalCount,
           cost_basis: asDecimal(totalsAggregate._sum.stock_cost_basis).toFixed(

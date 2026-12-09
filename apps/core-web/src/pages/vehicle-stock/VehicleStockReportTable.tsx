@@ -37,7 +37,9 @@ function ReportHead({ header, sort, onSort }: { header: ReportHeader; sort?: Rep
   )
 }
 
-export type ReportCard = { title: string; subtitle: string; trailing: string; trailingSub: string }
+export type ReportCell = string | { text: string; title: string }
+
+export type ReportCard = { title: string; subtitle: string; trailing: string; trailingSub: string; detail?: string; detailTitle?: string }
 
 /** Phone (below md, like DataTable list mode): one tappable card per row, so vehicle and key figures are visible without sideways scrolling. */
 function ReportCards({ cards, loading, onRowClick }: { cards: ReportCard[]; loading: boolean; onRowClick?: (index: number) => void }) {
@@ -50,6 +52,7 @@ function ReportCards({ cards, loading, onRowClick }: { cards: ReportCard[]; load
             <span className="min-w-0 flex-1">
               <span className="block break-words font-medium">{card.title}</span>
               <span className="block break-words text-sm text-muted-foreground">{card.subtitle}</span>
+              {card.detail ? <span className="block break-words text-sm text-muted-foreground" title={card.detailTitle}>{card.detail}</span> : null}
             </span>
             <span className="shrink-0 text-right tabular-nums">
               <span className="block font-medium">{card.trailing}</span>
@@ -99,7 +102,7 @@ export function ReportTable({
   onRowClick,
 }: {
   headers: ReportHeader[]
-  rows: string[][]
+  rows: ReportCell[][]
   cards: ReportCard[]
   loading: boolean
   sort?: ReportSort
@@ -124,8 +127,8 @@ export function ReportTable({
         </TableHeader>
         <TableBody>
           {loading ? <TableSkeleton cols={headers.length} /> : rows.map((row, index) => (
-            <TableRow key={`${row[0]}-${index}`} className={onRowClick ? 'cursor-pointer' : undefined} onClick={() => onRowClick?.(index)}>
-              {row.map((cell, cellIndex) => <TableCell key={`${headers[cellIndex].label}-${index}`} className="whitespace-nowrap">{cell}</TableCell>)}
+            <TableRow key={`${typeof row[0] === 'string' ? row[0] : row[0].text}-${index}`} className={onRowClick ? 'cursor-pointer' : undefined} onClick={() => onRowClick?.(index)}>
+              {row.map((cell, cellIndex) => <TableCell key={`${headers[cellIndex].label}-${index}`} className="whitespace-nowrap" title={typeof cell === 'string' ? undefined : cell.title}>{typeof cell === 'string' ? cell : cell.text}</TableCell>)}
             </TableRow>
           ))}
         </TableBody>

@@ -872,6 +872,55 @@ test.describe('Stock Transfer fulfilment controls on a phone (AUT-909)', () => {
   }
 })
 
+/** AUT-1688: at tablet width the positions are cards, so the receive fields need no sideways scrolling. */
+test.describe('Stock Transfer receive controls on a tablet (AUT-1688)', () => {
+  test.use({ viewport: { width: 768, height: 1024 }, hasTouch: true })
+
+  test('WHEN a shipped transfer opens at 768px THEN receive and return fields are reachable, 44px high, and the table does not overflow', async ({
+    page,
+  }, testInfo) => {
+    const consoleErrors: string[] = []
+    const failedResponses: string[] = []
+    page.on('console', (msg) => {
+      if (msg.type() === 'error' && !msg.text().startsWith('Failed to load resource')) consoleErrors.push(msg.text())
+    })
+    page.on('pageerror', (error) => consoleErrors.push(error.message))
+    page.on('response', (res) => {
+      if (res.url().includes('/api/stock-transfers') && res.status() >= 400) {
+        failedResponses.push(`${res.request().method()} ${res.url()} ${res.status()}`)
+      }
+    })
+    await routeTransferDetail(
+      page,
+      binTransfer('SHIPPED', { approved: '4.000', shipped: '4.000', received: '1.000' }),
+      { locations: QA_BINS, activeSiteId: GRZ_SITE_ID },
+    )
+
+    const row = page.locator('[data-table-row="true"]')
+    await expect(row).toHaveCount(1)
+    await expect(page.getByRole('table')).toHaveCount(0)
+    await expect(row.getByPlaceholder(detailCopy.receiveQtyPlaceholder)).toBeInViewport()
+    await expect(row.getByPlaceholder(detailCopy.returnQtyPlaceholder)).toBeInViewport()
+    await expect(row.getByText(detailCopy.destinationFixed)).toBeInViewport()
+    // The destination InfoHint is a help icon, not a flow control, so it is exempt from the 44px rule.
+    const shortControls = (await controlsShorterThan44(row)).filter(
+      (entry) => !entry.startsWith(`button[${detailCopy.destinationFixedAria}]`),
+    )
+    expect(shortControls, 'controls shorter than 44px').toEqual([])
+    await expectNoPageScroll(page)
+    for (const name of [DE_INVENTORY.actions.receiveStock, DE_INVENTORY.actions.returnUnreceived]) {
+      const box = await page.getByRole('button', { name, exact: true }).boundingBox()
+      expect(box?.height ?? 0, `${name} height`).toBeGreaterThanOrEqual(44)
+    }
+    expect(consoleErrors, 'console errors').toEqual([])
+    expect(failedResponses, 'failed stock-transfer responses').toEqual([])
+    await testInfo.attach('stock-transfer-receive-tablet-de-768', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
+})
+
 /** AUT-1673: the ship source picker offers only bins that hold the article, with their quantity, preselected. */
 test.describe('Stock Transfer ship source bins (AUT-1673)', () => {
   const STOCKED_BIN_ID = '5814c62c-3333-4000-8000-000000000003'
