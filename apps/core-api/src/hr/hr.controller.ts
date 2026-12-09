@@ -31,10 +31,12 @@ import {
   CreateEmployeeLeaveDto,
   CreateMyLeaveDto,
   LeaveBalanceResponseDto,
+  LeavePreviewResponseDto,
   LeaveRequestResponseDto,
   MyLeaveResponseDto,
   PatchLeaveBalanceDto,
   QueryHrLeaveDto,
+  QueryLeavePreviewDto,
   QueryMyLeaveDto,
   UpdateLeaveRequestDto,
 } from './dto/hr-leave.dto.js';
@@ -208,6 +210,19 @@ export class HrController {
   @ApiResponse({ status: 200, type: LeaveRequestResponseDto })
   async cancelLeave(@Param('id') id: string): Promise<LeaveRequestResponseDto> {
     return this.leave.cancelLeave(id);
+  }
+
+  @Get('leave/preview')
+  @MechanicAccessible()
+  @ApiOperation({
+    summary:
+      'Preview chargeable days and remaining leave before booking (employeeId: OWNER/ADMIN only)',
+  })
+  @ApiResponse({ status: 200, type: LeavePreviewResponseDto })
+  async previewLeave(
+    @Query() query: QueryLeavePreviewDto,
+  ): Promise<LeavePreviewResponseDto> {
+    return this.leave.previewLeave(query);
   }
 
   @Get('leave')

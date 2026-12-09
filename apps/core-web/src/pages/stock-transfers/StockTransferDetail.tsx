@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { StockTransferDetailHeader } from './StockTransferDetailHeader'
 import { SiteSwitchHint } from './SiteSwitchHint'
+import { StockTransferHistoryCard } from './StockTransferHistoryCard'
 import { StockTransferLinesCard } from './StockTransferLinesCard'
 import type { TransferAccess } from './stock-transfer-detail-logic'
 import { canSubmitShip } from './stock-transfer-permissions'
@@ -110,7 +111,7 @@ export default function StockTransferDetail() {
   })
   const labels = useTransferLabels(locations)
   const inputs = useTransferLineInputs()
-  const requestActions = useRequestActions(id)
+  const requestActions = useRequestActions(id, inputs)
   const fulfilmentActions = useFulfilmentActions(id, access, inputs)
 
   if (isLoading) {
@@ -145,6 +146,7 @@ export default function StockTransferDetail() {
           locations={locations}
           inputs={inputs}
         />
+        <StockTransferHistoryCard transferId={transfer.id} />
       </div>
     </div>
   )

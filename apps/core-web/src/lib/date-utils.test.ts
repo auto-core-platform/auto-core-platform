@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
-import { hasUtcDayChanged, isFutureDateInput, todayInputValue } from './date-utils'
+import { hasUtcDayChanged, isFutureDateInput, todayInputValue, yearToDateInputRange } from './date-utils'
 
 describe('hasUtcDayChanged', () => {
   const at = (iso: string) => new Date(iso).getTime()
@@ -19,6 +19,28 @@ describe('hasUtcDayChanged', () => {
 describe('todayInputValue', () => {
   it('formats the local calendar day with zero padding', () => {
     expect(todayInputValue(new Date(2026, 0, 5, 23, 59))).toBe('2026-01-05')
+  })
+})
+
+describe('yearToDateInputRange', () => {
+  it('uses the same local day for from and to just after local midnight (Europe/Vienna)', () => {
+    const originalTz = process.env.TZ
+    process.env.TZ = 'Europe/Vienna'
+    vi.useFakeTimers()
+    // 00:30 Vienna on 1 Jan 2027 is still 31 Dec 2026 in UTC: a UTC-based "to" would be before "from".
+    vi.setSystemTime(new Date('2026-12-31T23:30:00Z'))
+    try {
+      expect(yearToDateInputRange()).toEqual({ from: '2027-01-01', to: '2027-01-01' })
+      expect(todayInputValue()).toBe('2027-01-01')
+    } finally {
+      vi.useRealTimers()
+      if (originalTz === undefined) delete process.env.TZ
+      else process.env.TZ = originalTz
+    }
+  })
+
+  it('starts the year at 1 Jan and ends today', () => {
+    expect(yearToDateInputRange(new Date(2026, 11, 9, 0, 30))).toEqual({ from: '2026-01-01', to: '2026-12-09' })
   })
 })
 
