@@ -1096,7 +1096,7 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
     const rows = [
       { ...invoiceRows[0], id: 'inv-fin', invoice_number: 'RE-2026-0010', status: 'FINALIZED', total_gross: '19900.00', paid_amount: '0.00', outstanding_amount: '19900.00' },
       { ...invoiceRows[1], id: 'inv-iss', invoice_number: 'RE-2026-0004', status: 'ISSUED', total_gross: '913.80', paid_amount: '0.00', outstanding_amount: '913.80' },
-      { ...invoiceRows[2], id: 'inv-cred', invoice_number: 'RE-2026-0009', status: 'FINALIZED', total_gross: '120.00', paid_amount: '0.00', outstanding_amount: '0.00' },
+      { ...invoiceRows[2], id: 'inv-cred', invoice_number: 'RE-2026-0009', status: 'FINALIZED', total_gross: '120.00', paid_amount: '0.00', outstanding_amount: '0.00', credited_amount: '120.00' },
     ];
     await mockCursorList(page, { path: '/api/sales/invoices', rows, unpaged: 'array' });
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -1117,5 +1117,23 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
     await expect(cardOf('RE-2026-0009')).toContainText(DE_SALES.invoices.paymentState.credited);
     expect(await pageOverflow(page)).toBe(0);
     await testInfo.attach('aut-1588-invoice-status-open-credited-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  // AUT-1588: WHEN the list is filtered by FINALIZED THEN the credited row keeps its Gutgeschrieben badge next to the Offen chip.
+  test('AUT-1588: WHEN filtered by FINALIZED THEN a fully credited row still reads Gutgeschrieben and the status column stays', async ({
+    page,
+  }, testInfo) => {
+    const rows = [
+      { ...invoiceRows[0], id: 'inv-fin', invoice_number: 'RE-2026-0010', status: 'FINALIZED', total_gross: '19900.00', paid_amount: '0.00', outstanding_amount: '19900.00' },
+      { ...invoiceRows[2], id: 'inv-cred', invoice_number: 'RE-2026-0009', status: 'FINALIZED', total_gross: '120.00', paid_amount: '0.00', outstanding_amount: '0.00', credited_amount: '120.00' },
+    ];
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await mockCursorList(page, { path: '/api/sales/invoices', rows, unpaged: 'array' });
+    await openList(page, '?filter_status=FINALIZED');
+
+    await expect(page.getByTestId('status-filter-chip-FINALIZED')).toHaveText(DE_SALES.invoices.paymentState.open);
+    const credited = page.locator('tbody tr[data-table-row="true"]').filter({ hasText: 'RE-2026-0009' });
+    await expect(credited).toContainText(DE_SALES.invoices.paymentState.credited);
+    await testInfo.attach('aut-1588-invoice-filtered-finalized-credited-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });

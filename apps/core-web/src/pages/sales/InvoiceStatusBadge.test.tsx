@@ -5,7 +5,7 @@ import deEnums from '../../../../../locales/de/enums.json'
 import { deSales } from '@/test/de-sales'
 import { InvoiceStatusBadge } from './InvoiceStatusBadge'
 
-const badge = (invoice: Pick<Invoice, 'status' | 'paid_amount' | 'outstanding_amount'>) => render(<InvoiceStatusBadge invoice={invoice} />)
+const badge = (invoice: Pick<Invoice, 'status' | 'paid_amount' | 'outstanding_amount' | 'credited_amount'>) => render(<InvoiceStatusBadge invoice={invoice} />)
 
 describe('InvoiceStatusBadge', () => {
   it.each(['FINALIZED', 'ISSUED'] as const)('%s with an open balance reads Offen', (status) => {
@@ -19,13 +19,18 @@ describe('InvoiceStatusBadge', () => {
   })
 
   it('a fully credited invoice (nothing paid, nothing open) reads Gutgeschrieben, not Abgeschlossen', () => {
-    badge({ status: 'FINALIZED', paid_amount: '0.00', outstanding_amount: '0.00' })
+    badge({ status: 'FINALIZED', paid_amount: '0.00', outstanding_amount: '0.00', credited_amount: '120.00' })
     expect(screen.getByText(deSales.invoices.paymentState.credited)).toBeInTheDocument()
     expect(screen.queryByText('Abgeschlossen')).not.toBeInTheDocument()
   })
 
+  it('a settled issued invoice without any credit reads Offen, not Gutgeschrieben', () => {
+    badge({ status: 'ISSUED', paid_amount: '0.00', outstanding_amount: '0.00', credited_amount: '0.00' })
+    expect(screen.getByText(deSales.invoices.paymentState.open)).toBeInTheDocument()
+  })
+
   it('a settled issued invoice reads Bezahlt', () => {
-    badge({ status: 'ISSUED', paid_amount: '120.00', outstanding_amount: '0.00' })
+    badge({ status: 'ISSUED', paid_amount: '120.00', outstanding_amount: '0.00', credited_amount: '120.00' })
     expect(screen.getByText(deEnums.status.PAID)).toBeInTheDocument()
   })
 

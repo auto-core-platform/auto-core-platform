@@ -4,7 +4,7 @@ import { formatInvoiceCustomerName } from '@/api/invoice-list'
 import type { Invoice } from '@/api/types'
 import { DataTablePendingIcon, InteractionErrorMarker, isDataTablePendingRow } from '@/components/data-table/data-table-states'
 import { StatusBadge } from '@/components/status/StatusBadge'
-import { InvoiceStatusBadge } from './InvoiceStatusBadge'
+import { InvoiceStatusBadge, isStatusImpliedByFilter } from './InvoiceStatusBadge'
 import type { PendingCreateRow } from '@/features/interaction/use-list-pending-create'
 import { formatCurrency, formatDateShort, formatInvoiceNumber } from '@/lib/format'
 import { hasInvoiceBalance, isInvoicePartiallyPaid } from './invoice-balance-display'
@@ -46,7 +46,7 @@ export function InvoiceCustomerCell({
 export function InvoiceStatusCell({ invoice, filteredStatus }: { invoice: Invoice; filteredStatus?: string }) {
   const { t } = useTranslation('sales')
   if (isDataTablePendingRow(invoice)) return null
-  const showPrimaryStatus = !filteredStatus || invoice.status !== filteredStatus
+  const showPrimaryStatus = !isStatusImpliedByFilter(invoice, filteredStatus)
   const showPartial = isInvoicePartiallyPaid(invoice)
   if (!showPrimaryStatus && !showPartial) return null
   if (!showPartial) {
