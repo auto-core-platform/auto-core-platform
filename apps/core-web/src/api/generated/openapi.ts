@@ -8944,6 +8944,11 @@ export interface components {
             name: string;
             cost_price: number;
             retail_price: number;
+            /**
+             * @description Unit of measure; omitted keeps the current unit.
+             * @enum {string}
+             */
+            unit?: "pcs" | "l" | "m" | "kg" | "set";
             brandId?: number;
         };
         AvailabilityCheckResultDto: {
@@ -8986,6 +8991,8 @@ export interface components {
         InventoryTransactionItemDto: {
             sku: string;
             name: string;
+            /** @description Unit of measure (pcs, l, m, kg, set) */
+            unit: string;
         };
         InventoryTransactionLocationDto: {
             name: string;
@@ -9083,6 +9090,8 @@ export interface components {
             /** @enum {string} */
             status: "IN_STOCK" | "OUT_OF_STOCK" | "SUPERSEDED";
             quantity_available: number;
+            /** @description Unit of measure (pcs, l, m, kg, set) */
+            unit: string;
             warehouse_location: string;
             default_location?: string | null;
             default_locations?: components["schemas"]["InventoryDefaultLocationDto"][];
@@ -9172,6 +9181,8 @@ export interface components {
             /** @enum {string} */
             status: "IN_STOCK" | "OUT_OF_STOCK" | "SUPERSEDED";
             quantity_available: number;
+            /** @description Unit of measure (pcs, l, m, kg, set) */
+            unit: string;
             warehouse_location: string;
             default_location?: string | null;
             default_locations?: components["schemas"]["InventoryDefaultLocationDto"][];
@@ -9183,7 +9194,14 @@ export interface components {
             /** @description Direct successor (only set for superseded items) */
             superseded_by?: components["schemas"]["InventorySuccessorRefDto"] | null;
         };
-        CreateInventoryItemDto: Record<string, never>;
+        CreateInventoryItemDto: {
+            /**
+             * @description Unit of measure; defaults to pcs.
+             * @default pcs
+             * @enum {string}
+             */
+            unit: "pcs" | "l" | "m" | "kg" | "set";
+        };
         AuditLogResponseDto: {
             /** @description Audit log unique identifier */
             id: string;
