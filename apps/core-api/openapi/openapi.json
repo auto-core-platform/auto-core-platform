@@ -2577,6 +2577,99 @@
         ]
       }
     },
+    "/api/purchase-invoices/{id}/document": {
+      "post": {
+        "operationId": "PurchaseInvoiceController_uploadDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "PDF, JPG or PNG, at most 10 MB"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseInvoiceDocumentResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Attach or replace the original supplier document (draft only)",
+        "tags": [
+          "PurchaseInvoice"
+        ]
+      },
+      "get": {
+        "operationId": "PurchaseInvoiceController_downloadDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open or download the original supplier document",
+        "tags": [
+          "PurchaseInvoice"
+        ]
+      }
+    },
     "/api/purchase-invoices/{id}/post": {
       "patch": {
         "operationId": "PurchaseInvoiceController_post",
@@ -7043,7 +7136,8 @@
               "enum": [
                 "INVOICE",
                 "CREDIT_NOTE",
-                "STOCK_ADJUSTMENT"
+                "STOCK_ADJUSTMENT",
+                "PURCHASE_INVOICE"
               ]
             }
           },
@@ -7088,7 +7182,8 @@
                 "ACCOUNTING_MAPPING_INCOMPLETE",
                 "MISSING_OWNERSHIP_EVIDENCE",
                 "CANCELLED_DOCUMENT",
-                "INACTIVE_SITE_BLOCKED"
+                "INACTIVE_SITE_BLOCKED",
+                "MISSING_CREDITOR_ACCOUNT"
               ]
             }
           },
@@ -29441,6 +29536,14 @@
           "quantity_received": {
             "type": "number"
           },
+          "quantity_over_accepted": {
+            "type": "number",
+            "description": "Over-delivery accepted into the order quantity"
+          },
+          "quantity_rejected": {
+            "type": "number",
+            "description": "Over-delivery returned to the vendor"
+          },
           "unit_cost": {
             "type": "string",
             "example": "12.50"
@@ -29451,6 +29554,8 @@
           "catalog_item_id",
           "quantity",
           "quantity_received",
+          "quantity_over_accepted",
+          "quantity_rejected",
           "unit_cost"
         ]
       },
@@ -29515,6 +29620,14 @@
             "type": "string",
             "format": "uuid",
             "description": "Free-stock bin for unlinked or released items. Required when a linked reservation slice was released."
+          },
+          "overDelivery": {
+            "type": "string",
+            "enum": [
+              "ACCEPT",
+              "REJECT"
+            ],
+            "description": "Decision when quantity exceeds the open rest. ACCEPT raises the ordered quantity and books everything; REJECT books only the rest and notes the excess as returned to the vendor. Required (PURCHASE_RECEIPT_EXCEEDS_REMAINING) when the quantity exceeds the rest."
           }
         },
         "required": [
@@ -29983,6 +30096,35 @@
           "createdAt"
         ]
       },
+      "PurchaseInvoiceDocumentResponseDto": {
+        "type": "object",
+        "properties": {
+          "filename": {
+            "type": "string"
+          },
+          "contentType": {
+            "type": "string",
+            "enum": [
+              "application/pdf",
+              "image/jpeg",
+              "image/png"
+            ]
+          },
+          "sizeBytes": {
+            "type": "number"
+          },
+          "uploadedAt": {
+            "type": "string",
+            "example": "2026-12-09T10:00:00.000Z"
+          }
+        },
+        "required": [
+          "filename",
+          "contentType",
+          "sizeBytes",
+          "uploadedAt"
+        ]
+      },
       "PurchaseInvoiceResponseDto": {
         "type": "object",
         "properties": {
@@ -29994,6 +30136,11 @@
           },
           "vendor": {
             "$ref": "#/components/schemas/VendorResponseDto"
+          },
+          "invoice_number": {
+            "type": "string",
+            "nullable": true,
+            "description": "Internal ER-YYYY-NNNN number, assigned when the bill is posted."
           },
           "vendor_invoice_number": {
             "type": "string"
@@ -30043,6 +30190,16 @@
             "items": {
               "$ref": "#/components/schemas/PurchaseInvoicePaymentResponseDto"
             }
+          },
+          "document": {
+            "nullable": true,
+            "description": "Original supplier document (detail only).",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseInvoiceDocumentResponseDto"
+              }
+            ]
           },
           "createdAt": {
             "format": "date-time",
@@ -30837,6 +30994,11 @@
             "type": "string",
             "nullable": true,
             "description": "Optional ledger account for Bestandsveränderung (valued stock corrections). Unmapped by default."
+          },
+          "purchaseExpenseAccount": {
+            "type": "string",
+            "nullable": true,
+            "description": "Expense account for incoming bills (DATEV, AUT-1541). 1 to 9 digits."
           },
           "rzl": {
             "$ref": "#/components/schemas/RzlSerializerParamsDto"
@@ -36128,7 +36290,8 @@
             "enum": [
               "INVOICE",
               "CREDIT_NOTE",
-              "STOCK_ADJUSTMENT"
+              "STOCK_ADJUSTMENT",
+              "PURCHASE_INVOICE"
             ]
           },
           "documentNumber": {
@@ -36478,7 +36641,8 @@
             "enum": [
               "INVOICE",
               "CREDIT_NOTE",
-              "STOCK_ADJUSTMENT"
+              "STOCK_ADJUSTMENT",
+              "PURCHASE_INVOICE"
             ]
           },
           "documentCount": {
@@ -36511,7 +36675,8 @@
               "ACCOUNTING_MAPPING_INCOMPLETE",
               "MISSING_OWNERSHIP_EVIDENCE",
               "CANCELLED_DOCUMENT",
-              "INACTIVE_SITE_BLOCKED"
+              "INACTIVE_SITE_BLOCKED",
+              "MISSING_CREDITOR_ACCOUNT"
             ]
           },
           "documentCount": {
@@ -36602,7 +36767,8 @@
               "ACCOUNTING_MAPPING_INCOMPLETE",
               "MISSING_OWNERSHIP_EVIDENCE",
               "CANCELLED_DOCUMENT",
-              "INACTIVE_SITE_BLOCKED"
+              "INACTIVE_SITE_BLOCKED",
+              "MISSING_CREDITOR_ACCOUNT"
             ]
           },
           "message": {
@@ -36625,7 +36791,8 @@
             "enum": [
               "INVOICE",
               "CREDIT_NOTE",
-              "STOCK_ADJUSTMENT"
+              "STOCK_ADJUSTMENT",
+              "PURCHASE_INVOICE"
             ]
           },
           "number": {
@@ -58953,6 +59120,7 @@
               "stock_vehicle",
               "tyre_set",
               "workshop_order",
+              "mechanic_task",
               "appointment",
               "estimate",
               "sales_order",
@@ -59031,6 +59199,7 @@
               "stock_vehicle",
               "tyre_set",
               "workshop_order",
+              "mechanic_task",
               "appointment",
               "estimate",
               "sales_order",

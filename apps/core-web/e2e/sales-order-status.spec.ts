@@ -161,8 +161,6 @@ test('WHEN a row is advanced from the list menu THEN the list shows the new stat
   await page.getByRole('menuitem', { name: deSales.orders.detail.advance.start, exact: true }).click()
 
   await expect.poll(() => patches.length).toBe(1)
-  // ADR-0035: an invalidated cursor list offers a refresh instead of reloading under the user.
-  await page.getByRole('button', { name: deCommon.dataTable.refreshList }).click()
   await expect(row).toContainText('In Bearbeitung')
   expect(patches).toEqual([{ status: 'IN_PROGRESS' }])
   await testInfo.attach('sales-order-status-list-updated-de-1280', { body: await page.screenshot(), contentType: 'image/png' })

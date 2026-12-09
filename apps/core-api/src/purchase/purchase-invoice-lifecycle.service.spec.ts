@@ -27,6 +27,9 @@ describe('PurchaseInvoiceLifecycleService', () => {
       purchaseOrderItem: {
         updateMany: jest.fn(),
       },
+      purchaseInvoiceSequence: {
+        upsert: jest.fn().mockResolvedValue({ current: 1 }),
+      },
     };
 
     service = new PurchaseInvoiceLifecycleService(mockPrisma);
@@ -82,13 +85,47 @@ describe('PurchaseInvoiceLifecycleService', () => {
       });
       mockPrisma.purchaseInvoiceLine.count.mockResolvedValue(2);
       mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.purchaseInvoiceSequence.upsert.mockResolvedValue({ current: 7 });
 
       const result = await service.post('t-1', 'inv-1');
       expect(result).toEqual({ success: true });
+      const year = new Date().getUTCFullYear();
       expect(mockPrisma.purchaseInvoice.updateMany).toHaveBeenCalledWith({
         where: { id: 'inv-1', tenant_id: 't-1', status: PurchaseInvoiceStatus.DRAFT },
-        data: { status: PurchaseInvoiceStatus.POSTED },
+        data: {
+          status: PurchaseInvoiceStatus.POSTED,
+          invoice_number: expect.stringMatching(
+            new RegExp(`^ER-(${year}|${year + 1})-0007$`),
+          ),
+        },
       });
+      expect(mockPrisma.purchaseInvoiceSequence.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          update: { current: { increment: 1 } },
+        }),
+      );
+    });
+
+    it('keeps an already assigned internal number and does not consume the sequence', async () => {
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValue({
+        id: 'inv-1',
+        status: PurchaseInvoiceStatus.DRAFT,
+        invoice_number: 'ER-2026-0001',
+      });
+      mockPrisma.purchaseInvoiceLine.count.mockResolvedValue(1);
+      mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 1 });
+
+      await service.post('t-1', 'inv-1');
+
+      expect(mockPrisma.purchaseInvoiceSequence.upsert).not.toHaveBeenCalled();
+      expect(mockPrisma.purchaseInvoice.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: {
+            status: PurchaseInvoiceStatus.POSTED,
+            invoice_number: 'ER-2026-0001',
+          },
+        }),
+      );
     });
   });
 

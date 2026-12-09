@@ -1,14 +1,12 @@
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import PurchaseOrderCreate from './PurchaseOrderCreate'
 import * as vendorApi from '@/api/vendors'
-import * as brandApi from '@/api/brands'
 import { takeQueuedPurchaseOrderCreate } from './usePurchaseOrderPendingCreate'
 
 vi.mock('@/api/vendors')
-vi.mock('@/api/brands')
 vi.mock('sonner', () => ({
   toast: {
     success: vi.fn(),
@@ -19,32 +17,25 @@ vi.mock('sonner', () => ({
 const asMock = <T extends (...args: never[]) => unknown>(fn: T) =>
   fn as unknown as ReturnType<typeof vi.fn>
 
-const brand = { id: 1, name: 'Bosch', isVehicleMake: false, isPartManufacturer: true, logoUrl: null }
-const vendor = {
-  id: 'vendor-1',
-  name: 'Bosch Automotive',
-  email: 'bosch@example.com',
-  supportedBrands: [brand],
-}
+const bosch = { id: 1, name: 'Bosch', isVehicleMake: false, isPartManufacturer: true, logoUrl: null }
+const fiat = { id: 2, name: 'Fiat', isVehicleMake: true, isPartManufacturer: false, logoUrl: null }
+const vendors = [
+  { id: 'vendor-1', name: 'Bosch Automotive', email: 'b@example.com', account_number: 'K-1001', supportedBrands: [bosch] },
+  { id: 'vendor-2', name: 'Mahle Filter', email: 'm@example.com', account_number: 'K-2002', supportedBrands: [bosch, fiat] },
+  { id: 'vendor-3', name: 'Birner', email: 'bi@example.com', account_number: 'K-3003', supportedBrands: [] },
+]
 
-describe('PurchaseOrderCreate explicit create', () => {
-  let queryClient: QueryClient
-
+describe('PurchaseOrderCreate vendor search', () => {
   beforeEach(() => {
-    queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    })
+    window.localStorage.clear()
     vi.clearAllMocks()
-    asMock(brandApi.useBrands).mockReturnValue({ data: [brand], isLoading: false })
-    asMock(vendorApi.useVendors).mockReturnValue({
-      data: { data: [vendor] },
-      isLoading: false,
-    })
+    takeQueuedPurchaseOrderCreate()
+    asMock(vendorApi.useVendors).mockReturnValue({ data: { data: vendors }, isLoading: false })
   })
 
   const renderPage = (url = '/purchase-orders/new') =>
     render(
-      <QueryClientProvider client={queryClient}>
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <MemoryRouter initialEntries={[url]}>
           <Routes>
             <Route path="/purchase-orders/new" element={<PurchaseOrderCreate />} />
@@ -54,46 +45,48 @@ describe('PurchaseOrderCreate explicit create', () => {
       </QueryClientProvider>,
     )
 
-  it('selecting a vendor queues no create, even after the autosave delay', async () => {
+  it('shows the vendor search directly, without brand tiles', () => {
     renderPage()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Bosch' }))
-    fireEvent.click(screen.getByText('Bosch Automotive'))
-    await new Promise((done) => setTimeout(done, 1200))
-
-    expect(screen.queryByText('order-list')).not.toBeInTheDocument()
-    expect(takeQueuedPurchaseOrderCreate()).toBeNull()
+    expect(screen.getByRole('combobox', { name: 'Lieferant' })).toBeInTheDocument()
+    expect(screen.getAllByRole('option')).toHaveLength(3)
   })
 
-  it('Back after the vendor pick leaves no queued order', async () => {
+  it('lists recently used vendors first', () => {
+    window.localStorage.setItem('purchase-order-recent-vendors', JSON.stringify(['vendor-3']))
     renderPage()
+    const recent = screen.getByRole('group', { name: 'Zuletzt genutzt' })
+    expect(within(recent).getByText('Birner')).toBeInTheDocument()
+    expect(screen.getAllByRole('option')[0]).toHaveTextContent('Birner')
+  })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Bosch' }))
-    fireEvent.click(screen.getByText('Bosch Automotive'))
-    fireEvent.click(screen.getByRole('button', { name: 'Zurück' }))
+  it('offers only brands that have vendors as filter', () => {
+    renderPage()
+    fireEvent.click(screen.getByRole('combobox', { name: 'Marke filtern' }))
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Alle Marken', 'Bosch', 'Fiat'])
+  })
+
+  it('picking a vendor queues no create, even after the autosave delay', async () => {
+    renderPage()
+    fireEvent.click(screen.getByText('Birner'))
     await new Promise((done) => setTimeout(done, 1200))
 
     expect(screen.queryByText('order-list')).not.toBeInTheDocument()
     expect(takeQueuedPurchaseOrderCreate()).toBeNull()
+    expect(screen.getByRole('button', { name: 'Bestellung anlegen' })).toHaveFocus()
   })
 
   it('hands the vendor to the order list only when "Bestellung anlegen" is clicked', async () => {
     renderPage()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Bosch' }))
-    fireEvent.click(screen.getByText('Bosch Automotive'))
-    fireEvent.click(screen.getByRole('button', { name: /Bestellung anlegen/ }))
+    fireEvent.click(screen.getByText('Birner'))
+    fireEvent.click(screen.getByRole('button', { name: 'Bestellung anlegen' }))
 
     expect(await screen.findByText('order-list')).toBeInTheDocument()
-    expect(takeQueuedPurchaseOrderCreate()).toEqual({
-      vendorId: 'vendor-1',
-      vendorName: 'Bosch Automotive',
-    })
+    expect(takeQueuedPurchaseOrderCreate()).toEqual({ vendorId: 'vendor-3', vendorName: 'Birner' })
   })
 
-  it('a preset vendor does not auto-hand off before the create click', async () => {
-    renderPage('/purchase-orders/new?vendorId=vendor-1')
-    expect(await screen.findByRole('button', { name: /Bosch Automotive/ })).toHaveAttribute('aria-pressed', 'true')
+  it('a preset vendor is preselected but does not hand off before the create click', async () => {
+    renderPage('/purchase-orders/new?vendorId=vendor-3')
+    expect(await screen.findByRole('button', { name: 'Bestellung anlegen' })).toBeEnabled()
 
     await new Promise((resolve) => setTimeout(resolve, 1000))
 

@@ -23,6 +23,7 @@ export type ReceivedItemInput = {
   itemId: string;
   quantity: number;
   locationId?: string;
+  overDelivery?: 'ACCEPT' | 'REJECT';
 };
 
 import { SiteContextService } from '../site/site-context.service.js';
