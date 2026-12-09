@@ -4,8 +4,7 @@ import type { UseQueryResult } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { Button } from '@/components/ui/button'
-import { translateApiError } from '@/api/api-error'
+import { ReportLoadError } from '@/components/vehicle-stock/ReportLoadError'
 import { Card, CardContent } from '@/components/ui/card'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { TableSkeleton } from '@/components/ui/skeleton-presets'
@@ -351,19 +350,6 @@ function ReportEmpty({ report, rows }: { report: ReportQuery; rows: unknown[] })
     <Empty className="p-6 md:p-6">
       <EmptyDescription>{t('reports.empty')}</EmptyDescription>
     </Empty>
-  )
-}
-
-function ReportLoadError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
-  const { t } = useTranslation('vehicleStock')
-  return (
-    <div role="alert" className="flex flex-col gap-3 rounded-md border border-destructive/40 p-4 sm:flex-row sm:items-center sm:justify-between">
-      <div className="text-sm">
-        <p className="font-medium text-destructive">{t('reports.loadError.title')}</p>
-        <p className="text-muted-foreground">{translateApiError(error)}</p>
-      </div>
-      <Button type="button" variant="outline" className="min-h-11" onClick={onRetry}>{t('reports.loadError.retry')}</Button>
-    </div>
   )
 }
 
