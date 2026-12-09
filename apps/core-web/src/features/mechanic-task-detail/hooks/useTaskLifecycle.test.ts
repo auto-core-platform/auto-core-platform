@@ -251,7 +251,7 @@ describe('useTaskLifecycle', () => {
   })
 
   describe('handleComplete', () => {
-    it('cancels pending saves, completes task, navigates to queue, and shows toast', async () => {
+    it('cancels pending saves, completes task, stays on the task for the handoff, and shows toast', async () => {
       mockCompleteMutateAsync.mockResolvedValueOnce({})
       const { result } = setupHook()
 
@@ -262,7 +262,8 @@ describe('useTaskLifecycle', () => {
       expect(mockCancelPendingSave).toHaveBeenCalled()
       expect(mockCompleteMutateAsync).toHaveBeenCalledWith({ taskId: TASK_ID })
       expect(toast.success).toHaveBeenCalledWith(lifecycleToast.taskCompleted)
-      expect(mockNavigate).toHaveBeenCalledWith('/mechanic/queue')
+      expect(mockNavigate).not.toHaveBeenCalled()
+      expect(result.current.justCompleted).toBe(true)
     })
 
     it('closes the confirmation dialog on success and keeps it open on failure', async () => {
