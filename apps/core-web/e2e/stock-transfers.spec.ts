@@ -1384,6 +1384,15 @@ test.describe('Stock Transfer list site columns (AUT-1282)', () => {
 
   test('WHEN searching a number part, site, status text or part number THEN the matching transfer stays at 375px', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
+    const consoleErrors: string[] = []
+    const failedResponses: string[] = []
+    page.on('console', (msg) => {
+      if (msg.type() === 'error' && !msg.text().startsWith('Failed to load resource')) consoleErrors.push(msg.text())
+    })
+    page.on('pageerror', (error) => consoleErrors.push(error.message))
+    page.on('response', (res) => {
+      if (res.url().includes('/api/') && res.status() >= 400) failedResponses.push(`${res.request().method()} ${res.url()} ${res.status()}`)
+    })
     const shipped = createMockStockTransfer({
       id: 'transfer-search-1664-a',
       transferNumber: 'TR-2026-0003',
@@ -1410,14 +1419,22 @@ test.describe('Stock Transfer list site columns (AUT-1282)', () => {
     const search = main.getByPlaceholder(deInventory.stockTransfers.list.searchPlaceholder)
     await expect(main.getByText('TR-2026-0004').first()).toBeVisible()
 
-    for (const term of ['0003', 'Graz', 'Versendet', 'OF-1007']) {
+    const terms: Array<[string, string]> = [
+      ['0003', 'number-part'],
+      ['Graz', 'destination-site'],
+      [DE_STATUS.SHIPPED, 'status-text'],
+      ['OF-1007', 'part-number'],
+    ]
+    for (const [term, slug] of terms) {
       await search.fill(term)
       await expect(main.getByText('TR-2026-0003').first()).toBeVisible()
       await expect(main.getByText('TR-2026-0004')).toHaveCount(0)
+      await testInfo.attach(`stock-transfer-list-search-${slug}-de-375`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
     }
-    await testInfo.attach('stock-transfer-list-search-part-number-de-375', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
+    expect(consoleErrors).toEqual([])
+    expect(failedResponses).toEqual([])
   })
 })

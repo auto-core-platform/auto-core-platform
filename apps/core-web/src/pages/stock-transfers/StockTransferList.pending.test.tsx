@@ -7,6 +7,7 @@ import { accessForRole } from '@/access/test-access'
 import { fetchWithAuth } from '@/api/client'
 import { INTERACTION_LOADING_TIMINGS } from '@/features/interaction/loading-timings'
 import { SavedViewsProvider } from '@/features/saved-views/SavedViewsProvider'
+import deCommon from '../../../../../locales/de/common.json'
 import deInventory from '../../../../../locales/de/inventory.json'
 import errorsDe from '../../../../../locales/de/errors.json'
 import StockTransferList from './StockTransferList'
@@ -267,5 +268,6 @@ describe('StockTransferList create behind a pending row (ADR-0036 R1)', () => {
     fireEvent.change(screen.getByPlaceholderText(copy.list.searchPlaceholder), { target: { value: 'zzz-none' } })
 
     await waitFor(() => expect(screen.queryByText('TR-9')).not.toBeInTheDocument())
+    expect(screen.getByText(deCommon.dataTable.noResults)).toBeInTheDocument()
   })
 })
