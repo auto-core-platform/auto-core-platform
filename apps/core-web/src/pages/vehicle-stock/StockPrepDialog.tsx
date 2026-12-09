@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useCreateWorkshopOrder, useCreateWorkshopTask } from '@/api/workshop'
 import { Button } from '@/components/ui/button'
@@ -16,6 +16,11 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { todayInputValue } from '@/lib/date-utils'
+import {
+  isVehicleStockSellable,
+  STOCK_PREP_PARAM,
+  type VehicleStockDetailRecord,
+} from '@/features/actions/vehicle-stock-actions'
 import { getErrorMessage } from '@/lib/error-utils'
 import {
   buildStockPrepPayload,
@@ -164,5 +169,23 @@ export function StockPrepDialog({ vehicle, open, onOpenChange }: StockPrepDialog
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  )
+}
+
+/** Opens the dialog from `?prep=1` (page button and Cmd+K) for vehicles that can be prepared. */
+export function StockPrepHost({ vehicle }: { vehicle: Pick<VehicleStockDetailRecord, 'id' | 'mileage' | 'stock_status'> }) {
+  const [searchParams, setSearchParams] = useSearchParams()
+  if (!isVehicleStockSellable(vehicle)) return null
+  return (
+    <StockPrepDialog
+      vehicle={vehicle}
+      open={searchParams.has(STOCK_PREP_PARAM)}
+      onOpenChange={(open) => {
+        if (open) return
+        const next = new URLSearchParams(searchParams)
+        next.delete(STOCK_PREP_PARAM)
+        setSearchParams(next, { replace: true })
+      }}
+    />
   )
 }

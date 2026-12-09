@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { ArrowLeft } from 'lucide-react'
@@ -13,12 +13,10 @@ import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import {
   createVehicleStockDetailActions,
-  isVehicleStockSellable,
-  STOCK_PREP_PARAM,
   useStartVehicleStockPrep,
 } from '@/features/actions/vehicle-stock-actions'
 import { VehicleNoticeBanner } from '@/components/vehicles/VehicleNoticeBanner'
-import { StockPrepDialog } from './StockPrepDialog'
+import { StockPrepHost } from './StockPrepDialog'
 import { StockDetailsPanel, StockLedgerPanel } from './stock-detail-panels'
 
 export default function VehicleStockDetail() {
@@ -26,8 +24,6 @@ export default function VehicleStockDetail() {
   const navigate = useNavigate()
   const { t } = useTranslation('vehicleStock')
   const access = useActionAccess()
-  const [searchParams, setSearchParams] = useSearchParams()
-  const prepOpen = searchParams.has(STOCK_PREP_PARAM)
 
   useEffect(() => {
     void ensureNamespaceLoaded('vehicleStock')
@@ -113,18 +109,7 @@ export default function VehicleStockDetail() {
         }
       />
 
-      {isVehicleStockSellable(vehicle) ? (
-        <StockPrepDialog
-          vehicle={vehicle}
-          open={prepOpen}
-          onOpenChange={(open) => {
-            if (open) return
-            const next = new URLSearchParams(searchParams)
-            next.delete(STOCK_PREP_PARAM)
-            setSearchParams(next, { replace: true })
-          }}
-        />
-      ) : null}
+      <StockPrepHost vehicle={vehicle} />
 
       <VehicleNoticeBanner vehicleId={vehicleId} />
 
