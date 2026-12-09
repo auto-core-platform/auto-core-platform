@@ -267,7 +267,14 @@
     "pageSummary": "Seite {{page}} von {{total}}",
     "daysUnit": "{{count}} Tage",
     "dateMissing": "Datum fehlt",
-    "over90Summary": "Über 90 Tage: {{count}} Fahrzeuge · Kostenbasis {{cost}}",
+    "ageTotals": {
+      "vehicles": "Fahrzeuge",
+      "stockValue": "Bestandswert",
+      "avgDays": "Ø Standtage",
+      "over90": "Über 90 Tage",
+      "over90Detail": "{{count}} · {{cost}} · {{share}}",
+      "aria": "Kennzahlen Standzeit"
+    },
     "marginTotals": {
       "sales": "Verkäufe",
       "grossTotal": "Rohertrag gesamt ({{known}}/{{total}} bekannt)",
