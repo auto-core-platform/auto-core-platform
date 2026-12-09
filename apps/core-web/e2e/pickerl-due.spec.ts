@@ -687,3 +687,87 @@ test.describe('Pickerl erfasst: suggested next plaque (AUT-1803)', () => {
     })
   })
 })
+
+test.describe('Pickerl grace period (AUT-1809)', () => {
+  const graceRows = [
+    { id: 'v-grace', plate: 'W-PK05', status: 'IN_GRACE', due_month: '2026-08', latest_valid_until: '2026-12-31', days_remaining: 25 },
+    { id: 'v-soon', plate: 'G-482UA', status: 'DUE_SOON', due_month: '2027-01', latest_valid_until: '2027-05-31', days_remaining: 176 },
+    { id: 'v-expired', plate: 'W-PK04', status: 'OVERDUE', due_month: '2026-07', latest_valid_until: '2026-11-30', days_remaining: null },
+  ]
+
+  async function mockGraceList(page: Page, requestedStatuses: Array<string | null> = []) {
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/pickerl-due'), async (route) => {
+      if (route.request().url().includes('/export')) return route.continue()
+      const status = new URL(route.request().url()).searchParams.get('status')
+      requestedStatuses.push(status)
+      const rows = graceRows.filter((row) => !status || row.status === status)
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(
+          createMockListResponse(
+            rows.map((row) => ({
+              id: row.id,
+              make: 'VW',
+              model: 'Golf',
+              plate: row.plate,
+              customer: { first_name: 'Max', last_name: 'Mustermann', type: 'PRIVATE' },
+              pickerl_due: {
+                status: row.status,
+                due_month: row.due_month,
+                latest_valid_until: row.latest_valid_until,
+                days_remaining: row.days_remaining,
+                warnings: [],
+              },
+            })),
+            rows.length,
+          ),
+        ),
+      })
+    })
+  }
+
+  for (const viewport of [
+    { name: 'desktop', width: 1280, height: 800 },
+    { name: '375', width: 375, height: 800 },
+  ]) {
+    test(`separates "In Nachfrist" (until 31.12.2026, 25 days left), "Bald fällig" and "Abgelaufen" (${viewport.name})`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height })
+      const browserErrors = collectBrowserErrors(page)
+      await mockGraceList(page)
+
+      await page.goto('/vehicles/pickerl-due?filter_window=30')
+      await page.waitForLoadState('networkidle')
+
+      const graceRow = page.locator('tr, li', { hasText: 'W-PK05' }).last()
+      await expect(graceRow).toContainText(DE_VEHICLES.pickerlDue.statusInGrace)
+      await expect(graceRow).toContainText('31.12.2026')
+      await expect(graceRow).toContainText('noch 25 Tage')
+      await expect(page.getByText(DE_VEHICLES.pickerlDue.statusDueSoon).first()).toBeVisible()
+      await expect(page.getByText(DE_VEHICLES.pickerlDue.statusOverdue).first()).toBeVisible()
+      await expect(page.getByText('Überfällig')).toHaveCount(0)
+      expect(browserErrors).toEqual([])
+      await testInfo.attach(`pickerl-due-grace-statuses-de-${viewport.name}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    })
+  }
+
+  test('status filter offers "In Nachfrist" and sends status=IN_GRACE to the API', async ({ page }, testInfo) => {
+    const browserErrors = collectBrowserErrors(page)
+    const requestedStatuses: Array<string | null> = []
+    await mockGraceList(page, requestedStatuses)
+
+    await page.goto('/vehicles/pickerl-due')
+    await page.waitForLoadState('networkidle')
+    await page.getByRole('combobox', { name: DE_VEHICLES.pickerlDue.statusAria, exact: true }).click()
+    await page.getByRole('option', { name: DE_VEHICLES.pickerlDue.statusInGrace }).click()
+
+    await expect(page.getByText('W-PK05').first()).toBeVisible()
+    await expect(page.getByText('G-482UA')).toHaveCount(0)
+    expect(requestedStatuses).toContain('IN_GRACE')
+    expect(browserErrors).toEqual([])
+    await testInfo.attach('pickerl-due-grace-filter-de', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})

@@ -555,6 +555,13 @@
     "DONE": "Done",
     "DISMISSED": "Dismissed"
   },
+  "pickerlStatus": {
+    "OK": "OK",
+    "DUE_SOON": "Due soon",
+    "IN_GRACE": "In grace period",
+    "OVERDUE": "Expired",
+    "UNKNOWN": "Unknown"
+  },
   "customerType": {
     "PRIVATE": "Private",
     "COMPANY": "Company",

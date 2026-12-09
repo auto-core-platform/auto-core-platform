@@ -10150,7 +10150,7 @@ export interface components {
             order_number: string;
         };
         /** @enum {string} */
-        PickerlDueStatus: "OK" | "DUE_SOON" | "OVERDUE" | "UNKNOWN";
+        PickerlDueStatus: "OK" | "DUE_SOON" | "IN_GRACE" | "OVERDUE" | "UNKNOWN";
         PickerlWarningDto: {
             code: string;
             message: string;
@@ -10180,6 +10180,16 @@ export interface components {
              */
             due_month: string | null;
             status: components["schemas"]["PickerlDueStatus"];
+            /**
+             * @description Last day the sticker is still tolerated (YYYY-MM-DD, 2027 cap included); null while UNKNOWN
+             * @example 2026-12-31
+             */
+            latest_valid_until?: string | null;
+            /**
+             * @description Days left until latest_valid_until; set only while DUE_SOON or IN_GRACE
+             * @example 25
+             */
+            days_remaining?: number | null;
             rule_id: string;
             warnings: components["schemas"]["PickerlWarningDto"][];
             /**
@@ -29890,7 +29900,7 @@ export interface operations {
                 pageSize?: number;
                 /** @description Searches all matches: plate (normalised), VIN, customer name, phone, email. */
                 search?: string;
-                status?: "OK" | "DUE_SOON" | "OVERDUE" | "UNKNOWN";
+                status?: "OK" | "DUE_SOON" | "IN_GRACE" | "OVERDUE" | "UNKNOWN";
                 window?: 30 | 60 | 90;
             };
             header?: never;
@@ -29916,7 +29926,7 @@ export interface operations {
                 contactedDays?: number;
                 /** @description Searches all matches: plate (normalised), VIN, customer name, phone, email. */
                 search?: string;
-                status?: "OK" | "DUE_SOON" | "OVERDUE" | "UNKNOWN";
+                status?: "OK" | "DUE_SOON" | "IN_GRACE" | "OVERDUE" | "UNKNOWN";
                 window?: 30 | 60 | 90;
             };
             header?: never;

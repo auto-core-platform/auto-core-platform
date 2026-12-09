@@ -180,7 +180,7 @@ describe('VehiclePickerlQueryBuilder', () => {
           (candidate) => candidate.first_registration_date !== undefined,
         )?.first_registration_date as { gte: Date; lte: Date };
 
-        expect(due.status).toBe('DUE_SOON');
+        expect(due.status).toBe('IN_GRACE');
         expect(registration.getTime()).toBeGreaterThanOrEqual(
           branch.gte.getTime(),
         );
@@ -241,6 +241,27 @@ describe('VehiclePickerlQueryBuilder', () => {
       ).toBe(true);
     });
 
+    it('always keeps IN_GRACE rows inside a window and filters them by status', () => {
+      const row = { status: 'IN_GRACE', due_month: '2026-08' };
+      expect(
+        VehiclePickerlQueryBuilder.isWithinWindow(row, { window: 30 }, windowEndDate),
+      ).toBe(true);
+      expect(
+        VehiclePickerlQueryBuilder.isWithinWindow(
+          row,
+          { window: 30, status: 'IN_GRACE' },
+          windowEndDate,
+        ),
+      ).toBe(true);
+      expect(
+        VehiclePickerlQueryBuilder.isWithinWindow(
+          row,
+          { window: 30, status: 'DUE_SOON' },
+          windowEndDate,
+        ),
+      ).toBe(false);
+    });
+
     it('keeps rows that are due on or before the window end month', () => {
       expect(
         VehiclePickerlQueryBuilder.isWithinWindow(
@@ -277,6 +298,39 @@ describe('VehiclePickerlQueryBuilder', () => {
   });
 
   describe('compareRows', () => {
+    it('orders IN_GRACE between OVERDUE and DUE_SOON, soonest grace end first', () => {
+      const rows = [
+        { pickerl_due: { status: 'DUE_SOON', due_month: '2027-01' } },
+        {
+          pickerl_due: {
+            status: 'IN_GRACE',
+            due_month: '2026-09',
+            latest_valid_until: '2027-01-31',
+          },
+        },
+        {
+          pickerl_due: {
+            status: 'IN_GRACE',
+            due_month: '2026-08',
+            latest_valid_until: '2026-12-31',
+          },
+        },
+        { pickerl_due: { status: 'OVERDUE', due_month: '2026-07' } },
+      ];
+
+      const sorted = [...rows].sort((left, right) =>
+        VehiclePickerlQueryBuilder.compareRows(left, right),
+      );
+
+      expect(sorted.map((row) => row.pickerl_due.status)).toEqual([
+        'OVERDUE',
+        'IN_GRACE',
+        'IN_GRACE',
+        'DUE_SOON',
+      ]);
+      expect(sorted[1].pickerl_due.latest_valid_until).toBe('2026-12-31');
+    });
+
     it('orders OVERDUE, DUE_SOON, OK and then UNKNOWN, using due month within a status', () => {
       const rows = [
         { pickerl_due: { status: 'OK', due_month: '2026-03' } },

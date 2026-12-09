@@ -555,6 +555,13 @@
     "DONE": "Erledigt",
     "DISMISSED": "Verworfen"
   },
+  "pickerlStatus": {
+    "OK": "OK",
+    "DUE_SOON": "Bald fällig",
+    "IN_GRACE": "In Nachfrist",
+    "OVERDUE": "Abgelaufen",
+    "UNKNOWN": "Unbekannt"
+  },
   "customerType": {
     "PRIVATE": "Privat",
     "COMPANY": "Unternehmen",
