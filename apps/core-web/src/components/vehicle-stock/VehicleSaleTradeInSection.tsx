@@ -10,7 +10,7 @@ import {
   type VehicleSaleTradeInPurchase,
 } from '@/api/vehicle-stock'
 import type { Customer } from '@/api/types'
-import { VehicleLookup, useLookupApplier } from '@/components/vehicle-stock/VehicleLookup'
+import { TradeInVehicleLookup } from '@/components/vehicle-stock/TradeInVehicleLookup'
 import { formatCurrency } from '@/lib/utils'
 import { getErrorMessage } from '@/lib/error-utils'
 import {
@@ -195,8 +195,6 @@ export function VehicleSaleTradeInSection({
   const handleFieldChange = (field: keyof TradeInDraft) => (event: ChangeEvent<HTMLInputElement>) =>
     setDraft((current) => ({ ...current, [field]: event.target.value }))
 
-  const applyLookup = useLookupApplier(setDraft)
-
   const validationMessage = result.status === 'invalid' ? result.message : null
   const invalidField = result.status === 'invalid' ? result.field : null
   const fieldErrorProps = (field: TradeInField) => ({
@@ -222,7 +220,7 @@ export function VehicleSaleTradeInSection({
       <p className="text-xs text-muted-foreground">
         {saleId ? t('sale.tradeIn.hintWithSale') : t('sale.tradeIn.hintSaveFirst')}
       </p>
-      <VehicleLookup customer={customer} vin={draft.vin} disabled={!canEdit} onApply={applyLookup} />
+      <TradeInVehicleLookup customer={customer} vin={draft.vin} canEdit={canEdit} setDraft={setDraft} />
       <div className="grid gap-3 md:grid-cols-2">
         <label className="space-y-1 text-sm">
           <span className="text-muted-foreground">{t('sale.tradeIn.allowanceLabel')}</span>
