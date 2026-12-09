@@ -59,7 +59,7 @@ test.describe('Site membership removal confirmation (AUT-1645)', () => {
     await page.getByRole('button', { name: 'Entfernen' }).click()
     const dialog = page.getByRole('alertdialog')
     await expect(dialog).toContainText('Selma Test (testauto@auto.core.at) entfernen?')
-    await expect(dialog).toContainText('verliert den Zugriff auf Wien')
+    await expect(dialog).toContainText('Verliert den Zugriff auf Wien')
     await testInfo.attach('site-membership-remove-confirm-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
     await dialog.getByRole('button', { name: 'Abbrechen' }).click()

@@ -1079,7 +1079,7 @@
     },
     "removeDialog": {
       "title": "{{name}} entfernen?",
-      "body": "{{name}} verliert den Zugriff auf {{site}}.",
+      "body": "Verliert den Zugriff auf {{site}}.",
       "confirm": "Entfernen"
     }
   },

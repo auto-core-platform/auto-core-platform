@@ -12,7 +12,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { SheetFooter } from '@/components/ui/sheet'
@@ -25,11 +25,12 @@ type ConfirmDialogProps = {
   title: string
   body: string
   confirmLabel: string
+  destructive?: boolean
   onClose: () => void
   onConfirm: () => void
 }
 
-function MemberConfirmDialog({ open, title, body, confirmLabel, onClose, onConfirm }: ConfirmDialogProps) {
+function MemberConfirmDialog({ open, title, body, confirmLabel, destructive, onClose, onConfirm }: ConfirmDialogProps) {
   const { t } = useTranslation('settings')
   return (
     <AlertDialog open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
@@ -40,7 +41,9 @@ function MemberConfirmDialog({ open, title, body, confirmLabel, onClose, onConfi
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel className='min-h-11'>{t('team.sheet.cancel')}</AlertDialogCancel>
-          <AlertDialogAction className='min-h-11' onClick={onConfirm}>
+          <AlertDialogAction
+            className={destructive ? buttonVariants({ variant: 'destructive', className: 'min-h-11' }) : 'min-h-11'}
+            onClick={onConfirm}>
             {confirmLabel}
           </AlertDialogAction>
         </AlertDialogFooter>
@@ -140,6 +143,7 @@ export function MemberStatusToggle({ member, disabled, onToggleActive }: ToggleP
         title={t('team.sheet.deactivateDialog.title', { name: getDisplayName(member) })}
         body={t('team.sheet.deactivateDialog.body')}
         confirmLabel={t('team.sheet.deactivateDialog.confirm')}
+        destructive
         onClose={() => setConfirmOpen(false)}
         onConfirm={() => {
           setConfirmOpen(false)

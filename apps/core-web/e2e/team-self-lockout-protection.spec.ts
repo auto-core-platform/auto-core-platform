@@ -124,6 +124,7 @@ test.describe('Team member protection (AUT-1644)', () => {
   })
 
   test('AUT-1645: deactivate asks with the name first; cancel changes nothing', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
     await openTeam(page)
     const patches: unknown[] = []
     await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members/m-tech'), (route) => {
@@ -140,5 +141,7 @@ test.describe('Team member protection (AUT-1644)', () => {
     await page.getByRole('dialog').getByRole('button', { name: 'Mitglied deaktivieren' }).click()
     await page.getByRole('alertdialog').getByRole('button', { name: 'Deaktivieren' }).click()
     await expect.poll(() => patches.length).toBe(1)
+    expect(patches[0]).toEqual({ isActive: false })
+    expect(errors).toEqual([])
   })
 })
