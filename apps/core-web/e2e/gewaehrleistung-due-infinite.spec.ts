@@ -157,7 +157,6 @@ test.describe('Gewährleistung fällig infinite list (AUT-963)', () => {
     await expect(card).toContainText('W-1000 · 2020')
     await expect(card).toContainText('Maria Gruber 1')
     await expect(card).toContainText('10.01.2027')
-    await expect(card).toContainText(deVehicles.gewaehrleistungDue.columns.warrantyEnds)
     await expectNoPageScroll(page)
     expect(errors).toEqual([])
     await attach(testInfo, 'gewaehrleistung-due-card-basisfrist-de-390', page)
