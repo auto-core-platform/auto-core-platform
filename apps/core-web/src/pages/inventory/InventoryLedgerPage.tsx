@@ -215,6 +215,26 @@ function useInventoryLedgerData(itemId: string) {
   }
 }
 
+// Cmd+K parity: "Umlagern" for the open article, without a checked list row.
+function useMovePaletteEntry(enabled: boolean, onMove: () => void) {
+  const { t } = useTranslation('inventory')
+  useEffect(() => {
+    if (!enabled) return
+    publishSelectionPaletteSection({
+      heading: t('bulk.heading'),
+      items: [
+        {
+          id: ENTITY_ACTION_IDS.inventoryItemMove,
+          label: t('moveStock.action'),
+          description: t('moveStock.paletteDescription'),
+          onSelect: onMove,
+        },
+      ],
+    })
+    return () => publishSelectionPaletteSection(null)
+  }, [enabled, onMove, t])
+}
+
 export default function InventoryLedgerPage() {
   const { t } = useTranslation('inventory')
   useEffect(() => {
@@ -235,23 +255,8 @@ export default function InventoryLedgerPage() {
   const { movementId, detailItem, detailError, item, transactions, isLedgerLoading, ledgerError, isItemLoading } =
     useInventoryLedgerData(itemId)
 
-  const itemReady = Boolean(item)
-  // Cmd+K parity: "Umlagern" for the open article, without a checked list row.
-  useEffect(() => {
-    if (!canMove || !itemReady) return
-    publishSelectionPaletteSection({
-      heading: t('bulk.heading'),
-      items: [
-        {
-          id: ENTITY_ACTION_IDS.inventoryItemMove,
-          label: t('moveStock.action'),
-          description: t('moveStock.paletteDescription'),
-          onSelect: () => setMoveOpen(true),
-        },
-      ],
-    })
-    return () => publishSelectionPaletteSection(null)
-  }, [canMove, itemReady, t])
+  const openMove = React.useCallback(() => setMoveOpen(true), [])
+  useMovePaletteEntry(canMove && Boolean(item), openMove)
 
   if (!isItemLoading && getErrorStatus(detailError) === 404) {
     return <NotFoundCard />
