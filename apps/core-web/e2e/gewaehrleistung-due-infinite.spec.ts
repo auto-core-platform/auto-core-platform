@@ -146,6 +146,14 @@ test.describe('Gewährleistung fällig infinite list (AUT-963)', () => {
 
   test('a failed unpaged list shows the error and retry, never the empty state', async ({ page }, testInfo) => {
     let fail = true
+    // Only the injected 500 may show up as a browser "Failed to load resource" line; anything else is a new error.
+    const problems: string[] = []
+    page.on('console', (message) => {
+      if (message.type() === 'error' && !/Failed to load resource.*500/.test(message.text())) {
+        problems.push(`console: ${message.text()}`)
+      }
+    })
+    page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
     await page.route(AutoCorePage.apiRouteMatcher(API), async (route) => {
       if (fail) {
         await route.fulfill({ status: 500, contentType: 'application/json', body: '{}' })
@@ -168,5 +176,6 @@ test.describe('Gewährleistung fällig infinite list (AUT-963)', () => {
     await page.getByRole('button', { name: deCommon.dataTable.loading.retry }).click()
     await expect(rowLocator(page, 375).first()).toBeVisible()
     await expect(page.getByRole('alert')).toHaveCount(0)
+    expect(problems).toEqual([])
   })
 })
