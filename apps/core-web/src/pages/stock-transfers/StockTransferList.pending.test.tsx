@@ -117,6 +117,7 @@ beforeEach(() => {
     const path = String(url)
     if (path === '/api/sites') return http(200, sites)
     if (path === '/api/me/sites') return http(200, [])
+    if (path.startsWith('/api/inventory/stock-at-site')) return http(200, [])
     if (path.startsWith('/api/inventory')) {
       return http(200, { data: [part], meta: { total: 1, page: 1, pageSize: 8, pageCount: 1 } })
     }
