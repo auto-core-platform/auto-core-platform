@@ -342,6 +342,9 @@ test.describe('Sales order draft without lines (AUT-1619)', () => {
       await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) =>
         route.fulfill({ json: createMockListResponse([customer]) }),
       )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
+        route.fulfill({ json: createMockListResponse([]) }),
+      )
       await page.route(AutoCorePage.apiRouteMatcher('/api/customers/cust-so-1'), (route) =>
         route.fulfill({ json: customer }),
       )
