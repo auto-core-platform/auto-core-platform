@@ -99,10 +99,17 @@
       "service": "Werkstatt"
     },
     "changeCustomerDialog": {
-      "title": "Fahrzeugkunde ändern",
-      "save": "Speichern",
+      "title": "Halterwechsel",
+      "save": "Halterwechsel speichern",
       "cancel": "Abbrechen",
-      "unassign": "Zuweisung aufheben"
+      "unassign": "Zuweisung aufheben",
+      "validFrom": "Gültig ab",
+      "summary": "{{from}} bis {{date}} → {{to}} ab {{date}}",
+      "summaryNoPrevious": "{{to}} ab {{date}}",
+      "noOwner": "kein Halter",
+      "dateRequired": "Datum wählen",
+      "dateInFuture": "Nicht in der Zukunft",
+      "dateBeforeOwnerStart": "Nach dem Beginn des bisherigen Halters"
     },
     "idLabel": "ID: {{id}}",
     "fieldSaveFailed": "{{record}}: {{field}} nicht gespeichert, vorheriger Wert wiederhergestellt.",

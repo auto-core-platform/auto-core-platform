@@ -51597,6 +51597,11 @@
             "format": "uuid",
             "nullable": true
           },
+          "owner_valid_from": {
+            "type": "string",
+            "format": "date",
+            "description": "Day (YYYY-MM-DD) the new owner starts when customer_id changes. Defaults to today; not before the current owner started and not in the future."
+          },
           "custom_fields": {
             "type": "object",
             "additionalProperties": true,

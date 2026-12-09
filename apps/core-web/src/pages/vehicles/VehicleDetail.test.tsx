@@ -10,7 +10,7 @@ import { accessForRole } from '@/access/test-access'
 import { toast } from 'sonner'
 import * as vehiclesApi from '@/api/vehicles'
 import { formatCurrency as formatCurrencyRaw } from '@/lib/utils'
-import { formatDate } from '@/lib/format'
+import { formatDate, formatIsoDateOnly } from '@/lib/format'
 import { deVehicles } from '@/test/de-vehicles'
 import VehicleDetail from './VehicleDetail'
 
@@ -154,6 +154,15 @@ function makeVehicle(overrides: Record<string, unknown> = {}) {
 }
 
 const mutateAsync = vi.fn()
+const OWNER_PARTY = {
+  id: 'party-1',
+  role: 'OWNER',
+  is_active: true,
+  valid_from: '2020-05-01',
+  valid_to: null,
+  customer: { id: 'cust-1', type: 'PRIVATE', first_name: 'Max', last_name: 'Muster', company_name: null },
+}
+const ISO_DAY = expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/)
 
 function mockVehicleQuery(state: Record<string, unknown>) {
   vi.mocked(vehiclesApi.useVehicle).mockReturnValue({
@@ -191,6 +200,9 @@ describe('VehicleDetail', () => {
     vi.mocked(vehiclesApi.useUpdateVehicle).mockReturnValue({
       mutateAsync,
     } as unknown as ReturnType<typeof vehiclesApi.useUpdateVehicle>)
+    vi.mocked(vehiclesApi.useVehicleParties).mockReturnValue({
+      data: { data: [], suggested_bill_to: null },
+    } as unknown as ReturnType<typeof vehiclesApi.useVehicleParties>)
   })
 
   afterEach(() => cleanup())
@@ -532,13 +544,70 @@ describe('VehicleDetail', () => {
       await waitFor(() =>
         expect(mutateAsync).toHaveBeenCalledWith({
           id: 'veh-12345678-abcd',
-          data: { customer_id: 'cust-new' },
+          data: { customer_id: 'cust-new', owner_valid_from: ISO_DAY },
         }),
       )
       await waitFor(() => expect(toast.success).toHaveBeenCalledWith(d.customerUpdated))
       await waitFor(() =>
         expect(screen.queryByText(d.changeCustomerDialog.title)).not.toBeInTheDocument(),
       )
+    })
+
+    it('sends the chosen past day as owner_valid_from and shows the summary with old and new owner', async () => {
+      vi.mocked(vehiclesApi.useVehicleParties).mockReturnValue({
+        data: { data: [OWNER_PARTY], suggested_bill_to: null },
+      } as unknown as ReturnType<typeof vehiclesApi.useVehicleParties>)
+      renderVehicle()
+      fireEvent.click(screen.getByRole('button', { name: d.changeCustomer }))
+      fireEvent.click(screen.getByRole('button', { name: 'pick-customer' }))
+      fireEvent.change(screen.getByLabelText(d.changeCustomerDialog.validFrom), { target: { value: '2026-10-15' } })
+      expect(screen.getByTestId('owner-handover-summary')).toHaveTextContent(
+        d.changeCustomerDialog.summary
+          .replace('{{from}}', 'Max Muster')
+          .replace('{{to}}', 'Neu Kunde')
+          .replaceAll('{{date}}', formatIsoDateOnly('2026-10-15')),
+      )
+      fireEvent.click(screen.getByRole('button', { name: d.changeCustomerDialog.save }))
+      await waitFor(() =>
+        expect(mutateAsync).toHaveBeenCalledWith({
+          id: 'veh-12345678-abcd',
+          data: { customer_id: 'cust-new', owner_valid_from: '2026-10-15' },
+        }),
+      )
+    })
+
+    it('shows a field error and sends nothing for a day in the future', () => {
+      renderVehicle()
+      fireEvent.click(screen.getByRole('button', { name: d.changeCustomer }))
+      fireEvent.click(screen.getByRole('button', { name: 'pick-customer' }))
+      fireEvent.change(screen.getByLabelText(d.changeCustomerDialog.validFrom), { target: { value: '2999-01-01' } })
+      fireEvent.click(screen.getByRole('button', { name: d.changeCustomerDialog.save }))
+      expect(screen.getByRole('alert')).toHaveTextContent(d.changeCustomerDialog.dateInFuture)
+      expect(mutateAsync).not.toHaveBeenCalled()
+    })
+
+    it('shows a field error and sends nothing for a day not after the current owner started', () => {
+      vi.mocked(vehiclesApi.useVehicleParties).mockReturnValue({
+        data: { data: [OWNER_PARTY], suggested_bill_to: null },
+      } as unknown as ReturnType<typeof vehiclesApi.useVehicleParties>)
+      renderVehicle()
+      fireEvent.click(screen.getByRole('button', { name: d.changeCustomer }))
+      fireEvent.click(screen.getByRole('button', { name: 'pick-customer' }))
+      fireEvent.change(screen.getByLabelText(d.changeCustomerDialog.validFrom), { target: { value: '2020-05-01' } })
+      fireEvent.click(screen.getByRole('button', { name: d.changeCustomerDialog.save }))
+      expect(screen.getByRole('alert')).toHaveTextContent(d.changeCustomerDialog.dateBeforeOwnerStart)
+      expect(mutateAsync).not.toHaveBeenCalled()
+    })
+
+    it('shows the backend day rejection at the date field instead of a toast', async () => {
+      mutateAsync.mockRejectedValue({ status: 422, data: { code: 'VEHICLE_PARTY_INTERVAL_INVALID' } })
+      renderVehicle()
+      fireEvent.click(screen.getByRole('button', { name: d.changeCustomer }))
+      fireEvent.click(screen.getByRole('button', { name: 'pick-customer' }))
+      fireEvent.change(screen.getByLabelText(d.changeCustomerDialog.validFrom), { target: { value: '2026-10-15' } })
+      fireEvent.click(screen.getByRole('button', { name: d.changeCustomerDialog.save }))
+      expect(await screen.findByRole('alert')).toHaveTextContent(d.changeCustomerDialog.dateBeforeOwnerStart)
+      expect(toast.error).not.toHaveBeenCalled()
     })
 
     it('unassigns the customer with a null customer_id', async () => {
@@ -550,7 +619,7 @@ describe('VehicleDetail', () => {
       await waitFor(() =>
         expect(mutateAsync).toHaveBeenCalledWith({
           id: 'veh-12345678-abcd',
-          data: { customer_id: null },
+          data: { customer_id: null, owner_valid_from: ISO_DAY },
         }),
       )
     })

@@ -93,6 +93,7 @@ export class VehicleWriteService {
     existingVehicle: ExistingVehicleIdentity,
     data: Prisma.VehicleUncheckedUpdateManyInput,
     resolveCustomFields?: ResolveCustomFields,
+    ownerValidFrom?: string,
   ) {
     const updatedCount =
       data.customer_id === undefined
@@ -110,6 +111,7 @@ export class VehicleWriteService {
             data,
             customerId: data.customer_id as string | null,
             today: viennaIsoDay(new Date()),
+            ownerValidFrom,
             resolveCustomFields,
           });
 

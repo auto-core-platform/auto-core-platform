@@ -99,10 +99,17 @@
       "service": "Service"
     },
     "changeCustomerDialog": {
-      "title": "Change vehicle customer",
-      "save": "Save",
+      "title": "Change of owner",
+      "save": "Save owner change",
       "cancel": "Cancel",
-      "unassign": "Unassign"
+      "unassign": "Unassign",
+      "validFrom": "Valid from",
+      "summary": "{{from}} until {{date}} → {{to}} from {{date}}",
+      "summaryNoPrevious": "{{to}} from {{date}}",
+      "noOwner": "no owner",
+      "dateRequired": "Pick a date",
+      "dateInFuture": "Not in the future",
+      "dateBeforeOwnerStart": "After the current owner started"
     },
     "idLabel": "ID: {{id}}",
     "fieldSaveFailed": "{{record}}: {{field}} was not saved, previous value restored.",
