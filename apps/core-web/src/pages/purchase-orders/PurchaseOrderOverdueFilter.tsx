@@ -1,22 +1,33 @@
-import { useTranslation } from 'react-i18next'
-import { Button } from '@/components/ui/button'
+import type { Access } from '@/access/access'
 import { DataTableStatusFilterChips } from '@/components/data-table/data-table-status-filter-chips'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import type { createPurchaseOrderListActions } from '@/features/actions/purchasing-vendor-actions'
 
 /** Toolbar toggle of the derived `OVERDUE` list filter; once active it shows as a removable status chip. */
 export function PurchaseOrderOverdueFilter({
   active,
+  action,
+  access,
   onActivate,
   onRemove,
 }: {
   active: boolean
+  action: ReturnType<typeof createPurchaseOrderListActions>['filterOverdue']
+  access: Access
   onActivate: () => void
   onRemove: () => void
 }) {
-  const { t } = useTranslation('finance')
   if (active) return <DataTableStatusFilterChips statusFilter="OVERDUE" onRemoveStatus={onRemove} />
   return (
-    <Button type="button" variant="outline" size="sm" className="h-11 px-2.5 md:h-8" onClick={onActivate} data-testid="purchase-order-overdue-filter">
-      {t('purchaseOrders.delivery.filterOverdue')}
-    </Button>
+    <RegistryActionButton
+      action={action}
+      record={{}}
+      runContext={{ onFilterOverdue: onActivate }}
+      access={access}
+      size="sm"
+      showIcon={false}
+      className="h-11 px-2.5 md:h-8"
+      data-testid="purchase-order-overdue-filter"
+    />
   )
 }

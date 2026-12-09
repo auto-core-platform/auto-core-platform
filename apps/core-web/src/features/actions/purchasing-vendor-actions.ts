@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
-import { FileUp, Package, PackageCheck, Pencil, Plus, Receipt, ReceiptText, Send, Trash2 } from 'lucide-react'
+import { Clock, FileUp, Package, PackageCheck, Pencil, Plus, Receipt, ReceiptText, Send, Trash2 } from 'lucide-react'
 
 import type { PurchaseOrder, Vendor } from '@/api/types'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
@@ -28,6 +28,7 @@ export type PurchaseOrderActionContext = {
 export type PurchaseOrderListActionContext = {
   navigate: NavigateFunction
   onDelete: (orderId: string) => void | Promise<void>
+  onFilterOverdue: () => void
 }
 
 export type VendorActionRecord = Pick<Vendor, 'id' | 'name'>
@@ -78,7 +79,19 @@ export function createPurchaseOrderListActions(t: TFunction<'finance'>) {
     },
   }
 
-  return { create, remove }
+  const filterOverdue: EntityActionDefinition<Record<string, never>, Pick<PurchaseOrderListActionContext, 'onFilterOverdue'>> = {
+    id: ENTITY_ACTION_IDS.purchaseOrderFilterOverdue,
+    kind: 'run',
+    label: t('purchaseOrders.delivery.filterOverdue'),
+    icon: Clock,
+    isAllowed: canManagePurchaseOrders,
+    isEnabled: () => true,
+    run: (_record, { onFilterOverdue }) => {
+      onFilterOverdue()
+    },
+  }
+
+  return { create, remove, filterOverdue }
 }
 
 export function createPurchaseOrderDetailActions(t: TFunction<'finance'>, unbilledCount = 0) {

@@ -58,7 +58,7 @@ function getPurchaseOrderTableLoadingState(
 }
 
 export default function PurchaseOrderList() {
-    const { t, rowBehaviourFor } = useFinanceRemovableList(createPurchaseOrderListActions, '/purchase-orders')
+    const { t, access, listActions, rowBehaviourFor } = useFinanceRemovableList(createPurchaseOrderListActions, '/purchase-orders')
     const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
     const list = usePurchaseOrderListState(queryParams)
     const deleteMutation = useDeletePurchaseOrder()
@@ -142,6 +142,8 @@ export default function PurchaseOrderList() {
                 searchPlaceholder={t('purchaseOrders.list.searchPlaceholder')}
                 toolbarFilters={
                     <PurchaseOrderOverdueFilter
+                        action={listActions.filterOverdue}
+                        access={access}
                         active={getSingleStatusFilter(queryParams.filters) === 'OVERDUE'}
                         onActivate={() => tableState.setColumnFilters([{ id: 'status', value: 'OVERDUE' }])}
                         onRemove={() => tableState.setColumnFilters((previous) => removeStatusFromColumnFilters(previous, 'OVERDUE'))}
