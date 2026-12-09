@@ -914,6 +914,24 @@ describe('Global search (e2e)', () => {
       expect(draft[0].results).toEqual([]);
     });
 
+    it('finds an invoice by a partial number and a draft by its draft number', async () => {
+      const partial = await groupsFor(adminToken, `SRCH-${SUFFIX}`, {
+        types: 'invoice',
+      });
+      expect(partial[0].results.map((r) => r.id)).toContain(ids.invoice);
+      const draft = await prismaA.invoice.findUniqueOrThrow({
+        where: { id: ids.invoice },
+        select: { draft_number: true },
+      });
+      const byDraft = await groupsFor(adminToken, draft.draft_number, {
+        types: 'invoice',
+      });
+      expect(byDraft[0].results.map((r) => r.id)).toContain(ids.invoice);
+      expect(byDraft[0].results.find((r) => r.id === ids.invoice)?.title).toBe(
+        `RE-SRCH-${SUFFIX}`,
+      );
+    });
+
     it('returns all 19 groups in registry order for ADMIN', async () => {
       const groups = await groupsFor(adminToken, `Searchable${SUFFIX}`);
       expect(groups.map((g) => g.type)).toEqual(providers.map((p) => p.type));

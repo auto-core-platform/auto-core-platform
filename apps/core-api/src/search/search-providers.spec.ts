@@ -1098,19 +1098,43 @@ describe('workshop order provider and the TECH restriction', () => {
 });
 
 describe('invoice and part providers', () => {
-  it('searches issued invoices only', async () => {
+  it('matches partial invoice numbers, draft numbers and the workshop order vehicle', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     await provider(
       createSearchProviders({ invoice: { findMany } } as never),
       'invoice',
     ).search(
-      ctx('RE-2026-1', {
+      ctx('2026-0012', {
         siteScope: { activeSiteId: 'site-a', siteIds: ['site-a'] },
       }),
     );
-    expect(findMany.mock.calls[0][0].where.AND).toContainEqual({
-      invoice_number: { not: null },
+    const where = findMany.mock.calls[0][0].where;
+    expect(where.tenant_id).toBe('tenant-a');
+    const or = where.AND[0].OR;
+    expect(or).toContainEqual({
+      invoice_number: { equals: '2026-0012', mode: 'insensitive' },
     });
+    expect(or).toContainEqual({
+      draft_number: { equals: '2026-0012', mode: 'insensitive' },
+    });
+    expect(JSON.stringify(where)).not.toContain('"not":null');
+  });
+
+  it('finds invoices by plate via the invoice or its workshop order vehicle', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await provider(
+      createSearchProviders({ invoice: { findMany } } as never),
+      'invoice',
+    ).search(
+      ctx('W-90UA', {
+        siteScope: { activeSiteId: 'site-a', siteIds: ['site-a'] },
+      }),
+    );
+    const or = findMany.mock.calls[0][0].where.AND[0].OR;
+    expect(or.some((c: { vehicle?: unknown }) => c.vehicle)).toBe(true);
+    expect(
+      or.some((c: { workshop_order?: unknown }) => c.workshop_order),
+    ).toBe(true);
   });
 
   it('skips the query for input a part cannot match (email, phone, VIN)', async () => {
