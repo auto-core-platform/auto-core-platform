@@ -110,10 +110,6 @@ for (const viewport of [
       await ctx.dialog.getByRole("spinbutton").fill("12");
       await expect(ctx.dialog.getByText("2 Stück mehr als bestellt")).toBeVisible();
       await expect(confirm).toBeDisabled();
-      await testInfo.attach(`over-delivery-choice-pending-de-${viewport.name}`, {
-        body: await page.screenshot(),
-        contentType: "image/png",
-      });
 
       const accept = ctx.dialog.getByRole("radio", { name: overDelivery.accept });
       const reject = ctx.dialog.getByRole("radio", { name: overDelivery.reject });
@@ -128,6 +124,11 @@ for (const viewport of [
           await ctx.dialog.locator("table").evaluate((table) => table.parentElement!.scrollWidth - table.parentElement!.clientWidth),
         ).toBeLessThanOrEqual(0);
       }
+      await testInfo.attach(`over-delivery-choice-pending-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+
       await accept.click();
       await expect(confirm).toBeEnabled();
       await confirm.click();

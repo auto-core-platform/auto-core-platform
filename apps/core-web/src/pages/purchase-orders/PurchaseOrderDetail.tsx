@@ -300,45 +300,45 @@ function ReceiveGoodsDialog({
 
                 return (
                   <Fragment key={item.id}>
-                  <TableRow>
-                    <TableCell>
-                      <div className="font-medium">{item.catalog_item?.sku}</div>
-                      <div className="text-sm text-muted-foreground">
-                        {item.catalog_item?.name}
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-right">{remaining}</TableCell>
-                    <TableCell>
-                      <Input
-                        type="number"
-                        min="0"
-                        step="0.001"
-                        className="text-right max-sm:min-h-11"
-                        placeholder="0"
-                        value={receiveQuantities[item.id] || ""}
-                        onChange={(e) =>
-                          handleQuantityChange(
-                            item.id,
-                            parseFloat(e.target.value) || 0,
-                          )
-                        }
-                      />
-                    </TableCell>
-                  </TableRow>
-                  {excess > 0 && (
                     <TableRow>
-                      <TableCell colSpan={3}>
-                        <OverDeliveryChoice
-                          itemId={item.id}
-                          excess={excess}
-                          value={decisions[item.id]}
-                          onChange={(itemId, decision) =>
-                            setDecisions((prev) => ({ ...prev, [itemId]: decision }))
+                      <TableCell>
+                        <div className="font-medium">{item.catalog_item?.sku}</div>
+                        <div className="text-sm text-muted-foreground">
+                          {item.catalog_item?.name}
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-right">{remaining}</TableCell>
+                      <TableCell>
+                        <Input
+                          type="number"
+                          min="0"
+                          step="0.001"
+                          className="text-right max-sm:min-h-11"
+                          placeholder="0"
+                          value={receiveQuantities[item.id] || ""}
+                          onChange={(e) =>
+                            handleQuantityChange(
+                              item.id,
+                              parseFloat(e.target.value) || 0,
+                            )
                           }
                         />
                       </TableCell>
                     </TableRow>
-                  )}
+                    {excess > 0 && (
+                      <TableRow>
+                        <TableCell colSpan={3}>
+                          <OverDeliveryChoice
+                            itemId={item.id}
+                            excess={excess}
+                            value={decisions[item.id]}
+                            onChange={(itemId, decision) =>
+                              setDecisions((prev) => ({ ...prev, [itemId]: decision }))
+                            }
+                          />
+                        </TableCell>
+                      </TableRow>
+                    )}
                   </Fragment>
                 );
               })}
