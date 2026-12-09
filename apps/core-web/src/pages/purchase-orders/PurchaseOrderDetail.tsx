@@ -298,11 +298,6 @@ function ReceiveGoodsDialog({
           onChange={setWarehouseId}
         />
 
-        <ReceiveDocumentFields
-          values={receiveDocument.values}
-          onChange={receiveDocument.setValues}
-        />
-
         <div className="flex justify-end pt-4">
           <ReceiveQuantityButton
             variant="secondary"
@@ -381,6 +376,11 @@ function ReceiveGoodsDialog({
         </div>
 
         {hasExcess && <OverDeliveryHint undecided={undecided} />}
+
+        <ReceiveDocumentFields
+          values={receiveDocument.values}
+          onChange={receiveDocument.setValues}
+        />
 
         <DialogFooter>
           {!hasQuantity ? (
