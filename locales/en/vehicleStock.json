@@ -450,12 +450,12 @@
     "confirm": {
       "change": {
         "title": "Re-reserve?",
-        "description": "The current reservation is replaced and logged in the history.",
+        "question": "Replaced and logged.",
         "action": "Re-reserve"
       },
       "release": {
         "title": "Release reservation?",
-        "description": "The vehicle is free again. The change is logged in the history.",
+        "question": "Vehicle becomes free. Logged.",
         "action": "Release"
       }
     }

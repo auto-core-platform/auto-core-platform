@@ -9,7 +9,13 @@ import { GewaehrleistungDueListReadService } from './gewaehrleistung/gewaehrleis
 
 /** Exposes {@link VehicleStockQueryService} without pulling in the full vehicle-stock module graph. */
 @Module({
-  imports: [AuditModule, PrismaModule, CommonModule, SiteModule, ScopeContextModule],
+  imports: [
+    AuditModule,
+    PrismaModule,
+    CommonModule,
+    SiteModule,
+    ScopeContextModule,
+  ],
   providers: [VehicleStockQueryService, GewaehrleistungDueListReadService],
   exports: [VehicleStockQueryService, GewaehrleistungDueListReadService],
 })

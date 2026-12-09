@@ -450,12 +450,12 @@
     "confirm": {
       "change": {
         "title": "Umreservieren?",
-        "description": "Die bestehende Reservierung wird ersetzt und im Verlauf protokolliert.",
+        "question": "Wird ersetzt und protokolliert.",
         "action": "Umreservieren"
       },
       "release": {
         "title": "Reservierung aufheben?",
-        "description": "Das Fahrzeug ist danach wieder frei. Die Änderung wird im Verlauf protokolliert.",
+        "question": "Fahrzeug wird frei. Wird protokolliert.",
         "action": "Aufheben"
       }
     }

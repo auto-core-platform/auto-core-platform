@@ -158,12 +158,12 @@ function ReservationConfirm({
   const copy = {
     change: {
       title: t('reservation.confirm.change.title'),
-      description: t('reservation.confirm.change.description'),
+      description: t('reservation.confirm.change.question'),
       action: t('reservation.confirm.change.action'),
     },
     release: {
       title: t('reservation.confirm.release.title'),
-      description: t('reservation.confirm.release.description'),
+      description: t('reservation.confirm.release.question'),
       action: t('reservation.confirm.release.action'),
     },
   }
