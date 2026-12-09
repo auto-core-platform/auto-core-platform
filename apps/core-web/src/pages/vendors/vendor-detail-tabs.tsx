@@ -141,14 +141,15 @@ export function VendorContactCard({
   )
 }
 
-const LINK_CLASS = 'min-h-11 min-w-11'
+// Stretched link: the ::after layer covers the whole (relative) row, so the full row is clickable.
+const LINK_CLASS = 'min-h-11 min-w-11 after:absolute after:inset-0 after:content-[""]'
 
 function OrderRow({ order }: { order: VendorPurchaseOrderSummary }) {
   const { t } = useTranslation(['finance', 'common'])
   const dateLabel = useDateLabel()
 
   return (
-    <TableRow className='hover:bg-accent/50'>
+    <TableRow className='relative hover:bg-accent/50'>
       <TableCell className='font-medium'>
         <DataTableRowDetailLink
           href={`/purchase-orders/${order.id}`}
@@ -212,7 +213,7 @@ export function VendorInvoicesTab({ invoices }: { invoices: VendorPurchaseInvoic
             {invoices.map((invoice) => {
               const number = invoice.invoice_number || invoice.vendor_invoice_number || t('vendors.detail.draftShort', { ns: 'finance' })
               return (
-                <TableRow key={invoice.id} className='hover:bg-accent/50'>
+                <TableRow key={invoice.id} className='relative hover:bg-accent/50'>
                   <TableCell className='font-medium'>
                     <DataTableRowDetailLink
                       href={`/purchase-bills/${invoice.id}`}

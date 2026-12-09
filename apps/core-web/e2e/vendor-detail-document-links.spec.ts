@@ -1,8 +1,14 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { createMockVendor } from './utils/mock-factories'
+import { createMockPurchaseBill, createMockPurchaseOrder, createMockVendor } from './utils/mock-factories'
 
 const VENDOR_ID = 'vendor-links-1'
+
+// Real pointer click at the cell's position (the stretched link overlays the row, so a locator click would wait on it).
+async function clickCell(page: Page, row: RegExp, text: string) {
+  const box = await page.getByRole('row', { name: row }).getByText(text).boundingBox()
+  await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2)
+}
 
 test.describe('AUT-1840: Lieferanten-Detail verlinkt Rechnungen und Bestellungen', () => {
   let problems: string[] = []
@@ -37,20 +43,54 @@ test.describe('AUT-1840: Lieferanten-Detail verlinkt Rechnungen und Bestellungen
       await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}`), (route) => route.fulfill({ json: vendor }))
       await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/bank-history`), (route) => route.fulfill({ json: [] }))
       await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/articles`), (route) => route.fulfill({ json: [] }))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-invoices/bill-1'), (route) =>
+        route.fulfill({
+          json: {
+            ...createMockPurchaseBill({ id: 'bill-1', vendor_invoice_number: 'UIA-ER-02', vendor, status: 'POSTED', total_amount: '120.00' }),
+            paid_amount: '0.00',
+            open_amount: '120.00',
+            payments: [],
+          },
+        }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-1'), (route) =>
+        route.fulfill({ json: createMockPurchaseOrder({ id: 'po-1', order_number: 'PO-2026-0004', vendor }) }),
+      )
       await new AutoCorePage(page, 'Lieferant').navigate(`/vendors/${VENDOR_ID}`)
 
       const orderLink = page.getByRole('link', { name: 'Bestellung PO-2026-0004 öffnen' })
       await expect(orderLink).toHaveAttribute('href', '/purchase-orders/po-1')
       expect((await orderLink.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      await orderLink.scrollIntoViewIfNeeded()
+      await orderLink.focus()
+      await expect(orderLink).toBeFocused()
       await testInfo.attach(`vendor-detail-order-links-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
-      await page.getByRole('tab', { name: /Rechnungsverlauf/ }).click()
+      const invoicesTab = page.getByRole('tab', { name: /Rechnungsverlauf/ })
+      await invoicesTab.click()
       const billLink = page.getByRole('link', { name: 'Eingangsrechnung UIA-ER-02 öffnen' })
       await expect(billLink).toHaveAttribute('href', '/purchase-bills/bill-1')
+      await expect(billLink).not.toHaveAttribute('tabindex', '-1')
       expect((await billLink.boundingBox())!.height).toBeGreaterThanOrEqual(44)
-      await billLink.focus()
+      // Real Tab order: from the tab, press Tab until focus reaches the link.
+      await invoicesTab.focus()
+      for (let i = 0; i < 10 && !(await billLink.evaluate((el) => el === document.activeElement)); i += 1) {
+        await page.keyboard.press('Tab')
+      }
       await expect(billLink).toBeFocused()
+      await billLink.scrollIntoViewIfNeeded()
       await testInfo.attach(`vendor-detail-invoice-links-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      // Whole row is clickable: click the status cell, not the number.
+      await clickCell(page, /UIA-ER-02/, 'Gebucht')
+      await expect(page).toHaveURL(/\/purchase-bills\/bill-1$/)
+      await expect(page.getByText('UIA-ER-02').first()).toBeVisible()
+      await testInfo.attach(`vendor-detail-invoice-opened-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      // Order row: click the date cell, not the number.
+      await page.goBack()
+      await clickCell(page, /PO-2026-0004/, 'Gesendet')
+      await expect(page).toHaveURL(/\/purchase-orders\/po-1$/)
     })
   }
 })
