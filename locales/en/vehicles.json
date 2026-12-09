@@ -102,7 +102,9 @@
       "title": "Change vehicle customer",
       "save": "Save",
       "cancel": "Cancel",
-      "unassign": "Unassign"
+      "unassign": "Unassign",
+      "openOrders_one": "{{name}}: 1 open order stays with the previous holder",
+      "openOrders_other": "{{name}}: {{count}} open orders stay with the previous holder"
     },
     "idLabel": "ID: {{id}}",
     "fieldSaveFailed": "{{record}}: {{field}} was not saved, previous value restored.",
@@ -202,9 +204,13 @@
     "columns": {
       "vehicle": "Vehicle",
       "customer": "Customer",
+      "phone": "Phone",
+      "email": "Email",
+      "saleNumber": "Sale",
       "handover": "Handover",
       "warrantyEnds": "Warranty ends",
-      "presumptionEnds": "Presumption period ends"
+      "presumptionEnds": "Presumption period ends",
+      "remaining": "Time left"
     }
   },
   "novaPreview": {
@@ -248,6 +254,8 @@
     "year": "Year",
     "plate": "License plate",
     "vin": "VIN",
+    "openExisting": "Open vehicle",
+    "editEntries": "Edit",
     "vinInvalid": "The VIN must have 17 characters (no I, O, Q).",
     "vinCount": "{{count}}/{{max}} characters",
     "engineCode": "Engine code",
@@ -430,6 +438,7 @@
   "openCampaigns": {
     "title": "Open campaigns",
     "filters": {
+      "search": "Plate, VIN, customer",
       "code": "Campaign code",
       "make": "Make",
       "allMakes": "All makes"
@@ -439,5 +448,8 @@
     "previous": "Previous",
     "next": "Next",
     "pageOf": "Page {{page}} of {{pageCount}}"
+  },
+  "customerContact": {
+    "noCall": "Do not call"
   }
 }

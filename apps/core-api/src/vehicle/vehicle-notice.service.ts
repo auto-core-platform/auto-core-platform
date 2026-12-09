@@ -22,6 +22,7 @@ import type {
   UpdateVehicleNoticeDto,
 } from './dto/vehicle-notice.dto.js';
 import { writeNoticeAudit } from './vehicle-notice-audit.js';
+import { openNoticeVehicleFilter } from './vehicle-notice-search.js';
 import {
   NOTICE_ORDER_SELECT,
   toNoticeResponse,
@@ -45,6 +46,18 @@ const MANUAL_TYPES: VehicleNoticeType[] = [
   VehicleNoticeType.WARNING,
 ];
 const DEFAULT_PAGE_SIZE = 50;
+// Urgency order of the open actions list. Only CAMPAIGN and RECALL are listed
+// and the enum declares CAMPAIGN first, so `type desc` puts recalls on top.
+// Earliest due date next (overdue ones are the earliest, no date goes last),
+// then plate and code; id keeps paging stable.
+const OPEN_NOTICE_URGENCY_ORDER: Prisma.VehicleNoticeOrderByWithRelationInput[] =
+  [
+    { type: 'desc' },
+    { due_date: { sort: 'asc', nulls: 'last' } },
+    { vehicle: { plate: { sort: 'asc', nulls: 'last' } } },
+    { external_ref: 'asc' },
+    { id: 'asc' },
+  ];
 
 @Injectable()
 export class VehicleNoticeService {
@@ -118,7 +131,7 @@ export class VehicleNoticeService {
     tenantId: string,
     make: string,
     type?: 'CAMPAIGN' | 'RECALL',
-  ): Promise<Prisma.VehicleNoticeWhereInput> {
+  ): Promise<Prisma.VehicleWhereInput> {
     const wanted = noticeMakeKey({ make, makeBrand: null });
     const sources = await this.openMakeSources(tenantId, type);
     const group = sources.filter((source) => noticeMakeKey(source) === wanted);
@@ -138,12 +151,10 @@ export class VehicleNoticeService {
       ),
     ];
     return {
-      vehicle: {
-        OR: [
-          { make_brand_id: { in: brandIds } },
-          { make_brand_id: null, make: { in: unlinkedMakes } },
-        ],
-      },
+      OR: [
+        { make_brand_id: { in: brandIds } },
+        { make_brand_id: null, make: { in: unlinkedMakes } },
+      ],
     };
   }
 
@@ -158,9 +169,12 @@ export class VehicleNoticeService {
             external_ref: { contains: query.external_ref, mode: 'insensitive' },
           }
         : {}),
-      ...(query.make
-        ? await this.openMakeFilter(tenantId, query.make, query.type)
-        : {}),
+      ...openNoticeVehicleFilter({
+        make: query.make
+          ? await this.openMakeFilter(tenantId, query.make, query.type)
+          : undefined,
+        search: query.search,
+      }),
     };
     const [rows, total] = await Promise.all([
       this.prisma.vehicleNotice.findMany({
@@ -177,7 +191,7 @@ export class VehicleNoticeService {
             },
           },
         },
-        orderBy: [{ external_ref: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+        orderBy: OPEN_NOTICE_URGENCY_ORDER,
         skip: (page - 1) * limit,
         take: limit,
       }),

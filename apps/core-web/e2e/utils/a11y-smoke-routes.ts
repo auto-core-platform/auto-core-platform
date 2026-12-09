@@ -15,7 +15,9 @@ import {
   createMockInventoryCount,
   createMockInventoryCountLine,
   createMockInventoryItem,
+  createMockAccountingProfile,
   createMockLaborCategory,
+  createMockLegalEntity,
   createMockLaborOperation,
   createMockListResponse,
   createMockPurchaseOrder,
@@ -283,6 +285,25 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     },
     ready: async (page) => {
       await expect(page.getByRole('heading', { level: 1, name: DE_SETTINGS.tabs.brands })).toBeVisible({
+        timeout: 15_000,
+      });
+    },
+  },
+  {
+    name: 'settings: legal entity accounting',
+    path: A11Y_SMOKE_PATHS_BY_NAME['settings: legal entity accounting'],
+    mock: async (page) => {
+      await mockShellApis(page);
+      const entity = createMockLegalEntity({ id: 'le-a11y-1', name: 'Autohaus Beispiel GmbH' });
+      await mockApi(page, '/api/legal-entities', [entity]);
+      await mockApi(
+        page,
+        `/api/legal-entities/${entity.id}/accounting-profile`,
+        createMockAccountingProfile({ legal_entity_id: entity.id }),
+      );
+    },
+    ready: async (page) => {
+      await expect(page.getByRole('link', { name: DE_SETTINGS.legalEntities.detail.accounting.open })).toBeVisible({
         timeout: 15_000,
       });
     },

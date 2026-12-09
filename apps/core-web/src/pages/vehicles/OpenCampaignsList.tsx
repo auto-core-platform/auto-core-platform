@@ -127,6 +127,7 @@ function CampaignsPager({
 }
 
 function useCampaignFilters() {
+  const [search, setSearch] = useState('')
   const [code, setCode] = useState('')
   const [make, setMake] = useState('')
   const [page, setPage] = useState(1)
@@ -135,12 +136,15 @@ function useCampaignFilters() {
     setPage(1)
   }
   const filters: OpenNoticeFilters = {
+    search: search.trim() || undefined,
     external_ref: code.trim() || undefined,
     make: make || undefined,
     page,
     limit: PAGE_SIZE,
   }
   return {
+    search,
+    onSearch: setFilter(setSearch),
     code,
     make,
     page,
@@ -173,7 +177,7 @@ export default function OpenCampaignsList() {
   useEffect(() => {
     void ensureNamespaceLoaded('vehicles')
   }, [])
-  const { code, make, page, filters, onCode, onMake, onPage } = useCampaignFilters()
+  const { search, onSearch, code, make, page, filters, onCode, onMake, onPage } = useCampaignFilters()
   const query = useOpenVehicleNotices(filters)
   const rows = query.data?.data ?? []
   const pageCount = Math.max(1, Math.ceil((query.data?.total ?? 0) / PAGE_SIZE))
@@ -182,6 +186,12 @@ export default function OpenCampaignsList() {
     <div className={cn('space-y-6', PHONE_TOUCH_CONTROLS)}>
       <PageHeader className='mb-0' title={t('openCampaigns.title')} />
       <div className='grid gap-3 sm:grid-cols-2 lg:grid-cols-3'>
+        <FilterField
+          id='open-campaigns-search'
+          label={t('openCampaigns.filters.search')}
+          value={search}
+          onChange={onSearch}
+        />
         <FilterField id='open-campaigns-code' label={t('openCampaigns.filters.code')} value={code} onChange={onCode} />
         <MakeSelect value={make} onChange={onMake} />
       </div>

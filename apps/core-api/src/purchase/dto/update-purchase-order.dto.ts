@@ -1,4 +1,4 @@
-import { IsOptional, IsString } from 'class-validator';
+import { IsOptional, IsString, Matches, ValidateIf } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 
 export class UpdatePurchaseOrderDto {
@@ -18,4 +18,19 @@ export class UpdatePurchaseOrderDto {
   @IsOptional()
   @IsString()
   expectedSiteId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Expected delivery day (YYYY-MM-DD); null clears it. Not allowed on completed orders.',
+    example: '2026-12-24',
+    nullable: true,
+    type: String,
+    format: 'date',
+  })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'expectedDeliveryDate must be a YYYY-MM-DD date',
+  })
+  expectedDeliveryDate?: string | null;
 }

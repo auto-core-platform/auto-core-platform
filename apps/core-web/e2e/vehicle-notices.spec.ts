@@ -152,6 +152,46 @@ test.describe('Vehicle notices (AUT-642)', () => {
     await attach(page, testInfo, 'open-campaigns-make-selected-de-375')
   })
 
+  for (const [slug, term] of [
+    ['plate', 'W12345AB'],
+    ['plate-dashed', 'w-12345ab'],
+    ['vin', 'WVWZZZ1KZ'],
+    ['customer', 'Mustermann'],
+  ] as const) {
+    test(`375px: "Offene Aktionen" finds the case by ${slug} search`, async ({ page }, testInfo) => {
+      const errors: string[] = []
+      page.on('console', (message) => message.type() === 'error' && !message.text().startsWith('Failed to load resource') && errors.push(message.text()))
+      page.on('pageerror', (error) => errors.push(error.message))
+      page.on('requestfailed', (request) => request.url().includes('/api/') && errors.push(`${request.method()} ${request.url()}`))
+      const seen: string[] = []
+      await mockJson(page, '/api/vehicle-notices/open/makes', { data: [{ key: 'VOLKSWAGEN', label: 'Volkswagen', count: 27 }] })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-notices/open'), (route) => {
+        seen.push(route.request().url())
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            data: [{ ...campaign, vehicle: { id: vehicle.id, make: 'VW', model: 'Golf', plate: 'W-12345AB', vin: 'WVWZZZ1KZAW000001' } }],
+            total: 1,
+            page: 1,
+            limit: 25,
+          }),
+        })
+      })
+      await page.goto('/vehicles/open-campaigns')
+
+      await page.getByRole('combobox', { name: deVehicles.openCampaigns.filters.make }).click()
+      await page.getByRole('option', { name: 'Volkswagen (27)' }).click()
+      await page.getByLabel(deVehicles.openCampaigns.filters.search).fill(term)
+      await expect.poll(() => seen.some((url) => url.includes(`search=${term}`) && url.includes('make=VOLKSWAGEN'))).toBe(true)
+      await expect(page.getByText(campaign.title)).toBeVisible()
+      await expect(page.getByText('VW Golf')).toBeVisible()
+      await expectNoPageScroll(page)
+      await attach(page, testInfo, `open-campaigns-search-${slug}-de-375`)
+      expect(errors).toEqual([])
+    })
+  }
+
   test('375px: "Offene Aktionen" shows the empty state', async ({ page }) => {
     await mockJson(page, '/api/vehicle-notices/open', { data: [], total: 0, page: 1, limit: 25 })
     await page.goto('/vehicles/open-campaigns')

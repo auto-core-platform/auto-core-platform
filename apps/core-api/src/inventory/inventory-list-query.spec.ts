@@ -20,8 +20,14 @@ describe('inventory list query helpers', () => {
   });
 
   it('orders by sortable catalog columns with a stable id tie-breaker', () => {
-    expect(buildInventoryOrderBy('sku', 'desc')).toEqual([{ sku: 'desc' }, { id: 'asc' }]);
-    expect(buildInventoryOrderBy('name', 'asc')).toEqual([{ name: 'asc' }, { id: 'asc' }]);
+    expect(buildInventoryOrderBy('sku', 'desc')).toEqual([
+      { sku: 'desc' },
+      { id: 'asc' },
+    ]);
+    expect(buildInventoryOrderBy('name', 'asc')).toEqual([
+      { name: 'asc' },
+      { id: 'asc' },
+    ]);
     expect(buildInventoryOrderBy('price', 'desc')).toEqual([
       { retail_price: 'desc' },
       { id: 'asc' },
@@ -29,7 +35,10 @@ describe('inventory list query helpers', () => {
   });
 
   it('defaults to ascending when no direction is given', () => {
-    expect(buildInventoryOrderBy('sku')).toEqual([{ sku: 'asc' }, { id: 'asc' }]);
+    expect(buildInventoryOrderBy('sku')).toEqual([
+      { sku: 'asc' },
+      { id: 'asc' },
+    ]);
   });
 
   it('returns no ordering for derived or unknown columns', () => {

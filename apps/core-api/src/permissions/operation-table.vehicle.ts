@@ -316,6 +316,18 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'site_membership'],
   ),
+  'VehicleStockController.createCost': op(
+    'vehicle_stock.cost.create',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'site_membership'],
+  ),
+  'VehicleStockController.reverseCost': op(
+    'vehicle_stock.cost.reverse',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'site_membership'],
+  ),
   'VehiclePurchaseController.create': op(
     'vehicle_purchase.create',
     BACK_OFFICE,
