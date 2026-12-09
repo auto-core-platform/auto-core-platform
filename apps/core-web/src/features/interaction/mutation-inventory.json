@@ -549,6 +549,20 @@
       "serverConfirmedReason": "Cancelling a payment reopens the bill. The server confirms the status."
     },
     {
+      "operationId": "purchase-invoice.cancel",
+      "owningHook": "useCancelPurchaseInvoice",
+      "sourceFile": "api/usePurchaseInvoices.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Cancelling a posted bill releases order quantities. The server confirms the status and rejects bills with payments."
+    },
+    {
+      "operationId": "purchase-invoice.copyAsDraft",
+      "owningHook": "useCopyPurchaseInvoiceAsDraft",
+      "sourceFile": "api/usePurchaseInvoices.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The copy reserves order quantities again. The server confirms the new draft."
+    },
+    {
       "operationId": "purchase-invoice.delete",
       "owningHook": "useDeletePurchaseInvoice",
       "sourceFile": "api/usePurchaseInvoices.ts",
