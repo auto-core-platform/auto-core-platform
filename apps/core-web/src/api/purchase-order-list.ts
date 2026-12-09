@@ -106,7 +106,7 @@ export function usePurchaseOrderStatusCounts(): Partial<Record<string, number>> 
   const digest = useScopeContextDigest()
   const results = useQueries({
     queries: PURCHASE_ORDER_STATUS_FILTERS.map((chip) => ({
-      queryKey: [...purchaseOrderKeys.all, 'status-count', digest, chip] as const,
+      queryKey: purchaseOrderKeys.statusCount(digest, chip),
       enabled: digest !== undefined,
       queryFn: ({ signal }: { signal: AbortSignal }) => {
         const status = purchaseOrderApiStatus(chip)

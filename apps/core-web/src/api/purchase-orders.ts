@@ -24,6 +24,8 @@ export const purchaseOrderKeys = {
     [...purchaseOrderKeys.cursorLists(), params] as const,
   cappedCount: (filters: CursorListQueryParams) =>
     [...purchaseOrderKeys.all, "capped-count", filters] as const,
+  statusCount: (digest: string | undefined, chip: string) =>
+    [...purchaseOrderKeys.all, "status-count", digest, chip] as const,
   detail: (id: string) => [...purchaseOrderKeys.all, "detail", id] as const,
 };
 
