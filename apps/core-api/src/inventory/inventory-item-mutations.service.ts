@@ -7,6 +7,7 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
+import { assertStockQuantityWithinLimit } from './stock-quantity-limit.js';
 import {
   findSkuConflict,
   isUniqueViolation,
@@ -73,6 +74,7 @@ export class InventoryItemMutationsService {
     assertCanMutateInventoryStock(
       this.tenantContext.getAuthenticatedUser()?.role,
     );
+    assertStockQuantityWithinLimit(dto.quantity);
     const tenantId = await this.tenantContext.getTenantId();
     await this.requireCatalogItem(tenantId, itemId);
     const referenceId = dto.reference || MANUAL_RECEIPT_REFERENCE;
@@ -613,6 +615,9 @@ export class InventoryItemMutationsService {
 
   /** Exactly one of `quantity` (signed delta) or `countedQuantity` + `expectedQuantity` (count mode). */
   private assertAdjustmentMode(dto: AdjustInventoryStockDto): boolean {
+    for (const value of [dto.quantity, dto.countedQuantity]) {
+      if (value !== undefined) assertStockQuantityWithinLimit(value);
+    }
     const isCount = dto.countedQuantity !== undefined;
     if (isCount === (dto.quantity !== undefined)) {
       throw new BadRequestException(
