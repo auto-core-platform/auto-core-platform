@@ -600,6 +600,7 @@
   "STOCK_ADJUST_INSUFFICIENT_ON_HAND": "Am Platz {{locationName}} liegen nur {{available}} Stk.",
   "STOCK_ADJUST_COUNT_CONFLICT": "Bestand an {{locationName}} jetzt {{available}} Stk. – neu zählen.",
   "STOCK_ADJUST_ZERO_QUANTITY": "Die Korrekturmenge darf nicht null sein.",
+  "STOCK_QUANTITY_NOT_WHOLE": "Nur ganze Stückzahlen möglich.",
   "STOCK_LOCATION_NOT_STOCKABLE": "Bestand kann nur auf einen Lagerplatz gebucht werden.",
   "SALES_PICK_EXCEEDS_LINE": "Die Menge übersteigt die bestellte Menge.",
   "SALES_PICK_INSUFFICIENT_AVAILABLE": "Nicht genug freier Bestand zum Kommissionieren.",
