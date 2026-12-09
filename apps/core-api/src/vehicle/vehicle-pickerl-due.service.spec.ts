@@ -158,24 +158,23 @@ describe('VehiclePickerlDueService', () => {
         expect(row.follow_up_on).toBe('2026-10-20');
       });
 
-      it('filters follow-up due: day <= today in Vienna, others and rows without follow-up drop out', async () => {
-        persistence.findPickerlCandidates.mockResolvedValue([overdueVehicle]);
+      it.each([
+        ['today', '2026-10-13', 1],
+        ['tomorrow', '2026-10-14', 0],
+        ['no follow-up', null, 0],
+      ])(
+        'filters follow-up due: %s keeps %i row(s) (day <= today in Vienna)',
+        async (_label, followUp, expected) => {
+          persistence.findPickerlCandidates.mockResolvedValue([overdueVehicle]);
+          persistence.findPickerlContactLogs.mockResolvedValue([
+            contactLog(followUp, null),
+          ]);
 
-        persistence.findPickerlContactLogs.mockResolvedValue([contactLog('2026-10-13', null)]);
-        await expect(
-          service.listDue({ followUp: 'due' }, scope, today),
-        ).resolves.toHaveLength(1);
-
-        persistence.findPickerlContactLogs.mockResolvedValue([contactLog('2026-10-14', null)]);
-        await expect(
-          service.listDue({ followUp: 'due' }, scope, today),
-        ).resolves.toHaveLength(0);
-
-        persistence.findPickerlContactLogs.mockResolvedValue([contactLog(null, 'x')]);
-        await expect(
-          service.listDue({ followUp: 'due' }, scope, today),
-        ).resolves.toHaveLength(0);
-      });
+          await expect(
+            service.listDue({ followUp: 'due' }, scope, today),
+          ).resolves.toHaveLength(expected);
+        },
+      );
 
       it('uses the Vienna day at the UTC midnight boundary', async () => {
         persistence.findPickerlCandidates.mockResolvedValue([overdueVehicle]);
