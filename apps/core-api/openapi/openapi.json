@@ -28410,6 +28410,22 @@
           "last_cost"
         ]
       },
+      "InventoryDefaultLocationDto": {
+        "type": "object",
+        "properties": {
+          "warehouse_root_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "location_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "warehouse_root_id",
+          "location_id"
+        ]
+      },
       "InventorySuccessorRefDto": {
         "type": "object",
         "properties": {
@@ -28494,6 +28510,12 @@
           "default_location": {
             "type": "string",
             "nullable": true
+          },
+          "default_locations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryDefaultLocationDto"
+            }
           },
           "revision": {
             "type": "integer",
@@ -28793,6 +28815,12 @@
           "default_location": {
             "type": "string",
             "nullable": true
+          },
+          "default_locations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryDefaultLocationDto"
+            }
           },
           "revision": {
             "type": "integer",

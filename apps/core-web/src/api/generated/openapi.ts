@@ -8704,6 +8704,10 @@ export interface components {
             /** @description Latest supplier unit cost (net) */
             last_cost: number;
         };
+        InventoryDefaultLocationDto: {
+            warehouse_root_id: string | null;
+            location_id: string;
+        };
         InventorySuccessorRefDto: {
             id: string;
             sku: string;
@@ -8728,6 +8732,7 @@ export interface components {
             quantity_available: number;
             warehouse_location: string;
             default_location?: string | null;
+            default_locations?: components["schemas"]["InventoryDefaultLocationDto"][];
             /** Format: int64 */
             revision: number;
             /** @description Direct successor (only set for superseded items) */
@@ -8807,6 +8812,7 @@ export interface components {
             quantity_available: number;
             warehouse_location: string;
             default_location?: string | null;
+            default_locations?: components["schemas"]["InventoryDefaultLocationDto"][];
             /** Format: int64 */
             revision: number;
             /** @description Direct successor (only set for superseded items) */
