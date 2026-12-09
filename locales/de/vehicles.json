@@ -198,7 +198,7 @@
     "windowDays": "{{count}} Tage",
     "loadError": "Gewährleistungsfälligkeiten konnten nicht geladen werden.",
     "empty": "Keine fälligen Fahrzeuge im gewählten Zeitraum.",
-    "searchPlaceholder": "Fahrzeug, Verkauf, Kunde oder Frist",
+    "searchPlaceholder": "Fahrzeug, Verkauf, Kunde, Frist",
     "columns": {
       "vehicle": "Fahrzeug",
       "customer": "Kunde",
