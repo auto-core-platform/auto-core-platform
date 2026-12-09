@@ -378,7 +378,10 @@
         "title": "Wareneingang für {{orderNumber}}",
         "receiveNow": "Jetzt empfangen",
         "warehouse": "Ziellager",
-        "warehousePlaceholder": "Lager wählen"
+        "warehousePlaceholder": "Lager wählen",
+        "receiveAll": "Alles erhalten",
+        "takeRest": "Rest übernehmen",
+        "quantityRequired": "Mindestens eine Menge eintragen"
       }
     }
   },

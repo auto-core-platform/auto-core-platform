@@ -34,6 +34,7 @@ import type { PurchaseOrder, PurchaseOrderItem } from "@/api/types";
 import { ensureNamespaceLoaded } from "@/lib/i18n";
 import { ENTITY_ACTION_IDS } from "@/features/actions/entity-action";
 import { useActionParamDispatch } from "@/features/actions/use-action-dialog-param";
+import { allRemaining, hasReceiveQuantity, remainingOf, type ReceiveQuantities } from "./receive-quantities";
 import { PurchaseOrderHeader } from "./PurchaseOrderHeader";
 import { PurchaseOrderSummaryCards } from "./PurchaseOrderSummaryCards";
 import { QuickAddBar } from "./PurchaseOrderQuickAdd";
@@ -211,9 +212,7 @@ function ReceiveGoodsDialog({
   po: PurchaseOrder;
 }) {
   const { t } = useTranslation("finance");
-  const [receiveQuantities, setReceiveQuantities] = useState<
-    Record<string, number>
-  >({});
+  const [receiveQuantities, setReceiveQuantities] = useState<ReceiveQuantities>({});
   const receiveGoods = useReceiveGoods();
   const [warehouseId, setWarehouseId] = useState("");
   const locations = useLocations({ enabled: open });
@@ -223,6 +222,8 @@ function ReceiveGoodsDialog({
   const handleQuantityChange = (itemId: string, qty: number) => {
     setReceiveQuantities((prev) => ({ ...prev, [itemId]: qty }));
   };
+
+  const hasQuantity = hasReceiveQuantity(receiveQuantities);
 
   const handleSubmit = () => {
     const itemsToReceive = Object.entries(receiveQuantities)
@@ -264,6 +265,17 @@ function ReceiveGoodsDialog({
           onChange={setWarehouseId}
         />
 
+        <div className="flex justify-end pt-4">
+          <Button
+            type="button"
+            variant="secondary"
+            className="min-h-11"
+            onClick={() => setReceiveQuantities(allRemaining(po.items))}
+          >
+            {t("purchaseOrders.detail.receiveDialog.receiveAll")}
+          </Button>
+        </div>
+
         <div className="py-4">
           <Table>
             <TableHeader>
@@ -273,11 +285,14 @@ function ReceiveGoodsDialog({
                 <TableHead className="w-[150px] text-right">
                   {t("purchaseOrders.detail.receiveDialog.receiveNow")}
                 </TableHead>
+                <TableHead className="w-[140px]">
+                  <span className="sr-only">{t("purchaseOrders.detail.receiveDialog.takeRest")}</span>
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {po.items.map((item: PurchaseOrderItem) => {
-                const remaining = item.quantity - item.quantity_received;
+                const remaining = remainingOf(item);
                 if (remaining <= 0) return null;
 
                 return (
@@ -295,7 +310,7 @@ function ReceiveGoodsDialog({
                         min="0"
                         max={remaining}
                         step="0.001"
-                        className="text-right max-sm:min-h-11"
+                        className="min-h-11 text-right"
                         placeholder="0"
                         value={receiveQuantities[item.id] || ""}
                         onChange={(e) =>
@@ -306,6 +321,16 @@ function ReceiveGoodsDialog({
                         }
                       />
                     </TableCell>
+                    <TableCell>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="min-h-11"
+                        onClick={() => handleQuantityChange(item.id, remaining)}
+                      >
+                        {t("purchaseOrders.detail.receiveDialog.takeRest")}
+                      </Button>
+                    </TableCell>
                   </TableRow>
                 );
               })}
@@ -314,15 +339,20 @@ function ReceiveGoodsDialog({
         </div>
 
         <DialogFooter>
-          <Button variant="outline" className="max-sm:min-h-11" onClick={() => onOpenChange(false)}>
+          {!hasQuantity ? (
+            <p className="text-sm text-muted-foreground sm:mr-auto sm:self-center">
+              {t("purchaseOrders.detail.receiveDialog.quantityRequired")}
+            </p>
+          ) : null}
+          <Button variant="outline" className="min-h-11" onClick={() => onOpenChange(false)}>
             {t("actions.cancel")}
           </Button>
           <SubmitButtonPending
             pending={receiveGoods.isPending}
             label={t("actions.confirmReceipt")}
             onClick={handleSubmit}
-            disabled={locations.isLoading || (needsWarehouse && !warehouseId)}
-            className="max-sm:min-h-11"
+            disabled={locations.isLoading || (needsWarehouse && !warehouseId) || !hasQuantity}
+            className="min-h-11"
           />
         </DialogFooter>
       </DialogContent>

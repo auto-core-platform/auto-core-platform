@@ -378,7 +378,10 @@
         "title": "Receive goods for {{orderNumber}}",
         "receiveNow": "Receive now",
         "warehouse": "Target warehouse",
-        "warehousePlaceholder": "Select warehouse"
+        "warehousePlaceholder": "Select warehouse",
+        "receiveAll": "Receive all",
+        "takeRest": "Take remaining",
+        "quantityRequired": "Enter at least one quantity"
       }
     }
   },
