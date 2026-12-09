@@ -82,7 +82,15 @@ describe('Gewährleistung follow-up (e2e, AUT-1769)', () => {
       userId: salesUser.id,
       role: 'SALES',
     });
-    // seedTestTenantMember clears the active site; the list is site-scoped.
+    // seedTestTenantMember clears the active site; the list is site-scoped, so grant the site and select it.
+    await prisma.siteMembership.create({
+      data: {
+        tenant_id: tenantId,
+        user_id: salesUser.id,
+        site_id: siteId,
+        is_active: true,
+      },
+    });
     await prisma.user.update({
       where: { id: salesUser.id },
       data: { active_site_id: siteId },
