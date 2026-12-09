@@ -8760,7 +8760,11 @@ export interface components {
             /** @description End of the supersession chain with its available quantity */
             available_successor?: components["schemas"]["InventoryAvailableSuccessorDto"] | null;
         };
-        ReceiveInventoryStockDto: Record<string, never>;
+        ReceiveInventoryStockDto: {
+            /** Format: uuid */
+            locationId: string;
+            quantity: number;
+        };
         AdjustmentValuationResponseDto: {
             quantityOnHand: string;
             unitCost: string | null;
@@ -9063,6 +9067,8 @@ export interface components {
             vendorInvoiceNumber: string;
             invoiceDate: string;
             dueDate: string;
+            /** @description Gross total printed on the paper bill. Omit to keep, null to clear. */
+            documentTotal?: number | null;
             items: components["schemas"]["CreatePurchaseInvoiceLineDto"][];
         };
         /** @enum {string} */
@@ -9126,6 +9132,11 @@ export interface components {
             due_date: string;
             /** @example 100.00 */
             total_amount: string;
+            /**
+             * @description Gross total printed on the paper bill (null = not entered).
+             * @example 100.00
+             */
+            document_total?: string | null;
             /** @example 0.00 */
             paid_amount: string;
             /** @example 100.00 */
@@ -9143,6 +9154,10 @@ export interface components {
         PurchaseInvoiceCursorPageResponseDto: {
             data: components["schemas"]["PurchaseInvoiceResponseDto"][];
             meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
+        PostPurchaseInvoiceDto: {
+            /** @description Confirms posting although the bill total differs from the document total. */
+            acknowledgeTotalDifference?: boolean;
         };
         RecordPurchaseInvoicePaymentDto: {
             /**
@@ -13822,6 +13837,10 @@ export interface components {
             taskStatus: "NOT_STARTED" | "IN_PROGRESS" | "WAITING_PARTS" | "WAITING_CUSTOMER" | "PAUSED" | "DONE";
             /** @description Whether the signed-in mechanic has an open LaborEntry (ended_at IS NULL) on this task. */
             hasOpenLaborEntry: boolean;
+            /** @description Start time (ISO) of the signed-in mechanic's open LaborEntry on this task, if any. */
+            laborStartedAt?: string | null;
+            /** @description Whole minutes booked on this task across all labor entries, including the running one up to response time. No prices or costs. */
+            laborMinutesTotal: number;
             /** @description Another task the signed-in mechanic is currently clocked in on (open LaborEntry); null when none. */
             runningTask?: components["schemas"]["MechanicRunningTaskDto"] | null;
             mechanicNotes?: string | null;
@@ -20357,7 +20376,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PostPurchaseInvoiceDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {

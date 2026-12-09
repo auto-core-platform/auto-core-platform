@@ -303,6 +303,13 @@
       },
       "header": {
         "backAria": "Back to queue",
+        "labor": {
+          "runningSince": "running since {{time}}",
+          "total": "logged {{actual}} hrs",
+          "totalOf": "logged {{actual}} of {{planned}} hrs",
+          "overrun": "Estimate exceeded – send finding to advisor?",
+          "overrunAction": "Go to finding"
+        },
         "order": "Order {{orderNumber}}",
         "start": "Start",
         "resume": "Resume",
