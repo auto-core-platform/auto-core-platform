@@ -6,6 +6,7 @@ import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import { createMockCustomer, createMockListResponse, createMockVehicleListItem, createMockWorkshopOrder } from './utils/mock-factories'
 import { controlsShorterThan44, expectNoPageScroll } from './utils/phone-layout'
 import { trackErrors } from './utils/track-errors'
+import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 
 /** AUT-642: vehicle notices panel, "Offene Aktionen" list and the campaign banner with its quick action. */
 const vehicle = {
@@ -50,6 +51,12 @@ async function mockVehicle(page: Page) {
   await mockJson(page, '/api/inspection-source-connections', { data: [{ id: 'conn-1' }] })
 }
 
+/** React catches render errors in its error boundary without a console error: assert the order page really rendered. */
+async function expectOrderPageRendered(page: Page, orderNumber: string) {
+  await expect(page.getByText(orderNumber).first()).toBeVisible()
+  await expect(page.getByText(deCommon.errorBoundary.unexpectedTitle)).toHaveCount(0)
+}
+
 async function attach(page: Page, testInfo: TestInfo, name: string) {
   await testInfo.attach(name, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 }
@@ -61,8 +68,10 @@ async function stubBackgroundApi(page: Page) {
     if (url.includes('/api/auth/scope-context')) return route.fulfill({ json: {} })
     if (route.request().method() !== 'GET') return route.fallback()
     if (url.includes('/api/saved-views')) return route.fulfill({ json: { data: [] } })
-    if (url.includes('/finance/settings')) return route.fulfill({ json: {} })
-    return route.fulfill({ json: [] })
+    if (url.includes('/finance/settings') || url.includes('/catalog-providers')) return route.fulfill({ json: {} })
+    if (url.includes('/measurements?')) return route.fulfill({ json: { data: [], meta: { page: 1, limit: 50, total: 0, totalPages: 0 } } })
+    if (url.includes('/api/me/sites')) return route.fulfill({ json: [] })
+    return route.fulfill({ json: { data: [] } })
   })
 }
 
@@ -312,6 +321,7 @@ test.describe('Vehicle notices (AUT-642)', () => {
 
       await expect.poll(() => posted.sort()).toEqual([campaign.id, recall.id].sort())
       await expect(page).toHaveURL(new RegExp(`/workshop/orders/${createdOrder.id}`))
+      await expectOrderPageRendered(page, createdOrder.order_number)
 
       // Both notices are now planned on the new order: "Offene Aktionen" shows "Geplant: Auftrag …".
       const planned = (notice: typeof campaign) => ({
@@ -339,6 +349,7 @@ test.describe('Vehicle notices (AUT-642)', () => {
       await dialog.getByRole('button', { name: deWorkshop.startService.submit }).click()
 
       await expect(page).toHaveURL(new RegExp(`/workshop/orders/${createdOrder.id}`))
+      await expectOrderPageRendered(page, createdOrder.order_number)
       const message = deWorkshop.vehicleNotices.intakeTaskFailed.replace('{{actions}}', '')
       await expect(page.getByText(message.split(':')[0], { exact: false }).first()).toBeVisible()
       await expect(page.getByText(recall.external_ref, { exact: false }).first()).toBeVisible()
@@ -385,11 +396,13 @@ test.describe('Vehicle notices (AUT-642)', () => {
       await expect(boxes).toHaveCount(2)
       await expect(boxes.nth(0)).toBeChecked()
       await expect(boxes.nth(1)).not.toBeChecked()
+      await dialog.getByTestId('vehicle-notice-banner').scrollIntoViewIfNeeded()
       await attach(page, testInfo, 'order-intake-dialog-notice-tasks-de-375')
 
       await dialog.getByRole('tab', { name: deWorkshop.orderIntake.tabNewVehicle }).click()
       await expect(dialog.getByTestId('vehicle-notice-banner')).toBeVisible()
       await expect(dialog.getByRole('checkbox', { name: deWorkshop.vehicleNotices.takeAsTask })).toHaveCount(0)
+      await dialog.getByTestId('vehicle-notice-banner').scrollIntoViewIfNeeded()
       await attach(page, testInfo, 'order-intake-dialog-new-vehicle-tab-no-tasks-de-375')
 
       await dialog.getByRole('tab', { name: deWorkshop.orderIntake.tabExisting }).click()
