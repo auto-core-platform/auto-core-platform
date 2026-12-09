@@ -136,6 +136,9 @@ for (const viewport of [
       await expect(field).toBeVisible()
       await expect(field.getByRole('link', { name: deVehicles.dialog.openExisting })).toHaveAttribute('href', '/vehicles/veh-existing')
       await expect(input).toHaveValue('WVWZZZ1KZ8W123456')
+      // Named once, at the field: no failure toast repeats it.
+      await expect(page.getByText(TAKEN_TEXT)).toHaveCount(1)
+      await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
       expect(patches.n).toBe(1)
       expect(problems).toEqual([])
       await testInfo.attach(`vehicle-vin-taken-inline-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
