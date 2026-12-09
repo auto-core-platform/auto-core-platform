@@ -4,8 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as customersApi from '@/api/customers'
 import { Form } from '@/components/ui/form'
 import { deSales } from '@/test/de-sales'
-import type { SalesOrderForm } from './sales-order-form'
-import { SalesOrderVehicleField, vehicleOptionLabel } from './SalesOrderVehicleField'
+import { vehicleOptionLabel, type SalesOrderForm } from './sales-order-form'
+import { SalesOrderVehicleField } from './SalesOrderVehicleField'
 
 vi.mock('@/api/customers')
 

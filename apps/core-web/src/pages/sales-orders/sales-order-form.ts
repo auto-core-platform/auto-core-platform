@@ -58,3 +58,12 @@ export function getLineErrors(item: SalesOrderItemForm): SalesOrderLineErrors {
 export function hasInvalidLines(items: SalesOrderItemForm[]): boolean {
   return items.some((item) => Object.keys(getLineErrors(item)).length > 0)
 }
+
+/** Plate first, then make and model; empty parts are left out. */
+type VehicleOption = { id: string; make?: string | null; model?: string | null; plate?: string | null }
+
+export function vehicleOptionLabel(vehicle: VehicleOption): string {
+  const makeModel = [vehicle.make, vehicle.model].filter((part) => part?.trim()).join(' ')
+  const plate = vehicle.plate?.trim()
+  return plate ? `${plate} · ${makeModel}` : makeModel
+}

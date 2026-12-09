@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { formatCurrency } from '@/lib/utils'
+import { vehicleOptionLabel } from './sales-order-form'
 
 export function SalesOrderCustomerCard({ customer }: { customer: SalesOrder['customer'] }) {
   const { t } = useTranslation('sales')
@@ -73,10 +74,9 @@ export function SalesOrderVehicleCard({ vehicle }: { vehicle: NonNullable<SalesO
         <CardTitle className="text-base font-semibold">{t('orders.detail.vehicle')}</CardTitle>
       </CardHeader>
       <CardContent>
-        <Link to={`/vehicles/${vehicle.id}`} className="font-medium underline-offset-2 hover:underline">
-          {vehicle.plate ? `${vehicle.plate} · ` : ''}
-          {vehicle.make} {vehicle.model}
-        </Link>
+        <Button variant="link" className="h-auto px-0 font-medium" asChild>
+          <Link to={`/vehicles/${vehicle.id}`}>{vehicleOptionLabel(vehicle)}</Link>
+        </Button>
         <div className="text-sm text-muted-foreground">{vehicle.year}</div>
         <div className="mt-2 text-sm">{t('orders.detail.vinLabel', { vin: vehicle.vin })}</div>
       </CardContent>

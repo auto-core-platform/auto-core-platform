@@ -5,17 +5,9 @@ import { FormField, FormItem, FormLabel } from '@/components/ui/form'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useCustomer } from '@/api/customers'
 import type { CustomerDetailResponse } from '@/pages/customers/customer-detail-model'
-import type { SalesOrderForm } from './sales-order-form'
+import { vehicleOptionLabel, type SalesOrderForm } from './sales-order-form'
 
 const NO_VEHICLE = '_none'
-
-type VehicleOption = { id: string; make?: string | null; model?: string | null; plate?: string | null }
-
-export function vehicleOptionLabel(vehicle: VehicleOption): string {
-  const makeModel = [vehicle.make, vehicle.model].filter((part) => part?.trim()).join(' ')
-  const plate = vehicle.plate?.trim()
-  return plate ? `${plate} · ${makeModel}` : makeModel
-}
 
 /** Optional vehicle of the chosen customer. A single vehicle is preselected once per customer. */
 export function SalesOrderVehicleField({ form }: { form: UseFormReturn<SalesOrderForm> }) {
