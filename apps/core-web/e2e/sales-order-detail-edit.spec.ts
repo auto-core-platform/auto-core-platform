@@ -128,7 +128,7 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
 
     await page.reload()
     await expect(page.locator('input[type="number"]').first()).toHaveValue('3')
-    await expect(page.getByRole('row')).toHaveCount(3)
+    await expect(page.locator('input[id$="-description"]')).toHaveCount(2)
     expect(errors).toEqual([])
   })
 
@@ -142,7 +142,7 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
     })
 
     await page.goto(`/sales-orders/${ORDER_ID}`)
-    await expect(page.getByRole('row')).toHaveCount(3)
+    await expect(page.locator('input[id$="-description"]')).toHaveCount(2)
 
     const priced = page.waitForResponse(isPatch)
     await page.locator('input[type="number"]').nth(1).fill('95')
@@ -161,7 +161,7 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
     })
 
     await page.reload()
-    await expect(page.getByRole('row')).toHaveCount(2)
+    await expect(page.locator('input[id$="-description"]')).toHaveCount(1)
     await expect(page.locator('input[type="number"]').nth(1)).toHaveValue('95')
     await expect(page.locator('input[value="Bremsbelag"]')).toHaveCount(0)
     expect(errors).toEqual([])
