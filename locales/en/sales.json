@@ -207,7 +207,8 @@
         "qty": "Qty",
         "price": "Price",
         "tax": "Tax",
-        "total": "Total"
+        "total": "Total",
+        "actions": "Actions"
       },
       "done": "Done",
       "descriptionPlaceholder": "Description",

@@ -76,19 +76,3 @@ export function orderItemsToForm(
     ...(item.tax_rate == null ? {} : { tax_rate: Number(item.tax_rate) }),
   }))
 }
-
-/** Request lines of the form rows: server ids as `id`, numeric fields normalized. */
-export function toPayloadItems(items: SalesOrderItemForm[]): SalesOrderPayload['items'] {
-  return items.map(({ order_item_id, ...item }) => ({
-    ...item,
-    ...(order_item_id ? { id: order_item_id } : {}),
-    quantity: Number(item.quantity),
-    unit_price: Number(item.unit_price),
-    ...(item.tax_rate === undefined ? {} : { tax_rate: Number(item.tax_rate) }),
-  }))
-}
-
-/** Detail-page save body: lines only, so a stale form never overwrites customer or notes edited elsewhere. */
-export function toItemsPayload(data: SalesOrderForm): SalesOrderPayload {
-  return { items: toPayloadItems(data.items) }
-}

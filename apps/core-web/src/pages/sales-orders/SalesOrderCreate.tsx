@@ -19,7 +19,7 @@ import { useAccess } from '@/access/use-access'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createSalesOrderLineReleasePicksAction } from '@/features/actions/sales-order-row-actions'
 import { PageHeader } from '@/components/layout/PageHeader'
-import { calculateOrderTotal, getLineErrors, toPayloadItems, type SalesOrderForm } from './sales-order-form'
+import { calculateOrderTotal, getLineErrors, type SalesOrderForm } from './sales-order-form'
 import { SalesOrderItemSearch } from './SalesOrderItemSearch'
 import { useSalesOrderDraft } from './useSalesOrderDraft'
 import { useSalesOrderCreateGuards } from './useSalesOrderCreateGuards'
@@ -184,7 +184,9 @@ export function SalesOrderLinesCard({
               <TableHead className="w-[15%]">{t('orders.create.columns.price')}</TableHead>
               {picks && <TableHead>{t('orders.detail.columns.picked')}</TableHead>}
               <TableHead className="w-[15%]">{t('orders.create.columns.total')}</TableHead>
-              <TableHead className="w-[50px]" />
+              <TableHead className="w-[50px]">
+                <span className="sr-only">{t('orders.create.columns.actions')}</span>
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -214,7 +216,13 @@ export function toSalesOrderPayload(data: SalesOrderForm) {
   return {
     customer_id: data.customer_id,
     notes: data.notes,
-    items: toPayloadItems(data.items),
+    items: data.items.map(({ order_item_id, ...item }) => ({
+      ...item,
+      ...(order_item_id ? { id: order_item_id } : {}),
+      quantity: Number(item.quantity),
+      unit_price: Number(item.unit_price),
+      ...(item.tax_rate === undefined ? {} : { tax_rate: Number(item.tax_rate) }),
+    })),
   }
 }
 

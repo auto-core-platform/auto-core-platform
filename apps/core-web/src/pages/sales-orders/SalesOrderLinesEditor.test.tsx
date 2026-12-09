@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import SalesOrderDetail from './SalesOrderDetail'
-import { isSalesOrderEditable } from './SalesOrderLinesEditor'
+import { isSalesOrderEditable, toItemsPayload } from './SalesOrderLinesEditor'
 import { deSales } from '@/test/de-sales'
 import * as salesOrdersApi from '@/api/sales-orders'
 import { accessForRole } from '@/access/test-access'
@@ -79,6 +79,16 @@ describe('SalesOrderDetail line editor (AUT-1620)', () => {
     expect(isSalesOrderEditable({ status: 'DRAFT', invoice: null })).toBe(true)
     expect(isSalesOrderEditable({ status: 'CONFIRMED', invoice: { id: 'i', invoice_number: 'R1' } })).toBe(false)
     expect(isSalesOrderEditable({ status: 'INVOICED', invoice: null })).toBe(false)
+  })
+
+  it('saves lines only, with ids, so customer and notes are never overwritten', () => {
+    expect(
+      toItemsPayload({
+        customer_id: 'cust-1',
+        notes: 'stale',
+        items: [{ order_item_id: 'l1', description: 'Öl', quantity: 3, unit_price: 9.5 }],
+      }),
+    ).toEqual({ items: [{ id: 'l1', description: 'Öl', quantity: 3, unit_price: 9.5 }] })
   })
 
   it('WHEN a draft without invoice is opened THEN the lines are inputs and a change autosaves lines only', async () => {

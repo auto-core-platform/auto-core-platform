@@ -6,14 +6,19 @@ import { useAccess } from '@/access/use-access'
 import { DocumentSaveIndicator } from '@/components/document-save/DocumentSaveIndicator'
 import { InfoHint } from '@/components/ui/info-hint'
 import { canUpdateSalesOrder } from '@/features/actions/action-role-predicates'
-import { SalesOrderLinesCard } from './SalesOrderCreate'
-import { orderItemsToForm, toItemsPayload, type SalesOrderForm } from './sales-order-form'
+import { SalesOrderLinesCard, toSalesOrderPayload } from './SalesOrderCreate'
+import { orderItemsToForm, type SalesOrderForm, type SalesOrderPayload } from './sales-order-form'
 import { useSalesOrderDraft } from './useSalesOrderDraft'
 import { useSalesOrderReleasePicksHandler } from './use-sales-order-release-picks-handler'
 
 /** Order lines stay editable until an invoice exists for the order. */
 export function isSalesOrderEditable(order: Pick<SalesOrder, 'status' | 'invoice'>): boolean {
   return order.status !== 'INVOICED' && !order.invoice
+}
+
+/** Detail-page save body: lines only, so a stale form never overwrites customer or notes edited elsewhere. */
+export function toItemsPayload(data: SalesOrderForm): SalesOrderPayload {
+  return { items: toSalesOrderPayload(data).items }
 }
 
 /** Same line editor as the create page, saved automatically into the stored order. */
