@@ -2,6 +2,7 @@ import { test, expect, type Locator, type Page, type TestInfo } from "@playwrigh
 import { AutoCorePage } from "./pom/AutoCorePage";
 import { ensureDefaultScopeContextHandshake } from "./utils/scope-context-handshake";
 import { mockPlatformTenantHistory, type MockHistoryEntry } from "./utils/platform-tenant-history-mock";
+import { mockOnboarding } from "./helpers/platform-onboarding";
 import dePlatform from "../../../locales/de/platform.json" with { type: "json" };
 
 /** AUT-1511: the platform history of a tenant shows who changed what and when; the list shows "Zuletzt geändert". */
@@ -15,6 +16,7 @@ type MockTenant = {
   slug: string;
   isActive: boolean;
   memberCount: number;
+  onboarding: ReturnType<typeof mockOnboarding>;
   createdAt: string;
   updatedAt: string;
 };
@@ -26,6 +28,7 @@ function newTenant(): MockTenant {
     slug: "default-workshop",
     isActive: true,
     memberCount: 5,
+    onboarding: mockOnboarding(),
     createdAt: "2026-04-23T10:00:00.000Z",
     updatedAt: "2026-04-23T10:00:00.000Z",
   };

@@ -60,6 +60,17 @@ export class PurchaseOrderResponseDto {
 
   @ApiProperty()
   createdAt!: Date;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'Expected delivery day (UTC midnight of the calendar date)',
+  })
+  expected_delivery_date!: Date | null;
+
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  sent_at!: Date | null;
 }
 
 export class PurchaseOrderPaginatedResponseDto {

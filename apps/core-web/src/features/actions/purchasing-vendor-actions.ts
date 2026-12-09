@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
-import { FileUp, Package, PackageCheck, Pencil, Plus, Receipt, ReceiptText, Send, Trash2 } from 'lucide-react'
+import { Clock, FileUp, Package, PackageCheck, Pencil, Plus, Receipt, ReceiptText, Send, Trash2 } from 'lucide-react'
 
 import type { PurchaseOrder, Vendor } from '@/api/types'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
@@ -9,6 +9,7 @@ import {
   canCreatePurchaseOrder,
   canDeletePurchaseOrder,
   canManageVendors,
+  canReadPurchaseOrder,
   canReceivePurchaseOrder,
   canSendPurchaseOrder,
   canUpdatePurchaseOrder,
@@ -36,6 +37,7 @@ export type PurchaseOrderActionContext = {
 export type PurchaseOrderListActionContext = {
   navigate: NavigateFunction
   onDelete: (orderId: string) => void | Promise<void>
+  onFilterOverdue: () => void
 }
 
 export type VendorActionRecord = Pick<Vendor, 'id' | 'name'>
@@ -54,6 +56,9 @@ export type VendorDetailActionContext = {
 export function purchaseOrderItemDeleteActionId(itemId: string): string {
   return `${ENTITY_ACTION_IDS.purchaseOrderDeleteItem}.${itemId.replaceAll('-', '')}`
 }
+
+/** The purchase order list with the derived overdue filter applied (the table reads `filter_<column>` from the URL). */
+export const PURCHASE_ORDER_OVERDUE_HREF = `${APP_ROUTE_PATHS.purchaseOrders}?filter_status=OVERDUE`
 
 export function createPurchaseOrderListActions(t: TFunction<'finance'>) {
   const create: EntityActionDefinition<Record<string, never>, Pick<PurchaseOrderListActionContext, 'navigate'>> = {
@@ -86,7 +91,19 @@ export function createPurchaseOrderListActions(t: TFunction<'finance'>) {
     },
   }
 
-  return { create, remove }
+  const filterOverdue: EntityActionDefinition<Record<string, never>, Pick<PurchaseOrderListActionContext, 'onFilterOverdue'>> = {
+    id: ENTITY_ACTION_IDS.purchaseOrderFilterOverdue,
+    kind: 'run',
+    label: t('purchaseOrders.delivery.filterOverdue'),
+    icon: Clock,
+    isAllowed: canReadPurchaseOrder,
+    isEnabled: () => true,
+    run: (_record, { onFilterOverdue }) => {
+      onFilterOverdue()
+    },
+  }
+
+  return { create, remove, filterOverdue }
 }
 
 export function createPurchaseOrderDetailActions(t: TFunction<'finance'>, unbilledCount = 0) {

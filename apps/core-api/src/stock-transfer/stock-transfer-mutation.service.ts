@@ -651,6 +651,11 @@ export class StockTransferMutationService {
             );
           }
           this.assertExpectedVersion(transfer, dto.expectedVersion);
+          if (transfer.return_reason && transfer.return_reason !== dto.reason) {
+            throw new ConflictException(
+              `This transfer was already returned with reason ${transfer.return_reason}; a further return must use the same reason.`,
+            );
+          }
           await this.siteLockService.lockSitesForTransfer(
             tx,
             access.tenantId,
@@ -714,7 +719,7 @@ export class StockTransferMutationService {
               status: StockTransferStatus.SHIPPED,
               version: dto.expectedVersion,
             },
-            data: { version: { increment: 1 } },
+            data: { version: { increment: 1 }, return_reason: dto.reason },
           });
           this.assertSingleUpdate(
             guarded,
