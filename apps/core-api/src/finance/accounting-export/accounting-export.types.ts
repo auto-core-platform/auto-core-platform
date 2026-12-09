@@ -1,5 +1,5 @@
 export type AccountingExportDocumentKind =
-  'INVOICE' | 'CREDIT_NOTE' | 'STOCK_ADJUSTMENT';
+  'INVOICE' | 'CREDIT_NOTE' | 'STOCK_ADJUSTMENT' | 'PURCHASE_INVOICE';
 
 export type AccountingExportBlockerCode =
   | 'LEGACY_DOCUMENT_UNSUPPORTED'
@@ -9,7 +9,8 @@ export type AccountingExportBlockerCode =
   | 'ACCOUNTING_MAPPING_INCOMPLETE'
   | 'MISSING_OWNERSHIP_EVIDENCE'
   | 'CANCELLED_DOCUMENT'
-  | 'INACTIVE_SITE_BLOCKED';
+  | 'INACTIVE_SITE_BLOCKED'
+  | 'MISSING_CREDITOR_ACCOUNT';
 
 export type AccountingExportBlocker = {
   code: AccountingExportBlockerCode;

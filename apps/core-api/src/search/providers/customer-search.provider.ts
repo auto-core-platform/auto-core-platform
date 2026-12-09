@@ -50,7 +50,7 @@ function toResult({ row, score }: ScoredRow<CustomerRow>): SearchResult {
 
 export class CustomerSearchProvider implements SearchProvider {
   readonly type = 'customer';
-  readonly allowedRoles = ['OWNER', 'ADMIN', 'SALES', 'TECH', 'DEMO'] as const;
+  readonly allowedRoles = ['OWNER', 'ADMIN', 'SALES', 'DEMO'] as const;
 
   constructor(private readonly prisma: PrismaService) {}
 

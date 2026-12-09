@@ -2101,6 +2101,10 @@
       "public": false,
       "params": []
     },
+    "MISSING_CREDITOR_ACCOUNT": {
+      "public": false,
+      "params": []
+    },
     "MISSING_LABOR_REFERENCE": {
       "public": false,
       "params": []
@@ -2432,6 +2436,10 @@
       "params": []
     },
     "PURCHASE_PAYMENT_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_RECEIPT_ACCEPT_RESERVED": {
       "public": true,
       "params": []
     },

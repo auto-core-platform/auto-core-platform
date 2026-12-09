@@ -8,6 +8,10 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import {
+  calendarYearInTimeZone,
+  resolvePrefixYear,
+} from '../helpers/invoice-number.helpers.js';
 import { CreateSalesOrderDto } from './dto/create-sales-order.dto.js';
 import { UpdateSalesOrderDto } from './dto/update-sales-order.dto.js';
 import { SalesOrderStatus, InvoiceStatus, Prisma } from '@prisma/client';
@@ -132,7 +136,7 @@ export class SalesOrderService {
           next_invoice_number: 1,
           invoice_prefix: 'RE-{YYYY}-',
           next_sales_order_number: 1001,
-          sales_order_prefix: `SO-${currentYear}-`,
+          sales_order_prefix: 'SO-{YYYY}-',
           next_workshop_order_number: 1,
           workshop_order_prefix: `WO-${currentYear}-`,
         },
@@ -142,7 +146,7 @@ export class SalesOrderService {
         where: { tenant_id: tenantId },
         data: { next_sales_order_number: { increment: 1 } },
       });
-      const orderNumber = `${settings.sales_order_prefix}${settings.next_sales_order_number - 1}`;
+      const orderNumber = `${resolvePrefixYear(settings.sales_order_prefix, calendarYearInTimeZone(new Date()))}${settings.next_sales_order_number - 1}`;
 
       const { liftCustomerLegacyRestrictionIfPresent } =
         await import('../../customer/customer-legacy-restriction.js');

@@ -1,9 +1,10 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomer, createMockInventoryItem, createMockListResponse, createMockSalesOrder } from './utils/mock-factories'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { pageOverflow } from './utils/phone-layout'
+import deEnums from '../../../locales/de/enums.json' with { type: 'json' }
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
@@ -117,6 +118,84 @@ test.describe('Sales orders delete (AUT-933)', () => {
     await confirmButton.click()
 
     await expect.poll(() => deleted).toBe(true)
+  })
+})
+
+/** Collects what the AUT-1628 acceptance criterion "no new console or network errors" forbids. */
+function collectFlowErrors(page: Page) {
+  const errors: string[] = []
+  page.on('console', (message) => {
+    // Resource-load errors of unmocked, unrelated endpoints are covered by the response check below.
+    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.push(`console: ${message.text()}`)
+  })
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+  page.on('response', (res) => {
+    if (/\/api\/sales-orders/.test(res.url()) && res.status() >= 400) errors.push(`${res.request().method()} ${res.url()} ${res.status()}`)
+  })
+  return errors
+}
+
+test.describe('Sales orders list after mutations (AUT-1628)', () => {
+  test('deleted order leaves the cursor list and the count without a reload', async ({ page }, testInfo) => {
+    const errors = collectFlowErrors(page)
+    const rows = [
+      createMockSalesOrder({ id: 'so-keep', order_number: 'SO-2026-1201', status: 'DRAFT' }),
+      createMockSalesOrder({ id: 'so-gone', order_number: 'SO-2026-1202', status: 'DRAFT' }),
+    ]
+    await mockCursorList(page, { path: '/api/sales-orders', rows })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders/so-gone'), async (route) => {
+      if (route.request().method() === 'DELETE') {
+        rows.splice(1, 1)
+        await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' })
+        return
+      }
+      await route.fallback()
+    })
+
+    await new AutoCorePage(page, deSales.orders.list.title).navigate('/sales-orders')
+    const gone = page.locator('[data-table-row="true"]').filter({ hasText: 'SO-2026-1202' })
+    await expect(gone).toBeVisible()
+    await expect(page.getByText('2 Treffer')).toBeVisible()
+
+    await gone.getByRole('button', { name: deCommon.dataTable.rowActions }).click()
+    await page.getByRole('menuitem', { name: deSales.shared.delete }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: deSales.shared.delete, exact: true }).click()
+
+    await expect(gone).toHaveCount(0)
+    await expect(page.locator('[data-table-row="true"]').filter({ hasText: 'SO-2026-1201' })).toBeVisible()
+    await expect(page.getByText('1 Treffer')).toBeVisible()
+    await testInfo.attach('sales-order-list-after-delete-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors, 'console and network errors').toEqual([])
+  })
+
+  test('list shows the new status after creating the invoice and going back', async ({ page }, testInfo) => {
+    const errors = collectFlowErrors(page)
+    const draft = { ...createMockSalesOrder({ id: 'so-invoice', order_number: 'SO-2026-1301', status: 'DRAFT' }), items: [], invoice: null }
+    let invoiceCreated = false
+    const rows = [draft]
+    await mockCursorList(page, { path: '/api/sales-orders', rows })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${draft.id}`), (route) =>
+      route.fulfill({ json: { ...draft, status: invoiceCreated ? 'CONFIRMED' : 'DRAFT' } }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${draft.id}/create-invoice`), async (route) => {
+      invoiceCreated = true
+      await route.fulfill({ status: 201, json: { id: 'inv-1301', status: 'DRAFT', items: [] } })
+    })
+
+    await new AutoCorePage(page, deSales.orders.list.title).navigate('/sales-orders')
+    const row = page.locator('[data-table-row="true"]').filter({ hasText: 'SO-2026-1301' })
+    await expect(row).toContainText(deEnums.status.DRAFT)
+
+    await row.getByText('SO-2026-1301').click()
+    await page.locator('[data-action-id="salesOrder.createInvoice"]').click()
+    await page.getByRole('alertdialog').getByRole('button', { name: deSales.orders.detail.createInvoice }).click()
+    await expect.poll(() => invoiceCreated).toBe(true)
+
+    // Browser back to the list (client-side, no reload).
+    await page.goBack()
+    await expect(row).toContainText(deEnums.status.CONFIRMED)
+    await testInfo.attach('sales-order-list-after-invoice-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors, 'console and network errors').toEqual([])
   })
 })
 

@@ -212,6 +212,38 @@ describe('SalesOrderService', () => {
     expect(result.vehicle).not.toHaveProperty('identity_resolution_token');
   });
 
+  it('resolves the {YYYY} prefix with the issue year, not the setup year (AUT-1631)', async () => {
+    jest.useFakeTimers({ now: new Date('2027-01-02T12:00:00.000Z') });
+    try {
+      mockPrisma.customer.findFirst.mockResolvedValue({ id: 'customer-1' });
+      transactionContext.$queryRaw.mockResolvedValue([
+        { id: 'site-1', is_active: true },
+      ]);
+      transactionContext.financeSettings.upsert.mockResolvedValue({});
+      transactionContext.financeSettings.update.mockResolvedValue({
+        sales_order_prefix: 'SO-{YYYY}-',
+        next_sales_order_number: 1002,
+      });
+      mockPrisma.$transaction.mockImplementation(async (callback: any) =>
+        callback(transactionContext),
+      );
+      transactionContext.salesOrder.create.mockResolvedValue({
+        id: 'so-1',
+        items: [],
+      });
+
+      await service.create({ customer_id: 'customer-1', items: [] });
+
+      expect(transactionContext.salesOrder.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ order_number: 'SO-2027-1001' }),
+        }),
+      );
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('checks line rates against the order site legal entity country within the tenant', async () => {
     mockPrisma.customer.findFirst.mockResolvedValue({ id: 'customer-1' });
     mockPrisma.catalogItem.count.mockResolvedValue(1);
