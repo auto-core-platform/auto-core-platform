@@ -39,15 +39,22 @@ for (const { name, width, height } of [
     );
     await page.goto('/vehicle-stock/reports');
 
-    await expect(page.getByRole('columnheader', { name: 'Kalk. Rohertrag' })).toBeVisible();
-    const listingRow = page.getByRole('row', { name: /Audi A4/ });
-    await expect(listingRow.getByText(/24\.990,00/)).toHaveAttribute('title', 'Quelle: Inserat');
-    await expect(listingRow.getByText(/2\.825,00/)).toBeVisible();
-    const draftRow = page.getByRole('row', { name: /VW Golf/ });
-    await expect(draftRow.getByText(/12\.000,00/)).toHaveAttribute('title', 'Quelle: Verkaufsentwurf');
-    const noneRow = page.getByRole('row', { name: /VW Polo/ });
-    await expect(noneRow.getByRole('cell').nth(7)).toHaveText('—');
-    await expect(noneRow.getByRole('cell').nth(8)).toHaveText('—');
+    if (width < 768) {
+      const cards = page.locator('[data-report-cards="true"] li');
+      await expect(cards.filter({ hasText: 'Audi A4' })).toContainText(/Angebotspreis\s€\s24\.990,00 · Kalk\. Rohertrag\s€\s2\.825,00/);
+      await expect(cards.filter({ hasText: 'VW Golf' })).toContainText(/Angebotspreis\s€\s12\.000,00 · Kalk\. Rohertrag\s€\s1\.666,67/);
+      await expect(cards.filter({ hasText: 'VW Polo' })).toContainText(/Angebotspreis\s—\s·\sKalk\. Rohertrag\s—/);
+    } else {
+      await expect(page.getByRole('columnheader', { name: 'Kalk. Rohertrag' })).toBeVisible();
+      const listingRow = page.getByRole('row', { name: /Audi A4/ });
+      await expect(listingRow.getByText(/24\.990,00/)).toHaveAttribute('title', 'Quelle: Inserat');
+      await expect(listingRow.getByText(/2\.825,00/)).toBeVisible();
+      const draftRow = page.getByRole('row', { name: /VW Golf/ });
+      await expect(draftRow.getByText(/12\.000,00/)).toHaveAttribute('title', 'Quelle: Verkaufsentwurf');
+      const noneRow = page.getByRole('row', { name: /VW Polo/ });
+      await expect(noneRow.getByRole('cell').nth(7)).toHaveText('—');
+      await expect(noneRow.getByRole('cell').nth(8)).toHaveText('—');
+    }
     await expect(page.getByText(/Kalk\. Rohertrag \(Seite\): .*4\.491,67/)).toBeVisible();
     expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0);
     await testInfo.attach(`vehicle-stock-reports-asking-price-de-${name}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });

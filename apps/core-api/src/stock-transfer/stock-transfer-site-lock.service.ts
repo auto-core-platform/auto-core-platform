@@ -1,9 +1,6 @@
-import {
-  Injectable,
-  NotFoundException,
-  UnprocessableEntityException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { transferError } from './stock-transfer-errors.js';
 
 @Injectable()
 export class StockTransferSiteLockService {
@@ -35,7 +32,8 @@ export class StockTransferSiteLockService {
       throw new NotFoundException('Site not found in this tenant');
     }
     if (sites.some((site) => !site.is_active)) {
-      throw new UnprocessableEntityException(
+      throw transferError(
+        'STOCK_TRANSFER_SITE_INACTIVE',
         'Both transfer endpoint sites must be active.',
       );
     }
@@ -54,7 +52,8 @@ export class StockTransferSiteLockService {
     const fromSite = sites.find((site) => site.id === transfer.from_site_id)!;
     const toSite = sites.find((site) => site.id === transfer.to_site_id)!;
     if (fromSite.legal_entity_id !== toSite.legal_entity_id) {
-      throw new UnprocessableEntityException(
+      throw transferError(
+        'STOCK_TRANSFER_CROSS_LEGAL_ENTITY',
         'Stock transfers cannot cross legal entities (same-GmbH only).',
       );
     }

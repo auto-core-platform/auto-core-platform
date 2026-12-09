@@ -29,10 +29,6 @@ export type SalesOrderPayload = {
   }>
 }
 
-export function calculateOrderTotal(items: SalesOrderItemForm[]) {
-  return items.reduce((sum, item) => sum + Number(item.quantity) * Number(item.unit_price), 0)
-}
-
 export type SalesOrderLineErrorKey = 'descriptionRequired' | 'quantityPositive' | 'priceNegative'
 
 export interface SalesOrderLineErrors {
