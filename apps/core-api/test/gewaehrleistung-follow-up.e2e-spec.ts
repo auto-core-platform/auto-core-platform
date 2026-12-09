@@ -83,7 +83,7 @@ describe('Gewährleistung follow-up (e2e, AUT-1769)', () => {
       role: 'SALES',
     });
     // seedTestTenantMember clears the active site; the list is site-scoped, so grant the site and select it.
-    await prisma.siteMembership.create({
+    await createTenantAwarePrisma(prisma, tenantId).siteMembership.create({
       data: {
         tenant_id: tenantId,
         user_id: salesUser.id,
