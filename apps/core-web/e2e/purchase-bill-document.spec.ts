@@ -34,7 +34,8 @@ async function mockBill(page: Page, options: { status?: 'DRAFT' | 'POSTED'; stor
           quantity: '1',
           unit_price: '10.00',
           tax_rate: '20',
-          line_total: '10.00',
+          // line_total is gross (incl. 20 % VAT), like the API
+          line_total: '12.00',
         },
       ],
     }),
@@ -146,7 +147,9 @@ test.describe('Original supplier document on purchase bills (AUT-1538)', () => {
     await expect(panel(page).getByTestId('purchase-bill-document-dropzone')).toHaveCount(0)
     await expect(panel(page).getByText(DOC.replace)).toHaveCount(0)
     expect(state.uploads).toBe(1)
+    await panel(page).scrollIntoViewIfNeeded()
     await shot(page, testInfo, 'document-posted-open-download-de-1280')
+    expect(errors.consoleErrors).toEqual([])
     expect(errors.failedResponses).toEqual([])
   })
 
