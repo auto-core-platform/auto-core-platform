@@ -23,7 +23,6 @@ import {
   ApiCreatedResponse,
   ApiExtraModels,
   ApiHeader,
-  ApiBody,
   ApiOkResponse,
   ApiOperation,
   ApiProduces,
