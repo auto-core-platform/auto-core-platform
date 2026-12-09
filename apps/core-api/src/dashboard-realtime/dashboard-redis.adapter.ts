@@ -10,6 +10,15 @@ export function resolveRedisUrl(
   return trimmed && trimmed.length > 0 ? trimmed : undefined;
 }
 
+export function describeRedisTarget(redisUrl: string): string {
+  try {
+    const { protocol, host } = new URL(redisUrl);
+    return `${protocol}//${host}`;
+  } catch {
+    return '<ungültige REDIS_URL>';
+  }
+}
+
 export const REDIS_CONNECT_TIMEOUT_MS = 10_000;
 
 export async function connectRedisClients(
@@ -107,7 +116,7 @@ export async function setupRedisAdapter(
     logger.error(`Failed to initialize Socket.IO Redis adapter: ${message}`);
     if (process.env.NODE_ENV === 'production') {
       throw new Error(
-        `CRITICAL: Failed to connect to Redis at ${redisUrl} in production: ${message}`,
+        `CRITICAL: Failed to connect to Redis at ${describeRedisTarget(redisUrl)} in production: ${message}`,
         { cause: err },
       );
     }

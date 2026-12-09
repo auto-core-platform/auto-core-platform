@@ -18,6 +18,7 @@ import { VehicleNoticeBanner } from '@/components/vehicles/VehicleNoticeBanner'
 import { StockDetailsPanel, StockLedgerPanel } from './stock-detail-panels'
 import { StockPrepPanel } from './StockPrepPanel'
 import { StockDetailActions, StockUnavailableHint } from './StockDetailActions'
+import { StockKeyFigures, StockOriginPanel } from './stock-key-figures'
 
 export default function VehicleStockDetail() {
   const { vehicleId = '' } = useParams()
@@ -88,10 +89,15 @@ export default function VehicleStockDetail() {
 
       <VehicleNoticeBanner vehicleId={vehicleId} />
 
+      <StockKeyFigures vehicle={vehicle} vehicleId={vehicleId} />
+
       <div className="grid gap-6 md:grid-cols-2">
         <StockDetailsPanel vehicle={vehicle} vehicleId={vehicleId} />
-        <StockPrepPanel vehicleId={vehicleId} />
-        <StockLedgerPanel entries={vehicle.ledger_entries} />
+        <div className="space-y-6">
+          <StockPrepPanel vehicleId={vehicleId} />
+          <StockOriginPanel purchases={vehicle.purchases} />
+          <StockLedgerPanel entries={vehicle.ledger_entries} />
+        </div>
       </div>
     </div>
   )

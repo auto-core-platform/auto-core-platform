@@ -529,7 +529,7 @@ describe('Accounting export (e2e)', () => {
             sourceCategoryKey: 'manual_line',
             sourceCategoryLabel: 'Manual invoice lines',
             taxMode: 'STANDARD',
-            taxRate: '20.00',
+            taxRate: '19.00',
             revenueAccount: '9999',
             taxTreatment: 'automatic',
           },

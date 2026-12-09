@@ -1,0 +1,57 @@
+import type { AccountingMappingRule, SourceCategoryDefinition } from '@/api/site-admin'
+
+function sameCategory(rule: AccountingMappingRule, category: SourceCategoryDefinition): boolean {
+  return (
+    rule.sourceCategoryKey === category.key &&
+    rule.taxMode === category.taxMode &&
+    rule.taxRate === category.taxRate
+  )
+}
+
+function currentAccount(rules: AccountingMappingRule[], category: SourceCategoryDefinition): string {
+  return rules.find((rule) => sameCategory(rule, category))?.revenueAccount.trim() ?? ''
+}
+
+export function findCategoriesWithoutAccount(
+  categories: SourceCategoryDefinition[],
+  rules: AccountingMappingRule[],
+): SourceCategoryDefinition[] {
+  return categories.filter((category) => currentAccount(rules, category) === '')
+}
+
+export function countApplicableSuggestions(
+  categories: SourceCategoryDefinition[],
+  rules: AccountingMappingRule[],
+): number {
+  return findCategoriesWithoutAccount(categories, rules).filter(
+    (category) => Boolean(category.suggestedRevenueAccount?.trim()),
+  ).length
+}
+
+/** Fills only empty revenue accounts with the category suggestion; existing values stay untouched. */
+export function applySuggestedRevenueAccounts(
+  categories: SourceCategoryDefinition[],
+  rules: AccountingMappingRule[],
+): AccountingMappingRule[] {
+  let next = rules
+  for (const category of findCategoriesWithoutAccount(categories, rules)) {
+    const suggestion = category.suggestedRevenueAccount?.trim()
+    if (!suggestion) {
+      continue
+    }
+    const existing = next.find((rule) => sameCategory(rule, category))
+    const filled: AccountingMappingRule = existing
+      ? { ...existing, revenueAccount: suggestion }
+      : {
+          sourceCategoryKey: category.key,
+          sourceCategoryLabel: category.label,
+          taxMode: category.taxMode,
+          taxRate: category.taxRate,
+          revenueAccount: suggestion,
+          taxTreatment: 'automatic',
+          buKey: null,
+        }
+    next = [...next.filter((rule) => rule !== existing), filled]
+  }
+  return next
+}

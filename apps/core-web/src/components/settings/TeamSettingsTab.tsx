@@ -35,6 +35,7 @@ import {
 import { TeamInviteSuccess } from '@/components/settings/TeamInviteSuccess'
 import { useTeamInviteFlow } from '@/components/settings/use-team-invite-flow'
 import { useAuth } from '@/auth/AuthProvider'
+import { InviteSitesField } from '@/components/settings/InviteSitesField'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatTenantMemberRole } from '@/lib/i18n'
@@ -288,6 +289,8 @@ export function TeamSettingsTab() {
               </Select>
             </div>
 
+            <InviteSitesField selectedIds={invite.form.siteIds} onChange={invite.setSiteIds} />
+
             <DialogFooter>
               <Button type='submit' disabled={invite.isInviting}>
                 {t('team.inviteDialog.submit')}
@@ -309,6 +312,7 @@ export function TeamSettingsTab() {
 
           {selectedMember && selectedAccess ? (
             <TeamMemberSheetContent
+              key={selectedMember.id}
               member={selectedMember}
               access={selectedAccess}
               callerRole={callerRole}

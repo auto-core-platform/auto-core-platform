@@ -3,6 +3,7 @@ import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { DE_COMMON } from './helpers/de-common';
 import { DE_SALES } from './helpers/de-sales';
+import { collectFlowErrors } from './helpers/flow-errors';
 import { e2eCappedCountBody, e2eCursorPageBody, mockCursorList, requestedBlocks } from './utils/cursor-list-mock';
 import { contentClippedByAncestor, pageOverflow } from './utils/phone-layout';
 
@@ -578,6 +579,9 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
       await page.getByRole('button', { name: DE_COMMON.savedViews.saveAria.replace('{{title}}', DE_SALES.invoices.list.saveViewTitle) }).click();
       await page.getByRole('dialog').getByRole('button', { name: DE_COMMON.actions.save, exact: true }).click();
       await expect.poll(() => savedHref).toContain('filter_status=OPEN');
+      // The save refetches the saved views; navigating away mid-request would abort it and count as an error.
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await page.waitForLoadState('networkidle');
 
       await page.goto(savedHref);
       await expect(page.getByTestId('invoice-quick-filter-open')).toHaveAttribute('aria-pressed', 'true');
@@ -1096,6 +1100,12 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
       contentType: 'image/png',
     });
 
+    // AUT-1587: below 2xl the Bezahlt column is hidden by CSS only; on a wide screen its cell shows the paid amount.
+    await expect(page.locator('thead th').filter({ hasText: DE_SALES.invoices.list.columns.paid })).toBeHidden();
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await expect(page.locator('thead th').filter({ hasText: DE_SALES.invoices.list.columns.paid })).toBeVisible();
+    await expect(partialDesktopRow.getByRole('cell').filter({ hasText: /^€\s*50,00$/ })).toBeVisible();
+
     await page.setViewportSize({ width: 375, height: 812 });
     const partialMobileRow = page.locator('li[data-table-row="true"]').filter({ hasText: 'RE-2026-0003' });
     await expect(partialMobileRow).toBeVisible();
@@ -1233,5 +1243,64 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
     const credited = page.locator('tbody tr[data-table-row="true"]').filter({ hasText: 'RE-2026-0009' });
     await expect(credited).toContainText(DE_SALES.invoices.paymentState.credited);
     await testInfo.attach('aut-1588-invoice-filtered-finalized-credited-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+});
+
+/** AUT-1587: overdue invoices are recognisable in the list (due date column, badge with days). Dates derive from the real clock. */
+test.describe('Invoice list — overdue (AUT-1587)', () => {
+  const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+  const customer = { id: 'cust-1', type: 'COMPANY', company_name: 'Muster Bau', first_name: 'Max', last_name: 'Mustermann' };
+  const row = (id: string, number: string, status: string, dueDaysAgo: number, outstanding: string) => ({
+    id,
+    invoice_number: number,
+    status,
+    customer_id: 'cust-1',
+    customer,
+    date: daysAgo(dueDaysAgo + 14),
+    due_date: daysAgo(dueDaysAgo),
+    total_net: '890.00',
+    total_tax: '178.00',
+    total_gross: '1068.00',
+    paid_amount: status === 'PAID' ? '1068.00' : '0.00',
+    outstanding_amount: outstanding,
+    items: [],
+  });
+  const rows = [
+    row('inv-late', 'RE-2026-0007', 'FINALIZED', 14, '1068.00'),
+    row('inv-paid', 'RE-2026-0008', 'PAID', 14, '0.00'),
+    row('inv-credit', 'RE-2026-0009', 'FINALIZED', 14, '-20.00'),
+    row('inv-future', 'RE-2026-0010', 'FINALIZED', -10, '1068.00'),
+  ];
+  // Answers the shell requests next to the list call, so error collection only sees this flow.
+  const openList = async (page: Page) => {
+    await page.route('**/api/me/sites', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+    await page.route('**/api/saved-views**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+    await new AutoCorePage(page, DE_SALES.invoices.list.newInvoice).navigate('/sales/invoices?sortField=due_date&sortDirection=asc');
+  };
+
+  test('WHEN an open invoice is past its due date THEN the list shows the due date and "Überfällig · 14 Tage" only for that invoice (1280px)', async ({ page }, testInfo) => {
+    const errors = collectFlowErrors(page);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await mockCursorList(page, { path: '/api/sales/invoices', rows, unpaged: 'array' });
+    await openList(page);
+
+    await expect(page.getByRole('columnheader', { name: new RegExp(DE_SALES.invoices.list.columns.dueDate) })).toBeVisible();
+    await expect(page.getByText('Überfällig · 14 Tage')).toHaveCount(1);
+    await expect(page.getByRole('row', { name: /RE-2026-0007/ }).getByText('Überfällig · 14 Tage')).toBeVisible();
+    await expect(page.locator('tbody').getByText(/Überfällig/)).toHaveCount(1);
+    await testInfo.attach('aut-1587-invoice-list-overdue-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+    expect(errors).toEqual([]);
+  });
+
+  test('WHEN the list is open on a phone THEN the overdue badge is shown on the card without horizontal scroll (375px)', async ({ page }, testInfo) => {
+    const errors = collectFlowErrors(page);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await mockCursorList(page, { path: '/api/sales/invoices', rows, unpaged: 'array' });
+    await openList(page);
+
+    await expect(page.getByText('Überfällig · 14 Tage')).toHaveCount(1);
+    expect(await pageOverflow(page)).toBe(0);
+    await testInfo.attach('aut-1587-invoice-list-overdue-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+    expect(errors).toEqual([]);
   });
 });

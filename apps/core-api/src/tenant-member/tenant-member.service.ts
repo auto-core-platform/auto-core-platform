@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Injectable,
   ServiceUnavailableException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.js';
@@ -16,6 +17,7 @@ import { SystemPrismaService } from '../prisma/system-prisma.service.js';
 import {
   InviteTenantMemberDto,
   ListTenantMembersQueryDto,
+  TenantMemberSitesDto,
   UpdateTenantMemberDto,
 } from './dto/tenant-member.dto.js';
 import {
@@ -29,6 +31,10 @@ import {
   linkInviteUser,
   normalizeEmail,
 } from './tenant-member.invite.js';
+import {
+  assignInviteSites,
+  replaceMemberSites,
+} from './tenant-member.sites.js';
 import { mapTenantMember } from './tenant-member.mapper.js';
 import {
   invitationRoleLabel,
@@ -320,6 +326,9 @@ export class TenantMemberService {
         },
         include: { user: true },
       });
+      if (dto.siteIds?.length) {
+        await assignInviteSites(tx, { tenantId, userId, siteIds: dto.siteIds });
+      }
       await advanceScopeEpoch(tx, {
         kind: 'member',
         tenantId,
@@ -362,6 +371,55 @@ export class TenantMemberService {
         : { inviteLink: null, emailSent: false };
 
     return { ...mapTenantMember(membership, status), ...delivery };
+  }
+
+  async getSites(id: string): Promise<TenantMemberSitesDto> {
+    this.assertTenantAdminAccess();
+
+    const tenantId = this.tenantContext.getRequiredTenantId();
+    const membership = await this.findMembershipOrThrow(id, tenantId);
+    const rows = await this.systemPrisma.siteMembership.findMany({
+      where: { tenant_id: tenantId, user_id: membership.user_id },
+      select: { site_id: true },
+      orderBy: { createdAt: 'asc' },
+    });
+    return { siteIds: rows.map((row) => row.site_id) };
+  }
+
+  /** Replaces the member's site memberships in one transaction (add and remove from the member side). */
+  async setSites(
+    id: string,
+    dto: TenantMemberSitesDto,
+  ): Promise<TenantMemberSitesDto> {
+    this.assertTenantAdminAccess();
+
+    const tenantId = this.tenantContext.getRequiredTenantId();
+    const membership = await this.findMembershipOrThrow(id, tenantId);
+    const userId = membership.user_id;
+    if (!membership.is_active && dto.siteIds.length > 0) {
+      throw new UnprocessableEntityException(
+        'Cannot grant a site membership to an inactive TenantMember.',
+      );
+    }
+
+    const result = await this.systemPrisma.$transaction(async (tx) => {
+      await acquireTenantAuthorizationLock(tx, tenantId);
+      const outcome = await replaceMemberSites(tx, {
+        tenantId,
+        userId,
+        siteIds: dto.siteIds,
+      });
+      if (outcome.changed) {
+        await advanceScopeEpoch(tx, { kind: 'member', tenantId, userId });
+      }
+      return outcome;
+    });
+
+    const firebaseUid = membership.user.firebaseUid;
+    if (result.changed && firebaseUid) {
+      this.dashboardRealtime.emitSiteAccessScopeUpdated(firebaseUid);
+    }
+    return { siteIds: [...new Set(dto.siteIds)] };
   }
 
   async update(id: string, dto: UpdateTenantMemberDto) {
