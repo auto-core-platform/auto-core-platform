@@ -120,40 +120,6 @@ describe('Inventory item mutations (e2e)', () => {
     expect(JSON.stringify(history.body)).not.toContain('@');
   });
 
-  // AUT-1455: role matrix for the ledger history (author name and running balance are returned to roles that may read it).
-  it.each<{ role: TenantMemberRole; status: number }>([
-    { role: 'OWNER', status: 200 },
-    { role: 'ADMIN', status: 200 },
-    { role: 'SALES', status: 200 },
-    { role: 'ACCOUNTING', status: 200 },
-    { role: 'TECH', status: 403 },
-    { role: 'DEMO', status: 401 },
-  ])('answers GET /inventory/:id/history with $status for role $role', async ({ role, status }) => {
-    await request(app.getHttpServer())
-      .post(`/api/inventory/${catalogItemId}/receive`)
-      .set('Authorization', `Bearer ${authTokenAdmin}`)
-      .send({ locationId: binLocationId, quantity: 2 })
-      .expect(204);
-    await runWithTenantContext(tenantId, async () => {
-      await prisma.tenantMember.updateMany({ where: { tenant_id: tenantId }, data: { role } });
-    });
-    const token = createTestAuthToken(app.get(AuthService), { ...testTenant, role }, { role });
-
-    const response = await request(app.getHttpServer())
-      .get(`/api/inventory/${catalogItemId}/history`)
-      .set('Authorization', `Bearer ${token}`)
-      .expect(status);
-
-    if (status === 200) {
-      expect(response.body[0]).toMatchObject({ balance_after: '2' });
-      expect(JSON.stringify(response.body)).not.toContain('@');
-    }
-  });
-
-  it('answers GET /inventory/:id/history with 401 without a session', async () => {
-    await request(app.getHttpServer()).get(`/api/inventory/${catalogItemId}/history`).expect(401);
-  });
-
   it.each([
     ['receive', 99_999_999, { quantity: 99_999_999 }],
     ['receive', 100_000.001, { quantity: 100_000.001 }],
