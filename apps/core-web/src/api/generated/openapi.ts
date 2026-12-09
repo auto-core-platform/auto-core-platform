@@ -8924,6 +8924,13 @@ export interface components {
         /** @enum {string} */
         TransactionType: "PURCHASE_RECEIPT" | "SALE_ISSUE" | "ADJUSTMENT" | "TRANSFER_IN" | "TRANSFER_OUT" | "INITIAL_BALANCE" | "WORKSHOP_CONSUMPTION";
         /** @enum {string} */
+        LedgerReferenceKind: "MANUAL_RECEIPT" | "MANUAL_ADJUSTMENT" | "MANUAL_REVERSAL" | "REVALUATION" | "OPENING_STOCK" | "TRANSFER" | "STOCK_TRANSFER" | "PURCHASE_ORDER" | "INVENTORY_COUNT" | "INVOICE" | "DELIVERY_NOTE" | "WORK_ORDER" | "OTHER";
+        InventoryTransactionReferenceDto: {
+            kind: components["schemas"]["LedgerReferenceKind"];
+            number: string | null;
+            document_id: string | null;
+        };
+        /** @enum {string} */
         StockAdjustmentReason: "INVENTORY_COUNT" | "BREAKAGE" | "SHRINKAGE" | "FOUND" | "BOOKING_ERROR" | "OTHER";
         InventoryTransactionItemDto: {
             sku: string;
@@ -8938,6 +8945,7 @@ export interface components {
             quantity: string;
             type: components["schemas"]["TransactionType"];
             reference_id?: string | null;
+            reference?: components["schemas"]["InventoryTransactionReferenceDto"];
             cost_basis?: string | null;
             extended_value?: string | null;
             reason?: components["schemas"]["StockAdjustmentReason"] | null;
