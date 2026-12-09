@@ -6,6 +6,7 @@ import {
 import {
   PLATFORM_TENANT_INACTIVE_CODE,
   PLATFORM_TENANT_NOT_FOUND_CODE,
+  PLATFORM_TENANT_SLUG_TAKEN_CODE,
 } from './platform-admin.constants.js';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.js';
 import { TenantMemberService } from '../tenant-member/tenant-member.service.js';
@@ -128,7 +129,7 @@ export class PlatformAdminService {
 
       return this.mapTenant(tenant);
     } catch (error) {
-      throw this.mapPersistenceError(error);
+      throw await this.mapPersistenceError(error, dto.slug);
     }
   }
 
@@ -257,7 +258,7 @@ export class PlatformAdminService {
 
       return this.mapTenant(updatedTenant);
     } catch (error) {
-      throw this.mapPersistenceError(error);
+      throw await this.mapPersistenceError(error, dto.slug, id);
     }
   }
 
@@ -325,14 +326,48 @@ export class PlatformAdminService {
     };
   }
 
-  private mapPersistenceError(error: unknown): Error {
+  /** `Tenant.slug` is the only unique column, so a P2002 means the slug is taken (AUT-1508). */
+  private async mapPersistenceError(
+    error: unknown,
+    rawSlug: string | undefined,
+    excludeTenantId?: string,
+  ): Promise<Error> {
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === 'P2002'
+      error.code === 'P2002' &&
+      rawSlug !== undefined
     ) {
-      return new ConflictException('Tenant name or slug already exists.');
+      const slug = rawSlug.trim().toLowerCase();
+      const existing = await this.systemPrisma.tenant.findFirst({
+        where: {
+          slug,
+          ...(excludeTenantId ? { id: { not: excludeTenantId } } : {}),
+        },
+        select: { name: true },
+      });
+      if (existing) {
+        return new ConflictException({
+          code: PLATFORM_TENANT_SLUG_TAKEN_CODE,
+          message: 'This slug is already taken by another tenant.',
+          existingTenantName: existing.name,
+          suggestedSlug: await this.findFreeSlug(slug),
+        });
+      }
     }
 
     return error instanceof Error ? error : new Error(String(error));
+  }
+
+  private async findFreeSlug(slug: string): Promise<string> {
+    const candidates = Array.from({ length: 20 }, (_, i) => `${slug}-${i + 2}`);
+    const taken = await this.systemPrisma.tenant.findMany({
+      where: { slug: { in: candidates } },
+      select: { slug: true },
+    });
+    const takenSlugs = new Set(taken.map((row) => row.slug));
+    return (
+      candidates.find((candidate) => !takenSlugs.has(candidate)) ??
+      `${slug}-${Date.now()}`
+    );
   }
 }

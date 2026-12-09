@@ -32,6 +32,7 @@
     },
     "form": {
       "name": "Name",
+      "useSuggestedSlug": "Use {{slug}}",
       "slug": "Slug",
       "status": "Status",
       "statusActive": "Active",
