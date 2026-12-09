@@ -280,4 +280,24 @@ describe('VehicleNoticesSection', () => {
 
     expect(screen.getByTestId('notice-dialog').textContent).toBe(expected)
   })
+
+  it('opens the reason dialog for the Cmd+K dismiss link', () => {
+    vi.mocked(useAccessModule.useAccess).mockReturnValue(accessForRole('OWNER'))
+    vi.mocked(noticesApi.useVehicleNotices).mockReturnValue({
+      isError: false,
+      isSuccess: true,
+      data: { data: [notice({ id: 'n-2' })], open_count: 1 },
+    } as never)
+    vi.mocked(noticesApi.useResolveVehicleNotice).mockReturnValue({
+      mutateAsync: resolveMutation,
+      isPending: false,
+    } as never)
+    render(
+      <MemoryRouter initialEntries={['/vehicles/v-1?action=vehicle.noticeDismiss.n2']}>
+        <VehicleNoticesSection vehicleId='v-1' />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByTestId('resolve-dialog').textContent).toBe('DISMISSED:none')
+  })
 })

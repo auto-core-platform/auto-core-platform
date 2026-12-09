@@ -5,6 +5,8 @@ import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import deVehicles from '../../../locales/de/vehicles.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import { createMockCustomer, createMockVehicleListItem, createMockWorkshopOrder } from './utils/mock-factories'
+import { watchForErrors } from './utils/vehicle-purchase-mocks'
+import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { controlsShorterThan44, expectNoPageScroll } from './utils/phone-layout'
 
 /** AUT-642: vehicle notices panel, "Offene Aktionen" list and the campaign banner with its quick action. */
@@ -264,6 +266,11 @@ test.describe('Vehicle notice resolution reason (AUT-1795)', () => {
 
   async function openNotices(page: Page, resolved: unknown = null, status = 200, error?: unknown) {
     await mockVehicle(page)
+    await mockScopeContextHandshake(page)
+    await mockJson(page, '/api/me/sites', [])
+    await mockJson(page, '/api/saved-views', { data: [] })
+    await mockJson(page, `/api/tyre-sets/by-vehicle/${vehicle.id}`, [])
+    await mockJson(page, `/api/tyre-sets/by-customer/${vehicle.customer.id}`, [])
     let done = false
     await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${vehicle.id}/notices`), (route) =>
       route.fulfill({
@@ -299,6 +306,7 @@ test.describe('Vehicle notice resolution reason (AUT-1795)', () => {
       resolution_reason: 'NOT_AFFECTED',
       resolution_note: 'Hersteller bestätigt',
     }
+    const problems = watchForErrors(page)
     const posts = await openNotices(page, closed)
 
     await page.getByRole('button', { name: deVehicles.notices.dismiss }).click()
@@ -315,11 +323,13 @@ test.describe('Vehicle notice resolution reason (AUT-1795)', () => {
     await expect.poll(() => posts).toEqual([{ status: 'DISMISSED', resolution_reason: 'NOT_AFFECTED', resolution_note: 'Hersteller bestätigt' }])
     await expect(page.getByText(reason)).toBeVisible()
     await expect(page.getByText('Hersteller bestätigt')).toBeVisible()
+    expect(problems).toEqual([])
     await attach(page, testInfo, 'notice-dismissed-reason-shown-de-375')
   })
 
-  test('375px: done without an order needs a reason, an order needs none', async ({ page }, testInfo) => {
+  test('375px: done without an order needs a reason', async ({ page }, testInfo) => {
     const closed = { ...campaign, status: 'DONE', resolution_reason: 'OTHER_DEALER', resolution_note: null }
+    const problems = watchForErrors(page)
     const posts = await openNotices(page, closed)
 
     await page.getByRole('button', { name: deVehicles.notices.markDone }).click()
@@ -333,6 +343,7 @@ test.describe('Vehicle notice resolution reason (AUT-1795)', () => {
 
     await expect.poll(() => posts).toEqual([{ status: 'DONE', workshop_order_id: null, resolution_reason: 'OTHER_DEALER' }])
     await expect(page.getByText(deEnums.vehicleNoticeResolutionReason.OTHER_DEALER)).toBeVisible()
+    expect(problems).toEqual([])
   })
 
   test('375px: a server rejection for a missing reason shows the error text', async ({ page }, testInfo) => {
@@ -343,7 +354,7 @@ test.describe('Vehicle notice resolution reason (AUT-1795)', () => {
     await pickReason(page, deEnums.vehicleNoticeResolutionReason.OTHER)
     await page.getByRole('dialog').getByRole('button', { name: dialogText.dismissConfirm }).click()
 
-    await expect(page.getByText(deErrors.codes[code as keyof typeof deErrors.codes] ?? deVehicles.notices.resolveFailed)).toBeVisible()
+    await expect(page.getByText(deErrors.codes.VEHICLE_NOTICE_RESOLUTION_REASON_REQUIRED)).toBeVisible()
     await attach(page, testInfo, 'notice-dismiss-reason-error-de-375')
   })
 })
