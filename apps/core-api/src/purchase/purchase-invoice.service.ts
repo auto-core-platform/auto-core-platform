@@ -31,6 +31,11 @@ import {
   PoItemWithOrderVendor,
 } from './purchase-invoice.helpers.js';
 
+import {
+  omitDocumentStorage,
+  toDetailWithDocument,
+} from './purchase-invoice-document.helpers.js';
+
 import Decimal = Prisma.Decimal;
 
 @Injectable()
@@ -285,7 +290,7 @@ export class PurchaseInvoiceService {
       entityId: invoice.id,
     });
 
-    return invoice;
+    return omitDocumentStorage(invoice);
   }
 
   async update(id: string, updateDto: CreatePurchaseInvoiceDto) {
@@ -414,7 +419,7 @@ export class PurchaseInvoiceService {
       entityId: id,
     });
 
-    return updatedInvoice;
+    return omitDocumentStorage(updatedInvoice);
   }
 
   async post(id: string, dto: PostPurchaseInvoiceDto = {}) {
@@ -591,6 +596,6 @@ export class PurchaseInvoiceService {
       },
     });
     if (!invoice) throw new NotFoundException('Invoice not found');
-    return withPaymentSummary(invoice, invoice.payments);
+    return toDetailWithDocument(withPaymentSummary(invoice, invoice.payments));
   }
 }

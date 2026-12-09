@@ -610,6 +610,78 @@ describe('PurchaseReceiptService', () => {
       ).not.toHaveBeenCalled();
     });
 
+    it('ACCEPT books the full over-delivery and raises the ordered quantity', async () => {
+      mockReceiptOrder([buildPoItem(null)]);
+
+      await service.receiveItems('order-1', [
+        { itemId: 'poi-1', quantity: 6, overDelivery: 'ACCEPT' },
+      ]);
+
+      expect(mockPrismaService.purchaseOrderItem.updateMany).toHaveBeenCalledWith(
+        {
+          where: {
+            id: 'poi-1',
+            tenant_id: 'tenant-1',
+            quantity_received: new Decimal(0),
+          },
+          data: {
+            quantity_received: { increment: new Decimal(6) },
+            quantity: { increment: new Decimal(2) },
+            quantity_over_accepted: { increment: new Decimal(2) },
+          },
+        },
+      );
+      expect(mockLedgerService.recordTransactions).toHaveBeenCalledWith(
+        [expect.objectContaining({ quantity: new Decimal(6) })],
+        mockPrismaService,
+      );
+    });
+
+    it('REJECT books only the open rest and notes the excess as returned', async () => {
+      mockReceiptOrder([buildPoItem(null)]);
+
+      await service.receiveItems('order-1', [
+        { itemId: 'poi-1', quantity: 6, overDelivery: 'REJECT' },
+      ]);
+
+      expect(mockPrismaService.purchaseOrderItem.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: {
+            quantity_received: { increment: new Decimal(4) },
+            quantity_rejected: { increment: new Decimal(2) },
+          },
+        }),
+      );
+      expect(mockLedgerService.recordTransactions).toHaveBeenCalledWith(
+        [expect.objectContaining({ quantity: new Decimal(4) })],
+        mockPrismaService,
+      );
+    });
+
+    it('rejects an over-delivery without a decision with the public error code', async () => {
+      mockReceiptOrder([buildPoItem(null)]);
+
+      await expect(
+        service.receiveItems('order-1', [{ itemId: 'poi-1', quantity: 6 }]),
+      ).rejects.toMatchObject({
+        response: { code: 'PURCHASE_RECEIPT_EXCEEDS_REMAINING' },
+      });
+      expect(mockPrismaService.purchaseOrderItem.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('refuses to ACCEPT an over-delivery on a line linked to a reservation', async () => {
+      mockReceiptOrder([buildPoItem(buildReservation())]);
+
+      await expect(
+        service.receiveItems('order-1', [
+          { itemId: 'poi-1', quantity: 6, overDelivery: 'ACCEPT' },
+        ]),
+      ).rejects.toMatchObject({
+        response: { code: 'PURCHASE_RECEIPT_ACCEPT_RESERVED' },
+      });
+      expect(mockPrismaService.purchaseOrderItem.updateMany).not.toHaveBeenCalled();
+    });
+
     it('throws ConflictException when the purchase order item was updated concurrently', async () => {
       const items = [buildPoItem(null)];
       mockReceiptOrder(items);

@@ -16,6 +16,18 @@
       "description": "Ausgestellte Rechnungen und Rechnungsentwürfe aus allen Verkaufsbereichen.",
       "newInvoice": "Rechnung",
       "saveViewTitle": "Rechnungen",
+      "backlog": {
+        "title": "Abzurechnen ({{count}})",
+        "regionLabel": "Abgeschlossene Aufträge ohne Rechnung",
+        "salesOrder": "Kundenauftrag",
+        "workshopOrder": "Werkstattauftrag",
+        "createInvoice": "Rechnung erstellen",
+        "creating": "Wird erstellt…",
+        "createFailed": "Rechnung konnte nicht erstellt werden",
+        "loadFailed": "Abzurechnende Aufträge nicht ladbar",
+        "retry": "Erneut laden",
+        "more": "+ {{count}} weitere"
+      },
       "quickFilters": {
         "label": "Statusfilter",
         "draft": "Entwürfe",
@@ -67,6 +79,8 @@
       "taskSubtotal": "Aufgabensumme",
       "creditFully": "Vollständig gutgeschrieben",
       "creditPartially": "Teilweise gutgeschrieben",
+      "workshopOrder": "Werkstattauftrag",
+      "issueInOrder": "Im Werkstattauftrag ausstellen",
       "creditNoteGuidance": "Gutschriften können nur Inhaber oder Administratoren ausstellen.",
       "creditNote": "Gutschrift",
       "generatingPdf": "Wird erstellt…",
@@ -78,6 +92,7 @@
       "customer": "Kunde",
       "date": "Datum",
       "dueDate": "Fällig am",
+      "supplyDate": "Leistungsdatum",
       "paymentTerms": "Zahlungsbedingungen",
       "lineItems": "Positionen",
       "columns": {
@@ -119,6 +134,9 @@
       "emailLabel": "E-Mail: {{email}}",
       "invoiceDate": "Rechnungsdatum",
       "dueDate": "Fällig am",
+      "supplyDate": "Leistungsdatum",
+      "supplyDateTo": "Leistungsende (optional)",
+      "supplyRangeInvalid": "Ende vor Beginn",
       "dateRequired": "Datum erforderlich",
       "subtotal": "Zwischensumme",
       "taxVat": "USt.",
@@ -193,6 +211,7 @@
       "releaseLinePicks": "Position zurücksetzen",
       "picksReleased": "Kommissionierung zurückgesetzt",
       "noItems": "Keine Positionen auf diesem Auftrag.",
+      "tableAria": "Auftragspositionen",
       "orderTotal": "Auftragssumme",
       "totalAmount": "Gesamtbetrag:"
     },
@@ -206,6 +225,8 @@
       "addLine": "Position hinzufügen",
       "searchParts": "Teile suchen…",
       "noParts": "Keine Teile gefunden.",
+      "freeLine": "Freie Position hinzufügen",
+      "freeLineNamed": "Freie Position „{{text}}“ hinzufügen",
       "lineLabel": "Position {{index}}",
       "lineNamed": "{{description}} (Position {{index}})",
       "columns": {
@@ -220,11 +241,13 @@
       "total": "Summe",
       "internalNotes": "Interne Notizen",
       "addItem": "Position hinzufügen",
+      "stock": {"available": "verfügbar {{count}}", "none": "nicht auf Lager", "location": "Lagerplatz {{location}}"},
       "searchPartsBySku": "Teile nach Artikelnummer oder Name suchen…",
       "noItemsAddItem": "Keine Positionen. Mit „Position hinzufügen“ starten.",
       "removeLineAria": "Position {{label}} entfernen",
       "totalAmount": "Gesamtbetrag:",
       "rowNumber": "#",
+      "tableAria": "Positionen",
       "errors": {
         "descriptionRequired": "Beschreibung fehlt",
         "quantityPositive": "Menge muss größer als 0 sein",
@@ -241,6 +264,7 @@
   },
   "invoiceEditor": {
     "lineItemsTable": {
+      "tableAria": "Positionen",
       "description": "Position / Beschreibung",
       "qty": "Menge",
       "price": "Preis (€)",

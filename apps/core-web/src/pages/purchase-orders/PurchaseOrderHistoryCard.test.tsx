@@ -1,0 +1,113 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import deCommon from "../../../../../locales/de/common.json";
+import deFinance from "../../../../../locales/de/finance.json";
+import { registerGermanUiForTests } from "@/test/german-ui";
+import type { PurchaseOrderHistoryEvent } from "@/api/purchase-order-history";
+import * as historyApi from "@/api/purchase-order-history";
+import { PurchaseOrderHistoryCard } from "./PurchaseOrderHistoryCard";
+
+registerGermanUiForTests();
+vi.mock("@/api/purchase-order-history");
+
+const history = deFinance.purchaseOrders.detail.history;
+
+function event(
+  over: Partial<PurchaseOrderHistoryEvent>,
+): PurchaseOrderHistoryEvent {
+  return {
+    id: "e1:0",
+    type: "ORDER_CREATED",
+    occurredAt: "2026-12-06T08:00:00.000Z",
+    actor: { userId: "u1", email: "anna@example.test", isSystem: false },
+    itemId: null,
+    itemLabel: null,
+    from: null,
+    to: null,
+    ...over,
+  };
+}
+
+function pages(...lists: PurchaseOrderHistoryEvent[][]) {
+  return { pages: lists.map((data) => ({ data, nextCursor: null })) };
+}
+
+function mockHistory(value: Record<string, unknown>) {
+  vi.mocked(historyApi.usePurchaseOrderHistory).mockReturnValue({
+    data: undefined,
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
+    ...value,
+  } as never);
+}
+
+describe("PurchaseOrderHistoryCard", () => {
+  afterEach(() => cleanup());
+
+  it("lists events with actor, old and new values", () => {
+    mockHistory({
+      data: pages([
+        event({}),
+        event({
+          id: "e2:0",
+          type: "QUANTITY_CHANGED",
+          itemLabel: "OF-1 · Ölfilter",
+          from: "8",
+          to: "53",
+        }),
+        event({ id: "e3:0", type: "PRICE_CHANGED", from: "4.5", to: "4.8" }),
+        event({
+          id: "e4:0",
+          type: "GOODS_RECEIVED",
+          to: "5",
+          actor: { userId: null, email: null, isSystem: true },
+        }),
+      ]),
+    });
+    render(<PurchaseOrderHistoryCard orderId="po-1" />);
+
+    const entries = screen.getAllByTestId("purchase-order-history-entry");
+    expect(entries).toHaveLength(4);
+    expect(entries[0]).toHaveTextContent(history.event.ORDER_CREATED);
+    expect(entries[0]).toHaveTextContent("anna@example.test");
+    expect(entries[1]).toHaveTextContent("8 → 53");
+    expect(entries[1]).toHaveTextContent("OF-1 · Ölfilter");
+    expect(entries[2]).toHaveTextContent(/€\s4,50 → €\s4,80/);
+    expect(entries[3]).toHaveTextContent(history.system);
+    expect(entries[3]).toHaveTextContent("5 Stk.");
+  });
+
+  it("offers the next page while older entries remain", () => {
+    const fetchNextPage = vi.fn();
+    mockHistory({
+      data: pages([event({})]),
+      hasNextPage: true,
+      fetchNextPage,
+    });
+    render(<PurchaseOrderHistoryCard orderId="po-1" />);
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: deCommon.dataTable.infinite.loadMore,
+      }),
+    );
+    expect(fetchNextPage).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the empty state", () => {
+    mockHistory({ data: pages([]) });
+    render(<PurchaseOrderHistoryCard orderId="po-1" />);
+    expect(screen.getByText(history.empty)).toBeInTheDocument();
+  });
+
+  it("shows an error with a retry that refetches", () => {
+    const refetch = vi.fn();
+    mockHistory({ isError: true, refetch });
+    render(<PurchaseOrderHistoryCard orderId="po-1" />);
+    expect(screen.getByText(history.loadError)).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: deCommon.dataTable.loading.retry }),
+    );
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+});

@@ -39,6 +39,9 @@ import { PurchaseOrderQueryBuilder } from './purchase-order-query.builder.js';
 import { ApiListCursorModeQuery } from '../common/dto/list-cursor-query.decorator.js';
 import { CappedListCountResponseDto } from '../common/dto/list-cursor-response.dto.js';
 import { SCOPE_CONTEXT_HEADER } from '../auth/scope-context/scope-context.constants.js';
+import { PurchaseOrderHistoryService } from './purchase-order-history.service.js';
+import { PurchaseOrderHistoryQueryDto } from './dto/purchase-order-history-query.dto.js';
+import { PurchaseOrderHistoryResponseDto } from './dto/purchase-order-history-response.dto.js';
 import { PurchaseOrderListService } from './purchase-order-list.service.js';
 
 @Controller('purchase-orders')
@@ -47,6 +50,7 @@ export class PurchaseController {
   constructor(
     private readonly purchaseService: PurchaseService,
     private readonly purchaseOrderList: PurchaseOrderListService,
+    private readonly purchaseOrderHistory: PurchaseOrderHistoryService,
   ) {}
 
   @Post()
@@ -160,7 +164,14 @@ export class PurchaseController {
     }
     if (PurchaseOrderQueryBuilder.usesAdvancedQuery(query)) {
       const prismaQuery = PurchaseOrderQueryBuilder.toPrismaQuery(query);
-      const result = await this.purchaseService.findAll(prismaQuery);
+      const result = PurchaseOrderQueryBuilder.sortsByTotal(query)
+        ? await this.purchaseService.findAllByTotal(
+            prismaQuery,
+            query.sortDirection ?? 'asc',
+            prismaQuery.skip ?? 0,
+            prismaQuery.take ?? 25,
+          )
+        : await this.purchaseService.findAll(prismaQuery);
       return PurchaseOrderQueryBuilder.toPaginatedResponse(result, query);
     }
 
@@ -174,6 +185,20 @@ export class PurchaseController {
   @ApiOkResponse({ type: PurchaseOrderResponseDto })
   findOne(@Param('id') id: string) {
     return this.purchaseService.findOne(id);
+  }
+
+  @Get(':id/history')
+  @ApiOperation({
+    summary: 'Purchase order history',
+    description:
+      'History of one order, newest first, paged by cursor: created, lines added, removed or changed (quantity and unit cost, old and new), sent and goods received, each with user and time.',
+  })
+  @ApiOkResponse({ type: PurchaseOrderHistoryResponseDto })
+  getHistory(
+    @Param('id') id: string,
+    @Query() query: PurchaseOrderHistoryQueryDto,
+  ) {
+    return this.purchaseOrderHistory.getHistory(id, query.cursor);
   }
 
   @Patch(':id')

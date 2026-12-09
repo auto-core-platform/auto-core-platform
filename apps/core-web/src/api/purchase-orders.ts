@@ -151,7 +151,12 @@ export function useReceiveGoods() {
       note,
     }: {
       orderId: string;
-      items: { itemId: string; quantity: number; locationId?: string }[];
+      items: {
+        itemId: string;
+        quantity: number;
+        locationId?: string;
+        overDelivery?: "ACCEPT" | "REJECT";
+      }[];
       warehouseRootId?: string;
       deliveryNoteNumber?: string;
       receivedOn?: string;

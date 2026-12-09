@@ -24,6 +24,14 @@ export class PurchaseOrderItemResponseDto {
   @ApiProperty()
   quantity_received!: number;
 
+  @ApiProperty({
+    description: 'Over-delivery accepted into the order quantity',
+  })
+  quantity_over_accepted!: number;
+
+  @ApiProperty({ description: 'Over-delivery returned to the vendor' })
+  quantity_rejected!: number;
+
   @ApiProperty({ type: String, example: '12.50' })
   unit_cost!: string;
 }

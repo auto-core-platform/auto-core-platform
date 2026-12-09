@@ -16,6 +16,7 @@ const HANDLERS = {
   cappedCount: { method: 'GET', path: '/api/purchase-orders/capped-count' },
   findAll: { method: 'GET', path: '/api/purchase-orders' },
   findOne: { method: 'GET', path: '/api/purchase-orders/p1' },
+  getHistory: { method: 'GET', path: '/api/purchase-orders/p1/history' },
   update: { method: 'PATCH', path: '/api/purchase-orders/p1' },
   remove: { method: 'DELETE', path: '/api/purchase-orders/p1' },
   getPurchaseOrderItems: {

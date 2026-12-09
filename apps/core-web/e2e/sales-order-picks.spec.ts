@@ -82,7 +82,8 @@ for (const { name, width, height } of SIZES) {
 
       await page.goto(`/sales-orders/${ORDER_ID}`)
 
-      await expect(page.getByRole('columnheader', { name: sales.orders.detail.columns.picked })).toBeVisible()
+      // Column header in the table layout, label above the value in the card layout.
+      await expect(page.getByText(sales.orders.detail.columns.picked, { exact: true }).locator('visible=true').first()).toBeVisible()
       await expect(page.getByTestId('sales-order-picked-line-brake')).toHaveText('2')
       await expect(page.getByTestId('sales-order-picked-line-wiper')).toHaveText('0')
       expect(await pageOverflow(page)).toBe(0)

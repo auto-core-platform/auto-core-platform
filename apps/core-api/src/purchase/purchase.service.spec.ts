@@ -422,7 +422,7 @@ describe('PurchaseService', () => {
               id: 'po-1',
               site_id: 'site-1',
               status: PurchaseOrderStatus.DRAFT,
-              items: [],
+              items: [{ id: 'item-1', parts_reservation: null }],
             };
           }
           return {
@@ -524,12 +524,32 @@ describe('PurchaseService', () => {
       });
     });
 
-    it('returns 409 when markAsSent loses the DRAFT race', async () => {
+    it('AUT-1559: rejects a DRAFT order without items with 422 PURCHASE_ORDER_NO_ITEMS and does not update', async () => {
       mockPrismaService.purchaseOrder.findFirst.mockResolvedValue({
         id: 'po-1',
         site_id: 'site-1',
         status: PurchaseOrderStatus.DRAFT,
         items: [],
+      });
+
+      await expect(service.markAsSent('po-1')).rejects.toMatchObject({
+        status: 422,
+        response: { code: 'PURCHASE_ORDER_NO_ITEMS' },
+      });
+      expect(mockPrismaService.purchaseOrder.updateMany).not.toHaveBeenCalled();
+      expect(mockPrismaService.purchaseOrder.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ tenant_id: expect.any(String) }),
+        }),
+      );
+    });
+
+    it('returns 409 when markAsSent loses the DRAFT race', async () => {
+      mockPrismaService.purchaseOrder.findFirst.mockResolvedValue({
+        id: 'po-1',
+        site_id: 'site-1',
+        status: PurchaseOrderStatus.DRAFT,
+        items: [{ id: 'item-1', parts_reservation: null }],
       });
       mockPrismaService.purchaseOrder.updateMany.mockResolvedValue({
         count: 0,

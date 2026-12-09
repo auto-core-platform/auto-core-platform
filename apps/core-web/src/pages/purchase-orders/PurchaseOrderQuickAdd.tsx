@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { Button } from "@/components/ui/button";
@@ -11,9 +12,37 @@ import {
 } from "@/components/ui/command";
 import { ENTITY_ACTION_IDS } from "@/features/actions/entity-action";
 import { formatCurrency } from "@/lib/utils";
+import { formatNumber } from "@/lib/format";
 import { resolvePurchaseUnitCost } from "./purchase-unit-cost";
 import type { OtherBrandSuggestion } from "./usePartSuggestions";
-import type { InventoryItem, PurchaseOrderQuickAdd as QuickAdd } from "./usePurchaseOrderQuickAdd";
+import type { InventoryItem, OnOrderSource, PurchaseOrderQuickAdd as QuickAdd } from "./usePurchaseOrderQuickAdd";
+
+/** Already ordered or in transit: one line per open order or shipped transfer, linked to the document. */
+function AlreadyOrderedHint({ sources }: { sources: OnOrderSource[] }) {
+  const { t } = useTranslation("finance");
+  if (sources.length === 0) return null;
+  return (
+    <ul role="status" data-testid="po-already-ordered-hint" className="mt-2 space-y-1 text-xs text-warning">
+      {sources.map((source) => {
+        const isOrder = source.kind === "PURCHASE_ORDER";
+        return (
+          <li key={`${source.kind}-${source.id}`}>
+            <Link
+              to={isOrder ? `/purchase-orders/${source.id}` : `/stock-transfers/${source.id}`}
+              className="underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center"
+            >
+              {t(isOrder ? "purchaseOrders.detail.alreadyOrderedPurchaseOrder" : "purchaseOrders.detail.alreadyOrderedTransfer", {
+                qty: formatNumber(source.quantity),
+                partner: source.partner_name ?? "",
+                number: source.number,
+              })}
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 function unitCostText(t: TFunction<"finance">, cost: number | null) {
   return cost === null
@@ -108,6 +137,11 @@ function PartSuggestions({
                     <div className="shrink-0 text-right text-xs text-muted-foreground">
                       <div>{unitCostText(t, resolvePurchaseUnitCost(item, vendorId))}</div>
                       <div>{t("shared.stock", { count: item.quantity_available })}</div>
+                      {(item.quantity_on_order ?? 0) > 0 && (
+                        <div className="font-medium text-foreground">
+                          {t("purchaseOrders.detail.onOrderSuggestion", { qty: formatNumber(item.quantity_on_order ?? 0) })}
+                        </div>
+                      )}
                     </div>
                   </div>
                 </CommandItem>
@@ -193,6 +227,7 @@ export function QuickAddBar({ quickAdd }: { quickAdd: QuickAdd }) {
           {isAdding ? "..." : t("purchaseOrders.detail.addButton")}
         </Button>
       </div>
+      {stagedItem && <AlreadyOrderedHint sources={stagedItem.onOrderSources} />}
     </div>
   );
 }

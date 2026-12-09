@@ -742,6 +742,10 @@ export async function cleanupTestTenantGraph(
     tenantId,
   );
   await prisma.$executeRawUnsafe(
+    `DELETE FROM purchase_invoice_sequences WHERE tenant_id = $1`,
+    tenantId,
+  );
+  await prisma.$executeRawUnsafe(
     `DELETE FROM tyre_set_sequences WHERE tenant_id = $1`,
     tenantId,
   );

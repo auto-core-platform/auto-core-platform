@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { hasOnOrder, OnOrderLinks } from './OnOrderLinks'
 import { AvailableSuccessorLink, SupersededByLink } from './SupersededByLink'
 import { formatCurrency } from '@/lib/format'
 
@@ -139,6 +140,18 @@ export function AvailabilityField({ item, editable }: Pick<ItemFieldProps, 'item
       <SupersededByLink item={item} />
       <AvailableSuccessorLink item={item} />
       <Hint show={editable}>{t('itemInfoCard.availabilityReadOnlyHint')}</Hint>
+    </div>
+  )
+}
+
+export function OnOrderField({ item }: Pick<ItemFieldProps, 'item'>) {
+  const { t } = useTranslation('inventory')
+  if (!hasOnOrder(item)) return null
+
+  return (
+    <div className="space-y-1">
+      <FieldLabel>{t('itemInfoCard.onOrder')}</FieldLabel>
+      <OnOrderLinks item={item} />
     </div>
   )
 }
