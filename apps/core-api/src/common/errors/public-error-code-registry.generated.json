@@ -2367,6 +2367,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_TOTAL_MISMATCH": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_INVOICE_TOTAL_TOO_LARGE": {
       "public": true,
       "params": [

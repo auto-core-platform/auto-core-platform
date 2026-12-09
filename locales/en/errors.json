@@ -575,6 +575,7 @@
     "PURCHASE_INVOICE_NUMBER_REQUIRED": "The vendor bill number must not be empty.",
     "PURCHASE_INVOICE_QTY_TOO_LARGE": "Quantity too large (max. {{max}}).",
     "PURCHASE_INVOICE_QUANTITY_NOT_POSITIVE": "The quantity of a line with a purchase order item must be greater than 0.",
+    "PURCHASE_INVOICE_TOTAL_MISMATCH": "The total differs from the document amount. Please confirm.",
     "PURCHASE_INVOICE_TOTAL_TOO_LARGE": "Total too high (max. {{max}}).",
     "PURCHASE_INVOICE_UNIT_PRICE_NEGATIVE": "The unit price must not be negative.",
     "PURCHASE_INVOICE_UNIT_PRICE_TOO_LARGE": "Price too high (max. {{max}}).",

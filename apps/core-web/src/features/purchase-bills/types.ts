@@ -37,6 +37,7 @@ export type PurchaseBillSnapshot = {
   vendorInvoiceNumber: string
   invoiceDate: string
   dueDate: string
+  documentTotal: string
   lines: BillLine[]
   immediate?: boolean
 }
