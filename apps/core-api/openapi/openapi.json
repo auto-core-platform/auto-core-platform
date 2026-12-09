@@ -3778,6 +3778,15 @@
         "operationId": "VendorController_findAll",
         "parameters": [
           {
+            "name": "brandIds",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated brand ids; suppliers carrying any of them.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "cursor",
             "required": false,
             "in": "query",
@@ -3893,6 +3902,15 @@
       "get": {
         "operationId": "VendorController_cappedCount",
         "parameters": [
+          {
+            "name": "brandIds",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated brand ids; suppliers carrying any of them.",
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "name": "page",
             "required": true,
@@ -4061,6 +4079,39 @@
                   "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/VendorArticleResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Vendor"
+        ]
+      }
+    },
+    "/api/vendors/{id}/bank-history": {
+      "get": {
+        "operationId": "VendorController_getBankHistory",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VendorBankChangeResponseDto"
                   }
                 }
               }
@@ -13513,14 +13564,27 @@
           },
           {
             "name": "endsWithinDays",
-            "required": true,
+            "required": false,
             "in": "query",
+            "description": "Required unless expiredWithinDays is set.",
             "schema": {
               "type": "number",
               "enum": [
                 30,
                 60,
                 90
+              ]
+            }
+          },
+          {
+            "name": "expiredWithinDays",
+            "required": false,
+            "in": "query",
+            "description": "Expired Basisfrist of the last 30 days (today excluded). Mutually exclusive with endsWithinDays.",
+            "schema": {
+              "type": "number",
+              "enum": [
+                30
               ]
             }
           },
@@ -13628,14 +13692,27 @@
           },
           {
             "name": "endsWithinDays",
-            "required": true,
+            "required": false,
             "in": "query",
+            "description": "Required unless expiredWithinDays is set.",
             "schema": {
               "type": "number",
               "enum": [
                 30,
                 60,
                 90
+              ]
+            }
+          },
+          {
+            "name": "expiredWithinDays",
+            "required": false,
+            "in": "query",
+            "description": "Expired Basisfrist of the last 30 days (today excluded). Mutually exclusive with endsWithinDays.",
+            "schema": {
+              "type": "number",
+              "enum": [
+                30
               ]
             }
           },
@@ -13819,6 +13896,72 @@
             "description": ""
           }
         },
+        "tags": [
+          "vehicle-stock"
+        ]
+      }
+    },
+    "/api/vehicle-stock/{vehicleId}/costs": {
+      "post": {
+        "operationId": "VehicleStockController_createCost",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVehicleCostDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Book external cost on a stock vehicle",
+        "tags": [
+          "vehicle-stock"
+        ]
+      }
+    },
+    "/api/vehicle-stock/{vehicleId}/costs/{entryId}/reverse": {
+      "post": {
+        "operationId": "VehicleStockController_reverseCost",
+        "parameters": [
+          {
+            "name": "entryId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Cancel (storno) a booked external cost entry",
         "tags": [
           "vehicle-stock"
         ]
@@ -17741,6 +17884,20 @@
             }
           },
           {
+            "description": "Vehicle kind: `customer` (customer vehicles), `stock` (dealer stock USED/NEW/DEMO) or `all` (default).",
+            "required": false,
+            "name": "vehicleKind",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "customer",
+                "stock",
+                "all"
+              ]
+            }
+          },
+          {
             "name": "X-ACP-Scope-Context",
             "required": true,
             "in": "header",
@@ -17850,6 +18007,20 @@
             "in": "query",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "vehicleKind",
+            "required": false,
+            "in": "query",
+            "description": "Vehicle kind: customer, stock (dealer stock) or all (default).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "customer",
+                "stock",
+                "all"
+              ]
             }
           },
           {
@@ -18496,6 +18667,15 @@
               "minimum": 1,
               "default": 1,
               "type": "number"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Licence plate (any spelling), VIN part or customer name (first and last name in any order).",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -20906,6 +21086,37 @@
           }
         },
         "summary": "Create a stock transfer request (membership on from or to)",
+        "tags": [
+          "stock-transfers"
+        ]
+      }
+    },
+    "/api/stock-transfers/open-steps": {
+      "get": {
+        "operationId": "StockTransferController_openSteps",
+        "parameters": [
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockTransferOpenStepsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Count transfer steps waiting at one site (403 without membership on the site)",
         "tags": [
           "stock-transfers"
         ]
@@ -28889,6 +29100,17 @@
           "retail_price": {
             "type": "number"
           },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "pcs",
+              "l",
+              "m",
+              "kg",
+              "set"
+            ],
+            "description": "Unit of measure; omitted keeps the current unit."
+          },
           "brandId": {
             "type": "integer"
           }
@@ -29071,11 +29293,16 @@
           },
           "name": {
             "type": "string"
+          },
+          "unit": {
+            "type": "string",
+            "description": "Unit of measure (pcs, l, m, kg, set)"
           }
         },
         "required": [
           "sku",
-          "name"
+          "name",
+          "unit"
         ]
       },
       "InventoryTransactionLocationDto": {
@@ -29432,6 +29659,10 @@
           "quantity_available": {
             "type": "number"
           },
+          "unit": {
+            "type": "string",
+            "description": "Unit of measure (pcs, l, m, kg, set)"
+          },
           "warehouse_location": {
             "type": "string"
           },
@@ -29488,6 +29719,7 @@
           "price",
           "status",
           "quantity_available",
+          "unit",
           "warehouse_location",
           "revision"
         ]
@@ -29772,6 +30004,10 @@
           "quantity_available": {
             "type": "number"
           },
+          "unit": {
+            "type": "string",
+            "description": "Unit of measure (pcs, l, m, kg, set)"
+          },
           "warehouse_location": {
             "type": "string"
           },
@@ -29818,13 +30054,27 @@
           "price",
           "status",
           "quantity_available",
+          "unit",
           "warehouse_location",
           "revision"
         ]
       },
       "CreateInventoryItemDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "unit": {
+            "type": "string",
+            "enum": [
+              "pcs",
+              "l",
+              "m",
+              "kg",
+              "set"
+            ],
+            "default": "pcs",
+            "description": "Unit of measure; defaults to pcs."
+          }
+        }
       },
       "AuditLogResponseDto": {
         "type": "object",
@@ -30104,6 +30354,14 @@
           "account_number": {
             "type": "string"
           },
+          "iban": {
+            "type": "string",
+            "nullable": true
+          },
+          "bic": {
+            "type": "string",
+            "nullable": true
+          },
           "payment_term_days": {
             "type": "number",
             "nullable": true
@@ -30116,6 +30374,26 @@
             "type": "string",
             "nullable": true,
             "description": "Decimal string"
+          },
+          "address_street": {
+            "type": "string",
+            "nullable": true
+          },
+          "address_zip": {
+            "type": "string",
+            "nullable": true
+          },
+          "address_city": {
+            "type": "string",
+            "nullable": true
+          },
+          "address_country": {
+            "type": "string",
+            "nullable": true
+          },
+          "vat_id": {
+            "type": "string",
+            "nullable": true
           },
           "supportedBrands": {
             "type": "array",
@@ -32535,6 +32813,43 @@
           "updatedAt"
         ]
       },
+      "VendorBankChangeResponseDto": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "enum": [
+              "iban",
+              "bic"
+            ]
+          },
+          "oldValue": {
+            "type": "string",
+            "nullable": true,
+            "description": "Masked value"
+          },
+          "newValue": {
+            "type": "string",
+            "nullable": true,
+            "description": "Masked value"
+          },
+          "actorEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "occurredAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "oldValue",
+          "newValue",
+          "actorEmail",
+          "occurredAt"
+        ]
+      },
       "CreateInvoiceItemDto": {
         "type": "object",
         "properties": {
@@ -32839,6 +33154,14 @@
           },
           "order_number": {
             "type": "string"
+          },
+          "pickerl_task_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "pickerl_task_status": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -33337,6 +33660,17 @@
                 "$ref": "#/components/schemas/CustomerResponseDto"
               }
             ]
+          },
+          "inventory_role": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "USED",
+              "NEW",
+              "DEMO"
+            ],
+            "nullable": true,
+            "description": "CUSTOMER, or dealer stock (USED/NEW/DEMO). Null when the stock location is outside the caller sites."
           },
           "pickerl_due": {
             "$ref": "#/components/schemas/PickerlDueDto"
@@ -40445,6 +40779,17 @@
               }
             ]
           },
+          "inventory_role": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "USED",
+              "NEW",
+              "DEMO"
+            ],
+            "nullable": true,
+            "description": "CUSTOMER, or dealer stock (USED/NEW/DEMO). Null when the stock location is outside the caller sites."
+          },
           "pickerl_due": {
             "$ref": "#/components/schemas/PickerlDueDto"
           },
@@ -40648,6 +40993,17 @@
                 "$ref": "#/components/schemas/CustomerResponseDto"
               }
             ]
+          },
+          "inventory_role": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "USED",
+              "NEW",
+              "DEMO"
+            ],
+            "nullable": true,
+            "description": "CUSTOMER, or dealer stock (USED/NEW/DEMO). Null when the stock location is outside the caller sites."
           },
           "pickerl_due": {
             "$ref": "#/components/schemas/PickerlDueDto"
@@ -46749,6 +47105,13 @@
               "DEMO"
             ]
           },
+          "invoice_id": {
+            "type": "string"
+          },
+          "invoice_number": {
+            "type": "string",
+            "nullable": true
+          },
           "invoice_date": {
             "type": "string"
           },
@@ -46788,6 +47151,8 @@
           "model",
           "year",
           "inventory_role",
+          "invoice_id",
+          "invoice_number",
           "invoice_date",
           "sale_price",
           "cost_basis_snapshot",
@@ -46955,6 +47320,51 @@
           "toSiteId",
           "toLocationId",
           "expectedLocationId"
+        ]
+      },
+      "VehicleCostCategory": {
+        "type": "string",
+        "enum": [
+          "PAINT",
+          "TRANSPORT",
+          "INSPECTION",
+          "REPAIR",
+          "OTHER"
+        ]
+      },
+      "CreateVehicleCostDto": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "number",
+            "description": "Net amount in EUR, at most two decimals"
+          },
+          "category": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleCostCategory"
+              }
+            ]
+          },
+          "supplier": {
+            "type": "string"
+          },
+          "documentReference": {
+            "type": "string",
+            "description": "Receipt or invoice number"
+          },
+          "postingDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Defaults to today"
+          },
+          "notes": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "category"
         ]
       },
       "VehicleMediaDto": {
@@ -51484,6 +51894,22 @@
           "revoke_phone_consent": {
             "type": "boolean",
             "description": "When true, immediately revokes active PHONE consents for PICKERL_REMINDER and SERVICE_REMINDER."
+          },
+          "grant_phone_consent": {
+            "type": "boolean",
+            "description": "When true, records a PHONE consent (PICKERL_REMINDER and SERVICE_REMINDER) given by the customer. Requires the consent text fields; rejected for restricted customers."
+          },
+          "phone_consent_text_version": {
+            "type": "string",
+            "description": "Version of the consent wording shown."
+          },
+          "phone_consent_text_snapshot": {
+            "type": "string",
+            "description": "Consent wording exactly as shown."
+          },
+          "phone_consent_text_language": {
+            "type": "string",
+            "description": "Language (e.g. de) of the wording."
           }
         }
       },
@@ -52011,6 +52437,10 @@
             "type": "string",
             "nullable": true
           },
+          "workshop_task_id": {
+            "type": "string",
+            "nullable": true
+          },
           "created_by_user_id": {
             "type": "string",
             "nullable": true
@@ -52065,6 +52495,10 @@
           },
           "notes": {
             "type": "string"
+          },
+          "workshop_task_id": {
+            "type": "string",
+            "description": "AUT-1808: §57a workshop task this record is captured for"
           }
         },
         "required": [
@@ -52214,6 +52648,17 @@
           "DISMISSED"
         ]
       },
+      "VehicleNoticeResolutionReason": {
+        "type": "string",
+        "enum": [
+          "OTHER_DEALER",
+          "VEHICLE_SOLD",
+          "NOT_AFFECTED",
+          "CUSTOMER_DECLINED",
+          "OTHER"
+        ],
+        "description": "Why the notice was closed without a workshop order."
+      },
       "OpenVehicleNoticeVehicleDto": {
         "type": "object",
         "properties": {
@@ -52308,6 +52753,19 @@
             "type": "string",
             "nullable": true
           },
+          "resolution_reason": {
+            "nullable": true,
+            "description": "Why the notice was closed without a workshop order.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleNoticeResolutionReason"
+              }
+            ]
+          },
+          "resolution_note": {
+            "type": "string",
+            "nullable": true
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -52334,6 +52792,8 @@
           "resolved_at",
           "workshop_order_id",
           "workshop_order_number",
+          "resolution_reason",
+          "resolution_note",
           "createdAt",
           "updatedAt",
           "vehicle"
@@ -52430,6 +52890,19 @@
             "type": "string",
             "nullable": true
           },
+          "resolution_reason": {
+            "nullable": true,
+            "description": "Why the notice was closed without a workshop order.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleNoticeResolutionReason"
+              }
+            ]
+          },
+          "resolution_note": {
+            "type": "string",
+            "nullable": true
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -52453,6 +52926,8 @@
           "resolved_at",
           "workshop_order_id",
           "workshop_order_number",
+          "resolution_reason",
+          "resolution_note",
           "createdAt",
           "updatedAt"
         ]
@@ -52547,6 +53022,20 @@
                 "$ref": "#/components/schemas/VehicleNoticeResolution"
               }
             ]
+          },
+          "resolution_reason": {
+            "description": "Required when the notice is dismissed or done without a workshop order. Ignored when an order did the work.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleNoticeResolutionReason"
+              }
+            ]
+          },
+          "resolution_note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500,
+            "description": "Optional note to the reason. Blank counts as none."
           }
         }
       },
@@ -55615,6 +56104,19 @@
           "createdAt",
           "updatedAt",
           "lines"
+        ]
+      },
+      "StockTransferOpenStepsResponseDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number",
+            "example": 3,
+            "description": "Transfer steps the caller can act on at the site: approve/reject (OWNER/ADMIN) and ship at the source, receive at the destination."
+          }
+        },
+        "required": [
+          "count"
         ]
       },
       "StockTransferHistoryLineDto": {

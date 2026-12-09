@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import type { ReactNode } from 'react'
 import { useForm, type Control } from 'react-hook-form'
 import { Button } from '@/components/ui/button'
@@ -19,6 +19,9 @@ import {
     FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { ChevronDown } from 'lucide-react'
+import { findCo2Errors, hasVehicleExtraDetails, type Co2Errors } from './vehicle-extra-details'
 import type { components } from '@/api/generated/openapi'
 import type { Customer, Vehicle } from '@/api/types'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
@@ -75,6 +78,53 @@ function regulatoryFromVehicle(
         typenschein_no: vehicle.typenschein_no ?? null,
         nova_class: (vehicle.nova_class as VehicleNovaClass | null) ?? null,
         emission_class: vehicle.emission_class ?? null,
+    }
+}
+
+function validateYear(value: unknown, required: string, invalid: string): true | string {
+    if (String(value ?? '').trim() === '') return required
+    const year = Number(value)
+    return (Number.isInteger(year) && year >= 1900 && year <= 2100) || invalid
+}
+
+/** Visual required marker via CSS `::after`; the empty alt text after `/` keeps it out of the accessible name. */
+const REQUIRED_LABEL_CLASS = "after:ml-1 after:text-destructive after:content-['*'_/_'']"
+
+function VehicleMoreDetails({ defaultOpen, forceOpen, children }: { defaultOpen: boolean; forceOpen: Co2Errors; children: ReactNode }) {
+    const { t } = useTranslation('vehicles')
+    const [open, setOpen] = useState(defaultOpen)
+    useEffect(() => {
+        if (Object.keys(forceOpen).length > 0) setOpen(true)
+    }, [forceOpen])
+    return (
+        <Collapsible open={open} onOpenChange={setOpen} className="space-y-4">
+            <CollapsibleTrigger asChild>
+                <Button type="button" variant="ghost" className="group -ml-2 min-h-11 gap-1 px-2" data-testid="vehicle-dialog-more-details">
+                    <ChevronDown className="h-4 w-4 transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" />
+                    {t('dialog.moreDetails')}
+                </Button>
+            </CollapsibleTrigger>
+            <CollapsibleContent className="space-y-4">{children}</CollapsibleContent>
+        </Collapsible>
+    )
+}
+
+function buildVehiclePayload(
+    data: VehicleFormValues,
+    regulatory: VehicleRegulatoryValues,
+    customer: Customer | null,
+): components['schemas']['CreateVehicleDto'] {
+    return { ...data, make: data.make.trim(), model: data.model.trim(), vin: normalizeVin(data.vin), ...regulatory, year: Number(data.year), customer_id: customer?.id || null }
+}
+
+function formValuesFromVehicle(vehicle: Vehicle): VehicleFormValues {
+    return {
+        make: vehicle.make,
+        model: vehicle.model,
+        year: vehicle.year,
+        engine_code: vehicle.engine_code || '',
+        vin: vehicle.vin || '',
+        plate: vehicle.plate || '',
     }
 }
 
@@ -137,19 +187,13 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
     const [open, setOpen] = useState(false)
     const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(vehicle?.customer || resetCustomer)
     const isEdit = !!vehicle
+    const [co2Errors, setCo2Errors] = useState<Co2Errors>({})
     const [regulatoryValues, setRegulatoryValues] = useState<VehicleRegulatoryValues>(
         () => regulatoryFromVehicle(vehicle),
     )
 
     const form = useForm<VehicleFormValues>({
-        defaultValues: {
-            make: vehicle?.make || DEFAULT_VEHICLE.make,
-            model: vehicle?.model || DEFAULT_VEHICLE.model,
-            year: vehicle?.year || DEFAULT_VEHICLE.year,
-            engine_code: vehicle?.engine_code || DEFAULT_VEHICLE.engine_code,
-            vin: vehicle?.vin || DEFAULT_VEHICLE.vin,
-            plate: vehicle?.plate || DEFAULT_VEHICLE.plate,
-        },
+        defaultValues: vehicle ? formValuesFromVehicle(vehicle) : DEFAULT_VEHICLE,
     })
 
     const isOpen = controlledOpen ?? open
@@ -164,35 +208,32 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
             setSelectedCustomer(resetCustomer)
         },
     })
-    const onSubmit = (data: VehicleFormValues) =>
-        submit({ ...data, make: data.make.trim(), model: data.model.trim(), vin: normalizeVin(data.vin), ...regulatoryValues, year: Number(data.year), customer_id: selectedCustomer?.id || null }, selectedCustomer)
+    const onSubmit = (data: VehicleFormValues) => {
+        const errors = findCo2Errors(regulatoryValues)
+        setCo2Errors(errors)
+        if (Object.keys(errors).length > 0) return
+        return submit(buildVehiclePayload(data, regulatoryValues, selectedCustomer), selectedCustomer)
+    }
+    const onInvalid = () => setCo2Errors(findCo2Errors(regulatoryValues))
+
+    /** Puts form, owner and extra values back to the stored vehicle, or to an empty (or draft) create. */
+    const applyInitial = useCallback((initialDraft?: VehicleCreateDraft) => {
+        form.reset(vehicle ? formValuesFromVehicle(vehicle) : createFormValues(initialDraft?.payload))
+        setSelectedCustomer(vehicle?.customer || initialDraft?.customer || (vehicle ? null : resetCustomer))
+        setRegulatoryValues(vehicle ? regulatoryFromVehicle(vehicle) : regulatoryFromPayload(initialDraft?.payload))
+    }, [vehicle, resetCustomer, form])
 
     useEffect(() => {
-        if (vehicle) {
-            form.reset({
-                make: vehicle.make,
-                model: vehicle.model,
-                year: vehicle.year,
-                engine_code: vehicle.engine_code || '',
-                vin: vehicle.vin || '',
-                plate: vehicle.plate || '',
-            })
-            setSelectedCustomer(vehicle.customer || null)
-            setRegulatoryValues(regulatoryFromVehicle(vehicle))
-        } else {
-            form.reset(createFormValues(draft?.payload))
-            setSelectedCustomer(draft?.customer ?? resetCustomer)
-            setRegulatoryValues(regulatoryFromPayload(draft?.payload))
-        }
-    }, [vehicle, resetCustomer, form, draft])
+        applyInitial(draft)
+    }, [applyInitial, draft])
 
     const handleOpenChange = (newOpen: boolean) => {
         setOpen(newOpen)
         onOpenChange?.(newOpen)
-        if (!newOpen && !isEdit) {
-            form.reset()
-            setSelectedCustomer(resetCustomer)
-        }
+        if (newOpen) return
+        setCo2Errors({})
+        // Drop cancelled input, so hidden "Weitere Angaben" values cannot be saved later.
+        applyInitial()
     }
 
     return (
@@ -205,58 +246,18 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                 <Form {...form}>
                     <form
                         id="vehicle-dialog-form"
-                        onSubmit={form.handleSubmit(onSubmit)}
+                        noValidate
+                        onSubmit={form.handleSubmit(onSubmit, onInvalid)}
                         className="space-y-4"
                     >
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <FormField
-                                control={form.control}
-                                name="make"
-                                rules={{ validate: (value) => value.trim().length > 0 || t('vehicles:dialog.makeRequired') }}
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>{t('vehicles:dialog.make')}</FormLabel>
-                                        <FormControl>
-                                            <Input {...field} placeholder={t('vehicles:dialog.makePlaceholder')} aria-required />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                            <FormField
-                                control={form.control}
-                                name="model"
-                                rules={{ validate: (value) => value.trim().length > 0 || t('vehicles:dialog.modelRequired') }}
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>{t('vehicles:dialog.model')}</FormLabel>
-                                        <FormControl>
-                                            <Input {...field} placeholder={t('vehicles:dialog.modelPlaceholder')} aria-required />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                        </div>
+                        <VehicleCustomerField
+                            fixedCustomer={defaultCustomer}
+                            value={selectedCustomer}
+                            onChange={setSelectedCustomer}
+                        />
 
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <FormField
-                                control={form.control}
-                                name="year"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>{t('vehicles:dialog.year')}</FormLabel>
-                                        <FormControl>
-                                            <Input type="number" min={1900} max={2100} {...field} required />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
                             <VehiclePlateField control={form.control} />
-                        </div>
-
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <FormField
                                 control={form.control}
                                 name="vin"
@@ -275,7 +276,55 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                                     </FormItem>
                                 )}
                             />
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <FormField
+                                control={form.control}
+                                name="make"
+                                rules={{ validate: (value) => value.trim().length > 0 || t('vehicles:dialog.makeRequired') }}
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel className={REQUIRED_LABEL_CLASS}>{t('vehicles:dialog.make')}</FormLabel>
+                                        <FormControl>
+                                            <Input {...field} placeholder={t('vehicles:dialog.makePlaceholder')} aria-required />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="model"
+                                rules={{ validate: (value) => value.trim().length > 0 || t('vehicles:dialog.modelRequired') }}
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel className={REQUIRED_LABEL_CLASS}>{t('vehicles:dialog.model')}</FormLabel>
+                                        <FormControl>
+                                            <Input {...field} placeholder={t('vehicles:dialog.modelPlaceholder')} aria-required />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="year"
+                                rules={{ validate: (value) => validateYear(value, t('vehicles:dialog.yearRequired'), t('vehicles:dialog.yearInvalid')) }}
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel className={REQUIRED_LABEL_CLASS}>{t('vehicles:dialog.year')}</FormLabel>
+                                        <FormControl>
+                                            <Input type="number" min={1900} max={2100} {...field} aria-required />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                        </div>
+
+                        <VehicleMoreDetails defaultOpen={hasVehicleExtraDetails(vehicle ?? draft?.payload)} forceOpen={co2Errors}>
+                                <FormField
                                 control={form.control}
                                 name="engine_code"
                                 render={({ field }) => (
@@ -288,22 +337,19 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                                     </FormItem>
                                 )}
                             />
-                        </div>
+                            <VehicleRegulatorySection
+                                mode="form"
+                                values={regulatoryValues}
+                                co2Errors={co2Errors}
+                                co2ErrorMessage={t('vehicles:dialog.co2OutOfRange')}
+                                onChange={(patch) => {
+                                    setCo2Errors({})
+                                    setRegulatoryValues((current) => ({ ...current, ...patch }))
+                                }}
+                            />
+                        </VehicleMoreDetails>
 
-                        <VehicleCustomerField
-                            fixedCustomer={defaultCustomer}
-                            value={selectedCustomer}
-                            onChange={setSelectedCustomer}
-                        />
-
-                        <VehicleRegulatorySection
-                            mode="form"
-                            values={regulatoryValues}
-                            onChange={(patch) =>
-                                setRegulatoryValues((current) => ({ ...current, ...patch }))
-                            }
-                        />
-
+                        <p className="text-xs text-muted-foreground">{t('vehicles:dialog.requiredNote')}</p>
                     </form>
                 </Form>
                 <DialogFooter className="max-sm:gap-2">

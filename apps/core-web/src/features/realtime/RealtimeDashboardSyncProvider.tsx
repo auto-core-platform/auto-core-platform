@@ -24,6 +24,7 @@ import {
   isSiteContextUpdatedPayload,
   isStockTransferUpdatedPayload,
 } from '@/features/realtime/types'
+import { STOCK_TRANSFER_NOTICE_EVENT, showTransferNotice } from '@/features/stock-transfers/transfer-notice'
 import { firebaseAuth } from '@/lib/firebase'
 import { isE2EAuthBypassEnabled, isE2ETestTokenAuthEnabled } from '@/lib/runtime-flags'
 
@@ -70,10 +71,25 @@ export function resolveRealtimeConnection({
 
 type RealtimeDashboardSyncProviderProps = {
   children: React.ReactNode
+  /** The site the user works in; a transfer update for this site raises a notice (AUT-1682). */
+  activeSiteId?: string | null
 }
 
-export function RealtimeDashboardSyncProvider({ children }: RealtimeDashboardSyncProviderProps) {
+export function RealtimeDashboardSyncProvider({ children, activeSiteId = null }: RealtimeDashboardSyncProviderProps) {
   const queryClient = useQueryClient()
+  const activeSiteIdRef = React.useRef(activeSiteId)
+  React.useEffect(() => {
+    activeSiteIdRef.current = activeSiteId
+  }, [activeSiteId])
+  // The socket handler hands a transfer update to this listener as a window event (AUT-1682).
+  React.useEffect(() => {
+    const onNotice = (event: Event) => {
+      const detail = (event as CustomEvent<{ action: 'CREATED' | 'UPDATED'; transfer: Record<string, unknown> }>).detail
+      showTransferNotice(detail.action, detail.transfer, activeSiteIdRef.current)
+    }
+    window.addEventListener(STOCK_TRANSFER_NOTICE_EVENT, onNotice)
+    return () => window.removeEventListener(STOCK_TRANSFER_NOTICE_EVENT, onNotice)
+  }, [])
   const { signOutUser, user } = useAuth()
   const [token, setToken] = React.useState<string | null>(null)
   const shouldSkipRealtime =
@@ -168,6 +184,7 @@ export function RealtimeDashboardSyncProvider({ children }: RealtimeDashboardSyn
         queryKey: inventoryKeys.all,
         refetchType: 'active',
       })
+      window.dispatchEvent(new CustomEvent(STOCK_TRANSFER_NOTICE_EVENT, { detail: payload }))
     }
 
     // onClaimsUpdated and onSiteContextUpdated skip the echo filter: they switch the user's context, so all cached

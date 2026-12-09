@@ -156,6 +156,8 @@ export class VehicleStockMarginReportRowDto {
   @ApiProperty() year!: number;
   @ApiProperty({ enum: ['USED', 'NEW', 'DEMO'] })
   inventory_role!: VehicleInventoryRole;
+  @ApiProperty() invoice_id!: string;
+  @ApiProperty({ type: String, nullable: true }) invoice_number!: string | null;
   @ApiProperty() invoice_date!: string;
   @ApiProperty() sale_price!: string;
   @ApiProperty({ type: String, nullable: true }) cost_basis_snapshot!:

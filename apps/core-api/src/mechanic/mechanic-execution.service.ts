@@ -125,6 +125,7 @@ export class MechanicExecutionService {
         workshop_order: {
           include: {
             vehicle: true,
+            bay: { select: { id: true, name: true } },
           },
         },
         bay: { select: { id: true, name: true } },
@@ -175,6 +176,7 @@ export class MechanicExecutionService {
         workshop_order: {
           include: {
             vehicle: true,
+            bay: { select: { id: true, name: true } },
           },
         },
         bay: { select: { id: true, name: true } },

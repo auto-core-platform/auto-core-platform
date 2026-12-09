@@ -16,6 +16,12 @@ export class VendorResponseDto {
   @ApiProperty()
   account_number!: string;
 
+  @ApiProperty({ type: String, nullable: true, required: false })
+  iban?: string | null;
+
+  @ApiProperty({ type: String, nullable: true, required: false })
+  bic?: string | null;
+
   @ApiProperty({ type: Number, nullable: true, required: false })
   payment_term_days?: number | null;
 
@@ -29,6 +35,21 @@ export class VendorResponseDto {
     description: 'Decimal string',
   })
   skonto_percent?: string | null;
+
+  @ApiProperty({ type: String, nullable: true, required: false })
+  address_street?: string | null;
+
+  @ApiProperty({ type: String, nullable: true, required: false })
+  address_zip?: string | null;
+
+  @ApiProperty({ type: String, nullable: true, required: false })
+  address_city?: string | null;
+
+  @ApiProperty({ type: String, nullable: true, required: false })
+  address_country?: string | null;
+
+  @ApiProperty({ type: String, nullable: true, required: false })
+  vat_id?: string | null;
 
   @ApiProperty({ type: [BrandResponseDto], required: false })
   supportedBrands?: BrandResponseDto[];
@@ -54,4 +75,21 @@ export class VendorCursorPageResponseDto {
 
   @ApiProperty({ type: ListCursorPageMetaDto })
   meta!: ListCursorPageMetaDto;
+}
+
+export class VendorBankChangeResponseDto {
+  @ApiProperty({ enum: ['iban', 'bic'] })
+  field!: 'iban' | 'bic';
+
+  @ApiProperty({ type: String, nullable: true, description: 'Masked value' })
+  oldValue!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, description: 'Masked value' })
+  newValue!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  actorEmail!: string | null;
+
+  @ApiProperty()
+  occurredAt!: Date;
 }

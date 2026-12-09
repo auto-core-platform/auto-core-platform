@@ -5,6 +5,7 @@ import {
   listCursorSortUnsupportedException,
   type KeysetSortDirection,
 } from '../common/list-cursor/index.js';
+import type { VehicleKind } from './vehicle-query.builder.js';
 
 export const VEHICLE_CURSOR_ENDPOINT = LIST_CURSOR_ENDPOINT.vehicles;
 
@@ -25,6 +26,7 @@ const VEHICLE_CURSOR_SORTS = {
 
 export type VehicleCursorQuery = {
   search?: string;
+  vehicleKind?: VehicleKind;
   sortField?: string;
   sortDirection?: KeysetSortDirection;
   limit?: string;
@@ -68,5 +70,8 @@ export function resolveVehicleCursorLimit(limit?: string): number {
 
 /** Exactly the filters the resolver applies; any change resets the cursor chain. */
 export function vehicleListFilterContext(query: VehicleCursorQuery) {
-  return { search: query.search ?? '' };
+  return {
+    search: query.search ?? '',
+    vehicleKind: query.vehicleKind ?? 'all',
+  };
 }

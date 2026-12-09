@@ -12,6 +12,10 @@ vi.mock('@/api/vehicles', () => ({
   useOpenPickerlWorkshopOrder: vi.fn(() => ({ data: null, isLoading: false, isError: false })),
 }))
 
+vi.mock('@/api/workshop', () => ({
+  useUpdateWorkshopTask: () => ({ mutateAsync: vi.fn() }),
+}))
+
 vi.mock('./pickerl-suggestion', () => ({
   useNextPickerlSuggestion: () => null,
   pickerlSuggestionReason: () => '',

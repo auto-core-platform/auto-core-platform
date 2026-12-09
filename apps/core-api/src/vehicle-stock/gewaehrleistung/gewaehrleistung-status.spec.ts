@@ -2,6 +2,8 @@ import {
   addIsoDays,
   deriveGewaehrleistungStatus,
   gewaehrleistungDueWindow,
+  gewaehrleistungExpiredWindow,
+  resolveGewaehrleistungDueWindow,
   isPeriodExpired,
   viennaIsoDay,
 } from './gewaehrleistung-status.js';
@@ -35,6 +37,33 @@ describe('gewaehrleistungDueWindow', () => {
       windowStart: new Date('2026-10-15T00:00:00.000Z'),
       windowEnd: new Date('2026-11-14T23:59:59.999Z'),
     });
+  });
+});
+
+describe('gewaehrleistungExpiredWindow', () => {
+  it('spans the last N days up to yesterday, excluding today', () => {
+    expect(gewaehrleistungExpiredWindow('2026-12-06', 30)).toEqual({
+      windowStart: new Date('2026-11-06T00:00:00.000Z'),
+      windowEnd: new Date('2026-12-05T23:59:59.999Z'),
+    });
+  });
+});
+
+describe('resolveGewaehrleistungDueWindow', () => {
+  it('picks the upcoming or the expired window and rejects none or both', () => {
+    expect(
+      resolveGewaehrleistungDueWindow('2026-10-15', { endsWithinDays: 30 }),
+    ).toEqual(gewaehrleistungDueWindow('2026-10-15', 30));
+    expect(
+      resolveGewaehrleistungDueWindow('2026-10-15', { expiredWithinDays: 30 }),
+    ).toEqual(gewaehrleistungExpiredWindow('2026-10-15', 30));
+    expect(() => resolveGewaehrleistungDueWindow('2026-10-15', {})).toThrow();
+    expect(() =>
+      resolveGewaehrleistungDueWindow('2026-10-15', {
+        endsWithinDays: 30,
+        expiredWithinDays: 30,
+      }),
+    ).toThrow();
   });
 });
 
