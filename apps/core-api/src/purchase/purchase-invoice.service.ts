@@ -5,7 +5,10 @@ import {
   ConflictException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { CreatePurchaseInvoiceDto } from './dto/create-purchase-invoice.dto.js';
+import {
+  CreatePurchaseInvoiceDto,
+  PostPurchaseInvoiceDto,
+} from './dto/create-purchase-invoice.dto.js';
 import { PurchaseInvoiceStatus, Prisma } from '@prisma/client';
 import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { chunkedPromiseAll } from '../common/utils/promise.util.js';
@@ -21,6 +24,7 @@ import {
 import type { RecordPurchaseInvoicePaymentDto } from './dto/purchase-invoice-payment.dto.js';
 import {
   aggregatePoItemTotals,
+  assertPurchaseInvoiceInput,
   calculateLineAmounts,
   validatePoItemsAvailability,
   normalizeVendorInvoiceNumber,
@@ -226,6 +230,7 @@ export class PurchaseInvoiceService {
   async create(createDto: CreatePurchaseInvoiceDto) {
     const tenantId = await this.tenantContext.getTenantId();
     const { items, ...data } = createDto;
+    assertPurchaseInvoiceInput(createDto);
 
     await this.assertVendorExists(tenantId, data.vendorId);
     const poItemTotals = aggregatePoItemTotals(items);
@@ -258,6 +263,7 @@ export class PurchaseInvoiceService {
           due_date: new Date(data.dueDate),
           status: PurchaseInvoiceStatus.DRAFT,
           total_amount: totalAmount,
+          document_total: data.documentTotal ?? null,
           lines: {
             create: linesData,
           },
@@ -290,6 +296,7 @@ export class PurchaseInvoiceService {
   async update(id: string, updateDto: CreatePurchaseInvoiceDto) {
     const tenantId = await this.tenantContext.getTenantId();
     const { items, ...data } = updateDto;
+    assertPurchaseInvoiceInput(updateDto);
 
     await this.assertVendorExists(tenantId, data.vendorId);
     const poItemTotals = aggregatePoItemTotals(items);
@@ -360,6 +367,9 @@ export class PurchaseInvoiceService {
           invoice_date: new Date(data.invoiceDate),
           due_date: new Date(data.dueDate),
           total_amount: totalAmount,
+          ...(data.documentTotal !== undefined
+            ? { document_total: data.documentTotal }
+            : {}),
         },
       });
 
@@ -412,9 +422,13 @@ export class PurchaseInvoiceService {
     return omitDocumentStorage(updatedInvoice);
   }
 
-  async post(id: string) {
+  async post(id: string, dto: PostPurchaseInvoiceDto = {}) {
     const tenantId = await this.tenantContext.getTenantId();
-    await this.lifecycleService.post(tenantId, id);
+    await this.lifecycleService.post(
+      tenantId,
+      id,
+      dto.acknowledgeTotalDifference === true,
+    );
 
     this.realtimeService.emitEntityUpdated(tenantId, {
       type: 'PURCHASE_INVOICE',

@@ -1236,6 +1236,14 @@
             }
           },
           {
+            "name": "notVendorId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "page",
             "required": false,
             "in": "query",
@@ -1297,6 +1305,14 @@
                 "name",
                 "price"
               ]
+            }
+          },
+          {
+            "name": "vendorId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -2626,6 +2642,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostPurchaseInvoiceDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -28555,6 +28581,21 @@
           "quantity_available"
         ]
       },
+      "InventoryBrandVendorDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
       "InventoryVendorCostDto": {
         "type": "object",
         "properties": {
@@ -28641,6 +28682,13 @@
             "type": "number",
             "nullable": true
           },
+          "brand_vendors": {
+            "description": "Vendors supplying the brand; only set when notVendorId is used.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryBrandVendorDto"
+            }
+          },
           "price": {
             "type": "number"
           },
@@ -28717,7 +28765,21 @@
       },
       "ReceiveInventoryStockDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "number",
+            "minimum": 0.001,
+            "maximum": 100000
+          }
+        },
+        "required": [
+          "locationId",
+          "quantity"
+        ]
       },
       "AdjustmentValuationResponseDto": {
         "type": "object",
@@ -28755,11 +28817,14 @@
             "format": "uuid"
           },
           "quantity": {
-            "type": "number"
+            "type": "number",
+            "minimum": -100000,
+            "maximum": 100000
           },
           "countedQuantity": {
             "type": "number",
-            "minimum": 0
+            "minimum": 0,
+            "maximum": 100000
           },
           "expectedQuantity": {
             "type": "number",
@@ -28803,7 +28868,8 @@
           },
           "quantity": {
             "type": "number",
-            "minimum": 0.001
+            "minimum": 0.001,
+            "maximum": 100000
           },
           "setAsDefault": {
             "type": "boolean",
@@ -28945,6 +29011,13 @@
           "brand_id": {
             "type": "number",
             "nullable": true
+          },
+          "brand_vendors": {
+            "description": "Vendors supplying the brand; only set when notVendorId is used.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryBrandVendorDto"
+            }
           },
           "price": {
             "type": "number"
@@ -29569,6 +29642,11 @@
           "dueDate": {
             "type": "string"
           },
+          "documentTotal": {
+            "type": "number",
+            "nullable": true,
+            "description": "Gross total printed on the paper bill. Omit to keep, null to clear."
+          },
           "items": {
             "type": "array",
             "items": {
@@ -29831,6 +29909,12 @@
             "type": "string",
             "example": "100.00"
           },
+          "document_total": {
+            "type": "string",
+            "example": "100.00",
+            "nullable": true,
+            "description": "Gross total printed on the paper bill (null = not entered)."
+          },
           "paid_amount": {
             "type": "string",
             "example": "0.00"
@@ -29917,6 +30001,15 @@
           "data",
           "meta"
         ]
+      },
+      "PostPurchaseInvoiceDto": {
+        "type": "object",
+        "properties": {
+          "acknowledgeTotalDifference": {
+            "type": "boolean",
+            "description": "Confirms posting although the bill total differs from the document total."
+          }
+        }
       },
       "RecordPurchaseInvoicePaymentDto": {
         "type": "object",
@@ -46324,6 +46417,40 @@
           "blocksCompletion"
         ]
       },
+      "MechanicLatestFindingDto": {
+        "type": "object",
+        "properties": {
+          "proposalId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "APPROVED",
+              "REJECTED",
+              "EXPIRED",
+              "EXECUTED",
+              "FAILED"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "text": {
+            "type": "string",
+            "description": "Trimmed finding text that was sent."
+          }
+        },
+        "required": [
+          "proposalId",
+          "status",
+          "createdAt",
+          "text"
+        ]
+      },
       "MechanicTaskDetailDto": {
         "type": "object",
         "properties": {
@@ -46347,6 +46474,15 @@
           "hasOpenLaborEntry": {
             "type": "boolean",
             "description": "Whether the signed-in mechanic has an open LaborEntry (ended_at IS NULL) on this task."
+          },
+          "laborStartedAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "Start time (ISO) of the signed-in mechanic's open LaborEntry on this task, if any."
+          },
+          "laborMinutesTotal": {
+            "type": "number",
+            "description": "Whole minutes booked on this task across all labor entries, including the running one up to response time. No prices or costs."
           },
           "runningTask": {
             "nullable": true,
@@ -46411,6 +46547,16 @@
               "$ref": "#/components/schemas/MechanicTaskLineItemDto"
             }
           },
+          "latestFinding": {
+            "nullable": true,
+            "description": "Latest finding sent to the advisor for this task (any status), or null.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MechanicLatestFindingDto"
+              }
+            ]
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -46425,6 +46571,7 @@
           "taskTitle",
           "taskStatus",
           "hasOpenLaborEntry",
+          "laborMinutesTotal",
           "orderId",
           "orderNumber",
           "odometer",
@@ -46590,12 +46737,29 @@
           "actionType": {
             "type": "string",
             "example": "workshop_order.mechanic_finding"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "APPROVED",
+              "REJECTED",
+              "EXPIRED",
+              "EXECUTED",
+              "FAILED"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [
           "proposalId",
           "traceId",
-          "actionType"
+          "actionType",
+          "status",
+          "createdAt"
         ]
       },
       "MechanicPartSuggestionDto": {
@@ -54445,7 +54609,8 @@
           "quantity": {
             "type": "number",
             "example": 8,
-            "minimum": 0
+            "minimum": 0,
+            "maximum": 100000
           },
           "installationId": {
             "type": "string",

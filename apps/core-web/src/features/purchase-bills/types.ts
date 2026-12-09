@@ -30,13 +30,14 @@ export interface StagedBillItem {
   unitCost: number
 }
 
-export type PurchaseBillSaveStatus = 'saved' | 'saving' | 'error'
+export type PurchaseBillSaveStatus = 'saved' | 'saving' | 'error' | 'invalid'
 
 export type PurchaseBillSnapshot = {
   vendorId: string
   vendorInvoiceNumber: string
   invoiceDate: string
   dueDate: string
+  documentTotal: string
   lines: BillLine[]
   immediate?: boolean
 }
