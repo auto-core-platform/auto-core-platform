@@ -1,13 +1,11 @@
 import { useTranslation } from 'react-i18next'
-import { useStockTransfers } from '@/api/stock-transfers'
+import { useStockTransferOpenSteps } from '@/api/stock-transfers'
 import { Badge } from '@/components/ui/badge'
-import { countOpenTransferSteps } from '@/features/stock-transfers/open-steps'
 
 /** Open transfer steps of the active site next to the menu entry (AUT-1682). Hidden at zero. */
-export function StockTransferNavBadge({ activeSiteId }: { activeSiteId: string | null }) {
+export function StockTransferNavBadge({ activeSiteId }: { activeSiteId: string }) {
   const { t } = useTranslation('nav')
-  const { data } = useStockTransfers()
-  const count = countOpenTransferSteps(data, activeSiteId)
+  const { data: count = 0 } = useStockTransferOpenSteps(activeSiteId)
   if (count === 0) return null
   return (
     <Badge

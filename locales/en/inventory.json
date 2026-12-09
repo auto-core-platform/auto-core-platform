@@ -562,7 +562,8 @@
       "requested": "New request {{number}} from {{site}}",
       "approved": "{{number}} approved",
       "rejected": "{{number}} rejected: {{reason}}",
-      "shipped": "{{number}} shipped ({{count}} items)"
+      "shipped": "{{number}} shipped ({{count}} items)",
+      "rejectedNoReason": "{{number}} rejected"
     }
   },
   "tyreStorage": {

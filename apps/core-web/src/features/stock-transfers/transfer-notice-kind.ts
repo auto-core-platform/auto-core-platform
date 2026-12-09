@@ -1,24 +1,3 @@
-import type { StockTransfer } from '@/api/stock-transfers'
-
-type TransferStep = Pick<StockTransfer, 'status' | 'fromSiteId' | 'toSiteId'>
-
-/**
- * Transfers waiting for a move of the active site (AUT-1682): approve or reject and ship at the source site,
- * receive at the destination site.
- */
-export function countOpenTransferSteps(
-  transfers: readonly TransferStep[] | undefined,
-  activeSiteId: string | null,
-): number {
-  if (!activeSiteId || !Array.isArray(transfers)) return 0
-  return transfers.filter((transfer) => {
-    if (transfer.status === 'REQUESTED' || transfer.status === 'APPROVED') {
-      return transfer.fromSiteId === activeSiteId
-    }
-    return transfer.status === 'SHIPPED' && transfer.toSiteId === activeSiteId
-  }).length
-}
-
 export type TransferNoticeKind = 'requested' | 'approved' | 'rejected' | 'shipped'
 
 /**

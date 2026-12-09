@@ -8,6 +8,7 @@ export const stockTransferKeys = {
   all: ["stock-transfers"] as const,
   list: (params: { page?: number; limit?: number; status?: string } = {}) =>
     [...stockTransferKeys.all, "list", params] as const,
+  openSteps: (siteId: string) => [...stockTransferKeys.all, "open-steps", siteId] as const,
   detail: (transferId: string) =>
     [...stockTransferKeys.all, "detail", transferId] as const,
 } as const;
@@ -64,6 +65,21 @@ export function useStockTransfers(
       );
       if (!response.ok) throw new Error(i18n.t("inventory:stockTransfers.errors.listLoadFailed"));
       return (await response.json()) as StockTransfer[];
+    },
+  });
+}
+
+/** Transfer steps waiting at one site, counted by the server (AUT-1682). */
+export function useStockTransferOpenSteps(siteId: string) {
+  return useQuery<number>({
+    queryKey: stockTransferKeys.openSteps(siteId),
+    queryFn: async () => {
+      const response = await fetchWithAuth(
+        `${STOCK_TRANSFER_API}/open-steps?siteId=${encodeURIComponent(siteId)}`,
+      );
+      if (!response.ok) throw new Error(i18n.t("inventory:stockTransfers.errors.listLoadFailed"));
+      const body = (await response.json()) as components["schemas"]["StockTransferOpenStepsResponseDto"];
+      return body.count;
     },
   });
 }

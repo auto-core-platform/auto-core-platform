@@ -20,7 +20,8 @@
   "aria": {
     "mainNavigation": "Hauptnavigation",
     "navigatedTo": "Navigiert zu {{title}}",
-    "stockTransfersOpenSteps": "{{count}} offene Schritte"
+    "stockTransfersOpenSteps_one": "{{count}} offener Schritt",
+    "stockTransfersOpenSteps_other": "{{count}} offene Schritte"
   },
   "phoneNav": {
     "aria": "Schnellzugriff",

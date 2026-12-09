@@ -1,33 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { countOpenTransferSteps, transferNoticeFor } from './open-steps'
+import { transferNoticeFor } from './transfer-notice-kind'
 
 const vie = 'site-vie'
 const gra = 'site-gra'
-
-describe('countOpenTransferSteps', () => {
-  const list = [
-    { status: 'REQUESTED', fromSiteId: vie, toSiteId: gra },
-    { status: 'APPROVED', fromSiteId: vie, toSiteId: gra },
-    { status: 'SHIPPED', fromSiteId: vie, toSiteId: gra },
-    { status: 'COMPLETED', fromSiteId: vie, toSiteId: gra },
-    { status: 'REJECTED', fromSiteId: vie, toSiteId: gra },
-  ] as const
-
-  it('counts approve/ship steps at the source site', () => {
-    expect(countOpenTransferSteps(list, vie)).toBe(2)
-  })
-
-  it('counts receive steps at the destination site', () => {
-    expect(countOpenTransferSteps(list, gra)).toBe(1)
-  })
-
-  it('is zero for empty, missing or unknown data', () => {
-    expect(countOpenTransferSteps([], vie)).toBe(0)
-    expect(countOpenTransferSteps(undefined, vie)).toBe(0)
-    expect(countOpenTransferSteps(list, null)).toBe(0)
-    expect(countOpenTransferSteps(list, 'other')).toBe(0)
-  })
-})
 
 describe('transferNoticeFor', () => {
   const base = { transferNumber: 'TR-2026-0001', fromSiteId: vie, toSiteId: gra }

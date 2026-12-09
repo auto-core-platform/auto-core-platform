@@ -1,5 +1,10 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import {
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma, StockTransferStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TRANSFER_INCLUDE } from './stock-transfer-include.js';
 import { attachLineBins } from './stock-transfer-bins.js';
@@ -42,6 +47,32 @@ export class StockTransferQueryService {
         includeSourceBin: access.accessBySite.has(transfer.from_site_id),
       }),
     );
+  }
+
+  /**
+   * Steps waiting for the caller at one site (AUT-1682), counted in the database: approve/reject (OWNER/ADMIN)
+   * and ship at the source site, receive at the destination site. 403 without a membership on the site.
+   */
+  async countOpenSteps(siteId: string): Promise<{ count: number }> {
+    const access = await this.accessService.loadCallerAccess();
+    if (!access.accessBySite.has(siteId)) {
+      throw new ForbiddenException(
+        'Counting open transfer steps requires an active membership on the site.',
+      );
+    }
+    const sourceStatuses: StockTransferStatus[] = access.isAdmin
+      ? [StockTransferStatus.REQUESTED, StockTransferStatus.APPROVED]
+      : [StockTransferStatus.APPROVED];
+    const count = await this.prisma.stockTransfer.count({
+      where: {
+        tenant_id: access.tenantId,
+        OR: [
+          { from_site_id: siteId, status: { in: sourceStatuses } },
+          { to_site_id: siteId, status: StockTransferStatus.SHIPPED },
+        ],
+      },
+    });
+    return { count };
   }
 
   async detail(id: string): Promise<SerializedStockTransfer> {

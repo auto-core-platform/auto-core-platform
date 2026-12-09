@@ -100,6 +100,7 @@ function buildTransactionClient() {
       findFirst: jest.fn(),
       create: jest.fn(),
       updateMany: jest.fn(),
+      count: jest.fn(),
     },
     stockTransferLine: {
       findMany: jest.fn(),
@@ -1800,6 +1801,100 @@ describe('StockTransferService', () => {
 
       expect(notificationOutbox.enqueueInTx).not.toHaveBeenCalled();
     });
+  });
+
+  describe('recipients of the live notice (AUT-1682)', () => {
+    it('resolves only active members of the two transfer sites in the tenant, one entry per user', async () => {
+      const members = [
+        { site_id: fromSiteId, firebaseUid: 'uid-from-only' },
+        { site_id: toSiteId, firebaseUid: 'uid-to-only' },
+        { site_id: fromSiteId, firebaseUid: 'uid-both' },
+        { site_id: toSiteId, firebaseUid: 'uid-both' },
+        { site_id: fromSiteId, firebaseUid: null },
+      ].map((member) => ({
+        site_id: member.site_id,
+        tenantMember: { role: 'OWNER' },
+        user: { firebaseUid: member.firebaseUid },
+      }));
+      prisma.siteMembership.findMany.mockResolvedValue(members);
+      tx.catalogItem.findMany.mockResolvedValue([{ id: itemId }]);
+      tx.stockTransfer.create.mockResolvedValue(buildTransfer());
+
+      await service.create({
+        fromSiteId,
+        toSiteId,
+        lines: [{ catalogItemId: itemId, requestedQty: 5 }],
+      });
+
+      const recipientQuery = prisma.siteMembership.findMany.mock.calls
+        .map(([args]) => args)
+        .find((args) => args.where.site_id !== undefined);
+      expect(recipientQuery.where).toEqual(
+        expect.objectContaining({
+          tenant_id: tenantId,
+          is_active: true,
+          site_id: { in: [fromSiteId, toSiteId] },
+          tenantMember: { is_active: true },
+        }),
+      );
+      const [, payload] = jest.mocked(realtimeService.emitStockTransferUpdated)
+        .mock.calls[0];
+      expect(
+        payload.recipients.map((r: { firebaseUid: string }) => r.firebaseUid),
+      ).toEqual(['uid-from-only', 'uid-to-only', 'uid-both']);
+    });
+  });
+
+  describe('countOpenSteps (AUT-1682)', () => {
+    function membershipWithRole(role: string, siteId = fromSiteId) {
+      prisma.siteMembership.findMany.mockResolvedValue([
+        { site_id: siteId, tenantMember: { role }, user: {} },
+      ]);
+    }
+
+    it('counts approve and ship steps at the source and receive steps at the destination for an admin', async () => {
+      membershipWithRole('OWNER');
+      prisma.stockTransfer.count.mockResolvedValue(3);
+
+      await expect(service.countOpenSteps(fromSiteId)).resolves.toEqual({
+        count: 3,
+      });
+
+      expect(prisma.stockTransfer.count).toHaveBeenCalledWith({
+        where: {
+          tenant_id: tenantId,
+          OR: [
+            {
+              from_site_id: fromSiteId,
+              status: { in: ['REQUESTED', 'APPROVED'] },
+            },
+            { to_site_id: fromSiteId, status: 'SHIPPED' },
+          ],
+        },
+      });
+    });
+
+    it('leaves out requests a non-admin cannot decide', async () => {
+      membershipWithRole('SALES');
+      prisma.stockTransfer.count.mockResolvedValue(0);
+
+      await service.countOpenSteps(fromSiteId);
+
+      const where = prisma.stockTransfer.count.mock.calls[0][0].where;
+      expect(where.OR[0].status).toEqual({ in: ['APPROVED'] });
+    });
+
+    it.each(['OWNER', 'SALES'])(
+      'is 403 for a %s without membership on the site',
+      async (role) => {
+        membershipWithRole(role, fromSiteId);
+
+        await expect(service.countOpenSteps(thirdSiteId)).rejects.toThrow(
+          ForbiddenException,
+        );
+        expect(prisma.stockTransfer.count).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe('serializer + hashing', () => {

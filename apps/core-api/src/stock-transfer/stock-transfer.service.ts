@@ -45,6 +45,10 @@ export class StockTransferService {
     return this.queryService.list();
   }
 
+  countOpenSteps(siteId: string): Promise<{ count: number }> {
+    return this.queryService.countOpenSteps(siteId);
+  }
+
   detail(id: string): Promise<SerializedStockTransfer> {
     return this.queryService.detail(id);
   }

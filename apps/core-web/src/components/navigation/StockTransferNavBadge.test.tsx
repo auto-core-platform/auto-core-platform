@@ -4,35 +4,32 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { StockTransferNavBadge } from './StockTransferNavBadge'
 
-const transfers = vi.hoisted(() => ({ data: undefined as unknown }))
-vi.mock('@/api/stock-transfers', () => ({ useStockTransfers: () => ({ data: transfers.data }) }))
+const openSteps = vi.hoisted(() => ({ data: undefined as number | undefined }))
+vi.mock('@/api/stock-transfers', () => ({ useStockTransferOpenSteps: () => ({ data: openSteps.data }) }))
 
 registerGermanUiForTests()
 afterEach(cleanup)
 
-function renderBadge(siteId: string | null) {
+function renderBadge() {
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <StockTransferNavBadge activeSiteId={siteId} />
+      <StockTransferNavBadge activeSiteId="vie" />
     </QueryClientProvider>,
   )
 }
 
 describe('StockTransferNavBadge', () => {
-  it('shows the open steps of the active site with an accessible name', () => {
-    transfers.data = [
-      { status: 'REQUESTED', fromSiteId: 'vie', toSiteId: 'gra' },
-      { status: 'SHIPPED', fromSiteId: 'vie', toSiteId: 'gra' },
-    ]
-    renderBadge('vie')
-    expect(screen.getByLabelText('1 offene Schritte').textContent).toBe('1')
+  it.each([
+    [1, '1 offener Schritt'],
+    [3, '3 offene Schritte'],
+  ])('shows %i open steps with the accessible name "%s"', (count, name) => {
+    openSteps.data = count
+    renderBadge()
+    expect(screen.getByLabelText(name).textContent).toBe(String(count))
   })
 
-  it('renders nothing for an empty list or while loading', () => {
-    transfers.data = []
-    expect(renderBadge('vie').container.textContent).toBe('')
-    cleanup()
-    transfers.data = undefined
-    expect(renderBadge('vie').container.textContent).toBe('')
+  it.each([0, undefined])('renders nothing for %s', (count) => {
+    openSteps.data = count
+    expect(renderBadge().container.textContent).toBe('')
   })
 })
