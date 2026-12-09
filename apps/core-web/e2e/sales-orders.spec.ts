@@ -386,6 +386,14 @@ test.describe('Sales order emptied draft (AUT-1619)', () => {
     const customer = createMockCustomer({ id: 'cust-so-1', first_name: 'Ada', last_name: 'Lovelace' })
     const part = createMockInventoryItem({ id: 'part-1', sku: 'OIL-1', name: 'Oil Filter', price: 10 })
     const writes: string[] = []
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(`console: ${message.text()}`)
+    })
+    page.on('response', (response) => {
+      if (response.url().includes('/api/') && response.status() >= 400) errors.push(`${response.status()} ${response.url()}`)
+    })
     const saved = () => ({
       ...createMockSalesOrder({ id: 'so-empty-1', order_number: 'SO-2026-0700', status: 'DRAFT', customer }),
       items: [{ id: 'line-1' }],
@@ -429,6 +437,11 @@ test.describe('Sales order emptied draft (AUT-1619)', () => {
     await page.getByRole('button', { name: deSales.shared.cancel }).click()
     await expect(page).toHaveURL(/\/sales-orders$/)
     expect(writes).toEqual(['POST', 'PATCH', 'DELETE'])
+    // The list must be rendered (not a skeleton) and must not contain the deleted draft.
+    await expect(page.getByRole('heading', { name: deSales.orders.list.title })).toBeVisible()
+    await expect(page.getByPlaceholder(deSales.orders.list.searchPlaceholder)).toBeVisible()
+    await expect(page.getByText('SO-2026-0700')).toHaveCount(0)
+    expect(errors).toEqual([])
     await testInfo.attach('sales-order-emptied-draft-cancelled-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
