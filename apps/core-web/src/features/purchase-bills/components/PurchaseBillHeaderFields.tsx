@@ -7,6 +7,7 @@ import { VendorCombobox } from '@/components/purchase-invoices/VendorCombobox'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { useDuplicateBillNumber } from '@/api/usePurchaseBillDuplicate'
 import type { PurchaseBillFormModel } from '../form-model'
+import { isDueBeforeInvoiceDate } from '../bill-utils'
 import { SkontoText } from './SkontoText'
 
 export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel }) {
@@ -15,6 +16,7 @@ export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel
     void ensureNamespaceLoaded('finance')
   }, [])
 
+  const dueBeforeInvoice = isDueBeforeInvoiceDate(form.invoiceDate, form.dueDate)
   const [checkedNumber, setCheckedNumber] = useState('')
   const duplicate = useDuplicateBillNumber(
     form.vendorId,
@@ -85,7 +87,19 @@ export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel
               form.setDueDate(event.target.value)
               form.queueSave({ dueDate: event.target.value }, true)
             }}
+            aria-invalid={dueBeforeInvoice ? true : undefined}
+            aria-describedby={dueBeforeInvoice ? 'dueDate-error' : undefined}
           />
+          {dueBeforeInvoice && (
+            <p
+              id="dueDate-error"
+              role="alert"
+              className="text-sm text-destructive"
+              data-testid="due-before-invoice-hint"
+            >
+              {t('purchaseBills.form.dueBeforeInvoiceDate')}
+            </p>
+          )}
         </div>
       </div>
       {form.skonto && (
