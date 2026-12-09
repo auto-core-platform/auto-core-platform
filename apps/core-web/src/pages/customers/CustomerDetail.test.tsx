@@ -16,6 +16,9 @@ import {
 } from '@/lib/intent-prefetch'
 import { formatCurrency as formatCurrencyRaw } from '@/lib/utils'
 import { deCustomers } from '@/test/de-customers'
+import deCommon from '../../../../../locales/de/common.json'
+
+const editLabel = (field: string) => deCommon.contactValue.editContact.replace('{{field}}', field)
 import { PageBreadcrumbsProvider, PageContainerWithBreadcrumbs } from '@/components/layout/PageBreadcrumbs'
 
 const mockNavigate = vi.fn()
@@ -514,7 +517,7 @@ describe('CustomerDetail characterization', () => {
 
       fireEvent.click(
         field === 'email' || field === 'phone'
-          ? screen.getByRole('button', { name: `${ariaLabel} ändern` })
+          ? screen.getByRole('button', { name: editLabel(ariaLabel) })
           : screen.getByText(shown),
       )
       fireEvent.change(screen.getByLabelText(ariaLabel), { target: { value: 'next value' } })
@@ -543,7 +546,7 @@ describe('CustomerDetail characterization', () => {
       mutateAsync.mockRejectedValue(new Error('Email already used'))
       renderDetail(baseCustomer())
 
-      fireEvent.click(screen.getByRole('button', { name: `${detail.aria.email} ändern` }))
+      fireEvent.click(screen.getByRole('button', { name: editLabel(detail.aria.email) }))
       fireEvent.change(screen.getByLabelText(detail.aria.email), { target: { value: 'dup@example.com' } })
       fireEvent.keyDown(screen.getByLabelText(detail.aria.email), { key: 'Enter' })
 
@@ -556,7 +559,7 @@ describe('CustomerDetail characterization', () => {
       mutateAsync.mockRejectedValue('boom')
       renderDetail(baseCustomer())
 
-      fireEvent.click(screen.getByRole('button', { name: `${detail.aria.email} ändern` }))
+      fireEvent.click(screen.getByRole('button', { name: editLabel(detail.aria.email) }))
       fireEvent.change(screen.getByLabelText(detail.aria.email), { target: { value: 'dup@example.com' } })
       fireEvent.keyDown(screen.getByLabelText(detail.aria.email), { key: 'Enter' })
 

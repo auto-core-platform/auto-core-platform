@@ -6,6 +6,9 @@ import {
 } from './utils/mock-factories';
 import { DE_CUSTOMERS } from './helpers/de-customers';
 import { DE_STATUS, DE_CONSENT_PURPOSE } from './helpers/de-enums';
+import deCommon from '../../../locales/de/common.json' with { type: 'json' };
+import { trackErrors } from './utils/track-errors';
+import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake';
 import enCustomers from '../../../locales/en/customers.json' with { type: 'json' };
 import { expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout';
 
@@ -25,7 +28,7 @@ import { expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout';
  */
 
 const CUSTOMER_ID = 'cust-detail-001';
-const DE_COMMON_EDIT = 'ändern';
+const editLabel = (field: string) => deCommon.contactValue.editContact.replace('{{field}}', field);
 
 test.describe('Blueprint: Customer Detail Page', () => {
   test.beforeEach(async ({ page }) => {
@@ -366,7 +369,7 @@ test.describe('Blueprint: Customer Detail Page', () => {
     // Click the displayed email text to enter editing mode.
     // InlineEdit renders a <button> wrapping the display value; the aria-labelled
     // <input> only appears after clicking.
-    await page.getByRole('button', { name: new RegExp(`${DE_CUSTOMERS.detail.aria.email} ${DE_COMMON_EDIT}`) }).click();
+    await page.getByRole('button', { name: editLabel(DE_CUSTOMERS.detail.aria.email) }).click();
 
     // The InlineEdit now shows an <Input> with aria-label="Customer email"
     const input = page.getByLabel(DE_CUSTOMERS.detail.aria.email);
@@ -425,7 +428,7 @@ test.describe('Customer contact editor on a phone (AUT-883)', () => {
       );
       await page.goto(`/customers/${CUSTOMER_ID}`);
 
-      await page.getByRole('button', { name: new RegExp(`${DE_CUSTOMERS.detail.aria.phone} ${DE_COMMON_EDIT}`) }).click();
+      await page.getByRole('button', { name: editLabel(DE_CUSTOMERS.detail.aria.phone) }).click();
 
       const editor = page.getByRole('textbox', { name: DE_CUSTOMERS.detail.aria.phone });
       expect((await editor.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -1648,7 +1651,15 @@ test.describe('Customer detail Kontaktpräferenzen and Fahrzeuge on phone (AUT-1
 // AUT-1766: phone and e-mail are links; editing starts only from the pencil button.
 test.describe('Customer contact links (AUT-1766)', () => {
   for (const width of [375, 1280]) {
-    test(`${width}px: phone is a tel: link, a click opens no editor, the pencil is a 44px target`, async ({ page }, testInfo) => {
+    test(`${width}px: phone is a tel: link, a click opens no editor, only the pencil edits (≥44px at 375)`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page);
+      await ensureDefaultScopeContextHandshake(page);
+      // Shell calls this flow does not care about answer empty, so the error check only sees real failures.
+      for (const path of ['/api/me/sites', '/api/saved-views', `/api/finance/legacy-open-items/customers/${CUSTOMER_ID}/summary`, `/api/customers/${CUSTOMER_ID}/notes`, '/api/finance/receivables/summary']) {
+        await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+          route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+        );
+      }
       await page.setViewportSize({ width, height: 844 });
       await page.route(AutoCorePage.apiRouteMatcher(/\/api\/tyre-sets\/by-customer\/.*/), (route) =>
         route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
@@ -1679,13 +1690,19 @@ test.describe('Customer contact links (AUT-1766)', () => {
       await phone.click();
       await expect(page.getByRole('textbox', { name: DE_CUSTOMERS.detail.aria.phone })).toHaveCount(0);
 
-      const pencil = page.getByRole('button', { name: new RegExp(`${DE_CUSTOMERS.detail.aria.phone} ${DE_COMMON_EDIT}`) });
+      const pencil = page.getByRole('button', { name: editLabel(DE_CUSTOMERS.detail.aria.phone) });
       if (width === 375) expect((await pencil.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 
       await testInfo.attach(`customer-contact-links-de-${width}`, {
         body: await page.locator('a[href^="tel:"]').locator('xpath=ancestor::div[contains(@class,"space-y-4")][1]').screenshot(),
         contentType: 'image/png',
       });
+
+      await pencil.click();
+      await expect(page.getByRole('textbox', { name: DE_CUSTOMERS.detail.aria.phone })).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('textbox', { name: DE_CUSTOMERS.detail.aria.phone })).toHaveCount(0);
+      expect(errors).toEqual([]);
     });
   }
 });

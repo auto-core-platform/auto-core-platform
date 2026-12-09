@@ -44,6 +44,7 @@ function ContactEditor({ kind, initial, maxLength, placeholder, ariaLabel, onSav
       // The save handler reports the failure itself; the editor stays open for a retry.
       done.current = false
       setSaving(false)
+      requestAnimationFrame(() => inputRef.current?.focus())
     }
   }
   const cancel = () => {
@@ -126,19 +127,23 @@ export function ContactValue({
       <a
         href={contactHref(kind, text)}
         aria-label={`${kind === 'phone' ? t('contactValue.callLabel') : t('contactValue.mailLabel')}: ${text}`}
-        className='inline-flex min-h-6 min-w-0 items-center text-sm text-primary hover:underline max-sm:min-h-11'
+        className='inline-flex min-h-6 min-w-0 items-center text-sm text-primary hover:underline max-sm:min-h-11 pointer-coarse:min-h-11'
       >
-        <TruncatedValueTooltip value={text}>
-          <span className='truncate' title={text}>
-            {text}
-          </span>
-        </TruncatedValueTooltip>
+        {kind === 'email' ? (
+          <TruncatedValueTooltip value={text}>
+            <span className='truncate' title={text}>
+              {text}
+            </span>
+          </TruncatedValueTooltip>
+        ) : (
+          <span className='truncate'>{text}</span>
+        )}
       </a>
       {!readOnly && (
         <button
           type='button'
           onClick={() => setEditing(true)}
-          aria-label={`${ariaLabel} ${t('contactValue.editContact')}`}
+          aria-label={t('contactValue.editContact', { field: ariaLabel })}
           className='inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted max-sm:h-11 max-sm:w-11 pointer-coarse:h-11 pointer-coarse:w-11'
         >
           <Pencil className='h-3.5 w-3.5' />

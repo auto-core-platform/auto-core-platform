@@ -114,8 +114,11 @@ describe('VehicleInfoCard main contact (AUT-1766)', () => {
     expect(screen.queryByRole('button', { name: / ändern$/ })).not.toBeInTheDocument()
   })
 
-  it('shows no contact links when the customer has none', () => {
-    renderCard()
+  it('shows no contact links when the customer has no phone and no e-mail', () => {
+    renderCard({
+      ...vehicle,
+      customer: { id: 'c1', type: 'PRIVATE', first_name: 'Andrea', last_name: 'Steiner', phone: '', email: null },
+    } as unknown as VehicleDetailResponse)
 
     expect(document.querySelector('a[href^="tel:"], a[href^="mailto:"]')).toBeNull()
   })
