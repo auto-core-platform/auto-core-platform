@@ -476,6 +476,10 @@ test.describe('Sales order part search stock (AUT-1622)', () => {
     await expect(inStockOption).toContainText('Lagerplatz A-01')
     await expect(outOfStockOption).toContainText(deSales.orders.create.stock.none)
     expect((await inStockOption.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    const popover = await page.locator('[data-radix-popper-content-wrapper] > *').first().boundingBox()
+    expect(popover).not.toBeNull()
+    expect(popover!.x).toBeGreaterThanOrEqual(0)
+    expect(popover!.x + popover!.width).toBeLessThanOrEqual(PHONE.width)
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
     await testInfo.attach('sales-order-part-search-stock-de-375', {
       body: await page.screenshot(),

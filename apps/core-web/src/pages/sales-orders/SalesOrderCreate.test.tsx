@@ -284,26 +284,4 @@ describe('SalesOrderCreate autosave', () => {
     expect(createMutation).not.toHaveBeenCalled()
     expect(mockNavigate).not.toHaveBeenCalled()
   })
-  it('shows stock and bin in the part search and the available stock on the line', async () => {
-    asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
-    asMock(inventoryApi.useInventory).mockReturnValue({
-      data: {
-        data: [
-          { id: 'part-1', sku: 'OIL-1', name: 'Oil Filter', price: 10, quantity_available: 4, default_location: 'A-01' },
-          { id: 'part-2', sku: 'OIL-2', name: 'Oil Filter XL', price: 12, quantity_available: 0 },
-        ],
-      },
-      isLoading: false,
-    })
-    renderPage()
-    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.addLine }))
-
-    expect(await screen.findByText('verfügbar 4')).toBeInTheDocument()
-    expect(screen.getByText('Lagerplatz A-01')).toBeInTheDocument()
-    expect(screen.getByText(deSales.orders.create.stock.none)).toBeInTheDocument()
-
-    fireEvent.click(screen.getByText('OIL-2'))
-    expect(await screen.findByText(deSales.orders.create.stock.none)).toBeInTheDocument()
-    expect(document.querySelector('[data-stock-state="out-of-stock"]')).not.toBeNull()
-  })
 })

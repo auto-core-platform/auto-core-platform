@@ -30,7 +30,7 @@ export function SalesOrderItemSearch({ onPick }: { onPick: (item: InventoryItem)
           <Plus className="mr-2 h-4 w-4" /> {t('orders.create.addLine')}
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-[400px] p-0" align="end">
+      <PopoverContent className="w-[min(400px,calc(100vw-1rem))] p-0" align="end">
         <Command shouldFilter={false}>
           <CommandInput
             placeholder={t('orders.create.searchPartsBySku')}
