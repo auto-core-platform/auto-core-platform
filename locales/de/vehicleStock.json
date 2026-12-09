@@ -128,6 +128,13 @@
     "viewStock": "Bestand anzeigen",
     "buyer": "Käufer",
     "salePriceGross": "Verkaufspreis (brutto)",
+    "priceInsight": {
+      "fromListing": "Aus Inserat",
+      "listingPrice": "Inseratspreis",
+      "discount": "Nachlass",
+      "markup": "Aufschlag",
+      "margin": "Marge"
+    },
     "gewaehrleistung": "Gewährleistung",
     "contractDate": "Vertragsdatum",
     "handoverDate": "Übergabedatum",
