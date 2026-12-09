@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/popover'
 import { useVendors } from '@/api/vendors'
 import type { Vendor } from '@/api/types'
+import { selectableVendors } from '@/lib/selectable-vendors'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 
 interface VendorComboboxProps {
@@ -42,7 +43,8 @@ export function VendorCombobox({ value, onChange, clearLabel, onClear }: VendorC
   const { data: responseData } = useVendors(undefined, { enabled: !onClear || open || Boolean(value), includeInactive: true })
 
   const allVendors = (Array.isArray(responseData) ? responseData : responseData?.data || []) as Vendor[]
-  const vendors = allVendors.filter((v) => v.is_active !== false || v.id === value)
+  // As a list filter (`onClear`) every vendor stays selectable, so the bills of an inactive vendor can still be found.
+  const vendors = onClear ? allVendors : selectableVendors(allVendors, value)
 
   const selectedVendor = allVendors.find((v) => v.id === value)
 

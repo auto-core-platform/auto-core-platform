@@ -39,6 +39,7 @@ import {
   type PurchaseOrderActionContext,
   type PurchaseOrderDetailActionRecord,
   type VendorDetailActionContext,
+  type VendorStatusActionContext,
 } from '@/features/actions/purchasing-vendor-actions'
 import type { VehicleRowActionContext } from '@/features/actions/vehicle-row-actions'
 import { createVehicleRowActions } from '@/features/actions/vehicle-row-actions'
@@ -84,7 +85,7 @@ type PaletteContextRunContexts = {
   creditNote: CreditNoteRowActionContext
   salesOrder: SalesOrderRowActionContext
   purchaseOrder?: PurchaseOrderActionContext
-  vendor?: VendorDetailActionContext
+  vendor?: VendorDetailActionContext & VendorStatusActionContext
   invoice?: { onDownloadPdf: (invoice: Invoice) => Promise<unknown>; navigate: NavigateFunction }
   vehicleStock?: VehicleStockDetailActionContext & { openCostDialog: () => void }
 }
@@ -482,10 +483,10 @@ function vendorItems(input: PaletteSectionInput): PaletteContextAction[] {
   const vendor = input.records.vendor
   const runContext = input.runContexts.vendor
   if (!vendor || !runContext) return []
-  const detail = createVendorDetailActions(input.translations.finance)
+  const detail = createVendorDetailActions(input.translations.finance, vendor.is_active)
   const list = createVendorListActions(input.translations.finance)
   return mapRegistryActionsToPalette(
-    [detail.importPriceList, detail.newPurchaseOrder, detail.newPurchaseBill, list.remove],
+    [detail.importPriceList, detail.newPurchaseOrder, detail.newPurchaseBill, detail.toggleActive, list.remove],
     input.access,
     vendor,
     runContext,

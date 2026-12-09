@@ -34,12 +34,12 @@ export function VendorStatusToggle({
 }) {
   const { t } = useTranslation('finance')
   const access = useAccess()
-  const { toggleActive } = useMemo(() => createVendorDetailActions(t), [t])
+  const { toggleActive } = useMemo(() => createVendorDetailActions(t, !isInactive), [t, isInactive])
   return (
     <RegistryActionButton
       action={toggleActive}
       record={{ id: vendorId, is_active: !isInactive }}
-      runContext={{ onSetActive: onChange }}
+      runContext={{ onSetActive: (_id, isActive) => onChange(isActive) }}
       access={access}
       label={t(isInactive ? 'vendors.detail.activate' : 'vendors.detail.deactivate')}
       showIcon={false}

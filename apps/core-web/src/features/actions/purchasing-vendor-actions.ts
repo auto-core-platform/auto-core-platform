@@ -40,7 +40,7 @@ export type PurchaseOrderListActionContext = {
   onFilterOverdue: () => void
 }
 
-export type VendorActionRecord = Pick<Vendor, 'id' | 'name'>
+export type VendorActionRecord = Pick<Vendor, 'id' | 'name'> & Partial<Pick<Vendor, 'is_active'>>
 
 export type VendorListActionContext = {
   navigate: NavigateFunction
@@ -53,7 +53,9 @@ export type VendorDetailActionContext = {
   onDelete: (vendorId: string) => void | Promise<void>
 }
 
-type VendorStatusActionContext = { onSetActive: (isActive: boolean) => void | Promise<void> }
+export type VendorStatusActionContext = {
+  onSetActive: (vendorId: string, isActive: boolean) => void | Promise<void>
+}
 
 export function purchaseOrderItemDeleteActionId(itemId: string): string {
   return `${ENTITY_ACTION_IDS.purchaseOrderDeleteItem}.${itemId.replaceAll('-', '')}`
@@ -266,7 +268,7 @@ export function createVendorListActions(t: TFunction<'finance'>) {
   return { create, remove }
 }
 
-export function createVendorDetailActions(t: TFunction<'finance'>) {
+export function createVendorDetailActions(t: TFunction<'finance'>, isActive = true) {
   const importPriceList: EntityActionDefinition<VendorActionRecord, Pick<VendorDetailActionContext, 'navigate'>> = {
     id: ENTITY_ACTION_IDS.vendorImportPriceList,
     kind: 'navigate',
@@ -285,7 +287,7 @@ export function createVendorDetailActions(t: TFunction<'finance'>) {
     label: t('vendors.detail.purchaseOrder'),
     icon: Package,
     isAllowed: canCreatePurchaseOrder,
-    isEnabled: () => true,
+    isEnabled: (vendor) => vendor.is_active !== false,
     run: (vendor, { navigate }) => {
       navigate(`/purchase-orders/new?vendorId=${vendor.id}`)
     },
@@ -303,15 +305,15 @@ export function createVendorDetailActions(t: TFunction<'finance'>) {
     },
   }
 
-  /** AUT-1835: deactivates an active vendor and reactivates an inactive one; the page chooses the label from the status. */
+  /** AUT-1835: deactivates an active vendor and reactivates an inactive one; the label follows `isActive`. */
   const toggleActive: EntityActionDefinition<Pick<Vendor, 'id' | 'is_active'>, VendorStatusActionContext> = {
     id: ENTITY_ACTION_IDS.vendorToggleActive,
     kind: 'run',
-    label: t('vendors.detail.deactivate'),
+    label: t(isActive ? 'vendors.detail.deactivate' : 'vendors.detail.activate'),
     icon: Power,
     isAllowed: canManageVendors,
     isEnabled: () => true,
-    run: (vendor, { onSetActive }) => onSetActive(!vendor.is_active),
+    run: (vendor, { onSetActive }) => onSetActive(vendor.id, !vendor.is_active),
   }
 
   return { importPriceList, newPurchaseOrder, newPurchaseBill, toggleActive }
