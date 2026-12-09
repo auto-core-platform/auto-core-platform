@@ -981,6 +981,8 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
 
     const totalHeader = page.locator('thead th').filter({ hasText: DE_SALES.invoices.list.columns.total });
     await expect(totalHeader).toBeVisible();
+    // AUT-1587: the Fällig-am column makes the table wider than the region at 1280px; it scrolls inside its own region.
+    await totalHeader.scrollIntoViewIfNeeded();
     const totalHeaderBox = await totalHeader.boundingBox();
     const scrollRegionBox = await scrollRegion(page).boundingBox();
     expect(totalHeaderBox).not.toBeNull();
