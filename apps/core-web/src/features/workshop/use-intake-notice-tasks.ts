@@ -30,6 +30,7 @@ export function useIntakeNoticeTasks(vehicleId: string | undefined, enabled = tr
   const query = useVehicleNotices(vehicleId ?? '', 'OPEN')
   const canAddTask = canOpenBackOfficeDetail(useAccess())
   const [overrides, setOverrides] = useState<Record<string, boolean>>({})
+  const [attaching, setAttaching] = useState(false)
 
   const notices = vehicleId && canAddTask && enabled ? selectIntakeNotices(query.data?.data ?? []) : []
   const targets = selectNoticeTargets(notices)
@@ -42,6 +43,7 @@ export function useIntakeNoticeTasks(vehicleId: string | undefined, enabled = tr
   const attach = async (orderId: string): Promise<void> => {
     const chosen = targets.filter((target) => isChecked(target.id))
     if (chosen.length === 0) return
+    setAttaching(true)
     const failed: string[] = []
     for (const target of chosen) {
       try {
@@ -50,13 +52,15 @@ export function useIntakeNoticeTasks(vehicleId: string | undefined, enabled = tr
         failed.push(target.label)
       }
     }
+    setAttaching(false)
+    reset()
     void queryClient.invalidateQueries({ queryKey: vehicleNoticeKeys.all })
     void queryClient.invalidateQueries({ queryKey: workshopKeys.all })
     if (failed.length > 0) toast.error(t('vehicleNotices.intakeTaskFailed', { actions: failed.join(', ') }))
   }
 
   const selection: IntakeNoticeSelection = { candidateIds, isChecked, onToggle }
-  return { selection, attach, reset }
+  return { selection, attach, reset, attaching }
 }
 
 /** Wraps an order create so the checked tasks follow it; the order is returned even when a task failed. */
