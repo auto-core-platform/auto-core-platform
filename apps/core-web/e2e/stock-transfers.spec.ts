@@ -6,6 +6,7 @@ import enFinance from '../../../locales/en/finance.json' with { type: 'json' }
 import enInventory from '../../../locales/en/inventory.json' with { type: 'json' }
 import { DE_STATUS } from './helpers/de-enums'
 import { DE_COMMON_ACTIONS, DE_INVENTORY } from './helpers/de-inventory'
+import { trackFlowErrors } from './helpers/flow-errors'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { contentClippedByAncestor, controlsShorterThan44, expectNoPageScroll, pageOverflow } from './utils/phone-layout'
 import {
@@ -724,6 +725,7 @@ test.describe('Stock Transfer ship source bins (AUT-1673)', () => {
   ]
 
   async function routeShipTransfer(page: Page, stocks: unknown[]) {
+    const flowErrors = trackFlowErrors(page)
     await page.route(
       AutoCorePage.apiRouteMatcher(`/api/inventory/${CATALOG_ITEM_ID}/stock-by-location`),
       async (route) => {
@@ -742,6 +744,7 @@ test.describe('Stock Transfer ship source bins (AUT-1673)', () => {
     const transfer = binTransfer('APPROVED', { approved: '3.000', shipped: '0.000', received: '0.000' })
     transfer.lines[0] = { ...transfer.lines[0], sourceLocationId: null, fromBinCode: null, fromBinName: null }
     await routeTransferDetail(page, transfer, { locations: SHIP_BINS, activeSiteId: MAIN_SITE_ID })
+    return flowErrors
   }
 
   const stockedRow = {
@@ -758,7 +761,7 @@ test.describe('Stock Transfer ship source bins (AUT-1673)', () => {
       page,
     }, testInfo) => {
       await page.setViewportSize({ width, height })
-      await routeShipTransfer(page, [stockedRow])
+      const flowErrors = await routeShipTransfer(page, [stockedRow])
 
       const combobox = page.locator('main [role=combobox]').first()
       await expect(combobox).toContainText('WH-VIE-01-A01')
@@ -767,6 +770,8 @@ test.describe('Stock Transfer ship source bins (AUT-1673)', () => {
       await combobox.click()
       await expect(page.getByRole('option')).toHaveCount(1)
       await expect(page.getByRole('option', { name: /General Bin/ })).toHaveCount(0)
+      expect(flowErrors.consoleErrors).toEqual([])
+      expect(flowErrors.failedResponses).toEqual([])
       await testInfo.attach(`ship-source-bin-with-stock-preselected-de-${width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',

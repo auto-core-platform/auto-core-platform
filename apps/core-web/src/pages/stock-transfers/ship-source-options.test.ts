@@ -20,13 +20,14 @@ function stock(
   };
 }
 
+const BINS = new Set(["a", "b", "c"]);
+
 describe("buildShipSourceOptions", () => {
   it("keeps only bins with available stock, largest first", () => {
-    const options = buildShipSourceOptions([
-      stock("a", 2),
-      stock("b", 5, 5),
-      stock("c", 8),
-    ]);
+    const options = buildShipSourceOptions(
+      [stock("a", 2), stock("b", 5, 5), stock("c", 8)],
+      BINS,
+    );
     expect(
       options.map((option) => [option.locationId, option.available]),
     ).toEqual([
@@ -36,12 +37,21 @@ describe("buildShipSourceOptions", () => {
   });
 
   it("returns nothing when the article has no stock", () => {
-    expect(buildShipSourceOptions([])).toEqual([]);
+    expect(buildShipSourceOptions([], BINS)).toEqual([]);
+  });
+
+  it("drops stock on locations that are not bins", () => {
+    const options = buildShipSourceOptions(
+      [stock("wh", 50), stock("a", 2)],
+      BINS,
+    );
+    expect(options.map((option) => option.locationId)).toEqual(["a"]);
+    expect(pickDefaultShipSource(options, [])).toBe("a");
   });
 });
 
 describe("pickDefaultShipSource", () => {
-  const options = buildShipSourceOptions([stock("a", 2), stock("c", 8)]);
+  const options = buildShipSourceOptions([stock("a", 2), stock("c", 8)], BINS);
 
   it("prefers the default bin of the article when it holds stock", () => {
     expect(pickDefaultShipSource(options, ["a"])).toBe("a");
@@ -53,7 +63,7 @@ describe("pickDefaultShipSource", () => {
 
   it("picks the only bin", () => {
     expect(
-      pickDefaultShipSource(buildShipSourceOptions([stock("a", 3)]), []),
+      pickDefaultShipSource(buildShipSourceOptions([stock("a", 3)], BINS), []),
     ).toBe("a");
   });
 

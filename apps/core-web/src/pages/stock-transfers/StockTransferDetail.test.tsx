@@ -809,12 +809,23 @@ describe('StockTransferDetail', () => {
       )
     })
 
-    it('shows an empty hint and keeps shipping blocked when the article has no stock', () => {
-      setup({ transfer: { status: 'APPROVED' }, lines: [{ ...baseLine }], stocks: [] })
+    it('neither lists nor preselects stock on a location that is not a bin', async () => {
+      setup({
+        transfer: { status: 'APPROVED' },
+        lines: [{ ...baseLine }],
+        stocks: [
+          stockRow('wh-1', 'W-1', 'Hauptlager', 50),
+          stockRow('bin-1', 'A-1', 'Regal 1', 8),
+        ],
+      })
       renderPage()
 
-      expect(within(lineRow()).getByText(detail.noSourceStock)).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: actions.ship })).toBeDisabled()
+      await waitFor(() =>
+        expect(within(lineRow()).getByRole('combobox')).toHaveTextContent('A-1 — Regal 1 · 8 Stk.'),
+      )
+      fireEvent.click(within(lineRow()).getByRole('combobox'))
+      expect(screen.getAllByRole('option')).toHaveLength(1)
+      expect(screen.queryByRole('option', { name: /W-1/ })).not.toBeInTheDocument()
     })
 
     it('lets the chosen bin override the preset source bin', async () => {

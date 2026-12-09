@@ -8,11 +8,13 @@ export interface ShipSourceOption {
   available: number | null;
 }
 
-/** Bins that hold available stock of the article, largest quantity first. */
+/** Bins (only those: the server rejects any other source) that hold available stock of the article, largest first. */
 export function buildShipSourceOptions(
   stocks: InventoryStockByLocation[],
+  binIds: ReadonlySet<string>,
 ): ShipSourceOption[] {
   return stocks
+    .filter((stock) => binIds.has(stock.location_id))
     .map((stock) => ({
       locationId: stock.location_id,
       code: stock.location_code,

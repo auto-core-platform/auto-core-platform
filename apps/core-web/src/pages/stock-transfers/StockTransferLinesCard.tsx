@@ -143,7 +143,8 @@ function useShipSourceOptions({ line, ctx }: LineProps) {
   const { data: item } = useInventoryItem(line.catalogItemId)
   const defaultKey = (item?.default_locations ?? []).map((entry) => entry.location_id).join(',')
   const stocks = stockQuery.data
-  const options = useMemo(() => (stocks ? buildShipSourceOptions(stocks) : []), [stocks])
+  const binIds = useMemo(() => new Set(ctx.bins.map((bin) => bin.id)), [ctx.bins])
+  const options = useMemo(() => (stocks ? buildShipSourceOptions(stocks, binIds) : []), [stocks, binIds])
   const preset = line.sourceLocationId
   const presetBin = preset ? ctx.bins.find((bin) => bin.id === preset) : undefined
   const extra =
