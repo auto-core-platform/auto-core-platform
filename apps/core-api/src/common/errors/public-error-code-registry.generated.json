@@ -2335,6 +2335,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_TOTAL_MISMATCH": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_ORDER_COMPLETED_READ_ONLY": {
       "public": true,
       "params": []

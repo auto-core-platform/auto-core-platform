@@ -569,6 +569,7 @@
     "PUBLIC_API_WRITE_DISABLED": "Schreibzugriff über die öffentliche API ist für diesen Mandanten nicht aktiviert.",
     "PURCHASE_INVOICE_DUPLICATE_NUMBER": "Zu diesem Lieferanten gibt es bereits eine Rechnung mit dieser Rechnungsnummer.",
     "PURCHASE_INVOICE_QUANTITY_NOT_POSITIVE": "Die Menge einer Position mit Bestellbezug muss größer als 0 sein.",
+    "PURCHASE_INVOICE_TOTAL_MISMATCH": "Die Summe weicht vom Betrag laut Beleg ab. Bitte bestätigen.",
     "PURCHASE_ORDER_COMPLETED_READ_ONLY": "Diese Bestellung ist abgeschlossen und kann nicht mehr geändert werden. Legen Sie stattdessen eine neue Bestellung beim Lieferanten an.",
     "PURCHASE_PAYMENT_ALREADY_CANCELLED": "Die Zahlung wurde bereits storniert.",
     "PURCHASE_PAYMENT_AMOUNT_INVALID": "Der Zahlungsbetrag muss größer als null sein.",

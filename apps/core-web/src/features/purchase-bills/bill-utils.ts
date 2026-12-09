@@ -36,6 +36,21 @@ export function calculateBillTotals(lines: BillLine[]) {
   }
 }
 
+/** The gross amount typed from the paper bill; null when empty or not a non-negative number. */
+export function parseDocumentTotal(value: string): number | null {
+  const normalized = value.trim().replace(',', '.')
+  if (!normalized) return null
+  const parsed = Number(normalized)
+  return Number.isFinite(parsed) && parsed >= 0 ? Math.round(parsed * 100) / 100 : null
+}
+
+/** Document total minus calculated total in cents precision; null while no document total is entered. */
+export function calculateTotalDifference(documentTotal: string, grandTotal: number): number | null {
+  const entered = parseDocumentTotal(documentTotal)
+  if (entered === null) return null
+  return (Math.round(entered * 100) - Math.round(grandTotal * 100)) / 100
+}
+
 export function groupReceiptSummaries(unbilledItems: UnbilledReceiptItem[]): ReceiptSummary[] {
   const grouped = new Map<string, ReceiptSummary>()
 

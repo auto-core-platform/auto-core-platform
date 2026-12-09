@@ -148,6 +148,91 @@ describe('PurchaseBillForm Characterization', () => {
   })
 })
 
+describe('PurchaseBillForm document total (AUT-1534)', () => {
+  const setup = (documentTotal: string | null) => {
+    const updateMutation = vi.fn().mockResolvedValue({ id: 'bill-1' })
+    const postMutation = vi.fn().mockResolvedValue({ id: 'bill-1' })
+    asMock(purchaseApi.useUnbilledReceipts).mockReturnValue({ data: [], isLoading: false })
+    asMock(vendorApi.useVendors).mockReturnValue({ data: { data: [] }, isLoading: false })
+    asMock(vendorApi.useVendor).mockReturnValue({ data: { id: 'vendor-1', name: 'Vendor One' }, isLoading: false })
+    asMock(inventoryApi.useInventory).mockReturnValue({ data: { data: [] }, isLoading: false })
+    asMock(purchaseApi.useCreatePurchaseInvoice).mockReturnValue({ mutateAsync: vi.fn() })
+    asMock(purchaseApi.useUpdatePurchaseInvoice).mockReturnValue({ mutateAsync: updateMutation, isPending: false })
+    asMock(purchaseApi.usePostPurchaseInvoice).mockReturnValue({ mutateAsync: postMutation })
+    asMock(purchaseApi.useDeletePurchaseInvoiceLine).mockReturnValue({ mutateAsync: vi.fn() })
+    render(
+      <MemoryRouter>
+        <QueryClientProvider client={new QueryClient()}>
+          <PurchaseBillForm
+            initialData={{ ...mockInitialData, document_total: documentTotal } as unknown as PurchaseInvoice}
+            onSuccess={vi.fn()}
+            onCancel={vi.fn()}
+          />
+        </QueryClientProvider>
+      </MemoryRouter>,
+    )
+    return { updateMutation, postMutation }
+  }
+
+  const differenceTile = () => screen.getByTestId('bill-difference-tile')
+  const openPostDialog = () =>
+    fireEvent.click(screen.getAllByRole('button', { name: deFinance.actions.postBill })[0])
+
+  it('shows the saved document total and a dash while it is empty', () => {
+    setup(null)
+    expect(screen.getByLabelText(deFinance.purchaseBills.form.documentTotal)).toHaveValue('')
+    expect(differenceTile()).toHaveTextContent('–')
+  })
+
+  it('updates the difference live and saves the document total', async () => {
+    const { updateMutation } = setup('120.00')
+    expect(within(differenceTile()).getByText(formattedCurrencyPattern(0))).toBeInTheDocument()
+    expect(differenceTile().className).toContain('text-success')
+
+    fireEvent.change(screen.getByLabelText(deFinance.purchaseBills.form.documentTotal), {
+      target: { value: '140' },
+    })
+    expect(within(differenceTile()).getByText(formattedCurrencyPattern(20))).toBeInTheDocument()
+    expect(differenceTile().className).toContain('text-destructive')
+    await waitFor(() => {
+      expect(updateMutation).toHaveBeenCalledWith(
+        expect.objectContaining({ payload: expect.objectContaining({ documentTotal: 140 }) }),
+      )
+    }, { timeout: 2000 })
+  })
+
+  it('posts a matching bill after the plain confirmation without acknowledgement', async () => {
+    const { postMutation } = setup('120.00')
+    openPostDialog()
+    const dialog = await screen.findByRole('alertdialog')
+    expect(within(dialog).getByText(deFinance.purchaseBills.form.postConfirmDescription)).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: deFinance.actions.postBill }))
+    await waitFor(() => {
+      expect(postMutation).toHaveBeenCalledWith({ id: 'bill-1', acknowledgeTotalDifference: false })
+    })
+  })
+
+  it('asks for confirmation with the difference and posts only with acknowledgement', async () => {
+    const { postMutation } = setup('140.00')
+    openPostDialog()
+    const dialog = await screen.findByRole('alertdialog')
+    expect(within(dialog).getByText(/weicht um .* vom Beleg ab/)).toBeInTheDocument()
+    expect(postMutation).not.toHaveBeenCalled()
+    fireEvent.click(within(dialog).getByRole('button', { name: deFinance.purchaseBills.form.postAnyway }))
+    await waitFor(() => {
+      expect(postMutation).toHaveBeenCalledWith({ id: 'bill-1', acknowledgeTotalDifference: true })
+    })
+  })
+
+  it('does not post when the user cancels the difference confirmation', async () => {
+    const { postMutation } = setup('140.00')
+    openPostDialog()
+    const dialog = await screen.findByRole('alertdialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: deFinance.actions.cancel }))
+    expect(postMutation).not.toHaveBeenCalled()
+  })
+})
+
 describe('PurchaseBillForm Cmd+K quick cost (AUT-1527)', () => {
   function Probe() {
     const items = useCurrentRecordActions({ entity: 'purchase_bill', id: 'bill-1' })

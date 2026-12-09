@@ -437,13 +437,26 @@ describe('PurchaseInvoiceService', () => {
         } as any);
 
       const result = await service.post('inv-1');
-      expect(mockLifecycle.post).toHaveBeenCalledWith('tenant-1', 'inv-1');
+      expect(mockLifecycle.post).toHaveBeenCalledWith(
+        'tenant-1',
+        'inv-1',
+        false,
+      );
       expect(mockRealtime.emitEntityUpdated).toHaveBeenCalledWith('tenant-1', {
         type: 'PURCHASE_INVOICE',
         action: 'UPDATED',
         entityId: 'inv-1',
       });
       expect(result.id).toBe('inv-1');
+    });
+
+    it('post forwards the total-difference acknowledgement to the lifecycle service', async () => {
+      jest
+        .spyOn(service, 'findOne')
+        .mockResolvedValue({ id: 'inv-1' } as any);
+
+      await service.post('inv-1', { acknowledgeTotalDifference: true });
+      expect(mockLifecycle.post).toHaveBeenCalledWith('tenant-1', 'inv-1', true);
     });
 
     it('pay should delegate to the payment service with the acting user and emit realtime', async () => {

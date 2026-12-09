@@ -642,6 +642,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'DASHBOARD_WIDGET_INVALID',
   // Duplicate vendor bill number on a purchase invoice (AUT-1524). The bill form shows it at the number field.
   'PURCHASE_INVOICE_DUPLICATE_NUMBER',
+  // Bill total differs from the document total at posting (AUT-1534). The bill page asks for confirmation.
+  'PURCHASE_INVOICE_TOTAL_MISMATCH',
   // Legal entity master data (AUT-1638). The settings form shows each field issue at its field.
   'LEGAL_ENTITY_VALIDATION_FAILED',
   'LEGAL_ENTITY_IBAN_INVALID',

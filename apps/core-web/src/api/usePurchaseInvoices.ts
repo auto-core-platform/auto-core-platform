@@ -164,11 +164,13 @@ export function usePostPurchaseInvoice() {
     const queryClient = useQueryClient()
     return useMutation({
         mutationKey: [...purchaseInvoiceKeys.all, 'post'],
-        mutationFn: async (id: string) => {
+        mutationFn: async ({ id, acknowledgeTotalDifference }: { id: string; acknowledgeTotalDifference: boolean }) => {
             const response = await fetchWithAuth(`/api/purchase-invoices/${id}/post`, {
                 method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ acknowledgeTotalDifference }),
             })
-            if (!response.ok) throw new Error('Failed to post purchase invoice')
+            if (!response.ok) await throwHttpError(response, i18n.t('common:apiErrors.purchaseInvoices.postFailed'))
             return response.json() as Promise<PurchaseInvoice>
         },
         onSuccess: (data) => {

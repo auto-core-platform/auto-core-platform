@@ -2485,6 +2485,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostPurchaseInvoiceDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -29361,6 +29371,11 @@
           "dueDate": {
             "type": "string"
           },
+          "documentTotal": {
+            "type": "number",
+            "nullable": true,
+            "description": "Gross total printed on the paper bill. Omit to keep, null to clear."
+          },
           "items": {
             "type": "array",
             "items": {
@@ -29589,6 +29604,12 @@
             "type": "string",
             "example": "100.00"
           },
+          "document_total": {
+            "type": "string",
+            "example": "100.00",
+            "nullable": true,
+            "description": "Gross total printed on the paper bill (null = not entered)."
+          },
           "paid_amount": {
             "type": "string",
             "example": "0.00"
@@ -29665,6 +29686,15 @@
           "data",
           "meta"
         ]
+      },
+      "PostPurchaseInvoiceDto": {
+        "type": "object",
+        "properties": {
+          "acknowledgeTotalDifference": {
+            "type": "boolean",
+            "description": "Confirms posting although the bill total differs from the document total."
+          }
+        }
       },
       "RecordPurchaseInvoicePaymentDto": {
         "type": "object",

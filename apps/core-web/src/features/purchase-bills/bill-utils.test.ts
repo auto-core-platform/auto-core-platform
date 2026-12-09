@@ -2,6 +2,8 @@
 import { describe, expect, it } from 'vitest'
 import type { UnbilledReceiptItem } from '@/api/types'
 import {
+  calculateTotalDifference,
+  parseDocumentTotal,
   appendFreeTextLine,
   applyBillLineUpdates,
   buildInvoiceItems,
@@ -31,6 +33,34 @@ describe('parseNumber', () => {
 
   it('returns the fallback for non-numeric input', () => {
     expect(parseNumber('abc', 7)).toBe(7)
+  })
+})
+
+describe('parseDocumentTotal', () => {
+  it.each([
+    ['140', 140],
+    [' 140,00 ', 140],
+    ['133.2', 133.2],
+    ['0', 0],
+    ['', null],
+    ['abc', null],
+    ['-5', null],
+  ])('parses %j as %j', (input, expected) => {
+    expect(parseDocumentTotal(input)).toBe(expected)
+  })
+})
+
+describe('calculateTotalDifference', () => {
+  it('is null while no document total is entered', () => {
+    expect(calculateTotalDifference('', 133.2)).toBeNull()
+  })
+
+  it('is the document total minus the calculated total in cents', () => {
+    expect(calculateTotalDifference('140', 133.2)).toBe(6.8)
+  })
+
+  it('is exactly zero when both match despite float noise', () => {
+    expect(calculateTotalDifference('133,20', 111 + 111 * 0.2)).toBe(0)
   })
 })
 
