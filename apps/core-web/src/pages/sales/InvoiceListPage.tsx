@@ -12,7 +12,6 @@ import { isDataTablePendingRow } from '@/components/data-table/data-table-states
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import {
-  DataTableStatusFilterChips,
   removeStatusFromColumnFilters,
 } from '@/components/data-table/data-table-status-filter-chips'
 import { canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
@@ -35,6 +34,7 @@ import {
   InvoiceTotalCell,
 } from './invoice-list-cells'
 import { useInvoicePendingCreate } from './useInvoicePendingCreate'
+import { InvoiceStatusFilterChips, isStatusImpliedByFilter } from './InvoiceStatusBadge'
 
 function UnknownStatusFilterNotice({ values }: { values: string[] }) {
   const { t } = useTranslation('sales')
@@ -69,7 +69,7 @@ export default function InvoiceListPage() {
 
   const { unknown: unknownStatuses, chipValue: statusFilter, single: singleStatusFilter } = splitInvoiceStatusFilter(queryParams.filters)
   const hideStatusColumn = Boolean(singleStatusFilter) && pending.rows.every((row) => (
-    isDataTablePendingRow(row) || (row.status === singleStatusFilter && !(Number(row.paid_amount) > 0 && Number(row.outstanding_amount) > 0))
+    isDataTablePendingRow(row) || (isStatusImpliedByFilter(row, singleStatusFilter) && !(Number(row.paid_amount) > 0 && Number(row.outstanding_amount) > 0))
   ))
 
   const allColumns: ColumnDef<Invoice>[] = [
@@ -162,7 +162,7 @@ export default function InvoiceListPage() {
         saveViewTitle={t('invoices.list.saveViewTitle')}
         searchPlaceholder={t('invoices.list.searchPlaceholder')}
         toolbarFilters={
-          <DataTableStatusFilterChips
+          <InvoiceStatusFilterChips
             statusFilter={statusFilter}
             onRemoveStatus={(status) =>
               tableState.setColumnFilters((previous) => removeStatusFromColumnFilters(previous, status))
