@@ -89,8 +89,59 @@ test.describe('Team member protection (AUT-1644)', () => {
     )
     await openRow(page, 'Tim Test')
     await page.getByRole('dialog').getByRole('button', { name: 'Mitglied deaktivieren' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Deaktivieren' }).click()
 
     await expect(page.getByText('Der letzte aktive Administrator kann nicht geändert oder entfernt werden.')).toBeVisible()
     await testInfo.attach('team-last-admin-refused-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('AUT-1645: a role change needs "Rolle speichern" and a confirmation; cancel changes nothing', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await openTeam(page)
+    const patches: unknown[] = []
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members/m-tech'), (route) => {
+      patches.push(route.request().postDataJSON())
+      return route.fulfill(json({ ...members[2], role: 'ADMIN' }))
+    })
+    await openRow(page, 'Tim Test')
+    const sheet = page.getByRole('dialog')
+    await sheet.getByLabel('Mandantenrolle des Mitglieds').click()
+    await page.getByRole('option', { name: 'Administrator' }).click()
+    expect(patches).toEqual([])
+    await sheet.getByRole('button', { name: 'Rolle speichern' }).click()
+
+    const confirm = page.getByRole('alertdialog')
+    await expect(confirm).toContainText('Tim Test wechselt von')
+    await testInfo.attach('team-role-change-confirm-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await confirm.getByRole('button', { name: 'Abbrechen' }).click()
+    expect(patches).toEqual([])
+
+    await sheet.getByRole('button', { name: 'Rolle speichern' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Rolle ändern' }).click()
+    await expect.poll(() => patches.length).toBe(1)
+    expect(patches[0]).toEqual({ role: 'ADMIN' })
+    expect(errors).toEqual([])
+  })
+
+  test('AUT-1645: deactivate asks with the name first; cancel changes nothing', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await openTeam(page)
+    const patches: unknown[] = []
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members/m-tech'), (route) => {
+      patches.push(route.request().postDataJSON())
+      return route.fulfill(json({ ...members[2], isActive: false }))
+    })
+    await openRow(page, 'Tim Test')
+    await page.getByRole('dialog').getByRole('button', { name: 'Mitglied deaktivieren' }).click()
+    const confirm = page.getByRole('alertdialog')
+    await expect(confirm).toContainText('Tim Test deaktivieren?')
+    await testInfo.attach('team-deactivate-confirm-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await confirm.getByRole('button', { name: 'Abbrechen' }).click()
+    expect(patches).toEqual([])
+    await page.getByRole('dialog').getByRole('button', { name: 'Mitglied deaktivieren' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Deaktivieren' }).click()
+    await expect.poll(() => patches.length).toBe(1)
+    expect(patches[0]).toEqual({ isActive: false })
+    expect(errors).toEqual([])
   })
 })

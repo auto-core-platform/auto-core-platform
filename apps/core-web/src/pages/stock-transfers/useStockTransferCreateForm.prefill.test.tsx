@@ -5,7 +5,10 @@ import { useStockTransferCreateForm } from './useStockTransferCreateForm'
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }))
 vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ data: { activeSiteId: 'site-vie' } }) }))
-vi.mock('@/api/inventory', () => ({ useInventory: () => ({ data: undefined, isFetching: false }) }))
+vi.mock('@/api/inventory', () => ({
+  useInventory: () => ({ data: undefined, isFetching: false }),
+  useInventoryStockAtSite: () => ({ data: undefined }),
+}))
 vi.mock('@/api/locations', () => ({ useLocations: () => ({ data: [] }) }))
 vi.mock('@/api/sites', () => ({
   useMySites: () => ({ data: [{ id: 'site-vie' }, { id: 'site-grz' }] }),

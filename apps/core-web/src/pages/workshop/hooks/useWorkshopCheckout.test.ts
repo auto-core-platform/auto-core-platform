@@ -51,6 +51,16 @@ describe('useWorkshopCheckout', () => {
       isPending: false,
     } as unknown as ReturnType<typeof invoicesApi.useIssueInvoice>)
 
+    vi.mocked(invoicesApi.useRegenerateDraftInvoice).mockReturnValue({
+      mutateAsync: vi.fn(),
+      isPending: false,
+    } as unknown as ReturnType<typeof invoicesApi.useRegenerateDraftInvoice>)
+
+    vi.mocked(invoicesApi.useDiscardDraftInvoice).mockReturnValue({
+      mutateAsync: vi.fn(),
+      isPending: false,
+    } as unknown as ReturnType<typeof invoicesApi.useDiscardDraftInvoice>)
+
     vi.mocked(invoicesApi.useUpdateInvoiceDiscount).mockReturnValue({
       mutateAsync: mockUpdateDiscount,
       isPending: false,

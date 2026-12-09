@@ -527,6 +527,9 @@ export const CANONICAL_EN_MESSAGES = {
     'This purchase order is completed and can no longer be changed. Create a new order for the vendor instead.',
   ACP_RKSV_UNAVAILABLE:
     'ACP RKSV (fiskaly) is not yet available in this environment.',
+  LEGAL_ENTITY_NAME_TAKEN: 'A legal entity with this name already exists.',
+  LEGAL_ENTITY_HAS_ACTIVE_SITES:
+    'This legal entity still has active sites. Move or deactivate them first.',
   VEHICLE_NOTICE_DISMISS_WITH_ORDER: 'A dismissed notice cannot be linked to a workshop order.',
   VEHICLE_NOTICE_NOT_EDITABLE: 'Only open remarks and warnings can be edited.',
   VEHICLE_NOTICE_NOT_OPEN: 'This notice is already closed.',

@@ -489,6 +489,8 @@
     },
     "invoices": {
       "createDraftFailed": "Rechnungsentwurf konnte nicht erstellt werden",
+      "regenerateDraftFailed": "Rechnungsentwurf konnte nicht neu erzeugt werden",
+      "discardDraftFailed": "Rechnungsentwurf konnte nicht verworfen werden",
       "updateDiscountsFailed": "Rechnungsrabatte konnten nicht aktualisiert werden",
       "issueFailed": "Rechnung konnte nicht ausgestellt werden"
     },

@@ -455,7 +455,7 @@ describe('saved invoice views (AUT-880)', () => {
       sortField: 'date',
       sortDirection: 'desc',
     })
-    const searchInput = screen.getByPlaceholderText('Rechnungen durchsuchen…')
+    const searchInput = screen.getByPlaceholderText('Nr., Kunde, Kennz., Auftr., Betrag')
 
     fireEvent.click(screen.getByRole('button', { name: 'Gespeicherte Ansichten für Rechnungen' }))
     fireEvent.click(within(await screen.findByRole('dialog', { name: /Ansichten/ })).getByRole('button', { name: 'Lovelace aufsteigend' }))
@@ -468,9 +468,9 @@ describe('saved invoice views (AUT-880)', () => {
       sortField: 'date',
       sortDirection: 'asc',
     })
-    expect(screen.getByPlaceholderText('Rechnungen durchsuchen…')).toHaveValue('Lovelace')
+    expect(screen.getByPlaceholderText('Nr., Kunde, Kennz., Auftr., Betrag')).toHaveValue('Lovelace')
     // The list stayed mounted while the view opened: it is the same search input, not a remounted one.
-    expect(screen.getByPlaceholderText('Rechnungen durchsuchen…')).toBe(searchInput)
+    expect(screen.getByPlaceholderText('Nr., Kunde, Kennz., Auftr., Betrag')).toBe(searchInput)
     await waitFor(() =>
       expect(screen.getByTestId('location')).toHaveTextContent('/sales/invoices?search=Lovelace&sortField=date&sortDirection=asc'),
     )

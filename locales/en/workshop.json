@@ -1158,6 +1158,8 @@
     "invoiceLabel": "Invoice: {{number}}",
     "createDraft": "Create draft invoice",
     "issue": "Issue invoice",
+    "regenerateDraft": "Regenerate draft",
+    "discardDraft": "Discard draft",
     "creatingDraft": "Creating draft...",
     "issuing": "Issuing...",
     "loadingInvoice": "Loading invoice...",
@@ -1615,7 +1617,11 @@
       "draftInvoiceCreated": "Draft invoice created ({{number}})",
       "draftInvoiceFailed": "Failed to create draft invoice",
       "invoiceIssued": "Invoice issued ({{number}})",
-      "invoiceIssueFailed": "Failed to issue invoice"
+      "invoiceIssueFailed": "Failed to issue invoice",
+      "draftRegenerated": "Draft regenerated",
+      "draftDiscarded": "Draft discarded",
+      "draftRegenerateFailed": "Failed to regenerate draft",
+      "draftDiscardFailed": "Failed to discard draft"
     }
   },
   "orderIntake": {

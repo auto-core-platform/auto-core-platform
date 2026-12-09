@@ -1,0 +1,31 @@
+import { useTranslation } from 'react-i18next'
+import { formatCurrency } from '@/lib/utils'
+import type { TaxSummary } from '@/pages/sales-orders/sales-order-tax'
+
+/** Footer of a document: net, VAT per rate and bold gross, as on the invoice. */
+export function OrderTotalsFooter({ summary }: { summary: TaxSummary }) {
+  const { t } = useTranslation('sales')
+  return (
+    <dl
+      className="p-4 flex flex-col items-end gap-1 border-t bg-muted/50 text-sm"
+      data-testid="order-totals"
+    >
+      <div className="flex gap-4">
+        <dt className="text-muted-foreground">{t('orders.totals.net')}</dt>
+        <dd data-testid="order-total-net">{formatCurrency(summary.net)}</dd>
+      </div>
+      {summary.buckets.map((bucket) => (
+        <div key={bucket.rate} className="flex gap-4">
+          <dt className="text-muted-foreground">{t('orders.totals.tax', { rate: bucket.rate })}</dt>
+          <dd data-testid={`order-total-tax-${bucket.rate}`}>{formatCurrency(bucket.tax)}</dd>
+        </div>
+      ))}
+      <div className="flex items-center gap-4">
+        <dt className="font-semibold">{t('orders.totals.gross')}</dt>
+        <dd className="text-2xl font-bold" data-testid="order-total-gross">
+          {summary.complete ? formatCurrency(summary.gross) : '–'}
+        </dd>
+      </div>
+    </dl>
+  )
+}

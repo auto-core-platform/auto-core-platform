@@ -67,6 +67,9 @@ type MockVendorShape = {
   address: string | null;
   account_number: string;
   supportedBrands: MockBrand[];
+  payment_term_days?: number | null;
+  skonto_days?: number | null;
+  skonto_percent?: string | null;
 };
 
 export const createMockVehicle = (overrides: Partial<MockVehicle> = {}): MockVehicle => ({
@@ -334,6 +337,8 @@ type MockPurchaseBill = {
   status: string;
   invoice_date: string;
   due_date: string;
+  skonto_deadline?: string | null;
+  skonto_percent?: string | null;
   total_amount: string;
   lines: unknown[];
   vendor_id: string;
@@ -669,6 +674,7 @@ export const createMockStockTransfer = (
   status: 'REQUESTED',
   version: 1,
   requestedByUserId: 'user-1',
+  requestedByMe: false,
   approvedByUserId: null,
   shippedByUserId: null,
   receivedByUserId: null,

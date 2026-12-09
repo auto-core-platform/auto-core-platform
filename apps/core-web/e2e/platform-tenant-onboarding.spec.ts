@@ -3,6 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
 import { deErrorCode } from './helpers/de-errors'
+import { mockPlatformTenantHistory } from './utils/platform-tenant-history-mock'
 import deEnums from '../../../locales/de/enums.json' with { type: 'json' }
 import dePlatform from '../../../locales/de/platform.json' with { type: 'json' }
 
@@ -67,6 +68,7 @@ async function mockPlatform(
     if (role) window.localStorage.setItem('e2e-platform-role', role)
   }, options.platformRole ?? null)
   await ensureDefaultScopeContextHandshake(page)
+  await mockPlatformTenantHistory(page)
   for (const path of ['/api/me/sites', '/api/saved-views']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),

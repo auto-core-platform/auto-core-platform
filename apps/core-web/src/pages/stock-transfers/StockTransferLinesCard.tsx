@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import type {
@@ -7,11 +7,13 @@ import type {
   SortingState,
 } from '@tanstack/react-table'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
+import { useInventoryItem, useInventoryStockByLocation } from '@/api/inventory'
 import type { StorageLocation } from '@/api/locations'
 import type { StockTransfer } from '@/api/stock-transfers'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTablePaginationHidden } from '@/components/data-table/data-table-pagination'
+import { InfoHint } from '@/components/ui/info-hint'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -23,6 +25,7 @@ import {
 import { formatNumber } from '@/lib/format'
 import { useIsMobile } from '@/hooks/use-mobile'
 import type { TransferAccess } from './stock-transfer-detail-logic'
+import { buildShipSourceOptions, pickDefaultShipSource } from './ship-source-options'
 import { shouldShowSourceBinDetails } from './stock-transfer-permissions'
 import type { TransferLineInputs, useTransferLabels } from './use-stock-transfer-detail'
 
@@ -135,19 +138,74 @@ function binOptions(t: InventoryT, bins: StorageLocation[]) {
   ))
 }
 
+/** Bins holding the line's article with their quantity; the preset bin stays selectable even without stock. */
+function useShipSourceOptions({ line, ctx }: LineProps) {
+  const stockQuery = useInventoryStockByLocation(line.catalogItemId)
+  const { data: item } = useInventoryItem(line.catalogItemId)
+  const defaultKey = (item?.default_locations ?? []).map((entry) => entry.location_id).join(',')
+  const stocks = stockQuery.data
+  const binIds = useMemo(() => new Set(ctx.bins.map((bin) => bin.id)), [ctx.bins])
+  const options = useMemo(() => (stocks ? buildShipSourceOptions(stocks, binIds) : []), [stocks, binIds])
+  const preset = line.sourceLocationId
+  const presetBin = preset ? ctx.bins.find((bin) => bin.id === preset) : undefined
+  const extra =
+    presetBin && !options.some((option) => option.locationId === preset)
+      ? [{ locationId: presetBin.id, code: presetBin.code, name: presetBin.name, available: null }]
+      : []
+  const defaultLocationId = stocks
+    ? pickDefaultShipSource(options, defaultKey ? defaultKey.split(',') : [])
+    : null
+  return {
+    options: [...options, ...extra],
+    settled: Boolean(stocks),
+    failed: stockQuery.isError,
+    defaultLocationId,
+  }
+}
+
 function ShipSourceSelect({ line, ctx }: LineProps) {
   const { t } = useTranslation(['inventory'])
   const { bins, inputs } = ctx
+  const { options, settled, failed, defaultLocationId } = useShipSourceOptions({ line, ctx })
+  const chosen = inputs.sourceLocationByLine[line.id]
+  const { setSourceLocation } = inputs
 
+  useEffect(() => {
+    if (!chosen && !line.sourceLocationId && defaultLocationId) {
+      setSourceLocation(line.id, defaultLocationId)
+    }
+  }, [chosen, line.id, line.sourceLocationId, defaultLocationId, setSourceLocation])
+
+  const empty = settled && options.length === 0
   return (
     <Select
-      value={inputs.sourceLocationByLine[line.id] ?? line.sourceLocationId ?? undefined}
-      onValueChange={(value) => inputs.setSourceLocation(line.id, value)}
+      value={chosen ?? line.sourceLocationId ?? undefined}
+      onValueChange={(value) => setSourceLocation(line.id, value)}
     >
       <SelectTrigger className="h-11 w-full md:h-8">
-        <SelectValue placeholder={t('inventory:stockTransfers.detail.confirmSourceBin')} />
+        <SelectValue
+          placeholder={
+            empty
+              ? t('inventory:stockTransfers.detail.noSourceStock')
+              : t('inventory:stockTransfers.detail.confirmSourceBin')
+          }
+        />
       </SelectTrigger>
-      <SelectContent>{binOptions(t, bins)}</SelectContent>
+      <SelectContent>
+        {failed
+          ? binOptions(t, bins)
+          : options.map((option) => (
+              <SelectItem key={option.locationId} value={option.locationId}>
+                {option.available === null
+                  ? t('shared.locationCodeName', { code: option.code, name: option.name })
+                  : t('inventory:stockTransfers.detail.sourceBinOption', {
+                      code: option.code,
+                      name: option.name,
+                      qty: formatNumber(option.available),
+                    })}
+              </SelectItem>
+            ))}
+      </SelectContent>
     </Select>
   )
 }
@@ -170,15 +228,24 @@ function ReceiveReturnControls({ line, ctx }: LineProps) {
             value={inputs.receiveQtyByLine[line.id] ?? ''}
             onChange={(event) => inputs.setReceiveQty(line.id, event.target.value)}
           />
-          <Select
-            value={inputs.destLocationByLine[line.id] ?? line.destLocationId ?? undefined}
-            onValueChange={(value) => inputs.setDestLocation(line.id, value)}
-          >
-            <SelectTrigger className="h-11 w-full md:h-8">
-              <SelectValue placeholder={t('inventory:stockTransfers.detail.destinationBin')} />
-            </SelectTrigger>
-            <SelectContent>{binOptions(t, bins)}</SelectContent>
-          </Select>
+          {line.destLocationId ? (
+            <div className="flex min-h-11 items-center gap-2 text-sm text-muted-foreground md:min-h-8">
+              <span>{t('inventory:stockTransfers.detail.destinationFixed')}</span>
+              <InfoHint label={t('inventory:stockTransfers.detail.destinationFixedAria')}>
+                {t('inventory:stockTransfers.detail.destinationFixedHint')}
+              </InfoHint>
+            </div>
+          ) : (
+            <Select
+              value={inputs.destLocationByLine[line.id]}
+              onValueChange={(value) => inputs.setDestLocation(line.id, value)}
+            >
+              <SelectTrigger className="h-11 w-full md:h-8">
+                <SelectValue placeholder={t('inventory:stockTransfers.detail.destinationBin')} />
+              </SelectTrigger>
+              <SelectContent>{binOptions(t, bins)}</SelectContent>
+            </Select>
+          )}
         </div>
       ) : null}
       {actions.returnQty ? (
