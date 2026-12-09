@@ -39,6 +39,7 @@ export const mockPrisma = {
   },
   laborEntry: {
     findFirst: jest.fn(),
+    findMany: jest.fn(),
     create: jest.fn(),
     update: jest.fn(),
     updateMany: jest.fn(),

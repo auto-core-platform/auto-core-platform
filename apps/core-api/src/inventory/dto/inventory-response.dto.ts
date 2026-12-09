@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { ListCursorPageMetaDto } from '../../common/dto/list-cursor-response.dto.js';
 import {
   StockAdjustmentReason,
   StockAdjustmentValueSource,
@@ -34,12 +35,36 @@ export class AvailabilityCheckResultDto {
   is_superseded!: boolean;
 }
 
+export class SkuLookupResultDto {
+  @ApiProperty()
+  exists!: boolean;
+
+  @ApiProperty({ type: String, nullable: true })
+  itemId!: string | null;
+}
+
 export class InventoryVendorCostDto {
   @ApiProperty()
   vendor_id!: string;
 
   @ApiProperty({ description: 'Latest supplier unit cost (net)' })
   last_cost!: number;
+}
+
+export class InventoryBrandVendorDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  name!: string;
+}
+
+export class InventoryDefaultLocationDto {
+  @ApiProperty({ type: String, nullable: true })
+  warehouse_root_id!: string | null;
+
+  @ApiProperty()
+  location_id!: string;
 }
 
 export class InventorySuccessorRefDto {
@@ -53,6 +78,27 @@ export class InventorySuccessorRefDto {
 export class InventoryAvailableSuccessorDto extends InventorySuccessorRefDto {
   @ApiProperty({ description: 'Available quantity at the active site' })
   quantity_available!: number;
+}
+
+export class InventoryOnOrderSourceDto {
+  @ApiProperty({ enum: ['PURCHASE_ORDER', 'STOCK_TRANSFER'] })
+  kind!: 'PURCHASE_ORDER' | 'STOCK_TRANSFER';
+
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({ description: 'Order or transfer number' })
+  number!: string;
+
+  @ApiProperty({ description: 'Open quantity (not yet received)' })
+  quantity!: number;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Supplier (order) or origin site (transfer)',
+  })
+  partner_name!: string | null;
 }
 
 export class InventoryItemResponseDto {
@@ -70,6 +116,14 @@ export class InventoryItemResponseDto {
 
   @ApiProperty({ type: Number, required: false, nullable: true })
   brand_id?: number | null;
+
+  @ApiProperty({
+    type: [InventoryBrandVendorDto],
+    required: false,
+    description:
+      'Vendors supplying the brand; only set when notVendorId is used.',
+  })
+  brand_vendors?: InventoryBrandVendorDto[];
 
   @ApiProperty()
   price!: number;
@@ -92,8 +146,21 @@ export class InventoryItemResponseDto {
   @ApiProperty({ type: String, nullable: true, required: false })
   default_location?: string | null;
 
+  @ApiProperty({ type: [InventoryDefaultLocationDto], required: false })
+  default_locations?: InventoryDefaultLocationDto[];
+
   @ApiProperty({ type: 'integer', format: 'int64' })
   revision!: number;
+
+  @ApiProperty({
+    required: false,
+    description:
+      'Open quantity on order or in transit to this site (sent purchase orders, shipped transfers)',
+  })
+  quantity_on_order?: number;
+
+  @ApiProperty({ type: [InventoryOnOrderSourceDto], required: false })
+  on_order_sources?: InventoryOnOrderSourceDto[];
 
   @ApiProperty({
     type: InventorySuccessorRefDto,
@@ -220,6 +287,14 @@ export class InventoryTransactionResponseDto {
 
   @ApiProperty({ type: InventoryTransactionLocationDto })
   location!: InventoryTransactionLocationDto;
+}
+
+export class InventoryTransactionPageResponseDto {
+  @ApiProperty({ type: [InventoryTransactionResponseDto] })
+  data!: InventoryTransactionResponseDto[];
+
+  @ApiProperty({ type: () => ListCursorPageMetaDto })
+  meta!: ListCursorPageMetaDto;
 }
 
 export class AdjustmentValuationResponseDto {

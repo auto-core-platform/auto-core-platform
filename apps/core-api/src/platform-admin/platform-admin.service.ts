@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -6,10 +7,13 @@ import {
 import {
   PLATFORM_TENANT_INACTIVE_CODE,
   PLATFORM_TENANT_NOT_FOUND_CODE,
+  PLATFORM_TENANT_SLUG_INVALID_CODE,
+  isValidTenantSlug,
+  PLATFORM_TENANT_SLUG_TAKEN_CODE,
 } from './platform-admin.constants.js';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.js';
 import { TenantMemberService } from '../tenant-member/tenant-member.service.js';
-import { Prisma } from '@prisma/client';
+import { Prisma, TenantMemberRole } from '@prisma/client';
 import type { Prisma as PrismaTypes } from '@prisma/client';
 import {
   CreatePlatformTenantDto,
@@ -31,6 +35,21 @@ type PlatformTenantRecord = PrismaTypes.TenantGetPayload<{
     };
   };
 }>;
+
+const MEMBER_ROLE_ORDER: readonly TenantMemberRole[] = [
+  TenantMemberRole.OWNER,
+  TenantMemberRole.ADMIN,
+  TenantMemberRole.TECH,
+  TenantMemberRole.SALES,
+  TenantMemberRole.ACCOUNTING,
+  TenantMemberRole.DEMO,
+];
+
+/** Unknown (future) roles sort last instead of first. */
+const memberRoleRank = (role: TenantMemberRole): number => {
+  const index = MEMBER_ROLE_ORDER.indexOf(role);
+  return index === -1 ? MEMBER_ROLE_ORDER.length : index;
+};
 
 @Injectable()
 export class PlatformAdminService {
@@ -72,6 +91,7 @@ export class PlatformAdminService {
   }
 
   async create(dto: CreatePlatformTenantDto) {
+    this.assertValidSlug(dto.slug);
     try {
       const tenant = await this.systemPrisma.$transaction(async (tx) => {
         const createdTenant = await tx.tenant.create({
@@ -99,8 +119,51 @@ export class PlatformAdminService {
 
       return this.mapTenant(tenant);
     } catch (error) {
-      throw this.mapPersistenceError(error);
+      throw await this.mapPersistenceError(error, dto.slug);
     }
+  }
+
+  async listMembers(id: string) {
+    const tenant = await this.systemPrisma.tenant.findFirst({
+      where: { id },
+      select: { id: true },
+    });
+    if (!tenant) {
+      throw new NotFoundException({
+        code: PLATFORM_TENANT_NOT_FOUND_CODE,
+        message: 'Tenant not found.',
+      });
+    }
+    const members = await this.systemPrisma.tenantMember.findMany({
+      where: { tenant_id: tenant.id },
+      select: {
+        id: true,
+        role: true,
+        is_active: true,
+        createdAt: true,
+        user: {
+          select: { id: true, email: true, firstName: true, lastName: true },
+        },
+      },
+    });
+    return members
+      .map((member) => ({
+        id: member.id,
+        userId: member.user.id,
+        email: member.user.email,
+        displayName:
+          [member.user.firstName, member.user.lastName]
+            .filter(Boolean)
+            .join(' ') || null,
+        role: member.role,
+        isActive: member.is_active,
+        createdAt: member.createdAt,
+      }))
+      .sort(
+        (a, b) =>
+          memberRoleRank(a.role) - memberRoleRank(b.role) ||
+          a.email.localeCompare(b.email),
+      );
   }
 
   async inviteAdmin(
@@ -136,6 +199,9 @@ export class PlatformAdminService {
     dto: UpdatePlatformTenantDto,
     actorTenantId?: string,
   ) {
+    if (dto.slug !== undefined) {
+      this.assertValidSlug(dto.slug);
+    }
     if (dto.isActive === false && actorTenantId === id) {
       throw new ConflictException({
         code: 'PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN',
@@ -175,7 +241,16 @@ export class PlatformAdminService {
 
       return this.mapTenant(updatedTenant);
     } catch (error) {
-      throw this.mapPersistenceError(error);
+      throw await this.mapPersistenceError(error, dto.slug, id);
+    }
+  }
+
+  private assertValidSlug(slug: string): void {
+    if (!isValidTenantSlug(slug.trim().toLowerCase())) {
+      throw new BadRequestException({
+        code: PLATFORM_TENANT_SLUG_INVALID_CODE,
+        message: 'Tenant slug must be lowercase letters, digits and hyphens.',
+      });
     }
   }
 
@@ -227,14 +302,48 @@ export class PlatformAdminService {
     };
   }
 
-  private mapPersistenceError(error: unknown): Error {
+  /** `Tenant.slug` is the only unique column, so a P2002 means the slug is taken (AUT-1508). */
+  private async mapPersistenceError(
+    error: unknown,
+    rawSlug: string | undefined,
+    excludeTenantId?: string,
+  ): Promise<Error> {
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === 'P2002'
+      error.code === 'P2002' &&
+      rawSlug !== undefined
     ) {
-      return new ConflictException('Tenant name or slug already exists.');
+      const slug = rawSlug.trim().toLowerCase();
+      const existing = await this.systemPrisma.tenant.findFirst({
+        where: {
+          slug,
+          ...(excludeTenantId ? { id: { not: excludeTenantId } } : {}),
+        },
+        select: { name: true },
+      });
+      if (existing) {
+        return new ConflictException({
+          code: PLATFORM_TENANT_SLUG_TAKEN_CODE,
+          message: 'This slug is already taken by another tenant.',
+          existingTenantName: existing.name,
+          suggestedSlug: await this.findFreeSlug(slug),
+        });
+      }
     }
 
     return error instanceof Error ? error : new Error(String(error));
+  }
+
+  private async findFreeSlug(slug: string): Promise<string> {
+    const candidates = Array.from({ length: 20 }, (_, i) => `${slug}-${i + 2}`);
+    const taken = await this.systemPrisma.tenant.findMany({
+      where: { slug: { in: candidates } },
+      select: { slug: true },
+    });
+    const takenSlugs = new Set(taken.map((row) => row.slug));
+    return (
+      candidates.find((candidate) => !takenSlugs.has(candidate)) ??
+      `${slug}-${Date.now()}`
+    );
   }
 }

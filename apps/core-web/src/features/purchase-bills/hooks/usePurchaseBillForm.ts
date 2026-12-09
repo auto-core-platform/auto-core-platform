@@ -19,11 +19,15 @@ import {
   applyBillLineUpdates,
   buildInvoiceItems,
   hasMissingUnitCost,
+  isDueBeforeInvoiceDate,
   purchaseCostOf,
   calculateBillTotals,
   DEFAULT_TAX_RATE,
   groupReceiptSummaries,
   mapInvoiceLinesToBillLines,
+  calculateTotalDifference,
+  formatDocumentTotalInput,
+  parseDocumentTotal,
   toLocalDateIsoString,
 } from '../bill-utils'
 import type { BillLine, StagedBillItem } from '../types'
@@ -50,18 +54,23 @@ export type PurchaseBillFormErrorKey =
   | 'purchaseBills.form.vendorInvoiceNumberRequired'
   | 'purchaseBills.form.atLeastOneLine'
   | 'purchaseBills.form.unitCostRequired'
+  | 'purchaseBills.form.dueBeforeInvoiceDate'
 
 export function validatePurchaseBillForm(
   vendorId: string,
   vendorInvoiceNumber: string,
   linesCount: number,
   hasMissingUnitCost = false,
+  dates?: { invoiceDate: string; dueDate: string },
 ): { valid: boolean; errorKey?: PurchaseBillFormErrorKey } {
   if (!vendorId) {
     return { valid: false, errorKey: 'purchaseBills.form.vendorRequired' }
   }
   if (!vendorInvoiceNumber.trim()) {
     return { valid: false, errorKey: 'purchaseBills.form.vendorInvoiceNumberRequired' }
+  }
+  if (dates && isDueBeforeInvoiceDate(dates.invoiceDate, dates.dueDate)) {
+    return { valid: false, errorKey: 'purchaseBills.form.dueBeforeInvoiceDate' }
   }
   if (linesCount === 0) {
     return { valid: false, errorKey: 'purchaseBills.form.atLeastOneLine' }
@@ -97,6 +106,7 @@ export function addReceiptLines(
       description: item.catalogItemName,
       quantity: item.quantityPending,
       unitCost: item.lastUnitCost,
+      orderUnitCost: item.lastUnitCost,
       taxRate: DEFAULT_TAX_RATE,
       maxQuantity: item.quantityPending,
     }))
@@ -163,12 +173,14 @@ export function buildPurchaseInvoiceMutationPayload(
   invoiceDate: string,
   dueDate: string,
   lines: BillLine[],
+  documentTotal: string,
 ) {
   return {
     vendorId,
     vendorInvoiceNumber: vendorInvoiceNumber.trim(),
     invoiceDate: toLocalDateIsoString(invoiceDate),
     dueDate: toLocalDateIsoString(dueDate),
+    documentTotal: parseDocumentTotal(documentTotal),
     items: buildInvoiceItems(lines),
   }
 }
@@ -242,6 +254,7 @@ export async function executeCreatePurchaseBillDraft(params: {
   vendorInvoiceNumber: string
   invoiceDate: string
   dueDate: string
+  documentTotal: string
   lines: BillLine[]
   createMutation: { mutateAsync: (payload: CreatePurchaseInvoiceDto) => Promise<PurchaseInvoice> }
   onSuccess: (invoice: PurchaseInvoice) => void
@@ -252,6 +265,7 @@ export async function executeCreatePurchaseBillDraft(params: {
     params.vendorInvoiceNumber,
     params.lines.length,
     hasMissingUnitCost(params.lines),
+    { invoiceDate: params.invoiceDate, dueDate: params.dueDate },
   )
   if (!valid && errorKey) {
     toast.error(i18n.t(errorKey, { ns: 'finance' }))
@@ -267,6 +281,7 @@ export async function executeCreatePurchaseBillDraft(params: {
         params.invoiceDate,
         params.dueDate,
         params.lines,
+        params.documentTotal,
       ),
     )
     toast.success(i18n.t('purchaseBills.form.toast.billCreated', { ns: 'finance' }))
@@ -289,9 +304,13 @@ export async function executePostPurchaseBill(params: {
   vendorInvoiceNumber: string
   invoiceDate: string
   dueDate: string
+  documentTotal: string
+  acknowledgeTotalDifference: boolean
   lines: BillLine[]
   updateMutation: { mutateAsync: (args: { id: string; payload: CreatePurchaseInvoiceDto; signal?: AbortSignal }) => Promise<unknown> }
-  postMutation: { mutateAsync: (id: string) => Promise<PurchaseInvoice> }
+  postMutation: {
+    mutateAsync: (args: { id: string; acknowledgeTotalDifference: boolean }) => Promise<PurchaseInvoice>
+  }
   clearPendingSave: () => void
   abortInFlightSave: () => void
   onSuccess: (invoice: PurchaseInvoice) => void
@@ -302,6 +321,7 @@ export async function executePostPurchaseBill(params: {
     params.vendorInvoiceNumber,
     params.lines.length,
     hasMissingUnitCost(params.lines),
+    { invoiceDate: params.invoiceDate, dueDate: params.dueDate },
   )
   if (!valid && errorKey) {
     toast.error(i18n.t(errorKey, { ns: 'finance' }))
@@ -320,9 +340,13 @@ export async function executePostPurchaseBill(params: {
         params.invoiceDate,
         params.dueDate,
         params.lines,
+        params.documentTotal,
       ),
     })
-    const posted = await params.postMutation.mutateAsync(params.initialId)
+    const posted = await params.postMutation.mutateAsync({
+      id: params.initialId,
+      acknowledgeTotalDifference: params.acknowledgeTotalDifference,
+    })
     toast.success(i18n.t('purchaseBills.form.toast.billPosted', { ns: 'finance' }))
     params.onSuccess(posted)
   } catch (error: unknown) {
@@ -543,6 +567,9 @@ export function usePurchaseBillForm({ initialData, onSuccess, onCancel }: Purcha
   const [dueDate, setDueDate] = useState(() =>
     formatDateField(initialData?.due_date, defaultDueDate),
   )
+  const [documentTotal, setDocumentTotal] = useState(() =>
+    formatDocumentTotalInput(initialData?.document_total),
+  )
   const [receiptFilter, setReceiptFilter] = useState('')
   const [isPosting, setIsPosting] = useState(false)
   const [isCreating, setIsCreating] = useState(false)
@@ -573,6 +600,7 @@ export function usePurchaseBillForm({ initialData, onSuccess, onCancel }: Purcha
             snapshot.invoiceDate,
             snapshot.dueDate,
             snapshot.lines,
+            snapshot.documentTotal,
           ),
           signal: snapshot.signal,
         })
@@ -585,6 +613,7 @@ export function usePurchaseBillForm({ initialData, onSuccess, onCancel }: Purcha
       vendorInvoiceNumber?: string
       invoiceDate?: string
       dueDate?: string
+      documentTotal?: string
       lines?: BillLine[]
     },
     immediate = false,
@@ -594,6 +623,7 @@ export function usePurchaseBillForm({ initialData, onSuccess, onCancel }: Purcha
       vendorInvoiceNumber: next.vendorInvoiceNumber ?? vendorInvoiceNumber,
       invoiceDate: next.invoiceDate ?? invoiceDate,
       dueDate: next.dueDate ?? dueDate,
+      documentTotal: next.documentTotal ?? documentTotal,
       lines: next.lines ?? linesManager.lines,
       immediate,
     })
@@ -621,6 +651,7 @@ export function usePurchaseBillForm({ initialData, onSuccess, onCancel }: Purcha
   })
 
   const totals = useMemo(() => calculateBillTotals(linesManager.lines), [linesManager.lines])
+  const totalDifference = calculateTotalDifference(documentTotal, totals.grandTotal)
 
   const handleVendorChange = (nextVendorId: string) => {
     if (nextVendorId === vendorId) return
@@ -643,6 +674,7 @@ export function usePurchaseBillForm({ initialData, onSuccess, onCancel }: Purcha
       vendorInvoiceNumber,
       invoiceDate,
       dueDate,
+      documentTotal,
       lines: linesManager.lines,
       createMutation,
       onSuccess,
@@ -657,6 +689,8 @@ export function usePurchaseBillForm({ initialData, onSuccess, onCancel }: Purcha
       vendorInvoiceNumber,
       invoiceDate,
       dueDate,
+      documentTotal,
+      acknowledgeTotalDifference: totalDifference !== null && totalDifference !== 0,
       lines: linesManager.lines,
       updateMutation,
       postMutation,
@@ -686,6 +720,9 @@ export function usePurchaseBillForm({ initialData, onSuccess, onCancel }: Purcha
     setInvoiceDate,
     dueDate,
     setDueDate,
+    documentTotal,
+    setDocumentTotal,
+    totalDifference,
     receiptFilter,
     setReceiptFilter,
     lines: linesManager.lines,
