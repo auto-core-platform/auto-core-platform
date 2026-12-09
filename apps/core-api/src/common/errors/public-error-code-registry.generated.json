@@ -1591,6 +1591,13 @@
         "uncountedCount"
       ]
     },
+    "INVENTORY_ITEM_SKU_EXISTS": {
+      "public": true,
+      "params": [
+        "sku",
+        "itemId"
+      ]
+    },
     "INVENTORY_REVISION_CONFLICT": {
       "public": true,
       "params": []
@@ -2245,6 +2252,12 @@
     "PART_NOT_AVAILABLE": {
       "public": false,
       "params": []
+    },
+    "PART_REQUEST_QTY_TOO_LARGE": {
+      "public": true,
+      "params": [
+        "max"
+      ]
     },
     "PICKERL_57A_PREP": {
       "public": false,

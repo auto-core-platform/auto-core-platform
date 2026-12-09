@@ -31,6 +31,9 @@ const tenants = [
 
 async function openPlatformTenants(page: Page) {
   await page.addInitScript(() => window.localStorage.setItem("e2e-platform-role", "SUPER_ADMIN"));
+  await page.route(/\/api\/platform\/tenants\/[^/?]+\/members$/, (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
+  );
   await page.route(AutoCorePage.apiRouteMatcher("/api/platform/tenants"), async (route) => {
     await route.fulfill({
       status: 200,
@@ -105,6 +108,9 @@ test.describe("AUT-1504: own tenant cannot be deactivated", () => {
     await page.addInitScript(() => window.localStorage.setItem("e2e-no-membership", "true"));
     const inactiveOwn = { ...tenants[0], isActive: false };
     let patchBody: unknown = null;
+    await page.route(/\/api\/platform\/tenants\/[^/?]+\/members$/, (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
+    );
     await page.route(AutoCorePage.apiRouteMatcher("/api/platform/tenants"), async (route) => {
       await route.fulfill({
         status: 200,

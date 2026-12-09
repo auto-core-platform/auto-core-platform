@@ -205,6 +205,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'IDEMPOTENCY_KEY_EXPIRED',
   'IDEMPOTENCY_KEY_REUSED',
   'INVENTORY_REVISION_CONFLICT',
+  'INVENTORY_ITEM_SKU_EXISTS',
   // AUT-1461: part number already used (case-insensitive, per tenant).
   'CATALOG_ITEM_SKU_TAKEN',
   'OPERATION_FENCED',
@@ -221,6 +222,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'STOCK_QUANTITY_NOT_WHOLE',
   'STOCK_ADJUST_COUNT_CONFLICT',
   'STOCK_LOCATION_NOT_STOCKABLE',
+  // AUT-1486: part request quantity cap. The request dialog shows the message at the quantity field.
+  'PART_REQUEST_QTY_TOO_LARGE',
   // AS-5c sales picks (AUT-1203). The sales order screen shows the message inline.
   'SALES_PICK_INVALID_QUANTITY',
   'SALES_PICK_LINE_NOT_PICKABLE',
@@ -795,6 +798,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'requested',
     'available',
   ],
+  PART_REQUEST_QTY_TOO_LARGE: ['max'],
   WORKSHOP_PICK_STAGING_INCOMPLETE: ['lineId', 'itemNo'],
   WORKSHOP_PICK_SOURCE_BIN_MISSING: ['itemNo'],
   WORKSHOP_PICK_STOCK_MISSING: ['itemNo'],
@@ -844,6 +848,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   ],
   // Names the other stocktake that already counts these bins, and the first bin it was already posted for.
   INVENTORY_COUNT_OVERLAP: ['countNumber', 'countId'],
+  // Names the SKU and the item that already holds it, so the client can link to it.
+  INVENTORY_ITEM_SKU_EXISTS: ['sku', 'itemId'],
   // Names how many lines still have no count entry.
   INVENTORY_COUNT_UNCOUNTED_LINES: ['uncountedCount'],
   INVENTORY_COUNT_POSTING_ALREADY_BOOKED: [
@@ -860,6 +866,7 @@ const CLIENT_SAFE_HTTP_ERROR_NULLABLE_DETAIL_KEYS: Partial<
   Record<string, readonly string[]>
 > = {
   IMPORT_APPLY_IN_PROGRESS: ['leaseExpiresAt'],
+  INVENTORY_ITEM_SKU_EXISTS: ['itemId'],
 };
 
 export function isClientSafeOperationalHttpError(
