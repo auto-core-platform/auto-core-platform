@@ -82,10 +82,14 @@ function toIsoDate(value: Date | string | undefined): string | undefined {
 
 function vehicleDriveType(vehicle: VehicleNovaInputs): NovaDriveType {
   const fuelType = vehicle.fuel_type?.toUpperCase();
-  if (fuelType && ['ELECTRIC', 'BEV', 'BATTERY ELECTRIC'].includes(fuelType)) {
+  if (
+    fuelType &&
+    ['ELECTRIC', 'ELEKTRO', 'BEV', 'BATTERY ELECTRIC'].includes(fuelType)
+  ) {
     return 'BEV';
   }
-  if (fuelType && ['HYDROGEN', 'FCEV'].includes(fuelType)) return 'FCEV';
+  if (fuelType && ['HYDROGEN', 'WASSERSTOFF', 'FCEV'].includes(fuelType))
+    return 'FCEV';
   if (
     fuelType &&
     ['PHEV', 'PLUG-IN HYBRID', 'PLUG_IN_HYBRID'].includes(fuelType)

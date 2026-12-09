@@ -41,7 +41,9 @@ describe('platform tenant first-admin invite (AUT-1502)', () => {
   afterEach(async () => {
     await cleanupTestUsers(prisma, [platformAdmin.userId]);
     await cleanupE2eTenantGraph(prisma, target.tenantId);
-    await prisma.user.deleteMany({ where: { id: { in: invitedUserIds.splice(0) } } });
+    await prisma.user.deleteMany({
+      where: { id: { in: invitedUserIds.splice(0) } },
+    });
   });
 
   afterAll(async () => {
@@ -128,9 +130,61 @@ describe('platform tenant first-admin invite (AUT-1502)', () => {
   it('rejects a tenant admin who is not a platform super admin with 403', async () => {
     await request(app.getHttpServer())
       .post(`/api/platform/tenants/${target.tenantId}/members/invite`)
-      .set('Authorization', `Bearer ${createTestAuthToken(authService, target)}`)
+      .set(
+        'Authorization',
+        `Bearer ${createTestAuthToken(authService, target)}`,
+      )
       .send({ email: 'nobody@example.com', role: TenantMemberRole.ADMIN })
       .expect(403);
+  });
+
+  it('rejects a tenant admin on GET and POST /platform/tenants with 403', async () => {
+    const token = createTestAuthToken(authService, target);
+    await request(app.getHttpServer())
+      .get('/api/platform/tenants')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(403);
+    await request(app.getHttpServer())
+      .post('/api/platform/tenants')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ name: 'Nope', slug: `nope-${Date.now()}` })
+      .expect(403);
+  });
+
+  it('reports onboarding per tenant from that tenant only', async () => {
+    const empty = await prisma.tenant.create({
+      data: {
+        name: 'Onboarding empty',
+        slug: `onboarding-empty-${Date.now()}`,
+      },
+    });
+    try {
+      const list = await request(app.getHttpServer())
+        .get('/api/platform/tenants')
+        .query({ includeInactive: true, limit: 100, sortField: 'createdAt', sortDirection: 'desc' })
+        .set('Authorization', `Bearer ${platformToken()}`)
+        .expect(200);
+      type Row = {
+        id: string;
+        onboarding: {
+          steps: Record<string, boolean>;
+          doneCount: number;
+          totalCount: number;
+        };
+      };
+      const rows = list.body.data as Row[];
+      const seeded = rows.find((row) => row.id === target.tenantId);
+      const bare = rows.find((row) => row.id === empty.id);
+      expect(seeded?.onboarding.steps).toMatchObject({
+        adminInvited: true,
+        legalEntity: true,
+        site: true,
+        firstData: false,
+      });
+      expect(bare?.onboarding).toMatchObject({ doneCount: 0, totalCount: 5 });
+    } finally {
+      await cleanupE2eTenantGraph(prisma, empty.id);
+    }
   });
 
   it('rejects roles other than OWNER and ADMIN with 400', async () => {
@@ -143,7 +197,9 @@ describe('platform tenant first-admin invite (AUT-1502)', () => {
 
   it('answers PLATFORM_TENANT_NOT_FOUND for an unknown tenant', async () => {
     const response = await request(app.getHttpServer())
-      .post('/api/platform/tenants/00000000-0000-4000-8000-000000000000/members/invite')
+      .post(
+        '/api/platform/tenants/00000000-0000-4000-8000-000000000000/members/invite',
+      )
       .set('Authorization', `Bearer ${platformToken()}`)
       .send({ email: 'nobody@example.com', role: TenantMemberRole.ADMIN })
       .expect(404);

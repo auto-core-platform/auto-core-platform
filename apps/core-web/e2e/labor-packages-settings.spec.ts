@@ -135,7 +135,7 @@ test.describe('Labor packages and shop supplies settings', () => {
       }
       await route.continue();
     });
-    await new AutoCorePage(page, DE_SETTINGS.page.title).navigate('/settings/legal-entities');
+    await new AutoCorePage(page, DE_SETTINGS.page.title).navigate('/settings/legal-entities/le-1/shop-supplies');
     await page.locator('#shop-supplies-enabled').click();
     await page.locator('#shop-supplies-percent').fill('5');
     await page.locator('#shop-supplies-base').click();

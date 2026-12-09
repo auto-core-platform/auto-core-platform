@@ -18,7 +18,11 @@ import {
   type VehicleDuplicateCandidate,
 } from './vehicle-duplicate-check.js';
 import { partyWriteContext, setOwnerInTx } from './vehicle-party.writer.js';
-import { normalizePlate, withPlateNormalized } from './vehicle-plate.util.js';
+import {
+  formatPlate,
+  normalizePlate,
+  withPlateNormalized,
+} from './vehicle-plate.util.js';
 import { VEHICLE_IDENTITY_RESET } from './vehicle-identity.util.js';
 import { hasVehicleIdentityChanged } from './vehicle-write.mapper.js';
 import {
@@ -217,7 +221,7 @@ export async function enrichVehicleCreateProposal(
   const warnings: string[] = [];
   const vin = validateAndNormalizeVin(parsed.vin, warnings);
   const plate =
-    parsed.plate !== undefined ? normalizePlate(parsed.plate) : undefined;
+    parsed.plate !== undefined ? formatPlate(parsed.plate) : undefined;
   const { isoDate, dateObj } = normalizeAndValidateFirstReg(
     parsed.first_registration_date,
   );
@@ -287,7 +291,7 @@ function normalizeUpdateChanges(
   }
   if (raw.plate !== undefined) {
     changes.plate =
-      raw.plate === null ? null : normalizePlate(raw.plate as string);
+      raw.plate === null ? null : formatPlate(raw.plate as string);
   }
   const { isoDate, dateObj } = normalizeAndValidateFirstReg(
     raw.first_registration_date as string | null | undefined,

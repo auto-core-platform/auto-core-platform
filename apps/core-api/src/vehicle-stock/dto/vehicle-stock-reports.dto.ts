@@ -120,6 +120,7 @@ export class VehicleStockMarginReportRowDto {
   @ApiProperty() id!: string;
   @ApiProperty() sale_number!: string;
   @ApiProperty() vehicle_id!: string;
+  @ApiProperty() buyer_name!: string;
   @ApiProperty() make!: string;
   @ApiProperty() model!: string;
   @ApiProperty() year!: number;
@@ -194,6 +195,11 @@ export class VehicleStockMarginReportTotalsDto {
   @ApiProperty() gross_margin_unknown_count!: number;
   @ApiProperty() gross_margin_total!: string;
   @ApiProperty({ type: String, nullable: true }) gross_margin_average!:
+    string | null;
+  @ApiProperty({ type: String, nullable: true }) gross_margin_percent_average!:
+    string | null;
+  @ApiProperty() sale_price_total!: string;
+  @ApiProperty({ type: String, nullable: true }) days_to_sell_average!:
     string | null;
   // prettier-ignore
   @ApiProperty({ type: 'object', additionalProperties: { $ref: '#/components/schemas/VehicleStockMarginRoleTotalsDto' } })
