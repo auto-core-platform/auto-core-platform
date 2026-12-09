@@ -11,6 +11,7 @@ import { KaufvertragPdfRenderer } from './kaufvertrag/kaufvertrag-pdf.renderer.j
 import { KaufvertragPdfArchiveService } from './kaufvertrag/kaufvertrag-pdf.archive.service.js';
 import { KaufvertragPdfSnapshotService } from './kaufvertrag/kaufvertrag-pdf.snapshot.service.js';
 import { VehicleSaleKaufvertragPdfService } from './kaufvertrag/kaufvertrag-pdf.service.js';
+import { VehicleCostService } from './vehicle-cost.service.js';
 import { VehicleLedgerService } from './vehicle-ledger.service.js';
 import { VehiclePurchaseService } from './vehicle-purchase.service.js';
 import { VehiclePurchaseController } from './vehicle-purchase.controller.js';
@@ -57,6 +58,7 @@ import {
   ],
   providers: [
     VehicleLedgerService,
+    VehicleCostService,
     VehiclePurchaseService,
     VehicleSaleService,
     VehicleSaleTransitionService,

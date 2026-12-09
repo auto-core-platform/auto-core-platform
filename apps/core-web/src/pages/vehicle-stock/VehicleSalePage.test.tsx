@@ -10,6 +10,7 @@ import { formatStatusLabel } from '@/lib/i18n/enum-labels'
 import { formattedCurrencyPattern } from '@/test/format-assertions'
 import { toast } from 'sonner'
 import { deVehicleStock } from '@/test/de-vehicleStock'
+import deErrors from '../../../../../locales/de/errors.json'
 
 const {
   createSale,
@@ -53,7 +54,15 @@ vi.mock('@/api/nova', () => ({
   useNovaCalculate: () => ({ mutate: calculateNova, reset: resetNova, data: undefined, error: null, isPending: false }),
 }))
 vi.mock('@/components/sales/CustomerSearch', () => ({
-  CustomerSearch: () => <div>Selected buyer</div>,
+  CustomerSearch: ({ value, onChange }: { value?: { first_name: string; last_name: string } | null; onChange: (customer: unknown) => void }) => (
+    <div>
+      <span>Selected buyer</span>
+      <span data-testid="buyer">{value ? `${value.first_name} ${value.last_name}` : 'no buyer'}</span>
+      <button type="button" onClick={() => onChange({ id: 'cust-max', type: 'PRIVATE', first_name: 'Max', last_name: 'Mustermann', email: '' })}>
+        Pick other buyer
+      </button>
+    </div>
+  ),
 }))
 vi.mock('@/components/status/StatusBadge', () => ({
   StatusBadge: ({ status, label }: { status: string; label?: string }) => <span>{label ?? status}</span>,
@@ -1135,6 +1144,86 @@ describe('VehicleSalePage Gewährleistung save feedback', () => {
     expect(toast.error).toHaveBeenCalledWith('Für Verträge vor dem 01.01.2022 ist keine Regel hinterlegt.')
     expectFieldValid(screen.getByRole('checkbox', { name: shorteningCheckboxName }))
     expect(screen.getByText(deVehicleStock.sale.saveStatus.error)).toBeInTheDocument()
+  })
+})
+
+describe('VehicleSalePage reserved vehicle', () => {
+  const reservedVehicle = {
+    ...stockVehicle,
+    reserved_for_customer: { id: 'cust-susi', first_name: 'Susi', last_name: 'Sorglos', company_name: null },
+  }
+
+  function renderNewSale(vehicle: object = reservedVehicle) {
+    asMock(vehicleStockApi.useVehicleStockDetail).mockReturnValue({ data: vehicle })
+    return render(
+      <MemoryRouter initialEntries={['/vehicle-stock/sales/new?vehicleId=vehicle-1']}>
+        <Routes><Route path="/vehicle-stock/sales/:id" element={<VehicleSalePage />} /></Routes>
+      </MemoryRouter>,
+    )
+  }
+
+  async function savePrice() {
+    fireEvent.change(screen.getByLabelText(deVehicleStock.sale.salePriceGross), { target: { value: '15000' } })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(750)
+    })
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.useFakeTimers()
+    asMock(vehicleStockApi.useVehicleSale).mockReturnValue({ data: undefined })
+    asMock(vehicleStockApi.useCreateVehicleSale).mockReturnValue({ mutateAsync: createSale })
+    asMock(vehicleStockApi.useUpdateVehicleSale).mockReturnValue({ mutateAsync: updateSale })
+    asMock(vehicleStockApi.useFinalizeVehicleSale).mockReturnValue({ mutateAsync: finalizeSale })
+    asMock(vehicleStockApi.useUpsertVehicleSaleTradeIn).mockReturnValue({ mutateAsync: upsertTradeIn })
+    asMock(vehicleStockApi.useRemoveVehicleSaleTradeIn).mockReturnValue({ mutateAsync: removeTradeIn })
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+  })
+
+  it('prefills the buyer with the reserving customer and shows the reservation', async () => {
+    createSale.mockResolvedValue({ id: 'sale-9' })
+    renderNewSale()
+
+    expect(screen.getByTestId('buyer')).toHaveTextContent('Susi Sorglos')
+    expect(screen.getByText(deVehicleStock.sale.reservedBuyerHint.replace('{{name}}', 'Susi Sorglos'))).toBeInTheDocument()
+    await savePrice()
+    expect(createSale).toHaveBeenCalledWith(expect.objectContaining({ customer_id: 'cust-susi' }))
+  })
+
+  it('shows no reservation hint and no buyer for an unreserved vehicle', () => {
+    renderNewSale({ ...reservedVehicle, reserved_for_customer: null })
+
+    expect(screen.getByTestId('buyer')).toHaveTextContent('no buyer')
+    expect(screen.queryByText(/Reserviert für/)).not.toBeInTheDocument()
+  })
+
+  it('names the reserving customer and the next step when another buyer is refused', async () => {
+    createSale.mockRejectedValue(
+      Object.assign(new Error('Vehicle is reserved for a different customer'), {
+        status: 409,
+        data: {
+          statusCode: 409,
+          code: 'VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER',
+          message: 'Vehicle is reserved for a different customer',
+          customerName: 'Susi Sorglos',
+        },
+      }),
+    )
+    renderNewSale()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pick other buyer' }))
+    expect(screen.getByTestId('buyer')).toHaveTextContent('Max Mustermann')
+    await savePrice()
+
+    expect(createSale).toHaveBeenCalledWith(expect.objectContaining({ customer_id: 'cust-max' }))
+    expect(toast.error).toHaveBeenCalledWith(
+      deErrors.codes.VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER.replace('{{customerName}}', 'Susi Sorglos'),
+    )
   })
 })
 
