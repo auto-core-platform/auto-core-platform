@@ -943,10 +943,22 @@ describe('CustomerService', () => {
       await service.findAll({ where: {} }, undefined, 'all');
       await service.findAll('Mustermann');
 
+      expect(mockPrisma.customer.findMany).toHaveBeenCalledTimes(3);
       for (const [args] of mockPrisma.customer.findMany.mock.calls) {
         expect(args.take).toBeLessThanOrEqual(100);
         expect(args.take).toBeDefined();
       }
+    });
+
+    it('clamps an oversized take and bounds a skip-only query', async () => {
+      mockPrisma.customer.findMany.mockResolvedValue([]);
+      mockPrisma.customer.count.mockResolvedValue(0);
+
+      await service.findAll({ skip: 0, take: 5000 });
+      await service.findAll({ skip: 10 });
+
+      expect(mockPrisma.customer.findMany.mock.calls[0][0].take).toBe(100);
+      expect(mockPrisma.customer.findMany.mock.calls[1][0].take).toBe(100);
     });
 
     it('keeps an explicit take from the caller', async () => {

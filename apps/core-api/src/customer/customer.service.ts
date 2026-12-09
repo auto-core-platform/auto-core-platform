@@ -312,9 +312,10 @@ export class CustomerService {
       ? {
           ...params,
           where: { AND: [params.where ?? {}, searchWhere] },
-          ...(params.skip === undefined && params.take === undefined
-            ? { take: CUSTOMER_FIND_ALL_MAX_TAKE }
-            : {}),
+          take: Math.min(
+            params.take ?? CUSTOMER_FIND_ALL_MAX_TAKE,
+            CUSTOMER_FIND_ALL_MAX_TAKE,
+          ),
         }
       : {
           where: searchWhere,
