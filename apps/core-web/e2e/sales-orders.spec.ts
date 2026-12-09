@@ -415,6 +415,9 @@ test.describe('Sales order emptied draft (AUT-1619)', () => {
       }
       await route.fulfill({ json: createMockListResponse([]) })
     })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders/capped-count'), (route) =>
+      route.fulfill({ json: { count: 0, isCapped: false } }),
+    )
     await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders/so-empty-1'), async (route) => {
       const method = route.request().method()
       if (method !== 'GET') writes.push(method)
