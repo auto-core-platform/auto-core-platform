@@ -38,6 +38,7 @@ test.describe('Stock Transfers — destination-only request and cancel', () => {
       await page.route(AutoCorePage.apiRouteMatcher('/api/sites'), (route) =>
         route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MAIN_GRZ_SITES) }),
       )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers/open-steps'), (route) => route.fulfill({ json: { count: 0 } }))
       await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers'), (route) =>
         route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
       )
@@ -2097,6 +2098,7 @@ test.describe('Stock Transfer return confirmation (AUT-1677)', () => {
     let currentTransfer = binTransfer('SHIPPED', { approved: '4.000', shipped: '4.000', received: '1.000' })
     const returnBodies: Array<Record<string, unknown>> = []
     const problems = watchForErrors(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers/open-steps'), (route) => route.fulfill({ json: { count: 0 } }))
     await page.route(AutoCorePage.apiRouteMatcher(`/api/stock-transfers/${BIN_DETAIL_ID}/history`), async (route) => {
       await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
     })
