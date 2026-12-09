@@ -21,6 +21,19 @@ export type BankImportAccount = components['schemas']['BankImportAccountDto']
 export type BankStatementImportItem = components['schemas']['BankStatementImportItemDto']
 export type ListBankStatementImportsResponse = components['schemas']['ListBankStatementImportsResponseDto']
 export type BankTransactionStatus = components['schemas']['BankTransactionStatus']
+export type BankTransactionSummary = components['schemas']['BankTransactionSummaryDto']
+
+/** Search and booking date filters shared by the list and its summary. */
+export type BankTransactionFilters = { q: string; dateFrom: string; dateTo: string }
+export const NO_BANK_FILTERS: BankTransactionFilters = { q: '', dateFrom: '', dateTo: '' }
+
+function filterParams(filters: BankTransactionFilters, params = new URLSearchParams()) {
+  if (filters.q.trim()) params.set('q', filters.q.trim())
+  if (filters.dateFrom) params.set('dateFrom', filters.dateFrom)
+  if (filters.dateTo) params.set('dateTo', filters.dateTo)
+  return params
+}
+
 export type BankTransactionDirection = 'CREDIT' | 'DEBIT'
 
 /** The Ignored tab lists manually ignored credits; debits skipped on import are a separate view. */
@@ -47,18 +60,23 @@ export function isPartiallyAllocated(tx: BankTransactionItem): boolean {
 
 export const bankReconciliationKeys = {
   all: ['bank-reconciliation'] as const,
+  /** Prefix of every filter variant of one status list. */
+  transactionsPrefix: (scopeDigest: string | undefined, status: BankTransactionStatus = 'UNMATCHED') =>
+    [...bankReconciliationKeys.all, 'transactions', status, scopeDigest ?? 'default'] as const,
   transactions: (
     scopeDigest: string | undefined,
     status: BankTransactionStatus = 'UNMATCHED',
+    filters: BankTransactionFilters = NO_BANK_FILTERS,
     direction?: BankTransactionDirection,
   ) =>
     [
-      ...bankReconciliationKeys.all,
-      'transactions',
-      status,
-      scopeDigest ?? 'default',
+      ...bankReconciliationKeys.transactionsPrefix(scopeDigest, status),
       listDirection(status, direction) ?? 'ALL',
+      filters,
     ] as const,
+  summaryAll: ['bank-reconciliation', 'summary'] as const,
+  summary: (scopeDigest: string | undefined, filters: BankTransactionFilters = NO_BANK_FILTERS) =>
+    [...bankReconciliationKeys.summaryAll, scopeDigest ?? 'default', filters] as const,
   importAccountsAll: () => [...bankReconciliationKeys.all, 'import-accounts'] as const,
   importHistoryAll: () => [...bankReconciliationKeys.all, 'import-history'] as const,
   importAccounts: (scopeDigest: string | undefined) =>
@@ -76,8 +94,8 @@ function removeTransactionFromUnmatchedCache(
   scopeDigest: string | undefined,
   transactionId: string,
 ) {
-  queryClient.setQueryData<InfiniteData<ListBankTransactionsResponse>>(
-    bankReconciliationKeys.transactions(scopeDigest, 'UNMATCHED'),
+  queryClient.setQueriesData<InfiniteData<ListBankTransactionsResponse>>(
+    { queryKey: bankReconciliationKeys.transactionsPrefix(scopeDigest, 'UNMATCHED') },
     (old) => {
       if (!old) return old
       return {
@@ -89,6 +107,21 @@ function removeTransactionFromUnmatchedCache(
       }
     },
   )
+}
+
+/** Refreshes every cached filter variant of a status list and the tab summary. */
+async function refreshBankTransactions(
+  queryClient: QueryClient,
+  scopeDigest: string | undefined,
+  status: BankTransactionStatus,
+) {
+  const cached = queryClient.getQueryCache().findAll({
+    queryKey: bankReconciliationKeys.transactionsPrefix(scopeDigest, status),
+  })
+  await Promise.all([
+    ...cached.map((query) => refreshInfiniteList(queryClient, query.queryKey)),
+    queryClient.invalidateQueries({ queryKey: bankReconciliationKeys.summaryAll }, { cancelRefetch: false }),
+  ])
 }
 
 function dropTransactionAndSuggestions(
@@ -110,16 +143,36 @@ async function parseJsonOrThrow<T>(response: Response, fallbackMessage: string):
   return (await response.json()) as T
 }
 
+export function useBankTransactionSummary(filters: BankTransactionFilters) {
+  const scopeDigest = useScopeContextDigest()
+
+  return useQuery<BankTransactionSummary>({
+    queryKey: bankReconciliationKeys.summary(scopeDigest, filters),
+    placeholderData: (previous) => previous,
+    queryFn: async ({ signal }) => {
+      const response = await fetchWithAuth(
+        `/api/bank-reconciliation/transactions/summary?${filterParams(filters).toString()}`,
+        { signal },
+      )
+      return parseJsonOrThrow<BankTransactionSummary>(
+        response,
+        i18n.t('finance:bankReconciliation.loadFailed'),
+      )
+    },
+  })
+}
+
 export function useBankTransactions(
   status: BankTransactionStatus = 'UNMATCHED',
+  filters: BankTransactionFilters = NO_BANK_FILTERS,
   enabled = true,
   direction?: BankTransactionDirection,
 ) {
   const queryClient = useQueryClient()
   const scopeDigest = useScopeContextDigest()
   const queryKey = useMemo(
-    () => bankReconciliationKeys.transactions(scopeDigest, status, direction),
-    [scopeDigest, status, direction],
+    () => bankReconciliationKeys.transactions(scopeDigest, status, filters, direction),
+    [scopeDigest, status, filters, direction],
   )
   const previousKeyRef = useRef(queryKey)
 
@@ -140,10 +193,7 @@ export function useBankTransactions(
     enabled,
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam, signal }) => {
-      const params = new URLSearchParams({
-        status,
-        limit: '50',
-      })
+      const params = filterParams(filters, new URLSearchParams({ status, limit: '50' }))
       if (status === 'UNMATCHED') {
         params.set('includePartial', 'true')
       }
@@ -260,7 +310,7 @@ export function useImportBankStatement() {
     },
     onSuccess: async () => {
       await Promise.all([
-        refreshInfiniteList(queryClient, bankReconciliationKeys.transactions(scopeDigest, 'UNMATCHED')),
+        refreshBankTransactions(queryClient, scopeDigest, 'UNMATCHED'),
         queryClient.invalidateQueries({ queryKey: bankReconciliationKeys.importAccountsAll() }),
         queryClient.invalidateQueries({ queryKey: bankReconciliationKeys.importHistoryAll() }),
       ])
@@ -315,7 +365,7 @@ export function useConfirmBankTransaction() {
     onSuccess: async (data, variables) => {
       if (Number(data.unallocatedAmount) > 0) {
         await Promise.all([
-          refreshInfiniteList(queryClient, bankReconciliationKeys.transactions(scopeDigest, 'UNMATCHED')),
+          refreshBankTransactions(queryClient, scopeDigest, 'UNMATCHED'),
           queryClient.invalidateQueries({
             queryKey: bankReconciliationKeys.suggestions(scopeDigest, variables.transactionId),
             exact: true,
@@ -324,7 +374,7 @@ export function useConfirmBankTransaction() {
       } else {
         dropTransactionAndSuggestions(queryClient, scopeDigest, variables.transactionId)
       }
-      await refreshInfiniteList(queryClient, bankReconciliationKeys.transactions(scopeDigest, 'MATCHED'))
+      await refreshBankTransactions(queryClient, scopeDigest, 'MATCHED')
     },
   })
 }
@@ -358,7 +408,7 @@ export function useIgnoreBankTransaction() {
     },
     onSuccess: async (_data, variables) => {
       dropTransactionAndSuggestions(queryClient, scopeDigest, variables.transactionId)
-      await refreshInfiniteList(queryClient, bankReconciliationKeys.transactions(scopeDigest, 'IGNORED'))
+      await refreshBankTransactions(queryClient, scopeDigest, 'IGNORED')
     },
   })
 }
@@ -392,9 +442,9 @@ export function useUndoBankTransaction() {
     },
     onSuccess: async (_data, variables) => {
       await Promise.all([
-        refreshInfiniteList(queryClient, bankReconciliationKeys.transactions(scopeDigest, 'UNMATCHED')),
-        refreshInfiniteList(queryClient, bankReconciliationKeys.transactions(scopeDigest, 'MATCHED')),
-        refreshInfiniteList(queryClient, bankReconciliationKeys.transactions(scopeDigest, 'IGNORED')),
+        refreshBankTransactions(queryClient, scopeDigest, 'UNMATCHED'),
+        refreshBankTransactions(queryClient, scopeDigest, 'MATCHED'),
+        refreshBankTransactions(queryClient, scopeDigest, 'IGNORED'),
       ])
       await queryClient.invalidateQueries({
         queryKey: bankReconciliationKeys.suggestions(scopeDigest, variables.transactionId),

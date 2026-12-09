@@ -19,18 +19,19 @@ import type { GewaehrleistungStatus } from '@/lib/vehicle-sale-warranty'
 type VehicleStockCursorFilters = { search?: string; stock_status?: string }
 type VehicleStockCursorParams = VehicleStockCursorFilters & { sortField?: string; sortDirection?: 'asc' | 'desc' }
 
-/** Statuses of the filter select. ON_ORDER also lists the draft purchases, which only the offset list can merge in. */
-export const VEHICLE_STOCK_STATUS_OPTIONS = ['IN_STOCK', 'RESERVED', 'IN_PREP', 'SOLD', 'ON_ORDER'] as const
+/** Statuses of the filter select. PURCHASE_DRAFT lists the unfinished purchase drafts (offset paging only); the others are vehicle statuses. */
+export const PURCHASE_DRAFT_STATUS = 'PURCHASE_DRAFT'
+export const VEHICLE_STOCK_STATUS_OPTIONS = ['IN_STOCK', 'RESERVED', 'IN_PREP', 'SOLD', 'ON_ORDER', 'PURCHASE_DRAFT'] as const
 export const VEHICLE_STOCK_SEARCH_FILTER_FIELDS = ['vin', 'plate', 'make', 'model', 'color']
 const VEHICLE_STOCK_CURSOR_SORT_FIELDS = new Set(['make', 'model', 'year', 'vin', 'plate', 'color', 'stock_status', 'updatedAt'])
 
 /**
- * Cursor paging needs a status that excludes the draft purchases and a whitelisted sort (ADR-0035, AUT-888);
- * "all statuses" and every other sort stay on offset paging.
+ * Cursor paging needs a vehicle status (the draft filter lists purchase drafts, which the API pages by offset only)
+ * and a whitelisted sort (ADR-0035, AUT-888); "all statuses" and every other sort stay on offset paging.
  */
 export function isVehicleStockCursorMode({ stockStatus, sortField }: { stockStatus?: string; sortField?: string }): boolean {
   const statusExcludesDrafts =
-    VEHICLE_STOCK_STATUS_OPTIONS.some((status) => status === stockStatus) && stockStatus !== 'ON_ORDER'
+    VEHICLE_STOCK_STATUS_OPTIONS.some((status) => status === stockStatus) && stockStatus !== PURCHASE_DRAFT_STATUS
   return statusExcludesDrafts && (!sortField || VEHICLE_STOCK_CURSOR_SORT_FIELDS.has(sortField))
 }
 
@@ -151,6 +152,9 @@ export type VehicleStockRow = {
   inventory_role: string
   mileage: number | null
   draft_purchase_id?: string | null
+  /** Draft purchase rows only: VP number and creation time (null on vehicles). */
+  purchase_number?: string | null
+  created_at?: string | null
   /** Open campaigns and recalls; the list flags the vehicle. */
   open_notice_count?: number
   location?: { id: string; name: string } | null
@@ -202,7 +206,14 @@ export type VehicleStockDetail = VehicleStockRow & {
   reserved_for_customer_id: string | null
   location_id: string | null
   ledger_entries: VehicleLedgerEntry[]
-  purchases: Array<{ id: string; purchase_number: string; status: string }>
+  stock_received_at?: string | null
+  purchases: Array<{
+    id: string
+    purchase_number: string
+    status: string
+    vendor?: { id: string; name: string } | null
+    customer?: { id: string; first_name: string; last_name: string; company_name?: string | null } | null
+  }>
   sales: Array<{ id: string; sale_number: string; status: string }>
   workshop_orders: Array<{ id: string; order_number: string; status: string; purpose: string }>
 }
@@ -495,6 +506,15 @@ export function useVehiclePurchase(id: string) {
     ...vehiclePurchaseDetailQueryOptions(id),
     enabled: !!id && id !== 'new',
   })
+}
+
+export type PurchaseVinCheck = { inStock: boolean; vehicleId: string | null }
+
+/** Asks whether the VIN already belongs to an active stock vehicle of the tenant. */
+export async function checkPurchaseVin(vin: string): Promise<PurchaseVinCheck> {
+  const response = await fetchWithAuth(`/api/vehicle-purchases/vin-check?vin=${encodeURIComponent(vin)}`)
+  if (!response.ok) await parseError(response, 'Failed to check VIN')
+  return response.json() as Promise<PurchaseVinCheck>
 }
 
 export function useCreateVehiclePurchase() {

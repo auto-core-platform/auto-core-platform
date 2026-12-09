@@ -42,6 +42,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
+import { todayInputValue } from '@/lib/date-utils'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDateTime } from '@/lib/format'
 
@@ -257,7 +258,7 @@ export function ApiKeysSettingsTab() {
     }
   }
 
-  const todayIso = new Date().toISOString().slice(0, 10)
+  const todayIso = todayInputValue()
 
   return (
     <div className='space-y-6'>

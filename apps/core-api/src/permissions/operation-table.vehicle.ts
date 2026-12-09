@@ -328,6 +328,11 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'site',
   ),
+  'VehiclePurchaseController.checkVin': op(
+    'vehicle_purchase.create',
+    BACK_OFFICE,
+    'site',
+  ),
   'VehiclePurchaseController.findAll': op(
     'vehicle_purchase.read',
     BACK_OFFICE_DEMO,
