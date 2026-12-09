@@ -38,12 +38,23 @@ type StockTransferRow = {
 };
 
 function matchWhere(
+  tenantId: string,
   query: ParsedSearchQuery,
   tier: MatchTier,
 ): Prisma.StockTransferWhereInput | null {
   if (query.kind === 'uuid') return { id: query.text.toLowerCase() };
   if (query.kind === 'number') {
     return { transfer_number: tierFilter(tier, query.text) };
+  }
+  if (query.kind === 'name' || query.kind === 'plate') {
+    // A site name finds the transfers that leave from or arrive at that site.
+    const name = tierFilter(tier, query.text);
+    return {
+      OR: [
+        { from_site: { tenant_id: tenantId, name } },
+        { to_site: { tenant_id: tenantId, name } },
+      ],
+    };
   }
   return null;
 }
@@ -76,16 +87,20 @@ export class StockTransferSearchProvider implements SearchProvider {
       ctx.limit,
       await ctx.getSiteScope(),
       async (tier, siteIds) => {
-        const match = matchWhere(ctx.query, tier);
+        const match = matchWhere(ctx.tenantId, ctx.query, tier);
         if (!match) return [];
         return this.prisma.stockTransfer.findMany({
           where: {
-            ...match,
-            tenant_id: ctx.tenantId,
-            OR: [
-              { from_site_id: { in: siteIds } },
-              { to_site_id: { in: siteIds } },
+            AND: [
+              match,
+              {
+                OR: [
+                  { from_site_id: { in: siteIds } },
+                  { to_site_id: { in: siteIds } },
+                ],
+              },
             ],
+            tenant_id: ctx.tenantId,
           },
           select: SELECT,
           orderBy: ORDER_BY,

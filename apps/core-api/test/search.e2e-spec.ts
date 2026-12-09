@@ -912,6 +912,22 @@ describe('Global search (e2e)', () => {
       },
     });
     umlautIds.site = umlautSite.id;
+
+    const umlautTransfer = await prismaA.stockTransfer.create({
+      data: {
+        tenant_id: tenantA.tenantId,
+        transfer_number: `TR-UML-${SUFFIX}`,
+        from_site_id: mainSiteId,
+        to_site_id: umlautSite.id,
+        requested_by_user_id: (
+          await basePrisma.user.findFirstOrThrow({
+            where: { firebaseUid: tenantA.firebaseUid },
+            select: { id: true },
+          })
+        ).id,
+      },
+    });
+    umlautIds.stock_transfer = umlautTransfer.id;
     umlautIds.legacy_open_item = await legacyItem(
       'APPLIED',
       `Müller${SUFFIX}-OP`,

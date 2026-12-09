@@ -1613,7 +1613,7 @@ describe('stock transfer provider', () => {
       'stock_transfer',
     ).search(ctx('0006'));
 
-    const wheres = findMany.mock.calls.map(([args]) => args.where.transfer_number);
+    const wheres = findMany.mock.calls.map(([args]) => args.where.AND[0].transfer_number);
     expect(wheres).toContainEqual({ contains: '0006', mode: 'insensitive' });
   });
 
@@ -1626,7 +1626,7 @@ describe('stock transfer provider', () => {
 
     const { where } = findMany.mock.calls[0][0];
     expect(where.tenant_id).toBe('tenant-a');
-    expect(where.OR).toEqual([
+    expect(where.AND[1].OR).toEqual([
       { from_site_id: { in: ['site-a'] } },
       { to_site_id: { in: ['site-a'] } },
     ]);
@@ -1640,6 +1640,20 @@ describe('stock transfer provider', () => {
     );
     expect(emptyHits).toEqual([]);
     expect(emptyFind).not.toHaveBeenCalled();
+  });
+
+  it('matches a site name on either end of the transfer, scoped to the tenant', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await provider(
+      createSearchProviders({ stockTransfer: { findMany } } as never),
+      'stock_transfer',
+    ).search(ctx('Graz'));
+
+    const { where } = findMany.mock.calls[0][0];
+    expect(where.AND[0].OR).toEqual([
+      { from_site: { tenant_id: 'tenant-a', name: expect.anything() } },
+      { to_site: { tenant_id: 'tenant-a', name: expect.anything() } },
+    ]);
   });
 
   it('excludes TECH and API_KEY', () => {
