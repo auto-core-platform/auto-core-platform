@@ -296,6 +296,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory/sku-lookup/{sku}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Find the item that already holds a part number (trimmed, case-insensitive) */
+        get: operations["InventoryController_lookupSku"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inventory/capped-count": {
         parameters: {
             query?: never;
@@ -8622,6 +8639,10 @@ export interface components {
             quantity_reserved: number;
             quantity_available: number;
             is_superseded: boolean;
+        };
+        SkuLookupResultDto: {
+            exists: boolean;
+            itemId: string | null;
         };
         CappedListCountResponseDto: {
             count: number;
@@ -19318,6 +19339,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AvailabilityCheckResultDto"];
+                };
+            };
+        };
+    };
+    InventoryController_lookupSku: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sku: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkuLookupResultDto"];
                 };
             };
         };

@@ -280,6 +280,16 @@
         "title": "Kundenanliegen"
       },
       "refreshTask": "Aufgabe aktualisieren",
+      "siblings": {
+        "title": "Weitere Aufgaben an diesem Fahrzeug",
+        "open": "Öffnen"
+      },
+      "handoff": {
+        "next": "Nächste Aufgabe am Fahrzeug: {{title}}",
+        "startNext": "Jetzt starten",
+        "toQueue": "Zur Warteschlange",
+        "noMoreTasks": "Keine weiteren Aufgaben für dich an diesem Fahrzeug"
+      },
       "header": {
         "backAria": "Zurück zur Warteschlange",
         "order": "Auftrag {{orderNumber}}",
@@ -318,7 +328,8 @@
           "PENDING_PICK": "Angefordert",
           "STAGED": "Bereitgelegt",
           "CONSUMED": "Ausgegeben",
-          "CANCELLED": "Storniert"
+          "CANCELLED": "Storniert",
+          "NONE": "Ohne Status"
         }
       },
       "media": {

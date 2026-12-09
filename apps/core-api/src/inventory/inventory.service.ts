@@ -1,6 +1,7 @@
 import { splitSearchTerms } from '../workshop/workshop-customer-name-search.helpers.js';
 import {
   Injectable,
+  ConflictException,
   NotFoundException,
   BadRequestException,
 } from '@nestjs/common';
@@ -10,11 +11,7 @@ import { ScopeContextSnapshotService } from '../auth/scope-context/scope-context
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import {
-  findSkuConflict,
-  isUniqueViolation,
-  skuTakenError,
-} from './catalog-item-sku.js';
+import { findSkuConflict, isUniqueViolation } from './catalog-item-sku.js';
 import { AtpService } from './atp.service.js';
 import { buildInventoryOrderBy } from './inventory-list-query.js';
 import {
@@ -570,9 +567,7 @@ export class InventoryService {
     }
 
     const sku = data.sku.trim();
-    if (await findSkuConflict(this.prisma, tenantId, sku)) {
-      throw skuTakenError(sku);
-    }
+    await this.assertSkuFree(tenantId, sku);
 
     try {
       const catalogItem = await this.prisma.catalogItem.create({
@@ -589,8 +584,38 @@ export class InventoryService {
       });
       return toCatalogItemResponseDto(catalogItem);
     } catch (error: unknown) {
-      if (isUniqueViolation(error)) throw skuTakenError(sku);
+      // A concurrent create can slip past the pre-check; report it the same way.
+      if (isUniqueViolation(error)) {
+        throw this.skuExistsError(
+          sku,
+          (await findSkuConflict(this.prisma, tenantId, sku))?.id ?? null,
+        );
+      }
       throw error;
     }
+  }
+
+  /** The item that already holds this part number in the tenant (trimmed, case-insensitive, as the unique index), or null. */
+  async findBySku(sku: string): Promise<{ id: string } | null> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const trimmed = sku.trim();
+    return trimmed
+      ? await findSkuConflict(this.prisma, tenantId, trimmed)
+      : null;
+  }
+
+  private async assertSkuFree(tenantId: string, sku: string): Promise<void> {
+    const existing = await findSkuConflict(this.prisma, tenantId, sku);
+    if (existing) throw this.skuExistsError(sku, existing.id);
+  }
+
+  /** `itemId` is null when the unique index fired but the holder lookup (capped candidates) did not find it. */
+  private skuExistsError(sku: string, itemId: string | null) {
+    return new ConflictException({
+      code: 'INVENTORY_ITEM_SKU_EXISTS',
+      message: `An item with SKU ${sku} already exists.`,
+      sku,
+      itemId,
+    });
   }
 }

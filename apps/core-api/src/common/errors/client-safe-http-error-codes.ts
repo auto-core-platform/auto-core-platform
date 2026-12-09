@@ -207,6 +207,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'IDEMPOTENCY_KEY_EXPIRED',
   'IDEMPOTENCY_KEY_REUSED',
   'INVENTORY_REVISION_CONFLICT',
+  'INVENTORY_ITEM_SKU_EXISTS',
   // AUT-1461: part number already used (case-insensitive, per tenant).
   'CATALOG_ITEM_SKU_TAKEN',
   'OPERATION_FENCED',
@@ -847,6 +848,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   ],
   // Names the other stocktake that already counts these bins, and the first bin it was already posted for.
   INVENTORY_COUNT_OVERLAP: ['countNumber', 'countId'],
+  // Names the SKU and the item that already holds it, so the client can link to it.
+  INVENTORY_ITEM_SKU_EXISTS: ['sku', 'itemId'],
   // Names how many lines still have no count entry.
   INVENTORY_COUNT_UNCOUNTED_LINES: ['uncountedCount'],
   INVENTORY_COUNT_POSTING_ALREADY_BOOKED: [
@@ -863,6 +866,7 @@ const CLIENT_SAFE_HTTP_ERROR_NULLABLE_DETAIL_KEYS: Partial<
   Record<string, readonly string[]>
 > = {
   IMPORT_APPLY_IN_PROGRESS: ['leaseExpiresAt'],
+  INVENTORY_ITEM_SKU_EXISTS: ['itemId'],
 };
 
 export function isClientSafeOperationalHttpError(
