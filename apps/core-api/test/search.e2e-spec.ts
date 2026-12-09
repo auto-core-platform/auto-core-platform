@@ -934,6 +934,17 @@ describe('Global search (e2e)', () => {
       },
     });
     umlautIds.stock_transfer = umlautTransfer.id;
+
+    await prismaA.vehicleNotice.create({
+      data: {
+        tenant_id: tenantA.tenantId,
+        vehicle_id: umlautVehicle.id,
+        type: 'CAMPAIGN',
+        title: 'Umlaut campaign',
+        external_ref: `Müller${SUFFIX}-RC`,
+      },
+    });
+    umlautIds.vehicle_notice = `Müller${SUFFIX}-RC`;
     umlautIds.legacy_open_item = await legacyItem(
       'APPLIED',
       `Müller${SUFFIX}-OP`,
