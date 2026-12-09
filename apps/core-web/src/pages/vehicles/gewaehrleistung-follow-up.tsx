@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import type { TFunction } from 'i18next'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { Button } from '@/components/ui/button'
 import { useTranslation } from 'react-i18next'
 import { useFollowUpLabels } from '@/components/follow-up/follow-up-labels'
@@ -101,7 +102,13 @@ export function buildFollowUpColumns<TRow extends FollowUpRow>({
     header: () => <span className="sr-only">{t('followUp.columns.action')}</span>,
     cell: ({ row }) => (
       <div role="presentation" onClick={(event) => event.stopPropagation()}>
-        <Button variant="outline" size="sm" className="max-sm:min-h-11" onClick={() => onFollowUp(row.original)}>
+        <Button
+          variant="outline"
+          size="sm"
+          className="max-sm:min-h-11"
+          data-action-id={ENTITY_ACTION_IDS.gewaehrleistungFollowUp}
+          onClick={() => onFollowUp(row.original)}
+        >
           {t('followUp.action')}
         </Button>
       </div>
