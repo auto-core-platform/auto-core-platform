@@ -98,9 +98,12 @@ function StandingDaysCell({ receivedAt, now }: { receivedAt: string | null | und
 }
 
 function inventoryKindLabel(t: TFunction<'vehicleStock'>, role: string) {
-  if (role === 'NEW') return t('stockList.kind.NEW')
-  if (role === 'DEMO') return t('stockList.kind.DEMO')
-  return t('stockList.kind.USED')
+  const labels: Record<string, string> = {
+    NEW: t('stockList.kind.NEW'),
+    DEMO: t('stockList.kind.DEMO'),
+    USED: t('stockList.kind.USED'),
+  }
+  return labels[role] ?? labels.USED
 }
 
 function stockRowPath(row: VehicleStockRow) {
