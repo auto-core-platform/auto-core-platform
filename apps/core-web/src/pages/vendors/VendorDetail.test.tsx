@@ -211,4 +211,22 @@ describe('VendorDetail Price List & Articles integration', () => {
 
     expect(container.querySelector('[data-slot="empty"]')).toHaveTextContent('Lieferant nicht gefunden.')
   })
+
+  it('AUT-1840: WHEN the history tabs are shown THEN bills and orders are real links', () => {
+    ;(vendorsApi.useVendor as ReturnType<typeof vi.fn>).mockReturnValue({
+      data: {
+        ...mockVendor,
+        purchase_orders: [{ id: 'po-1', order_number: 'PO-1', status: 'SENT', createdAt: '2026-01-02T00:00:00.000Z', items: [] }],
+        purchase_invoices: [
+          { id: 'bill-1', invoice_number: null, vendor_invoice_number: 'UIA-ER-02', status: 'POSTED', invoice_date: '2026-01-03', total_amount: '10' },
+        ],
+      },
+      isLoading: false,
+    })
+    renderComponent()
+    expect(screen.getByRole('link', { name: 'Bestellung PO-1 öffnen' })).toHaveAttribute('href', '/purchase-orders/po-1')
+    const tabs = screen.getAllByRole('tab')
+    fireEvent.click(tabs.find((tab) => /Rechnung/i.test(tab.textContent ?? ''))!)
+    expect(screen.getByRole('link', { name: 'Eingangsrechnung UIA-ER-02 öffnen' })).toHaveAttribute('href', '/purchase-bills/bill-1')
+  })
 })

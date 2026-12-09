@@ -694,6 +694,7 @@
         "vendorArticles": "Vendor article numbers"
       },
       "openOrderAria": "Open purchase order {{number}}",
+      "openInvoiceAria": "Open purchase invoice {{number}}",
       "noActiveOrders": "No active purchase orders",
       "noPurchaseInvoices": "No recent purchase invoices",
       "draftShort": "Draft",
