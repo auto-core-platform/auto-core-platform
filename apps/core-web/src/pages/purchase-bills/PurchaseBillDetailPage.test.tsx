@@ -96,6 +96,23 @@ describe('PurchaseBillDetailPage (AUT-659)', () => {
     expect(table.getByText(/170,00/)).toBeInTheDocument()
   })
 
+  // AUT-1530: overdue hint in the detail summary, never for paid bills.
+  it('WHEN a posted bill is past due THEN the summary shows the overdue badge, a paid bill shows none', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-06T11:00:00Z') })
+    try {
+      mockQuery({ data: { ...postedBill, due_date: '2026-12-01' }, isLoading: false, error: null })
+      renderPage()
+      expect(screen.getByTestId('purchase-bill-due-badge')).toHaveTextContent('Überfällig (5 Tage)')
+      cleanup()
+
+      mockQuery({ data: { ...postedBill, status: 'PAID', due_date: '2026-12-01', paid_amount: '270.00', open_amount: '0.00' }, isLoading: false, error: null })
+      renderPage()
+      expect(screen.queryByTestId('purchase-bill-due-badge')).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   // AUT-1526: "Als bezahlt markieren" opens a dialog instead of paying on click.
   it('WHEN a partial amount is saved THEN the payment is sent with date and amount', async () => {
     payMutate.mockResolvedValue({ id: 'pb-1' })
