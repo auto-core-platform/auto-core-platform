@@ -28,6 +28,7 @@ import {
 import { VehiclePickerlDueService } from './vehicle-pickerl-due.service.js';
 import { VehiclePickerlBarrierService } from './vehicle-pickerl-barrier.service.js';
 import { rethrowVehiclePrismaError } from './vehicle-prisma-error.util.js';
+import { throwIfVinDuplicate } from './vehicle-vin-duplicate.js';
 import {
   toVehicleDetailResponse,
   toVehicleListResponse,
@@ -164,6 +165,11 @@ export class VehicleService {
         stripVehicleIdentityResolutionState(createdVehicle),
       );
     } catch (error: unknown) {
+      await throwIfVinDuplicate(
+        error,
+        (vin) => this.persistence.findVehicleByVin(tenantId, vin),
+        data.vin,
+      );
       rethrowVehiclePrismaError(error);
     }
   }
@@ -281,6 +287,11 @@ export class VehicleService {
         stripVehicleIdentityResolutionState(updatedVehicle),
       );
     } catch (error: unknown) {
+      await throwIfVinDuplicate(
+        error,
+        (vin) => this.persistence.findVehicleByVin(tenantId, vin, id),
+        updateVehicleDto.vin,
+      );
       rethrowVehiclePrismaError(error);
     }
   }

@@ -1,11 +1,15 @@
-import { useCallback } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 
+import type { Customer } from '@/api/types'
 import { useCreateVehicle } from '@/api/vehicles'
 import type { useVehicleListState } from '@/api/vehicle-list'
 import type { components } from '@/api/generated/openapi'
 import { describePendingCreateError, useListPendingCreate } from '@/features/interaction/use-list-pending-create'
+import type { VehicleCreateDraft } from '@/components/vehicles/vehicle-dialog-values'
+import { parseVinDuplicate } from '@/components/vehicles/vehicle-vin-duplicate'
+import { getErrorMessage } from '@/lib/error-utils'
 import { useAccess } from '@/access/use-access'
 import { createVehiclePageActions } from '@/features/actions/customer-vehicle-page-actions'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
@@ -40,13 +44,17 @@ export function useVehiclePendingCreate<TRow extends PendingVehicleRow>(
       }) as TRow,
     [t],
   )
-  return useListPendingCreate<CreateVehicleDto, TRow>({
+  const customersByPayload = useRef(new WeakMap<CreateVehicleDto, Customer | null>())
+  const [draft, setDraft] = useState<VehicleCreateDraft | null>(null)
+  const pending = useListPendingCreate<CreateVehicleDto, TRow>({
     create: createVehicle.mutateAsync,
     buildRow,
     serverRows,
     dataUpdatedAt: list.dataUpdatedAt,
     describeError: (error) =>
-      describePendingCreateError(error, { unconfirmed: t('dialog.createUnconfirmed'), failed: t('dialog.saveFailed') }),
+      parseVinDuplicate(error)
+        ? getErrorMessage(error, t('dialog.saveFailed'))
+        : describePendingCreateError(error, { unconfirmed: t('dialog.createUnconfirmed'), failed: t('dialog.saveFailed') }),
     onCreated: (created, payload) => {
       const detailPath = `/vehicles/${created.id}`
       const open = () => navigate(detailPath)
@@ -62,4 +70,24 @@ export function useVehiclePendingCreate<TRow extends PendingVehicleRow>(
       void refreshList().catch(() => undefined)
     },
   })
+  const { submit: submitPending, reopen } = pending
+  const submit = useCallback(
+    (payload: CreateVehicleDto, customer: Customer | null) => {
+      customersByPayload.current.set(payload, customer)
+      submitPending(payload)
+    },
+    [submitPending],
+  )
+  /** Takes a refused create back into the dialog with all its entries, the owner and the refusal. */
+  const edit = useCallback(
+    (localId: string) => {
+      const reopened = reopen(localId)
+      if (reopened) {
+        setDraft({ payload: reopened.payload, customer: customersByPayload.current.get(reopened.payload) ?? null, error: reopened.error })
+      }
+    },
+    [reopen],
+  )
+  const clearDraft = useCallback(() => setDraft(null), [])
+  return { ...pending, submit, edit, draft, clearDraft }
 }

@@ -101,6 +101,12 @@ export class VehicleResponseDto extends DryRunMetaDto {
   first_registration_date?: string | Date | null;
 
   @ApiProperty({ type: Number, required: false, nullable: true })
+  mileage?: number | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  color?: string | null;
+
+  @ApiProperty({ type: Number, required: false, nullable: true })
   co2_wltp_g_km?: number | null;
 
   @ApiProperty({ type: Number, required: false, nullable: true })

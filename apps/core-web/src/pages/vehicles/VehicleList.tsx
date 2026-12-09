@@ -15,7 +15,6 @@ import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import {
   DataTablePendingIcon,
-  InteractionErrorMarker,
   isDataTablePendingRow,
 } from '@/components/data-table/data-table-states'
 import { useVehicleListState } from '@/api/vehicle-list'
@@ -31,6 +30,7 @@ import { VehiclePeekSheet } from '@/features/peek/VehiclePeekSheet'
 import { usePeekSearchParam } from '@/features/peek/use-peek-search-param'
 import type { PendingCreateRow } from '@/features/interaction/use-list-pending-create'
 import { useVehiclePendingCreate } from './useVehiclePendingCreate'
+import { VehicleNameCell } from './vehicle-list-cells'
 import { useVehicleListRowBehaviour } from './useVehicleListRowBehaviour'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { Badge } from '@/components/ui/badge'
@@ -88,6 +88,7 @@ function useVehicleListColumns(
   canOpenStock: boolean,
   customColumns: ColumnDef<VehicleRow>[],
   dismissPending: (id: string) => void,
+  editPending: (id: string) => void,
 ) {
   return useMemo<ColumnDef<VehicleRow>[]>(
     () => [
@@ -114,16 +115,9 @@ function useVehicleListColumns(
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('list.columns.makeModel')} />
         ),
-        cell: ({ row }) => {
-          const failure = (row.original as PendingCreateRow<VehicleRow>).pendingFailure
-          if (!failure) return row.original.vehicle
-          return (
-            <div className="space-y-2">
-              <div>{row.original.vehicle}</div>
-              <InteractionErrorMarker message={failure} onDismiss={() => dismissPending(row.original.id)} />
-            </div>
-          )
-        },
+        cell: ({ row }) => (
+          <VehicleNameCell row={row.original as PendingCreateRow<VehicleRow>} onDismiss={dismissPending} onEdit={editPending} />
+        ),
       },
       {
         accessorKey: 'year',
@@ -162,7 +156,7 @@ function useVehicleListColumns(
       },
       ...customColumns,
     ],
-    [canSortCustomer, canOpenStock, customColumns, dismissPending, t, tCommon],
+    [canSortCustomer, canOpenStock, customColumns, dismissPending, editPending, t, tCommon],
   )
 }
 
@@ -220,11 +214,17 @@ export default function VehicleList() {
   const peek = usePeekSearchParam()
   const rowBehaviour = useVehicleListRowBehaviour(t, navigate, peek.openPeek, rows)
 
-  const columns = useVehicleListColumns(t, tCommon, canSortCustomer, canOpenStock, customFields.columns, dismissPending)
+  const columns = useVehicleListColumns(t, tCommon, canSortCustomer, canOpenStock, customFields.columns, dismissPending, pending.edit)
 
   return (
     <>
       <VehicleListCreate onCreate={pending.submit} />
+      <VehicleDialog
+        open={pending.draft !== null}
+        onOpenChange={(next) => !next && pending.clearDraft()}
+        draft={pending.draft ?? undefined}
+        onCreate={pending.submit}
+      />
 
       <DataTable
         columns={columns}

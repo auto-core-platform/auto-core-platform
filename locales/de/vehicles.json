@@ -260,6 +260,8 @@
     "year": "Baujahr",
     "plate": "Kennzeichen",
     "vin": "FIN",
+    "openExisting": "Fahrzeug öffnen",
+    "editEntries": "Bearbeiten",
     "vinInvalid": "Die FIN muss 17 Zeichen haben (ohne I, O, Q).",
     "vinCount": "{{count}}/{{max}} Zeichen",
     "engineCode": "Motorcode",
