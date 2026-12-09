@@ -52,7 +52,8 @@
       "inviteFailed": "Could not invite admin.",
       "createdInviteFailed": "Tenant created, invitation failed.",
       "activated": "Tenant activated",
-      "deactivated": "Tenant deactivated"
+      "deactivated": "Tenant deactivated",
+      "featuresUpdated": "Features updated"
     },
     "invite": {
       "title": "Invite admin",
@@ -100,6 +101,24 @@
         "customFieldsEnabled": "Custom fields",
         "publicApiWriteEnabled": "Public API (write)"
       }
+    },
+    "features": {
+      "title": "Features",
+      "hintLabel": "About features",
+      "customFieldsEnabled": {
+        "label": "Custom fields",
+        "description": "Own fields on customers and vehicles."
+      },
+      "publicApiWriteEnabled": {
+        "label": "API write access",
+        "description": "Public API may change data."
+      },
+      "enableTitle": "Enable {{feature}}?",
+      "disableTitle": "Disable {{feature}}?",
+      "confirmDescription": "Applies to {{name}} only.",
+      "confirm": "Confirm",
+      "scopeInfo": "Applies to this tenant only and takes effect immediately for all its users.",
+      "srDescription": "Confirmation for changing the tenant feature."
     },
     "members": {
       "title": "Members",

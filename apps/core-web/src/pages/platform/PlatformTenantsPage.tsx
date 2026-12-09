@@ -8,6 +8,7 @@ import { toast } from 'sonner'
 import { useAuthSession } from '@/api/auth-session'
 import {
   type PlatformTenant,
+  type UpdatePlatformTenantPayload,
   useCreatePlatformTenant,
   useInvitePlatformTenantAdmin,
   usePlatformTenants,
@@ -36,6 +37,7 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { InfoHint } from '@/components/ui/info-hint'
 import { TenantStatusAction } from '@/components/platform/TenantStatusAction'
 import { formatDateTime } from '@/lib/format'
+import { TenantFeaturesSection, type TenantFeatureKey } from '@/components/platform/TenantFeaturesSection'
 import { PlatformTenantHistorySection } from './PlatformTenantHistorySection'
 import { PlatformTenantPeopleSections } from './PlatformTenantPeopleSections'
 import { TenantSlugField } from './TenantSlugField'
@@ -268,7 +270,7 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
   }
 
   const saveTenant = async (
-    data: { name?: string; slug?: string; isActive?: boolean },
+    data: UpdatePlatformTenantPayload,
     successMessage: string,
   ) => {
     if (!selectedTenant) return false
@@ -305,6 +307,9 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
       { isActive: nextIsActive },
       nextIsActive ? t('tenants.toast.activated') : t('tenants.toast.deactivated'),
     )
+
+  const handleFeatureChange = (feature: TenantFeatureKey, enabled: boolean) =>
+    saveTenant({ [feature]: enabled }, t('tenants.toast.featuresUpdated'))
 
   return (
     <div className='space-y-6'>
@@ -414,6 +419,11 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
           {detailTenant ? (
             <>
               <PlatformTenantPeopleSections tenant={detailTenant} />
+              <TenantFeaturesSection
+                tenant={detailTenant}
+                isPending={updateMutation.isPending}
+                onConfirm={handleFeatureChange}
+              />
               <PlatformTenantHistorySection tenantId={detailTenant.id} />
             </>
           ) : null}

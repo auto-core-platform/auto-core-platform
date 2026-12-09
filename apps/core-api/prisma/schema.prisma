@@ -2284,13 +2284,17 @@ model DecisionShadowLog {
 }
 
 model Vendor {
-  id              String  @id @default(uuid())
-  tenant_id       String
-  tenant          Tenant  @relation(fields: [tenant_id], references: [id])
-  name            String
-  email           String
-  account_number  String
-  supportedBrands Brand[] @relation("VendorBrands")
+  id                String   @id @default(uuid())
+  tenant_id         String
+  tenant            Tenant   @relation(fields: [tenant_id], references: [id])
+  name              String
+  email             String
+  account_number    String
+  /// AUT-1537 payment terms: net days, Skonto days and Skonto percent. All null = default 30 days, no Skonto.
+  payment_term_days Int?
+  skonto_days       Int?
+  skonto_percent    Decimal? @db.Decimal(5, 2)
+  supportedBrands   Brand[]  @relation("VendorBrands")
 
   purchase_orders   PurchaseOrder[]
   purchase_invoices PurchaseInvoice[]
@@ -4397,6 +4401,9 @@ model PurchaseInvoice {
   status                           PurchaseInvoiceStatus @default(DRAFT)
   invoice_date                     DateTime
   due_date                         DateTime
+  /// AUT-1537 snapshot of the vendor's Skonto when the bill was saved: last day and percent. Null = no Skonto.
+  skonto_deadline                  DateTime?             @db.Date
+  skonto_percent                   Decimal?              @db.Decimal(5, 2)
   total_amount                     Decimal               @db.Decimal(10, 2)
   cancelled_at                     DateTime?
   cancelled_by_user_id             String?

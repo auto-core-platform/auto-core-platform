@@ -572,6 +572,10 @@
         "reasonRequired": "Enter a reason."
       }
     },
+    "skonto": {
+      "summary": "Skonto until {{date}}: {{percent}} = {{amount}}",
+      "summaryNoAmount": "Skonto until {{date}}: {{percent}}"
+    },
     "cancel": {
       "action": "Cancel bill",
       "title": "Cancel bill",
@@ -677,6 +681,22 @@
         "updateFailed": "Failed to update vendor",
         "brandsUpdated": "Supported brands updated",
         "brandsUpdateFailed": "Failed to update brands"
+      },
+      "paymentTerms": {
+        "title": "Payment terms",
+        "netDays": "Net days",
+        "netDaysHint": "Empty = 30 days",
+        "skontoDays": "Skonto days",
+        "skontoPercent": "Skonto %",
+        "save": "Save",
+        "saved": "Payment terms saved",
+        "saveFailed": "Payment terms not saved",
+        "errors": {
+          "number": "Enter a whole number from 0",
+          "percent": "Enter a percent from 0 to 100",
+          "skontoPair": "Skonto days and % go together",
+          "skontoWindow": "Skonto days must be below net days"
+        }
       }
     },
     "dialog": {
