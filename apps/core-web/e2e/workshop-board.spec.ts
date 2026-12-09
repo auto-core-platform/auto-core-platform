@@ -202,9 +202,12 @@ test.describe('Blueprint: Workshop Board', () => {
     { width: 375, height: 800 },
   ]) {
     test(`Board shows finished uninvoiced cars in the pickup section (${viewport.width}px)`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
       const corePage = new AutoCorePage(page, DE_WORKSHOP.board.title)
       await page.setViewportSize(viewport)
       await setupBoardRoutes(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
       await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/active'), async (route) => {
         await route.fulfill({
           status: 200,
@@ -237,12 +240,16 @@ test.describe('Blueprint: Workshop Board', () => {
         body: await section.screenshot(),
         contentType: 'image/png',
       })
+      expect(errors, 'no console or network errors').toEqual([])
     })
   }
 
   test('Board shows the empty pickup section when no finished cars exist', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
     const corePage = new AutoCorePage(page, DE_WORKSHOP.board.title)
     await setupBoardRoutes(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
     await corePage.navigate('/workshop/board')
 
     const section = page.getByTestId('board-column-completed')
@@ -252,6 +259,7 @@ test.describe('Blueprint: Workshop Board', () => {
       body: await section.screenshot(),
       contentType: 'image/png',
     })
+    expect(errors, 'no console or network errors').toEqual([])
   })
 
   test('Board renders bay swimlane columns when switching to Bay view', async ({ page }) => {
