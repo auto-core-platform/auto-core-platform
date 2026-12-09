@@ -244,6 +244,49 @@ describe('Suppliers cursor list (AUT-961 e2e)', () => {
       .expect(403);
   });
 
+  // AUT-1838: unknown or foreign-tenant id answered 200 with an empty body; invalid id reached the query.
+  it.each([
+    ['an invalid id', 'not-a-uuid', 400],
+    ['an unknown id', '00000000-0000-0000-0000-000000000000', 404],
+  ])('GET /vendors/:id with %s answers %i', async (_label, id, status) => {
+    await request(app.getHttpServer())
+      .get(`${VENDORS}/${id}`)
+      .set('Authorization', bearer)
+      .expect(status);
+  });
+
+  it('GET /vendors/:id answers 404 for a vendor of another tenant and 403 for TECH', async () => {
+    const otherPrisma = createTenantAwarePrisma(
+      basePrisma,
+      otherTenant.tenantId,
+    );
+    const foreign = await otherPrisma.vendor.create({
+      data: {
+        tenant_id: otherTenant.tenantId,
+        name: 'Foreign Vendor',
+        email: `vendor-foreign-detail-${Date.now()}@example.com`,
+        account_number: 'VF2',
+      },
+    });
+    await request(app.getHttpServer())
+      .get(`${VENDORS}/${foreign.id}`)
+      .set('Authorization', bearer)
+      .expect(404);
+    const techBearer = await createMemberBearer(
+      basePrisma,
+      app.get(AuthService),
+      tenant,
+      'TECH',
+    );
+    await request(app.getHttpServer())
+      .get(`${VENDORS}/${foreign.id}`)
+      .set('Authorization', techBearer)
+      .expect(403);
+    await otherPrisma.vendor.deleteMany({
+      where: { tenant_id: otherTenant.tenantId },
+    });
+  });
+
   // Regression: another tenant's suppliers visible in list or count (visibility widened).
   it('never lists or counts another tenant', async () => {
     const otherPrisma = createTenantAwarePrisma(
