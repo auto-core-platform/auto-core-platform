@@ -51,6 +51,14 @@ export class InventoryVendorCostDto {
   last_cost!: number;
 }
 
+export class InventoryBrandVendorDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  name!: string;
+}
+
 export class InventoryDefaultLocationDto {
   @ApiProperty({ type: String, nullable: true })
   warehouse_root_id!: string | null;
@@ -108,6 +116,14 @@ export class InventoryItemResponseDto {
 
   @ApiProperty({ type: Number, required: false, nullable: true })
   brand_id?: number | null;
+
+  @ApiProperty({
+    type: [InventoryBrandVendorDto],
+    required: false,
+    description:
+      'Vendors supplying the brand; only set when notVendorId is used.',
+  })
+  brand_vendors?: InventoryBrandVendorDto[];
 
   @ApiProperty()
   price!: number;

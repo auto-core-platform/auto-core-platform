@@ -609,6 +609,69 @@ describe('InventoryService', () => {
       );
     });
 
+    it('should filter to brands the vendor supports (vendorId)', async () => {
+      await service.findAll({ page: 1, limit: 10, vendorId: 'vendor-1' });
+
+      expect(prisma.catalogItem.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            tenant_id: 'tenant-1',
+            brand: {
+              vendors: { some: { id: 'vendor-1', tenant_id: 'tenant-1' } },
+            },
+          },
+        }),
+      );
+    });
+
+    it('should filter to brands the vendor does not support (notVendorId)', async () => {
+      await service.findAll({ page: 1, limit: 10, notVendorId: 'vendor-1' });
+
+      expect(prisma.catalogItem.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            tenant_id: 'tenant-1',
+            brand: {
+              vendors: { none: { id: 'vendor-1', tenant_id: 'tenant-1' } },
+            },
+          },
+        }),
+      );
+    });
+
+    it('should combine vendorId and notVendorId in one brand relation filter', async () => {
+      await service.findAll({
+        page: 1,
+        limit: 10,
+        vendorId: 'vendor-1',
+        notVendorId: 'vendor-2',
+      });
+
+      const where = (prisma.catalogItem.findMany as jest.Mock).mock.calls.at(
+        -1,
+      )[0].where;
+      expect(where.brand.vendors).toEqual({
+        some: { id: 'vendor-1', tenant_id: 'tenant-1' },
+        none: { id: 'vendor-2', tenant_id: 'tenant-1' },
+      });
+    });
+
+    it('should load the supplying vendors of each brand only for notVendorId searches', async () => {
+      await service.findAll({ page: 1, limit: 10, notVendorId: 'vendor-1' });
+      const withVendors = (prisma.catalogItem.findMany as jest.Mock).mock.calls.at(
+        -1,
+      )[0].include.brand;
+      expect(withVendors.include.vendors.where).toEqual({
+        tenant_id: 'tenant-1',
+      });
+
+      await service.findAll({ page: 1, limit: 10 });
+      expect(
+        (prisma.catalogItem.findMany as jest.Mock).mock.calls.at(-1)[0].include
+          .brand,
+      ).toBe(true);
+    });
+
     it('should support fuzzy search across name, sku, and brand', async () => {
       const search = 'bosch';
       await service.findAll({ page: 1, limit: 10, search });
