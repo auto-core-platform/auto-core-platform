@@ -173,9 +173,10 @@ export function useDeleteVendor() {
             return id
         },
         onSuccess: (id) => {
-            void queryClient.invalidateQueries({ queryKey: vendorKeys.all })
+            // Cursor lists keep their loaded pages (R7): the row is removed and the count adjusted, not refetched.
             removeRowFromInfiniteLists(queryClient, vendorKeys.cursorLists(), id)
-            void refreshInfiniteLists(queryClient, vendorKeys.cursorLists())
+            queryClient.removeQueries({ queryKey: vendorKeys.detail(id) })
+            void queryClient.invalidateQueries({ queryKey: vendorKeys.lists() })
         },
     })
 }

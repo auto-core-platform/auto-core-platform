@@ -334,22 +334,32 @@ function infiniteListQueryKeys(client: QueryClient, prefix: QueryKey): QueryKey[
     .map((query) => query.queryKey)
 }
 
-/** Drops a deleted row from every loaded cursor list under `prefix`, so it disappears without a refetch. */
+/** An exact count drops by one; a capped or unknown count is only flagged outdated (no refetch). */
+function syncCountAfterRemoval(client: QueryClient, countQueryKey: QueryKey | undefined) {
+  if (countQueryKey === undefined) return
+  const data = client.getQueryData<{ count: number; isCapped: boolean }>(countQueryKey)
+  if (data && !data.isCapped) client.setQueryData(countQueryKey, { ...data, count: Math.max(0, data.count - 1) })
+  else void client.invalidateQueries({ queryKey: countQueryKey, exact: true, refetchType: 'none' })
+}
+
+/**
+ * Drops a deleted row from every loaded cursor list under `prefix` that holds it, keeping the loaded pages (no
+ * refetch, R7), and adjusts the capped count of those lists.
+ */
 export function removeRowFromInfiniteLists(client: QueryClient, prefix: QueryKey, id: string) {
   for (const queryKey of infiniteListQueryKeys(client, prefix)) {
-    client.setQueryData(queryKey, (data: unknown) =>
-      isInfiniteDataShape(data)
-        ? {
-            ...data,
-            pages: data.pages.map((page) => {
-              const rows = extractRowArray(page)
-              return rows && typeof page === 'object' && page !== null
-                ? { ...page, data: rows.filter((row) => row.id !== id) }
-                : page
-            }),
-          }
-        : data,
-    )
+    const data = client.getQueryData(queryKey)
+    if (!isInfiniteDataShape(data)) continue
+    const holdsRow = data.pages.some((page) => extractRowArray(page)?.some((row) => row.id === id))
+    if (!holdsRow) continue
+    client.setQueryData(queryKey, {
+      ...data,
+      pages: data.pages.map((page) => {
+        const rows = extractRowArray(page)
+        return rows && typeof page === 'object' && page !== null ? { ...page, data: rows.filter((row) => row.id !== id) } : page
+      }),
+    })
+    syncCountAfterRemoval(client, readInfiniteListMeta(client.getQueryCache().find({ queryKey, exact: true }))?.countQueryKey)
   }
 }
 

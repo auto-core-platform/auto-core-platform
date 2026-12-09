@@ -37,6 +37,26 @@ describe('infinite-list-query helpers', () => {
     expect(listRowIdsFromCache(client.getQueryData(['t', 'other']))).toEqual(['y'])
   })
 
+  it('removeRowFromInfiniteLists keeps the loaded pages and adjusts the count instead of refetching', () => {
+    const client = new QueryClient()
+    const listKey = ['t', 'cursor', 'p']
+    const exactKey = ['t', 'count-exact']
+    client.setQueryData(exactKey, { count: 120, isCapped: false })
+    client.setQueryData(listKey, {
+      pages: [
+        { data: [{ id: 'a' }, { id: 'b' }], meta: { nextCursor: 'offset:2' } },
+        { data: [{ id: 'c' }], meta: { nextCursor: null } },
+      ],
+      pageParams: [undefined, 'offset:2'],
+    })
+    client.getQueryCache().find({ queryKey: listKey })?.setOptions({ meta: infiniteListQueryMeta(exactKey) })
+    removeRowFromInfiniteLists(client, ['t', 'cursor'], 'b')
+    const after = client.getQueryData<InfiniteData<{ data: { id: string }[] }>>(listKey)
+    expect(after?.pages.map((page) => page.data.map((row) => row.id))).toEqual([['a'], ['c']])
+    expect(after?.pageParams).toEqual([undefined, 'offset:2'])
+    expect(client.getQueryData(exactKey)).toEqual({ count: 119, isCapped: false })
+  })
+
   it('refreshInfiniteList loads page one and count', async () => {
     const listKey = ['test', 'refresh'] as const
     const countKey = ['test', 'refresh', 'count'] as const
