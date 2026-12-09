@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { mobileNativeSelectClass } from '@/lib/mobile-field-text'
 import { Input } from '@/components/ui/input'
 import type { CreateVehiclePurchaseInput, VehiclePurchase } from '@/api/vehicle-stock'
 
@@ -59,9 +60,6 @@ function PurchaseFuelOptions() {
   )
 }
 
-const SELECT_CLASS =
-  'flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base max-sm:min-h-11 md:text-sm'
-
 export function PurchaseRegistrationFields({
   form,
   disabled,
@@ -90,7 +88,7 @@ export function PurchaseRegistrationFields({
       <label className="space-y-1 text-sm">
         <span className="text-muted-foreground">{t('purchase.registration.fuel')}</span>
         <select
-          className={SELECT_CLASS}
+          className={`${mobileNativeSelectClass} min-h-11 md:min-h-9`}
           disabled={disabled}
           value={form.fuel_type}
           onChange={(event) => onChange({ fuel_type: event.target.value })}
