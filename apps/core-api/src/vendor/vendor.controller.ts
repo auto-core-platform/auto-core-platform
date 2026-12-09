@@ -27,6 +27,7 @@ import {
 import { CreateVendorDto } from './dto/create-vendor.dto.js';
 import { UpdateVendorDto } from './dto/update-vendor.dto.js';
 import {
+  VendorBankChangeResponseDto,
   VendorCursorPageResponseDto,
   VendorPaginatedResponseDto,
   VendorResponseDto,
@@ -210,6 +211,12 @@ export class VendorController {
   @ApiOkResponse({ type: [VendorArticleResponseDto] })
   async getArticles(@Param('id') id: string) {
     return this.vendorService.getArticles(id);
+  }
+
+  @Get(':id/bank-history')
+  @ApiOkResponse({ type: [VendorBankChangeResponseDto] })
+  async getBankHistory(@Param('id') id: string) {
+    return this.vendorService.getBankHistory(id);
   }
 
   @Delete(':id')

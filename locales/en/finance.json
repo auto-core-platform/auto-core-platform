@@ -722,6 +722,27 @@
           "skontoPair": "Skonto days and % go together",
           "skontoWindow": "Skonto days must be below net days"
         }
+      },
+      "bank": {
+        "title": "Payment",
+        "iban": "IBAN",
+        "bic": "BIC",
+        "bicHint": "Optional",
+        "ibanPlaceholder": "AT61 1904 3002 3457 3201",
+        "save": "Save",
+        "saved": "Bank details saved",
+        "saveFailed": "Bank details not saved",
+        "hint": "Bank details are fraud-relevant. Every change is logged with user and time.",
+        "historyTitle": "Changes",
+        "historyEmpty": "No changes yet",
+        "historyLoadFailed": "History unavailable",
+        "empty": "empty",
+        "fields": {
+          "iban": "IBAN",
+          "bic": "BIC"
+        },
+        "change": "{{field}} changed on {{date}} by {{actor}}: {{from}} → {{to}}",
+        "unknownActor": "unknown"
       }
     },
     "dialog": {
