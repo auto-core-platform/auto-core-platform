@@ -217,7 +217,10 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // AUT-1444: bin corrections. The adjust dialog shows the message at the quantity field.
   'STOCK_ADJUST_INSUFFICIENT_ON_HAND',
   'STOCK_ADJUST_ZERO_QUANTITY',
+  'STOCK_ADJUST_COUNT_CONFLICT',
   'STOCK_LOCATION_NOT_STOCKABLE',
+  // AUT-1486: part request quantity cap. The request dialog shows the message at the quantity field.
+  'PART_REQUEST_QTY_TOO_LARGE',
   // AS-5c sales picks (AUT-1203). The sales order screen shows the message inline.
   'SALES_PICK_INVALID_QUANTITY',
   'SALES_PICK_LINE_NOT_PICKABLE',
@@ -792,6 +795,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'requested',
     'available',
   ],
+  PART_REQUEST_QTY_TOO_LARGE: ['max'],
   WORKSHOP_PICK_STAGING_INCOMPLETE: ['lineId', 'itemNo'],
   WORKSHOP_PICK_SOURCE_BIN_MISSING: ['itemNo'],
   WORKSHOP_PICK_STOCK_MISSING: ['itemNo'],
@@ -831,6 +835,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   WORKSHOP_ESTIMATE_NOT_APPROVED: ['estimateNumber', 'estimateStatus'],
   // Names the bin and its on-hand quantity so the client can say how much is left.
   STOCK_ADJUST_INSUFFICIENT_ON_HAND: ['locationName', 'available'],
+  // Count-mode correction: names the bin and its current on-hand quantity.
+  STOCK_ADJUST_COUNT_CONFLICT: ['locationName', 'available'],
   // Names the first line, and all lines (comma-joined), whose posting would take on-hand below reserved.
   INVENTORY_COUNT_POSTING_BELOW_RESERVED: [
     'sku',

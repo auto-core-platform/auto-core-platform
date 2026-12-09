@@ -6467,6 +6467,8 @@ model LegacyDocument {
   gross_total          Decimal              @db.Decimal(10, 2)
   remaining_amount     Decimal?             @db.Decimal(10, 2)
   due_date             DateTime?            @db.Date
+  /// Earliest open instalment due date of an open item (AUT-1356); mirrors payload_json.instalments for SQL filters.
+  instalment_due_date  DateTime?            @db.Date
   payload_json         Json
   payload_sha256       String               @db.Char(64)
   file_ref             String?
