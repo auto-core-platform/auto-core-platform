@@ -144,6 +144,11 @@ export function appendFreeTextLine(currentLines: BillLine[], description: string
   ]
 }
 
+/** True when both yyyy-MM-dd dates are set and the due date lies before the bill date. */
+export function isDueBeforeInvoiceDate(invoiceDate: string, dueDate: string): boolean {
+  return Boolean(invoiceDate && dueDate && dueDate < invoiceDate)
+}
+
 /** A manually added line without a purchase cost must be filled in before saving. */
 export function hasMissingUnitCost(lines: BillLine[]): boolean {
   return lines.some((line) => line.source === 'manual' && !(line.unitCost > 0))

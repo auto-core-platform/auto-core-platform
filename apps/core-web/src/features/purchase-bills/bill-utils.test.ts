@@ -6,6 +6,7 @@ import {
   applyBillLineUpdates,
   buildInvoiceItems,
   hasMissingUnitCost,
+  isDueBeforeInvoiceDate,
   purchaseCostOf,
   getBillLineLimitError,
   calculateBillTotals,
@@ -313,6 +314,14 @@ describe('tax rate and tax code (AUT-1536)', () => {
   it('sends the tax code in the invoice payload', () => {
     const [item] = buildInvoiceItems([{ ...manualLine, taxCode: 'INTRA_COMMUNITY', taxRate: 0 }])
     expect(item).toMatchObject({ taxRate: 0, taxCode: 'INTRA_COMMUNITY' })
+  })
+})
+
+describe('isDueBeforeInvoiceDate', () => {
+  it('is true only when both dates are set and due is earlier', () => {
+    expect(isDueBeforeInvoiceDate('2026-12-06', '2025-01-01')).toBe(true)
+    expect(isDueBeforeInvoiceDate('2026-12-06', '2026-12-06')).toBe(false)
+    expect(isDueBeforeInvoiceDate('', '2025-01-01')).toBe(false)
   })
 })
 

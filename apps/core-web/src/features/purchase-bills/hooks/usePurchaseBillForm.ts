@@ -19,6 +19,7 @@ import {
   applyBillLineUpdates,
   buildInvoiceItems,
   hasMissingUnitCost,
+  isDueBeforeInvoiceDate,
   purchaseCostOf,
   calculateBillTotals,
   DEFAULT_TAX_CODE,
@@ -51,18 +52,23 @@ export type PurchaseBillFormErrorKey =
   | 'purchaseBills.form.vendorInvoiceNumberRequired'
   | 'purchaseBills.form.atLeastOneLine'
   | 'purchaseBills.form.unitCostRequired'
+  | 'purchaseBills.form.dueBeforeInvoiceDate'
 
 export function validatePurchaseBillForm(
   vendorId: string,
   vendorInvoiceNumber: string,
   linesCount: number,
   hasMissingUnitCost = false,
+  dates?: { invoiceDate: string; dueDate: string },
 ): { valid: boolean; errorKey?: PurchaseBillFormErrorKey } {
   if (!vendorId) {
     return { valid: false, errorKey: 'purchaseBills.form.vendorRequired' }
   }
   if (!vendorInvoiceNumber.trim()) {
     return { valid: false, errorKey: 'purchaseBills.form.vendorInvoiceNumberRequired' }
+  }
+  if (dates && isDueBeforeInvoiceDate(dates.invoiceDate, dates.dueDate)) {
+    return { valid: false, errorKey: 'purchaseBills.form.dueBeforeInvoiceDate' }
   }
   if (linesCount === 0) {
     return { valid: false, errorKey: 'purchaseBills.form.atLeastOneLine' }
@@ -256,6 +262,7 @@ export async function executeCreatePurchaseBillDraft(params: {
     params.vendorInvoiceNumber,
     params.lines.length,
     hasMissingUnitCost(params.lines),
+    { invoiceDate: params.invoiceDate, dueDate: params.dueDate },
   )
   if (!valid && errorKey) {
     toast.error(i18n.t(errorKey, { ns: 'finance' }))
@@ -306,6 +313,7 @@ export async function executePostPurchaseBill(params: {
     params.vendorInvoiceNumber,
     params.lines.length,
     hasMissingUnitCost(params.lines),
+    { invoiceDate: params.invoiceDate, dueDate: params.dueDate },
   )
   if (!valid && errorKey) {
     toast.error(i18n.t(errorKey, { ns: 'finance' }))
