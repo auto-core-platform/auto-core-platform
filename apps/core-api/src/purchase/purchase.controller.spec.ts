@@ -38,6 +38,8 @@ describe('PurchaseController', () => {
     vendor_id: 'vendor-1',
     status: 'DRAFT',
     order_number: 'PO-2026-0001',
+    expected_delivery_date: null,
+    sent_at: null,
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
     updatedAt: new Date('2026-01-01T00:00:00.000Z'),
     vendor: {

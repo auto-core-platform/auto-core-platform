@@ -9,6 +9,7 @@ const PURCHASE_ORDER_STATUSES = [
   'COMPLETED',
   'open',
   'all',
+  'OVERDUE',
 ] as const;
 
 export class FindPurchaseOrdersQueryDto {

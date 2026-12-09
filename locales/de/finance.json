@@ -86,7 +86,8 @@
     "catalogItem": "Katalogartikel",
     "lastCost": "Letzter EK",
     "lastRrp": "Letzter UVP",
-    "creditQty": "Gutschriftmenge"
+    "creditQty": "Gutschriftmenge",
+    "deliveryDate": "Liefertermin"
   },
   "accountingExportReadiness": {
     "title": "Buchhaltungsexport-Bereitschaft",
@@ -380,6 +381,15 @@
         "warehouse": "Ziellager",
         "warehousePlaceholder": "Lager wählen"
       }
+    },
+    "delivery": {
+      "none": "–",
+      "sentAt": "Gesendet am",
+      "date": "Liefertermin",
+      "saved": "Liefertermin gespeichert",
+      "failed": "Liefertermin konnte nicht gespeichert werden",
+      "filterOverdue": "Überfällig",
+      "notSent": "Noch nicht gesendet"
     }
   },
   "purchaseBills": {

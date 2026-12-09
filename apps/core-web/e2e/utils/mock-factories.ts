@@ -305,6 +305,8 @@ type MockPurchaseOrder = {
   vendor_id: string;
   vendor: MockVendorShape;
   items: unknown[];
+  expected_delivery_date: string | null;
+  sent_at: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -318,6 +320,8 @@ export const createMockPurchaseOrder = (
   vendor_id: 'vendor-123',
   vendor: createMockVendor(),
   items: [],
+  expected_delivery_date: null,
+  sent_at: null,
   createdAt: new Date().toISOString(),
   updatedAt: new Date().toISOString(),
   ...overrides,

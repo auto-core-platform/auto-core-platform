@@ -39,6 +39,8 @@ function buildPendingOrder(localId: string, payload: PurchaseOrderCreateRequest)
     },
     status: 'DRAFT',
     order_number: '',
+    expected_delivery_date: null,
+    sent_at: null,
     items: [],
     createdAt: '',
   }

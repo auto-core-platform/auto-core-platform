@@ -7,6 +7,7 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Plus } from 'lucide-react'
 import { formatDate } from '@/lib/format'
+import { getSingleStatusFilter, removeStatusFromColumnFilters } from '@/components/data-table/data-table-status-filter-chips'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
@@ -22,6 +23,8 @@ import { useFinanceRemovableList } from '@/features/actions/use-finance-removabl
 import { getErrorMessage } from '@/lib/error-utils'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { usePurchaseOrderPendingCreate } from './usePurchaseOrderPendingCreate'
+import { PurchaseOrderDeliveryCell, PurchaseOrderDeliveryHeader } from './PurchaseOrderDeliveryDate'
+import { PurchaseOrderOverdueFilter } from './PurchaseOrderOverdueFilter'
 
 function OrderNumberCell({ order, onDismiss }: { order: PurchaseOrder; onDismiss: (localId: string) => void }) {
     const { t } = useTranslation('common')
@@ -99,6 +102,13 @@ export default function PurchaseOrderList() {
             cell: ({ row }) => (isDataTablePendingRow(row.original) ? null : formatDate(row.original.createdAt)),
         },
         {
+            accessorKey: 'expected_delivery_date',
+            id: 'expected_delivery_date',
+            meta: { mobile: 'trailing' },
+            header: ({ column }) => <PurchaseOrderDeliveryHeader column={column} />,
+            cell: ({ row }) => (isDataTablePendingRow(row.original) ? null : <PurchaseOrderDeliveryCell po={row.original} />),
+        },
+        {
             accessorKey: 'items',
             header: t('columns.items'),
             enableSorting: false,
@@ -130,6 +140,13 @@ export default function PurchaseOrderList() {
                 bypassSkeleton={tableLoading.bypassSkeleton}
                 searchColumn="order_number"
                 searchPlaceholder={t('purchaseOrders.list.searchPlaceholder')}
+                toolbarFilters={
+                    <PurchaseOrderOverdueFilter
+                        active={getSingleStatusFilter(queryParams.filters) === 'OVERDUE'}
+                        onActivate={() => tableState.setColumnFilters([{ id: 'status', value: 'OVERDUE' }])}
+                        onRemove={() => tableState.setColumnFilters((previous) => removeStatusFromColumnFilters(previous, 'OVERDUE'))}
+                    />
+                }
                 rowBehaviour={rowBehaviourFor({ onDelete: handleDelete })}
                 {...tableState}
             />

@@ -1,0 +1,20 @@
+import type { PurchaseOrder } from '@/api/types'
+
+const OPEN_DELIVERY_STATUSES = new Set(['SENT', 'PARTIAL'])
+
+/** `YYYY-MM-DD` of the API's calendar-date value (it serializes as UTC midnight), or `''` when not set. */
+export function deliveryDayOf(po: Pick<PurchaseOrder, 'expected_delivery_date'>): string {
+  return po.expected_delivery_date?.slice(0, 10) ?? ''
+}
+
+/**
+ * Overdue = sent or partly received and the delivery day lies before today. Same UTC cut-off as the API filter:
+ * due today is not overdue yet.
+ */
+export function isPurchaseOrderOverdue(
+  po: Pick<PurchaseOrder, 'status' | 'expected_delivery_date'>,
+  now: Date = new Date(),
+): boolean {
+  const day = deliveryDayOf(po)
+  return OPEN_DELIVERY_STATUSES.has(po.status) && day !== '' && day < now.toISOString().slice(0, 10)
+}

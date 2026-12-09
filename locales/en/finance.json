@@ -86,7 +86,8 @@
     "catalogItem": "Catalog item",
     "lastCost": "Last cost",
     "lastRrp": "Last RRP",
-    "creditQty": "Credit qty"
+    "creditQty": "Credit qty",
+    "deliveryDate": "Delivery date"
   },
   "accountingExportReadiness": {
     "title": "Accounting export readiness",
@@ -380,6 +381,15 @@
         "warehouse": "Target warehouse",
         "warehousePlaceholder": "Select warehouse"
       }
+    },
+    "delivery": {
+      "none": "–",
+      "sentAt": "Sent on",
+      "date": "Delivery date",
+      "saved": "Delivery date saved",
+      "failed": "Could not save the delivery date",
+      "filterOverdue": "Overdue",
+      "notSent": "Not sent yet"
     }
   },
   "purchaseBills": {
