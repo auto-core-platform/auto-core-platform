@@ -33,6 +33,8 @@ describe('InventoryService', () => {
     inventoryStock: { findMany: jest.fn() },
     siteMembership: { findMany: jest.fn() },
     inventoryTransaction: { groupBy: jest.fn() },
+    purchaseOrderItem: { findMany: jest.fn().mockResolvedValue([]) },
+    stockTransferLine: { findMany: jest.fn().mockResolvedValue([]) },
   };
 
   beforeEach(async () => {
@@ -469,6 +471,52 @@ describe('InventoryService', () => {
   });
 
   describe('findAll', () => {
+    it('adds the open on-order quantity of the active site to each row (AUT-1576)', async () => {
+      mockPrismaService.catalogItem.findMany.mockResolvedValue([
+        {
+          id: '1',
+          sku: 'OF-1007',
+          name: 'Oil filter',
+          brand: { name: 'Mahle' },
+          brand_id: 1,
+          retail_price: 10,
+          cost_price: 4,
+          defaultLocations: [],
+          stocks: [],
+          superseded_by: null,
+          revision: BigInt(1),
+        },
+      ]);
+      mockPrismaService.catalogItem.count.mockResolvedValue(1);
+      mockPrismaService.purchaseOrderItem.findMany.mockResolvedValueOnce([
+        {
+          catalog_item_id: '1',
+          quantity: new Prisma.Decimal(4),
+          quantity_received: new Prisma.Decimal(0),
+          purchase_order: {
+            id: 'po-1',
+            order_number: 'PO-2026-0002',
+            vendor: { name: 'Mahle' },
+          },
+        },
+      ]);
+
+      const result = await service.findAll({ page: 1, pageSize: 10 });
+
+      expect(result.data[0]).toMatchObject({
+        quantity_on_order: 4,
+        on_order_sources: [
+          { kind: 'PURCHASE_ORDER', number: 'PO-2026-0002', quantity: 4 },
+        ],
+      });
+      expect(
+        mockPrismaService.purchaseOrderItem.findMany.mock.calls[0][0].where,
+      ).toMatchObject({
+        tenant_id: 'tenant-1',
+        purchase_order: { site_id: 'site-1' },
+      });
+    });
+
     it('should return paginated items with meta data', async () => {
       const mockItems = [
         {
@@ -523,6 +571,8 @@ describe('InventoryService', () => {
             quantity_available: 8,
             warehouse_location: 'Loc 1',
             revision: 10,
+            quantity_on_order: 0,
+            on_order_sources: [],
             default_location: null,
             default_locations: [],
             superseded_by: null,
@@ -540,6 +590,8 @@ describe('InventoryService', () => {
             quantity_available: 0,
             warehouse_location: 'N/A',
             revision: 20,
+            quantity_on_order: 0,
+            on_order_sources: [],
             default_location: null,
             default_locations: [],
             superseded_by: { id: '3', sku: 'SKU-3' },

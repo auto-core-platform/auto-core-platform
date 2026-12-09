@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import type { InventoryItem } from '@/api/types'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
+import { OnOrderLinks } from '@/components/inventory/OnOrderLinks'
 import {
     InventoryDefaultLocationCell,
     InventoryDescriptionCell,
@@ -29,6 +30,16 @@ export function useInventoryColumns(actions: { dismiss: (localId: string) => voi
             meta: { label: t('partsList.columns.available'), mobile: 'details', numeric: true, hideOnTablet: true },
             header: ({ column }) => <DataTableColumnHeader column={column} title={t('partsList.columns.available')} />,
             cell: ({ row }) => <InventoryQuantityCell item={row.original} />,
+        },
+        {
+            // Derived from open orders and shipped transfers: not a server sort field.
+            // The empty value hides the labelled phone field for articles with nothing on order.
+            id: 'quantity_on_order',
+            accessorFn: (item) => item.quantity_on_order || '',
+            enableSorting: false,
+            meta: { label: t('partsList.columns.onOrder'), mobile: 'additional', hideOnTablet: true },
+            header: t('partsList.columns.onOrder'),
+            cell: ({ row }) => <OnOrderLinks item={row.original} />,
         },
         {
             accessorKey: 'sku',

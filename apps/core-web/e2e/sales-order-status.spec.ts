@@ -65,7 +65,11 @@ for (const { language, sales } of [
       expect((await button.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
       await button.click()
       await expect.poll(() => patches.length).toBe(index + 1)
-      await expect(page.getByText(sales.orders.detail.advance.done).first()).toBeVisible()
+      // The refetched order is on screen: the next step is offered, or after the last step none is.
+      const next = steps[index + 1]
+      if (next) await expect(page.getByRole('button', { name: next.label, exact: true })).toBeVisible()
+      else await expect(page.getByRole('button', { name: step.label, exact: true })).toHaveCount(0)
+      await expect(page.getByText(sales.orders.detail.advance.done)).toHaveCount(index + 1)
       await testInfo.attach(`sales-order-status-${step.shot}-${language}-375`, {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -139,6 +143,10 @@ test('WHEN a row is advanced from the list menu THEN the list shows the new stat
   const patches: unknown[] = []
   await mockCursorList(page, { path: '/api/sales-orders', rows })
   await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${ORDER_ID}`), async (route) => {
+    if (route.request().method() !== 'PATCH') {
+      await route.fulfill({ json: rows[0] })
+      return
+    }
     patches.push(route.request().postDataJSON())
     rows[0] = { ...rows[0], status: 'IN_PROGRESS' }
     await route.fulfill({ json: rows[0] })

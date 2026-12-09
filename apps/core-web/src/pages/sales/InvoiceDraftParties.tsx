@@ -6,6 +6,7 @@ import { CustomerBlockBadge } from "@/components/customers/CustomerBlockBadge"
 import { DateField } from "@/components/ui/date-field"
 import { Label } from "@/components/ui/label"
 import type { useInvoiceEditor } from "@/hooks/useInvoiceEditor"
+import { supplyDateRangeError } from "./invoice-draft-supply-dates"
 
 type InvoiceEditor = ReturnType<typeof useInvoiceEditor>
 
@@ -16,28 +17,32 @@ const fromIso = (iso: string) => {
 }
 
 /** One date input of the draft; an empty value stays empty and shows a field error instead of crashing. */
-function DraftDateField({ id, label, value, onChange }: {
+function DraftDateField({ id, label, value, onChange, optional = false, error }: {
   id: string
   label: string
   value: Date | null
   onChange: (date: Date | null) => void
+  /** An optional field may stay empty without an error. */
+  optional?: boolean
+  /** A specific error that replaces the required message. */
+  error?: string
 }) {
   const { t } = useTranslation("sales")
   const errorId = `${id}-error`
   return (
-    <div className="flex flex-col items-end gap-2">
+    <div className="flex flex-col items-start gap-2 @2xl:items-end">
       <Label htmlFor={id} className="text-muted-foreground uppercase text-xs font-bold tracking-wider">
         {label}
       </Label>
       <DateField
         id={id}
-        className="text-right"
+        className="@2xl:text-right"
         value={toIso(value)}
         onChange={(iso) => onChange(fromIso(iso))}
       />
-      {!value && (
+      {(error || (!value && !optional)) && (
         <p id={errorId} role="alert" className="text-xs text-destructive">
-          {t("invoices.draft.dateRequired")}
+          {error ?? t("invoices.draft.dateRequired")}
         </p>
       )}
     </div>
@@ -49,7 +54,7 @@ export function InvoiceDraftParties({ editor }: { editor: InvoiceEditor }) {
   const { t } = useTranslation("sales")
 
   return (
-    <div className="grid grid-cols-2 gap-12 mb-12">
+    <div className="grid grid-cols-1 gap-8 @2xl:grid-cols-2 @2xl:gap-12 mb-12">
       <div className="space-y-4">
         <Label className="text-muted-foreground uppercase text-xs font-bold tracking-wider">
           {t("invoices.draft.billTo")}
@@ -67,7 +72,7 @@ export function InvoiceDraftParties({ editor }: { editor: InvoiceEditor }) {
         )}
       </div>
 
-      <div className="space-y-4 text-right">
+      <div className="space-y-4 @2xl:text-right">
         <DraftDateField
           id="invoice-draft-date"
           label={t("invoices.draft.invoiceDate")}
@@ -79,6 +84,25 @@ export function InvoiceDraftParties({ editor }: { editor: InvoiceEditor }) {
           label={t("invoices.draft.dueDate")}
           value={editor.dueDate}
           onChange={editor.setDueDate}
+        />
+        <DraftDateField
+          id="invoice-draft-supply-date"
+          label={t("invoices.draft.supplyDate")}
+          value={editor.supplyDate}
+          onChange={editor.setSupplyDate}
+          optional
+        />
+        <DraftDateField
+          id="invoice-draft-supply-date-to"
+          label={t("invoices.draft.supplyDateTo")}
+          value={editor.supplyDateTo}
+          onChange={editor.setSupplyDateTo}
+          optional
+          error={
+            supplyDateRangeError(editor.supplyDate, editor.supplyDateTo)
+              ? t("invoices.draft.supplyRangeInvalid")
+              : undefined
+          }
         />
       </div>
     </div>
