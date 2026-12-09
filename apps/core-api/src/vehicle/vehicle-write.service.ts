@@ -15,7 +15,10 @@ import {
   assertVehicleVin,
   normalizeVehicleVin,
 } from './vehicle-identity.util.js';
-import { VehiclePersistenceService } from './vehicle-persistence.service.js';
+import {
+  VehiclePersistenceService,
+  type ResolveCustomFields,
+} from './vehicle-persistence.service.js';
 import type { ExistingVehicleIdentity } from './vehicle-write.mapper.js';
 import {
   buildVehicleCreatePayload,
@@ -89,6 +92,7 @@ export class VehicleWriteService {
     tenantId: string,
     existingVehicle: ExistingVehicleIdentity,
     data: Prisma.VehicleUncheckedUpdateManyInput,
+    resolveCustomFields?: ResolveCustomFields,
   ) {
     const updatedCount =
       data.customer_id === undefined
@@ -97,6 +101,7 @@ export class VehicleWriteService {
             tenantId,
             existingVehicle,
             data,
+            resolveCustomFields,
           )
         : await this.persistence.updateIfIdentityUnchangedWithMainContact({
             id,
@@ -105,6 +110,7 @@ export class VehicleWriteService {
             data,
             customerId: data.customer_id as string | null,
             today: viennaIsoDay(new Date()),
+            resolveCustomFields,
           });
 
     if (updatedCount === 0) {

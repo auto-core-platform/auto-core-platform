@@ -240,11 +240,31 @@
       "emptyDescription": "Zugewiesene Arbeiten erscheinen hier.",
       "clockLoadError": "Zeiterfassung konnte nicht geladen werden",
       "punchError": "Stempeln fehlgeschlagen",
+      "runningSection": "Läuft gerade",
+      "runningSince": "Läuft seit {{time}}",
+      "interrupted": "Unterbrochen",
       "taskSequence": "Aufgabe {{sequence}}",
       "noPlate": "Kein Kennzeichen",
       "bay": "Hebebühne: {{name}}",
-      "scheduled": "Geplant: {{date}}",
-      "scanLabel": "Etikett scannen"
+      "schedule": {
+        "todayAt": "Heute {{time}}",
+        "tomorrowAt": "Morgen {{time}}",
+        "today": "Heute",
+        "tomorrow": "Morgen",
+        "overdueYesterday": "Überfällig seit gestern",
+        "overdueSince": "Überfällig seit {{date}}",
+        "dateAt": "{{date}}, {{time}}",
+        "readyByTime": "Fertig bis {{time}}",
+        "readyByDateTime": "Fertig bis {{date}}, {{time}}"
+      },
+      "scanLabel": "Etikett scannen",
+      "leaveLink": "Mein Urlaub",
+      "parts": {
+        "none": "Keine Teile",
+        "ready": "Teile bereit",
+        "open_one": "{{count}} Teil offen",
+        "open_other": "{{count}} Teile offen"
+      }
     },
     "taskDetail": {
       "loading": "Aufgabe wird geladen…",
@@ -264,19 +284,35 @@
         "title": "Diagnose & Notizen",
         "placeholder": "Befunde, Messwerte oder Notizen hier festhalten…",
         "sending": "Wird gesendet …",
-        "sendFinding": "Befund an Berater senden"
+        "sendFinding": "Befund an Berater senden",
+        "sendAddition": "Ergänzung senden"
       },
       "complaint": {
         "title": "Kundenanliegen"
       },
       "refreshTask": "Aufgabe aktualisieren",
+      "siblings": {
+        "title": "Weitere Aufgaben an diesem Fahrzeug",
+        "open": "Öffnen"
+      },
+      "handoff": {
+        "next": "Nächste Aufgabe am Fahrzeug: {{title}}",
+        "startNext": "Jetzt starten",
+        "toQueue": "Zur Warteschlange",
+        "noMoreTasks": "Keine weiteren Aufgaben für dich an diesem Fahrzeug"
+      },
       "header": {
         "backAria": "Zurück zur Warteschlange",
+        "labor": {
+          "runningSince": "läuft seit {{time}}",
+          "total": "gesamt {{actual}} Std.",
+          "totalOf": "gesamt {{actual}} von {{planned}} Std.",
+          "overrun": "Vorgabe überschritten – Befund an Berater?",
+          "overrunAction": "Zum Befund"
+        },
         "order": "Auftrag {{orderNumber}}",
         "start": "Starten",
         "resume": "Fortsetzen",
-        "switchHere": "Hier weitermachen",
-        "switchTitle": "Von einer anderen Aufgabe zu dieser wechseln",
         "pause": "Pausieren",
         "complete": "Abschließen",
         "completeBlocked": "Erst Teile ausgeben lassen"
@@ -310,7 +346,8 @@
           "PENDING_PICK": "Angefordert",
           "STAGED": "Bereitgelegt",
           "CONSUMED": "Ausgegeben",
-          "CANCELLED": "Storniert"
+          "CANCELLED": "Storniert",
+          "NONE": "Ohne Status"
         }
       },
       "media": {
@@ -320,14 +357,22 @@
         "upload": "Foto / Video hochladen",
         "uploaded": "Hochgeladen ✓",
         "failed": "Hochladen fehlgeschlagen. Bitte versuchen Sie es erneut.",
-        "acceptedTypes": "Erlaubt: JPEG, PNG, WebP, MP4, MOV"
+        "acceptedTypes": "Erlaubt: JPEG, PNG, WebP, MP4, MOV",
+        "attached_one": "{{count}} Datei wird mit dem Befund gesendet",
+        "attached_other": "{{count}} Dateien werden mit dem Befund gesendet",
+        "attachedList": "Angehängte Dateien"
       },
       "requestPart": {
         "title": "Teil anfordern",
-        "itemNo": "Teilenummer / SKU",
-        "itemNoPlaceholder": "z. B. OIL-FILTER-01",
-        "description": "Beschreibung",
-        "descriptionPlaceholder": "z. B. Ölfilter — 2.0 TDI",
+        "search": "Teil oder Beschreibung",
+        "searchPlaceholder": "z. B. Ölfilter Continental",
+        "noMatch": "Kein Treffer. Freitext senden.",
+        "partNo": "Teilenummer: {{itemNo}}",
+        "inStock": "lagernd",
+        "outOfStock": "nicht lagernd",
+        "quantityDecrease": "Menge verringern",
+        "quantityIncrease": "Menge erhöhen",
+        "requiredLegend": "Pflichtfeld",
         "quantity": "Menge",
         "submit": "Anfrage senden"
       },
@@ -363,6 +408,7 @@
       "switch": {
         "title": "Zu dieser Aufgabe wechseln",
         "description": "Wie ist der Status der Aufgabe, die Sie verlassen?",
+        "descriptionRunning": "„{{title}}“ ({{orderNumber}}{{plate}}) läuft seit {{time}}. Wie geht es dort weiter?",
         "retrying": "Keine aktive Aufgabe zum Wechseln — Start wird versucht…",
         "confirm": "Wechsel bestätigen",
         "reasons": {
@@ -390,9 +436,10 @@
       },
       "partRequest": {
         "validation": {
-          "itemNoRequired": "Teilenummer ist erforderlich.",
-          "descriptionRequired": "Beschreibung ist erforderlich.",
-          "quantityMin": "Menge muss mindestens 0,01 sein."
+          "descriptionRequired": "Teil oder Beschreibung angeben.",
+          "quantityMin": "Menge muss mindestens 0,01 sein.",
+          "quantityMax": "Menge zu groß (max. {{max}}).",
+          "quantityDecimals": "Menge: max. 3 Nachkommastellen."
         },
         "toast": {
           "submitted": "Teileanfrage gesendet",
@@ -402,8 +449,17 @@
       "finding": {
         "toast": {
           "notesSaveFailed": "Diagnose-Notizen konnten nicht gespeichert werden",
-          "sentToAdvisor": "Feststellung an Serviceberater gesendet",
-          "sendFailed": "Feststellung konnte nicht gesendet werden"
+          "sentToAdvisor": "Befund an Berater gesendet",
+          "sendFailed": "Befund konnte nicht gesendet werden"
+        },
+        "sentAt": "Befund gesendet um {{time}}",
+        "status": {
+          "PENDING": "wartet auf Berater",
+          "APPROVED": "freigegeben",
+          "REJECTED": "abgelehnt",
+          "EXPIRED": "abgelaufen",
+          "EXECUTED": "erledigt",
+          "FAILED": "fehlgeschlagen"
         }
       },
       "mediaToast": {
@@ -511,6 +567,18 @@
     "tyre": {
       "urgent": "Dringend",
       "open": "Reifensatz {{label}} öffnen"
+    },
+    "bookingMenu": {
+      "open": "Aktionen für {{orderNumber}}",
+      "openOrder": "Auftrag öffnen",
+      "changeMechanic": "Mechaniker ändern",
+      "noMechanics": "Keine Mechaniker",
+      "away": "Abwesend",
+      "orders_one": "{{count}} Auftrag",
+      "orders_other": "{{count}} Aufträge",
+      "free_one": "{{hours}} h frei · {{count}} Auftrag",
+      "free_other": "{{hours}} h frei · {{count}} Aufträge",
+      "unassign": "Zuweisung entfernen"
     },
     "extend": {
       "trigger": "Ende von {{order}} ändern",

@@ -11,6 +11,12 @@ const CUSTOMER_ID = '11111111-1111-4111-8111-111111111111'
 const OTHER_CUSTOMER_ID = '22222222-2222-4222-8222-222222222222'
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
+const NO_INSTALMENTS = {
+  instalments: [] as { due_date: string; remaining_amount: string; overdue: boolean }[],
+  overdue_instalment_count: 0,
+  overdue_amount: '0.00',
+}
+
 const ITEMS = [
   {
     id: 'oi-1',
@@ -23,6 +29,8 @@ const ITEMS = [
     currency: 'EUR',
     original_amount: '120.00',
     remaining_amount: '70.00',
+    ...NO_INSTALMENTS,
+    next_due_date: '2026-10-14',
     overdue: true,
   },
   {
@@ -36,6 +44,8 @@ const ITEMS = [
     currency: 'EUR',
     original_amount: '-12.00',
     remaining_amount: '-12.00',
+    ...NO_INSTALMENTS,
+    next_due_date: null,
     overdue: false,
   },
   {
@@ -49,6 +59,8 @@ const ITEMS = [
     currency: 'EUR',
     original_amount: '30.00',
     remaining_amount: '30.00',
+    ...NO_INSTALMENTS,
+    next_due_date: '2026-12-31',
     overdue: false,
   },
 ]
@@ -103,6 +115,9 @@ function watchErrors(page: Page) {
       errors.push(`${response.status()} ${response.url()}`)
     }
   })
+  page.on('requestfailed', (request) => {
+    if (request.url().includes('/api/finance/legacy-open-items')) errors.push(`failed: ${request.url()}`)
+  })
   return errors
 }
 
@@ -148,6 +163,47 @@ test.describe('Legacy open items (AUT-630)', () => {
     await expect(rows.getByText('OLD-001')).toBeVisible()
     await expect(page.getByTestId('legacy-open-items-total')).toContainText('70,00')
     await attach(page, testInfo, 'legacy-open-items-credit-overdue-filter-de-1280')
+  })
+
+  test('shows the overdue instalment, the next rate and the expandable rates', async ({ page }, testInfo) => {
+    const split = {
+      ...ITEMS[0],
+      id: 'oi-5',
+      doc_no: 'RE-A-2001',
+      due_date: '2026-12-15',
+      next_due_date: '2026-12-15',
+      original_amount: '900.00',
+      remaining_amount: '600.00',
+      instalments: [
+        { due_date: '2026-11-15', remaining_amount: '300.00', overdue: true },
+        { due_date: '2026-12-15', remaining_amount: '300.00', overdue: false },
+      ],
+      overdue_instalment_count: 1,
+      overdue_amount: '300.00',
+    }
+    const problems = watchErrors(page)
+    await mockOpenItems(page, [split, ITEMS[2]])
+    await page.goto('/finance/legacy-open-items')
+    await page.getByRole('button', { name: deFinance.legacyOpenItems.overdueOnly }).click()
+    const row = page.getByTestId('legacy-open-item-row')
+    await expect(row).toHaveCount(1)
+    await expect(row.getByText(deFinance.legacyOpenItems.overdue, { exact: true }).first()).toBeVisible()
+    await expect(row.getByTestId('legacy-open-item-overdue-part')).toContainText('1/2')
+    await expect(row.getByTestId('legacy-open-item-overdue-part')).toContainText('300,00')
+    await attach(page, testInfo, 'legacy-open-items-instalments-overdue-filter-de-1280')
+    await row.getByRole('button', { name: 'Raten (2)' }).click()
+    await expect(row.getByTestId('legacy-open-item-instalments')).toContainText('Rate 2')
+    await attach(page, testInfo, 'legacy-open-items-instalments-expanded-de-1280')
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    const card = page.getByTestId('legacy-open-item-card')
+    await expect(card.getByTestId('legacy-open-item-overdue-part')).toBeVisible()
+    const toggle = card.getByRole('button', { name: 'Raten (2)' })
+    expect((await toggle.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await toggle.click()
+    await expect(card.getByTestId('legacy-open-item-instalments')).toBeVisible()
+    await attach(page, testInfo, 'legacy-open-items-instalments-expanded-de-375')
+    expect(problems).toEqual([])
   })
 
   test('filters by customer while the options keep listing every customer', async ({ page }, testInfo) => {
@@ -436,6 +492,87 @@ test.describe('Legacy open items (AUT-630)', () => {
     await page.getByRole('option', { name: new RegExp(deNav.modules.legacyOpenItems) }).click()
     await expect(page.getByRole('heading', { level: 1, name: deFinance.legacyOpenItems.title })).toBeVisible()
     await attach(page, testInfo, 'legacy-open-items-cmdk-de-1280')
+  })
+
+  test('exports the CSV in the UI language without console or network errors', async ({ page }, testInfo) => {
+    const problems = watchErrors(page)
+    page.on('requestfailed', (request) => {
+      if (request.url().includes('/api/finance/legacy-open-items')) problems.push(`failed ${request.url()}`)
+    })
+    await mockOpenItems(page)
+    let acceptLanguage: string | undefined
+    await page.route(AutoCorePage.apiRouteMatcher('/api/finance/legacy-open-items/export'), async (route) => {
+      acceptLanguage = route.request().headers()['accept-language']
+      await route.fulfill({
+        status: 200,
+        contentType: 'text/csv; charset=utf-8',
+        body: '\uFEFFKunde;Art;Beleg\r\nMuster GmbH;Rechnung;OLD-001\r\n',
+      })
+    })
+    await page.goto('/finance/legacy-open-items')
+    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(3)
+    const downloadPromise = page.waitForEvent('download')
+    await page.getByRole('button', { name: deFinance.legacyOpenItems.export }).click()
+    await downloadPromise
+    expect(acceptLanguage).toBe('de')
+    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(3)
+    expect(problems).toEqual([])
+    await attach(page, testInfo, 'legacy-open-items-export-de-1280')
+  })
+
+  test('WHEN a document number is typed in Cmd+K THEN the item is found and Enter opens the list filtered on it', async ({ page }, testInfo) => {
+    const errors: string[] = []
+    page.on('console', (message) => message.type() === 'error' && !message.text().startsWith('Failed to load resource') && errors.push(message.text()))
+    page.on('pageerror', (error) => errors.push(error.message))
+    page.on(
+      'response',
+      (response) =>
+        response.status() >= 400 &&
+        /\/api\/(search|finance\/legacy-open-items)/.test(response.url()) &&
+        errors.push(`${response.status()} ${response.url()}`),
+    )
+    page.on('requestfailed', (request) => /\/api\/(search|finance\/legacy-open-items)/.test(request.url()) && errors.push(`failed ${request.url()}`))
+    await mockOpenItems(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/search/stream'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/x-ndjson',
+        body: `${JSON.stringify({
+          type: 'legacy_open_item',
+          results: [
+            {
+              type: 'legacy_open_item',
+              id: 'oi-1',
+              title: 'OLD-001',
+              subtitle: 'Muster GmbH · 1234.50 EUR',
+              href: '/finance/legacy-open-items?search=OLD-001',
+              score: 1,
+            },
+          ],
+        })}\n`,
+      }),
+    )
+    await page.goto('/dashboard')
+    await expect(page.locator('#main-content').getByRole('button', { name: 'Seitenleiste ein- oder ausblenden' })).toBeVisible()
+    await page.keyboard.press('ControlOrMeta+k')
+    await page.getByPlaceholder(deNav.globalSearch.placeholder).fill('OLD-001')
+    const option = page.getByRole('option', { name: /OLD-001.*Muster GmbH · €\s1\.234,50/ })
+    await expect(option).toBeVisible()
+    await expect(page.getByRole('listbox').getByText(deNav.globalSearch.groups.legacyOpenItem)).toBeVisible()
+    await attach(page, testInfo, 'legacy-open-items-cmdk-docno-hit-de-1280')
+
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(/\/finance\/legacy-open-items\?search=OLD-001$/)
+    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(1)
+    await expect(page.getByTestId('legacy-open-item-row')).toContainText('OLD-001')
+    await expect(page.getByTestId('legacy-open-items-total')).toContainText('70,00')
+    await attach(page, testInfo, 'legacy-open-items-docno-filtered-de-1280')
+
+    await expect(page.getByRole('searchbox', { name: deFinance.legacyOpenItems.search })).toHaveValue('OLD-001')
+    await page.getByRole('searchbox', { name: deFinance.legacyOpenItems.search }).fill('')
+    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(3)
+    expect(errors).toEqual([])
   })
 
   test('offers the CSV export in Cmd+K on the page', async ({ page }) => {

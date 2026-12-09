@@ -7,6 +7,7 @@ import {
   type KeysetSortDirection,
 } from '../common/list-cursor/index.js';
 import type { CreditNoteStatus, Prisma } from '@prisma/client';
+import { customerNameWhere } from '../search/providers/customer-match.js';
 
 export const CREDIT_NOTE_CURSOR_ENDPOINT = LIST_CURSOR_ENDPOINT.creditNotes;
 
@@ -77,6 +78,28 @@ export function creditNoteListFilterContext(
   };
 }
 
+/** Like the Cmd+K provider: the original invoice number or the invoice customer's name (every term must hit). */
+function originalInvoiceSearchWhere(
+  tenantId: string,
+  search: string,
+): Prisma.CreditNoteWhereInput {
+  const terms = search.split(/\s+/).filter(Boolean);
+  return {
+    original_invoice: {
+      tenant_id: tenantId,
+      OR: [
+        { invoice_number: { contains: search, mode: 'insensitive' } },
+        {
+          customer: {
+            tenant_id: tenantId,
+            ...customerNameWhere('contains', terms),
+          },
+        },
+      ],
+    },
+  };
+}
+
 /** Same visibility as the offset list: tenant and active site, optional search and original invoice. */
 export function buildCreditNoteListWhere(
   tenantId: string,
@@ -96,6 +119,7 @@ export function buildCreditNoteListWhere(
           OR: [
             { credit_number: { contains: search, mode: 'insensitive' } },
             { reason: { contains: search, mode: 'insensitive' } },
+            originalInvoiceSearchWhere(tenantId, search),
           ],
         }
       : {}),

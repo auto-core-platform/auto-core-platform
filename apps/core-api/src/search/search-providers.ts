@@ -7,6 +7,8 @@ import { EstimateSearchProvider } from './providers/estimate-search.provider.js'
 import { InvoiceSearchProvider } from './providers/invoice-search.provider.js';
 import { LaborOperationSearchProvider } from './providers/labor-operation-search.provider.js';
 import { LegalEntitySearchProvider } from './providers/legal-entity-search.provider.js';
+import { MechanicTaskSearchProvider } from './providers/mechanic-task-search.provider.js';
+import { LegacyOpenItemSearchProvider } from '../legacy-document/legacy-open-item-search.provider.js';
 import { PartSearchProvider } from './providers/part-search.provider.js';
 import { PurchaseInvoiceSearchProvider } from './providers/purchase-invoice-search.provider.js';
 import { PurchaseOrderSearchProvider } from './providers/purchase-order-search.provider.js';
@@ -29,12 +31,14 @@ export function createSearchProviders(prisma: PrismaService): SearchProvider[] {
     new StockVehicleSearchProvider(prisma),
     new TyreSetSearchProvider(prisma),
     new WorkshopOrderSearchProvider(prisma),
+    new MechanicTaskSearchProvider(prisma),
     new AppointmentSearchProvider(prisma),
     new EstimateSearchProvider(prisma),
     new SalesOrderSearchProvider(prisma),
     new VehicleSaleSearchProvider(prisma),
     new InvoiceSearchProvider(prisma),
     new CreditNoteSearchProvider(prisma),
+    new LegacyOpenItemSearchProvider(prisma),
     new PartSearchProvider(prisma),
     new LaborOperationSearchProvider(prisma),
     new VendorSearchProvider(prisma),

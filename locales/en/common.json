@@ -151,6 +151,12 @@
     "undoRemoveWidget": "Undo",
     "loadingWidget": "Loading widget…",
     "loadWidgetFailed": "Unable to load widget data.",
+    "loadingWidgets": "Loading widgets…",
+    "widgetsLoadFailed": "Widgets could not be loaded.",
+    "widgetSaveFailed": "Widget could not be saved.",
+    "widgetRemoveFailed": "Widget could not be removed.",
+    "widgetsImported_one": "{{count}} widget imported",
+    "widgetsImported_other": "{{count}} widgets imported",
     "cardLoadFailed": "Could not be loaded",
     "retry": "Try again",
     "noWidgetData": "No data for this widget.",
@@ -403,6 +409,11 @@
       "requestOnLanding": "Request a new demo link on the Auto Core landing page."
     }
   },
+  "tenantInactive": {
+    "title": "Access deactivated",
+    "message": "Your workshop access is currently deactivated. Please contact your workshop administrator or support.",
+    "signOut": "Sign out"
+  },
   "shortcuts": {
     "title": "Keyboard shortcuts",
     "description": "Active keyboard shortcuts in Auto Core.",
@@ -445,6 +456,9 @@
     "outOfRange": "The date is outside the allowed range."
   },
   "pdf": {
+    "preparing": "Preparing PDF, this may take a few seconds...",
+    "generating": "Generating PDF in the background...",
+    "downloaded": "PDF downloaded successfully",
     "generationFailed": "PDF generation failed",
     "downloadFailed": "Failed to download PDF"
   },
@@ -490,6 +504,7 @@
     },
     "purchaseInvoices": {
       "createFailed": "Failed to create bill",
+      "postFailed": "Purchase bill could not be posted",
       "updateFailed": "Failed to save bill",
       "checkNumberFailed": "Failed to check bill number",
       "deleteFailed": "Failed to delete bill"
@@ -498,6 +513,7 @@
       "createFailed": "Failed to create PO",
       "fetchFailed": "Failed to fetch PO",
       "markSentFailed": "Failed to mark PO as sent",
+      "historyFailed": "Failed to load history",
       "receiveFailed": "Failed to receive goods",
       "addItemsFailed": "Failed to add items to PO",
       "updateItemFailed": "Failed to update PO item",
@@ -505,7 +521,8 @@
       "deleteFailed": "Failed to delete purchase order"
     },
     "sales": {
-      "fetchInvoiceFailed": "Failed to fetch invoice"
+      "fetchInvoiceFailed": "Failed to fetch invoice",
+      "fetchBillableOrdersFailed": "Failed to load orders to bill"
     },
     "vehicles": {
       "createFailed": "Failed to create vehicle",
@@ -622,6 +639,20 @@
   "vehicleIncomplete": {
     "title": "Vehicle data incomplete",
     "action": "Complete"
+  },
+  "months": {
+    "1": "January",
+    "2": "February",
+    "3": "March",
+    "4": "April",
+    "5": "May",
+    "6": "June",
+    "7": "July",
+    "8": "August",
+    "9": "September",
+    "10": "October",
+    "11": "November",
+    "12": "December"
   },
   "period": {
     "quickSelect": "Period quick select",

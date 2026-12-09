@@ -6,7 +6,7 @@ import type { TenantMember } from '@/api/tenant-members'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { memberLabel, NO_ACCOUNT_VALUE, selectableMembers } from '@/components/hr/employee-account'
+import { employeeAccountLabel, memberLabel, NO_ACCOUNT_VALUE, selectableMembers } from '@/components/hr/employee-account'
 
 type EmployeeAccountFieldProps = {
   employee: Employee
@@ -25,9 +25,13 @@ export function isMechanicWithoutAccount(employee: Pick<Employee, 'role' | 'user
   return employee.role === 'MECHANIC' && employee.isActive && !employee.userId
 }
 
-function accountText(employee: Pick<Employee, 'userId'>, accountLabels: Map<string, string>, t: TFunction<'hr'>): string {
+function accountText(
+  employee: Pick<Employee, 'userId' | 'userEmail' | 'userDisplayName'>,
+  accountLabels: Map<string, string>,
+  t: TFunction<'hr'>,
+): string {
   if (!employee.userId) return t('employees.notLinked')
-  return accountLabels.get(employee.userId) ?? t('employees.account.linked')
+  return employeeAccountLabel(employee, accountLabels) ?? t('employees.account.linked')
 }
 
 type AccountPickerProps = {
@@ -142,8 +146,10 @@ export function EmployeeAccountCell({ employee, accountLabels }: { employee: Emp
   const text = accountText(employee, accountLabels, t)
 
   return (
-    <div className='space-y-0.5 text-xs'>
-      <span>{text}</span>
+    <div className='max-w-[22rem] space-y-0.5 text-xs'>
+      <span className='block truncate' title={text}>
+        {text}
+      </span>
       {isMechanicWithoutAccount(employee) ? (
         <div data-testid='employee-account-row-warning'>
           <StatusBadge status='PAUSED' label={t('employees.account.mechanicShort')} className='whitespace-normal' />

@@ -63,6 +63,16 @@ export function canDeleteCustomerFromList(access: Access | null | undefined): bo
   return isSignedInMember(access)
 }
 
+/** Mirrors backend `sales.order.create`: reading orders alone offers no "new order" entry (AUT-1615). */
+export function canCreateSalesOrder(access: Access | null | undefined): boolean {
+  return can(access, 'sales.order.create')
+}
+
+/** Mirrors backend `sales.order.invoice`: creating or opening the invoice draft from an order (AUT-1615). */
+export function canInvoiceSalesOrder(access: Access | null | undefined): boolean {
+  return can(access, 'sales.order.invoice')
+}
+
 /** Mirrors backend `sales.order.delete` (BACK_OFFICE: OWNER, ADMIN, SALES). */
 export function canDeleteSalesOrder(access: Access | null | undefined): boolean {
   return can(access, 'sales.order.delete')
@@ -200,6 +210,11 @@ export function canManageCustomerConsent(access: Access | null | undefined): boo
   return can(access, 'customer.consent.record')
 }
 
+/** Creating an employee follows `employee.create`, independent of leave management. */
+export function canCreateEmployee(access: Access | null | undefined): boolean {
+  return can(access, 'employee.create')
+}
+
 /** HR management actions (employees, leave approvals/adjustments) are restricted to OWNER/ADMIN. */
 export function canManageHr(access: Access | null | undefined): boolean {
   return can(access, 'hr.leave.update')
@@ -218,6 +233,32 @@ export function canBookLeave(access: Access | null | undefined): boolean {
 /** Mechanics (TECH) stay on the mechanic shell; back-office roles manage purchase orders and vendors. */
 export function canManagePurchaseOrders(access: Access | null | undefined): boolean {
   return isSignedInMember(access) && !isMechanicProfile(access)
+}
+
+/** Purchase order actions follow their own permission; reading alone offers no action button (AUT-1554). */
+export function canCreatePurchaseOrder(access: Access | null | undefined): boolean {
+  return can(access, 'purchase.order.create')
+}
+
+export function canUpdatePurchaseOrder(access: Access | null | undefined): boolean {
+  return can(access, 'purchase.order.update')
+}
+
+export function canDeletePurchaseOrder(access: Access | null | undefined): boolean {
+  return can(access, 'purchase.order.delete')
+}
+
+export function canSendPurchaseOrder(access: Access | null | undefined): boolean {
+  return can(access, 'purchase.order.send')
+}
+
+export function canReceivePurchaseOrder(access: Access | null | undefined): boolean {
+  return can(access, 'purchase.order.receive')
+}
+
+/** "Create bill" on an order opens the bill form, which needs the bill permission (not the order one). */
+export function canCreateBillFromPurchaseOrder(access: Access | null | undefined): boolean {
+  return can(access, 'purchase.invoice.create')
 }
 
 export function canManageVendors(access: Access | null | undefined): boolean {

@@ -431,6 +431,37 @@ describe('Global search (e2e)', () => {
     });
     ids.invoice = invoice.id;
 
+    const draftInvoice = await prismaA.invoice.create({
+      data: {
+        tenant_id: tenantA.tenantId,
+        site_id: mainSiteId,
+        customer_id: customer.id,
+        status: 'DRAFT',
+        due_date: new Date(),
+        total_net: 10,
+        total_tax: 2,
+        total_gross: 12,
+      },
+    });
+    ids.draftInvoice = draftInvoice.id;
+
+    // No vehicle_id: the plate is only reachable through the workshop order.
+    const orderInvoice = await prismaA.invoice.create({
+      data: {
+        tenant_id: tenantA.tenantId,
+        site_id: mainSiteId,
+        customer_id: customer.id,
+        workshop_order_id: ids.orderMain,
+        invoice_number: `RE-ORD-${SUFFIX}`,
+        status: 'ISSUED',
+        due_date: new Date(),
+        total_net: 10,
+        total_tax: 2,
+        total_gross: 12,
+      },
+    });
+    ids.orderInvoice = orderInvoice.id;
+
     const creditNote = await prismaA.creditNote.create({
       data: {
         tenant_id: tenantA.tenantId,
@@ -499,6 +530,58 @@ describe('Global search (e2e)', () => {
     });
     ids.purchase_invoice = purchaseInvoice.id;
 
+    const source = { tenant_id: tenantA.tenantId, source_system: 'synthetic' };
+    const legacyImportJob = await prismaA.importJob.create({
+      data: {
+        ...source,
+        entity_type: 'LEGACY_OPEN_ITEM',
+        file_name: 'legacy.csv',
+        file_sha256: '0'.repeat(64),
+        mapping_json: {},
+        options_json: {},
+        totals_json: {},
+      },
+    });
+    const legacyItem = async (
+      status: 'APPLIED' | 'DRAFT',
+      docNo: string,
+    ): Promise<string> => {
+      const run = await prismaA.migrationRun.create({
+        data: {
+          ...source,
+          legal_entity_id: legalEntity.id,
+          name: `Synthetic ${docNo}`,
+          status,
+          cutover_date: new Date(),
+          manifest_json: {},
+          manifest_sha256: '0'.repeat(64),
+        },
+      });
+      const doc = await prismaA.legacyDocument.create({
+        data: {
+          ...source,
+          external_id: docNo,
+          migration_run_id: run.id,
+          import_job_id: legacyImportJob.id,
+          doc_type: 'OPEN_ITEM',
+          origin: 'PRIOR_SYSTEM',
+          doc_no: docNo,
+          doc_date: new Date(),
+          currency: 'EUR',
+          net_total: 100,
+          vat_total: 20,
+          gross_total: 120,
+          remaining_amount: 120,
+          payload_json: {},
+          payload_sha256: '0'.repeat(64),
+          retain_until: new Date(),
+        },
+      });
+      return doc.id;
+    };
+    ids.legacy_open_item = await legacyItem('APPLIED', `OP-SRCH-${SUFFIX}`);
+    ids.legacy_draft = await legacyItem('DRAFT', `OP-DRAFT-${SUFFIX}`);
+
     const employee = await prismaA.employee.create({
       data: {
         tenant_id: tenantA.tenantId,
@@ -507,6 +590,70 @@ describe('Global search (e2e)', () => {
       },
     });
     ids.employee = employee.id;
+
+    const techUser = await prismaA.user.findFirstOrThrow({
+      where: { firebaseUid: `e2e-search-tech-${SUFFIX}` },
+      select: { id: true },
+    });
+    const existingTechEmployee = await prismaA.employee.findFirst({
+      where: { tenant_id: tenantA.tenantId, user_id: techUser.id },
+      select: { id: true },
+    });
+    const techEmployee = existingTechEmployee
+      ? await prismaA.employee.update({
+          where: { id: existingTechEmployee.id },
+          data: { role: 'MECHANIC', is_active: true },
+        })
+      : await prismaA.employee.create({
+          data: {
+            tenant_id: tenantA.tenantId,
+            user_id: techUser.id,
+            name: `Tech Mechanic ${SUFFIX}`,
+            role: 'MECHANIC',
+          },
+        });
+    const ownTask = await prismaA.workshopTask.create({
+      data: {
+        tenant_id: tenantA.tenantId,
+        workshop_order_id: ids.orderMain,
+        title: `Ölservice ${SUFFIX}`,
+        mechanic_id: techEmployee.id,
+      },
+    });
+    ids.mechanic_task = ownTask.id;
+    await prismaA.workshopTask.create({
+      data: {
+        tenant_id: tenantA.tenantId,
+        workshop_order_id: ids.orderMain,
+        title: `Ölservice fremd ${SUFFIX}`,
+        mechanic_id: employee.id,
+      },
+    });
+    // Task without its own mechanic: ownership falls back to the order's mechanic (ADR-0014 §2.2).
+    for (const [suffix, mechanicId, key] of [
+      ['fremd', employee.id, 'taskOtherMechanicOrder'],
+      ['eigen', techEmployee.id, 'taskOwnMechanicOrder'],
+    ] as const) {
+      const orderId = await createOrder(
+        mainSiteId,
+        `WO-MECH-${SUFFIX}-M${suffix}`,
+        customer.id,
+        vehicle.id,
+      );
+      await prismaA.workshopOrder.update({
+        where: { id: orderId },
+        data: { mechanic_id: mechanicId },
+      });
+      const task = await prismaA.workshopTask.create({
+        data: {
+          tenant_id: tenantA.tenantId,
+          workshop_order_id: orderId,
+          title: `Ölservice Auftrag ${suffix} ${SUFFIX}`,
+          mechanic_id: null,
+        },
+      });
+      ids[key] = task.id;
+    }
 
     const extraLegalEntity = await prismaA.legalEntity.create({
       data: {
@@ -750,6 +897,10 @@ describe('Global search (e2e)', () => {
       },
     });
     umlautIds.site = umlautSite.id;
+    umlautIds.legacy_open_item = await legacyItem(
+      'APPLIED',
+      `Müller${SUFFIX}-OP`,
+    );
   });
 
   afterAll(async () => {
@@ -785,7 +936,18 @@ describe('Global search (e2e)', () => {
         `/vehicle-stock/sales/`,
       ],
       ['invoice', `RE-SRCH-${SUFFIX}`, 'invoice', `/sales/invoices/`],
-      ['credit_note', `GS-SRCH-${SUFFIX}`, 'credit_note', `/finance/credit-notes/`],
+      [
+        'credit_note',
+        `GS-SRCH-${SUFFIX}`,
+        'credit_note',
+        `/finance/credit-notes/`,
+      ],
+      [
+        'legacy_open_item',
+        `OP-SRCH-${SUFFIX}`,
+        'legacy_open_item',
+        `/finance/legacy-open-items?search=`,
+      ],
       ['part', `SRCH-PAD-${SUFFIX}`, 'part', `/inventory/`],
       [
         'labor_operation',
@@ -806,7 +968,12 @@ describe('Global search (e2e)', () => {
         'purchase_invoice',
         `/purchase-bills/`,
       ],
-      ['employee', `Searchable Mechanic ${SUFFIX}`, 'employee', `/hr/employees`],
+      [
+        'employee',
+        `Searchable Mechanic ${SUFFIX}`,
+        'employee',
+        `/hr/employees`,
+      ],
       ['user', `User${SUFFIX}`, 'user', `/settings/team`],
       [
         'legal_entity',
@@ -825,9 +992,60 @@ describe('Global search (e2e)', () => {
       expect(hit!.score).toBeGreaterThan(0);
     });
 
-    it('returns all 19 groups in registry order for ADMIN', async () => {
+    it('finds a legacy open item by prefix, not by substring, and skips items of a run that is not applied', async () => {
+      const prefix = await groupsFor(adminToken, `OP-SRCH-`, {
+        types: 'legacy_open_item',
+      });
+      expect(prefix[0].results.map((r) => r.id)).toContain(
+        ids.legacy_open_item,
+      );
+      const inner = await groupsFor(adminToken, `SRCH-${SUFFIX}`, {
+        types: 'legacy_open_item',
+      });
+      expect(inner[0].results).toEqual([]);
+      const draft = await groupsFor(adminToken, `OP-DRAFT-${SUFFIX}`, {
+        types: 'legacy_open_item',
+      });
+      expect(draft[0].results).toEqual([]);
+    });
+
+    it('finds an invoice by a bare-digit number fragment', async () => {
+      const groups = await groupsFor(adminToken, SUFFIX, { types: 'invoice' });
+      expect(groups[0].results.map((r) => r.id)).toContain(ids.invoice);
+    });
+
+    it('finds a draft invoice by its draft number and titles it with that number', async () => {
+      const draft = await prismaA.invoice.findFirst({
+        where: { id: ids.draftInvoice },
+        select: { draft_number: true },
+      });
+      const groups = await groupsFor(adminToken, draft!.draft_number, {
+        types: 'invoice',
+      });
+      const hit = groups[0].results.find((r) => r.id === ids.draftInvoice);
+      expect(hit).toMatchObject({
+        type: 'invoice',
+        title: draft!.draft_number,
+        href: `/sales/invoices/${ids.draftInvoice}`,
+      });
+    });
+
+    it('finds an invoice by the plate of its workshop order vehicle and shows the plate', async () => {
+      const groups = await groupsFor(adminToken, PLATE_NORMALIZED, {
+        types: 'invoice',
+      });
+      const hit = groups[0].results.find((r) => r.id === ids.orderInvoice);
+      expect(hit).toBeDefined();
+      expect(hit!.subtitle).toContain(PLATE);
+    });
+
+    it('returns every ADMIN group in registry order', async () => {
       const groups = await groupsFor(adminToken, `Searchable${SUFFIX}`);
-      expect(groups.map((g) => g.type)).toEqual(providers.map((p) => p.type));
+      expect(groups.map((g) => g.type)).toEqual(
+        providers
+          .filter((p) => p.allowedRoles.includes('ADMIN'))
+          .map((p) => p.type),
+      );
     });
 
     it('finds a customer by multi-word name in any order, by email, and by formatted phone', async () => {
@@ -864,6 +1082,40 @@ describe('Global search (e2e)', () => {
         const groups = await groupsFor(adminToken, q, { types: 'vehicle' });
         expect(groups[0].results.map((r) => r.id)).toContain(ids.vehicle);
       }
+    });
+
+    it('finds a part by its SKU however it is typed (AUT-1447)', async () => {
+      await prismaA.catalogItem.createMany({
+        data: [
+          {
+            tenant_id: tenantA.tenantId,
+            sku: 'OF-1007-MAH',
+            name: `SkuSearch${SUFFIX} Oil Filter`,
+            retail_price: 10,
+          },
+          {
+            tenant_id: tenantA.tenantId,
+            sku: `06J-115-561-B${SUFFIX}`,
+            name: `SkuSearch${SUFFIX} Part`,
+            retail_price: 10,
+          },
+        ],
+      });
+      for (const q of [
+        'of1007',
+        'OF 1007',
+        'of-1007-mah',
+        `06J115561B${SUFFIX}`,
+      ]) {
+        const groups = await groupsFor(adminToken, q, { types: 'part' });
+        expect(groups[0].results.map((r) => r.subtitle)).toContain(
+          q.startsWith('06') ? `06J-115-561-B${SUFFIX}` : 'OF-1007-MAH',
+        );
+      }
+      const other = await groupsFor(tenantBToken, 'of1007', { types: 'part' });
+      expect(other[0].results.map((r) => r.subtitle)).not.toContain(
+        'OF-1007-MAH',
+      );
     });
 
     it('finds a customer and a workshop order by id', async () => {
@@ -911,12 +1163,14 @@ describe('Global search (e2e)', () => {
         stock_vehicle: `Lot${SUFFIX}`,
         tyre_set: 'W-1130QA',
         workshop_order: `WO-SRCH-${SUFFIX}-1`,
+        mechanic_task: `Ölservice ${SUFFIX}`,
         appointment: `WO-APP-${SUFFIX}`,
         estimate: `KV-SRCH-${SUFFIX}`,
         sales_order: `SO-SRCH-${SUFFIX}`,
         vehicle_sale: `VS-SRCH-${SUFFIX}`,
         invoice: `RE-SRCH-${SUFFIX}`,
         credit_note: `GS-SRCH-${SUFFIX}`,
+        legacy_open_item: `OP-SRCH-${SUFFIX}`,
         part: `SRCH-PAD-${SUFFIX}`,
         labor_operation: `AW-SRCH-${SUFFIX}`,
         vendor: `VND-${SUFFIX}`,
@@ -930,6 +1184,13 @@ describe('Global search (e2e)', () => {
       for (const p of providers) {
         const q = fixtureByType[p.type];
         expect(q).toBeDefined();
+        if (p.type === 'mechanic_task') {
+          // TECH-only type: a tenant B ADMIN never receives the group at all.
+          expect(await groupsFor(tenantBToken, q, { types: p.type })).toEqual(
+            [],
+          );
+          continue;
+        }
         const tenantAHits = await groupsFor(adminToken, q, { types: p.type });
         expect(tenantAHits[0].results.length).toBeGreaterThan(0);
 
@@ -981,7 +1242,9 @@ describe('Global search (e2e)', () => {
         const groups = await groupsFor(token, `Searchable${SUFFIX}`);
         expect(groups.map((g) => g.type)).toEqual(expectedTypes);
 
-        for (const p of providers.filter((item) => !item.allowedRoles.includes(role))) {
+        for (const p of providers.filter(
+          (item) => !item.allowedRoles.includes(role),
+        )) {
           const restricted = await groupsFor(token, `Searchable${SUFFIX}`, {
             types: p.type,
           });
@@ -990,37 +1253,66 @@ describe('Global search (e2e)', () => {
       }
     });
 
-    it('TECH customer results carry no email or phone', async () => {
-      const groups = await groupsFor(techToken, `Searchable${SUFFIX}`, {
-        types: 'customer',
-      });
-      const hit = groups[0].results.find((r) => r.id === ids.customer)!;
-      expect(hit.title).toBe(`Hubertus Searchable${SUFFIX}`);
-      expect(hit.subtitle).toBeNull();
-      expect(JSON.stringify(groups)).not.toContain('@searchable.example.test');
-      expect(JSON.stringify(groups)).not.toContain('+43 660');
-    });
-
-    it('TECH cannot find a customer by email or phone', async () => {
+    it('TECH receives no customer, vehicle, order or appointment hit that opens a blocked page', async () => {
       for (const q of [
+        `Searchable${SUFFIX}`,
+        PLATE,
+        `WO-SRCH-${SUFFIX}-1`,
         `hubertus.${SUFFIX}@searchable.example.test`,
         `+43 660 ${SUFFIX}`,
       ]) {
-        const groups = await groupsFor(techToken, q, { types: 'customer' });
-        expect(groups[0].results).toEqual([]);
+        const groups = await groupsFor(techToken, q);
+        expect(groups.map((g) => g.type)).toEqual(['mechanic_task']);
+        expect(JSON.stringify(groups)).not.toContain('@searchable.example');
+      }
+      for (const types of [
+        'customer',
+        'vehicle',
+        'workshop_order',
+        'appointment',
+      ]) {
+        expect(await groupsFor(techToken, PLATE, { types })).toEqual([]);
       }
     });
 
-    it('TECH cannot probe customer contact data through workshop orders', async () => {
-      for (const q of [
-        `hubertus.${SUFFIX}@searchable.example.test`,
-        `+43 660 ${SUFFIX}`,
-      ]) {
-        const groups = await groupsFor(techToken, q, {
-          types: 'workshop_order',
-        });
-        expect(groups[0].results).toEqual([]);
+    it('TECH finds only their own open tasks by title, plate and order number, and each hit opens the task', async () => {
+      for (const q of [`Ölservice ${SUFFIX}`, `WO-SRCH-${SUFFIX}-1`]) {
+        const groups = await groupsFor(techToken, q);
+        expect(groups).toHaveLength(1);
+        expect(groups[0].results.map((r) => r.id)).toEqual([ids.mechanic_task]);
+        expect(groups[0].results[0].href).toBe(
+          `/mechanic/tasks/${ids.mechanic_task}`,
+        );
       }
+      // The plate is shared by every order of the fixture: own tasks (task or order assignment) only.
+      const byPlate = await groupsFor(techToken, PLATE);
+      expect(byPlate).toHaveLength(1);
+      expect(byPlate[0].results.map((r) => r.id).sort()).toEqual(
+        [ids.mechanic_task, ids.taskOwnMechanicOrder].sort(),
+      );
+    });
+
+    it('TECH never finds tasks of another mechanic, set on the task or inherited from the order', async () => {
+      // All three sit on a site the TECH user belongs to, so only the ownership rule hides them.
+      const foreign = await groupsFor(techToken, `Ölservice fremd ${SUFFIX}`);
+      expect(foreign[0].results).toEqual([]);
+      const inheritedForeign = await groupsFor(
+        techToken,
+        `Ölservice Auftrag fremd ${SUFFIX}`,
+      );
+      expect(inheritedForeign[0].results).toEqual([]);
+      const inheritedOwn = await groupsFor(
+        techToken,
+        `Ölservice Auftrag eigen ${SUFFIX}`,
+      );
+      expect(inheritedOwn[0].results.map((r) => r.id)).toEqual([
+        ids.taskOwnMechanicOrder,
+      ]);
+    });
+
+    it('ADMIN never receives the mechanic task group', async () => {
+      const groups = await groupsFor(adminToken, `Ölservice ${SUFFIX}`);
+      expect(groups.map((g) => g.type)).not.toContain('mechanic_task');
     });
 
     it('ADMIN finds orders by customer email, which TECH cannot', async () => {
@@ -1081,7 +1373,9 @@ describe('Global search (e2e)', () => {
 
   describe('umlauts and sharp s', () => {
     it('matches German umlauts case-insensitively (MÜLLER finds Müller) for every registered provider', async () => {
-      for (const p of providers) {
+      for (const p of providers.filter((item) =>
+        item.allowedRoles.includes('ADMIN'),
+      )) {
         const expectedId = umlautIds[p.type];
         expect(expectedId).toBeDefined();
         const groups = await groupsFor(adminToken, `MÜLLER${SUFFIX}`, {
@@ -1122,7 +1416,10 @@ describe('Global search (e2e)', () => {
     async function openSearchStream(token: string, q: string, types: string[]) {
       return fetch(`${await app.getUrl()}/api/search/stream`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
         body: JSON.stringify({ q, types: types.join(',') }),
       });
     }
@@ -1132,46 +1429,68 @@ describe('Global search (e2e)', () => {
     });
 
     it('streams scoped workshop hits within 500 ms while another provider takes 2 s', async () => {
-      const customer = providers.find((provider) => provider.type === 'customer')!;
+      const customer = providers.find(
+        (provider) => provider.type === 'customer',
+      )!;
       const searchCustomer = customer.search.bind(customer);
-      const slow = jest.spyOn(customer, 'search').mockImplementation(async (ctx) => {
-        // The delay simulates the slow provider whose latency this test isolates.
-        await new Promise((resolve) => setTimeout(resolve, 2000));
-        return searchCustomer(ctx);
-      });
+      const slow = jest
+        .spyOn(customer, 'search')
+        .mockImplementation(async (ctx) => {
+          // The delay simulates the slow provider whose latency this test isolates.
+          await new Promise((resolve) => setTimeout(resolve, 2000));
+          return searchCustomer(ctx);
+        });
       const q = `WO-SRCH-${SUFFIX}`;
       try {
         const startedAt = performance.now();
-        const response = await openSearchStream(techToken, q, ['customer', 'workshop_order', 'invoice']);
+        const response = await openSearchStream(salesToken, q, [
+          'customer',
+          'workshop_order',
+        ]);
         expect(response.status).toBe(200);
-        expect(response.headers.get('content-type')).toContain('application/x-ndjson');
-        const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
+        expect(response.headers.get('content-type')).toContain(
+          'application/x-ndjson',
+        );
+        const reader = response
+          .body!.pipeThrough(new TextDecoderStream())
+          .getReader();
         try {
           let received = '';
           while (!received.includes('\n')) {
             const chunk = await reader.read();
-            if (chunk.done) throw new Error('Search ended before returning a group');
+            if (chunk.done)
+              throw new Error('Search ended before returning a group');
             received += chunk.value;
           }
           expect(performance.now() - startedAt).toBeLessThan(500);
           const first = JSON.parse(received.split('\n')[0]) as Group;
           expect(first.type).toBe('workshop_order');
-          expect(first.results.map((r) => [r.id, r.siteId])).toEqual([[ids.orderMain, mainSiteId]]);
+          expect(first.results.map((r) => [r.id, r.siteId])).toEqual([
+            [ids.orderMain, mainSiteId],
+          ]);
 
           for (;;) {
             const chunk = await reader.read();
             if (chunk.done) break;
             received += chunk.value;
           }
-          expect(received.trim().split('\n').map((line) => (JSON.parse(line) as Group).type)).toEqual([
-            'workshop_order', 'customer',
-          ]);
+          expect(
+            received
+              .trim()
+              .split('\n')
+              .map((line) => (JSON.parse(line) as Group).type),
+          ).toEqual(['workshop_order', 'customer']);
         } finally {
           await reader.cancel();
         }
 
-        const otherTenant = await openSearchStream(tenantBToken, q, ['workshop_order']);
-        expect(JSON.parse((await otherTenant.text()).trim())).toEqual({ type: 'workshop_order', results: [] });
+        const otherTenant = await openSearchStream(tenantBToken, q, [
+          'workshop_order',
+        ]);
+        expect(JSON.parse((await otherTenant.text()).trim())).toEqual({
+          type: 'workshop_order',
+          results: [],
+        });
       } finally {
         slow.mockRestore();
       }
@@ -1182,9 +1501,16 @@ describe('Global search (e2e)', () => {
         .spyOn(providers[0], 'search')
         .mockRejectedValueOnce(new Error('provider boom'));
       try {
-        const response = await openSearchStream(adminToken, `Searchable${SUFFIX}`, ['customer', 'part']);
+        const response = await openSearchStream(
+          adminToken,
+          `Searchable${SUFFIX}`,
+          ['customer', 'part'],
+        );
         expect(response.status).toBe(200);
-        const groups = (await response.text()).trim().split('\n').map((line) => JSON.parse(line) as Group);
+        const groups = (await response.text())
+          .trim()
+          .split('\n')
+          .map((line) => JSON.parse(line) as Group);
         const failing = groups.find((g) => g.type === providers[0].type);
         expect(failing).toEqual({
           type: providers[0].type,

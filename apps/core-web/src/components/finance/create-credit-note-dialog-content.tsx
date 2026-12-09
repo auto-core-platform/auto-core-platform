@@ -27,7 +27,9 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { isBeforeDateInput, isFutureDateInput, todayInputValue } from '@/lib/date-utils'
+import { sumGross, sumPartialPreview } from '@/lib/credit-note-amounts'
 import { formatDateShort } from '@/lib/format'
+import { formatCurrency } from '@/lib/utils'
 import { toApiDecimalString } from '@/lib/decimal-input'
 import { getErrorMessage } from '@/lib/error-utils'
 import {
@@ -49,6 +51,31 @@ type PartialLineState = {
   description: string
   remainingQuantity: string
   quantity: string
+  unitPrice: string
+  remainingGross: string
+}
+
+/** Expected gross credit shown before the draft is created; hidden until the credit context is loaded. */
+function CreditPreview({
+  mode,
+  remainingLines,
+  partialLines,
+  partialLineErrors,
+}: {
+  mode: 'FULL' | 'PARTIAL'
+  remainingLines: Array<{ remainingGross: string }> | undefined
+  partialLines: PartialLineState[]
+  partialLineErrors: Map<string, CreditQuantityValidation>
+}) {
+  const { t } = useTranslation('finance')
+  if (!remainingLines) return null
+  const gross = mode === 'FULL' ? sumGross(remainingLines) : sumPartialPreview(partialLines, partialLineErrors)
+
+  return (
+    <p className="text-sm font-semibold" data-testid="credit-note-preview-gross">
+      {t('creditNotes.createDialog.previewGross', { amount: formatCurrency(gross) })}
+    </p>
+  )
 }
 
 export function CreateCreditNoteDialog({
@@ -99,6 +126,8 @@ export function CreateCreditNoteDialog({
             description: item.description,
             remainingQuantity: remaining.remainingQuantity,
             quantity: '',
+            unitPrice: item.unit_price,
+            remainingGross: remaining.remainingGross,
           }
         })
         .filter((line): line is PartialLineState => line !== null),
@@ -247,6 +276,12 @@ export function CreateCreditNoteDialog({
               onPartialLinesChange={setPartialLines}
             />
           ) : null}
+          <CreditPreview
+            mode={mode}
+            remainingLines={creditContext?.remainingLines}
+            partialLines={partialLines}
+            partialLineErrors={partialLineErrors}
+          />
         </div>
 
         <DialogFooter>

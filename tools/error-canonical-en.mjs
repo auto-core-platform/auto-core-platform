@@ -10,12 +10,17 @@ export const CANONICAL_EN_MESSAGES = {
     "The end is before the start.",
   LEAVE_SPANS_TWO_YEARS:
     "Spans two years – please split it.",
+  LEAVE_BEFORE_HIRE_DATE:
+    "Leave cannot start before the hire date ({{hiredOn}}).",
   LEAVE_NO_WORKDAYS:
     "No working days in this period.",
+  LEAVE_START_IN_PAST:
+    "Start today or later.",
   SCHEDULE_START_IN_PAST:
     "The appointment lies in the past. Pick a time from now on.",
   WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH:
     "This email already belongs to a customer with another name.",
+  CATALOG_ITEM_SKU_TAKEN: "This part number is already in use.",
   SITE_CODE_TAKEN: "This site code is already in use.",
   SITE_DEACTIVATION_BLOCKED:
     "Cannot deactivate: open orders, transfers, stock or parked vehicles remain.",
@@ -55,6 +60,9 @@ export const CANONICAL_EN_MESSAGES = {
   LOANER_NOT_PERMITTED: "Your role does not have permission to reserve a loaner vehicle.",
   LOANER_VEHICLE_OVERDUE: "This loaner vehicle is overdue and not yet returned. It cannot be reserved until it is back.",
   PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN: "Your own tenant cannot be deactivated. You would lock yourself out.",
+  PLATFORM_TENANT_SLUG_INVALID: "The slug may only contain lowercase letters, digits and hyphens, e.g. autohaus-gruber.",
+  PLATFORM_TENANT_SLUG_TAKEN: "This short name is already taken (tenant \"{{existingTenantName}}\").",
+  TENANT_INACTIVE: "Your workshop access is currently deactivated. Please contact your workshop administrator or support.",
   DURATION_REQUIRED: "A duration is required for this service.",
   CONTRACT_VERSION_UNSUPPORTED: "This command schema version is not supported.",
   AUDIO_UNSUPPORTED_TYPE: "This audio format is not supported.",
@@ -76,6 +84,8 @@ export const CANONICAL_EN_MESSAGES = {
     '{{employeeName}}: the clock status has changed. The current status is shown.',
   HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE: 'The time is in the future.',
   SALES_ORDER_TAX_RATE_NOT_ALLOWED: 'This VAT rate is not allowed for this legal entity.',
+  EXPORT_RANGE_REVERSED: 'To is before From.',
+  EXPORT_RANGE_CROSSES_FISCAL_YEAR: 'The period must stay within one fiscal year (starts: $t(common:months.{{fiscalYearStartMonth}})).',
   WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED: "{{itemNo}}: {{available}} reserved, {{requested}} needed.",
   WORKSHOP_PICK_STAGING_INCOMPLETE: "{{itemNo}}: not fully available.",
   WORKSHOP_PICK_LINE_NOT_CATALOG_BACKED: "Only catalog parts can be picked.",
@@ -390,6 +400,8 @@ export const CANONICAL_EN_MESSAGES = {
     'The labor price group was not found. Check the code; the customer is imported without a group.',
   API_KEY_SCOPE_EXCEEDS_CREATOR:
     'You can only grant rights you hold yourself at every active site.',
+  PURCHASE_RECEIPT_EXCEEDS_REMAINING:
+    'At most {{remaining}} of {{sku}} still open.',
   WEBHOOK_EVENT_TYPE_UNKNOWN: 'One or more event types are unknown.',
   WEBHOOK_URL_NOT_ALLOWED: 'The webhook URL must be a public HTTPS address.',
   WEBHOOK_ENDPOINT_REVOKED: 'This webhook endpoint has been revoked.',
@@ -397,6 +409,16 @@ export const CANONICAL_EN_MESSAGES = {
     'This user account is already linked to another employee.',
   EMPLOYEE_USER_NOT_TENANT_MEMBER:
     'This user account is not an active member of this tenant.',
+  EMPLOYEE_NOT_FOUND:
+    'This employee was not found.',
+  EMPLOYEE_HAS_WORKSHOP_ORDERS:
+    '{{employeeName}} has workshop orders ({{count}}) and cannot be deleted.',
+  EMPLOYEE_HAS_WORK_RECORDS:
+    '{{employeeName}} has work records ({{count}}) and cannot be deleted.',
+  EMPLOYEE_HAS_HR_RECORDS:
+    '{{employeeName}} has time, leave or evidence records ({{count}}) and cannot be deleted.',
+  EMPLOYEE_HAS_LINKED_RECORDS:
+    '{{employeeName}} just received linked records and cannot be deleted.',
   WEBHOOKS_NOT_CONFIGURED: 'Webhooks are not configured for this environment.',
   PRICE_JUMP_EXCEEDED:
     'The price change exceeds the allowed threshold. Check the new price.',
@@ -424,10 +446,13 @@ export const CANONICAL_EN_MESSAGES = {
     'The current stocktake status does not allow this action.',
   STOCK_ADJUST_INSUFFICIENT_ON_HAND:
     'Only {{available}} pcs at {{locationName}}.',
+  STOCK_ADJUST_COUNT_CONFLICT:
+    'Stock at {{locationName}} now {{available}} pcs. Count again.',
   STOCK_ADJUST_ZERO_QUANTITY: 'The correction quantity must not be zero.',
   STOCK_LOCATION_NOT_STOCKABLE: 'Stock can only be booked to a storage bin.',
   INVENTORY_COUNT_POSTING_BELOW_RESERVED:
     'Cannot post: stock of {{sku}} in {{locationCode}} would fall below the reserved quantity.',
+  INVENTORY_ITEM_SKU_EXISTS: '{{sku}} already exists.',
   INVENTORY_COUNT_OVERLAP:
     '{{countNumber}} already counts these bins. Post or cancel {{countNumber}} first.',
   INVENTORY_COUNT_UNCOUNTED_LINES:

@@ -14,8 +14,10 @@ import { DateField } from '@/components/ui/date-field'
 import { Label } from '@/components/ui/label'
 import { PeriodQuickSelect } from '@/components/period-quick-select'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { InfoHint } from '@/components/ui/info-hint'
 import { formatCurrency } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { useWhatToDoTexts } from './accounting-export-readiness-actions'
 
 const ALL_FILTER_VALUE = 'all'
 
@@ -29,10 +31,11 @@ export const FILTERABLE_REASON_CODES = (
     'MISSING_OWNERSHIP_EVIDENCE',
     'CANCELLED_DOCUMENT',
     'INACTIVE_SITE_BLOCKED',
+    'MISSING_CREDITOR_ACCOUNT',
   ] as AccountingExportBlockerCode[]
 ).filter((code) => code !== 'INACTIVE_SITE_BLOCKED')
 
-export const DOCUMENT_KINDS: AccountingExportDocumentKind[] = ['INVOICE', 'CREDIT_NOTE', 'STOCK_ADJUSTMENT']
+export const DOCUMENT_KINDS: AccountingExportDocumentKind[] = ['INVOICE', 'CREDIT_NOTE', 'STOCK_ADJUSTMENT', 'PURCHASE_INVOICE']
 
 type Period = { dateFrom: string; dateTo: string }
 
@@ -84,6 +87,7 @@ export function ReadinessFilters({
   fiscalYearStartMonth,
   reason,
   documentKind,
+  periodReversed,
   onEntityChange,
   onPeriodChange,
   onReasonChange,
@@ -95,6 +99,7 @@ export function ReadinessFilters({
   fiscalYearStartMonth?: number
   reason: AccountingExportBlockerCode | ''
   documentKind: AccountingExportDocumentKind | ''
+  periodReversed: boolean
   onEntityChange: (id: string) => void
   onPeriodChange: (patch: Partial<Period>) => void
   onReasonChange: (reason: AccountingExportBlockerCode | '') => void
@@ -127,7 +132,17 @@ export function ReadinessFilters({
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="readiness-to">{t('accountingExportReadiness.to')}</Label>
-          <DateField id="readiness-to" value={period.dateTo} onChange={(next) => onPeriodChange({ dateTo: next })} />
+          <DateField
+            id="readiness-to"
+            value={period.dateTo}
+            minDate={period.dateFrom || undefined}
+            onChange={(next) => onPeriodChange({ dateTo: next })}
+          />
+          {periodReversed ? (
+            <p id="readiness-to-error" role="alert" className="text-sm text-destructive">
+              {t('accountingExportReadiness.toBeforeFrom')}
+            </p>
+          ) : null}
         </div>
         <AllOptionSelect
           id="readiness-reason"
@@ -225,28 +240,33 @@ export function ReasonChips({
   onToggle: (code: AccountingExportBlockerCode | '') => void
 }) {
   const { t } = useTranslation('finance')
+  const whatToDo = useWhatToDoTexts()
   if (reasons.length === 0) return null
 
   return (
     <div aria-label={t('accountingExportReadiness.blockerReasonsRegion')} className="flex flex-wrap gap-2 mb-6">
       {reasons.map((item) => {
         const selected = selectedReason === item.code
+        const reasonLabel = t(`accountingExportReadiness.blockers.${item.code}`)
         return (
-          <button
-            key={item.code}
-            type="button"
-            aria-pressed={selected}
-            onClick={() => onToggle(selected ? '' : item.code)}
-            className={cn(
-              'rounded-md border px-3 py-1.5 text-sm transition-colors',
-              selected
-                ? 'border-foreground bg-foreground text-background'
-                : 'border-border bg-card text-foreground hover:bg-muted/50',
-            )}
-          >
-            {t(`accountingExportReadiness.blockers.${item.code}`)}{' '}
-            <span className="tabular-nums">{item.documentCount}</span>
-          </button>
+          <div key={item.code} className="flex items-center gap-1">
+            <button
+              type="button"
+              aria-pressed={selected}
+              onClick={() => onToggle(selected ? '' : item.code)}
+              className={cn(
+                'min-h-11 rounded-md border px-3 py-1.5 text-sm transition-colors sm:min-h-0',
+                selected
+                  ? 'border-foreground bg-foreground text-background'
+                  : 'border-border bg-card text-foreground hover:bg-muted/50',
+              )}
+            >
+              {reasonLabel} <span className="tabular-nums">{item.documentCount}</span>
+            </button>
+            <InfoHint label={t('accountingExportReadiness.whatToDoHint', { reason: reasonLabel })}>
+              {whatToDo[item.code]}
+            </InfoHint>
+          </div>
         )
       })}
     </div>

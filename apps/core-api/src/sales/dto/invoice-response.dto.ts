@@ -115,6 +115,23 @@ export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
   @ApiProperty()
   due_date!: Date;
 
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    example: '2026-11-30T00:00:00.000Z',
+    description:
+      'Supply (service) date or start of the supply period; PDF falls back to the invoice date when empty.',
+  })
+  supply_date_from?: Date | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    example: '2026-11-30T00:00:00.000Z',
+    description: 'End of the supply period (equals the start for one day).',
+  })
+  supply_date_to?: Date | null;
+
   @ApiProperty({ type: String, example: '100.00' })
   total_net!: string;
 
@@ -139,6 +156,14 @@ export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
       'Remaining outstanding receivable amount after finalized credit notes and settled payments (omitted on drafts and cancelled invoices).',
   })
   outstanding_amount?: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    example: '120.00',
+    description:
+      'Total of finalized credit notes (omitted on drafts and cancelled invoices). Equal to total_gross means fully credited.',
+  })
+  credited_amount?: string;
 
   @ApiPropertyOptional({
     type: String,

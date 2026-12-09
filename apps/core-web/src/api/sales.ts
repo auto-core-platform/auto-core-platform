@@ -14,7 +14,7 @@ import { i18n } from '@/lib/i18n'
 
 /** Invoice list search and sort that the cursor endpoint takes (ADR-0035). */
 export type InvoiceCursorFilters = { search?: string; status?: string }
-export type InvoiceCursorParams = InvoiceCursorFilters & { sortField?: string; sortDirection?: 'asc' | 'desc' }
+export type InvoiceCursorParams = InvoiceCursorFilters & { sortField?: string; sortDirection?: 'asc' | 'desc'; limit?: string }
 
 export const invoiceKeys = {
     all: ['invoices'] as const,
@@ -84,6 +84,9 @@ export interface CreateInvoicePayload {
     }[]
     notes?: string
     internalNotes?: string
+    /** Supply date (period start) as yyyy-MM-dd; null clears it. */
+    supplyDateFrom?: string | null
+    supplyDateTo?: string | null
 }
 
 type UpdateInvoiceVariables = {

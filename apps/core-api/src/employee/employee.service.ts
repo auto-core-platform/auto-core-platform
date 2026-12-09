@@ -1,9 +1,10 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { EmployeeRole, Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { HrWorkScheduleService } from '../hr/hr-work-schedule.service.js';
@@ -20,6 +21,8 @@ import {
   handleEmployeeConflict,
   toDateOnly,
 } from './employee.helpers.js';
+
+const OPEN_ORDER_STATUSES = ['SCHEDULED', 'INTAKE', 'IN_PROGRESS'] as const;
 
 const TENANT_ADMIN_ROLES = new Set(['OWNER', 'ADMIN']);
 
@@ -83,6 +86,36 @@ export class EmployeeService {
       employee,
     ]);
     return mapped;
+  }
+
+  async findOpenOrders(id: string) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const employee = await this.prisma.employee.findFirst({
+      where: { id, tenant_id: tenantId },
+      select: { id: true },
+    });
+    if (!employee) {
+      throw new NotFoundException(`Employee with ID ${id} not found`);
+    }
+    const siteIds = await this.listTenantSiteIds(tenantId);
+    const orders = await this.prisma.workshopOrder.findMany({
+      where: {
+        tenant_id: tenantId,
+        OR: [{ site_id: { in: siteIds } }, { site_id: null }],
+        mechanic_id: id,
+        status: { in: [...OPEN_ORDER_STATUSES] },
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: { id: true, order_number: true, status: true },
+    });
+    return {
+      count: orders.length,
+      orders: orders.map((order) => ({
+        id: order.id,
+        orderNumber: order.order_number,
+        status: order.status as (typeof OPEN_ORDER_STATUSES)[number],
+      })),
+    };
   }
 
   async create(dto: CreateEmployeeDto) {
@@ -154,6 +187,7 @@ export class EmployeeService {
     }
     this.assertTenantAdminForHrFields(dto);
     await assertUserLinkable(this.prisma, tenantId, dto.userId, id);
+    await this.assertReassignTarget(tenantId, id, dto);
 
     try {
       const updateData = buildEmployeeUpdateData(dto);
@@ -162,6 +196,7 @@ export class EmployeeService {
         tenantId,
         updateData,
         dto.annualLeaveMinutes,
+        dto.reassignOpenOrdersTo,
       );
 
       const [mapped] = await this.leaveService.attachRemaining(tenantId, [
@@ -183,8 +218,12 @@ export class EmployeeService {
     tenantId: string,
     updateData: Prisma.EmployeeUncheckedUpdateManyInput,
     annualLeaveMinutes?: number,
+    reassignOpenOrdersTo?: string | null,
   ) {
-    if (annualLeaveMinutes === undefined) {
+    if (
+      annualLeaveMinutes === undefined &&
+      reassignOpenOrdersTo === undefined
+    ) {
       return this.updateEmployee(id, tenantId, updateData);
     }
 
@@ -195,12 +234,26 @@ export class EmployeeService {
         updateData,
         transaction,
       );
-      await this.leaveService.updateCurrentYearLeaveBalance(
-        transaction,
-        tenantId,
-        id,
-        annualLeaveMinutes,
-      );
+      if (annualLeaveMinutes !== undefined) {
+        await this.leaveService.updateCurrentYearLeaveBalance(
+          transaction,
+          tenantId,
+          id,
+          annualLeaveMinutes,
+        );
+      }
+      if (reassignOpenOrdersTo !== undefined) {
+        const siteIds = await this.listTenantSiteIds(tenantId, transaction);
+        await transaction.workshopOrder.updateMany({
+          where: {
+            tenant_id: tenantId,
+            OR: [{ site_id: { in: siteIds } }, { site_id: null }],
+            mechanic_id: id,
+            status: { in: [...OPEN_ORDER_STATUSES] },
+          },
+          data: { mechanic_id: reassignOpenOrdersTo },
+        });
+      }
       return updated;
     });
   }
@@ -226,6 +279,52 @@ export class EmployeeService {
       throw new NotFoundException(`Employee with ID ${id} not found`);
     }
     return employee;
+  }
+
+  private async listTenantSiteIds(
+    tenantId: string,
+    db: Prisma.TransactionClient | PrismaService = this.prisma,
+  ): Promise<string[]> {
+    const sites = await db.site.findMany({
+      where: { tenant_id: tenantId },
+      select: { id: true },
+    });
+    return sites.map((site) => site.id);
+  }
+
+  private async assertReassignTarget(
+    tenantId: string,
+    id: string,
+    dto: UpdateEmployeeDto,
+  ): Promise<void> {
+    if (dto.reassignOpenOrdersTo === undefined) {
+      return;
+    }
+    if (dto.isActive !== false) {
+      throw new BadRequestException(
+        'reassignOpenOrdersTo requires isActive=false.',
+      );
+    }
+    if (dto.reassignOpenOrdersTo === null) {
+      return;
+    }
+    const target =
+      dto.reassignOpenOrdersTo === id
+        ? null
+        : await this.prisma.employee.findFirst({
+            where: {
+              id: dto.reassignOpenOrdersTo,
+              tenant_id: tenantId,
+              is_active: true,
+              role: EmployeeRole.MECHANIC,
+            },
+            select: { id: true },
+          });
+    if (!target) {
+      throw new BadRequestException(
+        'reassignOpenOrdersTo must be another active mechanic.',
+      );
+    }
   }
 
   private assertTenantAdminForHrFields(

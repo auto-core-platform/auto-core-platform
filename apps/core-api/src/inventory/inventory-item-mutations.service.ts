@@ -7,6 +7,12 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
+import { assertStockQuantityWithinLimit } from './stock-quantity-limit.js';
+import {
+  findSkuConflict,
+  isUniqueViolation,
+  skuTakenError,
+} from './catalog-item-sku.js';
 import {
   AuditLogAction,
   Prisma,
@@ -68,11 +74,30 @@ export class InventoryItemMutationsService {
     assertCanMutateInventoryStock(
       this.tenantContext.getAuthenticatedUser()?.role,
     );
+    assertStockQuantityWithinLimit(dto.quantity);
     const tenantId = await this.tenantContext.getTenantId();
-    const item = await this.requireCatalogItem(tenantId, itemId);
-    const costBasis = item.cost_price ? Number(item.cost_price) : null;
+    await this.requireCatalogItem(tenantId, itemId);
+    const referenceId = dto.reference || MANUAL_RECEIPT_REFERENCE;
+    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
 
     await this.prisma.$transaction(async (tx) => {
+      // Same automatic value the receive dialog previews (average, else last EK).
+      let costBasis: number | null = dto.unitCost ?? null;
+      if (dto.unitCost === undefined) {
+        const legalEntityId = await this.resolveLegalEntityForLocation(
+          tx,
+          tenantId,
+          dto.locationId,
+          authorizedSiteIds,
+        );
+        const auto = await this.resolveAutomaticAdjustmentCost(
+          tx,
+          tenantId,
+          legalEntityId,
+          itemId,
+        );
+        costBasis = auto.unitCost ? auto.unitCost.toNumber() : null;
+      }
       await this.ledgerService.recordTransactions(
         [
           {
@@ -80,7 +105,7 @@ export class InventoryItemMutationsService {
             locationId: dto.locationId,
             quantity: dto.quantity,
             type: TransactionType.PURCHASE_RECEIPT,
-            referenceId: MANUAL_RECEIPT_REFERENCE,
+            referenceId,
             costBasis,
           },
         ],
@@ -97,6 +122,8 @@ export class InventoryItemMutationsService {
             locationId: dto.locationId,
             quantity: dto.quantity,
             transactionType: TransactionType.PURCHASE_RECEIPT,
+            referenceId,
+            unitCostEntered: dto.unitCost ?? null,
           },
         },
         tx,
@@ -132,7 +159,16 @@ export class InventoryItemMutationsService {
       itemId,
     );
 
+    const stock = await this.findBinStock(
+      this.prisma,
+      tenantId,
+      itemId,
+      locationId,
+      authorizedSiteIds,
+    );
+
     return {
+      quantityOnHand: new Decimal(stock?.quantity_on_hand ?? 0).toString(),
       unitCost: resolved.unitCost ? resolved.unitCost.toString() : null,
       valueSource: resolved.valueSource ?? StockAdjustmentValueSource.MANUAL,
       canOverrideValue: access.permissions.has('stock.adjust.override_value'),
@@ -147,11 +183,9 @@ export class InventoryItemMutationsService {
         'Only OWNER or ADMIN can receive, adjust, or edit inventory items.',
       );
     }
-    if (dto.quantity === 0) {
-      throw new BadRequestException({
-        code: 'STOCK_ADJUST_ZERO_QUANTITY',
-        message: 'Adjustment quantity must not be zero.',
-      });
+    const isCount = this.assertAdjustmentMode(dto);
+    if (!isCount && dto.quantity === 0) {
+      throw this.zeroAdjustment();
     }
     const trimmedNote = dto.note?.trim() || null;
     if (dto.reason === StockAdjustmentReason.OTHER && !trimmedNote) {
@@ -171,11 +205,21 @@ export class InventoryItemMutationsService {
         dto.locationId,
         authorizedSiteIds,
       );
+      const quantity = isCount
+        ? await this.resolveCountedDelta(
+            tx,
+            tenantId,
+            itemId,
+            dto,
+            authorizedSiteIds,
+          )
+        : (dto.quantity as number);
       await this.assertAdjustmentKeepsStockNonNegative(
         tx,
         tenantId,
         itemId,
-        dto,
+        dto.locationId,
+        quantity,
         authorizedSiteIds,
       );
       const auto = await this.resolveAutomaticAdjustmentCost(
@@ -193,7 +237,7 @@ export class InventoryItemMutationsService {
           {
             itemId,
             locationId: dto.locationId,
-            quantity: dto.quantity,
+            quantity,
             type: TransactionType.ADJUSTMENT,
             referenceId: MANUAL_ADJUSTMENT_REFERENCE,
             costBasis: unitCost,
@@ -206,6 +250,15 @@ export class InventoryItemMutationsService {
         ],
         tx,
       );
+      if (isCount) {
+        await this.assertCountedQuantityHolds(
+          tx,
+          tenantId,
+          itemId,
+          dto,
+          authorizedSiteIds,
+        );
+      }
 
       await this.auditService.recordTenantMutation(
         {
@@ -215,7 +268,13 @@ export class InventoryItemMutationsService {
           source: 'inventory.adjustment',
           after: {
             locationId: dto.locationId,
-            quantity: dto.quantity,
+            quantity,
+            ...(isCount
+              ? {
+                  countedQuantity: dto.countedQuantity,
+                  expectedQuantity: dto.expectedQuantity,
+                }
+              : {}),
             reason: dto.reason,
             note: trimmedNote,
             unitCost: unitCost.toString(),
@@ -302,7 +361,7 @@ export class InventoryItemMutationsService {
         },
         include: {
           item: { select: { sku: true, name: true } },
-          location: { select: { name: true } },
+          location: { select: { name: true, code: true } },
         },
       });
 
@@ -368,18 +427,9 @@ export class InventoryItemMutationsService {
       }
     }
 
-    const skuTaken = await this.prisma.catalogItem.findFirst({
-      where: {
-        tenant_id: tenantId,
-        sku: dto.sku,
-        id: { not: itemId },
-      },
-      select: { id: true },
-    });
-    if (skuTaken) {
-      throw new BadRequestException(
-        `Catalog item with SKU ${dto.sku} already exists`,
-      );
+    const sku = dto.sku.trim();
+    if (await findSkuConflict(this.prisma, tenantId, sku, itemId)) {
+      throw skuTakenError(sku);
     }
 
     const before = {
@@ -390,38 +440,43 @@ export class InventoryItemMutationsService {
       brand_id: existing.brand_id,
     };
 
-    return await this.prisma.$transaction(async (tx) => {
-      const updated = await tx.catalogItem.update({
-        where: { id: itemId, tenant_id: tenantId },
-        data: {
-          sku: dto.sku,
-          name: dto.name,
-          cost_price: dto.cost_price,
-          retail_price: dto.retail_price,
-          brand_id: dto.brandId ?? null,
-        },
-      });
-
-      await this.auditService.recordTenantMutation(
-        {
-          entityType: 'CATALOG_ITEM',
-          entityId: itemId,
-          action: AuditLogAction.UPDATE,
-          source: 'inventory.item_edit',
-          before,
-          after: {
-            sku: updated.sku,
-            name: updated.name,
-            cost_price: updated.cost_price,
-            retail_price: updated.retail_price,
-            brand_id: updated.brand_id,
+    return await this.prisma
+      .$transaction(async (tx) => {
+        const updated = await tx.catalogItem.update({
+          where: { id: itemId, tenant_id: tenantId },
+          data: {
+            sku,
+            name: dto.name,
+            cost_price: dto.cost_price,
+            retail_price: dto.retail_price,
+            brand_id: dto.brandId ?? null,
           },
-        },
-        tx,
-      );
+        });
 
-      return toCatalogItemResponseDto(updated);
-    });
+        await this.auditService.recordTenantMutation(
+          {
+            entityType: 'CATALOG_ITEM',
+            entityId: itemId,
+            action: AuditLogAction.UPDATE,
+            source: 'inventory.item_edit',
+            before,
+            after: {
+              sku: updated.sku,
+              name: updated.name,
+              cost_price: updated.cost_price,
+              retail_price: updated.retail_price,
+              brand_id: updated.brand_id,
+            },
+          },
+          tx,
+        );
+
+        return toCatalogItemResponseDto(updated);
+      })
+      .catch((error: unknown) => {
+        if (isUniqueViolation(error)) throw skuTakenError(sku);
+        throw error;
+      });
   }
 
   private resolveAdjustmentCostAndSource(
@@ -558,32 +613,170 @@ export class InventoryItemMutationsService {
     return site.legal_entity_id;
   }
 
-  /** A correction below zero names the bin and its on-hand quantity instead of a generic ledger error. */
-  private async assertAdjustmentKeepsStockNonNegative(
+  /** Exactly one of `quantity` (signed delta) or `countedQuantity` + `expectedQuantity` (count mode). */
+  private assertAdjustmentMode(dto: AdjustInventoryStockDto): boolean {
+    for (const value of [dto.quantity, dto.countedQuantity]) {
+      if (value !== undefined) assertStockQuantityWithinLimit(value);
+    }
+    const isCount = dto.countedQuantity !== undefined;
+    if (isCount === (dto.quantity !== undefined)) {
+      throw new BadRequestException(
+        'Send either quantity or countedQuantity, not both.',
+      );
+    }
+    if (isCount && dto.expectedQuantity === undefined) {
+      throw new BadRequestException(
+        'expectedQuantity is required with countedQuantity.',
+      );
+    }
+    return isCount;
+  }
+
+  private zeroAdjustment(): BadRequestException {
+    return new BadRequestException({
+      code: 'STOCK_ADJUST_ZERO_QUANTITY',
+      message: 'Adjustment quantity must not be zero.',
+    });
+  }
+
+  private findBinStock(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    itemId: string,
+    locationId: string,
+    authorizedSiteIds: readonly string[],
+  ) {
+    return tx.inventoryStock.findFirst({
+      where: {
+        tenant_id: tenantId,
+        catalog_item_id: itemId,
+        location_id: locationId,
+        site_id: { in: [...authorizedSiteIds] },
+      },
+      select: { quantity_on_hand: true, location: { select: { name: true } } },
+    });
+  }
+
+  /** The bin name, from the stock row when present, else from the (site-scoped) location. */
+  private async resolveBinName(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    locationId: string,
+    authorizedSiteIds: readonly string[],
+    stock: { location: { name: string } } | null,
+  ): Promise<string> {
+    if (stock) return stock.location.name;
+    const location = await tx.storageLocation.findFirst({
+      where: {
+        tenant_id: tenantId,
+        id: locationId,
+        site_id: { in: [...authorizedSiteIds] },
+      },
+      select: { name: true },
+    });
+    return location?.name ?? '';
+  }
+
+  private countConflict(
+    locationName: string,
+    onHand: Decimal,
+  ): ConflictException {
+    return new ConflictException({
+      code: 'STOCK_ADJUST_COUNT_CONFLICT',
+      message: 'Bin stock changed since the count dialog was opened.',
+      locationName,
+      available: onHand.toString(),
+    });
+  }
+
+  /** Count mode: the delta is counted minus the bin stock, only if that stock is still what the user saw. */
+  private async resolveCountedDelta(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    itemId: string,
+    dto: AdjustInventoryStockDto,
+    authorizedSiteIds: readonly string[],
+  ): Promise<number> {
+    const stock = await this.findBinStock(
+      tx,
+      tenantId,
+      itemId,
+      dto.locationId,
+      authorizedSiteIds,
+    );
+    const onHand = new Decimal(stock?.quantity_on_hand ?? 0);
+    if (!onHand.equals(new Decimal(dto.expectedQuantity as number))) {
+      throw this.countConflict(
+        await this.resolveBinName(
+          tx,
+          tenantId,
+          dto.locationId,
+          authorizedSiteIds,
+          stock,
+        ),
+        onHand,
+      );
+    }
+    const delta = new Decimal(dto.countedQuantity as number).sub(onHand);
+    if (delta.isZero()) throw this.zeroAdjustment();
+    return delta.toNumber();
+  }
+
+  /** The ledger increment is atomic: re-reading after it catches a booking that slipped in after the check. */
+  private async assertCountedQuantityHolds(
     tx: Prisma.TransactionClient,
     tenantId: string,
     itemId: string,
     dto: AdjustInventoryStockDto,
     authorizedSiteIds: readonly string[],
   ): Promise<void> {
-    if (dto.quantity >= 0) return;
-    const stock = await tx.inventoryStock.findFirst({
-      where: {
-        tenant_id: tenantId,
-        catalog_item_id: itemId,
-        location_id: dto.locationId,
-        site_id: { in: [...authorizedSiteIds] },
-      },
-      select: { quantity_on_hand: true, location: { select: { name: true } } },
-    });
+    const stock = await this.findBinStock(
+      tx,
+      tenantId,
+      itemId,
+      dto.locationId,
+      authorizedSiteIds,
+    );
     const onHand = new Decimal(stock?.quantity_on_hand ?? 0);
-    if (onHand.add(dto.quantity).gte(0)) return;
+    if (!onHand.equals(new Decimal(dto.countedQuantity as number))) {
+      throw this.countConflict(
+        await this.resolveBinName(
+          tx,
+          tenantId,
+          dto.locationId,
+          authorizedSiteIds,
+          stock,
+        ),
+        onHand,
+      );
+    }
+  }
+
+  /** A correction below zero names the bin and its on-hand quantity instead of a generic ledger error. */
+  private async assertAdjustmentKeepsStockNonNegative(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    itemId: string,
+    locationId: string,
+    quantity: number,
+    authorizedSiteIds: readonly string[],
+  ): Promise<void> {
+    if (quantity >= 0) return;
+    const stock = await this.findBinStock(
+      tx,
+      tenantId,
+      itemId,
+      locationId,
+      authorizedSiteIds,
+    );
+    const onHand = new Decimal(stock?.quantity_on_hand ?? 0);
+    if (onHand.add(quantity).gte(0)) return;
     const location =
       stock?.location ??
       (await tx.storageLocation.findFirst({
         where: {
           tenant_id: tenantId,
-          id: dto.locationId,
+          id: locationId,
           site_id: { in: [...authorizedSiteIds] },
         },
         select: { name: true },

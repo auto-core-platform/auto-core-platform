@@ -8,6 +8,8 @@ export interface BillLine {
   description: string
   quantity: number
   unitCost: number
+  /** Unit cost on the purchase order line; undefined for manual lines. */
+  orderUnitCost?: number
   taxRate: number
   maxQuantity?: number
 }
@@ -28,13 +30,14 @@ export interface StagedBillItem {
   unitCost: number
 }
 
-export type PurchaseBillSaveStatus = 'saved' | 'saving' | 'error'
+export type PurchaseBillSaveStatus = 'saved' | 'saving' | 'error' | 'invalid'
 
 export type PurchaseBillSnapshot = {
   vendorId: string
   vendorInvoiceNumber: string
   invoiceDate: string
   dueDate: string
+  documentTotal: string
   lines: BillLine[]
   immediate?: boolean
 }

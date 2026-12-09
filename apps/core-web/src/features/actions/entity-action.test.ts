@@ -1,3 +1,4 @@
+import { createInvoiceBacklogCreateAction, createInvoiceBacklogRetryAction } from './invoice-backlog-actions'
 import { createPurchaseBillQuickCostActions } from './purchase-bill-actions'
 import { createTaskCostBearerAction } from './task-cost-bearer-actions'
 import { createWorkshopPartRequestAssignAction } from './workshop-part-request-actions'
@@ -53,9 +54,9 @@ import { createTyreSetDetailActions, createTyreSetTyreMeasurementAction, createT
 import { createInventoryCountCreateAction, createInventoryCountDetailActions, createInventoryCountLineRecountAction } from './inventory-count-actions'
 import { createStockTransferCreateAction, createStockTransferDetailActions } from './stock-transfer-actions'
 import { createTyrePrepareActions, createTyreReceiptActions, createWorkshopCommandActions, createWorkshopScanLabelAction } from './workshop-command-actions'
-import { invoiceDetailActions, invoiceFinalizeAction } from './invoice-actions'
+import { invoiceDetailActions, invoiceFinalizeAction, invoiceOpenWorkshopOrderAction } from './invoice-actions'
 import { createInvoiceSettlementActions } from './invoice-settlement-actions'
-import { createCreditNoteDraftActions, createCreditNotePrintAction } from './credit-note-row-actions'
+import { createCreditNoteDraftActions, createCreditNoteListActions, createCreditNotePrintAction } from './credit-note-row-actions'
 import { createSavedViewActions } from './saved-view-actions'
 import { createBankReconciliationActions } from './bank-reconciliation-actions'
 import { createWorkOrderDetailActions } from './work-order-detail-actions'
@@ -71,6 +72,7 @@ import {
 import {
   createHrEmployeeActions,
   createHrLeaveCancelAction,
+  createHrLeaveEditAction,
   createHrLeavePageActions,
 } from './hr-actions'
 import {
@@ -194,8 +196,13 @@ describe('entity action registry helpers', () => {
       createWorkshopScanLabelAction(passthroughT as TFunction<'inventory'>),
       createCreditNotePrintAction(passthroughT as TFunction<'finance'>),
       ...Object.values(createCreditNoteDraftActions(passthroughT as TFunction<'finance'>)),
+      ...Object.values(createCreditNoteListActions(passthroughT as TFunction<'finance'>)),
       ...Object.values(invoiceDetailActions(passthroughT as TFunction<'sales'>)),
       invoiceFinalizeAction(passthroughT as TFunction<'sales'>),
+      createInvoiceBacklogCreateAction(passthroughT as TFunction<'sales'>, 'sales'),
+      createInvoiceBacklogCreateAction(passthroughT as TFunction<'sales'>, 'workshop'),
+      createInvoiceBacklogRetryAction(passthroughT as TFunction<'sales'>),
+      invoiceOpenWorkshopOrderAction(passthroughT as TFunction<'sales'>),
       ...Object.values(createInvoiceSettlementActions(passthroughT as TFunction<'finance'>)),
       ...createSavedViewActions(passthroughT as TFunction<'common'>),
       ...createInventoryBulkActions(passthroughT as TFunction<'inventory'>),
@@ -205,6 +212,7 @@ describe('entity action registry helpers', () => {
       ...createBankReconciliationActions(passthroughT as TFunction<'finance'>),
       ...Object.values(createHrEmployeeActions(passthroughT as TFunction<'hr'>)),
       ...Object.values(createHrLeavePageActions(passthroughT as TFunction<'hr'>)),
+      createHrLeaveEditAction(passthroughT as TFunction<'hr'>),
       createHrLeaveCancelAction(passthroughT as TFunction<'hr'>),
       ...Object.values(createVehicleStockListActions(passthroughT as TFunction<'vehicleStock'>)),
       createVehicleStockDeleteDraftAction(passthroughT as TFunction<'vehicleStock'>),

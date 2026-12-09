@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -10,11 +11,13 @@ const TOOLTIP = 'Dieses Ergebnis als Widget auf Ihrem Dashboard anzeigen'
 
 function renderAddButton() {
   return render(
-    <MemoryRouter initialEntries={['/customers?search=klaus']}>
-      <DashboardWidgetsProvider userKey="test-user">
-        <AddToDashboardButton source={DASHBOARD_WIDGET_SOURCE_CUSTOMERS} />
-      </DashboardWidgetsProvider>
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={['/customers?search=klaus']}>
+        <DashboardWidgetsProvider userKey="test-user">
+          <AddToDashboardButton source={DASHBOARD_WIDGET_SOURCE_CUSTOMERS} />
+        </DashboardWidgetsProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
 }
 

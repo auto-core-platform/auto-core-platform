@@ -32,9 +32,20 @@ async function pick(label: string, option: string) {
 
 let postBodies: unknown[]
 let moveResponse: () => Response
+let stockRows: unknown[]
+
+const row = (id: string, name: string, onHand: number, reserved = 0) => ({
+  location_id: id,
+  location_code: id,
+  location_name: name,
+  quantity_on_hand: onHand,
+  quantity_reserved: reserved,
+  last_movement_at: null,
+})
 
 beforeEach(() => {
   postBodies = []
+  stockRows = [row('bin-a', 'Fach A', 8), row('bin-b', 'Fach B', 5, 2), row('bin-c', 'Fach C', 0)]
   moveResponse = () => jsonResponse({ movementGroupId: 'group-1' }, 201)
   vi.mocked(fetchWithAuth).mockImplementation((input, init) => {
     const url = String(input)
@@ -47,6 +58,7 @@ beforeEach(() => {
         ]),
       )
     }
+    if (url.includes('/stock-by-location')) return Promise.resolve(jsonResponse(stockRows))
     if (init?.method === 'POST' && url.endsWith('/move')) {
       postBodies.push(JSON.parse(String(init.body)))
       return Promise.resolve(moveResponse())
@@ -75,8 +87,8 @@ describe('MoveInventoryStockDialog', () => {
   it('WHEN two bins and a quantity are chosen THEN it posts the move with the default flag and reports done', async () => {
     const onDone = renderDialog()
 
-    await pick(move.from, 'Fach A')
-    await pick(move.to, 'Fach B')
+    await pick(move.from, 'A — Fach A – 8 frei')
+    await pick(move.to, 'B — Fach B')
     fireEvent.change(screen.getByLabelText(move.quantity), { target: { value: '3' } })
     fireEvent.click(screen.getByRole('checkbox', { name: move.setDefault }))
     fireEvent.click(screen.getByRole('button', { name: move.submit }))
@@ -85,12 +97,20 @@ describe('MoveInventoryStockDialog', () => {
     expect(postBodies).toEqual([{ fromLocationId: 'bin-a', toLocationId: 'bin-b', quantity: 3, setAsDefault: true }])
   })
 
-  it('offers only bins, never warehouses', async () => {
+  it('WHEN only one bin holds stock THEN it is preselected as source', async () => {
+    stockRows = [row('bin-a', 'Fach A', 4)]
     renderDialog()
-    fireEvent.click(screen.getByRole('combobox', { name: move.from }))
 
-    expect(await screen.findByRole('option', { name: 'Fach A' })).toBeInTheDocument()
-    expect(screen.queryByRole('option', { name: 'Lager 1' })).not.toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.getByRole('combobox', { name: move.from })).toHaveTextContent('A — Fach A – 4 frei'),
+    )
+  })
+
+  it('EMPTY: WHEN no bin holds stock THEN the dialog says so', async () => {
+    stockRows = []
+    renderDialog()
+
+    expect(await screen.findByText(move.noSource)).toBeInTheDocument()
   })
 
   it('EMPTY: WHEN nothing is filled in THEN it shows the validation message and posts nothing', async () => {
@@ -107,8 +127,8 @@ describe('MoveInventoryStockDialog', () => {
       jsonResponse({ statusCode: 422, code: 'STOCK_MOVE_INSUFFICIENT_AVAILABLE', message: 'too much' }, 422)
     const onDone = renderDialog()
 
-    await pick(move.from, 'Fach A')
-    await pick(move.to, 'Fach B')
+    await pick(move.from, 'A — Fach A – 8 frei')
+    await pick(move.to, 'B — Fach B')
     fireEvent.change(screen.getByLabelText(move.quantity), { target: { value: '99' } })
     fireEvent.click(screen.getByRole('button', { name: move.submit }))
 

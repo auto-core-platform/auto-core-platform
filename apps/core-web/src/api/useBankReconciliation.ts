@@ -16,6 +16,7 @@ export type BankSuggestionsResponse = components['schemas']['BankSuggestionsDto'
 export type BankCandidate = components['schemas']['BankCandidatesDto']['data'][number]
 export type BankTransactionActionResult = components['schemas']['BankTransactionActionDto']
 export type BankStatementImportResponse = components['schemas']['BankStatementImportResponseDto']
+export type BankTransactionAllocation = components['schemas']['BankTransactionAllocationDto']
 export type BankImportAccount = components['schemas']['BankImportAccountDto']
 export type BankStatementImportItem = components['schemas']['BankStatementImportItemDto']
 export type ListBankStatementImportsResponse = components['schemas']['ListBankStatementImportsResponseDto']

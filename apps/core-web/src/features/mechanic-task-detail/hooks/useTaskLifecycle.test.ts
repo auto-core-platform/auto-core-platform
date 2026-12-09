@@ -60,11 +60,20 @@ describe('useTaskLifecycle', () => {
     mockRefetch.mockResolvedValue({})
   })
 
-  const setupHook = () =>
+  const runningTask = {
+    taskId: 'task-running',
+    taskTitle: 'Bremsbeläge vorne erneuern',
+    orderNumber: 'WO-2026-0003',
+    plate: 'W-7741UA',
+    startedAt: '2026-03-01T08:12:00.000Z',
+  }
+
+  const setupHook = (running?: typeof runningTask) =>
     renderHook(() =>
       useTaskLifecycle({
         taskId: TASK_ID,
         refetch: mockRefetch,
+        runningTask: running,
         cancelPendingSave: mockCancelPendingSave,
       }),
     )
@@ -80,6 +89,31 @@ describe('useTaskLifecycle', () => {
   })
 
   describe('handleStart', () => {
+    it('opens the switch dialog instead of starting while another task runs', async () => {
+      const { result } = setupHook(runningTask)
+
+      await act(async () => {
+        await result.current.handleStart()
+      })
+
+      expect(mockStartMutateAsync).not.toHaveBeenCalled()
+      expect(result.current.switchDialogOpen).toBe(true)
+      expect(toast.error).not.toHaveBeenCalled()
+    })
+
+    it('reloads and opens the switch dialog instead of a conflict toast on a 409 start', async () => {
+      mockStartMutateAsync.mockRejectedValue({ response: { status: 409 }, message: 'Conflict' })
+      const { result } = setupHook()
+
+      await act(async () => {
+        await result.current.handleStart()
+      })
+
+      expect(mockRefetch).toHaveBeenCalledOnce()
+      expect(result.current.switchDialogOpen).toBe(true)
+      expect(toast.error).not.toHaveBeenCalled()
+    })
+
     it('successfully starts the task and displays success toast', async () => {
       mockStartMutateAsync.mockResolvedValueOnce({})
       const { result } = setupHook()
@@ -165,7 +199,7 @@ describe('useTaskLifecycle', () => {
   })
 
   describe('handleComplete', () => {
-    it('cancels pending saves, completes task, navigates to queue, and shows toast', async () => {
+    it('cancels pending saves, completes task, stays on the task for the handoff, and shows toast', async () => {
       mockCompleteMutateAsync.mockResolvedValueOnce({})
       const { result } = setupHook()
 
@@ -176,7 +210,8 @@ describe('useTaskLifecycle', () => {
       expect(mockCancelPendingSave).toHaveBeenCalled()
       expect(mockCompleteMutateAsync).toHaveBeenCalledWith({ taskId: TASK_ID })
       expect(toast.success).toHaveBeenCalledWith(lifecycleToast.taskCompleted)
-      expect(mockNavigate).toHaveBeenCalledWith('/mechanic/queue')
+      expect(mockNavigate).not.toHaveBeenCalled()
+      expect(result.current.justCompleted).toBe(true)
     })
 
     it('closes the confirmation dialog on success and keeps it open on failure', async () => {

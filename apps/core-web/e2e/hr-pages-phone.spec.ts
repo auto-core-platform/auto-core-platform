@@ -9,7 +9,8 @@ import { controlsShorterThan44, expectNoPageScroll, PHONE_WIDTHS } from './utils
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
 const EMPLOYEE_ID = '11111111-1111-4111-8111-111111111111'
 const OTHER_EMPLOYEE_ID = '22222222-2222-4222-8222-222222222222'
-const clock = { timezone: 'Europe/Vienna', state: 'CLOCKED_OUT', lastEvent: null, todayEvents: [] }
+const emptySummary = { workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, runningSince: null, breakMissing: false }
+const clock = { timezone: 'Europe/Vienna', state: 'CLOCKED_OUT', lastEvent: null, todayEvents: [], summary: emptySummary }
 const workday = (weekday: number, isWorking: boolean) => ({
   weekday,
   isWorking,
@@ -46,10 +47,12 @@ async function mockHr(page: Page, options: { scheduleDelayMs?: number; meDelayMs
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) => route.fulfill(json(clock)))
   await page.route(new RegExp(`/api/hr/attendance/${EMPLOYEE_ID}/clock`), (route) => route.fulfill(json(clock)))
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/attendance'), (route) => route.fulfill(json([])))
+  await page.route(/\/api\/hr\/attendance\/summary/, (route) => route.fulfill(json(emptySummary)))
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/leave'), async (route) => {
     if (options.leaveDelayMs) await wait(options.leaveDelayMs)
     await route.fulfill(json({ year: 2026, allowanceMinutes: 12875, carryoverMinutes: 0, remainingMinutes: 12875, bookings: [] }))
   })
+  await page.route(/\/api\/workshop\/holidays(\?.*)?$/, (route) => route.fulfill(json({ data: [] })))
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/leave'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
@@ -200,7 +203,7 @@ test.describe('Personal pages on a phone (AUT-769)', () => {
       expect(nextBox.height, 'Weiter height').toBeGreaterThanOrEqual(44)
 
       // Days, in German, on one or two short lines: no minutes, no English.
-      const badge = page.getByText(/^Rest:/)
+      const badge = page.getByText(/^Rest \d{4}:/)
       await expect(badge).toBeVisible()
       await expect(badge).toContainText('Tage')
       await expect(badge).not.toContainText(/days|Min\./)
@@ -223,17 +226,17 @@ test.describe('Personal pages on a phone (AUT-769)', () => {
         ;(window as unknown as { __chips: Set<string> }).__chips = seen
         new MutationObserver(() => {
           for (const node of document.querySelectorAll('span')) {
-            if (node.textContent?.startsWith('Rest:')) seen.add(node.textContent)
+            if (node.textContent?.startsWith('Rest ')) seen.add(node.textContent)
           }
         }).observe(document, { childList: true, subtree: true, characterData: true })
       })
       await mockHr(page, options)
       await new AutoCorePage(page, '').navigate('/hr/leave')
 
-      await expect(page.getByText(/^Rest:/).first()).toContainText('25 Tage', { timeout: 10_000 })
+      await expect(page.getByText(/^Rest \d{4}:/).first()).toContainText('25 Tage', { timeout: 10_000 })
       const seen = await page.evaluate(() => [...(window as unknown as { __chips: Set<string> }).__chips])
       // Only the final number is ever shown: no minutes, no guessed 26,8, no 0.
-      expect(seen, 'texts the chip showed').toEqual(['Rest: ≈ 25 Tage'])
+      expect(seen.map((text) => text.replace(/\d{4}/, 'YYYY')), 'texts the chip showed').toEqual(['Rest YYYY: ≈ 25 Tage'])
     })
   }
 
@@ -429,7 +432,7 @@ test.describe('Personal pages on a phone (AUT-769)', () => {
 
   test('AUT-708: WHEN the role cannot create employees THEN Cmd+K hides Mitarbeiter anlegen', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })
-    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'SALES'))
+    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'DEMO'))
     await mockHr(page)
     await new AutoCorePage(page, '').navigate('/hr/employees')
     await expect(page.getByRole('heading', { name: 'Mitarbeiter', level: 2 })).toBeVisible()
@@ -438,14 +441,14 @@ test.describe('Personal pages on a phone (AUT-769)', () => {
     const palette = page.getByRole('dialog')
     await expect(palette).toBeVisible()
     await expect(palette.getByText('+ Mitarbeiter')).toHaveCount(0)
-    await testInfo.attach('hr-employees-sales-palette-de-1280', {
+    await testInfo.attach('hr-employees-readonly-palette-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
 
     await page.setViewportSize({ width: 375, height: 812 })
     await expect(palette.getByText('+ Mitarbeiter')).toHaveCount(0)
-    await testInfo.attach('hr-employees-sales-palette-de-375', {
+    await testInfo.attach('hr-employees-readonly-palette-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
@@ -463,7 +466,7 @@ test.describe('Personal pages on a phone (AUT-769)', () => {
       await nameButton.click()
       const dialog = page.getByRole('dialog')
       await expect(dialog).toBeVisible()
-      await expect(dialog.getByText('Max Mechaniker').first()).toBeVisible()
+      await expect(dialog.getByLabel('Name', { exact: true })).toHaveValue('Max Mechaniker')
       expect(problems).toEqual([])
       await testInfo.attach(`hr-employee-detail-opened-by-name-de-${width}`, {
         body: await page.screenshot(),
@@ -481,7 +484,7 @@ test.describe('Personal pages on a phone (AUT-769)', () => {
     await page.getByRole('button', { name: /Zeilenaktionen|Aktionen für/ }).first().click()
     await page.getByRole('menuitem', { name: 'Details', exact: true }).click()
     const dialog = page.getByRole('dialog')
-    await expect(dialog.getByText('Max Mechaniker').first()).toBeVisible()
+    await expect(dialog.getByLabel('Name', { exact: true })).toHaveValue('Max Mechaniker')
     expect(problems).toEqual([])
     await testInfo.attach('hr-employee-detail-opened-by-menu-de-390', {
       body: await page.screenshot(),

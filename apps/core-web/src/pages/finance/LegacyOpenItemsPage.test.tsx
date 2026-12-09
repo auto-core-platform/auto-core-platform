@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -32,6 +32,26 @@ const ITEM = {
   original_amount: '120.00',
   remaining_amount: '70.00',
   overdue: true,
+  next_due_date: '2026-10-14',
+  instalments: [] as { due_date: string; remaining_amount: string; overdue: boolean }[],
+  overdue_instalment_count: 0,
+  overdue_amount: '0.00',
+}
+
+const INSTALMENT_ITEM = {
+  ...ITEM,
+  id: 'oi-2',
+  doc_no: 'RE-A-2001',
+  due_date: '2026-12-15',
+  next_due_date: '2026-12-15',
+  original_amount: '900.00',
+  remaining_amount: '600.00',
+  instalments: [
+    { due_date: '2026-11-15', remaining_amount: '300.00', overdue: true },
+    { due_date: '2026-12-15', remaining_amount: '300.00', overdue: false },
+  ],
+  overdue_instalment_count: 1,
+  overdue_amount: '300.00',
 }
 
 /** Two pages of a 3-item snapshot; the customer options always list every customer. */
@@ -55,6 +75,11 @@ function LocationProbe() {
   return <output data-testid='location'>{location.search}</output>
 }
 
+function OpenFromSearch() {
+  const navigate = useNavigate()
+  return <button onClick={() => navigate('/finance/legacy-open-items?search=OLD-001')}>open-hit</button>
+}
+
 function GoToPage3() {
   const navigate = useNavigate()
   return <button onClick={() => navigate('/finance/legacy-open-items?page=3')}>go-page-3</button>
@@ -70,6 +95,7 @@ function renderPage(entry = '/finance/legacy-open-items') {
         <LegacyOpenItemsPage />
         <LocationProbe />
         <GoToPage3 />
+        <OpenFromSearch />
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -100,6 +126,29 @@ describe('LegacyOpenItemsPage', () => {
     await waitFor(() =>
       expect(fetchWithAuth).toHaveBeenLastCalledWith('/api/finance/legacy-open-items?page=1&pageSize=50&overdue=true'),
     )
+  })
+
+  it('shows the overdue part and lets the instalments be expanded', async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(
+      new Response(JSON.stringify({ ...listPage(1, 1), items: [INSTALMENT_ITEM] })),
+    )
+    renderPage()
+    const row = await screen.findByTestId('legacy-open-item-row')
+    expect(row).toHaveTextContent(/1\/2 Raten überfällig: .*300,00/)
+    const list = within(row).getByTestId('legacy-open-item-instalments')
+    expect(list).not.toBeVisible()
+    fireEvent.click(within(row).getByRole('button', { name: 'Raten (2)' }))
+    expect(list).toBeVisible()
+    expect(list).toHaveTextContent('Rate 1')
+    expect(list).toHaveTextContent('Rate 2')
+  })
+
+  it('shows no instalment controls for an item without instalments', async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(listPage(1, 1))))
+    renderPage()
+    await screen.findByTestId('legacy-open-item-row')
+    expect(screen.queryByTestId('legacy-open-item-instalments')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('legacy-open-item-overdue-part')).not.toBeInTheDocument()
   })
 
   it('sends the trimmed search once typing pauses and returns to page 1', async () => {
@@ -222,6 +271,25 @@ describe('LegacyOpenItemsPage', () => {
     renderPage('/finance/legacy-open-items?page=9')
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('?page=2'))
     expect(await screen.findByTestId('legacy-open-items-page')).toHaveTextContent('Seite 2 von 2')
+  })
+
+  it('prefills the search box and filters on the search of the URL', async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(listPage(1, 1))))
+    renderPage('/finance/legacy-open-items?search=OLD-001')
+    await screen.findAllByTestId('legacy-open-item-row')
+    expect(fetchWithAuth).toHaveBeenLastCalledWith('/api/finance/legacy-open-items?page=1&pageSize=50&search=OLD-001')
+    expect(screen.getByRole('searchbox')).toHaveValue('OLD-001')
+  })
+
+  it('resets page and filters when a search hit opens the list that is already open', async () => {
+    vi.mocked(fetchWithAuth).mockImplementation(() => Promise.resolve(new Response(JSON.stringify(listPage(2)))))
+    renderPage(`/finance/legacy-open-items?customerId=${C1}&overdue=true&page=2`)
+    await screen.findAllByTestId('legacy-open-item-row')
+    fireEvent.click(screen.getByRole('button', { name: 'open-hit' }))
+    await waitFor(() =>
+      expect(fetchWithAuth).toHaveBeenLastCalledWith('/api/finance/legacy-open-items?page=1&pageSize=50&search=OLD-001'),
+    )
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\?search=OLD-001$/)
   })
 
   it('hides the pager when everything fits on one page', async () => {
