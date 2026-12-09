@@ -17,6 +17,7 @@ const mockSystemPrisma = {
     update: jest.fn(),
     updateMany: jest.fn(),
   },
+  tenantMember: { findMany: jest.fn() },
   $transaction: jest.fn(),
 };
 
@@ -63,6 +64,46 @@ describe('PlatformAdminService', () => {
       mockSystemPrisma as unknown as SystemPrismaService,
       mockTenantMembers as unknown as TenantMemberService,
     );
+  });
+
+  describe('listMembers', () => {
+    it('lists only the target tenant members, owners and admins first', async () => {
+      mockSystemPrisma.tenant.findFirst.mockResolvedValue({ id: 'tenant-2' });
+      const createdAt = new Date('2026-01-01T00:00:00Z');
+      mockSystemPrisma.tenantMember.findMany.mockResolvedValue([
+        {
+          id: 'm1',
+          role: 'TECH',
+          is_active: true,
+          createdAt,
+          user: { id: 'u1', email: 'tech@x.at', firstName: null, lastName: null },
+        },
+        {
+          id: 'm2',
+          role: 'ADMIN',
+          is_active: false,
+          createdAt,
+          user: { id: 'u2', email: 'admin@x.at', firstName: 'Ada', lastName: 'Min' },
+        },
+      ]);
+
+      const result = await service.listMembers('tenant-2');
+
+      expect(mockSystemPrisma.tenantMember.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { tenant_id: 'tenant-2' } }),
+      );
+      expect(result.map((m) => m.email)).toEqual(['admin@x.at', 'tech@x.at']);
+      expect(result[0]).toMatchObject({ displayName: 'Ada Min', isActive: false });
+      expect(result[1].displayName).toBeNull();
+    });
+
+    it('answers PLATFORM_TENANT_NOT_FOUND for an unknown tenant', async () => {
+      mockSystemPrisma.tenant.findFirst.mockResolvedValue(null);
+      await expect(service.listMembers('missing')).rejects.toMatchObject({
+        response: { code: 'PLATFORM_TENANT_NOT_FOUND' },
+      });
+      expect(mockSystemPrisma.tenantMember.findMany).not.toHaveBeenCalled();
+    });
   });
 
   describe('inviteAdmin', () => {

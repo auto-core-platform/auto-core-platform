@@ -296,6 +296,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory/sku-lookup/{sku}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Find the item that already holds a part number (trimmed, case-insensitive) */
+        get: operations["InventoryController_lookupSku"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inventory/capped-count": {
         parameters: {
             query?: never;
@@ -6376,6 +6393,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/platform/tenants/{id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PlatformAdminController_listMembers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/platform/tenants/{id}/members/invite": {
         parameters: {
             query?: never;
@@ -8623,6 +8656,10 @@ export interface components {
             quantity_available: number;
             is_superseded: boolean;
         };
+        SkuLookupResultDto: {
+            exists: boolean;
+            itemId: string | null;
+        };
         CappedListCountResponseDto: {
             count: number;
             isCapped: boolean;
@@ -9033,6 +9070,8 @@ export interface components {
         PurchaseInvoiceLinePurchaseOrderItemDto: {
             id: string;
             purchase_order_id: string;
+            /** @example 17.00 */
+            unit_cost: string;
             purchase_order: components["schemas"]["PurchaseInvoiceLinePurchaseOrderDto"];
         };
         PurchaseInvoiceLineResponseDto: {
@@ -13703,6 +13742,10 @@ export interface components {
             bay?: components["schemas"]["MechanicBayDto"] | null;
             sequence: number;
             scheduledDate?: string | null;
+            /** @description Order appointment start (ISO instant). No customer data. */
+            orderScheduledStartAt?: string | null;
+            /** @description Order promised completion / pickup time (ISO instant). */
+            orderScheduledEndAt?: string | null;
             /** @description True when the requesting mechanic has an open labor entry. */
             hasOpenLaborEntry: boolean;
             /** Format: date-time */
@@ -13766,6 +13809,8 @@ export interface components {
             scheduledDate?: string | null;
             /** @description True while open part lines or reservations block completing the task (same gate as the complete endpoint). */
             blockedByParts: boolean;
+            /** @description Ids of the media this mechanic uploaded for the task; a finding without explicit media_ids carries all of them. */
+            mediaIds?: string[];
             lineItems: components["schemas"]["MechanicTaskLineItemDto"][];
             /** Format: date-time */
             createdAt: string;
@@ -13821,7 +13866,7 @@ export interface components {
              * @description Idempotency key. A duplicate submit with the same command_id returns the original proposal.
              */
             command_id?: string;
-            /** @description Workshop media ids uploaded by this mechanic for the task. Foreign or closed-task media is rejected. */
+            /** @description Workshop media ids uploaded by this mechanic for the task. Omitted: all authorized task media are attached. Empty list: no media. Foreign or closed-task media is rejected. */
             media_ids?: string[];
             /**
              * Format: uuid
@@ -16229,6 +16274,18 @@ export interface components {
             name: string;
             /** @description Lowercase slug used for tenant routing and lookup */
             slug: string;
+        };
+        PlatformTenantMemberResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            userId: string;
+            email: string;
+            displayName: string | null;
+            role: components["schemas"]["TenantMemberRole"];
+            isActive: boolean;
+            /** Format: date-time */
+            createdAt: string;
         };
         /** @enum {string} */
         PlatformInviteRole: "OWNER" | "ADMIN";
@@ -19318,6 +19375,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AvailabilityCheckResultDto"];
+                };
+            };
+        };
+    };
+    InventoryController_lookupSku: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sku: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkuLookupResultDto"];
                 };
             };
         };
@@ -31266,6 +31344,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlatformTenantResponseDto"];
+                };
+            };
+        };
+    };
+    PlatformAdminController_listMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformTenantMemberResponseDto"][];
                 };
             };
         };
