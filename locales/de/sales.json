@@ -16,6 +16,13 @@
       "description": "Ausgestellte Rechnungen und Rechnungsentwürfe aus allen Verkaufsbereichen.",
       "newInvoice": "Rechnung",
       "saveViewTitle": "Rechnungen",
+      "quickFilters": {
+        "label": "Statusfilter",
+        "draft": "Entwürfe",
+        "open": "Offen",
+        "overdue": "Überfällig",
+        "paid": "Bezahlt"
+      },
       "unknownStatusFilter": "Unbekannter Statusfilter ignoriert: {{values}}",
       "searchPlaceholder": "Rechnungen durchsuchen…",
       "balanceSummary": "Bezahlt: {{paid}} · Offen: {{outstanding}}",
@@ -60,6 +67,8 @@
       "taskSubtotal": "Aufgabensumme",
       "creditFully": "Vollständig gutgeschrieben",
       "creditPartially": "Teilweise gutgeschrieben",
+      "workshopOrder": "Werkstattauftrag",
+      "issueInOrder": "Im Werkstattauftrag ausstellen",
       "creditNoteGuidance": "Gutschriften können nur Inhaber oder Administratoren ausstellen.",
       "creditNote": "Gutschrift",
       "generatingPdf": "Wird erstellt…",
