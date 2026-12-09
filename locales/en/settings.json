@@ -1197,7 +1197,8 @@
       "countryInfoAria": "Show country info",
       "countryAt": "Austria (AT)",
       "countryDe": "Germany (DE)",
-      "submit": "+ Legal entity"
+      "submit": "+ Legal entity",
+      "openExisting": "Open existing"
     },
     "table": {
       "name": "Name",
@@ -1355,6 +1356,15 @@
           "range": "Enter a value of 0 or more"
         }
       }
+    },
+    "deactivateDialog": {
+      "blockedTitle": "Cannot deactivate",
+      "blocked_one": "1 active site left: {{sites}}. Move or deactivate it first.",
+      "blocked_other": "{{count}} active sites left: {{sites}}. Move or deactivate them first.",
+      "title": "Deactivate {{name}}?",
+      "description": "The legal entity becomes inactive. You can reactivate it anytime.",
+      "openSites": "Go to sites",
+      "close": "Close"
     }
   },
   "accountingExport": {

@@ -1197,7 +1197,8 @@
       "countryInfoAria": "Hinweis zum Land anzeigen",
       "countryAt": "Österreich (AT)",
       "countryDe": "Deutschland (DE)",
-      "submit": "+ Rechtsträger"
+      "submit": "+ Rechtsträger",
+      "openExisting": "Vorhandenen öffnen"
     },
     "table": {
       "name": "Name",
@@ -1355,6 +1356,15 @@
           "range": "Wert ab 0 angeben"
         }
       }
+    },
+    "deactivateDialog": {
+      "blockedTitle": "Deaktivieren nicht möglich",
+      "blocked_one": "Noch 1 aktiver Standort: {{sites}}. Zuerst Standort umziehen oder deaktivieren.",
+      "blocked_other": "Noch {{count}} aktive Standorte: {{sites}}. Zuerst Standorte umziehen oder deaktivieren.",
+      "title": "{{name}} deaktivieren?",
+      "description": "Der Rechtsträger wird inaktiv. Reaktivieren ist jederzeit möglich.",
+      "openSites": "Zu den Standorten",
+      "close": "Schließen"
     }
   },
   "accountingExport": {
