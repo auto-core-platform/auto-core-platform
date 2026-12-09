@@ -24,6 +24,8 @@ export function tiersFor(query: ParsedSearchQuery): readonly MatchTier[] {
 export interface ScoredRow<T> {
   row: T;
   score: number;
+  /** Similarity hit (AUT-1248), ranked below every match tier. */
+  fuzzy?: boolean;
 }
 
 /** Prisma binds the value into ILIKE as is, so `%` and `_` typed by a user would act as wildcards. */

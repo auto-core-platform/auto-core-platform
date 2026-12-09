@@ -7,7 +7,7 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { readStockDataDiffs, type StockDataDiff } from './StockDataDiffDialog'
 
 /** Receives a purchase; a "known vehicle differs" refusal opens the confirmation instead of failing. */
-export function useReceiveWithStockDiff(purchaseId: string) {
+export function useReceiveWithStockDiff(purchaseId: string, onVinInStock?: (error: unknown) => boolean) {
   const { t } = useTranslation('vehicleStock')
   const navigate = useNavigate()
   const receivePurchase = useReceiveVehiclePurchase()
@@ -29,10 +29,11 @@ export function useReceiveWithStockDiff(purchaseId: string) {
           setStockDiffs(diffs)
           return
         }
+        if (onVinInStock?.(error)) return
         toast.error(getErrorMessage(error, t('purchase.receiveFailed')))
       }
     },
-    [navigate, purchaseId, receivePurchase, t],
+    [navigate, onVinInStock, purchaseId, receivePurchase, t],
   )
 
   return { receive, stockDiffs, dismissStockDiffs: () => setStockDiffs(null) }

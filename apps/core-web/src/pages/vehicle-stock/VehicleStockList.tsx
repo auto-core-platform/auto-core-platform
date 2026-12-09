@@ -28,6 +28,7 @@ import { usePublishMountedRecordActions } from '@/features/actions/use-current-r
 import { createVehicleStockDeleteDraftAction, createVehicleStockListActions } from '@/features/actions/vehicle-stock-actions'
 import { formatCurrency, formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { DraftStatusCell, DraftTitleDetails } from './vehicle-stock-draft-status'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { getErrorMessage } from '@/lib/error-utils'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
@@ -68,7 +69,8 @@ function useVehicleStockDraftActions(rows: VehicleStockRow[], access: Access) {
     access,
     t('stockList.deleteDraftTitle'),
   )
-  return (row: VehicleStockRow) => toDataTableContextActions([deleteDraft], access, row, deleteContext)
+  const contextActions = (row: VehicleStockRow) => toDataTableContextActions([deleteDraft], access, row, deleteContext)
+  return { contextActions, deleteDraft, deleteContext }
 }
 
 const STANDING_TIER_CLASS: Record<StandingTier, string> = {
@@ -123,7 +125,7 @@ export default function VehicleStockList() {
   const { queryParams, columnFilters, setColumnFilters, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
   const statusFilter = queryParams.filters.find((filter) => filter.field === 'stock_status')?.value
   const { rows, tableProps } = useVehicleStockListState(queryParams)
-  const draftRowActions = useVehicleStockDraftActions(rows, access)
+  const { contextActions: draftRowActions, deleteDraft, deleteContext } = useVehicleStockDraftActions(rows, access)
 
   const handleStatusFilter = (value: string) => {
     setColumnFilters((previous) => {
@@ -161,8 +163,13 @@ export default function VehicleStockList() {
           <DataTableColumnHeader column={column} title={t('stockList.columns.make')} />
         ),
         cell: ({ row }) => (
-          <span className="font-medium">
-            {row.original.make} {row.original.model}
+          <span className="flex flex-col items-start">
+            <span className="font-medium">
+              {row.original.make} {row.original.model}
+            </span>
+            {row.original.draft_purchase_id ? (
+              <DraftTitleDetails row={row.original} access={access} deleteAction={deleteDraft} deleteContext={deleteContext} />
+            ) : null}
           </span>
         ),
       },
@@ -255,7 +262,9 @@ export default function VehicleStockList() {
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('stockList.columns.status')} />
         ),
-        cell: ({ row }) => (
+        cell: ({ row }) => row.original.draft_purchase_id ? (
+          <DraftStatusCell row={row.original} />
+        ) : (
           <span className="flex flex-wrap items-center gap-1">
             {row.original.stock_status && row.original.stock_status !== 'IN_STOCK' ? (
               <StatusBadge status={row.original.stock_status} />
@@ -269,7 +278,7 @@ export default function VehicleStockList() {
         ),
       },
     ],
-    [emDash, na, now, t],
+    [access, deleteContext, deleteDraft, emDash, na, now, t],
   )
 
   const listActions = useMemo(() => createVehicleStockListActions(t), [t])

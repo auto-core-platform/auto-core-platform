@@ -43,6 +43,7 @@ export const statusClassMap: Record<string, string> = {
   OUT_OF_STOCK: DESTRUCTIVE,
   IN_STOCK: SUCCESS,
   ON_ORDER: INFO,
+  PURCHASE_DRAFT: WARNING,
   RESERVED: WARNING,
   IN_PREP: INFO,
   SOLD: SUCCESS,

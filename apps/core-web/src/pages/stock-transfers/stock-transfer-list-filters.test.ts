@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest'
+
+import type { StockTransfer } from '@/api/stock-transfers'
+import {
+  filterTransfersByStatusAndTodo,
+  hasStepForSite,
+  showAllTransferStatuses,
+  toggleTodoFilter,
+  toggleTransferStatuses,
+} from './stock-transfer-list-filters'
+
+const row = (status: StockTransfer['status'], fromSiteId = 'wien', toSiteId = 'graz') =>
+  ({ id: `${status}-${fromSiteId}`, status, fromSiteId, toSiteId }) as StockTransfer
+
+describe('stock transfer list filters', () => {
+  it('WHEN no status filter is set THEN completed, rejected and cancelled are hidden', () => {
+    const rows = ['REQUESTED', 'APPROVED', 'SHIPPED', 'COMPLETED', 'REJECTED', 'CANCELLED'].map((s) => row(s as StockTransfer['status']))
+    expect(filterTransfersByStatusAndTodo(rows, [], null).map((r) => r.status)).toEqual(['REQUESTED', 'APPROVED', 'SHIPPED'])
+    expect(filterTransfersByStatusAndTodo(rows, [{ field: 'status', value: 'ALL' }], null)).toHaveLength(6)
+    expect(filterTransfersByStatusAndTodo(rows, [{ field: 'status', value: 'COMPLETED,CANCELLED' }], null)).toHaveLength(2)
+  })
+
+  it.each([
+    ['REQUESTED', 'wien', true],
+    ['APPROVED', 'wien', true],
+    ['APPROVED', 'graz', false],
+    ['SHIPPED', 'graz', true],
+    ['SHIPPED', 'wien', false],
+    ['COMPLETED', 'graz', false],
+    ['REQUESTED', null, false],
+  ] as const)('WHEN a %s transfer is checked for site %s THEN the step is %s', (status, site, expected) => {
+    expect(hasStepForSite(row(status), site)).toBe(expected)
+  })
+
+  it('WHEN the todo filter is on THEN only rows with a step for the active site stay', () => {
+    const rows = [row('REQUESTED'), row('SHIPPED'), row('COMPLETED'), row('REQUESTED', 'linz')]
+    const todo = [{ field: 'todo', value: '1' }]
+    expect(filterTransfersByStatusAndTodo(rows, todo, 'wien').map((r) => r.id)).toEqual(['REQUESTED-wien'])
+    expect(filterTransfersByStatusAndTodo(rows, todo, 'graz').map((r) => r.id)).toEqual(['SHIPPED-wien'])
+  })
+
+  it('WHEN statuses are toggled THEN the default open set is the start and an empty set means all', () => {
+    expect(toggleTransferStatuses([], ['SHIPPED'])).toEqual([{ id: 'status', value: 'REQUESTED,APPROVED' }])
+    expect(toggleTransferStatuses([], ['COMPLETED'])).toEqual([{ id: 'status', value: 'REQUESTED,APPROVED,SHIPPED,COMPLETED' }])
+    expect(toggleTransferStatuses([{ id: 'status', value: 'SHIPPED' }], ['SHIPPED'])).toEqual([{ id: 'status', value: 'ALL' }])
+    expect(toggleTransferStatuses([{ id: 'status', value: 'ALL' }], ['CANCELLED'])).toEqual([{ id: 'status', value: 'CANCELLED' }])
+    expect(showAllTransferStatuses([{ id: 'status', value: 'SHIPPED' }])).toEqual([{ id: 'status', value: 'ALL' }])
+  })
+
+  it('WHEN todo is toggled twice THEN it is added then removed', () => {
+    const on = toggleTodoFilter([])
+    expect(on).toEqual([{ id: 'todo', value: '1' }])
+    expect(toggleTodoFilter(on)).toEqual([])
+  })
+})

@@ -32,6 +32,7 @@ const {
   connectRedisClients,
   getRootSocketServer,
   setupRedisAdapter,
+  describeRedisTarget,
   REDIS_CONNECT_TIMEOUT_MS,
 } = await import('./dashboard-redis.adapter.js');
 
@@ -98,6 +99,20 @@ describe('dashboard-redis.adapter', () => {
       expect(getRootSocketServer({})).toBeUndefined();
       expect(getRootSocketServer({ server: {} })).toBeUndefined();
       expect(getRootSocketServer({ adapter: 'not-a-function' })).toBeUndefined();
+    });
+  });
+
+  describe('describeRedisTarget', () => {
+    it('keeps only protocol, host and port', () => {
+      expect(describeRedisTarget('rediss://u:pw@h.example:6380/2?x=1')).toBe(
+        'rediss://h.example:6380',
+      );
+    });
+
+    it('does not throw or echo an unparsable value', () => {
+      const result = describeRedisTarget('not a url :geheim@');
+      expect(result).toBe('<ungültige REDIS_URL>');
+      expect(result).not.toContain('geheim');
     });
   });
 
@@ -174,6 +189,30 @@ describe('dashboard-redis.adapter', () => {
         expect(result).toEqual({});
         expect(mockPubQuit).toHaveBeenCalled();
         expect(mockSubQuit).toHaveBeenCalled();
+      } finally {
+        process.env.NODE_ENV = originalEnv;
+      }
+    });
+
+    it('omits credentials from the production error message', async () => {
+      const originalEnv = process.env.NODE_ENV;
+      process.env.NODE_ENV = 'production';
+      mockPubConnect.mockRejectedValueOnce(new Error('Connection refused'));
+
+      try {
+        const mockServer = { adapter: jest.fn() } as unknown as Server;
+        const error = await setupRedisAdapter(
+          mockServer,
+          'redis://user:geheim@prod:6379',
+          logger,
+        ).then(
+          () => new Error('did not reject'),
+          (e: Error) => e,
+        );
+
+        expect(error.message).toContain('redis://prod:6379');
+        expect(error.message).not.toContain('geheim');
+        expect(error.message).not.toContain('user');
       } finally {
         process.env.NODE_ENV = originalEnv;
       }
