@@ -510,6 +510,7 @@
       "createFailed": "Failed to create PO",
       "fetchFailed": "Failed to fetch PO",
       "markSentFailed": "Failed to mark PO as sent",
+      "historyFailed": "Failed to load history",
       "receiveFailed": "Failed to receive goods",
       "addItemsFailed": "Failed to add items to PO",
       "updateItemFailed": "Failed to update PO item",
