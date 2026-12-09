@@ -56,13 +56,14 @@ describe('purchase-order-job-reservation.mapper', () => {
   });
 
   it('replaces the raw reservation on every item with job_reservation', () => {
-    const result = withJobReservations({
-      id: 'po-1',
-      items: [
-        { id: 'i1', parts_reservation: reservationRow(null) },
-        { id: 'i2', parts_reservation: null },
-      ],
-    });
+    const items: Array<{
+      id: string;
+      parts_reservation: ReturnType<typeof reservationRow> | null;
+    }> = [
+      { id: 'i1', parts_reservation: reservationRow(null) },
+      { id: 'i2', parts_reservation: null },
+    ];
+    const result = withJobReservations({ id: 'po-1', items });
     expect(result.items[0]).not.toHaveProperty('parts_reservation');
     expect(result.items[0]?.job_reservation?.workshopOrderNumber).toBe(
       'WO-2026-0003',
