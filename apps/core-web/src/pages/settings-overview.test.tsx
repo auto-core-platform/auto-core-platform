@@ -1,14 +1,22 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import deSettings from '../../../../locales/de/settings.json'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { getVisibleTabs, type SettingsTab } from './settings-page-tabs'
 import { SettingsOverview } from '@/components/settings/SettingsOverview'
 
+const setupStatus = vi.hoisted(() => ({ current: { steps: [], hints: {} } as import('@/components/settings/settings-setup-status').SetupStatus }))
+vi.mock('@/components/settings/useSettingsSetupStatus', () => ({
+  useSettingsSetupStatus: () => setupStatus.current,
+}))
+
 registerGermanUiForTests()
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  setupStatus.current = { steps: [], hints: {} }
+})
 
 const EXPECTED_GROUPS: Record<string, readonly SettingsTab[]> = {
   [deSettings.groups.company]: ['legal-entities', 'sites', 'brands', 'employees', 'team'],
@@ -103,11 +111,45 @@ describe('SettingsOverview (AUT-1051)', () => {
     expect(screen.getAllByRole('link')).toHaveLength(20)
   })
 
-  it('WHEN SettingsOverview renders THEN settings cards show only their title without description', () => {
+  it('WHEN SettingsOverview renders THEN every tile shows its description (DE)', () => {
     renderOverview(true)
 
-    expect(screen.queryByText('Werkstatt-Arbeitsplätze und ihre Reihenfolge verwalten.')).not.toBeInTheDocument()
-    expect(screen.queryByText('Zentral verwaltete Fahrzeugmarken und Teilehersteller.')).not.toBeInTheDocument()
+    expect(screen.getByText(deSettings.descriptions.bays)).toBeVisible()
+    expect(screen.getByText(deSettings.descriptions.brands)).toBeVisible()
+    expect(screen.getByText(deSettings.descriptions.legalEntities)).toBeVisible()
+  })
+
+  it('WHEN a legal entity is incomplete THEN the tile links to it, and the hint is gone once data is complete', () => {
+    setupStatus.current = {
+      steps: [
+        { id: 'legalEntity', done: false },
+        { id: 'site', done: true },
+      ],
+      hints: {
+        'legal-entities': { kind: 'legalEntitiesIncomplete', count: 1, href: '/settings/legal-entities?entity=le-1' },
+      },
+    }
+    const view = renderOverview(true)
+
+    expect(screen.getByRole('link', { name: '1 Rechtsträger unvollständig' })).toHaveAttribute(
+      'href',
+      '/settings/legal-entities?entity=le-1',
+    )
+    expect(screen.getByTestId('settings-setup-progress')).toHaveTextContent('Einrichtung: 1 von 2 erledigt')
+    expect(screen.getByTestId('settings-setup-step-legalEntity')).toHaveAttribute('data-done', 'false')
+    expect(screen.getByTestId('settings-setup-step-site')).toHaveAttribute('data-done', 'true')
+
+    cleanup()
+    setupStatus.current = {
+      steps: [
+        { id: 'legalEntity', done: true },
+        { id: 'site', done: true },
+      ],
+      hints: {},
+    }
+    view.unmount()
+    renderOverview(true)
+    expect(screen.queryByTestId('settings-hint-legalEntitiesIncomplete')).not.toBeInTheDocument()
+    expect(screen.getByTestId('settings-setup-progress')).toHaveTextContent('Einrichtung: 2 von 2 erledigt')
   })
 })
-

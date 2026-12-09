@@ -1249,7 +1249,7 @@ function LegalEntitySellerForm({
   )
 }
 
-export function LegalEntitiesSettingsTab() {
+export function LegalEntitiesSettingsTab({ initialEntityId = null }: { initialEntityId?: string | null } = {}) {
   const { t } = useTranslation('settings')
   const { data: entities, isLoading } = useLegalEntities()
   const createMutation = useCreateLegalEntity()
@@ -1257,7 +1257,7 @@ export function LegalEntitiesSettingsTab() {
 
   const [name, setName] = React.useState('')
   const [countryIso, setCountryIso] = React.useState<'AT' | 'DE'>('AT')
-  const [selectedEntityId, setSelectedEntityId] = React.useState<string | null>(null)
+  const [selectedEntityId, setSelectedEntityId] = React.useState<string | null>(initialEntityId)
   const [selectedEntity, setSelectedEntity] = React.useState<LegalEntityRecord | null>(null)
 
   React.useEffect(() => {

@@ -9,7 +9,26 @@
     "searchLabel": "Einstellungen durchsuchen",
     "searchPlaceholder": "Einstellungen durchsuchen…",
     "empty": "Keine passenden Einstellungen gefunden.",
-    "clearSearch": "Suche zurücksetzen"
+    "clearSearch": "Suche zurücksetzen",
+    "setup": {
+      "title": "Einrichtung: {{done}} von {{total}} erledigt",
+      "done": "erledigt",
+      "open": "offen",
+      "steps": {
+        "legalEntity": "Rechtsträger",
+        "site": "Standort",
+        "team": "Team",
+        "accounting": "Buchhaltung"
+      }
+    },
+    "hints": {
+      "legalEntitiesIncomplete_one": "{{count}} Rechtsträger unvollständig",
+      "legalEntitiesIncomplete_other": "{{count}} Rechtsträger unvollständig",
+      "sitesWithoutMembers_one": "{{count}} Standort ohne Mitglieder",
+      "sitesWithoutMembers_other": "{{count}} Standorte ohne Mitglieder",
+      "accountingInactive_one": "Buchhaltungsexport nicht aktiv",
+      "accountingInactive_other": "Buchhaltungsexport nicht aktiv ({{count}})"
+    }
   },
   "groups": {
     "company": "Unternehmen",
