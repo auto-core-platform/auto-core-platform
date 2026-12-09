@@ -8719,6 +8719,10 @@ export interface components {
             /** @description Available quantity at this site (staging/transit excluded) */
             quantity_available: number;
         };
+        InventoryBrandVendorDto: {
+            id: string;
+            name: string;
+        };
         InventoryVendorCostDto: {
             vendor_id: string;
             /** @description Latest supplier unit cost (net) */
@@ -8744,6 +8748,8 @@ export interface components {
             name: string;
             brand: string;
             brand_id?: number | null;
+            /** @description Vendors supplying the brand; only set when notVendorId is used. */
+            brand_vendors?: components["schemas"]["InventoryBrandVendorDto"][];
             price: number;
             cost_price?: number | null;
             vendor_costs?: components["schemas"]["InventoryVendorCostDto"][];
@@ -8828,6 +8834,8 @@ export interface components {
             name: string;
             brand: string;
             brand_id?: number | null;
+            /** @description Vendors supplying the brand; only set when notVendorId is used. */
+            brand_vendors?: components["schemas"]["InventoryBrandVendorDto"][];
             price: number;
             cost_price?: number | null;
             vendor_costs?: components["schemas"]["InventoryVendorCostDto"][];
@@ -9086,6 +9094,8 @@ export interface components {
             vendorInvoiceNumber: string;
             invoiceDate: string;
             dueDate: string;
+            /** @description Gross total printed on the paper bill. Omit to keep, null to clear. */
+            documentTotal?: number | null;
             items: components["schemas"]["CreatePurchaseInvoiceLineDto"][];
         };
         /** @enum {string} */
@@ -9149,6 +9159,11 @@ export interface components {
             due_date: string;
             /** @example 100.00 */
             total_amount: string;
+            /**
+             * @description Gross total printed on the paper bill (null = not entered).
+             * @example 100.00
+             */
+            document_total?: string | null;
             /** @example 0.00 */
             paid_amount: string;
             /** @example 100.00 */
@@ -9166,6 +9181,10 @@ export interface components {
         PurchaseInvoiceCursorPageResponseDto: {
             data: components["schemas"]["PurchaseInvoiceResponseDto"][];
             meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
+        PostPurchaseInvoiceDto: {
+            /** @description Confirms posting although the bill total differs from the document total. */
+            acknowledgeTotalDifference?: boolean;
         };
         RecordPurchaseInvoicePaymentDto: {
             /**
@@ -19788,6 +19807,7 @@ export interface operations {
                 cursor?: string;
                 limit?: number;
                 location?: string;
+                notVendorId?: string;
                 page?: number;
                 pageSize?: number;
                 /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */
@@ -19795,6 +19815,7 @@ export interface operations {
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: "sku" | "name" | "price";
+                vendorId?: string;
             };
             header?: {
                 /** @description Required in cursor mode (ADR-0038). */
@@ -20389,7 +20410,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PostPurchaseInvoiceDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -21196,7 +21221,7 @@ export interface operations {
                 sortDirection?: "asc" | "desc";
                 /** @description Cursor mode only: `invoice_number` or `date` (default). */
                 sortField?: "invoice_number" | "date";
-                /** @description Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OVERDUE`. Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only. */
+                /** @description Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OPEN` (issued or finalized with a remaining balance) and `OVERDUE` (open and due date passed). Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only. */
                 status?: string;
             };
             header?: {
@@ -21316,7 +21341,7 @@ export interface operations {
         parameters: {
             query?: {
                 search?: string;
-                /** @description Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OVERDUE`. Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only. */
+                /** @description Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OPEN` (issued or finalized with a remaining balance) and `OVERDUE` (open and due date passed). Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only. */
                 status?: string;
             };
             header: {

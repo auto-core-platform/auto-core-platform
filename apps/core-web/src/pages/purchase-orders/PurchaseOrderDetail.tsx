@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import {
   usePurchaseOrder,
   useReceiveGoods,
@@ -28,7 +28,6 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import type { PurchaseOrder, PurchaseOrderItem } from "@/api/types";
 import { ensureNamespaceLoaded } from "@/lib/i18n";
@@ -39,6 +38,7 @@ import { PurchaseOrderSummaryCards } from "./PurchaseOrderSummaryCards";
 import { QuickAddBar } from "./PurchaseOrderQuickAdd";
 import { PurchaseOrderEditGate } from "./PurchaseOrderEditGate";
 import { usePurchaseOrderEditAccess, type PurchaseOrderEditAccess } from "./usePurchaseOrderEditAccess";
+import { ReceiveQuantityInput, exceedsRemaining, openRemainder } from "./ReceiveQuantityInput";
 import { ReceiveWarehouseSelect, warehousesOf } from "./ReceiveWarehouseSelect";
 import { LineItemsTable } from "./PurchaseOrderLineItems";
 import { JobReservationLink, ReceiveTarget } from "./JobReservationLink";
@@ -216,10 +216,15 @@ function ReceiveGoodsDialog({
     Record<string, number>
   >({});
   const receiveGoods = useReceiveGoods();
+  const navigate = useNavigate();
   const [warehouseId, setWarehouseId] = useState("");
   const locations = useLocations({ enabled: open });
   const warehouses = warehousesOf(locations.data);
   const needsWarehouse = warehouses.length > 1;
+
+  const hasOverReceipt = po.items.some((item) =>
+    exceedsRemaining(receiveQuantities[item.id], openRemainder(item)),
+  );
 
   const handleQuantityChange = (itemId: string, qty: number) => {
     setReceiveQuantities((prev) => ({ ...prev, [itemId]: qty }));
@@ -232,6 +237,7 @@ function ReceiveGoodsDialog({
 
     if (itemsToReceive.length === 0) return;
     if (needsWarehouse && !warehouseId) return;
+    if (hasOverReceipt) return;
 
     receiveGoods.mutate(
       {
@@ -241,7 +247,13 @@ function ReceiveGoodsDialog({
       },
       {
         onSuccess: () => {
-          toast.success(t("purchaseOrders.detail.toast.received"));
+          toast.success(t("purchaseOrders.detail.toast.received"), {
+            action: {
+              label: t("purchaseOrders.detail.toast.createBill"),
+              onClick: () =>
+                navigate(`/purchase-invoices/new?vendorId=${po.vendor_id}&poId=${po.id}`),
+            },
+          });
           onOpenChange(false);
           setReceiveQuantities({});
         },
@@ -278,7 +290,7 @@ function ReceiveGoodsDialog({
             </TableHeader>
             <TableBody>
               {po.items.map((item: PurchaseOrderItem) => {
-                const remaining = item.quantity - item.quantity_received;
+                const remaining = openRemainder(item);
                 if (remaining <= 0) return null;
 
                 return (
@@ -293,20 +305,10 @@ function ReceiveGoodsDialog({
                     </TableCell>
                     <TableCell className="text-right">{remaining}</TableCell>
                     <TableCell>
-                      <Input
-                        type="number"
-                        min="0"
-                        max={remaining}
-                        step="0.001"
-                        className="text-right max-sm:min-h-11"
-                        placeholder="0"
-                        value={receiveQuantities[item.id] || ""}
-                        onChange={(e) =>
-                          handleQuantityChange(
-                            item.id,
-                            parseFloat(e.target.value) || 0,
-                          )
-                        }
+                      <ReceiveQuantityInput
+                        value={receiveQuantities[item.id]}
+                        remaining={remaining}
+                        onChange={(qty) => handleQuantityChange(item.id, qty)}
                       />
                     </TableCell>
                   </TableRow>
@@ -324,7 +326,7 @@ function ReceiveGoodsDialog({
             pending={receiveGoods.isPending}
             label={t("actions.confirmReceipt")}
             onClick={handleSubmit}
-            disabled={locations.isLoading || (needsWarehouse && !warehouseId)}
+            disabled={locations.isLoading || (needsWarehouse && !warehouseId) || hasOverReceipt}
             className="max-sm:min-h-11"
           />
         </DialogFooter>

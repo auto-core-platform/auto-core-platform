@@ -3,6 +3,7 @@ import type { NavigateFunction } from 'react-router-dom'
 import { FileUp, Package, PackageCheck, Pencil, Plus, Receipt, ReceiptText, Send, Trash2 } from 'lucide-react'
 
 import type { PurchaseOrder, Vendor } from '@/api/types'
+import { canAny } from '@/access/access'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import {
   canCreateBillFromPurchaseOrder,
@@ -53,6 +54,21 @@ export type VendorDetailActionContext = {
 
 export function purchaseOrderItemDeleteActionId(itemId: string): string {
   return `${ENTITY_ACTION_IDS.purchaseOrderDeleteItem}.${itemId.replaceAll('-', '')}`
+}
+
+/** Drops a raised requisition whose purchase order can no longer be placed (AUT-1575). */
+export function createPartsRequisitionDiscardAction(
+  t: TFunction<'finance'>,
+): EntityActionDefinition<{ brandId: number }, { onDiscard: (brandId: number) => void }> {
+  return {
+    id: ENTITY_ACTION_IDS.partsRequisitionDiscardPending,
+    kind: 'run',
+    label: t('shortages.discard'),
+    icon: Trash2,
+    isAllowed: (access) => canAny(access, ['parts.requisition.purchase']),
+    isEnabled: () => true,
+    run: (record, { onDiscard }) => onDiscard(record.brandId),
+  }
 }
 
 export function createPurchaseOrderListActions(t: TFunction<'finance'>) {

@@ -53,7 +53,7 @@ import { createTyreSetDetailActions, createTyreSetTyreMeasurementAction, createT
 import { createInventoryCountCreateAction, createInventoryCountDetailActions, createInventoryCountLineRecountAction } from './inventory-count-actions'
 import { createStockTransferCreateAction, createStockTransferDetailActions } from './stock-transfer-actions'
 import { createTyrePrepareActions, createTyreReceiptActions, createWorkshopCommandActions, createWorkshopScanLabelAction } from './workshop-command-actions'
-import { invoiceDetailActions, invoiceFinalizeAction } from './invoice-actions'
+import { invoiceDetailActions, invoiceFinalizeAction, invoiceOpenWorkshopOrderAction } from './invoice-actions'
 import { createInvoiceSettlementActions } from './invoice-settlement-actions'
 import { createCreditNoteDraftActions, createCreditNoteListActions, createCreditNotePrintAction } from './credit-note-row-actions'
 import { createSavedViewActions } from './saved-view-actions'
@@ -75,6 +75,7 @@ import {
   createHrLeavePageActions,
 } from './hr-actions'
 import {
+  createPartsRequisitionDiscardAction,
   createPurchaseOrderDetailActions,
   createPurchaseOrderListActions,
   createVendorDetailActions,
@@ -198,6 +199,7 @@ describe('entity action registry helpers', () => {
       ...Object.values(createCreditNoteListActions(passthroughT as TFunction<'finance'>)),
       ...Object.values(invoiceDetailActions(passthroughT as TFunction<'sales'>)),
       invoiceFinalizeAction(passthroughT as TFunction<'sales'>),
+      invoiceOpenWorkshopOrderAction(passthroughT as TFunction<'sales'>),
       ...Object.values(createInvoiceSettlementActions(passthroughT as TFunction<'finance'>)),
       ...createSavedViewActions(passthroughT as TFunction<'common'>),
       ...createInventoryBulkActions(passthroughT as TFunction<'inventory'>),
@@ -216,6 +218,7 @@ describe('entity action registry helpers', () => {
       ...Object.values(createVehicleSaleActions(passthroughT as TFunction<'vehicleStock'>)),
       ...listVehicleListingActions(passthroughT as TFunction<'vehicleStock'>),
       ...listVehicleStockReportsActions(passthroughT as TFunction<'vehicleStock'>),
+      createPartsRequisitionDiscardAction(passthroughT as TFunction<'finance'>),
       createPurchaseOrderListActions(passthroughT as TFunction<'finance'>).create,
       createPurchaseOrderListActions(passthroughT as TFunction<'finance'>).remove,
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).markAsSent,

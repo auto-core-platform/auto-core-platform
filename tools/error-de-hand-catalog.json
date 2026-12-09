@@ -9,6 +9,7 @@
   "ALREADY_IMPORTED": "Gespeicherte Ansichten wurden bereits übernommen.",
   "ANNAHME_CHECK": "Annahme-Check.",
   "API_KEYS_NOT_CONFIGURED": "API-Schlüssel sind für diese Umgebung nicht konfiguriert.",
+  "PURCHASE_RECEIPT_EXCEEDS_REMAINING": "Höchstens {{remaining}} von {{sku}} noch offen.",
   "API_KEY_SCOPE_EXCEEDS_CREATOR": "Sie können nur Rechte vergeben, die Sie selbst an allen aktiven Standorten haben.",
   "AT_RECIPIENT_UID_REQUIRED": "Empfänger-UID ist erforderlich.",
   "AUDIO_EMPTY": "Die Sprachaufnahme ist leer.",
@@ -612,6 +613,8 @@
   "PURCHASE_INVOICE_QTY_TOO_LARGE": "Menge zu groß (max. {{max}}).",
   "PURCHASE_INVOICE_UNIT_PRICE_TOO_LARGE": "Preis zu hoch (max. {{max}}).",
   "PURCHASE_INVOICE_TOTAL_TOO_LARGE": "Summe zu hoch (max. {{max}}).",
+  "PURCHASE_ORDER_QTY_TOO_LARGE": "Menge zu groß (max. {{max}}).",
+  "PURCHASE_ORDER_UNIT_COST_TOO_LARGE": "Preis zu hoch (max. {{max}}).",
   "STOCK_MOVE_INVALID": "Diese Umlagerung ist nicht möglich.",
   "TEXT_TOO_LONG": "Der eingegebene Text ist zu lang.",
   "TIME_AMBIGUOUS": "Die Zeitangabe ist nicht eindeutig. Bitte wählen Sie einen Termin aus.",
@@ -814,6 +817,7 @@
   "SALES_ORDER_HAS_INVOICE": "Zu diesem Auftrag gibt es bereits eine Rechnung. Sie wird jetzt geöffnet.",
   "INVOICE_TOTAL_NEGATIVE": "Der Rechnungsbetrag darf nicht negativ sein. Bitte eine Gutschrift verwenden.",
   "PURCHASE_INVOICE_DUPLICATE_NUMBER": "Zu diesem Lieferanten gibt es bereits eine Rechnung mit dieser Rechnungsnummer.",
+  "PURCHASE_INVOICE_TOTAL_MISMATCH": "Die Summe weicht vom Betrag laut Beleg ab. Bitte bestätigen.",
   "RECEIVABLES_EXPORT_TOO_LARGE": "Der Export umfasst mehr als 50.000 offene Posten. Bitte die Filter einschränken.",
   "WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH": "Diese E-Mail gehört bereits einem Kunden mit anderem Namen."
 }

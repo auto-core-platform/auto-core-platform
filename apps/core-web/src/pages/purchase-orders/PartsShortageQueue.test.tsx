@@ -17,6 +17,10 @@ vi.mock('@/api/parts-requisitions', async () => {
   const actual = await vi.importActual<typeof import('@/api/parts-requisitions')>('@/api/parts-requisitions')
   return { ...actual, usePartsShortages: vi.fn(), useOrderShortages: vi.fn() }
 })
+vi.mock('@/access/use-access', async () => {
+  const { accessForRole } = await import('@/access/test-access')
+  return { useAccess: () => accessForRole('ADMIN') }
+})
 vi.mock('@/api/vendors')
 vi.mock('react-router-dom', async () => ({
   ...(await vi.importActual<typeof import('react-router-dom')>('react-router-dom')),

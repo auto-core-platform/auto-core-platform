@@ -4,10 +4,12 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { RequisitionOrderError, useOrderShortages } from '@/api/parts-requisitions'
 import type { Vendor } from '@/api/types'
-import { Button } from '@/components/ui/button'
 import { SubmitButtonPending } from '@/components/data-table/data-table-states'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { getErrorMessage } from '@/lib/error-utils'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { createPartsRequisitionDiscardAction } from '@/features/actions/purchasing-vendor-actions'
+import { useAccess } from '@/access/use-access'
 import { formatQuantity } from '@/lib/format'
 import type { PendingRequisition } from './pending-requisitions'
 import { VendorPicker } from './ShortageGroupCard'
@@ -28,6 +30,8 @@ export function PendingRequisitionCard({
 }) {
   const { t } = useTranslation('finance')
   const navigate = useNavigate()
+  const access = useAccess()
+  const discardAction = createPartsRequisitionDiscardAction(t)
   const order = useOrderShortages()
   const [vendorId, setVendorId] = useState('')
   const brandVendors = vendors.filter((vendor) => (vendor.supportedBrands ?? []).some((brand) => brand.id === pending.brandId))
@@ -80,9 +84,14 @@ export function PendingRequisitionCard({
             onChange={setVendorId}
             id={`pending-${pending.brandId}`}
           />
-          <Button variant="outline" className="max-sm:min-h-11 max-sm:w-full" onClick={() => onDone(pending.brandId)}>
-            {t('shortages.discard')}
-          </Button>
+          <RegistryActionButton
+            action={discardAction}
+            record={{ brandId: pending.brandId }}
+            runContext={{ onDiscard: onDone }}
+            access={access}
+            showIcon={false}
+            className="max-sm:min-h-11 max-sm:w-full"
+          />
           <SubmitButtonPending
             pending={order.isPending}
             label={t('shortages.order')}
