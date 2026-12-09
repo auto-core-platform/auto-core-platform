@@ -22,6 +22,7 @@ import {
   SalesOrderScannerCard,
   SalesOrderVehicleCard,
 } from './sales-order-detail-sections'
+import { openInvoiceLabelKey } from './sales-order-invoice-link'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import {
   createSalesOrderInvoiceAction,
@@ -60,7 +61,7 @@ export function SalesOrderHeaderActions({
   return (
     <RegistryActionButton
       action={createSalesOrderInvoiceAction(t)}
-      label={order.invoice ? t(order.invoice.status === 'DRAFT' ? 'orders.detail.openInvoiceDraft' : 'orders.detail.openInvoice') : undefined}
+      label={order.invoice ? t(openInvoiceLabelKey(order.invoice)) : undefined}
       record={order}
       runContext={{ navigate, onCreateInvoice }}
       access={access}

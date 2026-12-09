@@ -3,7 +3,7 @@ import type { NavigateFunction } from 'react-router-dom'
 import { FileText, RotateCcw, Trash2 } from 'lucide-react'
 
 import type { SalesOrder } from '@/api/types'
-import { salesOrderInvoiceHref } from '@/pages/sales-orders/sales-order-invoice-link'
+import { openInvoiceLabelKey, salesOrderInvoiceHref } from '@/pages/sales-orders/sales-order-invoice-link'
 import { handOffInvoiceDraft } from '@/pages/sales/useInvoicePendingCreate'
 import {
   canDeleteSalesOrder,
@@ -22,10 +22,6 @@ export type SalesOrderRowActionContext = {
   t: TFunction<'sales'>
   onCreateInvoice?: (order: SalesOrder) => void
   onReleasePicks?: (orderId: string) => void | Promise<void>
-}
-
-function openInvoiceLabelKey(invoice: NonNullable<SalesOrder['invoice']>) {
-  return invoice.status === 'DRAFT' ? 'orders.detail.openInvoiceDraft' : 'orders.detail.openInvoice'
 }
 
 export function createSalesOrderInvoiceAction(

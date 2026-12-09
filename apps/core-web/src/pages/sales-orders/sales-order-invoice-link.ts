@@ -8,3 +8,7 @@ export function salesOrderInvoiceHref(invoice: OrderInvoice): string {
   const path = invoice.status === 'DRAFT' ? APP_ROUTE_PATHS.salesInvoiceEdit : APP_ROUTE_PATHS.salesInvoiceDetail
   return path.replace(':id', invoice.id)
 }
+
+export function openInvoiceLabelKey(invoice: OrderInvoice) {
+  return invoice.status === 'DRAFT' ? 'orders.detail.openInvoiceDraft' : 'orders.detail.openInvoice'
+}

@@ -49,8 +49,8 @@ describe('sales order row actions', () => {
     expect(onCreateInvoice).not.toHaveBeenCalled()
   })
 
-  it('opens an issued invoice in its detail with the matching label', () => {
-    const issued = { ...confirmedOrder, invoice: { id: 'inv-2', invoice_number: 'RE-2026-0012', status: 'ISSUED' } } as unknown as SalesOrder
+  it.each(['FINALIZED', 'ISSUED', 'PAID', 'CANCELLED'])('opens a %s invoice in its detail with the matching label', (status) => {
+    const issued = { ...confirmedOrder, invoice: { id: 'inv-2', invoice_number: 'RE-2026-0012', status } } as unknown as SalesOrder
     const action = createSalesOrderRowActions(t).find(({ id }) => id === 'salesOrder.createInvoice')!
     expect(action.labelFor?.(issued)).toBe('orders.detail.openInvoice')
     const navigate = vi.fn()
