@@ -870,6 +870,7 @@ test.describe("Blueprint: Purchase Order Detail", () => {
 async function setupQuickAdd(
   page: import("@playwright/test").Page,
   part: Record<string, unknown>,
+  otherBrandPart?: Record<string, unknown>,
 ) {
   const poId = "po-aut-1552";
   const vendor = createMockVendor({
@@ -911,7 +912,13 @@ async function setupQuickAdd(
   });
   await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${poId}`), json(() => order));
   await page.route(AutoCorePage.apiRouteMatcher("/api/vendors"), json(() => createMockListResponse([vendor])));
-  await page.route(AutoCorePage.apiRouteMatcher("/api/inventory"), json(() => createMockListResponse([part])));
+  await page.route(AutoCorePage.apiRouteMatcher("/api/inventory"), (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const candidates = params.has("notVendorId") ? [otherBrandPart] : params.get("vendorId") === vendor.id ? [part] : [];
+    const term = (params.get("search") ?? "").toLowerCase();
+    const hits = candidates.filter((c) => c && String(c.sku).toLowerCase().includes(term));
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(createMockListResponse(hits)) });
+  });
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${vendor.id}/unbilled-receipts`), json(() => []));
 
   await new AutoCorePage(page, DE_FINANCE.purchaseOrders.list.create).navigate(`/purchase-orders/${poId}`);
@@ -956,5 +963,47 @@ test("AUT-1552: WHEN a part has no purchase price THEN the suggestion says EK fe
   await expect.poll(() => toast.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
   expect(posts).toEqual([]);
   await testInfo.attach("purchase-order-quick-add-ek-missing-toast-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+  expect(errors).toEqual([]);
+});
+
+const brakePad = () => ({
+  ...createMockInventoryItem({ id: "cat-bp", sku: "BP-1020-BOS", name: "Bremsbeläge", price: 80 }),
+  brand: "Brembo",
+  brand_vendors: [{ id: "vendor-brembo", name: "Brembo Teile" }],
+  cost_price: 40,
+});
+
+async function expectOtherBrandHint(page: import("@playwright/test").Page, width: number, attach: (body: Buffer) => Promise<void>) {
+  await page.setViewportSize({ width, height: 800 });
+  const { search, errors, posts } = await setupQuickAdd(page, oilFilter({}), brakePad());
+  await search.fill("BP-1020-BOS");
+  const hint = page.getByTestId("po-other-brand-suggestion");
+  await expect(hint).toContainText("BP-1020-BOS");
+  await expect(hint).toContainText("Bestellbar bei Brembo Teile");
+  await expect(page.getByText("Nicht bei Nordteile")).toBeVisible();
+  await hint.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await expect(hint).toBeInViewport();
+  await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.noPartsForBrands)).toHaveCount(0);
+  await attach(await page.screenshot());
+  await search.press("Enter");
+  await expect(page.getByRole("button", { name: DE_FINANCE.purchaseOrders.detail.addButton })).toBeDisabled();
+  expect(posts).toEqual([]);
+  expect(errors).toEqual([]);
+}
+
+test("AUT-1569: WHEN a part of another brand is searched THEN it is greyed with the supplying vendor and cannot be added (de-1280)", async ({ page }, testInfo) => {
+  await expectOtherBrandHint(page, 1280, (body) => testInfo.attach("purchase-order-other-brand-hint-de-1280", { body, contentType: "image/png" }));
+});
+
+test("AUT-1569: WHEN a part of another brand is searched at 375px THEN it is greyed with the supplying vendor and cannot be added (de-375)", async ({ page }, testInfo) => {
+  await expectOtherBrandHint(page, 375, (body) => testInfo.attach("purchase-order-other-brand-hint-de-375", { body, contentType: "image/png" }));
+});
+
+test("AUT-1569: WHEN nothing matches at all THEN the empty state is shown, not a brand hint", async ({ page }, testInfo) => {
+  const { search, errors } = await setupQuickAdd(page, oilFilter({}));
+  await search.fill("ZZZ-9999");
+  await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.noPartsForBrands)).toBeVisible();
+  await expect(page.getByTestId("po-other-brand-suggestion")).toHaveCount(0);
+  await testInfo.attach("purchase-order-no-parts-de-1280", { body: await page.screenshot(), contentType: "image/png" });
   expect(errors).toEqual([]);
 });
