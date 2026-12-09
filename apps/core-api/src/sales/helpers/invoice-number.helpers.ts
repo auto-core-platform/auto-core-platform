@@ -55,12 +55,16 @@ export function parseCalendarDateInTimeZone(
   return new Date(`${calendarDateInTimeZone(instant, timeZone)}T12:00:00.000Z`);
 }
 
+export function resolvePrefixYear(prefix: string, year: number): string {
+  return prefix.replaceAll('{YYYY}', String(year));
+}
+
 export function formatInvoiceNumber(
   prefix: string,
   year: number,
   sequenceNumber: number,
 ): string {
-  const resolvedPrefix = prefix.replaceAll('{YYYY}', String(year));
+  const resolvedPrefix = resolvePrefixYear(prefix, year);
   return `${resolvedPrefix}${String(sequenceNumber).padStart(4, '0')}`;
 }
 
