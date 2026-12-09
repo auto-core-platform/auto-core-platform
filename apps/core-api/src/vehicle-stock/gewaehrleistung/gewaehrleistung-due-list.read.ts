@@ -8,7 +8,7 @@ import {
   gewaehrleistungDueWhere,
 } from './gewaehrleistung-due.select.js';
 import {
-  gewaehrleistungDueWindow,
+  resolveGewaehrleistungDueWindow,
   viennaIsoDay,
 } from './gewaehrleistung-status.js';
 
@@ -26,9 +26,9 @@ export class GewaehrleistungDueListReadService {
       this.tenantContext.getTenantId(),
       this.siteContext.getSiteId(),
     ]);
-    const { windowStart, windowEnd } = gewaehrleistungDueWindow(
+    const { windowStart, windowEnd } = resolveGewaehrleistungDueWindow(
       viennaIsoDay(new Date()),
-      query.endsWithinDays,
+      query,
     );
 
     const data = await this.prisma.vehicleSale.findMany({

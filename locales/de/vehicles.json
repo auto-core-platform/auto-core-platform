@@ -23,7 +23,15 @@
       "vin": "FIN",
       "plate": "Kennzeichen",
       "customer": "Kunde"
-    }
+    },
+    "kind": {
+      "label": "Fahrzeugart",
+      "customer": "Kundenfahrzeuge",
+      "stock": "Bestand",
+      "all": "Alle"
+    },
+    "stockBadge": "Bestand",
+    "stockBadgeAria": "Bestandsfahrzeug {{vehicle}} öffnen"
   },
   "peek": {
     "titleFallback": "Fahrzeug",
@@ -198,8 +206,10 @@
     "windowLabel": "Zeitraum",
     "windowAria": "Zeitraum",
     "windowDays": "{{count}} Tage",
+    "windowExpired": "Abgelaufen (30 Tage)",
     "loadError": "Gewährleistungsfälligkeiten konnten nicht geladen werden.",
     "empty": "Keine fälligen Fahrzeuge im gewählten Zeitraum.",
+    "emptyExpired": "Keine abgelaufenen Fristen in den letzten 30 Tagen.",
     "searchPlaceholder": "Fahrzeug, Kunde oder Frist",
     "columns": {
       "vehicle": "Fahrzeug",
@@ -425,13 +435,16 @@
       "save": "Speichern",
       "cancel": "Abbrechen"
     },
-    "dismissConfirmTitle": "Hinweis verwerfen?",
-    "dismissConfirmDescription": "Der Hinweis erscheint nicht mehr als offen. Er wird nicht erledigt.",
     "resolveDialog": {
       "title": "Hinweis erledigen",
       "order": "Auftrag",
       "noOrder": "Ohne Auftrag",
       "confirm": "Erledigt",
+      "dismissTitle": "Hinweis verwerfen",
+      "dismissConfirm": "Verwerfen",
+      "reason": "Grund",
+      "reasonPlaceholder": "Grund wählen",
+      "note": "Notiz (optional)",
       "cancel": "Abbrechen"
     }
   },

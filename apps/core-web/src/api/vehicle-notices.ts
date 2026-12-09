@@ -9,7 +9,7 @@ export type OpenVehicleNoticesResponse = components['schemas']['OpenVehicleNotic
 export type OpenNoticeMakeOption = components['schemas']['OpenVehicleNoticeMakeDto']
 type CreateVehicleNoticeDto = components['schemas']['CreateVehicleNoticeDto']
 type UpdateVehicleNoticeDto = components['schemas']['UpdateVehicleNoticeDto']
-type ResolveVehicleNoticeDto = components['schemas']['ResolveVehicleNoticeDto']
+export type ResolveVehicleNoticeDto = components['schemas']['ResolveVehicleNoticeDto']
 
 export type OpenNoticeFilters = {
   external_ref?: string

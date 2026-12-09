@@ -38,6 +38,7 @@ export const VEHICLE_NOTICE_ERROR_CODES = {
   NOT_OPEN: 'VEHICLE_NOTICE_NOT_OPEN',
   ORDER_VEHICLE_MISMATCH: 'VEHICLE_NOTICE_ORDER_VEHICLE_MISMATCH',
   DISMISS_WITH_ORDER: 'VEHICLE_NOTICE_DISMISS_WITH_ORDER',
+  RESOLUTION_REASON_REQUIRED: 'VEHICLE_NOTICE_RESOLUTION_REASON_REQUIRED',
 } as const;
 
 const NOTICE_WRITE_ROLES = new Set(['OWNER', 'ADMIN', 'SALES']);
@@ -58,6 +59,29 @@ const OPEN_NOTICE_URGENCY_ORDER: Prisma.VehicleNoticeOrderByWithRelationInput[] 
     { external_ref: 'asc' },
     { id: 'asc' },
   ];
+
+/**
+ * Without an order nobody can tell later why the notice was closed: the reason is mandatory then
+ * and stored with the optional note. With an order, neither is kept.
+ */
+function resolutionReasonData(
+  status: VehicleNoticeStatus,
+  orderId: string | null | undefined,
+  dto: ResolveVehicleNoticeDto,
+) {
+  const needsReason = status === VehicleNoticeStatus.DISMISSED || !orderId;
+  if (!needsReason) return { resolution_reason: null, resolution_note: null };
+  if (!dto.resolution_reason) {
+    throw new UnprocessableEntityException({
+      code: VEHICLE_NOTICE_ERROR_CODES.RESOLUTION_REASON_REQUIRED,
+      message: 'Closing a notice without a workshop order needs a reason.',
+    });
+  }
+  return {
+    resolution_reason: dto.resolution_reason,
+    resolution_note: dto.resolution_note || null,
+  };
+}
 
 @Injectable()
 export class VehicleNoticeService {
@@ -305,6 +329,7 @@ export class VehicleNoticeService {
         dto.workshop_order_id === undefined
           ? before.resolved_workshop_order_id
           : dto.workshop_order_id;
+      const reasonData = resolutionReasonData(status, orderId, dto);
       if (orderId && status === VehicleNoticeStatus.DONE) {
         await this.assertOrderOnVehicle(
           tx,
@@ -326,6 +351,7 @@ export class VehicleNoticeService {
           resolved_by_user_id: userId,
           resolved_workshop_order_id:
             status === VehicleNoticeStatus.DONE ? orderId : null,
+          ...reasonData,
         },
       });
       if (count === 0) {
