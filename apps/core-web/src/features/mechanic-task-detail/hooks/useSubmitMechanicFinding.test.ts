@@ -71,6 +71,27 @@ describe('useSubmitMechanicFinding', () => {
     expect(onSent).toHaveBeenCalledTimes(1)
   })
 
+  it('cannot submit while a photo is uploading and reports the sent ids', async () => {
+    const onSent = vi.fn()
+    const { result, rerender } = renderHook(
+      ({ uploading }) =>
+        useSubmitMechanicFinding({ taskId: 'task-1', disabled: false, hasNotes: true, uploading, attachedIds: ['m1'], onSent, flushAndSaveNotes }),
+      { initialProps: { uploading: true } },
+    )
+    expect(result.current.canSubmitFinding).toBe(false)
+    await act(async () => {
+      await result.current.submitFinding()
+    })
+    expect(onSent).not.toHaveBeenCalled()
+
+    rerender({ uploading: false })
+    expect(result.current.canSubmitFinding).toBe(true)
+    await act(async () => {
+      await result.current.submitFinding()
+    })
+    expect(onSent).toHaveBeenCalledWith(['m1'])
+  })
+
   it('omits media_ids so the server attaches all authorized task media', async () => {
     const { result } = renderHook(() =>
       useSubmitMechanicFinding({

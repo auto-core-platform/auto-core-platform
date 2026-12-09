@@ -10,7 +10,10 @@ type UseSubmitMechanicFindingOptions = {
   disabled: boolean
   hasNotes: boolean
   mediaIds?: string[]
-  onSent?: () => void
+  /** Photos currently attached; these (and only these) count as sent on success. */
+  attachedIds?: string[]
+  uploading?: boolean
+  onSent?: (sentIds: string[]) => void
   flushAndSaveNotes: () => Promise<void>
 }
 
@@ -19,6 +22,8 @@ export function useSubmitMechanicFinding({
   disabled,
   hasNotes,
   mediaIds,
+  attachedIds = [],
+  uploading = false,
   onSent,
   flushAndSaveNotes,
 }: UseSubmitMechanicFindingOptions) {
@@ -26,10 +31,11 @@ export function useSubmitMechanicFinding({
   const mutation = useSubmitMechanicFindingMutation()
   const commandIdRef = useRef<string | null>(null)
 
-  const canSubmit = !disabled && hasNotes && !mutation.isPending
+  const canSubmit = !disabled && hasNotes && !uploading && !mutation.isPending
 
   const submit = async () => {
     if (!canSubmit) return
+    const sentIds = attachedIds
     try {
       await flushAndSaveNotes()
     } catch (error) {
@@ -53,7 +59,7 @@ export function useSubmitMechanicFinding({
         },
       })
       commandIdRef.current = null
-      onSent?.()
+      onSent?.(sentIds)
       toast.success(t('mechanic.taskDetail.finding.toast.sentToAdvisor'))
     } catch (error) {
       toast.error(

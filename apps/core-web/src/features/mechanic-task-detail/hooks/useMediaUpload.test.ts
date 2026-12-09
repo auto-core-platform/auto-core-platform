@@ -36,7 +36,7 @@ describe('useMediaUpload attachments', () => {
       await result.current.handleFileSelected(new File(['x'], 'a.jpg', { type: 'image/jpeg' }))
     })
 
-    act(() => result.current.markSent())
+    act(() => result.current.markSent(['old-1', 'new-1']))
 
     expect(result.current.attachedMediaIds).toEqual([])
     expect(result.current.attachments).toEqual([])
@@ -51,13 +51,27 @@ describe('useMediaUpload attachments', () => {
     const { result } = renderHook(() => useMediaUpload('task-1', many))
     expect(result.current.findingMediaIds).toBeUndefined()
 
-    act(() => result.current.markSent())
+    act(() => result.current.markSent(many))
     expect(result.current.findingMediaIds).toEqual([])
+  })
+
+  it('keeps a photo that finished uploading after the sent ids were captured', async () => {
+    const { result } = renderHook(() => useMediaUpload('task-1', ['old-1']))
+    const sentWhenTapped = result.current.attachedMediaIds
+
+    await act(async () => {
+      await result.current.handleFileSelected(new File(['x'], 'a.jpg', { type: 'image/jpeg' }))
+    })
+    act(() => result.current.markSent(sentWhenTapped))
+
+    expect(result.current.attachments.map((item) => item.id)).toEqual(['new-1'])
+    expect(result.current.findingMediaIds).toEqual(['new-1'])
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled()
   })
 
   it('sends only the new photo after an earlier send', async () => {
     const { result } = renderHook(() => useMediaUpload('task-1', ['old-1']))
-    act(() => result.current.markSent())
+    act(() => result.current.markSent(['old-1']))
 
     await act(async () => {
       await result.current.handleFileSelected(new File(['x'], 'a.jpg', { type: 'image/jpeg' }))

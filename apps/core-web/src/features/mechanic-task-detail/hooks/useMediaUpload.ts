@@ -107,12 +107,15 @@ export function useMediaUpload(taskId: string, existingMediaIds: string[] = []) 
       ? undefined
       : attachedMediaIds.slice(-MAX_FINDING_MEDIA)
 
-  /** After a finding went out: its photos are not attached to the next one. */
-  const markSent = () => {
-    setSentIds((previous) => [...previous, ...attachedMediaIds])
-    for (const url of previewUrlsRef.current) URL.revokeObjectURL(url)
-    previewUrlsRef.current = []
-    setAttachments([])
+  /** After a finding went out: only the photos that were sent leave the block; later uploads stay attached. */
+  const markSent = (sent: string[]) => {
+    setSentIds((previous) => [...previous, ...sent])
+    setAttachments((previous) => {
+      for (const item of previous) {
+        if (sent.includes(item.id) && item.previewUrl) URL.revokeObjectURL(item.previewUrl)
+      }
+      return previous.filter((item) => !sent.includes(item.id))
+    })
   }
 
   return {
