@@ -7,7 +7,7 @@ import { openInvoiceLabelKey, salesOrderInvoiceHref } from '@/pages/sales-orders
 import { handOffInvoiceDraft } from '@/pages/sales/useInvoicePendingCreate'
 import {
   canDeleteSalesOrder,
-  canOpenBackOfficeDetail,
+  canInvoiceSalesOrder,
   canUpdateSalesOrder,
   hasSalesOrderPicks,
   isSalesOrderDraftDeletable,
@@ -34,7 +34,7 @@ export function createSalesOrderInvoiceAction(
     labelFor: (order) => (order.invoice ? t(openInvoiceLabelKey(order.invoice)) : t('orders.detail.createInvoice')),
     icon: FileText,
     shortcutKey: 'i',
-    isAllowed: canOpenBackOfficeDetail,
+    isAllowed: canInvoiceSalesOrder,
     isEnabled: (order) => order.status !== 'INVOICED',
     confirm: (order) => order.invoice ? null : ({
       title: t('orders.detail.createInvoiceTitle'),

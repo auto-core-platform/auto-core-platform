@@ -25,6 +25,7 @@ import { InvoiceInternalNote, invoiceInternalNote } from "./InvoiceInternalNote"
 import { invoiceEditorLineToPayloadItem } from "./invoice-draft-item-payload"
 import { useInvoiceDraftAutosave } from "./useInvoiceDraftAutosave"
 import { useInvoiceFinalize } from "./useInvoiceFinalize"
+import { supplyDatePayload } from "./invoice-draft-supply-dates"
 import { useInvoicePartSearch } from "./useInvoicePartSearch"
 
 /** The draft from the route, its linked sales order and the editor state. */
@@ -71,10 +72,11 @@ export default function InvoiceDraftEditPage() {
         ...invoiceEditorLineToPayloadItem(item),
         taxRate: item.tax_rate,
       })),
+      ...supplyDatePayload(editor.supplyDate, editor.supplyDateTo),
       notes: draftNotesRef.current,
       ...(internalNotesRef.current ? { internalNotes: internalNotesRef.current } : {}),
     }
-  }, [editor.customer, editor.items])
+  }, [editor.customer, editor.items, editor.supplyDate, editor.supplyDateTo])
   const autosave = useInvoiceDraftAutosave({
     invoiceId,
     invoice: record.invoice,
@@ -120,7 +122,7 @@ export default function InvoiceDraftEditPage() {
         onFinalize={() => finalizeParam.onOpenChange(true)}
       />
 
-      <div className="max-w-5xl mx-auto bg-card shadow-sm border rounded-lg p-8">
+      <div className="@container max-w-5xl mx-auto bg-card shadow-sm border rounded-lg p-4 sm:p-8">
         <InvoiceDraftParties editor={editor} />
 
         <InvoiceLineItemsTable
@@ -138,7 +140,7 @@ export default function InvoiceDraftEditPage() {
         />
 
         <div className="flex justify-end border-t pt-8">
-          <div className="w-64 space-y-3">
+          <div className="w-full space-y-3 @2xl:w-64">
             <div className="flex justify-between text-sm text-muted-foreground">
               <span>{t("invoices.draft.subtotal")}</span>
               <span>{formatCurrency(editor.totals.subtotal)}</span>

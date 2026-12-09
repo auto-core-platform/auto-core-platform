@@ -2101,6 +2101,10 @@
       "public": false,
       "params": []
     },
+    "MISSING_CREDITOR_ACCOUNT": {
+      "public": false,
+      "params": []
+    },
     "MISSING_LABOR_REFERENCE": {
       "public": false,
       "params": []
@@ -2294,6 +2298,10 @@
       "public": true,
       "params": []
     },
+    "PLATFORM_TENANT_SLUG_INVALID": {
+      "public": true,
+      "params": []
+    },
     "PLATFORM_TENANT_SLUG_TAKEN": {
       "public": true,
       "params": [
@@ -2388,6 +2396,10 @@
       ]
     },
     "PURCHASE_ORDER_COMPLETED_READ_ONLY": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_ORDER_NO_ITEMS": {
       "public": true,
       "params": []
     },

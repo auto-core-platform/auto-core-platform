@@ -645,6 +645,85 @@ describe('SalesOrderService', () => {
     );
   });
 
+  it.each([
+    { name: 'free line before a catalog line', freeFirst: true },
+    { name: 'free line after a catalog line', freeFirst: false },
+  ])(
+    'carries a free line (catalog_item_id null) into the invoice draft: $name (AUT-1623)',
+    async ({ freeFirst }) => {
+      const line = (
+        id: string,
+        catalogItemId: string | null,
+        description: string,
+        price: number,
+      ) => ({
+        id,
+        tenant_id: 'tenant-1',
+        sales_order_id: 'so-1',
+        catalog_item_id: catalogItemId,
+        catalog_item: null,
+        picked_quantity: '0',
+        description,
+        quantity: new Prisma.Decimal(1),
+        unit_price: new Prisma.Decimal(price),
+        tax_rate: new Prisma.Decimal(20),
+        total: new Prisma.Decimal(price),
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      const free = line('item-free', null, 'Altbatterie Pfand', 15);
+      const catalog = line('item-cat', 'cat-1', 'Brake pads', 10);
+      jest
+        .spyOn(service, 'findOne')
+        .mockResolvedValue(
+          foundSalesOrder({
+            items: freeFirst ? [free, catalog] : [catalog, free],
+          }),
+        );
+      const invoiceTransaction = {
+        site: {
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
+        },
+        salesOrder: {
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ status: SalesOrderStatus.DRAFT }),
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        },
+        invoice: {
+          create: jest.fn().mockResolvedValue({ id: 'inv-1', status: 'DRAFT' }),
+        },
+      };
+      mockPrisma.$transaction.mockImplementation(async (callback: unknown) =>
+        (callback as (tx: typeof invoiceTransaction) => Promise<unknown>)(
+          invoiceTransaction,
+        ),
+      );
+
+      await service.createInvoiceFromOrder('so-1');
+
+      const data = invoiceTransaction.invoice.create.mock.calls[0][0].data;
+      expect(data.items.create).toHaveLength(2);
+      expect(data.items.create).toContainEqual(
+        expect.objectContaining({
+          catalog_item_id: null,
+          description: 'Altbatterie Pfand',
+          unit_price: new Prisma.Decimal(15),
+          line_total: new Prisma.Decimal(15),
+        }),
+      );
+      expect(data).toEqual(
+        expect.objectContaining({
+          total_net: new Prisma.Decimal('25'),
+          total_tax: new Prisma.Decimal('5'),
+          total_gross: new Prisma.Decimal('30'),
+        }),
+      );
+    },
+  );
+
   it('deletes sales order only when it is DRAFT and has no invoice, after releasing its picks', async () => {
     mockPrisma.$transaction.mockImplementation(async (callback: any) =>
       callback(transactionContext),
@@ -816,23 +895,39 @@ describe('SalesOrderService', () => {
     expect(mockPrisma.$transaction).not.toHaveBeenCalled();
   });
 
-  it('rejects replacement items that omit catalog_item_id', async () => {
+  it('stores a replacement item without catalog_item_id as a free line', async () => {
     jest.spyOn(service, 'findOne').mockResolvedValue(foundSalesOrder());
+    transactionContext.salesOrder.updateMany.mockResolvedValue({ count: 1 });
+    transactionContext.salesOrder.findFirst.mockResolvedValue({
+      id: 'so-1',
+      total_amount: new Prisma.Decimal(15),
+      items: [],
+    });
+    mockPrisma.$transaction.mockImplementation(async (callback: any) =>
+      callback(transactionContext),
+    );
 
-    await expect(
-      service.update('so-1', {
-        items: [
-          {
-            description: 'Oil Filter',
-            quantity: 3,
-            unit_price: 10,
-            tax_rate: 20,
-          },
-        ],
-      }),
-    ).rejects.toThrow('Each sales order item must include catalog_item_id');
+    await service.update('so-1', {
+      items: [
+        {
+          description: 'Altbatterie Pfand',
+          quantity: 1,
+          unit_price: 15,
+          tax_rate: 20,
+        },
+      ],
+    });
 
-    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+    expect(mockPrisma.catalogItem.count).not.toHaveBeenCalled();
+    expect(transactionContext.salesOrderItem.createMany).toHaveBeenCalledWith({
+      data: [
+        expect.objectContaining({
+          sales_order_id: 'so-1',
+          catalog_item_id: null,
+          description: 'Altbatterie Pfand',
+        }),
+      ],
+    });
   });
 
   describe('guarded retargeting', () => {
