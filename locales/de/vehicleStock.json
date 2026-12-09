@@ -250,6 +250,7 @@
       "invoiceDate": "Rechnungsdatum",
       "saleNumber": "Verkaufsnummer",
       "vehicle": "Fahrzeug",
+      "invoiceNumber": "Rechnungsnummer",
       "role": "Rolle",
       "netSale": "Nettoverkauf",
       "costBasis": "Kostenbasis",

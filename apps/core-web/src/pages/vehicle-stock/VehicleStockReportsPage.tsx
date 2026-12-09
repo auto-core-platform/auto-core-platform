@@ -1,6 +1,6 @@
 import type { Access } from '@/access/access'
-import { useEffect, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useEffect, useState, type MouseEvent, type ReactNode } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { Card, CardContent } from '@/components/ui/card'
@@ -197,6 +197,7 @@ export default function VehicleStockReportsPage() {
     t('reports.marginTable.invoiceDate'),
     t('reports.marginTable.saleNumber'),
     t('reports.marginTable.vehicle'),
+    t('reports.marginTable.invoiceNumber'),
     t('reports.marginTable.role'),
     t('reports.marginTable.netSale'),
     t('reports.marginTable.costBasis'),
@@ -284,12 +285,18 @@ export default function VehicleStockReportsPage() {
             loading={isLoading}
             headers={marginHeaders}
             rows={marginRows.map((row) => [
-              formatDate(row.invoice_date), row.sale_number,
-              `${row.make} ${row.model} (${row.year})`, formatRole(row.inventory_role),
+              formatDate(row.invoice_date),
+              <ReportLink key="sale" to={`/vehicle-stock/sales/${row.id}`}>{row.sale_number}</ReportLink>,
+              <ReportLink key="vehicle" to={`/vehicle-stock/${row.vehicle_id}`}>{`${row.make} ${row.model} (${row.year})`}</ReportLink>,
+              row.invoice_number
+                ? <ReportLink key="invoice" to={`/sales/invoices/${row.invoice_id}`}>{row.invoice_number}</ReportLink>
+                : emDash,
+              formatRole(row.inventory_role),
               formatMoney(row.sale_price), formatMoney(row.cost_basis_snapshot),
               formatMoney(row.gross_margin_eur), row.gross_margin_percent === null ? emDash : formatPercent(Number(row.gross_margin_percent), { maximumFractionDigits: 2 }),
               row.days_to_sell === null ? emDash : t('reports.daysUnit', { count: row.days_to_sell }), formatTaxMode(row.margin_taxed),
             ])}
+            onRowClick={(index) => navigate(`/vehicle-stock/sales/${marginRows[index].id}`)}
           />
         </>
       )}
@@ -310,6 +317,18 @@ export default function VehicleStockReportsPage() {
   )
 }
 
+function ReportLink({ to, children }: { to: string; children: ReactNode }) {
+  return (
+    <Link
+      to={to}
+      className="inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline"
+      onClick={(event: MouseEvent) => event.stopPropagation()}
+    >
+      {children}
+    </Link>
+  )
+}
+
 function ReportTable({
   headers,
   rows,
@@ -317,7 +336,7 @@ function ReportTable({
   onRowClick,
 }: {
   headers: string[]
-  rows: string[][]
+  rows: ReactNode[][]
   loading: boolean
   onRowClick?: (index: number) => void
 }) {
@@ -329,7 +348,7 @@ function ReportTable({
         </TableHeader>
         <TableBody>
           {loading ? <TableSkeleton cols={headers.length} /> : rows.map((row, index) => (
-            <TableRow key={`${row[0]}-${index}`} className={onRowClick ? 'cursor-pointer' : undefined} onClick={() => onRowClick?.(index)}>
+            <TableRow key={index} className={onRowClick ? 'cursor-pointer' : undefined} onClick={() => onRowClick?.(index)}>
               {row.map((cell, cellIndex) => <TableCell key={`${headers[cellIndex]}-${index}`} className="whitespace-nowrap">{cell}</TableCell>)}
             </TableRow>
           ))}

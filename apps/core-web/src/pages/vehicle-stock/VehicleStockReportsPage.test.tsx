@@ -1,7 +1,7 @@
 import { accessForRole } from '@/access/test-access'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as vehicleStockApi from '@/api/vehicle-stock'
 import { triggerBlobDownload } from '@/lib/download'
@@ -17,6 +17,39 @@ function renderPage() {
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter><VehicleStockReportsPage /></MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+function LocationProbe() {
+  return <div data-testid="location">{useLocation().pathname}</div>
+}
+
+function mockMarginRows(invoiceNumber: string | null) {
+  vi.mocked(vehicleStockApi.useVehicleStockMarginReport).mockReturnValue({
+    data: {
+      data: [{
+        id: 'sale-1', sale_number: 'VS-1', vehicle_id: 'vehicle-1', invoice_id: 'inv-1', invoice_number: invoiceNumber,
+        make: 'Peugeot', model: '3008', year: 2020, inventory_role: 'USED', invoice_date: '2026-10-05T00:00:00.000Z',
+        sale_price: '9500.00', cost_basis_snapshot: '10000.00', gross_margin_eur: '2985.00',
+        gross_margin_percent: '5.00', days_to_sell: 40, margin_taxed: true,
+      }],
+      meta: { total: 1, page: 1, limit: 25, pageSize: 25, totalPages: 1, pageCount: 1 },
+      totals: {
+        count: 1, gross_margin_total: '2985.00', gross_margin_average: '2985.00',
+        gross_margin_known_count: 1, gross_margin_unknown_count: 0, by_inventory_role: {},
+      },
+    },
+    isLoading: false,
+  } as unknown as ReturnType<typeof vehicleStockApi.useVehicleStockMarginReport>)
+}
+
+function renderWithLocation() {
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={['/vehicle-stock/reports']}>
+        <Routes><Route path="*" element={<><VehicleStockReportsPage /><LocationProbe /></>} /></Routes>
+      </MemoryRouter>
     </QueryClientProvider>,
   )
 }
@@ -159,7 +192,7 @@ describe('VehicleStockReportsPage', () => {
     vi.mocked(vehicleStockApi.useVehicleStockMarginReport).mockReturnValue({
       data: {
         data: [{
-          id: 'sale-1', sale_number: 'VS-1', vehicle_id: 'vehicle-1', make: 'Audi',
+          id: 'sale-1', sale_number: 'VS-1', vehicle_id: 'vehicle-1', invoice_id: 'inv-1', invoice_number: 'RE-1', make: 'Audi',
           model: 'A4', year: 2020, inventory_role: 'USED', invoice_date: '2026-10-05T00:00:00.000Z',
           sale_price: '9500.00', cost_basis_snapshot: '10000.00', gross_margin_eur: '-500.00',
           gross_margin_percent: '-5.00', days_to_sell: 40, margin_taxed: true,
@@ -206,5 +239,35 @@ describe('VehicleStockReportsPage', () => {
     renderPage()
     fireEvent.click(screen.getByRole('tab', { name: 'Rohertrag' }))
     expect(screen.getByText('Rohertrag gesamt (1/2 bekannt):')).toBeInTheDocument()
+  })
+
+  it('margin rows link sale, vehicle and invoice and open the sale on row click', () => {
+    mockMarginRows('RE-2026-0001')
+    renderWithLocation()
+    fireEvent.click(screen.getByRole('tab', { name: 'Rohertrag' }))
+    const table = within(screen.getByRole('table'))
+    expect(table.getByRole('link', { name: 'VS-1' })).toHaveAttribute('href', '/vehicle-stock/sales/sale-1')
+    expect(table.getByRole('link', { name: 'Peugeot 3008 (2020)' })).toHaveAttribute('href', '/vehicle-stock/vehicle-1')
+    expect(table.getByRole('link', { name: 'RE-2026-0001' })).toHaveAttribute('href', '/sales/invoices/inv-1')
+
+    fireEvent.click(table.getByText('2.985,00', { exact: false }))
+    expect(screen.getByTestId('location')).toHaveTextContent('/vehicle-stock/sales/sale-1')
+  })
+
+  it('a link click goes to its own target, not the sale', () => {
+    mockMarginRows('RE-2026-0001')
+    renderWithLocation()
+    fireEvent.click(screen.getByRole('tab', { name: 'Rohertrag' }))
+    fireEvent.click(within(screen.getByRole('table')).getByRole('link', { name: 'RE-2026-0001' }))
+    expect(screen.getByTestId('location')).toHaveTextContent('/sales/invoices/inv-1')
+  })
+
+  it('shows a dash instead of an invoice link when the invoice has no number', () => {
+    mockMarginRows(null)
+    renderWithLocation()
+    fireEvent.click(screen.getByRole('tab', { name: 'Rohertrag' }))
+    const table = within(screen.getByRole('table'))
+    expect(table.queryByRole('link', { name: /RE-/ })).not.toBeInTheDocument()
+    expect(table.getByRole('link', { name: 'VS-1' })).toBeInTheDocument()
   })
 })

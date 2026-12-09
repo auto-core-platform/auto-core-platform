@@ -126,6 +126,8 @@ describe('VehicleStockReportsService', () => {
         cost_basis_snapshot: new Prisma.Decimal('10000.00'),
         days_to_sell_snapshot: 4,
         invoice: {
+          id: 'invoice-1',
+          invoice_number: 'RE-2026-0001',
           date: new Date('2026-10-05T00:00:00Z'),
           total_net: new Prisma.Decimal('11666.67'),
           tax_mode: 'MARGIN_SCHEME',
@@ -158,6 +160,8 @@ describe('VehicleStockReportsService', () => {
       limit: 10,
     });
 
+    expect(report.data[0].invoice_id).toBe('invoice-1');
+    expect(report.data[0].invoice_number).toBe('RE-2026-0001');
     expect(report.data[0].sale_price).toBe('11666.67');
     expect(report.data[0].gross_margin_eur).toBe('1666.67');
     expect(report.data[0].gross_margin_percent).toBe('14.29');

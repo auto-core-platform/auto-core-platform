@@ -250,6 +250,7 @@
       "invoiceDate": "Invoice date",
       "saleNumber": "Sale number",
       "vehicle": "Vehicle",
+      "invoiceNumber": "Invoice number",
       "role": "Role",
       "netSale": "Net sale",
       "costBasis": "Cost basis",
