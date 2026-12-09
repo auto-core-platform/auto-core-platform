@@ -66,6 +66,11 @@ describe('purchase order actions per role (AUT-1554)', () => {
     expect(filterEntityActions(detailActions, accessForRole(role), po)).toEqual([])
   })
 
+  it.each(['ACCOUNTING', 'DEMO'] as const)('offers %s no vendor.newPurchaseOrder action', (role) => {
+    const vendorDetail = createVendorDetailActions(passthroughT as TFunction<'finance'>)
+    expect(filterEntityActions([vendorDetail.newPurchaseOrder], accessForRole(role), { id: 'vendor-1', name: 'Nordteile' })).toEqual([])
+  })
+
   it('keeps the actions for a role holding the permissions', () => {
     expect(filterEntityActions([list.create], accessForRole('SALES'), {}).map((a) => a.id)).toEqual(['purchaseOrder.create'])
     expect(filterEntityActions(detailActions, accessForRole('SALES'), po).map((a) => a.id)).toEqual([

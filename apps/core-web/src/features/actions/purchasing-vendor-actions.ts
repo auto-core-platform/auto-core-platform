@@ -263,7 +263,7 @@ export function createVendorDetailActions(t: TFunction<'finance'>) {
     kind: 'navigate',
     label: t('vendors.detail.purchaseOrder'),
     icon: Package,
-    isAllowed: canManageVendors,
+    isAllowed: canCreatePurchaseOrder,
     isEnabled: () => true,
     run: (vendor, { navigate }) => {
       navigate(`/purchase-orders/new?vendorId=${vendor.id}`)
