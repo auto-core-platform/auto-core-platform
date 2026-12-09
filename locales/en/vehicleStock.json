@@ -286,7 +286,11 @@
       "grossMarginPercent": "Gross margin (%)",
       "daysToSell": "Days to sell",
       "marginTaxation": "Margin taxation"
-    }
+    },
+    "sortBy": "Sort by {{column}}",
+    "searchLabel": "Search vehicles",
+    "searchPlaceholder": "Plate, VIN, make",
+    "searchNoResults": "No vehicle matches the search."
   },
   "listing": {
     "title": "Edit listing",

@@ -4,11 +4,10 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { Card, CardContent } from '@/components/ui/card'
-import { Empty, EmptyDescription } from '@/components/ui/empty'
-import { TableSkeleton } from '@/components/ui/skeleton-presets'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useVehicleStockAgeReport, useVehicleStockMarginReport, type VehicleStockAgeBucket, type VehicleStockAgeReportRow, type VehicleStockMarginReportRow } from '@/api/vehicle-stock'
+import { ReportEmptyState, ReportSearchField, ReportTable, type ReportHeader } from './VehicleStockReportTable'
+import { useReportSortSearch } from './useReportSortSearch'
 import { downloadCsv, serializeCsv } from '@/lib/csv'
 import { formatCurrency, formatDate, formatPercent } from '@/lib/format'
 import type { TFunction } from 'i18next'
@@ -133,6 +132,8 @@ export default function VehicleStockReportsPage() {
   const [from, setFrom] = useState(() => `${new Date().getFullYear()}-01-01`)
   const [to, setTo] = useState(() => new Date().toISOString().slice(0, 10))
 
+  const { sort, searchTerm, searching, sortQuery, searchQuery, onSort, changeSearch, clearSort } = useReportSortSearch(tab, setPage)
+
   const emDash = t('shared.emDash')
 
   const formatRole = (role: string) => {
@@ -152,12 +153,14 @@ export default function VehicleStockReportsPage() {
 
   const ageFilters = {
     page, limit: 25,
+    ...sortQuery,
+    ...searchQuery,
     ...(bucket !== 'ALL' ? { bucket: bucket as VehicleStockAgeBucket } : {}),
     ...(inventoryRole !== 'ALL' ? { inventory_role: inventoryRole } : {}),
     ...(stockStatus !== 'ALL' ? { stock_status: stockStatus } : {}),
   }
   const ageReport = useVehicleStockAgeReport(ageFilters)
-  const marginReport = useVehicleStockMarginReport({ from, to, page, limit: 25 })
+  const marginReport = useVehicleStockMarginReport({ from, to, page, limit: 25, ...sortQuery })
   const ageRows = ageReport.data?.data ?? []
   const marginRows = marginReport.data?.data ?? []
   const activeRows = tab === 'age' ? ageRows : marginRows
@@ -167,6 +170,7 @@ export default function VehicleStockReportsPage() {
   const changeTab = (nextTab: ReportTab) => {
     setTab(nextTab)
     setPage(1)
+    clearSort()
   }
 
   const totalPages = activeReport.data?.meta.pageCount ?? 0
@@ -181,29 +185,29 @@ export default function VehicleStockReportsPage() {
   const { access, actions: reportActions } = useVehicleStockReportsActions(t, actionRecord, actionContext, !isLoading)
   usePublishVehicleStockReportsRecord(tab, page, totalPages)
 
-  const ageHeaders = [
-    t('reports.ageTable.vehicle'),
-    t('reports.ageTable.vin'),
-    t('reports.ageTable.plate'),
-    t('reports.ageTable.role'),
-    t('reports.ageTable.status'),
-    t('reports.ageTable.age'),
-    t('reports.ageTable.costBasis'),
-    t('reports.ageTable.askingPrice'),
-    t('reports.ageTable.location'),
+  const ageHeaders: ReportHeader[] = [
+    { label: t('reports.ageTable.vehicle') },
+    { label: t('reports.ageTable.vin') },
+    { label: t('reports.ageTable.plate') },
+    { label: t('reports.ageTable.role') },
+    { label: t('reports.ageTable.status') },
+    { label: t('reports.ageTable.age'), sortField: 'days_in_stock' },
+    { label: t('reports.ageTable.costBasis'), sortField: 'cost_basis' },
+    { label: t('reports.ageTable.askingPrice'), sortField: 'asking_price' },
+    { label: t('reports.ageTable.location') },
   ]
 
-  const marginHeaders = [
-    t('reports.marginTable.invoiceDate'),
-    t('reports.marginTable.saleNumber'),
-    t('reports.marginTable.vehicle'),
-    t('reports.marginTable.role'),
-    t('reports.marginTable.netSale'),
-    t('reports.marginTable.costBasis'),
-    t('reports.marginTable.grossMargin'),
-    t('reports.marginTable.grossMarginPercent'),
-    t('reports.marginTable.daysToSell'),
-    t('reports.marginTable.taxation'),
+  const marginHeaders: ReportHeader[] = [
+    { label: t('reports.marginTable.invoiceDate'), sortField: 'invoice_date' },
+    { label: t('reports.marginTable.saleNumber') },
+    { label: t('reports.marginTable.vehicle') },
+    { label: t('reports.marginTable.role') },
+    { label: t('reports.marginTable.netSale') },
+    { label: t('reports.marginTable.costBasis') },
+    { label: t('reports.marginTable.grossMargin'), sortField: 'gross_margin_eur' },
+    { label: t('reports.marginTable.grossMarginPercent'), sortField: 'gross_margin_percent' },
+    { label: t('reports.marginTable.daysToSell') },
+    { label: t('reports.marginTable.taxation') },
   ]
 
   return (
@@ -228,6 +232,7 @@ export default function VehicleStockReportsPage() {
         <>
           <div className="flex flex-wrap gap-2" aria-label={t('reports.ageFilterAria')}>
             <RegistryActionButton action={reportActions.bucketAll} record={actionRecord} runContext={actionContext} access={access} showIcon={false} size="sm" variant={bucket === 'ALL' ? 'default' : 'outline'} />
+            <ReportSearchField value={searchTerm} onChange={changeSearch} />
             <AgeBucketButtons actions={reportActions.buckets} record={actionRecord} runContext={actionContext} access={access} bucket={bucket} summary={ageReport.data?.summary} />
             <Select value={inventoryRole} onValueChange={(value) => { setInventoryRole(value); setPage(1) }}>
               <SelectTrigger className="w-44" aria-label={t('reports.inventoryRolePlaceholder')}><SelectValue placeholder={t('reports.inventoryRolePlaceholder')} /></SelectTrigger>
@@ -251,6 +256,8 @@ export default function VehicleStockReportsPage() {
           <ReportTable
             loading={isLoading}
             headers={ageHeaders}
+            sort={sort}
+            onSort={onSort}
             rows={ageRows.map((row) => [
               `${row.make} ${row.model} (${row.year})`, row.vin ?? emDash, row.plate ?? emDash,
               formatRole(row.inventory_role), row.stock_status ? formatStockStatus(row.stock_status) : emDash,
@@ -283,6 +290,8 @@ export default function VehicleStockReportsPage() {
           <ReportTable
             loading={isLoading}
             headers={marginHeaders}
+            sort={sort}
+            onSort={onSort}
             rows={marginRows.map((row) => [
               formatDate(row.invoice_date), row.sale_number,
               `${row.make} ${row.model} (${row.year})`, formatRole(row.inventory_role),
@@ -301,40 +310,7 @@ export default function VehicleStockReportsPage() {
           <RegistryActionButton action={reportActions.nextPage} record={actionRecord} runContext={actionContext} access={access} showIcon={false} variant="outline" />
         </div>
       </div>
-      {activeRows.length === 0 && !isLoading ? (
-        <Empty className="p-6 md:p-6">
-          <EmptyDescription>{t('reports.empty')}</EmptyDescription>
-        </Empty>
-      ) : null}
-    </div>
-  )
-}
-
-function ReportTable({
-  headers,
-  rows,
-  loading,
-  onRowClick,
-}: {
-  headers: string[]
-  rows: string[][]
-  loading: boolean
-  onRowClick?: (index: number) => void
-}) {
-  return (
-    <div className="rounded-md border">
-      <Table>
-        <TableHeader>
-          <TableRow>{headers.map((header) => <TableHead key={header}>{header}</TableHead>)}</TableRow>
-        </TableHeader>
-        <TableBody>
-          {loading ? <TableSkeleton cols={headers.length} /> : rows.map((row, index) => (
-            <TableRow key={`${row[0]}-${index}`} className={onRowClick ? 'cursor-pointer' : undefined} onClick={() => onRowClick?.(index)}>
-              {row.map((cell, cellIndex) => <TableCell key={`${headers[cellIndex]}-${index}`} className="whitespace-nowrap">{cell}</TableCell>)}
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+      {activeRows.length === 0 && !isLoading ? <ReportEmptyState searching={searching} /> : null}
     </div>
   )
 }

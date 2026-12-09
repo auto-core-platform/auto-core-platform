@@ -7,10 +7,18 @@ import {
   IsIn,
   IsInt,
   IsOptional,
+  IsString,
+  Matches,
   Max,
+  MaxLength,
   Min,
 } from 'class-validator';
 import type { VehicleStockAgeBucket } from '../vehicle-stock-reports.math.js';
+import {
+  AGE_REPORT_SORT_FIELDS,
+  MARGIN_REPORT_SORT_FIELDS,
+  sortPattern,
+} from '../vehicle-stock-reports.sort.js';
 
 const MAX_REPORT_PAGE = Math.floor(Number.MAX_SAFE_INTEGER / 100) + 1;
 
@@ -39,6 +47,26 @@ export class VehicleStockAgeReportQueryDto {
   })
   bucket?: VehicleStockAgeBucket | 'over_90';
 
+  @ApiPropertyOptional({
+    description: 'Sort as field:direction, e.g. cost_basis:desc',
+    enum: AGE_REPORT_SORT_FIELDS.flatMap((field) => [
+      `${field}:asc`,
+      `${field}:desc`,
+    ]),
+  })
+  @IsOptional()
+  @Matches(sortPattern(AGE_REPORT_SORT_FIELDS))
+  sort?: string;
+
+  @ApiPropertyOptional({
+    maxLength: 100,
+    description: 'Search in plate, VIN, make and model',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  q?: string;
+
   @ApiPropertyOptional({ minimum: 1, maximum: MAX_REPORT_PAGE, default: 1 })
   @IsOptional()
   @Type(() => Number)
@@ -64,6 +92,17 @@ export class VehicleStockMarginReportQueryDto {
   @ApiProperty({ format: 'date' })
   @IsDateString()
   to!: string;
+
+  @ApiPropertyOptional({
+    description: 'Sort as field:direction, e.g. cost_basis:desc',
+    enum: MARGIN_REPORT_SORT_FIELDS.flatMap((field) => [
+      `${field}:asc`,
+      `${field}:desc`,
+    ]),
+  })
+  @IsOptional()
+  @Matches(sortPattern(MARGIN_REPORT_SORT_FIELDS))
+  sort?: string;
 
   @ApiPropertyOptional({ minimum: 1, maximum: MAX_REPORT_PAGE, default: 1 })
   @IsOptional()
