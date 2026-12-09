@@ -385,15 +385,18 @@
           "title": "Mehrlieferung",
           "hintLabel": "Hinweis zur Mehrlieferung",
           "explain": "Annehmen erhöht die Bestellmenge und bucht alles ein. Zurücksenden bucht nur den offenen Rest ein und vermerkt die Mehrmenge an der Position für die Rechnungsprüfung.",
-          "excess": "{{count}} Stück mehr als bestellt",
           "accept": "Annehmen",
           "reject": "Zurücksenden",
-          "pickDecision": "Bitte für Mehrmengen wählen"
+          "pickDecision": "Bitte für Mehrmengen wählen",
+          "excess_one": "{{count}} Stück mehr als bestellt",
+          "excess_other": "{{count}} Stück mehr als bestellt"
         }
       },
       "overDelivery": {
-        "accepted": "{{count}} Stück Mehrlieferung angenommen",
-        "rejected": "{{count}} Stück an Lieferant zurückgesendet"
+        "accepted_one": "{{count}} Stück Mehrlieferung angenommen",
+        "accepted_other": "{{count}} Stück Mehrlieferung angenommen",
+        "rejected_one": "{{count}} Stück an Lieferant zurückgesendet",
+        "rejected_other": "{{count}} Stück an Lieferant zurückgesendet"
       }
     }
   },

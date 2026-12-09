@@ -42,7 +42,7 @@ export function OverDeliveryChoice({
     <div
       role="group"
       aria-label={t("purchaseOrders.detail.receiveDialog.overDelivery.excess", { count: excess })}
-      className="mt-2 flex flex-wrap items-center gap-2"
+      className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center"
       data-testid={`over-delivery-${itemId}`}
     >
       <span className="text-sm font-medium text-warning">
@@ -51,13 +51,14 @@ export function OverDeliveryChoice({
       <ToggleGroup
         type="single"
         variant="outline"
+        className="max-sm:w-full"
         value={value ?? ""}
         onValueChange={(next) => {
           if (next === "ACCEPT" || next === "REJECT") onChange(itemId, next);
         }}
       >
         {options.map(({ decision, label }) => (
-          <ToggleGroupItem key={decision} value={decision} className="max-sm:min-h-11 max-sm:px-4">
+          <ToggleGroupItem key={decision} value={decision} className="max-sm:min-h-11 max-sm:flex-1 max-sm:px-4">
             {label}
           </ToggleGroupItem>
         ))}

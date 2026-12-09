@@ -50,10 +50,12 @@ async function openReceiveDialog(
   let current: unknown = order;
   const flowErrors: string[] = [];
   page.on("console", (message) => {
-    // The deliberate 422 of the error scenario logs one failed resource load.
-    if (message.type() === "error" && !message.text().includes("422")) flowErrors.push(`console: ${message.text()}`);
+    if (message.type() === "error") flowErrors.push(`console: ${message.text()}`);
   });
   page.on("pageerror", (error) => flowErrors.push(`pageerror: ${error.message}`));
+  page.on("response", (response) => {
+    if (response.status() >= 400) flowErrors.push(`${response.status()} ${response.url()}`);
+  });
   await mockScopeContextHandshake(page);
   await page.route(AutoCorePage.apiRouteMatcher("/api/me/sites"), json([]));
   await page.route(AutoCorePage.apiRouteMatcher("/api/saved-views"), json([]));
@@ -114,17 +116,27 @@ for (const viewport of [
       });
 
       const accept = ctx.dialog.getByRole("radio", { name: overDelivery.accept });
-      await accept.click();
-      await expect(confirm).toBeEnabled();
+      const reject = ctx.dialog.getByRole("radio", { name: overDelivery.reject });
+      await expect(accept).toBeInViewport({ ratio: 1 });
+      await expect(reject).toBeInViewport({ ratio: 1 });
+      await expect(ctx.dialog.getByRole("spinbutton")).toBeInViewport({ ratio: 1 });
       if (viewport.width === 375) {
         expect((await accept.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+        expect((await reject.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
         await expectNoPageScroll(page);
+        expect(
+          await ctx.dialog.locator("table").evaluate((table) => table.parentElement!.scrollWidth - table.parentElement!.clientWidth),
+        ).toBeLessThanOrEqual(0);
       }
+      await accept.click();
+      await expect(confirm).toBeEnabled();
       await confirm.click();
 
       await expect(page.getByText(detail.toast.received)).toBeVisible();
       expect(sent).toMatchObject({ items: [{ itemId: "item-1", quantity: 12, overDelivery: "ACCEPT" }] });
       await expect(page.getByTestId("over-delivery-note-item-1")).toContainText("2 Stück Mehrlieferung angenommen");
+      await page.getByTestId("over-delivery-note-item-1").scrollIntoViewIfNeeded();
+      await expect(page.getByTestId("over-delivery-note-item-1")).toBeInViewport({ ratio: 1 });
       await testInfo.attach(`over-delivery-accepted-line-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: "image/png",
@@ -154,6 +166,8 @@ for (const viewport of [
       await expect(page.getByText(detail.toast.received)).toBeVisible();
       expect(sent).toMatchObject({ items: [{ itemId: "item-1", quantity: 12, overDelivery: "REJECT" }] });
       await expect(page.getByTestId("over-delivery-note-item-1")).toContainText("2 Stück an Lieferant zurückgesendet");
+      await page.getByTestId("over-delivery-note-item-1").scrollIntoViewIfNeeded();
+      await expect(page.getByTestId("over-delivery-note-item-1")).toBeInViewport({ ratio: 1 });
       await testInfo.attach(`over-delivery-returned-line-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: "image/png",

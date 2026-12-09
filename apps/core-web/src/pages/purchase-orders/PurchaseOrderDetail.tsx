@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router-dom";
 import {
@@ -296,8 +296,11 @@ function ReceiveGoodsDialog({
                 const remaining = item.quantity - item.quantity_received;
                 if (remaining <= 0) return null;
 
+                const excess = overDeliveryExcess(item, receiveQuantities[item.id] ?? 0);
+
                 return (
-                  <TableRow key={item.id}>
+                  <Fragment key={item.id}>
+                  <TableRow>
                     <TableCell>
                       <div className="font-medium">{item.catalog_item?.sku}</div>
                       <div className="text-sm text-muted-foreground">
@@ -320,18 +323,23 @@ function ReceiveGoodsDialog({
                           )
                         }
                       />
-                      {overDeliveryExcess(item, receiveQuantities[item.id] ?? 0) > 0 && (
+                    </TableCell>
+                  </TableRow>
+                  {excess > 0 && (
+                    <TableRow>
+                      <TableCell colSpan={3}>
                         <OverDeliveryChoice
                           itemId={item.id}
-                          excess={overDeliveryExcess(item, receiveQuantities[item.id] ?? 0)}
+                          excess={excess}
                           value={decisions[item.id]}
                           onChange={(itemId, decision) =>
                             setDecisions((prev) => ({ ...prev, [itemId]: decision }))
                           }
                         />
-                      )}
-                    </TableCell>
-                  </TableRow>
+                      </TableCell>
+                    </TableRow>
+                  )}
+                  </Fragment>
                 );
               })}
             </TableBody>
