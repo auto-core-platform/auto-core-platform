@@ -103,6 +103,8 @@ export async function createVehicleStockSuite(options?: {
     vin: string;
     sellerType: 'VENDOR' | 'CUSTOMER';
     price?: number;
+    /** Extra purchase fields, e.g. the registration data captured at intake. */
+    extra?: Record<string, unknown>;
   }) {
     const createRes = await request(app.getHttpServer())
       .post('/api/vehicle-purchases')
@@ -117,6 +119,7 @@ export async function createVehicleStockSuite(options?: {
         model: 'Golf',
         year: 2018,
         purchase_price: opts.price ?? 10000,
+        ...opts.extra,
       })
       .expect(201);
 

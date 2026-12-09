@@ -96,6 +96,7 @@
         "diesel": "Diesel",
         "electric": "Elektro",
         "hybrid": "Hybrid",
+        "phev": "Plug-in-Hybrid",
         "hydrogen": "Wasserstoff",
         "lpg": "Autogas"
       }

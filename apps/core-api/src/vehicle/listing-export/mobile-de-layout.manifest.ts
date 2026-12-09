@@ -49,7 +49,7 @@ export function mapMobileDeFuelCode(fuel: string | null): string {
   const normalized = fuel.trim().toLowerCase();
   if (normalized.includes('diesel')) return '2';
   if (normalized.includes('elektro') || normalized === 'electric') return '6';
-  if (normalized.includes('hybrid')) return '7';
+  if (normalized.includes('hybrid') || normalized === 'phev') return '7';
   if (normalized.includes('gas') || normalized.includes('lpg')) return '3';
   if (normalized.includes('erdgas') || normalized.includes('cng')) return '4';
   if (normalized.includes('wasserstoff') || normalized.includes('hydrogen')) {

@@ -1,28 +1,18 @@
 import { test, expect, type Page, type Route } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
-import { createMockListResponse } from './utils/mock-factories';
+import { createPurchaseMocks, fillPurchaseBase, mockPurchaseBase, watchForErrors } from './utils/vehicle-purchase-mocks';
 import { deVehicleStock } from '../src/test/de-vehicleStock';
 
 /** AUT-1689: the purchase form has no preset year and never overwrites a known vehicle silently. */
 const PURCHASE_ID = 'purchase-aut1689';
-const purchaseUrl = `/api/vehicle-purchases/${PURCHASE_ID}`;
-
-/** Console errors, page errors and failed or 4xx/5xx responses; the expected receive 409 is the only allowed one. */
-function watchForErrors(page: Page) {
-  const problems: string[] = [];
-  page.on('console', (message) => {
-    if (message.type() === 'error' && !message.text().includes('409 (Conflict)')) {
-      problems.push(`console: ${message.text()}`);
-    }
+const { purchaseUrl, draftPurchase: buildDraftPurchase } = createPurchaseMocks(PURCHASE_ID);
+const draftPurchase = (year: number) => buildDraftPurchase({ year });
+const watchPurchaseErrors = (page: Page) =>
+  watchForErrors(page, {
+    // The expected receive 409 is the only allowed failure.
+    isExpected: (response) => response.status() === 409 && response.url().endsWith(`${PURCHASE_ID}/receive`),
+    ignoreConsole: '409 (Conflict)',
   });
-  page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
-  page.on('requestfailed', (request) => problems.push(`requestfailed: ${request.url()}`));
-  page.on('response', (response) => {
-    const expected = response.status() === 409 && response.url().endsWith(`${PURCHASE_ID}/receive`);
-    if (response.status() >= 400 && !expected) problems.push(`${response.status()}: ${response.url()}`);
-  });
-  return problems;
-}
 
 function stockDataDiffers409(route: Route) {
   return route.fulfill({
@@ -44,46 +34,12 @@ function stockDataDiffers409(route: Route) {
 
 test.use({ viewport: { width: 375, height: 812 } });
 
-function draftPurchase(year: number) {
-  return {
-    id: PURCHASE_ID,
-    status: 'DRAFT',
-    seller_type: 'VENDOR',
-    vendor_id: 'vendor-1',
-    customer_id: null,
-    vin: 'VWZZZ12345678901',
-    make: 'Volkswagen',
-    model: 'Golf VII',
-    year,
-    plate: null,
-    color: null,
-    mileage: null,
-    purchase_price: 9000,
-    vehicle_id: null,
-  };
-}
-
-async function mockBase(page: Page) {
-  for (const path of ['/api/me/sites', '/api/saved-views']) {
-    await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
-    );
-  }
-  await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify(createMockListResponse([{ id: 'vendor-1', name: 'Synthetic Vendor' }])),
-    }),
-  );
-}
-
 test.describe('Vehicle purchase year (AUT-1689)', () => {
   test('WHEN a new purchase is opened THEN the year is empty and required, and nothing is saved without it', async ({
     page,
   }, testInfo) => {
-    await mockBase(page);
-    const problems = watchForErrors(page);
+    await mockPurchaseBase(page);
+    const problems = watchPurchaseErrors(page);
     const posts: Array<{ year?: number }> = [];
     await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-purchases'), (route) => {
       if (route.request().method() === 'POST') {
@@ -102,11 +58,7 @@ test.describe('Vehicle purchase year (AUT-1689)', () => {
     await expect(year).toHaveAttribute('required', '');
 
     // Everything but the year is filled, vendor included: the year is the only missing field.
-    await page.locator('select').filter({ hasText: deVehicleStock.purchase.selectVendor }).selectOption({ label: 'Synthetic Vendor' });
-    await page.getByLabel(deVehicleStock.purchase.vin).fill('VWZZZ12345678901');
-    await page.getByLabel(deVehicleStock.purchase.make).fill('Volkswagen');
-    await page.getByLabel(deVehicleStock.purchase.model).fill('Golf VII');
-    await page.getByLabel(deVehicleStock.purchase.purchasePrice).fill('9000');
+    await fillPurchaseBase(page, ['year']);
 
     await expect(page.getByRole('alert').filter({ hasText: deVehicleStock.purchase.yearRequired })).toBeVisible();
     // Negative check: wait past the 750 ms autosave debounce.
@@ -126,8 +78,8 @@ test.describe('Vehicle purchase year (AUT-1689)', () => {
   test('WHEN receiving a known vehicle with a different year THEN the difference needs confirmation before the overwrite', async ({
     page,
   }, testInfo) => {
-    await mockBase(page);
-    const problems = watchForErrors(page);
+    await mockPurchaseBase(page);
+    const problems = watchPurchaseErrors(page);
     const receiveBodies: Array<string | null> = [];
     await page.route(AutoCorePage.apiRouteMatcher(purchaseUrl), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(draftPurchase(2026)) }),
@@ -161,8 +113,8 @@ test.describe('Vehicle purchase year (AUT-1689)', () => {
   });
 
   test('WHEN the overwrite is declined THEN no second receive request is sent', async ({ page }, testInfo) => {
-    await mockBase(page);
-    const problems = watchForErrors(page);
+    await mockPurchaseBase(page);
+    const problems = watchPurchaseErrors(page);
     let receives = 0;
     await page.route(AutoCorePage.apiRouteMatcher(purchaseUrl), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(draftPurchase(2026)) }),

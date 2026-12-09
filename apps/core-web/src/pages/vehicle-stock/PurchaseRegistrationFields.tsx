@@ -47,15 +47,16 @@ export function registrationToPayload(
 
 function PurchaseFuelOptions() {
   const { t } = useTranslation('vehicleStock')
-  // Values are the labels the listing export maps to its fuel codes.
+  // Canonical codes shared by NoVA (drive type) and the listing export (fuel code).
   return (
     <>
-      <option value="Benzin">{t('purchase.registration.fuelTypes.petrol')}</option>
-      <option value="Diesel">{t('purchase.registration.fuelTypes.diesel')}</option>
-      <option value="Elektro">{t('purchase.registration.fuelTypes.electric')}</option>
-      <option value="Hybrid">{t('purchase.registration.fuelTypes.hybrid')}</option>
-      <option value="Wasserstoff">{t('purchase.registration.fuelTypes.hydrogen')}</option>
-      <option value="Autogas">{t('purchase.registration.fuelTypes.lpg')}</option>
+      <option value="PETROL">{t('purchase.registration.fuelTypes.petrol')}</option>
+      <option value="DIESEL">{t('purchase.registration.fuelTypes.diesel')}</option>
+      <option value="ELECTRIC">{t('purchase.registration.fuelTypes.electric')}</option>
+      <option value="HYBRID">{t('purchase.registration.fuelTypes.hybrid')}</option>
+      <option value="PHEV">{t('purchase.registration.fuelTypes.phev')}</option>
+      <option value="HYDROGEN">{t('purchase.registration.fuelTypes.hydrogen')}</option>
+      <option value="LPG">{t('purchase.registration.fuelTypes.lpg')}</option>
     </>
   )
 }

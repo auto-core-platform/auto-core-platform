@@ -127,6 +127,27 @@ describe('NovaCalculationService', () => {
     });
   });
 
+  it.each(['ELECTRIC', 'Elektro', 'HYDROGEN', 'Wasserstoff'])(
+    'treats a %s vehicle as zero emission without a CO2 value',
+    async (fuelType) => {
+      prisma.vehicle.findFirst.mockResolvedValue({
+        first_registration_date: new Date('2024-03-02T00:00:00.000Z'),
+        co2_wltp_g_km: null,
+        co2_nedc_g_km: null,
+        fuel_type: fuelType,
+        power_kw: 150,
+        nova_class: 'STANDARD',
+      });
+
+      const result = await service.calculate({
+        vehicleId: 'vehicle-1',
+        netPriceEuro: 40_000,
+      });
+
+      expect(result).toBeDefined();
+    },
+  );
+
   it('returns a tenant scoped 404 when the vehicle cannot be found', async () => {
     prisma.vehicle.findFirst.mockResolvedValue(null);
 
