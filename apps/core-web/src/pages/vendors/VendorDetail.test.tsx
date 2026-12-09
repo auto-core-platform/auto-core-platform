@@ -209,6 +209,7 @@ describe('VendorDetail Price List & Articles integration', () => {
     ;(vendorsApi.useVendor as ReturnType<typeof vi.fn>).mockReturnValue({ data: undefined, isLoading: false })
     const { container } = renderComponent()
 
-    expect(container.querySelector('[data-slot="empty"]')).toHaveTextContent('Lieferant nicht gefunden.')
+    expect(container.querySelector('[data-slot="empty"]')).toHaveTextContent('Lieferant nicht gefunden (evtl. gelöscht).')
+    expect(screen.getByRole('link', { name: 'Zur Lieferantenliste' })).toHaveAttribute('href', '/vendors')
   })
 })

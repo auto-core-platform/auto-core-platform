@@ -123,18 +123,20 @@ export class VendorService {
     return { data: result, total: result.length };
   }
 
-  async findOne(id: string): Promise<Prisma.VendorGetPayload<{
-    include: {
-      supportedBrands: true;
-      purchase_orders: {
-        include: { items: true };
+  async findOne(id: string): Promise<
+    Prisma.VendorGetPayload<{
+      include: {
+        supportedBrands: true;
+        purchase_orders: {
+          include: { items: true };
+        };
+        purchase_invoices: true;
       };
-      purchase_invoices: true;
-    };
-  }> | null> {
+    }>
+  > {
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
-    return this.prisma.vendor.findFirst({
+    const vendor = await this.prisma.vendor.findFirst({
       where: { id, tenant_id: tenantId },
       include: {
         supportedBrands: true,
@@ -152,6 +154,10 @@ export class VendorService {
         },
       },
     });
+    if (!vendor) {
+      throw new NotFoundException(`Vendor ${id} not found`);
+    }
+    return vendor;
   }
 
   async update(
