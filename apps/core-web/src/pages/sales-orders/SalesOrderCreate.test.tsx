@@ -109,7 +109,11 @@ describe('SalesOrderCreate autosave', () => {
     expect(screen.queryByText('Loading...')).not.toBeInTheDocument()
   })
 
-  it('auto-saves a draft after a customer is selected', async () => {
+  it('auto-saves a draft once a customer and a line exist, not for the customer alone', async () => {
+    asMock(inventoryApi.useInventory).mockReturnValue({
+      data: { data: [{ id: 'part-1', sku: 'OIL-1', name: 'Oil Filter', price: 10 }] },
+      isLoading: false,
+    })
     const createMutation = vi.fn().mockResolvedValue({ id: 'so-1', order_number: 'SO-2026-0001' })
     asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({
       mutateAsync: createMutation,
@@ -119,6 +123,11 @@ describe('SalesOrderCreate autosave', () => {
     renderPage()
 
     fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.selectCustomer }))
+    await new Promise((resolve) => setTimeout(resolve, 1100))
+    expect(createMutation).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.addLine }))
+    fireEvent.click(await screen.findByText('OIL-1'))
 
     await waitFor(
       () => {
@@ -135,6 +144,10 @@ describe('SalesOrderCreate autosave', () => {
   })
 
   it('flushes a pending autosave before navigating on Done', async () => {
+    asMock(inventoryApi.useInventory).mockReturnValue({
+      data: { data: [{ id: 'part-1', sku: 'OIL-1', name: 'Oil Filter', price: 10 }] },
+      isLoading: false,
+    })
     vi.useFakeTimers()
     const createMutation = vi.fn().mockResolvedValue({
       id: 'so-1',
@@ -147,6 +160,8 @@ describe('SalesOrderCreate autosave', () => {
 
     renderPage()
     fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.selectCustomer }))
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.addLine }))
+    fireEvent.click(screen.getByText('OIL-1'))
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(100)
@@ -295,17 +310,17 @@ describe('SalesOrderCreate autosave', () => {
     fireEvent.click(screen.getByRole('button', { name: deSales.shared.cancel }))
 
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-    expect(mockNavigate).toHaveBeenCalledWith('/sales-orders')
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/sales-orders'))
   })
 
-  it('leaves without a prompt when nothing was entered', () => {
+  it('leaves without a prompt when nothing was entered', async () => {
     asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
     renderPage()
 
     fireEvent.click(screen.getByRole('button', { name: deSales.shared.cancel }))
 
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-    expect(mockNavigate).toHaveBeenCalledWith('/sales-orders')
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/sales-orders'))
   })
 
   it('keeps the user on the page when Done is pressed with an invalid line', async () => {

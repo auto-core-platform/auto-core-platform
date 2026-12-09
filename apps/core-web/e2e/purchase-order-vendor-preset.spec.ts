@@ -31,16 +31,14 @@ for (const viewport of viewports) {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
     });
 
-    test(`WHEN vendorId is set and vendors load late THEN the vendor is preselected without the brand step (${viewport.name})`, async ({
+    test(`WHEN vendorId is set and vendors load late THEN the vendor is preselected and can be created (${viewport.name})`, async ({
       page,
     }, testInfo) => {
       const errors = trackErrors(page);
       await mockLists(page, 800);
       await new AutoCorePage(page, create.createButton).navigate(`/purchase-orders/new?vendorId=${VENDOR_ID}`);
 
-      const vendorButton = page.getByRole("button", { name: /Bosch Parts Direct/ });
-      await expect(vendorButton).toHaveAttribute("aria-pressed", "true");
-      await expect(page.getByRole("heading", { name: create.stepBrand })).toHaveCount(0);
+      await expect(page.getByRole("option", { name: /Bosch Parts Direct/ })).toBeVisible();
       const createButton = page.getByRole("button", { name: create.createButton });
       await expect(createButton).toBeEnabled();
       if (viewport.width < 768) {
@@ -54,13 +52,13 @@ for (const viewport of viewports) {
       expect(errors).toEqual([]);
     });
 
-    test(`WHEN vendorId is unknown THEN the brand step is shown (${viewport.name})`, async ({ page }, testInfo) => {
+    test(`WHEN vendorId is unknown THEN nothing is preselected (${viewport.name})`, async ({ page }, testInfo) => {
       const errors = trackErrors(page);
       await mockLists(page, 0);
-      await new AutoCorePage(page, create.stepBrand).navigate("/purchase-orders/new?vendorId=foreign-vendor");
+      await new AutoCorePage(page, create.createButton).navigate("/purchase-orders/new?vendorId=foreign-vendor");
 
-      await expect(page.getByRole("heading", { name: create.stepBrand })).toBeVisible();
-      await expect(page.getByRole("button", { name: "Bosch", exact: true })).toBeVisible();
+      await expect(page.getByRole("option", { name: /Bosch Parts Direct/ })).toBeVisible();
+      await expect(page.getByRole("button", { name: create.createButton })).toBeDisabled();
       await testInfo.attach(`po-new-vendor-unknown-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: "image/png",

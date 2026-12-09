@@ -352,6 +352,7 @@ describe('sales-order-update.helpers', () => {
 
     const stored = (id: string, quantity: number) => ({
       id,
+      position: 0,
       catalog_item_id: 'item-1',
       description: 'Oil Filter',
       quantity: new Prisma.Decimal(quantity),
@@ -415,6 +416,26 @@ describe('sales-order-update.helpers', () => {
       });
 
       expect(tx.salesOrderItem.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('AUT-1629: persists the requested line order for unchanged and new lines', async () => {
+      tx.salesOrderItem.findMany.mockResolvedValue([stored('keep', 1)]);
+
+      await reconcileSalesOrderItems(tx as never, {
+        salesOrderId: 'so-1',
+        tenantId: 'tenant-1',
+        items: [{ ...make('new', 1), generatedId: true }, make('keep', 1)],
+      });
+
+      expect(tx.salesOrderItem.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ id: 'keep' }),
+          data: { position: 1 },
+        }),
+      );
+      expect(tx.salesOrderItem.createMany).toHaveBeenCalledWith({
+        data: [expect.objectContaining({ id: 'new', position: 0 })],
+      });
     });
 
     it('updates a line when only its discount changed', async () => {

@@ -1219,15 +1219,15 @@ model FinanceSettings {
   next_invoice_number            Int       @default(1)
   invoice_prefix                 String    @default("RE-{YYYY}-")
   next_sales_order_number        Int       @default(1001)
-  sales_order_prefix             String    @default("SO-2026-")
+  sales_order_prefix             String    @default("SO-{YYYY}-")
   next_workshop_order_number     Int       @default(1)
   workshop_order_prefix          String
   next_vehicle_purchase_number   Int       @default(1)
-  vehicle_purchase_prefix        String    @default("VP-2026-")
+  vehicle_purchase_prefix        String    @default("VP-{YYYY}-")
   next_vehicle_sale_number       Int       @default(1)
-  vehicle_sale_prefix            String    @default("VS-2026-")
+  vehicle_sale_prefix            String    @default("VS-{YYYY}-")
   next_stock_transfer_number     Int       @default(1)
-  stock_transfer_prefix          String    @default("TR-2026-")
+  stock_transfer_prefix          String    @default("TR-{YYYY}-")
   price_jump_threshold_percent   Decimal?  @default(20) @db.Decimal(5, 2)
   estimate_overrun_threshold_pct Decimal   @default(15) @db.Decimal(5, 2)
   bank_reconciliation_enabled    Boolean   @default(false)
@@ -4068,6 +4068,8 @@ model SalesOrderItem {
   unit_price  Decimal @db.Decimal(10, 2)
   total       Decimal @db.Decimal(10, 2) // net of the line discount: quantity * unit_price minus discount
   tax_rate    Decimal @default(20) @db.Decimal(5, 2)
+  /// Line position on the document (0-based); ties fall back to createdAt, id (AUT-1629).
+  position    Int     @default(0)
 
   line_discount_type  DiscountType?
   line_discount_value Decimal?      @db.Decimal(10, 2)
@@ -4272,6 +4274,8 @@ model InvoiceItem {
   revenue_group_name  String? // Snapshot for accounting export
   accounting_snapshot Json?
   is_shop_supplies    Boolean       @default(false)
+  /// Line position on the document (0-based); ties fall back to createdAt, id (AUT-1629).
+  position            Int           @default(0)
 
   credit_note_items CreditNoteItem[]
 

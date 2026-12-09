@@ -179,6 +179,7 @@ describe('buildInvoiceSnapshotV2', () => {
             catalog_item_id: null,
             workshop_task_line_item_id: null,
             is_shop_supplies: false,
+            position: 0,
             description: 'Service',
             quantity: new Prisma.Decimal('1.000'),
             unit_price: new Prisma.Decimal('100.00'),

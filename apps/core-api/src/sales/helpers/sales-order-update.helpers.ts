@@ -51,6 +51,7 @@ export type SalesOrderItemCreateData = {
   line_discount_value: Prisma.Decimal | null;
   /** Net of the line discount. */
   total: Prisma.Decimal;
+  position?: number;
 };
 
 export function assertSalesOrderStatusTransition(
@@ -332,6 +333,40 @@ export function assertNoDuplicateItemIds(items: Array<{ id?: string }>): void {
   }
 }
 
+type StoredLine = Parameters<typeof isUnchangedLine>[0] & {
+  position: number;
+};
+
+/** Writes changed fields; an unchanged line only gets a position write when it moved. */
+async function updateReconciledLines(
+  tx: Prisma.TransactionClient,
+  where: { sales_order_id: string; tenant_id: string },
+  lines: SalesOrderItemCreateData[],
+  storedById: Map<string, StoredLine>,
+): Promise<void> {
+  for (const item of lines) {
+    const stored = storedById.get(item.id as string)!;
+    const unchanged = isUnchangedLine(stored, item);
+    if (unchanged && stored.position === item.position) continue;
+    await tx.salesOrderItem.updateMany({
+      where: { ...where, id: item.id as string },
+      data: unchanged
+        ? { position: item.position }
+        : {
+            catalog_item_id: item.catalog_item_id,
+            description: item.description,
+            quantity: item.quantity,
+            unit_price: item.unit_price,
+            tax_rate: item.tax_rate,
+            line_discount_type: item.line_discount_type,
+            line_discount_value: item.line_discount_value,
+            total: item.total,
+            position: item.position,
+          },
+    });
+  }
+}
+
 /**
  * Diffs the stored lines against the requested ones: updates matching ids,
  * inserts lines with a new id and deletes stored lines missing from the request.
@@ -354,6 +389,7 @@ export async function reconcileSalesOrderItems(
     where,
     select: {
       id: true,
+      position: true,
       catalog_item_id: true,
       description: true,
       quantity: true,
@@ -368,7 +404,8 @@ export async function reconcileSalesOrderItems(
   const toInsert: SalesOrderItemCreateData[] = [];
   const toUpdate: SalesOrderItemCreateData[] = [];
 
-  for (const item of params.items) {
+  for (const [index, requested] of params.items.entries()) {
+    const item = { ...requested, position: index };
     const stored = item.id ? existingById.get(item.id) : undefined;
     if (stored) {
       requestedIds.add(stored.id);
@@ -419,22 +456,7 @@ export async function reconcileSalesOrderItems(
       where: { ...where, id: { in: deleteIds } },
     });
   }
-  for (const item of toUpdate) {
-    if (isUnchangedLine(existingById.get(item.id as string)!, item)) continue;
-    await tx.salesOrderItem.updateMany({
-      where: { ...where, id: item.id as string },
-      data: {
-        catalog_item_id: item.catalog_item_id,
-        description: item.description,
-        quantity: item.quantity,
-        unit_price: item.unit_price,
-        tax_rate: item.tax_rate,
-        line_discount_type: item.line_discount_type,
-        line_discount_value: item.line_discount_value,
-        total: item.total,
-      },
-    });
-  }
+  await updateReconciledLines(tx, where, toUpdate, existingById);
   if (toInsert.length > 0) {
     await tx.salesOrderItem.createMany({
       data: toInsert.map((item) => ({
@@ -448,6 +470,7 @@ export async function reconcileSalesOrderItems(
         line_discount_type: item.line_discount_type,
         line_discount_value: item.line_discount_value,
         total: item.total,
+        position: item.position,
         sales_order_id: params.salesOrderId,
       })),
     });
