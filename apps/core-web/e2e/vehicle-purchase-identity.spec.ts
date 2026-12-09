@@ -91,7 +91,9 @@ test.describe('Vehicle purchase identity validation (AUT-1692)', () => {
     });
   });
 
-  test('WHEN the model is only spaces THEN the model error shows and nothing is saved', async ({ page }) => {
+  test('WHEN the model is only spaces THEN the model error shows and nothing is saved', async ({
+    page,
+  }, testInfo) => {
     await mockBase(page);
     const posts = await recordPosts(page);
     await openNewAndFill(page, { vin: 'WVWZZZ1JZXW000001', make: 'Volkswagen', model: '   ', year: '2018' });
@@ -99,6 +101,10 @@ test.describe('Vehicle purchase identity validation (AUT-1692)', () => {
     await expect(page.getByRole('alert').filter({ hasText: p.modelRequired })).toBeVisible();
     await page.waitForTimeout(1500);
     expect(posts).toHaveLength(0);
+    await testInfo.attach('aut1692-purchase-model-blank-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    });
   });
 
   test('WHEN the values are valid, with spaces around them and year next year THEN the trimmed payload is saved', async ({
