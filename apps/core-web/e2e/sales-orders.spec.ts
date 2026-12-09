@@ -415,6 +415,9 @@ test.describe('Sales order free line (AUT-1623)', () => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) =>
       route.fulfill({ json: createMockListResponse([customer]) }),
     )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers/cust-so-1'), (route) =>
+      route.fulfill({ json: { ...customer, vehicles: [] } }),
+    )
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
       route.fulfill({ json: createMockListResponse([]) }),
     )
