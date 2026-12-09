@@ -127,6 +127,8 @@ async function submitIntake() {
   fireEvent.click(await screen.findByRole('button', { name: deWorkshop.orders.list.newOrder }))
   fireEvent.change(await screen.findByPlaceholderText(oi.searchPlaceholder), { target: { value: 'W-12345' } })
   fireEvent.click(await screen.findByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+  fireEvent.change(document.getElementById('order-intake-odometer') as HTMLInputElement, { target: { value: '12000' } })
+  fireEvent.change(document.getElementById('order-intake-fuel') as HTMLInputElement, { target: { value: '50' } })
   fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 }

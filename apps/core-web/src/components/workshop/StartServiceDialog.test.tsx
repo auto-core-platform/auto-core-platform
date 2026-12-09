@@ -34,6 +34,7 @@ async function submitWithOdometer() {
     <StartServiceDialog open onOpenChange={vi.fn()} customerId="c1" vehicleId="v1" vehicleDescription="VW Golf" />,
   )
   fireEvent.change(await screen.findByLabelText(ss.odometer), { target: { value: '12000' } })
+  fireEvent.change(screen.getByLabelText(ss.fuelLevel), { target: { value: '50' } })
   fireEvent.click(screen.getByRole('button', { name: ss.submit }))
 }
 
