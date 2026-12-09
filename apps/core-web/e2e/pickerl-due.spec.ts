@@ -239,7 +239,7 @@ test.describe('Pickerl due list and dashboard widgets', () => {
     await expect(page).toHaveURL(/\/vehicles\/pickerl-due\?filter_window=30/)
   })
 
-  test('shows last contact outcome badge and filters Nicht erreicht / Abgelehnt (AUT-1812)', async ({ page }, testInfo) => {
+  test('shows last contact outcome badge and filters Nicht erreicht (AUT-1812)', async ({ page }, testInfo) => {
     const requestedContacted: Array<string | null> = []
     const base = {
       last_contacted_at: '2026-11-20T10:00:00.000Z',
