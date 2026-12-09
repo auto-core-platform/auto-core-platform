@@ -13804,6 +13804,16 @@ export interface components {
             /** @description True while this part line is not yet issued and blocks completing the task. */
             blocksCompletion: boolean;
         };
+        MechanicLatestFindingDto: {
+            /** Format: uuid */
+            proposalId: string;
+            /** @enum {string} */
+            status: "PENDING" | "APPROVED" | "REJECTED" | "EXPIRED" | "EXECUTED" | "FAILED";
+            /** Format: date-time */
+            createdAt: string;
+            /** @description Trimmed finding text that was sent. */
+            text: string;
+        };
         MechanicTaskDetailDto: {
             taskId: string;
             taskTitle: string;
@@ -13827,6 +13837,8 @@ export interface components {
             /** @description Ids of the media this mechanic uploaded for the task; a finding without explicit media_ids carries all of them. */
             mediaIds?: string[];
             lineItems: components["schemas"]["MechanicTaskLineItemDto"][];
+            /** @description Latest finding sent to the advisor for this task (any status), or null. */
+            latestFinding?: components["schemas"]["MechanicLatestFindingDto"] | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -13898,6 +13910,10 @@ export interface components {
             traceId: string;
             /** @example workshop_order.mechanic_finding */
             actionType: string;
+            /** @enum {string} */
+            status: "PENDING" | "APPROVED" | "REJECTED" | "EXPIRED" | "EXECUTED" | "FAILED";
+            /** Format: date-time */
+            createdAt: string;
         };
         MechanicPartSuggestionDto: {
             /** @description SKU / part number of the catalog article */

@@ -24,6 +24,7 @@ import {
 import type { RecordPurchaseInvoicePaymentDto } from './dto/purchase-invoice-payment.dto.js';
 import {
   aggregatePoItemTotals,
+  assertPurchaseInvoiceInput,
   calculateLineAmounts,
   validatePoItemsAvailability,
   normalizeVendorInvoiceNumber,
@@ -224,6 +225,7 @@ export class PurchaseInvoiceService {
   async create(createDto: CreatePurchaseInvoiceDto) {
     const tenantId = await this.tenantContext.getTenantId();
     const { items, ...data } = createDto;
+    assertPurchaseInvoiceInput(createDto);
 
     await this.assertVendorExists(tenantId, data.vendorId);
     const poItemTotals = aggregatePoItemTotals(items);
@@ -289,6 +291,7 @@ export class PurchaseInvoiceService {
   async update(id: string, updateDto: CreatePurchaseInvoiceDto) {
     const tenantId = await this.tenantContext.getTenantId();
     const { items, ...data } = updateDto;
+    assertPurchaseInvoiceInput(updateDto);
 
     await this.assertVendorExists(tenantId, data.vendorId);
     const poItemTotals = aggregatePoItemTotals(items);

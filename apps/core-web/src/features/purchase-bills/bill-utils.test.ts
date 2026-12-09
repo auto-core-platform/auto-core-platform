@@ -9,6 +9,7 @@ import {
   applyBillLineUpdates,
   buildInvoiceItems,
   hasMissingUnitCost,
+  isDueBeforeInvoiceDate,
   purchaseCostOf,
   getBillLineLimitError,
   calculateBillTotals,
@@ -335,6 +336,14 @@ describe('hasMissingUnitCost', () => {
     expect(hasMissingUnitCost([{ ...manualLine, unitCost: 0 }])).toBe(true)
     expect(hasMissingUnitCost([{ ...manualLine, unitCost: 17 }])).toBe(false)
     expect(hasMissingUnitCost([{ ...manualLine, source: 'receipt', unitCost: 0 }])).toBe(false)
+  })
+})
+
+describe('isDueBeforeInvoiceDate', () => {
+  it('is true only when both dates are set and due is earlier', () => {
+    expect(isDueBeforeInvoiceDate('2026-12-06', '2025-01-01')).toBe(true)
+    expect(isDueBeforeInvoiceDate('2026-12-06', '2026-12-06')).toBe(false)
+    expect(isDueBeforeInvoiceDate('', '2025-01-01')).toBe(false)
   })
 })
 

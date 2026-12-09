@@ -12,6 +12,7 @@ import {
   Max,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import { TrimText } from '../../common/validation/trimmed-text.js';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreatePurchaseInvoiceLineDto {
@@ -21,8 +22,9 @@ export class CreatePurchaseInvoiceLineDto {
   purchaseOrderItemId?: string;
 
   @ApiProperty()
+  // Blank after trim is rejected in the service with a dedicated error code.
+  @TrimText()
   @IsString()
-  @IsNotEmpty()
   description!: string;
 
   @ApiProperty()
@@ -50,8 +52,9 @@ export class CreatePurchaseInvoiceDto {
   vendorId!: string;
 
   @ApiProperty()
+  // Blank after trim is rejected in the service with a dedicated error code.
+  @TrimText()
   @IsString()
-  @IsNotEmpty()
   vendorInvoiceNumber!: string;
 
   @ApiProperty()
