@@ -229,7 +229,6 @@
     "pageSummary": "Seite {{page}} von {{total}}",
     "daysUnit": "{{count}} Tage",
     "dateMissing": "Datum fehlt",
-    "over90Summary": "Über 90 Tage: {{count}} Fahrzeuge · Kostenbasis {{cost}}",
     "ageTotals": {
       "vehicles": "Fahrzeuge",
       "stockValue": "Bestandswert",

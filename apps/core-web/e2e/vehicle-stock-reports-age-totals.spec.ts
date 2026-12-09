@@ -40,7 +40,7 @@ for (const { name, width, height } of [
       );
       await page.goto('/vehicle-stock/reports');
 
-      const totals = page.getByLabel('Kennzahlen Standzeit');
+      const totals = page.getByRole('group', { name: 'Kennzahlen Standzeit' });
       await expect(totals).toContainText('Fahrzeuge: 9');
       await expect(totals).toContainText(/Bestandswert: €\s148\.424,00/);
       await expect(totals).toContainText('Ø Standtage: 72 Tage');
@@ -50,15 +50,21 @@ for (const { name, width, height } of [
     });
 
     test(`WHEN the age report fails THEN the totals row shows em dashes, not 0 (${name})`, async ({ page }, testInfo) => {
-      await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/stock-age'), (route) =>
-        route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'boom' }) }),
-      );
+      let hits = 0;
+      await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/stock-age'), (route) => {
+        hits += 1;
+        return route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'boom' }) });
+      });
       await page.goto('/vehicle-stock/reports');
 
-      const totals = page.getByLabel('Kennzahlen Standzeit');
+      // The query client retries once: wait until both 500s are in and the skeleton is gone.
+      await expect.poll(() => hits).toBeGreaterThanOrEqual(2);
+      await expect(page.locator('tbody .animate-pulse')).toHaveCount(0);
+      const totals = page.getByRole('group', { name: 'Kennzahlen Standzeit' });
       await expect(totals).toContainText('Fahrzeuge: —');
       await expect(totals).toContainText('Bestandswert: —');
       await expect(totals).not.toContainText('€ 0,00');
+      await expect(page.getByText('Fahrzeuge · Kostenbasis')).toHaveCount(0);
       await testInfo.attach(`vehicle-stock-age-totals-error-de-${name}`, { body: await page.screenshot(), contentType: 'image/png' });
     });
   });

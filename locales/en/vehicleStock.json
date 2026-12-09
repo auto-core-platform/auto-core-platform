@@ -229,7 +229,6 @@
     "pageSummary": "Page {{page}} of {{total}}",
     "daysUnit": "{{count}} days",
     "dateMissing": "Date missing",
-    "over90Summary": "Over 90 days: {{count}} vehicles · cost basis {{cost}}",
     "ageTotals": {
       "vehicles": "Vehicles",
       "stockValue": "Stock value",

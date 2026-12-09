@@ -73,7 +73,6 @@ describe('VehicleStockReportsPage', () => {
     const table = within(screen.getByRole('table'))
     expect(table.getByText(/^€\s23\.500,00$/)).toBeInTheDocument()
     expect(table.getByText(/^€\s1\.234\.567,80$/)).toBeInTheDocument()
-    expect(screen.getByText(/€\s23\.500,00/, { selector: 'p' })).toBeInTheDocument()
     expect(screen.queryByText(/23500,00/)).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: /CSV exportieren/i }))
