@@ -645,6 +645,7 @@
   "TYRE_RECEIPT_LEGAL_TEXT_MISSING": "Die Rechtstexte für den Einlagerungsschein sind nicht eingerichtet. Bitte wenden Sie sich an den Support.",
   "TYRE_RECEIPT_SIGNATURE_INVALID": "Das Unterschriftsbild ist ungültig. Bitte unterschreiben Sie erneut.",
   "VEHICLE_PURCHASE_STOCK_DATA_DIFFERS": "Die Ankaufsdaten weichen vom bekannten Fahrzeug ab. Bitte bestätigen Sie die Änderungen.",
+  "VEHICLE_PURCHASE_VIN_IN_STOCK": "Dieses Fahrzeug ist bereits im Bestand. Bitte öffnen Sie das vorhandene Fahrzeug.",
   "WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED": "{{itemNo}}: {{available}} reserviert, {{requested}} benötigt.",
   "WORKSHOP_PICK_STAGING_INCOMPLETE": "{{itemNo}}: nicht vollständig verfügbar.",
   "WORKSHOP_PICK_LINE_NOT_CATALOG_BACKED": "Nur Katalogteile sind kommissionierbar.",

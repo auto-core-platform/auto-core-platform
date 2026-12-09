@@ -3251,6 +3251,12 @@
         "newModel"
       ]
     },
+    "VEHICLE_PURCHASE_VIN_IN_STOCK": {
+      "public": true,
+      "params": [
+        "vehicleId"
+      ]
+    },
     "VEHICLE_STALE_PROPOSAL": {
       "public": false,
       "params": []

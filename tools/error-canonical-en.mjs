@@ -84,6 +84,8 @@ export const CANONICAL_EN_MESSAGES = {
     'A later time entry already exists. Please inform your supervisor.',
   VEHICLE_PURCHASE_STOCK_DATA_DIFFERS:
     'The purchase data differs from the known vehicle. Please confirm the changes.',
+  VEHICLE_PURCHASE_VIN_IN_STOCK:
+    'This vehicle is already in stock. Please open the existing vehicle.',
   HR_ATTENDANCE_INVALID_TRANSITION:
     '{{employeeName}}: the clock status has changed. The current status is shown.',
   HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE: 'The time is in the future.',

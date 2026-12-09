@@ -18,6 +18,8 @@ import {
   assertCanDeletePurchase,
   assertDraftUpdatePreconditions,
   assertSeller,
+  assertVinNotInStock,
+  findStockVehicleIdByVin,
   assertValidCreateLocation,
   buildLotStockPayload,
   buildVehiclePurchaseCreateData,
@@ -483,13 +485,72 @@ describe('vehicle-purchase.helpers', () => {
           vin: 'VIN123',
           confirmStockDataOverwrite: true,
         }),
-      ).rejects.toThrow('VIN is already in dealer stock');
+      ).rejects.toMatchObject({
+        response: {
+          code: 'VEHICLE_PURCHASE_VIN_IN_STOCK',
+          vehicleId: existing.id,
+        },
+      });
       expect(tx.vehicle.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({ tenant_id: 't1' }),
           data: expect.objectContaining({ year: 2026 }),
         }),
       );
+    });
+  });
+
+  describe('findStockVehicleIdByVin / assertVinNotInStock', () => {
+    const clientWith = (found: { id: string } | null) =>
+      ({ vehicle: { findFirst: jest.fn().mockResolvedValue(found) } }) as any;
+
+    it('looks up the normalized VIN case-insensitively, scoped by tenant_id and active stock', async () => {
+      const client = clientWith({ id: 'veh-1' });
+
+      await expect(
+        findStockVehicleIdByVin(client, 't1', ' zfa31200000ua0203 '),
+      ).resolves.toBe('veh-1');
+      expect(client.vehicle.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: 't1',
+            vin: { equals: 'ZFA31200000UA0203', mode: 'insensitive' },
+            stock_status: { in: ACTIVE_STOCK_STATUSES },
+          }),
+        }),
+      );
+    });
+
+    it('returns null without a query for an empty VIN', async () => {
+      const client = clientWith(null);
+
+      await expect(findStockVehicleIdByVin(client, 't1', '  ')).resolves.toBe(
+        null,
+      );
+      expect(client.vehicle.findFirst).not.toHaveBeenCalled();
+    });
+
+    it('returns null when the VIN is not in active stock', async () => {
+      await expect(
+        findStockVehicleIdByVin(clientWith(null), 't1', 'VIN123'),
+      ).resolves.toBe(null);
+    });
+
+    it('throws VEHICLE_PURCHASE_VIN_IN_STOCK with the vehicle id', async () => {
+      await expect(
+        assertVinNotInStock(clientWith({ id: 'veh-1' }), 't1', 'VIN123'),
+      ).rejects.toMatchObject({
+        response: {
+          code: 'VEHICLE_PURCHASE_VIN_IN_STOCK',
+          vehicleId: 'veh-1',
+        },
+      });
+    });
+
+    it('passes when the VIN is free', async () => {
+      await expect(
+        assertVinNotInStock(clientWith(null), 't1', 'VIN123'),
+      ).resolves.toBeUndefined();
     });
   });
 

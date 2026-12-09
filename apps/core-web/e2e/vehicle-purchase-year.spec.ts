@@ -69,6 +69,9 @@ async function mockBase(page: Page) {
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
     );
   }
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-purchases/vin-check'), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ inStock: false, vehicleId: null }) }),
+  );
   await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), (route) =>
     route.fulfill({
       status: 200,
