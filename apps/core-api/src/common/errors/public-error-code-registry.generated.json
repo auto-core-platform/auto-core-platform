@@ -3398,6 +3398,14 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_PURCHASE_MAKE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PURCHASE_MODEL_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_PURCHASE_STOCK_DATA_DIFFERS": {
       "public": true,
       "params": [
@@ -3409,10 +3417,20 @@
         "newModel"
       ]
     },
+    "VEHICLE_PURCHASE_VIN_INVALID": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_PURCHASE_VIN_IN_STOCK": {
       "public": true,
       "params": [
         "vehicleId"
+      ]
+    },
+    "VEHICLE_PURCHASE_YEAR_INVALID": {
+      "public": true,
+      "params": [
+        "maxYear"
       ]
     },
     "VEHICLE_STALE_PROPOSAL": {
