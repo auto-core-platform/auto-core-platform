@@ -7,7 +7,6 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { PackageSearch, Plus } from 'lucide-react'
 import { canAny } from '@/access/access'
-import { useAccess } from '@/access/use-access'
 import { formatDate } from '@/lib/format'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { DataTable } from '@/components/data-table/DataTable'
@@ -17,6 +16,8 @@ import { DataTablePendingIcon, InteractionErrorMarker, isDataTablePendingRow } f
 import type { PendingCreateRow } from '@/features/interaction/use-list-pending-create'
 import type { PurchaseOrder } from '@/api/types'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { useAccess } from '@/access/use-access'
+import { canCreatePurchaseOrder } from '@/features/actions/action-role-predicates'
 import { createPurchaseOrderListActions } from '@/features/actions/purchasing-vendor-actions'
 import { toast } from 'sonner'
 import { DASHBOARD_WIDGET_SOURCE_PURCHASE_ORDERS } from '@/features/dashboard-widgets/sources'
@@ -57,11 +58,11 @@ function getPurchaseOrderTableLoadingState(
 }
 
 export default function PurchaseOrderList() {
+    const access = useAccess()
     const { t, rowBehaviourFor } = useFinanceRemovableList(createPurchaseOrderListActions, '/purchase-orders')
     const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
     const list = usePurchaseOrderListState(queryParams)
     const deleteMutation = useDeletePurchaseOrder()
-    const access = useAccess()
     const canShortages = access.ready && canAny(access, ['parts.requisition.purchase'])
 
     const data = list.orders
@@ -124,11 +125,13 @@ export default function PurchaseOrderList() {
                         </Link>
                     </Button>
                 ) : null}
-                <Button asChild className="max-sm:min-h-11">
-                    <Link to="/purchase-orders/new" data-action-id={ENTITY_ACTION_IDS.purchaseOrderCreate}>
-                        <Plus className="mr-2 h-4 w-4" /> {t('purchaseOrders.list.create')}
-                    </Link>
-                </Button>
+                {canCreatePurchaseOrder(access) && (
+                    <Button asChild className="max-sm:min-h-11">
+                        <Link to="/purchase-orders/new" data-action-id={ENTITY_ACTION_IDS.purchaseOrderCreate}>
+                            <Plus className="mr-2 h-4 w-4" /> {t('purchaseOrders.list.create')}
+                        </Link>
+                    </Button>
+                )}
                 </div>
             </div>
 

@@ -12,6 +12,7 @@ import {
   findDuplicateCandidates,
 } from './customer-duplicate-check.js';
 import {
+  assertCustomerProposalFieldsValid,
   changedFields,
   currentFields,
   toCustomerCreateData,
@@ -63,6 +64,7 @@ export async function enrichCustomerCreateProposal(
 ): Promise<CustomerCreateProposalPayload> {
   const parsed = proposeCustomerCreateInputSchema.parse(input);
   const fields = pickSubmittedFields(parsed) as CustomerCreateFields;
+  assertCustomerProposalFieldsValid(null, fields);
   const candidates = await findDuplicateCandidates(
     context.prisma,
     context.tenantId,
@@ -95,6 +97,7 @@ export async function enrichCustomerUpdateProposal(
         'CUSTOMER_NO_CHANGES: the submitted changes match the current customer data',
     });
   }
+  assertCustomerProposalFieldsValid(customer, changes);
   const candidates = await findDuplicateCandidates(
     context.prisma,
     context.tenantId,
