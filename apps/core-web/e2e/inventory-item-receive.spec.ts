@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { inventoryHistoryPage } from './helpers/inventory-history-page'
 import { DE_INVENTORY_TRANSACTION } from './helpers/de-enums'
 import { DE_INVENTORY } from './helpers/de-inventory'
 import { AutoCorePage } from './pom/AutoCorePage'
@@ -68,7 +69,7 @@ test.describe('Inventory item detail — receive flow (mocked)', () => {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(historyBody),
+        body: JSON.stringify(inventoryHistoryPage(historyBody)),
       })
     })
 
@@ -157,7 +158,7 @@ for (const width of [375]) {
         await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...item, cost_price: 4.5 }) })
       })
       await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/history`), async (route) => {
-        await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(inventoryHistoryPage([])) })
       })
       await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), async (route) => {
         await route.fulfill({
@@ -289,7 +290,7 @@ test.describe('Inventory stock adjustments and Bestandsbuch (AUT-1048, mocked)',
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(historyBody),
+        body: JSON.stringify(inventoryHistoryPage(historyBody)),
       })
     })
 
