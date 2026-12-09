@@ -18,15 +18,15 @@ const postedBill = {
   status: 'POSTED',
   vendor_invoice_number: 'ER-2026-17',
   vendor: { name: 'Teile GmbH' },
-  total_amount: '270.00',
+  total_amount: '324.00',
   paid_amount: '0.00',
-  open_amount: '270.00',
+  open_amount: '324.00',
   payments: [],
   invoice_date: '2026-10-01',
   due_date: '2026-10-31',
   lines: [
-    { id: 'l1', description: 'Bremsbeläge vorne', quantity: '2', unit_price: '50.00', line_total: '100.00' },
-    { id: 'l2', description: 'Ölfilter', quantity: '2', unit_price: '85.00', line_total: '170.00' },
+    { id: 'l1', description: 'Bremsbeläge vorne', quantity: '2', unit_price: '50.00', tax_rate: 20, line_total: '120.00' },
+    { id: 'l2', description: 'Ölfilter', quantity: '2', unit_price: '85.00', tax_rate: 20, line_total: '204.00' },
   ],
 }
 
@@ -93,7 +93,33 @@ describe('PurchaseBillDetailPage (AUT-659)', () => {
     const table = within(region)
     expect(table.getByText('Bremsbeläge vorne')).toBeInTheDocument()
     expect(table.getByText('Ölfilter')).toBeInTheDocument()
-    expect(table.getByText(/170,00/)).toBeInTheDocument()
+    expect(table.getByText(/204,00/)).toBeInTheDocument()
+  })
+
+  // AUT-1532
+  it('WHEN a posted bill is shown THEN lines show VAT rate, net and gross with labelled columns', () => {
+    mockQuery({ data: postedBill, isLoading: false, error: null })
+    renderPage()
+
+    const table = within(screen.getByRole('region', { name: 'Scrollbare Tabelle' }))
+    for (const name of [deFinance.columns.taxPercent, deFinance.columns.netColumn, deFinance.columns.grossColumn]) {
+      expect(table.getByRole('columnheader', { name })).toBeInTheDocument()
+    }
+    const row = table.getByText('Ölfilter').closest('tr') as HTMLElement
+    expect(within(row).getAllByRole('cell')[3]).toHaveTextContent(/^20$/)
+    expect(row).toHaveTextContent(/170,00/)
+    expect(row).toHaveTextContent(/204,00/)
+  })
+
+  it('WHEN a posted bill is shown THEN the totals block shows net, VAT per rate and gross', () => {
+    mockQuery({ data: postedBill, isLoading: false, error: null })
+    renderPage()
+
+    const totals = within(screen.getByLabelText(deFinance.purchaseBills.detail.totals.title))
+    expect(totals.getByText(deFinance.purchaseBills.detail.totals.net).nextSibling).toHaveTextContent(/270,00/)
+    expect(totals.getByText(deFinance.purchaseBills.detail.totals.tax).nextSibling).toHaveTextContent(/54,00/)
+    expect(totals.getByText(deFinance.purchaseBills.detail.totals.gross).nextSibling).toHaveTextContent(/324,00/)
+    expect(totals.getByText(/USt 20 % auf/)).toBeInTheDocument()
   })
 
   // AUT-1533: linked records are links.
