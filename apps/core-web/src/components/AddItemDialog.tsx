@@ -17,6 +17,8 @@ import { Label } from "@/components/ui/label"
 import { INVENTORY_ITEM_CREATE_DIALOG_ACTION_ID } from "@/components/global-search/global-search-quick-actions-data"
 import { useActionParamOpen } from "@/features/actions/use-action-dialog-param"
 import { BrandCombobox } from "@/components/BrandCombobox"
+import { InventoryUnitSelect } from "@/components/inventory/InventoryUnitSelect"
+import { DEFAULT_INVENTORY_UNIT, INVENTORY_UNITS, type InventoryUnit } from "@/lib/inventory-unit"
 import { lookupInventorySku, type CreateInventoryItemInput } from "@/api/inventory"
 import { canReceiveInventoryStock } from "@/features/actions/action-role-predicates"
 import { useActionAccess } from "@/features/actions/use-action-access"
@@ -67,6 +69,7 @@ export function AddItemDialog({
     const [open, setOpen] = React.useState(false)
     useActionParamOpen(INVENTORY_ITEM_CREATE_DIALOG_ACTION_ID, () => setOpen(true))
     const [selectedBrandId, setSelectedBrandId] = React.useState<number | undefined>()
+    const [unit, setUnit] = React.useState<InventoryUnit>(DEFAULT_INVENTORY_UNIT)
     const [initialStock, setInitialStock] = React.useState(EMPTY_INITIAL_STOCK)
     const canReceive = canReceiveInventoryStock(useActionAccess())
     const [values, setValues] = React.useState<Values>(EMPTY)
@@ -84,6 +87,7 @@ export function AddItemDialog({
             retail_price: String(payload.retail_price),
         })
         setSelectedBrandId(payload.brandId)
+        setUnit(INVENTORY_UNITS.find((candidate) => candidate === payload.unit) ?? DEFAULT_INVENTORY_UNIT)
         setInitialStock(
             payload.initial_stock
                 ? { locationId: payload.initial_stock.locationId, quantity: String(payload.initial_stock.quantity) }
@@ -101,6 +105,7 @@ export function AddItemDialog({
             setValues(EMPTY)
             setErrors({})
             setSelectedBrandId(undefined)
+            setUnit(DEFAULT_INVENTORY_UNIT)
             setInitialStock(EMPTY_INITIAL_STOCK)
             setStockErrors({})
         }
@@ -124,7 +129,7 @@ export function AddItemDialog({
             setErrors(result.errors)
             return
         }
-        onCreate({ ...result.input, brandId: selectedBrandId, ...(stock && 'initial_stock' in stock ? { initial_stock: stock.initial_stock } : {}) })
+        onCreate({ ...result.input, brandId: selectedBrandId, unit, ...(stock && 'initial_stock' in stock ? { initial_stock: stock.initial_stock } : {}) })
         handleOpenChange(false)
     }
 
@@ -194,6 +199,7 @@ export function AddItemDialog({
                             <Input id="name" name="name" placeholder={t('inventory:addItemDialog.namePlaceholder')} required {...fieldProps('name')} />
                             {renderError("name")}
                         </div>
+                        <InventoryUnitSelect id="unit" value={unit} onChange={(next) => setUnit(INVENTORY_UNITS.find((candidate) => candidate === next) ?? DEFAULT_INVENTORY_UNIT)} />
                         <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
                             <div className="grid min-w-0 gap-2">
                                 <Label htmlFor="cost_price">{t('inventory:addItemDialog.costPrice')}</Label>

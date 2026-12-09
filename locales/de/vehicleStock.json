@@ -12,9 +12,10 @@
     "title": "Fahrzeugbestand",
     "description": "Gebrauchtwagen im Händlerbestand. Offene Ankäufe über den Filter „Ankauf-Entwurf“.",
     "reports": "Berichte",
+    "sales": "Verkäufe",
     "addVehicle": "Fahrzeug",
     "saveViewTitle": "Fahrzeugbestand",
-    "searchPlaceholder": "FIN, Kennzeichen, Fahrzeug, Farbe",
+    "searchPlaceholder": "FIN, Kennzeichen, Fahrzeug, Kunde",
     "statusFilterAria": "Status filtern",
     "allStatuses": "Alle Status",
     "deleteDraftTitle": "Ankauf-Entwurf löschen",
@@ -28,9 +29,23 @@
       "plate": "Kennzeichen",
       "color": "Farbe",
       "status": "Status",
-      "rowIndicator": "Fahrzeug"
+      "rowIndicator": "Fahrzeug",
+      "standingDays": "Standtage",
+      "price": "Preis",
+      "mileage": "km",
+      "kind": "Art",
+      "reservedFor": "Reserviert für",
+      "location": "Standort"
     },
     "openRecallBadge": "Rückruf offen",
+    "standingDaysUnit": "{{count}} T.",
+    "standingDaysLong": "Langsteher: {{count}} Tage",
+    "standingDaysAria": "{{count}} Tage im Bestand",
+    "kind": {
+      "USED": "Gebraucht",
+      "NEW": "Neu",
+      "DEMO": "Vorführwagen"
+    },
     "draftAge_one": "angelegt vor {{count}} Tag",
     "draftAge_other": "angelegt vor {{count}} Tagen",
     "draftAgeToday": "heute angelegt",
@@ -83,6 +98,46 @@
       "color": "Farbe",
       "key_number": "Schlüsselnummer",
       "registration_certificate_no": "Zulassungsbescheinigung"
+    },
+    "openPrep": "Aufbereitung öffnen",
+    "prep": {
+      "title": "Aufbereitung",
+      "loadFailed": "Aufbereitung konnte nicht geladen werden.",
+      "none": "Keine laufende Aufbereitung.",
+      "order": "Auftrag",
+      "status": "Status",
+      "appointment": "Termin",
+      "noAppointment": "Kein Termin",
+      "value": "Auftragswert (netto)"
+    },
+    "unavailableReason": "Nur bei „Auf Lager“ oder „Reserviert“.",
+    "cost": {
+      "add": "Kosten erfassen",
+      "title": "Fremdkosten erfassen",
+      "amount": "Betrag netto (€)",
+      "amountInvalid": "Gültigen Betrag eingeben, z. B. 350,00.",
+      "category": "Art",
+      "categories": {
+        "PAINT": "Lackierer",
+        "TRANSPORT": "Transport",
+        "INSPECTION": "Pickerl extern",
+        "REPAIR": "Reparatur extern",
+        "OTHER": "Sonstiges"
+      },
+      "supplier": "Lieferant",
+      "document": "Belegnummer",
+      "date": "Datum",
+      "notes": "Notiz",
+      "save": "Buchen",
+      "booked": "Kosten gebucht.",
+      "bookFailed": "Kosten konnten nicht gebucht werden.",
+      "reverse": "Stornieren",
+      "reverseTitle": "Kostenbuchung stornieren?",
+      "reverseDescription": "Die Kostenbasis sinkt wieder um diesen Betrag. Es entsteht eine Gegenbuchung im Journal.",
+      "keep": "Behalten",
+      "reversed": "Kosten storniert.",
+      "reverseFailed": "Kosten konnten nicht storniert werden.",
+      "reversal": "Storno"
     }
   },
   "purchase": {
@@ -110,6 +165,28 @@
     "selectVendor": "Lieferant wählen…",
     "receivedSuccess": "Fahrzeug in den Bestand eingebucht",
     "yearRequired": "Baujahr angeben",
+    "registration": {
+      "title": "Zulassung",
+      "firstRegistration": "Erstzulassung",
+      "fuel": "Kraftstoff",
+      "fuelPlaceholder": "Kraftstoff wählen…",
+      "powerKw": "Leistung (kW)",
+      "certificateNo": "Zulassungsbescheinigung Teil I",
+      "keyNumber": "Schlüsselnummer",
+      "fuelTypes": {
+        "petrol": "Benzin",
+        "diesel": "Diesel",
+        "electric": "Elektro",
+        "hybrid": "Hybrid",
+        "phev": "Plug-in-Hybrid",
+        "hydrogen": "Wasserstoff",
+        "lpg": "Autogas"
+      }
+    },
+    "vinInvalid": "FIN: 17 Zeichen, ohne I, O, Q",
+    "makeRequired": "Marke angeben",
+    "modelRequired": "Modell angeben",
+    "yearTooLate": "Baujahr höchstens {{max}}",
     "diff": {
       "title": "Bekanntes Fahrzeug wird überschrieben",
       "change": "{{current}} → {{incoming}}",
@@ -122,8 +199,16 @@
     "backAria": "Zurück zum Fahrzeugbestand",
     "backToVehicleAria": "Zurück zum Fahrzeug",
     "viewStock": "Bestand anzeigen",
+    "reservedBuyerHint": "Reserviert für {{name}}",
     "buyer": "Käufer",
     "salePriceGross": "Verkaufspreis (brutto)",
+    "priceInsight": {
+      "fromListing": "Aus Inserat",
+      "listingPrice": "Inseratspreis",
+      "discount": "Nachlass",
+      "markup": "Aufschlag",
+      "margin": "Marge"
+    },
     "gewaehrleistung": "Gewährleistung",
     "contractDate": "Vertragsdatum",
     "handoverDate": "Übergabedatum",
@@ -256,11 +341,26 @@
     "pageSummary": "Seite {{page}} von {{total}}",
     "daysUnit": "{{count}} Tage",
     "dateMissing": "Datum fehlt",
-    "over90Summary": "Über 90 Tage: {{count}} Fahrzeuge · Kostenbasis {{cost}}",
+    "askingSource": {
+      "LISTING": "Quelle: Inserat",
+      "SALE_DRAFT": "Quelle: Verkaufsentwurf"
+    },
+    "calcProfitSummary": "Kalk. Rohertrag (Seite): {{amount}}",
+    "ageTotals": {
+      "vehicles": "Fahrzeuge",
+      "stockValue": "Bestandswert",
+      "avgDays": "Ø Standtage",
+      "over90": "Über 90 Tage",
+      "over90Detail": "{{count}} · {{cost}} · {{share}}",
+      "aria": "Kennzahlen Standzeit"
+    },
     "marginTotals": {
       "sales": "Verkäufe",
       "grossTotal": "Rohertrag gesamt ({{known}}/{{total}} bekannt)",
-      "grossAverage": "Rohertrag Ø"
+      "grossAverage": "Rohertrag Ø",
+      "netRevenue": "Nettoumsatz",
+      "grossAveragePercent": "Rohertrag Ø %",
+      "daysToSell": "Ø Standzeit bis Verkauf"
     },
     "ageTable": {
       "vehicle": "Fahrzeug",
@@ -271,12 +371,15 @@
       "age": "Standzeit",
       "costBasis": "Kostenbasis",
       "askingPrice": "Angebotspreis",
+      "calcProfit": "Kalk. Rohertrag",
       "location": "Standort"
     },
     "marginTable": {
       "invoiceDate": "Rechnungsdatum",
       "saleNumber": "Verkaufsnummer",
+      "buyer": "Käufer",
       "vehicle": "Fahrzeug",
+      "invoiceNumber": "Rechnungsnummer",
       "role": "Rolle",
       "netSale": "Nettoverkauf",
       "costBasis": "Kostenbasis",
@@ -300,6 +403,7 @@
       "daysInStock": "Standzeit (Tage)",
       "costBasisEur": "Kostenbasis (EUR)",
       "askingPriceEur": "Angebotspreis (EUR)",
+      "calcProfitEur": "Kalk. Rohertrag (EUR)",
       "location": "Standort"
     },
     "csvMargin": {
@@ -450,6 +554,27 @@
         "description": "Das Angebot wird vom Portal genommen.",
         "confirmLabel": "Deaktivieren"
       }
+    }
+  },
+  "lookup": {
+    "customerVehicles": "Fahrzeuge des Kunden",
+    "applied": "Fahrzeug aus Akte übernommen",
+    "failed": "Fahrzeugsuche fehlgeschlagen"
+  },
+  "stockPrepDialog": {
+    "title": "Bestandsaufbereitung",
+    "scope": "Umfang",
+    "budget": "Budget (€)",
+    "dueDate": "Fertig bis",
+    "note": "Notiz",
+    "submit": "Auftrag anlegen",
+    "budgetNote": "Budget: {{budget}} €",
+    "tasksFailed": "Aufgaben konnten nicht angelegt werden",
+    "scopes": {
+      "prep": "Aufbereitung",
+      "service": "Service",
+      "pickerl": "§57a-Begutachtung",
+      "repairs": "Reparaturen laut Ankaufsprotokoll"
     }
   }
 }

@@ -23,7 +23,15 @@
       "vin": "VIN",
       "plate": "Plate",
       "customer": "Customer"
-    }
+    },
+    "kind": {
+      "label": "Vehicle type",
+      "customer": "Customer vehicles",
+      "stock": "Stock",
+      "all": "All"
+    },
+    "stockBadge": "Stock",
+    "stockBadgeAria": "Open stock vehicle {{vehicle}}"
   },
   "peek": {
     "titleFallback": "Vehicle",
@@ -102,7 +110,9 @@
       "title": "Change vehicle customer",
       "save": "Save",
       "cancel": "Cancel",
-      "unassign": "Unassign"
+      "unassign": "Unassign",
+      "openOrders_one": "{{name}}: 1 open order stays with the previous holder",
+      "openOrders_other": "{{name}}: {{count}} open orders stay with the previous holder"
     },
     "idLabel": "ID: {{id}}",
     "fieldSaveFailed": "{{record}}: {{field}} was not saved, previous value restored.",
@@ -168,6 +178,9 @@
       "marketingWithoutConsentWarning": "Warning: A marketing call without consent is logged in the audit log for administrators.",
       "revokeConsent": "Customer revokes consent",
       "revokeConsentHint": "Phone consent will be deactivated immediately.",
+      "grantConsent": "Customer consents to phone reminders (inspection/service)",
+      "grantConsentInfoLabel": "Consent wording",
+      "grantConsentWording": "The customer agrees to be called by the workshop with reminders about inspection and service appointments. Consent can be withdrawn at any time.",
       "saveSuccess": "Contact logged.",
       "saveError": "Could not save the contact. Please try again.",
       "channels": {
@@ -196,15 +209,20 @@
     "windowLabel": "Period",
     "windowAria": "Period",
     "windowDays": "{{count}} days",
-    "loadError": "Could not load warranty due list.",
+    "windowExpired": "Expired (30 days)",
     "empty": "No due vehicles in the selected window.",
-    "searchPlaceholder": "Vehicle, customer or deadline",
+    "emptyExpired": "No expired deadlines in the last 30 days.",
+    "searchPlaceholder": "Vehicle, sale, customer, deadline",
     "columns": {
       "vehicle": "Vehicle",
       "customer": "Customer",
+      "phone": "Phone",
+      "email": "Email",
+      "saleNumber": "Sale",
       "handover": "Handover",
       "warrantyEnds": "Warranty ends",
-      "presumptionEnds": "Presumption period ends"
+      "presumptionEnds": "Presumption period ends",
+      "remaining": "Time left"
     }
   },
   "novaPreview": {
@@ -248,6 +266,8 @@
     "year": "Year",
     "plate": "License plate",
     "vin": "VIN",
+    "openExisting": "Open vehicle",
+    "editEntries": "Edit",
     "vinInvalid": "The VIN must have 17 characters (no I, O, Q).",
     "vinCount": "{{count}}/{{max}} characters",
     "engineCode": "Engine code",
@@ -262,7 +282,12 @@
     "created": "Vehicle created",
     "updated": "Vehicle updated",
     "saveFailed": "Failed to save vehicle",
-    "createUnconfirmed": "Vehicle not confirmed. Check the vehicle list before creating it again."
+    "createUnconfirmed": "Vehicle not confirmed. Check the vehicle list before creating it again.",
+    "moreDetails": "More details",
+    "requiredNote": "* Required",
+    "yearRequired": "Enter a year",
+    "yearInvalid": "Enter a whole-number year from 1900 to 2100",
+    "co2OutOfRange": "Enter CO₂ as a whole number from 0 to 600"
   },
   "pickerlSection": {
     "warnings": {
@@ -307,6 +332,9 @@
     "notesOptional": "Note (optional)",
     "saved": "Pickerl recorded",
     "saveFailed": "Could not save Pickerl",
+    "openOrder": "Open §57a order:",
+    "markTaskDone": "Mark task in order {{order}} as done",
+    "taskCompleteFailed": "Could not complete the task",
     "reason": {
       "toleranceMonthKept": "Within tolerance: month stays {{month}}",
       "annualByAge": "Vehicle {{years}}+ years old: yearly",
@@ -338,12 +366,18 @@
     "b2b": "B2B — warranty per contract",
     "dataUnknown": "Warranty data unknown.",
     "noSale": "No completed vehicle sale warranty on file.",
+    "saleLink": "Sale {{number}}",
+    "invoiceLink": "Invoice",
+    "invoiceLinkNumber": "Invoice {{number}}",
     "repairsNote": "Extensions from repairs are not tracked.",
     "repairsNoteAria": "Show extension note"
   },
   "gewaehrleistungFristen": {
     "basisfrist": "Base period until {{date}}",
     "presumption": "Presumption period until {{date}}",
+    "shortened": "Shortened to 1 year (agreed)",
+    "warranty_one": "Warranty {{count}} month",
+    "warranty_other": "Warranty {{count}} months",
     "expired": "Expired"
   },
   "dashboardWidgets": {
@@ -417,19 +451,23 @@
       "save": "Save",
       "cancel": "Cancel"
     },
-    "dismissConfirmTitle": "Dismiss this notice?",
-    "dismissConfirmDescription": "The notice stops showing as open. It is not marked as done.",
     "resolveDialog": {
       "title": "Close notice",
       "order": "Order",
       "noOrder": "No order",
       "confirm": "Done",
+      "dismissTitle": "Dismiss notice",
+      "dismissConfirm": "Dismiss",
+      "reason": "Reason",
+      "reasonPlaceholder": "Select reason",
+      "note": "Note (optional)",
       "cancel": "Cancel"
     }
   },
   "openCampaigns": {
     "title": "Open campaigns",
     "filters": {
+      "search": "Plate, VIN, customer",
       "code": "Campaign code",
       "make": "Make"
     },
@@ -437,6 +475,18 @@
     "empty": "No open campaigns.",
     "previous": "Previous",
     "next": "Next",
-    "pageOf": "Page {{page}} of {{pageCount}}"
+    "pageOf": "Page {{page}} of {{pageCount}}",
+    "due": {
+      "on": "Due {{date}}",
+      "mileage": "Due at {{mileage}}",
+      "overdue_one": "Overdue by {{count}} day",
+      "overdue_other": "Overdue by {{count}} days",
+      "today": "Due today",
+      "in_one": "In {{count}} day",
+      "in_other": "In {{count}} days"
+    }
+  },
+  "customerContact": {
+    "noCall": "Do not call"
   }
 }

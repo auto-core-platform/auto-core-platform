@@ -449,6 +449,11 @@
     "search": "Search",
     "noMatches": "No matches"
   },
+  "contactValue": {
+    "editContact": "Change {{field}}",
+    "callLabel": "Call",
+    "mailLabel": "Send email"
+  },
   "dateField": {
     "placeholder": "DD.MM.YYYY",
     "openCalendar": "Open calendar",
@@ -520,7 +525,8 @@
       "addItemsFailed": "Failed to add items to PO",
       "updateItemFailed": "Failed to update PO item",
       "deleteItemFailed": "Failed to delete PO item",
-      "deleteFailed": "Failed to delete purchase order"
+      "deleteFailed": "Failed to delete purchase order",
+      "updateDeliveryFailed": "Failed to save the delivery date"
     },
     "sales": {
       "fetchInvoiceFailed": "Failed to fetch invoice",
@@ -534,7 +540,8 @@
       "recordPickerlContactFailed": "Failed to record Pickerl contact"
     },
     "vendors": {
-      "articlesLoadFailed": "Failed to load vendor articles"
+      "articlesLoadFailed": "Failed to load vendor articles",
+      "bankHistoryLoadFailed": "Failed to load bank details history"
     },
     "workshop": {
       "deleteTaskFailed": "Failed to delete task",
@@ -668,5 +675,13 @@
       "currentQuarter": "Current quarter",
       "fiscalYearToDate": "Fiscal year to date"
     }
+  },
+  "remainingDays": {
+    "today": "today",
+    "tomorrow": "tomorrow",
+    "inDays": "in {{count}} days",
+    "overdueOne": "1 day ago",
+    "overdue": "{{count}} days ago",
+    "expired": "expired"
   }
 }

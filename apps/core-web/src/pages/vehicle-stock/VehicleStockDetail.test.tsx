@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 import * as vehicleStockApi from '@/api/vehicle-stock'
+import * as workshopApi from '@/api/workshop'
 import { toast } from 'sonner'
 import { deVehicleStock } from '@/test/de-vehicleStock'
 import errorsDe from '../../../../../locales/de/errors.json'
@@ -13,7 +14,11 @@ vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') 
 vi.mock('@/api/vehicle-stock')
 vi.mock('@/api/vehicle-listing', () => ({ useVehicleListing: () => ({ data: null, isLoading: false, isError: false }) }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
-vi.mock('@/api/workshop', () => ({ useCreateWorkshopOrder: () => ({ mutateAsync: vi.fn() }) }))
+vi.mock('@/api/workshop', () => ({
+  useCreateWorkshopOrder: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useCreateWorkshopTask: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useWorkshopOrders: vi.fn(),
+}))
 vi.mock('@/api/customers', () => ({
   useCustomers: () => ({ data: { data: [{ id: 'cust-9', type: 'PRIVATE', first_name: 'Pilot', last_name: 'Customer' }] } }),
 }))
@@ -27,6 +32,12 @@ const stockVehicle = {
 function mockDetail(result: { data?: unknown; isLoading?: boolean; error?: Error | null }) {
   vi.mocked(vehicleStockApi.useVehicleStockDetail).mockReturnValue(
     result as unknown as ReturnType<typeof vehicleStockApi.useVehicleStockDetail>,
+  )
+}
+
+function mockPrepOrders(result: { data?: unknown; isLoading?: boolean; isError?: boolean }) {
+  vi.mocked(workshopApi.useWorkshopOrders).mockReturnValue(
+    { isLoading: false, isError: false, ...result } as unknown as ReturnType<typeof workshopApi.useWorkshopOrders>,
   )
 }
 
@@ -44,6 +55,13 @@ describe('VehicleStockDetail (AUT-659)', () => {
   afterEach(cleanup)
   beforeEach(() => {
     vi.clearAllMocks()
+    mockPrepOrders({ data: { data: [] } })
+    vi.mocked(vehicleStockApi.useCreateVehicleCost).mockReturnValue(
+      { mutateAsync: vi.fn(), isPending: false } as unknown as ReturnType<typeof vehicleStockApi.useCreateVehicleCost>,
+    )
+    vi.mocked(vehicleStockApi.useReverseVehicleCost).mockReturnValue(
+      { mutateAsync: vi.fn(), isPending: false } as unknown as ReturnType<typeof vehicleStockApi.useReverseVehicleCost>,
+    )
     vi.mocked(vehicleStockApi.usePatchVehicleStock).mockReturnValue(
       { mutateAsync: vi.fn() } as unknown as ReturnType<typeof vehicleStockApi.usePatchVehicleStock>,
     )
@@ -73,8 +91,8 @@ describe('VehicleStockDetail (AUT-659)', () => {
     mockDetail({ data: stockVehicle })
     const { container } = renderPage()
 
-    const empty = container.querySelector('[data-slot="empty"]')
-    expect(empty).toHaveTextContent(deVehicleStock.stockDetail.noLedger)
+    const empties = [...container.querySelectorAll('[data-slot="empty"]')]
+    expect(empties.some((empty) => empty.textContent?.includes(deVehicleStock.stockDetail.noLedger))).toBe(true)
     expect(screen.queryByRole('table')).toBeNull()
   })
 

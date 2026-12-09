@@ -19,7 +19,9 @@
   },
   "aria": {
     "mainNavigation": "Main navigation",
-    "navigatedTo": "Navigated to {{title}}"
+    "navigatedTo": "Navigated to {{title}}",
+    "stockTransfersOpenSteps_one": "{{count}} open step",
+    "stockTransfersOpenSteps_other": "{{count}} open steps"
   },
   "phoneNav": {
     "aria": "Quick access",
@@ -163,6 +165,7 @@
       "vendor": "Vendors",
       "purchaseOrder": "Purchase orders",
       "purchaseInvoice": "Purchase bills",
+      "stockTransfer": "Stock transfers",
       "employee": "Employees",
       "user": "Users",
       "legalEntity": "Legal entities",
@@ -217,6 +220,10 @@
       "createInventoryItem": {
         "label": "Create item",
         "description": "Add a new stock item."
+      },
+      "createStockTransfer": {
+        "label": "New stock transfer",
+        "description": "Move parts between sites."
       },
       "createTyreSet": {
         "label": "Store tyre set",

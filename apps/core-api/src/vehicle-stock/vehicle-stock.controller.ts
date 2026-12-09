@@ -25,6 +25,8 @@ import {
 } from './vehicle-stock-query.service.js';
 import { PatchVehicleStockDto } from './dto/patch-vehicle-stock.dto.js';
 import { MoveVehicleSiteDto } from './dto/move-vehicle-site.dto.js';
+import { CreateVehicleCostDto } from './dto/vehicle-cost.dto.js';
+import { VehicleCostService } from './vehicle-cost.service.js';
 import { VehicleStockMoveService } from './vehicle-stock-move.service.js';
 import { VehicleStockReportsService } from './vehicle-stock-reports.service.js';
 import {
@@ -39,6 +41,8 @@ import {
   GewaehrleistungDueListQueryDto,
   GewaehrleistungDueListResponseDto,
 } from './dto/gewaehrleistung-due-list.dto.js';
+import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { GewaehrleistungDueContactService } from './gewaehrleistung/gewaehrleistung-due-contact.service.js';
 import { GewaehrleistungDueCursorListService } from './gewaehrleistung/gewaehrleistung-due-cursor-list.service.js';
 import { SCOPE_CONTEXT_HEADER } from '../auth/scope-context/scope-context.constants.js';
 import { CappedListCountResponseDto } from '../common/dto/list-cursor-response.dto.js';
@@ -61,8 +65,11 @@ export class VehicleStockController {
   constructor(
     private readonly stock: VehicleStockQueryService,
     private readonly moves: VehicleStockMoveService,
+    private readonly costs: VehicleCostService,
     private readonly reports: VehicleStockReportsService,
     private readonly gewaehrleistungDueCursorList: GewaehrleistungDueCursorListService,
+    private readonly gewaehrleistungDueContact: GewaehrleistungDueContactService,
+    private readonly tenantContext: TenantContextService,
   ) {}
 
   @Get('capped-count')
@@ -194,7 +201,7 @@ export class VehicleStockController {
     required: false,
     description: 'Required in cursor mode (ADR-0038).',
   })
-  gewaehrleistungDue(
+  async gewaehrleistungDue(
     @Query() query: GewaehrleistungDueListQueryDto,
     @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
   ) {
@@ -204,7 +211,14 @@ export class VehicleStockController {
         scopeContext,
       );
     }
-    return this.stock.listGewaehrleistungDue(query);
+    const list = await this.stock.listGewaehrleistungDue(query);
+    return {
+      ...list,
+      data: await this.gewaehrleistungDueContact.withPhoneConsent(
+        await this.tenantContext.getTenantId(),
+        list.data,
+      ),
+    };
   }
 
   @Get(':vehicleId')
@@ -226,5 +240,23 @@ export class VehicleStockController {
     @Body() dto: MoveVehicleSiteDto,
   ) {
     return this.moves.moveAcrossSites(vehicleId, dto);
+  }
+
+  @Post(':vehicleId/costs')
+  @ApiOperation({ summary: 'Book external cost on a stock vehicle' })
+  createCost(
+    @Param('vehicleId') vehicleId: string,
+    @Body() dto: CreateVehicleCostDto,
+  ) {
+    return this.costs.create(vehicleId, dto);
+  }
+
+  @Post(':vehicleId/costs/:entryId/reverse')
+  @ApiOperation({ summary: 'Cancel (storno) a booked external cost entry' })
+  reverseCost(
+    @Param('vehicleId') vehicleId: string,
+    @Param('entryId') entryId: string,
+  ) {
+    return this.costs.reverse(vehicleId, entryId);
   }
 }

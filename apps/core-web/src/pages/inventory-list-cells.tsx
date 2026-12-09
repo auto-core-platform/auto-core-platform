@@ -5,7 +5,8 @@ import { DataTablePendingIcon, InteractionErrorMarker, isDataTablePendingRow } f
 import { SupersededByLink } from '@/components/inventory/SupersededByLink'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import type { PendingCreateRow } from '@/features/interaction/use-list-pending-create'
-import { formatCurrency, formatNumber } from '@/lib/format'
+import { formatCurrency } from '@/lib/format'
+import { useQuantityWithUnit } from '@/lib/inventory-unit'
 
 export function InventoryStatusCell({ item }: { item: InventoryItem }) {
   if (isDataTablePendingRow(item) || item.status === 'IN_STOCK') return null
@@ -82,11 +83,12 @@ const LOW_STOCK_MAX = 2
 /** Available quantity with unit; low stock is highlighted and labelled for screen readers. Pending rows show nothing. */
 export function InventoryQuantityCell({ item }: { item: InventoryItem }) {
   const { t } = useTranslation('inventory')
+  const formatQuantity = useQuantityWithUnit()
   if (isDataTablePendingRow(item) || !Number.isFinite(item.quantity_available)) return null
   const low = item.quantity_available <= LOW_STOCK_MAX
   return (
     <span data-low-stock={low} className={low ? 'font-semibold text-destructive' : 'font-medium'}>
-      {t('partsList.quantityPieces', { qty: formatNumber(item.quantity_available) })}
+      {formatQuantity(item.quantity_available, item.unit)}
       {low ? <span className="sr-only"> ({t('partsList.lowStock')})</span> : null}
     </span>
   )

@@ -24,6 +24,9 @@ describe('VendorService', () => {
       findMany: jest.fn(),
       count: jest.fn(),
     },
+    auditLog: {
+      findMany: jest.fn(),
+    },
     purchaseOrder: {
       count: jest.fn(),
     },
@@ -91,6 +94,96 @@ describe('VendorService', () => {
     });
   });
 
+  describe('bank details (AUT-1828)', () => {
+    const base = { name: 'ZZ', email: 'a@b.at', accountNumber: 'ZZ-1' };
+
+    it('stores a normalized IBAN and BIC scoped to the tenant on create', async () => {
+      mockPrisma.vendor.create.mockResolvedValue({ id: 'v-1' });
+
+      await service.create({
+        ...base,
+        iban: 'AT61 1904 3002 3457 3201',
+        bic: 'bkauatww',
+      });
+
+      expect(mockPrisma.vendor.create.mock.calls[0][0].data).toMatchObject({
+        tenant_id: 'tenant-1',
+        iban: 'AT611904300234573201',
+        bic: 'BKAUATWW',
+      });
+    });
+
+    it('rejects an invalid IBAN on create without writing', async () => {
+      await expect(
+        service.create({ ...base, iban: 'AT611904300234573202' }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(mockPrisma.vendor.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects an invalid IBAN on update without writing', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'v-1' });
+
+      await expect(
+        service.update('v-1', { iban: 'DE00 1234' }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(mockPrisma.vendor.update).not.toHaveBeenCalled();
+    });
+
+    it('clears the IBAN with null and leaves the BIC alone', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({
+        id: 'v-1',
+        payment_term_days: null,
+        skonto_days: null,
+        skonto_percent: null,
+      });
+      mockPrisma.vendor.update.mockResolvedValue({ id: 'v-1' });
+
+      await service.update('v-1', { iban: null });
+
+      const data = mockPrisma.vendor.update.mock.calls[0][0].data;
+      expect(data.iban).toBeNull();
+      expect('bic' in data).toBe(false);
+    });
+
+    it('returns masked bank changes from the tenant audit log', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'v-1' });
+      mockPrisma.auditLog.findMany.mockResolvedValue([
+        {
+          before: { iban: null },
+          after: { iban: 'AT611904300234573201' },
+          actor_email: 'buchhaltung@example.test',
+          occurred_at: new Date('2026-01-01T10:00:00Z'),
+        },
+      ]);
+
+      const history = await service.getBankHistory('v-1');
+
+      expect(mockPrisma.auditLog.findMany.mock.calls[0][0].where).toMatchObject(
+        {
+          tenant_id: 'tenant-1',
+          entity_type: 'Vendor',
+          entity_id: 'v-1',
+        },
+      );
+      expect(history).toEqual([
+        expect.objectContaining({
+          field: 'iban',
+          oldValue: null,
+          newValue: 'AT61************3201',
+          actorEmail: 'buchhaltung@example.test',
+        }),
+      ]);
+    });
+
+    it('answers 404 for the history of an unknown vendor', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue(null);
+
+      await expect(service.getBankHistory('nope')).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+    });
+  });
+
   describe('payment terms (AUT-1537)', () => {
     const base = { name: 'ZZ', email: 'a@b.at', accountNumber: 'ZZ-1' };
 
@@ -152,7 +245,80 @@ describe('VendorService', () => {
 
       await service.update('v-1', { skontoDays: null, skontoPercent: null });
       const arg = mockPrisma.vendor.update.mock.calls[0][0];
-      expect(arg.data).toMatchObject({ skonto_days: null, skonto_percent: null });
+      expect(arg.data).toMatchObject({
+        skonto_days: null,
+        skonto_percent: null,
+      });
+    });
+  });
+
+  describe('address and VAT ID (AUT-1829)', () => {
+    const base = { name: 'ZZ', email: 'a@b.at', accountNumber: 'ZZ-1' };
+
+    it('stores the address and a VAT ID without spaces, country upper case', async () => {
+      mockPrisma.vendor.create.mockResolvedValue({ id: 'v1' });
+      await service.create({
+        ...base,
+        addressStreet: ' Ring 1 ',
+        addressZip: '1010',
+        addressCity: 'Wien',
+        addressCountry: 'at',
+        vatId: 'atu 1234 5678',
+      });
+      expect(mockPrisma.vendor.create.mock.calls[0][0].data).toMatchObject({
+        tenant_id: 'tenant-1',
+        address_street: 'Ring 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+        address_country: 'AT',
+        vat_id: 'ATU12345678',
+      });
+    });
+
+    it('rejects a VAT ID that does not fit the country with a field error code', async () => {
+      await expect(
+        service.create({ ...base, addressCountry: 'AT', vatId: 'DE123456789' }),
+      ).rejects.toMatchObject({
+        response: { code: 'VENDOR_VAT_ID_INVALID', field: 'vatId' },
+      });
+      await expect(
+        service.create({ ...base, vatId: 'ATU123' }),
+      ).rejects.toMatchObject({ response: { code: 'VENDOR_VAT_ID_INVALID' } });
+      expect(mockPrisma.vendor.create).not.toHaveBeenCalled();
+    });
+
+    it('accepts an EU VAT ID of another country and maps GR to the EL prefix', async () => {
+      mockPrisma.vendor.create.mockResolvedValue({ id: 'v1' });
+      await service.create({ ...base, addressCountry: 'FR', vatId: 'FR12345678901' });
+      await service.create({ ...base, addressCountry: 'GR', vatId: 'EL123456789' });
+      expect(mockPrisma.vendor.create).toHaveBeenCalledTimes(2);
+    });
+
+    it('rejects a country that is not a two-letter code', async () => {
+      await expect(
+        service.create({ ...base, addressCountry: 'Austria' }),
+      ).rejects.toMatchObject({
+        response: { code: 'VENDOR_COUNTRY_INVALID', field: 'addressCountry' },
+      });
+    });
+
+    it('checks an update against the stored country and clears a field with blank', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({
+        id: 'v1',
+        address_country: 'AT',
+        vat_id: null,
+        skonto_percent: null,
+      });
+      await expect(
+        service.update('v1', { vatId: 'DE123456789' }),
+      ).rejects.toMatchObject({ response: { code: 'VENDOR_VAT_ID_INVALID' } });
+
+      mockPrisma.vendor.update.mockResolvedValue({ id: 'v1' });
+      await service.update('v1', { addressStreet: '', vatId: 'ATU12345678' });
+      const data = mockPrisma.vendor.update.mock.calls[0][0].data;
+      expect(data.address_street).toBeNull();
+      expect(data.vat_id).toBe('ATU12345678');
+      expect(data.address_city).toBeUndefined();
     });
   });
 

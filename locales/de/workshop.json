@@ -565,6 +565,8 @@
       "mechanicDoubleBookedDescription": "Dieser Mechaniker ist in diesem Zeitraum bereits für {{orderNumber}} eingeplant. Sie können trotzdem planen.",
       "bayOccupiedTitle": "Hebebühne belegt",
       "bayOccupiedDescription": "Überlappung mit {{orderNumber}}. Anderen Slot wählen.",
+      "vehicleNoCustomer": "Kein Kunde verknüpft.",
+      "toastVehicleNotFound": "Fahrzeug nicht gefunden. Bitte suchen.",
       "toastSelectVehicle": "Fahrzeug mit verknüpftem Kunden wählen.",
       "toastScheduled": "Werkstattauftrag geplant.",
       "toastCreateFailed": "Werkstattauftrag konnte nicht erstellt werden"
@@ -2082,7 +2084,9 @@
     "taskAdded": "Aufgabe im Auftrag",
     "plannedElsewhere": "In anderem Auftrag geplant",
     "taskAddedToast": "Aufgabe hinzugefügt.",
-    "taskFailed": "Aufgabe konnte nicht hinzugefügt werden."
+    "taskFailed": "Aufgabe konnte nicht hinzugefügt werden.",
+    "takeAsTask": "Als Aufgabe übernehmen",
+    "intakeTaskFailed": "Auftrag angelegt, Aufgabe fehlt: {{actions}}. Im Auftrag hinzufügen."
   },
   "publicBooking": {
     "pageTitle": "Termin buchen",

@@ -301,7 +301,8 @@ export default function SettingsPage() {
     }, [])
     const sessionQuery = useAuthSession()
     const access = useAccess()
-    const { section } = useParams<{ section?: string }>()
+    const { section: sectionParam, entityId } = useParams<{ section?: string; entityId?: string }>()
+    const section = sectionParam ?? (entityId ? 'legal-entities' : undefined)
     const location = useLocation()
     const [searchParams] = useSearchParams()
 

@@ -19,7 +19,9 @@
   },
   "aria": {
     "mainNavigation": "Hauptnavigation",
-    "navigatedTo": "Navigiert zu {{title}}"
+    "navigatedTo": "Navigiert zu {{title}}",
+    "stockTransfersOpenSteps_one": "{{count}} offener Schritt",
+    "stockTransfersOpenSteps_other": "{{count}} offene Schritte"
   },
   "phoneNav": {
     "aria": "Schnellzugriff",
@@ -163,6 +165,7 @@
       "vendor": "Lieferanten",
       "purchaseOrder": "Bestellungen",
       "purchaseInvoice": "Eingangsrechnungen",
+      "stockTransfer": "Umlagerungen",
       "employee": "Mitarbeiter",
       "user": "Benutzer",
       "legalEntity": "Firmen",
@@ -217,6 +220,10 @@
       "createInventoryItem": {
         "label": "Artikel anlegen",
         "description": "Neuen Lagerartikel erfassen."
+      },
+      "createStockTransfer": {
+        "label": "Neue Umlagerung",
+        "description": "Teile zwischen Standorten umlagern."
       },
       "createTyreSet": {
         "label": "Reifensatz einlagern",

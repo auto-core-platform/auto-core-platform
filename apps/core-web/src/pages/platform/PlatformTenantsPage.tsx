@@ -11,9 +11,7 @@ import {
   type UpdatePlatformTenantPayload,
   useCreatePlatformTenant,
   useInvitePlatformTenantAdmin,
-  usePlatformTenants,
   useUpdatePlatformTenant,
-  type ListPlatformTenantsOptions,
 } from '@/api/platform-tenants'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
@@ -30,7 +28,6 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet'
 import { PageLoader } from '@/components/ui/PageLoader'
-import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { getErrorMessage } from '@/lib/error-utils'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -38,11 +35,18 @@ import { InfoHint } from '@/components/ui/info-hint'
 import { TenantStatusAction } from '@/components/platform/TenantStatusAction'
 import { formatDateTime } from '@/lib/format'
 import { TenantFeaturesSection, type TenantFeatureKey } from '@/components/platform/TenantFeaturesSection'
+import {
+  OnboardingChecklist,
+  OnboardingOpenFilter,
+  OnboardingProgressCell,
+} from './PlatformTenantOnboarding'
+import { formatDateUtcMedium } from '@/lib/format/display'
 import { PlatformTenantHistorySection } from './PlatformTenantHistorySection'
 import { PlatformTenantPeopleSections } from './PlatformTenantPeopleSections'
 import { TenantSlugField } from './TenantSlugField'
 import { parseSlugTaken, type SlugTaken } from './tenant-slug-taken'
 import { PlatformTenantCreateDialog } from './PlatformTenantCreateDialog'
+import { useTenantList } from './useTenantList'
 
 type TenantFormState = {
   name: string
@@ -92,26 +96,6 @@ function TenantStatusRow({
   )
 }
 
-const TENANT_SORT_FIELDS = ['name', 'slug', 'memberCount', 'isActive'] as const
-
-/** Old or hand-edited URLs may carry a sort field the API rejects with 400; those fall back to the default order. */
-function isTenantSortField(field: string | undefined): field is (typeof TENANT_SORT_FIELDS)[number] {
-  return TENANT_SORT_FIELDS.some((candidate) => candidate === field)
-}
-
-function toTenantListOptions(params: {
-  search?: string
-  page: number
-  pageSize: number
-  sortField?: string
-  sortDirection?: 'asc' | 'desc'
-}): ListPlatformTenantsOptions {
-  const sort = isTenantSortField(params.sortField)
-    ? { sortField: params.sortField, sortDirection: params.sortDirection }
-    : {}
-  return { includeInactive: true, search: params.search, page: params.page, limit: params.pageSize, ...sort }
-}
-
 function resolveDetailTenant(tenants: PlatformTenant[], selected: PlatformTenant | null) {
   return tenants.find((tenant) => tenant.id === selected?.id) ?? selected
 }
@@ -155,16 +139,20 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
   }, [])
 
   const { sessionLoading, platformRole, activeTenantId } = usePageSession(platformSession)
-  const { queryParams, setPagination, setGlobalFilter, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
-  // The server pages the search result: a new term starts at page one, not on a page that no longer exists.
-  const handleGlobalFilterChange = React.useCallback<typeof setGlobalFilter>(
-    (updater) => {
-      setGlobalFilter(updater)
-      setPagination((previous) => ({ ...previous, pageIndex: 0 }))
-    },
-    [setGlobalFilter, setPagination],
-  )
-  const { data: responseData, error, isLoading, refetch } = usePlatformTenants(toTenantListOptions(queryParams))
+  const {
+    setPagination,
+    handleGlobalFilterChange,
+    tableState,
+    onlyOpenSetup,
+    toggleOnlyOpenSetup,
+    loadedTenants,
+    tenants,
+    pageCount,
+    checkedLimit,
+    error,
+    isLoading,
+    refetch,
+  } = useTenantList()
   const createMutation = useCreatePlatformTenant()
   const updateMutation = useUpdatePlatformTenant()
   const inviteMutation = useInvitePlatformTenantAdmin()
@@ -177,15 +165,13 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
   const [editSlugTaken, setEditSlugTaken] = React.useState<SlugTaken | null>(null)
   const [sheetOpen, setSheetOpen] = React.useState(false)
 
-  const tenants = React.useMemo(() => responseData?.data ?? [], [responseData?.data])
-  const detailTenant = resolveDetailTenant(tenants, selectedTenant)
-
-  const pageCount = Math.max(1, responseData?.meta.totalPages ?? 1)
+  const detailTenant = resolveDetailTenant(loadedTenants, selectedTenant)
 
   const columns = React.useMemo<ColumnDef<PlatformTenant>[]>(
     () => [
       {
         accessorKey: 'name',
+        meta: { mobile: 'title' },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('tenants.columns.name')} />,
         cell: ({ row }) => (
           <div>
@@ -196,10 +182,26 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
       },
       {
         accessorKey: 'memberCount',
+        meta: { mobile: 'trailing' },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('tenants.columns.members')} />,
       },
       {
+        id: 'onboarding',
+        enableSorting: false,
+        meta: { mobile: 'status' },
+        accessorFn: (tenant) => tenant.onboarding.doneCount,
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('tenants.columns.onboarding')} />,
+        cell: ({ row }) => <OnboardingProgressCell onboarding={row.original.onboarding} />,
+      },
+      {
+        accessorKey: 'createdAt',
+        meta: { mobile: 'subtitle' },
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('tenants.columns.createdAt')} />,
+        cell: ({ row }) => formatDateUtcMedium(row.original.createdAt),
+      },
+      {
         accessorKey: 'isActive',
+        meta: { mobile: 'additional' },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('tenants.columns.status')} />,
         cell: ({ row }) => (
           <StatusBadge status={row.original.isActive ? 'ACTIVE' : 'INACTIVE'} />
@@ -331,6 +333,13 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
         pageCount={pageCount}
         isLoading={isLoading}
         searchPlaceholder={t('tenants.searchPlaceholder')}
+        toolbarFilters={
+          <OnboardingOpenFilter
+            active={onlyOpenSetup}
+            onToggle={toggleOnlyOpenSetup}
+            checkedLimit={checkedLimit}
+          />
+        }
         setPagination={setPagination}
         setGlobalFilter={handleGlobalFilterChange}
         rowBehaviour={{
@@ -399,6 +408,8 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
               <div className='rounded-md border border-border bg-muted/50 px-3 py-2 text-sm text-muted-foreground'>
                 {t('tenants.editSheet.currentMembers', { count: detailTenant.memberCount })}
               </div>
+
+              <OnboardingChecklist onboarding={detailTenant.onboarding} />
 
               <SheetFooter>
                 <Button type='submit' disabled={updateMutation.isPending}>

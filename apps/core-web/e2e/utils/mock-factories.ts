@@ -283,6 +283,7 @@ type MockInventoryItem = {
   price: number;
   stock_quantity: number;
   quantity_available: number;
+  unit?: string;
 };
 
 export const createMockInventoryItem = (
@@ -310,6 +311,8 @@ type MockPurchaseOrder = {
   vendor_id: string;
   vendor: MockVendorShape;
   items: unknown[];
+  expected_delivery_date: string | null;
+  sent_at: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -323,6 +326,8 @@ export const createMockPurchaseOrder = (
   vendor_id: 'vendor-123',
   vendor: createMockVendor(),
   items: [],
+  expected_delivery_date: null,
+  sent_at: null,
   createdAt: new Date().toISOString(),
   updatedAt: new Date().toISOString(),
   ...overrides,
@@ -682,6 +687,7 @@ export const createMockStockTransfer = (
   receivedByUserId: null,
   rejectReason: null,
   cancelReason: null,
+  returnReason: null,
   createdAt: '2026-09-17T10:00:00.000Z',
   updatedAt: '2026-09-17T10:00:00.000Z',
   lines: [

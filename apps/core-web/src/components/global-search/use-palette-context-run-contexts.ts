@@ -5,6 +5,7 @@ import { useDeleteVendor } from '@/api/vendors'
 import { useCustomerNoteActionMutations } from '@/features/actions/customer-note-actions'
 import { useVehiclePartyEnd } from '@/features/actions/customer-vehicle-page-actions'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { buildActionDialogHref } from '@/features/actions/use-action-dialog-param'
 import { useInvoicePdfActionContext } from '@/features/actions/invoice-actions'
 import {
   openPurchaseOrderDialogParam,
@@ -22,7 +23,7 @@ import { useSalesOrderPaletteRunContext } from '@/pages/sales-orders/use-sales-o
 import type { PaletteContextTranslations } from './use-palette-context-translations'
 
 export function usePaletteContextRunContexts(
-  { customers: tCustomers, vehicles: tVehicles, finance: tFinance, sales: tSales, vehicleStock: tVehicleStock }: PaletteContextTranslations,
+  { customers: tCustomers, vehicles: tVehicles, finance: tFinance, sales: tSales }: PaletteContextTranslations,
   vehicleId: string,
   customerId: string,
 ) {
@@ -39,7 +40,7 @@ export function usePaletteContextRunContexts(
   const workshop = useWorkOrderActionRunContext()
   const creditNotePdf = usePdfDownload()
   const { runContext: invoice, isLoading: isDownloadingInvoice } = useInvoicePdfActionContext()
-  const startPrep = useStartVehicleStockPrep(tVehicleStock)
+  const startPrep = useStartVehicleStockPrep()
 
   return {
     customer: { navigate, location, onDelete: handleCustomerDelete, t: tCustomers, notes },
@@ -103,6 +104,10 @@ export function usePaletteContextRunContexts(
       },
     },
     invoice: isDownloadingInvoice ? undefined : { ...invoice, navigate },
-    vehicleStock: { navigate, startPrep },
+    vehicleStock: {
+      navigate,
+      startPrep,
+      openCostDialog: () => navigate(buildActionDialogHref(location.pathname, ENTITY_ACTION_IDS.vehicleStockCostAdd, location.search), { replace: true }),
+    },
   }
 }

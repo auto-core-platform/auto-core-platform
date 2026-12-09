@@ -34,6 +34,9 @@ const mockPrisma = {
     groupBy: jest.fn(),
     count: jest.fn(),
   },
+  employeeWorkSchedule: {
+    findMany: jest.fn(),
+  },
   attendanceEvent: {
     count: jest.fn(),
   },
@@ -110,6 +113,7 @@ describe('EmployeeService', () => {
     });
     mockPrisma.employeeLeaveBalance.findMany.mockResolvedValue([]);
     mockPrisma.leaveRequest.groupBy.mockResolvedValue([]);
+    mockPrisma.employeeWorkSchedule.findMany.mockResolvedValue([]);
     mockPrisma.employeeLeaveBalance.upsert.mockResolvedValue({
       id: 'balance-1',
       employee_id: 'emp-1',

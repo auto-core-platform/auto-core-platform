@@ -1434,6 +1434,23 @@
         "capNet": {
           "range": "Enter a value of 0 or more"
         }
+      },
+      "state": {
+        "saved": "Saved",
+        "unsaved": "Not saved"
+      }
+    },
+    "detail": {
+      "navAria": "Legal entity sections",
+      "sections": {
+        "invoice-data": "Invoice data",
+        "shop-supplies": "Shop supplies",
+        "accounting": "Accounting",
+        "branding": "Letterhead"
+      },
+      "accounting": {
+        "open": "Edit in accounting export",
+        "loadFailed": "Status unavailable"
       }
     },
     "deactivateDialog": {

@@ -140,6 +140,9 @@ export class InventoryItemResponseDto {
   @ApiProperty()
   quantity_available!: number;
 
+  @ApiProperty({ description: 'Unit of measure (pcs, l, m, kg, set)' })
+  unit!: string;
+
   @ApiProperty()
   warehouse_location!: string;
 
@@ -188,6 +191,9 @@ export class InventoryTransactionItemDto {
 
   @ApiProperty()
   name!: string;
+
+  @ApiProperty({ description: 'Unit of measure (pcs, l, m, kg, set)' })
+  unit!: string;
 }
 
 export class InventoryTransactionLocationDto {
@@ -196,6 +202,36 @@ export class InventoryTransactionLocationDto {
 
   @ApiProperty()
   code!: string;
+}
+
+export const LEDGER_REFERENCE_KINDS = [
+  'MANUAL_RECEIPT',
+  'MANUAL_ADJUSTMENT',
+  'MANUAL_REVERSAL',
+  'REVALUATION',
+  'OPENING_STOCK',
+  'TRANSFER',
+  'STOCK_TRANSFER',
+  'PURCHASE_ORDER',
+  'INVENTORY_COUNT',
+  'INVOICE',
+  'DELIVERY_NOTE',
+  'WORK_ORDER',
+  'OTHER',
+] as const;
+
+export class InventoryTransactionReferenceDto {
+  @ApiProperty({
+    enum: LEDGER_REFERENCE_KINDS,
+    enumName: 'LedgerReferenceKind',
+  })
+  kind!: (typeof LEDGER_REFERENCE_KINDS)[number];
+
+  @ApiProperty({ type: String, nullable: true })
+  number!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  document_id!: string | null;
 }
 
 export class InventoryTransactionResponseDto {
@@ -210,6 +246,9 @@ export class InventoryTransactionResponseDto {
 
   @ApiProperty({ type: String, required: false, nullable: true })
   reference_id?: string | null;
+
+  @ApiProperty({ type: InventoryTransactionReferenceDto, required: false })
+  reference?: InventoryTransactionReferenceDto;
 
   @ApiProperty({ type: String, required: false, nullable: true })
   cost_basis?: string | null;

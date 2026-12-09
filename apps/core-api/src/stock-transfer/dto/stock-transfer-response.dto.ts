@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { StockTransferStatus } from '@prisma/client';
+import { StockTransferReturnReason, StockTransferStatus } from '@prisma/client';
 
 export class StockTransferLineResponseDto {
   @ApiProperty()
@@ -94,6 +94,9 @@ export class StockTransferResponseDto {
   @ApiProperty({ type: String, nullable: true })
   cancelReason!: string | null;
 
+  @ApiProperty({ enum: StockTransferReturnReason, nullable: true })
+  returnReason!: StockTransferReturnReason | null;
+
   @ApiProperty({ type: String, format: 'date-time' })
   createdAt!: Date;
 
@@ -102,6 +105,15 @@ export class StockTransferResponseDto {
 
   @ApiProperty({ type: [StockTransferLineResponseDto] })
   lines!: StockTransferLineResponseDto[];
+}
+
+export class StockTransferOpenStepsResponseDto {
+  @ApiProperty({
+    example: 3,
+    description:
+      'Transfer steps the caller can act on at the site: approve/reject (OWNER/ADMIN) and ship at the source, receive at the destination.',
+  })
+  count!: number;
 }
 
 export class StockTransferHistoryLineDto {

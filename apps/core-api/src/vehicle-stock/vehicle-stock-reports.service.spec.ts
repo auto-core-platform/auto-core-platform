@@ -30,7 +30,122 @@ describe('VehicleStockReportsService', () => {
     );
   });
 
+  it('uses the listing price over the draft price and calculates the profit by tax scheme', async () => {
+    const base = {
+      make: 'VW',
+      model: 'Golf',
+      year: 2020,
+      vin: null,
+      plate: null,
+      inventory_role: 'USED',
+      stock_status: 'IN_STOCK',
+      stock_received_at: new Date('2026-01-01T00:00:00Z'),
+      location: null,
+    };
+    prisma.vehicle.findMany.mockResolvedValue([
+      {
+        ...base,
+        id: 'listing-std',
+        tax_scheme: 'STANDARD',
+        stock_cost_basis: new Prisma.Decimal('10000'),
+        sales: [{ sale_price: new Prisma.Decimal('12000') }],
+        purchases: [
+          {
+            listings: [
+              {
+                price_gross_eur: new Prisma.Decimal('24990'),
+                vat_display: 'STANDARD',
+              },
+            ],
+          },
+        ],
+      },
+      {
+        ...base,
+        id: 'draft-margin',
+        tax_scheme: 'MARGIN',
+        stock_cost_basis: new Prisma.Decimal('10000'),
+        sales: [{ sale_price: new Prisma.Decimal('12000') }],
+        purchases: [],
+      },
+      {
+        // Old cycle's listing is not returned: the current RECEIVED purchase has none.
+        ...base,
+        id: 'new-cycle-no-listing',
+        tax_scheme: 'STANDARD',
+        stock_cost_basis: new Prisma.Decimal('10000'),
+        sales: [{ sale_price: new Prisma.Decimal('12000') }],
+        purchases: [{ listings: [] }],
+      },
+      {
+        ...base,
+        id: 'no-price',
+        tax_scheme: null,
+        stock_cost_basis: new Prisma.Decimal('10000'),
+        sales: [],
+        purchases: [],
+      },
+    ]);
+    prisma.vehicle.count.mockResolvedValue(0);
+    prisma.vehicle.aggregate.mockResolvedValue({
+      _count: { id: 0 },
+      _sum: { stock_cost_basis: null },
+    });
+
+    const report = await service.stockAge({});
+
+    expect(report.data[0]).toMatchObject({
+      asking_price: '24990.00',
+      asking_price_source: 'LISTING',
+      calculated_profit: '10825.00',
+    });
+    expect(report.data[1]).toMatchObject({
+      asking_price: '12000.00',
+      asking_price_source: 'SALE_DRAFT',
+      calculated_profit: '1666.67',
+    });
+    expect(report.data[2]).toMatchObject({
+      asking_price: '12000.00',
+      asking_price_source: 'SALE_DRAFT',
+      calculated_profit: '0.00',
+    });
+    expect(report.data[3]).toMatchObject({
+      asking_price: null,
+      asking_price_source: null,
+      calculated_profit: null,
+    });
+    expect(report.summary.page_calculated_profit_total).toBe('12491.67');
+    const query = prisma.vehicle.findMany.mock.calls[0][0];
+    expect(query.include.purchases).toMatchObject({
+      where: { tenant_id: 'tenant-1', status: 'RECEIVED' },
+      take: 1,
+    });
+    expect(query.include.purchases.select.listings.where).toMatchObject({
+      tenant_id: 'tenant-1',
+      site_id: 'site-1',
+    });
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   it('pages stock age in Prisma and aggregates aged stock by the current cycle snapshot', async () => {
+    jest.useFakeTimers({
+      now: new Date('2026-12-09T12:00:00Z'),
+      doNotFake: [
+        'nextTick',
+        'setImmediate',
+        'clearImmediate',
+        'setInterval',
+        'clearInterval',
+        'setTimeout',
+        'clearTimeout',
+        'queueMicrotask',
+        'performance',
+        'hrtime',
+      ],
+    });
     const stockReceivedAt = new Date('2026-07-01T00:00:00Z');
     prisma.vehicle.findMany.mockResolvedValue([
       {
@@ -46,6 +161,7 @@ describe('VehicleStockReportsService', () => {
         stock_cost_basis: new Prisma.Decimal('10300'),
         location: { name: 'Halle 1' },
         sales: [],
+        purchases: [],
       },
       {
         id: 'vehicle-2',
@@ -60,6 +176,7 @@ describe('VehicleStockReportsService', () => {
         stock_cost_basis: null,
         location: null,
         sales: [],
+        purchases: [],
       },
     ]);
     prisma.vehicle.count
@@ -94,6 +211,17 @@ describe('VehicleStockReportsService', () => {
       '91_180': 1,
       over_180: 5,
     });
+    expect(report.summary.totals).toEqual({
+      count: 1,
+      cost_basis: '10300.00',
+      average_days_in_stock: 161,
+      over_90_count: 1,
+      over_90_cost_basis: '10300.00',
+      over_90_share_percent: 100,
+    });
+    expect(prisma.vehicle.aggregate.mock.calls[1][0].where).toEqual(
+      prisma.vehicle.findMany.mock.calls[0][0].where,
+    );
     expect(report.meta).toMatchObject({ total: 2, page: 2, limit: 10 });
     const pageQuery = prisma.vehicle.findMany.mock.calls[0][0];
     expect(pageQuery).toMatchObject({ skip: 10, take: 10 });
@@ -118,6 +246,26 @@ describe('VehicleStockReportsService', () => {
     });
   });
 
+  it('returns empty totals with null average and share when no vehicle matches', async () => {
+    prisma.vehicle.findMany.mockResolvedValue([]);
+    prisma.vehicle.count.mockResolvedValue(0);
+    prisma.vehicle.aggregate.mockResolvedValue({
+      _count: { id: 0 },
+      _sum: { stock_cost_basis: null },
+    });
+
+    const report = await service.stockAge({});
+
+    expect(report.summary.totals).toEqual({
+      count: 0,
+      cost_basis: '0.00',
+      average_days_in_stock: null,
+      over_90_count: 0,
+      over_90_cost_basis: '0.00',
+      over_90_share_percent: null,
+    });
+  });
+
   it('uses invoice net for margin and pages without requiring the vehicle current site', async () => {
     prisma.vehicleSale.findMany.mockResolvedValue([
       {
@@ -127,11 +275,18 @@ describe('VehicleStockReportsService', () => {
         cost_basis_snapshot: new Prisma.Decimal('10000.00'),
         days_to_sell_snapshot: 4,
         invoice: {
+          id: 'invoice-1',
+          invoice_number: 'RE-2026-0001',
           date: new Date('2026-10-05T00:00:00Z'),
           total_net: new Prisma.Decimal('11666.67'),
           tax_mode: 'MARGIN_SCHEME',
         },
         vehicle: { id: 'vehicle-1', make: 'Audi', model: 'A4', year: 2020 },
+        customer: {
+          company_name: null,
+          first_name: 'Max',
+          last_name: 'Muster',
+        },
       },
     ]);
     prisma.vehicleSale.count.mockResolvedValueOnce(1).mockResolvedValueOnce(1);
@@ -159,11 +314,14 @@ describe('VehicleStockReportsService', () => {
       limit: 10,
     });
 
+    expect(report.data[0].invoice_id).toBe('invoice-1');
+    expect(report.data[0].invoice_number).toBe('RE-2026-0001');
     expect(report.data[0].sale_price).toBe('11666.67');
     expect(report.data[0].gross_margin_eur).toBe('1666.67');
     expect(report.data[0].gross_margin_percent).toBe('14.29');
     expect(report.data[0].days_to_sell).toBe(4);
     expect(report.data[0].margin_taxed).toBe(true);
+    expect(report.data[0].buyer_name).toBe('Max Muster');
     expect(report.totals.by_inventory_role.USED.gross_margin_average).toBe(
       '1666.67',
     );
@@ -172,6 +330,9 @@ describe('VehicleStockReportsService', () => {
     );
     expect(report.totals.gross_margin_known_count).toBe(1);
     expect(report.totals.gross_margin_unknown_count).toBe(0);
+    expect(report.totals.sale_price_total).toBe('11666.67');
+    expect(report.totals.gross_margin_percent_average).toBe('14.29');
+    expect(report.totals.days_to_sell_average).toBe('4.00');
 
     const pageQuery = prisma.vehicleSale.findMany.mock.calls[0][0];
     expect(pageQuery).toMatchObject({ skip: 10, take: 10 });
@@ -213,6 +374,11 @@ describe('VehicleStockReportsService', () => {
           tax_mode: 'STANDARD',
         },
         vehicle: { id: 'vehicle-2', make: 'VW', model: 'Golf', year: 2022 },
+        customer: {
+          company_name: ' Autohaus Beta GmbH ',
+          first_name: 'Max',
+          last_name: 'Muster',
+        },
       },
     ]);
     prisma.vehicleSale.count.mockResolvedValueOnce(1).mockResolvedValueOnce(0);
@@ -236,6 +402,7 @@ describe('VehicleStockReportsService', () => {
     });
 
     expect(report.data[0].margin_taxed).toBe(false);
+    expect(report.data[0].buyer_name).toBe('Autohaus Beta GmbH');
     expect(report.data[0].gross_margin_eur).toBeNull();
     expect(report.data[0].days_to_sell).toBeNull();
     expect(report.totals.gross_margin_total).toBe('0.00');
@@ -278,6 +445,11 @@ describe('VehicleStockReportsService', () => {
             tax_mode: 'STANDARD',
           },
           vehicle: { id: 'vehicle-1', make: 'VW', model: 'Golf', year: 2022 },
+          customer: {
+            company_name: null,
+            first_name: 'Max',
+            last_name: 'Muster',
+          },
         },
       ]);
       prisma.vehicleSale.count.mockResolvedValue(1);
