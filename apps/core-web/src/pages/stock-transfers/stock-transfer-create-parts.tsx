@@ -3,6 +3,7 @@ import type { TFunction } from 'i18next'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { exceedsAvailable } from './stock-transfer-availability'
 
 export type DraftLine = {
   catalogItemId: string
@@ -86,13 +87,19 @@ export function SiteSelect({
   )
 }
 
+type AvailabilityMap = Map<string, number> | undefined
+
 function PartResults({
   isSearching,
   results,
+  sourceAvailable,
+  destAvailable,
   onPick,
 }: {
   isSearching: boolean
   results: PartResult[]
+  sourceAvailable: AvailabilityMap
+  destAvailable: AvailabilityMap
   onPick: (item: PartResult) => void
 }) {
   const { t } = useTranslation(['inventory', 'common'])
@@ -112,11 +119,21 @@ function PartResults({
     <button
       key={item.id}
       type="button"
-      className="flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-muted/50"
+      className="flex min-h-11 w-full flex-wrap items-center justify-between gap-x-3 px-3 py-2 text-left text-sm hover:bg-muted/50"
       onClick={() => onPick(item)}
     >
       <span className="font-medium">{item.sku}</span>
-      <span className="truncate text-muted-foreground">{item.name}</span>
+      <span className="min-w-0 flex-1 truncate text-muted-foreground">{item.name}</span>
+      <span className="flex gap-3 text-xs text-muted-foreground">
+        {sourceAvailable ? (
+          <span data-testid={`part-source-stock-${item.sku}`}>
+            {t('inventory:stockTransfers.create.availableAtSource', { qty: sourceAvailable.get(item.id) ?? 0 })}
+          </span>
+        ) : null}
+        {destAvailable ? (
+          <span>{t('inventory:stockTransfers.create.availableAtDest', { qty: destAvailable.get(item.id) ?? 0 })}</span>
+        ) : null}
+      </span>
     </button>
   ))
 }
@@ -126,12 +143,16 @@ export function PartSearch({
   onQueryChange,
   isSearching,
   results,
+  sourceAvailable,
+  destAvailable,
   onPick,
 }: {
   query: string
   onQueryChange: (value: string) => void
   isSearching: boolean
   results: PartResult[]
+  sourceAvailable: AvailabilityMap
+  destAvailable: AvailabilityMap
   onPick: (item: PartResult) => void
 }) {
   const { t } = useTranslation(['inventory', 'common'])
@@ -147,7 +168,13 @@ export function PartSearch({
       />
       {query.trim().length > 0 ? (
         <div className="max-h-40 overflow-y-auto rounded-md border border-border">
-          <PartResults isSearching={isSearching} results={results} onPick={onPick} />
+          <PartResults
+            isSearching={isSearching}
+            results={results}
+            sourceAvailable={sourceAvailable}
+            destAvailable={destAvailable}
+            onPick={onPick}
+          />
         </div>
       ) : null}
     </div>
@@ -158,9 +185,12 @@ export function DraftLineRow({
   line,
   showSourceBin,
   sourceBins,
+  available,
   onChange,
 }: {
   line: DraftLine
+  /** Available stock at the source site; undefined while unknown. */
+  available: number | undefined
   showSourceBin: boolean
   sourceBins: SourceBin[]
   onChange: (patch: Partial<DraftLine>) => void
@@ -182,6 +212,11 @@ export function DraftLineRow({
           onChange={(event) => onChange({ requestedQty: event.target.value })}
           aria-label={t('inventory:stockTransfers.create.requestedQtyAria', { sku: line.sku })}
         />
+        {exceedsAvailable(line.requestedQty, available) ? (
+          <p role="status" data-testid={`qty-warning-${line.sku}`} className="text-xs text-warning">
+            {t('inventory:stockTransfers.create.qtyExceedsAvailable', { qty: available })}
+          </p>
+        ) : null}
         {showSourceBin ? (
           <Select value={line.sourceLocationId ?? undefined} onValueChange={(value) => onChange({ sourceLocationId: value })}>
             <SelectTrigger aria-label={t('inventory:stockTransfers.create.sourceBinAria', { sku: line.sku })}>

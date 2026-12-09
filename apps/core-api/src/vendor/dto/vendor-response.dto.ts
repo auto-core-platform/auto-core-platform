@@ -16,6 +16,20 @@ export class VendorResponseDto {
   @ApiProperty()
   account_number!: string;
 
+  @ApiProperty({ type: Number, nullable: true, required: false })
+  payment_term_days?: number | null;
+
+  @ApiProperty({ type: Number, nullable: true, required: false })
+  skonto_days?: number | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    required: false,
+    description: 'Decimal string',
+  })
+  skonto_percent?: string | null;
+
   @ApiProperty({ type: [BrandResponseDto], required: false })
   supportedBrands?: BrandResponseDto[];
 

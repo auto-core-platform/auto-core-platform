@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Header,
   HttpException,
@@ -95,6 +96,18 @@ export class InvoicesController {
     @Body() dto: UpdateInvoiceDiscountsDto,
   ) {
     return this.invoicesService.updateDiscounts(id, dto);
+  }
+
+  @Patch(':id/regenerate')
+  @ApiOkResponse({ type: InvoiceResponseDto })
+  regenerate(@Param('id', ParseUUIDPipe) id: string) {
+    return this.invoicesService.regenerateDraft(id);
+  }
+
+  @Delete(':id')
+  @ApiOkResponse({ schema: { type: 'object' } })
+  discard(@Param('id', ParseUUIDPipe) id: string) {
+    return this.invoicesService.discardDraft(id);
   }
 
   @Patch(':id/issue')

@@ -29,6 +29,8 @@ import {
 import { isApiKeyToken } from './api-key-token.js';
 
 const BEARER_PREFIX = 'Bearer ';
+// Express routes case-insensitively, so the path test must be too.
+const PUBLIC_API_V1_PATH = /(^|\/)public\/v1(\/|$)/i;
 
 type Refusal = {
   principal: ApiKeyPrincipal;
@@ -46,7 +48,8 @@ export type ApiKeyRequest = Request & {
 /**
  * Global guard that runs before the Firebase session guard (ADR-0026).
  *
- * - Not a tenant API key (no `acp_live_` Bearer token): pass through to the session guard.
+ * - Not a tenant API key (no `acp_live_` Bearer token): pass through to the session guard, except on
+ *   `/public/v1/*`, which is API-key-only (403 `PUBLIC_API_KEY_REQUIRED`).
  * - API key on a @Public route: pass through unauthenticated, as for any other credential.
  * - API key otherwise: verify the secret, then apply in this order: revoked or expired (401), unmapped
  *   route (403, deny by default), missing scope (403), per-key budget (429 with Retry-After), and
@@ -66,6 +69,9 @@ export class ApiKeyAuthGuard implements CanActivate {
     const request = http.getRequest<ApiKeyRequest>();
     const token = readBearerToken(request.headers.authorization);
     if (!token || !isApiKeyToken(token)) {
+      if (token) {
+        this.assertNotPublicApiRoute(context, request);
+      }
       return true;
     }
 
@@ -126,6 +132,23 @@ export class ApiKeyAuthGuard implements CanActivate {
 
     await this.authenticator.touchLastUsed(principal, now);
     return true;
+  }
+
+  /** `/public/v1/*` is for tenant API keys only: a session token never passes (AUT-2421); no credential falls through to the session guard's 401. */
+  private assertNotPublicApiRoute(
+    context: ExecutionContext,
+    request: ApiKeyRequest,
+  ): void {
+    // Route metadata decides first (immune to URL spelling); the path test is a second line.
+    const keyRoute = this.reflector.getAllAndOverride<
+      PublicApiScope | undefined
+    >(PUBLIC_API_SCOPE_KEY, [context.getHandler(), context.getClass()]);
+    if (keyRoute || PUBLIC_API_V1_PATH.test(request.path ?? '')) {
+      throw new ForbiddenException({
+        code: 'PUBLIC_API_KEY_REQUIRED',
+        message: 'The public API accepts tenant API keys only.',
+      });
+    }
   }
 
   /** Decision order of ADR-0042 section 7: the write flag comes before the scope check. */
