@@ -488,6 +488,9 @@
       "confirmSourceBin": "Confirm source bin",
       "receiveQtyPlaceholder": "Receive qty",
       "destinationBin": "Destination bin",
+      "destinationFixed": "Destination fixed",
+      "destinationFixedHint": "The remainder goes to the same bin; move it afterwards in stock.",
+      "destinationFixedAria": "Note on the fixed destination bin",
       "returnQtyPlaceholder": "Return qty",
       "summary": {
         "approved": "Approved {{qty}}",

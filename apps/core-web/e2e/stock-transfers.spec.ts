@@ -689,7 +689,7 @@ test.describe('Stock Transfer fulfilment controls on a phone (AUT-909)', () => {
       await expect(page.locator('body')).not.toContainText(SOURCE_BIN_UUID)
     })
 
-    test(`receives and returns a shipped transfer at ${width}x${height}`, async ({ page }) => {
+    test(`receives and returns a shipped transfer at ${width}x${height}`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height })
       await routeTransferDetail(
         page,
@@ -701,7 +701,12 @@ test.describe('Stock Transfer fulfilment controls on a phone (AUT-909)', () => {
       await expect(row).toHaveCount(1)
       await expect(row.getByPlaceholder(detailCopy.receiveQtyPlaceholder)).toBeVisible()
       await expect(row.getByPlaceholder(detailCopy.returnQtyPlaceholder)).toBeVisible()
-      await expect(row.getByRole('combobox')).toBeVisible()
+      await expect(row.getByRole('combobox')).toHaveCount(0)
+      await expect(row.getByText(detailCopy.destinationFixed)).toBeVisible()
+      await testInfo.attach(`stock-transfer-receive-dest-fixed-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
       await expect(
         row.getByText(
           detailCopy.summary.shippedOutstanding
