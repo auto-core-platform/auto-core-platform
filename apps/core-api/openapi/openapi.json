@@ -38462,10 +38462,22 @@
           "invoice_number": {
             "type": "string",
             "nullable": true
+          },
+          "draft_number": {
+            "type": "string",
+            "description": "Draft number, shown until an invoice number is assigned."
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceStatus"
+              }
+            ]
           }
         },
         "required": [
-          "id"
+          "id",
+          "status"
         ]
       },
       "SalesOrderResponseDto": {

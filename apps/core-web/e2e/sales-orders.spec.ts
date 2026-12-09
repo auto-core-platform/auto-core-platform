@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomer, createMockInventoryItem, createMockListResponse, createMockSalesOrder } from './utils/mock-factories'
 import { mockCursorList } from './utils/cursor-list-mock'
-import { mockScopeContextHandshake } from './utils/scope-context-handshake'
+import { ensureDefaultScopeContextHandshake, mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { pageOverflow } from './utils/phone-layout'
 import deEnums from '../../../locales/de/enums.json' with { type: 'json' }
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
@@ -638,6 +638,35 @@ test.describe('Sales order line validation (AUT-1616)', () => {
   }
 })
 
+/** Mocks the shell calls the page makes besides the order (unmocked they answer 502 without a backend). */
+async function mockShellCalls(page: Page) {
+  await ensureDefaultScopeContextHandshake(page)
+  for (const path of ['/api/me/sites', '/api/saved-views']) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    )
+  }
+}
+
+/** Collects console errors, page errors and failed responses, plus any create-invoice request. */
+function watchPageHealth(page: Page) {
+  const consoleErrors: string[] = []
+  const pageErrors: string[] = []
+  const failedResponses: string[] = []
+  const createInvoiceRequests: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error') consoleErrors.push(message.text())
+  })
+  page.on('pageerror', (error) => pageErrors.push(error.message))
+  page.on('response', (response) => {
+    if (response.status() >= 400) failedResponses.push(`${response.status()} ${response.url()}`)
+  })
+  page.on('request', (request) => {
+    if (request.url().includes('/create-invoice')) createInvoiceRequests.push(request.url())
+  })
+  return { consoleErrors, pageErrors, failedResponses, createInvoiceRequests }
+}
+
 test.describe('Sales order free line (AUT-1623)', () => {
   test.use({ viewport: PHONE })
 
@@ -721,20 +750,30 @@ test.describe('Sales order with an existing invoice draft (AUT-1595)', () => {
     const order = {
       ...createMockSalesOrder({ id: 'so-has-draft', status: 'CONFIRMED' }),
       items: [{ id: 'line-1' }],
-      invoice: { id: 'inv-draft-1', invoice_number: null },
+      invoice: { id: 'inv-draft-1', invoice_number: null, draft_number: 'RE-D-14', status: 'DRAFT' },
     }
     await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${order.id}`), (route) =>
       route.fulfill({ json: order }),
     )
+    await mockShellCalls(page)
+    const health = watchPageHealth(page)
     await page.goto(`/sales-orders/${order.id}`)
 
     const action = page.locator('[data-action-id="salesOrder.createInvoice"]')
     await expect(action).toHaveText(deSales.orders.detail.openInvoiceDraft)
-    await testInfo.attach('sales-order-open-invoice-draft-de', { body: await page.screenshot(), contentType: 'image/png' })
+    const card = page.getByTestId('sales-order-invoice-card')
+    await expect(card).toContainText('RE-D-14')
+    await expect(card).toContainText(deSales.orders.detail.openInvoiceDraft)
+    expect(health.failedResponses).toEqual([])
+    expect(health.pageErrors).toEqual([])
+    expect(health.consoleErrors).toEqual([])
+    await card.scrollIntoViewIfNeeded()
+    await testInfo.attach('sales-order-open-invoice-draft-de', { body: await card.screenshot(), contentType: 'image/png' })
 
-    await action.click()
+    await card.getByRole('link', { name: deSales.orders.detail.openInvoiceDraft }).click()
     await expect(page).toHaveURL(/\/sales\/invoices\/inv-draft-1\/edit/)
     await expect(page.getByRole('alertdialog')).toHaveCount(0)
+    expect(health.createInvoiceRequests).toEqual([])
   })
 
   test('a refused create (race) shows the message and opens the existing draft', async ({ page }, testInfo) => {
@@ -760,6 +799,43 @@ test.describe('Sales order with an existing invoice draft (AUT-1595)', () => {
     await expect(page.getByText(deErrors.codes.SALES_ORDER_HAS_INVOICE).first()).toBeVisible()
     await testInfo.attach('sales-order-existing-invoice-redirect-de', { body: await page.screenshot(), contentType: 'image/png' })
     await expect(page).toHaveURL(/\/sales\/invoices\/inv-draft-2\/edit/)
+  })
+
+  test('shows the issued invoice number, status and a link to its detail at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    const order = {
+      ...createMockSalesOrder({ id: 'so-has-issued', status: 'CONFIRMED' }),
+      items: [],
+      invoice: { id: 'inv-issued-1', invoice_number: 'RE-2026-0012', draft_number: 'RE-D-12', status: 'ISSUED' },
+    }
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${order.id}`), (route) =>
+      route.fulfill({ json: order }),
+    )
+    await mockShellCalls(page)
+    const health = watchPageHealth(page)
+    await page.goto(`/sales-orders/${order.id}`)
+
+    const card = page.getByTestId('sales-order-invoice-card')
+    await expect(card).toContainText('RE-2026-0012')
+    expect(health.failedResponses).toEqual([])
+    expect(health.pageErrors).toEqual([])
+    expect(health.consoleErrors).toEqual([])
+    await card.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await testInfo.attach('sales-order-issued-invoice-card-de-375', { body: await card.screenshot(), contentType: 'image/png' })
+
+    await card.getByRole('link', { name: deSales.orders.detail.openInvoice }).click()
+    await expect(page).toHaveURL(/\/sales\/invoices\/inv-issued-1$/)
+    expect(health.createInvoiceRequests).toEqual([])
+  })
+
+  test('shows no invoice card while the order has no invoice', async ({ page }) => {
+    const order = { ...createMockSalesOrder({ id: 'so-no-invoice', status: 'CONFIRMED' }), items: [], invoice: null }
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${order.id}`), (route) =>
+      route.fulfill({ json: order }),
+    )
+    await page.goto(`/sales-orders/${order.id}`)
+    await expect(page.locator('[data-action-id="salesOrder.createInvoice"]')).toHaveText(deSales.orders.detail.createInvoice)
+    await expect(page.getByTestId('sales-order-invoice-card')).toHaveCount(0)
   })
 })
 

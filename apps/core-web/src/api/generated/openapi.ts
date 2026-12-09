@@ -11670,6 +11670,9 @@ export interface components {
         SalesOrderInvoiceSummaryDto: {
             id: string;
             invoice_number?: string | null;
+            /** @description Draft number, shown until an invoice number is assigned. */
+            draft_number?: string;
+            status: components["schemas"]["InvoiceStatus"];
         };
         SalesOrderResponseDto: {
             customer_id: string;
