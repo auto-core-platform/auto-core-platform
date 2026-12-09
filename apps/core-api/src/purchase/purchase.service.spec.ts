@@ -100,6 +100,10 @@ describe('PurchaseService', () => {
       findFirst: jest.fn(),
       findMany: jest.fn(),
     },
+    purchaseReceipt: {
+      create: jest.fn(),
+      findMany: jest.fn(),
+    },
     user: {
       findUnique: jest.fn(),
     },
@@ -249,6 +253,61 @@ describe('PurchaseService', () => {
       expect(createCallArgs.data.order_number).toMatch(/^PO-\d{4}-\d{4}$/);
 
       mathRandomSpy.mockRestore();
+    });
+  });
+
+  describe('listReceipts', () => {
+    it('maps receipts of the order with delivery note, date and user', async () => {
+      mockPrismaService.purchaseOrder.findFirst.mockResolvedValue({
+        id: 'order1',
+      });
+      mockPrismaService.purchaseReceipt.findMany.mockResolvedValue([
+        {
+          id: 'r1',
+          delivery_note_number: 'LS-4711',
+          received_on: new Date('2026-12-01T00:00:00.000Z'),
+          note: null,
+          createdAt: new Date('2026-12-01T09:00:00.000Z'),
+          received_by_user: {
+            id: 'u1',
+            firstName: 'Anna',
+            lastName: 'Teile',
+            email: 'a@example.test',
+          },
+          lines: [
+            {
+              id: 'l1',
+              purchase_order_item_id: 'poi1',
+              quantity: new Decimal(6),
+            },
+          ],
+        },
+      ]);
+
+      const result = await service.listReceipts('order1');
+
+      expect(mockPrismaService.purchaseReceipt.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { tenant_id: 'tenant-1', purchase_order_id: 'order1' },
+        }),
+      );
+      expect(result).toEqual([
+        expect.objectContaining({
+          delivery_note_number: 'LS-4711',
+          received_on: '2026-12-01',
+          received_by: { id: 'u1', name: 'Anna Teile' },
+          lines: [{ purchase_order_item_id: 'poi1', quantity: 6 }],
+        }),
+      ]);
+    });
+
+    it('returns 404 for an order outside the active site', async () => {
+      mockPrismaService.purchaseOrder.findFirst.mockResolvedValue(null);
+
+      await expect(service.listReceipts('other')).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(mockPrismaService.purchaseReceipt.findMany).not.toHaveBeenCalled();
     });
   });
 

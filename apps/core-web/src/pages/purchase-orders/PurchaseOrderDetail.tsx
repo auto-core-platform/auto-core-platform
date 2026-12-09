@@ -40,6 +40,8 @@ import { QuickAddBar } from "./PurchaseOrderQuickAdd";
 import { PurchaseOrderEditGate } from "./PurchaseOrderEditGate";
 import { usePurchaseOrderEditAccess, type PurchaseOrderEditAccess } from "./usePurchaseOrderEditAccess";
 import { ReceiveWarehouseSelect, warehousesOf } from "./ReceiveWarehouseSelect";
+import { PurchaseOrderReceipts } from "./PurchaseOrderReceipts";
+import { ReceiveDocumentFields, useReceiveDocument } from "./ReceiveDocumentFields";
 import { LineItemsTable } from "./PurchaseOrderLineItems";
 import { usePurchaseOrderLineEditing } from "./usePurchaseOrderLineEditing";
 import { useMergeFeedback, usePurchaseOrderQuickAdd } from "./usePurchaseOrderQuickAdd";
@@ -154,6 +156,9 @@ export default function PurchaseOrderDetail() {
             editAccess={editAccess}
           />
         </div>
+        <div className="lg:col-span-3">
+          <PurchaseOrderReceipts po={po} />
+        </div>
       </div>
 
       <ReceiveGoodsDialog
@@ -219,6 +224,7 @@ function ReceiveGoodsDialog({
   const locations = useLocations({ enabled: open });
   const warehouses = warehousesOf(locations.data);
   const needsWarehouse = warehouses.length > 1;
+  const receiveDocument = useReceiveDocument();
 
   const handleQuantityChange = (itemId: string, qty: number) => {
     setReceiveQuantities((prev) => ({ ...prev, [itemId]: qty }));
@@ -236,6 +242,7 @@ function ReceiveGoodsDialog({
       {
         orderId: po.id,
         items: itemsToReceive,
+        ...receiveDocument.payload,
         ...(needsWarehouse ? { warehouseRootId: warehouseId } : {}),
       },
       {
@@ -243,6 +250,7 @@ function ReceiveGoodsDialog({
           toast.success(t("purchaseOrders.detail.toast.received"));
           onOpenChange(false);
           setReceiveQuantities({});
+          receiveDocument.reset();
         },
         onError: (error) => {
           toast.error(getErrorMessage(error, t("purchaseOrders.detail.toast.receiveFailed")));
@@ -262,6 +270,11 @@ function ReceiveGoodsDialog({
           warehouses={warehouses}
           value={warehouseId}
           onChange={setWarehouseId}
+        />
+
+        <ReceiveDocumentFields
+          values={receiveDocument.values}
+          onChange={receiveDocument.setValues}
         />
 
         <div className="py-4">

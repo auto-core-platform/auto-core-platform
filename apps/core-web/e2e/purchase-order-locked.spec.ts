@@ -38,6 +38,9 @@ async function mockOrder(page: Page, status: "SENT" | "COMPLETED") {
     if (route.request().method() !== "GET") writes.push(route.request().method());
     await route.fulfill({ json: order });
   });
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}/receipts`), (route) =>
+    route.fulfill({ json: [] }),
+  );
   await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}/items/**`), async (route) => {
     writes.push(route.request().method());
     await route.fulfill({ json: order });

@@ -46,6 +46,15 @@ describe('PurchaseReceiptService', () => {
       findMany: jest.fn(),
       create: jest.fn(),
     },
+    purchaseReceipt: {
+      create: jest.fn(),
+    },
+    user: {
+      findUnique: jest.fn(),
+    },
+    tenantMember: {
+      findFirst: jest.fn(),
+    },
   };
 
   const mockLedgerService = {
@@ -54,6 +63,7 @@ describe('PurchaseReceiptService', () => {
 
   const mockTenantContextService = {
     getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+    getAuthenticatedUser: jest.fn().mockReturnValue(undefined),
   };
 
   const mockSiteContextService = {
@@ -99,6 +109,10 @@ describe('PurchaseReceiptService', () => {
     mockPrismaService.storageLocation.findFirst.mockReset();
     mockPrismaService.storageLocation.findMany.mockReset();
     mockPrismaService.storageLocation.create.mockReset();
+    mockPrismaService.purchaseReceipt.create.mockReset();
+    mockPrismaService.user.findUnique.mockReset();
+    mockPrismaService.tenantMember.findFirst.mockReset();
+    mockTenantContextService.getAuthenticatedUser.mockReturnValue(undefined);
     mockLedgerService.recordTransactions.mockReset();
     mockLedgerService.recordTransactions.mockResolvedValue([]);
   });
@@ -167,9 +181,7 @@ describe('PurchaseReceiptService', () => {
 
     mockPrismaService.purchaseOrder.findFirst.mockImplementation(
       async (args: { include?: unknown }) => {
-        const include = args?.include as
-          | { items?: unknown }
-          | undefined;
+        const include = args?.include as { items?: unknown } | undefined;
         if (include?.items && typeof include.items === 'object') {
           return relationOrder;
         }
@@ -329,6 +341,73 @@ describe('PurchaseReceiptService', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
+    it('stores the receipt document with delivery note, date, note and user', async () => {
+      mockReceiptOrder([buildPoItem(null)]);
+      mockTenantContextService.getAuthenticatedUser.mockReturnValue({
+        userId: 'firebase-1',
+      });
+      mockPrismaService.user.findUnique.mockResolvedValue({ id: 'user-1' });
+      mockPrismaService.tenantMember.findFirst.mockResolvedValue({ id: 'm-1' });
+
+      await service.receiveItems(
+        'order-1',
+        [{ itemId: 'poi-1', quantity: 4 }],
+        undefined,
+        {
+          deliveryNoteNumber: ' LS-4711 ',
+          receivedOn: '2026-12-01',
+          note: 'Karton beschädigt',
+        },
+      );
+
+      expect(mockPrismaService.purchaseReceipt.create).toHaveBeenCalledWith({
+        data: {
+          tenant_id: 'tenant-1',
+          purchase_order_id: 'order-1',
+          delivery_note_number: 'LS-4711',
+          received_on: new Date('2026-12-01T00:00:00.000Z'),
+          note: 'Karton beschädigt',
+          received_by_user_id: 'user-1',
+          lines: {
+            create: [
+              {
+                tenant_id: 'tenant-1',
+                purchase_order_item_id: 'poi-1',
+                quantity: new Decimal(4),
+              },
+            ],
+          },
+        },
+      });
+    });
+
+    it('stores a receipt without delivery note and defaults the date to today', async () => {
+      mockReceiptOrder([buildPoItem(null)]);
+
+      await service.receiveItems('order-1', [{ itemId: 'poi-1', quantity: 4 }]);
+
+      const data =
+        mockPrismaService.purchaseReceipt.create.mock.calls[0][0].data;
+      expect(data.delivery_note_number).toBeNull();
+      expect(data.note).toBeNull();
+      expect(data.received_by_user_id).toBeNull();
+      expect(data.received_on.toISOString().slice(0, 10)).toBe(
+        new Date().toISOString().slice(0, 10),
+      );
+    });
+
+    it('does not create a receipt document when the scanner joins the transaction', async () => {
+      mockReceiptOrder([buildPoItem(null)]);
+
+      await service.receiveItemsInTransaction(
+        mockPrismaService as any,
+        'order-1',
+        [{ itemId: 'poi-1', quantity: 4 }],
+      );
+
+      expect(mockPrismaService.purchaseReceipt.create).not.toHaveBeenCalled();
+    });
+
     it('receives an unlinked item into the default general bin', async () => {
       const items = [buildPoItem(null)];
       mockReceiptOrder(items);
@@ -337,16 +416,16 @@ describe('PurchaseReceiptService', () => {
         { itemId: 'poi-1', quantity: 4 },
       ]);
 
-      expect(mockPrismaService.purchaseOrderItem.updateMany).toHaveBeenCalledWith(
-        {
-          where: {
-            id: 'poi-1',
-            tenant_id: 'tenant-1',
-            quantity_received: new Decimal(0),
-          },
-          data: { quantity_received: { increment: new Decimal(4) } },
+      expect(
+        mockPrismaService.purchaseOrderItem.updateMany,
+      ).toHaveBeenCalledWith({
+        where: {
+          id: 'poi-1',
+          tenant_id: 'tenant-1',
+          quantity_received: new Decimal(0),
         },
-      );
+        data: { quantity_received: { increment: new Decimal(4) } },
+      });
 
       expect(mockLedgerService.recordTransactions).toHaveBeenCalledWith(
         [
@@ -390,9 +469,7 @@ describe('PurchaseReceiptService', () => {
       const items = [buildPoItem(buildReservation())];
       mockReceiptOrder(items);
 
-      await service.receiveItems('order-1', [
-        { itemId: 'poi-1', quantity: 4 },
-      ]);
+      await service.receiveItems('order-1', [{ itemId: 'poi-1', quantity: 4 }]);
 
       expect(mockLedgerService.recordTransactions).toHaveBeenCalledWith(
         [
@@ -416,10 +493,7 @@ describe('PurchaseReceiptService', () => {
           tenant_id: 'tenant-1',
           id: 'res-1',
           status: {
-            in: [
-              PartsReservationStatus.OPEN,
-              PartsReservationStatus.ORDERED,
-            ],
+            in: [PartsReservationStatus.OPEN, PartsReservationStatus.ORDERED],
           },
           detached_at: null,
           quantity_received: new Decimal(0),
@@ -450,9 +524,7 @@ describe('PurchaseReceiptService', () => {
       ];
       mockReceiptOrder(items);
 
-      await service.receiveItems('order-1', [
-        { itemId: 'poi-1', quantity: 1 },
-      ]);
+      await service.receiveItems('order-1', [{ itemId: 'poi-1', quantity: 1 }]);
 
       expect(
         mockPrismaService.partsReservation.updateMany,
@@ -461,10 +533,7 @@ describe('PurchaseReceiptService', () => {
           tenant_id: 'tenant-1',
           id: 'res-1',
           status: {
-            in: [
-              PartsReservationStatus.OPEN,
-              PartsReservationStatus.ORDERED,
-            ],
+            in: [PartsReservationStatus.OPEN, PartsReservationStatus.ORDERED],
           },
           detached_at: null,
           quantity_received: new Decimal(2),

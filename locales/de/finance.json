@@ -378,7 +378,22 @@
         "title": "Wareneingang für {{orderNumber}}",
         "receiveNow": "Jetzt empfangen",
         "warehouse": "Ziellager",
-        "warehousePlaceholder": "Lager wählen"
+        "warehousePlaceholder": "Lager wählen",
+        "deliveryNoteNumber": "Lieferschein-Nr.",
+        "receivedOn": "Lieferdatum",
+        "note": "Notiz",
+        "notePlaceholder": "z. B. Karton beschädigt"
+      },
+      "receipts": {
+        "title": "Wareneingänge",
+        "empty": "Noch kein Wareneingang gebucht.",
+        "loadError": "Wareneingänge konnten nicht geladen werden",
+        "noDeliveryNote": "Ohne Lieferschein",
+        "colDate": "Datum",
+        "colDeliveryNote": "Lieferschein",
+        "colQuantities": "Mengen",
+        "colBy": "Wer",
+        "colNote": "Notiz"
       }
     }
   },

@@ -1696,6 +1696,39 @@
         ]
       }
     },
+    "/api/purchase-orders/{id}/receipts": {
+      "get": {
+        "operationId": "PurchaseController_listReceipts",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PurchaseReceiptResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Purchase"
+        ]
+      }
+    },
     "/api/purchase-orders/{id}/mark-as-sent": {
       "post": {
         "operationId": "PurchaseController_markAsSent",
@@ -29309,10 +29342,102 @@
             "type": "string",
             "format": "uuid",
             "description": "Target warehouse of the receipt. Optional when the site has exactly one warehouse; required otherwise (RECEIPT_WAREHOUSE_REQUIRED)."
+          },
+          "deliveryNoteNumber": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "Delivery note number of the paper delivery."
+          },
+          "receivedOn": {
+            "type": "string",
+            "example": "2026-12-09",
+            "description": "Delivery date (YYYY-MM-DD); defaults to today."
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
           }
         },
         "required": [
           "items"
+        ]
+      },
+      "PurchaseReceiptUserResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "PurchaseReceiptLineResponseDto": {
+        "type": "object",
+        "properties": {
+          "purchase_order_item_id": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "purchase_order_item_id",
+          "quantity"
+        ]
+      },
+      "PurchaseReceiptResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "delivery_note_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "received_on": {
+            "type": "string",
+            "example": "2026-12-09"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "received_by": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseReceiptUserResponseDto"
+              }
+            ]
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseReceiptLineResponseDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "delivery_note_number",
+          "received_on",
+          "note",
+          "received_by",
+          "createdAt",
+          "lines"
         ]
       },
       "PurchaseOrderPaginatedResponseDto": {

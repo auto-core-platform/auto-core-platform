@@ -7,6 +7,8 @@ import {
   Min,
   IsOptional,
   IsUUID,
+  Matches,
+  MaxLength,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -56,4 +58,26 @@ export class ReceivePurchaseOrderDto {
   @IsUUID()
   @IsOptional()
   warehouseRootId?: string;
+  @ApiPropertyOptional({
+    maxLength: 100,
+    description: 'Delivery note number of the paper delivery.',
+  })
+  @IsString()
+  @MaxLength(100)
+  @IsOptional()
+  deliveryNoteNumber?: string;
+
+  @ApiPropertyOptional({
+    example: '2026-12-09',
+    description: 'Delivery date (YYYY-MM-DD); defaults to today.',
+  })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsOptional()
+  receivedOn?: string;
+
+  @ApiPropertyOptional({ maxLength: 500 })
+  @IsString()
+  @MaxLength(500)
+  @IsOptional()
+  note?: string;
 }

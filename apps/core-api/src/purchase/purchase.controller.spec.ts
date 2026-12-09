@@ -144,8 +144,35 @@ describe('PurchaseController', () => {
         'po-1',
         dto.items,
         undefined,
+        {
+          deliveryNoteNumber: undefined,
+          receivedOn: undefined,
+          note: undefined,
+        },
       );
     });
+  });
+
+  it('passes delivery note, date and note of the receipt to the service', async () => {
+    const dto = {
+      items: [{ itemId: 'item-1', quantity: 1 }],
+      deliveryNoteNumber: 'LS-4711',
+      receivedOn: '2026-12-01',
+      note: 'Karton beschädigt',
+    };
+
+    await controller.receiveItems('po-1', dto);
+
+    expect(service.receiveItems).toHaveBeenCalledWith(
+      'po-1',
+      dto.items,
+      undefined,
+      {
+        deliveryNoteNumber: 'LS-4711',
+        receivedOn: '2026-12-01',
+        note: 'Karton beschädigt',
+      },
+    );
   });
 
   describe('markAsSent', () => {

@@ -1019,6 +1019,9 @@ test.describe('Stock Transfer receive settlement (AUT-964)', () => {
       ],
     })
 
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}/receipts`), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    )
     await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}`), async (route) => {
       await route.fulfill({
         status: 200,

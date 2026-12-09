@@ -69,3 +69,42 @@ export class PurchaseOrderCursorPageResponseDto {
   @ApiProperty({ type: ListCursorPageMetaDto })
   meta!: ListCursorPageMetaDto;
 }
+
+export class PurchaseReceiptLineResponseDto {
+  @ApiProperty()
+  purchase_order_item_id!: string;
+
+  @ApiProperty()
+  quantity!: number;
+}
+
+export class PurchaseReceiptUserResponseDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  name!: string;
+}
+
+export class PurchaseReceiptResponseDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  delivery_note_number!: string | null;
+
+  @ApiProperty({ type: String, example: '2026-12-09' })
+  received_on!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  note!: string | null;
+
+  @ApiProperty({ type: () => PurchaseReceiptUserResponseDto, nullable: true })
+  received_by!: PurchaseReceiptUserResponseDto | null;
+
+  @ApiProperty()
+  createdAt!: Date;
+
+  @ApiProperty({ type: [PurchaseReceiptLineResponseDto] })
+  lines!: PurchaseReceiptLineResponseDto[];
+}

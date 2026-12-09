@@ -29,6 +29,11 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO,
     'site',
   ),
+  'PurchaseController.listReceipts': op(
+    'purchase.order.read',
+    BACK_OFFICE_DEMO,
+    'site',
+  ),
   'PurchaseController.findOne': op(
     'purchase.order.read',
     BACK_OFFICE_DEMO,
