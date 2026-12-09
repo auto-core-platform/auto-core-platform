@@ -25,9 +25,9 @@ const WIDGET = {
 }
 
 async function seedWidget(page: Page) {
-  await page.addInitScript((value: string) => {
-    window.localStorage.setItem('acp:dashboard-widgets:e2e-test-user', value)
-  }, JSON.stringify([WIDGET]))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/dashboard-widgets'), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [WIDGET] }) }),
+  )
 }
 
 const WATCHED = /\/api\/(vehicle-stock\/reports\/stock-age|reports\/workshop-kpis|inventory)/

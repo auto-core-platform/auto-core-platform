@@ -466,7 +466,7 @@ test.describe('Personal pages on a phone (AUT-769)', () => {
       await nameButton.click()
       const dialog = page.getByRole('dialog')
       await expect(dialog).toBeVisible()
-      await expect(dialog.getByText('Max Mechaniker').first()).toBeVisible()
+      await expect(dialog.getByLabel('Name', { exact: true })).toHaveValue('Max Mechaniker')
       expect(problems).toEqual([])
       await testInfo.attach(`hr-employee-detail-opened-by-name-de-${width}`, {
         body: await page.screenshot(),
@@ -484,7 +484,7 @@ test.describe('Personal pages on a phone (AUT-769)', () => {
     await page.getByRole('button', { name: /Zeilenaktionen|Aktionen für/ }).first().click()
     await page.getByRole('menuitem', { name: 'Details', exact: true }).click()
     const dialog = page.getByRole('dialog')
-    await expect(dialog.getByText('Max Mechaniker').first()).toBeVisible()
+    await expect(dialog.getByLabel('Name', { exact: true })).toHaveValue('Max Mechaniker')
     expect(problems).toEqual([])
     await testInfo.attach('hr-employee-detail-opened-by-menu-de-390', {
       body: await page.screenshot(),

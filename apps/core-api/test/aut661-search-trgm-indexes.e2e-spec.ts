@@ -30,6 +30,7 @@ const EXPECTED_TRGM_INDEXES = [
   'sales_orders_order_number_trgm_idx',
   'catalog_items_name_trgm_idx',
   'catalog_items_sku_trgm_idx',
+  'catalog_items_sku_search_trgm_idx',
   'vendors_name_trgm_idx',
   'vendors_email_trgm_idx',
   'vendors_account_number_trgm_idx',
@@ -65,6 +66,7 @@ const SEARCHED_TEXT_COLUMN_PROBES: readonly TrgmExplainProbe[] = [
   { table: 'invoices', column: 'invoice_number', index: 'invoices_invoice_number_trgm_idx' },
   { table: 'catalog_items', column: 'name', index: 'catalog_items_name_trgm_idx' },
   { table: 'catalog_items', column: 'sku', index: 'catalog_items_sku_trgm_idx' },
+  { table: 'catalog_items', column: 'sku_search', index: 'catalog_items_sku_search_trgm_idx' },
   { table: 'tyre_sets', column: 'label', index: 'tyre_sets_label_trgm_idx' },
 ];
 
