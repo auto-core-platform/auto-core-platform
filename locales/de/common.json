@@ -456,6 +456,9 @@
     "outOfRange": "Das Datum liegt außerhalb des erlaubten Bereichs."
   },
   "pdf": {
+    "preparing": "PDF wird erstellt …",
+    "generating": "PDF wird im Hintergrund erstellt …",
+    "downloaded": "PDF erfolgreich heruntergeladen",
     "generationFailed": "PDF-Erstellung fehlgeschlagen",
     "downloadFailed": "PDF-Download fehlgeschlagen"
   },
