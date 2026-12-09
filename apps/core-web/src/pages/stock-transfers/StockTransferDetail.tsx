@@ -8,6 +8,7 @@ import type { StockTransfer } from '@/api/stock-transfers'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { StockTransferDetailHeader } from './StockTransferDetailHeader'
+import { SiteSwitchHint } from './SiteSwitchHint'
 import { StockTransferLinesCard } from './StockTransferLinesCard'
 import type { TransferAccess } from './stock-transfer-detail-logic'
 import { canSubmitShip } from './stock-transfer-permissions'
@@ -32,18 +33,22 @@ function SiteSwitchHints({ transfer, access }: TransferSectionProps) {
   return (
     <>
       {access.needsFromSiteForShip ? (
-        <p className="text-sm text-warning">
-          {t('inventory:stockTransfers.detail.switchToSourceSite', {
+        <SiteSwitchHint
+          siteId={transfer.fromSiteId}
+          siteName={transfer.fromSiteName ?? null}
+          message={t('inventory:stockTransfers.detail.switchToSourceSite', {
             site: transfer.fromSiteName ?? t('inventory:stockTransfers.detail.switchToSourceSiteFallback'),
           })}
-        </p>
+        />
       ) : null}
       {access.needsToSiteForReceive ? (
-        <p className="text-sm text-warning">
-          {t('inventory:stockTransfers.detail.switchToDestSite', {
+        <SiteSwitchHint
+          siteId={transfer.toSiteId}
+          siteName={transfer.toSiteName ?? null}
+          message={t('inventory:stockTransfers.detail.switchToDestSite', {
             site: transfer.toSiteName ?? t('inventory:stockTransfers.detail.switchToDestSiteFallback'),
           })}
-        </p>
+        />
       ) : null}
     </>
   )
