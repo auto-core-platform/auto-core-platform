@@ -33,7 +33,6 @@
   "shared": {
     "loading": "Laden…",
     "searching": "Suche…",
-    "units": "{{count}} Stk.",
     "noVehicle": "Kein Fahrzeug",
     "locationCodeName": "{{code}} — {{name}}",
     "binPicker": {
@@ -129,7 +128,6 @@
       "defaultLocation": "Standardplatz",
       "onOrder": "Bestellt"
     },
-    "quantityPieces": "{{qty}} Stk.",
     "lowStock": "Niedriger Bestand",
     "notAvailable": "k. A.",
     "onOrderPurchaseOrder": "Bestellung {{number}}",
@@ -895,6 +893,24 @@
       "inkRequired": "Bitte unterschreiben",
       "cmdPrint": "Einlagerungsschein drucken",
       "cmdSign": "Einlagerungsschein unterschreiben"
+    }
+  },
+  "unit": {
+    "label": "Einheit",
+    "quantity": "{{qty}} {{unit}}",
+    "short": {
+      "pcs": "Stk.",
+      "l": "l",
+      "m": "m",
+      "kg": "kg",
+      "set": "Satz"
+    },
+    "option": {
+      "pcs": "Stück (Stk.)",
+      "l": "Liter (l)",
+      "m": "Meter (m)",
+      "kg": "Kilogramm (kg)",
+      "set": "Satz"
     }
   }
 }
