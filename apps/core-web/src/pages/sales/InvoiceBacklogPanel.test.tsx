@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchWithAuth } from '@/api/client'
 import { deSales } from '@/test/de-sales'
 import { registerGermanUiForTests } from '@/test/german-ui'
+import { billableOrdersKey } from '@/api/invoice-backlog'
 import { InvoiceBacklogPanel } from './InvoiceBacklogPanel'
 
 registerGermanUiForTests()
@@ -36,8 +37,10 @@ const backlog = {
   workshop_orders: [{ id: 'wo-1', order_number: 'WO-2026-0005', customer_name: 'Eva Test', completed_at: '2026-03-02T10:00:00.000Z' }],
 }
 
+let queryClient: QueryClient
+
 function renderPanel() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>
@@ -66,25 +69,24 @@ describe('InvoiceBacklogPanel (AUT-1594)', () => {
     expect(screen.getAllByRole('button', { name: copy.createInvoice })).toHaveLength(2)
   })
 
-  it('creates the invoice for a sales order and opens the draft', async () => {
-    fetchMock.mockImplementation((url) =>
-      String(url).includes('create-invoice') ? json({ id: 'inv-9' }) : json(backlog),
+  it.each([
+    ['sales order', 'SO-2026-4', '/api/sales-orders/so-1/create-invoice', 'inv-9'],
+    ['workshop order', 'WO-2026-0005', '/api/workshop/orders/wo-1/create-invoice', 'inv-7'],
+  ])('creates the invoice for a %s, opens the draft and refreshes the backlog', async (_kind, number, url, invoiceId) => {
+    fetchMock.mockImplementation((requested) =>
+      String(requested).includes('create-invoice') ? json({ id: invoiceId }) : json(backlog),
     )
     renderPanel()
-    const row = await screen.findByTestId('invoice-backlog-row-SO-2026-4')
+    const row = await screen.findByTestId(`invoice-backlog-row-${number}`)
     fireEvent.click(row.querySelector('button') as HTMLElement)
-    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/sales/invoices/inv-9/edit'))
-    expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain('/api/sales-orders/so-1/create-invoice')
-  })
-
-  it('creates the invoice for a workshop order', async () => {
-    fetchMock.mockImplementation((url) =>
-      String(url).includes('create-invoice') ? json({ id: 'inv-7' }) : json(backlog),
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith(`/sales/invoices/${invoiceId}/edit`))
+    const urls = fetchMock.mock.calls.map(([requested]) => String(requested))
+    expect(urls).toContain(url)
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.filter(([requested]) => String(requested) === '/api/sales/invoices/billable-orders').length,
+      ).toBeGreaterThanOrEqual(2),
     )
-    renderPanel()
-    const row = await screen.findByTestId('invoice-backlog-row-WO-2026-0005')
-    fireEvent.click(row.querySelector('button') as HTMLElement)
-    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/sales/invoices/inv-7/edit'))
   })
 
   it('renders nothing when no order is waiting for an invoice', async () => {
@@ -92,7 +94,9 @@ describe('InvoiceBacklogPanel (AUT-1594)', () => {
       json({ ...backlog, total: 0, sales_order_total: 0, workshop_order_total: 0, sales_orders: [], workshop_orders: [] }),
     )
     renderPanel()
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/sales/invoices/billable-orders'))
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    expect(queryClient.getQueryData(billableOrdersKey)).toMatchObject({ total: 0 })
     expect(screen.queryByTestId('invoice-backlog')).toBeNull()
   })
 

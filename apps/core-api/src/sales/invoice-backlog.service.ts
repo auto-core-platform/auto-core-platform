@@ -37,7 +37,8 @@ const CUSTOMER_SELECT = {
 
 /**
  * "Abzurechnen": completed sales and workshop orders that have no invoice yet
- * (AUT-1594). Scoped to the tenant and the sites the user may access.
+ * (AUT-1594). Scoped to the tenant and the active site, the same site the
+ * create-invoice endpoints use, so every listed order can be invoiced.
  */
 @Injectable()
 export class InvoiceBacklogService {
@@ -50,17 +51,17 @@ export class InvoiceBacklogService {
 
   async findBillableOrders(): Promise<BillableOrdersResponseDto> {
     const tenantId = await this.tenantContext.getTenantId();
-    const siteIds = await this.siteContext.listAuthorizedSiteIds();
+    const siteId = await this.siteContext.getSiteId();
 
     const salesWhere: Prisma.SalesOrderWhereInput = {
       tenant_id: tenantId,
-      site_id: { in: siteIds },
+      site_id: siteId,
       status: SalesOrderStatus.COMPLETED,
       invoice: { is: null },
     };
     const workshopWhere: Prisma.WorkshopOrderWhereInput = {
       tenant_id: tenantId,
-      site_id: { in: siteIds },
+      site_id: siteId,
       status: WorkshopOrderStatus.COMPLETED,
       purpose: WorkshopOrderPurpose.CUSTOMER_REPAIR,
       invoices: { none: {} },

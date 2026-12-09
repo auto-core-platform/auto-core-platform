@@ -19,7 +19,7 @@ const person = {
 function build(overrides?: {
   salesTotal?: number;
   workshopTotal?: number;
-  sites?: string[];
+  authorizedSites?: string[];
 }) {
   const prisma = {
     salesOrder: {
@@ -48,9 +48,10 @@ function build(overrides?: {
   };
   const tenantContext = { getTenantId: jest.fn().mockResolvedValue('t-1') };
   const siteContext = {
+    getSiteId: jest.fn().mockResolvedValue('site-1'),
     listAuthorizedSiteIds: jest
       .fn()
-      .mockResolvedValue(overrides?.sites ?? ['site-1']),
+      .mockResolvedValue(overrides?.authorizedSites ?? ['site-1']),
   };
   const service = new InvoiceBacklogService(
     prisma as never,
@@ -86,18 +87,18 @@ describe('InvoiceBacklogService (AUT-1594)', () => {
     });
   });
 
-  it('scopes both queries to tenant and authorized sites, completed and uninvoiced', async () => {
-    const { service, prisma } = build({ sites: ['site-1', 'site-2'] });
+  it('scopes both queries to tenant and the active site only, not every authorized site', async () => {
+    const { service, prisma } = build({ authorizedSites: ['site-1', 'site-2'] });
     await service.findBillableOrders();
     expect(prisma.salesOrder.findMany.mock.calls[0][0].where).toEqual({
       tenant_id: 't-1',
-      site_id: { in: ['site-1', 'site-2'] },
+      site_id: 'site-1',
       status: 'COMPLETED',
       invoice: { is: null },
     });
     expect(prisma.workshopOrder.findMany.mock.calls[0][0].where).toEqual({
       tenant_id: 't-1',
-      site_id: { in: ['site-1', 'site-2'] },
+      site_id: 'site-1',
       status: 'COMPLETED',
       purpose: 'CUSTOMER_REPAIR',
       invoices: { none: {} },

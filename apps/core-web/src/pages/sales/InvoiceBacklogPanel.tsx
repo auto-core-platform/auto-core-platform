@@ -1,7 +1,8 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { useBillableOrders } from '@/api/invoice-backlog'
+import { useQueryClient } from '@tanstack/react-query'
+import { billableOrdersKey, useBillableOrders } from '@/api/invoice-backlog'
 import { useCreateInvoiceFromOrder } from '@/api/sales-orders'
 import { useCreateInvoiceFromWorkshopOrder } from '@/api/workshop'
 import { useActionAccess } from '@/features/actions/use-action-access'
@@ -20,6 +21,7 @@ function BacklogRowItem({ row }: { row: BacklogRow }) {
   const { t } = useTranslation('sales')
   const navigate = useNavigate()
   const access = useActionAccess()
+  const queryClient = useQueryClient()
   const createFromSales = useCreateInvoiceFromOrder()
   const createFromWorkshop = useCreateInvoiceFromWorkshopOrder()
   const mutation = row.kind === 'sales' ? createFromSales : createFromWorkshop
@@ -32,6 +34,7 @@ function BacklogRowItem({ row }: { row: BacklogRow }) {
   const create = () => {
     mutation.mutate(row.id, {
       onSuccess: (invoice: { id: string }) => {
+        void queryClient.invalidateQueries({ queryKey: billableOrdersKey })
         navigate(APP_ROUTE_PATHS.salesInvoiceEdit.replace(':id', invoice.id))
       },
       onError: (error) => {

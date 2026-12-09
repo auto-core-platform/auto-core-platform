@@ -16,7 +16,27 @@ const backlog = {
 
 const emptyBacklog = { ...backlog, total: 0, sales_order_total: 0, workshop_order_total: 0, sales_orders: [], workshop_orders: [] };
 
+/** Collects console errors, page errors and failed or 4xx/5xx responses of the flow. */
+function watchForErrors(page: Page) {
+  const problems: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error') problems.push(`console: ${message.text()}`);
+  });
+  page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
+  page.on('requestfailed', (request) => problems.push(`requestfailed: ${request.url()}`));
+  page.on('response', (response) => {
+    if (response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`);
+  });
+  return problems;
+}
+
 async function openList(page: Page, body: object | null, status = 200) {
+  // Background shell calls have no backend in this spec.
+  for (const path of ['/api/me/sites', '/api/saved-views']) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    );
+  }
   await mockCursorList(page, { path: '/api/sales/invoices', rows: [], unpaged: 'array' });
   await page.route(AutoCorePage.apiRouteMatcher('/api/sales/invoices/billable-orders'), async (route) => {
     await route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body ?? {}) });
@@ -31,6 +51,7 @@ test.describe('Invoice backlog "Abzurechnen" (AUT-1594)', () => {
   ] as const) {
     test(`WHEN two completed orders have no invoice THEN the list shows Abzurechnen (2) with a create button per order (${width}px)`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height });
+      const problems = watchForErrors(page);
       await openList(page, backlog);
 
       const panel = page.getByTestId('invoice-backlog');
@@ -43,13 +64,25 @@ test.describe('Invoice backlog "Abzurechnen" (AUT-1594)', () => {
         expect((await button.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      expect(problems).toEqual([]);
       await testInfo.attach(`invoice-backlog-two-orders-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
     });
   }
 
   test('WHEN Rechnung erstellen is clicked on a sales order THEN the invoice draft opens', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 });
+    const problems = watchForErrors(page);
     await openList(page, backlog);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders/so-4'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ id: 'so-4', order_number: 'SO-2026-4', status: 'COMPLETED', items: [], invoice: { id: 'inv-new' } }),
+      }),
+    );
     await page.route(AutoCorePage.apiRouteMatcher('/api/sales/invoices/inv-new'), async (route) => {
       await route.fulfill({
         status: 200,
@@ -78,6 +111,7 @@ test.describe('Invoice backlog "Abzurechnen" (AUT-1594)', () => {
     await page.waitForURL('**/sales/invoices/inv-new/edit');
     expect(created).toEqual(['POST']);
     await expect(page.getByRole('heading', { name: 'Rechnungsentwurf bearbeiten' })).toBeVisible();
+    expect(problems).toEqual([]);
     await testInfo.attach('invoice-backlog-draft-opened-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
