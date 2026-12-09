@@ -29506,6 +29506,10 @@
           "purchase_order_id": {
             "type": "string"
           },
+          "unit_cost": {
+            "type": "string",
+            "example": "17.00"
+          },
           "purchase_order": {
             "$ref": "#/components/schemas/PurchaseInvoiceLinePurchaseOrderDto"
           }
@@ -29513,6 +29517,7 @@
         "required": [
           "id",
           "purchase_order_id",
+          "unit_cost",
           "purchase_order"
         ]
       },
