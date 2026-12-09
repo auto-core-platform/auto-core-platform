@@ -1696,7 +1696,8 @@
                 "COMPLETED",
                 "open",
                 "in_transit",
-                "all"
+                "all",
+                "OVERDUE"
               ]
             }
           },
@@ -30157,6 +30158,17 @@
           "createdAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "expected_delivery_date": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Expected delivery day (UTC midnight of the calendar date)"
+          },
+          "sent_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
           }
         },
         "required": [
@@ -30166,7 +30178,9 @@
           "status",
           "order_number",
           "items",
-          "createdAt"
+          "createdAt",
+          "expected_delivery_date",
+          "sent_at"
         ]
       },
       "ReceiveItemDto": {
@@ -30473,6 +30487,13 @@
             "type": "string",
             "description": "Expected site ID for optimistic concurrency checks",
             "example": "site-uuid"
+          },
+          "expectedDeliveryDate": {
+            "type": "string",
+            "description": "Expected delivery day (YYYY-MM-DD); null clears it. Not allowed on completed orders.",
+            "example": "2026-12-24",
+            "nullable": true,
+            "format": "date"
           }
         }
       },
@@ -46564,6 +46585,9 @@
           "vehicle_id": {
             "type": "string"
           },
+          "buyer_name": {
+            "type": "string"
+          },
           "make": {
             "type": "string"
           },
@@ -46611,6 +46635,7 @@
           "id",
           "sale_number",
           "vehicle_id",
+          "buyer_name",
           "make",
           "model",
           "year",
@@ -55397,6 +55422,15 @@
             "type": "string",
             "nullable": true
           },
+          "returnReason": {
+            "type": "string",
+            "enum": [
+              "TRANSPORT_DAMAGE",
+              "NOT_ARRIVED",
+              "WRONG_DELIVERY"
+            ],
+            "nullable": true
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -55428,6 +55462,7 @@
           "receivedByUserId",
           "rejectReason",
           "cancelReason",
+          "returnReason",
           "createdAt",
           "updatedAt",
           "lines"
@@ -55708,6 +55743,14 @@
           "idempotencyKey": {
             "type": "string"
           },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "TRANSPORT_DAMAGE",
+              "NOT_ARRIVED",
+              "WRONG_DELIVERY"
+            ]
+          },
           "lines": {
             "minItems": 1,
             "type": "array",
@@ -55719,6 +55762,7 @@
         "required": [
           "expectedVersion",
           "idempotencyKey",
+          "reason",
           "lines"
         ]
       },

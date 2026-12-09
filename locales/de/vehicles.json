@@ -207,7 +207,8 @@
       "saleNumber": "Verkauf",
       "handover": "Übergabe",
       "warrantyEnds": "Basisfrist bis",
-      "presumptionEnds": "Vermutungsfrist bis"
+      "presumptionEnds": "Vermutungsfrist bis",
+      "remaining": "Restlaufzeit"
     }
   },
   "novaPreview": {

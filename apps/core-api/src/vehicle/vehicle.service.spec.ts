@@ -491,7 +491,7 @@ describe('VehicleService', () => {
 
     expect(prisma.vehicle.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
-        plate: 'w 12345-a',
+        plate: 'W 12345-A',
         plate_normalized: 'W12345A',
       }),
       include: { customer: true },

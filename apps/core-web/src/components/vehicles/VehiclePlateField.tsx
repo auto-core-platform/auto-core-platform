@@ -28,7 +28,7 @@ export function VehiclePlateField({ control, onLeave, onType }: Props) {
                             value={field.value ?? ''}
                             onChange={(event) => {
                                 onType()
-                                field.onChange(event)
+                                field.onChange(event.target.value.toUpperCase())
                             }}
                             onBlur={() => {
                                 field.onBlur()
