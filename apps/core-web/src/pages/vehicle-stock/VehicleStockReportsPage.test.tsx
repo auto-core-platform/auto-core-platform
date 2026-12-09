@@ -268,6 +268,8 @@ describe('VehicleStockReportsPage', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Rohertrag' }))
     const table = within(screen.getByRole('table'))
     expect(table.queryByRole('link', { name: /RE-/ })).not.toBeInTheDocument()
+    const saleRow = table.getByRole('link', { name: 'VS-1' }).closest('tr')!
+    expect(within(saleRow).getAllByRole('cell')[3]).toHaveTextContent('—')
     expect(table.getByRole('link', { name: 'VS-1' })).toBeInTheDocument()
   })
 })
