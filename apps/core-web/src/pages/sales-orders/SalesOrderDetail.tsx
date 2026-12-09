@@ -23,6 +23,7 @@ import {
 } from './sales-order-detail-sections'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import {
+  createSalesOrderAdvanceStatusAction,
   createSalesOrderInvoiceAction,
   createSalesOrderReleasePicksAction,
   createSalesOrderRowActions,
@@ -31,6 +32,7 @@ import { canUpdateSalesOrder } from '@/features/actions/action-role-predicates'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { useSalesLocaleReady, useSalesOrderActions } from './useSalesOrderActions'
 import { useSalesOrderDeleteHandler } from './use-sales-order-delete-handler'
+import { useSalesOrderAdvanceStatusHandler } from './use-sales-order-advance-status-handler'
 import { useSalesOrderReleasePicksHandler } from './use-sales-order-release-picks-handler'
 
 /** Top-right header actions: create the invoice draft, or the disabled "invoiced" marker. */
@@ -131,6 +133,27 @@ function SalesOrderReleasePicksHeaderButton({ order }: { order: SalesOrder }) {
   )
 }
 
+function SalesOrderAdvanceStatusHeaderButton({ order }: { order: SalesOrder }) {
+  const { t } = useTranslation('sales')
+  const access = useAccess()
+  const onAdvanceStatus = useSalesOrderAdvanceStatusHandler()
+  const action = useMemo(() => createSalesOrderAdvanceStatusAction(t), [t])
+  const runContext = useMemo(() => ({ onAdvanceStatus }), [onAdvanceStatus])
+
+  return (
+    <RegistryActionButton
+      action={action}
+      label={action.labelFor?.(order)}
+      record={order}
+      runContext={runContext}
+      access={access}
+      variant="outline"
+      size="lg"
+      className="gap-2 max-sm:min-h-11"
+    />
+  )
+}
+
 export default function SalesOrderDetail() {
   const { t } = useTranslation('sales')
   const salesLocaleReady = useSalesLocaleReady()
@@ -178,6 +201,7 @@ export default function SalesOrderDetail() {
         actions={
           <div className="flex flex-wrap items-center justify-end gap-2">
             <SalesOrderReleasePicksHeaderButton order={order} />
+            <SalesOrderAdvanceStatusHeaderButton order={order} />
             <SalesOrderDeleteHeaderButton order={order} />
             <SalesOrderHeaderActions
               order={order}

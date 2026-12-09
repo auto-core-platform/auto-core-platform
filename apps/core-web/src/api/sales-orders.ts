@@ -129,6 +129,27 @@ export function useUpdateSalesOrder() {
     })
 }
 
+export function useAdvanceSalesOrderStatus() {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationKey: [...salesOrderKeys.all, 'advance-status'],
+        mutationFn: async ({ orderId, status }: { orderId: string; status: SalesOrder['status'] }) => {
+            const response = await fetchWithAuth(`/api/sales-orders/${orderId}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ status }),
+            })
+            await throwIfSalesResponseNotOk(response, 'Failed to change sales order status')
+            return orderId
+        },
+        onSuccess: (orderId) => {
+            queryClient.invalidateQueries({ queryKey: salesOrderKeys.detail(orderId) })
+            queryClient.invalidateQueries({ queryKey: salesOrderKeys.lists() })
+        },
+    })
+}
+
 export function useCreateInvoiceFromOrder() {
     const queryClient = useQueryClient()
     

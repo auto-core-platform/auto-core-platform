@@ -177,6 +177,7 @@ export const ENTITY_ACTION_IDS = {
   salesOrderDelete: 'salesOrder.delete',
   salesOrderCreateInvoice: 'salesOrder.createInvoice',
   salesOrderReleasePicks: 'salesOrder.releasePicks',
+  salesOrderAdvanceStatus: 'salesOrder.advanceStatus',
   salesOrderLineReleasePicks: 'salesOrder.line.releasePicks',
   bankStatementUpload: 'bankStatement.upload',
   bankTransactionConfirm: 'bankTransaction.confirm',

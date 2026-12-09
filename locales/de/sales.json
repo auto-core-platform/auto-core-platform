@@ -178,6 +178,12 @@
         "picked": "Kommissioniert",
         "total": "Summe"
       },
+      "advance": {
+        "confirm": "Bestätigen",
+        "start": "In Arbeit setzen",
+        "complete": "Abschließen",
+        "done": "Status aktualisiert"
+      },
       "releasePicks": "Kommissionierung zurücksetzen",
       "releasePicksTitle": "Kommissionierung zurücksetzen?",
       "releasePicksConfirm": "Die Teile gehen zurück an ihren Lagerplatz.",
