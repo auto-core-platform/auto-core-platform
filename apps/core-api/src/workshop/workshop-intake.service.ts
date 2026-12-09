@@ -120,6 +120,9 @@ export class WorkshopIntakeService {
     sortDirection?: 'asc' | 'desc';
     customerId?: string;
     vehicleId?: string;
+    statuses?: string;
+    scheduledFrom?: string;
+    scheduledBefore?: string;
   }) {
     const services = this.getServices();
     const tenantId = await services.tenantContext.getTenantId();

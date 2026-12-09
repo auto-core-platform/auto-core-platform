@@ -7,6 +7,7 @@
     "backToBills": "Back to bills",
     "backToVendors": "Back to vendors",
     "openSettings": "Open settings",
+    "createExport": "Create export",
     "print": "Print",
     "finalize": "Finalize",
     "void": "Void",
@@ -49,6 +50,8 @@
     "status": "Status",
     "reasons": "Reasons",
     "creditNumber": "Credit #",
+    "creditCustomer": "Customer",
+    "creditInvoice": "Invoice",
     "reason": "Reason",
     "total": "Total",
     "orderNumber": "Order #",
@@ -90,8 +93,13 @@
     "subtitle": "Which documents in a period can be exported, and why the rest are blocked.",
     "legalEntity": "Legal entity",
     "chooseLegalEntity": "Choose a legal entity",
-    "chooseLegalEntityHint": "Choose a legal entity to see its export readiness.",
+    "noAccessTitle": "No access",
+    "noAccessDescription": "No access to the accounting export. Contact an administrator.",
+    "legalEntitiesLoadFailed": "Legal entities could not be loaded.",
+    "noLegalEntities": "No legal entities yet. Create one first.",
+    "openLegalEntitySettings": "Open legal entity settings",
     "from": "From",
+    "toBeforeFrom": "To is before From.",
     "to": "To",
     "reasonFilter": "Reason",
     "allReasons": "All reasons",
@@ -105,16 +113,23 @@
     "period": "Period",
     "periodClosed": "Closed",
     "periodOpen": "Open",
-    "searchPlaceholder": "Search documents…",
+    "searchPlaceholder": "Search documents, customers, amounts…",
+    "partyColumn": "Customer",
+    "grossColumn": "Gross",
+    "grossSum": "Gross {{amount}}",
     "emptyState": "No documents match these filters.",
     "exportProfileDisabled": "Export profile inactive.",
+    "exportProfileIncomplete": "Export profile incomplete.",
     "exportProfileMissing": "Export profile not configured.",
+    "profileCountryMismatch": "Export profile does not match the legal entity's country. DE: DATEV, AT: RZL or BMD.",
+    "profileCountryMismatchLink": "Open export profile",
     "tenantWideIssue_one": "One issue applies to every export in this period.",
     "tenantWideIssue_other": "{{count}} issues apply to every export in this period.",
     "blockers": {
       "LEGACY_DOCUMENT_UNSUPPORTED": "Older document (not exportable)",
       "UNSUPPORTED_EXPORT_TAX_MODE": "Unsupported tax mode",
       "UNSUPPORTED_EXPORT_COUNTRY": "Outside DE export",
+      "EXPORT_PROFILE_COUNTRY_MISMATCH": "Profile ≠ country",
       "ACCOUNTING_MAPPING_INCOMPLETE": "Mapping incomplete",
       "MISSING_OWNERSHIP_EVIDENCE": "Ownership evidence missing",
       "CANCELLED_DOCUMENT": "Cancelled",
@@ -124,13 +139,48 @@
       "INVOICE": "Invoice",
       "CREDIT_NOTE": "Credit note",
       "STOCK_ADJUSTMENT": "Stock adjustment"
+    },
+    "whatToDoLabel": "What to do?",
+    "whatToDoHint": "What to do? Hint for reason {{reason}}",
+    "actionSettings": "Open export profile",
+    "actionDocument": "Open document",
+    "whatToDo": {
+      "LEGACY_DOCUMENT_UNSUPPORTED": "Not exported, no action needed.",
+      "UNSUPPORTED_EXPORT_TAX_MODE": "Cannot be exported with this profile. Post manually or enable margin scheme in the profile (DATEV only).",
+      "EXPORT_PROFILE_COUNTRY_MISMATCH": "Switch the export profile to the legal entity's country (DE: DATEV, AT: RZL or BMD).",
+      "UNSUPPORTED_EXPORT_COUNTRY": "Check the document's country against the export profile.",
+      "ACCOUNTING_MAPPING_INCOMPLETE": "Set the revenue account for the category in the export profile.",
+      "MISSING_OWNERSHIP_EVIDENCE": "Check and complete legal entity, site and number in the document.",
+      "CANCELLED_DOCUMENT": "Not exported, no action needed.",
+      "INACTIVE_SITE_BLOCKED": "Assign the document to an active site."
+    },
+    "profileGaps": {
+      "editProfile": "Edit profile",
+      "profileMissing": "No accounting profile created",
+      "inactive": "Profile is not activated",
+      "serializerNotReleased": "Export format is not released",
+      "missingSourceMappings_one": "{{count}} source category without revenue account",
+      "missingSourceMappings_other": "{{count}} source categories without revenue account",
+      "fields": {
+        "advisor_number": "Advisor number missing",
+        "client_number": "Client number missing",
+        "account_length": "Account length missing",
+        "default_debtor_account": "Default debtor account missing",
+        "firm_number": "Firm number missing",
+        "steuercode_vat20": "Tax code 20% missing",
+        "steuercode_vat13": "Tax code 13% missing",
+        "steuercode_vat10": "Tax code 10% missing",
+        "format_version": "Format version not pinned",
+        "chart": "Chart of accounts missing"
+      }
     }
   },
   "creditNotes": {
     "list": {
       "title": "Credit notes",
       "subtitle": "Commercial corrections and storno documents for finalized invoices",
-      "openSalesInvoices": "Open sales invoices"
+      "openSalesInvoices": "Open sales invoices",
+      "create": "Create credit note"
     },
     "detail": {
       "loading": "Loading credit note…",
@@ -144,7 +194,13 @@
       "creditedLines": "Credited lines",
       "draftEditHint": "Only owners or administrators can edit or void this draft credit note.",
       "finalizedHint": "Finalized credits cannot be changed here. Contact support and your accountant for external corrective handling if this document was issued in error.",
-      "pdfNotGeneratedHint": "PDF not generated yet – contact accounting.",
+      "stockReturn": {
+        "title": "Book items back into stock?",
+        "action": "Book into stock"
+      },
+      "pdfNotGeneratedHint": "PDF not available yet – an admin can generate it.",
+      "pdfFailedHint": "PDF generation failed – try again.",
+      "pdfFailedReadOnlyHint": "PDF generation failed – an admin can regenerate it.",
       "finalizeDialog": {
         "title": "Finalize credit note?",
         "description": "This assigns a permanent CN number and freezes the correction snapshot. No stock will be returned and no refund will be issued. The original invoice remains unchanged.",
@@ -159,6 +215,7 @@
         "waitForSave": "Please wait for the draft to finish saving before finalizing.",
         "resolveAutosave": "Resolve the save error before finalizing this credit note.",
         "reasonRequired": "Please enter a reason before finalizing.",
+        "fixDate": "The credit date is before the invoice date. Please correct it.",
         "fixQuantities": "Fix invalid credited quantities before finalizing.",
         "finalized": "Credit note finalized",
         "finalizeFailed": "Failed to finalize credit note",
@@ -166,12 +223,15 @@
         "voidFailed": "Failed to void credit note",
         "pdfSuccess": "Credit note PDF downloaded successfully",
         "pdfFailed": "Failed to generate credit note PDF"
-      }
+      },
+      "customer": "Customer",
+      "lineNet": "Net amount"
     },
     "createDialog": {
       "title": "Credit note",
       "description": "Create a commercial correction for invoice {{invoiceNumber}}. This does not return stock or issue a refund.",
       "creditDate": "Credit date",
+      "beforeInvoiceDateHint": "Date is before the invoice date {{date}}",
       "futureDateHint": "Date is in the future",
       "reasonPlaceholder": "Describe why this correction is needed",
       "correctionType": "Correction type",
@@ -187,13 +247,24 @@
         "fixQuantities": "Fix invalid credited quantities before creating the draft.",
         "created": "Credit note draft created",
         "createFailed": "Failed to create credit note"
-      }
+      },
+      "lineGross": "Gross",
+      "previewGross": "Credit note approx. {{amount}} gross"
     },
     "validation": {
       "invalidQuantity": "Enter a valid quantity greater than zero.",
       "exceedsRemaining": "Cannot exceed remaining quantity ({{remaining}})."
     },
-    "quantityInputAria": "Credited quantity for {{description}}"
+    "quantityInputAria": "Credited quantity for {{description}}",
+    "picker": {
+      "title": "Choose invoice",
+      "searchPlaceholder": "Search number or customer",
+      "searchLabel": "Search invoices",
+      "empty": "No matching invoice found",
+      "error": "Invoices could not be loaded",
+      "fullyCredited": "Fully credited",
+      "loadFailed": "Invoice could not be loaded"
+    }
   },
   "settlement": {
     "title": "Settlement",
@@ -360,7 +431,11 @@
       "selectVendorFirst": "Select a vendor first",
       "noMatchingItems": "No matching items.",
       "addFreeLine": "Add “{{text}}” as free line (Enter)",
-      "quickCost": {"freight": "Freight", "packaging": "Packaging", "deposit": "Deposit"},
+      "quickCost": {
+        "freight": "Freight",
+        "packaging": "Packaging",
+        "deposit": "Deposit"
+      },
       "suggestionCost": "Cost {{amount}}",
       "suggestionCostUnknown": "Cost unknown",
       "unitCostRequired": "Enter the purchase cost for manually added lines",
@@ -516,6 +591,7 @@
     "uploadStatement": "Upload statement",
     "uploading": "Uploading…",
     "uploadSuccess": "{{imported}} transactions imported ({{duplicates}} duplicates skipped).",
+    "openLegalEntitySettings": "Open settings",
     "uploadFailed": "Failed to upload bank statement.",
     "loadFailed": "Failed to load bank transactions.",
     "suggestionsLoadFailed": "Failed to load suggestions.",
@@ -525,6 +601,16 @@
     "emptyMatchedDescription": "Confirmed allocations appear here and can be undone if needed.",
     "emptyIgnoredTitle": "No ignored bank transactions",
     "emptyIgnoredDescription": "Ignored transactions appear here.",
+    "ignored": {
+      "filterLabel": "Type",
+      "credits": "Credits",
+      "debits": "Debits",
+      "reason": "Reason",
+      "by": "By",
+      "at": "On",
+      "debitNote": "Debit – not reconciled",
+      "noReason": "No reason recorded"
+    },
     "filters": {
       "unmatched": "Open",
       "matched": "Matched",
@@ -543,14 +629,42 @@
     "suggestedLabel": "Suggested: {{amount}}",
     "partialBadge": "Partial",
     "partialSummary": "Matched {{allocated}} · Remaining {{remaining}}",
+    "allocations": {
+      "heading": "Matched invoices",
+      "paletteUndo": "Revert {{invoice}}",
+      "invoiceFallback": "Invoice",
+      "confirmedBy": "Confirmed by {{name}} on {{date}}",
+      "confirmedAt": "Confirmed on {{date}}",
+      "undo": "Revert"
+    },
     "remainingInvoiceLabel": "Invoice left: {{amount}}",
     "remainingTransferLabel": "Transfer left: {{amount}}",
     "topSuggestionBadge": "Top match",
+    "combinedBadge": "Best combination",
+    "selection": {
+      "summary": "Selected {{selected}} of {{total}}",
+      "remaining": "Remaining {{amount}}",
+      "overflow": "Too many invoices selected",
+      "check": "Select invoice {{number}}"
+    },
     "confidence": {
       "check": "Check",
       "weak": "Weak"
     },
     "referenceConflictWarning": "Reference mentions {{number}}",
+    "referenced": {
+      "heading": "Named invoice cannot be matched",
+      "refundHint": "Possible overpayment – check refund.",
+      "open": "Open invoice",
+      "reasons": {
+        "PAID": "{{number}} is already paid.",
+        "CREDITED": "{{number}} is settled (credit note {{creditNotes}}).",
+        "CANCELLED": "{{number}} is cancelled. Clarify the payment.",
+        "OTHER_ENTITY": "{{number}} belongs to another legal entity.",
+        "FOREIGN_CURRENCY": "{{number}} is not in EUR.",
+        "PAYMENT_PENDING": "{{number}} has a payment under review."
+      }
+    },
     "weakNeedsSelection": "Weak suggestion: press 1–3 to pick, then Enter",
     "reasons": {
       "AMOUNT_EXACT": "Amount {{value}}",
@@ -572,7 +686,10 @@
       "message": "The payment for {{remitter}} ({{amount}}) will be reversed and the invoice reopened.",
       "allocationMessage": "The allocation {{invoiceNumber}} ({{amount}}) from {{remitter}} will be reversed and the invoice reopened.",
       "ignoreMessage": "The transaction from {{remitter}} ({{amount}}) will be moved back to open bank transactions.",
-      "confirm": "Undo"
+      "confirm": "Undo",
+      "splitMessage": "Undo all allocations of {{remitter}} (together {{amount}}) or pick one.",
+      "confirmAll": "Undo all",
+      "allocationUndoLabel": "Undo {{invoiceNumber}}"
     },
     "cmdk": {
       "heading": "Bank reconciliation"
@@ -587,10 +704,10 @@
       "undoneIgnore": "Ignore undone.",
       "undoFailed": "Failed to undo action."
     },
-    "ignoreDefaultReason": "Manually ignored",
     "shortcuts": {
       "navigate": "↑/↓ Select transaction",
       "select": "1–3 Pick suggestion",
+      "toggle": "Space Select",
       "confirm": "Enter Confirm",
       "ignore": "I Ignore",
       "search": "/ Search invoice"
@@ -611,6 +728,39 @@
       "amountLabel": "Amount (€)",
       "amountInvalid": "Enter a valid amount.",
       "amountTooHigh": "Maximum {{max}} (transfer remainder or open amount)."
+    },
+    "ignoreDialog": {
+      "title": "Reason for ignoring",
+      "quickLabel": "Quick reasons",
+      "customLabel": "Custom reason",
+      "customPlaceholder": "Custom reason …",
+      "confirm": "Ignore",
+      "reasons": {
+        "noInvoice": "No invoice in ACP",
+        "insuranceLeasing": "Insurance/leasing",
+        "privateShareholder": "Private/shareholder",
+        "refundNeeded": "Refund required"
+      }
+    },
+    "imports": {
+      "title": "Statements",
+      "empty": "No statement uploaded yet.",
+      "loadFailed": "Could not load import history.",
+      "retry": "Try again",
+      "last": "Latest statement",
+      "bookedUntil": "Bookings until {{date}}",
+      "uploadedBy": "by {{user}} on {{date}}",
+      "noEntries": "No new bookings",
+      "history": "History",
+      "historyTitle": "Import history",
+      "historyEmpty": "No imports yet.",
+      "entries": "{{imported}} new, {{duplicates}} duplicates",
+      "gap": "Gap: {{from}} – {{to}}",
+      "gapSingle": "Gap: {{date}}",
+      "gapHint": "Booking days are missing between statements.",
+      "loadMore": "Load more",
+      "unknownUser": "Unknown",
+      "account": "Account {{iban}}"
     }
   },
   "legacyOpenItems": {
@@ -621,6 +771,10 @@
     "overdueOnly": "Overdue only",
     "customerFilter": "Filter customer",
     "allCustomers": "All customers",
+    "search": "Search",
+    "searchPlaceholder": "Search document or customer",
+    "customerSearchPlaceholder": "Search customer…",
+    "customerEmpty": "No customer found.",
     "overdue": "Overdue",
     "dueUnknown": "Unknown",
     "loading": "Loading…",
@@ -645,9 +799,22 @@
       "REFUND": "Refund",
       "REMINDER_FEE": "Reminder fee"
     },
+    "csv": {
+      "currency": "Currency",
+      "yes": "Yes",
+      "no": "No",
+      "nextDue": "Next due",
+      "overdueInstalments": "Overdue instalments",
+      "overdueAmount": "Overdue amount"
+    },
     "pageOf": "Page {{page}} of {{pages}}",
     "previousPage": "Previous page",
-    "nextPage": "Next page"
+    "nextPage": "Next page",
+    "instalments": {
+      "overdueSummary": "{{count}}/{{total}} instalments overdue: {{amount}}",
+      "toggle": "Instalments ({{count}})",
+      "number": "Instalment {{n}}"
+    }
   },
   "receivables": {
     "title": "Receivables",
@@ -709,5 +876,10 @@
     "days_one": "{{count}} day",
     "days_other": "{{count}} days",
     "draftNumber": "No number"
+  },
+  "customerCredit": {
+    "label": "Customer credit",
+    "noteLabel": "Credit info",
+    "note": "Record the refund or offset outside ACP."
   }
 }

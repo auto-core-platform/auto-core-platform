@@ -50,4 +50,16 @@ describe('CreateCreditNoteDialog date field (AUT-1336)', () => {
     expect(dateInput).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByRole('button', { name: deFinance.actions.createDraft })).toBeDisabled()
   })
+
+  it('AUT-1337: WHEN a date before the invoice date is typed THEN min, field hint and disabled Create show', () => {
+    renderDialog()
+
+    const dateInput = screen.getByLabelText(deFinance.creditNotes.createDialog.creditDate)
+    expect(dateInput).toHaveAttribute('min', '2026-03-01')
+    fireEvent.change(dateInput, { target: { value: '2026-02-28' } })
+
+    expect(screen.getByRole('alert')).toHaveTextContent(deFinance.creditNotes.createDialog.beforeInvoiceDateHint.split('{{')[0].trim())
+    expect(dateInput).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('button', { name: deFinance.actions.createDraft })).toBeDisabled()
+  })
 })

@@ -304,17 +304,18 @@ export function useImportWorkshopHolidays() {
   })
 }
 
-export function useWorkshopPlanner(from: string, to: string, bayId?: string) {
+export async function fetchWorkshopPlanner(from: string, to: string, bayId?: string): Promise<PlannerGridResponse> {
   const params = new URLSearchParams({ from, to })
   if (bayId) params.set('bayId', bayId)
+  const response = await fetchWithAuth(`${WORKSHOP_API}/planner?${params.toString()}`)
+  if (!response.ok) throw new Error('Failed to fetch workshop planner')
+  return response.json()
+}
 
+export function useWorkshopPlanner(from: string, to: string, bayId?: string) {
   return useQuery<PlannerGridResponse>({
     queryKey: workshopKeys.planner(from, to, bayId),
-    queryFn: async () => {
-      const response = await fetchWithAuth(`${WORKSHOP_API}/planner?${params.toString()}`)
-      if (!response.ok) throw new Error('Failed to fetch workshop planner')
-      return response.json()
-    },
+    queryFn: () => fetchWorkshopPlanner(from, to, bayId),
     enabled: Boolean(from && to),
   })
 }
@@ -472,7 +473,7 @@ export const WORKSHOP_ORDER_SEARCH_FILTER_FIELDS = ['order_number', 'id', 'custo
 export function useWorkshopOrders(
   queryParams?: DataTableQueryParams,
   /** Order list only: offset fallback under the scope gate (`scopeDigest`) and the offset-latch handoff (ADR-0038). */
-  options?: { enabled?: boolean; offsetEpisodeKey?: string; fresh?: boolean; scopeDigest?: string },
+  options?: { enabled?: boolean; offsetEpisodeKey?: string; fresh?: boolean; scopeDigest?: string; exactFilterMap?: Record<string, string> },
 ) {
   const scopeDigest = options?.scopeDigest
   return useQuery<WorkshopOrderResponse>({
@@ -483,7 +484,7 @@ export function useWorkshopOrders(
     queryFn: () => readScopedOffset(scopeDigest, () => readOffsetPage(options?.offsetEpisodeKey, queryParams?.page, async () => {
       const url = buildDataTableUrl(`${WORKSHOP_API}/orders`, queryParams, {
         searchFallbackFilterFields: WORKSHOP_ORDER_SEARCH_FILTER_FIELDS,
-        exactFilterMap: { customer_id: 'customerId', vehicle_id: 'vehicleId' },
+        exactFilterMap: options?.exactFilterMap ?? { customer_id: 'customerId', vehicle_id: 'vehicleId' },
       })
       const response = await fetchWithAuth(url)
       if (!response.ok) throw new Error('Failed to fetch workshop orders')
@@ -1171,6 +1172,7 @@ export function useAssignBoard() {
     onSettled: (_response, _error, { orderId }) => {
       void queryClient.invalidateQueries({ queryKey: boardKeys.active() })
       void queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
+      void queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
       // A pending optimistic task-status patch on this detail settles it itself; a refetch now would overwrite that patch.
       const taskPatchPending = queryClient.isMutating({
         mutationKey: updateWorkshopTaskOptimistic.mutationKey,

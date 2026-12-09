@@ -77,3 +77,32 @@ describe('WorkshopBoardService.getBoardActive', () => {
     });
   });
 });
+
+describe('WorkshopBoardService.getBoardResources (AUT-1405)', () => {
+  it.each(['WORKSHOP_MANAGER', 'SALES', 'ACCOUNTING', 'APPRENTICE', 'DETAILER', 'OTHER'])(
+    'lists only active MECHANIC rows of the tenant, never %s staff',
+    async () => {
+      const findMany = jest.fn().mockResolvedValue([
+        { id: 'm1', name: 'Mech', role: 'MECHANIC', is_active: true, sort_order: 0 },
+      ]);
+      const prisma = {
+        employee: { findMany },
+        bay: { findMany: jest.fn().mockResolvedValue([]) },
+      };
+      const service = new WorkshopBoardService(
+        prisma as never,
+        { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
+        { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+      );
+
+      const result = await service.getBoardResources();
+
+      expect(findMany.mock.calls[0][0].where).toEqual({
+        tenant_id: 'tenant-1',
+        role: 'MECHANIC',
+        is_active: true,
+      });
+      expect(result.mechanics.map((m) => m.id)).toEqual(['m1']);
+    },
+  );
+});

@@ -93,6 +93,32 @@
       "public": true,
       "params": []
     },
+    "BANK_STATEMENT_ACCOUNT_AMBIGUOUS": {
+      "public": true,
+      "params": []
+    },
+    "BANK_STATEMENT_ACCOUNT_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "BANK_STATEMENT_EMPTY": {
+      "public": true,
+      "params": []
+    },
+    "BANK_STATEMENT_INVALID_ENTRY": {
+      "public": true,
+      "params": [
+        "entry"
+      ]
+    },
+    "BANK_STATEMENT_UNKNOWN_ACCOUNT": {
+      "public": true,
+      "params": []
+    },
+    "BANK_STATEMENT_UNSUPPORTED_FORMAT": {
+      "public": true,
+      "params": []
+    },
     "BLOCKED_SELLER_INCOMPLETE": {
       "public": false,
       "params": []
@@ -319,6 +345,10 @@
       "public": true,
       "params": []
     },
+    "CATALOG_ITEM_SKU_TAKEN": {
+      "public": true,
+      "params": []
+    },
     "CHECK_IN_COMPLETED": {
       "public": true,
       "params": []
@@ -385,6 +415,10 @@
     },
     "COST_BEARER_PAYER_MISSING": {
       "public": false,
+      "params": []
+    },
+    "CREDIT_DATE_BEFORE_INVOICE": {
+      "public": true,
       "params": []
     },
     "CREDIT_DATE_IN_FUTURE": {
@@ -542,6 +576,10 @@
       "public": true,
       "params": []
     },
+    "CUSTOM_FIELD_REORDER_INVALID": {
+      "public": true,
+      "params": []
+    },
     "CUSTOM_FIELD_SELECT_OPTIONS_REQUIRED": {
       "public": true,
       "params": []
@@ -551,6 +589,14 @@
       "params": []
     },
     "CUSTOM_FIELD_VALUE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "DASHBOARD_WIDGET_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "DASHBOARD_WIDGET_LIMIT": {
       "public": true,
       "params": []
     },
@@ -579,6 +625,38 @@
       "params": []
     },
     "DURATION_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "EMPLOYEE_HAS_HR_RECORDS": {
+      "public": true,
+      "params": [
+        "employeeName",
+        "count"
+      ]
+    },
+    "EMPLOYEE_HAS_LINKED_RECORDS": {
+      "public": true,
+      "params": [
+        "employeeName"
+      ]
+    },
+    "EMPLOYEE_HAS_WORKSHOP_ORDERS": {
+      "public": true,
+      "params": [
+        "employeeName",
+        "count",
+        "isActive"
+      ]
+    },
+    "EMPLOYEE_HAS_WORK_RECORDS": {
+      "public": true,
+      "params": [
+        "employeeName",
+        "count"
+      ]
+    },
+    "EMPLOYEE_NOT_FOUND": {
       "public": true,
       "params": []
     },
@@ -774,11 +852,25 @@
       "public": true,
       "params": []
     },
+    "EXPORT_PROFILE_COUNTRY_MISMATCH": {
+      "public": false,
+      "params": []
+    },
     "EXPORT_PROFILE_DISABLED": {
       "public": true,
       "params": []
     },
     "EXPORT_PROFILE_NOT_READY": {
+      "public": true,
+      "params": []
+    },
+    "EXPORT_RANGE_CROSSES_FISCAL_YEAR": {
+      "public": true,
+      "params": [
+        "fiscalYearStartMonth"
+      ]
+    },
+    "EXPORT_RANGE_REVERSED": {
       "public": true,
       "params": []
     },
@@ -865,6 +957,14 @@
     "GUARDED_REQUEST_INVALID": {
       "public": true,
       "params": []
+    },
+    "HR_ATTENDANCE_INVALID_TRANSITION": {
+      "public": true,
+      "params": [
+        "employeeName",
+        "currentState",
+        "since"
+      ]
     },
     "HR_ATTENDANCE_LATER_EVENT_EXISTS": {
       "public": true,
@@ -1603,6 +1703,12 @@
       "public": false,
       "params": []
     },
+    "LEAVE_BEFORE_HIRE_DATE": {
+      "public": true,
+      "params": [
+        "hiredOn"
+      ]
+    },
     "LEAVE_END_BEFORE_START": {
       "public": true,
       "params": []
@@ -1626,6 +1732,10 @@
       ]
     },
     "LEAVE_SPANS_TWO_YEARS": {
+      "public": true,
+      "params": []
+    },
+    "LEAVE_START_IN_PAST": {
       "public": true,
       "params": []
     },
@@ -2136,6 +2246,12 @@
       "public": false,
       "params": []
     },
+    "PART_REQUEST_QTY_TOO_LARGE": {
+      "public": true,
+      "params": [
+        "max"
+      ]
+    },
     "PICKERL_57A_PREP": {
       "public": false,
       "params": []
@@ -2147,8 +2263,12 @@
     "PICK_STOCK_SHORTAGE": {
       "public": true,
       "params": [
+        "lineId",
+        "itemNo",
+        "requested",
         "missing",
-        "available"
+        "available",
+        "pickable"
       ]
     },
     "PLAN_STALE": {
@@ -2569,6 +2689,12 @@
       "public": false,
       "params": []
     },
+    "STAGING_TOTE_OCCUPIED": {
+      "public": true,
+      "params": [
+        "orderNumber"
+      ]
+    },
     "STALE_CATALOG": {
       "public": false,
       "params": []
@@ -2580,6 +2706,13 @@
     "STATION_MISMATCH": {
       "public": false,
       "params": []
+    },
+    "STOCK_ADJUST_COUNT_CONFLICT": {
+      "public": true,
+      "params": [
+        "locationName",
+        "available"
+      ]
     },
     "STOCK_ADJUST_INSUFFICIENT_ON_HAND": {
       "public": true,
@@ -2605,6 +2738,10 @@
       "params": []
     },
     "STOCK_MOVE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "TENANT_INACTIVE": {
       "public": true,
       "params": []
     },
@@ -3127,6 +3264,70 @@
     },
     "WORKSHOP_PACKAGE_NO_VALID_VERSION": {
       "public": false,
+      "params": []
+    },
+    "WORKSHOP_PICK_CHANGED_CONCURRENTLY": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_PICK_DESTINATION_NOT_TOTE": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_PICK_INSUFFICIENT_STOCK": {
+      "public": true,
+      "params": [
+        "itemNo",
+        "requested",
+        "available"
+      ]
+    },
+    "WORKSHOP_PICK_LINE_NOT_CATALOG_BACKED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_PICK_ORDER_NOT_ELIGIBLE": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED": {
+      "public": true,
+      "params": [
+        "lineId",
+        "itemNo",
+        "requested",
+        "available"
+      ]
+    },
+    "WORKSHOP_PICK_SOURCE_BIN_MISSING": {
+      "public": true,
+      "params": [
+        "itemNo"
+      ]
+    },
+    "WORKSHOP_PICK_SOURCE_LOCATION_UNAVAILABLE": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_PICK_SOURCE_STOCK_UNAVAILABLE": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_PICK_STAGING_INCOMPLETE": {
+      "public": true,
+      "params": [
+        "lineId",
+        "itemNo"
+      ]
+    },
+    "WORKSHOP_PICK_STOCK_MISSING": {
+      "public": true,
+      "params": [
+        "itemNo"
+      ]
+    },
+    "WORKSHOP_PICK_TOTE_MISMATCH": {
+      "public": true,
       "params": []
     },
     "WORKSHOP_ROLE_FORBIDDEN": {

@@ -26,12 +26,21 @@
     "allSets": "All sets",
     "dueForSwap": "Due for swap"
   },
+  "supersession": {
+    "supersededBy": "Replaced by {{sku}}",
+    "availableNow": "Currently available:"
+  },
   "shared": {
     "loading": "Loading…",
     "searching": "Searching…",
     "units": "{{count}} units",
     "noVehicle": "No vehicle",
     "locationCodeName": "{{code}} — {{name}}",
+    "binPicker": {
+      "search": "Search code or name…",
+      "empty": "No bin found",
+      "noWarehouse": "No warehouse"
+    },
     "emDash": "—"
   },
   "ledger": {
@@ -60,7 +69,8 @@
     "reverseConfirmTitle": "Reverse stock adjustment?",
     "reverseConfirmDescription": "This creates an immutable counter-booking with opposite quantity and opposite value.",
     "reverseSuccess": "Counter-booking posted",
-    "reverseFailed": "Failed to post counter-booking"
+    "reverseFailed": "Failed to post counter-booking",
+    "movementNotFound": "Movement not in the list (other site?)."
   },
   "itemInfoCard": {
     "title": "Item Info",
@@ -159,6 +169,29 @@
       }
     }
   },
+  "stockByLocation": {
+    "title": "Stock by bin",
+    "columns": {
+      "onHand": "Quantity",
+      "reserved": "Reserved",
+      "lastMovement": "Last movement"
+    },
+    "move": "Move",
+    "moveAria": "Move from {{location}}",
+    "empty": "No stock in any bin",
+    "loading": "Loading…",
+    "failed": "Stock by bin could not be loaded",
+    "moveInfo": "Move shifts stock within the site. Between sites, use a transfer under Transfers.",
+    "moveInfoLabel": "Move hint"
+  },
+  "otherSites": {
+    "title": "Stock at other sites",
+    "siteQuantity": "{{site}}: {{count}} pcs",
+    "request": "Request transfer",
+    "requestAria": "Request transfer from {{site}}",
+    "failed": "Stock at other sites could not be loaded",
+    "requestFailed": "Transfer could not be created"
+  },
   "moveStock": {
     "action": "Move",
     "paletteDescription": "Move stock",
@@ -171,7 +204,12 @@
     "submit": "Move",
     "validation": "Pick two different bins and a quantity above 0.",
     "success": "Stock moved",
-    "failed": "Move failed"
+    "failed": "Move failed",
+    "fromDetail": "{{free}} free",
+    "fromDetailReserved": "{{free}} free, {{reserved}} reserved",
+    "noSource": "No bin holds stock of this part.",
+    "exceedsFree": "Only {{free}} free in this bin.",
+    "all": "All"
   },
   "addItemDialog": {
     "trigger": "Item",
@@ -186,7 +224,14 @@
     "submit": "Create",
     "createFailed": "Failed to create item",
     "createUnconfirmed": "Item not confirmed. Check the parts list before creating it again.",
-    "created": "Inventory item created"
+    "created": "Inventory item created",
+    "editAgain": "Edit again",
+    "errors": {
+      "required": "Required",
+      "priceMin": "Must be 0 or more",
+      "skuTaken": "SKU already exists",
+      "invalid": "Invalid value"
+    }
   },
   "dialogs": {
     "adjustStock": {
@@ -210,7 +255,14 @@
       "validationNoteRequired": "Please enter a note for Other.",
       "validationManualValueRequired": "Please enter a unit value and an override reason.",
       "success": "Stock adjusted",
-      "failed": "Failed to adjust stock"
+      "failed": "Failed to adjust stock",
+      "modeLabel": "Correction type",
+      "modeCount": "Counted quantity",
+      "modeDelta": "Add or remove",
+      "countedQuantity": "Counted quantity",
+      "countedQuantityHint": "Actual quantity in the bin. The difference is booked.",
+      "countSummary": "Current: {{current}} pcs → Counted: {{counted}} → Difference {{difference}}",
+      "currentStock": "Current stock: {{onHand}}"
     },
     "receiveStock": {
       "title": "Receive stock",
@@ -715,6 +767,26 @@
       "lastMeasurement": "Last measurement: {{date}}",
       "noMeasurement": "No measurement yet",
       "required": "Required"
+    },
+    "receipt": {
+      "title": "Storage receipt",
+      "sign": "Sign",
+      "print": "Print / PDF",
+      "retry": "Generate again",
+      "generating": "Generating…",
+      "failed": "Generation failed",
+      "signed": "Signed",
+      "frozenToast": "Receipt already created",
+      "legalMissingLabel": "Storage receipt note",
+      "legalMissing": "Legal texts are not set up. Please contact support.",
+      "sheetTitle": "Sign storage receipt",
+      "save": "Save",
+      "signSaved": "Signature saved",
+      "signFailed": "Signature not saved",
+      "nameRequired": "Enter a name",
+      "inkRequired": "Please sign",
+      "cmdPrint": "Print storage receipt",
+      "cmdSign": "Sign storage receipt"
     }
   }
 }

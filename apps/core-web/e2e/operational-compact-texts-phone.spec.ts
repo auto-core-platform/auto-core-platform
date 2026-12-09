@@ -147,11 +147,20 @@ test.describe('AUT-844: Operational compact texts on phone (375px)', () => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/finance/accounting-export-readiness'), (route) =>
       route.fulfill(
         json({
+          legalEntityId: 'le-1',
           legalEntity: { id: 'le-1', name: 'Autohaus GmbH' },
           dateFrom: '2026-09-01',
           dateTo: '2026-09-30',
           periodClosed: false,
-          exportProfile: { configured: false, canGenerate: false },
+          exportProfile: {
+            configured: true,
+            canGenerate: false,
+            gaps: [
+              { code: 'inactive' },
+              { code: 'missingField', field: 'chart' },
+              { code: 'missingSourceMappings', count: 3 },
+            ],
+          },
           summary: {
             documentCount: 0,
             exportableCount: 0,
@@ -169,7 +178,11 @@ test.describe('AUT-844: Operational compact texts on phone (375px)', () => {
     await page.waitForLoadState('networkidle')
 
     // Short status line; the header settings button is the single settings action and stays 44px
-    await expect(page.getByText(DE_FINANCE.accountingExportReadiness.exportProfileMissing)).toBeVisible()
+    await expect(page.getByText(DE_FINANCE.accountingExportReadiness.exportProfileDisabled)).toBeVisible()
+    await expect(page.getByTestId('export-profile-gaps').getByRole('listitem')).toHaveCount(3)
+    const editProfile = page.getByRole('link', { name: DE_FINANCE.accountingExportReadiness.profileGaps.editProfile })
+    await expect(editProfile).toHaveAttribute('href', /subtab=accounting-export&legalEntityId=le-1/)
+    expect((await editProfile.boundingBox())!.height).toBeGreaterThanOrEqual(44)
     const settingsButton = page.getByRole('link', { name: DE_FINANCE.actions.openSettings })
     await expect(settingsButton).toBeVisible()
     expect((await settingsButton.boundingBox())!.height).toBeGreaterThanOrEqual(44)
@@ -179,6 +192,10 @@ test.describe('AUT-844: Operational compact texts on phone (375px)', () => {
     await page.screenshot({
       path: testInfo.outputPath('aut-844-export-readiness-375.png'),
       fullPage: true,
+    })
+    await testInfo.attach('aut-1295-export-profile-gaps-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
     })
   })
 
@@ -213,6 +230,11 @@ test.describe('AUT-844: Operational compact texts on phone (375px)', () => {
   })
 
   test('dashboard shows compact onboarding and empty widget messages', async ({ page }, testInfo) => {
+    await page.route(AutoCorePage.apiRouteMatcher('/api/dashboard-widgets'), (route) => route.fulfill(json({ data: [] })))
+    // Role defaults are put in on a first visit; this test needs the empty state of a user who removed them.
+    await page.addInitScript(() => {
+      window.localStorage.setItem('acp:dashboard-widgets:e2e-test-user:defaults', '1')
+    })
     await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) =>
       route.fulfill(json({ data: [], meta: { total: 0 } })),
     )
@@ -325,6 +347,8 @@ async function ensureUiLanguage(page: Page, language: 'de' | 'en') {
 }
 
 test.describe('AUT-952: Kompakte Texte — no repeated OK badges or explanatory subtitles', () => {
+  // Several full page loads with networkidle in two languages exceed the default 30s on slow runners.
+  test.describe.configure({ timeout: 90_000 })
   test.beforeEach(async ({ page }) => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
       route.fulfill(
@@ -586,6 +610,8 @@ test.describe('AUT-952: Kompakte Texte — no repeated OK badges or explanatory 
 })
 
 test.describe('AUT-1033: Remaining page subtitles and helper sentences', () => {
+  // Several full page loads with networkidle in two languages exceed the default 30s on slow runners.
+  test.describe.configure({ timeout: 90_000 })
   test.beforeEach(async ({ page }) => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
       route.fulfill(
@@ -610,6 +636,12 @@ test.describe('AUT-1033: Remaining page subtitles and helper sentences', () => {
     )
     await mockCursorList(page, { path: '/api/workshop/orders', rows: [] })
     await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) =>
+      route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 10, pageCount: 1 } })),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles'), (route) =>
+      route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 10, pageCount: 1 } })),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-invoices'), (route) =>
       route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 10, pageCount: 1 } })),
     )
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
@@ -790,6 +822,8 @@ test.describe('AUT-1033: Remaining page subtitles and helper sentences', () => {
 })
 
 test.describe('AUT-1036: Kompakte Texte follow-up (leftover subtitles and helper sentences)', () => {
+  // Several full page loads with networkidle in two languages exceed the default 30s on slow runners.
+  test.describe.configure({ timeout: 90_000 })
   test.beforeEach(async ({ page }) => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
       route.fulfill(
@@ -1178,10 +1212,10 @@ test.describe('AUT-1036: Kompakte Texte follow-up (leftover subtitles and helper
 
 test.describe('AUT-1063: Kompakte Texte third leftover set (1280px and 375px)', () => {
   test.beforeEach(async ({ page }) => {
-    await page.addInitScript(() => {
-      window.localStorage.setItem(
-        'acp:dashboard-widgets:e2e-test-user',
-        JSON.stringify([
+    await page.route(AutoCorePage.apiRouteMatcher('/api/dashboard-widgets'), (route) =>
+      route.fulfill(
+        json({
+          data: [
           {
             id: 'veh-list',
             name: 'Vehicles List',
@@ -1201,9 +1235,10 @@ test.describe('AUT-1063: Kompakte Texte third leftover set (1280px and 375px)', 
             metricCalculation: 'count',
             createdAt: '2026-01-01T00:00:00.000Z',
           },
-        ]),
-      )
-    })
+        ],
+        }),
+      ),
+    )
     await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
       route.fulfill(
         json({
@@ -2020,10 +2055,10 @@ test.describe('AUT-1112: Kompakte Texte leftovers (per-row repeats and empty-sta
           contentType: 'image/png',
         })
 
-        // 5. Stock transfers: active site name ("Vienna Workshop") is replaced with quiet em dash
+        // 5. Stock transfers: the active site is still named (AUT-1282), otherwise "Von" shows only dashes
         await page.goto('/stock-transfers')
         await expect(page.getByText('TR-2026-0001')).toBeVisible()
-        await expect(page.locator('main').getByText('Vienna Workshop')).toHaveCount(0)
+        await expect(page.locator('main').getByText('Vienna Workshop').first()).toBeVisible()
         if (viewport.width >= 640) {
           await expect(page.locator('main').getByText('Graz Branch')).toBeVisible()
         }

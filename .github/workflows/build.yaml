@@ -20,12 +20,18 @@ on:
   push:
     branches:
       - main
+  # Merge queue: the queue builds a temporary gh-readonly-queue/main/* branch (PR + main + queued PRs) and
+  # needs these same checks to report there. Runs like a push (all paths, full build), never publishes baselines.
+  merge_group:
+    types:
+      - checks_requested
   workflow_dispatch:
 
-# Push runs group by ref, so a newer push on main cancels the superseded main run.
+# PR runs cancel superseded runs of the same PR. Push runs on main are keyed by commit SHA and never
+# cancelled, so every squash-merge keeps its own CI result (rapid merges used to cancel ~70% of them).
 concurrency:
-  group: pr-build-check-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: pr-build-check-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -50,7 +56,7 @@ jobs:
           fetch-depth: ${{ github.event_name != 'pull_request' && 1 || 0 }}
 
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: .nvmrc
 
@@ -77,7 +83,7 @@ jobs:
           fetch-depth: 0
 
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: .nvmrc
 
@@ -364,7 +370,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -439,7 +445,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: .nvmrc
 
@@ -533,7 +539,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: .nvmrc
 
@@ -705,7 +711,7 @@ jobs:
           fetch-depth: ${{ matrix.shard != 1 && 1 || 0 }}
 
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: .nvmrc
 
@@ -783,7 +789,7 @@ jobs:
       - name: Download main startup baseline (dist)
         if: matrix.shard == 1 && github.event_name == 'pull_request' && steps.resolve-dist-baseline.outputs.found == 'true'
         continue-on-error: true
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: main-startup-baseline-dist
           run-id: ${{ steps.resolve-dist-baseline.outputs.run_id }}
@@ -866,7 +872,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: .nvmrc
 
@@ -900,7 +906,7 @@ jobs:
       - name: Download main startup baseline (pwa)
         if: github.event_name == 'pull_request' && steps.resolve-pwa-baseline.outputs.found == 'true'
         continue-on-error: true
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: main-startup-baseline-pwa
           run-id: ${{ steps.resolve-pwa-baseline.outputs.run_id }}
@@ -1020,7 +1026,7 @@ jobs:
 
       - name: Setup Node
         if: steps.override.outputs.skip != 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: .nvmrc
 
@@ -1043,7 +1049,7 @@ jobs:
 
       - name: Fallow audit
         if: steps.override.outputs.skip != 'true'
-        uses: fallow-rs/fallow@57325d871dfae9cf383db5b27a0dec166b885135 # v3.50.0
+        uses: fallow-rs/fallow@b4b9ebb937498e1b0505466fb99ddb388750915b # v3.53.0
         with:
           command: audit
           version: 3.43.2
@@ -1075,7 +1081,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: .nvmrc
 

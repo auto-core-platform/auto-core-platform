@@ -46,9 +46,6 @@ const FORMER_SIDEBAR_ROUTES = [
 const UNGATED_ROUTES = [
   '/dashboard',
   '/customers',
-  '/vehicles/gewaehrleistung-due',
-  '/vehicle-stock',
-  '/vehicle-stock/reports',
   '/sales-orders',
   '/sales/invoices',
   '/workshop/orders',
@@ -88,6 +85,9 @@ type RoleCase = {
 /** `/vehicles` follows `vehicle.read`: ACCOUNTING and TECH do not hold it (AUT-1757). */
 const VEHICLE_ROLES: readonly FixtureRole[] = ['OWNER', 'ADMIN', 'SALES', 'DEMO']
 /** `/vehicles/pickerl-due` follows `vehicle.pickerl.read`: ACCOUNTING and TECH do not hold it (AUT-1805). */
+/** Warranty, stock list and stock reports follow `vehicle_stock.*`: ACCOUNTING and TECH lack them (AUT-1776). */
+const STOCK_ROLES: readonly FixtureRole[] = VEHICLE_ROLES
+const STOCK_ROUTES = ['/vehicles/gewaehrleistung-due', '/vehicle-stock', '/vehicle-stock/reports']
 const PICKERL_ROLES: readonly FixtureRole[] = VEHICLE_ROLES
 
 /** Board and capacity follow `workshop.board.read` / `workshop.capacity.read`: ACCOUNTING and TECH lack both (AUT-1854). */
@@ -236,9 +236,20 @@ describe('nav config: visibility per role (ticket table)', () => {
     const vehicles = VEHICLE_ROLES.includes(roleCase.role) ? ['/vehicles'] : []
     const board = WORKSHOP_BOARD_ROLES.includes(roleCase.role) ? ['/workshop/board', '/workshop/capacity'] : []
     const pickerl = PICKERL_ROLES.includes(roleCase.role) ? ['/vehicles/pickerl-due'] : []
+    const stock = STOCK_ROLES.includes(roleCase.role) ? STOCK_ROUTES : []
     expect([...visible].sort()).toEqual(
-      [...UNGATED_ROUTES, ...vehicles, ...board, ...pickerl, ...roleCase.gated].sort(),
+      [...UNGATED_ROUTES, ...vehicles, ...board, ...pickerl, ...stock, ...roleCase.gated].sort(),
     )
+  })
+
+  it.each(['ACCOUNTING', 'TECH'] as const)('hides warranty, stock and stock report entries from %s', (role) => {
+    const visible = visibleRoutes({
+      access: accessForRole(role),
+      platformRole: null,
+      capabilities: { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true },
+    })
+
+    for (const route of STOCK_ROUTES) expect(visible).not.toContain(route)
   })
 
   it('hides the Fahrzeuge entry from ACCOUNTING', () => {

@@ -138,6 +138,8 @@ export const ENTITY_ACTION_IDS = {
   workshopTyrePrepareMark: 'workshopTyrePrepare.mark',
   workshopTyrePrepareUnmark: 'workshopTyrePrepare.unmark',
   workshopTyrePreparePrint: 'workshopTyrePrepare.print',
+  workshopTyreReceiptPrint: 'workshopTyreReceipt.print',
+  workshopTyreReceiptSign: 'workshopTyreReceipt.sign',
   workshopCommandApply: 'workshopCommand.apply',
   workshopCommandApplyNow: 'workshopCommand.applyNow',
   workshopCommandReview: 'workshopCommand.review',
@@ -148,6 +150,7 @@ export const ENTITY_ACTION_IDS = {
   workshopCommandOpenOrders: 'workshopCommand.openOrders',
   workshopCommandExit: 'workshopCommand.exit',
   workshopScanTyreLabel: 'workshop.scanTyreLabel',
+  creditNoteCreate: 'creditNote.create',
   creditNotePrint: 'creditNote.print',
   creditNoteFinalize: 'creditNote.finalize',
   creditNoteVoid: 'creditNote.void',
@@ -183,6 +186,9 @@ export const ENTITY_ACTION_IDS = {
   hrLeaveBook: 'hrLeave.book',
   hrLeavePreviousMonth: 'hrLeave.previousMonth',
   hrLeaveNextMonth: 'hrLeave.nextMonth',
+  hrLeaveEdit: 'hrLeave.edit',
+  hrLeavePreviousYear: 'hrLeave.previousYear',
+  hrLeaveNextYear: 'hrLeave.nextYear',
   hrLeaveCancel: 'hrLeave.cancel',
   vehicleStockReports: 'vehicleStock.reports',
   vehicleStockCreatePurchase: 'vehicleStock.createPurchase',
@@ -239,6 +245,7 @@ export const ENTITY_ACTION_IDS = {
   vendorNewPurchaseBill: 'vendor.newPurchaseBill',
   legacyDocumentDownloadPdf: 'legacyDocument.downloadPdf',
   legacyDocumentCreateCorrection: 'legacyDocument.createCorrection',
+  dashboardAddWidget: 'dashboard.addWidget',
 } as const
 
 export const REGISTERED_ENTITY_ACTION_IDS: readonly string[] = Object.values(ENTITY_ACTION_IDS)

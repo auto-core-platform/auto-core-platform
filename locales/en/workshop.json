@@ -240,11 +240,21 @@
       "emptyDescription": "Jobs you are assigned appear here.",
       "clockLoadError": "Failed to load attendance clock",
       "punchError": "Failed to punch attendance clock",
+      "runningSection": "Running now",
+      "runningSince": "Running since {{time}}",
+      "interrupted": "Interrupted",
       "taskSequence": "Task {{sequence}}",
       "noPlate": "No plate",
       "bay": "Bay: {{name}}",
       "scheduled": "Scheduled: {{date}}",
-      "scanLabel": "Scan label"
+      "scanLabel": "Scan label",
+      "leaveLink": "My leave",
+      "parts": {
+        "none": "No parts",
+        "ready": "Parts ready",
+        "open_one": "{{count}} part open",
+        "open_other": "{{count}} parts open"
+      }
     },
     "taskDetail": {
       "loading": "Loading task…",
@@ -275,8 +285,6 @@
         "order": "Order {{orderNumber}}",
         "start": "Start",
         "resume": "Resume",
-        "switchHere": "Switch Here",
-        "switchTitle": "Switch from another task to this one",
         "pause": "Pause",
         "complete": "Complete",
         "completeBlocked": "Parts must be issued first"
@@ -324,10 +332,15 @@
       },
       "requestPart": {
         "title": "Request a Part",
-        "itemNo": "Part Number / SKU",
-        "itemNoPlaceholder": "e.g. OIL-FILTER-01",
-        "description": "Description",
-        "descriptionPlaceholder": "e.g. Oil filter — 2.0 TDI",
+        "search": "Part or description",
+        "searchPlaceholder": "e.g. oil filter Continental",
+        "noMatch": "No match. Send free text.",
+        "partNo": "Part no.: {{itemNo}}",
+        "inStock": "in stock",
+        "outOfStock": "out of stock",
+        "quantityDecrease": "Decrease quantity",
+        "quantityIncrease": "Increase quantity",
+        "requiredLegend": "Required",
         "quantity": "Quantity",
         "submit": "Submit Request"
       },
@@ -363,6 +376,7 @@
       "switch": {
         "title": "Switch to This Task",
         "description": "What is the status of the task you are leaving?",
+        "descriptionRunning": "“{{title}}” ({{orderNumber}}{{plate}}) is running since {{time}}. What happens there next?",
         "retrying": "No active task to switch from — trying start instead…",
         "confirm": "Confirm Switch",
         "reasons": {
@@ -390,9 +404,10 @@
       },
       "partRequest": {
         "validation": {
-          "itemNoRequired": "Part number is required.",
-          "descriptionRequired": "Description is required.",
-          "quantityMin": "Quantity must be at least 0.01."
+          "descriptionRequired": "Enter a part or description.",
+          "quantityMin": "Quantity must be at least 0.01.",
+          "quantityMax": "Quantity too large (max. {{max}}).",
+          "quantityDecimals": "Quantity: max. 3 decimal places."
         },
         "toast": {
           "submitted": "Part request submitted",
@@ -512,6 +527,18 @@
       "urgent": "Urgent",
       "open": "Open tyre set {{label}}"
     },
+    "bookingMenu": {
+      "open": "Actions for {{orderNumber}}",
+      "openOrder": "Open order",
+      "changeMechanic": "Change mechanic",
+      "noMechanics": "No mechanics",
+      "away": "Away",
+      "orders_one": "{{count}} order",
+      "orders_other": "{{count}} orders",
+      "free_one": "{{hours}} h free · {{count}} order",
+      "free_other": "{{hours}} h free · {{count}} orders",
+      "unassign": "Remove assignment"
+    },
     "extend": {
       "trigger": "Change end of {{order}}",
       "plus30": "+30 min",
@@ -562,6 +589,8 @@
       "createTote": "Create tote",
       "noToteNoAccess": "Ask an admin to create totes.",
       "selectedTote": "Selected tote {{code}}",
+      "toteOccupied": "in use: {{order}}",
+      "toteOccupiedError": "Tote is in use by {{order}}. Pick another.",
       "chooseTote": "Choose one staging tote for this transfer.",
       "requiredParts": "Required Parts",
       "totalQty": "Total Qty {{qty}}",
@@ -580,6 +609,7 @@
       "qtyInvalid": "Quantity for {{itemNo}} must be a whole number greater than or equal to zero.",
       "notEligibleAnymore": "This workshop order is no longer eligible for picking.",
       "selectToteFirst": "Select a staging tote before confirming the pick.",
+      "useAvailable": "Set to {{available}}",
       "qtyRequired": "Enter at least one pick quantity greater than zero.",
       "success": "Parts picked and staged successfully.",
       "conflict": "This order was updated by another user. Data was refreshed.",
@@ -2136,5 +2166,18 @@
   "issueConfirm": {
     "finalNote": "The invoice number is assigned permanently.",
     "recipient": "Recipient"
+  },
+  "dashboard": {
+    "addWidget": "Add widget",
+    "pickSourceTitle": "Add widget",
+    "pickSourceDescription": "Pick a source. Change filters later in the list.",
+    "pickSourceEmpty": "No source available.",
+    "templates": {
+      "workshopToday": "Planned today",
+      "workshopReady": "Ready for pickup",
+      "workshopOverdue": "Overdue",
+      "workshopByStatus": "Orders by status",
+      "purchaseBillsOpen": "Open vendor bills"
+    }
   }
 }

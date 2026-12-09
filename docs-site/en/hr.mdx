@@ -7,13 +7,13 @@ HR is where you manage the people in your workshop, punch the attendance clock, 
 
 <CardGroup cols={2}>
   <Card title="Employees" icon="users" href="#add-a-person">
-    Keep the workshop roster, hire dates, leave allowance in minutes, and login links together.
+    Keep the workshop roster, hire date, leave in days, and the login link together.
   </Card>
   <Card title="Time Clock" icon="clock-3" href="#punch-the-attendance-clock">
     Record when a person comes to work, pauses, visits the doctor, or goes home.
   </Card>
   <Card title="Leave" icon="calendar-days" href="#book-leave">
-    Book holiday dates and see the remaining leave balance in minutes.
+    Book leave and see the remainder in days or minutes.
   </Card>
 </CardGroup>
 
@@ -26,14 +26,14 @@ Open **HR → Employees**. The roster uses the same people you assign to jobs.
     Click **+ Employee**. Enter the name, role, sort order, and mother language.
   </Step>
   <Step title="Add HR details">
-    Owners and administrators can add a **Hire date** and **Leave (min)**. Leave (min) is the person's yearly allowance in minutes.
+    Owners and administrators can add a **Hire date** and **Leave (days)**. The allowance converts to minutes. Hint: **Converts to minutes using the current schedule average (… min/day).** **Save leave** in the Leave section writes the days.
   </Step>
   <Step title="Link the login">
     The **Login** column shows whether an account is linked. The employee record and the login account are separate records.
   </Step>
 </Steps>
 
-Click a row to open **Employee Details**. Owners and administrators can enter **Carryover this year (min)** and click **Save leave balance**. **Remaining (min)** is the allowance plus carryover, less booked leave minutes.
+**Open details** or a click on the name opens **Employee Details**. The details have the sections **Details**, **Work schedule**, **Leave** and **Evidence**; each has at most one save button, and closing with unsaved changes asks first. Owners and administrators change name, role, hire date, mother language and user account under **Details** (**Save details**), and enter **Leave allowance (days)** and **Carryover this year (min)** under **Leave** (**Save leave**). The list still shows **Leave (min)** and **Remaining (min)**. The **Remaining** banner reads **Remaining: ≈ … day** / **Remaining: ≈ … days** or **Remaining: … min**. Under **User account** (**Select account**) you link the login (toast **User account linked** or **User account removed**).
 
 ## Punch the attendance clock
 
@@ -59,7 +59,7 @@ Owners and administrators can choose an employee on the Time Clock page and punc
 
 ## Book leave
 
-Open **HR → Leave**. Your **Remaining** chip shows the current balance in minutes for the selected year.
+Open **HR → Leave**. The **Remaining** chip shows **Remaining: ≈ … days** or **Remaining: … min** for the selected year.
 
 <Steps>
   <Step title="Open the booking form">
@@ -87,6 +87,15 @@ Public holidays that close the workshop do not use leave minutes. A short public
     Right-click a booked row in **My leave** and choose **Cancel**. You can cancel your own leave when it starts today or later. Owners and administrators can cancel any booking.
   </Accordion>
   <Accordion title="Mechanic tablet">
-    The mechanic **My Queue** has compact **Come to work**, **Pause**, **Doctor**, and **Go home** buttons in the header. They are attendance controls; job controls remain on the task.
+    The mechanic **My Queue** has compact **Come to work**, **Pause**, **Doctor**, and **Go home** buttons in the header. They are attendance controls; job controls remain on the task. **Go home**, **Pause** and **Doctor** stop time running on a job.
+  </Accordion>
+  <Accordion title="Add or correct a punch">
+    **Add time entry** (**Add**), **Correct time entry** (**Correct**) and **Cancel time entry** (**Cancel entry**). Row shortcuts use **Add entry**, **Correct** and **Cancel**.
+  </Accordion>
+  <Accordion title="Holidays and team leave">
+    When holidays are missing, the leave dialog says **No holidays set for … – they count as leave.** with **Set up holidays**. A cell in team leave opens **Leave booking**; **Cancel leave** asks **Cancel this leave booking?** An overlap reports **Overlaps leave …**. On the planner an absence shows **Away** and **… order affected** or **… orders affected**.
+  </Accordion>
+  <Accordion title="Deactivate and delete">
+    **Deactivate** (toast **Employee deactivated**, and **Undo** where offered). When the record is linked: **Employee has linked records and stays deactivated**. **Delete permanently** opens **Delete employee permanently?** (*… will be deleted permanently.*).
   </Accordion>
 </AccordionGroup>

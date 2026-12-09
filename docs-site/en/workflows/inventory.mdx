@@ -28,3 +28,29 @@ Multi-select: checkboxes, **Shift+click** for ranges, action bar **Change price*
 <Warning>
 The catalog item is not hard-deleted. History hangs on that identity. Use supersession / inactive instead of wiping the SKU.
 </Warning>
+
+## Parts list
+
+The **Available** column shows free quantity (**… pcs**). After a stock posting the row updates. The **Storage location** filter (**All storage locations**) lists warehouses; the quantity includes the bins under the chosen warehouse. A correction past on-hand reports **Only … pcs at …**. A new article replaces the placeholder row once creation is confirmed (toast **Inventory item created**). Until then the row shows only the name.
+
+Line search on an order shows **Stock**. When the site has several warehouses, goods receipt asks for **Target warehouse** (**This site has several warehouses. Please choose the target warehouse for the goods receipt.**). With exactly one warehouse there is no choice.
+
+## Stocktake
+
+Sidebar **Stocktakes**. **New stocktake**: **Scope** (**Whole site**, **Warehouse**, **Location subtree**, **Item list**), **Effective date**, optional **Blind count**, then **Create**. Search: **Search stocktakes…** Columns: **Stocktake #**, **Scope**, **Status**, **Effective date**, **Progress** (**… of … counted**).
+
+Statuses: **Draft**, **Open**, **Counting**, **Completed**, **Posted**, **Cancelled**.
+
+<Steps>
+  <Step title="Open and count">
+    **Open** starts counting. Progress per counter lists lines and entries and **Finished**. Columns **On hand at count**, **Expected**, **Counted**, **Difference**, **Value** (**Avg cost**, **Last cost** or **Manual**). Filters **Differences only** and **Uncounted only**. **Print count sheet**.
+  </Step>
+  <Step title="Complete">
+    **Complete** opens **Complete counting?** When lines are uncounted, the dialog states the count and that **Count as 0** sets stock to 0 when you post. **Uncounted only** filters the list, **Back to counting** leaves the dialog.
+  </Step>
+  <Step title="Post or cancel">
+    **Post** opens **Post differences** with the count and value. The difference uses **On hand at count**. Uncounted lines are not posted. **Cancel** opens **Cancel stocktake?** (*Unposted counts are discarded.*) and **Cancel stocktake**.
+  </Step>
+</Steps>
+
+If another stocktake already counts the same bins: **… already counts these bins. Post or cancel … first.** The same difference is not booked a second time.

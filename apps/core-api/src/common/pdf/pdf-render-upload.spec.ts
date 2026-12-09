@@ -1,4 +1,5 @@
 import { renderAndUploadPdf } from './pdf-render-upload.js';
+import { resolvePdfStorageBucket } from './pdf-bucket.js';
 
 describe('renderAndUploadPdf', () => {
   const uploadResult = {
@@ -33,6 +34,20 @@ describe('renderAndUploadPdf', () => {
 
     expect(render).toHaveBeenCalledTimes(2);
     expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not retry a missing bucket configuration', async () => {
+    const render = jest.fn().mockResolvedValue(Buffer.from('pdf'));
+    const upload = jest.fn().mockImplementation(() => {
+      resolvePdfStorageBucket({});
+    });
+
+    await expect(renderAndUploadPdf({ render, upload })).rejects.toThrow(
+      'INVOICE_PDF_BUCKET environment variable is not configured',
+    );
+
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(upload).toHaveBeenCalledTimes(1);
   });
 
   it('does not retry 4xx client errors', async () => {

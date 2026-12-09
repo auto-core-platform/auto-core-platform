@@ -120,6 +120,8 @@ const fullScreenOnPhoneClassName = cn(
   'max-sm:left-0 max-sm:top-0 max-sm:h-dvh max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-0',
   'max-sm:pb-[calc(1rem+env(safe-area-inset-bottom,0px))] max-sm:pt-[calc(1rem+env(safe-area-inset-top,0px))]',
   'max-sm:[&_button:not([role=checkbox])]:min-h-11 max-sm:[&_input:not([type=checkbox])]:min-h-11 max-sm:[&_summary]:min-h-11 max-sm:[&_summary]:py-2.5',
+  // Same floor for every coarse pointer, also at tablet width (AUT-1262).
+  'pointer-coarse:[&_button:not([role=checkbox])]:min-h-11 pointer-coarse:[&_input:not([type=checkbox])]:min-h-11',
   // The close button sits in the corner, above the title row and clear of the notch and the body scrollbar.
   'max-sm:[&>.dialog-close]:right-2 max-sm:[&>.dialog-close]:top-[calc(0.5rem+env(safe-area-inset-top,0px))]',
 )

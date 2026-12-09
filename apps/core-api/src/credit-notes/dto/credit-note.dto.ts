@@ -5,6 +5,7 @@ import {
   ArrayUnique,
   IsArray,
   IsDateString,
+  IsEnum,
   IsIn,
   IsInt,
   IsNotEmpty,
@@ -174,6 +175,14 @@ export class CreditNoteResponseDto {
 
   @ApiProperty({ type: String, nullable: true, required: false })
   pdfGenerationError?: string | null;
+
+  /** List responses only: customer of the original invoice. */
+  @ApiProperty({ type: String, nullable: true, required: false })
+  customerName?: string | null;
+
+  /** List responses only: number of the original invoice. */
+  @ApiProperty({ type: String, nullable: true, required: false })
+  originalInvoiceNumber?: string | null;
 }
 
 export class CreditNoteListQueryDto {
@@ -184,7 +193,7 @@ export class CreditNoteListQueryDto {
   @Min(1)
   page?: number;
 
-  @ApiPropertyOptional({ default: 25 })
+  @ApiPropertyOptional({ default: 25, maximum: 100 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
@@ -200,6 +209,11 @@ export class CreditNoteListQueryDto {
   @IsOptional()
   @IsUUID()
   originalInvoiceId?: string;
+
+  @ApiPropertyOptional({ enum: CreditNoteStatus })
+  @IsOptional()
+  @IsEnum(CreditNoteStatus)
+  status?: CreditNoteStatus;
 
   @ApiPropertyOptional({
     enum: ['offset', 'cursor'],
@@ -242,6 +256,11 @@ export class CreditNoteCappedCountQueryDto {
   @IsOptional()
   @IsUUID()
   originalInvoiceId?: string;
+
+  @ApiPropertyOptional({ enum: CreditNoteStatus })
+  @IsOptional()
+  @IsEnum(CreditNoteStatus)
+  status?: CreditNoteStatus;
 }
 
 export class CreditNoteCursorPageResponseDto {

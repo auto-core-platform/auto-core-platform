@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import type { InventoryItem, InventoryResponse, InventoryTransaction } from './types'
+import type { InventoryItem, InventoryOtherSiteStock, InventoryResponse, InventoryStockByLocation, InventoryTransaction } from './types'
 import { throwApiResponseError } from './api-error'
 import { fetchWithAuth } from './client'
 import { useCursorList } from './cursor-list'
@@ -43,6 +43,8 @@ export const inventoryKeys = {
     cursorList: (params: InventoryCursorParams) => [...inventoryKeys.all, 'cursor-list', params] as const,
     cappedCount: (filters: InventoryCursorFilters) => [...inventoryKeys.all, 'capped-count', filters] as const,
     detail: (itemId: string) => [...inventoryKeys.all, 'detail', itemId] as const,
+    stockByLocation: (itemId: string) => [...inventoryKeys.all, 'stock-by-location', itemId] as const,
+    otherSites: (itemId: string) => [...inventoryKeys.all, 'stock-other-sites', itemId] as const,
     history: (itemId: string) => [...inventoryKeys.all, 'history', itemId] as const,
     adjustmentValuation: (itemId: string, locationId: string) => [...inventoryKeys.all, 'adjustment-valuation', itemId, locationId] as const,
     sku: (sku?: string, itemId?: string) => [...inventoryKeys.all, 'sku', sku ?? '', itemId ?? ''] as const,
@@ -159,17 +161,47 @@ export function useInventoryItem(itemId: string) {
     })
 }
 
-export function useInventoryHistory(itemId: string) {
+export function useInventoryHistory(itemId: string, movementId?: string) {
     return useQuery<InventoryTransaction[]>({
-        queryKey: inventoryKeys.history(itemId),
+        queryKey: [...inventoryKeys.history(itemId), movementId ?? null],
         queryFn: async () => {
-            const response = await fetchWithAuth(`/api/inventory/${itemId}/history`)
+            const query = movementId ? `?movement=${encodeURIComponent(movementId)}` : ''
+            const response = await fetchWithAuth(`/api/inventory/${itemId}/history${query}`)
             if (!response.ok) {
                 throw new Error('Failed to fetch inventory history')
             }
             return response.json()
         },
         enabled: !!itemId,
+    })
+}
+
+export function useInventoryStockByLocation(itemId: string) {
+    return useQuery<InventoryStockByLocation[]>({
+        queryKey: inventoryKeys.stockByLocation(itemId),
+        queryFn: async () => {
+            const response = await fetchWithAuth(`/api/inventory/${itemId}/stock-by-location`)
+            if (!response.ok) {
+                throw await parseApiError(response, 'Failed to fetch stock by location')
+            }
+            return response.json() as Promise<InventoryStockByLocation[]>
+        },
+        enabled: Boolean(itemId),
+    })
+}
+
+/** Available stock of the item at the user's other member sites (display only, never added to the active site). */
+export function useInventoryStockOtherSites(itemId: string, enabled = true) {
+    return useQuery<InventoryOtherSiteStock[]>({
+        queryKey: inventoryKeys.otherSites(itemId),
+        queryFn: async () => {
+            const response = await fetchWithAuth(`/api/inventory/${itemId}/stock-other-sites`)
+            if (!response.ok) {
+                throw await parseApiError(response, 'Failed to fetch stock at other sites')
+            }
+            return response.json() as Promise<InventoryOtherSiteStock[]>
+        },
+        enabled: enabled && Boolean(itemId),
     })
 }
 
@@ -291,6 +323,7 @@ export type StockAdjustmentReason =
 export type StockAdjustmentValueSource = 'AVG' | 'LAST_EK' | 'MANUAL'
 
 export type AdjustmentValuation = {
+    quantityOnHand: string
     unitCost: string | null
     valueSource: StockAdjustmentValueSource
     canOverrideValue: boolean
@@ -317,7 +350,9 @@ export function useAdjustInventoryStock(itemId: string) {
         mutationKey: [...inventoryKeys.all, 'adjust-stock'],
         mutationFn: async (data: {
             locationId: string
-            quantity: number
+            quantity?: number
+            countedQuantity?: number
+            expectedQuantity?: number
             reason: StockAdjustmentReason
             note?: string
             unitCost?: number

@@ -1,9 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { NO_ACCESS, toAccess, type Access } from '@/access/access'
 import { registerGermanUiForTests } from '@/test/german-ui'
+import { defaultWidgetsForAccess } from './default-widget-templates'
 import { dashboardWidgetKeys } from './dashboard-widget-keys'
 import { DashboardWidgetsGrid } from './DashboardWidgetsGrid'
 import { dashboardWidgetSourcesByKey } from './sources'
@@ -14,6 +16,9 @@ registerGermanUiForTests()
 const mocks = vi.hoisted(() => ({
   fetchWithAuth: vi.fn(),
   widgets: [] as DashboardWidget[],
+  store: {} as { isLoading?: boolean, isError?: boolean, reload?: () => void },
+  access: null as unknown as Access,
+  addWidget: vi.fn(),
   capabilities: { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true } as { nova: boolean, pickerl57a: boolean, kaufvertragAt: boolean, willhabenExport: boolean } | null,
 }))
 
@@ -22,8 +27,16 @@ vi.mock('@/api/auth-session', async (importOriginal) => ({
   useAuthSession: () => ({ data: { effectiveCapabilities: mocks.capabilities } }),
 }))
 vi.mock('@/api/client', () => ({ fetchWithAuth: mocks.fetchWithAuth }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => mocks.access }))
 vi.mock('./DashboardWidgetsProvider', () => ({
-  useDashboardWidgets: () => ({ widgets: mocks.widgets, removeWidget: vi.fn() }),
+  useDashboardWidgets: () => ({
+    widgets: mocks.widgets,
+    removeWidget: vi.fn(),
+    restoreWidget: vi.fn(),
+    addWidget: mocks.addWidget,
+    storageKey: 'acp:dashboard-widgets:test',
+    ...mocks.store,
+  }),
 }))
 
 function widget(id: string, href: string, overrides: Partial<DashboardWidget> = {}): DashboardWidget {
@@ -61,6 +74,11 @@ function requestedUrls() {
 }
 
 beforeEach(() => {
+  mocks.store = {}
+  mocks.access = NO_ACCESS
+  mocks.addWidget.mockReset()
+  window.localStorage.clear()
+  window.localStorage.setItem(MARKER, '1')
   mocks.capabilities = { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true }
   mocks.fetchWithAuth.mockImplementation(async () => new Response(JSON.stringify({ data: VEHICLES })))
 })
@@ -287,6 +305,30 @@ describe('DashboardWidgetsGrid built-in widget titles (AUT-970)', () => {
   })
 })
 
+describe('DashboardWidgetsGrid server-backed list (AUT-1256)', () => {
+  it('WHEN the widgets are still loading THEN it says so instead of the empty state', () => {
+    mocks.widgets = []
+    mocks.store = { isLoading: true }
+
+    renderGrid()
+
+    expect(screen.getByRole('status')).toHaveTextContent('Widgets werden geladen')
+    expect(screen.queryByText('Noch keine Widgets vorhanden.')).not.toBeInTheDocument()
+  })
+
+  it('WHEN the widgets cannot be loaded THEN it shows an error with a retry that reloads', () => {
+    const reload = vi.fn()
+    mocks.widgets = []
+    mocks.store = { isError: true, reload }
+
+    renderGrid()
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Widgets konnten nicht geladen werden.')
+    fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('DashboardWidgetsGrid empty state', () => {
   it('renders short empty state with how-to hint behind info icon', () => {
     mocks.widgets = []
@@ -310,6 +352,91 @@ describe('DashboardWidgetsGrid empty state', () => {
 })
 
 
+
+const MARKER = 'acp:dashboard-widgets:test:defaults'
+
+function accessWith(...permissions: string[]): Access {
+  return toAccess({ permissions, uiProfile: 'STANDARD', permissionsVersion: 'v' })
+}
+
+describe('DashboardWidgetsGrid empty state and role defaults (AUT-1260)', () => {
+  beforeEach(() => {
+    mocks.widgets = []
+  })
+
+  it('WHEN the dashboard is empty THEN "Widget hinzufügen" opens the source picker on the page', () => {
+    mocks.access = accessWith('workshop.order.read', 'customer.read')
+    renderGrid()
+    fireEvent.click(screen.getByRole('button', { name: 'Widget hinzufügen' }))
+    expect(screen.getByRole('dialog').textContent).toContain('Werkstattaufträge')
+    expect(screen.getByRole('button', { name: 'Werkstattaufträge' }).textContent).toBe('Werkstattaufträge')
+  })
+
+  it('WHEN a source is picked THEN a list widget of that source is added and the picker closes', async () => {
+    mocks.access = accessWith('customer.read')
+    renderGrid()
+    fireEvent.click(screen.getByRole('button', { name: 'Widget hinzufügen' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Kunden' }))
+    expect(mocks.addWidget).toHaveBeenCalledWith(expect.objectContaining({ sourceKey: 'customers', href: '/customers', displayType: 'list' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('WHEN a role may not read a source THEN the picker does not offer it (role matrix)', () => {
+    mocks.access = accessWith('workshop.order.read', 'customer.read')
+    renderGrid()
+    fireEvent.click(screen.getByRole('button', { name: 'Widget hinzufügen' }))
+    expect(screen.queryByRole('button', { name: 'Eingangsrechnungen' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Fahrzeuge' })).toBeNull()
+  })
+
+  it('WHEN the defaults were never offered (also to a user with a stored empty list) THEN they are put in once the access is known and the marker is set', () => {
+    window.localStorage.removeItem(MARKER)
+    mocks.access = accessWith('workshop.order.read')
+    renderGrid()
+    const added = mocks.addWidget.mock.calls.map(([added]) => (added as DashboardWidget).templateKey)
+    // addWidget appends, so the defaults go in in template order.
+    expect(added).toEqual(['workshopToday', 'workshopReady', 'workshopOverdue'])
+    expect(window.localStorage.getItem(MARKER)).toBe('1')
+  })
+
+  it('WHEN the user removed every widget after the defaults were offered THEN the dashboard stays empty', () => {
+    mocks.access = accessWith('workshop.order.read')
+    renderGrid()
+    expect(mocks.addWidget).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Widget hinzufügen' })).toBeInTheDocument()
+  })
+
+  it('WHEN a user with own widgets meets the release THEN no defaults are added, only the marker is set', () => {
+    window.localStorage.removeItem(MARKER)
+    mocks.access = accessWith('workshop.order.read')
+    mocks.widgets = [widget('own', '/vehicles', { name: 'Vehicles Total', metricCalculation: 'count' })]
+    renderGrid()
+    expect(mocks.addWidget).not.toHaveBeenCalled()
+    expect(window.localStorage.getItem(MARKER)).toBe('1')
+  })
+
+  it('WHEN the access is not loaded yet THEN nothing is put in', () => {
+    window.localStorage.removeItem(MARKER)
+    renderGrid()
+    expect(mocks.addWidget).not.toHaveBeenCalled()
+  })
+
+  it('WHEN the shipped "Heute geplant" default loads THEN it shows the server total as a number with a translated title', async () => {
+    const today = defaultWidgetsForAccess(accessWith('workshop.order.read')).find((entry) => entry.templateKey === 'workshopToday')
+    expect(today?.displayType).toBe('metric')
+    mocks.widgets = [{ ...(today as Omit<DashboardWidget, 'id' | 'createdAt'>), id: 'w1', createdAt: '2026-12-07T00:00:00.000Z' }]
+    mocks.fetchWithAuth.mockResolvedValue({
+      ok: true,
+      json: async () => ({ data: [{ id: 'o1', status: 'SCHEDULED' }, { id: 'o2', status: 'IN_PROGRESS' }], meta: { total: 2 } }),
+    })
+    renderGrid()
+    expect(await screen.findByText('Heute geplant')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByText('2')).toBeInTheDocument())
+    const url = new URL(requestedUrls()[0], 'http://localhost')
+    expect(url.searchParams.get('statuses')).toBe('SCHEDULED,INTAKE,IN_PROGRESS')
+    expect(url.searchParams.get('scheduledFrom')).toMatch(/T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)
+  })
+})
 
 describe('DashboardWidgetsGrid list rows link to the record (AUT-1255)', () => {
   const SOURCE_ROUTES: Array<[string, string, string]> = [

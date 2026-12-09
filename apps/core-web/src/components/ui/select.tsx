@@ -15,8 +15,8 @@ const SelectTrigger = React.forwardRef<
     <SelectPrimitive.Trigger
         ref={ref}
         className={cn(
-            // 44px touch target below sm by default; opt out on dense desktop-only surfaces with `max-sm:min-h-0`.
-            "flex h-10 max-sm:min-h-11 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm [&>span]:line-clamp-1",
+            // 44px touch target below sm and on every coarse pointer (AUT-1262). `max-sm:min-h-0` only narrows a mouse-driven narrow window; on any coarse pointer the floor wins, so there is no touch opt-out.
+            "flex h-10 max-sm:min-h-11 pointer-coarse:min-h-11 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm [&>span]:line-clamp-1",
             className
         )}
         {...props}

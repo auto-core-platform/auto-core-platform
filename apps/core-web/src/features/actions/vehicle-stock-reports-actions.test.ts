@@ -69,11 +69,12 @@ describe('Vehicle stock reports registry actions (AUT-1167)', () => {
     expect(context.navigate).toHaveBeenCalledWith('/vehicle-stock')
   })
 
-  it('keeps every action for each signed-in role and hides it only without access', () => {
+  it('keeps every action for roles with vehicle_stock.report.read and hides it without (AUT-1776)', () => {
     const actions = listVehicleStockReportsActions(t)
     expect(filterEntityActions(actions, accessForRole('SALES'), record({ page: 2 }))).toHaveLength(actions.length)
     expect(filterEntityActions(actions, accessForRole('ADMIN'), record({ page: 2 }))).toHaveLength(actions.length)
-    expect(filterEntityActions(actions, accessForRole('TECH'), record({ page: 2 }))).toHaveLength(actions.length)
+    expect(filterEntityActions(actions, accessForRole('TECH'), record({ page: 2 }))).toEqual([])
+    expect(filterEntityActions(actions, accessForRole('ACCOUNTING'), record({ page: 2 }))).toEqual([])
     expect(filterEntityActions(actions, accessForRole(null), record())).toEqual([])
     expect(mapRegistryActionsToPalette(actions, accessForRole(null), record(), makeContext(), () => '')).toEqual([])
   })

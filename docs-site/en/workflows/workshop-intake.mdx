@@ -23,5 +23,7 @@ description: "Find the car by VIN, plate, or name, then start a service — or q
 You can also **+ Order** from [Workshop Orders](/en/workflows/workshop-orders) (intake dialog). Same job, different door.
 
 <Check>
-**Start Service** is disabled until the vehicle has a customer. Fix the vehicle record first.
+**Start Service** is disabled until the vehicle has a customer. Fix the vehicle record first. **Quick register** and **Create Workshop Order** appear only with the matching right.
 </Check>
+
+Search: **VIN, plate, customer**. **Quick register** does not require an email. When the email matches a customer with a different name, **Customer with this email exists** offers **Use this customer** or **Create new anyway**. Otherwise: **This email already belongs to a customer with another name.** An existing VIN opens **Vehicle already exists** (**Use this vehicle** / **Change owner**). The holder changes only through **Change owner**; the previous customer stays in history. On the order the parties are **Ordering customer** and **Bill-to customer** (**Same as ordering customer**, or **Bill-to blocked**). The workshop invoice is issued to the bill-to customer.

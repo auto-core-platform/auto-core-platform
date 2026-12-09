@@ -1,12 +1,15 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import axe from 'axe-core'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 import { useAuthSession, type AuthSession } from '@/api/auth-session'
+import { fetchWithAuth } from '@/api/client'
 import { OnboardingChecklist } from './OnboardingChecklist'
 
 vi.mock('@/api/auth-session', () => ({ useAuthSession: vi.fn() }))
+vi.mock('@/api/client', () => ({ fetchWithAuth: vi.fn() }))
 
 const mockAccess = vi.hoisted(() => ({ role: null as 'OWNER' | 'ADMIN' | 'SALES' | 'TECH' | 'DEMO' | 'ACCOUNTING' | null }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(mockAccess.role) }))
@@ -40,14 +43,28 @@ function mockSession(session: AuthSession | undefined) {
   vi.mocked(useAuthSession).mockReturnValue({ data: session } as ReturnType<typeof useAuthSession>)
 }
 
-function renderChecklist() {
-  return render(
-    <MemoryRouter>
-      <main>
-        <OnboardingChecklist />
-      </main>
-    </MemoryRouter>,
+/** Every one-row list read answers empty, so the card shows for an unconfigured tenant. */
+function mockEmptyStepLists() {
+  vi.mocked(fetchWithAuth).mockImplementation(async () =>
+    new Response(JSON.stringify({ data: [], meta: { nextCursor: null, hasNextPage: false } }), { status: 200 }),
   )
+}
+
+function renderChecklist() {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter>
+        <main>
+          <OnboardingChecklist />
+        </main>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+async function findHeading() {
+  return screen.findByRole('heading', { name: HEADING })
 }
 
 function queryHeading() {
@@ -56,16 +73,17 @@ function queryHeading() {
 
 beforeEach(() => {
   window.localStorage.clear()
+  mockEmptyStepLists()
 })
 
 afterEach(cleanup)
 
 describe('OnboardingChecklist role gating', () => {
-  it.each(['OWNER', 'ADMIN'] as const)('shows the checklist to %s', (activeRole) => {
+  it.each(['OWNER', 'ADMIN'] as const)('shows the checklist to %s', async (activeRole) => {
     mockSession(sessionFor(activeRole))
     renderChecklist()
 
-    expect(queryHeading()).toBeInTheDocument()
+    expect(await findHeading()).toBeInTheDocument()
   })
 
   it.each(['SALES', 'TECH'] as const)('hides the checklist from %s', (activeRole) => {
@@ -84,9 +102,10 @@ describe('OnboardingChecklist role gating', () => {
 })
 
 describe('OnboardingChecklist steps', () => {
-  it('links each step to its page', () => {
+  it('links each step to its page', async () => {
     mockSession(sessionFor('ADMIN'))
     renderChecklist()
+    await findHeading()
 
     expect(screen.getByRole('link', { name: 'Kunden öffnen' })).toHaveAttribute('href', '/customers')
     expect(screen.getByRole('link', { name: 'Fahrzeuge öffnen' })).toHaveAttribute('href', '/vehicles')
@@ -100,45 +119,50 @@ describe('OnboardingChecklist steps', () => {
 })
 
 describe('OnboardingChecklist dismissal', () => {
-  it('stays hidden after dismissing and reloading', () => {
+  it('stays hidden after dismissing and reloading', async () => {
     mockSession(sessionFor('ADMIN'))
     const firstVisit = renderChecklist()
+    await findHeading()
 
     fireEvent.click(screen.getByRole('button', { name: DISMISS_BUTTON }))
     expect(queryHeading()).not.toBeInTheDocument()
     firstVisit.unmount()
 
     renderChecklist()
+    await screen.findByRole('main')
     expect(queryHeading()).not.toBeInTheDocument()
   })
 
-  it('persists the dismissal keyed by the user id', () => {
+  it('persists the dismissal keyed by the user id', async () => {
     mockSession(sessionFor('ADMIN', 'user-1'))
     renderChecklist()
+    await findHeading()
 
     fireEvent.click(screen.getByRole('button', { name: DISMISS_BUTTON }))
 
     expect(window.localStorage.getItem(`${STORAGE_KEY_PREFIX}user-1`)).toBe('true')
   })
 
-  it('still shows the checklist to another user on the same browser', () => {
+  it('still shows the checklist to another user on the same browser', async () => {
     mockSession(sessionFor('ADMIN', 'user-1'))
     const firstUser = renderChecklist()
+    await findHeading()
     fireEvent.click(screen.getByRole('button', { name: DISMISS_BUTTON }))
     firstUser.unmount()
 
     mockSession(sessionFor('ADMIN', 'user-2'))
     renderChecklist()
 
-    expect(queryHeading()).toBeInTheDocument()
+    expect(await findHeading()).toBeInTheDocument()
   })
 
-  it('still hides the checklist for the current visit when browser storage is unavailable', () => {
+  it('still hides the checklist for the current visit when browser storage is unavailable', async () => {
     vi.mocked(window.localStorage.setItem).mockImplementationOnce(() => {
       throw new DOMException('The quota has been exceeded.', 'QuotaExceededError')
     })
     mockSession(sessionFor('ADMIN'))
     renderChecklist()
+    await findHeading()
 
     fireEvent.click(screen.getByRole('button', { name: DISMISS_BUTTON }))
 
@@ -146,10 +170,21 @@ describe('OnboardingChecklist dismissal', () => {
   })
 })
 
+describe('OnboardingChecklist progress', () => {
+  it('does not query the lists for roles without access', async () => {
+    mockSession(sessionFor('TECH'))
+    renderChecklist()
+
+    await screen.findByRole('main')
+    expect(fetchWithAuth).not.toHaveBeenCalled()
+  })
+})
+
 describe('OnboardingChecklist accessibility', () => {
   it('has no accessibility violations', async () => {
     mockSession(sessionFor('ADMIN'))
     const { container } = renderChecklist()
+    await findHeading()
 
     const { violations } = await axe.run(container)
 

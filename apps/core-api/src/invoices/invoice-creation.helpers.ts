@@ -17,6 +17,7 @@ import {
 } from '../parts-requisition/parts-requisition.helpers.js';
 import { assertPersistedSiteId } from '../site/document-retarget.helpers.js';
 import { omitInvoiceSnapshot } from './invoice-response.mapper.js';
+import { resolveDefaultVatRate } from '../config/default-vat-rate.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
 import { defaultRevenueGroupNameForWorkshopLineType } from '../workshop/workshop-line-item-type.helpers.js';
 import { computeStandardInvoiceTotals } from './invoice-snapshot-v2.js';
@@ -26,7 +27,7 @@ import {
 } from './shop-supplies.helpers.js';
 
 export const DEFAULT_VAT_RATE = new Prisma.Decimal(
-  process.env.DEFAULT_VAT_RATE ?? 20,
+  resolveDefaultVatRate(process.env.DEFAULT_VAT_RATE),
 );
 export const DEFAULT_DUE_DAYS = 14;
 

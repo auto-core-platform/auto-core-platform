@@ -138,9 +138,25 @@
       "metricSum": "{{sourceLabel}} Summe"
     },
     "openSourceTitle": "Quelltabelle mit gespeicherten Filtern öffnen",
+    "editWidgetTitle": "Widget bearbeiten",
+    "editWidgetDescription": "Name und Darstellung dieses Widgets ändern.",
+    "saveWidget": "Speichern",
+    "widgetUpdated": "Widget aktualisiert.",
+    "widgetMenuAria": "Menü für Widget {{name}}",
+    "editWidget": "Bearbeiten",
+    "moveWidgetUp": "Nach oben",
+    "moveWidgetDown": "Nach unten",
     "removeWidgetAria": "Widget {{name}} entfernen",
+    "widgetRemoved": "Widget entfernt",
+    "undoRemoveWidget": "Rückgängig",
     "loadingWidget": "Widget wird geladen…",
     "loadWidgetFailed": "Widget-Daten konnten nicht geladen werden.",
+    "loadingWidgets": "Widgets werden geladen…",
+    "widgetsLoadFailed": "Widgets konnten nicht geladen werden.",
+    "widgetSaveFailed": "Widget konnte nicht gespeichert werden.",
+    "widgetRemoveFailed": "Widget konnte nicht entfernt werden.",
+    "widgetsImported_one": "{{count}} Widget übernommen",
+    "widgetsImported_other": "{{count}} Widgets übernommen",
     "cardLoadFailed": "Konnte nicht geladen werden",
     "retry": "Erneut versuchen",
     "noWidgetData": "Keine Daten für dieses Widget.",
@@ -241,6 +257,8 @@
     "importedCount_other": "{{count}} Ansichten übernommen"
   },
   "onboarding": {
+    "progress": "{{done}} von {{total}} erledigt",
+    "done": "Erledigt",
     "title": "Werkstatt einrichten",
     "description": "Vier Schritte bis zum ersten Auftrag am Board.",
     "dismissAria": "Onboarding-Checkliste ausblenden",
@@ -390,6 +408,11 @@
       "requestNewLink": "Neuen Demo-Link anfordern",
       "requestOnLanding": "Fordern Sie auf der Auto-Core-Landingpage einen neuen Demo-Link an."
     }
+  },
+  "tenantInactive": {
+    "title": "Zugang deaktiviert",
+    "message": "Ihr Autohaus-Zugang ist derzeit deaktiviert. Bitte wenden Sie sich an Ihre Werkstattleitung oder den Support.",
+    "signOut": "Abmelden"
   },
   "shortcuts": {
     "title": "Tastenkürzel",
@@ -610,5 +633,32 @@
   "vehicleIncomplete": {
     "title": "Fahrzeugdaten unvollständig",
     "action": "Ergänzen"
+  },
+  "months": {
+    "1": "Jänner",
+    "2": "Februar",
+    "3": "März",
+    "4": "April",
+    "5": "Mai",
+    "6": "Juni",
+    "7": "Juli",
+    "8": "August",
+    "9": "September",
+    "10": "Oktober",
+    "11": "November",
+    "12": "Dezember"
+  },
+  "period": {
+    "quickSelect": "Zeitraum-Schnellwahl",
+    "previousMonthShift": "Einen Monat zurück",
+    "nextMonthShift": "Einen Monat vor",
+    "custom": "Benutzerdefiniert",
+    "presets": {
+      "previousMonth": "Vormonat",
+      "currentMonth": "Aktueller Monat",
+      "lastQuarter": "Letztes Quartal",
+      "currentQuarter": "Aktuelles Quartal",
+      "fiscalYearToDate": "Geschäftsjahr bis heute"
+    }
   }
 }

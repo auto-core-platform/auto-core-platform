@@ -1,13 +1,16 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Bell, RefreshCw, ScanLine } from 'lucide-react'
+import { Bell, CalendarDays, RefreshCw, ScanLine } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { mechanicTaskDetailQueryOptions, useMechanicQueue } from '@/api/mechanic'
 import { useHrMeClock, usePunchClock } from '@/api/hr'
 import type { PunchClockPayload } from '@/api/hr'
+import { usePunchConfirmation } from '@/components/hr/usePunchConfirmation'
+import { MECHANIC_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { getErrorMessage } from '@/lib/error-utils'
 import { scheduleDetailPrefetch } from '@/lib/intent-prefetch'
 import { MechanicNotificationsSheet } from './MechanicNotificationsSheet'
@@ -28,12 +31,15 @@ export default function MechanicQueuePage() {
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const scanEnabled = useTyreQrScanEnabled()
 
+  const confirmPunch = usePunchConfirmation(clockResponse?.timezone)
+
   useClockErrorToast(clockError)
 
   const handlePunch = (type: PunchClockPayload['type']) => {
     punchClock(
       { type },
       {
+        onSuccess: (response) => confirmPunch(response),
         onError: (error) => {
           toast.error(getErrorMessage(error, t('mechanic.queue.punchError')))
         },
@@ -86,6 +92,12 @@ export default function MechanicQueuePage() {
               {t('mechanic.queue.scanLabel')}
             </Button>
           ) : null}
+          <Button asChild variant="outline" className="min-h-11 gap-2">
+            <Link to={MECHANIC_ROUTE_PATHS.leave} data-testid="mechanic-leave-link">
+              <CalendarDays className="h-4 w-4" aria-hidden="true" />
+              {t('mechanic.queue.leaveLink')}
+            </Link>
+          </Button>
           <Button
             variant="outline"
             className="min-h-11 min-w-11"
@@ -120,6 +132,7 @@ export default function MechanicQueuePage() {
         items={items}
         onRetry={() => void refetch()}
         onPrefetch={prefetchTaskDetail}
+        timeZone={clockResponse?.timezone}
       />
       {notificationsOpen ? (
         <MechanicNotificationsSheet onClose={() => setNotificationsOpen(false)} />

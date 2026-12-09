@@ -182,7 +182,7 @@ function mtimeMsOrZero(file) {
 
 function apiBuildIsStale() {
   const builtAtMs = Math.max(
-    mtimeMsOrZero(path.join(apiRoot, 'tsconfig.build.tsbuildinfo')),
+    mtimeMsOrZero(apiMainJs),
     readStateJson('api-build.json')?.startedAtMs ?? 0,
   )
   const sourcesNewestMs = Math.max(
@@ -281,6 +281,12 @@ async function prepareDatabase(args, target, dbEnv) {
   const { created } = ensureDatabase(dbConfig, target.dbName, { strategy })
   log(`Database ${target.dbName} on ${target.pgHost}:${target.pgPort} (${created ? 'created' : 'existing'})`)
 
+  // npm ci does not generate the client; Node would otherwise resolve a stale one from a parent checkout.
+  log('Generating Prisma client: prisma generate')
+  if (runNpm(['exec', '--', 'prisma', 'generate'], { cwd: apiRoot, env: dbEnv }).status !== 0) {
+    throw new Error('prisma generate failed (see output above).')
+  }
+
   log('Applying migrations: prisma migrate deploy')
   if (runNpm(['exec', '--', 'prisma', 'migrate', 'deploy'], { cwd: apiRoot, env: dbEnv }).status !== 0) {
     throw new Error('prisma migrate deploy failed (see output above).')
@@ -325,6 +331,15 @@ function ensureApiBuild() {
 function resolveViteBin() {
   const vitePackage = createRequire(path.join(webRoot, 'package.json')).resolve('vite/package.json')
   return path.join(path.dirname(vitePackage), 'bin', 'vite.js')
+}
+
+/**
+ * Local storage for PDFs (in-memory, NODE_ENV=test only) and import uploads (temp dir), so
+ * Drucken/PDF and the import wizard work without a GCS bucket (AUT-1354).
+ */
+const LOCAL_STORAGE_ENV = {
+  E2E_FULLSTACK_IN_MEMORY_PDF: 'true',
+  IMPORT_UPLOAD_STORAGE: 'local',
 }
 
 /**
@@ -425,7 +440,7 @@ async function main() {
   const tokenFile = path.join(stateDir, 'token.jwt')
   fs.writeFileSync(tokenFile, `${token}\n`, { encoding: 'utf8', mode: 0o600 })
 
-  const servers = await startServers(args, { ...dbEnv, TEST_JWT_SECRET }, token)
+  const servers = await startServers(args, { ...LOCAL_STORAGE_ENV, ...dbEnv, TEST_JWT_SECRET }, token)
   printSummary({ args, email, startedAt, tokenFile, servers, seedState })
 }
 

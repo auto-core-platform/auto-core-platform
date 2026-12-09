@@ -26,6 +26,29 @@ describe('Button mobile touch targets', () => {
     expect(button).toHaveClass('max-sm:min-h-11', 'max-sm:min-w-11', 'h-9', 'w-9')
   })
 
+  it.each(['default', 'sm', 'icon'] as const)('applies pointer-coarse:min-h-11 so touch tablets get 44px for size=%s', (size) => {
+    render(<Button size={size}>Action</Button>)
+    expect(screen.getByRole('button', { name: 'Action' })).toHaveClass('pointer-coarse:min-h-11')
+  })
+
+  it.each(['h-6', 'h-7', 'h-8'])('keeps the coarse floor when a call site forces %s', (className) => {
+    render(
+      <Button size="sm" className={className}>
+        Forced
+      </Button>,
+    )
+    expect(screen.getByRole('button', { name: 'Forced' })).toHaveClass(className, 'pointer-coarse:min-h-11')
+  })
+
+  it('keeps the icon button from shrinking and sets pointer-coarse:min-w-11', () => {
+    render(
+      <Button size="icon" aria-label="Close">
+        <span>X</span>
+      </Button>,
+    )
+    expect(screen.getByRole('button', { name: 'Close' })).toHaveClass('shrink-0', 'pointer-coarse:min-w-11')
+  })
+
   it('keeps size=lg and size=link unchanged', () => {
     render(
       <>

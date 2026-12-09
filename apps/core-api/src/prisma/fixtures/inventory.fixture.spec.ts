@@ -3,22 +3,18 @@ import { seedInventory } from './inventory.fixture.js';
 describe('seedInventory', () => {
   const createMockPrisma = () => ({
     storageLocation: {
-      upsert: jest
-        .fn()
-        .mockImplementation(async ({ create }) => ({
-          id: `loc-${create.code}`,
-          site_id: create.site_id,
-          ...create,
-        })),
+      upsert: jest.fn().mockImplementation(async ({ create }) => ({
+        id: `loc-${create.code}`,
+        site_id: create.site_id,
+        ...create,
+      })),
       findMany: jest.fn().mockResolvedValue([]),
     },
     catalogItem: {
-      upsert: jest
-        .fn()
-        .mockImplementation(async ({ create }) => ({
-          id: `part-${create.sku}`,
-          ...create,
-        })),
+      upsert: jest.fn().mockImplementation(async ({ create }) => ({
+        id: `part-${create.sku}`,
+        ...create,
+      })),
       update: jest.fn().mockResolvedValue({}),
     },
     inventoryTransaction: {
@@ -27,6 +23,8 @@ describe('seedInventory', () => {
     },
     inventoryStock: {
       createMany: jest.fn().mockResolvedValue({ count: 10 }),
+      findMany: jest.fn().mockResolvedValue([]),
+      update: jest.fn().mockResolvedValue({}),
     },
   });
 
@@ -84,6 +82,35 @@ describe('seedInventory', () => {
     expect(mockPrisma.inventoryStock.createMany).toHaveBeenCalledTimes(1);
   });
 
+  it('books all demo stock on bins, never on warehouses', async () => {
+    const mockPrisma: any = createMockPrisma();
+
+    const result = await seedInventory(
+      mockPrisma,
+      foundation,
+      finance,
+      brands as any,
+    );
+
+    const warehouseIds = new Set(result.locations.map((l) => l.id));
+    const binIds = new Set(
+      mockPrisma.storageLocation.upsert.mock.calls
+        .map((call: any) => call[0].create)
+        .filter((create: any) => create.type === 'bin')
+        .map((create: any) => `loc-${create.code}`),
+    );
+    expect(binIds.size).toBe(3);
+
+    const stock = mockPrisma.inventoryStock.createMany.mock.calls[0][0].data;
+    const ledger =
+      mockPrisma.inventoryTransaction.createMany.mock.calls[0][0].data;
+    expect(stock.length).toBeGreaterThan(0);
+    for (const row of [...stock, ...ledger]) {
+      expect(warehouseIds.has(row.location_id)).toBe(false);
+      expect(binIds.has(row.location_id)).toBe(true);
+    }
+  });
+
   it('produces completely deterministic catalog items and stock across multiple seed runs', async () => {
     const run1Prisma: any = createMockPrisma();
     const run2Prisma: any = createMockPrisma();
@@ -112,19 +139,51 @@ describe('seedInventory', () => {
     expect(run1Stock).toEqual(run2Stock);
   });
 
-  it('skips duplicate ledger rows but still ensures cached stock rows exist', async () => {
+  it('on a re-run books nothing new and re-bins legacy warehouse stock with a ledger transfer', async () => {
     const mockPrisma: any = createMockPrisma();
     mockPrisma.inventoryTransaction.findFirst.mockResolvedValueOnce({
       id: 'existing-tx',
     });
+    mockPrisma.inventoryStock.findMany.mockImplementation(
+      async ({ where }: any) =>
+        where.location_id === 'loc-WH-VIE-01'
+          ? [
+              {
+                id: 'stock-1',
+                site_id: 'site-main',
+                catalog_item_id: 'part-x',
+                quantity_on_hand: 3,
+              },
+            ]
+          : [],
+    );
 
     await seedInventory(mockPrisma, foundation, finance, brands as any);
 
-    expect(mockPrisma.inventoryTransaction.createMany).not.toHaveBeenCalled();
-    expect(mockPrisma.inventoryStock.createMany).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.inventoryStock.createMany).not.toHaveBeenCalled();
+    const ledgerCalls = mockPrisma.inventoryTransaction.createMany.mock.calls;
+    expect(ledgerCalls).toHaveLength(1);
     expect(
-      mockPrisma.inventoryStock.createMany.mock.calls[0][0].skipDuplicates,
-    ).toBe(true);
+      ledgerCalls[0][0].data.map((r: any) => [
+        r.location_id,
+        r.quantity,
+        r.type,
+      ]),
+    ).toEqual([
+      ['loc-WH-VIE-01', -3, 'TRANSFER_OUT'],
+      ['loc-WH-VIE-01-BIN-01', 3, 'TRANSFER_IN'],
+    ]);
+    expect(mockPrisma.inventoryStock.update).toHaveBeenCalledWith({
+      where: { id: 'stock-1' },
+      data: { location_id: 'loc-WH-VIE-01-BIN-01', quantity_reserved: 0 },
+    });
+  });
+
+  it('seeds no reserved quantity without a reservation row behind it', async () => {
+    const mockPrisma: any = createMockPrisma();
+    await seedInventory(mockPrisma, foundation, finance, brands as any);
+    const stock = mockPrisma.inventoryStock.createMany.mock.calls[0][0].data;
+    expect(stock.every((row: any) => row.quantity_reserved === 0)).toBe(true);
   });
 
   it('throws an error if no part manufacturer brands are provided', async () => {

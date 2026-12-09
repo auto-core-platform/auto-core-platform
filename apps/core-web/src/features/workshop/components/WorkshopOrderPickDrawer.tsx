@@ -1,11 +1,12 @@
-import { getErrorMessage, getErrorStatus } from '@/lib/error-utils'
+import { getErrorBody, getErrorCode, getErrorStatus } from '@/lib/error-utils'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import { Check, ChevronsUpDown, Loader2, MapPin, Package } from 'lucide-react'
 import { toast } from 'sonner'
 import { useLocations } from '@/api/locations'
-import { usePickWorkshopParts, useWorkshopOrder, useWorkshopPickAvailability, workshopKeys } from '@/api/workshop'
+import { usePickWorkshopParts, useWorkshopOrder, useWorkshopPickAvailability } from '@/api/workshop'
+import { stagingTotesKey, useWorkshopStagingTotes } from '@/api/workshop-staging-totes'
 import { Link } from 'react-router-dom'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
@@ -13,7 +14,7 @@ import type { StorageLocation } from '@/api/locations'
 import type { WorkshopOrder, WorkshopPickLineItemPayload } from '@/api/types'
 import { canManageWorkshopTasks } from '@/features/actions/action-role-predicates'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
@@ -44,6 +45,8 @@ import {
 } from '@/components/ui/table'
 import { useStatusLabel } from '@/lib/i18n/enum-labels'
 import { cn } from '@/lib/utils'
+import { handlePickFailure } from '@/features/workshop/pick-failure'
+import type { PickLineError } from '@/features/workshop/pick-failure'
 import { getPickDrawerLines, getTotalOpenQuantity } from '@/features/workshop/pick-quantities'
 import { isWorkshopOrderPickEligible } from '@/features/workshop/pick-utils'
 
@@ -116,6 +119,23 @@ function usePickShortages(orderId: string | null, open: boolean): Map<string, st
   }, [data])
 }
 
+/** Occupying order number per tote id (other open orders only) and the free tote to preselect. */
+function useToteOccupancy(orderId: string | null, open: boolean) {
+  const { data } = useWorkshopStagingTotes(orderId, open)
+  return useMemo(() => {
+    const occupiedBy = new Map<string, string>()
+    for (const tote of data?.totes ?? []) {
+      if (tote.occupiedByOrderNumber) occupiedBy.set(tote.id, tote.occupiedByOrderNumber)
+    }
+    return { occupiedBy, suggestedId: data?.suggestedLocationId ?? null }
+  }, [data])
+}
+
+function getOccupyingOrder(error: unknown): string {
+  const orderNumber = getErrorBody(error)?.orderNumber
+  return typeof orderNumber === 'string' ? orderNumber : ''
+}
+
 function PickLineShortage({ qty }: { qty: string | undefined }) {
   const { t } = useTranslation('workshop')
   if (!qty) return null
@@ -143,6 +163,32 @@ function PickDrawerNotEligibleNotice({
     <div className='rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning flex items-start gap-2'>
       <MapPin className='h-4 w-4 mt-0.5 shrink-0' />
       {t('pick.drawer.notEligible')}
+    </div>
+  )
+}
+
+function PickLineErrorNotice({
+  message,
+  available,
+  onUseAvailable,
+}: {
+  message: string
+  available: number | null
+  onUseAvailable: () => void
+}) {
+  const { t } = useTranslation('workshop')
+  return (
+    <div role='alert' className='mt-1 flex flex-col items-end gap-1 text-right text-xs text-destructive'>
+      <span>{message}</span>
+      {available !== null ? (
+        <button
+          type='button'
+          className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'min-h-11 sm:min-h-8')}
+          onClick={onUseAvailable}
+        >
+          {t('pick.drawer.useAvailable', { available })}
+        </button>
+      ) : null}
     </div>
   )
 }
@@ -184,6 +230,7 @@ function WorkshopOrderPickDrawerBody({
   const queryClient = useQueryClient()
   const pickPartsMutation = usePickWorkshopParts()
   const shortageByLineId = usePickShortages(orderId, open)
+  const { occupiedBy: occupiedByTote, suggestedId: suggestedToteId } = useToteOccupancy(orderId, open)
   const toteTriggerRef = useRef<HTMLButtonElement | null>(null)
 
   const [isTotePopoverOpen, setIsTotePopoverOpen] = useState(false)
@@ -209,6 +256,13 @@ function WorkshopOrderPickDrawerBody({
     () => defaultQuantitiesByLineId,
   )
   const [formError, setFormError] = useState<string | null>(null)
+  const [lineError, setLineError] = useState<(PickLineError & { text: string }) | null>(null)
+
+  useEffect(() => {
+    if (suggestedToteId) {
+      setSelectedStagingLocationId((current) => current ?? suggestedToteId)
+    }
+  }, [suggestedToteId])
 
   const stagingTotes = useMemo(
     () => (locations ?? []).filter((location) => location.type === 'staging_tote'),
@@ -240,6 +294,16 @@ function WorkshopOrderPickDrawerBody({
   const handlePickAll = () => {
     setQuantitiesByLineId(defaultQuantitiesByLineId)
     setFormError(null)
+    setLineError(null)
+  }
+
+  const handleUseAvailable = () => {
+    if (!lineError || lineError.available === null) return
+    setQuantitiesByLineId((previous) => ({
+      ...previous,
+      [lineError.lineId]: String(lineError.available),
+    }))
+    setLineError(null)
   }
 
   const normalizeItems = (): { items: WorkshopPickLineItemPayload[]; error: string | null } => {
@@ -284,6 +348,7 @@ function WorkshopOrderPickDrawerBody({
     }
 
     setFormError(null)
+    setLineError(null)
 
     if (!isPickEligible) {
       const message = t('pick.drawer.notEligibleAnymore')
@@ -318,24 +383,28 @@ function WorkshopOrderPickDrawerBody({
           items,
         },
       })
+      queryClient.invalidateQueries({ queryKey: stagingTotesKey() })
       toast.success(t('pick.drawer.success'))
       onOpenChange(false)
     } catch (error) {
-      const status = getErrorStatus(error)
-      if (status === 409) {
-        toast.error(t('pick.drawer.conflict'))
-        queryClient.invalidateQueries({ queryKey: workshopKeys.detail(orderId) })
-        queryClient.invalidateQueries({ queryKey: workshopKeys.pickList() })
+      if (getErrorStatus(error) === 409 && getErrorCode(error) === 'STAGING_TOTE_OCCUPIED') {
+        setFormError(t('pick.drawer.toteOccupiedError', { order: getOccupyingOrder(error) }))
+        queryClient.invalidateQueries({ queryKey: stagingTotesKey() })
         return
       }
-
-      if (status === 404) {
-        toast.error(getErrorMessage(error, t('pick.drawer.notFound')))
-        onOpenChange(false)
-        return
-      }
-
-      toast.error(getErrorMessage(error, t('pick.drawer.failed')))
+      handlePickFailure({
+        error,
+        orderId,
+        lines: requiredPartLines,
+        texts: {
+          conflict: t('pick.drawer.conflict'),
+          notFound: t('pick.drawer.notFound'),
+          failed: t('pick.drawer.failed'),
+        },
+        queryClient,
+        onClose: () => onOpenChange(false),
+        onLineError: setLineError,
+      })
     }
   }
 
@@ -445,6 +514,8 @@ function WorkshopOrderPickDrawerBody({
                         <CommandItem
                           key={location.id}
                           value={`${location.code} ${location.name}`}
+                          disabled={occupiedByTote.has(location.id)}
+                          className='max-md:min-h-11'
                           onSelect={() => {
                             setSelectedStagingLocationId(location.id)
                             setIsTotePopoverOpen(false)
@@ -458,6 +529,11 @@ function WorkshopOrderPickDrawerBody({
                             )}
                           />
                           <span className='truncate'>{location.code} - {location.name}</span>
+                          {occupiedByTote.has(location.id) ? (
+                            <Badge variant='outline' className='ml-auto shrink-0' data-testid='pick-tote-occupied'>
+                              {t('pick.drawer.toteOccupied', { order: occupiedByTote.get(location.id) })}
+                            </Badge>
+                          ) : null}
                         </CommandItem>
                       ))}
                     </CommandGroup>
@@ -553,14 +629,17 @@ function WorkshopOrderPickDrawerBody({
                           />
                         </div>
                       ) : (
+                      <>
                       <Input
                         type='number'
                         min='0'
                         step='1'
                         inputMode='numeric'
                         value={quantitiesByLineId[line.workshopTaskLineItemId] ?? ''}
+                        aria-invalid={lineError?.lineId === line.workshopTaskLineItemId || undefined}
                         onChange={(event) => {
                           const value = event.target.value
+                          setLineError(null)
                           setQuantitiesByLineId((previous) => ({
                             ...previous,
                             [line.workshopTaskLineItemId]: value,
@@ -574,6 +653,14 @@ function WorkshopOrderPickDrawerBody({
                         })}
                         disabled={!isPickEligible || pickPartsMutation.isPending}
                       />
+                      {lineError?.lineId === line.workshopTaskLineItemId ? (
+                        <PickLineErrorNotice
+                          message={lineError.text}
+                          available={lineError.available}
+                          onUseAvailable={handleUseAvailable}
+                        />
+                      ) : null}
+                      </>
                       )}
                     </TableCell>
                   </TableRow>

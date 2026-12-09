@@ -26,12 +26,21 @@
     "allSets": "Alle Sätze",
     "dueForSwap": "Fällig zum Wechsel"
   },
+  "supersession": {
+    "supersededBy": "Ersetzt durch {{sku}}",
+    "availableNow": "Aktuell verfügbar:"
+  },
   "shared": {
     "loading": "Laden…",
     "searching": "Suche…",
     "units": "{{count}} Stk.",
     "noVehicle": "Kein Fahrzeug",
     "locationCodeName": "{{code}} — {{name}}",
+    "binPicker": {
+      "search": "Code oder Name suchen…",
+      "empty": "Kein Lagerplatz gefunden",
+      "noWarehouse": "Ohne Lager"
+    },
     "emDash": "—"
   },
   "ledger": {
@@ -60,7 +69,8 @@
     "reverseConfirmTitle": "Korrektur gegenbuchen?",
     "reverseConfirmDescription": "Es wird eine unveränderliche Gegenbuchung mit entgegengesetzter Menge und entgegengesetztem Wert erstellt.",
     "reverseSuccess": "Gegenbuchung gebucht",
-    "reverseFailed": "Gegenbuchung konnte nicht gebucht werden"
+    "reverseFailed": "Gegenbuchung konnte nicht gebucht werden",
+    "movementNotFound": "Bewegung nicht in der Liste (anderer Standort?)."
   },
   "itemInfoCard": {
     "title": "Artikelinfo",
@@ -159,6 +169,29 @@
       }
     }
   },
+  "stockByLocation": {
+    "title": "Bestand je Lagerplatz",
+    "columns": {
+      "onHand": "Menge",
+      "reserved": "Reserviert",
+      "lastMovement": "Letzte Bewegung"
+    },
+    "move": "Umlagern",
+    "moveAria": "Umlagern ab {{location}}",
+    "empty": "Kein Bestand auf Lagerplätzen",
+    "loading": "Lädt …",
+    "failed": "Bestand je Lagerplatz nicht ladbar",
+    "moveInfo": "Umlagern verschiebt Bestand innerhalb des Standorts. Zwischen Standorten: Umlagerung unter Umlagerungen.",
+    "moveInfoLabel": "Hinweis zu Umlagern"
+  },
+  "otherSites": {
+    "title": "Bestand an anderen Standorten",
+    "siteQuantity": "{{site}}: {{count}} Stk.",
+    "request": "Umlagerung anfordern",
+    "requestAria": "Umlagerung aus {{site}} anfordern",
+    "failed": "Bestand anderer Standorte nicht ladbar",
+    "requestFailed": "Umlagerung konnte nicht angelegt werden"
+  },
   "moveStock": {
     "action": "Umlagern",
     "paletteDescription": "Bestand umlagern",
@@ -171,7 +204,12 @@
     "submit": "Umlagern",
     "validation": "Zwei verschiedene Lagerplätze und eine Menge über 0 angeben.",
     "success": "Bestand umgelagert",
-    "failed": "Umlagern fehlgeschlagen"
+    "failed": "Umlagern fehlgeschlagen",
+    "fromDetail": "{{free}} frei",
+    "fromDetailReserved": "{{free}} frei, {{reserved}} reserviert",
+    "noSource": "Kein Lagerplatz mit Bestand dieses Teils.",
+    "exceedsFree": "Nur {{free}} frei an diesem Platz.",
+    "all": "Alles"
   },
   "addItemDialog": {
     "trigger": "Artikel",
@@ -186,7 +224,14 @@
     "submit": "Anlegen",
     "createFailed": "Artikel konnte nicht angelegt werden",
     "createUnconfirmed": "Artikel nicht bestätigt. Bitte prüfen Sie die Artikelliste, bevor Sie ihn erneut anlegen.",
-    "created": "Lagerartikel angelegt"
+    "created": "Lagerartikel angelegt",
+    "editAgain": "Erneut bearbeiten",
+    "errors": {
+      "required": "Pflichtfeld",
+      "priceMin": "Mindestens 0",
+      "skuTaken": "SKU existiert bereits",
+      "invalid": "Ungültiger Wert"
+    }
   },
   "dialogs": {
     "adjustStock": {
@@ -210,7 +255,14 @@
       "validationNoteRequired": "Bitte geben Sie für „Sonstiges“ eine Notiz ein.",
       "validationManualValueRequired": "Bitte geben Sie einen Stückwert und eine Begründung für die Überschreibung ein.",
       "success": "Bestand korrigiert",
-      "failed": "Bestand konnte nicht korrigiert werden"
+      "failed": "Bestand konnte nicht korrigiert werden",
+      "modeLabel": "Art der Korrektur",
+      "modeCount": "Gezählte Menge",
+      "modeDelta": "Zu- oder Abgang",
+      "countedQuantity": "Gezählte Menge",
+      "countedQuantityHint": "Ist-Menge am Lagerplatz. Die Differenz wird gebucht.",
+      "countSummary": "Aktuell: {{current}} Stk. → Gezählt: {{counted}} → Differenz {{difference}}",
+      "currentStock": "Aktueller Bestand: {{onHand}}"
     },
     "receiveStock": {
       "title": "Wareneingang buchen",
@@ -715,6 +767,26 @@
       "lastMeasurement": "Letzte Messung: {{date}}",
       "noMeasurement": "Noch keine Messung",
       "required": "Pflichtfeld"
+    },
+    "receipt": {
+      "title": "Einlagerungsschein",
+      "sign": "Unterschreiben",
+      "print": "Drucken / PDF",
+      "retry": "Erneut erzeugen",
+      "generating": "Wird erzeugt…",
+      "failed": "Erzeugen fehlgeschlagen",
+      "signed": "Unterschrieben",
+      "frozenToast": "Schein bereits erstellt",
+      "legalMissingLabel": "Hinweis zum Einlagerungsschein",
+      "legalMissing": "Rechtstexte nicht eingerichtet. Bitte Support kontaktieren.",
+      "sheetTitle": "Einlagerungsschein unterschreiben",
+      "save": "Speichern",
+      "signSaved": "Unterschrift gespeichert",
+      "signFailed": "Unterschrift nicht gespeichert",
+      "nameRequired": "Name eingeben",
+      "inkRequired": "Bitte unterschreiben",
+      "cmdPrint": "Einlagerungsschein drucken",
+      "cmdSign": "Einlagerungsschein unterschreiben"
     }
   }
 }

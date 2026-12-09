@@ -6,7 +6,8 @@ import {
   type CursorSortConfig,
   type KeysetSortDirection,
 } from '../common/list-cursor/index.js';
-import type { Prisma } from '@prisma/client';
+import type { CreditNoteStatus, Prisma } from '@prisma/client';
+import { customerNameWhere } from '../search/providers/customer-match.js';
 
 export const CREDIT_NOTE_CURSOR_ENDPOINT = LIST_CURSOR_ENDPOINT.creditNotes;
 
@@ -26,6 +27,7 @@ const CREDIT_NOTE_CURSOR_SORTS: Record<'createdAt' | 'date', CursorSortConfig> =
 export type CreditNoteCursorQuery = {
   search?: string;
   originalInvoiceId?: string;
+  status?: CreditNoteStatus;
   sortField?: string;
   sortDirection?: KeysetSortDirection;
   limit?: number;
@@ -67,11 +69,34 @@ export function resolveCreditNoteCursorLimit(limit?: number): number {
 
 /** Exactly the filters the resolver applies; any change resets the cursor chain. */
 export function creditNoteListFilterContext(
-  query: Pick<CreditNoteCursorQuery, 'search' | 'originalInvoiceId'>,
+  query: Pick<CreditNoteCursorQuery, 'search' | 'originalInvoiceId' | 'status'>,
 ) {
   return {
     search: query.search?.trim() ?? '',
     originalInvoiceId: query.originalInvoiceId ?? '',
+    status: query.status ?? '',
+  };
+}
+
+/** Like the Cmd+K provider: the original invoice number or the invoice customer's name (every term must hit). */
+function originalInvoiceSearchWhere(
+  tenantId: string,
+  search: string,
+): Prisma.CreditNoteWhereInput {
+  const terms = search.split(/\s+/).filter(Boolean);
+  return {
+    original_invoice: {
+      tenant_id: tenantId,
+      OR: [
+        { invoice_number: { contains: search, mode: 'insensitive' } },
+        {
+          customer: {
+            tenant_id: tenantId,
+            ...customerNameWhere('contains', terms),
+          },
+        },
+      ],
+    },
   };
 }
 
@@ -79,12 +104,13 @@ export function creditNoteListFilterContext(
 export function buildCreditNoteListWhere(
   tenantId: string,
   siteId: string,
-  query: Pick<CreditNoteCursorQuery, 'search' | 'originalInvoiceId'>,
+  query: Pick<CreditNoteCursorQuery, 'search' | 'originalInvoiceId' | 'status'>,
 ): Prisma.CreditNoteWhereInput {
   const search = query.search?.trim();
   return {
     tenant_id: tenantId,
     site_id: siteId,
+    ...(query.status ? { status: query.status } : {}),
     ...(query.originalInvoiceId
       ? { original_invoice_id: query.originalInvoiceId }
       : {}),
@@ -93,6 +119,7 @@ export function buildCreditNoteListWhere(
           OR: [
             { credit_number: { contains: search, mode: 'insensitive' } },
             { reason: { contains: search, mode: 'insensitive' } },
+            originalInvoiceSearchWhere(tenantId, search),
           ],
         }
       : {}),

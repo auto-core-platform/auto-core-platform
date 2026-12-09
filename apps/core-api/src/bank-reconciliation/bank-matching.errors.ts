@@ -23,3 +23,52 @@ export function assertAllBankInvoices(actual: number, expected: number) {
 export function invalidBankAllocation(): BadRequestException {
   return new BadRequestException();
 }
+
+export function bankStatementEmpty(): BadRequestException {
+  return new BadRequestException({
+    code: 'BANK_STATEMENT_EMPTY',
+    message:
+      'The file is empty. Export the bank statement again in camt.053 (XML) format.',
+  });
+}
+
+export function bankStatementUnsupportedFormat(): BadRequestException {
+  return new BadRequestException({
+    code: 'BANK_STATEMENT_UNSUPPORTED_FORMAT',
+    message:
+      'The file is not a valid bank statement. Export it in camt.053 (XML) format, not CSV or PDF.',
+  });
+}
+
+export function bankStatementUnknownAccount(): BadRequestException {
+  return new BadRequestException({
+    code: 'BANK_STATEMENT_UNKNOWN_ACCOUNT',
+    message:
+      'The account of this bank statement is not assigned to a legal entity. Add the IBAN in the legal entity settings.',
+  });
+}
+
+export function bankStatementAmbiguousAccount(): BadRequestException {
+  return new BadRequestException({
+    code: 'BANK_STATEMENT_ACCOUNT_AMBIGUOUS',
+    message:
+      'The bank statement does not match exactly one account and legal entity. Upload one file per account.',
+  });
+}
+
+export function bankStatementAccountMissing(): BadRequestException {
+  return new BadRequestException({
+    code: 'BANK_STATEMENT_ACCOUNT_MISSING',
+    message:
+      'A statement in the file has no account IBAN. Export the statement again from online banking.',
+  });
+}
+
+export function bankStatementInvalidEntry(entry: number): BadRequestException {
+  return new BadRequestException({
+    code: 'BANK_STATEMENT_INVALID_ENTRY',
+    message:
+      'An entry in the bank statement is incomplete (reference, date or amount). Check the file with your bank.',
+    entry: String(entry),
+  });
+}

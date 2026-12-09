@@ -29,6 +29,7 @@ import { InvoiceDetailHeader } from './InvoiceDetailHeader'
 import { InvoiceLineItemsCard } from './InvoiceLineItemsCard'
 import { RelatedCreditNotesCard } from './RelatedCreditNotesCard'
 import { toNumber } from './invoice-detail-lines'
+import { CustomerCreditNotice } from '@/components/finance/CustomerCreditNotice'
 import { resolveSettlementOutstanding } from './invoice-balance-display'
 import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
@@ -144,6 +145,8 @@ function InvoiceDetailView({ invoice, settlement, creditNotes, pdf }: InvoiceDet
         onDownloadPdf={pdf.download}
         isDownloadingPdf={pdf.isLoading}
       />
+
+      <CustomerCreditNotice amount={invoice.customer_credit_amount} />
 
       {showSettlement ? (
         <InvoiceSettlementPanel

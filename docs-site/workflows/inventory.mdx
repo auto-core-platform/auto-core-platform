@@ -28,3 +28,29 @@ Mehrere Zeilen: Kontrollkästchen, **Umschalt+Klick** für Bereiche, Aktionsleis
 <Warning>
 Der Katalogartikel wird nicht hart gelöscht. Die Historie hängt an dieser Identität. Nutzen Sie Nachfolger oder Inaktiv statt die SKU zu entfernen.
 </Warning>
+
+## Teileliste
+
+Die Spalte **Verfügbar** zeigt die freie Menge (**… Stk.**). Nach einer Lagerbuchung aktualisiert sich die Zeile. Der Filter **Lagerort** (**Alle Lagerorte**) listet die Lager; die Menge umfasst die Fächer darunter. Eine Korrektur über den vorhandenen Bestand meldet **Am Platz … liegen nur … Stk.** Ein neuer Artikel ersetzt die Platzhalterzeile, sobald die Anlage bestätigt ist (Toast **Lagerartikel angelegt**). Bis dahin zeigt die Zeile nur den Namen.
+
+In der Zeilensuche am Auftrag steht **Bestand**. Hat der Standort mehrere Lager, verlangt der Wareneingang **Ziellager** (**Dieser Standort hat mehrere Lager. Bitte wählen Sie das Ziellager für den Wareneingang.**). Bei genau einem Lager entfällt die Auswahl.
+
+## Inventur
+
+Seitenleiste **Inventuren**. **Inventur anlegen**: **Umfang** (**Ganzer Standort**, **Lager**, **Lagerplatz-Bereich**, **Artikelliste**), **Stichtag**, optional **Blindzählung**, dann **Anlegen**. Suche: **Inventuren suchen…** Spalten: **Inventur #**, **Umfang**, **Status**, **Stichtag**, **Fortschritt** (**… von … gezählt**).
+
+Status: **Entwurf**, **Offen**, **In Zählung**, **Abgeschlossen**, **Gebucht**, **Storniert**.
+
+<Steps>
+  <Step title="Öffnen und zählen">
+    **Öffnen** startet die Zählung. Der Fortschritt je Zähler nennt Positionen und Einträge und **Fertig**. Spalten **Bestand beim Zählen**, **Soll**, **Gezählt**, **Differenz**, **Wert** (**Ø-EK**, **Letzter EK** oder **Manuell**). Filter **Nur Differenzen** und **Nur ungezählt**. **Zählliste drucken**.
+  </Step>
+  <Step title="Abschließen">
+    **Abschließen** öffnet **Zählung abschließen?** Sind Positionen ungezählt, nennt der Dialog die Anzahl und dass **Als 0 zählen** den Bestand beim Buchen auf 0 setzt. **Nur ungezählt** filtert die Liste, **Zurück zum Zählen** bricht ab.
+  </Step>
+  <Step title="Buchen oder abbrechen">
+    **Buchen** öffnet **Differenzen buchen** mit Anzahl und Wert. Die Differenz rechnet gegen **Bestand beim Zählen**. Ungezählte Positionen werden nicht gebucht. **Abbrechen** öffnet **Inventur abbrechen?** (*Nicht gebuchte Zählungen entfallen.*) und **Inventur abbrechen**.
+  </Step>
+</Steps>
+
+Zählt eine andere Inventur dieselben Plätze schon, erscheint **… zählt diese Lagerplätze bereits. Bitte zuerst … buchen oder abbrechen.** Dieselbe Differenz wird nicht ein zweites Mal gebucht.

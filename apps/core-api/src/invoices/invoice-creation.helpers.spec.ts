@@ -238,7 +238,9 @@ describe('invoice-creation.helpers', () => {
         type: 'FEE',
       });
 
-      expect(line.revenue_group_name).toBe('Workshop fees / ancillary services');
+      expect(line.revenue_group_name).toBe(
+        'Workshop fees / ancillary services',
+      );
     });
 
     it('preserves custom revenue_group_name if specified', () => {
@@ -387,7 +389,8 @@ describe('invoice-creation.helpers', () => {
         expectedGross: '30.00',
       },
       {
-        label: '2 x 10.00 gross at 19% (net 16.80, tax 3.19 not 3.20, BT-114 0.01)',
+        label:
+          '2 x 10.00 gross at 19% (net 16.80, tax 3.19 not 3.20, BT-114 0.01)',
         unitPrice: '10.00',
         taxRate: '19',
         count: 2,
@@ -547,11 +550,7 @@ describe('invoice-creation.helpers', () => {
   describe('buildDraftInvoiceLinesFromOrder', () => {
     it('keeps the lines of one package together and in item order', () => {
       const at = (ms: number) => new Date(1_700_000_000_000 + ms);
-      const line = (
-        id: string,
-        group: string | null,
-        ms: number,
-      ) => ({
+      const line = (id: string, group: string | null, ms: number) => ({
         id,
         description: id,
         quantity: 1,
@@ -809,8 +808,7 @@ describe('invoice-creation.helpers', () => {
                 description: 'Labor',
                 quantity: new Prisma.Decimal(1),
                 unit_price: new Prisma.Decimal(100),
-                part_execution_status:
-                  WorkshopPartLineExecutionStatus.CONSUMED,
+                part_execution_status: WorkshopPartLineExecutionStatus.CONSUMED,
               },
             ],
           },
@@ -842,8 +840,7 @@ describe('invoice-creation.helpers', () => {
                 quantity: new Prisma.Decimal(1),
                 unit_price: new Prisma.Decimal(80),
                 type: 'LABOR',
-                part_execution_status:
-                  WorkshopPartLineExecutionStatus.CONSUMED,
+                part_execution_status: WorkshopPartLineExecutionStatus.CONSUMED,
               },
             ],
           },
@@ -1021,5 +1018,27 @@ describe('invoice-creation.helpers', () => {
         }),
       ).rejects.toThrow(BadRequestException);
     });
+  });
+
+  describe('DEFAULT_VAT_RATE env wiring', () => {
+    it.each(['', '   '])(
+      'imports with DEFAULT_VAT_RATE=%j and falls back to 20',
+      async (raw) => {
+        const previous = process.env.DEFAULT_VAT_RATE;
+        process.env.DEFAULT_VAT_RATE = raw;
+        try {
+          await jest.isolateModulesAsync(async () => {
+            const loaded = await import('./invoice-creation.helpers.js');
+            expect(loaded.DEFAULT_VAT_RATE.equals(20)).toBe(true);
+          });
+        } finally {
+          if (previous === undefined) {
+            delete process.env.DEFAULT_VAT_RATE;
+          } else {
+            process.env.DEFAULT_VAT_RATE = previous;
+          }
+        }
+      },
+    );
   });
 });

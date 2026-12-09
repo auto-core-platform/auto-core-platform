@@ -47,6 +47,11 @@ export function todayInputValue(now: Date = new Date()): string {
   return `${now.getFullYear()}-${month}-${day}`
 }
 
+/** True when a `YYYY-MM-DD` value lies before the `YYYY-MM-DD` minimum (both empty-safe). */
+export function isBeforeDateInput(value: string, min: string | undefined): boolean {
+  return value !== '' && Boolean(min) && value < (min as string)
+}
+
 /**
  * True when a `YYYY-MM-DD` value lies after the browser-local today. `max` only limits the picker, so typed
  * values need this check. The API validates against the site time zone and stays authoritative (it can differ

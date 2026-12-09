@@ -159,6 +159,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'WorkshopOrderTasksController.getStagingTotes': op(
+    'workshop.parts.pick',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site'],
+  ),
   'WorkshopOrderTasksController.pickParts': op(
     'workshop.parts.pick',
     BACK_OFFICE_DEMO,
@@ -769,6 +775,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
   ),
   'MechanicController.submitFinding': op(
     'mechanic.finding.submit',
+    TECH_ONLY,
+    'site',
+    ['employee_identity', 'task_assignment'],
+  ),
+  'MechanicController.suggestParts': op(
+    'mechanic.part.suggest',
     TECH_ONLY,
     'site',
     ['employee_identity', 'task_assignment'],

@@ -1,8 +1,7 @@
-import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 
 import { useTyrePrepareEnabled, useTyrePrepareList } from '@/api/tyre-prepare'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { DashboardLinkCard } from '@/components/dashboard/DashboardLinkCard'
 import { DashboardCardError } from '@/components/dashboard/DashboardCardError'
 import { Skeleton } from '@/components/ui/skeleton'
 import { countOpen, countUrgentOpen } from '@/features/tyre-prepare/tyre-prepare-model'
@@ -12,27 +11,15 @@ import { formatIsoDateOnly } from '@/lib/format'
 
 function TyrePrepareDashboardWidgetContent() {
   const { t } = useTranslation('inventory')
-  const navigate = useNavigate()
   const { data, isLoading, isError, refetch } = useTyrePrepareList(undefined, true, { cardTimeout: true })
   const items = data?.items ?? []
 
   return (
-    <Card
-      role="link"
-      tabIndex={0}
-      className="min-h-11 cursor-pointer transition-colors hover:bg-muted/50"
-      onClick={() => navigate(APP_ROUTE_PATHS.tyreStoragePrepare)}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter') navigate(APP_ROUTE_PATHS.tyreStoragePrepare)
-      }}
+    <DashboardLinkCard
+      to={APP_ROUTE_PATHS.tyreStoragePrepare}
+      title={`${t('tyreStorage.prepare.widgetTitle')}${data ? ` · ${formatIsoDateOnly(data.targetDate)}` : ''}`}
     >
-      <CardHeader className="pb-2">
-        <CardTitle className="text-sm font-medium text-muted-foreground">
-          {t('tyreStorage.prepare.widgetTitle')}
-          {data ? ` · ${formatIsoDateOnly(data.targetDate)}` : ''}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-1">
+      <div className="space-y-1">
         {isLoading ? (
           <Skeleton className="h-9 w-24" />
         ) : isError ? (
@@ -49,8 +36,8 @@ function TyrePrepareDashboardWidgetContent() {
             </p>
           </>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </DashboardLinkCard>
   )
 }
 

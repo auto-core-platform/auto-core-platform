@@ -80,7 +80,12 @@ export class WorkshopOrderListService {
   async cappedListCount(
     query: Pick<
       WorkshopOrderCursorQuery,
-      'search' | 'customerId' | 'vehicleId'
+      | 'search'
+      | 'customerId'
+      | 'vehicleId'
+      | 'statuses'
+      | 'scheduledFrom'
+      | 'scheduledBefore'
     >,
     scopeContextHeader: string | undefined,
   ) {

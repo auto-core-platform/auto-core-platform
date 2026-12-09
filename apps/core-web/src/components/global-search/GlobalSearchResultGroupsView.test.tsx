@@ -1,8 +1,13 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { Command, CommandList } from '@/components/ui/command'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { FixtureRole } from '@/access/role-permissions'
+import { accessForRole } from '@/access/test-access'
 import type { SearchGroup } from '@/api/search'
 import { PrefixHelp, RecentItemsGroup, SearchResults } from './GlobalSearchResultGroupsView'
+
+const mocks = vi.hoisted(() => ({ role: 'OWNER' as string }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(mocks.role as FixtureRole) }))
 
 const ACTIVE_SITE = 'site-active'
 const result = (type: SearchGroup['type'], id: string, title: string, extra: object = {}) => ({
@@ -17,6 +22,7 @@ const result = (type: SearchGroup['type'], id: string, title: string, extra: obj
 
 function renderResults(props: Partial<React.ComponentProps<typeof SearchResults>> = {}) {
   const onSelect = vi.fn()
+  const onNavigate = vi.fn()
   render(
     <Command shouldFilter={false}>
       <CommandList>
@@ -33,18 +39,33 @@ function renderResults(props: Partial<React.ComponentProps<typeof SearchResults>
           ]}
           query="muster"
           onSelect={onSelect}
+          onNavigate={onNavigate}
           {...props}
         />
       </CommandList>
     </Command>,
   )
-  return onSelect
+  return { onSelect, onNavigate }
 }
 
 describe('SearchResults', () => {
   afterEach(() => {
     cleanup()
     vi.useRealTimers()
+  })
+
+  it('shows the remaining amount of a legacy open item in the number format of the language', () => {
+    renderResults({
+      groups: [
+        {
+          type: 'legacy_open_item',
+          results: [result('legacy_open_item', 'o1', 'RE-A-1001', { subtitle: 'Muster GmbH · 1234.50 EUR' })],
+        },
+      ],
+    })
+    const subtitle = screen.getByText(/^Muster GmbH · /)
+    expect(subtitle).toHaveTextContent(/^Muster GmbH · €\s1\.234,50$/)
+    expect(subtitle).not.toHaveTextContent('1234.50')
   })
 
   it('renders streamed groups in palette order, each with its label', () => {
@@ -175,7 +196,7 @@ describe('SearchResults', () => {
   })
 
   it('selects the result that was clicked', () => {
-    const onSelect = renderResults({
+    const { onSelect } = renderResults({
       groups: [{ type: 'customer', results: [result('customer', 'c1', 'Erika Muster')] }],
     })
 
@@ -227,6 +248,74 @@ describe('RecentItemsGroup', () => {
     const { container } = render(<RecentItemsGroup items={[]} onSelect={vi.fn()} onRemove={vi.fn()} />)
 
     expect(container).toBeEmptyDOMElement()
+  })
+})
+
+describe('part hits', () => {
+  const part = (extra: object = {}) =>
+    result('part', 'p1', 'Oil Filter - Mahle model 7', {
+      subtitle: 'OF-1007-MAH',
+      href: '/inventory/p1/ledger?sku=OF-1007-MAH',
+      ...extra,
+    })
+
+  afterEach(() => {
+    cleanup()
+    mocks.role = 'OWNER'
+  })
+
+  it('shows available quantity and bin of the active site under the SKU', () => {
+    renderResults({
+      groups: [{ type: 'part', results: [part({ availableQuantity: 14, binLocation: 'Regal A, Fach 01' })] }],
+    })
+
+    expect(screen.getByText('OF-1007-MAH · 14 Stk. · Regal A, Fach 01')).toBeInTheDocument()
+  })
+
+  it('shows "no bin" for stock-free parts instead of hiding the quantity', () => {
+    renderResults({
+      groups: [{ type: 'part', results: [part({ availableQuantity: 0, binLocation: null })] }],
+    })
+
+    expect(screen.getByText('OF-1007-MAH · 0 Stk. · Kein Platz')).toBeInTheDocument()
+  })
+
+  it('keeps the plain SKU when the API sent no stock', () => {
+    renderResults({ groups: [{ type: 'part', results: [part()] }] })
+
+    expect(screen.getByText('OF-1007-MAH')).toBeInTheDocument()
+  })
+
+  it('offers receive, move and adjust under the best hit and opens the dialog deep link', () => {
+    const { onNavigate } = renderResults({
+      groups: [{ type: 'part', results: [part({ availableQuantity: 14, binLocation: 'A' })] }],
+    })
+
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'Oil Filter - Mahle model 7OF-1007-MAH · 14 Stk. · A',
+      'Einbuchen',
+      'Umlagern',
+      'Korrigieren',
+    ])
+    fireEvent.click(screen.getByRole('option', { name: 'Umlagern' }))
+
+    expect(onNavigate).toHaveBeenCalledWith('/inventory/p1/ledger?sku=OF-1007-MAH&action=inventoryItem.move')
+  })
+
+  it('offers the stock actions for the first hit only', () => {
+    renderResults({
+      groups: [{ type: 'part', results: [part(), result('part', 'p2', 'Other', { href: '/inventory/p2/ledger?sku=X' })] }],
+    })
+
+    expect(screen.getAllByRole('option', { name: 'Einbuchen' })).toHaveLength(1)
+  })
+
+  it('hides the stock actions for a role without stock permissions', () => {
+    mocks.role = 'TECH'
+    renderResults({ groups: [{ type: 'part', results: [part()] }] })
+
+    expect(screen.getAllByRole('option')).toHaveLength(1)
+    expect(screen.queryByRole('option', { name: 'Einbuchen' })).not.toBeInTheDocument()
   })
 })
 

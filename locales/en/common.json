@@ -138,9 +138,25 @@
       "metricSum": "{{sourceLabel}} Sum"
     },
     "openSourceTitle": "Open source table with saved filters",
+    "editWidgetTitle": "Edit widget",
+    "editWidgetDescription": "Change the name and display of this widget.",
+    "saveWidget": "Save",
+    "widgetUpdated": "Widget updated.",
+    "widgetMenuAria": "Menu for widget {{name}}",
+    "editWidget": "Edit",
+    "moveWidgetUp": "Move up",
+    "moveWidgetDown": "Move down",
     "removeWidgetAria": "Remove widget {{name}}",
+    "widgetRemoved": "Widget removed",
+    "undoRemoveWidget": "Undo",
     "loadingWidget": "Loading widget…",
     "loadWidgetFailed": "Unable to load widget data.",
+    "loadingWidgets": "Loading widgets…",
+    "widgetsLoadFailed": "Widgets could not be loaded.",
+    "widgetSaveFailed": "Widget could not be saved.",
+    "widgetRemoveFailed": "Widget could not be removed.",
+    "widgetsImported_one": "{{count}} widget imported",
+    "widgetsImported_other": "{{count}} widgets imported",
     "cardLoadFailed": "Could not be loaded",
     "retry": "Try again",
     "noWidgetData": "No data for this widget.",
@@ -241,6 +257,8 @@
     "importedCount_other": "{{count}} views imported"
   },
   "onboarding": {
+    "progress": "{{done}} of {{total}} done",
+    "done": "Done",
     "title": "Get your workshop set up",
     "description": "Four steps to your first board order.",
     "dismissAria": "Dismiss onboarding checklist",
@@ -390,6 +408,11 @@
       "requestNewLink": "Request a new demo link",
       "requestOnLanding": "Request a new demo link on the Auto Core landing page."
     }
+  },
+  "tenantInactive": {
+    "title": "Access deactivated",
+    "message": "Your workshop access is currently deactivated. Please contact your workshop administrator or support.",
+    "signOut": "Sign out"
   },
   "shortcuts": {
     "title": "Keyboard shortcuts",
@@ -610,5 +633,32 @@
   "vehicleIncomplete": {
     "title": "Vehicle data incomplete",
     "action": "Complete"
+  },
+  "months": {
+    "1": "January",
+    "2": "February",
+    "3": "March",
+    "4": "April",
+    "5": "May",
+    "6": "June",
+    "7": "July",
+    "8": "August",
+    "9": "September",
+    "10": "October",
+    "11": "November",
+    "12": "December"
+  },
+  "period": {
+    "quickSelect": "Period quick select",
+    "previousMonthShift": "Back one month",
+    "nextMonthShift": "Forward one month",
+    "custom": "Custom",
+    "presets": {
+      "previousMonth": "Previous month",
+      "currentMonth": "Current month",
+      "lastQuarter": "Last quarter",
+      "currentQuarter": "Current quarter",
+      "fiscalYearToDate": "Fiscal year to date"
+    }
   }
 }

@@ -1,0 +1,86 @@
+import { can, type Access, type PermissionId } from '@/access/access'
+import type { DashboardWidget, DashboardWidgetTemplateKey } from '@/features/dashboard-widgets/types'
+
+export type DashboardWidgetTemplate = Pick<
+  DashboardWidget,
+  'sourceKey' | 'href' | 'displayType' | 'groupByField' | 'metricCalculation' | 'templateKey'
+> & {
+  templateKey: DashboardWidgetTemplateKey
+  /** The widget is only put in for members who may read its source. */
+  permission: PermissionId
+}
+
+const OPEN_ORDER_STATUSES = 'SCHEDULED,INTAKE,IN_PROGRESS'
+
+/** Role defaults in display order. A role gets exactly the templates whose read permission it holds. */
+export const DASHBOARD_WIDGET_TEMPLATES: readonly DashboardWidgetTemplate[] = [
+  {
+    templateKey: 'workshopToday',
+    permission: 'workshop.order.read',
+    sourceKey: 'workshop-orders',
+    href: `/workshop/orders?filter_statuses=${OPEN_ORDER_STATUSES}&filter_scheduled_from=today&filter_scheduled_before=tomorrow`,
+    displayType: 'metric',
+    metricCalculation: 'count',
+  },
+  {
+    templateKey: 'workshopReady',
+    permission: 'workshop.order.read',
+    sourceKey: 'workshop-orders',
+    href: '/workshop/orders?filter_statuses=COMPLETED',
+    displayType: 'metric',
+    metricCalculation: 'count',
+  },
+  {
+    templateKey: 'workshopOverdue',
+    permission: 'workshop.order.read',
+    sourceKey: 'workshop-orders',
+    href: `/workshop/orders?filter_statuses=${OPEN_ORDER_STATUSES}&filter_scheduled_before=today`,
+    displayType: 'metric',
+    metricCalculation: 'count',
+  },
+  {
+    templateKey: 'workshopByStatus',
+    permission: 'workshop.capacity.read',
+    sourceKey: 'workshop-orders',
+    href: '/workshop/orders',
+    displayType: 'donut',
+    groupByField: 'status',
+  },
+  {
+    templateKey: 'purchaseBillsOpen',
+    permission: 'purchase.invoice.read',
+    sourceKey: 'purchase-bills',
+    href: '/purchase-bills?filter_status=POSTED',
+    displayType: 'list',
+  },
+]
+
+/** The widgets put in on a member's first visit: the templates their permissions allow. */
+export function defaultWidgetsForAccess(access: Access): Omit<DashboardWidget, 'id' | 'createdAt'>[] {
+  return DASHBOARD_WIDGET_TEMPLATES.filter((template) => can(access, template.permission)).map((template) => ({
+    templateKey: template.templateKey,
+    sourceKey: template.sourceKey,
+    href: template.href,
+    displayType: template.displayType,
+    groupByField: template.groupByField,
+    metricCalculation: template.metricCalculation,
+    // The title is translated from `templateKey` when shown; the stored name is only a fallback.
+    name: template.templateKey,
+    sourceLabel: template.sourceKey,
+  }))
+}
+
+/** Sources a member can add from the empty dashboard, each with the permission that reads it. */
+export const DASHBOARD_SOURCE_CHOICES: readonly { sourceKey: string; href: string; permission: PermissionId }[] = [
+  { sourceKey: 'workshop-orders', href: '/workshop/orders', permission: 'workshop.order.read' },
+  { sourceKey: 'vehicles', href: '/vehicles', permission: 'vehicle.read' },
+  { sourceKey: 'customers', href: '/customers', permission: 'customer.read' },
+  { sourceKey: 'sales-orders', href: '/sales-orders', permission: 'sales.order.read' },
+  { sourceKey: 'purchase-orders', href: '/purchase-orders', permission: 'purchase.order.read' },
+  { sourceKey: 'purchase-bills', href: '/purchase-bills', permission: 'purchase.invoice.read' },
+  { sourceKey: 'vendors', href: '/vendors', permission: 'vendor.read' },
+  { sourceKey: 'inventory', href: '/inventory', permission: 'catalog.read' },
+]
+
+/** Set once the role defaults were offered; a stored empty list alone cannot tell "never configured" from "removed all". */
+export const defaultsMarkerKey = (storageKey: string) => `${storageKey}:defaults`

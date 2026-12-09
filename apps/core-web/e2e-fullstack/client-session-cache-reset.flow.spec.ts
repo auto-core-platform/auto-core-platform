@@ -212,6 +212,62 @@ test.describe('Full-stack client session reset (AUT-819)', () => {
     await expect(page.getByText(TENANT_B_CUSTOMER_LABEL)).toBeVisible()
   })
 
+  test('tenant switch swaps the dashboard widgets for those of the new tenant (AUT-1256)', async ({ page }, testInfo) => {
+    const state: SessionState = { switched: false, lastSession: null }
+    const tenantSwitchGate = deferred()
+    const widget = (id: string, name: string) => ({
+      id,
+      name,
+      sourceKey: 'customers',
+      sourceLabel: 'customers',
+      href: '/customers',
+      displayType: 'list',
+      createdAt: '2026-10-30T10:00:00.000Z',
+    })
+
+    await routeSession(page, state, () => ({
+      activeTenant: TENANT_B,
+      activeRole: 'ADMIN',
+      activeSiteId: SITE_B.id,
+    }))
+    await routeSwitchEndpoint(
+      page,
+      '/api/auth/switch-tenant',
+      state,
+      tenantSwitchGate.promise,
+      () => ({ ...state.lastSession, activeTenant: TENANT_B, activeRole: 'ADMIN' }),
+    )
+    await page.route('**/api/dashboard-widgets', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: state.switched ? [widget('widget-b', 'B Dashboard Widget')] : [widget('widget-a', DASHBOARD_WIDGET_A)],
+        }),
+      })
+    })
+
+    const session = await gotoWithReadySession(page, '/dashboard')
+    await expect(page.getByText(DASHBOARD_WIDGET_A)).toBeVisible()
+    await testInfo.attach('aut-1256-dashboard-tenant-a-widget-de', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+
+    await page.getByRole('button', { name: new RegExp(session.activeTenant.name) }).click()
+    await page.getByRole('menuitem', { name: `Zu ${TENANT_B.name} wechseln` }).click()
+
+    // While the switch is in flight A's widget is gone; afterwards only B's own widget shows.
+    await expect(page.getByText(DASHBOARD_WIDGET_A)).toHaveCount(0)
+    tenantSwitchGate.resolve()
+    await expect(page.getByText('B Dashboard Widget')).toBeVisible()
+    await expect(page.getByText(DASHBOARD_WIDGET_A)).toHaveCount(0)
+    await testInfo.attach('aut-1256-dashboard-tenant-b-widget-de', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
+
   test('site switch never shows records of the site being left', async ({ page }) => {
     const fixture = loadE2eFullstackFixture()
     const state: SessionState = { switched: false, lastSession: null }
@@ -293,6 +349,28 @@ test.describe('Full-stack client session reset (AUT-819)', () => {
         }),
       })
     })
+    // The dashboard layout lives on the server per user and tenant (AUT-1256): A has a widget, B's is empty.
+    await page.route('**/api/dashboard-widgets', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: state.switched
+            ? []
+            : [
+                {
+                  id: 'widget-a',
+                  name: DASHBOARD_WIDGET_A,
+                  sourceKey: 'customers',
+                  sourceLabel: 'customers',
+                  href: '/customers',
+                  displayType: 'list',
+                  createdAt: '2026-10-30T10:00:00.000Z',
+                },
+              ],
+        }),
+      })
+    })
     await routeCustomerListAfterSwitch(page, state, customersGate.promise)
 
     await gotoWithReadySession(page, '/customers')
@@ -300,20 +378,6 @@ test.describe('Full-stack client session reset (AUT-819)', () => {
       page.locator('[data-table-row="true"]').filter({ hasText: fixture.customerLabel }),
     ).toBeVisible()
 
-    // Per-user dashboard layout of the previous user on this shared browser.
-    await page.evaluate(() => {
-      localStorage.setItem('acp:dashboard-widgets:e2e-fullstack-user', JSON.stringify([
-        {
-          id: 'widget-a',
-          name: 'A Dashboard Widget',
-          sourceKey: 'customers',
-          sourceLabel: 'customers',
-          href: '/customers',
-          displayType: 'list',
-          createdAt: '2026-10-30T10:00:00.000Z',
-        },
-      ]))
-    })
     await page.reload()
     await expect(page.getByRole('link', { name: SAVED_VIEW_A })).toBeVisible()
     await expect(
@@ -349,14 +413,9 @@ test.describe('Full-stack client session reset (AUT-819)', () => {
     customersGate.resolve()
     await expect(page.getByText(TENANT_B_CUSTOMER_LABEL)).toBeVisible()
 
-    // The dashboard layout is B's own (empty), never A's.
+    // The dashboard layout is B's own (role defaults), never A's.
     await page.getByRole('link', { name: 'Dashboard' }).first().click()
-    await expect(page.getByText(/Noch keine Widgets/)).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible()
     await expect(page.getByText(DASHBOARD_WIDGET_A)).toHaveCount(0)
-
-    const nextUserWidgets = await page.evaluate(() =>
-      localStorage.getItem('acp:dashboard-widgets:e2e-fullstack-user-b'),
-    )
-    expect(nextUserWidgets ?? '').not.toContain(DASHBOARD_WIDGET_A)
   })
 })

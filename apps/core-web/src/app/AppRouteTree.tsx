@@ -112,22 +112,24 @@ export function AppRoutes() {
                 <Route
                   path={APP_ROUTE_PATHS.vehicleGewaehrleistungDue}
                   element={
-                    <React.Suspense fallback={<PageLoader />}>
-                      <Lazy.GewaehrleistungDueList />
-                    </React.Suspense>
+                    <RequirePermission anyOf={['vehicle_stock.gewaehrleistung.read']}>
+                      <React.Suspense fallback={<PageLoader />}>
+                        <Lazy.GewaehrleistungDueList />
+                      </React.Suspense>
+                    </RequirePermission>
                   }
                 />
                 <Route path={APP_ROUTE_PATHS.vehicleDetail} element={<RequirePermission anyOf={['vehicle.read']}><Lazy.VehicleDetail /></RequirePermission>} />
               </Route>
               <Route element={<LazyNamespaceLayout namespaces={['vehicleStock']} />}>
-                <Route path={APP_ROUTE_PATHS.vehicleStock} element={<Lazy.VehicleStockList />} />
-                <Route path={APP_ROUTE_PATHS.vehicleStockReports} element={<Lazy.VehicleStockReportsPage />} />
+                <Route path={APP_ROUTE_PATHS.vehicleStock} element={<RequirePermission anyOf={['vehicle_stock.read']}><Lazy.VehicleStockList /></RequirePermission>} />
+                <Route path={APP_ROUTE_PATHS.vehicleStockReports} element={<RequirePermission anyOf={['vehicle_stock.report.read']}><Lazy.VehicleStockReportsPage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.vehicleStockPurchaseNew} element={<Lazy.VehiclePurchasePage />} />
                 <Route path={APP_ROUTE_PATHS.vehicleStockPurchaseDetail} element={<Lazy.VehiclePurchasePage />} />
                 <Route path={APP_ROUTE_PATHS.vehicleStockSaleNew} element={<Lazy.VehicleSalePage />} />
                 <Route path={APP_ROUTE_PATHS.vehicleStockSaleDetail} element={<Lazy.VehicleSalePage />} />
                 <Route path={APP_ROUTE_PATHS.vehicleStockListing} element={<Lazy.VehicleListingEditorPage />} />
-                <Route path={APP_ROUTE_PATHS.vehicleStockDetail} element={<Lazy.VehicleStockDetail />} />
+                <Route path={APP_ROUTE_PATHS.vehicleStockDetail} element={<RequirePermission anyOf={['vehicle_stock.read']}><Lazy.VehicleStockDetail /></RequirePermission>} />
               </Route>
               <Route element={<LazyNamespaceLayout namespaces={['reports']} />}>
                 <Route path={APP_ROUTE_PATHS.workshopKpiReports} element={<RequirePermission anyOf={['report.workshop_kpi.read']}><Lazy.WorkshopKpiReportsPage /></RequirePermission>} />
@@ -191,7 +193,7 @@ export function AppRoutes() {
               </Route>
               <Route path={APP_ROUTE_PATHS.hr} element={<Lazy.HrLayout />}>
                 <Route index element={<Navigate to="employees" replace />} />
-                <Route path="employees" element={<Lazy.HrEmployeesPage />} />
+                <Route path="employees" element={<RequirePermission anyOf={['employee.read']}><Lazy.HrEmployeesPage /></RequirePermission>} />
                 <Route path="clock" element={<Lazy.HrClockPage />} />
                 <Route path="leave" element={<Lazy.HrLeavePage />} />
               </Route>
@@ -245,6 +247,7 @@ export function MechanicRoutes() {
               </Route>
               <Route element={<WorkshopNamespaceLayout />}>
                 <Route path={MECHANIC_ROUTE_PATHS.queue} element={<Lazy.MechanicQueuePage />} />
+                <Route path={MECHANIC_ROUTE_PATHS.leave} element={<Lazy.MechanicLeavePage />} />
                 <Route path={MECHANIC_ROUTE_PATHS.taskDetail} element={<Lazy.MechanicTaskDetailPage />} />
                 <Route path={MECHANIC_ROUTE_PATHS.root} element={<Navigate to={MECHANIC_ROUTE_PATHS.queue} replace />} />
                 <Route path={APP_ROUTE_PATHS.workshopOrderDetail} element={<Lazy.MechanicTyreReportPage />} />

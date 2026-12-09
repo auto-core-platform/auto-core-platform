@@ -329,6 +329,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory/{id}/stock-by-location": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["InventoryController_getStockByLocation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/{id}/stock-other-sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["InventoryController_getStockAtOtherSites"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inventory/{id}": {
         parameters: {
             query?: never;
@@ -2143,7 +2175,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["BankReconciliationController_listImports"];
         put?: never;
         post: operations["BankReconciliationController_importStatement"];
         delete?: never;
@@ -2160,6 +2192,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["BankReconciliationController_listTransactions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bank-reconciliation/imports/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BankReconciliationController_listImportAccounts"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2738,6 +2786,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["WorkshopController_getPickAvailability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{id}/staging-totes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopController_getStagingTotes"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4210,6 +4274,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/mechanic/tasks/{taskId}/part-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Catalog suggestions for a part request (tenant and site scoped, no prices) */
+        get: operations["MechanicController_suggestParts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/mechanic/tasks/{taskId}/parts": {
         parameters: {
             query?: never;
@@ -5578,6 +5659,22 @@ export interface paths {
         patch: operations["EmployeeController_update"];
         trace?: never;
     };
+    "/api/employees/{id}/open-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["EmployeeController_openOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/hr/me": {
         parameters: {
             query?: never;
@@ -5625,6 +5722,23 @@ export interface paths {
         put?: never;
         /** Punch attendance or create correction for employee (OWNER/ADMIN only) */
         post: operations["HrController_punchEmployee"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/attendance/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get work, break and doctor totals of one employee day (OWNER/ADMIN only) */
+        get: operations["HrController_attendanceSummary"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7300,6 +7414,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dashboard-widgets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DashboardWidgetsController_list"];
+        put?: never;
+        post: operations["DashboardWidgetsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dashboard-widgets/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DashboardWidgetsController_importWidgets"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dashboard-widgets/swap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DashboardWidgetsController_swap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dashboard-widgets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["DashboardWidgetsController_remove"];
+        options?: never;
+        head?: never;
+        patch: operations["DashboardWidgetsController_update"];
+        trace?: never;
+    };
     "/api/online-booking/settings": {
         parameters: {
             query?: never;
@@ -8461,6 +8639,7 @@ export interface components {
         };
         InventoryTransactionLocationDto: {
             name: string;
+            code: string;
         };
         InventoryTransactionResponseDto: {
             id: string;
@@ -8481,10 +8660,38 @@ export interface components {
             item: components["schemas"]["InventoryTransactionItemDto"];
             location: components["schemas"]["InventoryTransactionLocationDto"];
         };
+        InventoryStockByLocationDto: {
+            location_id: string;
+            location_code: string;
+            location_name: string;
+            /** @description Quantity on hand in this bin */
+            quantity_on_hand: number;
+            /** @description Quantity reserved in this bin */
+            quantity_reserved: number;
+            /** Format: date-time */
+            last_movement_at: string | null;
+        };
+        InventoryOtherSiteStockDto: {
+            site_id: string;
+            site_code: string;
+            site_name: string;
+            /** @description Available quantity at this site (staging/transit excluded) */
+            quantity_available: number;
+        };
         InventoryVendorCostDto: {
             vendor_id: string;
             /** @description Latest supplier unit cost (net) */
             last_cost: number;
+        };
+        InventorySuccessorRefDto: {
+            id: string;
+            sku: string;
+        };
+        InventoryAvailableSuccessorDto: {
+            id: string;
+            sku: string;
+            /** @description Available quantity at the active site */
+            quantity_available: number;
         };
         InventoryItemDetailResponseDto: {
             id: string;
@@ -8502,9 +8709,14 @@ export interface components {
             default_location?: string | null;
             /** Format: int64 */
             revision: number;
+            /** @description Direct successor (only set for superseded items) */
+            superseded_by?: components["schemas"]["InventorySuccessorRefDto"] | null;
+            /** @description End of the supersession chain with its available quantity */
+            available_successor?: components["schemas"]["InventoryAvailableSuccessorDto"] | null;
         };
         ReceiveInventoryStockDto: Record<string, never>;
         AdjustmentValuationResponseDto: {
+            quantityOnHand: string;
             unitCost: string | null;
             valueSource: components["schemas"]["StockAdjustmentValueSource"];
             canOverrideValue: boolean;
@@ -8512,7 +8724,9 @@ export interface components {
         AdjustInventoryStockDto: {
             /** Format: uuid */
             locationId: string;
-            quantity: number;
+            quantity?: number;
+            countedQuantity?: number;
+            expectedQuantity?: number;
             reason: components["schemas"]["StockAdjustmentReason"];
             note?: string;
             unitCost?: number;
@@ -8574,6 +8788,8 @@ export interface components {
             default_location?: string | null;
             /** Format: int64 */
             revision: number;
+            /** @description Direct successor (only set for superseded items) */
+            superseded_by?: components["schemas"]["InventorySuccessorRefDto"] | null;
         };
         CreateInventoryItemDto: Record<string, never>;
         AuditLogResponseDto: {
@@ -9660,6 +9876,16 @@ export interface components {
              */
             outstanding_amount?: string;
             /**
+             * @description Total of finalized credit notes (omitted on drafts and cancelled invoices). Equal to total_gross means fully credited.
+             * @example 120.00
+             */
+            credited_amount?: string;
+            /**
+             * @description Customer credit: amount paid beyond gross minus finalized credit notes, to be refunded or offset outside ACP (omitted on drafts and cancelled invoices).
+             * @example 161.40
+             */
+            customer_credit_amount?: string;
+            /**
              * @description Frozen rounding adjustment included in the issued gross total.
              * @example 0.01
              */
@@ -9732,6 +9958,16 @@ export interface components {
              * @example 70.00
              */
             outstanding_amount?: string;
+            /**
+             * @description Total of finalized credit notes (omitted on drafts and cancelled invoices). Equal to total_gross means fully credited.
+             * @example 120.00
+             */
+            credited_amount?: string;
+            /**
+             * @description Customer credit: amount paid beyond gross minus finalized credit notes, to be refunded or offset outside ACP (omitted on drafts and cancelled invoices).
+             * @example 161.40
+             */
+            customer_credit_amount?: string;
             /**
              * @description Frozen rounding adjustment included in the issued gross total.
              * @example 0.01
@@ -10550,6 +10786,11 @@ export interface components {
             /** @description Invoices in other currencies, not summed. */
             nonEurInvoiceCount: number;
             buckets: components["schemas"]["ReceivableSummaryBucketDto"][];
+            /**
+             * @description Open customer credit (paid beyond gross minus finalized credit notes). Only with a customerId filter, limited to the caller sites.
+             * @example 161.40
+             */
+            customerCredit?: string;
         };
         PreviewAccountingExportDto: {
             legalEntityId: string;
@@ -10643,11 +10884,21 @@ export interface components {
             documentManifest: Record<string, never>;
             siteIds: string[];
         };
+        AccountingExportReadinessProfileGapDto: {
+            /** @enum {string} */
+            code: "profileMissing" | "inactive" | "serializerNotReleased" | "missingField" | "missingSourceMappings";
+            /** @description Profile field key for missingField, e.g. chart. */
+            field?: string;
+            /** @description Source categories without revenue account (missingSourceMappings). */
+            count?: number;
+        };
         AccountingExportReadinessProfileDto: {
             /** @description Whether the legal entity has an accounting export profile. */
             configured: boolean;
             /** @description Whether export preview and generation accept the profile (configured, enabled and supported). */
             canGenerate: boolean;
+            /** @description Every reason the profile cannot produce an export; the same gaps the settings panel shows. */
+            gaps: components["schemas"]["AccountingExportReadinessProfileGapDto"][];
         };
         AccountingExportReadinessDocumentKindDto: {
             /** @enum {string} */
@@ -10658,7 +10909,7 @@ export interface components {
         };
         AccountingExportReadinessReasonDto: {
             /** @enum {string} */
-            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED";
+            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED";
             /** @description Distinct documents in the period blocked by this reason. */
             documentCount: number;
         };
@@ -10667,6 +10918,16 @@ export interface components {
             documentCount: number;
             exportableCount: number;
             blockedCount: number;
+            /**
+             * @description Signed gross sum of exportable documents (frozen snapshot).
+             * @example 1250.00
+             */
+            exportableGross: string;
+            /**
+             * @description Signed gross sum of blocked documents (frozen snapshot).
+             * @example 52340.00
+             */
+            blockedGross: string;
             documentKinds: components["schemas"]["AccountingExportReadinessDocumentKindDto"][];
             reasons: components["schemas"]["AccountingExportReadinessReasonDto"][];
         };
@@ -10677,7 +10938,7 @@ export interface components {
         };
         AccountingExportReadinessDocumentBlockerDto: {
             /** @enum {string} */
-            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED";
+            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED";
             message: string;
         };
         AccountingExportReadinessDocumentDto: {
@@ -10688,6 +10949,12 @@ export interface components {
             /** @example 2026-01-15 */
             date: string;
             site: components["schemas"]["AccountingExportReadinessSiteDto"] | null;
+            partyName: string | null;
+            /**
+             * @description Gross total from the frozen snapshot; credit notes negative.
+             * @example 18900.00
+             */
+            grossTotal: string | null;
             /** @enum {string} */
             status: "EXPORTABLE" | "BLOCKED";
             blockers: components["schemas"]["AccountingExportReadinessDocumentBlockerDto"][];
@@ -10712,6 +10979,8 @@ export interface components {
             /** @description Whether the lock date covers the period end. Exports require a closed period. */
             periodClosed: boolean;
             lockDate: string | null;
+            /** @description First month (1-12) of the legal entity fiscal year; drives period quick picks. */
+            fiscalYearStartMonth: number;
             exportProfile: components["schemas"]["AccountingExportReadinessProfileDto"];
             summary: components["schemas"]["AccountingExportReadinessSummaryDto"];
             /** @description Blockers that apply to every export in the period but do not belong to a listed document, such as documents without a legal entity or site. */
@@ -10722,6 +10991,11 @@ export interface components {
         LegacyOpenItemCustomerOptionDto: {
             customer_id: string;
             customer_name: string;
+        };
+        LegacyOpenItemInstalmentDto: {
+            due_date: string;
+            remaining_amount: string;
+            overdue: boolean;
         };
         LegacyOpenItemResponseDto: {
             id: string;
@@ -10735,6 +11009,10 @@ export interface components {
             original_amount: string;
             remaining_amount: string;
             overdue: boolean;
+            next_due_date: string | null;
+            instalments: components["schemas"]["LegacyOpenItemInstalmentDto"][];
+            overdue_instalment_count: number;
+            overdue_amount: string;
         };
         LegacyOpenItemCustomerTotalDto: {
             customer_id: string | null;
@@ -10780,8 +11058,17 @@ export interface components {
             score: number;
             reasons: components["schemas"]["BankMatchReasonDto"][];
         };
+        BankReferencedInvoiceDto: {
+            /** Format: uuid */
+            invoiceId: string;
+            invoiceNumber: string;
+            /** @enum {string} */
+            reason: "PAID" | "CREDITED" | "CANCELLED" | "OTHER_ENTITY" | "FOREIGN_CURRENCY" | "PAYMENT_PENDING";
+            creditNoteNumbers: string[];
+        };
         BankSuggestionsDto: {
             data: components["schemas"]["BankSuggestionDto"][];
+            referencedInvoices: components["schemas"]["BankReferencedInvoiceDto"][];
         };
         BankCandidateDto: {
             /** Format: uuid */
@@ -10859,6 +11146,21 @@ export interface components {
         };
         /** @enum {string} */
         BankTransactionStatus: "UNMATCHED" | "MATCHED" | "IGNORED";
+        BankTransactionAllocationDto: {
+            /**
+             * Format: uuid
+             * @description Payment id; pass as allocationId to undo.
+             */
+            id: string;
+            /** Format: uuid */
+            invoice_id: string;
+            invoice_number: string | null;
+            customer_name: string | null;
+            /** @example 204.00 */
+            amount: string;
+            confirmed_by_name: string | null;
+            confirmed_at: string;
+        };
         BankTransactionItemDto: {
             /** Format: uuid */
             id: string;
@@ -10890,11 +11192,64 @@ export interface components {
             /** @description Amount of the allocation an undo would reverse. */
             latest_allocation_amount: string | null;
             latest_allocation_invoice_number: string | null;
+            allocations: components["schemas"]["BankTransactionAllocationDto"][];
             createdAt: string;
+            /** @description Reason given when a credit was manually ignored. */
+            ignored_reason: string | null;
+            /** @description Email of the user who ignored the credit. */
+            ignored_by: string | null;
+            /** @description When the credit was ignored (ISO timestamp). */
+            ignored_at: string | null;
         };
         ListBankTransactionsResponseDto: {
             data: components["schemas"]["BankTransactionItemDto"][];
             meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
+        BankStatementImportItemDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            legal_entity_id: string;
+            receiving_iban: string;
+            file_name: string;
+            statement_id: string | null;
+            uploaded_by: string | null;
+            imported_count: number;
+            duplicate_count: number;
+            total_entries: number;
+            /**
+             * @description Earliest booking date of the import; null without entries.
+             * @example 2026-12-01
+             */
+            booking_from: string | null;
+            /** @example 2026-12-05 */
+            booking_to: string | null;
+            createdAt: string;
+        };
+        ListBankStatementImportsResponseDto: {
+            data: components["schemas"]["BankStatementImportItemDto"][];
+            meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
+        BookingPeriodDto: {
+            /** @example 2026-12-01 */
+            from: string;
+            /** @example 2026-12-05 */
+            to: string;
+        };
+        BankImportAccountDto: {
+            /** Format: uuid */
+            legal_entity_id: string;
+            receiving_iban: string;
+            last_import: components["schemas"]["BankStatementImportItemDto"];
+            /**
+             * @description Latest booking date across all imports of the account.
+             * @example 2026-12-05
+             */
+            booked_until: string | null;
+            gaps: components["schemas"]["BookingPeriodDto"][];
+        };
+        BankImportAccountsResponseDto: {
+            data: components["schemas"]["BankImportAccountDto"][];
         };
         /** @enum {string} */
         DunningBlockReason: "COMPLAINT" | "INSTALMENT_AGREEMENT" | "OTHER";
@@ -11537,7 +11892,7 @@ export interface components {
             id: string;
             name: string;
             /** @enum {string} */
-            role: "MECHANIC" | "SERVICE_ADVISOR" | "PARTS_CLERK";
+            role: "MECHANIC" | "SERVICE_ADVISOR" | "PARTS_CLERK" | "WORKSHOP_MANAGER" | "SALES" | "ACCOUNTING" | "APPRENTICE" | "DETAILER" | "OTHER";
             isActive: boolean;
             sortOrder: number;
         };
@@ -11935,6 +12290,18 @@ export interface components {
         };
         WorkshopPickAvailabilityResponseDto: {
             lines: components["schemas"]["WorkshopPickAvailabilityLineDto"][];
+        };
+        WorkshopStagingToteDto: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            occupiedByOrderNumber: string | null;
+        };
+        WorkshopStagingTotesResponseDto: {
+            totes: components["schemas"]["WorkshopStagingToteDto"][];
+            /** Format: uuid */
+            suggestedLocationId: string | null;
         };
         PickWorkshopPartsLineDto: {
             /** Format: uuid */
@@ -13330,12 +13697,24 @@ export interface components {
             bay?: components["schemas"]["MechanicBayDto"] | null;
             sequence: number;
             scheduledDate?: string | null;
+            /** @description True when the requesting mechanic has an open labor entry. */
+            hasOpenLaborEntry: boolean;
+            /** Format: date-time */
+            laborStartedAt?: string | null;
             partLines: components["schemas"]["MechanicPartLineDto"][];
             /** Format: date-time */
             updatedAt: string;
         };
         MechanicQueueResponseDto: {
             data: components["schemas"]["MechanicQueueItemDto"][];
+        };
+        MechanicRunningTaskDto: {
+            taskId: string;
+            taskTitle: string;
+            orderNumber: string;
+            plate?: string | null;
+            /** Format: date-time */
+            startedAt: string;
         };
         MechanicTaskVehicleDto: {
             id: string;
@@ -13368,6 +13747,8 @@ export interface components {
             taskStatus: "NOT_STARTED" | "IN_PROGRESS" | "WAITING_PARTS" | "WAITING_CUSTOMER" | "PAUSED" | "DONE";
             /** @description Whether the signed-in mechanic has an open LaborEntry (ended_at IS NULL) on this task. */
             hasOpenLaborEntry: boolean;
+            /** @description Another task the signed-in mechanic is currently clocked in on (open LaborEntry); null when none. */
+            runningTask?: components["schemas"]["MechanicRunningTaskDto"] | null;
             mechanicNotes?: string | null;
             orderId: string;
             orderNumber: string;
@@ -13452,12 +13833,23 @@ export interface components {
             /** @example workshop_order.mechanic_finding */
             actionType: string;
         };
+        MechanicPartSuggestionDto: {
+            /** @description SKU / part number of the catalog article */
+            sku: string;
+            name: string;
+            ean: string | null;
+            /** @description True when the active site has available stock (no prices or quantities exposed) */
+            inStock: boolean;
+        };
+        MechanicPartSuggestionListDto: {
+            data: components["schemas"]["MechanicPartSuggestionDto"][];
+        };
         RequestPartDto: {
-            /** @description SKU / part number */
-            itemNo: string;
-            /** @description Part description */
+            /** @description SKU / part number; optional, trimmed. Parts staff resolve it when the mechanic does not know it. */
+            itemNo?: string;
+            /** @description Part description; trimmed, must not be blank */
             description: string;
-            /** @description Quantity requested */
+            /** @description Quantity requested (max 3 decimal places) */
             qty: number;
         };
         RequestPartResponseDto: {
@@ -13845,6 +14237,8 @@ export interface components {
             remainingLines: components["schemas"]["CreditNoteRemainingLineDto"][];
             pdfGeneratedAt?: string | null;
             pdfGenerationError?: string | null;
+            customerName?: string | null;
+            originalInvoiceNumber?: string | null;
         };
         CreditNoteCursorPageResponseDto: {
             data: components["schemas"]["CreditNoteResponseDto"][];
@@ -15068,7 +15462,7 @@ export interface components {
             channels: components["schemas"]["VehicleListingChannelValidationDto"][];
         };
         /** @enum {string} */
-        EmployeeRole: "MECHANIC" | "SERVICE_ADVISOR" | "PARTS_CLERK";
+        EmployeeRole: "MECHANIC" | "SERVICE_ADVISOR" | "PARTS_CLERK" | "WORKSHOP_MANAGER" | "SALES" | "ACCOUNTING" | "APPRENTICE" | "DETAILER" | "OTHER";
         EmployeeResponseDto: {
             /** Format: uuid */
             id: string;
@@ -15081,6 +15475,10 @@ export interface components {
              * @description The linked User.id for this employee, or null if not linked.
              */
             userId?: Record<string, never> | null;
+            /** @description E-mail of the linked login (same tenant only), or null. */
+            userEmail?: string | null;
+            /** @description Display name of the linked login, or null when it has none. */
+            userDisplayName?: string | null;
             /**
              * @description Preferred source language for this employee voice notes (BCP-47).
              * @example pl-PL
@@ -15107,6 +15505,16 @@ export interface components {
             data: components["schemas"]["EmployeeResponseDto"][];
             meta: components["schemas"]["EmployeesListMetaDto"];
         };
+        EmployeeOpenOrderDto: {
+            id: string;
+            orderNumber: string;
+            /** @enum {string} */
+            status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS";
+        };
+        EmployeeOpenOrdersResponseDto: {
+            count: number;
+            orders: components["schemas"]["EmployeeOpenOrderDto"][];
+        };
         CreateEmployeeDto: {
             name: string;
             role: components["schemas"]["EmployeeRole"];
@@ -15132,6 +15540,11 @@ export interface components {
             name?: string;
             role?: components["schemas"]["EmployeeRole"];
             isActive?: boolean;
+            /**
+             * Format: uuid
+             * @description Only with isActive=false: hand open workshop orders (SCHEDULED, INTAKE, IN_PROGRESS) to this active mechanic, or null to clear the mechanic assignment.
+             */
+            reassignOpenOrdersTo?: string | null;
             sortOrder?: number;
             /**
              * Format: uuid
@@ -15194,11 +15607,27 @@ export interface components {
             voidedAt?: string | null;
             needsReview: boolean;
         };
+        AttendanceDaySummaryDto: {
+            /** @description Minutes worked (CLOCK_IN intervals) */
+            workMinutes: number;
+            /** @description Minutes on break (PAUSE intervals) */
+            pauseMinutes: number;
+            /** @description Minutes at the doctor (DOCTOR intervals), shown separately */
+            doctorMinutes: number;
+            /**
+             * Format: date-time
+             * @description Start of the running work interval when clocked in today
+             */
+            runningSince?: string | null;
+            /** @description More than 6 h worked and no break recorded */
+            breakMissing: boolean;
+        };
         ClockResponseDto: {
             timezone: string;
             state: components["schemas"]["AttendanceState"];
             lastEvent?: components["schemas"]["AttendanceEventResponseDto"] | null;
             todayEvents: components["schemas"]["AttendanceEventResponseDto"][];
+            summary: components["schemas"]["AttendanceDaySummaryDto"];
         };
         PunchClockDto: {
             type: components["schemas"]["AttendanceEventType"];
@@ -15229,7 +15658,7 @@ export interface components {
             id: string;
             name: string;
             /** @enum {string} */
-            role: "MECHANIC" | "SERVICE_ADVISOR" | "PARTS_CLERK";
+            role: "MECHANIC" | "SERVICE_ADVISOR" | "PARTS_CLERK" | "WORKSHOP_MANAGER" | "SALES" | "ACCOUNTING" | "APPRENTICE" | "DETAILER" | "OTHER";
         };
         LeaveRequestResponseDto: {
             /** Format: uuid */
@@ -17163,7 +17592,7 @@ export interface components {
         };
         SearchResultDto: {
             /** @enum {string} */
-            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "appointment" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "employee" | "user" | "legal_entity" | "site";
+            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "appointment" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "legacy_open_item" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "employee" | "user" | "legal_entity" | "site";
             /** Format: uuid */
             id: string;
             title: string;
@@ -17177,10 +17606,14 @@ export interface components {
              * @description Owning site for site-scoped types.
              */
             siteId?: string;
+            /** @description Parts only: available quantity at the active site, without staging totes and transit. */
+            availableQuantity?: number;
+            /** @description Parts only: bin with the most available stock at the active site. */
+            binLocation?: string | null;
         };
         SearchGroupDto: {
             /** @enum {string} */
-            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "appointment" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "employee" | "user" | "legal_entity" | "site";
+            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "appointment" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "legacy_open_item" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "employee" | "user" | "legal_entity" | "site";
             results: components["schemas"]["SearchResultDto"][];
             /**
              * @description Set when this type failed; the other groups are still valid.
@@ -17266,6 +17699,82 @@ export interface components {
         CopySavedViewDto: {
             /** @example Kopie: Offene Rechnungen */
             name?: string;
+        };
+        DashboardWidgetDto: {
+            id: string;
+            name: string;
+            sourceKey: string;
+            sourceLabel: string;
+            href: string;
+            /** @enum {string} */
+            displayType: "list" | "donut" | "metric";
+            groupByField?: string;
+            /** @enum {string} */
+            metricCalculation?: "count" | "sum";
+            metricField?: string;
+            createdAt: string;
+        };
+        DashboardWidgetsListResponseDto: {
+            data: components["schemas"]["DashboardWidgetDto"][];
+        };
+        ImportDashboardWidgetItemDto: {
+            /** @example Offene Aufträge */
+            name: string;
+            /** @example workshop-orders */
+            sourceKey: string;
+            /** @example Werkstattaufträge */
+            sourceLabel: string;
+            /** @example /workshop/orders?filter_status=OPEN */
+            href: string;
+            /** @enum {string} */
+            displayType: "list" | "donut" | "metric";
+            groupByField?: string;
+            /** @enum {string} */
+            metricCalculation?: "count" | "sum";
+            metricField?: string;
+            /** @description Original creation time (ISO 8601). */
+            createdAt?: string;
+        };
+        ImportDashboardWidgetsDto: {
+            widgets: components["schemas"]["ImportDashboardWidgetItemDto"][];
+        };
+        ImportDashboardWidgetsResponseDto: {
+            imported: number;
+            skipped: number;
+        };
+        CreateDashboardWidgetDto: {
+            /** @example Offene Aufträge */
+            name: string;
+            /** @example workshop-orders */
+            sourceKey: string;
+            /** @example Werkstattaufträge */
+            sourceLabel: string;
+            /** @example /workshop/orders?filter_status=OPEN */
+            href: string;
+            /** @enum {string} */
+            displayType: "list" | "donut" | "metric";
+            groupByField?: string;
+            /** @enum {string} */
+            metricCalculation?: "count" | "sum";
+            metricField?: string;
+            /** @description Client-generated id; creating the same id again returns the existing widget. */
+            id: string;
+            /** @description Original creation time (ISO 8601, in the past); keeps the slot of a restored widget. */
+            createdAt?: string;
+        };
+        SwapDashboardWidgetsDto: {
+            firstId: string;
+            secondId: string;
+        };
+        UpdateDashboardWidgetDto: {
+            /** @example Offene Aufträge */
+            name: string;
+            /** @enum {string} */
+            displayType: "list" | "donut" | "metric";
+            groupByField?: string;
+            /** @enum {string} */
+            metricCalculation?: "count" | "sum";
+            metricField?: string;
         };
         OnlineBookingSettingsResponseDto: {
             enabled: boolean;
@@ -18835,7 +19344,9 @@ export interface operations {
     };
     InventoryController_getHistory: {
         parameters: {
-            query?: never;
+            query?: {
+                movement?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -18850,6 +19361,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InventoryTransactionResponseDto"][];
+                };
+            };
+        };
+    };
+    InventoryController_getStockByLocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryStockByLocationDto"][];
+                };
+            };
+        };
+    };
+    InventoryController_getStockAtOtherSites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryOtherSiteStockDto"][];
                 };
             };
         };
@@ -22211,10 +22764,10 @@ export interface operations {
                 legalEntityId: string;
                 limit?: number;
                 page?: number;
-                reason?: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED";
+                reason?: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED";
                 search?: string;
                 sortDirection?: "asc" | "desc";
-                sortField?: "number" | "kind" | "date" | "site" | "status";
+                sortField?: "number" | "kind" | "date" | "site" | "status" | "party" | "gross";
             };
             header?: never;
             path?: never;
@@ -22240,6 +22793,8 @@ export interface operations {
                 overdue?: boolean;
                 page?: number;
                 pageSize?: number;
+                /** @description Document number (prefix) or customer name (first name, last name or company) */
+                search?: string;
             };
             header?: never;
             path?: never;
@@ -22263,8 +22818,13 @@ export interface operations {
                 customerId?: string;
                 /** @description Only items past their due date */
                 overdue?: boolean;
+                /** @description Document number (prefix) or customer name (first name, last name or company) */
+                search?: string;
             };
-            header?: never;
+            header?: {
+                /** @description Export language (de or en); defaults to the user preference */
+                "Accept-Language"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -22418,6 +22978,30 @@ export interface operations {
             };
         };
     };
+    BankReconciliationController_listImports: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+                /** @description Normalized receiving IBAN. */
+                receiving_iban?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListBankStatementImportsResponseDto"];
+                };
+            };
+        };
+    };
     BankReconciliationController_importStatement: {
         parameters: {
             query?: never;
@@ -22448,6 +23032,8 @@ export interface operations {
         parameters: {
             query?: {
                 cursor?: string;
+                /** @description Only credits (incoming) or only debits (outgoing, skipped on import). */
+                direction?: "CREDIT" | "DEBIT";
                 /** @description With status UNMATCHED: also list MATCHED credits that still have an unallocated remainder. */
                 includePartial?: boolean;
                 legal_entity_id?: string;
@@ -22467,6 +23053,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ListBankTransactionsResponseDto"];
+                };
+            };
+        };
+    };
+    BankReconciliationController_listImportAccounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankImportAccountsResponseDto"];
                 };
             };
         };
@@ -23391,12 +23996,18 @@ export interface operations {
                 pageSize?: number;
                 /** @description Use `cursor` for keyset paging (ADR-0035). Omit or `offset` keeps the page/pageSize contract. Cursor mode needs the X-ACP-Scope-Context header and rejects `page` / `pageSize`. */
                 pagination?: "offset" | "cursor";
+                /** @description Only orders scheduled before this instant (ISO 8601). */
+                scheduledBefore?: string;
+                /** @description Only orders scheduled at or after this instant (ISO 8601). */
+                scheduledFrom?: string;
                 /** @description Free-text search term for order number, customer, plate, or vehicle */
                 search?: string;
                 /** @description Sort direction */
                 sortDirection?: "asc" | "desc";
                 /** @description Field name to sort by */
                 sortField?: string;
+                /** @description Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED). */
+                statuses?: string;
                 /** @description When set, only orders for this vehicle are returned (open workshop statuses only). */
                 vehicleId?: string;
             };
@@ -23455,8 +24066,14 @@ export interface operations {
             query?: {
                 /** @description Same customer restriction as the list (open workshop statuses only). */
                 customerId?: string;
+                /** @description Only orders scheduled before this instant (ISO 8601). */
+                scheduledBefore?: string;
+                /** @description Only orders scheduled at or after this instant (ISO 8601). */
+                scheduledFrom?: string;
                 /** @description Same search as the workshop order list */
                 search?: string;
+                /** @description Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED). */
+                statuses?: string;
                 /** @description Same vehicle restriction as the list (open workshop statuses only). */
                 vehicleId?: string;
             };
@@ -23728,6 +24345,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopPickAvailabilityResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_getStagingTotes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Staging totes of the active site, occupied ones named. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopStagingTotesResponseDto"];
                 };
             };
         };
@@ -26505,6 +27144,29 @@ export interface operations {
             };
         };
     };
+    MechanicController_suggestParts: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path: {
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MechanicPartSuggestionListDto"];
+                };
+            };
+        };
+    };
     MechanicController_requestPart: {
         parameters: {
             query?: never;
@@ -27074,6 +27736,7 @@ export interface operations {
             query?: {
                 originalInvoiceId?: string;
                 search?: string;
+                status?: "DRAFT" | "FINALIZED" | "VOID";
             };
             header: {
                 "X-ACP-Scope-Context": string;
@@ -27107,6 +27770,7 @@ export interface operations {
                 sortDirection?: "asc" | "desc";
                 /** @description Cursor mode only: `createdAt` (default) or `date`. */
                 sortField?: "createdAt" | "date";
+                status?: "DRAFT" | "FINALIZED" | "VOID";
             };
             header?: {
                 /** @description Required in cursor mode (ADR-0038). */
@@ -29333,6 +29997,27 @@ export interface operations {
             };
         };
     };
+    EmployeeController_openOrders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmployeeOpenOrdersResponseDto"];
+                };
+            };
+        };
+    };
     HrController_me: {
         parameters: {
             query?: never;
@@ -29436,6 +30121,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PunchResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_attendanceSummary: {
+        parameters: {
+            query: {
+                day: string;
+                employeeId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceDaySummaryDto"];
                 };
             };
         };
@@ -32621,6 +33328,136 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SavedViewDto"];
+                };
+            };
+        };
+    };
+    DashboardWidgetsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardWidgetsListResponseDto"];
+                };
+            };
+        };
+    };
+    DashboardWidgetsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateDashboardWidgetDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardWidgetDto"];
+                };
+            };
+        };
+    };
+    DashboardWidgetsController_importWidgets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportDashboardWidgetsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportDashboardWidgetsResponseDto"];
+                };
+            };
+        };
+    };
+    DashboardWidgetsController_swap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SwapDashboardWidgetsDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DashboardWidgetsController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DashboardWidgetsController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateDashboardWidgetDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardWidgetDto"];
                 };
             };
         };

@@ -5,16 +5,31 @@ import { getErrorMessageFromResponse, throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import { cancelInfiniteList, infiniteListQueryOptions, refreshInfiniteList } from '@/lib/infinite-list-query'
 import { fetchWithAuth } from './client'
+import { throwApiResponseError } from './api-error'
 import type { components } from './generated/openapi'
 
 export type BankTransactionItem = components['schemas']['BankTransactionItemDto']
 export type ListBankTransactionsResponse = components['schemas']['ListBankTransactionsResponseDto']
 export type BankSuggestion = components['schemas']['BankSuggestionDto']
+export type BankReferencedInvoice = components['schemas']['BankReferencedInvoiceDto']
 export type BankSuggestionsResponse = components['schemas']['BankSuggestionsDto']
 export type BankCandidate = components['schemas']['BankCandidatesDto']['data'][number]
 export type BankTransactionActionResult = components['schemas']['BankTransactionActionDto']
 export type BankStatementImportResponse = components['schemas']['BankStatementImportResponseDto']
+export type BankTransactionAllocation = components['schemas']['BankTransactionAllocationDto']
+export type BankImportAccount = components['schemas']['BankImportAccountDto']
+export type BankStatementImportItem = components['schemas']['BankStatementImportItemDto']
+export type ListBankStatementImportsResponse = components['schemas']['ListBankStatementImportsResponseDto']
 export type BankTransactionStatus = components['schemas']['BankTransactionStatus']
+export type BankTransactionDirection = 'CREDIT' | 'DEBIT'
+
+/** The Ignored tab lists manually ignored credits; debits skipped on import are a separate view. */
+function listDirection(
+  status: BankTransactionStatus,
+  direction?: BankTransactionDirection,
+): BankTransactionDirection | undefined {
+  return status === 'IGNORED' ? (direction ?? 'CREDIT') : undefined
+}
 
 export function bankRemainder(tx: BankTransactionItem): number {
   return Number(tx.unallocated_amount)
@@ -32,8 +47,24 @@ export function isPartiallyAllocated(tx: BankTransactionItem): boolean {
 
 export const bankReconciliationKeys = {
   all: ['bank-reconciliation'] as const,
-  transactions: (scopeDigest: string | undefined, status: BankTransactionStatus = 'UNMATCHED') =>
-    [...bankReconciliationKeys.all, 'transactions', status, scopeDigest ?? 'default'] as const,
+  transactions: (
+    scopeDigest: string | undefined,
+    status: BankTransactionStatus = 'UNMATCHED',
+    direction?: BankTransactionDirection,
+  ) =>
+    [
+      ...bankReconciliationKeys.all,
+      'transactions',
+      status,
+      scopeDigest ?? 'default',
+      listDirection(status, direction) ?? 'ALL',
+    ] as const,
+  importAccountsAll: () => [...bankReconciliationKeys.all, 'import-accounts'] as const,
+  importHistoryAll: () => [...bankReconciliationKeys.all, 'import-history'] as const,
+  importAccounts: (scopeDigest: string | undefined) =>
+    [...bankReconciliationKeys.all, 'import-accounts', scopeDigest ?? 'default'] as const,
+  importHistory: (scopeDigest: string | undefined, iban: string | null) =>
+    [...bankReconciliationKeys.all, 'import-history', iban ?? 'none', scopeDigest ?? 'default'] as const,
   suggestions: (scopeDigest: string | undefined, transactionId: string | null) =>
     [...bankReconciliationKeys.all, 'suggestions', transactionId ?? 'none', scopeDigest ?? 'default'] as const,
   candidates: (scopeDigest: string | undefined, transactionId: string | null, query: string) =>
@@ -82,12 +113,13 @@ async function parseJsonOrThrow<T>(response: Response, fallbackMessage: string):
 export function useBankTransactions(
   status: BankTransactionStatus = 'UNMATCHED',
   enabled = true,
+  direction?: BankTransactionDirection,
 ) {
   const queryClient = useQueryClient()
   const scopeDigest = useScopeContextDigest()
   const queryKey = useMemo(
-    () => bankReconciliationKeys.transactions(scopeDigest, status),
-    [scopeDigest, status],
+    () => bankReconciliationKeys.transactions(scopeDigest, status, direction),
+    [scopeDigest, status, direction],
   )
   const previousKeyRef = useRef(queryKey)
 
@@ -115,6 +147,10 @@ export function useBankTransactions(
       if (status === 'UNMATCHED') {
         params.set('includePartial', 'true')
       }
+      const listedDirection = listDirection(status, direction)
+      if (listedDirection) {
+        params.set('direction', listedDirection)
+      }
       if (pageParam) {
         params.set('cursor', pageParam)
       }
@@ -124,6 +160,41 @@ export function useBankTransactions(
       return parseJsonOrThrow<ListBankTransactionsResponse>(
         response,
         i18n.t('finance:bankReconciliation.loadFailed'),
+      )
+    },
+    getNextPageParam: (lastPage) => lastPage.meta.nextCursor ?? undefined,
+  })
+}
+
+export function useBankImportAccounts() {
+  const scopeDigest = useScopeContextDigest()
+
+  return useQuery({
+    queryKey: bankReconciliationKeys.importAccounts(scopeDigest),
+    queryFn: async ({ signal }) => {
+      const response = await fetchWithAuth('/api/bank-reconciliation/imports/accounts', { signal })
+      return parseJsonOrThrow<components['schemas']['BankImportAccountsResponseDto']>(
+        response,
+        i18n.t('finance:bankReconciliation.imports.loadFailed'),
+      )
+    },
+  })
+}
+
+export function useBankImportHistory(iban: string | null) {
+  const scopeDigest = useScopeContextDigest()
+
+  return useInfiniteQuery({
+    queryKey: bankReconciliationKeys.importHistory(scopeDigest, iban),
+    enabled: Boolean(iban),
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam, signal }) => {
+      const params = new URLSearchParams({ limit: '20', receiving_iban: iban ?? '' })
+      if (pageParam) params.set('cursor', pageParam)
+      const response = await fetchWithAuth(`/api/bank-reconciliation/imports?${params.toString()}`, { signal })
+      return parseJsonOrThrow<ListBankStatementImportsResponse>(
+        response,
+        i18n.t('finance:bankReconciliation.imports.loadFailed'),
       )
     },
     getNextPageParam: (lastPage) => lastPage.meta.nextCursor ?? undefined,
@@ -183,15 +254,30 @@ export function useImportBankStatement() {
         method: 'POST',
         body,
       })
-      return parseJsonOrThrow<BankStatementImportResponse>(
-        response,
-        i18n.t('finance:bankReconciliation.uploadFailed'),
-      )
+      const failedMessage = i18n.t('finance:bankReconciliation.uploadFailed')
+      if (!response.ok) return throwApiResponseError(response, failedMessage)
+      return parseJsonOrThrow<BankStatementImportResponse>(response, failedMessage)
     },
     onSuccess: async () => {
-      await refreshInfiniteList(queryClient, bankReconciliationKeys.transactions(scopeDigest, 'UNMATCHED'))
+      await Promise.all([
+        refreshInfiniteList(queryClient, bankReconciliationKeys.transactions(scopeDigest, 'UNMATCHED')),
+        queryClient.invalidateQueries({ queryKey: bankReconciliationKeys.importAccountsAll() }),
+        queryClient.invalidateQueries({ queryKey: bankReconciliationKeys.importHistoryAll() }),
+      ])
     },
   })
+}
+
+function confirmSelection(input: {
+  invoiceId?: string
+  amount?: string
+  allocations?: { invoiceId: string; amount: string }[]
+}) {
+  if (input.allocations) return { allocations: input.allocations }
+  if (input.amount && input.invoiceId) {
+    return { allocations: [{ invoiceId: input.invoiceId, amount: input.amount }] }
+  }
+  return { invoiceId: input.invoiceId }
 }
 
 export function useConfirmBankTransaction() {
@@ -203,9 +289,11 @@ export function useConfirmBankTransaction() {
     mutationFn: async (input: {
       transactionId: string
       transactionVersion: number
-      invoiceId: string
+      invoiceId?: string
       /** Manual amount (EUR, 2 decimals); without it the API allocates the maximum possible amount. */
       amount?: string
+      /** Several invoices in one atomic request; takes precedence over invoiceId. */
+      allocations?: { invoiceId: string; amount: string }[]
     }) => {
       const response = await fetchWithAuth(
         `/api/bank-reconciliation/transactions/${input.transactionId}/confirm`,
@@ -214,9 +302,7 @@ export function useConfirmBankTransaction() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             transactionVersion: input.transactionVersion,
-            ...(input.amount
-              ? { allocations: [{ invoiceId: input.invoiceId, amount: input.amount }] }
-              : { invoiceId: input.invoiceId }),
+            ...confirmSelection(input),
             source: 'MANUAL',
           }),
         },

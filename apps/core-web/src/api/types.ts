@@ -4,7 +4,13 @@ type OpenApiSchemas = components['schemas']
 
 export type InventoryItem = OpenApiSchemas['InventoryItemResponseDto'] & {
     category?: string
+    /** Detail only: end of the supersession chain with its available quantity. */
+    available_successor?: OpenApiSchemas['InventoryAvailableSuccessorDto'] | null
 }
+
+export type InventoryStockByLocation = OpenApiSchemas['InventoryStockByLocationDto']
+
+export type InventoryOtherSiteStock = OpenApiSchemas['InventoryOtherSiteStockDto']
 
 export type InventoryTransaction = OpenApiSchemas['InventoryTransactionResponseDto']
 

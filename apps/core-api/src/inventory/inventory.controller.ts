@@ -1,3 +1,4 @@
+import { isUUID } from 'class-validator';
 import {
   Body,
   Controller,
@@ -35,6 +36,8 @@ import {
   AvailabilityCheckResultDto,
   CatalogItemResponseDto,
   InventoryItemDetailResponseDto,
+  InventoryOtherSiteStockDto,
+  InventoryStockByLocationDto,
   InventoryItemResponseDto,
   InventoryTransactionResponseDto,
 } from './dto/inventory-response.dto.js';
@@ -114,10 +117,41 @@ export class InventoryController {
   }
 
   @Get(':id/history')
+  @ApiQuery({
+    name: 'movement',
+    required: false,
+    schema: { type: 'string', format: 'uuid' },
+  })
   @ApiOkResponse({ type: [InventoryTransactionResponseDto] })
-  async getHistory(@Param('id', ParseUUIDPipe) id: string) {
+  async getHistory(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query('movement') movement?: string,
+  ) {
     const transactions = await this.ledgerService.getTransactionHistory(id);
-    return transactions.slice(0, 20);
+    const newest = transactions.slice(0, 20);
+    // A deep link (e.g. from the accounting export) must always show its movement.
+    // A malformed id (hand-edited link) is ignored instead of failing the whole ledger.
+    if (
+      movement &&
+      isUUID(movement) &&
+      !newest.some((tx) => tx.id === movement)
+    ) {
+      const linked = transactions.find((tx) => tx.id === movement);
+      if (linked) newest.push(linked);
+    }
+    return newest;
+  }
+
+  @Get(':id/stock-by-location')
+  @ApiOkResponse({ type: [InventoryStockByLocationDto] })
+  async getStockByLocation(@Param('id', ParseUUIDPipe) id: string) {
+    return await this.inventoryService.findStockByLocation(id);
+  }
+
+  @Get(':id/stock-other-sites')
+  @ApiOkResponse({ type: [InventoryOtherSiteStockDto] })
+  async getStockAtOtherSites(@Param('id', ParseUUIDPipe) id: string) {
+    return await this.inventoryService.findStockAtOtherSites(id);
   }
 
   @Get(':id')

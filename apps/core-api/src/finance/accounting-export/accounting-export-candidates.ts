@@ -18,6 +18,7 @@ import {
   isCreditNoteSnapshotV2,
   parseAllocation,
 } from './accounting-export-booking-rows.js';
+import { readSnapshotDocumentFacts as documentFacts } from './accounting-export-document-facts.js';
 import { computeSnapshotHash } from './accounting-export-hash.js';
 import {
   marginDocumentIssue,
@@ -592,6 +593,7 @@ export async function loadAccountingExportCandidates(
         snapshotHash: computeSnapshotHash(invoice.snapshot),
         rows,
         blockers,
+        ...documentFacts(invoice.snapshot, 1),
       },
       invoice.snapshot,
       rules,
@@ -612,6 +614,7 @@ export async function loadAccountingExportCandidates(
         snapshotHash: computeSnapshotHash(creditNote.snapshot),
         rows,
         blockers,
+        ...documentFacts(creditNote.snapshot, -1),
       },
       creditNote.snapshot,
       rules,
@@ -649,6 +652,7 @@ export async function loadAccountingExportCandidates(
         number: `BV-${tx.seq}`,
         date: documentDate,
         siteId: tx.site_id,
+        inventoryItemId: tx.item_id,
         snapshotHash: computeSnapshotHash({
           id: tx.id,
           seq: tx.seq.toString(),

@@ -132,6 +132,12 @@ npm run db:seed:ui-audit --workspace=core-api
   because reservations only exist on bins. The default fixtures of `prisma db seed` stay unchanged.
 - It adds tenant agent rules: `workshop_order.add_line` and `customer.update` are PROPOSE, so
   `/agent/supervision` shows open proposals with their trace.
+- Accounting export (`/finance/accounting-export-readiness`, AUT-1312): the demo legal entity gets an
+  enabled RZL profile (`ACP-RZL-AT-EUR-1`, Steuercodes set), so standard invoices are exportable.
+  Three invoices stay blocked (`UIA-AEX-01..03`: cancelled, margin scheme, missing allocation), and two
+  stock adjustments (`UIA-AEX stock adjustment`) lie in the export scope, one this month and one on the
+  last day of last month. The lock date is set to the end of last month (only if empty), so preview and
+  create work for last month, while this month shows the period lock. `ui-audit:up` sets the RZL release flag.
 - Log in as `tablet-mechanic@auto.core.at` to see today's tasks in `/mechanic/queue`.
 - Workshop KPIs (`/workshop/reports/kpis`, dashboard card): every active mechanic (Vienna, and
   Stefan Wallner in Graz) gets invoiced `UIA-KPI-` orders from the first day of the previous month

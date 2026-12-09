@@ -9,7 +9,9 @@ import { WorkshopKpiDashboardWidget } from '@/components/workshop/WorkshopKpiDas
 const PICKERL_DUE_WINDOWS = [30, 60, 90] as const
 
 export function DashboardKpiRow() {
-  const canReadPickerl = can(useAccess(), 'vehicle.pickerl.read')
+  const access = useAccess()
+  const canReadPickerl = can(access, 'vehicle.pickerl.read')
+  const canReadStockReport = can(access, 'vehicle_stock.report.read')
   return (
     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 mb-8">
       {canReadPickerl && (
@@ -19,7 +21,7 @@ export function DashboardKpiRow() {
           ))}
         </CapabilityGate>
       )}
-      <AgedStockDashboardWidget />
+      {canReadStockReport && <AgedStockDashboardWidget />}
       <TyrePrepareDashboardWidget />
       <WorkshopKpiDashboardWidget />
     </div>

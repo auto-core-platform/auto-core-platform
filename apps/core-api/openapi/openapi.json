@@ -703,6 +703,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "movement",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
         "responses": {
@@ -714,6 +723,72 @@
                   "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/InventoryTransactionResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Inventory"
+        ]
+      }
+    },
+    "/api/inventory/{id}/stock-by-location": {
+      "get": {
+        "operationId": "InventoryController_getStockByLocation",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InventoryStockByLocationDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Inventory"
+        ]
+      }
+    },
+    "/api/inventory/{id}/stock-other-sites": {
+      "get": {
+        "operationId": "InventoryController_getStockAtOtherSites",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InventoryOtherSiteStockDto"
                   }
                 }
               }
@@ -6924,6 +6999,7 @@
                 "LEGACY_DOCUMENT_UNSUPPORTED",
                 "UNSUPPORTED_EXPORT_TAX_MODE",
                 "UNSUPPORTED_EXPORT_COUNTRY",
+                "EXPORT_PROFILE_COUNTRY_MISMATCH",
                 "ACCOUNTING_MAPPING_INCOMPLETE",
                 "MISSING_OWNERSHIP_EVIDENCE",
                 "CANCELLED_DOCUMENT",
@@ -6964,7 +7040,9 @@
                 "kind",
                 "date",
                 "site",
-                "status"
+                "status",
+                "party",
+                "gross"
               ]
             }
           }
@@ -7028,6 +7106,16 @@
               "default": 50,
               "type": "number"
             }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Document number (prefix) or customer name (first name, last name or company)",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -7052,6 +7140,15 @@
         "operationId": "LegacyOpenItemController_exportCsv",
         "parameters": [
           {
+            "name": "Accept-Language",
+            "in": "header",
+            "description": "Export language (de or en); defaults to the user preference",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "customerId",
             "required": false,
             "in": "query",
@@ -7067,6 +7164,16 @@
             "description": "Only items past their due date",
             "schema": {
               "type": "boolean"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Document number (prefix) or customer name (first name, last name or company)",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
             }
           }
         ],
@@ -7337,6 +7444,54 @@
         "tags": [
           "bank-reconciliation"
         ]
+      },
+      "get": {
+        "operationId": "BankReconciliationController_listImports",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "receiving_iban",
+            "required": false,
+            "in": "query",
+            "description": "Normalized receiving IBAN.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListBankStatementImportsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "bank-reconciliation"
+        ]
       }
     },
     "/api/bank-reconciliation/transactions": {
@@ -7349,6 +7504,19 @@
             "in": "query",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "direction",
+            "required": false,
+            "in": "query",
+            "description": "Only credits (incoming) or only debits (outgoing, skipped on import).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "CREDIT",
+                "DEBIT"
+              ]
             }
           },
           {
@@ -7409,6 +7577,27 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ListBankTransactionsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "bank-reconciliation"
+        ]
+      }
+    },
+    "/api/bank-reconciliation/imports/accounts": {
+      "get": {
+        "operationId": "BankReconciliationController_listImportAccounts",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankImportAccountsResponseDto"
                 }
               }
             }
@@ -8871,6 +9060,24 @@
             }
           },
           {
+            "name": "scheduledBefore",
+            "required": false,
+            "in": "query",
+            "description": "Only orders scheduled before this instant (ISO 8601).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scheduledFrom",
+            "required": false,
+            "in": "query",
+            "description": "Only orders scheduled at or after this instant (ISO 8601).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "search",
             "required": false,
             "in": "query",
@@ -8897,6 +9104,15 @@
             "required": false,
             "in": "query",
             "description": "Field name to sort by",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "statuses",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED).",
             "schema": {
               "type": "string"
             }
@@ -8973,10 +9189,37 @@
             }
           },
           {
+            "name": "scheduledBefore",
+            "required": false,
+            "in": "query",
+            "description": "Only orders scheduled before this instant (ISO 8601).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scheduledFrom",
+            "required": false,
+            "in": "query",
+            "description": "Only orders scheduled at or after this instant (ISO 8601).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "search",
             "required": false,
             "in": "query",
             "description": "Same search as the workshop order list",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "statuses",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED).",
             "schema": {
               "type": "string"
             }
@@ -9375,6 +9618,37 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/WorkshopPickAvailabilityResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{id}/staging-totes": {
+      "get": {
+        "operationId": "WorkshopController_getStagingTotes",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Staging totes of the active site, occupied ones named.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopStagingTotesResponseDto"
                 }
               }
             }
@@ -14016,6 +14290,45 @@
         ]
       }
     },
+    "/api/mechanic/tasks/{taskId}/part-suggestions": {
+      "get": {
+        "operationId": "MechanicController_suggestParts",
+        "parameters": [
+          {
+            "name": "q",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MechanicPartSuggestionListDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Catalog suggestions for a part request (tenant and site scoped, no prices)",
+        "tags": [
+          "mechanic"
+        ]
+      }
+    },
     "/api/mechanic/tasks/{taskId}/parts": {
       "post": {
         "operationId": "MechanicController_requestPart",
@@ -14932,6 +15245,19 @@
             }
           },
           {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DRAFT",
+                "FINALIZED",
+                "VOID"
+              ]
+            }
+          },
+          {
             "name": "X-ACP-Scope-Context",
             "required": true,
             "in": "header",
@@ -14976,6 +15302,7 @@
             "required": false,
             "in": "query",
             "schema": {
+              "maximum": 100,
               "default": 25,
               "type": "number"
             }
@@ -15040,6 +15367,19 @@
               "enum": [
                 "createdAt",
                 "date"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DRAFT",
+                "FINALIZED",
+                "VOID"
               ]
             }
           },
@@ -18748,6 +19088,36 @@
         ]
       }
     },
+    "/api/employees/{id}/open-orders": {
+      "get": {
+        "operationId": "EmployeeController_openOrders",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeOpenOrdersResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "employees"
+        ]
+      }
+    },
     "/api/hr/me": {
       "get": {
         "operationId": "HrController_me",
@@ -18902,6 +19272,48 @@
           }
         },
         "summary": "Punch attendance or create correction for employee (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/attendance/summary": {
+      "get": {
+        "operationId": "HrController_attendanceSummary",
+        "parameters": [
+          {
+            "name": "day",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-08-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "employeeId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceDaySummaryDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get work, break and doctor totals of one employee day (OWNER/ADMIN only)",
         "tags": [
           "HR"
         ]
@@ -24094,6 +24506,172 @@
         ]
       }
     },
+    "/api/dashboard-widgets": {
+      "get": {
+        "operationId": "DashboardWidgetsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardWidgetsListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "dashboard-widgets"
+        ]
+      },
+      "post": {
+        "operationId": "DashboardWidgetsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDashboardWidgetDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardWidgetDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "dashboard-widgets"
+        ]
+      }
+    },
+    "/api/dashboard-widgets/import": {
+      "post": {
+        "operationId": "DashboardWidgetsController_importWidgets",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportDashboardWidgetsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportDashboardWidgetsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "dashboard-widgets"
+        ]
+      }
+    },
+    "/api/dashboard-widgets/swap": {
+      "post": {
+        "operationId": "DashboardWidgetsController_swap",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SwapDashboardWidgetsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "dashboard-widgets"
+        ]
+      }
+    },
+    "/api/dashboard-widgets/{id}": {
+      "patch": {
+        "operationId": "DashboardWidgetsController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateDashboardWidgetDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardWidgetDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "dashboard-widgets"
+        ]
+      },
+      "delete": {
+        "operationId": "DashboardWidgetsController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "dashboard-widgets"
+        ]
+      }
+    },
     "/api/online-booking/settings": {
       "get": {
         "operationId": "OnlineBookingController_getSettings",
@@ -27616,10 +28194,14 @@
         "properties": {
           "name": {
             "type": "string"
+          },
+          "code": {
+            "type": "string"
           }
         },
         "required": [
-          "name"
+          "name",
+          "code"
         ]
       },
       "InventoryTransactionResponseDto": {
@@ -27706,6 +28288,65 @@
           "location"
         ]
       },
+      "InventoryStockByLocationDto": {
+        "type": "object",
+        "properties": {
+          "location_id": {
+            "type": "string"
+          },
+          "location_code": {
+            "type": "string"
+          },
+          "location_name": {
+            "type": "string"
+          },
+          "quantity_on_hand": {
+            "type": "number",
+            "description": "Quantity on hand in this bin"
+          },
+          "quantity_reserved": {
+            "type": "number",
+            "description": "Quantity reserved in this bin"
+          },
+          "last_movement_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "location_id",
+          "location_code",
+          "location_name",
+          "quantity_on_hand",
+          "quantity_reserved",
+          "last_movement_at"
+        ]
+      },
+      "InventoryOtherSiteStockDto": {
+        "type": "object",
+        "properties": {
+          "site_id": {
+            "type": "string"
+          },
+          "site_code": {
+            "type": "string"
+          },
+          "site_name": {
+            "type": "string"
+          },
+          "quantity_available": {
+            "type": "number",
+            "description": "Available quantity at this site (staging/transit excluded)"
+          }
+        },
+        "required": [
+          "site_id",
+          "site_code",
+          "site_name",
+          "quantity_available"
+        ]
+      },
       "InventoryVendorCostDto": {
         "type": "object",
         "properties": {
@@ -27720,6 +28361,41 @@
         "required": [
           "vendor_id",
           "last_cost"
+        ]
+      },
+      "InventorySuccessorRefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "sku"
+        ]
+      },
+      "InventoryAvailableSuccessorDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "quantity_available": {
+            "type": "number",
+            "description": "Available quantity at the active site"
+          }
+        },
+        "required": [
+          "id",
+          "sku",
+          "quantity_available"
         ]
       },
       "InventoryItemDetailResponseDto": {
@@ -27775,6 +28451,26 @@
           "revision": {
             "type": "integer",
             "format": "int64"
+          },
+          "superseded_by": {
+            "nullable": true,
+            "description": "Direct successor (only set for superseded items)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InventorySuccessorRefDto"
+              }
+            ]
+          },
+          "available_successor": {
+            "nullable": true,
+            "description": "End of the supersession chain with its available quantity",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InventoryAvailableSuccessorDto"
+              }
+            ]
           }
         },
         "required": [
@@ -27796,6 +28492,9 @@
       "AdjustmentValuationResponseDto": {
         "type": "object",
         "properties": {
+          "quantityOnHand": {
+            "type": "string"
+          },
           "unitCost": {
             "type": "string",
             "nullable": true
@@ -27812,6 +28511,7 @@
           }
         },
         "required": [
+          "quantityOnHand",
           "unitCost",
           "valueSource",
           "canOverrideValue"
@@ -27826,6 +28526,14 @@
           },
           "quantity": {
             "type": "number"
+          },
+          "countedQuantity": {
+            "type": "number",
+            "minimum": 0
+          },
+          "expectedQuantity": {
+            "type": "number",
+            "minimum": 0
           },
           "reason": {
             "allOf": [
@@ -27849,7 +28557,6 @@
         },
         "required": [
           "locationId",
-          "quantity",
           "reason"
         ]
       },
@@ -28043,6 +28750,16 @@
           "revision": {
             "type": "integer",
             "format": "int64"
+          },
+          "superseded_by": {
+            "nullable": true,
+            "description": "Direct successor (only set for superseded items)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InventorySuccessorRefDto"
+              }
+            ]
           }
         },
         "required": [
@@ -31472,6 +32189,16 @@
             "example": "70.00",
             "description": "Remaining outstanding receivable amount after finalized credit notes and settled payments (omitted on drafts and cancelled invoices)."
           },
+          "credited_amount": {
+            "type": "string",
+            "example": "120.00",
+            "description": "Total of finalized credit notes (omitted on drafts and cancelled invoices). Equal to total_gross means fully credited."
+          },
+          "customer_credit_amount": {
+            "type": "string",
+            "example": "161.40",
+            "description": "Customer credit: amount paid beyond gross minus finalized credit notes, to be refunded or offset outside ACP (omitted on drafts and cancelled invoices)."
+          },
           "rounding_amount": {
             "type": "string",
             "example": "0.01",
@@ -31705,6 +32432,16 @@
             "type": "string",
             "example": "70.00",
             "description": "Remaining outstanding receivable amount after finalized credit notes and settled payments (omitted on drafts and cancelled invoices)."
+          },
+          "credited_amount": {
+            "type": "string",
+            "example": "120.00",
+            "description": "Total of finalized credit notes (omitted on drafts and cancelled invoices). Equal to total_gross means fully credited."
+          },
+          "customer_credit_amount": {
+            "type": "string",
+            "example": "161.40",
+            "description": "Customer credit: amount paid beyond gross minus finalized credit notes, to be refunded or offset outside ACP (omitted on drafts and cancelled invoices)."
           },
           "rounding_amount": {
             "type": "string",
@@ -34826,6 +35563,11 @@
             "items": {
               "$ref": "#/components/schemas/ReceivableSummaryBucketDto"
             }
+          },
+          "customerCredit": {
+            "type": "string",
+            "example": "161.40",
+            "description": "Open customer credit (paid beyond gross minus finalized credit notes). Only with a customerId filter, limited to the caller sites."
           }
         },
         "required": [
@@ -35193,6 +35935,32 @@
           "siteIds"
         ]
       },
+      "AccountingExportReadinessProfileGapDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "profileMissing",
+              "inactive",
+              "serializerNotReleased",
+              "missingField",
+              "missingSourceMappings"
+            ]
+          },
+          "field": {
+            "type": "string",
+            "description": "Profile field key for missingField, e.g. chart."
+          },
+          "count": {
+            "type": "number",
+            "description": "Source categories without revenue account (missingSourceMappings)."
+          }
+        },
+        "required": [
+          "code"
+        ]
+      },
       "AccountingExportReadinessProfileDto": {
         "type": "object",
         "properties": {
@@ -35203,11 +35971,19 @@
           "canGenerate": {
             "type": "boolean",
             "description": "Whether export preview and generation accept the profile (configured, enabled and supported)."
+          },
+          "gaps": {
+            "description": "Every reason the profile cannot produce an export; the same gaps the settings panel shows.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountingExportReadinessProfileGapDto"
+            }
           }
         },
         "required": [
           "configured",
-          "canGenerate"
+          "canGenerate",
+          "gaps"
         ]
       },
       "AccountingExportReadinessDocumentKindDto": {
@@ -35247,6 +36023,7 @@
               "LEGACY_DOCUMENT_UNSUPPORTED",
               "UNSUPPORTED_EXPORT_TAX_MODE",
               "UNSUPPORTED_EXPORT_COUNTRY",
+              "EXPORT_PROFILE_COUNTRY_MISMATCH",
               "ACCOUNTING_MAPPING_INCOMPLETE",
               "MISSING_OWNERSHIP_EVIDENCE",
               "CANCELLED_DOCUMENT",
@@ -35276,6 +36053,16 @@
           "blockedCount": {
             "type": "number"
           },
+          "exportableGross": {
+            "type": "string",
+            "example": "1250.00",
+            "description": "Signed gross sum of exportable documents (frozen snapshot)."
+          },
+          "blockedGross": {
+            "type": "string",
+            "example": "52340.00",
+            "description": "Signed gross sum of blocked documents (frozen snapshot)."
+          },
           "documentKinds": {
             "type": "array",
             "items": {
@@ -35293,6 +36080,8 @@
           "documentCount",
           "exportableCount",
           "blockedCount",
+          "exportableGross",
+          "blockedGross",
           "documentKinds",
           "reasons"
         ]
@@ -35325,6 +36114,7 @@
               "LEGACY_DOCUMENT_UNSUPPORTED",
               "UNSUPPORTED_EXPORT_TAX_MODE",
               "UNSUPPORTED_EXPORT_COUNTRY",
+              "EXPORT_PROFILE_COUNTRY_MISMATCH",
               "ACCOUNTING_MAPPING_INCOMPLETE",
               "MISSING_OWNERSHIP_EVIDENCE",
               "CANCELLED_DOCUMENT",
@@ -35371,6 +36161,16 @@
               }
             ]
           },
+          "partyName": {
+            "type": "string",
+            "nullable": true
+          },
+          "grossTotal": {
+            "type": "string",
+            "nullable": true,
+            "example": "18900.00",
+            "description": "Gross total from the frozen snapshot; credit notes negative."
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -35396,6 +36196,8 @@
           "number",
           "date",
           "site",
+          "partyName",
+          "grossTotal",
           "status",
           "blockers",
           "href"
@@ -35446,6 +36248,12 @@
             "type": "string",
             "nullable": true
           },
+          "fiscalYearStartMonth": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 12,
+            "description": "First month (1-12) of the legal entity fiscal year; drives period quick picks."
+          },
           "exportProfile": {
             "$ref": "#/components/schemas/AccountingExportReadinessProfileDto"
           },
@@ -35475,6 +36283,7 @@
           "dateTo",
           "periodClosed",
           "lockDate",
+          "fiscalYearStartMonth",
           "exportProfile",
           "summary",
           "tenantWideBlockers",
@@ -35495,6 +36304,25 @@
         "required": [
           "customer_id",
           "customer_name"
+        ]
+      },
+      "LegacyOpenItemInstalmentDto": {
+        "type": "object",
+        "properties": {
+          "due_date": {
+            "type": "string"
+          },
+          "remaining_amount": {
+            "type": "string"
+          },
+          "overdue": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "due_date",
+          "remaining_amount",
+          "overdue"
         ]
       },
       "LegacyOpenItemResponseDto": {
@@ -35534,6 +36362,22 @@
           },
           "overdue": {
             "type": "boolean"
+          },
+          "next_due_date": {
+            "type": "string",
+            "nullable": true
+          },
+          "instalments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyOpenItemInstalmentDto"
+            }
+          },
+          "overdue_instalment_count": {
+            "type": "number"
+          },
+          "overdue_amount": {
+            "type": "string"
           }
         },
         "required": [
@@ -35547,7 +36391,11 @@
           "currency",
           "original_amount",
           "remaining_amount",
-          "overdue"
+          "overdue",
+          "next_due_date",
+          "instalments",
+          "overdue_instalment_count",
+          "overdue_amount"
         ]
       },
       "LegacyOpenItemCustomerTotalDto": {
@@ -35731,6 +36579,41 @@
           "reasons"
         ]
       },
+      "BankReferencedInvoiceDto": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "invoiceNumber": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "PAID",
+              "CREDITED",
+              "CANCELLED",
+              "OTHER_ENTITY",
+              "FOREIGN_CURRENCY",
+              "PAYMENT_PENDING"
+            ]
+          },
+          "creditNoteNumbers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "invoiceId",
+          "invoiceNumber",
+          "reason",
+          "creditNoteNumbers"
+        ]
+      },
       "BankSuggestionsDto": {
         "type": "object",
         "properties": {
@@ -35739,10 +36622,17 @@
             "items": {
               "$ref": "#/components/schemas/BankSuggestionDto"
             }
+          },
+          "referencedInvoices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankReferencedInvoiceDto"
+            }
           }
         },
         "required": [
-          "data"
+          "data",
+          "referencedInvoices"
         ]
       },
       "BankCandidateDto": {
@@ -35994,6 +36884,48 @@
           "IGNORED"
         ]
       },
+      "BankTransactionAllocationDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Payment id; pass as allocationId to undo."
+          },
+          "invoice_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "invoice_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "customer_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "amount": {
+            "type": "string",
+            "example": "204.00"
+          },
+          "confirmed_by_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "confirmed_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "invoice_id",
+          "invoice_number",
+          "customer_name",
+          "amount",
+          "confirmed_by_name",
+          "confirmed_at"
+        ]
+      },
       "BankTransactionItemDto": {
         "type": "object",
         "properties": {
@@ -36077,8 +37009,29 @@
             "type": "string",
             "nullable": true
           },
+          "allocations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankTransactionAllocationDto"
+            }
+          },
           "createdAt": {
             "type": "string"
+          },
+          "ignored_reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Reason given when a credit was manually ignored."
+          },
+          "ignored_by": {
+            "type": "string",
+            "nullable": true,
+            "description": "Email of the user who ignored the credit."
+          },
+          "ignored_at": {
+            "type": "string",
+            "nullable": true,
+            "description": "When the credit was ignored (ISO timestamp)."
           }
         },
         "required": [
@@ -36102,7 +37055,11 @@
           "unallocated_amount",
           "latest_allocation_amount",
           "latest_allocation_invoice_number",
-          "createdAt"
+          "allocations",
+          "createdAt",
+          "ignored_reason",
+          "ignored_by",
+          "ignored_at"
         ]
       },
       "ListBankTransactionsResponseDto": {
@@ -36121,6 +37078,153 @@
         "required": [
           "data",
           "meta"
+        ]
+      },
+      "BankStatementImportItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "legal_entity_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "receiving_iban": {
+            "type": "string"
+          },
+          "file_name": {
+            "type": "string"
+          },
+          "statement_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "uploaded_by": {
+            "type": "string",
+            "nullable": true
+          },
+          "imported_count": {
+            "type": "number"
+          },
+          "duplicate_count": {
+            "type": "number"
+          },
+          "total_entries": {
+            "type": "number"
+          },
+          "booking_from": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-12-01",
+            "description": "Earliest booking date of the import; null without entries."
+          },
+          "booking_to": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-12-05"
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "legal_entity_id",
+          "receiving_iban",
+          "file_name",
+          "statement_id",
+          "uploaded_by",
+          "imported_count",
+          "duplicate_count",
+          "total_entries",
+          "booking_from",
+          "booking_to",
+          "createdAt"
+        ]
+      },
+      "ListBankStatementImportsResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankStatementImportItemDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ListCursorPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
+      "BookingPeriodDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "example": "2026-12-01"
+          },
+          "to": {
+            "type": "string",
+            "example": "2026-12-05"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
+      "BankImportAccountDto": {
+        "type": "object",
+        "properties": {
+          "legal_entity_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "receiving_iban": {
+            "type": "string"
+          },
+          "last_import": {
+            "$ref": "#/components/schemas/BankStatementImportItemDto"
+          },
+          "booked_until": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-12-05",
+            "description": "Latest booking date across all imports of the account."
+          },
+          "gaps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingPeriodDto"
+            }
+          }
+        },
+        "required": [
+          "legal_entity_id",
+          "receiving_iban",
+          "last_import",
+          "booked_until",
+          "gaps"
+        ]
+      },
+      "BankImportAccountsResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankImportAccountDto"
+            }
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "DunningBlockReason": {
@@ -38257,7 +39361,13 @@
             "enum": [
               "MECHANIC",
               "SERVICE_ADVISOR",
-              "PARTS_CLERK"
+              "PARTS_CLERK",
+              "WORKSHOP_MANAGER",
+              "SALES",
+              "ACCOUNTING",
+              "APPRENTICE",
+              "DETAILER",
+              "OTHER"
             ]
           },
           "isActive": {
@@ -39706,6 +40816,51 @@
         },
         "required": [
           "lines"
+        ]
+      },
+      "WorkshopStagingToteDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "occupiedByOrderNumber": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "occupiedByOrderNumber"
+        ]
+      },
+      "WorkshopStagingTotesResponseDto": {
+        "type": "object",
+        "properties": {
+          "totes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopStagingToteDto"
+            }
+          },
+          "suggestedLocationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "required": [
+          "totes",
+          "suggestedLocationId"
         ]
       },
       "PickWorkshopPartsLineDto": {
@@ -44710,6 +45865,15 @@
             "type": "string",
             "nullable": true
           },
+          "hasOpenLaborEntry": {
+            "type": "boolean",
+            "description": "True when the requesting mechanic has an open labor entry."
+          },
+          "laborStartedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
           "partLines": {
             "type": "array",
             "items": {
@@ -44729,6 +45893,7 @@
           "orderNumber",
           "vehicle",
           "sequence",
+          "hasOpenLaborEntry",
           "partLines",
           "updatedAt"
         ]
@@ -44745,6 +45910,34 @@
         },
         "required": [
           "data"
+        ]
+      },
+      "MechanicRunningTaskDto": {
+        "type": "object",
+        "properties": {
+          "taskId": {
+            "type": "string"
+          },
+          "taskTitle": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "taskId",
+          "taskTitle",
+          "orderNumber",
+          "startedAt"
         ]
       },
       "MechanicTaskVehicleDto": {
@@ -44864,6 +46057,16 @@
           "hasOpenLaborEntry": {
             "type": "boolean",
             "description": "Whether the signed-in mechanic has an open LaborEntry (ended_at IS NULL) on this task."
+          },
+          "runningTask": {
+            "nullable": true,
+            "description": "Another task the signed-in mechanic is currently clocked in on (open LaborEntry); null when none.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MechanicRunningTaskDto"
+              }
+            ]
           },
           "mechanicNotes": {
             "type": "string",
@@ -45098,25 +46301,67 @@
           "actionType"
         ]
       },
+      "MechanicPartSuggestionDto": {
+        "type": "object",
+        "properties": {
+          "sku": {
+            "type": "string",
+            "description": "SKU / part number of the catalog article"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ean": {
+            "type": "string",
+            "nullable": true
+          },
+          "inStock": {
+            "type": "boolean",
+            "description": "True when the active site has available stock (no prices or quantities exposed)"
+          }
+        },
+        "required": [
+          "sku",
+          "name",
+          "ean",
+          "inStock"
+        ]
+      },
+      "MechanicPartSuggestionListDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MechanicPartSuggestionDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "RequestPartDto": {
         "type": "object",
         "properties": {
           "itemNo": {
             "type": "string",
-            "description": "SKU / part number"
+            "description": "SKU / part number; optional, trimmed. Parts staff resolve it when the mechanic does not know it.",
+            "maxLength": 100
           },
           "description": {
             "type": "string",
-            "description": "Part description"
+            "description": "Part description; trimmed, must not be blank",
+            "maxLength": 500
           },
           "qty": {
             "type": "number",
-            "description": "Quantity requested",
-            "minimum": 0.01
+            "description": "Quantity requested (max 3 decimal places)",
+            "minimum": 0.01,
+            "maximum": 999
           }
         },
         "required": [
-          "itemNo",
           "description",
           "qty"
         ]
@@ -46332,6 +47577,14 @@
             "nullable": true
           },
           "pdfGenerationError": {
+            "type": "string",
+            "nullable": true
+          },
+          "customerName": {
+            "type": "string",
+            "nullable": true
+          },
+          "originalInvoiceNumber": {
             "type": "string",
             "nullable": true
           }
@@ -50656,7 +51909,13 @@
         "enum": [
           "MECHANIC",
           "SERVICE_ADVISOR",
-          "PARTS_CLERK"
+          "PARTS_CLERK",
+          "WORKSHOP_MANAGER",
+          "SALES",
+          "ACCOUNTING",
+          "APPRENTICE",
+          "DETAILER",
+          "OTHER"
         ]
       },
       "EmployeeResponseDto": {
@@ -50687,6 +51946,16 @@
             "format": "uuid",
             "nullable": true,
             "description": "The linked User.id for this employee, or null if not linked."
+          },
+          "userEmail": {
+            "type": "string",
+            "nullable": true,
+            "description": "E-mail of the linked login (same tenant only), or null."
+          },
+          "userDisplayName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Display name of the linked login, or null when it has none."
           },
           "motherLanguageCode": {
             "type": "string",
@@ -50775,6 +52044,48 @@
           "meta"
         ]
       },
+      "EmployeeOpenOrderDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SCHEDULED",
+              "INTAKE",
+              "IN_PROGRESS"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "orderNumber",
+          "status"
+        ]
+      },
+      "EmployeeOpenOrdersResponseDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number"
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmployeeOpenOrderDto"
+            }
+          }
+        },
+        "required": [
+          "count",
+          "orders"
+        ]
+      },
       "CreateEmployeeDto": {
         "type": "object",
         "properties": {
@@ -50842,6 +52153,12 @@
           },
           "isActive": {
             "type": "boolean"
+          },
+          "reassignOpenOrdersTo": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Only with isActive=false: hand open workshop orders (SCHEDULED, INTAKE, IN_PROGRESS) to this active mechanic, or null to clear the mechanic assignment."
           },
           "sortOrder": {
             "type": "number",
@@ -51044,6 +52361,39 @@
           "needsReview"
         ]
       },
+      "AttendanceDaySummaryDto": {
+        "type": "object",
+        "properties": {
+          "workMinutes": {
+            "type": "number",
+            "description": "Minutes worked (CLOCK_IN intervals)"
+          },
+          "pauseMinutes": {
+            "type": "number",
+            "description": "Minutes on break (PAUSE intervals)"
+          },
+          "doctorMinutes": {
+            "type": "number",
+            "description": "Minutes at the doctor (DOCTOR intervals), shown separately"
+          },
+          "runningSince": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Start of the running work interval when clocked in today"
+          },
+          "breakMissing": {
+            "type": "boolean",
+            "description": "More than 6 h worked and no break recorded"
+          }
+        },
+        "required": [
+          "workMinutes",
+          "pauseMinutes",
+          "doctorMinutes",
+          "breakMissing"
+        ]
+      },
       "ClockResponseDto": {
         "type": "object",
         "properties": {
@@ -51071,12 +52421,16 @@
             "items": {
               "$ref": "#/components/schemas/AttendanceEventResponseDto"
             }
+          },
+          "summary": {
+            "$ref": "#/components/schemas/AttendanceDaySummaryDto"
           }
         },
         "required": [
           "timezone",
           "state",
-          "todayEvents"
+          "todayEvents",
+          "summary"
         ]
       },
       "PunchClockDto": {
@@ -51190,7 +52544,13 @@
             "enum": [
               "MECHANIC",
               "SERVICE_ADVISOR",
-              "PARTS_CLERK"
+              "PARTS_CLERK",
+              "WORKSHOP_MANAGER",
+              "SALES",
+              "ACCOUNTING",
+              "APPRENTICE",
+              "DETAILER",
+              "OTHER"
             ]
           }
         },
@@ -56898,6 +58258,7 @@
               "vehicle_sale",
               "invoice",
               "credit_note",
+              "legacy_open_item",
               "part",
               "labor_operation",
               "vendor",
@@ -56934,6 +58295,15 @@
             "type": "string",
             "format": "uuid",
             "description": "Owning site for site-scoped types."
+          },
+          "availableQuantity": {
+            "type": "number",
+            "description": "Parts only: available quantity at the active site, without staging totes and transit."
+          },
+          "binLocation": {
+            "type": "string",
+            "nullable": true,
+            "description": "Parts only: bin with the most available stock at the active site."
           }
         },
         "required": [
@@ -56962,6 +58332,7 @@
               "vehicle_sale",
               "invoice",
               "credit_note",
+              "legacy_open_item",
               "part",
               "labor_operation",
               "vendor",
@@ -57230,6 +58601,263 @@
             "example": "Kopie: Offene Rechnungen"
           }
         }
+      },
+      "DashboardWidgetDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sourceKey": {
+            "type": "string"
+          },
+          "sourceLabel": {
+            "type": "string"
+          },
+          "href": {
+            "type": "string"
+          },
+          "displayType": {
+            "type": "string",
+            "enum": [
+              "list",
+              "donut",
+              "metric"
+            ]
+          },
+          "groupByField": {
+            "type": "string"
+          },
+          "metricCalculation": {
+            "type": "string",
+            "enum": [
+              "count",
+              "sum"
+            ]
+          },
+          "metricField": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "sourceKey",
+          "sourceLabel",
+          "href",
+          "displayType",
+          "createdAt"
+        ]
+      },
+      "DashboardWidgetsListResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DashboardWidgetDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "ImportDashboardWidgetItemDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Offene Aufträge"
+          },
+          "sourceKey": {
+            "type": "string",
+            "example": "workshop-orders"
+          },
+          "sourceLabel": {
+            "type": "string",
+            "example": "Werkstattaufträge"
+          },
+          "href": {
+            "type": "string",
+            "example": "/workshop/orders?filter_status=OPEN"
+          },
+          "displayType": {
+            "type": "string",
+            "enum": [
+              "list",
+              "donut",
+              "metric"
+            ]
+          },
+          "groupByField": {
+            "type": "string"
+          },
+          "metricCalculation": {
+            "type": "string",
+            "enum": [
+              "count",
+              "sum"
+            ]
+          },
+          "metricField": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "Original creation time (ISO 8601)."
+          }
+        },
+        "required": [
+          "name",
+          "sourceKey",
+          "sourceLabel",
+          "href",
+          "displayType"
+        ]
+      },
+      "ImportDashboardWidgetsDto": {
+        "type": "object",
+        "properties": {
+          "widgets": {
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportDashboardWidgetItemDto"
+            }
+          }
+        },
+        "required": [
+          "widgets"
+        ]
+      },
+      "ImportDashboardWidgetsResponseDto": {
+        "type": "object",
+        "properties": {
+          "imported": {
+            "type": "number"
+          },
+          "skipped": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "imported",
+          "skipped"
+        ]
+      },
+      "CreateDashboardWidgetDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Offene Aufträge"
+          },
+          "sourceKey": {
+            "type": "string",
+            "example": "workshop-orders"
+          },
+          "sourceLabel": {
+            "type": "string",
+            "example": "Werkstattaufträge"
+          },
+          "href": {
+            "type": "string",
+            "example": "/workshop/orders?filter_status=OPEN"
+          },
+          "displayType": {
+            "type": "string",
+            "enum": [
+              "list",
+              "donut",
+              "metric"
+            ]
+          },
+          "groupByField": {
+            "type": "string"
+          },
+          "metricCalculation": {
+            "type": "string",
+            "enum": [
+              "count",
+              "sum"
+            ]
+          },
+          "metricField": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "description": "Client-generated id; creating the same id again returns the existing widget."
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "Original creation time (ISO 8601, in the past); keeps the slot of a restored widget."
+          }
+        },
+        "required": [
+          "name",
+          "sourceKey",
+          "sourceLabel",
+          "href",
+          "displayType",
+          "id"
+        ]
+      },
+      "SwapDashboardWidgetsDto": {
+        "type": "object",
+        "properties": {
+          "firstId": {
+            "type": "string"
+          },
+          "secondId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "firstId",
+          "secondId"
+        ]
+      },
+      "UpdateDashboardWidgetDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Offene Aufträge"
+          },
+          "displayType": {
+            "type": "string",
+            "enum": [
+              "list",
+              "donut",
+              "metric"
+            ]
+          },
+          "groupByField": {
+            "type": "string"
+          },
+          "metricCalculation": {
+            "type": "string",
+            "enum": [
+              "count",
+              "sum"
+            ]
+          },
+          "metricField": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "displayType"
+        ]
       },
       "OnlineBookingSettingsResponseDto": {
         "type": "object",

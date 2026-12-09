@@ -40,10 +40,15 @@ function day(offset: number): string {
   return date.toISOString().slice(0, 10);
 }
 
+/** JSON cells (instalments) carry quotes and need CSV quoting. */
+function quoteCell(value: string): string {
+  return value.includes('"') ? `"${value.replaceAll('"', '""')}"` : value;
+}
+
 /** Raw upload bytes: serializeCsv would prefix negative amounts with an apostrophe. */
 function csv(rows: Record<string, string>[]): Buffer {
   const lines = rows.map((row) =>
-    HEADERS.map((header) => row[header]).join(';'),
+    HEADERS.map((header) => quoteCell(row[header])).join(';'),
   );
   return Buffer.from([HEADERS.join(';'), ...lines].join('\n'), 'utf8');
 }
@@ -214,11 +219,19 @@ describe('Legacy open item import (e2e)', () => {
     expect(byCustomer.totals.remaining_amount).toBe('30.00');
 
     const csv = await get('/export')
+      .set('Accept-Language', 'de')
       .expect(200)
       .expect('Content-Type', /text\/csv/);
     const lines = csv.text.trim().split('\n');
     expect(lines).toHaveLength(4);
-    expect(csv.text).toContain('-12.00');
+    expect(csv.text.startsWith('\uFEFFKunde;Art;Beleg;')).toBe(true);
+    expect(csv.text).toContain('Rechnung;');
+    expect(csv.text).toContain(';-12,00;');
+    const english = await get('/export')
+      .set('Accept-Language', 'en')
+      .expect(200);
+    expect(english.text).toContain('Customer;Type;Document;');
+    expect(english.text).toContain(';-12.00;');
 
     const summary = (
       await get(`/customers/${customerIds.C001}/summary`).expect(200)
@@ -259,16 +272,103 @@ describe('Legacy open item import (e2e)', () => {
       overdue: false,
     });
 
-    const exported = await get('/export').expect(200);
+    const exported = await get('/export')
+      .set('Accept-Language', 'de')
+      .expect(200);
     const creditLine = exported.text
-      .split('\n')
+      .split('\r\n')
       .find((line: string) => line.includes('OLD-C02'));
-    expect(creditLine?.endsWith(',false')).toBe(true);
+    expect(creditLine).toContain('Gutschrift;');
+    expect(creditLine).toMatch(/;Nein;[^;]*;0;0,00$/);
 
     const summary = (
       await get(`/customers/${customerIds.C001}/summary`).expect(200)
     ).body;
     expect(summary.overdue_count).toBe(1);
+  });
+
+  it('counts an item with a past instalment as overdue in list, filter, totals, CSV and summary', async () => {
+    const instalments = JSON.stringify([
+      { due_date: day(-20), remaining_amount: '300.00' },
+      { due_date: day(10), remaining_amount: '300.00' },
+    ]);
+    await importSnapshot([
+      item({
+        external_id: 'OI202',
+        doc_no: 'RE-A-2003',
+        original_amount: '600.00',
+        remaining_amount: '600.00',
+        due_date: day(10),
+        instalments: JSON.stringify([
+          { due_date: day(-20), remaining_amount: '0.00' },
+          { due_date: day(10), remaining_amount: '600.00' },
+        ]),
+      }),
+    ]);
+    expect((await get('?overdue=true').expect(200)).body.total).toBe(0);
+    expect(
+      (await get(`/customers/${customerIds.C001}/summary`).expect(200)).body
+        .overdue_count,
+    ).toBe(0);
+
+    await importSnapshot([
+      item({
+        external_id: 'OI200',
+        doc_no: 'RE-A-2001',
+        original_amount: '900.00',
+        remaining_amount: '600.00',
+        due_date: day(10),
+        instalments,
+      }),
+      item({
+        external_id: 'OI201',
+        customer_external_id: 'C002',
+        doc_no: 'RE-A-2002',
+        original_amount: '500.00',
+        remaining_amount: '500.00',
+        due_date: day(-40),
+        instalments: JSON.stringify([
+          { due_date: day(5), remaining_amount: '500.00' },
+        ]),
+      }),
+    ]);
+    const overdue = (await get('?overdue=true').expect(200)).body;
+    expect(overdue.total).toBe(1);
+    expect(overdue.totals.remaining_amount).toBe('600.00');
+    expect(overdue.items[0]).toMatchObject({
+      doc_no: 'RE-A-2001',
+      overdue: true,
+      next_due_date: day(10),
+      overdue_instalment_count: 1,
+      overdue_amount: '300.00',
+    });
+    expect(overdue.items[0].instalments).toEqual([
+      { due_date: day(-20), remaining_amount: '300.00', overdue: true },
+      { due_date: day(10), remaining_amount: '300.00', overdue: false },
+    ]);
+
+    const all = (await get('').expect(200)).body;
+    const ahead = all.items.find(
+      (entry: { doc_no: string }) => entry.doc_no === 'RE-A-2002',
+    );
+    expect(ahead.overdue).toBe(false);
+
+    const exported = await get('/export')
+      .set('Accept-Language', 'en')
+      .expect(200);
+    const line = exported.text
+      .split('\r\n')
+      .find((entry: string) => entry.includes('RE-A-2001'));
+    expect(line?.endsWith(`;Yes;${day(10)};1;300.00`)).toBe(true);
+
+    const summary = (
+      await get(`/customers/${customerIds.C001}/summary`).expect(200)
+    ).body;
+    expect(summary.overdue_count).toBe(1);
+    const other = (
+      await get(`/customers/${customerIds.C002}/summary`).expect(200)
+    ).body;
+    expect(other.overdue_count).toBe(0);
   });
 
   it('replaces the snapshot on a new run and keeps the older one marked superseded', async () => {
@@ -453,6 +553,31 @@ describe('Legacy open item import (e2e)', () => {
       0,
     );
     expect(perCustomer / 100).toBe(Number(declared));
+  });
+
+  it('searches by document number prefix and customer name, and totals and CSV follow the search', async () => {
+    await importSnapshot(SNAPSHOT());
+    const docNos = (body: { items: { doc_no: string }[] }) =>
+      body.items.map((entry) => entry.doc_no);
+
+    const byDocNo = (await get('?search=old-002').expect(200)).body;
+    expect(docNos(byDocNo)).toEqual(['OLD-002']);
+    expect(byDocNo.totals.remaining_amount).toBe('30.00');
+
+    const byName = (await get('?search=alph').expect(200)).body;
+    expect(docNos(byName)).toEqual(['OLD-001', 'OLD-C01']);
+    expect(byName.totals.remaining_amount).toBe('58.00');
+    expect(byName.customers).toHaveLength(2);
+
+    const none = (await get('?search=zzz').expect(200)).body;
+    expect(none.items).toEqual([]);
+    expect(none.totals.remaining_amount).toBe('0.00');
+
+    const csv = await get('/export?search=OLD-002').expect(200);
+    expect(csv.text.trim().split('\n')).toHaveLength(2);
+    expect(csv.text).toContain('OLD-002');
+
+    await get(`?search=${'x'.repeat(101)}`).expect(400);
   });
 
   it('is limited to admins and accountants and isolated per tenant', async () => {

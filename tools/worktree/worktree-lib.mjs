@@ -180,6 +180,48 @@ export const SECRET_ENV_KEYS = new Set([
   'SENTRY_AUTH_TOKEN',
 ])
 
+/** Secrets that core-api requires at boot; worktree:setup keeps or generates them (local dev only). */
+export const LOCAL_BOOT_SECRET_GENERATORS = {
+  SECRET_ENCRYPTION_KEY: () => crypto.randomBytes(32).toString('base64'),
+  CATALOG_HIT_HMAC_SECRET: () => crypto.randomBytes(32).toString('hex'),
+  BANK_RECONCILIATION_IBAN_HMAC_SECRET: () => crypto.randomBytes(32).toString('hex'),
+}
+
+/**
+ * Decide the values for the boot secrets: an existing non-empty value (current worktree `.env`
+ * first, then the template) is kept, a missing one gets a random local value.
+ * @param {string | null | undefined} existingContent current worktree .env (if any)
+ * @param {string} templateContent
+ * @param {Record<string, () => string>} [generators]
+ * @returns {{ overrides: Record<string, string>, generatedKeys: string[] }}
+ */
+export function resolveLocalBootSecrets(existingContent, templateContent, generators = LOCAL_BOOT_SECRET_GENERATORS) {
+  const valuesOf = (content) => {
+    /** @type {Record<string, string>} */
+    const map = {}
+    for (const line of parseEnvContent(content ?? '')) {
+      if (line.type === 'entry' && line.key) map[line.key] = (line.value ?? '').trim()
+    }
+    return map
+  }
+  const existing = valuesOf(existingContent)
+  const template = valuesOf(templateContent)
+  /** @type {Record<string, string>} */
+  const overrides = {}
+  /** @type {string[]} */
+  const generatedKeys = []
+  for (const [key, generate] of Object.entries(generators)) {
+    const kept = existing[key] || template[key]
+    if (kept) {
+      overrides[key] = kept
+    } else {
+      overrides[key] = generate()
+      generatedKeys.push(key)
+    }
+  }
+  return { overrides, generatedKeys }
+}
+
 /**
  * @param {Record<string, string>} envPreview
  */

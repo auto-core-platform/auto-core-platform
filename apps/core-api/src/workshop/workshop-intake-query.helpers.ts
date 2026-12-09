@@ -116,6 +116,42 @@ export interface FindAllWorkshopOrdersParams {
   sortDirection?: 'asc' | 'desc';
   customerId?: string;
   vehicleId?: string;
+  /** Comma-separated workshop order statuses; unknown values are ignored. */
+  statuses?: string;
+  /** Orders scheduled at or after this instant (ISO 8601). */
+  scheduledFrom?: string;
+  /** Orders scheduled before this instant (ISO 8601). */
+  scheduledBefore?: string;
+}
+
+const WORKSHOP_ORDER_STATUS_VALUES = new Set<string>(
+  Object.values(WorkshopOrderStatus),
+);
+
+function parseStatuses(statuses?: string): WorkshopOrderStatus[] {
+  if (!statuses) return [];
+  return statuses
+    .split(',')
+    .map((value) => value.trim())
+    .filter((value): value is WorkshopOrderStatus =>
+      WORKSHOP_ORDER_STATUS_VALUES.has(value),
+    );
+}
+
+function buildScheduledStartFilter(
+  params: Pick<
+    FindAllWorkshopOrdersParams,
+    'scheduledFrom' | 'scheduledBefore'
+  >,
+): Prisma.WorkshopOrderWhereInput {
+  const gte = params.scheduledFrom ? new Date(params.scheduledFrom) : undefined;
+  const lt = params.scheduledBefore
+    ? new Date(params.scheduledBefore)
+    : undefined;
+  if (!gte && !lt) return {};
+  return {
+    scheduled_start_at: { ...(gte ? { gte } : {}), ...(lt ? { lt } : {}) },
+  };
 }
 
 export function resolveFindAllPagination(
@@ -195,16 +231,30 @@ export function buildWorkshopOrderListWhere(
   siteId: string,
   params: Pick<
     FindAllWorkshopOrdersParams,
-    'search' | 'customerId' | 'vehicleId'
+    | 'search'
+    | 'customerId'
+    | 'vehicleId'
+    | 'statuses'
+    | 'scheduledFrom'
+    | 'scheduledBefore'
   >,
 ): Prisma.WorkshopOrderWhereInput {
   const hasLiveFilter = Boolean(params.customerId || params.vehicleId);
+  const requested = parseStatuses(params.statuses);
+  const statuses = hasLiveFilter
+    ? requested.length > 0
+      ? requested.filter((status) => LIVE_ORDER_STATUSES.includes(status))
+      : LIVE_ORDER_STATUSES
+    : requested;
   return {
     ...buildWorkshopOrderFindAllWhere(tenantId, siteId, params.search),
     site_id: siteId,
     ...(params.customerId ? { customer_id: params.customerId } : {}),
     ...(params.vehicleId ? { vehicle_id: params.vehicleId } : {}),
-    ...(hasLiveFilter ? { status: { in: LIVE_ORDER_STATUSES } } : {}),
+    ...(hasLiveFilter || requested.length > 0
+      ? { status: { in: statuses } }
+      : {}),
+    ...buildScheduledStartFilter(params),
   };
 }
 

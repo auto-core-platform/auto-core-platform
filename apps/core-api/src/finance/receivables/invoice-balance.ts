@@ -200,3 +200,10 @@ export function mapInvoiceBalanceSqlRow(
     signedBalance: toMoneyDecimal(row.signed_balance),
   };
 }
+
+/** Customer credit (overpayment) of one invoice: what is left after paying more than gross minus credit notes. */
+export function computeInvoiceCredit(balance: InvoiceBalance): Prisma.Decimal {
+  return Prisma.Decimal.max(0, balance.signedBalance.negated()).toDecimalPlaces(
+    2,
+  );
+}

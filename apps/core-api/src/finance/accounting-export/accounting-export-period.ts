@@ -25,6 +25,14 @@ export function buildExportDocumentDateFilter(
   };
 }
 
+/** Fiscal year start month: accounting profile, else tenant finance settings, else January. */
+export function resolveFiscalYearStartMonth(
+  profileMonth: number | null | undefined,
+  settingsMonth: number | null | undefined,
+): number {
+  return profileMonth ?? settingsMonth ?? 1;
+}
+
 function fiscalYearForDate(date: Date, fiscalYearStartMonth: number): number {
   const month = date.getUTCMonth() + 1;
   const year = date.getUTCFullYear();
@@ -44,7 +52,7 @@ export function assertValidExportDateRange(
 
   if (from > to) {
     throw new UnprocessableEntityException({
-      code: 'EXPORT_INVALID_RANGE',
+      code: 'EXPORT_RANGE_REVERSED',
       message: 'dateFrom must be less than or equal to dateTo.',
     });
   }
@@ -54,8 +62,9 @@ export function assertValidExportDateRange(
     fiscalYearForDate(to, fiscalYearStartMonth)
   ) {
     throw new UnprocessableEntityException({
-      code: 'EXPORT_INVALID_RANGE',
+      code: 'EXPORT_RANGE_CROSSES_FISCAL_YEAR',
       message: 'Export range must stay within one fiscal year.',
+      fiscalYearStartMonth: String(fiscalYearStartMonth),
     });
   }
 

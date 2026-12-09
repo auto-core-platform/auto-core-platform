@@ -7,6 +7,7 @@ import {
   Patch,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiExtraModels,
@@ -42,6 +43,7 @@ import {
   ApiListCursorModeQuery,
   ApiListOffsetPaginationQueries,
 } from '../common/dto/list-cursor-query.decorator.js';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { dispatchVehicleStockList } from './vehicle-stock-list.route.js';
 
 @ApiTags('vehicle-stock')
@@ -50,6 +52,7 @@ import { dispatchVehicleStockList } from './vehicle-stock-list.route.js';
   GewaehrleistungDueListResponseDto,
   GewaehrleistungDueCursorPageResponseDto,
 )
+@UseGuards(PermissionGuard)
 @Controller('vehicle-stock')
 export class VehicleStockController {
   constructor(

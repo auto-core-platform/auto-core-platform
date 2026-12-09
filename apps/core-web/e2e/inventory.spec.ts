@@ -7,6 +7,8 @@ import enSettings from '../../../locales/en/settings.json' with { type: 'json' }
 import enCommon from '../../../locales/en/common.json' with { type: 'json' };
 import { e2eCappedCountBody, e2eCursorPageBody, mockCursorList, requestedBlocks } from './utils/cursor-list-mock';
 import { createMockInventoryItem, createMockListResponse } from './utils/mock-factories';
+import { trackFlowErrors } from './helpers/flow-errors';
+import { trackErrors } from './utils/track-errors';
 import { expectNoPageScroll, pageOverflow } from './utils/phone-layout';
 import { REALTIME_RESYNC_MIN_INTERVAL_MS } from '../src/features/realtime/resync-interval';
 import type { InventoryPriceOperationDto } from '../src/api/inventory-price-operations';
@@ -72,6 +74,15 @@ test.describe('Inventory — Smoke Tests (seed-based)', () => {
 
     await expect(page.getByRole('cell', { name: SEED_SKU }).first()).toBeVisible();
   });
+
+  test('should find the seed SKU when it is typed without separators (AUT-1447)', async ({ page }) => {
+    const corePage = new AutoCorePage(page, 'Artikel');
+    await corePage.navigate('/inventory');
+
+    await page.getByPlaceholder(DE_INVENTORY.partsList.searchPlaceholder).fill('06j115403q');
+
+    await expect(page.getByRole('cell', { name: SEED_SKU }).first()).toBeVisible();
+  });
 });
 
 /**
@@ -129,6 +140,57 @@ test.describe('Inventory — Blueprint Validation (mocked)', () => {
     // Golden Rule 2: rows carry the data-table-row attribute
     const row = page.locator('[data-table-row="true"]').filter({ hasText: 'MOCK-SKU-001' });
     await expect(row).toBeVisible();
+  });
+
+  test('WHEN „of1007" is searched on /inventory THEN OF-1007-MAH is listed and no console or network errors occur', async ({
+    page,
+  }, testInfo) => {
+    const consoleErrors: string[] = [];
+    const failedRequests: string[] = [];
+    page.on('console', (message) => {
+      if (message.type() === 'error') consoleErrors.push(message.text());
+    });
+    page.on('pageerror', (error) => consoleErrors.push(error.message));
+    page.on('requestfailed', (request) => failedRequests.push(`${request.method()} ${request.url()}`));
+    page.on('response', (response) => {
+      if (response.status() >= 400) failedRequests.push(`${response.status()} ${response.url()}`);
+    });
+
+    // The backend matches the separator-free SKU (sku_search); this mock stands in for it.
+    const squash = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const requests = await mockCursorList(page, {
+      path: '/api/inventory',
+      rows: [
+        createMockInventoryItem({ id: 'item-of', sku: 'OF-1007-MAH', name: 'Oelfilter Mahle' }),
+        createMockInventoryItem({ id: 'item-other', sku: 'ZZ-9999-OTHER', name: 'Other part' }),
+      ],
+      filterRows: (rows, params) => {
+        const needle = squash(params.get('search') ?? '');
+        return needle ? rows.filter((row) => squash(row.sku).includes(needle)) : rows;
+      },
+    });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+    });
+    for (const path of ['/api/me/sites', '/api/saved-views', '/api/brands']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }));
+    }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/price-operations'), (route) =>
+      route.fulfill({ json: priceDiscoveryPage([]) }),
+    );
+
+    await page.goto('/inventory?filter_name=of1007');
+
+    const row = page.locator('[data-table-row="true"]').filter({ hasText: 'OF-1007-MAH' });
+    await expect(row).toBeVisible();
+    await expect(page.getByText('ZZ-9999-OTHER')).toHaveCount(0);
+    expect(requests.list.some((url) => url.searchParams.get('search') === 'of1007')).toBe(true);
+    await testInfo.attach('inventory-sku-search-of1007-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+    expect(consoleErrors, 'console errors').toEqual([]);
+    expect(failedRequests, 'failed requests').toEqual([]);
   });
 });
 
@@ -979,16 +1041,27 @@ test.describe('Inventory ledger on a phone (AUT-973)', () => {
     },
   ];
 
-  async function mockLedger(page: Page) {
+  async function mockLedger(page: Page, rows: unknown[] = transactions) {
     await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ledgerItem.id}`), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ledgerItem) }),
     );
     await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ledgerItem.id}/history`), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(transactions) }),
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(rows) }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ledgerItem.id}/stock-by-location`), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ledgerItem.id}/stock-other-sites`), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
     );
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
     );
+    for (const path of ['/api/me/sites', '/api/saved-views']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+      );
+    }
   }
 
   test('AUT-966: WHEN an admin opens a bare item URL THEN its ledger is usable on desktop and phones', async ({ page }, testInfo) => {
@@ -1029,6 +1102,30 @@ test.describe('Inventory ledger on a phone (AUT-973)', () => {
     await expect(page).toHaveURL('/inventory');
   });
 
+  test('AUT-1456: WHEN the ledger is opened on a 768px tablet THEN quantity is visible without horizontal scroll', async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
+    const uuid = '3f2a9c1e-7b4d-4e86-9a15-c0d2e8b6f471';
+    await mockLedger(page, [{ ...transactions[0], reference_id: uuid }]);
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await new AutoCorePage(page, '').navigate(`/inventory/${ledgerItem.id}/ledger`);
+
+    const list = page.getByTestId('inventory-ledger-mobile-list');
+    await expect(list).toBeVisible();
+    await expect(page.getByTestId('inventory-ledger-table')).toBeHidden();
+    const qty = list.getByText('+12', { exact: true });
+    await expect(qty).toBeVisible();
+    const box = (await qty.boundingBox())!;
+    const listBox = (await list.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(listBox.x + listBox.width);
+    await expect(list.getByText(uuid)).toBeVisible();
+    await expectNoPageScroll(page);
+    expect(errors).toEqual([]);
+    await testInfo.attach('aut-1456-ledger-tablet-de-768', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
   test('AUT-966: WHEN a bare item URL has query parameters THEN the ledger preserves them', async ({ page }) => {
     await mockLedger(page);
     await mockCursorList(page, { path: '/api/inventory', rows: [ledgerItem] });
@@ -1051,6 +1148,37 @@ test.describe('Inventory ledger on a phone (AUT-973)', () => {
     await expect(page.getByTestId('inventory-ledger-table').getByText('PO-2026-0042')).toBeVisible();
     await page.reload();
     await expect(page.getByText(ledgerItem.name, { exact: true })).toBeVisible();
+  });
+
+  test('AUT-1450: WHEN a searched list opens an item and "Zurück zum Lager" is used THEN search and filter are back in field and URL', async ({ page }, testInfo) => {
+    await mockLedger(page);
+    await mockCursorList(page, { path: '/api/inventory', rows: [ledgerItem] });
+    const corePage = new AutoCorePage(page, 'Artikel');
+    await corePage.navigate('/inventory?filter_name=OF-1007&sortField=name&sortDirection=desc');
+    await corePage.openRowDetails(ledgerItem.sku);
+    await expect(page.getByTestId('inventory-ledger-table').getByText('PO-2026-0042')).toBeVisible();
+
+    await page.getByRole('link', { name: DE_INVENTORY.ledger.backToInventory }).click();
+
+    await expect(page).toHaveURL('/inventory?filter_name=OF-1007&sortField=name&sortDirection=desc');
+    await expect(page.getByPlaceholder(DE_INVENTORY.partsList.searchPlaceholder)).toHaveValue('OF-1007');
+    await testInfo.attach('aut-1450-back-keeps-search-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('AUT-1450: WHEN the ledger is opened directly at 375px THEN "Zurück zum Lager" leads to the bare /inventory with a 44px target', async ({ page }, testInfo) => {
+    await mockLedger(page);
+    await mockCursorList(page, { path: '/api/inventory', rows: [ledgerItem] });
+    await page.setViewportSize({ width: 375, height: 812 });
+    await new AutoCorePage(page, '').navigate(`/inventory/${ledgerItem.id}`);
+
+    const back = page.getByRole('link', { name: DE_INVENTORY.ledger.backToInventory });
+    await expect(back).toBeVisible();
+    expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await back.click();
+
+    await expect(page).toHaveURL('/inventory');
+    await expect(page.getByPlaceholder(DE_INVENTORY.partsList.searchPlaceholder)).toHaveValue('');
+    await testInfo.attach('aut-1450-back-direct-visit-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
   test('AUT-966: WHEN an unknown bare item URL resolves THEN not-found is shown in DE and EN', async ({ page }, testInfo) => {
@@ -1424,5 +1552,104 @@ test.describe('Inventory — available quantity (AUT-1439)', () => {
     await expectNoPageScroll(page);
     expect(errors, 'console or network errors').toEqual([]);
     await testInfo.attach('aut1439-inventory-quantity-de-390', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+});
+
+/**
+ * AUT-1460: a refused "Artikel anlegen" must not cost the entries. Simple checks run in the dialog; a server refusal
+ * leaves an error row whose "Erneut bearbeiten" reopens the dialog with the entries and the refused field marked.
+ */
+test.describe('Inventory — create item keeps entries on error (AUT-1460)', () => {
+  const COPY = DE_INVENTORY.addItemDialog;
+
+  async function openCreate(page: Page, refusal?: { status: number; body: unknown }) {
+    const flowErrors = trackFlowErrors(page);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) =>
+      route.fulfill({ json: { data: [], meta: { total: 0, page: 1, limit: 100, totalPages: 0 } } }),
+    );
+    for (const path of ['/api/me/sites', '/api/saved-views']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }));
+    }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/price-operations'), (route) =>
+      route.fulfill({ json: priceDiscoveryPage([]) }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill({ json: [] }));
+    await mockCursorList(page, { path: '/api/inventory', rows: [createMockInventoryItem({ sku: 'MOCK-SKU-001' })] });
+    // The list prefetches the detail of a hovered row; answer it so the flow has no failed request of its own.
+    await page.route(/\/api\/inventory\/item-1(\?.*)?$/, (route) =>
+      route.fulfill({ json: createMockInventoryItem({ id: 'item-1', sku: 'MOCK-SKU-001' }) }),
+    );
+    const posts: unknown[] = [];
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      posts.push(route.request().postDataJSON());
+      return route.fulfill({ status: refusal?.status ?? 201, json: refusal?.body ?? { id: 'new-1' } });
+    });
+    await page.goto('/inventory');
+    await page.locator('[data-table-row="true"]').first().waitFor();
+    await page.getByRole('button', { name: COPY.trigger }).click();
+    return { posts, dialog: page.getByRole('dialog'), flowErrors };
+  }
+
+  async function fill(dialog: ReturnType<Page['getByRole']>, values: { sku: string; name: string; cost: string; retail: string }) {
+    await dialog.getByLabel(COPY.sku).fill(values.sku);
+    await dialog.getByLabel(COPY.name).fill(values.name);
+    await dialog.getByLabel(COPY.costPrice).fill(values.cost);
+    await dialog.getByLabel(COPY.retailPrice).fill(values.retail);
+  }
+
+  test('WHEN the cost price is negative and the name is blank THEN the dialog marks both fields and sends nothing', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    const { posts, dialog, flowErrors } = await openCreate(page);
+    await fill(dialog, { sku: '  UIA-TEST-01 ', name: '   ', cost: '-5', retail: '0' });
+    await dialog.getByRole('button', { name: COPY.submit }).click();
+
+    await expect(dialog.getByText(COPY.errors.required)).toBeVisible();
+    await expect(dialog.getByText(COPY.errors.priceMin)).toBeVisible();
+    await expect(dialog.getByLabel(COPY.costPrice)).toHaveAttribute('aria-invalid', 'true');
+    await expect(dialog.getByLabel(COPY.sku)).toHaveValue('  UIA-TEST-01 ');
+    expect(posts).toEqual([]);
+    expect(flowErrors.consoleErrors).toEqual([]);
+    expect(flowErrors.failedResponses).toEqual([]);
+    await testInfo.attach('aut1460-dialog-client-validation-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('WHEN the server refuses the cost price THEN "Erneut bearbeiten" reopens the dialog with all entries and the price error', async ({ page }, testInfo) => {
+    const { posts, dialog, flowErrors } = await openCreate(page, {
+      status: 400,
+      body: { statusCode: 400, message: ['cost_price must not be less than 0'], error: 'Bad Request' },
+    });
+    await fill(dialog, { sku: 'UIA-TEST-02', name: 'Bremsbelag', cost: '5', retail: '9' });
+    await dialog.getByRole('button', { name: COPY.submit }).click();
+
+    const failedRow = page.getByRole('alert').filter({ hasText: COPY.createFailed });
+    await expect(failedRow).toBeVisible();
+    expect(posts).toHaveLength(1);
+    await testInfo.attach('aut1460-failed-row-edit-again-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+
+    await failedRow.getByRole('button', { name: COPY.editAgain }).click();
+    await expect(dialog.getByLabel(COPY.sku)).toHaveValue('UIA-TEST-02');
+    await expect(dialog.getByLabel(COPY.name)).toHaveValue('Bremsbelag');
+    await expect(dialog.getByLabel(COPY.costPrice)).toHaveValue('5');
+    await expect(dialog.getByLabel(COPY.retailPrice)).toHaveValue('9');
+    await expect(dialog.getByText(COPY.errors.priceMin)).toBeVisible();
+    await expect(failedRow).toHaveCount(0);
+    expect(flowErrors.consoleErrors).toEqual([]);
+    await expect.poll(() => flowErrors.failedResponses).toEqual([expect.stringMatching(/^POST \S+\/api\/inventory 400$/)]);
+    await testInfo.attach('aut1460-dialog-reopened-price-error-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('WHEN the SKU already exists (409) THEN the reopened dialog marks the SKU field', async ({ page }, testInfo) => {
+    const { dialog, flowErrors } = await openCreate(page, { status: 409, body: { statusCode: 409, message: 'Conflict' } });
+    await fill(dialog, { sku: 'MOCK-SKU-001', name: 'Bremsbelag', cost: '5', retail: '9' });
+    await dialog.getByRole('button', { name: COPY.submit }).click();
+    await page.getByRole('alert').filter({ hasText: COPY.createFailed }).getByRole('button', { name: COPY.editAgain }).click();
+
+    await expect(dialog.getByText(COPY.errors.skuTaken)).toBeVisible();
+    await expect(dialog.getByLabel(COPY.sku)).toHaveAttribute('aria-invalid', 'true');
+    await expect(dialog.getByLabel(COPY.name)).toHaveValue('Bremsbelag');
+    expect(flowErrors.consoleErrors).toEqual([]);
+    await expect.poll(() => flowErrors.failedResponses).toEqual([expect.stringMatching(/^POST \S+\/api\/inventory 409$/)]);
+    await testInfo.attach('aut1460-dialog-reopened-sku-error-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });
