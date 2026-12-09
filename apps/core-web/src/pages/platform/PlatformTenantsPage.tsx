@@ -8,10 +8,12 @@ import { toast } from 'sonner'
 import { useAuthSession } from '@/api/auth-session'
 import {
   type PlatformTenant,
+  type UpdatePlatformTenantPayload,
   useCreatePlatformTenant,
   useInvitePlatformTenantAdmin,
   usePlatformTenants,
   useUpdatePlatformTenant,
+  type ListPlatformTenantsOptions,
 } from '@/api/platform-tenants'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
@@ -30,10 +32,11 @@ import {
 import { PageLoader } from '@/components/ui/PageLoader'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { getErrorMessage } from '@/lib/error-utils'
-import { ensureNamespaceLoaded, translateEnum } from '@/lib/i18n'
+import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { InfoHint } from '@/components/ui/info-hint'
 import { TenantStatusAction } from '@/components/platform/TenantStatusAction'
+import { TenantFeaturesSection, type TenantFeatureKey } from '@/components/platform/TenantFeaturesSection'
 import {
   isOnboardingOpen,
   OnboardingChecklist,
@@ -58,114 +61,12 @@ const defaultTenantFormState: TenantFormState = {
   adminEmail: '',
 }
 
-function normalizeSearch(value: string) {
-  return value.trim().toLowerCase()
-}
-
-function matchesTenantSearch(tenant: PlatformTenant, term: string) {
-  if (!term) return true
-
-  const haystack = [
-    tenant.name,
-    tenant.slug,
-    String(tenant.memberCount),
-    tenant.isActive ? translateEnum('status', 'ACTIVE') : translateEnum('status', 'INACTIVE'),
-  ]
-
-  return haystack.some((entry) => entry.toLowerCase().includes(term))
-}
-
-function sortTenants(
-  tenants: PlatformTenant[],
-  sortField?: string,
-  sortDirection: 'asc' | 'desc' = 'asc',
-) {
-  if (!sortField) return tenants
-
-  const direction = sortDirection === 'desc' ? -1 : 1
-
-  return [...tenants].sort((left, right) => {
-    if (sortField === 'name') {
-      return direction * left.name.localeCompare(right.name)
-    }
-
-    if (sortField === 'slug') {
-      return direction * left.slug.localeCompare(right.slug)
-    }
-
-    if (sortField === 'memberCount') {
-      return direction * (left.memberCount - right.memberCount)
-    }
-
-    if (sortField === 'onboarding') {
-      return direction * (left.onboarding.doneCount - right.onboarding.doneCount)
-    }
-
-    if (sortField === 'createdAt') {
-      return direction * left.createdAt.localeCompare(right.createdAt)
-    }
-
-    if (sortField === 'isActive') {
-      return direction * (Number(left.isActive) - Number(right.isActive))
-    }
-
-    return 0
-  })
-}
-
 function toEditFormState(tenant: PlatformTenant): TenantFormState {
   return {
     name: tenant.name,
     slug: tenant.slug,
     adminEmail: '',
   }
-}
-
-type TenantTableQuery = {
-  search?: string
-  sortField?: string
-  sortDirection?: 'asc' | 'desc'
-  pageSize: number
-  page: number
-}
-
-function usePagedTenants(
-  allTenants: PlatformTenant[],
-  onlyOpenSetup: boolean,
-  queryParams: TenantTableQuery,
-  setPagination: React.Dispatch<React.SetStateAction<{ pageIndex: number; pageSize: number }>>,
-) {
-  const tenants = React.useMemo(
-    () => (onlyOpenSetup ? allTenants.filter(isOnboardingOpen) : allTenants),
-    [allTenants, onlyOpenSetup],
-  )
-  const filteredTenants = React.useMemo(() => {
-    const term = normalizeSearch(queryParams.search ?? '')
-    return tenants.filter((tenant) => matchesTenantSearch(tenant, term))
-  }, [tenants, queryParams.search])
-
-  const sortedTenants = React.useMemo(
-    () => sortTenants(filteredTenants, queryParams.sortField, queryParams.sortDirection),
-    [filteredTenants, queryParams.sortDirection, queryParams.sortField],
-  )
-
-  const pageSize = queryParams.pageSize
-  const pageCount = Math.max(1, Math.ceil(sortedTenants.length / pageSize))
-  const currentPage = Math.min(queryParams.page, pageCount)
-
-  React.useEffect(() => {
-    if (queryParams.page <= pageCount) return
-
-    setPagination((previous) => ({
-      ...previous,
-      pageIndex: pageCount - 1,
-    }))
-  }, [pageCount, queryParams.page, setPagination])
-
-  const pageStart = (currentPage - 1) * pageSize
-  const pagedTenants = sortedTenants.slice(pageStart, pageStart + pageSize)
-
-  return { pagedTenants, pageCount }
 }
 
 function TenantStatusRow({
@@ -194,6 +95,43 @@ function TenantStatusRow({
       <TenantStatusAction tenant={tenant} isPending={isPending} isOwnTenant={isOwnTenant} onConfirm={onConfirm} />
     </div>
   )
+}
+
+const TENANT_SORT_FIELDS = ['name', 'slug', 'memberCount', 'isActive'] as const
+
+/** Old or hand-edited URLs may carry a sort field the API rejects with 400; those fall back to the default order. */
+function isTenantSortField(field: string | undefined): field is (typeof TENANT_SORT_FIELDS)[number] {
+  return TENANT_SORT_FIELDS.some((candidate) => candidate === field)
+}
+
+/** The setup filter is not known to the API: it loads the first 100 matches once and pages them here. */
+const OPEN_SETUP_FETCH_LIMIT = 100
+
+function toTenantListOptions(
+  params: {
+    search?: string
+    page: number
+    pageSize: number
+    sortField?: string
+    sortDirection?: 'asc' | 'desc'
+  },
+  onlyOpenSetup: boolean,
+): ListPlatformTenantsOptions {
+  const sort = isTenantSortField(params.sortField)
+    ? { sortField: params.sortField, sortDirection: params.sortDirection }
+    : {}
+  const paging = onlyOpenSetup
+    ? { page: 1, limit: OPEN_SETUP_FETCH_LIMIT }
+    : { page: params.page, limit: params.pageSize }
+  return { includeInactive: true, search: params.search, ...paging, ...sort }
+}
+
+/** Tenants with open setup, paged on the client (see OPEN_SETUP_FETCH_LIMIT). */
+export function pageOpenSetupTenants(tenants: PlatformTenant[], page: number, pageSize: number) {
+  const open = tenants.filter(isOnboardingOpen)
+  const pageCount = Math.max(1, Math.ceil(open.length / pageSize))
+  const start = (Math.min(page, pageCount) - 1) * pageSize
+  return { rows: open.slice(start, start + pageSize), pageCount }
 }
 
 function resolveDetailTenant(tenants: PlatformTenant[], selected: PlatformTenant | null) {
@@ -239,11 +177,19 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
   }, [])
 
   const { sessionLoading, platformRole, activeTenantId } = usePageSession(platformSession)
-  const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
-  const { data: responseData, error, isLoading, refetch } = usePlatformTenants({
-    includeInactive: true,
-    limit: 100,
-  })
+  const { queryParams, setPagination, setGlobalFilter, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
+  // The server pages the search result: a new term starts at page one, not on a page that no longer exists.
+  const handleGlobalFilterChange = React.useCallback<typeof setGlobalFilter>(
+    (updater) => {
+      setGlobalFilter(updater)
+      setPagination((previous) => ({ ...previous, pageIndex: 0 }))
+    },
+    [setGlobalFilter, setPagination],
+  )
+  const [onlyOpenSetup, setOnlyOpenSetup] = React.useState(false)
+  const { data: responseData, error, isLoading, refetch } = usePlatformTenants(
+    toTenantListOptions(queryParams, onlyOpenSetup),
+  )
   const createMutation = useCreatePlatformTenant()
   const updateMutation = useUpdatePlatformTenant()
   const inviteMutation = useInvitePlatformTenantAdmin()
@@ -255,12 +201,16 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
   const [createSlugTaken, setCreateSlugTaken] = React.useState<SlugTaken | null>(null)
   const [editSlugTaken, setEditSlugTaken] = React.useState<SlugTaken | null>(null)
   const [sheetOpen, setSheetOpen] = React.useState(false)
-  const [onlyOpenSetup, setOnlyOpenSetup] = React.useState(false)
 
-  const tenants = React.useMemo(() => responseData?.data ?? [], [responseData?.data])
-  const detailTenant = resolveDetailTenant(tenants, selectedTenant)
-
-  const { pagedTenants, pageCount } = usePagedTenants(tenants, onlyOpenSetup, queryParams, setPagination)
+  const loadedTenants = React.useMemo(() => responseData?.data ?? [], [responseData?.data])
+  const detailTenant = resolveDetailTenant(loadedTenants, selectedTenant)
+  const { tenants, pageCount } = React.useMemo(() => {
+    if (!onlyOpenSetup) {
+      return { tenants: loadedTenants, pageCount: Math.max(1, responseData?.meta.totalPages ?? 1) }
+    }
+    const { rows, pageCount: openPageCount } = pageOpenSetupTenants(loadedTenants, queryParams.page, queryParams.pageSize)
+    return { tenants: rows, pageCount: openPageCount }
+  }, [loadedTenants, onlyOpenSetup, queryParams.page, queryParams.pageSize, responseData?.meta.totalPages])
 
   const columns = React.useMemo<ColumnDef<PlatformTenant>[]>(
     () => [
@@ -282,6 +232,7 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
       },
       {
         id: 'onboarding',
+        enableSorting: false,
         meta: { mobile: 'status' },
         accessorFn: (tenant) => tenant.onboarding.doneCount,
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('tenants.columns.onboarding')} />,
@@ -289,6 +240,7 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
       },
       {
         accessorKey: 'createdAt',
+        enableSorting: false,
         meta: { mobile: 'subtitle' },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('tenants.columns.createdAt')} />,
         cell: ({ row }) => formatDateUtcMedium(row.original.createdAt),
@@ -358,7 +310,7 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
   }
 
   const saveTenant = async (
-    data: { name?: string; slug?: string; isActive?: boolean },
+    data: UpdatePlatformTenantPayload,
     successMessage: string,
   ) => {
     if (!selectedTenant) return false
@@ -396,6 +348,9 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
       nextIsActive ? t('tenants.toast.activated') : t('tenants.toast.deactivated'),
     )
 
+  const handleFeatureChange = (feature: TenantFeatureKey, enabled: boolean) =>
+    saveTenant({ [feature]: enabled }, t('tenants.toast.featuresUpdated'))
+
   return (
     <div className='space-y-6'>
       <PageHeader
@@ -412,7 +367,7 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
 
       <DataTable
         columns={columns}
-        data={pagedTenants}
+        data={tenants}
         pageCount={pageCount}
         isLoading={isLoading}
         searchPlaceholder={t('tenants.searchPlaceholder')}
@@ -420,6 +375,7 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
           <OnboardingOpenFilter active={onlyOpenSetup} onToggle={() => setOnlyOpenSetup((previous) => !previous)} />
         }
         setPagination={setPagination}
+        setGlobalFilter={handleGlobalFilterChange}
         rowBehaviour={{
           onRowClick: (tenant) => {
             setSelectedTenant(tenant)
@@ -439,7 +395,6 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
         onSlugEdited={() => setCreateSlugTaken(null)}
         onFormChange={(patch) => setCreateFormState((previous) => ({ ...previous, ...patch }))}
         isPending={createMutation.isPending}
-        tenants={tenants}
         onCreate={createTenant}
         onOpenSimilar={openSimilarTenant}
       />
@@ -506,7 +461,16 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
               onConfirm={handleStatusChange}
             />
           ) : null}
-          {detailTenant ? <PlatformTenantPeopleSections tenant={detailTenant} /> : null}
+          {detailTenant ? (
+            <>
+              <PlatformTenantPeopleSections tenant={detailTenant} />
+              <TenantFeaturesSection
+                tenant={detailTenant}
+                isPending={updateMutation.isPending}
+                onConfirm={handleFeatureChange}
+              />
+            </>
+          ) : null}
         </SheetContent>
       </Sheet>
     </div>

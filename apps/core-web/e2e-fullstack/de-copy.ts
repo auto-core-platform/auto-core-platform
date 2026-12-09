@@ -49,6 +49,7 @@ export const DE_FULLSTACK_VEHICLE_STOCK = {
 
 export const DE_FULLSTACK_WORKSHOP = {
   mechanicTask: workshopDe.mechanic.taskDetail.header,
+  mechanicClockInStart: workshopDe.mechanic.taskDetail.clockInStart,
   mechanicQueueTitle: workshopDe.mechanic.queue.title,
   mechanicNotificationsLink: workshopDe.mechanic.queue.notifications,
   checkout: workshopDe.checkout,

@@ -15,7 +15,7 @@
     },
     "createDialog": {
       "title": "Create tenant",
-      "slugPlaceholder": "north-branch",
+      "slugPlaceholder": "autohaus-gruber",
       "submit": "Create tenant",
       "adminEmail": "First admin (email, optional)"
     },
@@ -33,8 +33,11 @@
     },
     "form": {
       "name": "Name",
+      "slug": "Short name (URL)",
+      "slugHintLabel": "Short name hint",
+      "slugHint": "Lowercase letters, digits and hyphens only (e.g. autohaus-gruber).",
+      "slugInvalid": "Only lowercase a–z, digits and hyphens allowed.",
       "useSuggestedSlug": "Use {{slug}}",
-      "slug": "Slug",
       "status": "Status",
       "statusActive": "Active",
       "ownTenantHintLabel": "Own tenant: cannot be deactivated",
@@ -50,7 +53,8 @@
       "inviteFailed": "Could not invite admin.",
       "createdInviteFailed": "Tenant created, invitation failed.",
       "activated": "Tenant activated",
-      "deactivated": "Tenant deactivated"
+      "deactivated": "Tenant deactivated",
+      "featuresUpdated": "Features updated"
     },
     "invite": {
       "title": "Invite admin",
@@ -96,6 +100,24 @@
         "firstData": "First customer created"
       },
       "upNext": "Up next"
+    },
+    "features": {
+      "title": "Features",
+      "hintLabel": "About features",
+      "customFieldsEnabled": {
+        "label": "Custom fields",
+        "description": "Own fields on customers and vehicles."
+      },
+      "publicApiWriteEnabled": {
+        "label": "API write access",
+        "description": "Public API may change data."
+      },
+      "enableTitle": "Enable {{feature}}?",
+      "disableTitle": "Disable {{feature}}?",
+      "confirmDescription": "Applies to {{name}} only.",
+      "confirm": "Confirm",
+      "scopeInfo": "Applies to this tenant only and takes effect immediately for all its users.",
+      "srDescription": "Confirmation for changing the tenant feature."
     },
     "members": {
       "title": "Members",

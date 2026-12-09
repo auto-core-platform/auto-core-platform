@@ -106,6 +106,10 @@ export function buildPurchaseOrderCursorWhere(
         PurchaseOrderStatus.PARTIAL,
       ],
     };
+  } else if (query.status === 'in_transit') {
+    where.status = {
+      in: [PurchaseOrderStatus.SENT, PurchaseOrderStatus.PARTIAL],
+    };
   } else if (query.status && query.status !== 'all') {
     where.status = query.status as PurchaseOrderStatus;
   }

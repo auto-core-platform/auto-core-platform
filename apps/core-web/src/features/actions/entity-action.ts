@@ -65,6 +65,8 @@ export const ENTITY_ACTION_IDS = {
   workOrderOpenInvoice: 'workOrder.openInvoice',
   workOrderCreateDraftInvoice: 'workOrder.createDraftInvoice',
   workOrderIssueInvoice: 'workOrder.issueInvoice',
+  workOrderRegenerateDraftInvoice: 'workOrder.regenerateDraftInvoice',
+  workOrderDiscardDraftInvoice: 'workOrder.discardDraftInvoice',
   workOrderReopenTask: 'workOrder.reopenTask',
   workOrderAddTask: 'workOrder.addTask',
   workOrderAddNoticeTask: 'workOrder.addNoticeTask',
@@ -154,6 +156,7 @@ export const ENTITY_ACTION_IDS = {
   creditNotePrint: 'creditNote.print',
   creditNoteFinalize: 'creditNote.finalize',
   creditNoteVoid: 'creditNote.void',
+  invoiceCreateFromOrder: 'invoice.createFromOrder',
   invoiceDownloadPdf: 'invoice.downloadPdf',
   invoiceCreateCreditNote: 'invoice.createCreditNote',
   invoiceOpenWorkshopOrder: 'invoice.openWorkshopOrder',
@@ -163,6 +166,8 @@ export const ENTITY_ACTION_IDS = {
   invoiceCancelFiscalReceipt: 'invoice.cancelFiscalReceipt',
   purchaseInvoiceRecordPayment: 'purchaseInvoice.recordPayment',
   purchaseInvoiceCancelPayment: 'purchaseInvoice.cancelPayment',
+  purchaseInvoiceCancel: 'purchaseInvoice.cancel',
+  purchaseInvoiceCopyAsDraft: 'purchaseInvoice.copyAsDraft',
   savedViewOpen: 'savedView.open',
   savedViewRename: 'savedView.rename',
   savedViewDelete: 'savedView.delete',
@@ -178,6 +183,7 @@ export const ENTITY_ACTION_IDS = {
   salesOrderDelete: 'salesOrder.delete',
   salesOrderCreateInvoice: 'salesOrder.createInvoice',
   salesOrderReleasePicks: 'salesOrder.releasePicks',
+  salesOrderAdvanceStatus: 'salesOrder.advanceStatus',
   invoiceBacklogCreateSales: 'invoiceBacklog.createSales',
   invoiceBacklogCreateWorkshop: 'invoiceBacklog.createWorkshop',
   invoiceBacklogRetry: 'invoiceBacklog.retry',
@@ -429,7 +435,7 @@ export function toDataTableContextActions<TRecord extends object, TRunContext>(
     .filter((definition) => !definition.children)
     .map((definition) => ({
       id: definition.id,
-      label: definition.label,
+      label: definition.labelFor?.(record) ?? definition.label,
       destructive: definition.destructive,
       onClick: () => {
         executeEntityAction(definition, record, runContext)

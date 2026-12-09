@@ -32,6 +32,15 @@ function parseOptionalBoolean(value: unknown): unknown {
   return value;
 }
 
+export const PLATFORM_TENANT_SORT_FIELDS = [
+  'name',
+  'slug',
+  'memberCount',
+  'isActive',
+] as const;
+export type PlatformTenantSortField =
+  (typeof PLATFORM_TENANT_SORT_FIELDS)[number];
+
 export class ListPlatformTenantsQueryDto {
   @ApiPropertyOptional({ description: 'Search by tenant name or slug' })
   @IsOptional()
@@ -58,6 +67,19 @@ export class ListPlatformTenantsQueryDto {
   @Min(1)
   @Max(100)
   limit?: number;
+
+  @ApiPropertyOptional({
+    enum: PLATFORM_TENANT_SORT_FIELDS,
+    description: 'Sort field; default is creation order',
+  })
+  @IsOptional()
+  @IsIn(PLATFORM_TENANT_SORT_FIELDS)
+  sortField?: PlatformTenantSortField;
+
+  @ApiPropertyOptional({ enum: ['asc', 'desc'] })
+  @IsOptional()
+  @IsIn(['asc', 'desc'])
+  sortDirection?: 'asc' | 'desc';
 }
 
 export class CreatePlatformTenantDto {
