@@ -19,7 +19,7 @@ import type { GewaehrleistungStatus } from '@/lib/vehicle-sale-warranty'
 type VehicleStockCursorFilters = { search?: string; stock_status?: string }
 type VehicleStockCursorParams = VehicleStockCursorFilters & { sortField?: string; sortDirection?: 'asc' | 'desc' }
 
-/** Statuses of the filter select. PURCHASE_DRAFT lists the unfinished purchase drafts (offset paging only); the others are vehicle statuses. */
+/** Statuses of the filter select. PURCHASE_DRAFT lists the unfinished purchase drafts (offset paging only); the others are vehicle statuses. SOLD is absent on purpose: finalizing a sale clears the status (sold vehicles live in the sales report, AUT-1696). */
 export const PURCHASE_DRAFT_STATUS = 'PURCHASE_DRAFT'
 export const RESERVATION_EXPIRED_FILTER = 'RESERVATION_EXPIRED'
 export const VEHICLE_STOCK_STATUS_OPTIONS = [
@@ -27,7 +27,6 @@ export const VEHICLE_STOCK_STATUS_OPTIONS = [
   'RESERVED',
   RESERVATION_EXPIRED_FILTER,
   'IN_PREP',
-  'SOLD',
   'ON_ORDER',
   'PURCHASE_DRAFT',
 ] as const

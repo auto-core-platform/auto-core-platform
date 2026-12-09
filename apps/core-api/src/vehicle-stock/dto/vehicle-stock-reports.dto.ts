@@ -120,6 +120,7 @@ export class VehicleStockMarginReportRowDto {
   @ApiProperty() id!: string;
   @ApiProperty() sale_number!: string;
   @ApiProperty() vehicle_id!: string;
+  @ApiProperty() buyer_name!: string;
   @ApiProperty() make!: string;
   @ApiProperty() model!: string;
   @ApiProperty() year!: number;

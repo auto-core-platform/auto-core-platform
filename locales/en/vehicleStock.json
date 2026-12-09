@@ -12,6 +12,7 @@
     "title": "Vehicle Stock",
     "description": "Used cars in dealer stock. Open purchases via the “Purchase draft” filter.",
     "reports": "Reports",
+    "sales": "Sales",
     "addVehicle": "Vehicle",
     "saveViewTitle": "Vehicle Stock",
     "searchPlaceholder": "VIN, plate, vehicle, color",
@@ -303,6 +304,7 @@
     "marginTable": {
       "invoiceDate": "Invoice date",
       "saleNumber": "Sale number",
+      "buyer": "Buyer",
       "vehicle": "Vehicle",
       "role": "Role",
       "netSale": "Net sale",
