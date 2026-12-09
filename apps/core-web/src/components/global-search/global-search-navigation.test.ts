@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { changeUiLanguage, ensureNamespaceLoaded } from '@/lib/i18n'
 import { accessForRole } from '@/access/test-access'
 import { getNavigationSection, getPaletteSections, getSettingsSection } from './global-search-navigation'
 import { filterQuickActionSections } from './global-search-quick-actions'
@@ -213,5 +213,19 @@ describe('palette entry "Reifen vorbereiten öffnen" (AUT-1140)', () => {
 
   it('keeps admin-only settings pages out of the palette for other roles (AUT-1659)', () => {
     expect(getPaletteSections(context('SALES'), 'IBAN').flatMap(hrefs)).not.toContain('/settings/legal-entities')
+  })
+
+  it.each([
+    ['Invoice numbers', '/settings/finance'],
+    ['IBAN', '/settings/legal-entities'],
+    ['Hourly rate', '/settings/labor'],
+    ['Invite member', '/settings/team'],
+  ])('finds %s by the settings page keywords in the English UI (AUT-1659)', async (query, href) => {
+    await changeUiLanguage('en')
+    try {
+      expect(getPaletteSections(context('ADMIN'), query).flatMap(hrefs)).toContain(href)
+    } finally {
+      await changeUiLanguage('de')
+    }
   })
 })

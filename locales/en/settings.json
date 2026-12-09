@@ -47,7 +47,7 @@
     "voiceTranslation": "Speech, Voice input, Dictation, Translation, Microphone, Language",
     "revenueGroups": "Revenue account, Account, Tax rate, VAT, Chart of accounts",
     "brands": "Manufacturer, Vehicle make, Part brand, Brand logo",
-    "legalEntities": "Company, Company details, Company name, Address, IBAN, BIC, Bank, Bank account, Logo, Letterhead, Footer, VAT ID, Commercial register, Imprint, Invoice details, Firma",
+    "legalEntities": "Company, Company details, Company name, Address, IBAN, BIC, Bank, Bank account, Logo, Letterhead, Footer, VAT ID, Commercial register, Imprint, Invoice details",
     "sites": "Branch, Workshop, Premises, Address, Phone, Site address",
     "locations": "Warehouse, Shelf, Bin, Storage place, Storage location",
     "employees": "Mechanic, Workshop staff, Staff, Assignment, Initials",
