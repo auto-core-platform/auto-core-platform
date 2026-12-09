@@ -138,8 +138,8 @@ function AgeBucketButtons({ actions, record, runContext, access, bucket, summary
   })
 }
 
-function calcProfitSummary(summary: { page_calculated_profit_total: string } | undefined, t: ReportsTranslate, formatMoney: (value: string | null) => string): string {
-  return t('reports.calcProfitSummary', { amount: formatMoney(summary?.page_calculated_profit_total ?? '0.00') })
+function calcProfitSummary(report: { summary: { page_calculated_profit_total: string } } | undefined, t: ReportsTranslate, formatMoney: (value: string | null) => string): string {
+  return t('reports.calcProfitSummary', { amount: formatMoney(report?.summary.page_calculated_profit_total ?? '0.00') })
 }
 
 function askingPriceCell(row: VehicleStockAgeReportRow, t: ReportsTranslate, formatMoney: (value: string | null) => string): ReportCell {
@@ -332,7 +332,7 @@ export default function VehicleStockReportsPage() {
             cards={ageRows.map((row) => ageCard(row, t, formatMoney, emDash))}
             onRowClick={(index) => navigate(`/vehicle-stock/${ageRows[index].id}`)}
           />
-          <p className="text-sm text-muted-foreground">{calcProfitSummary(ageReport.data?.summary, t, formatMoney)}</p>
+          <p className="text-sm text-muted-foreground">{calcProfitSummary(ageReport.data, t, formatMoney)}</p>
         </>
       ) : (
         <>
