@@ -18,4 +18,5 @@ export const REGISTERED_SCOPE_EPOCH_WRITER_PATHS = [
   'site/site-lifecycle.service.ts',
   'site/site-membership.service.ts',
   'tenant-member/tenant-member.service.ts',
+  'tenant-member/tenant-member.sites.ts',
 ] as const;

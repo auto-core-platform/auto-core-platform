@@ -13,7 +13,6 @@ import {
 
 export interface TransferViewer {
   activeSiteId: string | null
-  currentUserId: string | null
   access: Access
 }
 
@@ -39,7 +38,7 @@ export function getTransferAccess(
 ): TransferAccess {
   if (!transfer) return NO_ACCESS
 
-  const { activeSiteId, currentUserId, access } = viewer
+  const { activeSiteId, access } = viewer
   const shipMember = hasShipMembership(transfer, memberSiteIds)
   const receiveMember = hasReceiveMembership(transfer, memberSiteIds)
   const canShip = canShipTransfer(transfer, memberSiteIds, activeSiteId)
@@ -47,7 +46,7 @@ export function getTransferAccess(
 
   return {
     canApprove: canApproveOrRejectTransfer(transfer, memberSiteIds, access),
-    canCancel: canCancelTransfer(transfer, memberSiteIds, currentUserId, access),
+    canCancel: canCancelTransfer(transfer, memberSiteIds, access),
     canShip,
     canReceive,
     canReturn: canReturnTransfer(transfer, memberSiteIds, access),
@@ -79,7 +78,7 @@ export function buildReceiveLines(
     .map((line) => ({
       id: line.id,
       receiveQty: Number(receiveQtyByLine[line.id] ?? '0'),
-      destLocationId: destLocationByLine[line.id] ?? line.destLocationId ?? '',
+      destLocationId: line.destLocationId ?? destLocationByLine[line.id] ?? '',
     }))
     .filter((line) => line.receiveQty && line.destLocationId)
 }

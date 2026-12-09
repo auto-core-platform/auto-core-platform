@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { getSelectionPaletteSection } from '@/features/actions/selection-palette-store'
 import { accessForRole } from '@/access/test-access'
 import deInventory from '../../../../../locales/de/inventory.json'
 import { registerGermanUiForTests } from '@/test/german-ui'
@@ -9,7 +10,8 @@ import InventoryLedgerPage from './InventoryLedgerPage'
 
 registerGermanUiForTests()
 
-vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
+const role = vi.hoisted(() => ({ current: 'ADMIN' as 'ADMIN' | 'SALES' }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(role.current) }))
 
 vi.mock('@/api/inventory', () => ({
   useInventoryItem: () => ({
@@ -141,6 +143,31 @@ describe('InventoryLedgerPage', () => {
     expect(screen.getByRole('button', { name: deInventory.actions.receive })).toBeVisible()
     expect(screen.getByRole('button', { name: deInventory.actions.adjust })).toBeVisible()
     expect(screen.getByRole('button', { name: deInventory.actions.edit })).toBeEnabled()
+  })
+
+  it('opens Umlagern from the header for admins', () => {
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: deInventory.moveStock.action }))
+    expect(screen.getByRole('dialog', { name: deInventory.moveStock.title })).toBeVisible()
+  })
+
+  it('publishes Umlagern to Cmd+K for the open article and opens the dialog', () => {
+    renderPage()
+    const section = getSelectionPaletteSection()
+    expect(section?.items.map((entry) => entry.label)).toEqual([deInventory.moveStock.action])
+    act(() => section?.items[0].onSelect())
+    expect(screen.getByRole('dialog', { name: deInventory.moveStock.title })).toBeVisible()
+  })
+
+  it('offers only Umlagern to sales, who hold stock.move but not item management', () => {
+    role.current = 'SALES'
+    onTestFinished(() => {
+      role.current = 'ADMIN'
+    })
+    renderPage()
+    expect(document.querySelector('[data-action-id="inventoryItem.move"]')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deInventory.actions.receive })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deInventory.actions.edit })).not.toBeInTheDocument()
   })
 
   it('renders ledger table with Kosten, Wert, Grund columns and Gegenbuchung action', () => {

@@ -117,7 +117,53 @@ describe('VehiclePurchaseService', () => {
     service = module.get(VehiclePurchaseService);
   });
 
+  describe('checkVin', () => {
+    it('reports an active stock vehicle of the current tenant', async () => {
+      prisma.vehicle.findFirst.mockResolvedValue({ id: vehicleId });
+
+      await expect(service.checkVin('zfa31200000ua0203')).resolves.toEqual({
+        inStock: true,
+        vehicleId,
+      });
+      expect(prisma.vehicle.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ tenant_id: tenantId }),
+        }),
+      );
+    });
+
+    it('reports a free VIN', async () => {
+      prisma.vehicle.findFirst.mockResolvedValue(null);
+
+      await expect(service.checkVin('ZFA31200000UA0203')).resolves.toEqual({
+        inStock: false,
+        vehicleId: null,
+      });
+    });
+  });
+
   describe('create', () => {
+    it('refuses a draft for a VIN already in dealer stock, before any purchase row is written', async () => {
+      prisma.vendor.findFirst.mockResolvedValue({ id: 'vendor-1' });
+      prisma.vehicle.findFirst.mockResolvedValue({ id: vehicleId });
+
+      await expect(
+        service.create({
+          seller_type: VehiclePurchaseSellerType.VENDOR,
+          vendor_id: 'vendor-1',
+          vin: 'zfa31200000ua0203',
+          make: 'Fiat',
+          model: '500',
+          year: 2020,
+          purchase_price: 8000,
+        }),
+      ).rejects.toMatchObject({
+        response: { code: 'VEHICLE_PURCHASE_VIN_IN_STOCK', vehicleId },
+      });
+      expect(prisma.vehiclePurchase.create).not.toHaveBeenCalled();
+    });
+
+
     it.each([
       ['123', 'VEHICLE_PURCHASE_VIN_INVALID', { vin: '123' }],
       ['blank VIN', 'VEHICLE_PURCHASE_VIN_INVALID', { vin: '   ' }],

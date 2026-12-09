@@ -660,6 +660,50 @@
         ]
       }
     },
+    "/api/inventory/stock-at-site": {
+      "get": {
+        "operationId": "InventoryController_stockAtSite",
+        "parameters": [
+          {
+            "name": "itemIds",
+            "required": true,
+            "in": "query",
+            "description": "Comma-separated catalog item ids (max 50)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InventorySiteItemStockDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Available stock of up to 50 items at one site of the tenant",
+        "tags": [
+          "Inventory"
+        ]
+      }
+    },
     "/api/inventory/capped-count": {
       "get": {
         "operationId": "InventoryController_cappedCount",
@@ -1720,6 +1764,39 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PurchaseOrderResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Purchase"
+        ]
+      }
+    },
+    "/api/purchase-orders/{id}/receipts": {
+      "get": {
+        "operationId": "PurchaseController_listReceipts",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PurchaseReceiptResponseDto"
+                  }
                 }
               }
             }
@@ -4378,6 +4455,66 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/InvoiceResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Invoices"
+        ]
+      }
+    },
+    "/api/invoices/{id}/regenerate": {
+      "patch": {
+        "operationId": "InvoicesController_regenerate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Invoices"
+        ]
+      }
+    },
+    "/api/invoices/{id}": {
+      "delete": {
+        "operationId": "InvoicesController_discard",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
                 }
               }
             }
@@ -7745,6 +7882,65 @@
         ]
       }
     },
+    "/api/bank-reconciliation/transactions/summary": {
+      "get": {
+        "operationId": "BankReconciliationController_transactionSummary",
+        "parameters": [
+          {
+            "name": "dateFrom",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-11-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "dateTo",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-11-30",
+              "type": "string"
+            }
+          },
+          {
+            "name": "legal_entity_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Name, reference, bank reference or exact amount; terms are ANDed.",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankTransactionSummaryDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "bank-reconciliation"
+        ]
+      }
+    },
     "/api/bank-reconciliation/transactions": {
       "get": {
         "operationId": "BankReconciliationController_listTransactions",
@@ -7754,6 +7950,24 @@
             "required": false,
             "in": "query",
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "dateFrom",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-11-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "dateTo",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-11-30",
               "type": "string"
             }
           },
@@ -7797,6 +8011,16 @@
               "maximum": 100,
               "default": 50,
               "type": "number"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Name, reference, bank reference or exact amount; terms are ANDed.",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
             }
           },
           {
@@ -12530,6 +12754,29 @@
           },
           {
             "name": "search",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-purchases"
+        ]
+      }
+    },
+    "/api/vehicle-purchases/vin-check": {
+      "get": {
+        "operationId": "VehiclePurchaseController_checkVin",
+        "parameters": [
+          {
+            "name": "vin",
             "required": true,
             "in": "query",
             "schema": {
@@ -21509,6 +21756,36 @@
         ]
       }
     },
+    "/api/platform/tenants/{id}/history": {
+      "get": {
+        "operationId": "PlatformAdminController_findHistory",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformTenantHistoryResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "platform-tenants"
+        ]
+      }
+    },
     "/api/platform/session": {
       "get": {
         "operationId": "PlatformSessionController_getSession",
@@ -21715,6 +21992,74 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TenantMemberInviteResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-members"
+        ]
+      }
+    },
+    "/api/tenant-members/{id}/sites": {
+      "get": {
+        "operationId": "TenantMemberController_getSites",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantMemberSitesDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-members"
+        ]
+      },
+      "put": {
+        "operationId": "TenantMemberController_setSites",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantMemberSitesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantMemberSitesDto"
                 }
               }
             }
@@ -28507,6 +28852,22 @@
           "itemId"
         ]
       },
+      "InventorySiteItemStockDto": {
+        "type": "object",
+        "properties": {
+          "catalog_item_id": {
+            "type": "string"
+          },
+          "quantity_available": {
+            "type": "number",
+            "description": "Available quantity at the requested site (staging/transit excluded); 0 when none"
+          }
+        },
+        "required": [
+          "catalog_item_id",
+          "quantity_available"
+        ]
+      },
       "CappedListCountResponseDto": {
         "type": "object",
         "properties": {
@@ -29765,10 +30126,102 @@
             "type": "string",
             "format": "uuid",
             "description": "Target warehouse of the receipt. Optional when the site has exactly one warehouse; required otherwise (RECEIPT_WAREHOUSE_REQUIRED)."
+          },
+          "deliveryNoteNumber": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "Delivery note number of the paper delivery."
+          },
+          "receivedOn": {
+            "type": "string",
+            "example": "2026-12-09",
+            "description": "Delivery date (YYYY-MM-DD); defaults to today."
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
           }
         },
         "required": [
           "items"
+        ]
+      },
+      "PurchaseReceiptUserResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "PurchaseReceiptLineResponseDto": {
+        "type": "object",
+        "properties": {
+          "purchase_order_item_id": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "purchase_order_item_id",
+          "quantity"
+        ]
+      },
+      "PurchaseReceiptResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "delivery_note_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "received_on": {
+            "type": "string",
+            "example": "2026-12-09"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "received_by": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseReceiptUserResponseDto"
+              }
+            ]
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseReceiptLineResponseDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "delivery_note_number",
+          "received_on",
+          "note",
+          "received_by",
+          "createdAt",
+          "lines"
         ]
       },
       "PurchaseOrderPaginatedResponseDto": {
@@ -32782,6 +33235,18 @@
           "CANCELLED"
         ]
       },
+      "InvoiceOrderRefDto": {
+        "type": "object",
+        "properties": {
+          "order_number": {
+            "type": "string",
+            "example": "SO-2026-1001"
+          }
+        },
+        "required": [
+          "order_number"
+        ]
+      },
       "CostBearer": {
         "type": "string",
         "enum": [
@@ -32947,6 +33412,19 @@
               }
             ]
           },
+          "allowed_tax_rates": {
+            "example": [
+              20,
+              13,
+              10,
+              0
+            ],
+            "description": "VAT rates a line of this invoice may carry (legal entity country, AUT-1607). Set on the detail response.",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
           "sales_order_id": {
             "type": "string",
             "nullable": true
@@ -32954,6 +33432,26 @@
           "workshop_order_id": {
             "type": "string",
             "nullable": true
+          },
+          "sales_order": {
+            "nullable": true,
+            "description": "Origin sales order number, searchable in the list.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceOrderRefDto"
+              }
+            ]
+          },
+          "workshop_order": {
+            "nullable": true,
+            "description": "Origin workshop order number, searchable in the list.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceOrderRefDto"
+              }
+            ]
           },
           "cost_bearer": {
             "description": "Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on.",
@@ -33265,6 +33763,19 @@
               }
             ]
           },
+          "allowed_tax_rates": {
+            "example": [
+              20,
+              13,
+              10,
+              0
+            ],
+            "description": "VAT rates a line of this invoice may carry (legal entity country, AUT-1607). Set on the detail response.",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
           "sales_order_id": {
             "type": "string",
             "nullable": true
@@ -33272,6 +33783,26 @@
           "workshop_order_id": {
             "type": "string",
             "nullable": true
+          },
+          "sales_order": {
+            "nullable": true,
+            "description": "Origin sales order number, searchable in the list.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceOrderRefDto"
+              }
+            ]
+          },
+          "workshop_order": {
+            "nullable": true,
+            "description": "Origin workshop order number, searchable in the list.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceOrderRefDto"
+              }
+            ]
           },
           "cost_bearer": {
             "description": "Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on.",
@@ -37691,6 +38222,31 @@
           "deduplicated"
         ]
       },
+      "BankTransactionSummaryDto": {
+        "type": "object",
+        "properties": {
+          "unmatchedCount": {
+            "type": "number"
+          },
+          "unmatchedOpenAmount": {
+            "type": "string",
+            "example": "2326.80",
+            "description": "Sum of the credit amounts not yet allocated."
+          },
+          "matchedCount": {
+            "type": "number"
+          },
+          "ignoredCount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "unmatchedCount",
+          "unmatchedOpenAmount",
+          "matchedCount",
+          "ignoredCount"
+        ]
+      },
       "BankTransactionStatus": {
         "type": "string",
         "enum": [
@@ -38260,10 +38816,22 @@
           "invoice_number": {
             "type": "string",
             "nullable": true
+          },
+          "draft_number": {
+            "type": "string",
+            "description": "Draft number, shown until an invoice number is assigned."
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceStatus"
+              }
+            ]
           }
         },
         "required": [
-          "id"
+          "id",
+          "status"
         ]
       },
       "SalesOrderResponseDto": {
@@ -54568,6 +55136,9 @@
           "requestedByUserId": {
             "type": "string"
           },
+          "requestedByMe": {
+            "type": "boolean"
+          },
           "approvedByUserId": {
             "type": "string",
             "nullable": true
@@ -54613,6 +55184,7 @@
           "status",
           "version",
           "requestedByUserId",
+          "requestedByMe",
           "approvedByUserId",
           "shippedByUserId",
           "receivedByUserId",
@@ -55472,6 +56044,87 @@
           }
         }
       },
+      "PlatformTenantHistoryChangeDto": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "description": "Changed tenant field (name, slug, isActive, ...)"
+          },
+          "before": {
+            "type": "string",
+            "nullable": true,
+            "description": "JSON-encoded value before the change"
+          },
+          "after": {
+            "type": "string",
+            "nullable": true,
+            "description": "JSON-encoded value after the change"
+          }
+        },
+        "required": [
+          "field",
+          "before",
+          "after"
+        ]
+      },
+      "PlatformTenantHistoryEntryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "CREATE",
+              "UPDATE",
+              "DELETE"
+            ]
+          },
+          "actorUserId": {
+            "type": "string",
+            "nullable": true
+          },
+          "actorEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "occurredAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlatformTenantHistoryChangeDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "action",
+          "actorUserId",
+          "actorEmail",
+          "occurredAt",
+          "changes"
+        ]
+      },
+      "PlatformTenantHistoryResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlatformTenantHistoryEntryDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "PlatformSessionResponseDto": {
         "type": "object",
         "properties": {
@@ -55704,11 +56357,32 @@
                 "$ref": "#/components/schemas/TenantMemberRole"
               }
             ]
+          },
+          "siteIds": {
+            "description": "Sites the member gets access to; the first one becomes the active site of a new account.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
           "email",
           "role"
+        ]
+      },
+      "TenantMemberSitesDto": {
+        "type": "object",
+        "properties": {
+          "siteIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "siteIds"
         ]
       },
       "UpdateTenantMemberDto": {
@@ -59336,6 +60010,10 @@
             "description": "1 exact, 0.8 prefix, 0.5 contains.",
             "minimum": 0,
             "maximum": 1
+          },
+          "fuzzy": {
+            "type": "boolean",
+            "description": "True for a similarity hit (probable typo), ranked after all exact hits."
           },
           "siteId": {
             "type": "string",

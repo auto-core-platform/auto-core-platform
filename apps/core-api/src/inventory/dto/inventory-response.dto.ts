@@ -354,3 +354,14 @@ export class InventoryOtherSiteStockDto {
   })
   quantity_available!: number;
 }
+
+export class InventorySiteItemStockDto {
+  @ApiProperty()
+  catalog_item_id!: string;
+
+  @ApiProperty({
+    description:
+      'Available quantity at the requested site (staging/transit excluded); 0 when none',
+  })
+  quantity_available!: number;
+}

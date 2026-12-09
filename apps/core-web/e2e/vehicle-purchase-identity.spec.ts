@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { trackErrors } from './utils/track-errors';
-import { createMockListResponse } from './utils/mock-factories';
+import { mockPurchaseBase } from './utils/vehicle-purchase-mocks';
 import { deVehicleStock } from '../src/test/de-vehicleStock';
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' };
 
@@ -33,21 +33,6 @@ function draftPurchase(overrides: Record<string, unknown> = {}) {
   };
 }
 
-async function mockBase(page: Page) {
-  for (const path of ['/api/me/sites', '/api/saved-views']) {
-    await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
-    );
-  }
-  await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify(createMockListResponse([{ id: 'vendor-1', name: 'Synthetic Vendor' }])),
-    }),
-  );
-}
-
 function recordPosts(page: Page) {
   const posts: Array<Record<string, unknown>> = [];
   return page
@@ -73,7 +58,7 @@ test.describe('Vehicle purchase identity validation (AUT-1692)', () => {
   test('WHEN VIN is 123, make is blank and year is 2099 THEN each field shows its error and nothing is saved', async ({
     page,
   }, testInfo) => {
-    await mockBase(page);
+    await mockPurchaseBase(page);
     const problems = trackErrors(page);
     const posts = await recordPosts(page);
     await openNewAndFill(page, { vin: '123', make: '   ', model: 'Golf VII', year: '2099' });
@@ -97,7 +82,7 @@ test.describe('Vehicle purchase identity validation (AUT-1692)', () => {
   test('WHEN the model is only spaces THEN the model error shows and nothing is saved', async ({
     page,
   }, testInfo) => {
-    await mockBase(page);
+    await mockPurchaseBase(page);
     const problems = trackErrors(page);
     const posts = await recordPosts(page);
     await openNewAndFill(page, { vin: 'WVWZZZ1JZXW000001', make: 'Volkswagen', model: '   ', year: '2018' });
@@ -115,7 +100,7 @@ test.describe('Vehicle purchase identity validation (AUT-1692)', () => {
   test('WHEN the values are valid, with spaces around them and year next year THEN the trimmed payload is saved', async ({
     page,
   }, testInfo) => {
-    await mockBase(page);
+    await mockPurchaseBase(page);
     const problems = trackErrors(page);
     const posts = await recordPosts(page);
     await page.route(AutoCorePage.apiRouteMatcher(purchaseUrl), (route) =>
@@ -146,7 +131,7 @@ test.describe('Vehicle purchase identity validation (AUT-1692)', () => {
   test('WHEN a legacy draft with an invalid VIN is received THEN the 422 reason is shown in plain text', async ({
     page,
   }, testInfo) => {
-    await mockBase(page);
+    await mockPurchaseBase(page);
     const problems = trackErrors(page, { status: 422, urlSuffix: `${PURCHASE_ID}/receive` });
     await page.route(AutoCorePage.apiRouteMatcher(purchaseUrl), (route) =>
       route.fulfill({

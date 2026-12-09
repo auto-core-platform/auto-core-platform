@@ -49,6 +49,45 @@ export const ACTIVE_STOCK_STATUSES: VehicleStockStatus[] = [
   VehicleStockStatus.IN_PREP,
 ];
 
+type VinLookupClient = Pick<Prisma.TransactionClient, 'vehicle'>;
+
+export function vinInStockException(vehicleId: string): ConflictException {
+  return new ConflictException({
+    code: 'VEHICLE_PURCHASE_VIN_IN_STOCK',
+    message: 'VIN is already in dealer stock',
+    vehicleId,
+  });
+}
+
+/** Id of the tenant's vehicle with this VIN that is already active dealer stock, else null. */
+export async function findStockVehicleIdByVin(
+  client: VinLookupClient,
+  tenantId: string,
+  rawVin: string | null | undefined,
+): Promise<string | null> {
+  const vin = normalizeVehicleIdentityValueOrNull(rawVin);
+  if (!vin) return null;
+  const found = await client.vehicle.findFirst({
+    where: {
+      tenant_id: tenantId,
+      vin,
+      inventory_role: VehicleInventoryRole.USED,
+      stock_status: { in: ACTIVE_STOCK_STATUSES },
+    },
+    select: { id: true },
+  });
+  return found?.id ?? null;
+}
+
+export async function assertVinNotInStock(
+  client: VinLookupClient,
+  tenantId: string,
+  rawVin: string | null | undefined,
+): Promise<void> {
+  const vehicleId = await findStockVehicleIdByVin(client, tenantId, rawVin);
+  if (vehicleId) throw vinInStockException(vehicleId);
+}
+
 export function resolveSellerValidationTarget(
   dto: PatchVehiclePurchaseDto,
   current: {
@@ -329,7 +368,7 @@ export async function updateExistingStockVehicleHelper(
     data: stockData,
   });
   if (flipped.count === 0) {
-    throw new ConflictException('VIN is already in dealer stock');
+    throw vinInStockException(params.existing.id);
   }
   // Dealer stock has no owner: the previous owner's OWNER party ends with the stock intake.
   await setOwnerInTx(
@@ -450,7 +489,11 @@ export async function createNewStockVehicleHelper(
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === 'P2002'
     ) {
-      throw new ConflictException('VIN is already in dealer stock');
+      // The failed statement aborted the transaction: no further query may run on `tx`.
+      throw new ConflictException({
+        code: 'VEHICLE_PURCHASE_VIN_IN_STOCK',
+        message: 'VIN is already in dealer stock',
+      });
     }
     throw error;
   }
@@ -866,6 +909,8 @@ export async function executeCreatePurchaseFlow(
     assertValidCreateLocation(loc, params.siteId);
   }
 
+  await assertVinNotInStock(params.prisma, params.tenantId, params.dto.vin);
+
   const purchaseNumber =
     params.purchaseNumber ??
     (await generateNextVehiclePurchaseNumber(params.prisma, params.tenantId));
@@ -966,6 +1011,10 @@ export async function executeDraftUpdateFlow(
     },
     targetSiteId ?? params.siteId,
   );
+
+  if (params.dto.vin !== undefined) {
+    await assertVinNotInStock(params.prisma, params.tenantId, params.dto.vin);
+  }
 
   const data = prepareDraftUpdateData(params.dto);
   if (isRetargeting) {

@@ -70,6 +70,8 @@
     "sellerVendor": "Vendor",
     "sellerCustomer": "Private seller",
     "vin": "VIN",
+    "vinInStock": "Vehicle is already in stock.",
+    "vinInStockLink": "Open existing vehicle",
     "make": "Make",
     "model": "Model",
     "year": "Year",

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import deSales from '../../../../../locales/de/sales.json'
 import deSettings from '../../../../../locales/de/settings.json'
 import deVehicleStock from '../../../../../locales/de/vehicleStock.json'
 import deVehicles from '../../../../../locales/de/vehicles.json'
 import deWorkshop from '../../../../../locales/de/workshop.json'
+import enSales from '../../../../../locales/en/sales.json'
 import enSettings from '../../../../../locales/en/settings.json'
 import enVehicleStock from '../../../../../locales/en/vehicleStock.json'
 import enVehicles from '../../../../../locales/en/vehicles.json'
@@ -16,6 +18,7 @@ const MAX_HINT_LENGTH = 34
 
 const hints = {
   de: {
+    invoices: deSales.invoices.list.searchPlaceholder,
     'audit logs': deSettings.auditLogs.searchPlaceholder,
     'accounting export history': deSettings.accountingExport.history.searchPlaceholder,
     'Gewährleistung fällig': deVehicles.gewaehrleistungDue.searchPlaceholder,
@@ -24,6 +27,7 @@ const hints = {
     'Annahme-Suche': deWorkshop.intakeDashboard.searchPlaceholder,
   },
   en: {
+    invoices: enSales.invoices.list.searchPlaceholder,
     'audit logs': enSettings.auditLogs.searchPlaceholder,
     'accounting export history': enSettings.accountingExport.history.searchPlaceholder,
     'Gewährleistung fällig': enVehicles.gewaehrleistungDue.searchPlaceholder,
