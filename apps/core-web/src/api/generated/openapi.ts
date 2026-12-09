@@ -1213,6 +1213,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vendors/{id}/bank-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VendorController_getBankHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sales/invoices": {
         parameters: {
             query?: never;
@@ -9327,6 +9343,8 @@ export interface components {
             name: string;
             email: string;
             account_number: string;
+            iban?: string | null;
+            bic?: string | null;
             payment_term_days?: number | null;
             skonto_days?: number | null;
             /** @description Decimal string */
@@ -10075,6 +10093,17 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        VendorBankChangeResponseDto: {
+            /** @enum {string} */
+            field: "iban" | "bic";
+            /** @description Masked value */
+            oldValue: string | null;
+            /** @description Masked value */
+            newValue: string | null;
+            actorEmail: string | null;
+            /** Format: date-time */
+            occurredAt: string;
         };
         CreateInvoiceItemDto: {
             /** Format: uuid */
@@ -15562,6 +15591,14 @@ export interface components {
             no_consent_reason?: "CUSTOMER_CALLED" | "ACTIVE_ORDER" | "MARKETING_CALL_WITHOUT_CONSENT";
             /** @description When true, immediately revokes active PHONE consents for PICKERL_REMINDER and SERVICE_REMINDER. */
             revoke_phone_consent?: boolean;
+            /** @description When true, records a PHONE consent (PICKERL_REMINDER and SERVICE_REMINDER) given by the customer. Requires the consent text fields; rejected for restricted customers. */
+            grant_phone_consent?: boolean;
+            /** @description Version of the consent wording shown. */
+            phone_consent_text_version?: string;
+            /** @description Consent wording exactly as shown. */
+            phone_consent_text_snapshot?: string;
+            /** @description Language (e.g. de) of the wording. */
+            phone_consent_text_language?: string;
         };
         PickerlContactLogResponseDto: {
             id: string;
@@ -22111,6 +22148,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VendorArticleResponseDto"][];
+                };
+            };
+        };
+    };
+    VendorController_getBankHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorBankChangeResponseDto"][];
                 };
             };
         };

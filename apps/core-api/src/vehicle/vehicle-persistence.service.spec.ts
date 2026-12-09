@@ -211,6 +211,18 @@ describe('VehiclePersistenceService', () => {
     expect(include.sales.where).toEqual(siteScope);
   });
 
+  it('loads the invoice reference of each sale for the Gewährleistung links', async () => {
+    await service.findVehicleDetail('vehicle-1', tenantId, [siteId]);
+
+    const { include } = prisma.vehicle.findFirst.mock.calls[0][0];
+
+    expect(include.sales.include.invoice.select).toEqual({
+      id: true,
+      invoice_number: true,
+      tax_mode: true,
+    });
+  });
+
   it('loads the active parties and open service-due notices inside the tenant', async () => {
     await service.findVehicleDetail('vehicle-1', tenantId, [siteId]);
 

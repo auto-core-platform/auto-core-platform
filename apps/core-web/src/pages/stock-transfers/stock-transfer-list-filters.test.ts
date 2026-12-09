@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest'
 
 import type { StockTransfer } from '@/api/stock-transfers'
 import {
+  filterAndSortTransfers,
   filterTransfersByStatusAndTodo,
   hasStepForSite,
+  listStatusFilterValue,
   showAllTransferStatuses,
   toggleTodoFilter,
   toggleTransferStatuses,
@@ -51,5 +53,28 @@ describe('stock transfer list filters', () => {
     const on = toggleTodoFilter([])
     expect(on).toEqual([{ id: 'todo', value: '1' }])
     expect(toggleTodoFilter(on)).toEqual([])
+  })
+
+  it('WHEN the receipt filter is set without a status THEN completed transfers with a difference are found', () => {
+    const lines = (returnedQty: string) => [{ shippedQty: '3', receivedQty: '2', returnedQty }]
+    const rows = [
+      { ...row('SHIPPED'), id: 'partial', lines: lines('0') },
+      { ...row('COMPLETED'), id: 'diff', lines: lines('1') },
+      { ...row('COMPLETED'), id: 'full', lines: [{ shippedQty: '3', receivedQty: '3', returnedQty: '0' }] },
+    ] as unknown as StockTransfer[]
+    const params = { search: '', sortField: undefined, sortDirection: undefined }
+    const ids = (filters: { field: string; value: string }[]) =>
+      filterAndSortTransfers(rows, { ...params, filters } as never, null).map((r) => r.id)
+    expect(ids([{ field: 'receiptProgress', value: 'DIFFERENCE' }])).toEqual(['diff'])
+    expect(ids([{ field: 'receiptProgress', value: 'PARTIAL,DIFFERENCE' }])).toEqual(['partial', 'diff'])
+  })
+
+  it('WHEN the receipt filter lifts the open view THEN the chips show all statuses and a chip then selects just that status', () => {
+    const receipt = { id: 'receiptProgress', value: 'DIFFERENCE' }
+    expect(listStatusFilterValue([receipt])).toBe('ALL')
+    expect(listStatusFilterValue([receipt, { id: 'status', value: 'COMPLETED' }])).toBe('COMPLETED')
+    expect(listStatusFilterValue([])).toBeUndefined()
+    const next = toggleTransferStatuses([receipt], ['SHIPPED'])
+    expect(next.find((filter) => filter.id === 'status')?.value).toBe('SHIPPED')
   })
 })
