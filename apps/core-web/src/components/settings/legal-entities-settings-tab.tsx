@@ -3,7 +3,8 @@ import { InfoHint } from '@/components/ui/info-hint'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { getErrorMessage } from '@/lib/error-utils'
+import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
+import { LegalEntityDeactivateDialog } from './legal-entity-deactivate-dialog'
 
 import {
   type AccountingMappingRule,
@@ -1249,6 +1250,53 @@ function LegalEntitySellerForm({
   )
 }
 
+function LegalEntityNameField({
+  value,
+  error,
+  existing,
+  onChange,
+  onOpenExisting,
+}: {
+  value: string
+  error: string | null
+  existing: LegalEntityRecord | undefined
+  onChange: (value: string) => void
+  onOpenExisting: (id: string) => void
+}) {
+  const { t } = useTranslation('settings')
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor="legal-entity-name">{t('legalEntities.create.nameLabel')}</Label>
+      <Input
+        id="legal-entity-name"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={t('legalEntities.create.namePlaceholder')}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? 'legal-entity-name-error' : undefined}
+      />
+      {error ? (
+        <p
+          id="legal-entity-name-error"
+          role="alert"
+          className="flex flex-wrap items-center gap-x-3 text-sm text-destructive"
+        >
+          <span>{error}</span>
+          {existing ? (
+            <button
+              type="button"
+              className="min-h-11 font-medium underline underline-offset-4"
+              onClick={() => onOpenExisting(existing.id)}
+            >
+              {t('legalEntities.create.openExisting')}
+            </button>
+          ) : null}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
 export function LegalEntitiesSettingsTab() {
   const { t } = useTranslation('settings')
   const { data: entities, isLoading } = useLegalEntities()
@@ -1259,6 +1307,8 @@ export function LegalEntitiesSettingsTab() {
   const [countryIso, setCountryIso] = React.useState<'AT' | 'DE'>('AT')
   const [selectedEntityId, setSelectedEntityId] = React.useState<string | null>(null)
   const [selectedEntity, setSelectedEntity] = React.useState<LegalEntityRecord | null>(null)
+  const [nameError, setNameError] = React.useState<string | null>(null)
+  const [deactivateTarget, setDeactivateTarget] = React.useState<LegalEntityRecord | null>(null)
 
   React.useEffect(() => {
     if (!selectedEntityId && entities?.length) {
@@ -1285,11 +1335,20 @@ export function LegalEntitiesSettingsTab() {
       setSelectedEntityId(created.id)
       setSelectedEntity(created)
     } catch (error) {
+      if (getErrorCode(error) === 'LEGAL_ENTITY_NAME_TAKEN') {
+        setNameError(getErrorMessage(error, t('legalEntities.toast.createFailed')))
+        return
+      }
       toast.error(getErrorMessage(error, t('legalEntities.toast.createFailed')))
     }
   }
 
+  const existingByName = nameError
+    ? (entities ?? []).find((entity) => entity.name === name.trim())
+    : undefined
+
   const toggleActive = async (id: string, isActive: boolean) => {
+    setDeactivateTarget(null)
     try {
       const updated = await updateMutation.mutateAsync({ id, isActive: !isActive })
       if (selectedEntityId === id) {
@@ -1313,15 +1372,16 @@ export function LegalEntitiesSettingsTab() {
     <div className="space-y-6">
       <div className="rounded-lg border bg-card p-6 shadow-sm">
         <form onSubmit={handleCreate} className="grid gap-4 md:grid-cols-[1fr_160px_auto] md:items-end">
-          <div className="grid gap-2">
-            <Label htmlFor="legal-entity-name">{t('legalEntities.create.nameLabel')}</Label>
-            <Input
-              id="legal-entity-name"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              placeholder={t('legalEntities.create.namePlaceholder')}
-            />
-          </div>
+          <LegalEntityNameField
+            value={name}
+            error={nameError}
+            existing={existingByName}
+            onChange={(value) => {
+              setName(value)
+              setNameError(null)
+            }}
+            onOpenExisting={setSelectedEntityId}
+          />
           <div className="grid gap-2">
             <div className="flex items-center gap-1.5">
               <Label htmlFor="legal-entity-country">{t('legalEntities.create.countryLabel')}</Label>
@@ -1350,8 +1410,23 @@ export function LegalEntitiesSettingsTab() {
         selectedEntityId={selectedEntityId}
         isUpdating={updateMutation.isPending}
         onSelect={setSelectedEntityId}
-        onToggleActive={(id, isActive) => void toggleActive(id, isActive)}
+        onToggleActive={(id, isActive) => {
+          const target = (entities ?? []).find((entity) => entity.id === id)
+          if (isActive && target) {
+            setDeactivateTarget(target)
+            return
+          }
+          void toggleActive(id, isActive)
+        }}
       />
+      {deactivateTarget ? (
+        <LegalEntityDeactivateDialog
+          entity={deactivateTarget}
+          isPending={updateMutation.isPending}
+          onConfirm={(entity) => void toggleActive(entity.id, true)}
+          onClose={() => setDeactivateTarget(null)}
+        />
+      ) : null}
 
       {selectedEntity ? (
         <>

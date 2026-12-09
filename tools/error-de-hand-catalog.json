@@ -202,6 +202,8 @@
   "FIRST_REGISTRATION_MISSING": "Erstzulassung fehlt und keine Begutachtung erfasst — Fälligkeit nicht berechenbar.",
   "FIRST_AID_KIT": "Verbandkasten.",
   "ACP_RKSV_UNAVAILABLE": "ACP RKSV (fiskaly) ist in dieser Umgebung noch nicht verfügbar.",
+  "LEGAL_ENTITY_NAME_TAKEN": "Ein Rechtsträger mit diesem Namen existiert bereits.",
+  "LEGAL_ENTITY_HAS_ACTIVE_SITES": "Der Rechtsträger hat noch aktive Standorte. Zuerst Standorte umziehen oder deaktivieren.",
   "PURCHASE_INVOICE_CANCEL_REASON_REQUIRED": "Bitte einen Grund für die Stornierung angeben.",
   "PURCHASE_INVOICE_HAS_PAYMENTS": "Die Rechnung hat Zahlungen. Bitte zuerst die Zahlungen stornieren.",
   "PURCHASE_INVOICE_NOT_CANCELLABLE": "Nur gebuchte, nicht bezahlte Rechnungen lassen sich stornieren.",
