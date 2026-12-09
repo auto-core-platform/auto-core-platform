@@ -6,6 +6,7 @@ import type { DataTableUrl } from '@/hooks/use-data-table-url'
 import { DATA_TABLE_URL_SYNC_DEBOUNCE_MS } from '@/hooks/useDataTableQuery'
 import type { DataTableDensity } from '@/lib/density-tokens'
 import { getDataTableColumnMeta } from './data-table-column-meta'
+import { useTabletColumnVisibility } from './use-tablet-column-visibility'
 
 type HideableColumn = { id: string; defaultHidden: boolean }
 
@@ -89,5 +90,6 @@ export function useDataTableLayout<TData extends object>(columns: LegacyColumnDe
     return query ? `${url.location.pathname}?${query}` : url.location.pathname
   })
 
-  return { columnVisibility, setColumnVisibility, density, setDensity, getLayoutHref }
+  const tabletVisibility = useTabletColumnVisibility(columns, columnVisibility, setColumnVisibility)
+  return { ...tabletVisibility, density, setDensity, getLayoutHref }
 }
