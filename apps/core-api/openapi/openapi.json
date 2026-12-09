@@ -51878,6 +51878,22 @@
             "type": "boolean",
             "description": "When true, immediately revokes active PHONE consents for PICKERL_REMINDER and SERVICE_REMINDER."
           },
+          "grant_phone_consent": {
+            "type": "boolean",
+            "description": "When true, records a PHONE consent (PICKERL_REMINDER and SERVICE_REMINDER) given by the customer. Requires the consent text fields; rejected for restricted customers."
+          },
+          "phone_consent_text_version": {
+            "type": "string",
+            "description": "Version of the consent wording shown."
+          },
+          "phone_consent_text_snapshot": {
+            "type": "string",
+            "description": "Consent wording exactly as shown."
+          },
+          "phone_consent_text_language": {
+            "type": "string",
+            "description": "Language (e.g. de) of the wording."
+          },
           "note": {
             "type": "string",
             "maxLength": 500,

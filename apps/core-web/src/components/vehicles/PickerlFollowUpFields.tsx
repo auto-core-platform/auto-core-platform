@@ -2,22 +2,13 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { DateField } from '@/components/ui/date-field'
 import { Label } from '@/components/ui/label'
-import { followUpInDays, PICKERL_NOTE_MAX_LENGTH } from './pickerl-follow-up'
+import { followUpInDays, PICKERL_NOTE_MAX_LENGTH, type FollowUpDraft } from './pickerl-follow-up'
 
-type PickerlFollowUpFieldsProps = {
-  note: string
-  onNoteChange: (value: string) => void
-  followUpOn: string
-  onFollowUpChange: (iso: string) => void
-}
+type PickerlFollowUpFieldsProps = { draft: FollowUpDraft }
 
 /** Optional note and follow-up day with quick picks (AUT-1813). */
-export function PickerlFollowUpFields({
-  note,
-  onNoteChange,
-  followUpOn,
-  onFollowUpChange,
-}: PickerlFollowUpFieldsProps) {
+export function PickerlFollowUpFields({ draft }: PickerlFollowUpFieldsProps) {
+  const { note, setNote: onNoteChange, followUpOn, setFollowUpOn: onFollowUpChange } = draft
   const { t } = useTranslation('vehicles')
   return (
     <>

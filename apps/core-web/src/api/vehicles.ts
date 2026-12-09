@@ -319,6 +319,10 @@ export type RecordPickerlContactInput = {
   revoke_phone_consent?: boolean
   note?: string
   follow_up_on?: string
+  grant_phone_consent?: boolean
+  phone_consent_text_version?: string
+  phone_consent_text_snapshot?: string
+  phone_consent_text_language?: string
 }
 
 export function useRecordPickerlContact() {

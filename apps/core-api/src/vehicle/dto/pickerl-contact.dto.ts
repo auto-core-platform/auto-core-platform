@@ -70,6 +70,32 @@ export class RecordPickerlContactDto {
   revoke_phone_consent?: boolean;
 
   @ApiPropertyOptional({
+    description:
+      'When true, records a PHONE consent (PICKERL_REMINDER and SERVICE_REMINDER) given by the customer. Requires the consent text fields; rejected for restricted customers.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  grant_phone_consent?: boolean;
+
+  @ApiPropertyOptional({ description: 'Version of the consent wording shown.' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  phone_consent_text_version?: string;
+
+  @ApiPropertyOptional({ description: 'Consent wording exactly as shown.' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  phone_consent_text_snapshot?: string;
+
+  @ApiPropertyOptional({ description: 'Language (e.g. de) of the wording.' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(8)
+  phone_consent_text_language?: string;
+
+  @ApiPropertyOptional({
     maxLength: PICKERL_CONTACT_NOTE_MAX_LENGTH,
     description: 'Free-text note (trimmed; empty counts as none).',
   })

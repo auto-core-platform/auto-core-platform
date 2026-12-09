@@ -9,8 +9,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { NoConsentReasonField } from './NoConsentReasonField'
+import { PickerlFollowUpFields } from './PickerlFollowUpFields'
+import { useFollowUpDraft } from './pickerl-follow-up'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
+import { Checkbox } from '@/components/ui/checkbox'
+import { InfoHint } from '@/components/ui/info-hint'
+import { getErrorMessage } from '@/lib/error-utils'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import {
   Select,
   SelectContent,
@@ -18,8 +26,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { PickerlContactConsentFields } from './PickerlContactConsentFields'
-import { PickerlFollowUpFields } from './PickerlFollowUpFields'
 import { useRecordPickerlContact, type RecordPickerlContactInput } from '@/api/vehicles'
 
 type Channel = RecordPickerlContactInput['channel']
@@ -27,6 +33,59 @@ type Outcome = NonNullable<RecordPickerlContactInput['outcome']>
 type NoConsentReason = NonNullable<RecordPickerlContactInput['no_consent_reason']>
 
 const OUTCOME_NONE = 'NONE'
+const PHONE_CONSENT_TEXT_VERSION = 'pickerl-phone-v1'
+
+function requiresConsentReason(channel: Channel, hasConsent: boolean): boolean {
+  return channel === 'PHONE' && !hasConsent
+}
+
+function grantConsentFields(
+  grant: boolean,
+  wording: string,
+  language: string,
+): Pick<
+  RecordPickerlContactInput,
+  'grant_phone_consent' | 'phone_consent_text_version' | 'phone_consent_text_snapshot' | 'phone_consent_text_language'
+> {
+  if (!grant) return {}
+  return {
+    grant_phone_consent: true,
+    phone_consent_text_version: PHONE_CONSENT_TEXT_VERSION,
+    phone_consent_text_snapshot: wording,
+    phone_consent_text_language: language.slice(0, 2),
+  }
+}
+
+function GrantConsentField({
+  visible,
+  checked,
+  onCheckedChange,
+}: {
+  visible: boolean
+  checked: boolean
+  onCheckedChange: (checked: boolean) => void
+}) {
+  const { t } = useTranslation('vehicles')
+  const canRecordConsent = can(useAccess(), 'customer.consent.record')
+  if (!visible || !canRecordConsent) return null
+  return (
+    <div className="flex items-start gap-3 rounded-md border border-border p-3">
+      <Checkbox
+        id="pickerl-contact-grant-consent"
+        checked={checked}
+        onCheckedChange={(value) => onCheckedChange(value === true)}
+      />
+      <div className="flex items-center gap-1 leading-none">
+        <Label htmlFor="pickerl-contact-grant-consent" className="cursor-pointer">
+          {t('pickerlDue.contactDialog.grantConsent')}
+        </Label>
+        <InfoHint label={t('pickerlDue.contactDialog.grantConsentInfoLabel')}>
+          {t('pickerlDue.contactDialog.grantConsentWording')}
+        </InfoHint>
+      </div>
+    </div>
+  )
+}
 
 type RecordPickerlContactDialogProps = {
   vehicleId: string
@@ -36,6 +95,51 @@ type RecordPickerlContactDialogProps = {
   onOpenChange: (open: boolean) => void
 }
 
+function RevokeConsentField({
+  visible,
+  checked,
+  onCheckedChange,
+}: {
+  visible: boolean
+  checked: boolean
+  onCheckedChange: (value: boolean) => void
+}) {
+  const { t } = useTranslation('vehicles')
+  if (!visible) {
+    return null
+  }
+  return (
+    <div className="flex items-start gap-3 rounded-md border border-border p-3">
+      <Checkbox
+        id="pickerl-contact-revoke-consent"
+        checked={checked}
+        onCheckedChange={(value) => onCheckedChange(value === true)}
+      />
+      <div className="space-y-1 leading-none">
+        <Label htmlFor="pickerl-contact-revoke-consent" className="cursor-pointer">
+          {t('pickerlDue.contactDialog.revokeConsent')}
+        </Label>
+        <p className="text-xs text-muted-foreground">
+          {t('pickerlDue.contactDialog.revokeConsentHint')}
+        </p>
+      </div>
+    </div>
+  )
+}
+
+function contactChoiceFields(p: {
+  outcome: Outcome | typeof OUTCOME_NONE
+  needsConsentReason: boolean
+  noConsentReason: NoConsentReason | ''
+  revokeConsent: boolean
+}) {
+  return {
+    outcome: p.outcome === OUTCOME_NONE ? undefined : p.outcome,
+    no_consent_reason: p.needsConsentReason && p.noConsentReason ? p.noConsentReason : undefined,
+    revoke_phone_consent: p.revokeConsent || undefined,
+  }
+}
+
 export function RecordPickerlContactDialog({
   vehicleId,
   plate,
@@ -43,16 +147,17 @@ export function RecordPickerlContactDialog({
   open,
   onOpenChange,
 }: RecordPickerlContactDialogProps) {
-  const { t } = useTranslation(['vehicles', 'common'])
+  const { t, i18n } = useTranslation(['vehicles', 'common'])
   const [channel, setChannel] = useState<Channel>('PHONE')
   const [outcome, setOutcome] = useState<Outcome | typeof OUTCOME_NONE>(OUTCOME_NONE)
   const [noConsentReason, setNoConsentReason] = useState<NoConsentReason | ''>('')
   const [revokeConsent, setRevokeConsent] = useState(false)
-  const [note, setNote] = useState('')
-  const [followUpOn, setFollowUpOn] = useState('')
+  const [grantConsent, setGrantConsent] = useState(false)
+  const followUp = useFollowUpDraft()
 
   const recordMutation = useRecordPickerlContact()
-  const needsConsentReason = channel === 'PHONE' && !phoneConsentAllowed
+  const needsConsentReason = requiresConsentReason(channel, phoneConsentAllowed || grantConsent)
+  const saveLabel = recordMutation.isPending ? t('common:documentSave.saving') : t('common:actions.save')
   const canSubmit = !recordMutation.isPending && (!needsConsentReason || Boolean(noConsentReason))
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -62,16 +167,18 @@ export function RecordPickerlContactDialog({
       await recordMutation.mutateAsync({
         vehicleId,
         channel,
-        outcome: outcome === OUTCOME_NONE ? undefined : outcome,
-        no_consent_reason: needsConsentReason && noConsentReason ? noConsentReason : undefined,
-        revoke_phone_consent: revokeConsent || undefined,
-        note: note.trim() || undefined,
-        follow_up_on: followUpOn || undefined,
+        ...contactChoiceFields({ outcome, needsConsentReason, noConsentReason, revokeConsent }),
+        ...followUp.fields,
+        ...grantConsentFields(
+          grantConsent,
+          t('vehicles:pickerlDue.contactDialog.grantConsentWording'),
+          i18n.language,
+        ),
       })
       toast.success(t('vehicles:pickerlDue.contactDialog.saveSuccess'))
       onOpenChange(false)
-    } catch {
-      toast.error(t('vehicles:pickerlDue.contactDialog.saveError'))
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error, t('vehicles:pickerlDue.contactDialog.saveError')))
     }
   }
 
@@ -132,20 +239,22 @@ export function RecordPickerlContactDialog({
             </Select>
           </div>
 
-          <PickerlFollowUpFields
-            note={note}
-            onNoteChange={setNote}
-            followUpOn={followUpOn}
-            onFollowUpChange={setFollowUpOn}
+          <PickerlFollowUpFields draft={followUp} />
+
+          {needsConsentReason && (
+            <NoConsentReasonField value={noConsentReason} onChange={setNoConsentReason} />
+          )}
+
+          <GrantConsentField
+            visible={!phoneConsentAllowed}
+            checked={grantConsent}
+            onCheckedChange={setGrantConsent}
           />
 
-          <PickerlContactConsentFields
-            needsConsentReason={needsConsentReason}
-            noConsentReason={noConsentReason}
-            onNoConsentReasonChange={setNoConsentReason}
-            phoneConsentAllowed={phoneConsentAllowed}
-            revokeConsent={revokeConsent}
-            onRevokeConsentChange={setRevokeConsent}
+          <RevokeConsentField
+            visible={phoneConsentAllowed}
+            checked={revokeConsent}
+            onCheckedChange={setRevokeConsent}
           />
 
           <DialogFooter>
@@ -159,7 +268,7 @@ export function RecordPickerlContactDialog({
             </Button>
             <Button type="submit" className="max-sm:min-h-11" disabled={!canSubmit}>
               {recordMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-              {recordMutation.isPending ? t('common:documentSave.saving') : t('common:actions.save')}
+              {saveLabel}
             </Button>
           </DialogFooter>
         </form>

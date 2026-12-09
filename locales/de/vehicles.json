@@ -178,6 +178,9 @@
       "marketingWithoutConsentWarning": "Achtung: Ein Werbeanruf ohne Einwilligung wird im Audit-Log für Administratoren protokolliert.",
       "revokeConsent": "Kunde widerruft Einwilligung",
       "revokeConsentHint": "Die Telefon-Einwilligung wird sofort deaktiviert.",
+      "grantConsent": "Kunde willigt in Telefon-Erinnerungen ein (Pickerl/Service)",
+      "grantConsentInfoLabel": "Einwilligungstext",
+      "grantConsentWording": "Der Kunde willigt ein, von der Werkstatt telefonisch an Pickerl- und Service-Termine erinnert zu werden. Die Einwilligung kann jederzeit widerrufen werden.",
       "saveSuccess": "Kontakt erfasst.",
       "saveError": "Der Kontakt konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
       "channels": {

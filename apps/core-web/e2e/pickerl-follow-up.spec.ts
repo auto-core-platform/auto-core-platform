@@ -137,7 +137,7 @@ for (const viewport of [
       await page.getByRole('button', { name: 'Kontakt erfassen' }).first().click()
       await page.getByTestId('pickerl-follow-up-week').click()
       await page.getByRole('button', { name: 'Speichern' }).click()
-      await expect(page.getByText('Der Kontakt konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.')).toBeVisible()
+      await expect(page.getByText('Das Wiedervorlage-Datum muss ein gültiges Datum ab heute sein.')).toBeVisible()
       await expect(page.getByRole('dialog')).toBeVisible()
       await testInfo.attach(`pickerl-contact-follow-up-error-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
