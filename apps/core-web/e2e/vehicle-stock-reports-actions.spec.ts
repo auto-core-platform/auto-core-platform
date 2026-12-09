@@ -74,7 +74,12 @@ for (const { name, width, height } of [
   { name: '1280', width: 1280, height: 800 },
 ]) {
   test(`reports page: site selector shows all sites and one site (${name})`, async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
     await page.setViewportSize({ width, height });
+    await mockScopeContextHandshake(page);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    );
     await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([SITE_WIEN, SITE_GRAZ]) }),
     );
@@ -120,6 +125,7 @@ for (const { name, width, height } of [
     await expect(siteView.getByText('Wien')).toHaveCount(0);
     expect(requestedSites).toContain(SITE_GRAZ.id);
     expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0);
+    expect(errors, 'console, page or network errors during the flow').toEqual([]);
     await testInfo.attach(`vehicle-stock-reports-one-site-${name}`, { body: await page.screenshot(), contentType: 'image/png' });
   });
 }
