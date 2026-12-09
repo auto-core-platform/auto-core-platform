@@ -3892,7 +3892,7 @@
             "name": "status",
             "required": false,
             "in": "query",
-            "description": "Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OVERDUE`. Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only.",
+            "description": "Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OPEN` (issued or finalized with a remaining balance) and `OVERDUE` (open and due date passed). Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only.",
             "schema": {
               "type": "string"
             }
@@ -4059,7 +4059,7 @@
             "name": "status",
             "required": false,
             "in": "query",
-            "description": "Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OVERDUE`. Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only.",
+            "description": "Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OPEN` (issued or finalized with a remaining balance) and `OVERDUE` (open and due date passed). Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only.",
             "schema": {
               "type": "string"
             }

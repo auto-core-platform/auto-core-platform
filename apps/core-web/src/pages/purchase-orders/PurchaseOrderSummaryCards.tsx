@@ -1,8 +1,9 @@
 import { useTranslation } from "react-i18next";
 import type { PurchaseOrder } from "@/api/types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatDate } from '@/lib/format';
+import { formatCurrency, formatDate } from '@/lib/format';
 import { PurchaseOrderDeliveryFields } from './PurchaseOrderDeliveryCard';
+import { purchaseOrderOpenValue, purchaseOrderTotal } from './purchase-order-total';
 
 export function PurchaseOrderSummaryCards({
   po,
@@ -36,6 +37,14 @@ export function PurchaseOrderSummaryCards({
           <div>
             <div className="text-muted-foreground">{t("columns.items")}</div>
             <div className="font-medium">{po.items.length}</div>
+          </div>
+          <div>
+            <div className="text-muted-foreground">{t("purchaseOrders.detail.totalNet")}</div>
+            <div className="font-medium" data-testid="po-total-net">{formatCurrency(purchaseOrderTotal(po.items))}</div>
+          </div>
+          <div>
+            <div className="text-muted-foreground">{t("purchaseOrders.detail.openValue")}</div>
+            <div className="font-medium" data-testid="po-open-value">{formatCurrency(purchaseOrderOpenValue(po.items))}</div>
           </div>
           <div>
             <div className="text-muted-foreground">{t("purchaseOrders.detail.unbilledReceipts")}</div>

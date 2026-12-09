@@ -15,12 +15,13 @@ const SORT_WHITELIST = [
   'order_number',
   'status',
   'vendor.name',
-  'total_amount',
   'createdAt',
   'created_at',
   'expected_date',
   'expected_delivery_date',
 ] as const;
+
+const TOTAL_SORT_FIELD = 'total_amount';
 
 const SEARCH_FIELDS = ['order_number', 'vendor.name'] as const;
 
@@ -44,6 +45,11 @@ export class PurchaseOrderQueryBuilder {
       query.status === PURCHASE_ORDER_OVERDUE_FILTER ||
       Object.keys(this.toQueryParams(query)).length > 0
     );
+  }
+
+  /** `total_amount` is computed from the lines: the offset list sorts it in memory (see `executeFindAllPurchaseOrdersByTotal`). */
+  static sortsByTotal(query: FindPurchaseOrdersQueryDto): boolean {
+    return query.sortField === TOTAL_SORT_FIELD;
   }
 
   static toLegacyStatus(query: FindPurchaseOrdersQueryDto): string | undefined {
@@ -113,7 +119,7 @@ export class PurchaseOrderQueryBuilder {
     if (query.pageSize) {
       queryParams.pageSize = query.pageSize;
     }
-    if (query.sortField) {
+    if (query.sortField && query.sortField !== TOTAL_SORT_FIELD) {
       queryParams.sorting = [
         {
           field: query.sortField,

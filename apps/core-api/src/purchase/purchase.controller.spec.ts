@@ -22,6 +22,7 @@ describe('PurchaseController', () => {
     receiveItems: jest.Mock;
     markAsSent: jest.Mock;
     findAll: jest.Mock;
+    findAllByTotal: jest.Mock;
     findOne: jest.Mock;
     remove: jest.Mock;
     getPurchaseOrderItems: jest.Mock;
@@ -61,6 +62,9 @@ describe('PurchaseController', () => {
       receiveItems: jest.fn().mockResolvedValue(sampleOrder),
       markAsSent: jest.fn().mockResolvedValue(sampleOrder),
       findAll: jest.fn().mockResolvedValue({ data: [sampleOrder], total: 1 }),
+      findAllByTotal: jest
+        .fn()
+        .mockResolvedValue({ data: [sampleOrder], total: 1 }),
       findOne: jest.fn().mockResolvedValue(sampleOrder),
       remove: jest.fn().mockResolvedValue(sampleOrder),
       getPurchaseOrderItems: jest.fn().mockResolvedValue([sampleItem]),
@@ -189,6 +193,24 @@ describe('PurchaseController', () => {
         query,
       );
       expect(result).toMatchObject({ meta: { page: 2 } });
+    });
+
+    it('sorts by order value through findAllByTotal with the page window', async () => {
+      const result = await controller.findAll({
+        page: 2,
+        pageSize: 10,
+        sortField: 'total_amount',
+        sortDirection: 'desc',
+      });
+
+      expect(service.findAll).not.toHaveBeenCalled();
+      expect(service.findAllByTotal).toHaveBeenCalledWith(
+        expect.anything(),
+        'desc',
+        10,
+        10,
+      );
+      expect(result.meta).toMatchObject({ page: 2, pageSize: 10 });
     });
 
     it('uses legacy list path for open/all status without other filters', async () => {
