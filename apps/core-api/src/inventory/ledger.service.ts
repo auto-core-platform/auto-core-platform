@@ -11,8 +11,83 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { SiteContextService } from '../site/site-context.service.js';
 import { InventoryValuationService } from './inventory-valuation.service.js';
 import { computeExtendedValue } from './inventory-valuation.math.js';
+import {
+  LIST_CURSOR_ENDPOINT,
+  fetchKeysetListPage,
+  type CursorSortConfig,
+} from '../common/list-cursor/index.js';
 
 import Decimal = Prisma.Decimal;
+
+const HISTORY_SELECT = {
+  id: true,
+  seq: true,
+  quantity: true,
+  type: true,
+  reference_id: true,
+  cost_basis: true,
+  reason: true,
+  note: true,
+  value_source: true,
+  override_reason: true,
+  created_by_user_id: true,
+  reversal_of_transaction_id: true,
+  reversed_by: {
+    select: { id: true },
+  },
+  createdAt: true,
+  item: {
+    select: {
+      sku: true,
+      name: true,
+    },
+  },
+  location: {
+    select: {
+      name: true,
+      code: true,
+    },
+  },
+} satisfies Prisma.InventoryTransactionSelect;
+
+const HISTORY_SORT: CursorSortConfig = {
+  prismaField: 'createdAt',
+  valueKind: 'date',
+  nullable: false,
+  secondary: { prismaField: 'seq', valueKind: 'number', nullable: false },
+};
+
+type HistoryRow = Prisma.InventoryTransactionGetPayload<{
+  select: typeof HISTORY_SELECT;
+}>;
+
+function extendedValueOf(row: HistoryRow): string | null {
+  if (row.cost_basis === null || row.cost_basis === undefined) return null;
+  return computeExtendedValue(row.quantity, row.cost_basis).toString();
+}
+
+const orNull = <T>(value: T | null | undefined): T | null => value ?? null;
+
+function mapHistoryRow(row: HistoryRow) {
+  return {
+    id: row.id,
+    quantity: row.quantity,
+    type: row.type,
+    reference_id: row.reference_id,
+    cost_basis: row.cost_basis,
+    extended_value: extendedValueOf(row),
+    reason: orNull(row.reason),
+    note: orNull(row.note),
+    value_source: orNull(row.value_source),
+    override_reason: orNull(row.override_reason),
+    created_by_user_id: orNull(row.created_by_user_id),
+    reversal_of_transaction_id: orNull(row.reversal_of_transaction_id),
+    reversed_by_transaction_id: orNull(row.reversed_by?.[0]?.id),
+    createdAt: row.createdAt,
+    item: row.item,
+    location: row.location,
+  };
+}
 
 export const STOCK_ENABLED_LOCATION_TYPES: ReadonlySet<LocationType> = new Set([
   LocationType.bin,
@@ -421,74 +496,71 @@ export class LedgerService {
   }
 
   /**
-   * Gets all transactions for a specific item and location.
-   * Useful for audit trail and debugging.
+   * One keyset page of an item's transactions, newest first (ADR-0035 cursor contract).
+   * The limit is applied in the database query; tenant and site scope always apply and
+   * the cursor is bound to endpoint, tenant, site and item.
    */
-  async getTransactionHistory(itemId: string, locationId?: string) {
+  async getTransactionHistoryPage(
+    itemId: string,
+    options: { limit: number; cursor?: string },
+  ) {
     const [tenantId, siteId] = await Promise.all([
       this.tenantContext.getTenantId(),
       this.siteContext.getSiteId(),
     ]);
-    const rows = await this.prisma.inventoryTransaction.findMany({
-      where: {
+    return await fetchKeysetListPage(
+      {
+        endpoint: LIST_CURSOR_ENDPOINT.inventoryHistory,
+        tenantId,
+        siteId,
+        filterHashInput: { itemId },
+        sortField: 'createdAt',
+        sortDirection: 'desc',
+        sortConfig: HISTORY_SORT,
+        cursor: options.cursor,
+        limit: options.limit,
+        baseWhere: { tenant_id: tenantId, site_id: siteId, item_id: itemId },
+      },
+      {
+        findMany: (where, orderBy, take) =>
+          this.findHistoryRows(where, orderBy, take),
+        mapRow: mapHistoryRow,
+        readSortValue: (row, field) =>
+          field === 'seq' ? Number(row.seq) : row[field as 'createdAt'],
+      },
+    );
+  }
+
+  /** A single transaction of the item (deep links); null when it is not part of this item and scope. */
+  async findTransactionHistoryEntry(itemId: string, transactionId: string) {
+    const [tenantId, siteId] = await Promise.all([
+      this.tenantContext.getTenantId(),
+      this.siteContext.getSiteId(),
+    ]);
+    const [row] = await this.findHistoryRows(
+      {
         tenant_id: tenantId,
         site_id: siteId,
         item_id: itemId,
-        ...(locationId && { location_id: locationId }),
+        id: transactionId,
       },
-      select: {
-        id: true,
-        quantity: true,
-        type: true,
-        reference_id: true,
-        cost_basis: true,
-        reason: true,
-        note: true,
-        value_source: true,
-        override_reason: true,
-        created_by_user_id: true,
-        reversal_of_transaction_id: true,
-        reversed_by: {
-          select: { id: true },
-        },
-        createdAt: true,
-        item: {
-          select: {
-            sku: true,
-            name: true,
-          },
-        },
-        location: {
-          select: {
-            name: true,
-            code: true,
-          },
-        },
-      },
-      orderBy: [{ createdAt: 'desc' }, { seq: 'desc' }],
-    });
+      [{ createdAt: 'desc' }],
+      1,
+    );
+    return row ? mapHistoryRow(row) : null;
+  }
 
-    return rows.map((row) => ({
-      id: row.id,
-      quantity: row.quantity,
-      type: row.type,
-      reference_id: row.reference_id,
-      cost_basis: row.cost_basis,
-      extended_value:
-        row.cost_basis !== null && row.cost_basis !== undefined
-          ? computeExtendedValue(row.quantity, row.cost_basis).toString()
-          : null,
-      reason: row.reason ?? null,
-      note: row.note ?? null,
-      value_source: row.value_source ?? null,
-      override_reason: row.override_reason ?? null,
-      created_by_user_id: row.created_by_user_id ?? null,
-      reversal_of_transaction_id: row.reversal_of_transaction_id ?? null,
-      reversed_by_transaction_id: row.reversed_by?.[0]?.id ?? null,
-      createdAt: row.createdAt,
-      item: row.item,
-      location: row.location,
-    }));
+  private async findHistoryRows(
+    where: Record<string, unknown>,
+    orderBy: Record<string, unknown>[],
+    take: number,
+  ) {
+    return await this.prisma.inventoryTransaction.findMany({
+      where: where,
+      select: HISTORY_SELECT,
+      orderBy: orderBy,
+      take,
+    });
   }
 
   /**
