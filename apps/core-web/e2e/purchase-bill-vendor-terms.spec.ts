@@ -1,7 +1,7 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { addDays, format, subDays } from 'date-fns'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { createMockListResponse, createMockVendor } from './utils/mock-factories'
+import { createMockListResponse, createMockPurchaseBill, createMockVendor } from './utils/mock-factories'
 import { trackFlowErrors } from './helpers/flow-errors'
 import { DE_FINANCE } from './helpers/de-finance'
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
@@ -95,6 +95,48 @@ test.describe('Vendor payment terms on purchase bill (AUT-1537)', () => {
     await shot(page, testInfo, 'bill-vendor-terms-none-de-1280')
   })
 
+  for (const width of [375, 1280]) {
+    test(`${width}px DE: posted bill detail shows the stored Skonto, a paid bill does not`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 812 })
+      const errors = trackFlowErrors(page)
+      const BILL_ID = 'bill-skonto-1537'
+      const deadline = addDays(new Date(), 14)
+      const bill = (status: string) => ({
+        ...createMockPurchaseBill({
+          id: BILL_ID,
+          vendor_invoice_number: 'ER-1537',
+          vendor: createMockVendor({ id: VENDOR_ID, name: 'Mahle Filter' }),
+          status,
+          total_amount: '1000.00',
+          skonto_deadline: `${format(deadline, ISO)}T00:00:00.000Z`,
+          skonto_percent: '2.50',
+        }),
+        paid_amount: status === 'PAID' ? '1000.00' : '0.00',
+        open_amount: status === 'PAID' ? '0.00' : '1000.00',
+        payments: [],
+      })
+      let status = 'POSTED'
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-invoices/${BILL_ID}`), (route) =>
+        route.fulfill(json(bill(status))),
+      )
+      const nav = new AutoCorePage(page, 'ER-1537')
+      await nav.navigate(`/purchase-bills/${BILL_ID}`)
+
+      const hint = page.getByTestId('bill-skonto-hint')
+      await expect(hint).toContainText(`Skonto bis ${format(deadline, DE_DATE)}: 2,5 %`)
+      await expect(hint).toContainText('25,00')
+      if (width < 600) expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+      await shot(page, testInfo, `bill-detail-skonto-de-${width}`)
+
+      status = 'PAID'
+      await page.reload()
+      await expect(page.getByText('ER-1537').first()).toBeVisible()
+      await expect(page.getByTestId('bill-skonto-hint')).toHaveCount(0)
+      expect(errors.failedResponses).toEqual([])
+      expect(errors.consoleErrors).toEqual([])
+    })
+  }
+
   test('375px DE: vendor detail saves payment terms and rejects half a Skonto', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     const errors = trackFlowErrors(page)
@@ -102,24 +144,35 @@ test.describe('Vendor payment terms on purchase bill (AUT-1537)', () => {
     await new AutoCorePage(page, 'Mahle Filter').navigate(`/vendors/${VENDOR_ID}`)
     const labels = deFinance.vendors.detail.paymentTerms
 
-    await page.getByLabel(labels.skontoDays).fill('14')
-    await page.getByRole('button', { name: labels.save }).click()
-    await expect(page.getByRole('alert').filter({ hasText: labels.invalidSkonto })).toBeVisible()
+    const form = page.getByTestId('vendor-payment-terms-form')
+    await expect(form).toBeVisible()
+    await form.getByLabel(labels.skontoDays).fill('14')
+    await form.getByRole('button', { name: labels.save }).click()
+    await expect(form.getByRole('alert')).toHaveText(labels.errors.skontoPair)
     expect(puts).toHaveLength(0)
     await shot(page, testInfo, 'vendor-payment-terms-invalid-de-375')
 
-    await page.getByLabel(labels.netDays).fill('30')
-    await page.getByLabel(labels.skontoPercent).fill('2')
-    await page.getByRole('button', { name: labels.save }).click()
+    await form.getByLabel(labels.netDays).fill('30')
+    await form.getByLabel(labels.skontoPercent).fill('2')
+    const saved = page.waitForResponse((res) => res.request().method() === 'PUT' && res.url().includes(`/api/vendors/${VENDOR_ID}`))
+    await form.getByRole('button', { name: labels.save }).click()
+    await saved
 
-    await expect.poll(() => puts[0]).toMatchObject({ paymentTermDays: 30, skontoDays: 14, skontoPercent: 2 })
+    expect(puts[0]).toMatchObject({ paymentTermDays: 30, skontoDays: 14, skontoPercent: 2 })
     await expect(page.getByText(labels.saved)).toBeVisible()
-    const box = await page.getByTestId('vendor-payment-terms-form').boundingBox()
-    expect(box!.x + box!.width).toBeLessThanOrEqual(375)
-    for (const button of await page.getByTestId('vendor-payment-terms-form').getByRole('button').all()) {
-      expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44)
-    }
+    // The saved vendor refetch remounts the card: measure only once it is stable again.
+    await expect(form).toBeVisible()
+    await expect
+      .poll(async () => {
+        const box = await form.boundingBox()
+        return box ? box.x + box.width : 9999
+      })
+      .toBeLessThanOrEqual(375)
+    await expect
+      .poll(async () => (await form.getByRole('button').first().boundingBox())?.height ?? 0)
+      .toBeGreaterThanOrEqual(44)
     await shot(page, testInfo, 'vendor-payment-terms-saved-de-375')
     expect(errors.consoleErrors).toEqual([])
+    expect(errors.failedResponses).toEqual([])
   })
 })

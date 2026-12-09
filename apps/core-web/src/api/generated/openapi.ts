@@ -9026,6 +9026,8 @@ export interface components {
             vendorInvoiceNumber: string;
             invoiceDate: string;
             dueDate: string;
+            skontoDeadline?: string | null;
+            skontoPercent?: number | null;
             items: components["schemas"]["CreatePurchaseInvoiceLineDto"][];
         };
         /** @enum {string} */
@@ -9085,6 +9087,9 @@ export interface components {
             invoice_date: string;
             /** Format: date-time */
             due_date: string;
+            skonto_deadline?: string | null;
+            /** @example 2.00 */
+            skonto_percent?: string | null;
             /** @example 100.00 */
             total_amount: string;
             /** @example 0.00 */

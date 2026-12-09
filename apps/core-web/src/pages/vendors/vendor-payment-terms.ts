@@ -1,3 +1,5 @@
+import { DEFAULT_PAYMENT_TERM_DAYS } from '@/features/purchase-bills/payment-terms'
+
 export type PaymentTermsDraft = { netDays: string; skontoDays: string; skontoPercent: string }
 
 export type PaymentTermsPayload = {
@@ -6,26 +8,36 @@ export type PaymentTermsPayload = {
   skontoPercent: number | null
 }
 
+export type PaymentTermsField = keyof PaymentTermsDraft
+export type PaymentTermsError = 'number' | 'percent' | 'skontoPair' | 'skontoWindow'
+export type PaymentTermsResult =
+  | { ok: true; value: PaymentTermsPayload }
+  | { ok: false; field: PaymentTermsField; error: PaymentTermsError }
+
+const fail = (field: PaymentTermsField, error: PaymentTermsError): PaymentTermsResult => ({ ok: false, field, error })
+
+/** Empty = null, a non-number = NaN. */
 function toNumberOrNull(value: string): number | null {
   const trimmed = value.trim().replace(',', '.')
   if (!trimmed) return null
-  const parsed = Number(trimmed)
-  return Number.isFinite(parsed) ? parsed : Number.NaN
+  return Number(trimmed)
 }
 
-/** Parses the form draft; null when a value is not a number or Skonto days and percent do not fit together. */
-export function parsePaymentTerms(draft: PaymentTermsDraft): PaymentTermsPayload | null {
+const isWholeDays = (value: number | null) => value === null || (Number.isInteger(value) && value >= 0)
+
+/** Parses the form draft; names the field and the reason when the draft cannot be saved. */
+export function parsePaymentTerms(draft: PaymentTermsDraft): PaymentTermsResult {
   const paymentTermDays = toNumberOrNull(draft.netDays)
   const skontoDays = toNumberOrNull(draft.skontoDays)
   const skontoPercent = toNumberOrNull(draft.skontoPercent)
-  const values = [paymentTermDays, skontoDays, skontoPercent]
-  if (values.some((value) => value !== null && Number.isNaN(value))) return null
-  if (values.some((value) => value !== null && (value as number) < 0)) return null
-  if ((paymentTermDays !== null && !Number.isInteger(paymentTermDays)) || (skontoDays !== null && !Number.isInteger(skontoDays))) {
-    return null
+  if (!isWholeDays(paymentTermDays)) return fail('netDays', 'number')
+  if (!isWholeDays(skontoDays)) return fail('skontoDays', 'number')
+  if (skontoPercent !== null && !(skontoPercent >= 0 && skontoPercent <= 100)) return fail('skontoPercent', 'percent')
+  if ((skontoDays === null) !== (skontoPercent === null)) {
+    return fail(skontoDays === null ? 'skontoDays' : 'skontoPercent', 'skontoPair')
   }
-  if ((skontoDays === null) !== (skontoPercent === null)) return null
-  if (skontoDays !== null && paymentTermDays !== null && skontoDays >= paymentTermDays) return null
-  if (skontoPercent !== null && skontoPercent > 100) return null
-  return { paymentTermDays, skontoDays, skontoPercent }
+  if (skontoDays !== null && skontoDays >= (paymentTermDays ?? DEFAULT_PAYMENT_TERM_DAYS)) {
+    return fail('skontoDays', 'skontoWindow')
+  }
+  return { ok: true, value: { paymentTermDays, skontoDays, skontoPercent } }
 }

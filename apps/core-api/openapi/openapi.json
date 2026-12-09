@@ -29374,6 +29374,14 @@
           "dueDate": {
             "type": "string"
           },
+          "skontoDeadline": {
+            "type": "string",
+            "nullable": true
+          },
+          "skontoPercent": {
+            "type": "number",
+            "nullable": true
+          },
           "items": {
             "type": "array",
             "items": {
@@ -29597,6 +29605,15 @@
           "due_date": {
             "format": "date-time",
             "type": "string"
+          },
+          "skonto_deadline": {
+            "type": "string",
+            "nullable": true
+          },
+          "skonto_percent": {
+            "type": "string",
+            "nullable": true,
+            "example": "2.00"
           },
           "total_amount": {
             "type": "string",

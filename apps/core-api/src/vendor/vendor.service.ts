@@ -21,11 +21,9 @@ function assertValidPaymentTerms(terms: {
       'Skonto days and Skonto percent must be set together',
     );
   }
-  if (
-    hasDays &&
-    terms.paymentTermDays != null &&
-    terms.skontoDays! >= terms.paymentTermDays
-  ) {
+  // No net days means the 30-day default.
+  const netDays = terms.paymentTermDays ?? 30;
+  if (hasDays && terms.skontoDays! >= netDays) {
     throw new BadRequestException(
       'Skonto days must be shorter than the payment term',
     );

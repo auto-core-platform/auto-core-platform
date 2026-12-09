@@ -135,6 +135,17 @@ export class PurchaseInvoiceResponseDto {
   @ApiProperty()
   due_date!: Date;
 
+  @ApiProperty({ type: String, nullable: true, required: false })
+  skonto_deadline?: Date | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    required: false,
+    example: '2.00',
+  })
+  skonto_percent?: string | null;
+
   @ApiProperty({ type: String, example: '100.00' })
   total_amount!: string;
 

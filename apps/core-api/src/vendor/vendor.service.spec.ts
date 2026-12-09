@@ -131,6 +131,12 @@ describe('VendorService', () => {
       ).rejects.toBeInstanceOf(BadRequestException);
     });
 
+    it('checks Skonto days against the 30-day default when net days are empty', async () => {
+      await expect(
+        service.create({ ...base, skontoDays: 45, skontoPercent: 2 }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
     it('validates an update against the stored terms and clears them with null', async () => {
       mockPrisma.vendor.findFirst.mockResolvedValue({
         id: 'v-1',

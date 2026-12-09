@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { computeDueDate, computeSkonto, DEFAULT_PAYMENT_TERM_DAYS } from './payment-terms'
+import { computeDueDate, computeSkonto, DEFAULT_PAYMENT_TERM_DAYS, skontoFromSnapshot } from './payment-terms'
 
 describe('computeDueDate (AUT-1537)', () => {
   it('adds the vendor payment term to the invoice date, not to today', () => {
@@ -33,5 +33,31 @@ describe('computeSkonto (AUT-1537)', () => {
     expect(computeSkonto('2026-12-08', null, 100)).toBeNull()
     expect(computeSkonto('2026-12-08', { payment_term_days: 30 }, 100)).toBeNull()
     expect(computeSkonto('2026-12-08', { ...terms, skonto_percent: '0' }, 100)).toBeNull()
+  })
+})
+
+describe('skontoFromSnapshot (AUT-1537)', () => {
+  const today = new Date(2026, 11, 10)
+  const bill = {
+    status: 'POSTED',
+    skonto_deadline: '2026-12-22T00:00:00.000Z',
+    skonto_percent: '2.00',
+    total_amount: '1000.00',
+  }
+
+  it('offers the stored deadline, percent and amount of an open bill', () => {
+    expect(skontoFromSnapshot(bill, today)).toEqual({ deadline: '2026-12-22', percent: 2, amount: 20 })
+  })
+
+  it('offers it on the deadline day itself', () => {
+    expect(skontoFromSnapshot(bill, new Date(2026, 11, 22))).not.toBeNull()
+  })
+
+  it.each([
+    ['past its deadline', bill, new Date(2026, 11, 23)],
+    ['paid', { ...bill, status: 'PAID' }, today],
+    ['saved before the snapshot existed', { ...bill, skonto_deadline: null, skonto_percent: null }, today],
+  ])('offers nothing for a bill %s', (_label, value, now) => {
+    expect(skontoFromSnapshot(value, now)).toBeNull()
   })
 })

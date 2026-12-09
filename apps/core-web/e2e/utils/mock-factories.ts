@@ -336,6 +336,8 @@ type MockPurchaseBill = {
   status: string;
   invoice_date: string;
   due_date: string;
+  skonto_deadline?: string | null;
+  skonto_percent?: string | null;
   total_amount: string;
   lines: unknown[];
   vendor_id: string;

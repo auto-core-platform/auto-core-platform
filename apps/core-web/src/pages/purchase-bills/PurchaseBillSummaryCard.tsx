@@ -4,7 +4,7 @@ import { StatusBadge } from '@/components/status/StatusBadge'
 import { parseLocalDate } from '@/lib/date-utils'
 import { formatCurrency, formatDate } from '@/lib/format'
 import { SkontoText } from '@/features/purchase-bills/components/SkontoText'
-import { computeSkonto } from '@/features/purchase-bills/payment-terms'
+import { skontoFromSnapshot } from '@/features/purchase-bills/payment-terms'
 import { PurchaseBillLinesTable } from './PurchaseBillLinesTable'
 
 function BillDate({ label, value }: { label: string; value: string }) {
@@ -26,7 +26,7 @@ export function PurchaseBillSummaryCard({ invoice }: { invoice: PurchaseInvoice 
     const { t } = useTranslation('finance')
     const hasPayments = parseFloat(invoice.paid_amount) > 0
     const partiallyPaid = hasPayments && invoice.status === 'POSTED'
-    const skonto = computeSkonto(invoice.invoice_date, invoice.vendor, parseFloat(invoice.total_amount))
+    const skonto = skontoFromSnapshot(invoice, new Date())
 
     return (
         <div className="bg-card rounded-lg border p-6">

@@ -480,7 +480,8 @@
       }
     },
     "skonto": {
-      "summary": "Skonto bis {{date}}: {{percent}} % = {{amount}}"
+      "summary": "Skonto bis {{date}}: {{percent}} = {{amount}}",
+      "summaryNoAmount": "Skonto bis {{date}}: {{percent}}"
     }
   },
   "vendors": {
@@ -551,7 +552,12 @@
         "save": "Speichern",
         "saved": "Zahlungsbedingungen gespeichert",
         "saveFailed": "Zahlungsbedingungen nicht gespeichert",
-        "invalidSkonto": "Skontotage und Skonto % zusammen angeben, Skontotage kürzer als das Zahlungsziel"
+        "errors": {
+          "number": "Ganze Zahl ab 0 eingeben",
+          "percent": "Prozent von 0 bis 100 eingeben",
+          "skontoPair": "Skontotage und Skonto % zusammen",
+          "skontoWindow": "Skontotage kürzer als Zahlungsziel"
+        }
       }
     },
     "dialog": {

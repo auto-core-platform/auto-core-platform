@@ -6,29 +6,37 @@ import { PurchaseBillSummaryCard } from './PurchaseBillSummaryCard'
 
 registerGermanUiForTests()
 
-const bill = (vendor: Record<string, unknown>) =>
+// Deadline far in the future so the "today" check does not make the test time dependent.
+const bill = (overrides: Record<string, unknown>) =>
   ({
     id: 'pb-1',
     status: 'POSTED',
     vendor_invoice_number: 'ER-1537',
-    vendor: { name: 'Mahle Filter', ...vendor },
-    invoice_date: '2026-12-08T00:00:00.000Z',
-    due_date: '2027-01-07T00:00:00.000Z',
+    vendor: { name: 'Mahle Filter' },
+    invoice_date: '2099-12-08T00:00:00.000Z',
+    due_date: '2100-01-07T00:00:00.000Z',
+    skonto_deadline: '2099-12-22T00:00:00.000Z',
+    skonto_percent: '2.50',
     total_amount: '1000.00',
     paid_amount: '0.00',
     open_amount: '1000.00',
     lines: [],
+    ...overrides,
   }) as unknown as PurchaseInvoice
 
 describe('PurchaseBillSummaryCard Skonto (AUT-1537)', () => {
-  it('shows Skonto deadline, percent and amount for a vendor with Skonto', () => {
-    render(<PurchaseBillSummaryCard invoice={bill({ payment_term_days: 30, skonto_days: 14, skonto_percent: '2.00' })} />)
+  it('shows the stored Skonto deadline, German percent and amount', () => {
+    render(<PurchaseBillSummaryCard invoice={bill({})} />)
 
-    expect(screen.getByTestId('bill-skonto-hint')).toHaveTextContent(/Skonto bis 22\.12\.2026: 2 % = .*20,00/)
+    expect(screen.getByTestId('bill-skonto-hint')).toHaveTextContent(/Skonto bis 22\.12\.2099: 2,5 % = .*25,00/)
   })
 
-  it('shows no Skonto line for a vendor without Skonto', () => {
-    render(<PurchaseBillSummaryCard invoice={bill({})} />)
+  it.each([
+    ['saved before the snapshot', { skonto_deadline: null, skonto_percent: null }],
+    ['paid', { status: 'PAID' }],
+    ['past its deadline', { skonto_deadline: '2020-01-01T00:00:00.000Z' }],
+  ])('shows no Skonto line for a bill %s', (_label, overrides) => {
+    render(<PurchaseBillSummaryCard invoice={bill(overrides)} />)
 
     expect(screen.queryByTestId('bill-skonto-hint')).not.toBeInTheDocument()
   })

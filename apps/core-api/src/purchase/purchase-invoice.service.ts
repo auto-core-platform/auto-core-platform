@@ -29,6 +29,20 @@ import {
 
 import Decimal = Prisma.Decimal;
 
+/** Skonto deadline is a calendar day: store it as UTC midnight of the sent yyyy-MM-dd. */
+function skontoSnapshot(data: {
+  skontoDeadline?: string | null;
+  skontoPercent?: number | null;
+}) {
+  const hasSkonto = data.skontoDeadline != null && data.skontoPercent != null;
+  return {
+    skonto_deadline: hasSkonto
+      ? new Date(`${data.skontoDeadline!.slice(0, 10)}T00:00:00.000Z`)
+      : null,
+    skonto_percent: hasSkonto ? data.skontoPercent : null,
+  };
+}
+
 @Injectable()
 export class PurchaseInvoiceService {
   constructor(
@@ -251,6 +265,7 @@ export class PurchaseInvoiceService {
           ),
           invoice_date: new Date(data.invoiceDate),
           due_date: new Date(data.dueDate),
+          ...skontoSnapshot(data),
           status: PurchaseInvoiceStatus.DRAFT,
           total_amount: totalAmount,
           lines: {
@@ -354,6 +369,7 @@ export class PurchaseInvoiceService {
           ),
           invoice_date: new Date(data.invoiceDate),
           due_date: new Date(data.dueDate),
+          ...skontoSnapshot(data),
           total_amount: totalAmount,
         },
       });

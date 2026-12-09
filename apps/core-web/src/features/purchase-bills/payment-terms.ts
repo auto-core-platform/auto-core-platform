@@ -36,3 +36,18 @@ export function computeSkonto(
   if (!deadline) return null
   return { deadline, percent, amount: Math.round(grossTotal * percent) / 100 }
 }
+
+/**
+ * Skonto stored on a bill when it was saved. Only an open (posted) bill whose deadline has not passed offers it;
+ * bills saved before AUT-1537 have no snapshot.
+ */
+export function skontoFromSnapshot(
+  bill: { status: string; skonto_deadline?: string | null; skonto_percent?: string | null; total_amount: string },
+  today: Date,
+): SkontoOffer | null {
+  if (bill.status !== 'POSTED' || !bill.skonto_deadline) return null
+  const deadline = bill.skonto_deadline.slice(0, 10)
+  const percent = Number(bill.skonto_percent)
+  if (!Number.isFinite(percent) || percent <= 0 || deadline < format(today, 'yyyy-MM-dd')) return null
+  return { deadline, percent, amount: Math.round(Number(bill.total_amount) * percent) / 100 }
+}

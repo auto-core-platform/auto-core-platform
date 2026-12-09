@@ -132,6 +132,40 @@ describe('PurchaseInvoiceService', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
+    it('stores the Skonto snapshot sent with the bill and clears it without one (AUT-1537)', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'vendor-1' });
+      mockPrisma.purchaseInvoice.create.mockResolvedValue({
+        id: 'inv-2',
+        status: PurchaseInvoiceStatus.DRAFT,
+        lines: [],
+      });
+      const base = {
+        vendorId: 'vendor-1',
+        vendorInvoiceNumber: 'INV-101',
+        invoiceDate: '2026-09-01',
+        dueDate: '2026-09-30',
+        items: [],
+      };
+
+      await service.create({
+        ...base,
+        skontoDeadline: '2026-09-15',
+        skontoPercent: 2,
+      });
+      await service.create({ ...base, skontoDeadline: null, skontoPercent: null });
+
+      const [withSkonto, without] =
+        mockPrisma.purchaseInvoice.create.mock.calls.map(
+          (call: [{ data: Record<string, unknown> }]) => call[0].data,
+        );
+      expect(withSkonto.skonto_deadline).toEqual(
+        new Date('2026-09-15T00:00:00.000Z'),
+      );
+      expect(withSkonto.skonto_percent).toBe(2);
+      expect(without.skonto_deadline).toBeNull();
+      expect(without.skonto_percent).toBeNull();
+    });
+
     it('should create an invoice, increment PO items, and emit realtime event', async () => {
       mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'vendor-1' });
       mockPrisma.purchaseOrderItem.findMany.mockResolvedValue([
