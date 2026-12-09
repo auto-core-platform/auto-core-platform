@@ -71,6 +71,7 @@ const DOCUMENT_PAGE_PATH: Record<AccountingExportDocumentKind, string> = {
   INVOICE: '/sales/invoices/:id',
   CREDIT_NOTE: '/finance/credit-notes/:id',
   STOCK_ADJUSTMENT: '/inventory/:itemId/ledger?movement=:id',
+  PURCHASE_INVOICE: '/purchase-bills/:id',
 };
 
 export function accountingExportDocumentHref(
@@ -117,6 +118,7 @@ const KIND_SEARCH_LABEL: Record<AccountingExportDocumentKind, string> = {
   INVOICE: 'invoice',
   CREDIT_NOTE: 'credit note',
   STOCK_ADJUSTMENT: 'stock adjustment',
+  PURCHASE_INVOICE: 'purchase invoice',
 };
 
 // The Date column shows the day as "05 Mar 2026", so search matches that text too.

@@ -512,6 +512,7 @@
     "MIGRATION_UNKNOWN_ENUM_VALUE": "Migration unknown enum value.",
     "MIGRATION_UNSUPPORTED_CAPABILITY": "Migration unsupported capability.",
     "MIGRATION_UNSUPPORTED_FORMAT_VERSION": "Migration unsupported format version.",
+    "MISSING_CREDITOR_ACCOUNT": "Missing creditor account.",
     "MISSING_LABOR_REFERENCE": "Labor position requires a configured labor operation",
     "MISSING_OWNERSHIP_EVIDENCE": "Ownership evidence is missing.",
     "MISSING_PART_REFERENCE": "Part position requires a catalog item",

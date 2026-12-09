@@ -512,6 +512,7 @@
     "MIGRATION_UNKNOWN_ENUM_VALUE": "Ein Feld in einer CSV-Zeile enthält einen nicht zulässigen Wert.",
     "MIGRATION_UNSUPPORTED_CAPABILITY": "Für diese CSV-Datei ist noch kein Import verfügbar.",
     "MIGRATION_UNSUPPORTED_FORMAT_VERSION": "Diese Manifest-Formatversion wird nicht unterstützt.",
+    "MISSING_CREDITOR_ACCOUNT": "Beim Lieferanten fehlt das Kreditorenkonto.",
     "MISSING_LABOR_REFERENCE": "Arbeitsposition erfordert einen konfigurierten Arbeitsvorgang.",
     "MISSING_OWNERSHIP_EVIDENCE": "Eigentumsnachweis fehlt.",
     "MISSING_PART_REFERENCE": "Teileposition erfordert einen Katalogartikel.",

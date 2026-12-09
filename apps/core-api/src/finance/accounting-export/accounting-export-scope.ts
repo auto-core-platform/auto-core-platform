@@ -1,7 +1,12 @@
 import { ForbiddenException } from '@nestjs/common';
 import { InvoiceStatus, TransactionType } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
+import {
+  DATEV_ALLOCATION_RULES,
+  type AccountingExportAllocationRules,
+} from './accounting-export-allocation-rules.js';
 import { buildExportDocumentDateFilter } from './accounting-export-period.js';
+import { listPurchaseInvoiceSiteIds } from './accounting-export-purchase-invoices.js';
 
 export type AccountingExportSite = {
   id: string;
@@ -16,6 +21,7 @@ export async function listAccountingExportSites(
   legalEntityId: string,
   dateFrom: Date,
   dateTo: Date,
+  rules: AccountingExportAllocationRules = DATEV_ALLOCATION_RULES,
 ): Promise<AccountingExportSite[]> {
   const dateFilter = buildExportDocumentDateFilter(dateFrom, dateTo);
   const entitySites = await prisma.site.findMany({
@@ -24,54 +30,65 @@ export async function listAccountingExportSites(
   });
   const entitySiteIds = entitySites.map((site) => site.id);
 
-  const [invoiceSiteIds, creditSiteIds, adjustmentSiteIds] = await Promise.all([
-    prisma.invoice.findMany({
-      where: {
-        tenant_id: tenantId,
-        legal_entity_id: legalEntityId,
-        site_id: { not: null },
-        status: {
-          in: [
-            InvoiceStatus.FINALIZED,
-            InvoiceStatus.ISSUED,
-            InvoiceStatus.PAID,
-            InvoiceStatus.CANCELLED,
-          ],
-        },
-        date: dateFilter,
-      },
-      select: { site_id: true },
-      distinct: ['site_id'],
-    }),
-    prisma.creditNote.findMany({
-      where: {
-        tenant_id: tenantId,
-        legal_entity_id: legalEntityId,
-        status: 'FINALIZED',
-        date: dateFilter,
-      },
-      select: { site_id: true },
-      distinct: ['site_id'],
-    }),
-    entitySiteIds.length > 0
-      ? prisma.inventoryTransaction.findMany({
-          where: {
-            tenant_id: tenantId,
-            site_id: { in: entitySiteIds },
-            type: TransactionType.ADJUSTMENT,
-            cost_basis: { not: null },
-            createdAt: dateFilter,
+  const [invoiceSiteIds, creditSiteIds, adjustmentSiteIds, purchaseSiteIds] =
+    await Promise.all([
+      prisma.invoice.findMany({
+        where: {
+          tenant_id: tenantId,
+          legal_entity_id: legalEntityId,
+          site_id: { not: null },
+          status: {
+            in: [
+              InvoiceStatus.FINALIZED,
+              InvoiceStatus.ISSUED,
+              InvoiceStatus.PAID,
+              InvoiceStatus.CANCELLED,
+            ],
           },
-          select: { site_id: true },
-          distinct: ['site_id'],
-        })
-      : Promise.resolve([]),
-  ]);
+          date: dateFilter,
+        },
+        select: { site_id: true },
+        distinct: ['site_id'],
+      }),
+      prisma.creditNote.findMany({
+        where: {
+          tenant_id: tenantId,
+          legal_entity_id: legalEntityId,
+          status: 'FINALIZED',
+          date: dateFilter,
+        },
+        select: { site_id: true },
+        distinct: ['site_id'],
+      }),
+      entitySiteIds.length > 0
+        ? prisma.inventoryTransaction.findMany({
+            where: {
+              tenant_id: tenantId,
+              site_id: { in: entitySiteIds },
+              type: TransactionType.ADJUSTMENT,
+              cost_basis: { not: null },
+              createdAt: dateFilter,
+            },
+            select: { site_id: true },
+            distinct: ['site_id'],
+          })
+        : Promise.resolve([]),
+      rules.supportsPurchaseInvoices
+        ? listPurchaseInvoiceSiteIds(
+            prisma,
+            tenantId,
+            legalEntityId,
+            dateFrom,
+            dateTo,
+          )
+        : Promise.resolve([]),
+    ]);
 
   const siteIds = [
     ...new Set(
       [...invoiceSiteIds, ...creditSiteIds, ...adjustmentSiteIds]
         .map((row) => row.site_id)
+        .concat(purchaseSiteIds)
         .filter((siteId): siteId is string => Boolean(siteId)),
     ),
   ];
