@@ -40,10 +40,6 @@ import {
 } from './invoice-snapshot-v2.js';
 import type { ResolvedInvoiceOwnership } from './invoice-ownership.resolver.js';
 import {
-  allowedInvoiceTaxRates,
-  assertInvoiceLineTaxRateAllowed,
-} from '../sales/helpers/invoice-item-validation.helpers.js';
-import {
   addCalendarDays,
   calendarDateInTimeZone,
   DEFAULT_INVOICE_TIME_ZONE,
@@ -870,12 +866,7 @@ export async function resolveInvoiceLineAllocations(
       : [];
   const catalogItemMap = new Map(catalogItems.map((item) => [item.id, item]));
 
-  return invoice.items.map((item, index) => {
-    assertInvoiceLineTaxRateAllowed(
-      item.tax_rate,
-      index,
-      allowedInvoiceTaxRates(seller.country_iso),
-    );
+  return invoice.items.map((item) => {
     const allocation = resolveLineAllocation({
       invoice,
       item,
