@@ -518,7 +518,8 @@
       "deleteFailed": "Bestellung konnte nicht gelöscht werden"
     },
     "sales": {
-      "fetchInvoiceFailed": "Rechnung konnte nicht geladen werden"
+      "fetchInvoiceFailed": "Rechnung konnte nicht geladen werden",
+      "fetchBillableOrdersFailed": "Abzurechnende Aufträge konnten nicht geladen werden"
     },
     "vehicles": {
       "createFailed": "Fahrzeug konnte nicht erstellt werden",

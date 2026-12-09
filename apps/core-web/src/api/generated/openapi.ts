@@ -1179,6 +1179,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales/invoices/billable-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Completed sales and workshop orders without an invoice (tenant and site scoped) */
+        get: operations["SalesController_billableOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sales/invoices/capped-count": {
         parameters: {
             query?: never;
@@ -10062,6 +10079,25 @@ export interface components {
         CustomerBlockOverrideDto: {
             overrideCustomerBlock?: boolean;
             blockOverrideReason?: string;
+        };
+        BillableOrderDto: {
+            id: string;
+            order_number: string;
+            customer_name: string;
+            /** Format: date-time */
+            completed_at: string;
+        };
+        BillableOrdersResponseDto: {
+            /** @description Completed sales orders without an invoice. */
+            sales_order_total: number;
+            /** @description Completed workshop orders without an invoice. */
+            workshop_order_total: number;
+            /** @description Sum of both order types. */
+            total: number;
+            /** @description Capped preview. */
+            sales_orders: components["schemas"]["BillableOrderDto"][];
+            /** @description Capped preview. */
+            workshop_orders: components["schemas"]["BillableOrderDto"][];
         };
         InvoiceCursorPageResponseDto: {
             data: components["schemas"]["InvoiceResponseDto"][];
@@ -21417,6 +21453,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InvoiceResponseDto"];
+                };
+            };
+        };
+    };
+    SalesController_billableOrders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillableOrdersResponseDto"];
                 };
             };
         };
