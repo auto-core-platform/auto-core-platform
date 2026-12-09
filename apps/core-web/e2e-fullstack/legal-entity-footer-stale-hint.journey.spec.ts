@@ -55,7 +55,7 @@ for (const viewport of [
       const adjust = hint.getByRole('button', { name: 'Jetzt anpassen' })
       await expect(adjust).toBeVisible()
       await adjust.scrollIntoViewIfNeeded()
-      await testInfo.attach(`footer-stale-hint-de-${viewport.label}`, {
+      await testInfo.attach(`footer-stale-hint-fullstack-de-${viewport.label}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
       })
@@ -67,7 +67,7 @@ for (const viewport of [
       await footerField.fill(`${name} · ${NEW_STREET} · 1010 Wien · UID ATU12345678`)
       await expect(hint).toHaveCount(0)
       await footerField.scrollIntoViewIfNeeded()
-      await testInfo.attach(`footer-stale-hint-cleared-de-${viewport.label}`, {
+      await testInfo.attach(`footer-stale-hint-cleared-fullstack-de-${viewport.label}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
       })
