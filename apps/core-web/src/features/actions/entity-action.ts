@@ -181,6 +181,7 @@ export const ENTITY_ACTION_IDS = {
   salesOrderDelete: 'salesOrder.delete',
   salesOrderCreateInvoice: 'salesOrder.createInvoice',
   salesOrderReleasePicks: 'salesOrder.releasePicks',
+  salesOrderAdvanceStatus: 'salesOrder.advanceStatus',
   invoiceBacklogCreateSales: 'invoiceBacklog.createSales',
   invoiceBacklogCreateWorkshop: 'invoiceBacklog.createWorkshop',
   invoiceBacklogRetry: 'invoiceBacklog.retry',
@@ -432,7 +433,7 @@ export function toDataTableContextActions<TRecord extends object, TRunContext>(
     .filter((definition) => !definition.children)
     .map((definition) => ({
       id: definition.id,
-      label: definition.label,
+      label: definition.labelFor?.(record) ?? definition.label,
       destructive: definition.destructive,
       onClick: () => {
         executeEntityAction(definition, record, runContext)
