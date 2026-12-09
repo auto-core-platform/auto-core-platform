@@ -69,12 +69,12 @@ export default function MechanicQueuePage() {
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-2 p-3 sm:space-y-6 sm:p-6">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-2 sm:gap-3">
         <div className="min-w-0">
-          <h1 className="truncate whitespace-nowrap text-xl font-semibold tracking-tight sm:text-2xl">{t('mechanic.queue.title')}</h1>
+          <h1 className="truncate whitespace-nowrap text-base font-semibold tracking-tight sm:text-2xl">{t('mechanic.queue.title')}</h1>
           <p className="text-muted-foreground max-sm:hidden">{t('mechanic.queue.description')}</p>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           <MechanicQueuePunch
             clockResponse={clockResponse}
             clockError={clockError}
@@ -84,7 +84,7 @@ export default function MechanicQueuePage() {
           {scanEnabled ? (
             <Button
               variant="outline"
-              className="min-h-11 min-w-11 gap-2"
+              className="min-h-11 min-w-11 gap-2 max-sm:w-11 max-sm:px-0"
               data-action-id="workshop.scanTyreLabel"
               onClick={() => openTyreLabelScanner()}
             >
@@ -92,7 +92,7 @@ export default function MechanicQueuePage() {
               <span className="max-sm:sr-only">{t('mechanic.queue.scanLabel')}</span>
             </Button>
           ) : null}
-          <Button asChild variant="outline" className="min-h-11 min-w-11 gap-2">
+          <Button asChild variant="outline" className="min-h-11 min-w-11 gap-2 max-sm:w-11 max-sm:px-0">
             <Link to={MECHANIC_ROUTE_PATHS.leave} data-testid="mechanic-leave-link">
               <CalendarDays className="h-4 w-4" aria-hidden="true" />
               <span className="max-sm:sr-only">{t('mechanic.queue.leaveLink')}</span>
@@ -100,7 +100,7 @@ export default function MechanicQueuePage() {
           </Button>
           <Button
             variant="outline"
-            className="min-h-11 min-w-11"
+            className="min-h-11 min-w-11 max-sm:w-11 max-sm:px-0"
             onClick={() => setNotificationsOpen(true)}
             aria-label={t('mechanic.queue.notifications')}
           >
@@ -108,7 +108,7 @@ export default function MechanicQueuePage() {
           </Button>
           <Button
             variant="outline"
-            className="min-h-11 min-w-11"
+            className="min-h-11 min-w-11 max-sm:w-11 max-sm:px-0"
             onClick={() => void refetch()}
             aria-label={t('mechanic.queue.refreshAria')}
           >
