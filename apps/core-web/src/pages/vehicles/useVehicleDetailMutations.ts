@@ -10,7 +10,7 @@ import { getErrorMessage } from '@/lib/error-utils'
 import type { VehicleRegulatoryValues } from '@/components/vehicles/VehicleRegulatorySection'
 import { getCustomerName, type VehicleDetailResponse } from './vehicle-detail-model'
 import { handOverDayErrorKey, todayIsoDay, type HandOverDayErrorKey, validateHandOverDay } from './vehicle-owner-handover'
-import { formatPartyCustomerName } from './vehicle-party-model'
+import { findActiveOwner, formatPartyCustomerName } from './vehicle-party-model'
 
 export type EditableVehicleField = 'make' | 'model' | 'year' | 'engine_code' | 'vin' | 'plate'
 
@@ -68,7 +68,7 @@ export function useChangeCustomer(vehicle: VehicleDetailResponse) {
   const [validFrom, setValidFrom] = useState('')
   const [dateError, setDateError] = useState<string | null>(null)
 
-  const owner = parties?.find((party) => party.is_active && party.role === 'OWNER')
+  const owner = findActiveOwner(parties)
   const ownerStart = owner?.valid_from ?? null
 
   const openDialog = () => {
