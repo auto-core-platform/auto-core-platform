@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -19,7 +19,10 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { deSales } from '@/test/de-sales'
 import { changeUiLanguage } from '@/lib/i18n'
 import { formatCurrency } from '@/lib/format'
+import { triggerBlobDownload } from '@/lib/download'
 import { registerGermanUiForTests } from '@/test/german-ui'
+
+vi.mock('@/lib/download', () => ({ triggerBlobDownload: vi.fn() }))
 
 registerGermanUiForTests()
 
@@ -78,6 +81,8 @@ function makeInvoice(overrides: Partial<Invoice> = {}): Invoice {
   }
 }
 
+
+const rowOf = (number: string) => screen.getByText(number).closest('[data-table-row]') as HTMLElement
 
 const jsonResponse = (body: unknown): Response => ({ ok: true, json: async () => body }) as Response
 const BLOCK = 50
@@ -199,6 +204,23 @@ describe('InvoiceListPage', () => {
     expect(screen.getByRole('heading', { name: deSales.invoices.list.title })).toBeInTheDocument()
     expect(await screen.findByText('RE-2026-0001')).toBeInTheDocument()
     expect(screen.getByText('Ada Lovelace')).toBeInTheDocument()
+  })
+
+  it('AUT-1592: WHEN an invoice with a balance is exported THEN no CSV column holds phone-only or screen-reader text', async () => {
+    serveInvoices(() => [makeInvoice({ total_gross: '19900.00', paid_amount: '0.00', outstanding_amount: '19900.00' })])
+    renderPage()
+    await screen.findByText('RE-2026-0001')
+
+    fireEvent.click(screen.getByRole('button', { name: dt.exportCsv }))
+
+    await waitFor(() => expect(triggerBlobDownload).toHaveBeenCalledTimes(1))
+    const blob = vi.mocked(triggerBlobDownload).mock.calls[0]?.[0] as Blob
+    const [header, row] = (await blob.text()).trim().split(/\r?\n/)
+    const plain = (text: string) => text.replace(/\s+/g, ' ')
+    const cells = plain(row).split(';')
+    expect(cells.at(-1)).toBe(plain(formatCurrency(19900)))
+    expect(cells).toHaveLength(plain(header).split(';').length)
+    expect(plain(row)).not.toMatch(/Bezahlt:|Offen:/)
   })
 
   // AUT-946 scenario 1: capped count appears before page one — skeleton must not outlive the count.
@@ -375,18 +397,18 @@ describe('InvoiceListPage', () => {
     renderPage('/sales/invoices?filter_status=DRAFT,ISSUED')
 
     await screen.findByText('RE-2026-0001')
-    expect(screen.getByTestId('status-filter-chip-DRAFT')).toBeInTheDocument()
+    expect(screen.getByTestId('invoice-quick-filter-draft')).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByTestId('status-filter-chip-ISSUED')).toBeInTheDocument()
     const requests = vi.mocked(fetchWithAuth).mock.calls.map(([url]) => new URL(String(url), 'http://acp.test'))
     expect(requests.some((url) => !url.pathname.endsWith('/capped-count') && url.searchParams.get('status') === 'DRAFT,ISSUED')).toBe(true)
     expect(requests.some((url) => url.pathname.endsWith('/capped-count') && url.searchParams.get('status') === 'DRAFT,ISSUED')).toBe(true)
   })
 
-  it('WHEN a status chip is removed THEN the status leaves the request', async () => {
+  it('WHEN the Entwürfe quick filter is toggled off THEN the status leaves the request', async () => {
     renderPage('/sales/invoices?filter_status=DRAFT')
-    fireEvent.click(await screen.findByTestId('status-filter-chip-DRAFT'))
+    fireEvent.click(await screen.findByTestId('invoice-quick-filter-draft'))
 
-    await waitFor(() => expect(screen.queryByTestId('status-filter-chip-DRAFT')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.getByTestId('invoice-quick-filter-draft')).toHaveAttribute('aria-pressed', 'false'))
     await waitFor(() => {
       const last = new URL(String(vi.mocked(fetchWithAuth).mock.calls.at(-1)?.[0]), 'http://acp.test')
       expect(last.searchParams.has('status')).toBe(false)
@@ -404,13 +426,16 @@ describe('InvoiceListPage', () => {
   })
 
   it.each([
-    ['OVERDUE', ['RE-2026-0001'], ['RE-2026-0002', 'RE-2026-0003', 'RE-2026-0004']],
+    ['OVERDUE', ['RE-2026-0001'], ['RE-2026-0002', 'RE-2026-0003', 'RE-2026-0005']],
+    ['OPEN', ['RE-2026-0001', 'RE-2026-0002'], ['RE-2026-0003', 'RE-2026-0005', 'RE-D-1042']],
     ['DRAFT', ['RE-D-1042'], ['RE-2026-0001', 'RE-2026-0002', 'RE-2026-0003']],
   ])('WHEN the unpaged list has filter_status=%s THEN only matching invoices remain', (status, shown, hidden) => {
     asMock(salesApi.useInvoices).mockReturnValue({
       data: [
-        makeInvoice({ id: 'inv-late', invoice_number: 'RE-2026-0001', status: 'ISSUED', due_date: '2020-01-01T00:00:00.000Z' }),
-        makeInvoice({ id: 'inv-future', invoice_number: 'RE-2026-0002', status: 'ISSUED', due_date: '2999-01-01T00:00:00.000Z' }),
+        makeInvoice({ id: 'inv-late', invoice_number: 'RE-2026-0001', status: 'ISSUED', due_date: '2020-01-01T00:00:00.000Z', outstanding_amount: '119.00' }),
+        makeInvoice({ id: 'inv-future', invoice_number: 'RE-2026-0002', status: 'ISSUED', due_date: '2999-01-01T00:00:00.000Z', outstanding_amount: '119.00' }),
+        // Fully credited: the status stays ISSUED, but nothing is left to pay.
+        makeInvoice({ id: 'inv-credited', invoice_number: 'RE-2026-0005', status: 'ISSUED', due_date: '2020-01-01T00:00:00.000Z', outstanding_amount: '0.00' }),
         makeInvoice({ id: 'inv-paid', invoice_number: 'RE-2026-0003', status: 'PAID', due_date: '2020-01-01T00:00:00.000Z' }),
         makeInvoice({ id: 'inv-draft', invoice_number: undefined, draft_number: 'RE-D-1042', status: 'DRAFT', due_date: '2999-01-01T00:00:00.000Z' }),
       ],
@@ -498,7 +523,7 @@ describe('InvoiceListPage', () => {
         paid_amount: '50.00',
         outstanding_amount: '70.00',
       }),
-      expectedTexts: ['Ausgestellt', 'Teilweise bezahlt', formatCurrency(50), formatCurrency(70), formatCurrency(120)],
+      expectedTexts: [deSales.invoices.paymentState.open, 'Teilweise bezahlt', formatCurrency(50), formatCurrency(70), formatCurrency(120)],
       absentTexts: [] as string[],
     },
     {
@@ -511,7 +536,7 @@ describe('InvoiceListPage', () => {
         paid_amount: '0.00',
         outstanding_amount: '120.00',
       }),
-      expectedTexts: ['Ausgestellt', formatCurrency(0), formatCurrency(120)],
+      expectedTexts: [deSales.invoices.paymentState.open, formatCurrency(0), formatCurrency(120)],
       absentTexts: ['Teilweise bezahlt'],
     },
     {
@@ -638,8 +663,12 @@ describe('InvoiceListPage', () => {
     renderPage('/sales/invoices?filter_status=ISSUED')
 
     await screen.findByText('RE-2026-0001')
-    expect(screen.getByTestId('status-filter-chip-ISSUED')).toHaveTextContent(deEnums.status.ISSUED)
-    expect(screen.getAllByText(deEnums.status.ISSUED)).toHaveLength(1)
+    expect(screen.getByTestId('status-filter-chip-ISSUED')).toHaveTextContent(deSales.invoices.paymentState.open)
+    const rows = document.querySelectorAll('[data-table-row]')
+    expect(rows).toHaveLength(2)
+    for (const row of rows) {
+      expect(row.textContent).not.toContain(deSales.invoices.paymentState.open)
+    }
     expect(screen.queryByRole('columnheader', { name: deSales.invoices.list.columns.status })).not.toBeInTheDocument()
 
     cleanup()
@@ -651,14 +680,51 @@ describe('InvoiceListPage', () => {
 
     await screen.findByText('RE-2026-0001')
     expect(screen.getByRole('columnheader', { name: deSales.invoices.list.columns.status })).toBeInTheDocument()
-    expect(screen.getAllByText(deEnums.status.ISSUED)).toHaveLength(2)
-    expect(screen.getAllByText(deEnums.status.DRAFT)).toHaveLength(2)
+    expect(within(rowOf('RE-2026-0001')).getAllByText(deSales.invoices.paymentState.open)).toHaveLength(1)
+    expect(screen.getAllByText(deEnums.status.DRAFT)).toHaveLength(1)
 
     cleanup()
     renderPage('/sales/invoices')
 
     await screen.findByText('RE-2026-0001')
-    expect(screen.getByText(deEnums.status.ISSUED)).toBeInTheDocument()
+    expect(within(rowOf('RE-2026-0001')).getAllByText(deSales.invoices.paymentState.open)).toHaveLength(1)
     expect(screen.getByText(deEnums.status.DRAFT)).toBeInTheDocument()
+  })
+
+  // AUT-1588: a credited row differs from the "Offen" chip, so it keeps its badge and the column stays.
+  it('keeps the Gutgeschrieben badge and the status column for a credited row under filter_status=FINALIZED', async () => {
+    serveInvoices(() => [
+      makeInvoice({ id: 'inv-1', invoice_number: 'RE-2026-0001', status: 'FINALIZED', paid_amount: '0.00', outstanding_amount: '119.00' }),
+      makeInvoice({ id: 'inv-9', invoice_number: 'RE-2026-0009', status: 'FINALIZED', paid_amount: '0.00', outstanding_amount: '0.00', credited_amount: '119.00' }),
+    ])
+    renderPage('/sales/invoices?filter_status=FINALIZED')
+
+    await screen.findByText('RE-2026-0009')
+    expect(screen.getByTestId('status-filter-chip-FINALIZED')).toHaveTextContent(deSales.invoices.paymentState.open)
+    expect(screen.getByRole('columnheader', { name: deSales.invoices.list.columns.status })).toBeInTheDocument()
+    expect(within(rowOf('RE-2026-0009')).getByText(deSales.invoices.paymentState.credited)).toBeInTheDocument()
+    expect(within(rowOf('RE-2026-0001')).queryByText(deSales.invoices.paymentState.credited)).not.toBeInTheDocument()
+  })
+
+  // AUT-1588: the CSV is built from the rendered cells, so it carries the same terms.
+  it('exports Offen and Gutgeschrieben for FINALIZED and ISSUED rows, never Abgeschlossen or Ausgestellt', async () => {
+    serveInvoices(() => [
+      makeInvoice({ id: 'inv-1', invoice_number: 'RE-2026-0010', status: 'FINALIZED', paid_amount: '0.00', outstanding_amount: '119.00' }),
+      makeInvoice({ id: 'inv-2', invoice_number: 'RE-2026-0004', status: 'ISSUED', paid_amount: '0.00', outstanding_amount: '119.00' }),
+      makeInvoice({ id: 'inv-9', invoice_number: 'RE-2026-0009', status: 'FINALIZED', paid_amount: '0.00', outstanding_amount: '0.00', credited_amount: '119.00' }),
+    ])
+    renderPage('/sales/invoices')
+
+    await screen.findByText('RE-2026-0009')
+    fireEvent.click(screen.getByRole('button', { name: deCommon.dataTable.exportCsv }))
+    await waitFor(() => expect(triggerBlobDownload).toHaveBeenCalled())
+    const csv = await vi.mocked(triggerBlobDownload).mock.calls.at(-1)![0].text()
+    const lineOf = (number: string) => csv.split(/\r?\n/).find((line) => line.includes(number)) ?? ''
+
+    expect(lineOf('RE-2026-0010')).toContain(deSales.invoices.paymentState.open)
+    expect(lineOf('RE-2026-0004')).toContain(deSales.invoices.paymentState.open)
+    expect(lineOf('RE-2026-0009')).toContain(deSales.invoices.paymentState.credited)
+    expect(csv).not.toContain('Abgeschlossen')
+    expect(csv).not.toContain('Ausgestellt')
   })
 })
