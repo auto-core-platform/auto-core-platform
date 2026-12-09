@@ -23,6 +23,7 @@ export type ReceivedItemInput = {
   itemId: string;
   quantity: number;
   locationId?: string;
+  overDelivery?: 'ACCEPT' | 'REJECT';
 };
 
 import { SiteContextService } from '../site/site-context.service.js';
@@ -166,6 +167,24 @@ export class PurchaseService {
       tenantId,
       siteId,
       params,
+    );
+  }
+
+  async findAllByTotal(
+    params: Prisma.PurchaseOrderFindManyArgs,
+    direction: 'asc' | 'desc',
+    skip: number,
+    take: number,
+  ): Promise<PaginatedPurchaseOrderResult> {
+    const [tenantId, siteId] = await this.getScope();
+    return helpers.executeFindAllPurchaseOrdersByTotal(
+      this.prisma,
+      tenantId,
+      siteId,
+      params,
+      direction,
+      skip,
+      take,
     );
   }
 

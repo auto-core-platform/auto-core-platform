@@ -5,7 +5,10 @@ import {
   WorkshopTaskStatus,
 } from '@prisma/client';
 import type { MechanicQueueItemDto } from './dto/mechanic-queue-item.dto.js';
-import type { MechanicTaskDetailDto } from './dto/mechanic-task-detail.dto.js';
+import type {
+  MechanicLatestFindingDto,
+  MechanicTaskDetailDto,
+} from './dto/mechanic-task-detail.dto.js';
 
 export const QUEUE_ORDER_STATUSES: WorkshopOrderStatus[] = [
   WorkshopOrderStatus.INTAKE,
@@ -54,6 +57,8 @@ export type RawQueueTaskRecord = {
     id: string;
     order_number: string;
     reported_issue: string | null;
+    scheduled_start_at?: Date | null;
+    scheduled_end_at?: Date | null;
     vehicle: {
       id: string;
       make: string;
@@ -140,6 +145,8 @@ export function mapToMechanicQueueItem(
     scheduledDate: task.scheduled_date
       ? task.scheduled_date.toISOString().split('T')[0]
       : null,
+    orderScheduledStartAt: order.scheduled_start_at?.toISOString() ?? null,
+    orderScheduledEndAt: order.scheduled_end_at?.toISOString() ?? null,
     hasOpenLaborEntry: openLabor !== null,
     laborStartedAt: openLabor ? openLabor.started_at : null,
     partLines: task.line_items.map((li) => ({
@@ -150,6 +157,25 @@ export function mapToMechanicQueueItem(
     })),
     updatedAt: task.updatedAt,
   } satisfies MechanicQueueItemDto;
+}
+
+export interface TaskLaborTime {
+  startedAt: Date | null;
+  minutesTotal: number;
+}
+
+/**
+ * Sums labor entry durations in whole minutes; open entries run until `now`.
+ */
+export function sumLaborMinutes(
+  entries: ReadonlyArray<{ started_at: Date; ended_at: Date | null }>,
+  now: Date,
+): number {
+  const ms = entries.reduce((sum, e) => {
+    const end = e.ended_at ?? now;
+    return sum + Math.max(0, end.getTime() - e.started_at.getTime());
+  }, 0);
+  return Math.floor(ms / 60000);
 }
 
 export type RunningTaskRecord = {
@@ -171,7 +197,9 @@ export function mapToMechanicTaskDetail(
   task: RawTaskDetailRecord,
   hasOpenLaborEntry: boolean,
   blockingLineIds: ReadonlySet<string> = new Set(),
+  labor: TaskLaborTime = { startedAt: null, minutesTotal: 0 },
   runningElsewhere: RunningTaskRecord | null = null,
+  latestFinding: MechanicLatestFindingDto | null = null,
 ): MechanicTaskDetailDto {
   const order = task.workshop_order;
   const vehicle = order.vehicle;
@@ -182,6 +210,8 @@ export function mapToMechanicTaskDetail(
     taskTitle: task.title,
     taskStatus: task.status,
     hasOpenLaborEntry,
+    laborStartedAt: labor.startedAt ? labor.startedAt.toISOString() : null,
+    laborMinutesTotal: labor.minutesTotal,
     runningTask: runningElsewhere
       ? {
           taskId: runningElsewhere.workshop_task.id,
@@ -221,6 +251,7 @@ export function mapToMechanicTaskDetail(
       partExecutionStatus: li.part_execution_status ?? null,
       blocksCompletion: blockingLineIds.has(li.id),
     })),
+    latestFinding,
     createdAt: task.createdAt,
     updatedAt: task.updatedAt,
   } satisfies MechanicTaskDetailDto;

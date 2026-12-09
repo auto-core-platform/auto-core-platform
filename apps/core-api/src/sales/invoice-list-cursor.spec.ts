@@ -1,6 +1,7 @@
 import {
   buildInvoiceListWhere,
   invoiceListFilterContext,
+  invoiceListNeedsBalance,
   parseInvoiceStatusFilter,
   resolveInvoiceCursorLimit,
   resolveInvoiceCursorSort,
@@ -136,16 +137,38 @@ describe('invoice list cursor helpers', () => {
     });
   });
 
-  it('WHEN the status is OVERDUE THEN issued or finalized invoices past their due date match', () => {
-    const where = buildInvoiceListWhere('tenant-1', { status: 'OVERDUE' }, NOW);
+  it('WHEN the status is OVERDUE THEN issued or finalized invoices past their due date with a balance match', () => {
+    const where = buildInvoiceListWhere('tenant-1', { status: 'OVERDUE' }, NOW, ['inv-1']);
     expect(where.AND).toContainEqual({
       OR: [
         {
           status: { in: ['FINALIZED', 'ISSUED'] },
           due_date: { lt: new Date('2030-06-15T00:00:00.000Z') },
+          id: { in: ['inv-1'] },
         },
       ],
     });
+  });
+
+  it('WHEN the status is OPEN THEN only issued or finalized invoices with a balance match, without a due date condition', () => {
+    const where = buildInvoiceListWhere('tenant-1', { status: 'OPEN' }, NOW, ['inv-1']);
+    expect(where.AND).toContainEqual({
+      OR: [{ status: { in: ['FINALIZED', 'ISSUED'] }, id: { in: ['inv-1'] } }],
+    });
+  });
+
+  it('WHEN no invoice has a balance THEN OPEN matches the empty id list instead of every invoice', () => {
+    const where = buildInvoiceListWhere('tenant-1', { status: 'OPEN' }, NOW);
+    expect(where.AND).toContainEqual({
+      OR: [{ status: { in: ['FINALIZED', 'ISSUED'] }, id: { in: [] } }],
+    });
+  });
+
+  it('WHEN the status is only DRAFT or PAID THEN no balance lookup is needed, for OPEN and OVERDUE it is', () => {
+    expect(invoiceListNeedsBalance({ status: 'DRAFT,PAID' })).toBe(false);
+    expect(invoiceListNeedsBalance({})).toBe(false);
+    expect(invoiceListNeedsBalance({ status: 'OPEN' })).toBe(true);
+    expect(invoiceListNeedsBalance({ status: 'DRAFT,OVERDUE' })).toBe(true);
   });
 
   it('WHEN status and search are combined THEN both must match', () => {
