@@ -1710,3 +1710,100 @@ test.describe('Stock transfer list filters (AUT-1665)', () => {
     expect(errors).toEqual([])
   })
 })
+
+/** AUT-1674: a 422 from ship/receive names part number and bin code, and marks the position. */
+test.describe('Stock Transfer action errors name the position (AUT-1674)', () => {
+  const failures = [
+    {
+      name: 'ship-insufficient-stock',
+      status: 'APPROVED' as const,
+      quantities: { approved: '100.000', shipped: '0.000', received: '0.000' },
+      activeSiteId: MAIN_SITE_ID,
+      endpoint: 'ship',
+      button: DE_INVENTORY.actions.ship,
+      body: {
+        code: 'STOCK_TRANSFER_INSUFFICIENT_STOCK',
+        lineId: 'line-1',
+        sku: 'OF-1007-MAH',
+        locationCode: 'WH-VIE-01-A01',
+        available: '5',
+        requested: '100',
+      },
+      expected: 'OF-1007-MAH: auf WH-VIE-01-A01 nur 5 Stk. verfügbar (100 benötigt).',
+    },
+    {
+      name: 'receive-frozen-bin',
+      status: 'SHIPPED' as const,
+      quantities: { approved: '4.000', shipped: '4.000', received: '1.000' },
+      activeSiteId: GRZ_SITE_ID,
+      endpoint: 'receive',
+      button: DE_INVENTORY.actions.receiveStock,
+      body: {
+        code: 'STOCK_TRANSFER_DEST_BIN_FROZEN',
+        lineId: 'line-1',
+        sku: 'OF-1007-MAH',
+        locationCode: 'WH-GRZ-01-B07',
+      },
+      expected: 'OF-1007-MAH: Der Rest muss auf WH-GRZ-01-B07 gebucht werden.',
+    },
+  ]
+
+  for (const failure of failures) {
+    for (const size of [
+      { width: 1280, height: 900 },
+      { width: 375, height: 812 },
+    ]) {
+      test(`WHEN ${failure.endpoint} fails with ${failure.body.code} THEN the toast and the position name part and bin, no UUID (${size.width}px)`, async ({
+        page,
+      }, testInfo) => {
+        const consoleErrors: string[] = []
+        const failedResponses: string[] = []
+        page.on('console', (msg) => {
+          if (msg.type() === 'error' && !msg.text().startsWith('Failed to load resource')) consoleErrors.push(msg.text())
+        })
+        page.on('pageerror', (error) => consoleErrors.push(error.message))
+        page.on('response', (res) => {
+          const mockedAction = res.url().endsWith(`/api/stock-transfers/${BIN_DETAIL_ID}/${failure.endpoint}`)
+          if (res.url().includes('/api/stock-transfers') && !mockedAction && res.status() >= 400) {
+            failedResponses.push(`${res.request().method()} ${res.url()} ${res.status()}`)
+          }
+        })
+        await page.setViewportSize(size)
+        await routeTransferDetail(page, binTransfer(failure.status, failure.quantities), {
+          locations: QA_BINS,
+          activeSiteId: failure.activeSiteId,
+          items: [{ id: CATALOG_ITEM_ID, sku: 'OF-1007-MAH', name: 'Oil Filter' }],
+        })
+        await page.route(
+          AutoCorePage.apiRouteMatcher(`/api/stock-transfers/${BIN_DETAIL_ID}/${failure.endpoint}`),
+          async (route) => {
+            await route.fulfill({
+              status: 422,
+              contentType: 'application/json',
+              body: JSON.stringify({ statusCode: 422, message: 'x', ...failure.body }),
+            })
+          },
+        )
+
+        const row = page.locator('[data-table-row="true"]')
+        if (failure.endpoint === 'receive') {
+          await row.getByPlaceholder(detailCopy.receiveQtyPlaceholder).fill('3')
+        }
+        await page.getByRole('button', { name: failure.button, exact: true }).click()
+
+        await expect(row.getByRole('alert')).toHaveText(failure.expected)
+        await expect(page.getByText(failure.expected)).toHaveCount(1)
+        await expect(page.locator('[data-sonner-toast]').getByText(DE_INVENTORY.stockTransfers.detail.toast.actionFailed)).toBeVisible()
+        await expect(page.locator('body')).not.toContainText(SOURCE_BIN_UUID)
+        expect(consoleErrors).toEqual([])
+        expect(failedResponses).toEqual([])
+        await row.getByRole('alert').scrollIntoViewIfNeeded()
+        await expect(row.getByRole('alert')).toBeInViewport({ ratio: 1 })
+        await testInfo.attach(`stock-transfer-${failure.name}-de-${size.width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+      })
+    }
+  }
+})
