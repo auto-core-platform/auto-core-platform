@@ -70,6 +70,12 @@ export const PEOPLE_OPERATIONS: OperationTable = {
     'self',
     ['employee_identity', 'own_record'],
   ),
+  'HrController.previewLeave': op(
+    'hr.self.leave.create',
+    BACK_OFFICE_TECH,
+    'self',
+    ['employee_identity', 'own_record'],
+  ),
   'HrController.createEmployeeLeave': op('hr.leave.create', ADMINS, 'tenant'),
   'HrController.cancelLeave': op(
     'hr.leave.cancel',
@@ -98,5 +104,7 @@ export const PEOPLE_OPERATIONS: OperationTable = {
   'TenantMemberController.invite': op('member.invite', ADMINS, 'tenant'),
   'TenantMemberController.resendInvite': op('member.invite', ADMINS, 'tenant'),
   'TenantMemberController.update': op('member.update', ADMINS, 'tenant'),
+  'TenantMemberController.getSites': op('member.read', ADMINS, 'tenant'),
+  'TenantMemberController.setSites': op('member.update', ADMINS, 'tenant'),
   'TenantMemberController.remove': op('member.update', ADMINS, 'tenant'),
 };

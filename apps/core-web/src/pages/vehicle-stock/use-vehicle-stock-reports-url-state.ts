@@ -1,14 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { yearToDateInputRange } from '@/lib/date-utils'
 import { VEHICLE_STOCK_REPORT_AGE_BUCKETS, type VehicleStockReportTab } from '@/features/actions/vehicle-stock-reports-actions'
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const ROLES = ['USED', 'NEW', 'DEMO']
 const STATUSES = ['IN_STOCK', 'RESERVED', 'IN_PREP']
-
-export function defaultReportRange(now = new Date()) {
-  return { from: `${now.getFullYear()}-01-01`, to: now.toISOString().slice(0, 10) }
-}
 
 function oneOf(value: string | null, allowed: string[]) {
   return value !== null && allowed.includes(value) ? value : 'ALL'
@@ -48,7 +45,7 @@ function applyPatch(current: URLSearchParams, patch: VehicleStockReportsUrlPatch
 /** Report view state lives in the URL (replace, not push) so Back, reload and shared links keep it. */
 export function useVehicleStockReportsUrlState() {
   const [searchParams, setSearchParams] = useSearchParams()
-  const defaults = useMemo(() => defaultReportRange(), [])
+  const defaults = useMemo(() => yearToDateInputRange(), [])
   const rawPage = Number(searchParams.get('page'))
 
   const state: VehicleStockReportsUrlState = {

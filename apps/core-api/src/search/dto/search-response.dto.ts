@@ -25,6 +25,13 @@ export class SearchResultDto {
   score!: number;
 
   @ApiPropertyOptional({
+    type: Boolean,
+    description:
+      'True for a similarity hit (probable typo), ranked after all exact hits.',
+  })
+  fuzzy?: true;
+
+  @ApiPropertyOptional({
     format: 'uuid',
     description: 'Owning site for site-scoped types.',
   })
