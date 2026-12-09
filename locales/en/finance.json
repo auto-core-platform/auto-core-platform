@@ -76,6 +76,7 @@
     "unitCost": "Unit cost",
     "unitPrice": "Unit price",
     "lineTotal": "Line total",
+    "value": "Value",
     "netColumn": "Net",
     "grossColumn": "Gross",
     "taxPercent": "Tax (%)",
@@ -334,18 +335,25 @@
       "orderNumber": "Order #",
       "created": "Created",
       "unbilledReceipts": "Unbilled receipts",
+      "totalNet": "Total (net)",
+      "openValue": "Open value",
       "vendorCard": "Vendor",
       "account": "Account: {{number}}",
       "lineItems": "Line items",
       "searchPartsPlaceholder": "Search part number or name…",
       "noVendorBrands": "No vendor brands configured.",
-      "noPartsForBrands": "No parts found for this vendor's brands.",
+      "noPartsForBrands": "No parts found.",
+      "otherBrandsGroup": "Not at {{vendor}}",
+      "otherBrandHint": "Orderable from {{vendors}}",
+      "otherBrandNoVendor": "No vendor for {{brand}}",
       "partsGroup": "Parts",
       "unitCostLabel": "Cost {{price}}",
       "unitCostMissing": "No cost",
       "qtyPlaceholder": "Qty",
       "addButton": "+ Add",
       "quickAddLabel": "Add item",
+      "noItemsHint": "Add parts first. Without items the order can be neither sent nor received.",
+      "noItemsHintLabel": "Hint about missing items",
       "createBill_one": "Create bill ({{count}} item)",
       "createBill_other": "Create bill ({{count}} items)",
       "cannotDeleteReceived": "Cannot delete items that have been received",
@@ -374,6 +382,7 @@
         "markedSent": "Purchase order marked as sent",
         "markSentFailed": "Failed to mark as sent",
         "received": "Goods received",
+        "createBill": "Record purchase invoice",
         "receiveFailed": "Failed to receive goods"
       },
       "receiveDialog": {
@@ -382,7 +391,10 @@
         "maxRemaining": "At most {{remaining}} open",
         "warehouse": "Target warehouse",
         "warehousePlaceholder": "Select warehouse"
-      }
+      },
+      "onOrderSuggestion": "{{qty}} on order",
+      "alreadyOrderedPurchaseOrder": "Already {{qty}} pcs ordered from {{partner}} ({{number}})",
+      "alreadyOrderedTransfer": "Already {{qty}} pcs in transit from {{partner}} ({{number}})"
     }
   },
   "purchaseBills": {

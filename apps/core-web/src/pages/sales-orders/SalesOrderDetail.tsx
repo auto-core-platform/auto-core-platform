@@ -162,6 +162,7 @@ export default function SalesOrderDetail() {
     listPath: APP_ROUTE_PATHS.salesOrders,
     currentLabel: order?.order_number ?? t('orders.detail.breadcrumbFallback'),
   })
+  const access = useAccess()
   const { createInvoice, saveNotes, handingOffInvoice } = useSalesOrderActions()
   const { flushRef, editorBlocked, setEditorBlocked, createInvoiceAfterSave } =
     useSalesOrderInvoiceAfterSave(createInvoice)
@@ -218,7 +219,7 @@ export default function SalesOrderDetail() {
           <SalesOrderScannerCard order={order} />
           <SalesOrderNotesCard
             notes={order.notes}
-            readOnly={order.status === 'INVOICED'}
+            readOnly={order.status === 'INVOICED' || !canUpdateSalesOrder(access)}
             onSave={(next) => saveNotes(order, next)}
           />
         </div>

@@ -7290,7 +7290,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get settlement state for an invoice (OWNER/ADMIN) */
+        /** Get settlement state for an invoice (OWNER/ADMIN/ACCOUNTING) */
         get: operations["SettlementController_getSettlement"];
         put?: never;
         /** Record full settlement for an issued invoice (OWNER/ADMIN) */
@@ -8719,6 +8719,10 @@ export interface components {
             /** @description Available quantity at this site (staging/transit excluded) */
             quantity_available: number;
         };
+        InventoryBrandVendorDto: {
+            id: string;
+            name: string;
+        };
         InventoryVendorCostDto: {
             vendor_id: string;
             /** @description Latest supplier unit cost (net) */
@@ -8727,6 +8731,17 @@ export interface components {
         InventoryDefaultLocationDto: {
             warehouse_root_id: string | null;
             location_id: string;
+        };
+        InventoryOnOrderSourceDto: {
+            /** @enum {string} */
+            kind: "PURCHASE_ORDER" | "STOCK_TRANSFER";
+            id: string;
+            /** @description Order or transfer number */
+            number: string;
+            /** @description Open quantity (not yet received) */
+            quantity: number;
+            /** @description Supplier (order) or origin site (transfer) */
+            partner_name: string | null;
         };
         InventorySuccessorRefDto: {
             id: string;
@@ -8744,6 +8759,8 @@ export interface components {
             name: string;
             brand: string;
             brand_id?: number | null;
+            /** @description Vendors supplying the brand; only set when notVendorId is used. */
+            brand_vendors?: components["schemas"]["InventoryBrandVendorDto"][];
             price: number;
             cost_price?: number | null;
             vendor_costs?: components["schemas"]["InventoryVendorCostDto"][];
@@ -8755,6 +8772,9 @@ export interface components {
             default_locations?: components["schemas"]["InventoryDefaultLocationDto"][];
             /** Format: int64 */
             revision: number;
+            /** @description Open quantity on order or in transit to this site (sent purchase orders, shipped transfers) */
+            quantity_on_order?: number;
+            on_order_sources?: components["schemas"]["InventoryOnOrderSourceDto"][];
             /** @description Direct successor (only set for superseded items) */
             superseded_by?: components["schemas"]["InventorySuccessorRefDto"] | null;
             /** @description End of the supersession chain with its available quantity */
@@ -8828,6 +8848,8 @@ export interface components {
             name: string;
             brand: string;
             brand_id?: number | null;
+            /** @description Vendors supplying the brand; only set when notVendorId is used. */
+            brand_vendors?: components["schemas"]["InventoryBrandVendorDto"][];
             price: number;
             cost_price?: number | null;
             vendor_costs?: components["schemas"]["InventoryVendorCostDto"][];
@@ -8839,6 +8861,9 @@ export interface components {
             default_locations?: components["schemas"]["InventoryDefaultLocationDto"][];
             /** Format: int64 */
             revision: number;
+            /** @description Open quantity on order or in transit to this site (sent purchase orders, shipped transfers) */
+            quantity_on_order?: number;
+            on_order_sources?: components["schemas"]["InventoryOnOrderSourceDto"][];
             /** @description Direct successor (only set for superseded items) */
             superseded_by?: components["schemas"]["InventorySuccessorRefDto"] | null;
         };
@@ -9628,6 +9653,16 @@ export interface components {
             vehicleId?: string;
             notes?: string;
             internalNotes?: string;
+            /**
+             * @description Supply (service) date or start of the supply period, YYYY-MM-DD. null clears it.
+             * @example 2026-11-30
+             */
+            supplyDateFrom?: string | null;
+            /**
+             * @description End of the supply period, YYYY-MM-DD. null or omitted means a single supply date.
+             * @example 2026-11-30
+             */
+            supplyDateTo?: string | null;
             items: components["schemas"]["CreateInvoiceItemDto"][];
         };
         WouldChangeItemDto: {
@@ -9923,6 +9958,16 @@ export interface components {
             date: string;
             /** Format: date-time */
             due_date: string;
+            /**
+             * @description Supply (service) date or start of the supply period; PDF falls back to the invoice date when empty.
+             * @example 2026-11-30T00:00:00.000Z
+             */
+            supply_date_from?: string | null;
+            /**
+             * @description End of the supply period (equals the start for one day).
+             * @example 2026-11-30T00:00:00.000Z
+             */
+            supply_date_to?: string | null;
             /** @example 100.00 */
             total_net: string;
             /** @example 20.00 */
@@ -10006,6 +10051,16 @@ export interface components {
             date: string;
             /** Format: date-time */
             due_date: string;
+            /**
+             * @description Supply (service) date or start of the supply period; PDF falls back to the invoice date when empty.
+             * @example 2026-11-30T00:00:00.000Z
+             */
+            supply_date_from?: string | null;
+            /**
+             * @description End of the supply period (equals the start for one day).
+             * @example 2026-11-30T00:00:00.000Z
+             */
+            supply_date_to?: string | null;
             /** @example 100.00 */
             total_net: string;
             /** @example 20.00 */
@@ -17712,6 +17767,8 @@ export interface components {
             availableQuantity?: number;
             /** @description Parts only: bin with the most available stock at the active site. */
             binLocation?: string | null;
+            /** @description Parts only: open quantity on order or in transit to the active site. */
+            onOrderQuantity?: number;
         };
         SearchGroupDto: {
             /** @enum {string} */
@@ -19763,6 +19820,7 @@ export interface operations {
                 cursor?: string;
                 limit?: number;
                 location?: string;
+                notVendorId?: string;
                 page?: number;
                 pageSize?: number;
                 /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */
@@ -19770,6 +19828,7 @@ export interface operations {
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: "sku" | "name" | "price";
+                vendorId?: string;
             };
             header?: {
                 /** @description Required in cursor mode (ADR-0038). */
@@ -21175,7 +21234,7 @@ export interface operations {
                 sortDirection?: "asc" | "desc";
                 /** @description Cursor mode only: `invoice_number` or `date` (default). */
                 sortField?: "invoice_number" | "date";
-                /** @description Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OVERDUE`. Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only. */
+                /** @description Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OPEN` (issued or finalized with a remaining balance) and `OVERDUE` (open and due date passed). Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only. */
                 status?: string;
             };
             header?: {
@@ -21295,7 +21354,7 @@ export interface operations {
         parameters: {
             query?: {
                 search?: string;
-                /** @description Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OVERDUE`. Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only. */
+                /** @description Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OPEN` (issued or finalized with a remaining balance) and `OVERDUE` (open and due date passed). Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only. */
                 status?: string;
             };
             header: {
