@@ -30,6 +30,7 @@ describe('HrController', () => {
     listTeamLeave: jest.Mock;
     updateLeave: jest.Mock;
     patchLeaveBalance: jest.Mock;
+    previewLeave: jest.Mock;
   };
   let workScheduleService: {
     findForEmployee: jest.Mock;
@@ -55,6 +56,7 @@ describe('HrController', () => {
       listTeamLeave: jest.fn(),
       updateLeave: jest.fn(),
       patchLeaveBalance: jest.fn(),
+      previewLeave: jest.fn(),
     };
     workScheduleService = {
       findForEmployee: jest.fn(),
@@ -219,6 +221,26 @@ describe('HrController', () => {
       type: AttendanceEventType.CLOCK_OUT,
       note: 'Close',
     });
+  });
+
+  it('GET /api/hr/leave/preview delegates the query to the leave service', async () => {
+    const preview = {
+      year: 2026,
+      workdays: 8,
+      minutesCharged: 4320,
+      remainingBeforeMinutes: 12000,
+      remainingAfterMinutes: 7680,
+      bookable: true,
+    };
+    leaveService.previewLeave.mockResolvedValue(preview);
+    const query = {
+      employeeId: 'emp-1',
+      startOn: '2026-12-21',
+      endOn: '2026-12-31',
+    };
+
+    await expect(controller.previewLeave(query)).resolves.toEqual(preview);
+    expect(leaveService.previewLeave).toHaveBeenCalledWith(query);
   });
 
   it('GET /api/hr/me/leave returns my leave', async () => {

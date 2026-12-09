@@ -134,7 +134,8 @@
     "INVALID": "Invalid",
     "OPEN": "Open",
     "COUNTING": "Counting",
-    "ALL": "All"
+    "ALL": "All",
+    "PURCHASE_DRAFT": "Purchase draft"
   },
   "tyreSetStatus": {
     "NEW": "Not stored"
