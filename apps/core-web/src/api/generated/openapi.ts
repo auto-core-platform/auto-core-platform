@@ -6050,6 +6050,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/hr/leave/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview chargeable days and remaining leave before booking (employeeId: OWNER/ADMIN only) */
+        get: operations["HrController_previewLeave"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/hr/leave/{id}": {
         parameters: {
             query?: never;
@@ -16266,6 +16283,42 @@ export interface components {
              * @example d3b07384-d113-4a0b-8d02-861036f32e92
              */
             employeeId: string;
+        };
+        LeavePreviewPartDto: {
+            /** @example 2026 */
+            year: number;
+            /**
+             * @description Days of this year part that are charged
+             * @example 8
+             */
+            workdays: number;
+            /** @example 3840 */
+            minutesCharged: number;
+            /**
+             * @description Remaining leave of the year incl. hire-year proration
+             * @example 12000
+             */
+            remainingBeforeMinutes: number;
+            /** @example 8160 */
+            remainingAfterMinutes: number;
+            /** @example true */
+            bookable: boolean;
+        };
+        LeavePreviewResponseDto: {
+            /**
+             * @description Days in range that are charged
+             * @example 8
+             */
+            workdays: number;
+            /** @example 3840 */
+            minutesCharged: number;
+            /**
+             * @description False when the range has no chargeable day or a year part exceeds its remaining leave
+             * @example true
+             */
+            bookable: boolean;
+            /** @description One entry per calendar year with chargeable days (ranges over New Year are split like the booking) */
+            parts: components["schemas"]["LeavePreviewPartDto"][];
         };
         UpdateLeaveRequestDto: {
             /**
@@ -31217,6 +31270,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LeaveRequestResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_previewLeave: {
+        parameters: {
+            query: {
+                /** @description Employee to preview for (OWNER/ADMIN only); defaults to the linked employee */
+                employeeId?: string;
+                endOn: string;
+                startOn: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeavePreviewResponseDto"];
                 };
             };
         };
