@@ -20,12 +20,11 @@ interface Props {
 export function PurchaseBillTaxCells({ line, onChange }: Props) {
   const { t } = useTranslation('finance')
   const labels = taxCodeLabel(t)
-  const selectClass = `${mobileNativeSelectClass} min-h-11 w-full`
   return (
     <>
       <TableCell>
         <select
-          className={selectClass}
+          className={`${mobileNativeSelectClass} min-h-11`}
           aria-label={t('columns.taxPercent')}
           value={line.taxRate}
           onChange={(event) => onChange({ taxRate: Number(event.target.value) })}
@@ -39,7 +38,7 @@ export function PurchaseBillTaxCells({ line, onChange }: Props) {
       </TableCell>
       <TableCell>
         <select
-          className={selectClass}
+          className={`${mobileNativeSelectClass} min-h-11`}
           aria-label={t('columns.taxCode')}
           value={line.taxCode}
           onChange={(event) => onChange(taxCodeUpdates(event.target.value as PurchaseTaxCode))}
