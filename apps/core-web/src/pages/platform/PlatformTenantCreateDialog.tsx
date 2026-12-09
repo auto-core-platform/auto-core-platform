@@ -11,6 +11,8 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { TenantSlugField } from './TenantSlugField'
+import type { SlugTaken } from './tenant-slug-taken'
 import { PlatformTenantSimilarWarning } from './PlatformTenantSimilarWarning'
 import { useSimilarTenantGuard } from './similar-tenants'
 
@@ -20,6 +22,8 @@ type Props = {
   open: boolean
   onOpenChange: (open: boolean) => void
   form: TenantCreateForm
+  slugTaken: SlugTaken | null
+  onSlugEdited: () => void
   onFormChange: (patch: Partial<TenantCreateForm>) => void
   isPending: boolean
   onCreate: () => Promise<void>
@@ -57,16 +61,16 @@ export function PlatformTenantCreateDialog(props: Props) {
             />
           </div>
 
-          <div className='space-y-2'>
-            <Label htmlFor='tenant-slug'>{t('tenants.form.slug')}</Label>
-            <Input
-              id='tenant-slug'
-              value={form.slug}
-              onChange={(event) => onFormChange({ slug: event.target.value })}
-              placeholder={t('tenants.createDialog.slugPlaceholder')}
-              required
-            />
-          </div>
+          <TenantSlugField
+            id='tenant-slug'
+            value={form.slug}
+            placeholder={t('tenants.createDialog.slugPlaceholder')}
+            taken={props.slugTaken}
+            onChange={(slug) => {
+              props.onSlugEdited()
+              onFormChange({ slug })
+            }}
+          />
 
           <div className='space-y-2'>
             <Label htmlFor='tenant-admin-email'>{t('tenants.createDialog.adminEmail')}</Label>

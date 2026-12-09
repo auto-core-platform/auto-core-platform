@@ -8697,6 +8697,10 @@ export interface components {
             item: components["schemas"]["InventoryTransactionItemDto"];
             location: components["schemas"]["InventoryTransactionLocationDto"];
         };
+        InventoryTransactionPageResponseDto: {
+            data: components["schemas"]["InventoryTransactionResponseDto"][];
+            meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
         InventoryStockByLocationDto: {
             location_id: string;
             location_code: string;
@@ -19429,6 +19433,9 @@ export interface operations {
     InventoryController_getHistory: {
         parameters: {
             query?: {
+                /** @description Opaque cursor from meta.nextCursor of the previous page */
+                cursor?: string;
+                limit?: number;
                 movement?: string;
             };
             header?: never;
@@ -19444,7 +19451,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["InventoryTransactionResponseDto"][];
+                    "application/json": components["schemas"]["InventoryTransactionPageResponseDto"];
                 };
             };
         };
