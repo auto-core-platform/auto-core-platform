@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { AutoCorePage } from './pom/AutoCorePage';
 import { pageOverflow } from './utils/phone-layout';
 import { mockVehicleStockReports } from './utils/vehicle-stock-reports-mocks';
 
@@ -67,17 +68,21 @@ for (const { name, width, height } of [
     await picker.click();
     await page.getByRole('option', { name: 'Alle meine Standorte' }).click();
     await expect(page.getByTestId('reports-site-scope')).toHaveText('Alle Standorte');
-    await expect(page.getByRole('columnheader', { name: 'Standort', exact: true })).toBeVisible();
-    await expect(page.getByRole('columnheader', { name: 'Stellplatz' })).toBeVisible();
-    await expect(page.getByRole('cell', { name: 'Wien' })).toBeVisible();
-    await expect(page.getByRole('cell', { name: 'Graz' })).toBeVisible();
+    // 375px shows cards (site in the subtitle), wider screens the table with a site column.
+    const siteView = width < 768 ? page.locator('#main-content') : page.getByRole('table');
+    if (width >= 768) {
+      await expect(page.getByRole('columnheader', { name: 'Standort', exact: true })).toBeVisible();
+      await expect(page.getByRole('columnheader', { name: 'Stellplatz' })).toBeVisible();
+    }
+    await expect(siteView.getByText('Wien').first()).toBeVisible();
+    await expect(siteView.getByText('Graz').first()).toBeVisible();
     expect(requestedSites).toContain('ALL');
     await testInfo.attach(`vehicle-stock-reports-all-sites-${name}`, { body: await page.screenshot(), contentType: 'image/png' });
 
     await picker.click();
     await page.getByRole('option', { name: 'Graz' }).click();
     await expect(page.getByTestId('reports-site-scope')).toHaveText('Standort: Graz');
-    await expect(page.getByRole('cell', { name: 'Wien' })).toHaveCount(0);
+    await expect(siteView.getByText('Wien')).toHaveCount(0);
     expect(requestedSites).toContain(SITE_GRAZ.id);
     expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0);
     await testInfo.attach(`vehicle-stock-reports-one-site-${name}`, { body: await page.screenshot(), contentType: 'image/png' });

@@ -280,7 +280,7 @@ export default function VehicleStockReportsPage() {
             ])}
             cards={ageRows.map((row) => ({
               title: `${row.make} ${row.model} (${row.year})`,
-              subtitle: [row.plate ?? row.vin, row.location].filter(Boolean).join(' · ') || emDash,
+              subtitle: [row.plate ?? row.vin, row.location, ...siteCell(row.site_id)].filter(Boolean).join(' · ') || emDash,
               trailing: row.days_in_stock === null ? t('reports.dateMissing') : t('reports.daysUnit', { count: row.days_in_stock }),
               trailingSub: formatMoney(row.cost_basis),
             }))}
@@ -319,7 +319,7 @@ export default function VehicleStockReportsPage() {
             ])}
             cards={marginRows.map((row) => ({
               title: `${row.make} ${row.model} (${row.year})`,
-              subtitle: `${row.sale_number} · ${formatDate(row.invoice_date)}`,
+              subtitle: [row.sale_number, formatDate(row.invoice_date), ...siteCell(row.site_id)].join(' · '),
               trailing: formatMoney(row.gross_margin_eur),
               trailingSub: row.gross_margin_percent === null ? emDash : formatPercent(Number(row.gross_margin_percent), { maximumFractionDigits: 2 }),
             }))}
