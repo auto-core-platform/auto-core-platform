@@ -54,11 +54,28 @@ export class VendorListService {
             findMany: (where, orderBy, take) =>
               tx.vendor.findMany({
                 where: { AND: [where, { tenant_id: tenantId }] },
-                include: { supportedBrands: true },
+                include: {
+                  supportedBrands: true,
+                  _count: {
+                    select: {
+                      purchase_orders: true,
+                      purchase_invoices: true,
+                      vehicle_purchases: true,
+                      vendorArticles: true,
+                    },
+                  },
+                },
                 orderBy,
                 take,
               }),
-            mapRow: (row) => row,
+            mapRow: ({ _count, ...row }) => ({
+              ...row,
+              linked_records_count:
+                _count.purchase_orders +
+                _count.purchase_invoices +
+                _count.vehicle_purchases +
+                _count.vendorArticles,
+            }),
             readSortValue: (row, prismaField) =>
               row[prismaField as keyof typeof row],
           },

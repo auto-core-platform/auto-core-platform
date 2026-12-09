@@ -30298,6 +30298,10 @@
             "nullable": true,
             "description": "Decimal string"
           },
+          "linked_records_count": {
+            "type": "number",
+            "description": "Orders, bills, vehicle purchases and article mappings that block deleting the vendor (list only)"
+          },
           "supportedBrands": {
             "type": "array",
             "items": {

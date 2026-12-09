@@ -9331,6 +9331,8 @@ export interface components {
             skonto_days?: number | null;
             /** @description Decimal string */
             skonto_percent?: string | null;
+            /** @description Orders, bills, vehicle purchases and article mappings that block deleting the vendor (list only) */
+            linked_records_count?: number;
             supportedBrands?: components["schemas"]["BrandResponseDto"][];
             /** Format: date-time */
             createdAt: string;

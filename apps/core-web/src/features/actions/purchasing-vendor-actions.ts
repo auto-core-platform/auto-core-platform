@@ -42,6 +42,8 @@ export type PurchaseOrderListActionContext = {
 
 export type VendorActionRecord = Pick<Vendor, 'id' | 'name'>
 
+export type VendorDeleteRecord = VendorActionRecord & Pick<Vendor, 'linked_records_count'>
+
 export type VendorListActionContext = {
   navigate: NavigateFunction
   onOpenCreate: () => void
@@ -243,7 +245,7 @@ export function createVendorListActions(t: TFunction<'finance'>) {
     run: (_record, { onOpenCreate }) => onOpenCreate(),
   }
 
-  const remove: EntityActionDefinition<VendorActionRecord, Pick<VendorListActionContext, 'onDelete'>> = {
+  const remove: EntityActionDefinition<VendorDeleteRecord, Pick<VendorListActionContext, 'onDelete'>> = {
     id: ENTITY_ACTION_IDS.vendorDelete,
     kind: 'run',
     label: t('actions.delete'),
@@ -255,7 +257,7 @@ export function createVendorListActions(t: TFunction<'finance'>) {
       confirmLabel: t('actions.delete'),
     },
     isAllowed: canManageVendors,
-    isEnabled: () => true,
+    isEnabled: (vendor) => !vendor.linked_records_count,
     run: (vendor, { onDelete }) => {
       void onDelete(vendor.id)
     },

@@ -30,6 +30,14 @@ export class VendorResponseDto {
   })
   skonto_percent?: string | null;
 
+  @ApiProperty({
+    type: Number,
+    required: false,
+    description:
+      'Orders, bills, vehicle purchases and article mappings that block deleting the vendor (list only)',
+  })
+  linked_records_count?: number;
+
   @ApiProperty({ type: [BrandResponseDto], required: false })
   supportedBrands?: BrandResponseDto[];
 

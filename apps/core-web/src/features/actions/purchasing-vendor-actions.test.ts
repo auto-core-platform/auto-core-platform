@@ -56,6 +56,20 @@ describe('purchasing and vendor permission predicates', () => {
   })
 })
 
+describe('vendor delete action (AUT-1836)', () => {
+  const remove = createVendorListActions(passthroughT as TFunction<'finance'>).remove
+
+  it('is offered for a vendor without linked records', () => {
+    const vendor = { id: 'v-1', name: 'Frei', linked_records_count: 0 }
+    expect(filterEntityActions([remove], accessForRole('OWNER'), vendor)).toEqual([remove])
+  })
+
+  it('is not offered for a vendor with linked records', () => {
+    const vendor = { id: 'v-2', name: 'Hella', linked_records_count: 3 }
+    expect(filterEntityActions([remove], accessForRole('OWNER'), vendor)).toEqual([])
+  })
+})
+
 describe('purchase order actions per role (AUT-1554)', () => {
   const detail = createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>)
   const list = createPurchaseOrderListActions(passthroughT as TFunction<'finance'>)
