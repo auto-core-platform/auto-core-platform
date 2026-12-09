@@ -13,7 +13,7 @@
     },
     "createDialog": {
       "title": "Create tenant",
-      "slugPlaceholder": "north-branch",
+      "slugPlaceholder": "autohaus-gruber",
       "submit": "Create tenant",
       "adminEmail": "First admin (email, optional)"
     },
@@ -31,8 +31,11 @@
     },
     "form": {
       "name": "Name",
+      "slug": "Short name (URL)",
+      "slugHintLabel": "Short name hint",
+      "slugHint": "Lowercase letters, digits and hyphens only (e.g. autohaus-gruber).",
+      "slugInvalid": "Only lowercase a–z, digits and hyphens allowed.",
       "useSuggestedSlug": "Use {{slug}}",
-      "slug": "Slug",
       "status": "Status",
       "statusActive": "Active",
       "ownTenantHintLabel": "Own tenant: cannot be deactivated",

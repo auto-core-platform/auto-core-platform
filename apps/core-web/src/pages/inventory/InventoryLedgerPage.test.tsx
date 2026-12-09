@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { getSelectionPaletteSection } from '@/features/actions/selection-palette-store'
@@ -60,6 +60,8 @@ vi.mock('@/api/inventory', () => ({
         quantity: '4',
         type: 'PURCHASE_RECEIPT',
         reference_id: 'manual-receipt',
+        created_by_name: null,
+        balance_after: '4',
         cost_basis: '5.5',
         extended_value: '22',
         createdAt: '2026-11-20T10:00:00.000Z',
@@ -75,6 +77,8 @@ vi.mock('@/api/inventory', () => ({
         extended_value: '-11',
         reason: 'BREAKAGE',
         note: 'Heruntergefallen',
+        created_by_name: 'Anna Lager',
+        balance_after: '2',
         value_source: 'AVG',
         createdAt: '2026-11-21T10:00:00.000Z',
         item: { sku: 'DEMO-SKU', name: 'Demo part' },
@@ -176,6 +180,20 @@ describe('InventoryLedgerPage', () => {
     expect(screen.getAllByText(/Bruch\/Beschädigung/).length).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByText(/Heruntergefallen/).length).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByRole('button', { name: deInventory.ledger.reverseAction }).length).toBeGreaterThanOrEqual(1)
+  })
+
+  it('shows author, note and balance after each booking (AUT-1455)', () => {
+    renderPage()
+    const rows = within(screen.getByTestId('inventory-ledger-table')).getAllByRole('row')
+    const adjRow = rows.find((r) => r.textContent?.includes('Heruntergefallen'))
+    const receiptRow = rows.find((r) => r.textContent?.includes('manual-receipt'))
+    if (!adjRow || !receiptRow) throw new Error('ledger rows not rendered')
+
+    expect(within(adjRow).getByText('Anna Lager')).toBeVisible()
+    expect(within(adjRow).getByText(/Bruch\/Beschädigung — Heruntergefallen/)).toBeVisible()
+    expect(within(adjRow).getByTestId('ledger-balance-after')).toHaveTextContent('Bestand 2')
+    expect(within(receiptRow).getByText(deInventory.ledger.systemUser)).toBeVisible()
+    expect(within(receiptRow).getByTestId('ledger-balance-after')).toHaveTextContent('Bestand 4')
   })
 
   it('highlights only the movement named by ?movement= (AUT-1308)', () => {

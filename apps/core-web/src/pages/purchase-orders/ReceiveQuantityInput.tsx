@@ -18,7 +18,7 @@ export function ReceiveQuantityInput({
       type="number"
       min="0"
       step="0.001"
-      className="text-right max-sm:min-h-11"
+      className="text-right min-h-11"
       placeholder="0"
       value={value || ""}
       onChange={(e) => onChange(parseFloat(e.target.value) || 0)}

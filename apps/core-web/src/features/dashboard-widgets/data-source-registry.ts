@@ -1,3 +1,4 @@
+import { withPurchaseOrderApiStatus } from '@/api/purchase-order-status-filter'
 import { buildDataTableUrl } from '@/api/data-table-query'
 import { fetchWithAuth } from '@/api/client'
 import { resolveWorkshopOrderDays, WORKSHOP_ORDER_EXACT_FILTER_MAP } from '@/api/workshop-order-filters'
@@ -53,8 +54,11 @@ const widgetSourceDefinitions: WidgetSourceDefinition[] = [
   {
     key: 'purchase-orders',
     pathPrefix: '/purchase-orders',
+    // The status chips (OPEN, ALL, none) map to an API status; the API applies it, the client never matches it on the row.
+    serverFilterFields: ['status'],
     buildApiUrl: (queryParams) =>
-      buildDataTableUrl('/api/purchase-orders', queryParams, {
+      buildDataTableUrl('/api/purchase-orders', withPurchaseOrderApiStatus(queryParams), {
+        exactFilterMap: { status: 'status' },
         searchFallbackFilterFields: ['order_number', 'vendor.name'],
       }),
   },

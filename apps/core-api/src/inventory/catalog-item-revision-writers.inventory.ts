@@ -4,7 +4,7 @@
  *
  * Evidence summary (2026-11-09):
  * - Application Prisma writers (below); no raw `UPDATE catalog_items` in `apps/core-api/src`.
- * - Seeds/jobs: `prisma/fixtures/inventory.fixture.ts` (upsert/update); `clean-db.ts` (deleteMany).
+ * - Seeds/jobs: `prisma/fixtures/inventory.fixture.ts` (upsert/update); UI-audit seed EAN/OEM codes (updateMany, AUT-1448); `clean-db.ts` (deleteMany).
  * - Imports: supplier price list apply and part import apply (create/update); import undo (updateMany + deleteMany recreate path).
  * - Workshop JIT catalog line: `updateMany` + `create`.
  * - E2E/tests create parts directly via Prisma (not request-time writers).
@@ -21,5 +21,6 @@ export const REGISTERED_CATALOG_ITEM_WRITER_PATHS = [
   'inventory/inventory.service.ts',
   'prisma/fixtures/clean-db.ts',
   'prisma/fixtures/inventory.fixture.ts',
+  'prisma/ui-audit-seed/ui-audit-catalog-codes.ts',
   'workshop/workshop-catalog-line.service.ts',
 ] as const;

@@ -232,6 +232,7 @@ export async function buildFormattedInvoiceItems(
       line_total: quantity.mul(unitPrice),
       revenue_group_name: revenueGroupName,
       is_shop_supplies: isShopSupplies,
+      position: index,
     });
 
     return {
