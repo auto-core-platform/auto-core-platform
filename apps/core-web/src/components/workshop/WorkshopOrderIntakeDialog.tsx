@@ -354,7 +354,7 @@ export function WorkshopOrderIntakeDialog({
 
           <QuickRegisterCustomerMatch
             candidate={customerMatch}
-            disabled={createOrder.isPending || registerIntake.isPending}
+            disabled={createOrder.isPending || registerIntake.isPending || noticeTasks.attaching}
             onChoose={handleCreateOrder}
           />
 
@@ -383,7 +383,7 @@ export function WorkshopOrderIntakeDialog({
           </Button>
           <SubmitButtonPending
             type="button"
-            pending={createOrder.isPending || registerIntake.isPending}
+            pending={createOrder.isPending || registerIntake.isPending || noticeTasks.attaching}
             label={pickerlMode ? t('orderIntake.createPickerl') : t('orderIntake.createOrder')}
             disabled={!canSubmit || blockOverride.preventsSubmit || activeTab === 'registration-document'}
             onClick={() => handleCreateOrder()}
