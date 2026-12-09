@@ -8,7 +8,7 @@ import {
 import { createTenantAwarePrisma } from './tenant-test-utils.js';
 
 export function buildDeMappingRules(
-  taxRate = '20.00',
+  taxRate = '19.00',
   revenueGroups: { id: number; name: string; tax_rate: { toString(): string } }[] = [],
 ) {
   const revenueGroupRules = revenueGroups.map((group) => ({
@@ -52,7 +52,7 @@ export async function seedDeAccountingExportProfile(
     where: { tenant_id: tenantId },
     orderBy: { id: 'asc' },
   });
-  const mappingRules = buildDeMappingRules('20.00', revenueGroups);
+  const mappingRules = buildDeMappingRules('19.00', revenueGroups);
 
   return tenantPrisma.legalEntityAccountingProfile.upsert({
     where: {
@@ -148,11 +148,15 @@ export async function createAccountingExportInvoice(
     })
     .expect(201);
 
-  // The export fixtures map a 20 % rate on every entity, DE included, while the
-  // API only accepts the entity country's rates. Pin the fixture rate directly.
+  // Pin the standard rate of the entity's country (DE 19 %, otherwise 20 %): the
+  // API only accepts the rates of the legal entity country.
+  const entity = await tenantPrisma.legalEntity.findFirstOrThrow({
+    where: { id: legalEntityId },
+    select: { country_iso: true },
+  });
   await tenantPrisma.salesOrderItem.updateMany({
     where: { sales_order_id: orderRes.body.id },
-    data: { tax_rate: 20 },
+    data: { tax_rate: entity.country_iso === 'DE' ? 19 : 20 },
   });
 
   await tenantPrisma.salesOrder.updateMany({

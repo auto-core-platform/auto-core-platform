@@ -1634,11 +1634,28 @@
       "public": true,
       "params": []
     },
+    "INVOICE_ITEM_TAX_RATE_NOT_ALLOWED": {
+      "public": true,
+      "params": [
+        "line",
+        "rates"
+      ]
+    },
+    "INVOICE_NEXT_NUMBER_TOO_LOW": {
+      "public": true,
+      "params": [
+        "highestIssued"
+      ]
+    },
     "INVOICE_NOT_DRAFT": {
       "public": false,
       "params": []
     },
     "INVOICE_PAYMENT_TERMS_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "INVOICE_PREFIX_INVALID": {
       "public": true,
       "params": []
     },
@@ -1770,12 +1787,20 @@
       "public": true,
       "params": []
     },
+    "LEGAL_ENTITY_HAS_ACTIVE_SITES": {
+      "public": true,
+      "params": []
+    },
     "LEGAL_ENTITY_IBAN_INVALID": {
       "public": true,
       "params": []
     },
     "LEGAL_ENTITY_INACTIVE": {
       "public": false,
+      "params": []
+    },
+    "LEGAL_ENTITY_NAME_TAKEN": {
+      "public": true,
       "params": []
     },
     "LEGAL_ENTITY_TAX_NUMBER_INVALID": {

@@ -155,6 +155,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'INVOICE_PAYMENT_TERMS_MISSING',
   'INVOICE_ITEM_DESCRIPTION_REQUIRED',
   'INVOICE_ITEM_QUANTITY_INVALID',
+  'INVOICE_ITEM_TAX_RATE_NOT_ALLOWED',
   'INVOICE_TOTAL_NEGATIVE',
   'INVOICE_DRAFT_STALE',
   'INVOICE_DRAFT_COST_BEARER_MISSING',
@@ -365,6 +366,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'FISCAL_PERIOD_LOCKED',
   'FISCAL_LOCK_DATE_CANNOT_REWIND',
   'FISCAL_LOCK_DATE_MUST_BE_PAST',
+  'INVOICE_PREFIX_INVALID',
+  'INVOICE_NEXT_NUMBER_TOO_LOW',
   // Accounting-export HTTP gates (AUT-1101). Row-level blocker codes stay out.
   'EXPORT_BLOCKED',
   'EXPORT_EMPTY_PERIOD',
@@ -381,6 +384,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'EXPORT_SCOPE_INCOMPLETE',
   'EXPORT_SERIALIZER_UNSUPPORTED',
   'ACP_RKSV_UNAVAILABLE',
+  'LEGAL_ENTITY_NAME_TAKEN',
+  'LEGAL_ENTITY_HAS_ACTIVE_SITES',
   'FISCAL_PATH_DISABLED',
   'RECEIPT_WAREHOUSE_REQUIRED',
   'PURCHASE_RECEIPT_ACCEPT_RESERVED',
@@ -803,6 +808,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   // Names the customer of the same tenant that already uses the email (AUT-1238).
   CUSTOMER_EMAIL_TAKEN: ['existingCustomerId', 'existingCustomerName'],
   PLATFORM_TENANT_SLUG_TAKEN: ['existingTenantName', 'suggestedSlug'],
+  // Highest issued invoice number of the sequence, so the field can name it (AUT-1652).
+  INVOICE_NEXT_NUMBER_TOO_LOW: ['highestIssued'],
   // Month number (1-12) the fiscal year starts in, so the text can name the boundary.
   EXPORT_RANGE_CROSSES_FISCAL_YEAR: ['fiscalYearStartMonth'],
   PICK_STOCK_SHORTAGE: [
@@ -831,6 +838,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   ],
   STOCK_QUANTITY_TOO_LARGE: ['max'],
   PART_REQUEST_QTY_TOO_LARGE: ['max'],
+  // 1-based position of the invalid line and the comma-joined rates allowed for the legal entity.
+  INVOICE_ITEM_TAX_RATE_NOT_ALLOWED: ['line', 'rates'],
   PURCHASE_INVOICE_QTY_TOO_LARGE: ['max'],
   PURCHASE_INVOICE_UNIT_PRICE_TOO_LARGE: ['max'],
   PURCHASE_INVOICE_TOTAL_TOO_LARGE: ['max'],

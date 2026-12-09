@@ -3,7 +3,7 @@ import type { NavigateFunction } from 'react-router-dom'
 import { ArrowRight, FileText, RotateCcw, Trash2 } from 'lucide-react'
 
 import type { SalesOrder } from '@/api/types'
-import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { openInvoiceLabelKey, salesOrderInvoiceHref } from '@/pages/sales-orders/sales-order-invoice-link'
 import { handOffInvoiceDraft } from '@/pages/sales/useInvoicePendingCreate'
 import {
   canDeleteSalesOrder,
@@ -69,7 +69,7 @@ export function createSalesOrderInvoiceAction(
     id: ENTITY_ACTION_IDS.salesOrderCreateInvoice,
     kind: 'run',
     label: t('orders.detail.createInvoice'),
-    labelFor: (order) => (order.invoice ? t('orders.detail.openInvoiceDraft') : t('orders.detail.createInvoice')),
+    labelFor: (order) => (order.invoice ? t(openInvoiceLabelKey(order.invoice)) : t('orders.detail.createInvoice')),
     icon: FileText,
     shortcutKey: 'i',
     isAllowed: canInvoiceSalesOrder,
@@ -84,7 +84,7 @@ export function createSalesOrderInvoiceAction(
       cancelLabel: t('shared.cancel'),
     }),
     run: (order, { onCreateInvoice, navigate }) => {
-      if (order.invoice) navigate(APP_ROUTE_PATHS.salesInvoiceEdit.replace(':id', order.invoice.id))
+      if (order.invoice) navigate(salesOrderInvoiceHref(order.invoice))
       else if (onCreateInvoice) onCreateInvoice(order)
       else handOffInvoiceDraft(order, navigate)
     },

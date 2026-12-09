@@ -46,7 +46,7 @@ describe('sales order row actions', () => {
   })
 
   it('opens the existing invoice instead of creating one, without a confirmation', () => {
-    const withInvoice = { ...confirmedOrder, invoice: { id: 'inv-1', invoice_number: null } } as unknown as SalesOrder
+    const withInvoice = { ...confirmedOrder, invoice: { id: 'inv-1', invoice_number: null, status: 'DRAFT' } } as unknown as SalesOrder
     const action = createSalesOrderRowActions(t).find(({ id }) => id === 'salesOrder.createInvoice')!
     expect(action.labelFor?.(withInvoice)).toBe('orders.detail.openInvoiceDraft')
     expect(action.labelFor?.(confirmedOrder)).toBe('orders.detail.createInvoice')
@@ -56,6 +56,15 @@ describe('sales order row actions', () => {
     void action.run?.(withInvoice, { navigate, onCreateInvoice, onDelete: vi.fn(), t })
     expect(navigate).toHaveBeenCalledWith('/sales/invoices/inv-1/edit')
     expect(onCreateInvoice).not.toHaveBeenCalled()
+  })
+
+  it.each(['FINALIZED', 'ISSUED', 'PAID', 'CANCELLED'])('opens a %s invoice in its detail with the matching label', (status) => {
+    const issued = { ...confirmedOrder, invoice: { id: 'inv-2', invoice_number: 'RE-2026-0012', status } } as unknown as SalesOrder
+    const action = createSalesOrderRowActions(t).find(({ id }) => id === 'salesOrder.createInvoice')!
+    expect(action.labelFor?.(issued)).toBe('orders.detail.openInvoice')
+    const navigate = vi.fn()
+    void action.run?.(issued, { navigate, onCreateInvoice: vi.fn(), onDelete: vi.fn(), t })
+    expect(navigate).toHaveBeenCalledWith('/sales/invoices/inv-2')
   })
 
   const definitions = createSalesOrderRowActions(t)
