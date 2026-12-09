@@ -88,7 +88,7 @@ export function VendorBankCard({ vendor }: { vendor: Vendor }) {
         <div className='flex items-center gap-1'>
           <CardTitle className='text-base font-semibold'>{t('vendors.detail.bank.title', { ns: 'finance' })}</CardTitle>
           <InfoHint label={t('vendors.detail.bank.title', { ns: 'finance' })}>
-            {t('vendors.detail.bank.hint', { ns: 'finance' })}
+            {t('vendors.detail.bank.auditInfo', { ns: 'finance' })}
           </InfoHint>
         </div>
       </CardHeader>

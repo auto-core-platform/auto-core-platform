@@ -732,7 +732,7 @@
         "save": "Speichern",
         "saved": "Bankverbindung gespeichert",
         "saveFailed": "Bankverbindung nicht gespeichert",
-        "hint": "Bankdaten sind betrugsrelevant. Jede Änderung wird mit Benutzer und Zeitpunkt protokolliert.",
+        "auditInfo": "Bankdaten sind betrugsrelevant. Jede Änderung wird mit Benutzer und Zeitpunkt protokolliert.",
         "historyTitle": "Änderungen",
         "historyEmpty": "Noch keine Änderungen",
         "historyLoadFailed": "Verlauf nicht ladbar",

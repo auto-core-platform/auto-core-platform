@@ -732,7 +732,7 @@
         "save": "Save",
         "saved": "Bank details saved",
         "saveFailed": "Bank details not saved",
-        "hint": "Bank details are fraud-relevant. Every change is logged with user and time.",
+        "auditInfo": "Bank details are fraud-relevant. Every change is logged with user and time.",
         "historyTitle": "Changes",
         "historyEmpty": "No changes yet",
         "historyLoadFailed": "History unavailable",
