@@ -20,15 +20,30 @@ const exportAgeRow = {
   plate: 'W-123AB', inventory_role: 'USED', stock_status: 'IN_STOCK',
   days_in_stock: 95, missing_stock_in_date: false,
   stock_in_date: '2026-07-01T00:00:00.000Z', age_bucket: '91_180',
-  cost_basis: '12345.60', asking_price: '15000.00', location: 'Halle 1',
+  cost_basis: '12345.60', asking_price: '15000.00', asking_price_source: 'LISTING', calculated_profit: '181.07', location: 'Halle 1',
 } as unknown as vehicleStockApi.VehicleStockAgeReportRow
 
 const marginSale = {
-  id: 'sale-1', sale_number: 'VS-1', vehicle_id: 'vehicle-1', make: 'Audi',
+  id: 'sale-1', sale_number: 'VS-1', vehicle_id: 'vehicle-1', buyer_name: 'Max Muster', make: 'Audi',
   model: 'A4', year: 2020, inventory_role: 'USED', invoice_date: '2026-10-05T00:00:00.000Z',
   sale_price: '9500.00', cost_basis_snapshot: '10000.00', gross_margin_eur: '-500.00',
   gross_margin_percent: '-5.00', days_to_sell: 40, margin_taxed: true,
 } as unknown as vehicleStockApi.VehicleStockMarginReportRow
+
+function mockMarginReport(rows: unknown[], totals: Record<string, unknown> = {}) {
+  const count = rows.length
+  vi.mocked(vehicleStockApi.useVehicleStockMarginReport).mockReturnValue({
+    data: {
+      data: rows,
+      meta: { total: count, page: 1, limit: 25, pageSize: 25, totalPages: count ? 1 : 0, pageCount: count ? 1 : 0 },
+      totals: {
+        count, gross_margin_total: '0.00', gross_margin_average: null,
+        gross_margin_known_count: 0, gross_margin_unknown_count: 0, by_inventory_role: {}, ...totals,
+      },
+    },
+    isLoading: false,
+  } as unknown as ReturnType<typeof vehicleStockApi.useVehicleStockMarginReport>)
+}
 
 function renderPage() {
   return render(
@@ -50,12 +65,13 @@ describe('VehicleStockReportsPage', () => {
           plate: 'W-123AB', inventory_role: 'USED', stock_status: 'IN_STOCK',
           days_in_stock: 95, missing_stock_in_date: false,
           stock_in_date: '2026-07-01T00:00:00.000Z', age_bucket: '91_180',
-          cost_basis: '12345.60', asking_price: '15000.00', location: 'Halle 1',
+          cost_basis: '12345.60', asking_price: '15000.00', asking_price_source: 'LISTING', calculated_profit: '181.07', location: 'Halle 1',
         }],
         meta: { total: 1, page: 1, limit: 25, pageSize: 25, totalPages: 1, pageCount: 1 },
         summary: {
           over_90_count: 1,
           over_90_cost_basis: '12345.60',
+          page_calculated_profit_total: '181.07',
           bucket_counts: { '0_30': 3, '31_60': 2, '61_90': 1, '91_180': 4, over_180: 5 },
         },
       },
@@ -78,7 +94,7 @@ describe('VehicleStockReportsPage', () => {
           id: 'vehicle-2', make: 'BMW', model: '520d', year: 2022, vin: null, plate: null,
           inventory_role: 'USED', stock_status: 'IN_STOCK', days_in_stock: 120, missing_stock_in_date: false,
           stock_in_date: '2026-06-01T00:00:00.000Z', age_bucket: '91_180',
-          cost_basis: '23500.00', asking_price: '1234567.80', location: null,
+          cost_basis: '23500.00', asking_price: '1234567.80', asking_price_source: 'SALE_DRAFT', calculated_profit: '1000000.00', location: null,
         }],
         meta: { total: 1, page: 1, limit: 25, pageSize: 25, totalPages: 1, pageCount: 1 },
         summary: { over_90_count: 1, over_90_cost_basis: '23500.00', bucket_counts: {} },
@@ -86,7 +102,7 @@ describe('VehicleStockReportsPage', () => {
       isLoading: false,
     } as unknown as ReturnType<typeof vehicleStockApi.useVehicleStockAgeReport>)
     vi.mocked(vehicleStockApi.fetchAllVehicleStockAgeRows).mockResolvedValue({
-      rows: [{ ...exportAgeRow, id: 'vehicle-2', vin: null, plate: null, cost_basis: '23500.00', asking_price: '1234567.80' }], capped: false,
+      rows: [{ ...exportAgeRow, id: 'vehicle-2', vin: null, plate: null, cost_basis: '23500.00', asking_price: '1234567.80', calculated_profit: '1000000.00' }], capped: false,
     })
     renderPage()
 
@@ -98,7 +114,7 @@ describe('VehicleStockReportsPage', () => {
     fireEvent.click(screen.getByRole('button', { name: /CSV exportieren/i }))
     await waitFor(async () => {
       const [blob] = vi.mocked(triggerBlobDownload).mock.calls[0]!
-      expect(await blob.text()).toContain(';23500,00;1234567,80;')
+      expect(await blob.text()).toContain(';23500,00;1234567,80;1000000,00;')
     })
   })
 
@@ -174,6 +190,16 @@ describe('VehicleStockReportsPage', () => {
     expect(container.querySelector('[data-slot="empty"]')).toHaveTextContent('Keine Fahrzeuge für diese Auswahl.')
   })
 
+  it('WHEN a vehicle has an asking price and calculated profit THEN both show with the price source as tooltip and the page sum', () => {
+    renderPage()
+
+    const table = within(screen.getByRole('table'))
+    expect(table.getByText('Kalk. Rohertrag')).toBeInTheDocument()
+    expect(table.getByText(/^€\s15\.000,00$/)).toHaveAttribute('title', 'Quelle: Inserat')
+    expect(table.getByText(/^€\s181,07$/)).toBeInTheDocument()
+    expect(screen.getByText(/Kalk\. Rohertrag \(Seite\): €\s181,07/)).toBeInTheDocument()
+  })
+
   it('shows a missing amount as the dash', () => {
     vi.mocked(vehicleStockApi.useVehicleStockAgeReport).mockReturnValue({
       data: {
@@ -181,7 +207,7 @@ describe('VehicleStockReportsPage', () => {
           id: 'vehicle-3', make: 'Fiat', model: 'Panda', year: 2019, vin: null, plate: null,
           inventory_role: 'USED', stock_status: 'IN_STOCK', days_in_stock: 10, missing_stock_in_date: false,
           stock_in_date: '2026-10-01T00:00:00.000Z', age_bucket: '0_30',
-          cost_basis: null, asking_price: null, location: null,
+          cost_basis: null, asking_price: null, asking_price_source: null, calculated_profit: null, location: null,
         }],
         meta: { total: 1, page: 1, limit: 25, pageSize: 25, totalPages: 1, pageCount: 1 },
         summary: { over_90_count: 0, over_90_cost_basis: '0.00', bucket_counts: {} },
@@ -190,7 +216,9 @@ describe('VehicleStockReportsPage', () => {
     } as unknown as ReturnType<typeof vehicleStockApi.useVehicleStockAgeReport>)
     renderPage()
 
-    expect(within(screen.getByRole('table')).getAllByText('—').length).toBeGreaterThanOrEqual(2)
+    const cells = within(screen.getByRole('table')).getAllByRole('cell')
+    // Kostenbasis, Angebotspreis and Kalk. Rohertrag are the 7th to 9th cells.
+    expect([cells[6], cells[7], cells[8]].map((cell) => cell.textContent)).toEqual(['—', '—', '—'])
   })
 
   it('exports the exact visible stock age rows as German semicolon CSV', async () => {
@@ -208,28 +236,23 @@ describe('VehicleStockReportsPage', () => {
       const [blob] = vi.mocked(triggerBlobDownload).mock.calls[0]!
       const csv = await blob.text()
       expect(csv).toContain('Marke;Modell;Baujahr')
-      expect(csv).toContain('Audi;A4;2020;"\'\t=HYPERLINK(""https://bad"")";W-123AB;Gebraucht;IN_STOCK;95;12345,60;15000,00;Halle 1')
+      expect(csv).toContain('Angebotspreis (EUR);Kalk. Rohertrag (EUR);Standort')
+      expect(csv).toContain('Audi;A4;2020;"\'\t=HYPERLINK(""https://bad"")";W-123AB;Gebraucht;IN_STOCK;95;12345,60;15000,00;181,07;Halle 1')
     })
   })
 
   it('exports the exact visible invoiced margin rows as German semicolon CSV', async () => {
-    vi.mocked(vehicleStockApi.useVehicleStockMarginReport).mockReturnValue({
-      data: {
-        data: [marginSale],
-        meta: { total: 1, page: 1, limit: 25, pageSize: 25, totalPages: 1, pageCount: 1 },
-        totals: {
-          count: 1, gross_margin_total: '-500.00', gross_margin_average: '-500.00',
-          gross_margin_known_count: 1, gross_margin_unknown_count: 0, by_inventory_role: {},
-        },
-      },
-      isLoading: false,
-    } as unknown as ReturnType<typeof vehicleStockApi.useVehicleStockMarginReport>)
+    mockMarginReport([marginSale], {
+      gross_margin_total: '-500.00', gross_margin_average: '-500.00', gross_margin_known_count: 1,
+    })
     vi.mocked(vehicleStockApi.fetchAllVehicleStockMarginRows).mockResolvedValue({
       rows: [marginSale], capped: false,
     })
     renderPage()
     fireEvent.click(screen.getByRole('tab', { name: 'Rohertrag' }))
     expect(screen.getByText('VS-1')).toBeInTheDocument()
+    expect(within(screen.getByRole('table')).getByText('Käufer')).toBeInTheDocument()
+    expect(within(screen.getByRole('table')).getByText('Max Muster')).toBeInTheDocument()
     expect(within(screen.getByRole('table')).getAllByText(/^-€\s500,00$/).length).toBeGreaterThanOrEqual(1)
     expect(within(screen.getByRole('table')).getAllByText(/^-5\s%$/).length).toBeGreaterThanOrEqual(1)
     expect(within(screen.getByRole('table')).getByText('Gebraucht')).toBeInTheDocument()
@@ -247,20 +270,50 @@ describe('VehicleStockReportsPage', () => {
   })
 
   it('shows how many sales have a known cost basis in margin totals', () => {
+    mockMarginReport([], {
+      count: 2, gross_margin_total: '1666.67', gross_margin_average: '1666.67',
+      gross_margin_known_count: 1, gross_margin_unknown_count: 1,
+    })
+    renderPage()
+    fireEvent.click(screen.getByRole('tab', { name: 'Rohertrag' }))
+    expect(screen.getByText('Rohertrag gesamt (1/2 bekannt)')).toBeInTheDocument()
+  })
+
+  function mockMarginTotals(totals: Record<string, unknown>) {
     vi.mocked(vehicleStockApi.useVehicleStockMarginReport).mockReturnValue({
       data: {
         data: [],
-        meta: { total: 2, page: 1, limit: 25, pageSize: 25, totalPages: 1, pageCount: 1 },
-        totals: {
-          count: 2, gross_margin_total: '1666.67', gross_margin_average: '1666.67',
-          gross_margin_known_count: 1, gross_margin_unknown_count: 1, by_inventory_role: {},
-        },
+        meta: { total: 0, page: 1, limit: 25, pageSize: 25, totalPages: 1, pageCount: 1 },
+        totals: { gross_margin_unknown_count: 0, by_inventory_role: {}, ...totals },
       },
       isLoading: false,
     } as unknown as ReturnType<typeof vehicleStockApi.useVehicleStockMarginReport>)
     renderPage()
     fireEvent.click(screen.getByRole('tab', { name: 'Rohertrag' }))
-    expect(screen.getByText('Rohertrag gesamt (1/2 bekannt):')).toBeInTheDocument()
+    return screen.getByTestId('margin-totals')
+  }
+
+  it('shows net revenue, average margin percent and days to sell from totals', () => {
+    const totals = mockMarginTotals({
+      count: 4, gross_margin_total: '16568.33', gross_margin_average: '4142.08',
+      gross_margin_percent_average: '18.85', sale_price_total: '87886.33', days_to_sell_average: '332.00',
+      gross_margin_known_count: 4,
+    })
+    expect(totals).toHaveTextContent('Nettoumsatz')
+    expect(totals).toHaveTextContent(/87\.886,33/)
+    expect(totals).toHaveTextContent('Rohertrag Ø %')
+    expect(totals).toHaveTextContent(/18,9\s?%/)
+    expect(totals).toHaveTextContent('Ø Standzeit bis Verkauf')
+    expect(totals).toHaveTextContent('332 Tage')
+  })
+
+  it('shows dashes for missing average percent and days to sell', () => {
+    const totals = mockMarginTotals({
+      count: 0, gross_margin_total: '0.00', gross_margin_average: null,
+      gross_margin_percent_average: null, sale_price_total: '0.00', days_to_sell_average: null,
+      gross_margin_known_count: 0,
+    })
+    expect(totals).toHaveTextContent('Ø Standzeit bis Verkauf—')
   })
   it('WHEN 30 vehicles span two pages THEN the age CSV has 30 data rows and the filters are passed on', async () => {
     const rows = Array.from({ length: 30 }, (_, i) => ({ ...exportAgeRow, id: `v-${i}`, plate: `W-${i}` }))

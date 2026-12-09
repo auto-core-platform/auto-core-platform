@@ -200,17 +200,18 @@ describe('vehicle-propose (AUT-614)', () => {
         },
       );
       expect(payload.fields.vin).toBe(NON_ISO_CHECK_DIGIT_VIN);
-      expect(payload.fields.plate).toBe('W12345A');
+      expect(payload.fields.plate).toBe('W-12345 A');
       expect(payload.warnings).toEqual(
         expect.arrayContaining([expect.stringMatching(/check digit/i)]),
       );
     });
 
     it.each([
-      ['W-12345 A', 'W12345A'],
-      ['gf 123 ab', 'GF123AB'],
-      ['BN.999-XY', 'BN999XY'],
-    ])('normalizes Austrian plate %s to %s', async (raw, expected) => {
+      ['W-12345 A', 'W-12345 A'],
+      ['gf 123 ab', 'GF 123 AB'],
+      ['  w   777 ua ', 'W 777 UA'],
+      ['BN.999-XY', 'BN.999-XY'],
+    ])('stores Austrian plate %s as %s', async (raw, expected) => {
       const prisma = createMockPrisma();
       const payload = await enrichVehicleCreateProposal(
         { prisma: prisma as never, tenantId: TENANT_ID },
@@ -258,23 +259,25 @@ describe('vehicle-propose (AUT-614)', () => {
 
     it('warns and returns candidate on exact normalized plate match without blocking', async () => {
       const prisma = createMockPrisma();
-      prisma.vehicle.findMany.mockImplementation(async (args: { where: Record<string, unknown> }) => {
-        if ('OR' in args.where || 'plate_normalized' in args.where) {
-          return [
-            {
-              id: OTHER_VEHICLE_ID,
-              vin: null,
-              plate: 'W-12345 A',
-              plate_normalized: 'W12345A',
-              make: 'Audi',
-              model: 'A4',
-              customer_id: null,
-              first_registration_date: null,
-            },
-          ];
-        }
-        return [];
-      });
+      prisma.vehicle.findMany.mockImplementation(
+        async (args: { where: Record<string, unknown> }) => {
+          if ('OR' in args.where || 'plate_normalized' in args.where) {
+            return [
+              {
+                id: OTHER_VEHICLE_ID,
+                vin: null,
+                plate: 'W-12345 A',
+                plate_normalized: 'W12345A',
+                make: 'Audi',
+                model: 'A4',
+                customer_id: null,
+                first_registration_date: null,
+              },
+            ];
+          }
+          return [];
+        },
+      );
 
       const payload = await enrichVehicleCreateProposal(
         { prisma: prisma as never, tenantId: TENANT_ID },
@@ -295,23 +298,25 @@ describe('vehicle-propose (AUT-614)', () => {
 
     it('warns and returns candidate on same make/model/first_registration_date for same owner', async () => {
       const prisma = createMockPrisma();
-      prisma.vehicle.findMany.mockImplementation(async (args: { where: Record<string, unknown> }) => {
-        if ('customer_id' in args.where) {
-          return [
-            {
-              id: OTHER_VEHICLE_ID,
-              vin: null,
-              plate: null,
-              plate_normalized: null,
-              make: 'VW',
-              model: 'Golf',
-              customer_id: CUSTOMER_ID,
-              first_registration_date: new Date('2021-05-10T00:00:00.000Z'),
-            },
-          ];
-        }
-        return [];
-      });
+      prisma.vehicle.findMany.mockImplementation(
+        async (args: { where: Record<string, unknown> }) => {
+          if ('customer_id' in args.where) {
+            return [
+              {
+                id: OTHER_VEHICLE_ID,
+                vin: null,
+                plate: null,
+                plate_normalized: null,
+                make: 'VW',
+                model: 'Golf',
+                customer_id: CUSTOMER_ID,
+                first_registration_date: new Date('2021-05-10T00:00:00.000Z'),
+              },
+            ];
+          }
+          return [];
+        },
+      );
 
       const payload = await enrichVehicleCreateProposal(
         { prisma: prisma as never, tenantId: TENANT_ID },
@@ -532,6 +537,48 @@ describe('vehicle-propose (AUT-614)', () => {
       ).rejects.toThrow(NotFoundException);
     });
 
+    it('writes an update change "w 777 ua" as "W 777 UA"', async () => {
+      const prisma = createMockPrisma();
+      prisma.vehicle.findFirst.mockResolvedValue({
+        id: VEHICLE_ID,
+        tenant_id: TENANT_ID,
+        make: 'VW',
+        model: 'Golf',
+        year: 2021,
+        vin: VALID_VIN,
+        plate: 'W12345A',
+        plate_normalized: 'W12345A',
+        customer_id: CUSTOMER_ID,
+        mileage: 50000,
+        fuel_type: 'DIESEL',
+        national_code: null,
+        first_registration_date: new Date('2021-05-10T00:00:00.000Z'),
+      });
+
+      const payload = await enrichVehicleUpdateProposal(
+        { prisma: prisma as never, tenantId: TENANT_ID },
+        {
+          vehicle_id: VEHICLE_ID,
+          changes: { plate: 'w 777 ua' },
+          reason: 'Plate typed in lower case',
+          idempotency_key: 'k-plate-format',
+        },
+      );
+      await applyVehicleUpdateProposal(
+        { prisma: prisma as never, tenantId: TENANT_ID },
+        payload,
+      );
+
+      expect(prisma.vehicle.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            plate: 'W 777 UA',
+            plate_normalized: 'W777UA',
+          }),
+        }),
+      );
+    });
+
     it('clears brand and identity columns when VIN or plate changes', async () => {
       const prisma = createMockPrisma();
       const original = {
@@ -574,7 +621,7 @@ describe('vehicle-propose (AUT-614)', () => {
             plate: 'W12345A',
           }),
           data: expect.objectContaining({
-            plate: 'W99999B',
+            plate: 'W-99999B',
             plate_normalized: 'W99999B',
             ...VEHICLE_IDENTITY_RESET,
             identity_resolution_token: null,
@@ -906,7 +953,9 @@ describe('vehicle-propose (AUT-614)', () => {
       );
 
       expect(outcome.warnings).toEqual(
-        expect.arrayContaining([expect.stringMatching(/owner link was skipped/i)]),
+        expect.arrayContaining([
+          expect.stringMatching(/owner link was skipped/i),
+        ]),
       );
       expect(outcome.diff).toEqual([
         { field: 'mileage_km', before: '50000', after: '51000' },

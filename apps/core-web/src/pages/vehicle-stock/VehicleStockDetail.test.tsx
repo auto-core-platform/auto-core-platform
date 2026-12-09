@@ -13,7 +13,10 @@ vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') 
 vi.mock('@/api/vehicle-stock')
 vi.mock('@/api/vehicle-listing', () => ({ useVehicleListing: () => ({ data: null, isLoading: false, isError: false }) }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
-vi.mock('@/api/workshop', () => ({ useCreateWorkshopOrder: () => ({ mutateAsync: vi.fn() }) }))
+vi.mock('@/api/workshop', () => ({
+  useCreateWorkshopOrder: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useCreateWorkshopTask: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}))
 vi.mock('@/api/customers', () => ({
   useCustomers: () => ({ data: { data: [{ id: 'cust-9', type: 'PRIVATE', first_name: 'Pilot', last_name: 'Customer' }] } }),
 }))
@@ -44,6 +47,12 @@ describe('VehicleStockDetail (AUT-659)', () => {
   afterEach(cleanup)
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(vehicleStockApi.useCreateVehicleCost).mockReturnValue(
+      { mutateAsync: vi.fn(), isPending: false } as unknown as ReturnType<typeof vehicleStockApi.useCreateVehicleCost>,
+    )
+    vi.mocked(vehicleStockApi.useReverseVehicleCost).mockReturnValue(
+      { mutateAsync: vi.fn(), isPending: false } as unknown as ReturnType<typeof vehicleStockApi.useReverseVehicleCost>,
+    )
     vi.mocked(vehicleStockApi.usePatchVehicleStock).mockReturnValue(
       { mutateAsync: vi.fn() } as unknown as ReturnType<typeof vehicleStockApi.usePatchVehicleStock>,
     )

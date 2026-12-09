@@ -9,6 +9,7 @@ import { mockListLayout, settleVirtualizerTimers } from '@/components/data-table
 import { DashboardWidgetsProvider } from '@/features/dashboard-widgets/DashboardWidgetsProvider'
 import { SavedViewsProvider } from '@/features/saved-views/SavedViewsProvider'
 import { deVehicles } from '@/test/de-vehicles'
+import errorsDe from '../../../../../locales/de/errors.json'
 import deCommon from '../../../../../locales/de/common.json'
 import VehicleList from './VehicleList'
 
@@ -181,5 +182,64 @@ describe('VehicleList create behind a pending row (ADR-0036 R1)', () => {
       restoreLayout()
       await settleVirtualizerTimers()
     }
+  })
+
+  describe('VIN already taken (AUT-1747)', () => {
+    const vinTaken = httpResponse(409, {
+      code: 'VEHICLE_VIN_DUPLICATE',
+      message: 'Another vehicle already has this VIN.',
+      existingVehicleId: 'veh-existing',
+      existingVehicleLabel: 'VW Golf VII, W-12345AB (Max Mustermann)',
+    })
+
+    async function submitWithVin() {
+      fireEvent.click(await screen.findByRole('button', { name: deVehicles.list.addVehicle }))
+      fireEvent.change(await screen.findByLabelText(deVehicles.dialog.make), { target: { value: 'VW' } })
+      fireEvent.change(screen.getByLabelText(deVehicles.dialog.model), { target: { value: 'Golf' } })
+      fireEvent.change(screen.getByLabelText(deVehicles.dialog.vin), { target: { value: 'wvw zzz 1kz 8w 123456' } })
+      fireEvent.click(screen.getByRole('button', { name: deVehicles.dialog.create }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    }
+
+    it('names the vehicle, links it and reopens the dialog with all entries and the text at the VIN field', async () => {
+      renderList()
+      await waitFor(() => expect(server.gets).toBe(1))
+      server.gate = newGate()
+      await submitWithVin()
+
+      server.gate.resolve(vinTaken)
+
+      const alert = await screen.findByRole('alert')
+      expect(alert).toHaveTextContent(errorsDe.codes.VEHICLE_VIN_DUPLICATE.replace('{{existingVehicleLabel}}', 'VW Golf VII, W-12345AB (Max Mustermann)'))
+      expect(within(alert).getByRole('link', { name: deVehicles.dialog.openExisting })).toHaveAttribute('href', '/vehicles/veh-existing')
+
+      fireEvent.click(within(alert).getByRole('button', { name: deVehicles.dialog.editEntries }))
+
+      expect(await screen.findByLabelText(deVehicles.dialog.make)).toHaveValue('VW')
+      expect(screen.getByLabelText(deVehicles.dialog.model)).toHaveValue('Golf')
+      expect(screen.getByLabelText(deVehicles.dialog.vin)).toHaveValue('WVWZZZ1KZ8W123456')
+      const notice = within(screen.getByRole('dialog')).getByRole('alert')
+      expect(notice).toHaveTextContent('VW Golf VII, W-12345AB (Max Mustermann)')
+      expect(within(notice).getByRole('link', { name: deVehicles.dialog.openExisting })).toHaveAttribute('href', '/vehicles/veh-existing')
+      expect(pendingRows()).toHaveLength(0)
+
+      fireEvent.change(screen.getByLabelText(deVehicles.dialog.vin), { target: { value: 'WVWZZZ1KZ8W123457' } })
+      expect(within(screen.getByRole('dialog')).queryByRole('alert')).not.toBeInTheDocument()
+      expect(server.posts).toHaveLength(1)
+    })
+
+    it('offers no link or Edit for a refusal that names no existing vehicle', async () => {
+      renderList()
+      await waitFor(() => expect(server.gets).toBe(1))
+      server.gate = newGate()
+      await submitWithVin()
+
+      server.gate.resolve(httpResponse(500, { message: 'boom' }))
+
+      const alert = await screen.findByRole('alert')
+      expect(alert).toHaveTextContent(deVehicles.dialog.saveFailed)
+      expect(within(alert).queryByRole('link')).not.toBeInTheDocument()
+      expect(within(alert).queryByRole('button', { name: deVehicles.dialog.editEntries })).not.toBeInTheDocument()
+    })
   })
 })

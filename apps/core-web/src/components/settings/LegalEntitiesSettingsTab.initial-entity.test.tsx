@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
 import type { LegalEntityRecord } from '@/api/site-admin'
 import deSettings from '../../../../../locales/de/settings.json'
@@ -39,6 +40,20 @@ vi.mock('@/components/settings/document-branding/DocumentBrandingSettings', () =
 vi.mock('@/components/settings/ShopSuppliesCard', () => ({ ShopSuppliesCard: () => null }))
 
 registerGermanUiForTests()
+
+function renderTab(initialEntityId?: string, path = '/settings/legal-entities') {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path="/settings/legal-entities" element={<LegalEntitiesSettingsTab initialEntityId={initialEntityId} />} />
+        <Route
+          path="/settings/legal-entities/:entityId/:entitySection"
+          element={<LegalEntitiesSettingsTab initialEntityId={initialEntityId} />}
+        />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
 afterEach(cleanup)
 
 function selectedRowName() {
@@ -50,18 +65,23 @@ function selectedRowName() {
 
 describe('LegalEntitiesSettingsTab initialEntityId (AUT-1660)', () => {
   it('selects the entity from the link, not the first one', () => {
-    render(<LegalEntitiesSettingsTab initialEntityId="le-2" />)
+    renderTab('le-2')
     expect(selectedRowName()).toContain('Zweite GmbH')
   })
 
   it('falls back to the first entity when the id is unknown', () => {
-    render(<LegalEntitiesSettingsTab initialEntityId="deleted" />)
+    renderTab('deleted')
     expect(selectedRowName()).toContain('Erste GmbH')
+  })
+
+  it('keeps the entity and section of the URL', () => {
+    renderTab(undefined, '/settings/legal-entities/le-2/branding')
+    expect(selectedRowName()).toContain('Zweite GmbH')
   })
 
   it('keeps a newly created entity selected while the list still holds the old data', async () => {
     createAsync.mockResolvedValue(created)
-    render(<LegalEntitiesSettingsTab />)
+    renderTab()
     expect(selectedRowName()).toContain('Erste GmbH')
 
     fireEvent.change(screen.getByLabelText(deSettings.legalEntities.create.nameLabel), { target: { value: 'Dritte GmbH' } })

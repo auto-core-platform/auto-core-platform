@@ -65,7 +65,7 @@ test.describe('Settings overview setup status (AUT-1660)', () => {
       })
 
       await hint.click()
-      await expect(page).toHaveURL(/\/settings\/legal-entities\?entity=/)
+      await expect(page).toHaveURL(new RegExp(`/settings/legal-entities/${entity.id}/invoice-data$`))
     })
   }
 

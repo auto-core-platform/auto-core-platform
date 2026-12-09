@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { AutoCorePage } from '../pom/AutoCorePage';
 import { createMockListResponse } from './mock-factories';
+import { deVehicleStock } from '../../src/test/de-vehicleStock';
 
 /** Shared setup of the vehicle purchase page specs (AUT-1689, AUT-1691). */
 
@@ -30,6 +31,8 @@ export function draftPurchase(
     make?: string;
     model?: string;
     purchase_price?: number;
+    /** Any further purchase field, e.g. the registration data. */
+    [field: string]: unknown;
   },
 ) {
   return {
@@ -71,6 +74,14 @@ export async function mockPurchaseBase(page: Page, vinInStockVehicleId: string |
       }),
     }),
   );
+  // A complete VIN also searches the Fahrzeugakte (AUT-1690); none of these specs has a known vehicle.
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles'), (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(createMockListResponse([])),
+    }),
+  );
   await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), (route) =>
     route.fulfill({
       status: 200,
@@ -78,4 +89,15 @@ export async function mockPurchaseBase(page: Page, vinInStockVehicleId: string |
       body: JSON.stringify(createMockListResponse([{ id: 'vendor-1', name: 'Synthetic Vendor' }])),
     }),
   );
+}
+
+/** Fills the required purchase fields; pass `year: false` to leave the year empty. */
+export async function fillPurchaseBase(page: Page, options: { year?: boolean } = {}) {
+  const copy = deVehicleStock.purchase;
+  await page.locator('select').filter({ hasText: copy.selectVendor }).selectOption({ label: 'Synthetic Vendor' });
+  await page.getByLabel(copy.vin).fill('WVWZZZ1JZXW000001');
+  await page.getByLabel(copy.make).fill('Volkswagen');
+  await page.getByLabel(copy.model).fill('Golf VII');
+  if (options.year !== false) await page.getByLabel(new RegExp(`^${copy.year}`)).fill('2019');
+  await page.getByLabel(copy.purchasePrice).fill('9000');
 }
