@@ -728,6 +728,69 @@ test.describe('Sales order with an existing invoice draft (AUT-1595)', () => {
   })
 })
 
+test.describe('Sales order status filter (AUT-1633)', () => {
+  const customer = createMockCustomer({ id: 'cust-1' })
+  const rows = [
+    createMockSalesOrder({ id: 'so-d', order_number: 'SO-2026-0001', status: 'DRAFT', customer }),
+    createMockSalesOrder({ id: 'so-c', order_number: 'SO-2026-0002', status: 'CONFIRMED', customer }),
+    createMockSalesOrder({ id: 'so-i', order_number: 'SO-2026-0003', status: 'INVOICED', customer }),
+  ]
+  const byStatus = (list: typeof rows, params: URLSearchParams) => {
+    const wanted = params.get('status')?.split(',')
+    return wanted ? list.filter((row) => wanted.includes(row.status)) : list
+  }
+
+  for (const viewport of [{ name: '1280', width: 1280, height: 800 }, { name: '375', ...PHONE }]) {
+    test(`Offen shows all not invoiced orders and Zurücksetzen restores the list at ${viewport.name}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height })
+      const errors: string[] = []
+      page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+      page.on('console', (message) => {
+        if (message.type() !== 'error') return
+        // "Failed to load resource" only for sales-order calls; the response listener reports those with their URL.
+        const isShellNoise = message.text().startsWith('Failed to load resource') && !message.location().url.includes('/api/sales-orders')
+        if (!isShellNoise) errors.push(`console: ${message.text()}`)
+      })
+      page.on('response', (response) => {
+        if (response.url().includes('/api/') && response.status() >= 400) errors.push(`${response.status()} ${response.url()}`)
+      })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
+      const requests = await mockCursorList(page, { path: '/api/sales-orders', rows, filterRows: byStatus })
+      await page.goto('/sales-orders')
+      await expect(page.getByText('SO-2026-0003')).toBeVisible()
+
+      await page.getByTestId('sales-order-quick-filter-open').click()
+      await expect(page.getByText('SO-2026-0003')).toHaveCount(0)
+      await expect(page.getByText('SO-2026-0001')).toBeVisible()
+      await expect(page.getByText('SO-2026-0002')).toBeVisible()
+      await expect(page).toHaveURL(/filter_status=DRAFT(,|%2C)CONFIRMED/)
+      expect(requests.list.at(-1)?.searchParams.get('status')).toBe('DRAFT,CONFIRMED,IN_PROGRESS,COMPLETED')
+      await testInfo.attach(`sales-orders-open-filter-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await page.getByTestId('sales-order-quick-filter-open').click()
+      await page.getByTestId('sales-order-quick-filter-CONFIRMED').click()
+      await expect(page.getByText('SO-2026-0001')).toHaveCount(0)
+      await expect(page.getByText('SO-2026-0002')).toBeVisible()
+      await expect(page).toHaveURL(/filter_status=CONFIRMED/)
+      await testInfo.attach(`sales-orders-confirmed-filter-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await page.getByRole('button', { name: deCommon.dataTable.reset }).click()
+      await expect(page.getByText('SO-2026-0003')).toBeVisible()
+      await expect(page).not.toHaveURL(/filter_status/)
+      expect(errors).toEqual([])
+    })
+  }
+
+  test('An empty status result keeps the filter visible', async ({ page }, testInfo) => {
+    await mockCursorList(page, { path: '/api/sales-orders', rows: [rows[0]!], filterRows: byStatus })
+    await page.goto('/sales-orders?filter_status=INVOICED')
+    await expect(page.getByText(deCommon.dataTable.noResults)).toBeVisible()
+    await expect(page.getByTestId('sales-order-quick-filter-INVOICED')).toHaveAttribute('aria-pressed', 'true')
+    await testInfo.attach('sales-orders-status-filter-empty-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})
+
 test.describe('Sales order part search stock (AUT-1622)', () => {
   test.use({ viewport: PHONE })
 
