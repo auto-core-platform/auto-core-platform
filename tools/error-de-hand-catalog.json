@@ -797,6 +797,7 @@
   "WIPERS_WASHER": "Scheibenwischer und Waschanlage.",
   "WKO_GUIDANCE_NOT_RIS_VERIFIED": "Intervall- und Toleranztabellen folgen WKO-Hinweisseiten; sie sind in diesem Motor nicht einzeln gegen RIS §57a geprüft.",
   "WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED": "Der Auftrag ist schon begonnen. Bitte die Übergabe bestätigen.",
+  "WORKSHOP_BOARD_MECHANIC_NOT_AT_SITE": "Dieser Mechaniker arbeitet an einem anderen Standort.",
   "WORKSHOP_NOTICE_TASK_ALREADY_PLANNED": "Für diesen Hinweis ist bereits eine Aufgabe geplant.",
   "WORKSHOP_NOTICE_TASK_NOTICE_NOT_OPEN": "Der Hinweis ist bereits abgeschlossen.",
   "WORKSHOP_NOTICE_TASK_NOT_ACTION_NOTICE": "Nur Kampagnen und Rückrufe können zur Aufgabe werden.",
