@@ -1278,10 +1278,14 @@ test.describe('AUT-1035: Workshop board touch drag-and-drop', () => {
 
   async function setupTouchBoard(
     page: import('@playwright/test').Page,
-    options?: { extraMechanicsCount?: number },
+    options?: { extraMechanicsCount?: number; orderOneMechanicId?: string },
   ) {
     const { mechanics, orders } = createTouchBoardData(options?.extraMechanicsCount ?? 0)
-    let boardOrders = structuredClone(orders)
+    let boardOrders = structuredClone(orders).map((order) =>
+      options?.orderOneMechanicId && order.id === ORDER_1_ID
+        ? { ...order, mechanicId: options.orderOneMechanicId }
+        : order,
+    )
     let assignCalls = 0
     let lastAssignPayload: Record<string, unknown> | null = null
 
@@ -1445,6 +1449,62 @@ test.describe('AUT-1035: Workshop board touch drag-and-drop', () => {
     })
     await expect(targetColumn.getByTestId(`workshop-order-card-${ORDER_2_ID}`)).toBeVisible()
     await testInfo.attach('aut-1035-board-touch-autoscroll-1024', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('AUT-1865: WHEN a card from the last mechanic is dropped on the pinned unassigned lane after scrolling right THEN it is unassigned', async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 1024, height: 768 })
+    const lastMechanicId = 'emp-mech-extra-4'
+    const tracker = await setupTouchBoard(page, {
+      extraMechanicsCount: 4,
+      orderOneMechanicId: lastMechanicId,
+    })
+    await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board')
+
+    const scrollRegion = page.getByTestId('horizontal-scroll-area').getByRole('region')
+    await scrollRegion.evaluate((el) => {
+      el.scrollLeft = el.scrollWidth
+    })
+    // The scroller uses smooth scrolling: wait until it has settled at the far right.
+    await expect
+      .poll(() => scrollRegion.evaluate((el) => el.scrollWidth - el.clientWidth - el.scrollLeft < 2))
+      .toBe(true)
+    const card = page
+      .getByTestId(`board-column-${lastMechanicId}`)
+      .getByTestId(`workshop-order-card-${ORDER_1_ID}`)
+    const pinned = page.getByTestId('board-column-unassigned')
+    await expect(card).toBeInViewport()
+    await expect(pinned).toBeInViewport({ ratio: 1 })
+
+    const cardBox = (await card.boundingBox())!
+    const pinnedBox = (await pinned.boundingBox())!
+    const startPoint = { x: cardBox.x + cardBox.width / 3, y: cardBox.y + cardBox.height / 2 }
+    const dropPoint = { x: pinnedBox.x + pinnedBox.width / 2, y: pinnedBox.y + 80 }
+
+    const touch = await TouchGestureClient.create(page)
+    try {
+      await touch.start(startPoint)
+      await expect(card).toHaveClass(/invisible/, { timeout: 2000 })
+      const assignPromise = page.waitForResponse(
+        (response) =>
+          response.url().includes('/api/workshop/board/assign') &&
+          response.request().method() === 'PATCH',
+      )
+      await touch.move(startPoint, dropPoint, 12)
+      await touch.end()
+      await assignPromise
+    } finally {
+      await touch.dispose()
+    }
+
+    expect(tracker.getAssignCalls()).toBe(1)
+    expect(tracker.getLastAssignPayload()).toMatchObject({ orderId: ORDER_1_ID, mechanicId: null })
+    await expect(pinned.getByTestId(`workshop-order-card-${ORDER_1_ID}`)).toBeVisible()
+    await testInfo.attach('aut-1865-board-drop-on-pinned-unassigned-de-1024', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })

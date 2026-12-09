@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import {
   DndContext,
   DragOverlay,
+  MeasuringStrategy,
 } from '@dnd-kit/core'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { HorizontalScrollArea } from '@/components/ui/horizontal-scroll-area'
@@ -15,6 +16,7 @@ import { createWorkshopBoardAnnouncements } from './workshop-board-announcements
 import { WorkshopBoardColumn } from './WorkshopBoardColumn'
 import { WorkshopBoardEmptyResources } from './WorkshopBoardEmptyResources'
 import { WorkshopBoardLoadError } from '@/components/workshop/WorkshopBoardLoadError'
+import { workshopBoardCollisionDetection } from './workshop-board-collision'
 import { createWorkshopBoardDragHandlers } from './workshop-board-drag-handlers'
 import { buildQuickAssignTargets, buildWorkshopBoardColumns } from './workshop-board-model'
 import {
@@ -116,6 +118,8 @@ export default function WorkshopBoard() {
           <DndContext
             sensors={sensors}
             accessibility={accessibility}
+            collisionDetection={workshopBoardCollisionDetection}
+            measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
             onDragStart={dragHandlers.onDragStart}
             onDragEnd={dragHandlers.onDragEnd}
             onDragCancel={dragHandlers.onDragCancel}

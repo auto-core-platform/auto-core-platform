@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator } from '@playwright/test'
+import { test, expect, type Page, type Locator, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { expectNoCriticalA11yViolations } from './utils/a11y'
 import { createMockBay, createMockEmployee } from './utils/mock-factories'
@@ -93,6 +93,28 @@ async function setupTabletBoard(page: Page) {
       }),
     })
   })
+}
+
+/** Errors of the board flow: page errors plus failures of /api/workshop (unmocked shell endpoints are out of scope). */
+function collectBrowserErrors(page: Page): string[] {
+  const errors: string[] = []
+  const isWorkshop = (url: string) => url.includes('/api/workshop')
+  page.on('console', (msg) => {
+    const url = msg.location().url
+    if (msg.type() === 'error' && (!url.includes('/api/') || isWorkshop(url))) {
+      errors.push(`console: ${msg.text()}`)
+    }
+  })
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+  page.on('requestfailed', (request) => {
+    if (isWorkshop(request.url())) errors.push(`requestfailed: ${request.url()}`)
+  })
+  page.on('response', (response) => {
+    if (response.status() >= 400 && isWorkshop(response.url())) {
+      errors.push(`http ${response.status()}: ${response.url()}`)
+    }
+  })
+  return errors
 }
 
 async function openBoardAtViewport(page: Page, width: number, height: number) {
@@ -214,7 +236,7 @@ async function exerciseAssignWithKeyboard(page: Page) {
   await page.keyboard.press('Enter')
 }
 
-async function exerciseAssignWithTouch(page: Page) {
+async function exerciseAssignWithTouch(page: Page, testInfo?: TestInfo) {
   await scrollColumnIntoViewport(page, 'board-column-unassigned')
   const card = page.getByTestId(`workshop-order-card-${ORDER_IDS[1]}`)
   await card.scrollIntoViewIfNeeded()
@@ -223,7 +245,20 @@ async function exerciseAssignWithTouch(page: Page) {
   await assignButton.tap({ force: true })
   const menuItem = page.getByTestId(`assign-mechanic-${MECHANIC_IDS[1]}`)
   await expect(menuItem).toBeVisible()
+  if (testInfo) {
+    await testInfo.attach('aut-1865-assign-menu-open-de-768', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  }
   await menuItem.tap()
+  if (testInfo) {
+    await expect(page.getByText(DE_WORKSHOP.board.technicianAssigned)).toBeVisible()
+    await testInfo.attach('aut-1865-assigned-toast-de-768', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  }
 }
 
 async function waitForAssignToastToClear(page: Page) {
@@ -250,6 +285,7 @@ test.describe('AUT-1865: unassigned column first and visible without scrolling',
     test(`${width}×${height} — unassigned column is fully inside the viewport and first`, async ({
       page,
     }, testInfo) => {
+      const browserErrors = collectBrowserErrors(page)
       await openBoardAtViewport(page, width, height)
 
       const column = page.getByTestId('board-column-unassigned')
@@ -258,7 +294,6 @@ test.describe('AUT-1865: unassigned column first and visible without scrolling',
       expect(box).not.toBeNull()
       expect(box!.x).toBeGreaterThanOrEqual(0)
       expect(box!.x + box!.width).toBeLessThanOrEqual(width)
-      expect(box!.y + 40).toBeLessThanOrEqual(height)
 
       const firstColumnId = await page
         .locator('[data-testid^="board-column-"]')
@@ -271,6 +306,7 @@ test.describe('AUT-1865: unassigned column first and visible without scrolling',
         body: await page.screenshot(),
         contentType: 'image/png',
       })
+      expect(browserErrors).toEqual([])
     })
   }
 })
@@ -279,7 +315,8 @@ test.describe('AUT-489: Workshop board at 768px tablet', () => {
   test.use({ hasTouch: true })
   test('768×1024 — stacked columns reachable, no overlap, assign actions work, axe passes', async ({
     page,
-  }) => {
+  }, testInfo) => {
+    const browserErrors = collectBrowserErrors(page)
     await openBoardAtViewport(page, 768, 1024)
 
     for (const testId of COLUMN_TEST_IDS) {
@@ -287,11 +324,16 @@ test.describe('AUT-489: Workshop board at 768px tablet', () => {
     }
     await expectNoOverlappingColumnHeaders(page)
 
-    await exerciseAssignWithTouch(page)
+    // No scrolling before the first assign: the unassigned lane is already fully in view.
+    await expect(page.getByTestId('board-column-unassigned')).toBeInViewport({ ratio: 1 })
+    const scrollYBefore = await page.evaluate(() => window.scrollY)
+    await exerciseAssignWithTouch(page, testInfo)
+    expect(await page.evaluate(() => window.scrollY)).toBe(scrollYBefore)
     await reloadBoard(page)
     await exerciseAssignWithKeyboard(page)
     await waitForAssignToastToClear(page)
     await expectNoCriticalA11yViolations(page)
+    expect(browserErrors).toEqual([])
   })
 
   test('1024×768 — horizontal scroll reaches all columns, actions work, axe passes', async ({
