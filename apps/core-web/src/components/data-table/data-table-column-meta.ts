@@ -30,7 +30,7 @@ type DataTableColumnMeta = {
   hideOnTablet?: boolean
   /**
    * Hidden by CSS below 1536 px (2xl) so wide tables fit. Pure presentation: the column keeps its `?cols=` meaning,
-   * stays in the CSV and in the column menu, so links and saved views mean the same on every width.
+   * stays in the CSV, so links and saved views mean the same on every width. The column menu cannot show it below 2xl.
    */
   hideBelow2xl?: boolean
 }

@@ -1070,7 +1070,9 @@ test.describe('Invoice detail overdue (AUT-1587)', () => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await openInvoice(page, { outstanding: '120.00' }, overdueInvoice)
 
-    await expect(page.getByText('Überfällig · 14 Tage')).toBeVisible()
+    const badge = page.getByText('Überfällig · 14 Tage')
+    await badge.scrollIntoViewIfNeeded()
+    await expect(badge).toBeInViewport()
     await testInfo.attach('aut-1587-invoice-detail-overdue-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors).toEqual([])
   })
@@ -1084,6 +1086,9 @@ test.describe('Invoice detail overdue (AUT-1587)', () => {
 
     await expect(page.getByText('Rechnungsdaten')).toBeVisible()
     await expect(page.getByText(/Überfällig/)).toHaveCount(0)
+    const dueDateLabel = page.getByText(deSales.invoices.detail.dueDate, { exact: false }).first()
+    await dueDateLabel.scrollIntoViewIfNeeded()
+    await expect(dueDateLabel).toBeInViewport()
     await testInfo.attach('aut-1587-invoice-detail-not-overdue-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors).toEqual([])
   })
