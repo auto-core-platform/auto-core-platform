@@ -1808,6 +1808,8 @@ test.describe('Stock Transfer return confirmation (AUT-1677)', () => {
       // No console, page or network errors in the whole flow.
       expect(problems).toEqual([])
     })
+  }
+})
 
 /** AUT-1674: a 422 from ship/receive names part number and bin code, and marks the position. */
 test.describe('Stock Transfer action errors name the position (AUT-1674)', () => {
