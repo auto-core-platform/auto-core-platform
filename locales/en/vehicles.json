@@ -212,7 +212,7 @@
     "windowExpired": "Expired (30 days)",
     "empty": "No due vehicles in the selected window.",
     "emptyExpired": "No expired deadlines in the last 30 days.",
-    "searchPlaceholder": "Vehicle, VIN, customer, phone",
+    "searchPlaceholder": "Vehicle, VIN, sale, customer, phone",
     "columns": {
       "vehicle": "Vehicle",
       "customer": "Customer",
@@ -366,12 +366,18 @@
     "b2b": "B2B — warranty per contract",
     "dataUnknown": "Warranty data unknown.",
     "noSale": "No completed vehicle sale warranty on file.",
+    "saleLink": "Sale {{number}}",
+    "invoiceLink": "Invoice",
+    "invoiceLinkNumber": "Invoice {{number}}",
     "repairsNote": "Extensions from repairs are not tracked.",
     "repairsNoteAria": "Show extension note"
   },
   "gewaehrleistungFristen": {
     "basisfrist": "Base period until {{date}}",
     "presumption": "Presumption period until {{date}}",
+    "shortened": "Shortened to 1 year (agreed)",
+    "warranty_one": "Warranty {{count}} month",
+    "warranty_other": "Warranty {{count}} months",
     "expired": "Expired"
   },
   "dashboardWidgets": {

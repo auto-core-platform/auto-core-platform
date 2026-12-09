@@ -212,7 +212,7 @@
     "windowExpired": "Abgelaufen (30 Tage)",
     "empty": "Keine fälligen Fahrzeuge im gewählten Zeitraum.",
     "emptyExpired": "Keine abgelaufenen Fristen in den letzten 30 Tagen.",
-    "searchPlaceholder": "Fahrzeug, FIN, Kunde, Telefon",
+    "searchPlaceholder": "Fahrzeug, FIN, Verkauf, Kunde, Telefon",
     "columns": {
       "vehicle": "Fahrzeug",
       "customer": "Kunde",
@@ -366,12 +366,18 @@
     "b2b": "B2B – Gewährleistung laut Vertrag",
     "dataUnknown": "Gewährleistungsdaten unbekannt.",
     "noSale": "Keine abgeschlossene Fahrzeugverkaufs-Gewährleistung vorhanden.",
+    "saleLink": "Verkauf {{number}}",
+    "invoiceLink": "Rechnung",
+    "invoiceLinkNumber": "Rechnung {{number}}",
     "repairsNote": "Verlängerungen durch Reparaturen werden nicht erfasst.",
     "repairsNoteAria": "Hinweis zu Verlängerungen anzeigen"
   },
   "gewaehrleistungFristen": {
     "basisfrist": "Basisfrist bis {{date}}",
     "presumption": "Vermutungsfrist bis {{date}}",
+    "shortened": "Verkürzt auf 1 Jahr (vereinbart)",
+    "warranty_one": "Garantie {{count}} Monat",
+    "warranty_other": "Garantie {{count}} Monate",
     "expired": "Abgelaufen"
   },
   "dashboardWidgets": {

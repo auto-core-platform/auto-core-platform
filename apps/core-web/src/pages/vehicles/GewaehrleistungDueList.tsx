@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
@@ -208,10 +208,21 @@ export default function GewaehrleistungDueList() {
       },
       {
         accessorKey: 'saleNumber',
+        meta: { mobile: 'additional' },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('gewaehrleistungDue.columns.saleNumber')} />
         ),
-        cell: ({ row }) => row.original.saleNumber || emDash,
+        cell: ({ row }) =>
+          row.original.saleNumber ? (
+            <Link
+              to={`/vehicle-stock/sales/${row.original.id}`}
+              className="inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline"
+            >
+              {row.original.saleNumber}
+            </Link>
+          ) : (
+            emDash
+          ),
       },
       {
         accessorKey: 'handedOver',
