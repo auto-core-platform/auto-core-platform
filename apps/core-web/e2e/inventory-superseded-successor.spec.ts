@@ -39,6 +39,7 @@ async function mockDetail(page: import('@playwright/test').Page, withChain = tru
     await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${id}/stock-by-location`), (route) => route.fulfill({ json: [] }));
     await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${id}/stock-other-sites`), (route) => route.fulfill({ json: [] }));
     await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${id}/history`), (route) => route.fulfill({ json: [] }));
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${id}/stock-other-sites`), (route) => route.fulfill({ json: [] }));
   }
 }
 
