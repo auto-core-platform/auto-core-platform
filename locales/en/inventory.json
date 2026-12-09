@@ -476,7 +476,8 @@
         "status": "Status",
         "requested": "Requested",
         "lines": "Lines"
-      }
+      },
+      "partialApproval": "Partial"
     },
     "detail": {
       "loading": "Loading transfer…",
@@ -510,7 +511,8 @@
       "returnQtyPlaceholder": "Return qty",
       "summary": {
         "approved": "Approved {{qty}}",
-        "shippedOutstanding": "Shipped {{shipped}} · outstanding {{outstanding}}"
+        "shippedOutstanding": "Shipped {{shipped}} · outstanding {{outstanding}}",
+        "requested": "Requested {{qty}}"
       },
       "switchToSourceSite": "Switch your active site to {{site}} to pick source bins and ship.",
       "switchToSourceSiteFallback": "the source site",
@@ -538,7 +540,8 @@
         "selectSourceBins": "Select a source bin for every approved line before shipping",
         "switchSiteBeforeReceive": "Switch your active site to the destination site before receiving",
         "enterReceiveQty": "Enter receive quantity and destination bin for at least one line",
-        "enterReturnQty": "Enter return quantity for at least one line"
+        "enterReturnQty": "Enter return quantity for at least one line",
+        "approveQtyInvalid": "Approve quantity: 0 up to the requested quantity, max. 3 decimals"
       },
       "history": {
         "title": "History",
@@ -556,7 +559,10 @@
         },
         "by": "by {{name}}",
         "lineQty": "{{qty}} × {{label}}"
-      }
+      },
+      "approveSourceBin": "Source bin (optional)",
+      "approveQtyLabel": "Approve: {{part}}",
+      "partialApproval": "Partial"
     },
     "create": {
       "title": "Request Stock Transfer",

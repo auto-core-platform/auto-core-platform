@@ -20,6 +20,7 @@ import { generateId } from '@/lib/id'
 import { normalizeApiError } from '@/api/api-error'
 import { getErrorMessage } from '@/lib/error-utils'
 import {
+  buildApproveLines,
   buildReceiveLines,
   buildReturnLines,
   buildShipLines,
@@ -101,6 +102,7 @@ function lineSetter(update: Dispatch<SetStateAction<QtyByLine>>) {
 
 /** Per-line values the user typed or picked in the lines table. */
 export function useTransferLineInputs() {
+  const [approveQtyByLine, setApproveQtyByLine] = useState<QtyByLine>({})
   const [receiveQtyByLine, setReceiveQtyByLine] = useState<QtyByLine>({})
   const [returnQtyByLine, setReturnQtyByLine] = useState<QtyByLine>({})
   const [destLocationByLine, setDestLocationByLine] = useState<QtyByLine>({})
@@ -108,12 +110,14 @@ export function useTransferLineInputs() {
   const [lineError, setLineError] = useState<TransferLineError | null>(null)
 
   return {
+    approveQtyByLine,
     lineError,
     setLineError,
     receiveQtyByLine,
     returnQtyByLine,
     destLocationByLine,
     sourceLocationByLine,
+    setApproveQty: lineSetter(setApproveQtyByLine),
     setReceiveQty: lineSetter(setReceiveQtyByLine),
     setReturnQty: lineSetter(setReturnQtyByLine),
     setDestLocation: lineSetter(setDestLocationByLine),
@@ -142,10 +146,15 @@ export function useRequestActions(id: string, inputs: TransferLineInputs) {
     approvePending: approveMutation.isPending,
     approve: (transfer: StockTransfer) => {
       if (approveMutation.isPending) return
+      const lines = buildApproveLines(transfer, inputs.approveQtyByLine, inputs.sourceLocationByLine)
+      if (!lines) {
+        toast.error(t('inventory:stockTransfers.detail.toast.approveQtyInvalid'))
+        return
+      }
       return runAction(
         t('inventory:stockTransfers.detail.toast.approved'),
         failed,
-        () => approveMutation.mutateAsync({ expectedVersion: transfer.version }),
+        () => approveMutation.mutateAsync({ expectedVersion: transfer.version, lines }),
         inputs.setLineError,
       )
     },

@@ -355,6 +355,7 @@ describe('StockTransferDetail', () => {
 
     it('renders sku, name and formatted quantities per line', () => {
       setup({
+        transfer: { status: 'APPROVED' },
         lines: [
           {
             ...baseLine,
@@ -451,7 +452,12 @@ describe('StockTransferDetail', () => {
       expect(within(lineRow()).getAllByRole('cell')[6]).toHaveTextContent('bin-1')
     })
 
-    it('loads locations only while ship or receive controls are visible', () => {
+    it('loads locations only while approve, ship or receive controls are visible', () => {
+      renderPage()
+      expect(apiMocks.useLocations).toHaveBeenLastCalledWith({ enabled: true })
+
+      cleanup()
+      setup({ role: 'SALES' })
       renderPage()
       expect(apiMocks.useLocations).toHaveBeenLastCalledWith({ enabled: false })
 
@@ -603,7 +609,74 @@ describe('StockTransferDetail', () => {
       fireEvent.click(screen.getByRole('button', { name: actions.approve }))
 
       await waitFor(() => expect(toast.success).toHaveBeenCalledWith(detail.toast.approved))
-      expect(mutations.approve.mutateAsync).toHaveBeenCalledWith({ expectedVersion: 7 })
+      expect(mutations.approve.mutateAsync).toHaveBeenCalledWith({
+        expectedVersion: 7,
+        lines: [{ id: 'line-1', approvedQty: 5 }],
+      })
+    })
+
+    it('sends the typed partial quantity and the chosen source bin', async () => {
+      const mutations = setup()
+      renderPage()
+
+      fireEvent.change(screen.getByLabelText(/Freigeben: BRK-001/), { target: { value: '2' } })
+      fireEvent.click(screen.getByRole('combobox'))
+      fireEvent.click(await screen.findByRole('option', { name: /A-2/ }))
+      fireEvent.click(screen.getByRole('button', { name: actions.approve }))
+
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith(detail.toast.approved))
+      expect(mutations.approve.mutateAsync).toHaveBeenCalledWith({
+        expectedVersion: 7,
+        lines: [{ id: 'line-1', approvedQty: 2, sourceLocationId: 'bin-2' }],
+      })
+    })
+
+    it('sends 0 for a position that is not delivered', async () => {
+      const mutations = setup()
+      renderPage()
+
+      fireEvent.change(screen.getByLabelText(/Freigeben: BRK-001/), { target: { value: '0' } })
+      fireEvent.click(screen.getByRole('button', { name: actions.approve }))
+
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith(detail.toast.approved))
+      expect(mutations.approve.mutateAsync).toHaveBeenCalledWith({
+        expectedVersion: 7,
+        lines: [{ id: 'line-1', approvedQty: 0 }],
+      })
+    })
+
+    it.each(['6', '-1', '', '1.2345'])('rejects the approve quantity "%s" without calling the API', (value) => {
+      const mutations = setup()
+      renderPage()
+
+      fireEvent.change(screen.getByLabelText(/Freigeben: BRK-001/), { target: { value } })
+      fireEvent.click(screen.getByRole('button', { name: actions.approve }))
+
+      expect(toast.error).toHaveBeenCalledWith(detail.toast.approveQtyInvalid)
+      expect(mutations.approve.mutateAsync).not.toHaveBeenCalled()
+    })
+
+    it('hides the source bin select and skips locations when the active site is not the source site', () => {
+      setup({ activeSiteId: TO_SITE })
+      renderPage()
+
+      expect(screen.getByLabelText(/Freigeben: BRK-001/)).toBeInTheDocument()
+      expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+      expect(apiMocks.useLocations).toHaveBeenLastCalledWith({ enabled: false })
+    })
+
+    it('flags a position approved below the request after approval', () => {
+      setup({ transfer: { status: 'APPROVED' }, lines: [{ ...baseLine, approvedQty: '2.000' }] })
+      renderPage()
+
+      expect(within(lineRow()).getByText(detail.partialApproval)).toBeInTheDocument()
+    })
+
+    it('shows no partial flag when the full quantity is approved', () => {
+      setup({ transfer: { status: 'APPROVED' }, lines: [{ ...baseLine, approvedQty: '5.000' }] })
+      renderPage()
+
+      expect(within(lineRow()).queryByText(detail.partialApproval)).not.toBeInTheDocument()
     })
 
     it('reports a failed action with the generic message', async () => {

@@ -476,7 +476,8 @@
         "status": "Status",
         "requested": "Angefragt",
         "lines": "Positionen"
-      }
+      },
+      "partialApproval": "Teilmenge"
     },
     "detail": {
       "loading": "Umlagerung wird geladen…",
@@ -510,7 +511,8 @@
       "returnQtyPlaceholder": "Rückbuchungsmenge",
       "summary": {
         "approved": "Freigegeben {{qty}}",
-        "shippedOutstanding": "Versendet {{shipped}} · offen {{outstanding}}"
+        "shippedOutstanding": "Versendet {{shipped}} · offen {{outstanding}}",
+        "requested": "Angefragt {{qty}}"
       },
       "switchToSourceSite": "Wechseln Sie den aktiven Standort zu {{site}}, um Quell-Lagerplätze zu wählen und zu versenden.",
       "switchToSourceSiteFallback": "dem Quellstandort",
@@ -538,7 +540,8 @@
         "selectSourceBins": "Wählen Sie für jede freigegebene Position einen Quell-Lagerplatz",
         "switchSiteBeforeReceive": "Wechseln Sie zum Zielstandort, bevor Sie empfangen",
         "enterReceiveQty": "Geben Sie Empfangsmenge und Ziel-Lagerplatz für mindestens eine Position ein",
-        "enterReturnQty": "Geben Sie eine Rückbuchungsmenge für mindestens eine Position ein"
+        "enterReturnQty": "Geben Sie eine Rückbuchungsmenge für mindestens eine Position ein",
+        "approveQtyInvalid": "Freigabemenge: 0 bis angefragte Menge, max. 3 Nachkommastellen"
       },
       "history": {
         "title": "Verlauf",
@@ -556,7 +559,10 @@
         },
         "by": "von {{name}}",
         "lineQty": "{{qty}} × {{label}}"
-      }
+      },
+      "approveSourceBin": "Quell-Lagerplatz (optional)",
+      "approveQtyLabel": "Freigeben: {{part}}",
+      "partialApproval": "Teilmenge"
     },
     "create": {
       "title": "Umlagerung anfordern",
