@@ -1,5 +1,6 @@
 import {
   seedPunchInstant,
+  upcomingSlotDay,
   viennaDate,
   viennaDateTime,
 } from './ui-audit-dates.js';
@@ -64,6 +65,32 @@ describe('ui-audit-dates', () => {
         const instant = seedPunchInstant(0, 7, 50, now);
         if (instant)
           expect(instant.getTime()).toBeLessThanOrEqual(now.getTime());
+      }
+    });
+  });
+
+  describe('upcomingSlotDay (AUT-2274)', () => {
+    // Wednesday 2026-12-09, Vienna is UTC+1.
+    const wedMorning = new Date('2026-12-09T05:00:00.000Z'); // 06:00 Vienna
+    const wedAfternoon = new Date('2026-12-09T13:15:00.000Z'); // 14:15 Vienna
+    const wedNight = new Date('2026-12-09T22:59:00.000Z'); // 23:59 Vienna
+    const friEvening = new Date('2026-12-11T22:30:00.000Z'); // Fri 23:30 Vienna
+
+    it('keeps today while the slot is still ahead', () => {
+      expect(upcomingSlotDay(14, wedMorning)).toBe(0);
+    });
+
+    it('moves a passed slot to the next weekday', () => {
+      expect(upcomingSlotDay(14, wedAfternoon)).toBe(1);
+      expect(upcomingSlotDay(14, wedNight)).toBe(1);
+      expect(upcomingSlotDay(14, friEvening)).toBe(3);
+    });
+
+    it('never yields a start in the past, at any time of day', () => {
+      for (let minutes = 0; minutes < 24 * 60; minutes += 15) {
+        const now = new Date(Date.UTC(2026, 11, 8, 23, minutes));
+        const start = viennaDateTime(upcomingSlotDay(14, now), 14, 0, now);
+        expect(start.getTime()).toBeGreaterThan(now.getTime());
       }
     });
   });

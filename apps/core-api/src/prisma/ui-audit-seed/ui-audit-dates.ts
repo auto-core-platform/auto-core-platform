@@ -47,6 +47,17 @@ export function viennaDay(offsetDays: number, now = new Date()): Date {
   return new Date(`${viennaDate(offsetDays, now)}T00:00:00.000Z`);
 }
 
+/**
+ * Day offset of the next `hour:00` Vienna slot that has not started yet: today while it is
+ * still ahead, otherwise the next weekday. A seeded booking never starts in the past (AUT-2274).
+ */
+export function upcomingSlotDay(hour: number, now = new Date()): number {
+  if (viennaDateTime(0, hour, 0, now).getTime() > now.getTime()) return 0;
+  let day = 1;
+  while ([0, 6].includes(viennaDay(day, now).getUTCDay())) day += 1;
+  return day;
+}
+
 const TWO_HOURS_MS = 2 * 60 * 60_000;
 const FIVE_MINUTES_MS = 5 * 60_000;
 
