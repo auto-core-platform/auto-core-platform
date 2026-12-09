@@ -111,7 +111,12 @@
     "invoicing": {
       "title": "Invoice Numbering",
       "prefix": "Prefix",
-      "nextNumber": "Next Number"
+      "nextNumber": "Next Number",
+      "prefixHint": "{YYYY} = current year",
+      "preview": "Next invoice: {{number}}",
+      "prefixEmpty": "Prefix must not be empty.",
+      "prefixInvalid": "Max. 20 characters: letters, digits, - _ / . and {YYYY}.",
+      "nextNumberInvalid": "Next number must be at least 1."
     },
     "saveChanges": "Save Changes",
     "toast": {

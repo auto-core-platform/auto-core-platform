@@ -229,6 +229,8 @@
   "FISCAL_PERIOD_LOCKED": "Fiskalperiode ist gesperrt.",
   "FISCAL_LOCK_DATE_CANNOT_REWIND": "Das Sperrdatum kann weder gelöscht noch auf ein früheres Datum zurückgesetzt werden.",
   "FISCAL_LOCK_DATE_MUST_BE_PAST": "Das Sperrdatum muss vor dem heutigen Tag liegen.",
+  "INVOICE_PREFIX_INVALID": "Das Präfix darf nicht leer sein, höchstens 20 Zeichen haben und nur Buchstaben, Ziffern, - _ / . und {YYYY} enthalten.",
+  "INVOICE_NEXT_NUMBER_TOO_LOW": "Die nächste Nummer muss größer sein als die höchste vergebene Nummer ({{highestIssued}}).",
   "FISCAL_RECEIPT_ENV_MISMATCH": "Fiskalbeleg passt nicht zur Umgebung.",
   "FISCAL_RECEIPT_UNKNOWN": "Fiskalbeleg unbekannt.",
   "FISCAL_REGISTER_LEGAL_ENTITY_MISMATCH": "Fiskalregister passt nicht zur Rechtseinheit.",
