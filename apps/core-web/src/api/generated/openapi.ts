@@ -2333,6 +2333,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/bank-reconciliation/transactions/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BankReconciliationController_transactionSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/bank-reconciliation/transactions": {
         parameters: {
             query?: never;
@@ -11559,6 +11575,16 @@ export interface components {
             duplicateCount: number;
             deduplicated: boolean;
         };
+        BankTransactionSummaryDto: {
+            unmatchedCount: number;
+            /**
+             * @description Sum of the credit amounts not yet allocated.
+             * @example 2326.80
+             */
+            unmatchedOpenAmount: string;
+            matchedCount: number;
+            ignoredCount: number;
+        };
         /** @enum {string} */
         BankTransactionStatus: "UNMATCHED" | "MATCHED" | "IGNORED";
         BankTransactionAllocationDto: {
@@ -18111,6 +18137,8 @@ export interface components {
             href: string;
             /** @description 1 exact, 0.8 prefix, 0.5 contains. */
             score: number;
+            /** @description True for a similarity hit (probable typo), ranked after all exact hits. */
+            fuzzy?: boolean;
             /**
              * Format: uuid
              * @description Owning site for site-scoped types.
@@ -23774,16 +23802,45 @@ export interface operations {
             };
         };
     };
+    BankReconciliationController_transactionSummary: {
+        parameters: {
+            query?: {
+                dateFrom?: string;
+                dateTo?: string;
+                legal_entity_id?: string;
+                /** @description Name, reference, bank reference or exact amount; terms are ANDed. */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankTransactionSummaryDto"];
+                };
+            };
+        };
+    };
     BankReconciliationController_listTransactions: {
         parameters: {
             query?: {
                 cursor?: string;
+                dateFrom?: string;
+                dateTo?: string;
                 /** @description Only credits (incoming) or only debits (outgoing, skipped on import). */
                 direction?: "CREDIT" | "DEBIT";
                 /** @description With status UNMATCHED: also list MATCHED credits that still have an unallocated remainder. */
                 includePartial?: boolean;
                 legal_entity_id?: string;
                 limit?: number;
+                /** @description Name, reference, bank reference or exact amount; terms are ANDed. */
+                q?: string;
                 sortDirection?: "asc" | "desc";
                 status?: components["schemas"]["BankTransactionStatus"];
             };

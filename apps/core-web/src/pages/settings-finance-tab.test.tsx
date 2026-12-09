@@ -131,6 +131,45 @@ describe('FinanceSettingsTab (AUT-1007 / AUT-1067)', () => {
       })
     })
   })
+  // AUT-1652
+  it('shows a live preview of the next invoice number that follows typing', () => {
+    render(<FinanceTabHarness canEdit={true} />)
+    const preview = screen.getByTestId('invoice-number-preview')
+    expect(preview).toHaveTextContent('RE-2026-1001')
+    fireEvent.change(screen.getByLabelText(deSettings.finance.invoicing.nextNumber), { target: { value: '11' } })
+    expect(preview).toHaveTextContent('RE-2026-0011')
+    fireEvent.change(screen.getByLabelText(deSettings.finance.invoicing.prefix), { target: { value: 'RE-{YYYY}-' } })
+    expect(preview).toHaveTextContent('RE-2026-0011')
+  })
+
+  it('shows a field error and does not save when the prefix is empty', () => {
+    render(<FinanceTabHarness canEdit={true} />)
+    fireEvent.change(screen.getByLabelText(deSettings.finance.invoicing.prefix), { target: { value: '  ' } })
+    fireEvent.click(screen.getByRole('button', { name: deSettings.finance.saveChanges }))
+    expect(screen.getByText(deSettings.finance.invoicing.prefixEmpty)).toBeInTheDocument()
+    expect(screen.queryByTestId('invoice-number-preview')).not.toBeInTheDocument()
+    expect(mockMutateAsync).not.toHaveBeenCalled()
+  })
+
+  it('shows the API message at the next-number field when the number is too low', async () => {
+    mockMutateAsync.mockRejectedValueOnce({
+      status: 409,
+      data: {
+        statusCode: 409,
+        code: 'INVOICE_NEXT_NUMBER_TOO_LOW',
+        message: 'next_invoice_number (5) must be greater than the highest issued invoice number (10) for 2026.',
+        highestIssued: '10',
+      },
+    })
+    render(<FinanceTabHarness canEdit={true} />)
+    fireEvent.change(screen.getByLabelText(deSettings.finance.invoicing.nextNumber), { target: { value: '5' } })
+    fireEvent.click(screen.getByRole('button', { name: deSettings.finance.saveChanges }))
+    const alert = await screen.findByText(/höchste vergebene Nummer \(10\)/)
+    expect(alert).toHaveAttribute('id', 'next_number-error')
+    fireEvent.change(screen.getByLabelText(deSettings.finance.invoicing.nextNumber), { target: { value: '11' } })
+    expect(screen.queryByText(/höchste vergebene Nummer/)).not.toBeInTheDocument()
+  })
+
   // AUT-1639: a lock date today or later is rejected at the field and never sent
   it.each([
     { label: 'today', typed: '06.12.2026' },

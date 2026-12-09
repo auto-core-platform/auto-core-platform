@@ -9,7 +9,26 @@
     "searchLabel": "Search settings",
     "searchPlaceholder": "Search settings…",
     "empty": "No matching settings found.",
-    "clearSearch": "Clear search"
+    "clearSearch": "Clear search",
+    "setup": {
+      "title": "Setup: {{done}} of {{total}} done",
+      "done": "done",
+      "open": "open",
+      "steps": {
+        "legalEntity": "Legal entity",
+        "site": "Site",
+        "team": "Team",
+        "accounting": "Accounting"
+      }
+    },
+    "hints": {
+      "legalEntitiesIncomplete_one": "{{count}} legal entity incomplete",
+      "legalEntitiesIncomplete_other": "{{count}} legal entities incomplete",
+      "sitesWithoutMembers_one": "{{count}} site without members",
+      "sitesWithoutMembers_other": "{{count}} sites without members",
+      "accountingInactive_one": "Accounting export not active",
+      "accountingInactive_other": "Accounting export not active ({{count}})"
+    }
   },
   "groups": {
     "company": "Company",
@@ -111,7 +130,12 @@
     "invoicing": {
       "title": "Invoice Numbering",
       "prefix": "Prefix",
-      "nextNumber": "Next Number"
+      "nextNumber": "Next Number",
+      "prefixHint": "{YYYY} = current year",
+      "preview": "Next invoice: {{number}}",
+      "prefixEmpty": "Prefix must not be empty.",
+      "prefixInvalid": "Max. 20 characters: letters, digits, - _ / . and {YYYY}.",
+      "nextNumberInvalid": "Next number must be at least 1."
     },
     "saveChanges": "Save Changes",
     "toast": {

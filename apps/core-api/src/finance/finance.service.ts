@@ -9,6 +9,10 @@ import {
 import { CreditNoteStatus, InvoiceStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { UpdateFinanceSettingsDto } from './dto/update-finance-settings.dto.js';
+import {
+  INVOICE_NEXT_NUMBER_TOO_LOW_CODE,
+  withNormalizedInvoicePrefix,
+} from './finance-invoice-prefix.helpers.js';
 import { CreateRevenueGroupDto } from './dto/create-revenue-group.dto.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
@@ -86,9 +90,11 @@ async function advanceInvoiceSequence(
   }
 
   if (nextInvoiceNumber <= existing.current) {
-    throw new ConflictException(
-      `next_invoice_number (${nextInvoiceNumber}) must be greater than the highest issued invoice number (${existing.current}) for ${sequenceYear}.`,
-    );
+    throw new ConflictException({
+      code: INVOICE_NEXT_NUMBER_TOO_LOW_CODE,
+      message: `next_invoice_number (${nextInvoiceNumber}) must be greater than the highest issued invoice number (${existing.current}) for ${sequenceYear}.`,
+      highestIssued: String(existing.current),
+    });
   }
 
   const updated = await tx.invoiceSequence.updateMany({
@@ -100,9 +106,16 @@ async function advanceInvoiceSequence(
     data: { current: nextInvoiceNumber - 1 },
   });
   if (updated.count === 0) {
-    throw new ConflictException(
-      `next_invoice_number (${nextInvoiceNumber}) must be greater than the highest issued invoice number for ${sequenceYear}.`,
-    );
+    // A concurrent invoice raised the counter: report the value as it is now.
+    const latest = await tx.invoiceSequence.findFirst({
+      where: { tenant_id: tenantId, year: sequenceYear },
+      select: { current: true },
+    });
+    throw new ConflictException({
+      code: INVOICE_NEXT_NUMBER_TOO_LOW_CODE,
+      message: `next_invoice_number (${nextInvoiceNumber}) must be greater than the highest issued invoice number for ${sequenceYear}.`,
+      highestIssued: String((latest ?? existing).current),
+    });
   }
 }
 
@@ -246,7 +259,8 @@ export class FinanceService {
       assertTenantOwner(this.tenantContext);
     }
     const tenantId = await this.tenantContext.getTenantId();
-    const { lock_date: rawLockDate, ...rest } = data;
+    const { lock_date: rawLockDate, ...rest } =
+      withNormalizedInvoicePrefix(data);
     // One calendar day (yyyy-MM-dd) drives both the rules and the stored value.
     const lock_date =
       typeof rawLockDate === 'string' ? rawLockDate.slice(0, 10) : rawLockDate;
