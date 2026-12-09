@@ -26,6 +26,8 @@ export type ListEmployeesOptions = {
   role?: EmployeeRole
   page?: number
   limit?: number
+  /** Walk every page (API caps a page at 100) so long rosters are complete. */
+  fetchAll?: boolean
 }
 
 export const employeeKeys = {
@@ -42,31 +44,29 @@ export function useEmployees(options?: ListEmployeesOptions) {
   }>({
     queryKey: employeeKeys.list(options),
     queryFn: async () => {
-      const params = new URLSearchParams()
-
-      if (options?.includeInactive !== undefined) {
-        params.append('includeInactive', String(options.includeInactive))
+      const fetchPage = (page: number | undefined) => fetchEmployeePage(options, page)
+      const first = await fetchPage(options?.page)
+      if (!options?.fetchAll) return first
+      const pages = [first]
+      for (let page = first.meta.page + 1; page <= first.meta.totalPages; page += 1) {
+        pages.push(await fetchPage(page))
       }
-
-      if (options?.role) {
-        params.append('role', options.role)
-      }
-
-      if (options?.page !== undefined) {
-        params.append('page', String(options.page))
-      }
-
-      if (options?.limit !== undefined) {
-        params.append('limit', String(options.limit))
-      }
-
-      const query = params.toString()
-      return fetchJsonWithAuth(
-        query ? `/api/employees?${query}` : "/api/employees",
-        "Failed to fetch employees",
-      );
+      return { data: pages.flatMap((entry) => entry.data), meta: first.meta }
     },
   });
+}
+
+function fetchEmployeePage(options: ListEmployeesOptions | undefined, page: number | undefined) {
+  const params = new URLSearchParams()
+  if (options?.includeInactive !== undefined) params.append('includeInactive', String(options.includeInactive))
+  if (options?.role) params.append('role', options.role)
+  if (page !== undefined) params.append('page', String(page))
+  if (options?.limit !== undefined) params.append('limit', String(options.limit))
+  const query = params.toString()
+  return fetchJsonWithAuth<{ data: Employee[]; meta: EmployeesListResponse['meta'] }>(
+    query ? `/api/employees?${query}` : "/api/employees",
+    "Failed to fetch employees",
+  )
 }
 
 export function useEmployeeOpenOrders(id: string | null) {

@@ -19,6 +19,10 @@ import { assertTenantAdmin } from './site.authorization.js';
 import { isForeignKeyViolation } from './site.helpers.js';
 import { validateLegalEntityCreateInput } from './site.validator.js';
 import { advanceScopeEpoch } from '../auth/scope-epoch.js';
+import {
+  activeSitesConflict,
+  LEGAL_ENTITY_ERROR_CODES,
+} from './legal-entity.errors.js';
 
 @Injectable()
 export class LegalEntityService {
@@ -120,9 +124,7 @@ export class LegalEntityService {
           select: { id: true },
         });
         if (activeSite) {
-          throw new ConflictException(
-            'Cannot deactivate a legal entity that still has an active site.',
-          );
+          throw activeSitesConflict();
         }
         const row = await tx.legalEntity.update({
           where: { id: existing.id },
@@ -149,9 +151,11 @@ export class LegalEntityService {
         select: { id: true },
       });
       if (duplicate) {
-        throw new ConflictException(
-          'A legal entity with that name already exists in this tenant.',
-        );
+        throw new ConflictException({
+          code: LEGAL_ENTITY_ERROR_CODES.NAME_TAKEN,
+          message:
+            'A legal entity with that name already exists in this tenant.',
+        });
       }
     }
 
@@ -234,9 +238,7 @@ export class LegalEntityService {
       select: { id: true },
     });
     if (activeSite) {
-      throw new ConflictException(
-        'Cannot deactivate a legal entity that still has an active site.',
-      );
+      throw activeSitesConflict();
     }
   }
 }

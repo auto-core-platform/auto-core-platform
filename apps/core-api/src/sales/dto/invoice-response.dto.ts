@@ -91,6 +91,15 @@ export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
   @ApiProperty({ enum: InvoiceStatus, enumName: 'InvoiceStatus' })
   status!: InvoiceStatus;
 
+  @ApiProperty({
+    type: [Number],
+    required: false,
+    example: [20, 13, 10, 0],
+    description:
+      'VAT rates a line of this invoice may carry (legal entity country, AUT-1607). Set on the detail response.',
+  })
+  allowed_tax_rates?: number[];
+
   @ApiProperty({ type: String, required: false, nullable: true })
   sales_order_id?: string | null;
 

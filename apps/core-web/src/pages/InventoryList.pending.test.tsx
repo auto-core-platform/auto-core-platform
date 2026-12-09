@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { accessForRole } from '@/access/test-access'
 import { fetchWithAuth } from '@/api/client'
 import { INTERACTION_LOADING_TIMINGS } from '@/features/interaction/loading-timings'
 import { DashboardWidgetsProvider } from '@/features/dashboard-widgets/DashboardWidgetsProvider'
@@ -14,6 +15,7 @@ import InventoryList from './InventoryList'
 
 vi.mock('@/api/client', () => ({ API_BASE_URL: 'http://127.0.0.1:3000', fetchWithAuth: vi.fn() }))
 vi.mock('@/auth/AuthProvider', () => ({ useAuth: () => ({ claims: { role: 'ADMIN' } }) }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const dialogCopy = deInventory.addItemDialog
@@ -61,6 +63,15 @@ function renderList() {
       </SavedViewsProvider>
     </QueryClientProvider>,
   )
+}
+
+/** Opens the add dialog and fills the four required entries. */
+async function fillAddItemDialog(values: { sku: string; name: string; cost: string; retail: string }) {
+  fireEvent.click(screen.getByRole('button', { name: dialogCopy.trigger }))
+  fireEvent.change(await screen.findByLabelText(dialogCopy.sku), { target: { value: values.sku } })
+  fireEvent.change(screen.getByLabelText(dialogCopy.name), { target: { value: values.name } })
+  fireEvent.change(screen.getByLabelText(dialogCopy.costPrice), { target: { value: values.cost } })
+  fireEvent.change(screen.getByLabelText(dialogCopy.retailPrice), { target: { value: values.retail } })
 }
 
 const bodyRows = () => within(screen.getByRole('table')).getAllByRole('row').slice(1)
@@ -146,6 +157,17 @@ describe('InventoryList create behind a pending row (ADR-0036 R1)', () => {
     expect(toast.success).toHaveBeenCalledTimes(1)
   })
 
+  // AUT-1464: opening stock travels with the create (one request, one booking on the server).
+  it('sends no initial_stock when the opening stock is left empty', async () => {
+    renderList()
+    await fillAddItemDialog({ sku: 'OF-9', name: 'Ölfilter', cost: '8.5', retail: '19.5' })
+    fireEvent.click(screen.getByRole('button', { name: dialogCopy.submit }))
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1))
+    const post = vi.mocked(fetchWithAuth).mock.calls.find(([, init]) => init?.method === 'POST')
+    expect(JSON.parse(String(post![1]!.body))).not.toHaveProperty('initial_stock')
+  })
+
   // AUT-1460: a lost response (no HTTP status) reopens with the entries and no field marked.
   it('reopens a row whose response was lost with its entries and no field error', async () => {
     vi.mocked(fetchWithAuth).mockImplementation(async (url, init) => {
@@ -187,12 +209,12 @@ describe('InventoryList create behind a pending row (ADR-0036 R1)', () => {
     fireEvent.change(screen.getByLabelText(dialogCopy.name), { target: { value: 'Bremsbelag' } })
     fireEvent.change(screen.getByLabelText(dialogCopy.costPrice), { target: { value: '5' } })
     fireEvent.change(screen.getByLabelText(dialogCopy.retailPrice), { target: { value: '9' } })
-    fireEvent.click(await screen.findByRole('combobox'))
+    fireEvent.click((await screen.findAllByRole('combobox'))[0]!)
     fireEvent.click(await screen.findByText('Bosch'))
     fireEvent.click(screen.getByRole('button', { name: dialogCopy.submit }))
 
     fireEvent.click(await screen.findByRole('button', { name: dialogCopy.editAgain }))
-    expect(await screen.findByRole('combobox')).toHaveTextContent('Bosch')
+    expect((await screen.findAllByRole('combobox'))[0]).toHaveTextContent('Bosch')
     expect(screen.getByText(dialogCopy.errors.skuTaken)).toBeInTheDocument()
   })
 })

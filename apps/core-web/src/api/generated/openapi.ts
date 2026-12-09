@@ -575,6 +575,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchase-orders/{id}/receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PurchaseController_listReceipts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchase-orders/{id}/mark-as-sent": {
         parameters: {
             query?: never;
@@ -2311,6 +2327,22 @@ export interface paths {
         get: operations["BankReconciliationController_listImports"];
         put?: never;
         post: operations["BankReconciliationController_importStatement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bank-reconciliation/transactions/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BankReconciliationController_transactionSummary"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6675,6 +6707,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tenant-members/{id}/sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TenantMemberController_getSites"];
+        put: operations["TenantMemberController_setSites"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tenant-members/{id}": {
         parameters: {
             query?: never;
@@ -9213,6 +9261,33 @@ export interface components {
              * @description Target warehouse of the receipt. Optional when the site has exactly one warehouse; required otherwise (RECEIPT_WAREHOUSE_REQUIRED).
              */
             warehouseRootId?: string;
+            /** @description Delivery note number of the paper delivery. */
+            deliveryNoteNumber?: string;
+            /**
+             * @description Delivery date (YYYY-MM-DD); defaults to today.
+             * @example 2026-12-09
+             */
+            receivedOn?: string;
+            note?: string;
+        };
+        PurchaseReceiptUserResponseDto: {
+            id: string;
+            name: string;
+        };
+        PurchaseReceiptLineResponseDto: {
+            purchase_order_item_id: string;
+            quantity: number;
+        };
+        PurchaseReceiptResponseDto: {
+            id: string;
+            delivery_note_number: string | null;
+            /** @example 2026-12-09 */
+            received_on: string;
+            note: string | null;
+            received_by: components["schemas"]["PurchaseReceiptUserResponseDto"] | null;
+            /** Format: date-time */
+            createdAt: string;
+            lines: components["schemas"]["PurchaseReceiptLineResponseDto"][];
         };
         PurchaseOrderPaginatedResponseDto: {
             data: components["schemas"]["PurchaseOrderResponseDto"][];
@@ -10177,6 +10252,16 @@ export interface components {
             /** @example RE-D-1042 */
             draft_number?: string;
             status: components["schemas"]["InvoiceStatus"];
+            /**
+             * @description VAT rates a line of this invoice may carry (legal entity country, AUT-1607). Set on the detail response.
+             * @example [
+             *       20,
+             *       13,
+             *       10,
+             *       0
+             *     ]
+             */
+            allowed_tax_rates?: number[];
             sales_order_id?: string | null;
             workshop_order_id?: string | null;
             /** @description Origin sales order number, searchable in the list. */
@@ -10293,6 +10378,16 @@ export interface components {
             /** @example RE-D-1042 */
             draft_number?: string;
             status: components["schemas"]["InvoiceStatus"];
+            /**
+             * @description VAT rates a line of this invoice may carry (legal entity country, AUT-1607). Set on the detail response.
+             * @example [
+             *       20,
+             *       13,
+             *       10,
+             *       0
+             *     ]
+             */
+            allowed_tax_rates?: number[];
             sales_order_id?: string | null;
             workshop_order_id?: string | null;
             /** @description Origin sales order number, searchable in the list. */
@@ -11495,6 +11590,16 @@ export interface components {
             importedCount: number;
             duplicateCount: number;
             deduplicated: boolean;
+        };
+        BankTransactionSummaryDto: {
+            unmatchedCount: number;
+            /**
+             * @description Sum of the credit amounts not yet allocated.
+             * @example 2326.80
+             */
+            unmatchedOpenAmount: string;
+            matchedCount: number;
+            ignoredCount: number;
         };
         /** @enum {string} */
         BankTransactionStatus: "UNMATCHED" | "MATCHED" | "IGNORED";
@@ -16432,6 +16537,7 @@ export interface components {
             status: "REQUESTED" | "APPROVED" | "SHIPPED" | "COMPLETED" | "REJECTED" | "CANCELLED";
             version: number;
             requestedByUserId: string;
+            requestedByMe: boolean;
             approvedByUserId: string | null;
             shippedByUserId: string | null;
             receivedByUserId: string | null;
@@ -16787,6 +16893,11 @@ export interface components {
         InviteTenantMemberDto: {
             email: string;
             role: components["schemas"]["TenantMemberRole"];
+            /** @description Sites the member gets access to; the first one becomes the active site of a new account. */
+            siteIds?: string[];
+        };
+        TenantMemberSitesDto: {
+            siteIds: string[];
         };
         UpdateTenantMemberDto: {
             role?: components["schemas"]["TenantMemberRole"];
@@ -18045,6 +18156,8 @@ export interface components {
             href: string;
             /** @description 1 exact, 0.8 prefix, 0.5 contains. */
             score: number;
+            /** @description True for a similarity hit (probable typo), ranked after all exact hits. */
+            fuzzy?: boolean;
             /**
              * Format: uuid
              * @description Owning site for site-scoped types.
@@ -20306,6 +20419,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PurchaseOrderResponseDto"];
+                };
+            };
+        };
+    };
+    PurchaseController_listReceipts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseReceiptResponseDto"][];
                 };
             };
         };
@@ -23687,16 +23821,45 @@ export interface operations {
             };
         };
     };
+    BankReconciliationController_transactionSummary: {
+        parameters: {
+            query?: {
+                dateFrom?: string;
+                dateTo?: string;
+                legal_entity_id?: string;
+                /** @description Name, reference, bank reference or exact amount; terms are ANDed. */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankTransactionSummaryDto"];
+                };
+            };
+        };
+    };
     BankReconciliationController_listTransactions: {
         parameters: {
             query?: {
                 cursor?: string;
+                dateFrom?: string;
+                dateTo?: string;
                 /** @description Only credits (incoming) or only debits (outgoing, skipped on import). */
                 direction?: "CREDIT" | "DEBIT";
                 /** @description With status UNMATCHED: also list MATCHED credits that still have an unallocated remainder. */
                 includePartial?: boolean;
                 legal_entity_id?: string;
                 limit?: number;
+                /** @description Name, reference, bank reference or exact amount; terms are ANDed. */
+                q?: string;
                 sortDirection?: "asc" | "desc";
                 status?: components["schemas"]["BankTransactionStatus"];
             };
@@ -32202,6 +32365,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TenantMemberInviteResponseDto"];
+                };
+            };
+        };
+    };
+    TenantMemberController_getSites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantMemberSitesDto"];
+                };
+            };
+        };
+    };
+    TenantMemberController_setSites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TenantMemberSitesDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantMemberSitesDto"];
                 };
             };
         };

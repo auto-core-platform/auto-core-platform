@@ -191,5 +191,6 @@
   "e2e/bank-reconciliation-weak-suggestions.spec.ts": 1,
   "e2e/i18n-en-login.spec.ts": 1,
   "e2e/accounting-export-readiness-accounting-role.spec.ts": 1,
-  "e2e/startup-bundle-budget.spec.ts": 1
+  "e2e/startup-bundle-budget.spec.ts": 1,
+  "e2e/hr-employee-list-readonly.spec.ts": 40
 }

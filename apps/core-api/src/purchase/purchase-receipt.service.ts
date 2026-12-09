@@ -20,6 +20,11 @@ import {
 } from '../inventory/ledger.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
+import { resolveCurrentUser } from '../site/site.authorization.js';
+import {
+  createReceiptDocument,
+  type ReceiptDocumentInput,
+} from './purchase-receipt-document.helpers.js';
 import { PURCHASE_ERROR_CODES } from './purchase.constants.js';
 import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 import {
@@ -334,13 +339,21 @@ export class PurchaseReceiptService {
     orderId: string,
     receivedItems: IncomingReceiptItem[],
     warehouseRootId?: string,
+    document: ReceiptDocumentInput = {},
   ): Promise<PurchaseOrderWithItems> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const user = await resolveCurrentUser(
+      this.prisma,
+      this.tenantContext,
+      tenantId,
+    );
     const { order } = await this.prisma.$transaction((tx) =>
       this.receiveItemsInTransaction(
         tx,
         orderId,
         receivedItems,
         warehouseRootId,
+        { ...document, receivedByUserId: user?.id ?? null },
       ),
     );
     return order;
@@ -355,6 +368,7 @@ export class PurchaseReceiptService {
     orderId: string,
     receivedItems: IncomingReceiptItem[],
     warehouseRootId?: string,
+    document?: ReceiptDocumentInput,
   ): Promise<ReceiptResult> {
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
@@ -400,6 +414,17 @@ export class PurchaseReceiptService {
       tx,
     );
     await this.incrementTaskVersions(tx, tenantId, affectedTaskIds);
+    if (document) {
+      await createReceiptDocument(tx, {
+        tenantId,
+        orderId,
+        document,
+        lines: validatedItems.map((item) => ({
+          poItemId: item.poItem.id,
+          quantity: item.quantity,
+        })),
+      });
+    }
 
     const order = await this.finalizePurchaseOrderStatus(
       tx,
