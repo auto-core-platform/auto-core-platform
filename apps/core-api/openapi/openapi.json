@@ -46366,8 +46366,9 @@
           },
           "qty": {
             "type": "number",
-            "description": "Quantity requested",
-            "minimum": 0.01
+            "description": "Quantity requested (max 3 decimal places)",
+            "minimum": 0.01,
+            "maximum": 999
           }
         },
         "required": [

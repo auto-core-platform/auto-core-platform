@@ -13853,7 +13853,7 @@ export interface components {
             itemNo?: string;
             /** @description Part description; trimmed, must not be blank */
             description: string;
-            /** @description Quantity requested */
+            /** @description Quantity requested (max 3 decimal places) */
             qty: number;
         };
         RequestPartResponseDto: {
