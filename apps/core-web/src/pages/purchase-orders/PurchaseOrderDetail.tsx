@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import {
   usePurchaseOrder,
   useReceiveGoods,
@@ -216,6 +216,7 @@ function ReceiveGoodsDialog({
   const { t } = useTranslation("finance");
   const [receiveQuantities, setReceiveQuantities] = useState<ReceiveQuantities>({});
   const receiveGoods = useReceiveGoods();
+  const navigate = useNavigate();
   const [warehouseId, setWarehouseId] = useState("");
   const locations = useLocations({ enabled: open });
   const warehouses = warehousesOf(locations.data);
@@ -248,7 +249,13 @@ function ReceiveGoodsDialog({
       },
       {
         onSuccess: () => {
-          toast.success(t("purchaseOrders.detail.toast.received"));
+          toast.success(t("purchaseOrders.detail.toast.received"), {
+            action: {
+              label: t("purchaseOrders.detail.toast.createBill"),
+              onClick: () =>
+                navigate(`/purchase-invoices/new?vendorId=${po.vendor_id}&poId=${po.id}`),
+            },
+          });
           onOpenChange(false);
           setReceiveQuantities({});
         },

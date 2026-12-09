@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import { SettlementService } from './settlement.service.js';
 import {
@@ -9,12 +10,13 @@ import {
 import { SettlementResponseDto } from './dto/settlement-response.dto.js';
 
 @Controller('invoices')
+@UseGuards(PermissionGuard)
 export class SettlementController {
   constructor(private readonly settlementService: SettlementService) {}
 
   @Get(':id/settlement')
   @ApiOperation({
-    summary: 'Get settlement state for an invoice (OWNER/ADMIN)',
+    summary: 'Get settlement state for an invoice (OWNER/ADMIN/ACCOUNTING)',
   })
   @ApiOkResponse({ type: SettlementResponseDto })
   getSettlement(@Param('id') id: string) {
@@ -44,6 +46,7 @@ export class SettlementController {
 }
 
 @Controller('fiscal-receipts')
+@UseGuards(PermissionGuard)
 export class FiscalReceiptsController {
   constructor(private readonly settlementService: SettlementService) {}
 
