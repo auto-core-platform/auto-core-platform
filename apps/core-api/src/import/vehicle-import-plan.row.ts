@@ -5,6 +5,7 @@ import type {
   ImportRowIssue,
 } from './import.types.js';
 import type { NormalizedVehicleRow } from './vehicle-import.types.js';
+import { normalizePlate } from '../vehicle/vehicle-plate.util.js';
 import { normalizeVehicleIdentityValueOrNull } from '../vehicle/vehicle-identity.util.js';
 import { recordsEqual } from './customer-import.logic.js';
 import { IMPORT_ERROR_CODES } from './import.constants.js';
@@ -40,6 +41,14 @@ export function vehicleComparableForUpdate(
       ...(ownerProvided ? { customer_id: normalized.customer_id } : {}),
     }).filter(([, value]) => value !== null && value !== ''),
   );
+}
+
+/** The map is keyed by the compact plate, the row carries the stored (canonical) form. */
+function vehicleIdByPlate(
+  vehicleByPlate: Map<string, string>,
+  plate: string,
+): string | null {
+  return vehicleByPlate.get(normalizePlate(plate) ?? '') ?? null;
 }
 
 function buildVehiclePayload(
@@ -149,7 +158,7 @@ export function planVehicleDryRunRow(
   }
 
   if (!entityId && !row.vin && row.plate) {
-    entityId = context.vehicleByPlate.get(row.plate) ?? null;
+    entityId = vehicleIdByPlate(context.vehicleByPlate, row.plate);
     if (entityId) {
       matchedBy = 'plate';
       warnings.push({

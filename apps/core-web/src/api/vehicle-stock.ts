@@ -19,9 +19,9 @@ import type { GewaehrleistungStatus } from '@/lib/vehicle-sale-warranty'
 type VehicleStockCursorFilters = { search?: string; stock_status?: string }
 type VehicleStockCursorParams = VehicleStockCursorFilters & { sortField?: string; sortDirection?: 'asc' | 'desc' }
 
-/** Statuses of the filter select. PURCHASE_DRAFT lists the unfinished purchase drafts (offset paging only); the others are vehicle statuses. */
+/** Statuses of the filter select. PURCHASE_DRAFT lists the unfinished purchase drafts (offset paging only); the others are vehicle statuses. SOLD is absent on purpose: finalizing a sale clears the status (sold vehicles live in the sales report, AUT-1696). */
 export const PURCHASE_DRAFT_STATUS = 'PURCHASE_DRAFT'
-export const VEHICLE_STOCK_STATUS_OPTIONS = ['IN_STOCK', 'RESERVED', 'IN_PREP', 'SOLD', 'ON_ORDER', 'PURCHASE_DRAFT'] as const
+export const VEHICLE_STOCK_STATUS_OPTIONS = ['IN_STOCK', 'RESERVED', 'IN_PREP', 'ON_ORDER', 'PURCHASE_DRAFT'] as const
 export const VEHICLE_STOCK_SEARCH_FILTER_FIELDS = ['vin', 'plate', 'make', 'model', 'color']
 const VEHICLE_STOCK_CURSOR_SORT_FIELDS = new Set(['make', 'model', 'year', 'vin', 'plate', 'color', 'stock_status', 'updatedAt'])
 
@@ -267,6 +267,9 @@ export type VehiclePurchase = {
   mileage: number | null
   key_number: string | null
   registration_certificate_no: string | null
+  first_registration_date: string | null
+  fuel_type: string | null
+  power_kw: number | null
   purchase_price: string | number
   location_id: string | null
   vehicle_id: string | null
@@ -352,6 +355,9 @@ export type CreateVehiclePurchaseInput = {
   mileage?: number
   key_number?: string
   registration_certificate_no?: string
+  first_registration_date?: string
+  fuel_type?: string
+  power_kw?: number
   purchase_price: number
   location_id?: string
 }

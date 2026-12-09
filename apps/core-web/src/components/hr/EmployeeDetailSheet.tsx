@@ -32,7 +32,7 @@ type EmployeeDetailSheetProps = {
   avgMinutes: number
   allowanceDays: string
   onAllowanceDaysChange: (value: string) => void
-  carryoverMinutes: string
+  carryoverDays: string
   onCarryoverChange: (value: string) => void
   onSaveMaster: (draft: MasterDraft) => Promise<boolean>
   onSaveLeave: () => void
@@ -76,7 +76,7 @@ function EmployeeDetailSections({
   avgMinutes,
   allowanceDays,
   onAllowanceDaysChange,
-  carryoverMinutes,
+  carryoverDays,
   onCarryoverChange,
   onSaveMaster,
   onSaveLeave,
@@ -132,7 +132,7 @@ function EmployeeDetailSections({
           avgMinutes={avgMinutes}
           allowanceDays={allowanceDays}
           onAllowanceDaysChange={onAllowanceDaysChange}
-          carryoverMinutes={carryoverMinutes}
+          carryoverDays={carryoverDays}
           onCarryoverChange={onCarryoverChange}
           dirty={dirty.leave}
           onSave={onSaveLeave}
@@ -149,7 +149,7 @@ export function EmployeeDetailSheet({ open, onOpenChange, employee, ...sectionPr
   const { t } = useTranslation('hr')
   const { dirty, anyDirty, reportMaster, reportSchedule, reset } = useDirtySections(
     employee && sectionProps.canEdit
-      ? isLeaveDraftDirty(sectionProps.allowanceDays, sectionProps.carryoverMinutes, employee)
+      ? isLeaveDraftDirty(sectionProps.allowanceDays, sectionProps.carryoverDays, employee, employee.averageWorkdayMinutes)
       : false,
   )
   const [confirmClose, setConfirmClose] = React.useState(false)

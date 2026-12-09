@@ -13,14 +13,17 @@ export const DE_VEHICLES = {
     make: vehiclesDe.dialog.make,
     model: vehiclesDe.dialog.model,
     year: vehiclesDe.dialog.year,
+    plate: vehiclesDe.dialog.plate,
     vin: vehiclesDe.dialog.vin,
     vinInvalid: vehiclesDe.dialog.vinInvalid,
     create: vehiclesDe.dialog.create,
     saveFailed: vehiclesDe.dialog.saveFailed,
+    created: vehiclesDe.dialog.created,
   },
   detail: {
     vehicleInfo: vehiclesDe.detail.vehicleInfo,
     editVehicle: vehiclesDe.detail.editVehicle,
+    serviceOrder: vehiclesDe.detail.serviceOrder,
   },
   dashboardWidgets: {
     pickerlDueTitle: vehiclesDe.dashboardWidgets.pickerlDueTitle,

@@ -21,6 +21,7 @@ import {
   calculateGrossMargin,
   calculateMarginPercent,
   daysInStock,
+  averageDaysInStock,
   stockAgeBucket,
 } from './vehicle-stock-reports.math.js';
 import {
@@ -399,44 +400,67 @@ export class VehicleStockReportsService {
       sort?.field === 'asking_price'
         ? await this.askingPricePageIds(where, siteId, sort, skip, limit)
         : undefined;
-    const [foundVehicles, total, summary, bucketCountEntries] =
-      await Promise.all([
-        this.prisma.vehicle.findMany({
-          where: pageIds ? { AND: [where, { id: { in: pageIds } }] } : where,
-          include: {
-            location: { select: { id: true, name: true, site_id: true } },
-            sales: {
-              where: {
-                tenant_id: tenantId,
-                site_id: siteId,
-                status: VehicleSaleStatus.DRAFT,
-              },
-              orderBy: { createdAt: 'desc' },
-              take: 1,
-              select: { sale_price: true },
+    const [
+      foundVehicles,
+      total,
+      summary,
+      bucketCountEntries,
+      totalsAggregate,
+      totalsOver90,
+      totalsDates,
+    ] = await Promise.all([
+      this.prisma.vehicle.findMany({
+        where: pageIds ? { AND: [where, { id: { in: pageIds } }] } : where,
+        include: {
+          location: { select: { id: true, name: true, site_id: true } },
+          sales: {
+            where: {
+              tenant_id: tenantId,
+              site_id: siteId,
+              status: VehicleSaleStatus.DRAFT,
             },
+            orderBy: { createdAt: 'desc' },
+            take: 1,
+            select: { sale_price: true },
           },
-          orderBy: ageOrderBy(sort),
-          ...(pageIds ? {} : { skip, take: limit }),
-        }),
-        this.prisma.vehicle.count({ where }),
-        this.prisma.vehicle.aggregate({
-          where: agedWhere,
-          _count: { id: true },
-          _sum: { stock_cost_basis: true },
-        }),
-        Promise.all(
-          bucketNames.map(
-            async (bucket) =>
-              [
-                bucket,
-                await this.prisma.vehicle.count({
-                  where: { ...baseWhere, ...stockDateFilter(bucket) },
-                }),
-              ] as const,
-          ),
+        },
+        orderBy: ageOrderBy(sort),
+        ...(pageIds ? {} : { skip, take: limit }),
+      }),
+      this.prisma.vehicle.count({ where }),
+      this.prisma.vehicle.aggregate({
+        where: agedWhere,
+        _count: { id: true },
+        _sum: { stock_cost_basis: true },
+      }),
+      Promise.all(
+        bucketNames.map(
+          async (bucket) =>
+            [
+              bucket,
+              await this.prisma.vehicle.count({
+                where: { ...baseWhere, ...stockDateFilter(bucket) },
+              }),
+            ] as const,
         ),
-      ]);
+      ),
+      this.prisma.vehicle.aggregate({
+        where,
+        _count: { id: true },
+        _sum: { stock_cost_basis: true },
+      }),
+      this.prisma.vehicle.aggregate({
+        where: {
+          AND: [where, { stock_received_at: { lt: dateAtDayOffset(90) } }],
+        },
+        _count: { id: true },
+        _sum: { stock_cost_basis: true },
+      }),
+      this.prisma.vehicle.findMany({
+        where,
+        select: { stock_received_at: true },
+      }),
+    ]);
     const vehicles = pageIds
       ? reorderByIds(foundVehicles, pageIds)
       : foundVehicles;
@@ -445,6 +469,8 @@ export class VehicleStockReportsService {
       number
     >;
     const asOf = new Date();
+    const totalCount = totalsAggregate._count.id;
+    const over90Count = totalsOver90._count.id;
     return {
       data: vehicles.map((vehicle) => {
         const age = daysInStock(vehicle.stock_received_at, asOf);
@@ -471,6 +497,24 @@ export class VehicleStockReportsService {
         over_90_count: summary._count.id,
         over_90_cost_basis: asDecimal(summary._sum.stock_cost_basis).toFixed(2),
         bucket_counts: bucketCounts,
+        totals: {
+          count: totalCount,
+          cost_basis: asDecimal(totalsAggregate._sum.stock_cost_basis).toFixed(
+            2,
+          ),
+          average_days_in_stock: averageDaysInStock(
+            totalsDates.map((row) => row.stock_received_at),
+            asOf,
+          ),
+          over_90_count: over90Count,
+          over_90_cost_basis: asDecimal(
+            totalsOver90._sum.stock_cost_basis,
+          ).toFixed(2),
+          over_90_share_percent:
+            totalCount === 0
+              ? null
+              : Math.round((over90Count / totalCount) * 1000) / 10,
+        },
       },
     };
   }
@@ -579,6 +623,9 @@ export class VehicleStockReportsService {
           vehicle: {
             select: { id: true, make: true, model: true, year: true },
           },
+          customer: {
+            select: { company_name: true, first_name: true, last_name: true },
+          },
         },
         orderBy: marginOrderBy(sort),
         ...(pageIds ? {} : { skip, take: limit }),
@@ -655,6 +702,7 @@ export class VehicleStockReportsService {
           id: sale.id,
           sale_number: sale.sale_number,
           vehicle_id: sale.vehicle_id,
+          buyer_name: buyerName(sale.customer),
           make: sale.vehicle.make,
           model: sale.vehicle.model,
           year: sale.vehicle.year,
@@ -677,6 +725,9 @@ export class VehicleStockReportsService {
         gross_margin_unknown_count: summary.gross_margin_unknown_count,
         gross_margin_total: summary.gross_margin_total,
         gross_margin_average: summary.gross_margin_average,
+        gross_margin_percent_average: summary.gross_margin_percent_average,
+        sale_price_total: summary.sale_price_total,
+        days_to_sell_average: summary.days_to_sell_average,
         by_inventory_role: {
           USED: { count, ...summary },
           NEW: emptyRoleTotals(),
@@ -701,4 +752,14 @@ function emptyRoleTotals() {
     cost_basis_average: null,
     days_to_sell_average: null,
   };
+}
+
+function buyerName(customer: {
+  company_name: string | null;
+  first_name: string;
+  last_name: string;
+}): string {
+  const company = customer.company_name?.trim();
+  if (company) return company;
+  return `${customer.first_name} ${customer.last_name}`.trim();
 }

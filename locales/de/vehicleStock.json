@@ -12,6 +12,7 @@
     "title": "Fahrzeugbestand",
     "description": "Gebrauchtwagen im Händlerbestand. Offene Ankäufe über den Filter „Ankauf-Entwurf“.",
     "reports": "Berichte",
+    "sales": "Verkäufe",
     "addVehicle": "Fahrzeug",
     "saveViewTitle": "Fahrzeugbestand",
     "searchPlaceholder": "FIN, Kennzeichen, Fahrzeug, Farbe",
@@ -115,6 +116,28 @@
     "selectVendor": "Lieferant wählen…",
     "receivedSuccess": "Fahrzeug in den Bestand eingebucht",
     "yearRequired": "Baujahr angeben",
+    "registration": {
+      "title": "Zulassung",
+      "firstRegistration": "Erstzulassung",
+      "fuel": "Kraftstoff",
+      "fuelPlaceholder": "Kraftstoff wählen…",
+      "powerKw": "Leistung (kW)",
+      "certificateNo": "Zulassungsbescheinigung Teil I",
+      "keyNumber": "Schlüsselnummer",
+      "fuelTypes": {
+        "petrol": "Benzin",
+        "diesel": "Diesel",
+        "electric": "Elektro",
+        "hybrid": "Hybrid",
+        "phev": "Plug-in-Hybrid",
+        "hydrogen": "Wasserstoff",
+        "lpg": "Autogas"
+      }
+    },
+    "vinInvalid": "FIN: 17 Zeichen, ohne I, O, Q",
+    "makeRequired": "Marke angeben",
+    "modelRequired": "Modell angeben",
+    "yearTooLate": "Baujahr höchstens {{max}}",
     "diff": {
       "title": "Bekanntes Fahrzeug wird überschrieben",
       "change": "{{current}} → {{incoming}}",
@@ -129,6 +152,13 @@
     "viewStock": "Bestand anzeigen",
     "buyer": "Käufer",
     "salePriceGross": "Verkaufspreis (brutto)",
+    "priceInsight": {
+      "fromListing": "Aus Inserat",
+      "listingPrice": "Inseratspreis",
+      "discount": "Nachlass",
+      "markup": "Aufschlag",
+      "margin": "Marge"
+    },
     "gewaehrleistung": "Gewährleistung",
     "contractDate": "Vertragsdatum",
     "handoverDate": "Übergabedatum",
@@ -261,11 +291,21 @@
     "pageSummary": "Seite {{page}} von {{total}}",
     "daysUnit": "{{count}} Tage",
     "dateMissing": "Datum fehlt",
-    "over90Summary": "Über 90 Tage: {{count}} Fahrzeuge · Kostenbasis {{cost}}",
+    "ageTotals": {
+      "vehicles": "Fahrzeuge",
+      "stockValue": "Bestandswert",
+      "avgDays": "Ø Standtage",
+      "over90": "Über 90 Tage",
+      "over90Detail": "{{count}} · {{cost}} · {{share}}",
+      "aria": "Kennzahlen Standzeit"
+    },
     "marginTotals": {
       "sales": "Verkäufe",
       "grossTotal": "Rohertrag gesamt ({{known}}/{{total}} bekannt)",
-      "grossAverage": "Rohertrag Ø"
+      "grossAverage": "Rohertrag Ø",
+      "netRevenue": "Nettoumsatz",
+      "grossAveragePercent": "Rohertrag Ø %",
+      "daysToSell": "Ø Standzeit bis Verkauf"
     },
     "ageTable": {
       "vehicle": "Fahrzeug",
@@ -281,6 +321,7 @@
     "marginTable": {
       "invoiceDate": "Rechnungsdatum",
       "saleNumber": "Verkaufsnummer",
+      "buyer": "Käufer",
       "vehicle": "Fahrzeug",
       "role": "Rolle",
       "netSale": "Nettoverkauf",
@@ -463,6 +504,27 @@
         "description": "Das Angebot wird vom Portal genommen.",
         "confirmLabel": "Deaktivieren"
       }
+    }
+  },
+  "lookup": {
+    "customerVehicles": "Fahrzeuge des Kunden",
+    "applied": "Fahrzeug aus Akte übernommen",
+    "failed": "Fahrzeugsuche fehlgeschlagen"
+  },
+  "stockPrepDialog": {
+    "title": "Bestandsaufbereitung",
+    "scope": "Umfang",
+    "budget": "Budget (€)",
+    "dueDate": "Fertig bis",
+    "note": "Notiz",
+    "submit": "Auftrag anlegen",
+    "budgetNote": "Budget: {{budget}} €",
+    "tasksFailed": "Aufgaben konnten nicht angelegt werden",
+    "scopes": {
+      "prep": "Aufbereitung",
+      "service": "Service",
+      "pickerl": "§57a-Begutachtung",
+      "repairs": "Reparaturen laut Ankaufsprotokoll"
     }
   }
 }

@@ -1696,7 +1696,8 @@
                 "COMPLETED",
                 "open",
                 "in_transit",
-                "all"
+                "all",
+                "OVERDUE"
               ]
             }
           },
@@ -21724,7 +21725,8 @@
                 "name",
                 "slug",
                 "memberCount",
-                "isActive"
+                "isActive",
+                "createdAt"
               ]
             }
           }
@@ -29033,6 +29035,49 @@
           "WORKSHOP_CONSUMPTION"
         ]
       },
+      "LedgerReferenceKind": {
+        "type": "string",
+        "enum": [
+          "MANUAL_RECEIPT",
+          "MANUAL_ADJUSTMENT",
+          "MANUAL_REVERSAL",
+          "REVALUATION",
+          "OPENING_STOCK",
+          "TRANSFER",
+          "STOCK_TRANSFER",
+          "PURCHASE_ORDER",
+          "INVENTORY_COUNT",
+          "INVOICE",
+          "DELIVERY_NOTE",
+          "WORK_ORDER",
+          "OTHER"
+        ]
+      },
+      "InventoryTransactionReferenceDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LedgerReferenceKind"
+              }
+            ]
+          },
+          "number": {
+            "type": "string",
+            "nullable": true
+          },
+          "document_id": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "kind",
+          "number",
+          "document_id"
+        ]
+      },
       "StockAdjustmentReason": {
         "type": "string",
         "enum": [
@@ -29093,6 +29138,9 @@
           "reference_id": {
             "type": "string",
             "nullable": true
+          },
+          "reference": {
+            "$ref": "#/components/schemas/InventoryTransactionReferenceDto"
           },
           "cost_basis": {
             "type": "string",
@@ -30200,6 +30248,17 @@
           "createdAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "expected_delivery_date": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Expected delivery day (UTC midnight of the calendar date)"
+          },
+          "sent_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
           }
         },
         "required": [
@@ -30209,7 +30268,9 @@
           "status",
           "order_number",
           "items",
-          "createdAt"
+          "createdAt",
+          "expected_delivery_date",
+          "sent_at"
         ]
       },
       "ReceiveItemDto": {
@@ -30516,6 +30577,13 @@
             "type": "string",
             "description": "Expected site ID for optimistic concurrency checks",
             "example": "site-uuid"
+          },
+          "expectedDeliveryDate": {
+            "type": "string",
+            "description": "Expected delivery day (YYYY-MM-DD); null clears it. Not allowed on completed orders.",
+            "example": "2026-12-24",
+            "nullable": true,
+            "format": "date"
           }
         }
       },
@@ -33259,6 +33327,14 @@
             "format": "date",
             "nullable": true
           },
+          "mileage": {
+            "type": "number",
+            "nullable": true
+          },
+          "color": {
+            "type": "string",
+            "nullable": true
+          },
           "co2_wltp_g_km": {
             "type": "number",
             "nullable": true
@@ -35224,6 +35300,19 @@
             "nullable": true
           },
           "plate": {
+            "type": "string",
+            "nullable": true
+          },
+          "first_registration_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "mileage": {
+            "type": "number",
+            "nullable": true
+          },
+          "color": {
             "type": "string",
             "nullable": true
           }
@@ -40345,6 +40434,14 @@
             "format": "date",
             "nullable": true
           },
+          "mileage": {
+            "type": "number",
+            "nullable": true
+          },
+          "color": {
+            "type": "string",
+            "nullable": true
+          },
           "co2_wltp_g_km": {
             "type": "number",
             "nullable": true
@@ -40539,6 +40636,14 @@
           "first_registration_date": {
             "type": "string",
             "format": "date",
+            "nullable": true
+          },
+          "mileage": {
+            "type": "number",
+            "nullable": true
+          },
+          "color": {
+            "type": "string",
             "nullable": true
           },
           "co2_wltp_g_km": {
@@ -45899,6 +46004,16 @@
           "registration_certificate_no": {
             "type": "string"
           },
+          "first_registration_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "fuel_type": {
+            "type": "string"
+          },
+          "power_kw": {
+            "type": "number"
+          },
           "purchase_price": {
             "type": "number"
           },
@@ -45960,6 +46075,16 @@
           },
           "registration_certificate_no": {
             "type": "string"
+          },
+          "first_registration_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "fuel_type": {
+            "type": "string"
+          },
+          "power_kw": {
+            "type": "number"
           },
           "purchase_price": {
             "type": "number"
@@ -46278,13 +46403,23 @@
           "company_name": {
             "type": "string",
             "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
           "id",
           "first_name",
           "last_name",
-          "company_name"
+          "company_name",
+          "email",
+          "phone"
         ]
       },
       "GewaehrleistungDueListItemDto": {
@@ -46325,6 +46460,10 @@
           },
           "customer": {
             "$ref": "#/components/schemas/GewaehrleistungDueCustomerDto"
+          },
+          "phone_consent_allowed": {
+            "type": "boolean",
+            "description": "False when the customer has no active phone consent or is contact-blocked: do not call."
           }
         },
         "required": [
@@ -46337,7 +46476,8 @@
           "presumption_ends_on",
           "gewaehrleistung_rule_version",
           "vehicle",
-          "customer"
+          "customer",
+          "phone_consent_allowed"
         ]
       },
       "GewaehrleistungDueListResponseDto": {
@@ -46499,6 +46639,39 @@
           "pageCount"
         ]
       },
+      "VehicleStockAgeReportTotalsDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number"
+          },
+          "cost_basis": {
+            "type": "string"
+          },
+          "average_days_in_stock": {
+            "type": "number",
+            "nullable": true
+          },
+          "over_90_count": {
+            "type": "number"
+          },
+          "over_90_cost_basis": {
+            "type": "string"
+          },
+          "over_90_share_percent": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "count",
+          "cost_basis",
+          "average_days_in_stock",
+          "over_90_count",
+          "over_90_cost_basis",
+          "over_90_share_percent"
+        ]
+      },
       "VehicleStockAgeReportSummaryDto": {
         "type": "object",
         "properties": {
@@ -46513,12 +46686,16 @@
             "additionalProperties": {
               "type": "number"
             }
+          },
+          "totals": {
+            "$ref": "#/components/schemas/VehicleStockAgeReportTotalsDto"
           }
         },
         "required": [
           "over_90_count",
           "over_90_cost_basis",
-          "bucket_counts"
+          "bucket_counts",
+          "totals"
         ]
       },
       "VehicleStockAgeReportResponseDto": {
@@ -46553,6 +46730,9 @@
             "type": "string"
           },
           "vehicle_id": {
+            "type": "string"
+          },
+          "buyer_name": {
             "type": "string"
           },
           "make": {
@@ -46602,6 +46782,7 @@
           "id",
           "sale_number",
           "vehicle_id",
+          "buyer_name",
           "make",
           "model",
           "year",
@@ -46634,6 +46815,17 @@
             "type": "string",
             "nullable": true
           },
+          "gross_margin_percent_average": {
+            "type": "string",
+            "nullable": true
+          },
+          "sale_price_total": {
+            "type": "string"
+          },
+          "days_to_sell_average": {
+            "type": "string",
+            "nullable": true
+          },
           "by_inventory_role": {
             "type": "object",
             "additionalProperties": {
@@ -46647,6 +46839,9 @@
           "gross_margin_unknown_count",
           "gross_margin_total",
           "gross_margin_average",
+          "gross_margin_percent_average",
+          "sale_price_total",
+          "days_to_sell_average",
           "by_inventory_role"
         ]
       },
@@ -53681,6 +53876,11 @@
           "remainingLeaveMinutes": {
             "type": "number"
           },
+          "averageWorkdayMinutes": {
+            "type": "number",
+            "description": "Average working minutes per workday of the current work schedule; basis for showing leave minutes as days.",
+            "example": 480
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -53700,6 +53900,7 @@
           "carryoverMinutes",
           "leaveBalanceYear",
           "remainingLeaveMinutes",
+          "averageWorkdayMinutes",
           "createdAt",
           "updatedAt"
         ]
@@ -53964,6 +54165,11 @@
           "remainingLeaveMinutes": {
             "type": "number"
           },
+          "averageWorkdayMinutes": {
+            "type": "number",
+            "description": "Average working minutes per workday of the current work schedule (480 without one); basis for showing leave minutes as days.",
+            "example": 480
+          },
           "timezone": {
             "type": "string"
           }
@@ -53972,6 +54178,7 @@
           "employee",
           "clockState",
           "remainingLeaveMinutes",
+          "averageWorkdayMinutes",
           "timezone"
         ]
       },
@@ -55362,6 +55569,15 @@
             "type": "string",
             "nullable": true
           },
+          "returnReason": {
+            "type": "string",
+            "enum": [
+              "TRANSPORT_DAMAGE",
+              "NOT_ARRIVED",
+              "WRONG_DELIVERY"
+            ],
+            "nullable": true
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -55393,6 +55609,7 @@
           "receivedByUserId",
           "rejectReason",
           "cancelReason",
+          "returnReason",
           "createdAt",
           "updatedAt",
           "lines"
@@ -55673,6 +55890,14 @@
           "idempotencyKey": {
             "type": "string"
           },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "TRANSPORT_DAMAGE",
+              "NOT_ARRIVED",
+              "WRONG_DELIVERY"
+            ]
+          },
           "lines": {
             "minItems": 1,
             "type": "array",
@@ -55684,6 +55909,7 @@
         "required": [
           "expectedVersion",
           "idempotencyKey",
+          "reason",
           "lines"
         ]
       },
@@ -56048,6 +56274,65 @@
           "totalValue"
         ]
       },
+      "PlatformTenantOnboardingStepsDto": {
+        "type": "object",
+        "properties": {
+          "adminInvited": {
+            "type": "boolean"
+          },
+          "legalEntity": {
+            "type": "boolean"
+          },
+          "site": {
+            "type": "boolean"
+          },
+          "financeSettings": {
+            "type": "boolean"
+          },
+          "firstData": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "adminInvited",
+          "legalEntity",
+          "site",
+          "financeSettings",
+          "firstData"
+        ]
+      },
+      "PlatformTenantOnboardingDto": {
+        "type": "object",
+        "properties": {
+          "steps": {
+            "$ref": "#/components/schemas/PlatformTenantOnboardingStepsDto"
+          },
+          "doneCount": {
+            "type": "number"
+          },
+          "totalCount": {
+            "type": "number"
+          },
+          "nextStep": {
+            "type": "string",
+            "enum": [
+              "adminInvited",
+              "legalEntity",
+              "site",
+              "financeSettings",
+              "firstData"
+            ],
+            "nullable": true,
+            "description": "First open setup step, null when setup is complete"
+          }
+        },
+        "required": [
+          "steps",
+          "doneCount",
+          "totalCount",
+          "nextStep"
+        ]
+      },
       "PlatformTenantResponseDto": {
         "type": "object",
         "properties": {
@@ -56073,6 +56358,9 @@
           "memberCount": {
             "type": "number"
           },
+          "onboarding": {
+            "$ref": "#/components/schemas/PlatformTenantOnboardingDto"
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -56090,6 +56378,7 @@
           "customFieldsEnabled",
           "publicApiWriteEnabled",
           "memberCount",
+          "onboarding",
           "createdAt",
           "updatedAt"
         ]
@@ -60257,6 +60546,7 @@
               "vendor",
               "purchase_order",
               "purchase_invoice",
+              "stock_transfer",
               "employee",
               "user",
               "legal_entity",
@@ -60340,6 +60630,7 @@
               "vendor",
               "purchase_order",
               "purchase_invoice",
+              "stock_transfer",
               "employee",
               "user",
               "legal_entity",

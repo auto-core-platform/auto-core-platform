@@ -31,6 +31,7 @@ import {
   partyWriteContext,
   setOwnerInTx,
 } from '../vehicle/vehicle-party.writer.js';
+import { assertPurchaseIdentityForReceipt } from './vehicle-purchase.identity.js';
 import type { CreateVehiclePurchaseDto } from './dto/create-vehicle-purchase.dto.js';
 import type { PatchVehiclePurchaseDto } from './dto/patch-vehicle-purchase.dto.js';
 import {
@@ -197,11 +198,42 @@ export function prepareDraftUpdateData(
     mileage: dto.mileage,
     key_number: dto.key_number,
     registration_certificate_no: dto.registration_certificate_no,
+    ...registrationDataFromDto(dto),
     purchase_price:
       dto.purchase_price !== undefined
         ? new Prisma.Decimal(dto.purchase_price)
         : undefined,
     location_id: dto.location_id,
+  };
+}
+
+/** Date-only value the purchase form sends (YYYY-MM-DD); stored as DATE. */
+function registrationDataFromDto(dto: {
+  first_registration_date?: string;
+  fuel_type?: string;
+  power_kw?: number;
+}) {
+  return {
+    first_registration_date: dto.first_registration_date
+      ? new Date(`${dto.first_registration_date.slice(0, 10)}T00:00:00.000Z`)
+      : undefined,
+    fuel_type: dto.fuel_type,
+    power_kw: dto.power_kw,
+  };
+}
+
+/** Only values the purchase captured: an empty purchase field never clears the vehicle's data. */
+function registrationDataForVehicle(purchase: {
+  first_registration_date?: Date | null;
+  fuel_type?: string | null;
+  power_kw?: number | null;
+}) {
+  return {
+    ...(purchase.first_registration_date
+      ? { first_registration_date: purchase.first_registration_date }
+      : {}),
+    ...(purchase.fuel_type ? { fuel_type: purchase.fuel_type } : {}),
+    ...(purchase.power_kw ? { power_kw: purchase.power_kw } : {}),
   };
 }
 
@@ -216,6 +248,9 @@ export function buildLotStockPayload(
     mileage?: number | null;
     key_number?: string | null;
     registration_certificate_no?: string | null;
+    first_registration_date?: Date | null;
+    fuel_type?: string | null;
+    power_kw?: number | null;
     site_id?: string | null;
     location_id?: string | null;
     purchase_price: Prisma.Decimal;
@@ -238,6 +273,7 @@ export function buildLotStockPayload(
     mileage: purchase.mileage,
     key_number: purchase.key_number,
     registration_certificate_no: purchase.registration_certificate_no,
+    ...registrationDataForVehicle(purchase),
     site_id: purchase.site_id,
     location_id: purchase.location_id,
     inventory_role: VehicleInventoryRole.USED,
@@ -686,6 +722,7 @@ export function buildVehiclePurchaseCreateData(
     mileage: dto.mileage,
     key_number: dto.key_number,
     registration_certificate_no: dto.registration_certificate_no,
+    ...registrationDataFromDto(dto),
     purchase_price: new Prisma.Decimal(dto.purchase_price),
     location_id: dto.location_id,
   };
@@ -793,6 +830,9 @@ export async function executeReceivePurchaseTx(
     params.id,
     persistedSiteId,
   );
+  if (purchase.acquisition_kind !== VehicleAcquisitionKind.TRADE_IN) {
+    assertPurchaseIdentityForReceipt(purchase);
+  }
   const vehicleId = await upsertLotVehicleHelper(
     params.tx,
     params.tenantId,
