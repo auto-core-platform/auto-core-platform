@@ -110,6 +110,10 @@
     "selectVendor": "Lieferant wählen…",
     "receivedSuccess": "Fahrzeug in den Bestand eingebucht",
     "yearRequired": "Baujahr angeben",
+    "vinInvalid": "FIN: 17 Zeichen, ohne I, O, Q",
+    "makeRequired": "Marke angeben",
+    "modelRequired": "Modell angeben",
+    "yearTooLate": "Baujahr höchstens {{max}}",
     "diff": {
       "title": "Bekanntes Fahrzeug wird überschrieben",
       "change": "{{current}} → {{incoming}}",
@@ -124,6 +128,13 @@
     "viewStock": "Bestand anzeigen",
     "buyer": "Käufer",
     "salePriceGross": "Verkaufspreis (brutto)",
+    "priceInsight": {
+      "fromListing": "Aus Inserat",
+      "listingPrice": "Inseratspreis",
+      "discount": "Nachlass",
+      "markup": "Aufschlag",
+      "margin": "Marge"
+    },
     "gewaehrleistung": "Gewährleistung",
     "contractDate": "Vertragsdatum",
     "handoverDate": "Übergabedatum",
@@ -256,7 +267,14 @@
     "pageSummary": "Seite {{page}} von {{total}}",
     "daysUnit": "{{count}} Tage",
     "dateMissing": "Datum fehlt",
-    "over90Summary": "Über 90 Tage: {{count}} Fahrzeuge · Kostenbasis {{cost}}",
+    "ageTotals": {
+      "vehicles": "Fahrzeuge",
+      "stockValue": "Bestandswert",
+      "avgDays": "Ø Standtage",
+      "over90": "Über 90 Tage",
+      "over90Detail": "{{count}} · {{cost}} · {{share}}",
+      "aria": "Kennzahlen Standzeit"
+    },
     "marginTotals": {
       "sales": "Verkäufe",
       "grossTotal": "Rohertrag gesamt ({{known}}/{{total}} bekannt)",

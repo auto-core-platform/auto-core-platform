@@ -46455,6 +46455,39 @@
           "pageCount"
         ]
       },
+      "VehicleStockAgeReportTotalsDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number"
+          },
+          "cost_basis": {
+            "type": "string"
+          },
+          "average_days_in_stock": {
+            "type": "number",
+            "nullable": true
+          },
+          "over_90_count": {
+            "type": "number"
+          },
+          "over_90_cost_basis": {
+            "type": "string"
+          },
+          "over_90_share_percent": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "count",
+          "cost_basis",
+          "average_days_in_stock",
+          "over_90_count",
+          "over_90_cost_basis",
+          "over_90_share_percent"
+        ]
+      },
       "VehicleStockAgeReportSummaryDto": {
         "type": "object",
         "properties": {
@@ -46469,12 +46502,16 @@
             "additionalProperties": {
               "type": "number"
             }
+          },
+          "totals": {
+            "$ref": "#/components/schemas/VehicleStockAgeReportTotalsDto"
           }
         },
         "required": [
           "over_90_count",
           "over_90_cost_basis",
-          "bucket_counts"
+          "bucket_counts",
+          "totals"
         ]
       },
       "VehicleStockAgeReportResponseDto": {
@@ -53637,6 +53674,11 @@
           "remainingLeaveMinutes": {
             "type": "number"
           },
+          "averageWorkdayMinutes": {
+            "type": "number",
+            "description": "Average working minutes per workday of the current work schedule; basis for showing leave minutes as days.",
+            "example": 480
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -53656,6 +53698,7 @@
           "carryoverMinutes",
           "leaveBalanceYear",
           "remainingLeaveMinutes",
+          "averageWorkdayMinutes",
           "createdAt",
           "updatedAt"
         ]
@@ -53920,6 +53963,11 @@
           "remainingLeaveMinutes": {
             "type": "number"
           },
+          "averageWorkdayMinutes": {
+            "type": "number",
+            "description": "Average working minutes per workday of the current work schedule (480 without one); basis for showing leave minutes as days.",
+            "example": 480
+          },
           "timezone": {
             "type": "string"
           }
@@ -53928,6 +53976,7 @@
           "employee",
           "clockState",
           "remainingLeaveMinutes",
+          "averageWorkdayMinutes",
           "timezone"
         ]
       },
@@ -60253,6 +60302,7 @@
               "vendor",
               "purchase_order",
               "purchase_invoice",
+              "stock_transfer",
               "employee",
               "user",
               "legal_entity",
@@ -60336,6 +60386,7 @@
               "vendor",
               "purchase_order",
               "purchase_invoice",
+              "stock_transfer",
               "employee",
               "user",
               "legal_entity",

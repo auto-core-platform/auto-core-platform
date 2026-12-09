@@ -67,6 +67,7 @@ async function mockSalePage(
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}`), (route) =>
     fulfillJson(route, vehicle),
   );
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}/listing`), (route) => fulfillJson(route, {}));
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${VEHICLE_ID}/notices`), (route) =>
     fulfillJson(route, { data: [], open_count: 0 }),
   );
