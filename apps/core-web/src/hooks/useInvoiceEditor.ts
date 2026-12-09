@@ -22,6 +22,8 @@ export function useInvoiceEditor() {
         d.setDate(d.getDate() + 14)
         return d
     })
+    const [supplyDate, setSupplyDate] = useState<Date | null>(() => new Date())
+    const [supplyDateTo, setSupplyDateTo] = useState<Date | null>(null)
     const [items, setItems] = useState<InvoiceEditorItem[]>([])
     const [allowedTaxRates, setAllowedTaxRates] = useState<readonly number[]>(DEFAULT_INVOICE_TAX_RATES)
 
@@ -72,6 +74,8 @@ export function useInvoiceEditor() {
         customer: Customer | null
         date: Date | null
         dueDate: Date | null
+        supplyDate: Date | null
+        supplyDateTo: Date | null
         items: InvoiceEditorItem[]
         allowedTaxRates?: readonly number[]
     }) => {
@@ -79,12 +83,14 @@ export function useInvoiceEditor() {
         setCustomer(snapshot.customer)
         setDate(snapshot.date)
         setDueDate(snapshot.dueDate)
+        setSupplyDate(snapshot.supplyDate)
+        setSupplyDateTo(snapshot.supplyDateTo)
         setItems(snapshot.items)
     }, [])
 
     const isValid = useMemo(() => {
-        return !!customer && !!date && !!dueDate && items.length > 0 && items.every(i => !invoiceLineHasError(i, allowedTaxRates)) && !invoiceTotalIsNegative(items)
-    }, [customer, date, dueDate, items, allowedTaxRates])
+        return !!customer && !!date && !!dueDate && !(supplyDate && supplyDateTo && supplyDateTo < supplyDate) && items.length > 0 && items.every(i => !invoiceLineHasError(i, allowedTaxRates)) && !invoiceTotalIsNegative(items)
+    }, [customer, date, dueDate, supplyDate, supplyDateTo, items, allowedTaxRates])
 
     return {
         customer,
@@ -93,6 +99,10 @@ export function useInvoiceEditor() {
         setDate,
         dueDate,
         setDueDate,
+        supplyDate,
+        setSupplyDate,
+        supplyDateTo,
+        setSupplyDateTo,
         items,
         allowedTaxRates,
         addItem,

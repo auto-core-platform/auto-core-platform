@@ -7290,7 +7290,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get settlement state for an invoice (OWNER/ADMIN) */
+        /** Get settlement state for an invoice (OWNER/ADMIN/ACCOUNTING) */
         get: operations["SettlementController_getSettlement"];
         put?: never;
         /** Record full settlement for an issued invoice (OWNER/ADMIN) */
@@ -9636,6 +9636,16 @@ export interface components {
             vehicleId?: string;
             notes?: string;
             internalNotes?: string;
+            /**
+             * @description Supply (service) date or start of the supply period, YYYY-MM-DD. null clears it.
+             * @example 2026-11-30
+             */
+            supplyDateFrom?: string | null;
+            /**
+             * @description End of the supply period, YYYY-MM-DD. null or omitted means a single supply date.
+             * @example 2026-11-30
+             */
+            supplyDateTo?: string | null;
             items: components["schemas"]["CreateInvoiceItemDto"][];
         };
         WouldChangeItemDto: {
@@ -9941,6 +9951,16 @@ export interface components {
             date: string;
             /** Format: date-time */
             due_date: string;
+            /**
+             * @description Supply (service) date or start of the supply period; PDF falls back to the invoice date when empty.
+             * @example 2026-11-30T00:00:00.000Z
+             */
+            supply_date_from?: string | null;
+            /**
+             * @description End of the supply period (equals the start for one day).
+             * @example 2026-11-30T00:00:00.000Z
+             */
+            supply_date_to?: string | null;
             /** @example 100.00 */
             total_net: string;
             /** @example 20.00 */
@@ -10034,6 +10054,16 @@ export interface components {
             date: string;
             /** Format: date-time */
             due_date: string;
+            /**
+             * @description Supply (service) date or start of the supply period; PDF falls back to the invoice date when empty.
+             * @example 2026-11-30T00:00:00.000Z
+             */
+            supply_date_from?: string | null;
+            /**
+             * @description End of the supply period (equals the start for one day).
+             * @example 2026-11-30T00:00:00.000Z
+             */
+            supply_date_to?: string | null;
             /** @example 100.00 */
             total_net: string;
             /** @example 20.00 */

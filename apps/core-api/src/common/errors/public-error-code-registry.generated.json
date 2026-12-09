@@ -2398,6 +2398,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_ORDER_NO_ITEMS": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_ORDER_QTY_TOO_LARGE": {
       "public": true,
       "params": [

@@ -6,6 +6,7 @@ import { useDebouncedAutoSave } from "@/hooks/useDebouncedAutoSave"
 import type { useInvoiceEditor } from "@/hooks/useInvoiceEditor"
 import { invoiceLineHasError, invoiceTotalIsNegative } from "@/lib/invoice-line-validation"
 import { invoiceEditorLineToPayloadItem } from "./invoice-draft-item-payload"
+import { draftSupplyDates, supplyDatePayload } from "./invoice-draft-supply-dates"
 
 type InvoiceEditor = ReturnType<typeof useInvoiceEditor>
 type UpdateInvoiceMutation = ReturnType<typeof useUpdateInvoice>
@@ -76,10 +77,13 @@ export function useInvoiceDraftAutosave({
       tax_rate: Number(item.tax_rate),
     }))
     draftNotesRef.current = invoice.notes ?? undefined
+    const { supplyDate, supplyDateTo } = draftSupplyDates(invoice)
     editor.hydrateFromSnapshot({
       customer: invoice.customer,
       date: new Date(invoice.date),
       dueDate: new Date(invoice.due_date),
+      supplyDate,
+      supplyDateTo,
       items,
       allowedTaxRates: invoice.allowed_tax_rates,
     })
@@ -87,6 +91,7 @@ export function useInvoiceDraftAutosave({
       ? JSON.stringify({
           customerId: invoice.customer.id,
           items: items.map(invoiceEditorLineToPayloadItem),
+          ...supplyDatePayload(supplyDate, supplyDateTo),
           notes: draftNotesRef.current,
           ...(invoice.internal_notes ? { internalNotes: invoice.internal_notes } : {}),
         })

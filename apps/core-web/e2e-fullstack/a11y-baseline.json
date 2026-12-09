@@ -31,8 +31,6 @@
   },
   "sales-invoice-draft-edit": {
     "button-name": 1,
-    "empty-table-header": 2,
-    "label": 2,
     "region": 2
   },
   "sales-invoice-detail": {

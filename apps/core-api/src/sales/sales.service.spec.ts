@@ -404,6 +404,40 @@ describe('SalesService', () => {
     });
   });
 
+  it('updateDraft persists the supply date range on the draft', async () => {
+    mockPrisma.invoice.findFirst.mockResolvedValue({
+      id: 'inv-1',
+      status: InvoiceStatus.DRAFT,
+      global_discount_type: null,
+      global_discount_value: null,
+      supply_date_from: null,
+      supply_date_to: null,
+      items: [],
+    });
+    mockPrisma.customer.findFirst.mockResolvedValue({ id: 'cust-1' });
+    tx.invoice.updateMany.mockResolvedValue({ count: 1 });
+    tx.invoice.findFirst.mockResolvedValue({ id: 'inv-1', items: [] });
+
+    await service.updateDraft('inv-1', {
+      customerId: 'cust-1',
+      supplyDateFrom: '2026-11-03',
+      supplyDateTo: '2026-11-05',
+      items: [
+        { description: 'Labor', quantity: 1, unitPrice: 100, taxRate: 20 },
+      ],
+    });
+
+    expect(tx.invoice.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ id: 'inv-1', tenant_id: 'tenant-1' }),
+        data: expect.objectContaining({
+          supply_date_from: new Date('2026-11-03T00:00:00.000Z'),
+          supply_date_to: new Date('2026-11-05T00:00:00.000Z'),
+        }),
+      }),
+    );
+  });
+
   it('Scenario 6: updateDraft keeps existing global discount alongside line discounts', async () => {
     mockPrisma.invoice.findFirst.mockResolvedValue({
       id: 'inv-2',

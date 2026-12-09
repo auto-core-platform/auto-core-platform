@@ -1,3 +1,4 @@
+import type * as React from "react"
 import { Plus, Search, Trash2 } from "lucide-react"
 import { useTranslation } from 'react-i18next'
 
@@ -11,14 +12,20 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { mobileNativeSelectClass } from "@/lib/mobile-field-text"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
+import { cn } from "@/lib/utils"
+
+/** Three columns on a narrow container (card per line), one row of seven at 42rem and up. */
+const ROW_GRID =
+  'grid grid-cols-3 gap-x-3 @2xl:grid-cols-[2rem_minmax(0,1fr)_6rem_8rem_6rem_7rem_2.75rem]'
+
+/** Visible above the field in the card layout; the column header names it in the table layout. */
+function FieldLabel({ htmlFor, children }: { htmlFor: string; children: React.ReactNode }) {
+  return (
+    <label htmlFor={htmlFor} className="mb-1 block text-xs font-medium text-muted-foreground @2xl:sr-only">
+      {children}
+    </label>
+  )
+}
 
 interface InvoiceLineItemsTableProps {
   items: InvoiceEditorItem[]
@@ -41,40 +48,44 @@ export function InvoiceLineItemsTable({
 
   return (
     <div className="mb-12">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead className="w-[50px]"></TableHead>
-            <TableHead className="w-[40%]">{t('invoiceEditor.lineItemsTable.description')}</TableHead>
-            <TableHead className="w-[100px]">{t('invoiceEditor.lineItemsTable.qty')}</TableHead>
-            <TableHead className="w-[120px]">{t('invoiceEditor.lineItemsTable.price')}</TableHead>
-            <TableHead className="w-[100px]">{t('invoiceEditor.lineItemsTable.tax')}</TableHead>
-            <TableHead className="text-right">{t('invoiceEditor.lineItemsTable.total')}</TableHead>
-            <TableHead className="w-[50px]"></TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {items.map((item, index) => {
-            const errors = invoiceLineErrors(item)
-            return (
-            <TableRow key={item.tempId}>
-              <TableCell className="text-center text-muted-foreground">
+      <div role="table" aria-label={t('invoiceEditor.lineItemsTable.tableAria')}>
+        <div role="row" className={cn(ROW_GRID, 'hidden border-b py-2 text-sm font-medium text-muted-foreground @2xl:grid')}>
+          <span role="columnheader" className="text-center">#</span>
+          <span role="columnheader">{t('invoiceEditor.lineItemsTable.description')}</span>
+          <span role="columnheader">{t('invoiceEditor.lineItemsTable.qty')}</span>
+          <span role="columnheader">{t('invoiceEditor.lineItemsTable.price')}</span>
+          <span role="columnheader">{t('invoiceEditor.lineItemsTable.tax')}</span>
+          <span role="columnheader" className="text-right">{t('invoiceEditor.lineItemsTable.total')}</span>
+          <span role="columnheader" aria-hidden="true" />
+        </div>
+        {items.map((item, index) => {
+          const errors = invoiceLineErrors(item)
+          const id = `line-${index}`
+          return (
+            <div
+              key={item.tempId}
+              role="row"
+              className={cn(ROW_GRID, 'items-start gap-y-3 border-b py-4 @2xl:items-center @2xl:gap-y-0 @2xl:py-2')}
+            >
+              <span role="cell" className="col-span-2 row-start-1 text-sm font-medium text-muted-foreground @2xl:col-span-1 @2xl:row-start-auto @2xl:text-center @2xl:font-normal">
                 {index + 1}
-              </TableCell>
-              <TableCell>
+              </span>
+              <div role="cell" className="col-span-3 min-w-0 @2xl:col-span-1">
+                <FieldLabel htmlFor={`${id}-description`}>{t('invoiceEditor.lineItemsTable.description')}</FieldLabel>
                 <div className="relative">
                   <Input
+                    id={`${id}-description`}
                     value={item.description}
                     onChange={(e) => onUpdateItem(index, { description: e.target.value })}
                     placeholder={t('invoiceEditor.lineItemsTable.descriptionPlaceholder')}
-                    className="pr-10"
+                    className="min-h-11 pr-12"
                     aria-invalid={errors.description || undefined}
-                    aria-describedby={errors.description ? `line-${index}-description-error` : undefined}
+                    aria-describedby={errors.description ? `${id}-description-error` : undefined}
                   />
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="absolute right-0 top-0 h-full text-muted-foreground hover:text-foreground"
+                    className="absolute right-0 top-0 h-full min-h-11 min-w-11 text-muted-foreground hover:text-foreground"
                     aria-label={t('invoiceEditor.lineItemsTable.searchPartAria', { index: index + 1 })}
                     onClick={() => onOpenPartSearch(index)}
                   >
@@ -82,43 +93,50 @@ export function InvoiceLineItemsTable({
                   </Button>
                 </div>
                 {errors.description && (
-                  <p id={`line-${index}-description-error`} role="alert" className="mt-1 text-xs text-destructive">
+                  <p id={`${id}-description-error`} role="alert" className="mt-1 text-xs text-destructive">
                     {t('invoiceEditor.lineItemsTable.errors.description')}
                   </p>
                 )}
-              </TableCell>
-              <TableCell>
+              </div>
+              <div role="cell" className="min-w-0">
+                <FieldLabel htmlFor={`${id}-quantity`}>{t('invoiceEditor.lineItemsTable.qty')}</FieldLabel>
                 <Input
+                  id={`${id}-quantity`}
+                  className="min-h-11"
                   type="number"
                   min="0"
                   value={item.quantity}
                   onChange={(e) => onUpdateItem(index, { quantity: parseFloat(e.target.value) || 0 })}
                   aria-invalid={errors.quantity || undefined}
-                  aria-describedby={errors.quantity ? `line-${index}-quantity-error` : undefined}
+                  aria-describedby={errors.quantity ? `${id}-quantity-error` : undefined}
                 />
                 {errors.quantity && (
-                  <p id={`line-${index}-quantity-error`} role="alert" className="mt-1 text-xs text-destructive">
+                  <p id={`${id}-quantity-error`} role="alert" className="mt-1 text-xs text-destructive">
                     {t('invoiceEditor.lineItemsTable.errors.quantity')}
                   </p>
                 )}
-              </TableCell>
-              <TableCell>
+              </div>
+              <div role="cell" className="min-w-0">
+                <FieldLabel htmlFor={`${id}-price`}>{t('invoiceEditor.lineItemsTable.price')}</FieldLabel>
                 <Input
+                  id={`${id}-price`}
+                  className="min-h-11"
                   type="number"
                   min="0"
                   step="0.01"
                   value={item.unit_price}
                   onChange={(e) => onUpdateItem(index, { unit_price: parseFloat(e.target.value) || 0 })}
                 />
-              </TableCell>
-              <TableCell>
+              </div>
+              <div role="cell" className="min-w-0">
+                <FieldLabel htmlFor={`${id}-tax`}>{t('invoiceEditor.lineItemsTable.tax')}</FieldLabel>
                 <select
+                  id={`${id}-tax`}
                   className={`${mobileNativeSelectClass} min-h-11 min-w-[6rem]`}
-                  aria-label={t('invoiceEditor.lineItemsTable.taxAria', { index: index + 1 })}
                   value={item.tax_rate}
                   onChange={(e) => onUpdateItem(index, { tax_rate: Number(e.target.value) })}
                   aria-invalid={invoiceTaxRateInvalid(item.tax_rate, allowedTaxRates) || undefined}
-                  aria-describedby={invoiceTaxRateInvalid(item.tax_rate, allowedTaxRates) ? `line-${index}-tax-error` : undefined}
+                  aria-describedby={invoiceTaxRateInvalid(item.tax_rate, allowedTaxRates) ? `${id}-tax-error` : undefined}
                 >
                   {invoiceTaxRateOptions(item.tax_rate, allowedTaxRates).map((rate) => (
                     <option key={rate} value={rate} disabled={invoiceTaxRateInvalid(rate, allowedTaxRates)}>
@@ -127,24 +145,26 @@ export function InvoiceLineItemsTable({
                   ))}
                 </select>
                 {invoiceTaxRateInvalid(item.tax_rate, allowedTaxRates) && (
-                  <p id={`line-${index}-tax-error`} role="alert" className="mt-1 text-xs text-destructive">
+                  <p id={`${id}-tax-error`} role="alert" className="mt-1 text-xs text-destructive">
                     {t('invoiceEditor.lineItemsTable.errors.taxRate')}
                   </p>
                 )}
-              </TableCell>
-              <TableCell className="text-right font-medium">
+              </div>
+              <div role="cell" className="col-span-3 text-right font-medium @2xl:col-span-1">
+                <span className="mr-2 text-sm font-normal text-muted-foreground @2xl:hidden">
+                  {t('invoiceEditor.lineItemsTable.total')}
+                </span>
                 €{((item.quantity * item.unit_price) * (1 + item.tax_rate / 100)).toFixed(2)}
-              </TableCell>
-              <TableCell>
-                <Button variant="ghost" size="icon" aria-label={t('invoiceEditor.lineItemsTable.removeLineAria', { index: index + 1 })} onClick={() => onRemoveItem(index)}>
+              </div>
+              <div role="cell" className="col-start-3 row-start-1 justify-self-end @2xl:col-start-auto @2xl:row-start-auto">
+                <Button variant="ghost" size="icon" className="min-h-11 min-w-11" aria-label={t('invoiceEditor.lineItemsTable.removeLineAria', { index: index + 1 })} onClick={() => onRemoveItem(index)}>
                   <Trash2 className="h-4 w-4 text-destructive opacity-50 hover:opacity-100" />
                 </Button>
-              </TableCell>
-            </TableRow>
-            )
-          })}
-        </TableBody>
-      </Table>
+              </div>
+            </div>
+          )
+        })}
+      </div>
 
       {invoiceTotalIsNegative(items) && (
         <p role="alert" className="mt-3 text-sm text-destructive">
