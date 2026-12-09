@@ -619,17 +619,21 @@ describe('customer proposal UID and name rules (AUT-1580)', () => {
     });
   });
 
-  it('still checks the merged UID when the proposal is executed', async () => {
+  it('still checks the merged UID when the customer country changed before execution', async () => {
     const harness = createHarness([customerRow()]);
     const proposal = await update(harness, { vat_id: 'ATU12345678' });
-    proposal.changes.vat_id = 'XYZ';
+    harness.customer.findFirst.mockResolvedValue(
+      customerRow({ address_country: 'DE' }),
+    );
 
     await expect(
       applyCustomerUpdateProposal(
         { prisma: harness.prisma, tenantId: TENANT_ID },
         proposal,
       ),
-    ).rejects.toBeDefined();
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({ code: 'CUSTOMER_VAT_ID_INVALID' }),
+    });
     expect(harness.customer.update).not.toHaveBeenCalled();
   });
 
