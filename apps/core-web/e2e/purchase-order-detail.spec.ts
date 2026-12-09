@@ -818,3 +818,64 @@ test("AUT-1552: WHEN a part has no purchase price THEN the suggestion says EK fe
   await testInfo.attach("purchase-order-quick-add-ek-missing-toast-de-1280", { body: await page.screenshot(), contentType: "image/png" });
   expect(errors).toEqual([]);
 });
+
+test.describe('AUT-1565: order value', () => {
+  const vendor = createMockVendor({ name: 'Nordteile' });
+  const items = [
+    { id: 'i1', catalog_item_id: 'c1', quantity: 8, quantity_received: 3, unit_cost: 67, catalog_item: { sku: 'A-1', name: 'Bremsbelag' } },
+    { id: 'i2', catalog_item_id: 'c2', quantity: 2, quantity_received: 0, unit_cost: 1234.5, catalog_item: { sku: 'B-2', name: 'Filter' } },
+  ];
+  const cheap = createMockPurchaseOrder({ id: 'po-cheap', order_number: 'PO-2026-0101', vendor, vendor_id: vendor.id, items: [items[0]] });
+  const dear = createMockPurchaseOrder({ id: 'po-dear', order_number: 'PO-2026-0102', vendor, vendor_id: vendor.id, items });
+
+  test('list shows the value column and sorts by it on the server', async ({ page }, testInfo) => {
+    const requests: string[] = [];
+    await mockScopeContextHandshake(page);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders'), async (route) => {
+      requests.push(route.request().url());
+      const desc = new URL(route.request().url()).searchParams.get('sortDirection') === 'desc';
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: desc ? [dear, cheap] : [cheap, dear],
+          meta: { total: 2, page: 1, pageSize: 10, pageCount: 1 },
+        }),
+      });
+    });
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/purchase-orders');
+    await page.getByRole('button', { name: 'Wert', exact: true }).click();
+    await expect.poll(() => requests.some((url) => url.includes('sortField=total_amount'))).toBe(true);
+    await expect(page.getByRole('cell', { name: /536,00/ })).toBeVisible();
+    await expect(page.getByRole('cell', { name: /3\.005,00/ })).toBeVisible();
+    await testInfo.attach('purchase-order-list-value-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('list shows the value on the phone card', async ({ page }, testInfo) => {
+    await mockCursorList(page, { path: '/api/purchase-orders', rows: [cheap, dear] });
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/purchase-orders');
+    const card = page.locator('li[data-table-row="true"]').filter({ hasText: dear.order_number });
+    await expect(card.getByText(/3\.005,00/)).toBeVisible();
+    await expectNoPageScroll(page);
+    await testInfo.attach('purchase-order-list-value-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('detail shows line totals, net total and open value', async ({ page }, testInfo) => {
+    await mockScopeContextHandshake(page);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-dear'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(dear) }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${vendor.id}/unbilled-receipts`), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    );
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/purchase-orders/po-dear');
+    await expect(page.getByTestId('po-total-net')).toContainText('3.005,00');
+    await expect(page.getByTestId('po-open-value')).toContainText('2.804,00');
+    await expect(page.getByTestId('po-line-total').first()).toContainText('536,00');
+    await testInfo.attach('purchase-order-detail-totals-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
+  });
+});

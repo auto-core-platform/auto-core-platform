@@ -26,6 +26,7 @@ import {
   toPurchaseOrderItemCreateData,
   toPurchaseOrderItemNestedCreateData,
   buildLegacyPurchaseOrderWhere,
+  executeFindAllPurchaseOrdersByTotal,
   isPurchaseOrderFindManyArgs,
   executeGetPurchaseOrderItems,
   executeGetPurchaseOrderItem,
@@ -794,5 +795,56 @@ describe('purchase-order.helpers', () => {
       );
       expect(result).toEqual({ data: [{ id: 'po-1' }], total: 1 });
     });
+  });
+});
+
+describe('executeFindAllPurchaseOrdersByTotal', () => {
+  const line = (quantity: string, unit_cost: string) => ({
+    quantity: new Prisma.Decimal(quantity),
+    unit_cost: new Prisma.Decimal(unit_cost),
+  });
+  const rows = [
+    { id: 'a', order_number: 'PO-A', items: [line('2', '10.00')] },
+    {
+      id: 'b',
+      order_number: 'PO-B',
+      items: [line('1', '5.00'), line('3', '30.00')],
+    },
+    { id: 'c', order_number: 'PO-C', items: [] },
+  ];
+  const prisma = {
+    purchaseOrder: { findMany: jest.fn().mockResolvedValue(rows) },
+  };
+
+  it('sorts by quantity x unit cost ascending and pages in memory', async () => {
+    const result = await executeFindAllPurchaseOrdersByTotal(
+      prisma as never,
+      'tenant-1',
+      'site-1',
+      { where: { status: 'SENT' } },
+      'asc',
+      0,
+      2,
+    );
+    expect(result.data.map((o) => o.id)).toEqual(['c', 'a']);
+    expect(result.total).toBe(3);
+    expect(prisma.purchaseOrder.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { status: 'SENT', tenant_id: 'tenant-1', site_id: 'site-1' },
+      }),
+    );
+  });
+
+  it('sorts descending and honours the skip window', async () => {
+    const result = await executeFindAllPurchaseOrdersByTotal(
+      prisma as never,
+      'tenant-1',
+      'site-1',
+      {},
+      'desc',
+      1,
+      5,
+    );
+    expect(result.data.map((o) => o.id)).toEqual(['a', 'c']);
   });
 });

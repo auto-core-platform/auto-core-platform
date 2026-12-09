@@ -17,6 +17,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatCurrency } from "@/lib/utils";
+import { purchaseOrderLineTotal } from "./purchase-order-total";
 import type { PurchaseOrderLineEditing } from "./usePurchaseOrderLineEditing";
 
 function QuantityCell({
@@ -160,6 +161,9 @@ function LineItemRow({
           ? t('placeholders.missing', { ns: 'common' })
           : formatCurrency(item.unit_cost)}
       </TableCell>
+      <TableCell className="text-right font-medium" data-testid="po-line-total">
+        {formatCurrency(purchaseOrderLineTotal(item))}
+      </TableCell>
       <TableCell className="text-right">
         <DeleteItemButton
           itemId={item.id}
@@ -224,7 +228,7 @@ export function LineItemsTable({
 
   return (
     <div className="border rounded-md overflow-x-auto">
-      <Table className="min-w-[700px]">
+      <Table className="min-w-[800px]">
         <TableHeader>
           <TableRow>
             <TableHead>{t("columns.sku")}</TableHead>
@@ -233,6 +237,7 @@ export function LineItemsTable({
             <TableHead className="text-right">{t("columns.received")}</TableHead>
             <TableHead className="text-right">{t("columns.remaining")}</TableHead>
             <TableHead className="text-right">{t("columns.cost")}</TableHead>
+            <TableHead className="text-right">{t("columns.lineTotal")}</TableHead>
             <TableHead className="w-[100px]">
               <span className="sr-only">{t("purchaseOrders.detail.lineActionsHeader")}</span>
             </TableHead>
