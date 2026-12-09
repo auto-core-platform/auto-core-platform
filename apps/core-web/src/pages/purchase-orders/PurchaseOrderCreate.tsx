@@ -25,13 +25,13 @@ function VendorsSkeleton() {
 }
 
 /** Takes focus once a vendor is chosen, so Enter again creates the order. */
-function CreateButton({ ready, isPending, onCreate }: { ready: boolean; isPending: boolean; onCreate: () => void }) {
+function CreateButton({ vendorId, isPending, onCreate }: { vendorId: string; isPending: boolean; onCreate: () => void }) {
     const { t } = useTranslation('finance')
     const ref = useRef<HTMLButtonElement>(null)
 
     useEffect(() => {
-        if (ready) ref.current?.focus()
-    }, [ready])
+        if (vendorId) ref.current?.focus()
+    }, [vendorId])
 
     return (
         <Button
@@ -39,7 +39,7 @@ function CreateButton({ ready, isPending, onCreate }: { ready: boolean; isPendin
             data-action-id={ENTITY_ACTION_IDS.purchaseOrderCreate}
             className="max-sm:min-h-11 w-full sm:w-auto"
             onClick={onCreate}
-            disabled={!ready || isPending}
+            disabled={!vendorId || isPending}
         >
             {isPending ? t('shared.creating') : t('purchaseOrders.create.createButton')}
         </Button>
@@ -89,7 +89,7 @@ export default function PurchaseOrderCreate() {
                         disabled={isPending}
                     />
                     {vendors.length > 0 && (
-                        <CreateButton ready={Boolean(selectedVendorId)} isPending={isPending} onCreate={handleCreatePO} />
+                        <CreateButton vendorId={selectedVendorId} isPending={isPending} onCreate={handleCreatePO} />
                     )}
                 </>
             )}

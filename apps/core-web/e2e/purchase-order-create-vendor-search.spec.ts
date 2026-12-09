@@ -35,9 +35,16 @@ for (const viewport of viewports) {
     }, testInfo) => {
       const errors = trackErrors(page);
       await mockVendors(page, [mahle, birner]);
-      const order = createMockPurchaseOrder({ vendor_id: mahle.id, vendor: mahle });
+      const order = createMockPurchaseOrder({ id: "po-new", order_number: "PO-2026-0007", vendor_id: mahle.id, vendor: mahle });
       const posts: unknown[] = [];
       await mockCursorList(page, { path: "/api/purchase-orders", rows: [order] });
+      await page.route(AutoCorePage.apiRouteMatcher("/api/purchase-orders/po-new"), (route) => route.fulfill({ json: order }));
+      await page.route(AutoCorePage.apiRouteMatcher("/api/inventory"), (route) =>
+        route.fulfill({ json: createMockListResponse([]) }),
+      );
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${mahle.id}/unbilled-receipts`), (route) =>
+        route.fulfill({ json: [] }),
+      );
       await page.route(AutoCorePage.apiRouteMatcher("/api/purchase-orders"), async (route) => {
         if (route.request().method() === "POST") {
           posts.push(route.request().postDataJSON());
@@ -72,8 +79,9 @@ for (const viewport of viewports) {
       await expect(createButton).toBeFocused();
       expect(posts).toHaveLength(0);
       await page.keyboard.press("Enter");
-      await expect(page).toHaveURL(/\/purchase-orders$/);
-      await expect.poll(() => posts.length).toBe(1);
+      await expect(page).toHaveURL(/\/purchase-orders\/po-new/);
+      await expect(page.getByRole("heading", { name: order.order_number, exact: true })).toBeVisible();
+      expect(posts).toHaveLength(1);
       expect(posts[0]).toMatchObject({ vendorId: "v-mahle" });
       expect(errors).toEqual([]);
     });
@@ -83,7 +91,7 @@ for (const viewport of viewports) {
     }, testInfo) => {
       const errors = trackErrors(page);
       await mockVendors(page, [mahle, birner]);
-      // A brand without any vendor (Alfa Romeo) exists in the system but is served by no mocked vendor.
+      // The page derives brands from vendors; this mock only documents that Alfa Romeo exists but has no vendor.
       await page.route(AutoCorePage.apiRouteMatcher("/api/brands"), (route) =>
         route.fulfill({ json: [fiat, { ...fiat, id: 3, name: "Alfa Romeo" }] }),
       );
