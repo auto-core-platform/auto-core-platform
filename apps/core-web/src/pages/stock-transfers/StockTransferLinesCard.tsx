@@ -144,7 +144,7 @@ function ShipSourceSelect({ line, ctx }: LineProps) {
       value={inputs.sourceLocationByLine[line.id] ?? line.sourceLocationId ?? undefined}
       onValueChange={(value) => inputs.setSourceLocation(line.id, value)}
     >
-      <SelectTrigger className="h-11 w-full">
+      <SelectTrigger className="h-11 w-full lg:h-8">
         <SelectValue placeholder={t('inventory:stockTransfers.detail.confirmSourceBin')} />
       </SelectTrigger>
       <SelectContent>{binOptions(t, bins)}</SelectContent>
@@ -162,7 +162,7 @@ function ReceiveReturnControls({ line, ctx }: LineProps) {
       {actions.receive ? (
         <div className="space-y-2">
           <Input
-            className="h-11"
+            className="h-11 lg:h-9"
             type="number"
             min="0.001"
             step="0.001"
@@ -174,7 +174,7 @@ function ReceiveReturnControls({ line, ctx }: LineProps) {
             value={inputs.destLocationByLine[line.id] ?? line.destLocationId ?? undefined}
             onValueChange={(value) => inputs.setDestLocation(line.id, value)}
           >
-            <SelectTrigger className="h-11 w-full">
+            <SelectTrigger className="h-11 w-full lg:h-8">
               <SelectValue placeholder={t('inventory:stockTransfers.detail.destinationBin')} />
             </SelectTrigger>
             <SelectContent>{binOptions(t, bins)}</SelectContent>
@@ -183,7 +183,7 @@ function ReceiveReturnControls({ line, ctx }: LineProps) {
       ) : null}
       {actions.returnQty ? (
         <Input
-          className="h-11"
+          className="h-11 lg:h-9"
           type="number"
           min="0.001"
           step="0.001"

@@ -721,6 +721,17 @@ test.describe('Stock Transfer receive controls on a tablet (AUT-1688)', () => {
   test('WHEN a shipped transfer opens at 768px THEN receive and return fields are reachable, 44px high, and the table does not overflow', async ({
     page,
   }, testInfo) => {
+    const consoleErrors: string[] = []
+    const failedResponses: string[] = []
+    page.on('console', (msg) => {
+      if (msg.type() === 'error' && !msg.text().startsWith('Failed to load resource')) consoleErrors.push(msg.text())
+    })
+    page.on('pageerror', (error) => consoleErrors.push(error.message))
+    page.on('response', (res) => {
+      if (res.url().includes('/api/stock-transfers') && res.status() >= 400) {
+        failedResponses.push(`${res.request().method()} ${res.url()} ${res.status()}`)
+      }
+    })
     await routeTransferDetail(
       page,
       binTransfer('SHIPPED', { approved: '4.000', shipped: '4.000', received: '1.000' }),
@@ -739,6 +750,8 @@ test.describe('Stock Transfer receive controls on a tablet (AUT-1688)', () => {
       const box = await page.getByRole('button', { name, exact: true }).boundingBox()
       expect(box?.height ?? 0, `${name} height`).toBeGreaterThanOrEqual(44)
     }
+    expect(consoleErrors, 'console errors').toEqual([])
+    expect(failedResponses, 'failed stock-transfer responses').toEqual([])
     await testInfo.attach('stock-transfer-receive-tablet-de-768', {
       body: await page.screenshot({ fullPage: true }),
       contentType: 'image/png',
