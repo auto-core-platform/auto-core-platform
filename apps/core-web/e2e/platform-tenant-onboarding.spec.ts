@@ -3,6 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
 import { deErrorCode } from './helpers/de-errors'
+import { mockPlatformTenantHistory } from './utils/platform-tenant-history-mock'
 import deEnums from '../../../locales/de/enums.json' with { type: 'json' }
 import dePlatform from '../../../locales/de/platform.json' with { type: 'json' }
 
@@ -67,6 +68,7 @@ async function mockPlatform(
     if (role) window.localStorage.setItem('e2e-platform-role', role)
   }, options.platformRole ?? null)
   await ensureDefaultScopeContextHandshake(page)
+  await mockPlatformTenantHistory(page)
   for (const path of ['/api/me/sites', '/api/saved-views']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
@@ -143,14 +145,14 @@ for (const viewport of [
 
       await page.getByRole('button', { name: T.createButton }).click()
       const dialog = page.getByRole('dialog', { name: T.createDialog.title })
-      await dialog.getByLabel(T.form.name).fill('Autohaus Gruber GmbH')
-      await dialog.getByLabel(T.form.slug).fill('autohaus-gruber')
+      await dialog.getByLabel(T.form.name, { exact: true }).fill('Autohaus Gruber GmbH')
+      await dialog.getByLabel(T.form.slug, { exact: true }).fill('autohaus-gruber')
       await dialog.getByLabel(T.createDialog.adminEmail).fill('chef@gruber.example')
       await dialog.getByRole('button', { name: T.createDialog.submit }).click()
 
       const sheet = page.getByRole('dialog', { name: T.editSheet.title })
       await expect(sheet).toBeVisible()
-      await expect(sheet.getByLabel(T.form.name)).toHaveValue('Autohaus Gruber GmbH')
+      await expect(sheet.getByLabel(T.form.name, { exact: true })).toHaveValue('Autohaus Gruber GmbH')
       await expect(sheet.getByText(T.editSheet.currentMembers.replace('{{count}}', '1'))).toBeVisible()
       expect(invites).toEqual([{ id: 'tenant-new', body: { email: 'chef@gruber.example', role: 'ADMIN' } }])
       await testInfo.attach(`platform-tenant-created-detail-members-1-de-${viewport.name}`, {
@@ -175,7 +177,7 @@ for (const viewport of [
 
       await page.getByRole('button', { name: T.createButton }).click()
       const dialog = page.getByRole('dialog', { name: T.createDialog.title })
-      await dialog.getByLabel(T.form.name).fill('Autohaus Gruber GmbH')
+      await dialog.getByLabel(T.form.name, { exact: true }).fill('Autohaus Gruber GmbH')
       await dialog.getByLabel(T.form.slug).fill('autohaus-gruber-2')
       await dialog.getByRole('button', { name: T.createDialog.submit }).click()
 
@@ -202,6 +204,45 @@ for (const viewport of [
         'autohaus-gruber-2',
       )
       await testInfo.attach(`platform-tenant-similar-confirmed-created-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(errors).toEqual([])
+    })
+
+    test('slug is suggested from the name and an invalid slug is marked before any request', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      let postCount = 0
+      page.on('request', (request) => {
+        if (request.method() === 'POST' && request.url().includes('/api/platform/tenants')) postCount += 1
+      })
+      await mockPlatform(page, { platformRole: 'SUPER_ADMIN', initial: [] })
+      await page.goto('/platform/tenants')
+      await page.waitForLoadState('networkidle')
+
+      await page.getByRole('button', { name: T.createButton }).click()
+      const dialog = page.getByRole('dialog', { name: T.createDialog.title })
+      const slug = dialog.getByLabel(T.form.slug, { exact: true })
+      await dialog.getByLabel(T.form.name, { exact: true }).fill('Autohaus Müller')
+      await expect(slug).toHaveValue('autohaus-mueller')
+      await testInfo.attach(`platform-tenant-slug-suggested-umlaut-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      await dialog.getByLabel(T.form.name, { exact: true }).fill('Autohaus Gruber GmbH')
+      await expect(slug).toHaveValue('autohaus-gruber-gmbh')
+      await testInfo.attach(`platform-tenant-slug-suggested-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+
+      await slug.fill('Autohaus Gruber')
+      await expect(slug).toHaveAttribute('aria-invalid', 'true')
+      await expect(dialog.getByRole('alert')).toHaveText(T.form.slugInvalid)
+      await dialog.getByRole('button', { name: T.createDialog.submit }).click()
+      await expect(dialog).toBeVisible()
+      expect(postCount).toBe(0)
+      await testInfo.attach(`platform-tenant-slug-invalid-marked-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
       })

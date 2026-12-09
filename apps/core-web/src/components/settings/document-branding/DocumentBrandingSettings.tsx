@@ -25,6 +25,10 @@ import {
   uploadInterpolationParams,
   uploadMaxMiB,
 } from "./letterhead-source-messages";
+import {
+  outdatedFooterValues,
+  useReplacedSellerValues,
+} from "./footer-staleness";
 import { LetterheadImport } from "./LetterheadImport";
 import { LetterheadSourceAsset } from "./LetterheadSourceAsset";
 import { DocumentSaveIndicator } from "@/components/document-save/DocumentSaveIndicator";
@@ -93,6 +97,7 @@ export function DocumentBrandingSettings({
       : profile?.draftSourceAsset?.state === "READY"
         ? profile.draftSourceAssetId
         : null;
+  const replacedSellerValues = useReplacedSellerValues(entity);
   const revisionRef = React.useRef(0);
   const entityIdRef = React.useRef(entity.id);
   const recoveryRequestRef = React.useRef(0);
@@ -570,6 +575,8 @@ export function DocumentBrandingSettings({
       </p>
     );
   if (!theme) return null;
+  const footerIsStale =
+    outdatedFooterValues(theme.footerText, replacedSellerValues, entity).length > 0;
 
   const hasUnsavedChanges =
     JSON.stringify(theme) !== JSON.stringify(savedTheme);
@@ -845,6 +852,26 @@ export function DocumentBrandingSettings({
             >
               {themeFieldErrors.footerText}
             </p>
+          ) : null}
+          {footerIsStale ? (
+            <div
+              role="status"
+              data-testid="brand-footer-stale-hint"
+              className="flex flex-wrap items-center gap-2 rounded-md border border-warning/40 bg-warning/10 p-2 text-sm text-warning"
+            >
+              <span>{t("documentBranding.footerStale.message")}</span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-h-11"
+                onClick={() =>
+                  document.getElementById("brand-footer-text")?.focus()
+                }
+              >
+                {t("documentBranding.footerStale.action")}
+              </Button>
+            </div>
           ) : null}
         </div>
       </div>

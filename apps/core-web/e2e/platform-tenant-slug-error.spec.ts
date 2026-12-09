@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { AutoCorePage } from "./pom/AutoCorePage";
+import { mockPlatformTenantHistory } from "./utils/platform-tenant-history-mock";
 import dePlatform from "../../../locales/de/platform.json" with { type: "json" };
 import deErrors from "../../../locales/de/errors.json" with { type: "json" };
 
@@ -60,6 +61,7 @@ async function openPlatformTenants(page: Page) {
   await page.route(/\/api\/platform\/tenants\/[^/?]+\/members$/, (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
   );
+  await mockPlatformTenantHistory(page);
   for (const path of ["/api/me/sites", "/api/saved-views"]) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
       route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
@@ -74,19 +76,19 @@ test.describe("AUT-1507: invalid slug is shown at the field", () => {
     { name: "desktop", width: 1280, height: 800 },
     { name: "375", width: 375, height: 812 },
   ]) {
-    test(`create: slug "Autohaus Gruber" shows field error (${viewport.name})`, async ({ page }, testInfo) => {
+    test(`create: a slug the server rejects shows the field error (${viewport.name})`, async ({ page }, testInfo) => {
       const problems = watchForErrors(page);
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await openPlatformTenants(page);
 
       await page.getByRole("button", { name: dePlatform.tenants.createButton }).click();
       await page.locator("#tenant-name").fill("Autohaus Gruber");
-      await page.locator("#tenant-slug").fill("Autohaus Gruber");
+      await page.locator("#tenant-slug").fill("autohaus-gruber");
       await page.getByRole("button", { name: dePlatform.tenants.createDialog.submit }).click();
 
       const error = page.locator("#tenant-slug-error");
       await expect(error).toHaveText(deErrors.codes.PLATFORM_TENANT_SLUG_INVALID);
-      await expect(page.locator("#tenant-slug")).toHaveValue("Autohaus Gruber");
+      await expect(page.locator("#tenant-slug")).toHaveValue("autohaus-gruber");
       await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
       expect(problems).toEqual([]);
       await testInfo.attach(`platform-tenant-create-slug-error-de-${viewport.name}`, {

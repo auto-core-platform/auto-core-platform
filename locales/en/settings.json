@@ -42,6 +42,31 @@
     "scanner": "Set up the autoscan scanner integration.",
     "webhooks": "Manage webhook endpoints for events."
   },
+  "keywords": {
+    "finance": "Invoice number, Invoice numbers, Numbering, Lock date, Accounting, Export, DATEV, Payment terms, Discount, Dunning",
+    "voiceTranslation": "Speech, Voice input, Dictation, Translation, Microphone, Language",
+    "revenueGroups": "Revenue account, Account, Tax rate, VAT, Chart of accounts",
+    "brands": "Manufacturer, Vehicle make, Part brand, Brand logo",
+    "legalEntities": "Company, Company details, Company name, Address, IBAN, BIC, Bank, Bank account, Logo, Letterhead, Footer, VAT ID, Commercial register, Imprint, Invoice details",
+    "sites": "Branch, Workshop, Premises, Address, Phone, Site address",
+    "locations": "Warehouse, Shelf, Bin, Storage place, Storage location",
+    "employees": "Mechanic, Workshop staff, Staff, Assignment, Initials",
+    "bays": "Lift, Work bay, Box, Parking bay, Workshop bay",
+    "hours": "Opening hours, Working hours, Holiday, Vacation, Closure, Business hours",
+    "labor": "Hourly rate, Hourly rates, Labor value, Labor values, Labor unit, Flat rate, Labor price, Wage, Price group",
+    "vehicleData": "Vehicle catalog, Make, Model, Registration, Defaults",
+    "marginRules": "Margin, Markup, Surcharge, Calculation, Sales price, Purchase price",
+    "dataImport": "Import, CSV, Excel, Price list, Master data, Customer import, Parts import",
+    "customFields": "Extra field, Custom field, User-defined, Add field",
+    "team": "Invite member, Invite, Invitation, Access, Role, Roles, User, Users, Invite employee, Permission, Password",
+    "apiKeys": "API, Interface, Token, Integration, Key",
+    "auditLogs": "Log, Change log, History, Activity, Who changed",
+    "notifications": "Email, Mail, Notification, Reminder, Push, Alert",
+    "onlineBooking": "Appointment booking, Online appointment, Booking, Customer portal, Appointment",
+    "tyreStorage": "Tires, Tyres, Tyre storage, Storage, Wheels, Wheel set, Tyre hotel, QR",
+    "scanner": "autoscan, Barcode, Scan, Duplicates",
+    "webhooks": "Webhook, Event, Callback, URL, Interface"
+  },
   "tabs": {
     "finance": "Finance",
     "voiceTranslation": "Voice Translation",
@@ -86,7 +111,12 @@
     "invoicing": {
       "title": "Invoice Numbering",
       "prefix": "Prefix",
-      "nextNumber": "Next Number"
+      "nextNumber": "Next Number",
+      "prefixHint": "{YYYY} = current year",
+      "preview": "Next invoice: {{number}}",
+      "prefixEmpty": "Prefix must not be empty.",
+      "prefixInvalid": "Max. 20 characters: letters, digits, - _ / . and {YYYY}.",
+      "nextNumberInvalid": "Next number must be at least 1."
     },
     "saveChanges": "Save Changes",
     "toast": {
@@ -1076,6 +1106,11 @@
       "title": "Deactivate {{name}}?",
       "confirm": "Deactivate",
       "consequence": "Not possible while open orders, transfers, stock or vehicles remain at the site."
+    },
+    "removeDialog": {
+      "title": "Remove {{name}}?",
+      "body": "Loses access to {{site}}.",
+      "confirm": "Remove"
     }
   },
   "bays": {
@@ -1160,6 +1195,18 @@
       "lock": {
         "self": "Only another admin can change your own role.",
         "ownerOnly": "Only an owner can change an owner."
+      },
+      "saveRole": "Save role",
+      "cancel": "Cancel",
+      "roleChange": {
+        "title": "Change role?",
+        "body": "{{name}} changes from {{from}} to {{to}}. Sessions end and the person signs in again.",
+        "confirm": "Change role"
+      },
+      "deactivateDialog": {
+        "title": "Deactivate {{name}}?",
+        "body": "The person is signed out and can no longer sign in. Assigned tasks stay in place.",
+        "confirm": "Deactivate"
       }
     },
     "toast": {
@@ -1197,7 +1244,8 @@
       "countryInfoAria": "Show country info",
       "countryAt": "Austria (AT)",
       "countryDe": "Germany (DE)",
-      "submit": "+ Legal entity"
+      "submit": "+ Legal entity",
+      "openExisting": "Open existing"
     },
     "table": {
       "name": "Name",
@@ -1325,7 +1373,11 @@
         "buKey": "BU key",
         "margin": "Margin",
         "automatic": "Automatic",
-        "manualBu": "Manual BU"
+        "manualBu": "Manual BU",
+        "applySuggested": "Apply suggested accounts",
+        "suggestion": "Suggestion: {{account}}",
+        "rowMissing": "Missing",
+        "missingNamed": "No revenue account ({{count}}): {{names}}"
       },
       "version": "Profile version: {{version}}"
     },
@@ -1355,6 +1407,16 @@
           "range": "Enter a value of 0 or more"
         }
       }
+    },
+    "deactivateDialog": {
+      "blockedTitle": "Cannot deactivate",
+      "blocked_one": "1 active site left: {{sites}}. Move or deactivate it first.",
+      "blocked_other": "{{count}} active sites left: {{sites}}. Move or deactivate them first.",
+      "title": "Deactivate {{name}}?",
+      "checking": "Checking sites …",
+      "confirmText": "The legal entity becomes inactive. You can reactivate it anytime.",
+      "openSites": "Go to sites",
+      "close": "Close"
     }
   },
   "accountingExport": {
@@ -1816,6 +1878,10 @@
       "bandSecondary": "Secondary",
       "headerText": "Decorative header text (up to {{max}} characters, two lines)",
       "footerText": "Decorative footer text (up to {{max}} characters)"
+    },
+    "footerStale": {
+      "message": "Footer text still has old company data.",
+      "action": "Adjust now"
     },
     "conflict": {
       "message": "Another session saved newer document branding while you were editing. Your local edits are still shown here.",

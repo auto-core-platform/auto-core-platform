@@ -658,6 +658,55 @@ describe('Audit Tracing and Governance (e2e)', () => {
     return { user, membership };
   }
 
+  it('AUT-1648: removing a member writes one DELETE audit entry with actor and previous state, visible to tenant A only', async () => {
+    stubFirebaseAdminAuthForCustomClaimsE2e();
+    const { membership } = await seedTenantMember(TenantMemberRole.TECH, true);
+
+    await request(app.getHttpServer())
+      .delete(`/tenant-members/${membership.id}`)
+      .set('Authorization', authHeaderA)
+      .expect(204);
+
+    expect(
+      await prismaA.tenantMember.findFirst({ where: { id: membership.id } }),
+    ).toBeNull();
+
+    const logs = await prismaA.auditLog.findMany({
+      where: {
+        entity_type: 'TenantMember',
+        entity_id: membership.id,
+        action: AuditLogAction.DELETE,
+      },
+    });
+    expect(logs).toHaveLength(1);
+    const log = logs[0];
+    expect(log.tenant_id).toBe(tenantA);
+    expect(log.actor_user_id).toBe(tenantARef.firebaseUid);
+    expect(log.actor_role).toBe('ADMIN');
+    expect(log.actor_email).toBe(tenantARef.email);
+    expect(log.after).toBeNull();
+    expect(log.before).toMatchObject({
+      id: membership.id,
+      tenant_id: tenantA,
+      user_id: membership.user_id,
+      role: TenantMemberRole.TECH,
+      is_active: true,
+    });
+
+    const listA = await request(app.getHttpServer())
+      .get('/audit-logs')
+      .set('Authorization', authHeaderA)
+      .expect(200);
+    expect(
+      listA.body.data.map((item: { entityId: string }) => item.entityId),
+    ).toContain(membership.id);
+
+    const foreignLogs = await prismaB.auditLog.findMany({
+      where: { entity_type: 'TenantMember', entity_id: membership.id },
+    });
+    expect(foreignLogs).toHaveLength(0);
+  });
+
   it('AUT-1010: an admin role change writes one audit entry and tenant B sees none', async () => {
     stubFirebaseAdminAuthForCustomClaimsE2e();
     const { membership } = await seedTenantMember(TenantMemberRole.TECH, true);

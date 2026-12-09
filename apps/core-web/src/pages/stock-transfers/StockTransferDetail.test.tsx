@@ -23,6 +23,8 @@ const apiMocks = vi.hoisted(() => ({
   useAuthSession: vi.fn(),
   useMySites: vi.fn(),
   useInventory: vi.fn(),
+  useInventoryStockByLocation: vi.fn(),
+  useInventoryItem: vi.fn(),
   useLocations: vi.fn(),
   useStockTransfer: vi.fn(),
   useApproveStockTransfer: vi.fn(),
@@ -38,7 +40,11 @@ vi.mock('@/access/use-access', () => ({ useAccess: apiMocks.useAccess }))
 vi.mock('@/auth/AuthProvider', () => ({ useAuth: apiMocks.useAuth }))
 vi.mock('@/api/auth-session', () => ({ useAuthSession: apiMocks.useAuthSession }))
 vi.mock('@/api/sites', () => ({ useMySites: apiMocks.useMySites }))
-vi.mock('@/api/inventory', () => ({ useInventory: apiMocks.useInventory }))
+vi.mock('@/api/inventory', () => ({
+  useInventory: apiMocks.useInventory,
+  useInventoryStockByLocation: apiMocks.useInventoryStockByLocation,
+  useInventoryItem: apiMocks.useInventoryItem,
+}))
 vi.mock('@/api/locations', () => ({ useLocations: apiMocks.useLocations }))
 vi.mock('@/api/stock-transfers', () => ({
   useStockTransfer: apiMocks.useStockTransfer,
@@ -87,6 +93,7 @@ const baseTransfer: StockTransfer = {
   status: 'REQUESTED',
   version: 7,
   requestedByUserId: 'requester-1',
+  requestedByMe: false,
   approvedByUserId: null,
   shippedByUserId: null,
   receivedByUserId: null,
@@ -105,14 +112,31 @@ const locations = [
 
 const inventoryItems = [{ id: 'cat-1', sku: 'BRK-001', name: 'Bremsbelag' }]
 
+function stockRow(id: string, code: string, name: string, onHand: number, reserved = 0) {
+  return {
+    location_id: id,
+    location_code: code,
+    location_name: name,
+    quantity_on_hand: onHand,
+    quantity_reserved: reserved,
+    last_movement_at: null,
+  }
+}
+
+const defaultStocks = [
+  stockRow('bin-1', 'A-1', 'Regal 1', 8),
+  stockRow('bin-2', 'A-2', 'Regal 2', 3),
+]
+
 interface Scenario {
   transfer?: Partial<StockTransfer>
   lines?: TransferLine[]
   role?: Role | null
   activeSiteId?: string | null
   memberSiteIds?: string[]
-  userId?: string
   catalog?: typeof inventoryItems
+  stocks?: ReturnType<typeof stockRow>[]
+  defaultLocationIds?: string[]
 }
 
 function createMutation() {
@@ -142,7 +166,7 @@ function setup(scenario: Scenario = {}) {
   apiMocks.useAuth.mockReturnValue({ user: { uid: 'firebase-uid', email: 'u@example.test' } })
   apiMocks.useAuthSession.mockReturnValue({
     data: {
-      userId: scenario.userId ?? 'session-user',
+      userId: 'session-user',
       activeRole: scenario.role === undefined ? 'ADMIN' : scenario.role,
       activeSiteId: scenario.activeSiteId === undefined ? FROM_SITE : scenario.activeSiteId,
     },
@@ -151,6 +175,18 @@ function setup(scenario: Scenario = {}) {
     data: (scenario.memberSiteIds ?? [FROM_SITE, TO_SITE]).map((id) => ({ id })),
   })
   apiMocks.useLocations.mockReturnValue({ data: locations })
+  apiMocks.useInventoryStockByLocation.mockImplementation(() => ({
+    data: scenario.stocks ?? defaultStocks,
+    isError: false,
+  }))
+  apiMocks.useInventoryItem.mockReturnValue({
+    data: {
+      default_locations: (scenario.defaultLocationIds ?? []).map((id) => ({
+        warehouse_root_id: null,
+        location_id: id,
+      })),
+    },
+  })
   apiMocks.useStockTransfer.mockReturnValue({ data: transfer, isLoading: false, error: null })
   apiMocks.useApproveStockTransfer.mockReturnValue(mutations.approve)
   apiMocks.useRejectStockTransfer.mockReturnValue(mutations.reject)
@@ -433,7 +469,7 @@ describe('StockTransferDetail', () => {
     })
 
     it('offers only cancel to the requester without an admin role', () => {
-      setup({ role: 'SALES', userId: 'requester-1' })
+      setup({ role: 'SALES', transfer: { requestedByMe: true } })
       renderPage()
 
       expect(screen.getByRole('button', { name: 'Abbrechen' })).toBeInTheDocument()
@@ -484,17 +520,6 @@ describe('StockTransferDetail', () => {
       expect(screen.queryByRole('button', { name: actions.receiveStock })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: actions.returnUnreceived })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Abbrechen' })).not.toBeInTheDocument()
-    })
-
-    it('uses the firebase uid as current user when the session has no user id', () => {
-      setup({ role: 'SALES' })
-      apiMocks.useAuthSession.mockReturnValue({
-        data: { activeRole: 'SALES', activeSiteId: FROM_SITE },
-      })
-      apiMocks.useAuth.mockReturnValue({ user: { uid: 'requester-1' } })
-      renderPage()
-
-      expect(screen.getByRole('button', { name: 'Abbrechen' })).toBeInTheDocument()
     })
 
     it('disables the pending action buttons', () => {
@@ -685,7 +710,7 @@ describe('StockTransferDetail', () => {
     ]
 
     it('blocks shipping until every approved line has a source bin', () => {
-      setup({ transfer: { status: 'APPROVED' }, lines: approvedLines, catalog })
+      setup({ transfer: { status: 'APPROVED' }, lines: approvedLines, catalog, stocks: [] })
       renderPage()
 
       expect(screen.getByRole('button', { name: actions.ship })).toBeDisabled()
@@ -701,18 +726,33 @@ describe('StockTransferDetail', () => {
       expect(screen.getByRole('button', { name: actions.ship })).toBeDisabled()
     })
 
-    it('shows the bin selector only for lines with an approved quantity, listing bins only', () => {
+    it('shows the bin selector only for lines with an approved quantity, listing bins with stock only', async () => {
       setup({ transfer: { status: 'APPROVED' }, lines: approvedLines, catalog })
       renderPage()
 
       expect(within(lineRow('SKU-1')).getByRole('combobox')).toBeInTheDocument()
       expect(within(lineRow('SKU-2')).queryByRole('combobox')).not.toBeInTheDocument()
-      expect(within(lineRow('SKU-3')).getByText(detail.confirmSourceBin)).toBeInTheDocument()
+      await waitFor(() =>
+        expect(within(lineRow('SKU-3')).getByRole('combobox')).toHaveTextContent('A-1 — Regal 1 · 8 Stk.'),
+      )
 
       fireEvent.click(within(lineRow('SKU-3')).getByRole('combobox'))
-      expect(screen.getByRole('option', { name: 'A-1 — Regal 1' })).toBeInTheDocument()
-      expect(screen.getByRole('option', { name: 'A-2 — Regal 2' })).toBeInTheDocument()
+      expect(screen.getByRole('option', { name: 'A-1 — Regal 1 · 8 Stk.' })).toBeInTheDocument()
+      expect(screen.getByRole('option', { name: 'A-2 — Regal 2 · 3 Stk.' })).toBeInTheDocument()
       expect(screen.queryByRole('option', { name: 'W-1 — Hauptlager' })).not.toBeInTheDocument()
+    })
+
+    it('offers only bins that hold the article', () => {
+      setup({
+        transfer: { status: 'APPROVED' },
+        lines: [{ ...baseLine }],
+        stocks: [stockRow('bin-2', 'A-2', 'Regal 2', 3)],
+      })
+      renderPage()
+
+      fireEvent.click(within(lineRow()).getByRole('combobox'))
+      expect(screen.getByRole('option', { name: 'A-2 — Regal 2 · 3 Stk.' })).toBeInTheDocument()
+      expect(screen.queryByRole('option', { name: /A-1/ })).not.toBeInTheDocument()
     })
 
     it('ships approved lines with the chosen and the preset source bins', async () => {
@@ -723,7 +763,7 @@ describe('StockTransferDetail', () => {
       })
       renderPage()
 
-      pickOption(within(lineRow('SKU-3')).getByRole('combobox'), 'A-2 — Regal 2')
+      pickOption(within(lineRow('SKU-3')).getByRole('combobox'), 'A-2 — Regal 2 · 3 Stk.')
       expect(screen.getByRole('button', { name: actions.ship })).not.toBeDisabled()
       fireEvent.click(screen.getByRole('button', { name: actions.ship }))
 
@@ -737,6 +777,57 @@ describe('StockTransferDetail', () => {
       })
     })
 
+    it('preselects the only bin with stock so shipping needs no pick', async () => {
+      const mutations = setup({
+        transfer: { status: 'APPROVED' },
+        lines: [{ ...baseLine }],
+        stocks: [stockRow('bin-1', 'A-1', 'Regal 1', 8)],
+      })
+      renderPage()
+
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: actions.ship })).not.toBeDisabled(),
+      )
+      fireEvent.click(screen.getByRole('button', { name: actions.ship }))
+      await waitFor(() => expect(mutations.ship.mutateAsync).toHaveBeenCalled())
+      expect(mutations.ship.mutateAsync).toHaveBeenCalledWith({
+        expectedVersion: 7,
+        lines: [{ id: 'line-1', sourceLocationId: 'bin-1' }],
+      })
+    })
+
+    it('preselects the default bin of the article over a larger bin', async () => {
+      setup({
+        transfer: { status: 'APPROVED' },
+        lines: [{ ...baseLine }],
+        defaultLocationIds: ['bin-2'],
+      })
+      renderPage()
+
+      await waitFor(() =>
+        expect(within(lineRow()).getByRole('combobox')).toHaveTextContent('A-2 — Regal 2 · 3 Stk.'),
+      )
+    })
+
+    it('neither lists nor preselects stock on a location that is not a bin', async () => {
+      setup({
+        transfer: { status: 'APPROVED' },
+        lines: [{ ...baseLine }],
+        stocks: [
+          stockRow('wh-1', 'W-1', 'Hauptlager', 50),
+          stockRow('bin-1', 'A-1', 'Regal 1', 8),
+        ],
+      })
+      renderPage()
+
+      await waitFor(() =>
+        expect(within(lineRow()).getByRole('combobox')).toHaveTextContent('A-1 — Regal 1 · 8 Stk.'),
+      )
+      fireEvent.click(within(lineRow()).getByRole('combobox'))
+      expect(screen.getAllByRole('option')).toHaveLength(1)
+      expect(screen.queryByRole('option', { name: /W-1/ })).not.toBeInTheDocument()
+    })
+
     it('lets the chosen bin override the preset source bin', async () => {
       const mutations = setup({
         transfer: { status: 'APPROVED' },
@@ -744,7 +835,7 @@ describe('StockTransferDetail', () => {
       })
       renderPage()
 
-      pickOption(within(lineRow()).getByRole('combobox'), 'A-2 — Regal 2')
+      pickOption(within(lineRow()).getByRole('combobox'), 'A-2 — Regal 2 · 3 Stk.')
       fireEvent.click(screen.getByRole('button', { name: actions.ship }))
 
       await waitFor(() => expect(mutations.ship.mutateAsync).toHaveBeenCalled())
@@ -886,6 +977,26 @@ describe('StockTransferDetail', () => {
       expect(within(lineRow('SKU-1')).getByPlaceholderText(detail.receiveQtyPlaceholder)).toHaveValue(null)
     })
 
+    it('AUT-1675: fixes the destination bin after the first receive and sends it for the rest', async () => {
+      const mutations = setup(shipped)
+      renderPage()
+
+      const row = lineRow('SKU-1')
+      expect(within(row).queryByRole('combobox')).not.toBeInTheDocument()
+      expect(within(row).getByText(detail.destinationFixed)).toBeInTheDocument()
+      expect(within(row).getByRole('button', { name: detail.destinationFixedAria })).toBeInTheDocument()
+      expect(within(lineRow('SKU-3')).getByRole('combobox')).toBeInTheDocument()
+
+      fireEvent.change(within(row).getByPlaceholderText(detail.receiveQtyPlaceholder), { target: { value: '0.5' } })
+      fireEvent.click(screen.getByRole('button', { name: actions.receiveStock }))
+
+      await waitFor(() =>
+        expect(mutations.receive.mutateAsync).toHaveBeenCalledWith(
+          expect.objectContaining({ lines: [{ id: 'line-1', receiveQty: 0.5, destLocationId: 'bin-2' }] }),
+        ),
+      )
+    })
+
     // Regression (AUT-964): rapid double click / pending state must not trigger a second receive.
     it('disables receive button while pending and ignores a second receive while in flight', () => {
       const mutations = setup(shipped)
@@ -970,7 +1081,7 @@ describe('StockTransferDetail', () => {
         transfer: { status: 'SHIPPED' },
         activeSiteId: TO_SITE,
         lines: [
-          { ...baseLine, shippedQty: '4.000', receivedQty: '1.000', destLocationId: 'bin-2' },
+          { ...baseLine, shippedQty: '4.000', receivedQty: '1.000', destLocationId: null },
         ],
       })
       renderPage()
@@ -1027,7 +1138,7 @@ describe('StockTransferDetail', () => {
     }
 
     it('publishes every header action to Cmd+K with matching data-action-id on APPROVED transfer', async () => {
-      setup({ transfer: { status: 'APPROVED' } })
+      setup({ transfer: { status: 'APPROVED' }, stocks: [] })
       const { container } = renderWithPalette()
 
       await waitFor(() => {
@@ -1102,7 +1213,7 @@ describe('StockTransferDetail', () => {
     })
 
     it('omits approve and reject from both page and Cmd+K when role is SALES', async () => {
-      setup({ transfer: { status: 'REQUESTED' }, role: 'SALES', userId: 'requester-1' })
+      setup({ transfer: { status: 'REQUESTED', requestedByMe: true }, role: 'SALES' })
       const { container } = renderWithPalette()
 
       await waitFor(() => {

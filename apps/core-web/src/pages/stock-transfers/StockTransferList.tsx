@@ -15,11 +15,12 @@ import type { PendingCreateRow } from '@/features/interaction/use-list-pending-c
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { formatDate } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { splitFilterValue } from '@/components/data-table/data-table-column-meta'
 import { receiptProgress, TransferStatusBadge } from './stock-transfer-progress'
 import { StockTransferCreateDialog } from './StockTransferCreateDialog'
 import { useStockTransferPendingCreate } from './useStockTransferPendingCreate'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
+import { StockTransferListFilters } from './StockTransferListFilters'
+import { useStockTransferListView } from './useStockTransferListView'
 
 function siteLabel(siteId: string, siteName: string | null | undefined) {
   return siteName ?? siteId
@@ -58,48 +59,9 @@ export default function StockTransferList() {
   const navigate = useNavigate()
   const [createOpen, setCreateOpen] = useState(false)
   const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 25 })
-  const { data: transfers = [], isLoading, dataUpdatedAt } = useStockTransfers()
-  const data = useMemo(
-    () => transfers.map((transfer) => ({ ...transfer, receiptProgress: receiptProgress(transfer) ?? '' })),
-    [transfers],
-  )
-
-  const filteredData = useMemo(() => {
-    const search = queryParams.search?.trim().toLowerCase()
-    let rows = [...data]
-
-    for (const filter of queryParams.filters) {
-      rows = rows.filter((row) => {
-        const value = (row as Record<string, unknown>)[filter.field]
-        return splitFilterValue(filter.value).includes(String(value ?? ''))
-      })
-    }
-
-    if (search) {
-      rows = rows.filter((row) =>
-        [
-          row.transferNumber,
-          row.fromSiteName,
-          row.toSiteName,
-          row.status,
-        ]
-          .filter(Boolean)
-          .some((value) => String(value).toLowerCase().includes(search)),
-      )
-    }
-
-    if (queryParams.sortField) {
-      const direction = queryParams.sortDirection === 'desc' ? -1 : 1
-      const field = queryParams.sortField
-      rows.sort((left, right) => {
-        const leftValue = String((left as Record<string, unknown>)[field] ?? '')
-        const rightValue = String((right as Record<string, unknown>)[field] ?? '')
-        return leftValue.localeCompare(rightValue) * direction
-      })
-    }
-
-    return rows
-  }, [data, queryParams.filters, queryParams.search, queryParams.sortDirection, queryParams.sortField])
+  const { data = [], isLoading, dataUpdatedAt } = useStockTransfers()
+  const view = useStockTransferListView(data, queryParams)
+  const filteredData = view.rows
 
   const access = useAccess()
   const createAction = useMemo(() => createStockTransferCreateAction(t), [t])
@@ -199,6 +161,12 @@ export default function StockTransferList() {
         isLoading={isLoading && pending.rows.length === filteredData.length}
         bypassSkeleton={pending.rows.length !== filteredData.length}
         searchPlaceholder={t('stockTransfers.list.searchPlaceholder')}
+        toolbarFilters={
+          <StockTransferListFilters
+            {...view.filterBar}
+            onChange={tableState.setColumnFilters}
+          />
+        }
         rowBehaviour={{ onRowClick: (row) => navigate(`/stock-transfers/${row.id}`) }}
         {...tableState}
       />
