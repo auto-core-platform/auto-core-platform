@@ -349,6 +349,7 @@ export async function executeMarkAsSent(
     from: PurchaseOrderStatus.DRAFT,
     to: PurchaseOrderStatus.SENT,
     extraWhere: { site_id: persistedSiteId },
+    extraData: { sent_at: new Date() },
     conflictMessage:
       'Purchase order status changed concurrently. Please refresh and try again.',
   });
@@ -647,5 +648,58 @@ export async function executeUpdatePurchaseOrder(
     );
   }
 
+  if (dto.expectedDeliveryDate !== undefined) {
+    await updateExpectedDeliveryDate(
+      prisma,
+      tenantId,
+      existing,
+      dto.expectedDeliveryDate,
+    );
+  }
+
   return executeFindOnePurchaseOrder(prisma, tenantId, authorizedSiteIds, id);
+}
+
+/** `YYYY-MM-DD` to a calendar day; rejects impossible dates such as 2026-02-31. */
+function parseDeliveryDay(value: string): Date {
+  const day = new Date(`${value}T00:00:00.000Z`);
+  const year = day.getUTCFullYear();
+  if (
+    Number.isNaN(day.getTime()) ||
+    day.toISOString().slice(0, 10) !== value ||
+    year < 2000 ||
+    year > 2100
+  ) {
+    throw new BadRequestException(
+      'expectedDeliveryDate must be a valid date between 2000 and 2100',
+    );
+  }
+  return day;
+}
+
+async function updateExpectedDeliveryDate(
+  prisma: PrismaService,
+  tenantId: string,
+  existing: { id: string; site_id: string | null; status: PurchaseOrderStatus },
+  value: string | null,
+) {
+  if (existing.status === PurchaseOrderStatus.COMPLETED) {
+    throw new ConflictException(
+      'The delivery date of a completed purchase order cannot be changed.',
+    );
+  }
+  const day = value === null ? null : parseDeliveryDay(value);
+  const result = await prisma.purchaseOrder.updateMany({
+    where: {
+      id: existing.id,
+      tenant_id: tenantId,
+      status: { not: PurchaseOrderStatus.COMPLETED },
+    },
+    data: { expected_delivery_date: day },
+  });
+  if (result.count === 0) {
+    throw new ConflictException(
+      'Purchase order was completed concurrently. Please refresh.',
+    );
+  }
 }

@@ -29,7 +29,14 @@
     "notLinked": "Nicht verknüpft",
     "yes": "Ja",
     "no": "Nein",
-    "minSuffix": "{{count}} Min.",
+    "filters": {
+      "status": "Status",
+      "statusActive": "Aktiv",
+      "statusInactive": "Inaktiv",
+      "statusAll": "Alle",
+      "role": "Rolle",
+      "roleAll": "Alle Rollen"
+    },
     "loadFailed": "Mitarbeiter konnten nicht geladen werden",
     "searchPlaceholder": "Mitarbeiter suchen…",
     "deactivate": "Deaktivieren",
@@ -48,8 +55,8 @@
       "active": "Aktiv",
       "sortOrder": "Reihenfolge im Planer",
       "hireDate": "Eintrittsdatum",
-      "leaveMin": "Urlaub (Min.)",
-      "remainingMin": "Rest",
+      "leaveDays": "Urlaub (Tage)",
+      "remainingDays": "Rest (Tage)",
       "login": "Anmeldung"
     },
     "createDialog": {
@@ -75,7 +82,7 @@
       "allowanceDays": "Urlaubsanspruch (Tage)",
       "allowanceDaysPlaceholder": "z. B. 25",
       "allowanceHint": "Umwandlung in Minuten anhand des aktuellen Durchschnitts ({{minutes}} Min./Tag).",
-      "carryover": "Übertrag dieses Jahr (Min.)",
+      "carryover": "Übertrag dieses Jahr (Tage)",
       "carryoverAria": "Übertrag dieses Jahr",
       "sections": {
         "master": "Stammdaten",
@@ -94,9 +101,8 @@
     "validation": {
       "nameRequired": "Name des Mitarbeiters ist erforderlich",
       "sortOrderNonNegative": "Reihenfolge im Planer muss eine nicht negative Ganzzahl sein",
-      "leaveMinutesNonNegative": "Urlaubsminuten müssen eine nicht negative Ganzzahl sein",
       "leaveDaysNonNegative": "Urlaubstage müssen eine nicht negative Zahl sein",
-      "carryoverNonNegative": "Übertragsminuten müssen eine nicht negative Ganzzahl sein"
+      "carryoverNonNegative": "Übertrag muss eine nicht negative Zahl (Tage) sein"
     },
     "toast": {
       "updated": "Mitarbeiter aktualisiert",
@@ -289,7 +295,7 @@
     "cancelConfirmDescription": "Diese Urlaubsbuchung wirklich stornieren?",
     "columns": {
       "dateRange": "Zeitraum",
-      "chargedMin": "Verrechnet (Min.)",
+      "chargedDays": "Verrechnet (Tage)",
       "actions": "Aktionen",
       "status": "Status",
       "note": "Notiz"
@@ -311,7 +317,7 @@
       "employee": "Mitarbeiter",
       "start": "Beginn",
       "end": "Ende",
-      "chargedMin": "Verrechnet (Min.)",
+      "chargedDays": "Verrechnet (Tage)",
       "note": "Notiz",
       "notePlaceholder": "Optionale Notiz",
       "employeeFallback": "Mitarbeiter",
@@ -335,6 +341,14 @@
         "toast_one": "Gebucht. {{count}} geplanter Auftrag betroffen ({{orders}}).",
         "toast_other": "Gebucht. {{count}} geplante Aufträge betroffen ({{orders}})."
       }
+    },
+    "preview": {
+      "unavailable": "Vorschau nicht verfügbar",
+      "noWorkdays": "Keine Arbeitstage im Zeitraum",
+      "insufficient": "Nicht genug Resturlaub",
+      "days_one": "{{count}} Arbeitstag",
+      "days_other": "{{count}} Arbeitstage",
+      "rest": "Rest {{year}}: {{before}} → {{after}} Tage"
     },
     "grid": {
       "employee": "Mitarbeiter",
@@ -436,7 +450,7 @@
   },
   "leaveMinutes": {
     "min": "{{count}} Min.",
-    "approx_one": "≈ {{days}} Tag",
-    "approx_other": "≈ {{days}} Tage"
+    "days_one": "{{days}} Tag",
+    "days_other": "{{days}} Tage"
   }
 }

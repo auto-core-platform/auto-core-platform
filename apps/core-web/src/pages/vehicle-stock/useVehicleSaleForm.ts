@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { VehicleSale, VehicleStockDetail } from '@/api/vehicle-stock'
 import type { Customer } from '@/api/types'
+import { todayInputValue } from '@/lib/date-utils'
 import { parseGarantieMonths } from '@/lib/vehicle-sale-warranty'
 import { useReservedBuyerPrefill } from './reserved-customer'
 import {
@@ -8,6 +9,7 @@ import {
   customerFromSale,
   storedSaleFormValues,
 } from './vehicle-sale-draft'
+import { useVehicleSalePrice } from './useVehicleSalePrice'
 
 export type VehicleSaleForm = ReturnType<typeof useVehicleSaleForm>
 
@@ -15,11 +17,12 @@ export type VehicleSaleForm = ReturnType<typeof useVehicleSaleForm>
 export function useVehicleSaleForm(
   existing: VehicleSale | undefined,
   vehicleId: string,
+  listingPrice: number | null = null,
   vehicle?: VehicleStockDetail,
 ) {
   const [customer, setCustomer] = useState<Customer | null>(null)
-  const [salePrice, setSalePrice] = useState('')
-  const [contractDate, setContractDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const { salePrice, setSalePrice, priceFromListing } = useVehicleSalePrice(existing, listingPrice)
+  const [contractDate, setContractDate] = useState(() => todayInputValue())
   const [handoverDate, setHandoverDate] = useState('')
   const [buyerIsConsumer, setBuyerIsConsumer] = useState(true)
   const [shorteningNegotiated, setShorteningNegotiated] = useState(false)
@@ -42,7 +45,7 @@ export function useVehicleSaleForm(
     setGarantieMonthsInput(stored.garantieMonthsInput)
     setGarantieTerms(stored.garantieTerms)
     if (existing.customer) setCustomer(customerFromSale(existing.customer))
-  }, [existing])
+  }, [existing, setSalePrice])
 
   // Only a consumer buyer can agree to a shortened Gewährleistung.
   const changeBuyerIsConsumer = (isConsumer: boolean) => {
@@ -83,6 +86,7 @@ export function useVehicleSaleForm(
     selectCustomer,
     salePrice,
     setSalePrice,
+    priceFromListing,
     priceNumber,
     contractDate,
     setContractDate,

@@ -3,7 +3,8 @@ import { InfoHint } from '@/components/ui/info-hint'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { getErrorMessage } from '@/lib/error-utils'
+import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
+import { LegalEntityDeactivateDialog } from './legal-entity-deactivate-dialog'
 
 import {
   type AccountingMappingRule,
@@ -53,8 +54,17 @@ import {
 } from '@/lib/legal-entity-seller-validation'
 import { formatPercent } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import {
+  applySuggestedRevenueAccounts,
+  countApplicableSuggestions,
+  findCategoriesWithoutAccount,
+} from './accounting-mapping-suggestions'
 import { SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
 import { ShopSuppliesCard } from './ShopSuppliesCard'
+import { LegalEntityAccountingSummary } from './LegalEntityAccountingSummary'
+import { LegalEntitySectionNav } from './LegalEntitySectionNav'
+import type { LegalEntitySection } from './legal-entity-sections'
+import { useSelectedLegalEntity } from './useSelectedLegalEntity'
 
 type SellerFormState = {
   name: string
@@ -482,6 +492,14 @@ export function LegalEntityAccountingProfileForm({
   }
 
   const readiness = profile.mapping_readiness
+  const unmappedCategories = findCategoriesWithoutAccount(
+    profile.required_source_categories,
+    form.mappingRules,
+  )
+  const applicableSuggestions = countApplicableSuggestions(
+    profile.required_source_categories,
+    form.mappingRules,
+  )
 
   return (
     <div className="space-y-6 rounded-lg border bg-card p-6 shadow-sm">
@@ -505,7 +523,14 @@ export function LegalEntityAccountingProfileForm({
           <p className="mt-2 text-sm text-muted-foreground">
             {t('legalEntities.missingPrefix', {
               fields: readiness.missing_fields
-                .map((field) => formatProfileMissingField(field, t))
+                .map((field) =>
+                  field === 'mapping_rules' && unmappedCategories.length > 0
+                    ? t('legalEntities.profile.mappings.missingNamed', {
+                        count: unmappedCategories.length,
+                        names: unmappedCategories.map((category) => category.label).join(', '),
+                      })
+                    : formatProfileMissingField(field, t),
+                )
                 .join(', '),
             })}
           </p>
@@ -733,11 +758,29 @@ export function LegalEntityAccountingProfileForm({
       )}
 
       <div className="space-y-3">
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <h3 className="font-medium">{t('legalEntities.profile.mappings.title')}</h3>
           <InfoHint label={t('legalEntities.profile.mappings.infoAria')}>
               {t('legalEntities.profile.mappings.description')}
             </InfoHint>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-auto min-h-11 w-full whitespace-normal sm:ml-auto sm:w-auto"
+            disabled={applicableSuggestions === 0}
+            onClick={() =>
+              updateForm((current) => ({
+                ...current,
+                mappingRules: applySuggestedRevenueAccounts(
+                  profile.required_source_categories,
+                  current.mappingRules,
+                ),
+              }))
+            }
+          >
+            {t('legalEntities.profile.mappings.applySuggested')}
+          </Button>
         </div>
         <AccountingMappingRulesList
           categories={profile.required_source_categories}
@@ -747,6 +790,50 @@ export function LegalEntityAccountingProfileForm({
       </div>
 
       <p className="text-xs text-muted-foreground">{t('legalEntities.profile.version', { version })}</p>
+    </div>
+  )
+}
+
+function RevenueAccountField({
+  id,
+  category,
+  rule,
+  onUpdateMappingField,
+}: {
+  id?: string
+  category: SourceCategoryDefinition
+  rule: AccountingMappingRule | undefined
+  onUpdateMappingField: (
+    category: SourceCategoryDefinition,
+    updates: Partial<AccountingMappingRule>,
+  ) => void
+}) {
+  const { t } = useTranslation('settings')
+  const value = rule?.revenueAccount ?? ''
+  const isMissing = value.trim().length === 0
+  const suggestion = category.suggestedRevenueAccount?.trim() ?? ''
+
+  return (
+    <div className="grid gap-1">
+      <Input
+        id={id}
+        value={value}
+        aria-label={t('legalEntities.profile.mappings.revenueAccount')}
+        aria-invalid={isMissing}
+        className={cn('min-h-11', isMissing && 'border-destructive italic')}
+        placeholder={suggestion}
+        onChange={(event) =>
+          onUpdateMappingField(category, {
+            revenueAccount: event.target.value,
+          })
+        }
+      />
+      {isMissing ? (
+        <span className="text-xs text-destructive">
+          {t('legalEntities.profile.mappings.rowMissing')}
+          {suggestion ? ` · ${t('legalEntities.profile.mappings.suggestion', { account: suggestion })}` : ''}
+        </span>
+      ) : null}
     </div>
   )
 }
@@ -780,15 +867,11 @@ function AccountingMappingRuleCard({
       <div className="grid gap-3">
         <div className="grid gap-1.5">
           <Label htmlFor={`mapping-rev-${rowKey}`}>{t('legalEntities.profile.mappings.revenueAccount')}</Label>
-          <Input
+          <RevenueAccountField
             id={`mapping-rev-${rowKey}`}
-            value={rule?.revenueAccount ?? ''}
-            placeholder={category.suggestedRevenueAccount ?? ''}
-            onChange={(event) =>
-              onUpdateMappingField(category, {
-                revenueAccount: event.target.value,
-              })
-            }
+            category={category}
+            rule={rule}
+            onUpdateMappingField={onUpdateMappingField}
           />
         </div>
         <div className="grid gap-1.5">
@@ -880,14 +963,10 @@ function AccountingMappingRulesList({
                   : formatPercent(Number(category.taxRate))}
               </TableCell>
               <TableCell>
-                <Input
-                  value={rule?.revenueAccount ?? ''}
-                  placeholder={category.suggestedRevenueAccount ?? ''}
-                  onChange={(event) =>
-                    onUpdateMappingField(category, {
-                      revenueAccount: event.target.value,
-                    })
-                  }
+                <RevenueAccountField
+                  category={category}
+                  rule={rule}
+                  onUpdateMappingField={onUpdateMappingField}
                 />
               </TableCell>
               <TableCell>
@@ -1249,30 +1328,91 @@ function LegalEntitySellerForm({
   )
 }
 
-export function LegalEntitiesSettingsTab() {
+function LegalEntityNameField({
+  value,
+  error,
+  existing,
+  onChange,
+  onOpenExisting,
+}: {
+  value: string
+  error: string | null
+  existing: LegalEntityRecord | undefined
+  onChange: (value: string) => void
+  onOpenExisting: (id: string) => void
+}) {
+  const { t } = useTranslation('settings')
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor="legal-entity-name">{t('legalEntities.create.nameLabel')}</Label>
+      <Input
+        id="legal-entity-name"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={t('legalEntities.create.namePlaceholder')}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? 'legal-entity-name-error' : undefined}
+      />
+      {error ? (
+        <p
+          id="legal-entity-name-error"
+          role="alert"
+          className="flex flex-wrap items-center gap-x-3 text-sm text-destructive"
+        >
+          <span>{error}</span>
+          {existing ? (
+            <button
+              type="button"
+              className="min-h-11 font-medium underline underline-offset-4"
+              onClick={() => onOpenExisting(existing.id)}
+            >
+              {t('legalEntities.create.openExisting')}
+            </button>
+          ) : null}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
+/** Form sections stay mounted while hidden so a pending autosave survives a section switch. */
+function LegalEntityDetail({
+  entity,
+  section,
+  onSaved,
+}: {
+  entity: LegalEntityRecord
+  section: LegalEntitySection
+  onSaved: (entity: LegalEntityRecord) => void
+}) {
+  return (
+    <div className="space-y-4">
+      <LegalEntitySectionNav entityId={entity.id} section={section} />
+      <div hidden={section !== 'invoice-data'}>
+        <LegalEntitySellerForm entity={entity} onSaved={onSaved} />
+      </div>
+      <div hidden={section !== 'shop-supplies'}>
+        <ShopSuppliesCard entity={entity} onSaved={onSaved} />
+      </div>
+      {section === 'accounting' ? <LegalEntityAccountingSummary entity={entity} /> : null}
+      <div hidden={section !== 'branding'}>
+        <DocumentBrandingSettings entity={entity} />
+      </div>
+    </div>
+  )
+}
+
+export function LegalEntitiesSettingsTab({ initialEntityId = null }: { initialEntityId?: string | null } = {}) {
   const { t } = useTranslation('settings')
   const { data: entities, isLoading } = useLegalEntities()
   const createMutation = useCreateLegalEntity()
   const updateMutation = useUpdateLegalEntity()
-
   const [name, setName] = React.useState('')
   const [countryIso, setCountryIso] = React.useState<'AT' | 'DE'>('AT')
-  const [selectedEntityId, setSelectedEntityId] = React.useState<string | null>(null)
-  const [selectedEntity, setSelectedEntity] = React.useState<LegalEntityRecord | null>(null)
-
-  React.useEffect(() => {
-    if (!selectedEntityId && entities?.length) {
-      setSelectedEntityId(entities[0].id)
-      setSelectedEntity(entities[0])
-    }
-  }, [entities, selectedEntityId])
-
-  React.useEffect(() => {
-    const next = entities?.find((entity) => entity.id === selectedEntityId) ?? null
-    if (next) {
-      setSelectedEntity(next)
-    }
-  }, [entities, selectedEntityId])
+  const { selectedEntityId, section, selectedEntity, setSelectedEntity, openEntity } =
+    useSelectedLegalEntity(entities, initialEntityId)
+  const [nameError, setNameError] = React.useState<string | null>(null)
+  const [deactivateTarget, setDeactivateTarget] = React.useState<LegalEntityRecord | null>(null)
 
   const handleCreate = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -1282,14 +1422,23 @@ export function LegalEntitiesSettingsTab() {
       const created = await createMutation.mutateAsync({ name: name.trim(), countryIso })
       toast.success(t('legalEntities.toast.created'))
       setName('')
-      setSelectedEntityId(created.id)
       setSelectedEntity(created)
+      openEntity(created.id, section)
     } catch (error) {
+      if (getErrorCode(error) === 'LEGAL_ENTITY_NAME_TAKEN') {
+        setNameError(getErrorMessage(error, t('legalEntities.toast.createFailed')))
+        return
+      }
       toast.error(getErrorMessage(error, t('legalEntities.toast.createFailed')))
     }
   }
 
+  const existingByName = nameError
+    ? (entities ?? []).find((entity) => entity.name === name.trim())
+    : undefined
+
   const toggleActive = async (id: string, isActive: boolean) => {
+    setDeactivateTarget(null)
     try {
       const updated = await updateMutation.mutateAsync({ id, isActive: !isActive })
       if (selectedEntityId === id) {
@@ -1313,15 +1462,16 @@ export function LegalEntitiesSettingsTab() {
     <div className="space-y-6">
       <div className="rounded-lg border bg-card p-6 shadow-sm">
         <form onSubmit={handleCreate} className="grid gap-4 md:grid-cols-[1fr_160px_auto] md:items-end">
-          <div className="grid gap-2">
-            <Label htmlFor="legal-entity-name">{t('legalEntities.create.nameLabel')}</Label>
-            <Input
-              id="legal-entity-name"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              placeholder={t('legalEntities.create.namePlaceholder')}
-            />
-          </div>
+          <LegalEntityNameField
+            value={name}
+            error={nameError}
+            existing={existingByName}
+            onChange={(value) => {
+              setName(value)
+              setNameError(null)
+            }}
+            onOpenExisting={(id) => openEntity(id, section)}
+          />
           <div className="grid gap-2">
             <div className="flex items-center gap-1.5">
               <Label htmlFor="legal-entity-country">{t('legalEntities.create.countryLabel')}</Label>
@@ -1347,22 +1497,29 @@ export function LegalEntitiesSettingsTab() {
 
       <LegalEntitiesList
         entities={entities ?? []}
-        selectedEntityId={selectedEntityId}
+        selectedEntityId={selectedEntityId ?? null}
         isUpdating={updateMutation.isPending}
-        onSelect={setSelectedEntityId}
-        onToggleActive={(id, isActive) => void toggleActive(id, isActive)}
+        onSelect={(id) => openEntity(id, section)}
+        onToggleActive={(id, isActive) => {
+          const target = (entities ?? []).find((entity) => entity.id === id)
+          if (isActive && target) {
+            setDeactivateTarget(target)
+            return
+          }
+          void toggleActive(id, isActive)
+        }}
       />
+      {deactivateTarget ? (
+        <LegalEntityDeactivateDialog
+          entity={deactivateTarget}
+          isPending={updateMutation.isPending}
+          onConfirm={(entity) => void toggleActive(entity.id, true)}
+          onClose={() => setDeactivateTarget(null)}
+        />
+      ) : null}
 
-      {selectedEntity ? (
-        <>
-          <LegalEntitySellerForm
-            entity={selectedEntity}
-            onSaved={(updated) => setSelectedEntity(updated)}
-          />
-          <ShopSuppliesCard entity={selectedEntity} onSaved={(updated) => setSelectedEntity(updated)} />
-          <LegalEntityAccountingProfileForm entity={selectedEntity} />
-          <DocumentBrandingSettings entity={selectedEntity} />
-        </>
+      {selectedEntity && selectedEntity.id === selectedEntityId ? (
+        <LegalEntityDetail entity={selectedEntity} section={section} onSaved={setSelectedEntity} />
       ) : null}
     </div>
   )

@@ -248,6 +248,8 @@ model Tenant {
   scannerUserLinks                 ScannerUserLink[]
   scannerWrites                    ScannerWrite[]
   scannerReceipts                  ScannerReceipt[]
+  purchaseReceipts                 PurchaseReceipt[]
+  purchaseReceiptLines             PurchaseReceiptLine[]
   putawayLines                     PutawayLine[]
   scannerReceiptReversals          ScannerReceiptReversal[]
   scannerRequestLogs               ScannerRequestLog[]
@@ -395,6 +397,7 @@ model User {
   scannerUserLinks                  ScannerUserLink[]
   scannerWrites                     ScannerWrite[]
   scannerReceipts                   ScannerReceipt[]
+  purchaseReceiptsRecorded          PurchaseReceipt[]            @relation("PurchaseReceiptReceivedBy")
   revokedTenantApiKeys              TenantApiKey[]               @relation("TenantApiKeyRevokedBy")
   workshopEstimateApprovalsRecorded WorkshopEstimateApproval[]   @relation("WorkshopEstimateApprovalRecordedBy")
   workshopEstimateOverrunsNotified  WorkshopEstimateOverrun[]    @relation("WorkshopEstimateOverrunNotifiedBy")
@@ -1755,32 +1758,39 @@ enum StockTransferStatus {
   CANCELLED
 }
 
+enum StockTransferReturnReason {
+  TRANSPORT_DAMAGE
+  NOT_ARRIVED
+  WRONG_DELIVERY
+}
+
 enum StockTransferCommandAction {
   RECEIVE
   RETURN
 }
 
 model StockTransfer {
-  id                   String                 @id @default(uuid())
+  id                   String                     @id @default(uuid())
   tenant_id            String
-  tenant               Tenant                 @relation(fields: [tenant_id], references: [id])
+  tenant               Tenant                     @relation(fields: [tenant_id], references: [id])
   transfer_number      String
   from_site_id         String
-  from_site            Site                   @relation("StockTransferFromSite", fields: [tenant_id, from_site_id], references: [tenant_id, id])
+  from_site            Site                       @relation("StockTransferFromSite", fields: [tenant_id, from_site_id], references: [tenant_id, id])
   to_site_id           String
-  to_site              Site                   @relation("StockTransferToSite", fields: [tenant_id, to_site_id], references: [tenant_id, id])
-  status               StockTransferStatus    @default(REQUESTED)
-  version              Int                    @default(1)
+  to_site              Site                       @relation("StockTransferToSite", fields: [tenant_id, to_site_id], references: [tenant_id, id])
+  status               StockTransferStatus        @default(REQUESTED)
+  version              Int                        @default(1)
   requested_by_user_id String
-  requestedBy          User                   @relation("StockTransferRequestedBy", fields: [requested_by_user_id], references: [id])
+  requestedBy          User                       @relation("StockTransferRequestedBy", fields: [requested_by_user_id], references: [id])
   approved_by_user_id  String?
-  approvedBy           User?                  @relation("StockTransferApprovedBy", fields: [approved_by_user_id], references: [id])
+  approvedBy           User?                      @relation("StockTransferApprovedBy", fields: [approved_by_user_id], references: [id])
   shipped_by_user_id   String?
-  shippedBy            User?                  @relation("StockTransferShippedBy", fields: [shipped_by_user_id], references: [id])
+  shippedBy            User?                      @relation("StockTransferShippedBy", fields: [shipped_by_user_id], references: [id])
   received_by_user_id  String?
-  receivedBy           User?                  @relation("StockTransferReceivedBy", fields: [received_by_user_id], references: [id])
+  receivedBy           User?                      @relation("StockTransferReceivedBy", fields: [received_by_user_id], references: [id])
   reject_reason        String?
   cancel_reason        String?
+  return_reason        StockTransferReturnReason?
   lines                StockTransferLine[]
   commands             StockTransferCommand[]
   ledgerMovements      InventoryTransaction[]
@@ -2331,14 +2341,22 @@ model PurchaseOrder {
   status       PurchaseOrderStatus @default(DRAFT)
   order_number String
   items        PurchaseOrderItem[]
+  receipts     PurchaseReceipt[]
+
+  /// Expected delivery day (calendar date, no time). Open orders past it count as overdue.
+  expected_delivery_date DateTime? @db.Date
+  /// Set once when the order is marked as sent.
+  sent_at                DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@unique([tenant_id, id])
   @@unique([tenant_id, order_number]) // tenant-scoped
   @@index([tenant_id])
   @@index([tenant_id, site_id])
   @@index([tenant_id, site_id, createdAt, id])
+  @@index([tenant_id, site_id, status, expected_delivery_date], map: "purchase_orders_open_delivery_idx")
   @@index([order_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_orders_order_number_trgm_idx")
   @@map("purchase_orders")
 }
@@ -2376,6 +2394,7 @@ model PurchaseOrderItem {
   purchase_invoice_lines PurchaseInvoiceLine[]
   parts_reservation      PartsReservation?
   scanner_receipts       ScannerReceipt[]
+  receipt_lines          PurchaseReceiptLine[]
   putaway_lines          PutawayLine[]
 
   createdAt DateTime @default(now())
@@ -2384,6 +2403,42 @@ model PurchaseOrderItem {
   @@unique([tenant_id, id])
   @@index([tenant_id])
   @@map("purchase_order_items")
+}
+
+/// One goods receipt (Wareneingang) of a purchase order: the paper delivery it belongs to (delivery note number,
+/// delivery date, note) and who booked it. Partial deliveries create one receipt each.
+model PurchaseReceipt {
+  id                   String                @id @default(uuid())
+  tenant_id            String
+  tenant               Tenant                @relation(fields: [tenant_id], references: [id])
+  purchase_order_id    String
+  purchase_order       PurchaseOrder         @relation(fields: [tenant_id, purchase_order_id], references: [tenant_id, id])
+  delivery_note_number String?               @db.VarChar(100)
+  received_on          DateTime              @db.Date
+  note                 String?               @db.VarChar(500)
+  received_by_user_id  String?
+  received_by_user     User?                 @relation("PurchaseReceiptReceivedBy", fields: [received_by_user_id], references: [id], onDelete: SetNull)
+  lines                PurchaseReceiptLine[]
+  createdAt            DateTime              @default(now())
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, purchase_order_id, createdAt])
+  @@map("purchase_receipts")
+}
+
+model PurchaseReceiptLine {
+  id                     String            @id @default(uuid())
+  tenant_id              String
+  tenant                 Tenant            @relation(fields: [tenant_id], references: [id])
+  receipt_id             String
+  receipt                PurchaseReceipt   @relation(fields: [tenant_id, receipt_id], references: [tenant_id, id], onDelete: Cascade)
+  purchase_order_item_id String
+  purchase_order_item    PurchaseOrderItem @relation(fields: [tenant_id, purchase_order_item_id], references: [tenant_id, id])
+  quantity               Decimal           @db.Decimal(10, 3)
+
+  @@index([tenant_id, receipt_id])
+  @@index([tenant_id, purchase_order_item_id])
+  @@map("purchase_receipt_lines")
 }
 
 enum CustomerType {

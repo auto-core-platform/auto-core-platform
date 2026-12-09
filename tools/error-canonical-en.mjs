@@ -82,8 +82,15 @@ export const CANONICAL_EN_MESSAGES = {
     'Vehicle already exists: {{make}} {{model}}, {{plate}}, owner {{ownerName}}.',
   HR_ATTENDANCE_LATER_EVENT_EXISTS:
     'A later time entry already exists. Please inform your supervisor.',
+  VEHICLE_PURCHASE_VIN_INVALID:
+    'The VIN must have 17 characters (A–Z without I, O, Q, and 0–9).',
+  VEHICLE_PURCHASE_MAKE_REQUIRED: 'Please enter the make.',
+  VEHICLE_PURCHASE_MODEL_REQUIRED: 'Please enter the model.',
+  VEHICLE_PURCHASE_YEAR_INVALID: 'The year must not be later than {{maxYear}}.',
   VEHICLE_PURCHASE_STOCK_DATA_DIFFERS:
     'The purchase data differs from the known vehicle. Please confirm the changes.',
+  VEHICLE_PURCHASE_VIN_IN_STOCK:
+    'This vehicle is already in stock. Please open the existing vehicle.',
   HR_ATTENDANCE_INVALID_TRANSITION:
     '{{employeeName}}: the clock status has changed. The current status is shown.',
   HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE: 'The time is in the future.',
@@ -168,6 +175,10 @@ export const CANONICAL_EN_MESSAGES = {
     'The fiscal lock date cannot be cleared or moved to an earlier date.',
   FISCAL_LOCK_DATE_MUST_BE_PAST:
     'The fiscal lock date must be before today.',
+  INVOICE_PREFIX_INVALID:
+    'The prefix must not be empty, at most 20 characters, and only contain letters, digits, - _ / . and {YYYY}.',
+  INVOICE_NEXT_NUMBER_TOO_LOW:
+    'The next number must be higher than the highest issued number ({{highestIssued}}).',
   IMPORT_AMBIGUOUS_VENDOR:
     'The supplier could not be matched unambiguously. Select the correct supplier.',
   IMPORT_APPLY_FAILED:
@@ -408,6 +419,42 @@ export const CANONICAL_EN_MESSAGES = {
     'You can only grant rights you hold yourself at every active site.',
   PURCHASE_RECEIPT_EXCEEDS_REMAINING:
     'At most {{remaining}} of {{sku}} still open.',
+  STOCK_TRANSFER_INSUFFICIENT_STOCK:
+    '{{sku}}: at {{locationCode}} only {{available}} pcs available ({{requested}} needed).',
+  STOCK_TRANSFER_DEST_BIN_FROZEN:
+    '{{sku}}: the rest must go to {{locationCode}}.',
+  STOCK_TRANSFER_RECEIVE_EXCEEDS_OUTSTANDING:
+    '{{sku}}: only {{outstanding}} pcs still outstanding.',
+  STOCK_TRANSFER_RETURN_EXCEEDS_UNRECEIVED:
+    '{{sku}}: only {{outstanding}} pcs can still be returned.',
+  STOCK_TRANSFER_SOURCE_BIN_INVALID:
+    'The source bin is not an active bin at the sending site.',
+  STOCK_TRANSFER_SOURCE_BIN_FROZEN:
+    '{{sku}}: the source bin is already set.',
+  STOCK_TRANSFER_DEST_BIN_INVALID:
+    'The destination bin is not an active bin at the receiving site.',
+  STOCK_TRANSFER_LINE_NOT_IN_TRANSFER:
+    'This position does not belong to the transfer.',
+  STOCK_TRANSFER_NOTHING_SHIPPED:
+    '{{sku}}: nothing has been shipped yet.',
+  STOCK_TRANSFER_APPROVED_QTY_INVALID:
+    '{{sku}}: approve between 0 and {{requested}} pcs.',
+  STOCK_TRANSFER_SHIP_NO_APPROVED_LINES:
+    'No position has an approved quantity.',
+  STOCK_TRANSFER_SHIP_LINE_MISSING:
+    '{{sku}}: position is missing from the shipment.',
+  STOCK_TRANSFER_SHIP_NO_SOURCE_ALLOWED:
+    '{{sku}}: no approved quantity, so no source bin.',
+  STOCK_TRANSFER_SHIP_SOURCE_REQUIRED:
+    '{{sku}}: choose a source bin.',
+  STOCK_TRANSFER_DUPLICATE_LINE:
+    'A position appears twice in the request.',
+  STOCK_TRANSFER_SITE_INACTIVE:
+    'Both sites of the transfer must be active.',
+  STOCK_TRANSFER_CROSS_LEGAL_ENTITY:
+    'Transfers only work within one legal entity.',
+  STOCK_TRANSFER_NO_TRANSIT_LOCATION:
+    'The sending site has no transit location.',
   WEBHOOK_EVENT_TYPE_UNKNOWN: 'One or more event types are unknown.',
   WEBHOOK_URL_NOT_ALLOWED: 'The webhook URL must be a public HTTPS address.',
   WEBHOOK_ENDPOINT_REVOKED: 'This webhook endpoint has been revoked.',
@@ -529,6 +576,9 @@ export const CANONICAL_EN_MESSAGES = {
     'This purchase order is completed and can no longer be changed. Create a new order for the vendor instead.',
   ACP_RKSV_UNAVAILABLE:
     'ACP RKSV (fiskaly) is not yet available in this environment.',
+  LEGAL_ENTITY_NAME_TAKEN: 'A legal entity with this name already exists.',
+  LEGAL_ENTITY_HAS_ACTIVE_SITES:
+    'This legal entity still has active sites. Move or deactivate them first.',
   VEHICLE_NOTICE_DISMISS_WITH_ORDER: 'A dismissed notice cannot be linked to a workshop order.',
   VEHICLE_NOTICE_NOT_EDITABLE: 'Only open remarks and warnings can be edited.',
   VEHICLE_NOTICE_NOT_OPEN: 'This notice is already closed.',

@@ -16,10 +16,12 @@ import type { PendingCreateRow } from '@/features/interaction/use-list-pending-c
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { formatDate } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { hasQtyDeviation } from './stock-transfer-detail-logic'
 import { StockTransferCreateDialog } from './StockTransferCreateDialog'
-import { stockTransferMatchesSearch } from './stock-transfer-search'
 import { useStockTransferPendingCreate } from './useStockTransferPendingCreate'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
+import { StockTransferListFilters } from './StockTransferListFilters'
+import { useStockTransferListView } from './useStockTransferListView'
 
 function siteLabel(siteId: string, siteName: string | null | undefined) {
   return siteName ?? siteId
@@ -59,32 +61,8 @@ export default function StockTransferList() {
   const [createOpen, setCreateOpen] = useState(false)
   const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 25 })
   const { data = [], isLoading, dataUpdatedAt } = useStockTransfers()
-
-  const filteredData = useMemo(() => {
-    const search = queryParams.search?.trim().toLowerCase()
-    let rows = [...data]
-
-    for (const filter of queryParams.filters) {
-      rows = rows.filter((row) => {
-        const value = (row as Record<string, unknown>)[filter.field]
-        return String(value ?? '') === filter.value
-      })
-    }
-
-    if (search) rows = rows.filter((row) => stockTransferMatchesSearch(row, search))
-
-    if (queryParams.sortField) {
-      const direction = queryParams.sortDirection === 'desc' ? -1 : 1
-      const field = queryParams.sortField
-      rows.sort((left, right) => {
-        const leftValue = String((left as Record<string, unknown>)[field] ?? '')
-        const rightValue = String((right as Record<string, unknown>)[field] ?? '')
-        return leftValue.localeCompare(rightValue) * direction
-      })
-    }
-
-    return rows
-  }, [data, queryParams.filters, queryParams.search, queryParams.sortDirection, queryParams.sortField])
+  const view = useStockTransferListView(data, queryParams)
+  const filteredData = view.rows
 
   const access = useAccess()
   const createAction = useMemo(() => createStockTransferCreateAction(t), [t])
@@ -102,6 +80,7 @@ export default function StockTransferList() {
       },
       {
         accessorKey: 'fromSiteName',
+        meta: { mobile: 'subtitle' as const },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('stockTransfers.list.columns.from')} />
         ),
@@ -116,10 +95,19 @@ export default function StockTransferList() {
       },
       {
         accessorKey: 'status',
+        meta: { mobile: 'status' as const },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('stockTransfers.list.columns.status')} />
         ),
-        cell: ({ row }) => (isDataTablePendingRow(row.original) ? null : <StatusBadge status={row.original.status} />),
+        cell: ({ row }) =>
+          isDataTablePendingRow(row.original) ? null : (
+            <span className="inline-flex flex-wrap items-center gap-2">
+              <StatusBadge status={row.original.status} />
+              {hasQtyDeviation(row.original) ? (
+                <span className="text-xs text-warning">{t('stockTransfers.list.partialApproval')}</span>
+              ) : null}
+            </span>
+          ),
       },
       {
         accessorKey: 'createdAt',
@@ -163,6 +151,12 @@ export default function StockTransferList() {
         isLoading={isLoading && pending.rows.length === filteredData.length}
         bypassSkeleton={pending.rows.length !== filteredData.length}
         searchPlaceholder={t('stockTransfers.list.searchPlaceholder')}
+        toolbarFilters={
+          <StockTransferListFilters
+            {...view.filterBar}
+            onChange={tableState.setColumnFilters}
+          />
+        }
         rowBehaviour={{ onRowClick: (row) => navigate(`/stock-transfers/${row.id}`) }}
         {...tableState}
       />

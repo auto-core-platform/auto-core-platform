@@ -131,6 +131,7 @@
     "emptyMechanicHint": "Try a task title, plate or order number.",
     "unavailable": "Search is temporarily unavailable.",
     "groupUnavailable": "These results are temporarily unavailable.",
+    "didYouMean": "Did you mean …",
     "part": {
       "quantity": "{{quantity}} pcs",
       "noBin": "No bin",
@@ -162,6 +163,7 @@
       "vendor": "Vendors",
       "purchaseOrder": "Purchase orders",
       "purchaseInvoice": "Purchase bills",
+      "stockTransfer": "Stock transfers",
       "employee": "Employees",
       "user": "Users",
       "legalEntity": "Legal entities",
@@ -216,6 +218,10 @@
       "createInventoryItem": {
         "label": "Create item",
         "description": "Add a new stock item."
+      },
+      "createStockTransfer": {
+        "label": "New stock transfer",
+        "description": "Move parts between sites."
       },
       "createTyreSet": {
         "label": "Store tyre set",

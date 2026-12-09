@@ -90,7 +90,8 @@
     "catalogItem": "Katalogartikel",
     "lastCost": "Letzter EK",
     "lastRrp": "Letzter UVP",
-    "creditQty": "Gutschriftmenge"
+    "creditQty": "Gutschriftmenge",
+    "deliveryDate": "Liefertermin"
   },
   "accountingExportReadiness": {
     "title": "Buchhaltungsexport-Bereitschaft",
@@ -437,7 +438,11 @@
           "pickDecision": "Bitte für Mehrmengen wählen",
           "excess_one": "{{count}} Stück mehr als bestellt",
           "excess_other": "{{count}} Stück mehr als bestellt"
-        }
+        },
+        "deliveryNoteNumber": "Lieferschein-Nr.",
+        "receivedOn": "Lieferdatum",
+        "note": "Notiz",
+        "notePlaceholder": "z. B. Karton beschädigt"
       },
       "overDelivery": {
         "accepted_one": "{{count}} Stück Mehrlieferung angenommen",
@@ -447,7 +452,27 @@
       },
       "onOrderSuggestion": "{{qty}} bestellt",
       "alreadyOrderedPurchaseOrder": "Bereits {{qty}} Stk. bei {{partner}} bestellt ({{number}})",
-      "alreadyOrderedTransfer": "Bereits {{qty}} Stk. unterwegs aus {{partner}} ({{number}})"
+      "alreadyOrderedTransfer": "Bereits {{qty}} Stk. unterwegs aus {{partner}} ({{number}})",
+      "receipts": {
+        "title": "Wareneingänge",
+        "empty": "Noch kein Wareneingang gebucht.",
+        "loadError": "Wareneingänge konnten nicht geladen werden",
+        "noDeliveryNote": "—",
+        "colDate": "Datum",
+        "colDeliveryNote": "Lieferschein",
+        "colQuantities": "Mengen",
+        "colBy": "Wer",
+        "colNote": "Notiz"
+      }
+    },
+    "delivery": {
+      "none": "–",
+      "sentAt": "Gesendet am",
+      "date": "Liefertermin",
+      "saved": "Liefertermin gespeichert",
+      "failed": "Liefertermin konnte nicht gespeichert werden",
+      "filterOverdue": "Überfällig",
+      "notSent": "Noch nicht gesendet"
     }
   },
   "purchaseBills": {
@@ -887,6 +912,23 @@
       "amountLabel": "Betrag (€)",
       "amountInvalid": "Gültigen Betrag eingeben.",
       "amountTooHigh": "Maximal {{max}} (Überweisungsrest oder offener Betrag)."
+    },
+    "openSummary_one": "Offen: {{count}} Umsatz · {{amount}}",
+    "openSummary_other": "Offen: {{count}} Umsätze · {{amount}}",
+    "filter": {
+      "searchLabel": "Umsätze durchsuchen",
+      "searchPlaceholder": "Name, Zweck, Bankref. oder Betrag",
+      "dateFrom": "Buchungstag von",
+      "dateTo": "Buchungstag bis",
+      "clear": "Filter zurücksetzen",
+      "noResultsTitle": "Keine Treffer",
+      "noResultsDescription": "Passen Sie Suche oder Zeitraum an.",
+      "preset": {
+        "month": "Dieser Monat",
+        "previousMonth": "Vormonat",
+        "quarter": "Quartal",
+        "all": "Alle"
+      }
     },
     "ignoreDialog": {
       "title": "Grund für Ignorieren",

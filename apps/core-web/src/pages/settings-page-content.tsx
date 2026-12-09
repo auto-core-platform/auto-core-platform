@@ -237,6 +237,7 @@ function FinanceSection({ canManageTeam, openExportProfile }: { canManageTeam: b
 type SectionRendererProps = {
     canManageTeam: boolean
     openExportProfile: boolean
+    entityId: string | null
 }
 
 const SECTION_RENDERERS: Record<SettingsTab, (props: SectionRendererProps) => React.ReactNode> = {
@@ -246,7 +247,7 @@ const SECTION_RENDERERS: Record<SettingsTab, (props: SectionRendererProps) => Re
     "voice-translation": () => <VoiceTranslationSettingsTab />,
     "revenue-groups": () => <RevenueGroupsSection />,
     "brands": () => <BrandsSection />,
-    "legal-entities": () => <LegalEntitiesSettingsTab />,
+    "legal-entities": ({ entityId }) => <LegalEntitiesSettingsTab initialEntityId={entityId} />,
     "sites": () => <SitesSettingsTab />,
     "locations": () => <StorageLocationsTab />,
     "employees": () => <EmployeeSettingsTab />,
@@ -282,12 +283,14 @@ function SettingsSectionPanel({
     section,
     canManageTeam,
     openExportProfile,
+    entityId,
 }: {
     section: SettingsTab
     canManageTeam: boolean
     openExportProfile: boolean
+    entityId: string | null
 }) {
-    return SECTION_RENDERERS[section]({ canManageTeam, openExportProfile })
+    return SECTION_RENDERERS[section]({ canManageTeam, openExportProfile, entityId })
 }
 
 // ─── Main Settings Page ────────────────────────────────────────────────────
@@ -298,7 +301,8 @@ export default function SettingsPage() {
     }, [])
     const sessionQuery = useAuthSession()
     const access = useAccess()
-    const { section } = useParams<{ section?: string }>()
+    const { section: sectionParam, entityId } = useParams<{ section?: string; entityId?: string }>()
+    const section = sectionParam ?? (entityId ? 'legal-entities' : undefined)
     const location = useLocation()
     const [searchParams] = useSearchParams()
 
@@ -351,6 +355,7 @@ export default function SettingsPage() {
                 section={activeSection}
                 canManageTeam={canManageTeam}
                 openExportProfile={canManageTeam && searchParams.get("subtab") === "accounting-export"}
+                entityId={searchParams.get("entity")}
             />
         </div>
     )

@@ -27,6 +27,11 @@ export class VehiclePurchaseController {
     return this.purchases.create(dto);
   }
 
+  @Get('vin-check')
+  checkVin(@Query('vin') vin?: string) {
+    return this.purchases.checkVin(vin ?? '');
+  }
+
   @Get()
   findAll(
     @Query('search') search?: string,

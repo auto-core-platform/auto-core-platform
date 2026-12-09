@@ -170,6 +170,13 @@
       "serverConfirmedReason": "Adding lines writes quantities and unit costs and can change the order total. Prices and quantities stay server-confirmed."
     },
     {
+      "operationId": "purchase-order.delivery-date.update",
+      "owningHook": "useUpdatePODeliveryDate",
+      "sourceFile": "api/purchase-orders.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server rejects delivery dates on completed orders and impossible dates, so the saved value is only shown after the server confirms it."
+    },
+    {
       "operationId": "purchase-order.item.update",
       "owningHook": "useUpdatePOItem",
       "sourceFile": "api/purchase-orders.ts",
@@ -664,6 +671,13 @@
       "sourceFile": "api/tenant-members.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Resending creates a fresh sign-in link and sends an e-mail on the server, so the client shows the result only after the server reports whether the mail went out."
+    },
+    {
+      "operationId": "tenant-member.setSites",
+      "owningHook": "useSetTenantMemberSites",
+      "sourceFile": "api/tenant-members.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Replacing a member's site memberships revokes access scopes and clears an active site on the server, so the checkboxes show the saved selection only after the server confirms."
     },
     {
       "operationId": "custom-field.create",

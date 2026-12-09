@@ -75,6 +75,7 @@ function buildTransfer(overrides: Record<string, unknown> = {}) {
     received_by_user_id: null,
     reject_reason: null,
     cancel_reason: null,
+    return_reason: null,
     createdAt: new Date('2026-09-14T10:00:00.000Z'),
     updatedAt: new Date('2026-09-14T10:00:00.000Z'),
     from_site: { name: 'Wien' },
@@ -320,6 +321,7 @@ describe('StockTransferService', () => {
           service.returnTransfer(transferId, {
             ...version,
             idempotencyKey: 'commit-key',
+            reason: 'NOT_ARRIVED' as const,
             lines: [{ id: 'line-1', returnQty: 1 }],
           }),
       };
@@ -425,6 +427,7 @@ describe('StockTransferService', () => {
       const dto = {
         expectedVersion: 1,
         idempotencyKey: 'replay-key',
+        reason: 'NOT_ARRIVED' as const,
         lines: [
           {
             id: 'line-1',
@@ -624,6 +627,7 @@ describe('StockTransferService', () => {
         return: () =>
           service.returnTransfer(transferId, {
             ...version,
+            reason: 'NOT_ARRIVED' as const,
             lines: lines.map((line) => ({ id: line.id, returnQty: 1 })),
           }),
       };
@@ -1141,7 +1145,9 @@ describe('StockTransferService', () => {
       });
       expect(tx.stockTransferLine.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: expect.objectContaining({ id: { in: ['line-zero-approved'] } }),
+          where: expect.objectContaining({
+            id: { in: ['line-zero-approved'] },
+          }),
           data: expect.objectContaining({
             shipped_qty: decimal('0'),
             source_location_id: null,
@@ -1165,9 +1171,24 @@ describe('StockTransferService', () => {
         },
       ]);
 
-      await expect(service.ship(transferId, shipDto)).rejects.toBeInstanceOf(
-        UnprocessableEntityException,
-      );
+      tx.storageLocation.findMany.mockResolvedValue([
+        {
+          id: sourceBinId,
+          code: 'WH-VIE-01-A01',
+          site_id: fromSiteId,
+          type: LocationType.bin,
+          deletedAt: null,
+        },
+      ]);
+
+      const error = await service.ship(transferId, shipDto).catch((e) => e);
+      expect(error).toBeInstanceOf(UnprocessableEntityException);
+      expect(error.getResponse()).toMatchObject({
+        code: 'STOCK_TRANSFER_INSUFFICIENT_STOCK',
+        lineId: 'line-1',
+        locationCode: 'WH-VIE-01-A01',
+        available: '2',
+      });
     });
 
     it('requires every positive-approved line to be included (ruling 29)', async () => {
@@ -1383,7 +1404,7 @@ describe('StockTransferService', () => {
     ])('replays the winner response after %s', async (_label, loserError) => {
       const winnerResponse = serializeStockTransfer(
         buildTransfer({ status: StockTransferStatus.COMPLETED, version: 2 }),
-        { includeSourceBin: true },
+        { includeSourceBin: true, viewerUserId: userId },
       );
       prisma.stockTransferCommand.findFirst
         .mockResolvedValueOnce(null)
@@ -1455,12 +1476,22 @@ describe('StockTransferService', () => {
         })
         .mockResolvedValue(frozen);
 
-      await expect(
-        service.receive(transferId, {
+      tx.storageLocation.findMany.mockResolvedValue([
+        { id: 'bin-frozen', code: 'WH-GRZ-01-B07' },
+      ]);
+
+      const error = await service
+        .receive(transferId, {
           ...receiveDto,
           lines: [{ id: 'line-1', receiveQty: 2, destLocationId: destBinId }],
-        }),
-      ).rejects.toBeInstanceOf(UnprocessableEntityException);
+        })
+        .catch((e) => e);
+      expect(error).toBeInstanceOf(UnprocessableEntityException);
+      expect(error.getResponse()).toMatchObject({
+        code: 'STOCK_TRANSFER_DEST_BIN_FROZEN',
+        lineId: 'line-1',
+        locationCode: 'WH-GRZ-01-B07',
+      });
     });
 
     it('rejects a receive quantity above the outstanding shipped quantity', async () => {
@@ -1470,12 +1501,18 @@ describe('StockTransferService', () => {
         .mockResolvedValueOnce(over)
         .mockResolvedValue(over);
 
-      await expect(
-        service.receive(transferId, {
+      const error = await service
+        .receive(transferId, {
           ...receiveDto,
           lines: [{ id: 'line-1', receiveQty: 6, destLocationId: destBinId }],
-        }),
-      ).rejects.toBeInstanceOf(UnprocessableEntityException);
+        })
+        .catch((e) => e);
+      expect(error).toBeInstanceOf(UnprocessableEntityException);
+      expect(error.getResponse()).toMatchObject({
+        code: 'STOCK_TRANSFER_RECEIVE_EXCEEDS_OUTSTANDING',
+        lineId: 'line-1',
+        outstanding: '5',
+      });
     });
 
     it('redacts the source bin for a to-site-only receiver (ruling 43)', async () => {
@@ -1526,6 +1563,7 @@ describe('StockTransferService', () => {
     const returnDto = {
       expectedVersion: 1,
       idempotencyKey: 'key-1',
+      reason: 'TRANSPORT_DAMAGE' as const,
       lines: [{ id: 'line-1', returnQty: 3 }],
     };
 
@@ -1584,6 +1622,72 @@ describe('StockTransferService', () => {
         locationId: sourceBinId,
         type: 'TRANSFER_IN',
       });
+    });
+
+    it('stores the return reason on the transfer within the tenant scope (AUT-1677)', async () => {
+      await service.returnTransfer(transferId, returnDto);
+
+      expect(tx.stockTransfer.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ tenant_id: tenantId }),
+          data: expect.objectContaining({ return_reason: 'TRANSPORT_DAMAGE' }),
+        }),
+      );
+    });
+
+    it('rejects a second partial return with a different reason (AUT-1677)', async () => {
+      tx.stockTransfer.findFirst.mockReset();
+      tx.stockTransfer.findFirst.mockResolvedValue(
+        buildTransfer({
+          status: StockTransferStatus.SHIPPED,
+          return_reason: 'TRANSPORT_DAMAGE',
+          lines: [
+            buildLine({
+              shipped_qty: decimal('5'),
+              returned_qty: decimal('1'),
+              source_location_id: sourceBinId,
+            }),
+          ],
+        }),
+      );
+
+      await expect(
+        service.returnTransfer(transferId, {
+          ...returnDto,
+          idempotencyKey: 'second-return',
+          reason: 'NOT_ARRIVED',
+        }),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(tx.stockTransfer.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('allows a second partial return with the same reason (AUT-1677)', async () => {
+      tx.stockTransfer.findFirst.mockReset();
+      tx.stockTransfer.findFirst.mockResolvedValue(
+        buildTransfer({
+          status: StockTransferStatus.SHIPPED,
+          return_reason: 'TRANSPORT_DAMAGE',
+          lines: [
+            buildLine({
+              shipped_qty: decimal('5'),
+              returned_qty: decimal('1'),
+              source_location_id: sourceBinId,
+            }),
+          ],
+        }),
+      );
+
+      const result = await service.returnTransfer(transferId, {
+        ...returnDto,
+        idempotencyKey: 'second-return-same',
+        lines: [{ id: 'line-1', returnQty: 1 }],
+      });
+      expect(result.returnReason).toBe('TRANSPORT_DAMAGE');
+      expect(tx.stockTransfer.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ return_reason: 'TRANSPORT_DAMAGE' }),
+        }),
+      );
     });
 
     it('allows a from-site OWNER/ADMIN to return (ruling 32)', async () => {
@@ -1942,6 +2046,37 @@ describe.each([
         }),
       ]),
     );
+  });
+});
+
+describe('return command DTO reason (AUT-1677)', () => {
+  const base = {
+    expectedVersion: 1,
+    idempotencyKey: 'reason-key',
+    lines: [{ id: validationLineId, returnQty: 1 }],
+  };
+
+  it('rejects a return without a reason', async () => {
+    const errors = await validate(
+      plainToInstance(ReturnStockTransferDto, base),
+    );
+    expect(errors).toEqual(
+      expect.arrayContaining([expect.objectContaining({ property: 'reason' })]),
+    );
+  });
+
+  it('rejects an unknown reason and accepts a known one', async () => {
+    const bad = await validate(
+      plainToInstance(ReturnStockTransferDto, { ...base, reason: 'OTHER' }),
+    );
+    expect(bad.map((e) => e.property)).toContain('reason');
+    const ok = await validate(
+      plainToInstance(ReturnStockTransferDto, {
+        ...base,
+        reason: 'WRONG_DELIVERY',
+      }),
+    );
+    expect(ok).toHaveLength(0);
   });
 });
 

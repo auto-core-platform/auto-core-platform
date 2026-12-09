@@ -90,7 +90,8 @@
     "catalogItem": "Catalog item",
     "lastCost": "Last cost",
     "lastRrp": "Last RRP",
-    "creditQty": "Credit qty"
+    "creditQty": "Credit qty",
+    "deliveryDate": "Delivery date"
   },
   "accountingExportReadiness": {
     "title": "Accounting export readiness",
@@ -437,7 +438,11 @@
           "pickDecision": "Choose for extra units",
           "excess_one": "{{count}} unit more than ordered",
           "excess_other": "{{count}} units more than ordered"
-        }
+        },
+        "deliveryNoteNumber": "Delivery note no.",
+        "receivedOn": "Delivery date",
+        "note": "Note",
+        "notePlaceholder": "e.g. box damaged"
       },
       "overDelivery": {
         "accepted_one": "{{count}} unit over-delivery accepted",
@@ -447,7 +452,27 @@
       },
       "onOrderSuggestion": "{{qty}} on order",
       "alreadyOrderedPurchaseOrder": "Already {{qty}} pcs ordered from {{partner}} ({{number}})",
-      "alreadyOrderedTransfer": "Already {{qty}} pcs in transit from {{partner}} ({{number}})"
+      "alreadyOrderedTransfer": "Already {{qty}} pcs in transit from {{partner}} ({{number}})",
+      "receipts": {
+        "title": "Goods receipts",
+        "empty": "No goods receipt booked yet.",
+        "loadError": "Goods receipts could not be loaded",
+        "noDeliveryNote": "—",
+        "colDate": "Date",
+        "colDeliveryNote": "Delivery note",
+        "colQuantities": "Quantities",
+        "colBy": "By",
+        "colNote": "Note"
+      }
+    },
+    "delivery": {
+      "none": "–",
+      "sentAt": "Sent on",
+      "date": "Delivery date",
+      "saved": "Delivery date saved",
+      "failed": "Could not save the delivery date",
+      "filterOverdue": "Overdue",
+      "notSent": "Not sent yet"
     }
   },
   "purchaseBills": {
@@ -887,6 +912,23 @@
       "amountLabel": "Amount (€)",
       "amountInvalid": "Enter a valid amount.",
       "amountTooHigh": "Maximum {{max}} (transfer remainder or open amount)."
+    },
+    "openSummary_one": "Open: {{count}} transaction · {{amount}}",
+    "openSummary_other": "Open: {{count}} transactions · {{amount}}",
+    "filter": {
+      "searchLabel": "Search transactions",
+      "searchPlaceholder": "Name, reference, bank ref or amount",
+      "dateFrom": "Booking date from",
+      "dateTo": "Booking date to",
+      "clear": "Reset filters",
+      "noResultsTitle": "No matches",
+      "noResultsDescription": "Adjust the search or the period.",
+      "preset": {
+        "month": "This month",
+        "previousMonth": "Last month",
+        "quarter": "Quarter",
+        "all": "All"
+      }
     },
     "ignoreDialog": {
       "title": "Reason for ignoring",

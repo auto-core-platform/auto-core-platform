@@ -25,6 +25,8 @@ import { useVehicleSaleAutosave } from './useVehicleSaleAutosave'
 import { useVehicleSaleInvoicing } from './useVehicleSaleInvoicing'
 import { useKaufvertragDownload } from './useKaufvertragDownload'
 import { buildVehicleSaleConfirmSummary } from './vehicle-sale-confirm'
+import { VehicleSalePriceNotes } from './VehicleSalePriceInsight'
+import { useListingPrices } from './useVehicleSalePrice'
 import { VehicleSaleActions, VehicleSaleTitle } from './VehicleSaleHeader'
 import { VehicleSaleWarrantySection } from './VehicleSaleWarrantySection'
 import {
@@ -43,7 +45,8 @@ function useVehicleSaleRecord() {
   // Same query as the banner (shared cache): open recalls make the invoice confirmation warn.
   const { data: notices } = useVehicleNotices(vehicleId, 'OPEN')
   const hasOpenRecall = selectOpenRecalls(notices?.data ?? []).length > 0
-  return { id, existing, vehicleId, vehicle, hasOpenRecall }
+  const { listingPrice, prefillPrice } = useListingPrices(vehicleId, id)
+  return { id, existing, vehicleId, vehicle, hasOpenRecall, listingPrice, prefillPrice }
 }
 
 function getSaleStatusFlags(
@@ -125,8 +128,8 @@ export default function VehicleSalePage() {
   useEffect(() => {
     void ensureNamespaceLoaded('vehicleStock')
   }, [])
-  const { id, existing, vehicleId, vehicle, hasOpenRecall } = useVehicleSaleRecord()
-  const form = useVehicleSaleForm(existing, vehicleId, vehicle)
+  const { id, existing, vehicleId, vehicle, hasOpenRecall, listingPrice, prefillPrice } = useVehicleSaleRecord()
+  const form = useVehicleSaleForm(existing, vehicleId, prefillPrice, vehicle)
   const invoicing = useVehicleSaleInvoicing()
   const { isDraft, isCancelled, locked, tradeInPurchase } = getSaleStatusFlags(
     existing,
@@ -224,6 +227,7 @@ export default function VehicleSalePage() {
               onChange={(event) => form.setSalePrice(event.target.value)}
             />
           </label>
+          <VehicleSalePriceNotes form={form} listingPrice={listingPrice} vehicle={vehicle} />
           <VehicleSaleWarrantySection
             form={form}
             sale={existing}

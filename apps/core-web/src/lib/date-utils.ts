@@ -47,6 +47,11 @@ export function todayInputValue(now: Date = new Date()): string {
   return `${now.getFullYear()}-${month}-${day}`
 }
 
+/** Default year-to-date range (`YYYY-01-01` to today) from one browser-local calendar day. */
+export function yearToDateInputRange(now: Date = new Date()): { from: string; to: string } {
+  return { from: `${now.getFullYear()}-01-01`, to: todayInputValue(now) }
+}
+
 /** True when a `YYYY-MM-DD` value lies before the `YYYY-MM-DD` minimum (both empty-safe). */
 export function isBeforeDateInput(value: string, min: string | undefined): boolean {
   return value !== '' && Boolean(min) && value < (min as string)

@@ -102,6 +102,26 @@ describe('SearchResults', () => {
     expect(screen.getByText('Eingelagert · R1 · A3 · Max Mustermann')).toBeInTheDocument()
   })
 
+  it('renders a stock transfer hit with localized status and direction', () => {
+    renderResults({
+      groups: [
+        {
+          type: 'stock_transfer',
+          results: [
+            result('stock_transfer', 'st1', 'TR-2026-0006', {
+              subtitle: 'REQUESTED · Wien → Graz',
+              href: '/stock-transfers/st1',
+            }),
+          ],
+        },
+      ],
+    })
+
+    expect(screen.getByText('Umlagerungen')).toBeInTheDocument()
+    expect(screen.getByText('TR-2026-0006')).toBeInTheDocument()
+    expect(screen.getByText('Angefragt · Wien → Graz')).toBeInTheDocument()
+  })
+
   it('localizes the tyre set status when the set number leads the subtitle', () => {
     renderResults({
       groups: [

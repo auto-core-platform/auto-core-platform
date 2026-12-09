@@ -8,6 +8,7 @@ import enFinance from '../../../locales/en/finance.json' with { type: 'json' }
 import enSales from '../../../locales/en/sales.json' with { type: 'json' }
 import { createMockWorkshopOrder } from './utils/mock-factories'
 import { mockCursorList, mockScopeContextHandshake } from './utils/cursor-list-mock'
+import { collectFlowErrors } from './helpers/flow-errors'
 import { controlsShorterThan44, expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout'
 
 /** AUT-777: the invoice detail header keeps the number on one line and stacks its actions on a phone. */
@@ -50,21 +51,6 @@ async function mockShellEndpoints(page: Page) {
   await mockScopeContextHandshake(page)
   await mockJson(page, '/api/me/sites', [])
   await mockJson(page, '/api/saved-views', [])
-}
-
-/** Collects console errors, page errors and failed API responses of the flow. */
-function collectFlowErrors(page: Page): string[] {
-  const errors: string[] = []
-  page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(`console: ${message.text()}`)
-  })
-  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
-  page.on('response', (response) => {
-    if (response.url().includes('/api/') && response.status() >= 400) {
-      errors.push(`http ${response.status()}: ${response.url()}`)
-    }
-  })
-  return errors
 }
 
 async function openInvoice(
@@ -1064,6 +1050,94 @@ test.describe('Invoice PDF toast language (AUT-1604)', () => {
     await expect(
       page.locator('[data-sonner-toast]').filter({ hasText: deSales.invoices.detail.pdfSuccess }),
     ).toBeVisible()
+    expect(errors).toEqual([])
+  })
+})
+
+// AUT-1709: margin-scheme invoices show no VAT rate on their lines.
+test.describe('Invoice detail margin scheme lines (AUT-1709)', () => {
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 375, height: 812 },
+  ]) {
+    test(`WHEN a margin-scheme invoice opens at ${viewport.width}px THEN the line shows no VAT rate and the legal note stays`, async ({
+      page,
+    }, testInfo) => {
+      const errors = collectFlowErrors(page)
+      await mockShellEndpoints(page)
+      await page.setViewportSize(viewport)
+      await openInvoice(page, {}, {
+        ...issuedInvoice,
+        tax_mode: 'MARGIN_SCHEME',
+        workshop_order_id: null,
+        total_net: '24990.00',
+        total_tax: '0.00',
+        total_gross: '24990.00',
+        margin_scheme_legal_note: 'Differenzbesteuerung gemäß § 24 UStG 1994',
+        items: [
+          {
+            id: 'item-volvo',
+            description: '2021 Volvo V60',
+            quantity: '1',
+            unit_price: '24990.00',
+            tax_rate: 20,
+          },
+        ],
+      })
+
+      const table = page.getByRole('table')
+      await expect(table.getByText('2021 Volvo V60')).toBeVisible()
+      await expect(table.getByText('20%')).toHaveCount(0)
+      await expect(table.getByRole('columnheader', { name: 'USt.' })).toHaveCount(0)
+      await expect(page.getByText('Differenzbesteuerung gemäß § 24 UStG 1994')).toBeVisible()
+      expect(errors).toEqual([])
+
+      await testInfo.attach(`aut-1709-margin-scheme-line-no-vat-de-${viewport.width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    })
+  }
+})
+
+/** AUT-1587: the detail highlights a passed due date of an open invoice. */
+test.describe('Invoice detail overdue (AUT-1587)', () => {
+  const overdueInvoice = {
+    ...issuedInvoice,
+    due_date: new Date(Date.now() - 14 * 86_400_000).toISOString(),
+    outstanding_amount: '120.00',
+    paid_amount: '0.00',
+  }
+
+  test('WHEN an open invoice is past its due date THEN the detail shows "Überfällig · 14 Tage" next to the due date (1280px)', async ({ page }, testInfo) => {
+    const errors = collectFlowErrors(page)
+    await mockShellEndpoints(page)
+    await mockJson(page, '/api/workshop/orders/wo-phone-1', { id: 'wo-phone-1', order_number: 'WO-2026-0001', tasks: [] })
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await openInvoice(page, { outstanding: '120.00' }, overdueInvoice)
+
+    const badge = page.getByText('Überfällig · 14 Tage')
+    await badge.scrollIntoViewIfNeeded()
+    await expect(badge).toBeInViewport({ ratio: 1 })
+    await testInfo.attach('aut-1587-invoice-detail-overdue-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
+  })
+
+  test('WHEN the invoice is not past its due date THEN the detail shows no overdue badge', async ({ page }, testInfo) => {
+    const errors = collectFlowErrors(page)
+    await mockShellEndpoints(page)
+    await mockJson(page, '/api/workshop/orders/wo-phone-1', { id: 'wo-phone-1', order_number: 'WO-2026-0001', tasks: [] })
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await openInvoice(page, { outstanding: '120.00' }, { ...overdueInvoice, due_date: new Date(Date.now() + 5 * 86_400_000).toISOString() })
+
+    await expect(page.getByText('Rechnungsdaten')).toBeVisible()
+    await expect(page.getByText(/Überfällig/)).toHaveCount(0)
+    // The screenshot must show the due-date value, not only its label: the row below it ("Leistungsdatum") has to be fully on screen.
+    const rowBelowDueDate = page.getByText(deSales.invoices.detail.supplyDate, { exact: true })
+    await rowBelowDueDate.scrollIntoViewIfNeeded()
+    await expect(rowBelowDueDate).toBeInViewport({ ratio: 1 })
+    await expect(page.getByText(deSales.invoices.detail.dueDate, { exact: true })).toBeInViewport({ ratio: 1 })
+    await testInfo.attach('aut-1587-invoice-detail-not-overdue-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors).toEqual([])
   })
 })

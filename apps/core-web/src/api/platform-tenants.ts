@@ -9,6 +9,8 @@ export type CreatePlatformTenantPayload = components['schemas']['CreatePlatformT
 export type InvitePlatformTenantAdminPayload = components['schemas']['InvitePlatformTenantAdminDto']
 export type UpdatePlatformTenantPayload = components['schemas']['UpdatePlatformTenantDto']
 
+export type PlatformTenantHistoryEntry = components['schemas']['PlatformTenantHistoryEntryDto']
+export type PlatformTenantHistoryResponse = components['schemas']['PlatformTenantHistoryResponseDto']
 export type PlatformTenantMember = components['schemas']['PlatformTenantMemberResponseDto']
 
 export type PlatformSession = components['schemas']['PlatformSessionResponseDto']
@@ -18,7 +20,7 @@ export type ListPlatformTenantsOptions = {
   includeInactive?: boolean
   page?: number
   limit?: number
-  sortField?: 'name' | 'slug' | 'memberCount' | 'isActive'
+  sortField?: 'name' | 'slug' | 'memberCount' | 'isActive' | 'createdAt'
   sortDirection?: 'asc' | 'desc'
 }
 
@@ -28,6 +30,20 @@ export const platformTenantKeys = {
   session: () => [...platformTenantKeys.all, 'session'] as const,
   members: (id: string) => [...platformTenantKeys.all, 'members', id] as const,
   detail: (id: string) => [...platformTenantKeys.all, 'detail', id] as const,
+  history: (id: string) => [...platformTenantKeys.all, 'history', id] as const,
+}
+
+/** Platform history of one tenant: who changed what and when (AUT-1511). */
+export function usePlatformTenantHistory(id: string) {
+  return useQuery<PlatformTenantHistoryResponse>({
+    queryKey: platformTenantKeys.history(id),
+    queryFn: ({ signal }) =>
+      fetchJsonWithAuth<PlatformTenantHistoryResponse>(
+        `/api/platform/tenants/${id}/history`,
+        'Failed to fetch tenant history',
+        { signal },
+      ),
+  })
 }
 
 function buildTenantListParams(options: ListPlatformTenantsOptions = {}) {

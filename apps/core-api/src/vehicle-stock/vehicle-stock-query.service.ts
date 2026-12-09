@@ -45,7 +45,10 @@ import {
   gewaehrleistungDueWindow,
   viennaIsoDay,
 } from './gewaehrleistung/gewaehrleistung-status.js';
-import { gewaehrleistungDueWhere } from './gewaehrleistung/gewaehrleistung-due.select.js';
+import {
+  gewaehrleistungDueRowSelect,
+  gewaehrleistungDueWhere,
+} from './gewaehrleistung/gewaehrleistung-due.select.js';
 import { toGewaehrleistungReadFields } from './vehicle-sale.warranty.js';
 
 const STOCK_SORT_WHITELIST = [
@@ -62,6 +65,8 @@ const DRAFT_SORT_WHITELIST = STOCK_SORT_WHITELIST.filter(
   (field) => field !== 'stock_status',
 );
 const STOCK_STATUS_VALUES = new Set<string>(Object.values(VehicleStockStatus));
+/** List-only filter value: unfinished purchase drafts (no vehicle yet); never a stored vehicle status. */
+export const PURCHASE_DRAFT_FILTER = 'PURCHASE_DRAFT';
 export const DEALER_INVENTORY_ROLES: readonly VehicleInventoryRole[] = [
   VehicleInventoryRole.USED,
   VehicleInventoryRole.NEW,
@@ -105,26 +110,54 @@ function isVehicleStockStatus(value: string): value is VehicleStockStatus {
 }
 
 function parseStockStatus(value?: string): VehicleStockStatus | undefined {
-  if (!value) return undefined;
+  if (!value || value === PURCHASE_DRAFT_FILTER) return undefined;
   if (!isVehicleStockStatus(value)) {
     throw new BadRequestException('Invalid stock_status');
   }
   return value;
 }
 
-function shouldIncludeDrafts(stockStatus?: VehicleStockStatus): boolean {
-  return !stockStatus || stockStatus === VehicleStockStatus.ON_ORDER;
+/** Drafts are not stock: only the explicit draft filter lists them (AUT-1694). */
+function isDraftFilter(value?: string): boolean {
+  return value === PURCHASE_DRAFT_FILTER;
 }
 
-function searchClause(search?: string) {
+const TEXT_SEARCH_FIELDS = ['make', 'model', 'color'] as const;
+
+/** Strips whitespace and separators so "E12 5", "e125" and "E12-5" are one key. */
+function compactSearchKey(search: string): string {
+  return search.replace(/[\s.-]+/g, '');
+}
+
+/**
+ * Vehicles match the plate through `plate_normalized` and the VIN without separators; drafts have no
+ * normalized plate column, so they match the typed text and the compact form on `plate`.
+ */
+function searchClause(
+  search: string | undefined,
+  normalizedPlate: boolean,
+): Prisma.VehicleWhereInput & Prisma.VehiclePurchaseWhereInput {
   if (!search) return {};
+  const compact = compactSearchKey(search);
+  const plateTerms = normalizedPlate
+    ? compact
+      ? [{ plate_normalized: { contains: compact.toUpperCase() } }]
+      : []
+    : [search, compact]
+        .filter((term, i, all) => term && all.indexOf(term) === i)
+        .map((term) => ({
+          plate: { contains: term, mode: 'insensitive' as const },
+        }));
   return {
     OR: [
       { vin: { contains: search, mode: 'insensitive' as const } },
-      { plate: { contains: search, mode: 'insensitive' as const } },
-      { make: { contains: search, mode: 'insensitive' as const } },
-      { model: { contains: search, mode: 'insensitive' as const } },
-      { color: { contains: search, mode: 'insensitive' as const } },
+      ...(compact && compact !== search
+        ? [{ vin: { contains: compact, mode: 'insensitive' as const } }]
+        : []),
+      ...plateTerms,
+      ...TEXT_SEARCH_FIELDS.map((field) => ({
+        [field]: { contains: search, mode: 'insensitive' as const },
+      })),
     ],
   };
 }
@@ -217,14 +250,13 @@ export function buildVehicleListWhere(
   vehicleWhere: Prisma.VehicleWhereInput;
   draftWhere: Prisma.VehiclePurchaseWhereInput;
 } {
-  const searchFilter = searchClause(search);
   const vehicleWhere: Prisma.VehicleWhereInput = {
     tenant_id: tenantId,
     site_id: siteId,
     location: { site_id: siteId },
     inventory_role: { in: [...DEALER_INVENTORY_ROLES] },
     ...(stockStatus ? { stock_status: stockStatus } : {}),
-    ...searchFilter,
+    ...searchClause(search, true),
   };
   // Trade-in drafts are the customer's car, not ordered stock: keep them off the ON_ORDER rows.
   const draftWhere: Prisma.VehiclePurchaseWhereInput = {
@@ -232,7 +264,7 @@ export function buildVehicleListWhere(
     site_id: siteId,
     status: VehiclePurchaseStatus.DRAFT,
     acquisition_kind: VehicleAcquisitionKind.DIRECT,
-    ...searchFilter,
+    ...searchClause(search, false),
   };
   return { vehicleWhere, draftWhere };
 }
@@ -243,7 +275,7 @@ function vehicleStockCursorWhere(
   siteId: string,
 ) {
   const stockStatus = parseStockStatus(params.stock_status);
-  if (shouldIncludeDrafts(stockStatus)) {
+  if (isDraftFilter(params.stock_status)) {
     throw listCursorStockFilterRequiredException();
   }
   return buildVehicleListWhere(tenantId, siteId, stockStatus, params.search)
@@ -256,13 +288,15 @@ export function mapDraftVehiclePurchase(
   return {
     id: purchase.id,
     draft_purchase_id: purchase.id,
+    purchase_number: purchase.purchase_number,
+    created_at: purchase.createdAt,
     make: purchase.make,
     model: purchase.model,
     year: purchase.year,
     vin: purchase.vin,
     plate: purchase.plate,
     color: purchase.color,
-    stock_status: VehicleStockStatus.ON_ORDER,
+    stock_status: PURCHASE_DRAFT_FILTER,
     inventory_role: VehicleInventoryRole.USED,
     mileage: purchase.mileage,
     location: null,
@@ -281,6 +315,8 @@ export function mapStockVehicle(
   return {
     ...stripVehicleIdentityResolutionState(row),
     draft_purchase_id: null,
+    purchase_number: null,
+    created_at: null,
     open_notice_count: _count.notices,
   };
 }
@@ -408,7 +444,7 @@ export class VehicleStockQueryService {
     const siteId = await this.siteContext.getSiteId();
     const { page, limit } = parsePagination(params);
     const stockStatus = parseStockStatus(params.stock_status);
-    const includeDrafts = shouldIncludeDrafts(stockStatus);
+    const includeDrafts = isDraftFilter(params.stock_status);
     const { vehicleOrderBy, draftOrderBy } = buildListOrderBy(
       params.sortField,
       params.sortDirection,
@@ -421,7 +457,7 @@ export class VehicleStockQueryService {
     );
 
     const [vehicleTotal, draftTotal] = await Promise.all([
-      this.prisma.vehicle.count({ where: vehicleWhere }),
+      includeDrafts ? 0 : this.prisma.vehicle.count({ where: vehicleWhere }),
       this.countDrafts(includeDrafts, draftWhere),
     ]);
     const total = vehicleTotal + draftTotal;
@@ -429,7 +465,9 @@ export class VehicleStockQueryService {
 
     const [drafts, vehicles] = await Promise.all([
       this.fetchDrafts(includeDrafts, window.first, draftWhere, draftOrderBy),
-      this.fetchStockVehicles(window.second, vehicleWhere, vehicleOrderBy),
+      includeDrafts
+        ? []
+        : this.fetchStockVehicles(window.second, vehicleWhere, vehicleOrderBy),
     ]);
 
     return {
@@ -526,34 +564,7 @@ export class VehicleStockQueryService {
         tenant_id: tenantId,
         site_id: siteId,
       },
-      select: {
-        id: true,
-        sale_number: true,
-        vehicle_id: true,
-        customer_id: true,
-        handed_over_at: true,
-        gewaehrleistung_ends_on: true,
-        presumption_ends_on: true,
-        gewaehrleistung_rule_version: true,
-        vehicle: {
-          select: {
-            id: true,
-            make: true,
-            model: true,
-            year: true,
-            vin: true,
-            plate: true,
-          },
-        },
-        customer: {
-          select: {
-            id: true,
-            first_name: true,
-            last_name: true,
-            company_name: true,
-          },
-        },
-      },
+      select: gewaehrleistungDueRowSelect,
       orderBy: [{ gewaehrleistung_ends_on: 'asc' }, { id: 'asc' }],
     });
 
@@ -620,7 +631,13 @@ export class VehicleStockQueryService {
           select: RESERVED_CUSTOMER_SELECT,
         },
         location: true,
-        purchases: { orderBy: { createdAt: 'desc' } },
+        purchases: {
+          orderBy: { createdAt: 'desc' },
+          include: {
+            vendor: { select: { id: true, name: true } },
+            customer: { select: RESERVED_CUSTOMER_SELECT },
+          },
+        },
         sales: {
           where: { tenant_id: tenantId, site_id: siteId },
           orderBy: { createdAt: 'desc' },

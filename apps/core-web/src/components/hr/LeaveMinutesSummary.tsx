@@ -11,6 +11,7 @@ export type LeaveMinutesSummaryProps = {
   avgMinutesPerWorkday: number
 }
 
+/** Leave as working days (one decimal), the exact minutes in the tooltip; minutes only while the workday is unknown. */
 export function LeaveMinutesSummary({
   minutes,
   avgMinutesPerWorkday,
@@ -20,11 +21,12 @@ export function LeaveMinutesSummary({
     void ensureNamespaceLoaded('hr')
   }, [])
 
+  const exact = t('leaveMinutes.min', { count: minutes })
   const days = approxLeaveDays(minutes, avgMinutesPerWorkday)
+  if (days === null) return <span>{exact}</span>
   return (
-    <span>
-      {t('leaveMinutes.min', { count: minutes })}
-      {days !== null ? <span className='text-muted-foreground'> ({t('leaveMinutes.approx', { count: days, days: formatNumber(days, { maximumFractionDigits: 1 }) })})</span> : null}
+    <span title={exact}>
+      {t('leaveMinutes.days', { count: days, days: formatNumber(days, { maximumFractionDigits: 1 }) })}
     </span>
   )
 }
