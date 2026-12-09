@@ -53,6 +53,7 @@ export function useVendors(
                 readOffsetPage(options?.offsetEpisodeKey, queryParams?.page, async () => {
                     const url = buildDataTableUrl(VENDORS_API, queryParams, {
                         searchFallbackFilterFields: ['name'],
+                        exactFilterMap: { supportedBrands: 'brandIds' },
                     })
                     const res = await fetchWithAuth(url)
                     if (!res.ok) throw new Error('Failed to fetch vendors')
