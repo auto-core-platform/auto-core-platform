@@ -59,6 +59,7 @@ export type RawQueueTaskRecord = {
     reported_issue: string | null;
     scheduled_start_at?: Date | null;
     scheduled_end_at?: Date | null;
+    bay?: { id: string; name: string } | null;
     vehicle: {
       id: string;
       make: string;
@@ -94,6 +95,7 @@ export type RawTaskDetailRecord = {
     odometer: number | null;
     mechanic_id: string | null;
     bay_id: string | null;
+    bay?: { id: string; name: string } | null;
     vehicle: {
       id: string;
       make: string;
@@ -123,7 +125,7 @@ export function mapToMechanicQueueItem(
 ): MechanicQueueItemDto {
   const order = task.workshop_order;
   const vehicle = order.vehicle;
-  const bay = task.bay ?? null;
+  const bay = task.bay ?? order.bay ?? null; // task bay wins, else the order's bay (board assignment)
   const openLabor = task.labor_entries?.[0] ?? null;
 
   return {
@@ -203,7 +205,7 @@ export function mapToMechanicTaskDetail(
 ): MechanicTaskDetailDto {
   const order = task.workshop_order;
   const vehicle = order.vehicle;
-  const bay = task.bay ?? null;
+  const bay = task.bay ?? order.bay ?? null; // task bay wins, else the order's bay (board assignment)
 
   return {
     taskId: task.id,

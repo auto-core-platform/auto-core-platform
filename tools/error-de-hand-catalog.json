@@ -530,6 +530,7 @@
   "PART_NOT_AVAILABLE": "Teileposition erfordert einen Katalogartikel.",
   "PERSONAL_ITEMS": "Persönliche Gegenstände.",
   "PICKERL_57A_PREP": "Pickerl-§57a-Vorbereitung.",
+  "PICKERL_CONSENT_BLOCKED": "Die Einwilligung kann nicht erfasst werden: Verarbeitung eingeschränkt oder Kunde hat widersprochen.",
   "PICKERL_NO_CONSENT_REASON_REQUIRED": "Für einen Telefonkontakt ohne Telefon-Einwilligung muss ein Grund angegeben werden.",
   "PLAN_STALE": "Die Vorschau ist veraltet oder wurde noch nicht geprüft. Bitte prüfen Sie den Befehl erneut.",
   "PLATE_READABLE": "Kennzeichen lesbar.",

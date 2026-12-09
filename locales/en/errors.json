@@ -563,6 +563,7 @@
     "PART_NOT_AVAILABLE": "Part position requires a catalog item",
     "PART_REQUEST_QTY_TOO_LARGE": "Quantity too large (max. {{max}}).",
     "PICKERL_57A_PREP": "Pickerl 57a prep.",
+    "PICKERL_CONSENT_BLOCKED": "Consent cannot be recorded: processing is restricted or the customer objected.",
     "PICKERL_NO_CONSENT_REASON_REQUIRED": "A reason is required when logging a phone contact without active phone consent.",
     "PICK_STOCK_SHORTAGE": "{{itemNo}}: {{requested}} needed, {{pickable}} available.",
     "PLAN_STALE": "The plan was not reviewed or has changed since review. Please review it again.",

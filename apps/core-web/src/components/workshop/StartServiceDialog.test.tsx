@@ -39,7 +39,15 @@ async function submitWithOdometer() {
 }
 
 vi.mock('@/api/workshop')
+const attachNoticeTasks = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
 vi.mock('@/components/vehicles/VehicleNoticeBanner', () => ({ VehicleNoticeBanner: () => null }))
+vi.mock('@/features/workshop/use-intake-notice-tasks', () => ({
+  useIntakeNoticeTasks: () => ({
+    selection: { candidateIds: new Set<string>(), isChecked: () => false, onToggle: () => undefined },
+    attach: attachNoticeTasks,
+    reset: () => undefined,
+  }),
+}))
 vi.mock('sonner', () => ({
   toast: {
     success: vi.fn(),
