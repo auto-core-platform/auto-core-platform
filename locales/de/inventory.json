@@ -631,6 +631,13 @@
       "receiveFailed": "Umlagerung konnte nicht empfangen werden",
       "returnFailed": "Umlagerung konnte nicht zurückgebucht werden",
       "historyLoadFailed": "Verlauf konnte nicht geladen werden"
+    },
+    "notices": {
+      "requested": "Neue Anfrage {{number}} aus {{site}}",
+      "approved": "{{number}} freigegeben",
+      "rejected": "{{number}} abgelehnt: {{reason}}",
+      "shipped": "{{number}} versendet ({{count}} Pos.)",
+      "rejectedNoReason": "{{number}} abgelehnt"
     }
   },
   "tyreStorage": {

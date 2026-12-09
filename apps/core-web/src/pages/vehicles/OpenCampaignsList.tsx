@@ -16,6 +16,8 @@ import { Label } from '@/components/ui/label'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { PHONE_TOUCH_CONTROLS } from '@/lib/touch-targets'
 import { cn } from '@/lib/utils'
+import { formatIsoDateOnly, formatOdometerKm } from '@/lib/format'
+import { getCampaignDueState, type CampaignDueState } from './open-campaign-due'
 import { isPlannableOnOpenOrder, useCampaignPlanning, type OpenCampaignRow } from './open-campaign-planning'
 import { formatVehicleNoticeType } from './vehicle-notice-model'
 
@@ -36,6 +38,29 @@ function FilterField({
     <div className='space-y-1'>
       <Label htmlFor={id}>{label}</Label>
       <Input id={id} value={value} onChange={(event) => onChange(event.target.value)} />
+    </div>
+  )
+}
+
+function RemainingBadge({ state }: { state: CampaignDueState | null }) {
+  const { t } = useTranslation('vehicles')
+  if (!state) return null
+  const label =
+    state.kind === 'today'
+      ? t('openCampaigns.due.today')
+      : t(state.kind === 'overdue' ? 'openCampaigns.due.overdue' : 'openCampaigns.due.in', { count: state.days })
+  return <Badge variant={state.kind === 'overdue' ? 'destructive' : 'outline'}>{label}</Badge>
+}
+
+function CampaignDue({ row }: { row: OpenCampaignRow }) {
+  const { t } = useTranslation('vehicles')
+  const mileage = row.due_mileage ?? null
+  if (!row.due_date && mileage === null) return null
+  return (
+    <div className='mt-1 flex flex-wrap items-center gap-x-3 gap-y-1' data-testid='open-campaign-due'>
+      {row.due_date ? <span>{t('openCampaigns.due.on', { date: formatIsoDateOnly(row.due_date) })}</span> : null}
+      <RemainingBadge state={getCampaignDueState(row.due_date)} />
+      {mileage !== null ? <span>{t('openCampaigns.due.mileage', { mileage: formatOdometerKm(mileage) })}</span> : null}
     </div>
   )
 }
@@ -97,6 +122,7 @@ function CampaignRow({ row, planning }: { row: OpenCampaignRow; planning: Planni
           {row.external_ref ? <span className='font-mono text-xs'>{row.external_ref}</span> : null}
           <span className='break-words font-medium'>{row.title}</span>
         </div>
+        <CampaignDue row={row} />
         <div className='mt-1 flex flex-wrap items-center gap-x-3 text-muted-foreground'>
           <Link
             className='underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center'

@@ -21022,6 +21022,37 @@
         ]
       }
     },
+    "/api/stock-transfers/open-steps": {
+      "get": {
+        "operationId": "StockTransferController_openSteps",
+        "parameters": [
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockTransferOpenStepsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Count transfer steps waiting at one site (403 without membership on the site)",
+        "tags": [
+          "stock-transfers"
+        ]
+      }
+    },
     "/api/stock-transfers/{id}": {
       "get": {
         "operationId": "StockTransferController_detail",
@@ -32950,6 +32981,14 @@
           },
           "order_number": {
             "type": "string"
+          },
+          "pickerl_task_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "pickerl_task_status": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -46888,6 +46927,13 @@
               "DEMO"
             ]
           },
+          "invoice_id": {
+            "type": "string"
+          },
+          "invoice_number": {
+            "type": "string",
+            "nullable": true
+          },
           "invoice_date": {
             "type": "string"
           },
@@ -46923,6 +46969,8 @@
           "model",
           "year",
           "inventory_role",
+          "invoice_id",
+          "invoice_number",
           "invoice_date",
           "sale_price",
           "cost_basis_snapshot",
@@ -52190,6 +52238,10 @@
             "type": "string",
             "nullable": true
           },
+          "workshop_task_id": {
+            "type": "string",
+            "nullable": true
+          },
           "created_by_user_id": {
             "type": "string",
             "nullable": true
@@ -52244,6 +52296,10 @@
           },
           "notes": {
             "type": "string"
+          },
+          "workshop_task_id": {
+            "type": "string",
+            "description": "AUT-1808: §57a workshop task this record is captured for"
           }
         },
         "required": [
@@ -52393,6 +52449,17 @@
           "DISMISSED"
         ]
       },
+      "VehicleNoticeResolutionReason": {
+        "type": "string",
+        "enum": [
+          "OTHER_DEALER",
+          "VEHICLE_SOLD",
+          "NOT_AFFECTED",
+          "CUSTOMER_DECLINED",
+          "OTHER"
+        ],
+        "description": "Why the notice was closed without a workshop order."
+      },
       "OpenVehicleNoticeVehicleDto": {
         "type": "object",
         "properties": {
@@ -52510,6 +52577,19 @@
             "type": "string",
             "nullable": true
           },
+          "resolution_reason": {
+            "nullable": true,
+            "description": "Why the notice was closed without a workshop order.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleNoticeResolutionReason"
+              }
+            ]
+          },
+          "resolution_note": {
+            "type": "string",
+            "nullable": true
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -52546,6 +52626,8 @@
           "resolved_at",
           "workshop_order_id",
           "workshop_order_number",
+          "resolution_reason",
+          "resolution_note",
           "createdAt",
           "updatedAt",
           "vehicle",
@@ -52643,6 +52725,19 @@
             "type": "string",
             "nullable": true
           },
+          "resolution_reason": {
+            "nullable": true,
+            "description": "Why the notice was closed without a workshop order.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleNoticeResolutionReason"
+              }
+            ]
+          },
+          "resolution_note": {
+            "type": "string",
+            "nullable": true
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -52666,6 +52761,8 @@
           "resolved_at",
           "workshop_order_id",
           "workshop_order_number",
+          "resolution_reason",
+          "resolution_note",
           "createdAt",
           "updatedAt"
         ]
@@ -52760,6 +52857,20 @@
                 "$ref": "#/components/schemas/VehicleNoticeResolution"
               }
             ]
+          },
+          "resolution_reason": {
+            "description": "Required when the notice is dismissed or done without a workshop order. Ignored when an order did the work.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleNoticeResolutionReason"
+              }
+            ]
+          },
+          "resolution_note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500,
+            "description": "Optional note to the reason. Blank counts as none."
           }
         }
       },
@@ -55828,6 +55939,19 @@
           "createdAt",
           "updatedAt",
           "lines"
+        ]
+      },
+      "StockTransferOpenStepsResponseDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number",
+            "example": 3,
+            "description": "Transfer steps the caller can act on at the site: approve/reject (OWNER/ADMIN) and ship at the source, receive at the destination."
+          }
+        },
+        "required": [
+          "count"
         ]
       },
       "StockTransferHistoryLineDto": {

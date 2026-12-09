@@ -6305,6 +6305,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/stock-transfers/open-steps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Count transfer steps waiting at one site (403 without membership on the site) */
+        get: operations["StockTransferController_openSteps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/stock-transfers/{id}": {
         parameters: {
             query?: never;
@@ -10148,6 +10165,8 @@ export interface components {
         OpenPickerlOrderDto: {
             id: string;
             order_number: string;
+            pickerl_task_id?: string | null;
+            pickerl_task_status?: string | null;
         };
         /** @enum {string} */
         PickerlDueStatus: "OK" | "DUE_SOON" | "OVERDUE" | "UNKNOWN";
@@ -14079,6 +14098,8 @@ export interface components {
             year: number;
             /** @enum {string} */
             inventory_role: "USED" | "NEW" | "DEMO";
+            invoice_id: string;
+            invoice_number: string | null;
             invoice_date: string;
             sale_price: string;
             cost_basis_snapshot: string | null;
@@ -15682,6 +15703,7 @@ export interface components {
             station_name?: string | null;
             source: components["schemas"]["VehicleInspectionRecordSource"];
             notes?: string | null;
+            workshop_task_id?: string | null;
             created_by_user_id?: string | null;
             /** Format: date-time */
             createdAt: string;
@@ -15696,6 +15718,8 @@ export interface components {
             plaketten_valid_until_month: number;
             station_name?: string;
             notes?: string;
+            /** @description AUT-1808: §57a workshop task this record is captured for */
+            workshop_task_id?: string;
         };
         UpdateVehicleInspectionRecordDto: {
             /** Format: date */
@@ -15739,6 +15763,11 @@ export interface components {
         VehicleActionNoticeType: "CAMPAIGN" | "RECALL";
         /** @enum {string} */
         VehicleNoticeStatus: "OPEN" | "DONE" | "DISMISSED";
+        /**
+         * @description Why the notice was closed without a workshop order.
+         * @enum {string}
+         */
+        VehicleNoticeResolutionReason: "OTHER_DEALER" | "VEHICLE_SOLD" | "NOT_AFFECTED" | "CUSTOMER_DECLINED" | "OTHER";
         OpenVehicleNoticeVehicleDto: {
             id: string;
             make: string;
@@ -15769,6 +15798,9 @@ export interface components {
             /** @description Workshop order of the campaign task. While OPEN the task is planned; once DONE the order did the work. */
             workshop_order_id: string | null;
             workshop_order_number: string | null;
+            /** @description Why the notice was closed without a workshop order. */
+            resolution_reason: components["schemas"]["VehicleNoticeResolutionReason"] | null;
+            resolution_note: string | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -15801,6 +15833,9 @@ export interface components {
             /** @description Workshop order of the campaign task. While OPEN the task is planned; once DONE the order did the work. */
             workshop_order_id: string | null;
             workshop_order_number: string | null;
+            /** @description Why the notice was closed without a workshop order. */
+            resolution_reason: components["schemas"]["VehicleNoticeResolutionReason"] | null;
+            resolution_note: string | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -15836,6 +15871,10 @@ export interface components {
             workshop_order_id?: string | null;
             /** @description DONE by default. DISMISSED never links an order. */
             status?: components["schemas"]["VehicleNoticeResolution"];
+            /** @description Required when the notice is dismissed or done without a workshop order. Ignored when an order did the work. */
+            resolution_reason?: components["schemas"]["VehicleNoticeResolutionReason"];
+            /** @description Optional note to the reason. Blank counts as none. */
+            resolution_note?: string | null;
         };
         PreviewInspectionImportDto: {
             connection_id: string;
@@ -16778,6 +16817,13 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             lines: components["schemas"]["StockTransferLineResponseDto"][];
+        };
+        StockTransferOpenStepsResponseDto: {
+            /**
+             * @description Transfer steps the caller can act on at the site: approve/reject (OWNER/ADMIN) and ship at the source, receive at the destination.
+             * @example 3
+             */
+            count: number;
         };
         StockTransferHistoryLineDto: {
             sku: string | null;
@@ -31988,6 +32034,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockTransferResponseDto"];
+                };
+            };
+        };
+    };
+    StockTransferController_openSteps: {
+        parameters: {
+            query: {
+                siteId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockTransferOpenStepsResponseDto"];
                 };
             };
         };
