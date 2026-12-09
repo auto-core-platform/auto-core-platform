@@ -1,3 +1,5 @@
+import { findLatestMechanicFinding } from './mechanic-latest-finding.js';
+import { assertPartRequestQtyWithinLimit } from './part-request-quantity.js';
 import { AtpService } from '../inventory/atp.service.js';
 import { lockReservationRows } from '../workshop/workshop-task.helpers.js';
 import { reserveNewPartLines } from '../workshop/workshop-line-reservation.helpers.js';
@@ -36,6 +38,7 @@ import type {
   RequestPartDto,
   RequestPartResponseDto,
 } from './dto/request-part.dto.js';
+import { mechanicFindingMediaPurposeFilter } from '../workshop/workshop-media-purpose.helpers.js';
 import { listBlockingPartLineIds } from '../parts-requisition/parts-requisition.helpers.js';
 import { buildPartRequestedNotification } from './mechanic-part-request.notification.js';
 import { buildWaitingCustomerNotification } from './mechanic-waiting-customer.notification.js';
@@ -50,6 +53,7 @@ import {
   mapToMechanicQueueItem,
   sortMechanicQueueItems,
   mapToMechanicTaskDetail,
+  sumLaborMinutes,
   type RunningTaskRecord,
 } from './mechanic-queue.mapper.js';
 import {
@@ -196,7 +200,11 @@ export class MechanicExecutionService {
         employee_id: mechanicId,
         ended_at: null,
       },
-      select: { id: true },
+      select: { id: true, started_at: true },
+    });
+    const laborEntries = await this.prisma.laborEntry.findMany({
+      where: { tenant_id: tenantId, workshop_task_id: taskId },
+      select: { started_at: true, ended_at: true },
     });
 
     const runningElsewhere =
@@ -223,12 +231,38 @@ export class MechanicExecutionService {
       reservations,
     );
 
-    return mapToMechanicTaskDetail(
-      task,
-      openLaborEntry !== null,
-      blockingLineIds,
-      runningElsewhere,
+    const latestFinding = await findLatestMechanicFinding(
+      this.prisma,
+      tenantId,
+      taskId,
     );
+
+    // Same authorization as `MechanicFindingService.resolveAuthorizedMedia`, so the UI can show what a finding carries.
+    const media = await this.prisma.workshopMedia.findMany({
+      where: {
+        tenant_id: tenantId,
+        workshop_task_id: taskId,
+        workshop_order_id: task.workshop_order_id,
+        uploaded_by_employee_id: mechanicId,
+        purpose: mechanicFindingMediaPurposeFilter(),
+      },
+      select: { id: true },
+    });
+
+    return {
+      ...mapToMechanicTaskDetail(
+        task,
+        openLaborEntry !== null,
+        blockingLineIds,
+        {
+          startedAt: openLaborEntry?.started_at ?? null,
+          minutesTotal: sumLaborMinutes(laborEntries, new Date()),
+        },
+        runningElsewhere,
+        latestFinding,
+      ),
+      mediaIds: media.map((row) => row.id),
+    };
   }
 
   /** The task the mechanic is currently clocked in on, if it is not `taskId`. */
@@ -794,6 +828,7 @@ export class MechanicExecutionService {
     taskId: string,
     dto: RequestPartDto,
   ): Promise<RequestPartResponseDto> {
+    assertPartRequestQtyWithinLimit(dto.qty);
     const tenantId = await this.tenantContext.getTenantId();
 
     const task = await this.prisma.workshopTask.findFirst({

@@ -12,7 +12,7 @@ import { useQuantityWithUnit } from '@/lib/inventory-unit'
 import { MoveInventoryStockDialog } from './MoveInventoryStockDialog'
 
 type Props = {
-  item: Pick<InventoryItem, 'id' | 'sku' | 'name' | 'unit'>
+  item: Pick<InventoryItem, 'id' | 'sku' | 'name' | 'unit'> & Partial<Pick<InventoryItem, 'default_locations'>>
   canMove: boolean
 }
 

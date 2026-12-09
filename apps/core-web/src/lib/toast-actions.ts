@@ -5,8 +5,8 @@ import { i18n } from '@/lib/i18n'
 export const UNDO_TOAST_DURATION_MS = 6000
 
 /**
- * Success toast with an "Open" action that runs `onOpen`. Used after create and
- * finalize flows so the user can jump straight to the record the flow produced.
+ * Success toast with an "Open" action that runs `onOpen`. Used after create
+ * flows so the user can jump straight to the record the flow produced.
  */
 export function toastSuccessWithOpen(message: string, onOpen: () => void) {
   return toast.success(message, {

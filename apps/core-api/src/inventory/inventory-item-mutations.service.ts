@@ -8,6 +8,7 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
+import { assertStockQuantityWithinLimit } from './stock-quantity-limit.js';
 import {
   findSkuConflict,
   isUniqueViolation,
@@ -74,11 +75,30 @@ export class InventoryItemMutationsService {
     assertCanMutateInventoryStock(
       this.tenantContext.getAuthenticatedUser()?.role,
     );
+    assertStockQuantityWithinLimit(dto.quantity);
     const tenantId = await this.tenantContext.getTenantId();
-    const item = await this.requireCatalogItem(tenantId, itemId);
-    const costBasis = item.cost_price ? Number(item.cost_price) : null;
+    await this.requireCatalogItem(tenantId, itemId);
+    const referenceId = dto.reference || MANUAL_RECEIPT_REFERENCE;
+    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
 
     await this.prisma.$transaction(async (tx) => {
+      // Same automatic value the receive dialog previews (average, else last EK).
+      let costBasis: number | null = dto.unitCost ?? null;
+      if (dto.unitCost === undefined) {
+        const legalEntityId = await this.resolveLegalEntityForLocation(
+          tx,
+          tenantId,
+          dto.locationId,
+          authorizedSiteIds,
+        );
+        const auto = await this.resolveAutomaticAdjustmentCost(
+          tx,
+          tenantId,
+          legalEntityId,
+          itemId,
+        );
+        costBasis = auto.unitCost ? auto.unitCost.toNumber() : null;
+      }
       await this.ledgerService.recordTransactions(
         [
           {
@@ -86,7 +106,7 @@ export class InventoryItemMutationsService {
             locationId: dto.locationId,
             quantity: dto.quantity,
             type: TransactionType.PURCHASE_RECEIPT,
-            referenceId: MANUAL_RECEIPT_REFERENCE,
+            referenceId,
             costBasis,
           },
         ],
@@ -103,6 +123,8 @@ export class InventoryItemMutationsService {
             locationId: dto.locationId,
             quantity: dto.quantity,
             transactionType: TransactionType.PURCHASE_RECEIPT,
+            referenceId,
+            unitCostEntered: dto.unitCost ?? null,
           },
         },
         tx,
@@ -597,6 +619,9 @@ export class InventoryItemMutationsService {
 
   /** Exactly one of `quantity` (signed delta) or `countedQuantity` + `expectedQuantity` (count mode). */
   private assertAdjustmentMode(dto: AdjustInventoryStockDto): boolean {
+    for (const value of [dto.quantity, dto.countedQuantity]) {
+      if (value !== undefined) assertStockQuantityWithinLimit(value);
+    }
     const isCount = dto.countedQuantity !== undefined;
     if (isCount === (dto.quantity !== undefined)) {
       throw new BadRequestException(

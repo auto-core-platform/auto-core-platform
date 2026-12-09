@@ -3,10 +3,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { accessForRole } from '@/access/test-access'
 import * as vendorsApi from '@/api/vendors'
 import * as brandsApi from '@/api/brands'
 import VendorDetail from './VendorDetail'
 
+const roleMock = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'ACCOUNTING' | 'DEMO' }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(roleMock.role) }))
 vi.mock('@/api/vendors', () => ({
   useVendor: vi.fn(),
   useUpdateVendor: vi.fn(),
@@ -153,6 +156,19 @@ describe('VendorDetail Price List & Articles integration', () => {
 
   afterEach(() => {
     cleanup()
+    roleMock.role = 'ADMIN'
+  })
+
+  it('AUT-1554: offers the purchase order button only with purchase.order.create', () => {
+    renderComponent()
+    expect(screen.getByRole('link', { name: /Bestellung/ })).toHaveAttribute('href', '/purchase-orders/new?vendorId=vendor-1')
+    cleanup()
+    for (const role of ['ACCOUNTING', 'DEMO'] as const) {
+      roleMock.role = role
+      renderComponent()
+      expect(document.querySelector('[data-action-id="vendor.newPurchaseOrder"]')).toBeNull()
+      cleanup()
+    }
   })
 
   it('renders "+ Preisliste importieren" action button with preselected vendorId link', () => {

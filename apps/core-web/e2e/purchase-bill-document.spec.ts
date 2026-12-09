@@ -1,0 +1,195 @@
+import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { AutoCorePage } from './pom/AutoCorePage'
+import { DE_FINANCE } from './helpers/de-finance'
+import { trackFlowErrors } from './helpers/flow-errors'
+import { createMockListResponse, createMockPurchaseBill, createMockVendor } from './utils/mock-factories'
+import { expectNoPageScroll, pageOverflow } from './utils/phone-layout'
+
+/** AUT-1538: original supplier document on an incoming bill (synthetic data). */
+const BILL_ID = 'bill-document-1538'
+const VENDOR_ID = 'vendor-document-1538'
+const DOC = DE_FINANCE.purchaseBills.document
+const PDF_BYTES = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF')
+const PNG_BYTES = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  'base64',
+)
+
+type Stored = { filename: string; contentType: string; body: Buffer; uploadedAt: string }
+
+/** Stateful bill: upload stores the file on a draft, `/post` freezes it, upload on a posted bill answers 409. */
+async function mockBill(page: Page, options: { status?: 'DRAFT' | 'POSTED'; stored?: Stored; uploadStatus?: number } = {}) {
+  const vendor = createMockVendor({ id: VENDOR_ID, name: 'Teile Beispiel GmbH' })
+  const state = { status: options.status ?? 'DRAFT', stored: options.stored ?? null as Stored | null, uploads: 0 }
+  const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
+  const view = () => ({
+    ...createMockPurchaseBill({ id: BILL_ID, vendor_invoice_number: 'RE-1538', vendor, status: state.status,
+      total_amount: '12.00',
+      lines: [
+        {
+          id: 'line-1',
+          purchase_invoice_id: BILL_ID,
+          purchase_order_item_id: null,
+          description: 'Fracht',
+          quantity: '1',
+          unit_price: '10.00',
+          tax_rate: '20',
+          // line_total is gross (incl. 20 % VAT), like the API
+          line_total: '12.00',
+        },
+      ],
+    }),
+    paid_amount: '0.00',
+    open_amount: '0.00',
+    payments: [],
+    document: state.stored && {
+      filename: state.stored.filename,
+      contentType: state.stored.contentType,
+      sizeBytes: state.stored.body.length,
+      uploadedAt: state.stored.uploadedAt,
+    },
+  })
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-invoices/${BILL_ID}/document`), async (route) => {
+    if (route.request().method() === 'POST') {
+      state.uploads += 1
+      if (options.uploadStatus) return route.fulfill(json({ message: 'x' }, options.uploadStatus))
+      if (state.status !== 'DRAFT') return route.fulfill(json({ message: 'locked' }, 409))
+      const header = route.request().postDataBuffer()?.toString('latin1') ?? ''
+      const isPng = header.includes('image/png')
+      state.stored = {
+        filename: isPng ? 'beleg.png' : 'beleg.pdf',
+        contentType: isPng ? 'image/png' : 'application/pdf',
+        body: isPng ? PNG_BYTES : PDF_BYTES,
+        uploadedAt: new Date().toISOString(),
+      }
+      return route.fulfill(json({ filename: state.stored.filename, contentType: state.stored.contentType, sizeBytes: 1, uploadedAt: state.stored.uploadedAt }))
+    }
+    if (!state.stored) return route.fulfill(json({ message: 'none' }, 404))
+    return route.fulfill({ status: 200, contentType: state.stored.contentType, body: state.stored.body })
+  })
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-invoices/${BILL_ID}/post`), (route) => {
+    state.status = 'POSTED'
+    return route.fulfill(json(view()))
+  })
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-invoices/${BILL_ID}`), (route) => route.fulfill(json(view())))
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}`), (route) => route.fulfill(json(vendor)))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), (route) => route.fulfill(json(createMockListResponse([vendor]))))
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/unbilled-receipts`), (route) => route.fulfill(json([])))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) => route.fulfill(json(createMockListResponse([]))))
+  return state
+}
+
+async function openBill(page: Page, width: number) {
+  await page.setViewportSize({ width, height: 900 })
+  await new AutoCorePage(page, 'Rechnung').navigate(`/purchase-bills/${BILL_ID}`)
+}
+
+async function shot(page: Page, testInfo: TestInfo, name: string, fullPage = false) {
+  await testInfo.attach(name, { body: await page.screenshot({ fullPage }), contentType: 'image/png' })
+}
+
+/** Toasts are fixed-position and would cover the buttons in the screenshot. */
+const toastsGone = (page: Page) => expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 10_000 })
+
+const panel = (page: Page) => page.getByRole('region', { name: DOC.title })
+
+test.describe('Original supplier document on purchase bills (AUT-1538)', () => {
+  for (const width of [375, 1280]) {
+    test(`${width}px DE: draft accepts a PDF and shows the preview`, async ({ page }, testInfo) => {
+      const errors = trackFlowErrors(page)
+      const state = await mockBill(page)
+      await openBill(page, width)
+      await expect(panel(page).getByText(DOC.choose)).toBeVisible()
+
+      await page.getByTestId('purchase-bill-document-input').setInputFiles({ name: 'beleg.pdf', mimeType: 'application/pdf', buffer: PDF_BYTES })
+
+      await expect(panel(page).locator('iframe')).toHaveAttribute('src', /^blob:/)
+      await expect(panel(page).getByText('beleg.pdf')).toBeVisible()
+      await expect(panel(page).getByText(DOC.replace)).toBeVisible()
+      expect(state.uploads).toBe(1)
+      // The success toast slides in from the right, so only the page width is checked here.
+      if (width < 600) expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+      await toastsGone(page)
+      await panel(page).scrollIntoViewIfNeeded()
+      await shot(page, testInfo, `document-draft-pdf-preview-de-${width}`)
+      expect(errors.consoleErrors).toEqual([])
+      expect(errors.failedResponses).toEqual([])
+    })
+  }
+
+  test('1280px DE: draft accepts an image via drag and drop and previews it', async ({ page }, testInfo) => {
+    await mockBill(page)
+    await openBill(page, 1280)
+    const data = await page.evaluateHandle((base64) => {
+      const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))
+      const transfer = new DataTransfer()
+      transfer.items.add(new File([bytes], 'beleg.png', { type: 'image/png' }))
+      return transfer
+    }, PNG_BYTES.toString('base64'))
+
+    await page.getByTestId('purchase-bill-document-dropzone').dispatchEvent('drop', { dataTransfer: data })
+
+    const image = panel(page).getByRole('img', { name: DOC.previewAlt.replace('{{name}}', 'beleg.png') })
+    await expect(image).toBeVisible()
+    await expect.poll(() => image.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0)
+    await toastsGone(page)
+    await shot(page, testInfo, 'document-draft-image-drop-preview-de-1280')
+  })
+
+  test('1280px DE: posting freezes the document, detail opens and downloads it', async ({ page }, testInfo) => {
+    const errors = trackFlowErrors(page)
+    const state = await mockBill(page)
+    await openBill(page, 1280)
+    await page.getByTestId('purchase-bill-document-input').setInputFiles({ name: 'beleg.pdf', mimeType: 'application/pdf', buffer: PDF_BYTES })
+    await expect(panel(page).locator('iframe')).toHaveAttribute('src', /^blob:/)
+
+    await page.getByRole('button', { name: DE_FINANCE.actions.postBill }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: DE_FINANCE.actions.postBill }).click()
+
+    await expect(panel(page).getByRole('link', { name: DOC.open })).toHaveAttribute('href', /^blob:/)
+    const download = panel(page).getByRole('link', { name: DOC.download })
+    await expect(download).toHaveAttribute('download', 'beleg.pdf')
+    await expect(panel(page).getByTestId('purchase-bill-document-dropzone')).toHaveCount(0)
+    await expect(panel(page).getByText(DOC.replace)).toHaveCount(0)
+    expect(state.uploads).toBe(1)
+    await toastsGone(page)
+    await shot(page, testInfo, 'document-posted-open-download-de-1280', true)
+    expect(errors.consoleErrors).toEqual([])
+    expect(errors.failedResponses).toEqual([])
+  })
+
+  test('375px DE: posted bill without a document shows the empty state', async ({ page }, testInfo) => {
+    await mockBill(page, { status: 'POSTED' })
+    await openBill(page, 375)
+    await expect(panel(page).getByText(DOC.empty)).toBeVisible()
+    await expect(panel(page).getByTestId('purchase-bill-document-dropzone')).toHaveCount(0)
+    await expectNoPageScroll(page)
+    await panel(page).scrollIntoViewIfNeeded()
+    await shot(page, testInfo, 'document-posted-empty-de-375')
+  })
+
+  test('1280px DE: a failing upload shows an error and keeps the draft usable', async ({ page }, testInfo) => {
+    await mockBill(page, { uploadStatus: 500 })
+    await openBill(page, 1280)
+    await page.getByTestId('purchase-bill-document-input').setInputFiles({ name: 'beleg.pdf', mimeType: 'application/pdf', buffer: PDF_BYTES })
+    await expect(page.getByText(DOC.toast.uploadFailed)).toBeVisible()
+    await shot(page, testInfo, 'document-upload-failed-de-1280')
+    await expect(panel(page).getByText(DOC.choose)).toBeVisible()
+  })
+
+  test('1280px DE: an unsupported file is refused before upload', async ({ page }, testInfo) => {
+    const state = await mockBill(page)
+    await openBill(page, 1280)
+    await page.getByTestId('purchase-bill-document-input').setInputFiles({ name: 'tabelle.xlsx', mimeType: 'application/vnd.ms-excel', buffer: Buffer.from('x') })
+    await expect(page.getByText(DOC.toast.invalidType)).toBeVisible()
+    expect(state.uploads).toBe(0)
+    await shot(page, testInfo, 'document-invalid-type-de-1280')
+  })
+
+  test('375px DE: the upload control is at least 44px high', async ({ page }) => {
+    await mockBill(page)
+    await openBill(page, 375)
+    const box = await panel(page).getByText(DOC.choose).boundingBox()
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
+  })
+})

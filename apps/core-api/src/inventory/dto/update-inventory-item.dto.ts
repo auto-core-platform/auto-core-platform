@@ -9,6 +9,7 @@ import {
   Min,
 } from 'class-validator';
 import { trimSku } from '../catalog-item-sku.js';
+import { TrimText } from '../../common/validation/trimmed-text.js';
 
 import { INVENTORY_UNITS } from '../inventory-unit.js';
 
@@ -20,6 +21,7 @@ export class UpdateInventoryItemDto {
   sku!: string;
 
   @ApiProperty()
+  @TrimText()
   @IsString()
   @IsNotEmpty()
   name!: string;

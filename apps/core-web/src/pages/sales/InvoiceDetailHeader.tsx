@@ -5,6 +5,7 @@ import type { InvoiceCreditContextResponseDto } from '@/api/useCreditNotes'
 import { InvoiceSettlementActions } from '@/components/finance/InvoiceSettlementActions'
 import { CustomerBlockBadge } from '@/components/customers/CustomerBlockBadge'
 import { StatusBadge } from '@/components/status/StatusBadge'
+import { InvoiceStatusBadge } from './InvoiceStatusBadge'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { invoiceDetailActions, isInvoiceCreditEligible } from '@/features/actions/invoice-actions'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
@@ -48,7 +49,7 @@ function InvoiceDetailTitle({ invoice, coverageStatus }: { invoice: Invoice; cov
         {invoice.invoice_number ??
           t('shared.invoiceFallback', { id: invoice.id.slice(0, 8) })}
       </h1>
-      <StatusBadge status={invoice.status} />
+      <InvoiceStatusBadge invoice={invoice} />
       {partiallyPaid ? (
         <StatusBadge status="PARTIAL" label={t('invoices.paymentState.partiallyPaid')} />
       ) : null}

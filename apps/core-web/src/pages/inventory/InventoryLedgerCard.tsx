@@ -1,24 +1,13 @@
 import * as React from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
-import { useReverseInventoryTransaction } from '@/api/inventory'
 import type { InventoryTransaction } from '@/api/types'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
+import { InventoryLedgerLoadMore } from '@/components/inventory/InventoryLedgerLoadMore'
+import { InventoryReverseDialog } from '@/components/inventory/InventoryReverseDialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency, formatDateTime, formatNumber } from '@/lib/format'
 import { useQuantityWithUnit } from '@/lib/inventory-unit'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
@@ -34,6 +23,10 @@ type InventoryLedgerCardProps = {
   isLoading: boolean
   error: unknown
   highlightTransactionId?: string
+  hasNextPage?: boolean
+  isFetchingNextPage?: boolean
+  loadMoreFailed?: boolean
+  onLoadMore?: () => void
 }
 
 const HIGHLIGHT_CLASS = 'bg-accent/60 ring-1 ring-inset ring-primary'
@@ -304,6 +297,15 @@ function InventoryLedgerTable({
   )
 }
 
+function ledgerStatusMessage(
+  t: TFunction<['inventory', 'common']>,
+  { isLoading, error, transactions }: { isLoading: boolean; error: unknown; transactions?: InventoryTransaction[] },
+): string | null {
+  if (isLoading) return t('ledger.loadingLedger')
+  if (error) return t('ledger.loadLedgerFailed')
+  return transactions?.length ? null : t('ledger.noLedgerActivity')
+}
+
 export function InventoryLedgerCard({
   itemId,
   canManage = false,
@@ -311,31 +313,17 @@ export function InventoryLedgerCard({
   isLoading,
   error,
   highlightTransactionId,
+  hasNextPage = false,
+  isFetchingNextPage = false,
+  loadMoreFailed = false,
+  onLoadMore,
 }: InventoryLedgerCardProps) {
   const { t } = useTranslation(['inventory', 'common'])
   const emDash = t('shared.emDash')
   const [reverseTargetId, setReverseTargetId] = React.useState<string | null>(null)
-  const reverseMutation = useReverseInventoryTransaction(itemId ?? '')
   const { contentRef, movementMissing } = useHighlightedMovement({ highlightTransactionId, transactions, isLoading, error })
 
-  const emptyOrStatusMessage = isLoading
-    ? t('ledger.loadingLedger')
-    : error
-      ? t('ledger.loadLedgerFailed')
-      : !transactions || transactions.length === 0
-        ? t('ledger.noLedgerActivity')
-        : null
-
-  const handleConfirmReverse = async () => {
-    if (!reverseTargetId) return
-    try {
-      await reverseMutation.mutateAsync(reverseTargetId)
-      toast.success(t('ledger.reverseSuccess'))
-      setReverseTargetId(null)
-    } catch (err: unknown) {
-      toast.error(getErrorMessage(err, t('ledger.reverseFailed')))
-    }
-  }
+  const emptyOrStatusMessage = ledgerStatusMessage(t, { isLoading, error, transactions })
 
   return (
     <Card className="flex h-full flex-col">
@@ -370,28 +358,15 @@ export function InventoryLedgerCard({
           highlightId={highlightTransactionId}
           onReverseClick={setReverseTargetId}
         />
+        <InventoryLedgerLoadMore
+          visible={hasNextPage && !emptyOrStatusMessage}
+          isFetching={isFetchingNextPage}
+          failed={loadMoreFailed}
+          onLoadMore={onLoadMore}
+        />
       </CardContent>
 
-      <AlertDialog open={Boolean(reverseTargetId)} onOpenChange={(next) => { if (!next) setReverseTargetId(null) }}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t('ledger.reverseConfirmTitle')}</AlertDialogTitle>
-            <AlertDialogDescription>{t('ledger.reverseConfirmDescription')}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel className="max-sm:min-h-11">
-              {t('common:actions.cancel')}
-            </AlertDialogCancel>
-            <AlertDialogAction
-              className="max-sm:min-h-11"
-              disabled={reverseMutation.isPending}
-              onClick={() => void handleConfirmReverse()}
-            >
-              {t('ledger.reverseAction')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <InventoryReverseDialog itemId={itemId} targetId={reverseTargetId} onClose={() => setReverseTargetId(null)} />
     </Card>
   )
 }

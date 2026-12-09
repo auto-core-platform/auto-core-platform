@@ -1,4 +1,5 @@
 import {
+  ConflictException,
   Injectable,
   NotFoundException,
   BadRequestException,
@@ -6,12 +7,17 @@ import {
 import { PrismaService } from '../prisma/prisma.service.js';
 import { PurchaseInvoiceStatus } from '@prisma/client';
 import { chunkedPromiseAll } from '../common/utils/promise.util.js';
+import { allocatePurchaseInvoiceNumber } from './purchase-invoice-number.util.js';
 
 @Injectable()
 export class PurchaseInvoiceLifecycleService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async post(tenantId: string, id: string): Promise<{ success: boolean }> {
+  async post(
+    tenantId: string,
+    id: string,
+    acknowledgeTotalDifference = false,
+  ): Promise<{ success: boolean }> {
     return this.prisma.$transaction(async (tx) => {
       // 1. Check if invoice exists and is DRAFT
       const invoice = await tx.purchaseInvoice.findFirst({
@@ -23,6 +29,18 @@ export class PurchaseInvoiceLifecycleService {
         throw new BadRequestException('Only DRAFT invoices can be posted');
       }
 
+      if (
+        !acknowledgeTotalDifference &&
+        invoice.document_total &&
+        !invoice.document_total.equals(invoice.total_amount)
+      ) {
+        throw new ConflictException({
+          code: 'PURCHASE_INVOICE_TOTAL_MISMATCH',
+          message:
+            'The bill total differs from the total on the document. Confirm to post anyway.',
+        });
+      }
+
       // 2. Count lines atomically
       const lineCount = await tx.purchaseInvoiceLine.count({
         where: { purchase_invoice_id: id },
@@ -32,10 +50,16 @@ export class PurchaseInvoiceLifecycleService {
         throw new BadRequestException('Cannot post an invoice without lines');
       }
 
-      // 3. Atomic update with status check
+      // 3. Atomic update with status check; internal number is allocated in the same transaction
+      const invoiceNumber =
+        invoice.invoice_number ??
+        (await allocatePurchaseInvoiceNumber(tx, tenantId));
       const updateResult = await tx.purchaseInvoice.updateMany({
         where: { id, tenant_id: tenantId, status: PurchaseInvoiceStatus.DRAFT },
-        data: { status: PurchaseInvoiceStatus.POSTED },
+        data: {
+          status: PurchaseInvoiceStatus.POSTED,
+          invoice_number: invoiceNumber,
+        },
       });
 
       if (updateResult.count === 0) {

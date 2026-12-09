@@ -586,3 +586,16 @@ describe('client-safe allowlist parity', () => {
     ).toBe(true);
   });
 });
+
+describe('PURCHASE_RECEIPT_EXCEEDS_REMAINING (AUT-1560)', () => {
+  it('forwards the part number and open remainder to the client', () => {
+    expect(
+      pickClientSafeHttpErrorParams({
+        code: 'PURCHASE_RECEIPT_EXCEEDS_REMAINING',
+        message: 'ignored',
+        sku: 'SKU-1',
+        remaining: '8',
+      }),
+    ).toEqual({ sku: 'SKU-1', remaining: '8' });
+  });
+});
