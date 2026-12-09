@@ -44,6 +44,7 @@ describe('attachLineAvailability (AUT-1671)', () => {
       tenant_id: 'tenant-1',
       site_id: 'site-from',
       catalog_item_id: { in: ['item-1', 'item-2'] },
+      location: { type: 'bin', deletedAt: null },
     });
     expect(transfer.lines[0].availableQty).toBe('5');
     expect(transfer.lines[0].availableByBin).toEqual([

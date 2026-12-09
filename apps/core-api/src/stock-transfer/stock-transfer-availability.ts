@@ -1,4 +1,4 @@
-import { Prisma, StockTransferStatus } from '@prisma/client';
+import { LocationType, Prisma, StockTransferStatus } from '@prisma/client';
 import type {
   SerializedStockTransfer,
   SerializedTransferLine,
@@ -41,6 +41,8 @@ export async function attachLineAvailability(
       tenant_id: tenantId,
       site_id: transfer.fromSiteId,
       catalog_item_id: { in: itemIds },
+      // Shipping only accepts active bins (assertSourceBinsValid); transit and tote stock cannot be shipped.
+      location: { type: LocationType.bin, deletedAt: null },
     },
     select: {
       catalog_item_id: true,

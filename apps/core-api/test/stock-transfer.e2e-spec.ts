@@ -923,6 +923,16 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
         availableQty: null,
         availableByBin: null,
       });
+
+      // Shipped goods sit in the source site's in_transit location; a new request must not count them.
+      const second = await postTransfer({
+        fromSiteId: mainSiteId,
+        toSiteId: grzSiteId,
+        lines: [{ catalogItemId, requestedQty: 10 }],
+      }).expect(201);
+      const secondDetail = await getDetail(second.body.id).expect(200);
+      expect(secondDetail.body.lines[0].availableQty).toBe('0');
+      expect(secondDetail.body.lines[0].availableByBin).toEqual([]);
     });
 
     it('AUT-909: hides the source bin code from a to-site-only caller and keeps the destination bin code visible', async () => {

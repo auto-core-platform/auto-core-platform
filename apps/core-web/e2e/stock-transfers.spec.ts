@@ -7,7 +7,7 @@ import enFinance from '../../../locales/en/finance.json' with { type: 'json' }
 import enInventory from '../../../locales/en/inventory.json' with { type: 'json' }
 import { DE_STATUS } from './helpers/de-enums'
 import { DE_COMMON_ACTIONS, DE_INVENTORY } from './helpers/de-inventory'
-import { trackFlowErrors } from './helpers/flow-errors'
+import { collectFlowErrors, trackFlowErrors } from './helpers/flow-errors'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { trackErrors } from './utils/track-errors'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
@@ -1663,7 +1663,10 @@ test.describe('Stock Transfer approval checks the source stock (AUT-1671)', () =
     { width: 1280, height: 800 },
   ]) {
     test(`shows the shortfall and asks before approving at ${width}px`, async ({ page }, testInfo) => {
-      const flowErrors = trackFlowErrors(page)
+      const flowErrors = collectFlowErrors(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), async (route) => {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
+      })
       await page.setViewportSize({ width, height })
       await routeTransferDetail(page, shortStockRequest(), { activeSiteId: MAIN_SITE_ID })
 
@@ -1703,8 +1706,7 @@ test.describe('Stock Transfer approval checks the source stock (AUT-1671)', () =
         expectedVersion: 1,
         lines: [{ id: 'line-1', approvedQty: 5 }],
       })
-      expect(flowErrors.consoleErrors).toEqual([])
-      expect(flowErrors.failedResponses).toEqual([])
+      expect(flowErrors).toEqual([])
     })
   }
 })
