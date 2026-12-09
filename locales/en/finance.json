@@ -378,7 +378,20 @@
         "title": "Receive goods for {{orderNumber}}",
         "receiveNow": "Receive now",
         "warehouse": "Target warehouse",
-        "warehousePlaceholder": "Select warehouse"
+        "warehousePlaceholder": "Select warehouse",
+        "overDelivery": {
+          "title": "Over-delivery",
+          "hintLabel": "Over-delivery hint",
+          "hint": "Accept raises the ordered quantity and books everything in. Return books only the open rest and notes the extra units on the line for invoice checking.",
+          "excess": "{{count}} units more than ordered",
+          "accept": "Accept",
+          "reject": "Return",
+          "pickDecision": "Choose for extra units"
+        }
+      },
+      "overDelivery": {
+        "accepted": "{{count}} units over-delivery accepted",
+        "rejected": "{{count}} units returned to vendor"
       }
     }
   },

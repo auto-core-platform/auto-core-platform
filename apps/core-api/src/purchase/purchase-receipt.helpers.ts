@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { PURCHASE_ERROR_CODES } from './purchase.constants.js';
 import {
   PartsReservationStatus,
   Prisma,
@@ -11,6 +12,7 @@ export interface IncomingReceiptItem {
   itemId: string;
   quantity: number;
   locationId?: string;
+  overDelivery?: 'ACCEPT' | 'REJECT';
 }
 
 export interface PoItemSummary {
@@ -26,6 +28,9 @@ export interface ValidatedAggregatedReceiptItem {
   received: IncomingReceiptItem;
   poItem: PoItemSummary;
   quantityReceived: Decimal;
+  /** Units beyond the open rest, with the decision taken for them (zero when within the rest). */
+  excess: Decimal;
+  overDelivery?: 'ACCEPT' | 'REJECT';
 }
 
 export interface ReceivedReservationState {
@@ -38,7 +43,8 @@ export interface ReceivedReservationState {
  * - itemId exists
  * - itemId belongs to the purchase order
  * - Item exists in current database snapshot
- * - Aggregated received quantity does not exceed ordered quantity
+ * - Aggregated received quantity does not exceed ordered quantity, unless an over-delivery decision was given
+ *   (ACCEPT books everything, REJECT books only the open rest)
  */
 export function aggregateAndValidateReceiptItems(
   receivedItems: IncomingReceiptItem[],
@@ -73,26 +79,36 @@ export function aggregateAndValidateReceiptItems(
         received,
         poItem,
         quantityReceived: new Decimal(currentItem?.quantity_received ?? 0),
+        excess: new Decimal(0),
+        overDelivery: received.overDelivery,
       });
     }
   }
 
   const validatedAggregatedItems = Array.from(aggregatedReceived.values());
 
-  for (const { poItem, quantity, received } of validatedAggregatedItems) {
+  for (const aggregate of validatedAggregatedItems) {
+    const { poItem, quantity, received, overDelivery } = aggregate;
     const currentItem = currentItemsMap.get(poItem.id);
     if (!currentItem) {
       throw new BadRequestException(`Item ${received.itemId} not found in DB`);
     }
 
-    if (
-      new Decimal(currentItem.quantity_received)
-        .add(quantity)
-        .gt(new Decimal(currentItem.quantity))
-    ) {
-      throw new BadRequestException(
-        `Cannot receive more than ordered for item ${received.itemId}`,
-      );
+    const rest = new Decimal(currentItem.quantity).sub(
+      currentItem.quantity_received,
+    );
+    if (quantity.lte(rest)) {
+      continue;
+    }
+    if (!overDelivery || rest.lte(0)) {
+      throw new BadRequestException({
+        code: PURCHASE_ERROR_CODES.PURCHASE_RECEIPT_EXCEEDS_ORDERED,
+        message: `Cannot receive more than ordered for item ${received.itemId}`,
+      });
+    }
+    aggregate.excess = quantity.sub(rest);
+    if (overDelivery === 'REJECT') {
+      aggregate.quantity = rest;
     }
   }
 

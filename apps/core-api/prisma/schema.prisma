@@ -2356,6 +2356,9 @@ model PurchaseOrderItem {
   quantity_received Decimal @default(0) @db.Decimal(10, 3)
   quantity_invoiced Decimal @default(0) @db.Decimal(10, 3)
   unit_cost         Decimal @db.Decimal(10, 2)
+  // Over-delivery the vendor sent beyond the order: accepted units raised `quantity`, rejected units go back.
+  quantity_over_accepted Decimal @default(0) @db.Decimal(10, 3)
+  quantity_rejected      Decimal @default(0) @db.Decimal(10, 3)
 
   purchase_invoice_lines PurchaseInvoiceLine[]
   parts_reservation      PartsReservation?

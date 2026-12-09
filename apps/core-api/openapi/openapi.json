@@ -29215,6 +29215,14 @@
           "quantity_received": {
             "type": "number"
           },
+          "quantity_over_accepted": {
+            "type": "number",
+            "description": "Over-delivery accepted into the order quantity"
+          },
+          "quantity_rejected": {
+            "type": "number",
+            "description": "Over-delivery returned to the vendor"
+          },
           "unit_cost": {
             "type": "string",
             "example": "12.50"
@@ -29225,6 +29233,8 @@
           "catalog_item_id",
           "quantity",
           "quantity_received",
+          "quantity_over_accepted",
+          "quantity_rejected",
           "unit_cost"
         ]
       },
@@ -29289,6 +29299,14 @@
             "type": "string",
             "format": "uuid",
             "description": "Free-stock bin for unlinked or released items. Required when a linked reservation slice was released."
+          },
+          "overDelivery": {
+            "type": "string",
+            "enum": [
+              "ACCEPT",
+              "REJECT"
+            ],
+            "description": "Decision when quantity exceeds the open rest. ACCEPT raises the ordered quantity and books everything; REJECT books only the rest and notes the excess as returned to the vendor. Required (PURCHASE_RECEIPT_EXCEEDS_ORDERED) when the quantity exceeds the rest."
           }
         },
         "required": [

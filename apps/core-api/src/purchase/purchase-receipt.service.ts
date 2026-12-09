@@ -162,6 +162,38 @@ function collectReceiptLocks(order: ReceiptPurchaseOrder) {
   };
 }
 
+/** Order-line bookkeeping of an over-delivery: ACCEPT raises the ordered quantity, REJECT notes the units returned. */
+function overDeliveryData(
+  item: ValidatedAggregatedReceiptItem,
+): Prisma.PurchaseOrderItemUpdateManyMutationInput {
+  if (item.excess.lte(0)) {
+    return {};
+  }
+  return item.overDelivery === 'ACCEPT'
+    ? {
+        quantity: { increment: item.excess },
+        quantity_over_accepted: { increment: item.excess },
+      }
+    : { quantity_rejected: { increment: item.excess } };
+}
+
+function assertOverDeliveryAcceptable(
+  item: ValidatedAggregatedReceiptItem,
+  poItem: ReceiptPoItem,
+): void {
+  if (
+    item.excess.gt(0) &&
+    item.overDelivery === 'ACCEPT' &&
+    poItem.parts_reservation
+  ) {
+    throw new ConflictException({
+      code: PURCHASE_ERROR_CODES.PURCHASE_RECEIPT_ACCEPT_RESERVED,
+      message:
+        'Cannot raise the quantity of a purchase order item linked to a parts reservation. Return the excess instead.',
+    });
+  }
+}
+
 function requireJobTote(
   reservation: ReceiptReservation,
   poItemId: string,
@@ -427,6 +459,7 @@ export class PurchaseReceiptService {
         );
       }
 
+      assertOverDeliveryAcceptable(validatedItem, poItem);
       await this.incrementReceivedQuantity(
         tx,
         params.tenantId,
@@ -498,7 +531,10 @@ export class PurchaseReceiptService {
         tenant_id: tenantId,
         quantity_received: validatedItem.quantityReceived,
       },
-      data: { quantity_received: { increment: validatedItem.quantity } },
+      data: {
+        quantity_received: { increment: validatedItem.quantity },
+        ...overDeliveryData(validatedItem),
+      },
     });
 
     if (updateResult.count === 0) {

@@ -1,0 +1,100 @@
+import { useTranslation } from "react-i18next";
+import { Button } from "@/components/ui/button";
+import { InfoHint } from "@/components/ui/info-hint";
+import type { PurchaseOrderItem } from "@/api/types";
+
+export type OverDeliveryDecision = "ACCEPT" | "REJECT";
+
+/** Units entered beyond the open rest of a line (0 when within the rest). */
+export function overDeliveryExcess(item: PurchaseOrderItem, entered: number): number {
+  const rest = item.quantity - item.quantity_received;
+  return entered > rest ? Math.round((entered - rest) * 1000) / 1000 : 0;
+}
+
+/** True while an excess line still lacks the accept/return decision. */
+export function hasUndecidedExcess(
+  items: PurchaseOrderItem[],
+  quantities: Record<string, number>,
+  decisions: Record<string, OverDeliveryDecision>,
+): boolean {
+  return items.some(
+    (item) => overDeliveryExcess(item, quantities[item.id] ?? 0) > 0 && !decisions[item.id],
+  );
+}
+
+export function OverDeliveryChoice({
+  itemId,
+  excess,
+  value,
+  onChange,
+}: {
+  itemId: string;
+  excess: number;
+  value: OverDeliveryDecision | undefined;
+  onChange: (itemId: string, decision: OverDeliveryDecision) => void;
+}) {
+  const { t } = useTranslation("finance");
+  const options: { decision: OverDeliveryDecision; label: string }[] = [
+    { decision: "ACCEPT", label: t("purchaseOrders.detail.receiveDialog.overDelivery.accept") },
+    { decision: "REJECT", label: t("purchaseOrders.detail.receiveDialog.overDelivery.reject") },
+  ];
+  return (
+    <div
+      role="group"
+      aria-label={t("purchaseOrders.detail.receiveDialog.overDelivery.excess", { count: excess })}
+      className="mt-2 flex flex-wrap items-center gap-2"
+      data-testid={`over-delivery-${itemId}`}
+    >
+      <span className="text-sm font-medium text-warning">
+        {t("purchaseOrders.detail.receiveDialog.overDelivery.excess", { count: excess })}
+      </span>
+      {options.map(({ decision, label }) => (
+        <Button
+          key={decision}
+          type="button"
+          size="sm"
+          variant={value === decision ? "default" : "outline"}
+          aria-pressed={value === decision}
+          className="max-sm:min-h-11"
+          onClick={() => onChange(itemId, decision)}
+        >
+          {label}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+export function OverDeliveryHint({ undecided }: { undecided: boolean }) {
+  const { t } = useTranslation("finance");
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+      <span>
+        {undecided
+          ? t("purchaseOrders.detail.receiveDialog.overDelivery.pickDecision")
+          : t("purchaseOrders.detail.receiveDialog.overDelivery.title")}
+      </span>
+      <InfoHint label={t("purchaseOrders.detail.receiveDialog.overDelivery.hintLabel")}>
+        {t("purchaseOrders.detail.receiveDialog.overDelivery.hint")}
+      </InfoHint>
+    </div>
+  );
+}
+
+/** Line note for the invoice check: units accepted into the order or returned to the vendor. */
+export function OverDeliveryNote({ item }: { item: PurchaseOrderItem }) {
+  const { t } = useTranslation("finance");
+  const accepted = item.quantity_over_accepted ?? 0;
+  const rejected = item.quantity_rejected ?? 0;
+  if (accepted <= 0 && rejected <= 0) return null;
+  return (
+    <div className="mt-1 text-xs text-warning" data-testid={`over-delivery-note-${item.id}`}>
+      {accepted > 0 && (
+        <div>{t("purchaseOrders.detail.overDelivery.accepted", { count: accepted })}</div>
+      )}
+      {rejected > 0 && (
+        <div>{t("purchaseOrders.detail.overDelivery.rejected", { count: rejected })}</div>
+      )}
+    </div>
+  );
+}

@@ -17,6 +17,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatCurrency } from "@/lib/utils";
+import { OverDeliveryNote } from "./ReceiveOverDelivery";
 import type { PurchaseOrderLineEditing } from "./usePurchaseOrderLineEditing";
 
 function QuantityCell({
@@ -139,7 +140,10 @@ function LineItemRow({
       }`}
     >
       <TableCell>{sku}</TableCell>
-      <TableCell>{name}</TableCell>
+      <TableCell>
+        {name}
+        <OverDeliveryNote item={item} />
+      </TableCell>
       <TableCell className="text-right">
         <QuantityCell
           item={item}

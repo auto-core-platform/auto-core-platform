@@ -265,7 +265,52 @@ describe('Purchase Order Receipt Flow (e2e)', () => {
         .send({
           items: [{ itemId: poItemIdFor(poResponse, catalogItemId), quantity: 10 }],
         })
-        .expect(400);
+        .expect(400)
+        .expect((res) =>
+          expect(res.body.code).toBe('PURCHASE_RECEIPT_EXCEEDS_ORDERED'),
+        );
+    });
+
+    it('should accept an over-delivery by raising the ordered quantity and noting it on the line', async () => {
+      const poResponse = await createPurchaseOrder([
+        { catalogItemId, quantity: 5, unitCost: 10 },
+      ]);
+      const poId = poResponse.body.id;
+      const itemId = poItemIdFor(poResponse, catalogItemId);
+
+      await request(app.getHttpServer())
+        .post(`/api/purchase-orders/${poId}/receive`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ items: [{ itemId, quantity: 7, overDelivery: 'ACCEPT' }] })
+        .expect(201);
+
+      const item = await prisma.purchaseOrderItem.findFirstOrThrow({
+        where: { id: itemId },
+      });
+      expect(Number(item.quantity)).toBe(7);
+      expect(Number(item.quantity_received)).toBe(7);
+      expect(Number(item.quantity_over_accepted)).toBe(2);
+    });
+
+    it('should reject an over-delivery by booking only the rest and noting the return on the line', async () => {
+      const poResponse = await createPurchaseOrder([
+        { catalogItemId, quantity: 5, unitCost: 10 },
+      ]);
+      const poId = poResponse.body.id;
+      const itemId = poItemIdFor(poResponse, catalogItemId);
+
+      await request(app.getHttpServer())
+        .post(`/api/purchase-orders/${poId}/receive`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ items: [{ itemId, quantity: 7, overDelivery: 'REJECT' }] })
+        .expect(201);
+
+      const item = await prisma.purchaseOrderItem.findFirstOrThrow({
+        where: { id: itemId },
+      });
+      expect(Number(item.quantity)).toBe(5);
+      expect(Number(item.quantity_received)).toBe(5);
+      expect(Number(item.quantity_rejected)).toBe(2);
     });
 
     it('should rollback transaction on ledger failure', async () => {

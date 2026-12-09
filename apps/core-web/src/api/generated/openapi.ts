@@ -8974,6 +8974,10 @@ export interface components {
             catalog_item?: components["schemas"]["CatalogItemResponseDto"];
             quantity: number;
             quantity_received: number;
+            /** @description Over-delivery accepted into the order quantity */
+            quantity_over_accepted: number;
+            /** @description Over-delivery returned to the vendor */
+            quantity_rejected: number;
             /** @example 12.50 */
             unit_cost: string;
         };
@@ -9000,6 +9004,11 @@ export interface components {
              * @description Free-stock bin for unlinked or released items. Required when a linked reservation slice was released.
              */
             locationId?: string;
+            /**
+             * @description Decision when quantity exceeds the open rest. ACCEPT raises the ordered quantity and books everything; REJECT books only the rest and notes the excess as returned to the vendor. Required (PURCHASE_RECEIPT_EXCEEDS_ORDERED) when the quantity exceeds the rest.
+             * @enum {string}
+             */
+            overDelivery?: "ACCEPT" | "REJECT";
         };
         ReceivePurchaseOrderDto: {
             items: components["schemas"]["ReceiveItemDto"][];

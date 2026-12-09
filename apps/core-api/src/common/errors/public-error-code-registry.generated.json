@@ -2370,6 +2370,14 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_RECEIPT_ACCEPT_RESERVED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_RECEIPT_EXCEEDS_ORDERED": {
+      "public": true,
+      "params": []
+    },
     "PUSH_MESSAGE_REJECTED": {
       "public": false,
       "params": []

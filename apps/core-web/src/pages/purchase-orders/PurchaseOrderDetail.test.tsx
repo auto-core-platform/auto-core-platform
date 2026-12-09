@@ -407,6 +407,24 @@ describe('PurchaseOrderDetail behavior', () => {
       ).toBeInTheDocument()
     })
 
+    it('notes accepted and returned over-delivery on the line for the invoice check', () => {
+      setPo({
+        ...draftPurchaseOrder,
+        status: 'PARTIAL',
+        items: [{ ...draftPurchaseOrder.items[0], quantity: 12, quantity_received: 10, quantity_over_accepted: 2, quantity_rejected: 3 }],
+      })
+      renderPage()
+
+      const note = screen.getByTestId('over-delivery-note-item-1')
+      expect(within(note).getByText('2 Stück Mehrlieferung angenommen')).toBeInTheDocument()
+      expect(within(note).getByText('3 Stück an Lieferant zurückgesendet')).toBeInTheDocument()
+    })
+
+    it('shows no over-delivery note for a regular line', () => {
+      renderPage()
+      expect(screen.queryByTestId('over-delivery-note-item-1')).not.toBeInTheDocument()
+    })
+
     it('disables deleting a received line and explains why', () => {
       setPo({
         ...draftPurchaseOrder,
@@ -949,6 +967,43 @@ describe('PurchaseOrderDetail behavior', () => {
       )
       expect(toast.success).toHaveBeenCalledWith(detail.toast.received)
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    it('asks accept or return for a quantity above the rest and blocks the receipt until chosen', () => {
+      const dialog = openDialog()
+      fireEvent.change(dialog.getByRole('spinbutton'), { target: { value: '3' } })
+
+      expect(dialog.getByText('2 Stück mehr als bestellt')).toBeInTheDocument()
+      const confirm = dialog.getByRole('button', { name: deFinance.actions.confirmReceipt })
+      expect(confirm).toBeDisabled()
+      fireEvent.click(confirm)
+      expect(receiveMutate).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['accept', 'ACCEPT'],
+      ['reject', 'REJECT'],
+    ] as const)('sends the %s decision with an over-delivery', (key, decision) => {
+      succeedWith(receiveMutate)
+      const dialog = openDialog()
+      fireEvent.change(dialog.getByRole('spinbutton'), { target: { value: '3' } })
+      fireEvent.click(dialog.getByRole('button', { name: detail.receiveDialog.overDelivery[key] }))
+      fireEvent.click(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt }))
+
+      expect(receiveMutate).toHaveBeenCalledWith(
+        { orderId: 'po-1', items: [{ itemId: 'item-1', quantity: 3, overDelivery: decision }] },
+        expect.any(Object),
+      )
+    })
+
+    it('sends no decision and asks for none when the quantity fits the rest', () => {
+      succeedWith(receiveMutate)
+      const dialog = openDialog()
+      fireEvent.change(dialog.getByRole('spinbutton'), { target: { value: '1' } })
+
+      expect(dialog.queryByTestId('over-delivery-item-1')).not.toBeInTheDocument()
+      fireEvent.click(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt }))
+      expect(receiveMutate.mock.calls[0][0].items[0]).not.toHaveProperty('overDelivery')
     })
 
     it('blocks the receipt while the warehouses are still loading', () => {

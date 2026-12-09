@@ -39,6 +39,13 @@ import { PurchaseOrderSummaryCards } from "./PurchaseOrderSummaryCards";
 import { QuickAddBar } from "./PurchaseOrderQuickAdd";
 import { PurchaseOrderEditGate } from "./PurchaseOrderEditGate";
 import { usePurchaseOrderEditAccess, type PurchaseOrderEditAccess } from "./usePurchaseOrderEditAccess";
+import {
+  OverDeliveryChoice,
+  OverDeliveryHint,
+  hasUndecidedExcess,
+  overDeliveryExcess,
+  type OverDeliveryDecision,
+} from "./ReceiveOverDelivery";
 import { ReceiveWarehouseSelect, warehousesOf } from "./ReceiveWarehouseSelect";
 import { LineItemsTable } from "./PurchaseOrderLineItems";
 import { usePurchaseOrderLineEditing } from "./usePurchaseOrderLineEditing";
@@ -214,6 +221,7 @@ function ReceiveGoodsDialog({
   const [receiveQuantities, setReceiveQuantities] = useState<
     Record<string, number>
   >({});
+  const [decisions, setDecisions] = useState<Record<string, OverDeliveryDecision>>({});
   const receiveGoods = useReceiveGoods();
   const [warehouseId, setWarehouseId] = useState("");
   const locations = useLocations({ enabled: open });
@@ -224,12 +232,19 @@ function ReceiveGoodsDialog({
     setReceiveQuantities((prev) => ({ ...prev, [itemId]: qty }));
   };
 
+  const undecided = hasUndecidedExcess(po.items, receiveQuantities, decisions);
+  const hasExcess = po.items.some((item) => overDeliveryExcess(item, receiveQuantities[item.id] ?? 0) > 0);
+
   const handleSubmit = () => {
     const itemsToReceive = Object.entries(receiveQuantities)
       .filter(([, qty]) => qty > 0)
-      .map(([itemId, quantity]) => ({ itemId, quantity }));
+      .map(([itemId, quantity]) => {
+        const item = po.items.find((i) => i.id === itemId);
+        const decision = item && overDeliveryExcess(item, quantity) > 0 ? decisions[itemId] : undefined;
+        return { itemId, quantity, ...(decision ? { overDelivery: decision } : {}) };
+      });
 
-    if (itemsToReceive.length === 0) return;
+    if (itemsToReceive.length === 0 || undecided) return;
     if (needsWarehouse && !warehouseId) return;
 
     receiveGoods.mutate(
@@ -243,6 +258,7 @@ function ReceiveGoodsDialog({
           toast.success(t("purchaseOrders.detail.toast.received"));
           onOpenChange(false);
           setReceiveQuantities({});
+          setDecisions({});
         },
         onError: (error) => {
           toast.error(getErrorMessage(error, t("purchaseOrders.detail.toast.receiveFailed")));
@@ -293,7 +309,6 @@ function ReceiveGoodsDialog({
                       <Input
                         type="number"
                         min="0"
-                        max={remaining}
                         step="0.001"
                         className="text-right max-sm:min-h-11"
                         placeholder="0"
@@ -305,6 +320,16 @@ function ReceiveGoodsDialog({
                           )
                         }
                       />
+                      {overDeliveryExcess(item, receiveQuantities[item.id] ?? 0) > 0 && (
+                        <OverDeliveryChoice
+                          itemId={item.id}
+                          excess={overDeliveryExcess(item, receiveQuantities[item.id] ?? 0)}
+                          value={decisions[item.id]}
+                          onChange={(itemId, decision) =>
+                            setDecisions((prev) => ({ ...prev, [itemId]: decision }))
+                          }
+                        />
+                      )}
                     </TableCell>
                   </TableRow>
                 );
@@ -312,6 +337,8 @@ function ReceiveGoodsDialog({
             </TableBody>
           </Table>
         </div>
+
+        {hasExcess && <OverDeliveryHint undecided={undecided} />}
 
         <DialogFooter>
           <Button variant="outline" className="max-sm:min-h-11" onClick={() => onOpenChange(false)}>
@@ -321,7 +348,7 @@ function ReceiveGoodsDialog({
             pending={receiveGoods.isPending}
             label={t("actions.confirmReceipt")}
             onClick={handleSubmit}
-            disabled={locations.isLoading || (needsWarehouse && !warehouseId)}
+            disabled={locations.isLoading || (needsWarehouse && !warehouseId) || undecided}
             className="max-sm:min-h-11"
           />
         </DialogFooter>
