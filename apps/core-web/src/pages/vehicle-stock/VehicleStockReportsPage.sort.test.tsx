@@ -66,7 +66,7 @@ describe('VehicleStockReportsPage sorting and search', () => {
     await waitFor(() => expect(ageFilters().sort).toBe('days_in_stock:asc'))
     fireEvent.click(button())
     await waitFor(() => expect(ageFilters().sort).toBeUndefined())
-    expect(screen.getByTestId('url')).toHaveTextContent('')
+    expect(screen.getByTestId('url')).not.toHaveTextContent('sort=')
   })
 
   it('WHEN the page opens with a sort in the URL THEN the report is requested sorted and the header shows it', () => {

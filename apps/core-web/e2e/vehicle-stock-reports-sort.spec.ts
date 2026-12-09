@@ -17,7 +17,6 @@ const AGE_BY_COST_DESC = {
   meta: META,
   summary: { over_90_count: 2, over_90_cost_basis: '30000.00', bucket_counts: {} },
 };
-const AGE_EMPTY = { data: [], meta: { ...META, total: 0, totalPages: 0, pageCount: 0 }, summary: AGE_BY_COST_DESC.summary };
 const MARGIN_WEAKEST_FIRST = {
   data: [
     { id: 's-1', sale_number: 'VK-1', vehicle_id: 'v-1', make: 'VW', model: 'Golf', year: 2020, inventory_role: 'USED', invoice_date: '2026-10-05T00:00:00.000Z', sale_price: '9000.00', cost_basis_snapshot: '9500.00', gross_margin_eur: '-500.00', gross_margin_percent: '-5.56', days_to_sell: 40, margin_taxed: false },
@@ -27,13 +26,30 @@ const MARGIN_WEAKEST_FIRST = {
   totals: { count: 2, gross_margin_total: '2500.00', gross_margin_average: '1250.00', gross_margin_known_count: 2, gross_margin_unknown_count: 0, by_inventory_role: {} },
 };
 
+// Uncaught page errors, app console errors and failing report requests count; unmocked app-shell endpoints are ignored.
+function watchErrors(page: Page) {
+  const problems: string[] = [];
+  page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
+  page.on('console', (msg) => {
+    if (msg.type() === 'error' && !msg.text().startsWith('Failed to load resource')) problems.push(`console: ${msg.text()}`);
+  });
+  page.on('response', (res) => {
+    if (res.url().includes('/api/vehicle-stock/reports') && res.status() >= 400) problems.push(`http ${res.status()}: ${res.url()}`);
+  });
+  return problems;
+}
+
 async function mockReports(page: Page, requests: URL[], age: unknown = AGE_BY_COST_DESC) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
   );
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/stock-age'), (route) => {
-    requests.push(new URL(route.request().url()));
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(age) });
+    const url = new URL(route.request().url());
+    requests.push(url);
+    const q = url.searchParams.get('q')?.toLowerCase();
+    const matches = (age as typeof AGE_BY_COST_DESC).data.filter((row) => !q || [row.plate, row.vin, row.make, row.model].some((value) => value?.toLowerCase().includes(q)));
+    const body = { ...(age as typeof AGE_BY_COST_DESC), data: matches, meta: { ...META, total: matches.length } };
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
   });
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/margin'), (route) => {
     requests.push(new URL(route.request().url()));
@@ -50,6 +66,7 @@ for (const { name, width, height } of [
 
     test(`WHEN the cost basis header is clicked THEN the most expensive vehicle is on top (${name})`, async ({ page }, testInfo) => {
       const requests: URL[] = [];
+      const problems = watchErrors(page);
       await mockReports(page, requests);
       await page.goto('/vehicle-stock/reports');
 
@@ -63,11 +80,13 @@ for (const { name, width, height } of [
       await expect(page.getByRole('row').nth(1)).toContainText('Volvo V60');
       await expect(page.getByRole('row').nth(1)).toContainText('23.500,00');
       expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0);
+      expect(problems, 'console, page or report request errors').toEqual([]);
       await testInfo.attach(`reports-sort-cost-basis-desc-de-${name}`, { body: await page.screenshot(), contentType: 'image/png' });
     });
 
     test(`WHEN the gross margin header is clicked twice THEN the weakest margin is on top (${name})`, async ({ page }, testInfo) => {
       const requests: URL[] = [];
+      const problems = watchErrors(page);
       await mockReports(page, requests);
       await page.goto('/vehicle-stock/reports');
       await page.getByRole('tab', { name: 'Rohertrag' }).click();
@@ -80,31 +99,36 @@ for (const { name, width, height } of [
       await expect.poll(() => requests.at(-1)?.searchParams.get('sort')).toBe('gross_margin_eur:asc');
       await expect(page.getByRole('columnheader', { name: 'Sortieren nach Rohertrag', exact: true })).toHaveAttribute('aria-sort', 'ascending');
       await expect(page.getByRole('row').nth(1)).toContainText('VK-1');
+      expect(problems, 'console, page or report request errors').toEqual([]);
       await testInfo.attach(`reports-sort-margin-asc-de-${name}`, { body: await page.screenshot(), contentType: 'image/png' });
     });
 
     test(`WHEN a plate is searched THEN the report is filtered and a miss shows the empty state (${name})`, async ({ page }, testInfo) => {
       const requests: URL[] = [];
+      const problems = watchErrors(page);
       await mockReports(page, requests);
       await page.goto('/vehicle-stock/reports');
+      await expect(page.getByRole('row').nth(2)).toContainText('W-200CD');
 
       await page.getByRole('searchbox', { name: 'Fahrzeug suchen' }).fill('W-100');
       await expect.poll(() => requests.at(-1)?.searchParams.get('q')).toBe('W-100');
       await expect(page).toHaveURL(/q=W-100/);
+      await expect(page.getByText('W-200CD')).toHaveCount(0);
+      await expect(page.getByRole('row')).toHaveCount(2);
+      await expect(page.getByRole('row').nth(1)).toContainText('W-100AB');
       await testInfo.attach(`reports-search-plate-de-${name}`, { body: await page.screenshot(), contentType: 'image/png' });
 
-      await page.unroute(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/stock-age'));
-      await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/stock-age'), (route) =>
-        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(AGE_EMPTY) }),
-      );
       await page.getByRole('searchbox', { name: 'Fahrzeug suchen' }).fill('ZZZ');
-      await expect(page.getByText('Kein Fahrzeug passt zur Suche.')).toBeVisible();
+      const empty = page.getByText('Kein Fahrzeug passt zur Suche.');
+      await expect(empty).toBeVisible();
+      await empty.scrollIntoViewIfNeeded();
+      expect(problems, 'console, page or report request errors').toEqual([]);
       await testInfo.attach(`reports-search-empty-de-${name}`, { body: await page.screenshot(), contentType: 'image/png' });
     });
   });
 }
 
-test('WHEN the report request fails THEN the sortable headers stay visible without raw keys', async ({ page }, testInfo) => {
+test('WHEN the report request is failing THEN the sortable headers stay visible without raw keys', async ({ page }, testInfo) => {
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
   );
