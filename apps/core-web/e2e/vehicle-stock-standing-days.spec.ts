@@ -64,7 +64,7 @@ const STOCK_URL = '/vehicle-stock?filter_stock_status=IN_STOCK';
 
 test.describe('AUT-1695: Vehicle stock list — Standtage, price, km, Art, Reserviert für', () => {
   test('WHEN the list opens THEN Standtage, price, km, Art and Reserviert für show and the long-stander is flagged', async ({ page }, testInfo) => {
-      const errors = trackErrors(page);
+    const errors = trackErrors(page);
     await mockCursorList(page, { path: '/api/vehicle-stock', rows, filterRows });
     await new AutoCorePage(page, DE_VEHICLE_STOCK.stockList.addVehicle).navigate(STOCK_URL);
 
@@ -86,7 +86,7 @@ test.describe('AUT-1695: Vehicle stock list — Standtage, price, km, Art, Reser
   });
 
   test('WHEN Standtage is sorted descending THEN the request is cursor-based and the Volvo V60 is on top', async ({ page }, testInfo) => {
-      const errors = trackErrors(page);
+    const errors = trackErrors(page);
     const requests = await mockCursorList(page, { path: '/api/vehicle-stock', rows, filterRows });
     await new AutoCorePage(page, DE_VEHICLE_STOCK.stockList.addVehicle).navigate(STOCK_URL);
     await expect(page.getByText('Volvo V60')).toBeVisible();
@@ -108,7 +108,7 @@ test.describe('AUT-1695: Vehicle stock list — Standtage, price, km, Art, Reser
   });
 
   test('WHEN the reserving customer is searched THEN the reserved vehicle is found, and an unknown name shows the empty state', async ({ page }, testInfo) => {
-      const errors = trackErrors(page);
+    const errors = trackErrors(page);
     const requests = await mockCursorList(page, { path: '/api/vehicle-stock', rows, filterRows });
     await new AutoCorePage(page, DE_VEHICLE_STOCK.stockList.addVehicle).navigate(STOCK_URL);
     const search = page.getByPlaceholder(deVehicleStock.stockList.searchPlaceholder);
