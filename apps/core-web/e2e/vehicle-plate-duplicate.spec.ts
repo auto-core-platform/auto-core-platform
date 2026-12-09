@@ -75,7 +75,7 @@ for (const width of [375, 1280]) {
       const calls = await mockVehicles(page)
       const dialog = await openCreateDialog(page)
       await dialog.getByLabel(deVehicles.dialog.plate).fill('W 12345 AB')
-      await dialog.getByLabel(deVehicles.dialog.engineCode).focus()
+      await dialog.getByLabel(deVehicles.dialog.model).focus()
 
       const hint = dialog.getByTestId('vehicle-plate-conflict')
       await expect(hint).toContainText(notice)
