@@ -919,11 +919,11 @@ describe('Global search (e2e)', () => {
         types: 'invoice',
       });
       expect(partial[0].results.map((r) => r.id)).toContain(ids.invoice);
-      const draft = await prismaA.invoice.findUniqueOrThrow({
+      const draft = await prismaA.invoice.findFirst({
         where: { id: ids.invoice },
         select: { draft_number: true },
       });
-      const byDraft = await groupsFor(adminToken, draft.draft_number, {
+      const byDraft = await groupsFor(adminToken, draft!.draft_number, {
         types: 'invoice',
       });
       expect(byDraft[0].results.map((r) => r.id)).toContain(ids.invoice);
