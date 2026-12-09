@@ -13,6 +13,7 @@ const golf = {
   sales_orders: [], workshop_orders: [], invoices: [],
 }
 const corsa = { ...golf, id: 'veh-corsa', make: 'Opel', model: 'Corsa', plate: 'K 1', customer: null }
+const created = { ...corsa, id: 'veh-new', make: 'Opel', model: 'Corsa', plate: 'W 12345 AB' }
 const notice = 'Kennzeichen ist bei VW Golf VII (Max Mustermann) eingetragen'
 
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
@@ -30,9 +31,10 @@ async function mockVehicles(page: Page) {
     const request = route.request()
     if (request.method() === 'POST') {
       calls.posts += 1
-      return route.fulfill(json({ ...corsa, id: 'veh-new' }, 201))
+      return route.fulfill(json(created, 201))
     }
-    const rows = new URL(request.url()).searchParams.get('search')?.toUpperCase().includes('W12345AB') ? [golf] : []
+    const isPlateLookup = new URL(request.url()).searchParams.get('search')?.toUpperCase().includes('W12345AB')
+    const rows = isPlateLookup ? [golf] : calls.posts > 0 ? [created] : []
     return route.fulfill(json(createMockListResponse(rows)))
   })
   return calls
@@ -82,10 +84,13 @@ for (const width of [375, 1280]) {
 
       await hint.getByRole('button', { name: deVehicles.plateConflict.createAnyway }).click()
       await expect(dialog).toBeHidden()
-      await expect(page.getByText(deVehicles.dialog.created)).toBeVisible()
+      const toast = page.locator('[data-sonner-toast]', { hasText: deVehicles.dialog.created })
+      await expect(toast).toBeVisible()
+      await expect(toast).toHaveCSS('opacity', '1')
+      await expect(page.getByText('Opel Corsa').first()).toBeVisible()
       expect(calls.posts).toBe(1)
       expect(errors).toEqual([])
-      await testInfo.attach(`vehicle-plate-duplicate-created-anyway-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await testInfo.attach(`vehicle-plate-duplicate-created-anyway-de-${width}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
     })
 
     test(`WHEN Fahrzeug öffnen is chosen THEN the dialog closes and the existing vehicle opens (${width})`, async ({ page }, testInfo) => {
@@ -128,36 +133,39 @@ for (const width of [375, 1280]) {
   test.describe(`detail ${width}px`, () => {
     test.use({ viewport: { width, height: 844 } })
 
-  test(`WHEN the plate is changed on the detail to an existing one THEN a notice shows and nothing is saved until Trotzdem speichern (${width})`, async ({ page }, testInfo) => {
-    const errors = trackErrors(page)
-    await mockShell(page)
-    const calls = { patches: 0 }
-    await mockVehicles(page)
-    await mockDetailRoutes(page, corsa.id)
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${corsa.id}`), (route) => {
-      if (route.request().method() === 'PATCH') {
-        calls.patches += 1
-        return route.fulfill(json({ ...corsa, plate: 'W 12345 AB' }))
-      }
-      return route.fulfill(json(corsa))
+    test(`WHEN the plate is changed on the detail to an existing one THEN a notice shows and nothing is saved until Trotzdem speichern (${width})`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await mockShell(page)
+      const calls = { patches: 0 }
+      await mockVehicles(page)
+      await mockDetailRoutes(page, corsa.id)
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${corsa.id}`), (route) => {
+        if (route.request().method() === 'PATCH') {
+          calls.patches += 1
+          return route.fulfill(json({ ...corsa, plate: 'W 12345 AB' }))
+        }
+        return route.fulfill(json(corsa))
+      })
+      await page.goto(`/vehicles/${corsa.id}`)
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 20_000 })
+      await page.waitForLoadState('networkidle')
+      await page.getByRole('button', { name: 'K 1', exact: true }).click()
+      const input = page.getByRole('textbox', { name: deVehicles.detail.aria.plate })
+      await expect(input).toBeFocused()
+      await expect(input).toHaveValue('K 1')
+      await input.fill('W 12345 AB')
+      await expect(input).toHaveValue('W 12345 AB')
+      await input.press('Enter')
+
+      const hint = page.getByTestId('vehicle-plate-conflict')
+      await expect(hint).toContainText(notice)
+      expect(calls.patches).toBe(0)
+      await testInfo.attach(`vehicle-plate-duplicate-detail-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await hint.getByRole('button', { name: deVehicles.plateConflict.saveAnyway }).click()
+      await expect.poll(() => calls.patches).toBe(1)
+      await expect(hint).toBeHidden()
+      expect(errors).toEqual([])
     })
-    await page.goto(`/vehicles/${corsa.id}`)
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 20_000 })
-    await page.waitForLoadState('networkidle')
-    await page.getByRole('button', { name: 'K 1', exact: true }).click()
-    const input = page.getByRole('textbox', { name: deVehicles.detail.aria.plate })
-    await input.fill('W 12345 AB')
-    await input.press('Enter')
-
-    const hint = page.getByTestId('vehicle-plate-conflict')
-    await expect(hint).toContainText(notice)
-    expect(calls.patches).toBe(0)
-    await testInfo.attach(`vehicle-plate-duplicate-detail-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
-
-    await hint.getByRole('button', { name: deVehicles.plateConflict.saveAnyway }).click()
-    await expect.poll(() => calls.patches).toBe(1)
-    await expect(hint).toBeHidden()
-    expect(errors).toEqual([])
-  })
   })
 }
