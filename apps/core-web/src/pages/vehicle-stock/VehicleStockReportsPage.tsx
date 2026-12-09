@@ -116,6 +116,19 @@ async function exportReportCsv(
   }
 }
 
+/** Active age-report filters; "ALL" means no filter. */
+function buildAgeFilters(
+  { bucket, inventoryRole, stockStatus }: { bucket: string; inventoryRole: string; stockStatus: string },
+  sortAndSearch: AgeExportFilters,
+): AgeExportFilters {
+  return {
+    ...sortAndSearch,
+    ...(bucket !== 'ALL' ? { bucket: bucket as VehicleStockAgeBucket } : {}),
+    ...(inventoryRole !== 'ALL' ? { inventory_role: inventoryRole } : {}),
+    ...(stockStatus !== 'ALL' ? { stock_status: stockStatus } : {}),
+  }
+}
+
 type ReportActions = ReturnType<typeof useVehicleStockReportsActions>['actions']
 
 function AgeBucketButtons({ actions, record, runContext, access, bucket, summary }: {
@@ -171,13 +184,7 @@ export default function VehicleStockReportsPage() {
 
   const formatMoney = (value: string | null) => (value === null ? emDash : formatCurrency(value))
 
-  const ageExportFilters: AgeExportFilters = {
-    ...sortQuery,
-    ...searchQuery,
-    ...(bucket !== 'ALL' ? { bucket: bucket as VehicleStockAgeBucket } : {}),
-    ...(inventoryRole !== 'ALL' ? { inventory_role: inventoryRole } : {}),
-    ...(stockStatus !== 'ALL' ? { stock_status: stockStatus } : {}),
-  }
+  const ageExportFilters = buildAgeFilters({ bucket, inventoryRole, stockStatus }, { ...sortQuery, ...searchQuery })
   const ageReport = useVehicleStockAgeReport({ page, limit: 25, ...ageExportFilters })
   const marginReport = useVehicleStockMarginReport({ from, to, page, limit: 25, ...sortQuery })
   const ageRows = ageReport.data?.data ?? []
