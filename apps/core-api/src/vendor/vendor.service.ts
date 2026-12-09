@@ -13,6 +13,11 @@ import {
   normalizeVendorAccountNumber,
   type VendorMatchReason,
 } from './vendor-duplicate.js';
+import {
+  normalizeVendorBank,
+  toVendorBankChanges,
+  type VendorBankChange,
+} from './vendor-bank.js';
 
 const DUPLICATE_CANDIDATE_LIMIT = 5;
 
@@ -57,6 +62,8 @@ export class VendorService {
     name: string;
     email: string;
     accountNumber: string;
+    iban?: string | null;
+    bic?: string | null;
     brandIds?: number[];
     paymentTermDays?: number | null;
     skontoDays?: number | null;
@@ -79,6 +86,7 @@ export class VendorService {
     }
 
     assertValidPaymentTerms(data);
+    const bank = normalizeVendorBank(data);
 
     const accountNumber = normalizeVendorAccountNumber(data.accountNumber);
     await this.assertAccountNumberFree(tenantId, accountNumber);
@@ -90,6 +98,7 @@ export class VendorService {
           name: data.name,
           email: data.email,
           account_number: accountNumber,
+          ...bank,
           payment_term_days: data.paymentTermDays,
           skonto_days: data.skontoDays,
           skonto_percent: data.skontoPercent,
@@ -277,6 +286,8 @@ export class VendorService {
       name?: string;
       email?: string;
       accountNumber?: string;
+      iban?: string | null;
+      bic?: string | null;
       brandIds?: number[];
       paymentTermDays?: number | null;
       skontoDays?: number | null;
@@ -296,6 +307,7 @@ export class VendorService {
       existing,
       data.accountNumber,
     );
+    const bank = normalizeVendorBank(data);
 
     assertValidPaymentTerms({
       paymentTermDays:
@@ -333,6 +345,7 @@ export class VendorService {
           name: data.name,
           email: data.email,
           account_number: accountNumber,
+          ...bank,
           payment_term_days: data.paymentTermDays,
           skonto_days: data.skontoDays,
           skonto_percent: data.skontoPercent,
@@ -355,6 +368,44 @@ export class VendorService {
       );
 
     return vendor;
+  }
+
+  /** Who changed the IBAN or BIC and when, newest first. Values are masked. */
+  async getBankHistory(vendorId: string): Promise<VendorBankChange[]> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const vendor = await this.prisma.vendor.findFirst({
+      where: { id: vendorId, tenant_id: tenantId },
+      select: { id: true },
+    });
+    if (!vendor) {
+      throw new NotFoundException(`Vendor ${vendorId} not found`);
+    }
+    const rows = await this.prisma.auditLog.findMany({
+      where: {
+        tenant_id: tenantId,
+        entity_type: 'Vendor',
+        entity_id: vendorId,
+        OR: [
+          { action: 'CREATE' },
+          {
+            action: 'UPDATE',
+            OR: [
+              { changed_fields: { array_contains: 'iban' } },
+              { changed_fields: { array_contains: 'bic' } },
+            ],
+          },
+        ],
+      },
+      orderBy: { occurred_at: 'desc' },
+      take: 50,
+      select: {
+        before: true,
+        after: true,
+        actor_email: true,
+        occurred_at: true,
+      },
+    });
+    return toVendorBankChanges(rows);
   }
 
   async remove(id: string): Promise<Vendor> {
