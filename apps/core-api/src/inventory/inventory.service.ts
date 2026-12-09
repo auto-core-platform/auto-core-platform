@@ -33,9 +33,24 @@ import {
 import { findStockAtOtherMemberSites } from './inventory-other-sites.js';
 import { toCatalogItemResponseDto } from './catalog-item-response.mapper.js';
 
-function buildCatalogItemInclude(tenantId: string, siteId: string) {
+function buildCatalogItemInclude(
+  tenantId: string,
+  siteId: string,
+  withBrandVendors = false,
+) {
   return {
-    brand: true,
+    // Other-brand search hits name the vendors that supply the brand.
+    brand: withBrandVendors
+      ? {
+          include: {
+            vendors: {
+              where: { tenant_id: tenantId },
+              select: { id: true, name: true },
+              orderBy: { name: 'asc' as const },
+            },
+          },
+        }
+      : true,
     stocks: {
       where: {
         tenant_id: tenantId,
@@ -168,16 +183,17 @@ function buildLegacyInventoryWhere(
   if (params.brandId) {
     where.brand_id = params.brandId;
   }
-  if (params.vendorId) {
+  if (params.vendorId || params.notVendorId) {
     where.brand = {
       ...(where.brand as object),
-      vendors: { some: { id: params.vendorId, tenant_id: tenantId } },
-    };
-  }
-  if (params.notVendorId) {
-    where.brand = {
-      ...(where.brand as object),
-      vendors: { none: { id: params.notVendorId, tenant_id: tenantId } },
+      vendors: {
+        ...(params.vendorId
+          ? { some: { id: params.vendorId, tenant_id: tenantId } }
+          : {}),
+        ...(params.notVendorId
+          ? { none: { id: params.notVendorId, tenant_id: tenantId } }
+          : {}),
+      },
     };
   }
   if (params.location) {
@@ -420,7 +436,11 @@ export class InventoryService {
     return Promise.all([
       this.prisma.catalogItem.findMany({
         where,
-        include: buildCatalogItemInclude(tenantId, siteId),
+        include: buildCatalogItemInclude(
+          tenantId,
+          siteId,
+          Boolean(params.notVendorId),
+        ),
         orderBy: buildInventoryOrderBy(params.sortField, params.sortDirection),
         skip,
         take: pageSize,

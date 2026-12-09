@@ -81,6 +81,19 @@ function toVendorCosts(
   }));
 }
 
+/** Vendors supplying the item's brand; only loaded for other-brand searches. */
+function toBrandVendors(
+  item: CatalogItemWithStocksAndBrand,
+): { id: string; name: string }[] | undefined {
+  const brand = item.brand as {
+    vendors?: { id: string; name: string }[];
+  } | null;
+  return brand?.vendors?.map((vendor) => ({
+    id: vendor.id,
+    name: vendor.name,
+  }));
+}
+
 export function transformInventoryListItem(
   item: CatalogItemWithStocksAndBrand,
   atpService: AtpService,
@@ -108,6 +121,7 @@ export function transformInventoryListItem(
     name: item.name,
     brand: item.brand?.name || '',
     brand_id: item.brand_id,
+    ...(toBrandVendors(item) ? { brand_vendors: toBrandVendors(item) } : {}),
     price: Number(item.retail_price),
     cost_price: item.cost_price == null ? null : Number(item.cost_price),
     vendor_costs: toVendorCosts(item.vendorArticles),

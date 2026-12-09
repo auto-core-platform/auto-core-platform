@@ -28564,6 +28564,25 @@
             "type": "number",
             "nullable": true
           },
+          "brand_vendors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ]
+            },
+            "description": "Vendors supplying the brand; only set when notVendorId is used."
+          },
           "price": {
             "type": "number"
           },
@@ -28868,6 +28887,25 @@
           "brand_id": {
             "type": "number",
             "nullable": true
+          },
+          "brand_vendors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ]
+            },
+            "description": "Vendors supplying the brand; only set when notVendorId is used."
           },
           "price": {
             "type": "number"

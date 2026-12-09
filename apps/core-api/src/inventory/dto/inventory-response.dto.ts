@@ -88,6 +88,19 @@ export class InventoryItemResponseDto {
   @ApiProperty({ type: Number, required: false, nullable: true })
   brand_id?: number | null;
 
+  @ApiProperty({
+    type: 'array',
+    items: {
+      type: 'object',
+      properties: { id: { type: 'string' }, name: { type: 'string' } },
+      required: ['id', 'name'],
+    },
+    required: false,
+    description:
+      'Vendors supplying the brand; only set when notVendorId is used.',
+  })
+  brand_vendors?: { id: string; name: string }[];
+
   @ApiProperty()
   price!: number;
 

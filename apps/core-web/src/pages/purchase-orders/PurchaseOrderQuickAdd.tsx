@@ -30,7 +30,7 @@ function OtherBrandGroup({
 }) {
   const { t } = useTranslation("finance");
   return (
-    <CommandGroup heading={t("purchaseOrders.detail.otherBrandsGroup")}>
+    <CommandGroup heading={t("purchaseOrders.detail.otherBrandsGroup", { vendor: vendorName })}>
       {suggestions.map(({ item, vendorNames }) => (
         <CommandItem
           key={item.id}
@@ -45,13 +45,12 @@ function OtherBrandGroup({
             <div className="text-xs">
               {vendorNames.length > 0
                 ? t("purchaseOrders.detail.otherBrandHint", {
-                    vendor: vendorName,
-                    vendors: vendorNames.join(", "),
+                    vendors:
+                      vendorNames.length > 1
+                        ? `${vendorNames[0]} +${vendorNames.length - 1}`
+                        : vendorNames[0],
                   })
-                : t("purchaseOrders.detail.otherBrandNoVendor", {
-                    vendor: vendorName,
-                    brand: item.brand,
-                  })}
+                : t("purchaseOrders.detail.otherBrandNoVendor", { brand: item.brand })}
             </div>
           </div>
         </CommandItem>

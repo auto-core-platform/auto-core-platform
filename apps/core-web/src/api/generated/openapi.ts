@@ -8744,6 +8744,11 @@ export interface components {
             name: string;
             brand: string;
             brand_id?: number | null;
+            /** @description Vendors supplying the brand; only set when notVendorId is used. */
+            brand_vendors?: {
+                id: string;
+                name: string;
+            }[];
             price: number;
             cost_price?: number | null;
             vendor_costs?: components["schemas"]["InventoryVendorCostDto"][];
@@ -8824,6 +8829,11 @@ export interface components {
             name: string;
             brand: string;
             brand_id?: number | null;
+            /** @description Vendors supplying the brand; only set when notVendorId is used. */
+            brand_vendors?: {
+                id: string;
+                name: string;
+            }[];
             price: number;
             cost_price?: number | null;
             vendor_costs?: components["schemas"]["InventoryVendorCostDto"][];

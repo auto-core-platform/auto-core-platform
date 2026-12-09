@@ -15,6 +15,8 @@ export interface InventoryItem {
   vendor_costs?: { vendor_id: string; last_cost: number }[];
   quantity_available: number;
   brand: string;
+  /** Vendors supplying the brand (other-brand search hits only). */
+  brand_vendors?: { id: string; name: string }[];
 }
 
 interface StagedPOItem {

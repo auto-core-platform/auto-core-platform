@@ -17,7 +17,6 @@ registerGermanUiForTests()
 import * as purchaseOrderApi from '@/api/purchase-orders'
 import * as inventoryApi from '@/api/inventory'
 import * as locationsApi from '@/api/locations'
-import * as vendorsApi from '@/api/vendors'
 import * as purchaseInvoiceApi from '@/api/usePurchaseInvoices'
 
 const asMock = <T extends (...args: never[]) => unknown>(fn: T) =>
@@ -29,7 +28,6 @@ vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') 
 vi.mock('@/api/purchase-orders')
 vi.mock('@/api/inventory')
 vi.mock('@/api/locations')
-vi.mock('@/api/vendors')
 vi.mock('@/api/usePurchaseInvoices')
 vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual<typeof import('react-router-dom')>(
@@ -113,14 +111,6 @@ describe('PurchaseOrderDetail autosave', () => {
       isLoading: false,
     })
     asMock(locationsApi.useLocations).mockReturnValue({ data: [] })
-    asMock(vendorsApi.useVendors).mockReturnValue({
-      data: {
-        data: [
-          { id: 'vendor-1', name: 'Bosch Parts Direct', supportedBrands: [{ id: 1, name: 'Bosch' }] },
-          { id: 'vendor-2', name: 'Other Supplies', supportedBrands: [{ id: 2, name: 'Other' }] },
-        ],
-      },
-    })
     asMock(purchaseInvoiceApi.useUnbilledReceipts).mockReturnValue({
       data: [],
       isLoading: false,
@@ -204,7 +194,7 @@ const boschPart = {
   brand: 'Bosch',
 }
 const mergePart = { ...boschPart, id: 'catalog-1', sku: 'BRK-001', name: 'Brake pads' }
-const otherBrandPart = { ...boschPart, id: 'catalog-9', sku: 'OTH-009', name: 'Wiper', brand: 'Other' }
+const otherBrandPart = { ...boschPart, id: 'catalog-9', sku: 'OTH-009', name: 'Wiper', brand: 'Other', brand_vendors: [{ id: 'vendor-2', name: 'Other Supplies' }] }
 
 describe('PurchaseOrderDetail behavior', () => {
   let updateMutateAsync: ReturnType<typeof vi.fn>
@@ -727,11 +717,10 @@ describe('PurchaseOrderDetail behavior', () => {
       expect(screen.queryByText(detail.partsGroup)).not.toBeInTheDocument()
       await advance(100)
 
-      expect(inventoryApi.useInventory).toHaveBeenCalledWith({
-        search: 'brk',
-        pageSize: 20,
-        vendorId: draftPurchaseOrder.vendor_id,
-      })
+      expect(inventoryApi.useInventory).toHaveBeenCalledWith(
+        { search: 'brk', pageSize: 20, vendorId: draftPurchaseOrder.vendor_id },
+        { enabled: true },
+      )
       expect(screen.getByText(detail.partsGroup)).toBeInTheDocument()
       expect(screen.getByText('BRK-002')).toBeInTheDocument()
       expect(screen.getByText(/25,00/)).toBeInTheDocument()
@@ -747,17 +736,28 @@ describe('PurchaseOrderDetail behavior', () => {
       )
       const other = screen.getByTestId('po-other-brand-suggestion')
       expect(within(other).getByText('OTH-009')).toBeInTheDocument()
-      expect(other).toHaveTextContent(/Nicht bei .* – bestellbar bei Other Supplies/)
+      expect(screen.getByText(/^Nicht bei /)).toBeInTheDocument()
+      expect(other).toHaveTextContent(/Bestellbar bei Other Supplies/)
       fireEvent.click(other)
       expect(screen.getByText('Bestand: 4')).toBeInTheDocument()
       expect(qtyInput()).toBeDisabled()
     })
 
     it('says so when no vendor supplies the other brand', async () => {
-      asMock(vendorsApi.useVendors).mockReturnValue({ data: { data: [] } })
+      setInventory([boschPart], [{ ...otherBrandPart, brand_vendors: [] }])
       renderPage()
       await typeSearch('oth')
-      expect(screen.getByTestId('po-other-brand-suggestion')).toHaveTextContent(/kein Lieferant für Other/)
+      expect(screen.getByTestId('po-other-brand-suggestion')).toHaveTextContent(/Kein Lieferant für Other/)
+    })
+
+    it('shows the first supplier and the count of further suppliers of the other brand', async () => {
+      setInventory([boschPart], [{
+        ...otherBrandPart,
+        brand_vendors: [{ id: 'v-a', name: 'Alpha' }, { id: 'v-b', name: 'Beta' }, { id: 'v-c', name: 'Gamma' }],
+      }])
+      renderPage()
+      await typeSearch('oth')
+      expect(screen.getByTestId('po-other-brand-suggestion')).toHaveTextContent('Bestellbar bei Alpha +2')
     })
 
     it('shows the no-parts message when no suggestion matches the vendor brands', async () => {
