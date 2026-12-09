@@ -30,6 +30,7 @@ import {
   transformInventoryListItem,
   type CatalogItemWithStocksAndBrand,
 } from './inventory-item.transform.js';
+import { loadOnOrder, withOnOrder } from './inventory-on-order.js';
 import { findStockAtOtherMemberSites } from './inventory-other-sites.js';
 import { toCatalogItemResponseDto } from './catalog-item-response.mapper.js';
 
@@ -328,8 +329,17 @@ export class InventoryService {
       params.take || params.pageSize || params.limit || 10,
     );
     const pageCount = Math.ceil(total / resolvedPageSize);
+    const onOrder = await loadOnOrder(
+      this.prisma,
+      context.tenantId,
+      context.siteId,
+      items.map((item) => item.id),
+    );
     const transformedItems = items.map((item) =>
-      transformInventoryListItem(item, this.atpService, context.siteId),
+      withOnOrder(
+        transformInventoryListItem(item, this.atpService, context.siteId),
+        onOrder,
+      ),
     );
 
     return {
@@ -350,14 +360,14 @@ export class InventoryService {
     return this.scopeContext.read(
       scopeContextHeader,
       { id: 'InventoryController.findAll' },
-      ({ tx, tenantId, siteId, scopeContextDigest }) => {
+      async ({ tx, tenantId, siteId, scopeContextDigest }) => {
         const { field, direction, config } = resolveInventoryCursorSort(
           params.sortField,
           params.sortDirection,
         );
         const limit = parseInventoryCursorLimit(params);
         const baseWhere = buildLegacyInventoryWhere(tenantId, siteId, params);
-        return fetchKeysetListPage(
+        const page = await fetchKeysetListPage(
           {
             endpoint: INVENTORY_CURSOR_ENDPOINT,
             tenantId,
@@ -389,6 +399,16 @@ export class InventoryService {
               item[prismaField as keyof typeof item],
           },
         );
+        const onOrder = await loadOnOrder(
+          tx,
+          tenantId,
+          siteId,
+          page.data.map((row) => row.id),
+        );
+        return {
+          ...page,
+          data: page.data.map((row) => withOnOrder(row, onOrder)),
+        };
       },
     );
   }
@@ -472,11 +492,20 @@ export class InventoryService {
     const successor = item.superseded_by
       ? await this.resolveAvailableSuccessor(item, context)
       : null;
-    return transformInventoryDetailItem(
-      item,
-      this.atpService,
+    const onOrder = await loadOnOrder(
+      this.prisma,
+      context.tenantId,
       context.siteId,
-      successor,
+      [item.id],
+    );
+    return withOnOrder(
+      transformInventoryDetailItem(
+        item,
+        this.atpService,
+        context.siteId,
+        successor,
+      ),
+      onOrder,
     );
   }
 

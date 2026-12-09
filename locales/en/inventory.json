@@ -90,7 +90,8 @@
     "category": "Category",
     "location": "Location",
     "transferWorkflowHint": "Use a stock transfer workflow to move quantity and create ledger entries.",
-    "notAvailable": "N/A"
+    "notAvailable": "N/A",
+    "onOrder": "On order / in transit"
   },
   "partsList": {
     "title": "Inventory",
@@ -106,11 +107,14 @@
       "storageLocation": "Storage location",
       "available": "Available",
       "price": "Price",
-      "defaultLocation": "Default bin"
+      "defaultLocation": "Default bin",
+      "onOrder": "On order"
     },
     "quantityPieces": "{{qty}} pcs",
     "lowStock": "Low stock",
-    "notAvailable": "N/A"
+    "notAvailable": "N/A",
+    "onOrderPurchaseOrder": "Order {{number}}",
+    "onOrderTransfer": "Transfer {{number}}"
   },
   "bulk": {
     "heading": "Selection",
