@@ -274,7 +274,9 @@ describe('InventoryItemMutationsService', () => {
   it('books the last EK when no average exists and null when nothing is known', async () => {
     prisma.catalogItem.findFirst.mockResolvedValue({ id: 'item-1' });
     tx.inventoryValuation.findFirst.mockResolvedValue(null);
-    valuationService.resolveLastEk.mockResolvedValueOnce(new Prisma.Decimal('7.5'));
+    valuationService.resolveLastEk.mockResolvedValueOnce(
+      new Prisma.Decimal('7.5'),
+    );
 
     await service.receiveStock('item-1', { locationId: 'loc-1', quantity: 1 });
     await service.receiveStock('item-1', { locationId: 'loc-1', quantity: 1 });

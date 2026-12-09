@@ -29,6 +29,8 @@ type InlineEditProps = {
   title?: string
   /** When true, uses a tel keyboard and autocomplete for phone numbers. */
   phone?: boolean
+  /** Text at the field for a refused save (such as a taken VIN); null keeps the error to the caller's toast. */
+  describeSaveError?: (error: unknown) => React.ReactNode
 }
 
 function getFocusableElements() {
@@ -133,6 +135,7 @@ type InlineEditSessionOptions = {
   emptyText?: string
   onSave: (nextValue: string) => Promise<void> | void
   schema?: ZodType<string>
+  describeSaveError?: (error: unknown) => React.ReactNode
 }
 
 /** Owns the draft value, focus, saving flag and validation error of an edit session. */
@@ -143,16 +146,18 @@ function useInlineEditSession({
   emptyText,
   onSave,
   schema,
+  describeSaveError,
 }: InlineEditSessionOptions) {
   const { t } = useTranslation('common')
   const normalizedValue = value ?? ''
   const [isEditing, setIsEditing] = React.useState(false)
   const [draftValue, setDraftValue] = React.useState(normalizedValue)
   const [isSaving, setIsSaving] = React.useState(false)
-  const [validationError, setValidationError] = React.useState<string | null>(null)
+  const [validationError, setValidationError] = React.useState<React.ReactNode>(null)
   const inputRef = React.useRef<HTMLInputElement>(null)
   const textareaRef = React.useRef<HTMLTextAreaElement>(null)
   const skipBlurCommitRef = React.useRef(false)
+  const savingRef = React.useRef(false)
 
   React.useEffect(() => {
     if (!isEditing) {
@@ -191,6 +196,8 @@ function useInlineEditSession({
   )
 
   const commitEdit = React.useCallback(async () => {
+    // Disabling the input while saving blurs it; that blur must not send the same value a second time.
+    if (savingRef.current) return false
     if (draftValue === normalizedValue) {
       setValidationError(null)
       closeEditor()
@@ -206,14 +213,19 @@ function useInlineEditSession({
     setValidationError(null)
 
     try {
+      savingRef.current = true
       setIsSaving(true)
       await onSave(draftValue)
       closeEditor()
       return true
+    } catch (error) {
+      setValidationError(describeSaveError?.(error) ?? null)
+      throw error
     } finally {
+      savingRef.current = false
       setIsSaving(false)
     }
-  }, [closeEditor, draftValue, normalizedValue, onSave, rejectDraft, schema, t])
+  }, [closeEditor, describeSaveError, draftValue, normalizedValue, onSave, rejectDraft, schema, t])
 
   const handleBlur = () => {
     if (skipBlurCommitRef.current) {
@@ -261,7 +273,7 @@ interface InlineEditorBaseProps {
   draftValue: string
   onChange: (val: string) => void
   onBlur: () => void
-  validationError: string | null
+  validationError: React.ReactNode
   isSaving: boolean
   placeholder?: string
   ariaLabel?: string
@@ -269,7 +281,7 @@ interface InlineEditorBaseProps {
   maxLength?: number
 }
 
-function InlineEditError({ errorId, message }: { errorId: string; message: string }) {
+function InlineEditError({ errorId, message }: { errorId: string; message: React.ReactNode }) {
   return <p id={errorId} className='mt-1 text-xs text-destructive' role='alert'>{message}</p>
 }
 
@@ -483,6 +495,7 @@ export function InlineEdit({
   ariaLabel,
   title,
   phone,
+  describeSaveError,
 }: InlineEditProps) {
   const session = useInlineEditSession({
     mode,
@@ -491,6 +504,7 @@ export function InlineEdit({
     emptyText,
     onSave,
     schema,
+    describeSaveError,
   })
   const editorProps = {
     draftValue: session.draftValue,
