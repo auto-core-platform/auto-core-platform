@@ -731,7 +731,11 @@
       "saveVendor": "Save vendor",
       "created": "Vendor created",
       "createFailed": "Failed to create vendor",
-      "createUnconfirmed": "Vendor not confirmed. Check the vendor list before creating it again."
+      "createUnconfirmed": "Vendor not confirmed. Check the vendor list before creating it again.",
+      "errors": {
+        "nameRequired": "Name must not be blank",
+        "accountNumberRequired": "Account number must not be blank"
+      }
     }
   },
   "purchaseInvoices": {

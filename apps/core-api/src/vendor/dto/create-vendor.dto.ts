@@ -1,5 +1,4 @@
 import {
-  IsString,
   IsNotEmpty,
   IsEmail,
   IsArray,
@@ -9,18 +8,20 @@ import {
   Max,
   Min,
 } from 'class-validator';
+import { TrimmedNonEmptyString } from '../../common/decorators/trimmed-non-empty-string.decorator.js';
+
+export const VENDOR_NAME_MAX_LENGTH = 200;
+export const VENDOR_ACCOUNT_NUMBER_MAX_LENGTH = 50;
 
 export class CreateVendorDto {
-  @IsString()
-  @IsNotEmpty()
+  @TrimmedNonEmptyString(VENDOR_NAME_MAX_LENGTH)
   name!: string;
 
   @IsEmail()
   @IsNotEmpty()
   email!: string;
 
-  @IsString()
-  @IsNotEmpty()
+  @TrimmedNonEmptyString(VENDOR_ACCOUNT_NUMBER_MAX_LENGTH)
   accountNumber!: string;
 
   @IsArray()
