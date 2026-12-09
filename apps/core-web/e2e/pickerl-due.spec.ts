@@ -305,9 +305,6 @@ test.describe('Pickerl due list and dashboard widgets', () => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/pickerl-due'), async (route) => {
       const url = new URL(route.request().url())
       const contactedParam = url.searchParams.get('contacted')
-      if (contactedParam === 'no') {
-        scenario5Windows.push(url.searchParams.get('window'))
-      }
       const rows = [
         {
           id: 'v-consented',
@@ -494,6 +491,9 @@ test.describe('Pickerl due list and dashboard widgets', () => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/pickerl-due'), async (route) => {
       const url = new URL(route.request().url())
       const contactedParam = url.searchParams.get('contacted')
+      if (contactedParam === 'no') {
+        scenario5Windows.push(url.searchParams.get('window'))
+      }
       const rows = [
         {
           id: 'v-consented',
