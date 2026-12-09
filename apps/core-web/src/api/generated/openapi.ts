@@ -18109,6 +18109,8 @@ export interface components {
             href: string;
             /** @description 1 exact, 0.8 prefix, 0.5 contains. */
             score: number;
+            /** @description True for a similarity hit (probable typo), ranked after all exact hits. */
+            fuzzy?: boolean;
             /**
              * Format: uuid
              * @description Owning site for site-scoped types.
