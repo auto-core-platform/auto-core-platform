@@ -102,6 +102,7 @@ describe('PurchaseBillDetailPage (AUT-659)', () => {
       data: {
         ...postedBill,
         vendor_id: 'v-1',
+        vendor: { id: 'v-1', name: 'Teile GmbH' },
         lines: [
           {
             ...postedBill.lines[0],

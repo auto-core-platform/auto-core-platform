@@ -33,7 +33,7 @@ export function PurchaseBillSummaryCard({ invoice }: { invoice: PurchaseInvoice 
                     <h1 className="text-2xl font-semibold tracking-tight">{invoice.vendor_invoice_number}</h1>
                     <p className="text-muted-foreground">
                         {invoice.vendor ? (
-                            <Link to={`/vendors/${invoice.vendor_id}`} className="inline-flex min-h-11 items-center hover:underline">
+                            <Link to={`/vendors/${invoice.vendor.id}`} className="inline-flex min-h-11 items-center font-medium text-primary hover:underline">
                                 {invoice.vendor.name}
                             </Link>
                         ) : null}

@@ -31,7 +31,7 @@ export function PurchaseBillLinesTable({ lines }: { lines: PurchaseInvoice['line
                                 {line.purchase_order_item ? (
                                     <Link
                                         to={`/purchase-orders/${line.purchase_order_item.purchase_order_id}`}
-                                        className="inline-flex min-h-11 items-center hover:underline"
+                                        className="inline-flex min-h-11 items-center whitespace-nowrap font-medium text-primary hover:underline"
                                     >
                                         {line.purchase_order_item.purchase_order.order_number}
                                     </Link>
