@@ -65,7 +65,7 @@ function VehicleCustomerAssignment({ vehicle }: VehicleInfoCardProps) {
       </div>
       {vehicle.customer ? (
         <Link
-          className='font-medium hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center'
+          className='inline-flex min-h-6 items-center font-medium hover:underline max-sm:min-h-11'
           to={`/customers/${vehicle.customer.id}`}
           data-testid='vehicle-customer-link'
         >

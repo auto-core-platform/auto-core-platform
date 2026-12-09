@@ -25,7 +25,7 @@ import { expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout';
  */
 
 const CUSTOMER_ID = 'cust-detail-001';
-const DE_COMMON_EDIT = 'Bearbeiten';
+const DE_COMMON_EDIT = 'ändern';
 
 test.describe('Blueprint: Customer Detail Page', () => {
   test.beforeEach(async ({ page }) => {
@@ -366,7 +366,7 @@ test.describe('Blueprint: Customer Detail Page', () => {
     // Click the displayed email text to enter editing mode.
     // InlineEdit renders a <button> wrapping the display value; the aria-labelled
     // <input> only appears after clicking.
-    await page.getByRole('button', { name: new RegExp(`${DE_COMMON_EDIT}: ${DE_CUSTOMERS.detail.aria.email}`) }).click();
+    await page.getByRole('button', { name: new RegExp(`${DE_CUSTOMERS.detail.aria.email} ${DE_COMMON_EDIT}`) }).click();
 
     // The InlineEdit now shows an <Input> with aria-label="Customer email"
     const input = page.getByLabel(DE_CUSTOMERS.detail.aria.email);
@@ -425,7 +425,7 @@ test.describe('Customer contact editor on a phone (AUT-883)', () => {
       );
       await page.goto(`/customers/${CUSTOMER_ID}`);
 
-      await page.getByRole('button', { name: new RegExp(`${DE_COMMON_EDIT}: ${DE_CUSTOMERS.detail.aria.phone}`) }).click();
+      await page.getByRole('button', { name: new RegExp(`${DE_CUSTOMERS.detail.aria.phone} ${DE_COMMON_EDIT}`) }).click();
 
       const editor = page.getByRole('textbox', { name: DE_CUSTOMERS.detail.aria.phone });
       expect((await editor.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -1679,7 +1679,7 @@ test.describe('Customer contact links (AUT-1766)', () => {
       await phone.click();
       await expect(page.getByRole('textbox', { name: DE_CUSTOMERS.detail.aria.phone })).toHaveCount(0);
 
-      const pencil = page.getByRole('button', { name: new RegExp(`${DE_COMMON_EDIT}: ${DE_CUSTOMERS.detail.aria.phone}`) });
+      const pencil = page.getByRole('button', { name: new RegExp(`${DE_CUSTOMERS.detail.aria.phone} ${DE_COMMON_EDIT}`) });
       if (width === 375) expect((await pencil.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 
       await testInfo.attach(`customer-contact-links-de-${width}`, {

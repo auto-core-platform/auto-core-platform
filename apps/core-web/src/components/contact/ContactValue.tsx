@@ -2,6 +2,7 @@ import * as React from 'react'
 import { Pencil } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
+import { TruncatedValueTooltip } from '@/components/ui/tooltip'
 import { Input } from '@/components/ui/input'
 import { contactHref, type ContactKind } from './contact-href'
 
@@ -124,17 +125,20 @@ export function ContactValue({
     <div className='flex min-w-0 items-center gap-1'>
       <a
         href={contactHref(kind, text)}
-        title={text}
         aria-label={`${kind === 'phone' ? t('contactValue.callLabel') : t('contactValue.mailLabel')}: ${text}`}
-        className='min-w-0 truncate text-sm text-primary hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center'
+        className='inline-flex min-h-6 min-w-0 items-center text-sm text-primary hover:underline max-sm:min-h-11'
       >
-        {text}
+        <TruncatedValueTooltip value={text}>
+          <span className='truncate' title={text}>
+            {text}
+          </span>
+        </TruncatedValueTooltip>
       </a>
       {!readOnly && (
         <button
           type='button'
           onClick={() => setEditing(true)}
-          aria-label={`${t('contactValue.editContact')}: ${ariaLabel}`}
+          aria-label={`${ariaLabel} ${t('contactValue.editContact')}`}
           className='inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted max-sm:h-11 max-sm:w-11 pointer-coarse:h-11 pointer-coarse:w-11'
         >
           <Pencil className='h-3.5 w-3.5' />

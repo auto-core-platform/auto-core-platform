@@ -111,7 +111,7 @@ describe('VehicleInfoCard main contact (AUT-1766)', () => {
 
     expect(screen.getByRole('link', { name: /\+43 660 1234567/ })).toHaveAttribute('href', 'tel:+436601234567')
     expect(screen.getByRole('link', { name: /a@steiner.test/ })).toHaveAttribute('href', 'mailto:a@steiner.test')
-    expect(screen.queryByRole('button', { name: /Bearbeiten: / })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: / ändern$/ })).not.toBeInTheDocument()
   })
 
   it('shows no contact links when the customer has none', () => {

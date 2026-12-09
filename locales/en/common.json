@@ -450,7 +450,7 @@
     "noMatches": "No matches"
   },
   "contactValue": {
-    "editContact": "Edit",
+    "editContact": "change",
     "callLabel": "Call",
     "mailLabel": "Send email"
   },

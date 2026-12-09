@@ -514,7 +514,7 @@ describe('CustomerDetail characterization', () => {
 
       fireEvent.click(
         field === 'email' || field === 'phone'
-          ? screen.getByRole('button', { name: `Bearbeiten: ${ariaLabel}` })
+          ? screen.getByRole('button', { name: `${ariaLabel} ändern` })
           : screen.getByText(shown),
       )
       fireEvent.change(screen.getByLabelText(ariaLabel), { target: { value: 'next value' } })
@@ -543,7 +543,7 @@ describe('CustomerDetail characterization', () => {
       mutateAsync.mockRejectedValue(new Error('Email already used'))
       renderDetail(baseCustomer())
 
-      fireEvent.click(screen.getByRole('button', { name: `Bearbeiten: ${detail.aria.email}` }))
+      fireEvent.click(screen.getByRole('button', { name: `${detail.aria.email} ändern` }))
       fireEvent.change(screen.getByLabelText(detail.aria.email), { target: { value: 'dup@example.com' } })
       fireEvent.keyDown(screen.getByLabelText(detail.aria.email), { key: 'Enter' })
 
@@ -556,7 +556,7 @@ describe('CustomerDetail characterization', () => {
       mutateAsync.mockRejectedValue('boom')
       renderDetail(baseCustomer())
 
-      fireEvent.click(screen.getByRole('button', { name: `Bearbeiten: ${detail.aria.email}` }))
+      fireEvent.click(screen.getByRole('button', { name: `${detail.aria.email} ändern` }))
       fireEvent.change(screen.getByLabelText(detail.aria.email), { target: { value: 'dup@example.com' } })
       fireEvent.keyDown(screen.getByLabelText(detail.aria.email), { key: 'Enter' })
 

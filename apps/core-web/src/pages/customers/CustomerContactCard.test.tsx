@@ -90,7 +90,7 @@ describe('CustomerContactCard', () => {
     render(<CustomerContactCard customer={CUSTOMER as never} />)
 
     fireEvent.click(
-      screen.getByRole('button', { name: `${deCommon.contactValue.editContact}: ${deCustomers.detail.aria.phone}` }),
+      screen.getByRole('button', { name: `${deCustomers.detail.aria.phone} ${deCommon.contactValue.editContact}` }),
     )
     const input = screen.getByLabelText(deCustomers.detail.aria.phone)
     fireEvent.change(input, { target: { value: '+43 1 5550000' } })
@@ -113,7 +113,7 @@ describe('CustomerContactCard', () => {
       const label = deCustomers.detail.aria[ariaKey]
       const trigger =
         field === 'email' || field === 'phone'
-          ? screen.getByRole('button', { name: `${deCommon.contactValue.editContact}: ${label}` })
+          ? screen.getByRole('button', { name: `${label} ${deCommon.contactValue.editContact}` })
           : screen.getByRole('button', { name: CUSTOMER[field] })
       fireEvent.click(trigger)
       expect(screen.getByLabelText(label)).toHaveAttribute(
@@ -194,7 +194,7 @@ describe('CustomerContactCard', () => {
       render(<CustomerContactCard customer={CUSTOMER as never} />)
 
       fireEvent.click(
-        screen.getByRole('button', { name: `${deCommon.contactValue.editContact}: ${deCustomers.detail.aria.email}` }),
+        screen.getByRole('button', { name: `${deCustomers.detail.aria.email} ${deCommon.contactValue.editContact}` }),
       )
       const email = screen.getByLabelText(deCustomers.detail.aria.email)
       fireEvent.change(email, { target: { value: 'new@example.test' } })
