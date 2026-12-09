@@ -99,7 +99,8 @@ export function createPurchaseOrderDetailActions(t: TFunction<'finance'>, unbill
     label: t('actions.markAsSent'),
     icon: Send,
     isAllowed: canSendPurchaseOrder,
-    isEnabled: (po) => po.status === 'DRAFT',
+    isEnabled: (po) => po.status === 'DRAFT' && po.items.length > 0,
+    whenUnavailable: (po) => (po.status === 'DRAFT' ? 'disable' : 'hide'),
     run: (po, { onMarkAsSent }) => onMarkAsSent(po),
   }
 
@@ -128,7 +129,8 @@ export function createPurchaseOrderDetailActions(t: TFunction<'finance'>, unbill
     label: t('actions.receiveGoods'),
     icon: PackageCheck,
     isAllowed: canReceivePurchaseOrder,
-    isEnabled: (po) => po.status !== 'COMPLETED',
+    isEnabled: (po) => po.status !== 'COMPLETED' && po.items.length > 0,
+    whenUnavailable: (po) => (po.status === 'COMPLETED' ? 'hide' : 'disable'),
     run: (po, { onReceive }) => onReceive(po),
   }
 

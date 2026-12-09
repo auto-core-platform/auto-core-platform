@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { Navigate, Route, useLocation } from 'react-router-dom'
+import { SalesInvoiceNewRedirect } from '@/pages/sales/invoice-order-picker-state'
 import { APP_ROUTE_PATHS, INVENTORY_ITEM_ALIAS_PATH, MECHANIC_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { isAgentSupervisionEnabled } from '@/lib/runtime-flags'
 import { PageLoader } from '@/components/ui/PageLoader'
@@ -152,11 +153,11 @@ export function AppRoutes() {
               </Route>
               <Route element={<LazyNamespaceLayout namespaces={['sales']} />}>
                 <Route path={APP_ROUTE_PATHS.salesOrders} element={<Lazy.SalesOrderList />} />
-                <Route path={APP_ROUTE_PATHS.salesOrderNew} element={<Lazy.SalesOrderCreate />} />
+                <Route path={APP_ROUTE_PATHS.salesOrderNew} element={<RequirePermission anyOf={['sales.order.create']}><Lazy.SalesOrderCreate /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.salesOrderDetail} element={<Lazy.SalesOrderDetail />} />
               </Route>
               <Route element={<LazyNamespaceLayout namespaces={['sales', 'finance']} />}>
-                <Route path={APP_ROUTE_PATHS.salesInvoiceNew} element={<Lazy.SalesInvoiceNewPage />} />
+                <Route path={APP_ROUTE_PATHS.salesInvoiceNew} element={<SalesInvoiceNewRedirect />} />
                 <Route path={APP_ROUTE_PATHS.salesInvoiceEdit} element={<Lazy.InvoiceDraftEditPage />} />
                 <Route path={APP_ROUTE_PATHS.salesInvoiceDetail} element={<Lazy.InvoiceDetailPage />} />
                 <Route path={APP_ROUTE_PATHS.salesInvoices} element={<Lazy.InvoiceListPage />} />

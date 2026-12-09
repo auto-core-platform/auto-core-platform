@@ -195,6 +195,37 @@ describe('SearchResults', () => {
     expect(screen.queryByText(/passen zu/)).not.toBeInTheDocument()
   })
 
+  it('words the empty state for a mechanic around their own tasks', () => {
+    mocks.role = 'TECH'
+    try {
+      renderResults({ query: 'Bremsbeläge', groups: [{ type: 'mechanic_task', results: [] }] })
+      expect(screen.getByText('Keine Ihrer Aufgaben passt zu „Bremsbeläge“.')).toBeInTheDocument()
+      expect(screen.getByText('Aufgabentitel, Kennzeichen oder Auftragsnummer versuchen.')).toBeInTheDocument()
+      expect(screen.queryByText(/Vollständigen Namen/)).not.toBeInTheDocument()
+    } finally {
+      mocks.role = 'OWNER'
+    }
+  })
+
+  it('shows a task hit that opens the mechanic task', () => {
+    const { onSelect } = renderResults({
+      groups: [
+        {
+          type: 'mechanic_task',
+          results: [
+            result('mechanic_task', 't1', 'Ölservice', {
+              subtitle: 'WO-2026-0004 · Renault Clio · W-90UA',
+              href: '/mechanic/tasks/t1',
+            }),
+          ],
+        },
+      ],
+    })
+    expect(screen.getByText('Meine Aufgaben')).toBeInTheDocument()
+    screen.getByText('Ölservice').click()
+    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ href: '/mechanic/tasks/t1' }))
+  })
+
   it('selects the result that was clicked', () => {
     const { onSelect } = renderResults({
       groups: [{ type: 'customer', results: [result('customer', 'c1', 'Erika Muster')] }],
@@ -270,6 +301,14 @@ describe('part hits', () => {
     })
 
     expect(screen.getByText('OF-1007-MAH · 14 Stk. · Regal A, Fach 01')).toBeInTheDocument()
+  })
+
+  it('adds the open on-order quantity to the part subtitle (AUT-1576)', () => {
+    renderResults({
+      groups: [{ type: 'part', results: [part({ availableQuantity: 14, binLocation: 'A', onOrderQuantity: 4 })] }],
+    })
+
+    expect(screen.getByText('OF-1007-MAH · 14 Stk. · A · 4 bestellt')).toBeInTheDocument()
   })
 
   it('shows "no bin" for stock-free parts instead of hiding the quantity', () => {

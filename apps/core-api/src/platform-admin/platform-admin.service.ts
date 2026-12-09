@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -6,6 +7,8 @@ import {
 import {
   PLATFORM_TENANT_INACTIVE_CODE,
   PLATFORM_TENANT_NOT_FOUND_CODE,
+  PLATFORM_TENANT_SLUG_INVALID_CODE,
+  isValidTenantSlug,
   PLATFORM_TENANT_SLUG_TAKEN_CODE,
 } from './platform-admin.constants.js';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.js';
@@ -88,6 +91,7 @@ export class PlatformAdminService {
   }
 
   async create(dto: CreatePlatformTenantDto) {
+    this.assertValidSlug(dto.slug);
     try {
       const tenant = await this.systemPrisma.$transaction(async (tx) => {
         const createdTenant = await tx.tenant.create({
@@ -195,6 +199,9 @@ export class PlatformAdminService {
     dto: UpdatePlatformTenantDto,
     actorTenantId?: string,
   ) {
+    if (dto.slug !== undefined) {
+      this.assertValidSlug(dto.slug);
+    }
     if (dto.isActive === false && actorTenantId === id) {
       throw new ConflictException({
         code: 'PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN',
@@ -238,6 +245,15 @@ export class PlatformAdminService {
     }
   }
 
+  private assertValidSlug(slug: string): void {
+    if (!isValidTenantSlug(slug.trim().toLowerCase())) {
+      throw new BadRequestException({
+        code: PLATFORM_TENANT_SLUG_INVALID_CODE,
+        message: 'Tenant slug must be lowercase letters, digits and hyphens.',
+      });
+    }
+  }
+
   private buildTenantWhere(
     query: ListPlatformTenantsQueryDto,
   ): PrismaTypes.TenantWhereInput {
@@ -266,7 +282,7 @@ export class PlatformAdminService {
       next_invoice_number: 1,
       invoice_prefix: 'RE-{YYYY}-',
       next_sales_order_number: 1001,
-      sales_order_prefix: `SO-${currentYear}-`,
+      sales_order_prefix: 'SO-{YYYY}-',
       next_workshop_order_number: 1,
       workshop_order_prefix: `WO-${currentYear}-`,
     };

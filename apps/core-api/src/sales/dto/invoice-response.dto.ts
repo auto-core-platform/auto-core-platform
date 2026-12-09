@@ -136,6 +136,23 @@ export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
   @ApiProperty()
   due_date!: Date;
 
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    example: '2026-11-30T00:00:00.000Z',
+    description:
+      'Supply (service) date or start of the supply period; PDF falls back to the invoice date when empty.',
+  })
+  supply_date_from?: Date | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    example: '2026-11-30T00:00:00.000Z',
+    description: 'End of the supply period (equals the start for one day).',
+  })
+  supply_date_to?: Date | null;
+
   @ApiProperty({ type: String, example: '100.00' })
   total_net!: string;
 

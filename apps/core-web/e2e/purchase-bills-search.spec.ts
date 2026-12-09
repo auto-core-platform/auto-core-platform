@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { e2eCappedCountBody, e2eCursorPageBody, mockCursorList } from './utils/cursor-list-mock'
@@ -5,7 +6,7 @@ import { e2eActiveScopeContextDigest } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
 import { createMockPurchaseBill, createMockVendor } from './utils/mock-factories'
 
-/** AUT-1522: the list search reaches the API (list and capped count) and the table shows the matches only. */
+/** AUT-1522 / AUT-1540: the list search reaches the API (list and capped count) and the table shows the matches only. */
 const SPECIAL = createMockPurchaseBill({
   id: 'pi-special',
   vendor_invoice_number: 'UIA-ER-02',
@@ -17,12 +18,16 @@ const ROWS = [
   createMockPurchaseBill({ id: 'pi-vw-1', vendor_invoice_number: 'ER-100', vendor: OTHER_VENDOR }),
   createMockPurchaseBill({ id: 'pi-vw-2', vendor_invoice_number: 'ER-101', vendor: OTHER_VENDOR }),
   createMockPurchaseBill({ id: 'pi-3', vendor_invoice_number: 'ER-102', vendor: createMockVendor({ id: 'v-3', name: 'Dritter GmbH' }) }),
+  // AUT-1540: posted bills carry an internal number; two vendors use the same vendor number.
+  createMockPurchaseBill({ id: 'pi-int-1', invoice_number: 'ER-2026-0001', vendor_invoice_number: 'RE-77', status: 'POSTED', vendor: createMockVendor({ id: 'v-int', name: 'Teile GmbH' }) }),
+  createMockPurchaseBill({ id: 'pi-int-2', invoice_number: 'ER-2026-0002', vendor_invoice_number: 'RE-77', status: 'POSTED', vendor: createMockVendor({ id: 'v-int-2', name: 'Andere AG' }) }),
 ]
+const POSTED = ROWS[4]
 
 const rowLocator = (page: Page, width: number) =>
   width < 768 ? page.locator('li[data-table-row="true"]') : page.locator('tr[data-table-row="true"]')
 
-/** Server stand-in: filters by `search` on bill number and vendor name, like the API, for list and capped count. */
+/** Server stand-in: filters by `search` on internal number, bill number and vendor name, like the API, for list and capped count. */
 async function mockSearchingApi(page: Page) {
   const requests = await mockCursorList(page, { path: '/api/purchase-invoices', rows: ROWS })
   for (const path of ['/api/me/sites', '/api/saved-views']) {
@@ -33,7 +38,11 @@ async function mockSearchingApi(page: Page) {
   const matches = (url: URL) => {
     const search = (url.searchParams.get('search') ?? '').toLowerCase()
     return ROWS.filter(
-      (row) => !search || row.vendor_invoice_number.toLowerCase().includes(search) || row.vendor.name.toLowerCase().includes(search),
+      (row) =>
+        !search ||
+        (row.invoice_number ?? '').toLowerCase().includes(search) ||
+        row.vendor_invoice_number.toLowerCase().includes(search) ||
+        row.vendor.name.toLowerCase().includes(search),
     )
   }
   await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-invoices/capped-count'), async (route) => {
@@ -42,6 +51,13 @@ async function mockSearchingApi(page: Page) {
     const body = { ...e2eCappedCountBody(matches(url).length), scopeContextDigest: e2eActiveScopeContextDigest(page) }
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
   })
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-invoices/${POSTED.id}`), (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ ...POSTED, total_amount: '120.00', paid_amount: '0.00', open_amount: '120.00', payments: [] }),
+    }),
+  )
   await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-invoices'), async (route) => {
     const url = new URL(route.request().url())
     requests.list.push(url)
@@ -87,6 +103,85 @@ for (const viewport of [
       expect(errors).toEqual([])
       await attach(testInfo, `purchase-bills-search-vendor-de-${viewport.width}`, page)
     })
+
+    test('list shows the internal number of posted bills and "—" for drafts (AUT-1540)', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await mockSearchingApi(page)
+      await new AutoCorePage(page, 'Eingangsrechnungen').navigate('/purchase-bills')
+
+      await expect(rowLocator(page, viewport.width)).toHaveCount(ROWS.length)
+      await expect(page.getByText('ER-2026-0001').first()).toBeVisible()
+      await expect(page.getByText('ER-2026-0002').first()).toBeVisible()
+      expect(errors).toEqual([])
+      await attach(testInfo, `purchase-bills-internal-number-list-de-${viewport.width}`, page)
+    })
+
+    test('search by the internal number finds exactly that bill despite equal vendor numbers (AUT-1540)', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await mockSearchingApi(page)
+      await new AutoCorePage(page, 'Eingangsrechnungen').navigate('/purchase-bills?search=ER-2026-0002')
+
+      await expect(rowLocator(page, viewport.width)).toHaveCount(1)
+      await expect(rowLocator(page, viewport.width).first()).toContainText('ER-2026-0002')
+      expect(errors).toEqual([])
+      await attach(testInfo, `purchase-bills-internal-number-search-de-${viewport.width}`, page)
+    })
+
+    test('detail of a posted bill shows the internal number as heading and the vendor number below (AUT-1540)', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await mockSearchingApi(page)
+      await new AutoCorePage(page, 'Rechnung').navigate(`/purchase-bills/${POSTED.id}`)
+
+      await expect(page.getByRole('heading', { name: 'ER-2026-0001' })).toBeVisible()
+      await expect(page.getByText('Rechnungs-Nr. RE-77')).toBeVisible()
+      expect(errors).toEqual([])
+      await attach(testInfo, `purchase-bills-internal-number-detail-de-${viewport.width}`, page)
+    })
+
+    test('Strg+K finds a bill by its internal number with vendor and vendor number as subtitle (AUT-1540)', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const queries: string[] = []
+      await mockSearchingApi(page)
+      // The palette preloads the workshop resources for its commands.
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/search/stream'), (route) => {
+        queries.push((route.request().postDataJSON() as { q: string }).q)
+        const group = {
+          type: 'purchase_invoice',
+          results: [{ type: 'purchase_invoice', id: 'pi-int-2', title: 'ER-2026-0002', subtitle: 'Andere AG · RE-77', href: '/purchase-bills/pi-int-2', score: 1 }],
+        }
+        return route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: `${JSON.stringify(group)}\n` })
+      })
+      await new AutoCorePage(page, 'Eingangsrechnungen').navigate('/purchase-bills')
+      await expect(page.locator('#main-content').getByRole('button', { name: 'Seitenleiste ein- oder ausblenden' })).toBeVisible()
+      await page.keyboard.press('ControlOrMeta+k')
+      await page.getByPlaceholder('Teile, Kunden, Fahrzeuge, Aufträge…').fill('ER-2026-0002')
+
+      const option = page.getByRole('option', { name: /ER-2026-0002.*Andere AG · RE-77/ })
+      await expect(option).toBeVisible()
+      expect(queries).toContain('ER-2026-0002')
+      expect(errors).toEqual([])
+      await attach(testInfo, `purchase-bills-internal-number-cmdk-de-${viewport.width}`, page)
+    })
+
+    // The generic table export is on desktop; the phone card list has no CSV button.
+    if (viewport.width >= 768) {
+      test('CSV export carries the Belegnr. column and the internal numbers (AUT-1540)', async ({ page }) => {
+        const errors = trackErrors(page)
+        await mockSearchingApi(page)
+        await new AutoCorePage(page, 'Eingangsrechnungen').navigate('/purchase-bills')
+        await expect(rowLocator(page, viewport.width)).toHaveCount(ROWS.length)
+
+        const download = page.waitForEvent('download')
+        await page.getByRole('button', { name: 'CSV exportieren' }).click()
+        const csv = readFileSync(await (await download).path(), 'utf8')
+        const [header, ...lines] = csv.split(/\r?\n/).filter(Boolean)
+        expect(header).toContain('Belegnr.')
+        expect(lines.some((line) => line.includes('ER-2026-0001') && line.includes('RE-77'))).toBe(true)
+        expect(lines.some((line) => line.includes('ER-2026-0002'))).toBe(true)
+        expect(errors).toEqual([])
+      })
+    }
 
     test('no match shows the empty state and the reset restores the list', async ({ page }, testInfo) => {
       const errors = trackErrors(page)

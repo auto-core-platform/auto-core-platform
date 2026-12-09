@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { salesOrderMobileDetail, useSalesOrderListState } from '@/api/sales-order-list'
 import { Button } from '@/components/ui/button'
 import { Plus } from 'lucide-react'
+import { useAccess } from '@/access/use-access'
+import { canCreateSalesOrder } from '@/features/actions/action-role-predicates'
 import { Link } from 'react-router-dom'
 import { formatCurrency } from '@/lib/utils'
 import { useIsMobile } from '@/hooks/use-mobile'
@@ -14,6 +16,13 @@ import {
   getSingleStatusFilter,
   removeStatusFromColumnFilters,
 } from '@/components/data-table/data-table-status-filter-chips'
+import {
+  DataTableStatusQuickFilters,
+  statusesWithoutQuickFilter,
+  toggleQuickFilter,
+  type StatusQuickFilterOption,
+} from '@/components/data-table/data-table-status-quick-filters'
+import { formatStatusLabel } from '@/lib/i18n/enum-labels'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import type { SalesOrder } from '@/api/types'
 import { DASHBOARD_WIDGET_SOURCE_SALES_ORDERS } from '@/features/dashboard-widgets/sources'
@@ -22,6 +31,17 @@ import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { PageLoader } from '@/components/ui/PageLoader'
 import { useSalesLocaleReady } from './useSalesOrderActions'
 import { useSalesOrderListRowBehaviour } from './useSalesOrderListRowBehaviour'
+
+const OPEN_STATUSES = ['DRAFT', 'CONFIRMED', 'IN_PROGRESS', 'COMPLETED'] as const
+const SINGLE_STATUSES = ['DRAFT', 'CONFIRMED', 'IN_PROGRESS', 'COMPLETED', 'INVOICED'] as const
+
+/** "Open" is every status except INVOICED; the single statuses combine freely (multi-select, `filter_status` in the URL). */
+function salesOrderQuickFilterOptions(openLabel: string): StatusQuickFilterOption[] {
+  return [
+    { key: 'open', label: openLabel, statuses: OPEN_STATUSES },
+    ...SINGLE_STATUSES.map((status) => ({ key: status, label: formatStatusLabel(status), statuses: [status] })),
+  ]
+}
 
 function SalesOrderDateCell({ order }: { order: SalesOrder }) {
   const isMobile = useIsMobile()
@@ -51,10 +71,12 @@ function SalesOrderListContent() {
   const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
   const list = useSalesOrderListState(queryParams)
   const data = list.orders
+  const access = useAccess()
   const rowBehaviour = useSalesOrderListRowBehaviour(data)
 
   const statusFilter = queryParams.filters.find((filter) => filter.field === 'status')?.value
   const singleStatusFilter = getSingleStatusFilter(queryParams.filters)
+  const quickFilterOptions = salesOrderQuickFilterOptions(t('orders.list.quickFilters.open'))
   const allColumns: ColumnDef<SalesOrder>[] = [
     {
       accessorKey: 'order_number',
@@ -122,11 +144,13 @@ function SalesOrderListContent() {
         <div className="min-w-0 max-sm:w-full">
           <h1 className="text-2xl font-semibold tracking-tight">{t('orders.list.title')}</h1>
         </div>
-        <Button asChild>
-          <Link to="/sales-orders/new">
-            <Plus className="mr-2 h-4 w-4" /> {t('orders.list.newOrder')}
-          </Link>
-        </Button>
+        {canCreateSalesOrder(access) && (
+          <Button asChild>
+            <Link to="/sales-orders/new">
+              <Plus className="mr-2 h-4 w-4" /> {t('orders.list.newOrder')}
+            </Link>
+          </Button>
+        )}
       </div>
 
       <DataTable
@@ -138,12 +162,21 @@ function SalesOrderListContent() {
         searchColumn="order_number"
         searchPlaceholder={t('orders.list.searchPlaceholder')}
         toolbarFilters={
-          <DataTableStatusFilterChips
-            statusFilter={statusFilter}
-            onRemoveStatus={(status) =>
-              tableState.setColumnFilters((previous) => removeStatusFromColumnFilters(previous, status))
-            }
-          />
+          <>
+            <DataTableStatusQuickFilters
+              statusFilter={statusFilter}
+              options={quickFilterOptions}
+              groupLabel={t('orders.list.quickFilters.label')}
+              testIdPrefix="sales-order-quick-filter"
+              onToggle={(statuses) => tableState.setColumnFilters((previous) => toggleQuickFilter(previous, statuses))}
+            />
+            <DataTableStatusFilterChips
+              statusFilter={statusesWithoutQuickFilter(statusFilter, quickFilterOptions)}
+              onRemoveStatus={(status) =>
+                tableState.setColumnFilters((previous) => removeStatusFromColumnFilters(previous, status))
+              }
+            />
+          </>
         }
         rowBehaviour={rowBehaviour}
         {...tableState}

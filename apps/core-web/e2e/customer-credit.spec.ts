@@ -47,6 +47,10 @@ async function mockApis(page: Page, invoice: Record<string, unknown>) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }))
   }
   await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) => route.fulfill({ json: invoice }))
+  // AUT-1598: the origin order row reads the order number of the linked order.
+  await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders/so-credit-1'), (route) =>
+    route.fulfill({ json: { id: 'so-credit-1', order_number: 'SO-2026-0043', status: 'CONFIRMED', items: [] } }),
+  )
   await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/settlement`), (route) =>
     route.fulfill({ json: { invoiceId: INVOICE_ID, invoiceStatus: 'PAID', rksvMode: 'REQUIRED_EXTERNAL_KASSE', outstanding: '0.00', payment: null } }),
   )
