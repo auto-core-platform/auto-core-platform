@@ -275,6 +275,20 @@ test.describe("Blueprint: Purchase Order Detail", () => {
     await page.route(AutoCorePage.apiRouteMatcher("/api/inventory"), json(createMockListResponse([])));
     await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/unbilled-receipts`), json([]));
 
+    const problems: string[] = [];
+    page.on("console", (message) => {
+      if (message.type() === "error") problems.push(`console: ${message.text()}`);
+    });
+    page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
+    page.on("requestfailed", (request) => {
+      if (request.url().includes("/api/")) problems.push(`requestfailed: ${request.url()}`);
+    });
+    page.on("response", (response) => {
+      if (response.url().includes("/api/") && response.status() >= 400) {
+        problems.push(`${response.status()}: ${response.url()}`);
+      }
+    });
+
     await page.setViewportSize({ width: 375, height: 844 });
     await page.goto(`/purchase-orders/${PO_ID}`);
     await expect(page.getByRole("heading", { name: "PO-2026-0005", exact: true })).toBeVisible();
@@ -282,6 +296,7 @@ test.describe("Blueprint: Purchase Order Detail", () => {
     await expect(page.getByRole("button", { name: DE_FINANCE.actions.markAsSent })).toBeDisabled();
     await expect(page.getByRole("button", { name: DE_FINANCE.actions.receiveGoods })).toBeDisabled();
     await expect(page.getByTestId("po-no-items-hint")).toBeVisible();
+    expect(problems, "no console, page or API errors while the empty order loads").toEqual([]);
     await expectNoPageScroll(page);
     await testInfo.attach("purchase-order-no-items-actions-disabled-de-375", {
       body: await page.screenshot(),
