@@ -24177,7 +24177,7 @@
             }
           }
         },
-        "summary": "Get settlement state for an invoice (OWNER/ADMIN)",
+        "summary": "Get settlement state for an invoice (OWNER/ADMIN/ACCOUNTING)",
         "tags": [
           "Settlement"
         ]
@@ -31418,6 +31418,18 @@
           "internalNotes": {
             "type": "string"
           },
+          "supplyDateFrom": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-11-30",
+            "description": "Supply (service) date or start of the supply period, YYYY-MM-DD. null clears it."
+          },
+          "supplyDateTo": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-11-30",
+            "description": "End of the supply period, YYYY-MM-DD. null or omitted means a single supply date."
+          },
           "items": {
             "type": "array",
             "items": {
@@ -32426,6 +32438,18 @@
             "format": "date-time",
             "type": "string"
           },
+          "supply_date_from": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-11-30T00:00:00.000Z",
+            "description": "Supply (service) date or start of the supply period; PDF falls back to the invoice date when empty."
+          },
+          "supply_date_to": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-11-30T00:00:00.000Z",
+            "description": "End of the supply period (equals the start for one day)."
+          },
           "total_net": {
             "type": "string",
             "example": "100.00"
@@ -32669,6 +32693,18 @@
           "due_date": {
             "format": "date-time",
             "type": "string"
+          },
+          "supply_date_from": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-11-30T00:00:00.000Z",
+            "description": "Supply (service) date or start of the supply period; PDF falls back to the invoice date when empty."
+          },
+          "supply_date_to": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-11-30T00:00:00.000Z",
+            "description": "End of the supply period (equals the start for one day)."
           },
           "total_net": {
             "type": "string",

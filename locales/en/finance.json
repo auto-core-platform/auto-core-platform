@@ -352,6 +352,8 @@
       "qtyPlaceholder": "Qty",
       "addButton": "+ Add",
       "quickAddLabel": "Add item",
+      "noItemsHint": "Add parts first. Without items the order can be neither sent nor received.",
+      "noItemsHintLabel": "Hint about missing items",
       "createBill_one": "Create bill ({{count}} item)",
       "createBill_other": "Create bill ({{count}} items)",
       "cannotDeleteReceived": "Cannot delete items that have been received",
