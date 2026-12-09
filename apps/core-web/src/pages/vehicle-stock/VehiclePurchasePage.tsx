@@ -24,6 +24,7 @@ import { usePublishCurrentRecordActions } from '@/features/actions/use-current-r
 import { createVehiclePurchaseActions } from '@/features/actions/vehicle-stock-actions'
 import { getErrorMessage } from '@/lib/error-utils'
 import { StockDataDiffDialog } from './StockDataDiffDialog'
+import { PurchaseVehicleLookup } from './PurchaseVehicleLookup'
 import { PurchaseYearField } from './PurchaseYearField'
 import {
   PurchaseRegistrationFields,
@@ -308,6 +309,7 @@ export default function VehiclePurchasePage() {
             />
           </div>
         )}
+        <PurchaseVehicleLookup form={form} setForm={setForm} customer={customer} disabled={!isDraft} autofill={isNew} />
         <PurchaseVinField
           value={form.vin}
           disabled={!isDraft}

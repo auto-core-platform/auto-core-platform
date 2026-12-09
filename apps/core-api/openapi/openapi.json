@@ -33283,6 +33283,14 @@
             "format": "date",
             "nullable": true
           },
+          "mileage": {
+            "type": "number",
+            "nullable": true
+          },
+          "color": {
+            "type": "string",
+            "nullable": true
+          },
           "co2_wltp_g_km": {
             "type": "number",
             "nullable": true
@@ -35248,6 +35256,19 @@
             "nullable": true
           },
           "plate": {
+            "type": "string",
+            "nullable": true
+          },
+          "first_registration_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "mileage": {
+            "type": "number",
+            "nullable": true
+          },
+          "color": {
             "type": "string",
             "nullable": true
           }
@@ -40369,6 +40390,14 @@
             "format": "date",
             "nullable": true
           },
+          "mileage": {
+            "type": "number",
+            "nullable": true
+          },
+          "color": {
+            "type": "string",
+            "nullable": true
+          },
           "co2_wltp_g_km": {
             "type": "number",
             "nullable": true
@@ -40563,6 +40592,14 @@
           "first_registration_date": {
             "type": "string",
             "format": "date",
+            "nullable": true
+          },
+          "mileage": {
+            "type": "number",
+            "nullable": true
+          },
+          "color": {
+            "type": "string",
             "nullable": true
           },
           "co2_wltp_g_km": {

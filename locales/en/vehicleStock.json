@@ -493,6 +493,11 @@
       }
     }
   },
+  "lookup": {
+    "customerVehicles": "Customer's vehicles",
+    "applied": "Vehicle taken from record",
+    "failed": "Vehicle search failed"
+  },
   "stockPrepDialog": {
     "title": "Stock prep",
     "scope": "Scope",
