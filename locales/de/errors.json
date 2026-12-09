@@ -584,6 +584,8 @@
     "PURCHASE_INVOICE_UNIT_PRICE_NEGATIVE": "Der Stückpreis darf nicht negativ sein.",
     "PURCHASE_INVOICE_UNIT_PRICE_TOO_LARGE": "Preis zu hoch (max. {{max}}).",
     "PURCHASE_ORDER_COMPLETED_READ_ONLY": "Diese Bestellung ist abgeschlossen und kann nicht mehr geändert werden. Legen Sie stattdessen eine neue Bestellung beim Lieferanten an.",
+    "PURCHASE_ORDER_QTY_TOO_LARGE": "Menge zu groß (max. {{max}}).",
+    "PURCHASE_ORDER_UNIT_COST_TOO_LARGE": "Preis zu hoch (max. {{max}}).",
     "PURCHASE_PAYMENT_ALREADY_CANCELLED": "Die Zahlung wurde bereits storniert.",
     "PURCHASE_PAYMENT_AMOUNT_INVALID": "Der Zahlungsbetrag muss größer als null sein.",
     "PURCHASE_PAYMENT_DATE_INVALID": "Das Zahlungsdatum darf nicht in der Zukunft liegen.",
