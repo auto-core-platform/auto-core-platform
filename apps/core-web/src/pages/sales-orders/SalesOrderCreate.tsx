@@ -25,7 +25,7 @@ import { SalesOrderStockBadge } from './SalesOrderStockBadge'
 import { useSalesOrderDraft } from './useSalesOrderDraft'
 import { useSalesOrderCreateGuards } from './useSalesOrderCreateGuards'
 
-const LINE_COLUMNS = '@xl:grid-cols-[2rem_minmax(0,1fr)_6rem_8rem_6.5rem_7rem_2.75rem]'
+const LINE_COLUMNS = '@xl:grid-cols-[2rem_minmax(0,1fr)_5.25rem_6.5rem_5.5rem_6rem_2.75rem]'
 
 type Lines = UseFieldArrayReturn<SalesOrderForm, 'items'>
 
