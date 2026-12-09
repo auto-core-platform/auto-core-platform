@@ -3,6 +3,7 @@ import { DE_FINANCE } from "./helpers/de-finance";
 import { AutoCorePage } from "./pom/AutoCorePage";
 import { expectNoPageScroll } from "./utils/phone-layout";
 import { trackErrors } from "./utils/track-errors";
+import { mockEmptyPurchaseOrderHistory } from "./utils/purchase-order-history-mock";
 import {
   createMockPurchaseOrder,
   createMockVendor,
@@ -34,6 +35,7 @@ async function mockOrder(page: Page, status: "SENT" | "COMPLETED") {
     ],
   });
   const writes: string[] = [];
+  await mockEmptyPurchaseOrderHistory(page);
   await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}`), async (route) => {
     if (route.request().method() !== "GET") writes.push(route.request().method());
     await route.fulfill({ json: order });

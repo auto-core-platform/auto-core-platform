@@ -8,6 +8,7 @@ import { DE_STATUS } from './helpers/de-enums'
 import { DE_COMMON_ACTIONS, DE_INVENTORY } from './helpers/de-inventory'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { contentClippedByAncestor, controlsShorterThan44, expectNoPageScroll, pageOverflow } from './utils/phone-layout'
+import { mockEmptyPurchaseOrderHistory } from "./utils/purchase-order-history-mock";
 import {
   createMockInventoryItem,
   createMockListResponse,
@@ -1019,6 +1020,7 @@ test.describe('Stock Transfer receive settlement (AUT-964)', () => {
       ],
     })
 
+    await mockEmptyPurchaseOrderHistory(page);
     await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}`), async (route) => {
       await route.fulfill({
         status: 200,
