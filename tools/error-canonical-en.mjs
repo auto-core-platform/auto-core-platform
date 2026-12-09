@@ -64,6 +64,7 @@ export const CANONICAL_EN_MESSAGES = {
   LOANER_NOT_PERMITTED: "Your role does not have permission to reserve a loaner vehicle.",
   LOANER_VEHICLE_OVERDUE: "This loaner vehicle is overdue and not yet returned. It cannot be reserved until it is back.",
   PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN: "Your own tenant cannot be deactivated. You would lock yourself out.",
+  PLATFORM_TENANT_SLUG_INVALID: "The slug may only contain lowercase letters, digits and hyphens, e.g. autohaus-gruber.",
   PLATFORM_TENANT_SLUG_TAKEN: "This short name is already taken (tenant \"{{existingTenantName}}\").",
   TENANT_INACTIVE: "Your workshop access is currently deactivated. Please contact your workshop administrator or support.",
   DURATION_REQUIRED: "A duration is required for this service.",

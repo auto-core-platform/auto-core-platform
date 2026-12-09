@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { expectNoPageScroll } from './utils/phone-layout'
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import enSales from '../../../locales/en/sales.json' with { type: 'json' }
 
@@ -77,6 +78,7 @@ async function openDraft(page: Page, lang: 'de' | 'en', width: number) {
 
 const locales = [
   { lang: 'de', copy: deSales, width: 375 },
+  { lang: 'de', copy: deSales, width: 390 },
   { lang: 'en', copy: enSales, width: 1280 },
 ] as const
 
@@ -91,6 +93,8 @@ test.describe('Invoice draft editor line validation (AUT-1583)', () => {
       await page.waitForTimeout(1500)
       expect(patches).toEqual([])
       expect(problems).toEqual([])
+      await expectNoPageScroll(page)
+      await page.getByText(copy.invoiceEditor.lineItemsTable.errors.quantity).scrollIntoViewIfNeeded()
       await testInfo.attach(`invoice-draft-quantity-error-${lang}-${width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',

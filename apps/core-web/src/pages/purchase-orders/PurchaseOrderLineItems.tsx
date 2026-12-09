@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/table";
 import { formatCurrency } from "@/lib/utils";
 import { purchaseOrderLineTotal } from "./purchase-order-total";
+import { UnitCostCell } from "./PurchaseOrderUnitCostCell";
 import type { PurchaseOrderLineEditing } from "./usePurchaseOrderLineEditing";
 
 function QuantityCell({
@@ -118,6 +119,7 @@ function DeleteItemButton({
 }
 
 function LineItemRow({
+  orderId,
   item,
   highlighted,
   popped,
@@ -125,6 +127,7 @@ function LineItemRow({
   editable,
   onDelete,
 }: {
+  orderId: string;
   item: PurchaseOrderItem;
   highlighted: boolean;
   popped: boolean;
@@ -160,9 +163,7 @@ function LineItemRow({
         {item.quantity - item.quantity_received}
       </TableCell>
       <TableCell className="text-right">
-        {item.unit_cost === null || item.unit_cost === undefined
-          ? t("placeholders.missing", { ns: "common" })
-          : formatCurrency(item.unit_cost)}
+        <UnitCostCell orderId={orderId} item={item} editable={editable} />
       </TableCell>
       <TableCell className="text-right font-medium" data-testid="po-line-total">
         {formatCurrency(purchaseOrderLineTotal(item))}
@@ -264,6 +265,7 @@ export function LineItemsTable({
           {po.items.map((item: PurchaseOrderItem) => (
             <LineItemRow
               key={item.id}
+              orderId={po.id}
               item={item}
               highlighted={highlightedRowId === item.id}
               popped={poppedQtyRowId === item.id}

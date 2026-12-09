@@ -5,7 +5,7 @@ import { getErrorMessage } from "@/lib/error-utils";
 import { useAddPOItems, useUpdatePOItem } from "@/api/purchase-orders";
 import { usePartSuggestions } from "./usePartSuggestions";
 import { resolvePurchaseUnitCost } from "./purchase-unit-cost";
-import type { PurchaseOrder, PurchaseOrderItem } from "@/api/types";
+import type { InventoryItem as InventoryApiItem, PurchaseOrder, PurchaseOrderItem } from "@/api/types";
 
 export interface InventoryItem {
   id: string;
@@ -14,16 +14,24 @@ export interface InventoryItem {
   cost_price?: number | null;
   vendor_costs?: { vendor_id: string; last_cost: number }[];
   quantity_available: number;
+  quantity_on_order?: number;
+  on_order_sources?: OnOrderSource[];
   brand: string;
   /** Vendors supplying the brand (other-brand search hits only). */
   brand_vendors?: { id: string; name: string }[];
 }
+
+export type OnOrderSource = Pick<
+  NonNullable<InventoryApiItem["on_order_sources"]>[number],
+  "kind" | "id" | "number" | "quantity" | "partner_name"
+>;
 
 interface StagedPOItem {
   id: string;
   name: string;
   sku: string;
   unitCost: number | null;
+  onOrderSources: OnOrderSource[];
 }
 
 export function useMergeFeedback() {
@@ -95,6 +103,7 @@ export function usePurchaseOrderQuickAdd({
       name: item.name,
       sku: item.sku,
       unitCost: resolvePurchaseUnitCost(item, po?.vendor_id),
+      onOrderSources: item.on_order_sources ?? [],
     });
     setSearchQuery(`${item.sku} · ${item.name}`);
     setDebouncedSearchQuery("");
