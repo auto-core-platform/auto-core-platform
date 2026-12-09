@@ -123,11 +123,11 @@ test.describe('Legal entities seller settings', () => {
     await expect(page.getByText(DE_COMMON.documentSave.saved)).toBeVisible({ timeout: 5000 });
     await expect(page.getByText(DE_SETTINGS.legalEntities.seller.ready)).toBeVisible();
 
+    await expect(page.getByRole('heading', { name: DE_SETTINGS.legalEntities.profile.title })).toHaveCount(0);
+    await page.getByRole('link', { name: DE_SETTINGS.legalEntities.detail.sections.accounting }).click();
     await expect(page.getByRole('heading', { name: DE_SETTINGS.legalEntities.profile.title })).toBeVisible();
     await expect(page.getByText(DE_SETTINGS.legalEntities.profile.incomplete)).toBeVisible();
-
-    await page.getByLabel(DE_SETTINGS.legalEntities.profile.fields.advisorNumber).fill('12345');
-    await expect(page.getByText(DE_COMMON.documentSave.saved)).toBeVisible({ timeout: 5000 });
+    await expect(page.getByLabel(DE_SETTINGS.legalEntities.profile.fields.advisorNumber)).toHaveCount(0);
 
     await page.screenshot({
       path: '/opt/cursor/artifacts/legal-entities-seller-settings.png',
@@ -511,6 +511,100 @@ test.describe('Legal entities seller settings', () => {
       const dialog = await dialogPromise;
       expect(dialog.type()).toBe('beforeunload');
       await dialog.dismiss();
+    });
+  });
+
+  test.describe('AUT-1655 sections in the URL', () => {
+    const first = createMockLegalEntity({ id: 'le-a', name: 'Autohaus Alpha GmbH' });
+    const second = createMockLegalEntity({ id: 'le-b', name: 'Autohaus Zweig GmbH' });
+
+    async function mockEntities(page: import('@playwright/test').Page, profileStatus = 200) {
+      await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), async (route) => {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([first, second]) });
+      });
+      for (const entity of [first, second]) {
+        await page.route(
+          AutoCorePage.apiRouteMatcher(`/api/legal-entities/${entity.id}/accounting-profile`),
+          async (route) => {
+            await route.fulfill({
+              status: profileStatus,
+              contentType: 'application/json',
+              body: JSON.stringify(
+                profileStatus === 200
+                  ? createMockAccountingProfile({ legal_entity_id: entity.id, tenant_id: entity.tenant_id })
+                  : { message: 'boom' },
+              ),
+            });
+          },
+        );
+      }
+    }
+
+    test('WHEN the page opens without an id THEN the first entity and Rechnungsdaten are in the URL and survive a reload', async ({
+      page,
+    }, testInfo) => {
+      await mockEntities(page);
+      const corePage = new AutoCorePage(page, 'Legal Entity');
+      await corePage.navigate('/settings/legal-entities');
+      await expect(page).toHaveURL(/\/settings\/legal-entities\/le-a\/invoice-data$/);
+
+      await page.getByRole('cell', { name: second.name }).click();
+      await page.getByRole('link', { name: DE_SETTINGS.legalEntities.detail.sections['shop-supplies'] }).click();
+      await expect(page).toHaveURL(/\/settings\/legal-entities\/le-b\/shop-supplies$/);
+      await expect(page.getByLabel(DE_SETTINGS.legalEntities.shopSupplies.percent)).toBeVisible();
+      await expect(page.getByLabel(DE_SETTINGS.legalEntities.seller.fields.vatIdAt)).toBeHidden();
+
+      await page.reload();
+      await expect(page).toHaveURL(/\/settings\/legal-entities\/le-b\/shop-supplies$/);
+      await expect(page.getByLabel(DE_SETTINGS.legalEntities.shopSupplies.percent)).toBeVisible();
+      await expect(page.getByRole('row', { name: new RegExp(second.name) })).toHaveAttribute('data-state', 'selected');
+      await expect(page.getByText(DE_SETTINGS.legalEntities.shopSupplies.state.saved)).toBeVisible();
+      await testInfo.attach('legal-entity-shop-supplies-reload-de-1280', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+
+      await page.getByLabel(DE_SETTINGS.legalEntities.shopSupplies.percent).fill('3');
+      await expect(page.getByText(DE_SETTINGS.legalEntities.shopSupplies.state.unsaved)).toBeVisible();
+      await testInfo.attach('legal-entity-shop-supplies-unsaved-de-1280', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+
+    test('WHEN an unknown entity id is opened THEN the URL falls back to the first entity', async ({ page }) => {
+      await mockEntities(page);
+      await new AutoCorePage(page, 'Legal Entity').navigate('/settings/legal-entities/unknown/branding');
+      await expect(page).toHaveURL(/\/settings\/legal-entities\/le-a\/branding$/);
+    });
+
+    test('WHEN the Buchhaltung section opens THEN it shows status and a link to Finanzen with the entity', async ({
+      page,
+    }, testInfo) => {
+      await mockEntities(page);
+      await new AutoCorePage(page, 'Legal Entity').navigate('/settings/legal-entities/le-b/accounting');
+      const link = page.getByRole('link', { name: DE_SETTINGS.legalEntities.detail.accounting.open });
+      await expect(link).toBeVisible();
+      await expect(link).toHaveAttribute('href', /\/settings\/finance\?subtab=accounting-export&legalEntityId=le-b$/);
+      await testInfo.attach('legal-entity-accounting-link-de-1280', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      await link.click();
+      await expect(page).toHaveURL(/legalEntityId=le-b/);
+    });
+
+    test('WHEN the accounting profile cannot be loaded THEN the section shows an error status and the link', async ({
+      page,
+    }, testInfo) => {
+      await mockEntities(page, 500);
+      await new AutoCorePage(page, 'Legal Entity').navigate('/settings/legal-entities/le-a/accounting');
+      await expect(page.getByText(DE_SETTINGS.legalEntities.detail.accounting.loadFailed)).toBeVisible();
+      await expect(page.getByRole('link', { name: DE_SETTINGS.legalEntities.detail.accounting.open })).toBeVisible();
+      await testInfo.attach('legal-entity-accounting-error-de-1280', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
     });
   });
 });

@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { InfoHint } from '@/components/ui/info-hint'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
@@ -55,6 +56,13 @@ import { formatPercent } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
 import { ShopSuppliesCard } from './ShopSuppliesCard'
+import { LegalEntityAccountingSummary } from './LegalEntityAccountingSummary'
+import {
+  getLegalEntityPath,
+  LEGAL_ENTITY_SECTIONS,
+  parseLegalEntitySection,
+  type LegalEntitySection,
+} from './legal-entity-sections'
 
 type SellerFormState = {
   name: string
@@ -1254,18 +1262,30 @@ export function LegalEntitiesSettingsTab() {
   const { data: entities, isLoading } = useLegalEntities()
   const createMutation = useCreateLegalEntity()
   const updateMutation = useUpdateLegalEntity()
+  const navigate = useNavigate()
+  const { entityId: selectedEntityId, entitySection } = useParams<{
+    entityId?: string
+    entitySection?: string
+  }>()
+  const section = parseLegalEntitySection(entitySection)
 
   const [name, setName] = React.useState('')
   const [countryIso, setCountryIso] = React.useState<'AT' | 'DE'>('AT')
-  const [selectedEntityId, setSelectedEntityId] = React.useState<string | null>(null)
   const [selectedEntity, setSelectedEntity] = React.useState<LegalEntityRecord | null>(null)
 
+  const openEntity = React.useCallback(
+    (id: string, nextSection: LegalEntitySection, replace = false) =>
+      navigate(getLegalEntityPath(id, nextSection), { replace }),
+    [navigate],
+  )
+
   React.useEffect(() => {
-    if (!selectedEntityId && entities?.length) {
-      setSelectedEntityId(entities[0].id)
-      setSelectedEntity(entities[0])
+    if (!entities?.length) return
+    if (selectedEntityId && selectedEntity?.id === selectedEntityId) return
+    if (!entities.some((entity) => entity.id === selectedEntityId)) {
+      openEntity(entities[0].id, section, true)
     }
-  }, [entities, selectedEntityId])
+  }, [entities, openEntity, section, selectedEntity?.id, selectedEntityId])
 
   React.useEffect(() => {
     const next = entities?.find((entity) => entity.id === selectedEntityId) ?? null
@@ -1282,8 +1302,8 @@ export function LegalEntitiesSettingsTab() {
       const created = await createMutation.mutateAsync({ name: name.trim(), countryIso })
       toast.success(t('legalEntities.toast.created'))
       setName('')
-      setSelectedEntityId(created.id)
       setSelectedEntity(created)
+      openEntity(created.id, section)
     } catch (error) {
       toast.error(getErrorMessage(error, t('legalEntities.toast.createFailed')))
     }
@@ -1347,22 +1367,46 @@ export function LegalEntitiesSettingsTab() {
 
       <LegalEntitiesList
         entities={entities ?? []}
-        selectedEntityId={selectedEntityId}
+        selectedEntityId={selectedEntityId ?? null}
         isUpdating={updateMutation.isPending}
-        onSelect={setSelectedEntityId}
+        onSelect={(id) => openEntity(id, section)}
         onToggleActive={(id, isActive) => void toggleActive(id, isActive)}
       />
 
-      {selectedEntity ? (
-        <>
-          <LegalEntitySellerForm
-            entity={selectedEntity}
-            onSaved={(updated) => setSelectedEntity(updated)}
-          />
-          <ShopSuppliesCard entity={selectedEntity} onSaved={(updated) => setSelectedEntity(updated)} />
-          <LegalEntityAccountingProfileForm entity={selectedEntity} />
-          <DocumentBrandingSettings entity={selectedEntity} />
-        </>
+      {selectedEntity && selectedEntity.id === selectedEntityId ? (
+        <div className="space-y-4">
+          <nav aria-label={t('legalEntities.detail.navAria')} className="-mx-1 overflow-x-auto px-1">
+            <ul className="flex gap-1 border-b">
+              {LEGAL_ENTITY_SECTIONS.map((item) => (
+                <li key={item}>
+                  <Link
+                    to={getLegalEntityPath(selectedEntity.id, item)}
+                    aria-current={item === section ? 'page' : undefined}
+                    className={cn(
+                      'inline-flex min-h-11 items-center whitespace-nowrap border-b-2 px-3 text-sm font-medium',
+                      item === section
+                        ? 'border-primary text-foreground'
+                        : 'border-transparent text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    {t(`legalEntities.detail.sections.${item}`)}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          {/* Form sections stay mounted while hidden so a pending autosave survives a section switch. */}
+          <div hidden={section !== 'invoice-data'}>
+            <LegalEntitySellerForm entity={selectedEntity} onSaved={(updated) => setSelectedEntity(updated)} />
+          </div>
+          <div hidden={section !== 'shop-supplies'}>
+            <ShopSuppliesCard entity={selectedEntity} onSaved={(updated) => setSelectedEntity(updated)} />
+          </div>
+          {section === 'accounting' ? <LegalEntityAccountingSummary entity={selectedEntity} /> : null}
+          <div hidden={section !== 'branding'}>
+            <DocumentBrandingSettings entity={selectedEntity} />
+          </div>
+        </div>
       ) : null}
     </div>
   )

@@ -339,7 +339,7 @@ test.describe('Page content on a phone (AUT-752)', () => {
       await expect(page.getByTestId('settings-section-select')).toHaveCount(0)
     })
 
-    test('WHEN Settings → Rechtsträger is opened at 375 and 390 THEN Deaktivieren and Automatisch are visible without page overflow', async ({ page }, testInfo) => {
+    test('WHEN Settings → Rechtsträger is opened at 375 and 390 THEN Deaktivieren and the accounting link are visible without page overflow', async ({ page }, testInfo) => {
       const entity = createMockLegalEntity({ id: 'le-1110', name: 'Autohaus Beispiel GmbH', is_active: true })
       const profile = createMockAccountingProfile({
         legal_entity_id: entity.id,
@@ -407,24 +407,23 @@ test.describe('Page content on a phone (AUT-752)', () => {
           contentType: 'image/png',
         })
 
-        const autoTrigger = page.getByRole('combobox').filter({ hasText: deSettings.legalEntities.profile.mappings.automatic }).first()
-        await expect(autoTrigger).toBeVisible()
-        await autoTrigger.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'nearest' }))
-        await expect(autoTrigger).toBeInViewport()
-        const autoBox = (await autoTrigger.boundingBox())!
-        expect(autoBox.x + autoBox.width, `Automatisch extends past ${width}px`).toBeLessThanOrEqual(width)
-        if (navBox) {
-          expect(autoBox.y + autoBox.height, `Automatisch is covered by bottom nav at ${width}px`).toBeLessThanOrEqual(navBox.y)
-        }
+        await page.goto(`/settings/legal-entities/${entity.id}/accounting`)
+        const accountingLink = page.getByRole('link', { name: deSettings.legalEntities.detail.accounting.open })
+        await expect(accountingLink).toBeVisible()
+        const linkBox = (await accountingLink.boundingBox())!
+        expect(linkBox.x + linkBox.width, `Buchhaltungslink extends past ${width}px`).toBeLessThanOrEqual(width)
+        expect(linkBox.height, `Buchhaltungslink below 44px at ${width}px`).toBeGreaterThanOrEqual(44)
         await expectNoPageScroll(page)
-        await testInfo.attach(`settings-legal-entities-mappings-de-${width}`, {
+        await testInfo.attach(`settings-legal-entities-accounting-de-${width}`, {
           body: await page.screenshot(),
           contentType: 'image/png',
         })
       }
 
       await page.setViewportSize({ width: 1280, height: 800 })
+      await page.goto(`/settings/legal-entities/${entity.id}/invoice-data`)
       const deactivateDesktop = page.getByRole('button', { name: deSettings.legalEntities.table.deactivate }).first()
+      await expect(deactivateDesktop).toBeVisible()
       await deactivateDesktop.scrollIntoViewIfNeeded()
       await expect(deactivateDesktop).toBeInViewport()
       await expectNoPageScroll(page)
