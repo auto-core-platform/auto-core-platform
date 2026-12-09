@@ -119,6 +119,11 @@ async function exportReportCsv(
   }
 }
 
+/** `?tab=margin` opens the sales list (AUT-1696); everything else starts on the age report. */
+function initialReportTab(searchParams: URLSearchParams): ReportTab {
+  return searchParams.get('tab') === 'margin' ? 'margin' : 'age'
+}
+
 type ReportActions = ReturnType<typeof useVehicleStockReportsActions>['actions']
 
 function AgeBucketButtons({ actions, record, runContext, access, bucket, summary }: {
@@ -173,7 +178,7 @@ export default function VehicleStockReportsPage() {
 
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const [tab, setTab] = useState<ReportTab>('age')
+  const [tab, setTab] = useState<ReportTab>(initialReportTab(searchParams))
   const [bucket, setBucket] = useState(searchParams.get('bucket') ?? 'ALL')
   const [inventoryRole, setInventoryRole] = useState('ALL')
   const [stockStatus, setStockStatus] = useState('ALL')
@@ -245,6 +250,7 @@ export default function VehicleStockReportsPage() {
   const marginHeaders = [
     t('reports.marginTable.invoiceDate'),
     t('reports.marginTable.saleNumber'),
+    t('reports.marginTable.buyer'),
     t('reports.marginTable.vehicle'),
     t('reports.marginTable.role'),
     t('reports.marginTable.netSale'),
@@ -327,7 +333,7 @@ export default function VehicleStockReportsPage() {
             loading={isLoading}
             headers={marginHeaders}
             rows={marginRows.map((row) => [
-              formatDate(row.invoice_date), row.sale_number,
+              formatDate(row.invoice_date), row.sale_number, row.buyer_name,
               `${row.make} ${row.model} (${row.year})`, formatRole(row.inventory_role),
               formatMoney(row.sale_price), formatMoney(row.cost_basis_snapshot),
               formatMoney(row.gross_margin_eur), row.gross_margin_percent === null ? emDash : formatPercent(Number(row.gross_margin_percent), { maximumFractionDigits: 2 }),
@@ -335,11 +341,11 @@ export default function VehicleStockReportsPage() {
             ])}
             cards={marginRows.map((row) => ({
               title: `${row.make} ${row.model} (${row.year})`,
-              subtitle: `${row.sale_number} · ${formatDate(row.invoice_date)} · ${formatRole(row.inventory_role)}`,
+              subtitle: `${row.sale_number} · ${row.buyer_name} · ${formatDate(row.invoice_date)} · ${formatRole(row.inventory_role)}`,
               trailing: formatMoney(row.gross_margin_eur),
               trailingSub: row.gross_margin_percent === null ? emDash : formatPercent(Number(row.gross_margin_percent), { maximumFractionDigits: 2 }),
             }))}
-            onRowClick={(index) => navigate(`/vehicle-stock/${marginRows[index].vehicle_id}`)}
+            onRowClick={(index) => navigate(`/vehicle-stock/sales/${marginRows[index].id}`)}
           />
         </>
       )}

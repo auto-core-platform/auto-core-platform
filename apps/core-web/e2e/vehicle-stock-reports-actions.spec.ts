@@ -54,7 +54,7 @@ const MARGIN_KPI_REPORT = {
 
 /** AUT-1717: the margin report shows the role each sale had when it was invoiced. */
 const roleRow = (id: string, role: 'USED' | 'NEW' | 'DEMO' | null) => ({
-  id, sale_number: id, vehicle_id: `v-${id}`, make: 'Audi', model: 'A4', year: 2024,
+  id, sale_number: id, vehicle_id: `v-${id}`, buyer_name: 'Max Muster', make: 'Audi', model: 'A4', year: 2024,
   inventory_role: role, invoice_date: '2026-10-05T00:00:00.000Z', sale_price: '9500.00',
   cost_basis_snapshot: '9000.00', gross_margin_eur: '500.00', gross_margin_percent: '5.26',
   days_to_sell: 10, margin_taxed: true,
