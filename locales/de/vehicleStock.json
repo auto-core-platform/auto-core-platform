@@ -233,7 +233,10 @@
     "marginTotals": {
       "sales": "Verkäufe",
       "grossTotal": "Rohertrag gesamt ({{known}}/{{total}} bekannt)",
-      "grossAverage": "Rohertrag Ø"
+      "grossAverage": "Rohertrag Ø",
+      "netRevenue": "Nettoumsatz",
+      "grossAveragePercent": "Rohertrag Ø %",
+      "daysToSell": "Ø Standzeit bis Verkauf"
     },
     "ageTable": {
       "vehicle": "Fahrzeug",

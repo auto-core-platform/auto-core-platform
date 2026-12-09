@@ -13895,6 +13895,9 @@ export interface components {
             gross_margin_unknown_count: number;
             gross_margin_total: string;
             gross_margin_average: string | null;
+            gross_margin_percent_average: string | null;
+            sale_price_total: string;
+            days_to_sell_average: string | null;
             by_inventory_role: {
                 [key: string]: components["schemas"]["VehicleStockMarginRoleTotalsDto"];
             };

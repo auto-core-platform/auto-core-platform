@@ -171,6 +171,13 @@ describe('VehicleStockReportsService', () => {
     );
     expect(report.totals.gross_margin_known_count).toBe(1);
     expect(report.totals.gross_margin_unknown_count).toBe(0);
+    expect(report.totals.sale_price_total).toBe('11666.67');
+    expect(report.totals.gross_margin_percent_average).toBe(
+      report.totals.by_inventory_role.USED.gross_margin_percent_average,
+    );
+    expect(report.totals.days_to_sell_average).toBe(
+      report.totals.by_inventory_role.USED.days_to_sell_average,
+    );
 
     const pageQuery = prisma.vehicleSale.findMany.mock.calls[0][0];
     expect(pageQuery).toMatchObject({ skip: 10, take: 10 });
