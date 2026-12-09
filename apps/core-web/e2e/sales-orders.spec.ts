@@ -529,6 +529,12 @@ test.describe('Sales order status filter (AUT-1633)', () => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height })
       const errors: string[] = []
       page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+      page.on('console', (message) => {
+        if (message.type() !== 'error') return
+        // "Failed to load resource" only for sales-order calls; the response listener reports those with their URL.
+        const isShellNoise = message.text().startsWith('Failed to load resource') && !message.location().url.includes('/api/sales-orders')
+        if (!isShellNoise) errors.push(`console: ${message.text()}`)
+      })
       page.on('response', (response) => {
         if (response.url().includes('/api/') && response.status() >= 400) errors.push(`${response.status()} ${response.url()}`)
       })
