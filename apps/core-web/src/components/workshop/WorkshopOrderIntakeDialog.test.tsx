@@ -13,7 +13,16 @@ const openWo20260007 = oi.openOrderNumber.replace('{{orderNumber}}', 'WO-2026-00
 const mockNavigate = vi.fn()
 
 vi.mock('@/api/workshop')
+const attachNoticeTasks = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
 vi.mock('@/components/vehicles/VehicleNoticeBanner', () => ({ VehicleNoticeBanner: () => null }))
+vi.mock('@/features/workshop/use-intake-notice-tasks', async (importActual) => ({
+  ...(await importActual<typeof import('@/features/workshop/use-intake-notice-tasks')>()),
+  useIntakeNoticeTasks: () => ({
+    selection: { candidateIds: new Set<string>(), isChecked: () => false, onToggle: () => undefined },
+    attach: attachNoticeTasks,
+    reset: () => undefined,
+  }),
+}))
 vi.mock('@/api/vehicles')
 vi.mock('sonner', () => ({
   toast: {
@@ -153,6 +162,8 @@ describe('WorkshopOrderIntakeDialog', () => {
         }),
       )
     })
+    // AUT-1793: the checked campaigns and recalls become tasks of the order that was just created.
+    await waitFor(() => expect(attachNoticeTasks).toHaveBeenCalledWith('order-1'))
   })
 
   it('links to the existing order when the vehicle already has an open one', async () => {

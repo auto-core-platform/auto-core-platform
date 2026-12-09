@@ -224,4 +224,50 @@ describe('OpenRouterJevClient', () => {
       OpenRouterJevTimeoutError,
     );
   });
+
+  it('does not retry after the external signal aborted the call', async () => {
+    const external = new AbortController();
+    const fetchImpl = jest.fn().mockImplementation(() => {
+      external.abort();
+      const error = new Error('aborted');
+      error.name = 'AbortError';
+      return Promise.reject(error);
+    });
+    const client = new OpenRouterJevClient({
+      apiKey: 'test-key',
+      timeoutMs: 1_000,
+      fetchImpl,
+    });
+    await expect(
+      client.decide(baseInput, { signal: external.signal }),
+    ).rejects.not.toBeInstanceOf(OpenRouterJevTimeoutError);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it('times out when the body does not arrive after the headers', async () => {
+    const fetchImpl = jest
+      .fn()
+      .mockImplementation((_url: string, init: RequestInit) =>
+        Promise.resolve({
+          ok: true,
+          status: 200,
+          json: () =>
+            new Promise((_resolve, reject) => {
+              init.signal?.addEventListener('abort', () => {
+                const error = new Error('aborted');
+                error.name = 'AbortError';
+                reject(error);
+              });
+            }),
+        }),
+      );
+    const client = new OpenRouterJevClient({
+      apiKey: 'test-key',
+      timeoutMs: 20,
+      fetchImpl,
+    });
+    await expect(client.decide(baseInput)).rejects.toBeInstanceOf(
+      OpenRouterJevTimeoutError,
+    );
+  });
 });
