@@ -1,6 +1,6 @@
 import type { Access } from '@/access/access'
-import { useEffect, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
@@ -15,7 +15,7 @@ import { INFINITE_LIST_ROW_CAP } from '@/lib/infinite-list-query'
 import { toast } from 'sonner'
 import { formatCurrency, formatDate, formatNumber, formatPercent } from '@/lib/format'
 import type { TFunction } from 'i18next'
-import { yearToDateInputRange } from '@/lib/date-utils'
+import { useVehicleStockReportsUrlState } from './use-vehicle-stock-reports-url-state'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { usePublishVehicleStockReportsRecord } from '@/features/actions/vehicle-stock-reports-palette-state'
 import { useVehicleStockReportsActions } from '@/features/actions/use-vehicle-stock-reports-actions'
@@ -119,11 +119,6 @@ async function exportReportCsv(
   }
 }
 
-/** `?tab=margin` opens the sales list (AUT-1696); everything else starts on the age report. */
-function initialReportTab(searchParams: URLSearchParams): ReportTab {
-  return searchParams.get('tab') === 'margin' ? 'margin' : 'age'
-}
-
 type ReportActions = ReturnType<typeof useVehicleStockReportsActions>['actions']
 
 function AgeBucketButtons({ actions, record, runContext, access, bucket, summary }: {
@@ -197,15 +192,8 @@ export default function VehicleStockReportsPage() {
   }, [])
 
   const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
-  const [tab, setTab] = useState<ReportTab>(initialReportTab(searchParams))
-  const [bucket, setBucket] = useState(searchParams.get('bucket') ?? 'ALL')
-  const [inventoryRole, setInventoryRole] = useState('ALL')
-  const [stockStatus, setStockStatus] = useState('ALL')
-  const [page, setPage] = useState(1)
-  const [defaultRange] = useState(() => yearToDateInputRange())
-  const [from, setFrom] = useState(defaultRange.from)
-  const [to, setTo] = useState(defaultRange.to)
+  const { state: urlState, update } = useVehicleStockReportsUrlState()
+  const { tab, bucket, inventoryRole, stockStatus, page, from, to } = urlState
 
   const emDash = t('shared.emDash')
 
@@ -237,10 +225,7 @@ export default function VehicleStockReportsPage() {
   const activeReport = tab === 'age' ? ageReport : marginReport
   const isLoading = activeReport.isLoading
 
-  const changeTab = (nextTab: ReportTab) => {
-    setTab(nextTab)
-    setPage(1)
-  }
+  const changeTab = (nextTab: ReportTab) => update({ tab: nextTab, page: 1 })
 
   const totalPages = activeReport.data?.meta.pageCount ?? 0
   const actionRecord = { tab, page, pageCount: totalPages }
@@ -248,8 +233,8 @@ export default function VehicleStockReportsPage() {
     navigate,
     exportCsv: () => { void exportReportCsv(tab, ageExportFilters, { from, to }, t) },
     changeTab,
-    setBucket: (next) => { setBucket(next); setPage(1) },
-    changePage: (delta) => setPage((current) => current + delta),
+    setBucket: (next) => update({ bucket: next, page: 1 }),
+    changePage: (delta) => update({ page: Math.max(1, page + delta) }),
   }
   const { access, actions: reportActions } = useVehicleStockReportsActions(t, actionRecord, actionContext, !isLoading)
   usePublishVehicleStockReportsRecord(tab, page, totalPages)
@@ -304,7 +289,7 @@ export default function VehicleStockReportsPage() {
           <div className="flex flex-wrap gap-2" aria-label={t('reports.ageFilterAria')}>
             <RegistryActionButton action={reportActions.bucketAll} record={actionRecord} runContext={actionContext} access={access} showIcon={false} size="sm" variant={bucket === 'ALL' ? 'default' : 'outline'} />
             <AgeBucketButtons actions={reportActions.buckets} record={actionRecord} runContext={actionContext} access={access} bucket={bucket} summary={ageReport.data?.summary} />
-            <Select value={inventoryRole} onValueChange={(value) => { setInventoryRole(value); setPage(1) }}>
+            <Select value={inventoryRole} onValueChange={(value) => update({ inventoryRole: value, page: 1 })}>
               <SelectTrigger className="w-44" aria-label={t('reports.inventoryRolePlaceholder')}><SelectValue placeholder={t('reports.inventoryRolePlaceholder')} /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="ALL">{t('reports.inventoryRoleAll')}</SelectItem>
@@ -313,7 +298,7 @@ export default function VehicleStockReportsPage() {
                 <SelectItem value="DEMO">{t('reports.roles.DEMO')}</SelectItem>
               </SelectContent>
             </Select>
-            <Select value={stockStatus} onValueChange={(value) => { setStockStatus(value); setPage(1) }}>
+            <Select value={stockStatus} onValueChange={(value) => update({ stockStatus: value, page: 1 })}>
               <SelectTrigger className="w-44" aria-label={t('reports.stockStatusPlaceholder')}><SelectValue placeholder={t('reports.stockStatusPlaceholder')} /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="ALL">{t('reports.stockStatusAll')}</SelectItem>
@@ -343,8 +328,8 @@ export default function VehicleStockReportsPage() {
       ) : (
         <>
           <div className="flex flex-wrap items-end gap-3">
-            <label className="grid gap-1 text-sm">{t('reports.from')}<input aria-label={t('reports.from')} type="date" className="h-10 rounded-md border px-3" value={from} onChange={(event) => { setFrom(event.target.value); setPage(1) }} /></label>
-            <label className="grid gap-1 text-sm">{t('reports.to')}<input aria-label={t('reports.to')} type="date" className="h-10 rounded-md border px-3" value={to} onChange={(event) => { setTo(event.target.value); setPage(1) }} /></label>
+            <label className="grid gap-1 text-sm">{t('reports.from')}<input aria-label={t('reports.from')} type="date" className="h-10 rounded-md border px-3" value={from} onChange={(event) => { if (event.target.value) update({ from: event.target.value, page: 1 }) }} /></label>
+            <label className="grid gap-1 text-sm">{t('reports.to')}<input aria-label={t('reports.to')} type="date" className="h-10 rounded-md border px-3" value={to} onChange={(event) => { if (event.target.value) update({ to: event.target.value, page: 1 }) }} /></label>
           </div>
           <MarginTotalsCard totals={marginReport.data?.totals} formatMoney={formatMoney} />
           <ReportTable
