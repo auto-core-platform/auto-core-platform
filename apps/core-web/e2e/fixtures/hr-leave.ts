@@ -134,3 +134,10 @@ export async function mockEmptyPlanner(page: Page, bookings: unknown[] = []): Pr
     ),
   )
 }
+
+/** AUT-1421: the booking sheet previews the range first; a bookable preview keeps flows that test something else unchanged. */
+export async function mockBookablePreview(page: Page): Promise<void> {
+  await page.route(/\/api\/hr\/leave\/preview/, (route) =>
+    route.fulfill(json({ year: 2026, workdays: 2, minutesCharged: 1080, remainingBeforeMinutes: 12875, remainingAfterMinutes: 11795, bookable: true })),
+  )
+}

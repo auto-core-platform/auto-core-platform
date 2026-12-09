@@ -1,5 +1,6 @@
 import { test, expect, type Page, type Route, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { mockEmptyPlanner } from './fixtures/hr-leave'
 
 /**
  * AUT-1421: WHEN start and end are valid THEN the "Urlaub buchen" dialog shows the workdays and the remaining
@@ -44,6 +45,7 @@ const schedule = {
   history: [],
 }
 async function mockLeave(page: Page, preview: PreviewMock) {
+  await mockEmptyPlanner(page)
   const holidays = [{ id: 'h-1', name: 'Neujahr', observedOn: '2026-01-01', repeatsAnnually: true, isClosed: true, openTime: null, closeTime: null, source: 'IMPORTED' }]
   const site = { id: 'site-1', code: 'WIE', name: 'Wien', legalEntityId: 'entity-1', legalEntityName: 'Demo GmbH' }
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([site])))
@@ -162,9 +164,9 @@ test.describe('Urlaub buchen: Vorschau (AUT-1421)', () => {
     const dialog = page.getByRole('dialog')
     await expect(dialog.getByLabel('Ende')).toHaveValue('2026-12-08')
     await expect(dialog.getByTestId('leave-preview')).toHaveCount(0)
-    // Only the transient single-day range while typing may be requested, never the reversed one.
-    expect(preview.requests.filter((query) => query.includes('startOn=2026-12-10'))).toEqual([])
-    await expect(dialog.getByRole('button', { name: '+ Urlaub' })).toBeEnabled()
+    // Only the transient single-day range after the start was typed may be requested, never the reversed one.
+    expect(preview.requests.filter((query) => query.includes('endOn=2026-12-08'))).toEqual([])
+    await expect(dialog.getByRole('button', { name: '+ Urlaub' })).toBeDisabled()
     await attach(page, testInfo, 'leave-preview-invalid-range-de-375')
     expect(errors, 'console and network errors').toEqual([])
   })

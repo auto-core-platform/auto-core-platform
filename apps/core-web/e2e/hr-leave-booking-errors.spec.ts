@@ -1,6 +1,6 @@
 import { test, expect, type Locator, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { mockEmptyPlanner } from './fixtures/hr-leave'
+import { mockEmptyPlanner, mockBookablePreview } from './fixtures/hr-leave'
 
 /**
  * AUT-1415: WHEN a leave booking is refused THEN the "Urlaub buchen" dialog shows the cause in German,
@@ -93,10 +93,7 @@ async function mockLeavePage(page: Page, refused: RefusedCase) {
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
   await page.route(new RegExp(`/api/hr/employees/${EMPLOYEE_ID}/work-schedule`), (route) => route.fulfill(json(schedule)))
-  // AUT-1421: the dialog previews the range first; a bookable preview lets the server refusal under test happen.
-  await page.route(/\/api\/hr\/leave\/preview/, (route) =>
-    route.fulfill(json({ year: 2026, workdays: 2, minutesCharged: 1080, remainingBeforeMinutes: 12875, remainingAfterMinutes: 11795, bookable: true })),
-  )
+  await mockBookablePreview(page)
   await page.route(LEAVE_URL, (route) => {
     if (route.request().method() !== 'POST') return route.fulfill(json([]))
     return route.fulfill({

@@ -1,5 +1,6 @@
 import { test, expect, type Locator, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { mockBookablePreview } from './fixtures/hr-leave'
 import { controlsShorterThan44, expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout'
 
 /**
@@ -54,10 +55,7 @@ async function mockHr(page: Page, options: { scheduleDelayMs?: number; meDelayMs
   })
   await page.route(/\/api\/workshop\/holidays(\?.*)?$/, (route) => route.fulfill(json({ data: [] })))
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/leave'), (route) => route.fulfill(json([])))
-  // AUT-1421: the sheet previews the range; a bookable preview keeps this flow unchanged.
-  await page.route(/\/api\/hr\/leave\/preview/, (route) =>
-    route.fulfill(json({ year: 2026, workdays: 8, minutesCharged: 4320, remainingBeforeMinutes: 12875, remainingAfterMinutes: 8555, bookable: true })),
-  )
+  await mockBookablePreview(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
   await page.route(new RegExp(`/api/employees/${EMPLOYEE_ID}/inspection-evidence`), (route) =>
