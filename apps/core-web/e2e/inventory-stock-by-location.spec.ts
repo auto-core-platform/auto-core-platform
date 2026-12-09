@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { inventoryHistoryPage } from './helpers/inventory-history-page'
 import { DE_INVENTORY } from './helpers/de-inventory';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { createMockInventoryItem } from './utils/mock-factories';
@@ -25,7 +26,7 @@ async function openDetail(page: Page, stock: { status: number; body: unknown }, 
   await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}`), (route) =>
     route.fulfill({ json: { ...item, cost_price: 4.5 } }),
   );
-  await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/history`), (route) => route.fulfill({ json: [] }));
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/history`), (route) => route.fulfill({ json: inventoryHistoryPage([]) }));
   await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/stock-by-location`), (route) =>
     route.fulfill({ status: stock.status, json: stock.body }),
   );
