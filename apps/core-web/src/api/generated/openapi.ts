@@ -6174,6 +6174,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/stock-transfers/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Timeline of a stock transfer: who did each step and when (names, same access as detail) */
+        get: operations["StockTransferController_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/stock-transfers/{id}/approve": {
         parameters: {
             query?: never;
@@ -16357,6 +16374,25 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             lines: components["schemas"]["StockTransferLineResponseDto"][];
+        };
+        StockTransferHistoryLineDto: {
+            sku: string | null;
+            name: string | null;
+            /** @example 2 */
+            quantity: string;
+        };
+        StockTransferHistoryEventDto: {
+            id: string;
+            /** @enum {string} */
+            kind: "REQUESTED" | "APPROVED" | "REJECTED" | "CANCELLED" | "SHIPPED" | "RECEIVED" | "RETURNED";
+            /**
+             * Format: date-time
+             * @description null for steps from before step times were recorded
+             */
+            occurredAt: string | null;
+            actorName: string | null;
+            reason: string | null;
+            lines: components["schemas"]["StockTransferHistoryLineDto"][];
         };
         CreateStockTransferLineDto: {
             catalogItemId: string;
@@ -31307,6 +31343,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockTransferResponseDto"];
+                };
+            };
+        };
+    };
+    StockTransferController_history: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockTransferHistoryEventDto"][];
                 };
             };
         };

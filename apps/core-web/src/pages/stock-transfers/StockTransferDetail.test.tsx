@@ -25,6 +25,7 @@ const apiMocks = vi.hoisted(() => ({
   useInventory: vi.fn(),
   useLocations: vi.fn(),
   useStockTransfer: vi.fn(),
+  useStockTransferHistory: vi.fn(),
   useApproveStockTransfer: vi.fn(),
   useRejectStockTransfer: vi.fn(),
   useCancelStockTransfer: vi.fn(),
@@ -42,6 +43,7 @@ vi.mock('@/api/inventory', () => ({ useInventory: apiMocks.useInventory }))
 vi.mock('@/api/locations', () => ({ useLocations: apiMocks.useLocations }))
 vi.mock('@/api/stock-transfers', () => ({
   useStockTransfer: apiMocks.useStockTransfer,
+  useStockTransferHistory: apiMocks.useStockTransferHistory,
   useApproveStockTransfer: apiMocks.useApproveStockTransfer,
   useRejectStockTransfer: apiMocks.useRejectStockTransfer,
   useCancelStockTransfer: apiMocks.useCancelStockTransfer,
@@ -152,6 +154,7 @@ function setup(scenario: Scenario = {}) {
   })
   apiMocks.useLocations.mockReturnValue({ data: locations })
   apiMocks.useStockTransfer.mockReturnValue({ data: transfer, isLoading: false, error: null })
+  apiMocks.useStockTransferHistory.mockReturnValue({ data: [], isLoading: false, error: null })
   apiMocks.useApproveStockTransfer.mockReturnValue(mutations.approve)
   apiMocks.useRejectStockTransfer.mockReturnValue(mutations.reject)
   apiMocks.useCancelStockTransfer.mockReturnValue(mutations.cancel)
@@ -198,6 +201,60 @@ afterEach(() => {
 describe('StockTransferDetail', () => {
   beforeEach(() => {
     setup()
+  })
+
+  describe('history timeline (AUT-1681)', () => {
+    const historyEvents = [
+      { id: 'requested', kind: 'REQUESTED', occurredAt: '2026-12-01T08:00:00.000Z', actorName: 'Ben Maier', reason: null, lines: [] },
+      { id: 'approved', kind: 'APPROVED', occurredAt: '2026-12-01T09:00:00.000Z', actorName: 'Anna Huber', reason: null, lines: [] },
+      {
+        id: 'shipped', kind: 'SHIPPED', occurredAt: '2026-12-01T10:00:00.000Z', actorName: 'Anna Huber', reason: null,
+        lines: [{ sku: 'OF-1', name: 'Oil Filter', quantity: '5.000' }],
+      },
+      {
+        id: 'received-0', kind: 'RECEIVED', occurredAt: '2026-12-02T10:00:00.000Z', actorName: 'Ben Maier', reason: null,
+        lines: [{ sku: 'OF-1', name: 'Oil Filter', quantity: '2.000' }],
+      },
+      {
+        id: 'received-1', kind: 'RECEIVED', occurredAt: '2026-12-03T10:00:00.000Z', actorName: 'Ben Maier', reason: null,
+        lines: [{ sku: 'OF-1', name: 'Oil Filter', quantity: '1.000' }],
+      },
+      {
+        id: 'returned-2', kind: 'RETURNED', occurredAt: '2026-12-04T10:00:00.000Z', actorName: 'Anna Huber', reason: null,
+        lines: [{ sku: 'OF-1', name: 'Oil Filter', quantity: '2.000' }],
+      },
+      { id: 'cancelled', kind: 'CANCELLED', occurredAt: null, actorName: null, reason: 'Kein Bedarf', lines: [] },
+    ]
+
+    it('WHEN the transfer has history THEN every step shows name and time, partial receipts one by one, and no ids', async () => {
+      setup({})
+      apiMocks.useStockTransferHistory.mockReturnValue({ data: historyEvents, isLoading: false, error: null })
+      const { container } = renderPage()
+
+      const received = await screen.findAllByTestId('transfer-history-RECEIVED')
+      expect(received).toHaveLength(2)
+      expect(received[0]).toHaveTextContent('Ben Maier')
+      expect(received[0]).toHaveTextContent('2 × OF-1 · Oil Filter')
+      expect(received[1]).toHaveTextContent('1 × OF-1 · Oil Filter')
+      expect(screen.getByTestId('transfer-history-APPROVED')).toHaveTextContent('Anna Huber')
+      expect(screen.getByTestId('transfer-history-RETURNED')).toHaveTextContent('2 × OF-1 · Oil Filter')
+      expect(screen.getByTestId('transfer-history-CANCELLED')).toHaveTextContent('Kein Bedarf')
+      expect(container.textContent).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/)
+    })
+
+    it('WHEN the history is empty THEN the empty text is shown', async () => {
+      setup({})
+      renderPage()
+      expect(await screen.findByText(detail.history.empty)).toBeInTheDocument()
+    })
+
+    it('WHEN the history fails to load THEN an error is shown and the page stays usable', async () => {
+      setup({})
+      apiMocks.useStockTransferHistory.mockReturnValue({ data: undefined, isLoading: false, error: new Error('x') })
+      renderPage()
+      expect(await screen.findByRole('alert')).toHaveTextContent(/Verlauf/)
+      expect(screen.getByText(detail.routeTitle)).toBeInTheDocument()
+    })
   })
 
   describe('loading, not found and header', () => {

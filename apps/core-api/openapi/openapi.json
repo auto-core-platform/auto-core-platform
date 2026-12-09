@@ -20622,6 +20622,40 @@
         ]
       }
     },
+    "/api/stock-transfers/{id}/history": {
+      "get": {
+        "operationId": "StockTransferController_history",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StockTransferHistoryEventDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Timeline of a stock transfer: who did each step and when (names, same access as detail)",
+        "tags": [
+          "stock-transfers"
+        ]
+      }
+    },
     "/api/stock-transfers/{id}/approve": {
       "post": {
         "operationId": "StockTransferController_approve",
@@ -54620,6 +54654,76 @@
           "cancelReason",
           "createdAt",
           "updatedAt",
+          "lines"
+        ]
+      },
+      "StockTransferHistoryLineDto": {
+        "type": "object",
+        "properties": {
+          "sku": {
+            "type": "string",
+            "nullable": true
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "quantity": {
+            "type": "string",
+            "example": "2"
+          }
+        },
+        "required": [
+          "sku",
+          "name",
+          "quantity"
+        ]
+      },
+      "StockTransferHistoryEventDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "REQUESTED",
+              "APPROVED",
+              "REJECTED",
+              "CANCELLED",
+              "SHIPPED",
+              "RECEIVED",
+              "RETURNED"
+            ]
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "null for steps from before step times were recorded"
+          },
+          "actorName": {
+            "type": "string",
+            "nullable": true
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StockTransferHistoryLineDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "occurredAt",
+          "actorName",
+          "reason",
           "lines"
         ]
       },
