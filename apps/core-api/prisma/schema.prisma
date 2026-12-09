@@ -401,6 +401,7 @@ model User {
   paymentsRecorded                  Payment[]                    @relation("PaymentRecordedBy")
   purchasePaymentsRecorded          PurchaseInvoicePayment[]     @relation("PurchaseInvoicePaymentRecordedBy")
   purchasePaymentsCancelled         PurchaseInvoicePayment[]     @relation("PurchaseInvoicePaymentCancelledBy")
+  purchaseInvoicesCancelled         PurchaseInvoice[]            @relation("PurchaseInvoiceCancelledBy")
   bankStatementImportsUploaded      BankStatementImport[]        @relation("BankStatementImportUploadedBy")
   landingDemoSignInGrants           LandingDemoSignInGrant[]
   tyreMeasurements                  TyreMeasurement[]
@@ -4351,6 +4352,8 @@ enum PurchaseInvoiceStatus {
   DRAFT
   POSTED
   PAID
+  /// Posted, unpaid bill reversed with a reason (AUT-1539): order quantities are released again.
+  CANCELLED
 }
 
 model PurchaseInvoice {
@@ -4367,6 +4370,10 @@ model PurchaseInvoice {
   invoice_date                     DateTime
   due_date                         DateTime
   total_amount                     Decimal               @db.Decimal(10, 2)
+  cancelled_at                     DateTime?
+  cancelled_by_user_id             String?
+  cancelled_by_user                User?                 @relation("PurchaseInvoiceCancelledBy", fields: [cancelled_by_user_id], references: [id], onDelete: SetNull)
+  cancel_reason                    String?
 
   lines    PurchaseInvoiceLine[]
   payments PurchaseInvoicePayment[]

@@ -218,6 +218,41 @@ export function useCancelPurchaseInvoicePayment() {
     })
 }
 
+export function useCancelPurchaseInvoice() {
+    const queryClient = useQueryClient()
+    return useMutation({
+        mutationKey: [...purchaseInvoiceKeys.all, 'cancel'],
+        mutationFn: async ({ id, reason }: { id: string; reason: string }) => {
+            const response = await fetchWithAuth(`/api/purchase-invoices/${id}/cancel`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ reason }),
+            })
+            if (!response.ok) await throwHttpError(response, i18n.t('finance:purchaseBills.cancel.failed'))
+            return response.json() as Promise<PurchaseInvoice>
+        },
+        onSuccess: (data) => {
+            queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.all })
+            queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.detail(data.id) })
+        },
+    })
+}
+
+export function useCopyPurchaseInvoiceAsDraft() {
+    const queryClient = useQueryClient()
+    return useMutation({
+        mutationKey: [...purchaseInvoiceKeys.all, 'copy-as-draft'],
+        mutationFn: async (id: string) => {
+            const response = await fetchWithAuth(`/api/purchase-invoices/${id}/copy-as-draft`, { method: 'POST' })
+            if (!response.ok) await throwHttpError(response, i18n.t('finance:purchaseBills.cancel.copyFailed'))
+            return response.json() as Promise<PurchaseInvoice>
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.all })
+        },
+    })
+}
+
 export function useDeletePurchaseInvoice() {
     const queryClient = useQueryClient()
     return useMutation({

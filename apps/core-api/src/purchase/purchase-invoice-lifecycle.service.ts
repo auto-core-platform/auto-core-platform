@@ -7,6 +7,17 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { PurchaseInvoiceStatus } from '@prisma/client';
 import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 
+export const PURCHASE_INVOICE_CANCEL_ERROR_CODES = {
+  NOT_CANCELLABLE: 'PURCHASE_INVOICE_NOT_CANCELLABLE',
+  HAS_PAYMENTS: 'PURCHASE_INVOICE_HAS_PAYMENTS',
+  REASON_REQUIRED: 'PURCHASE_INVOICE_CANCEL_REASON_REQUIRED',
+  NOT_COPYABLE: 'PURCHASE_INVOICE_NOT_COPYABLE',
+} as const;
+
+function fail(code: string, message: string): never {
+  throw new BadRequestException({ code, message });
+}
+
 @Injectable()
 export class PurchaseInvoiceLifecycleService {
   constructor(private readonly prisma: PrismaService) {}
@@ -45,6 +56,97 @@ export class PurchaseInvoiceLifecycleService {
       }
 
       return { success: true };
+    });
+  }
+
+  /**
+   * Reverses a posted bill without active payments (AUT-1539): status CANCELLED with who/when/why, and the
+   * invoiced quantities of its order items are released so the receipts can be billed again.
+   */
+  async cancel(
+    tenantId: string,
+    userId: string | undefined,
+    id: string,
+    reason: string,
+    now: Date = new Date(),
+  ): Promise<void> {
+    const trimmed = reason.trim();
+    if (!trimmed) {
+      fail(
+        PURCHASE_INVOICE_CANCEL_ERROR_CODES.REASON_REQUIRED,
+        'A reason is required to cancel a bill.',
+      );
+    }
+    await this.prisma.$transaction(async (tx) => {
+      // Touch-lock: only POSTED bills, and concurrent payments/cancels serialize here.
+      const locked = await tx.purchaseInvoice.updateMany({
+        where: {
+          id,
+          tenant_id: tenantId,
+          status: PurchaseInvoiceStatus.POSTED,
+        },
+        data: { updatedAt: now },
+      });
+      if (locked.count === 0) {
+        const exists = await tx.purchaseInvoice.findFirst({
+          where: { id, tenant_id: tenantId },
+          select: { id: true },
+        });
+        if (!exists) throw new NotFoundException('Invoice not found');
+        fail(
+          PURCHASE_INVOICE_CANCEL_ERROR_CODES.NOT_CANCELLABLE,
+          'Only posted, unpaid bills can be cancelled.',
+        );
+      }
+
+      const activePayments = await tx.purchaseInvoicePayment.count({
+        where: {
+          purchase_invoice_id: id,
+          tenant_id: tenantId,
+          cancelled_at: null,
+        },
+      });
+      if (activePayments > 0) {
+        fail(
+          PURCHASE_INVOICE_CANCEL_ERROR_CODES.HAS_PAYMENTS,
+          'Cancel the payments first, then the bill.',
+        );
+      }
+
+      const lines = await tx.purchaseInvoiceLine.findMany({
+        where: { purchase_invoice_id: id, tenant_id: tenantId },
+      });
+      await chunkedPromiseAll(
+        lines.filter((l) => l.purchase_order_item_id),
+        async (line) =>
+          tx.purchaseOrderItem.updateMany({
+            where: {
+              id: line.purchase_order_item_id as string,
+              tenant_id: tenantId,
+            },
+            data: { quantity_invoiced: { decrement: line.quantity } },
+          }),
+      );
+
+      const result = await tx.purchaseInvoice.updateMany({
+        where: {
+          id,
+          tenant_id: tenantId,
+          status: PurchaseInvoiceStatus.POSTED,
+        },
+        data: {
+          status: PurchaseInvoiceStatus.CANCELLED,
+          cancelled_at: now,
+          cancelled_by_user_id: userId ?? null,
+          cancel_reason: trimmed,
+        },
+      });
+      if (result.count === 0) {
+        fail(
+          PURCHASE_INVOICE_CANCEL_ERROR_CODES.NOT_CANCELLABLE,
+          'Only posted, unpaid bills can be cancelled.',
+        );
+      }
     });
   }
 

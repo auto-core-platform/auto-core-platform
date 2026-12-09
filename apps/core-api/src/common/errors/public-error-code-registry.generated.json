@@ -2334,7 +2334,23 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_CANCEL_REASON_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_INVOICE_DUPLICATE_NUMBER": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_HAS_PAYMENTS": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_NOT_CANCELLABLE": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_NOT_COPYABLE": {
       "public": true,
       "params": []
     },

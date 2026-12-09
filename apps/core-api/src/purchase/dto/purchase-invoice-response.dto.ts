@@ -147,6 +147,19 @@ export class PurchaseInvoiceResponseDto {
   @ApiProperty({ type: [PurchaseInvoiceLineResponseDto] })
   lines!: PurchaseInvoiceLineResponseDto[];
 
+  @ApiProperty({ type: String, required: false, nullable: true })
+  cancelled_at?: Date | null;
+
+  @ApiProperty({
+    type: () => PurchaseInvoicePaymentUserDto,
+    required: false,
+    nullable: true,
+  })
+  cancelled_by_user?: PurchaseInvoicePaymentUserDto | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  cancel_reason?: string | null;
+
   @ApiProperty({
     type: [PurchaseInvoicePaymentResponseDto],
     required: false,

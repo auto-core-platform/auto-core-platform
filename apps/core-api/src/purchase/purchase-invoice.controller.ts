@@ -35,6 +35,7 @@ import {
   PurchaseInvoiceResponseDto,
 } from './dto/purchase-invoice-response.dto.js';
 import {
+  CancelPurchaseInvoiceDto,
   CancelPurchaseInvoicePaymentDto,
   RecordPurchaseInvoicePaymentDto,
 } from './dto/purchase-invoice-payment.dto.js';
@@ -220,6 +221,18 @@ export class PurchaseInvoiceController {
   @ApiOkResponse({ type: PurchaseInvoiceResponseDto })
   post(@Param('id') id: string) {
     return this.service.post(id);
+  }
+
+  @Patch(':id/cancel')
+  @ApiOkResponse({ type: PurchaseInvoiceResponseDto })
+  cancel(@Param('id') id: string, @Body() dto: CancelPurchaseInvoiceDto) {
+    return this.service.cancel(id, dto.reason);
+  }
+
+  @Post(':id/copy-as-draft')
+  @ApiCreatedResponse({ type: PurchaseInvoiceResponseDto })
+  copyAsDraft(@Param('id') id: string) {
+    return this.service.copyAsDraft(id);
   }
 
   @Patch(':id/pay')
