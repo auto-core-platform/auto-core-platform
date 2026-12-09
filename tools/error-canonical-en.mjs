@@ -157,6 +157,8 @@ export const CANONICAL_EN_MESSAGES = {
     'No rule is configured for contracts before 01/01/2022.',
   GEWAEHRLEISTUNG_SHORTENING_REQUIRES_CONSUMER:
     'Shortening the statutory warranty period requires a consumer purchase.',
+  VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER:
+    'This vehicle is reserved for {{customerName}}. Select that customer as the buyer or release the reservation first.',
   GEWAEHRLEISTUNG_SHORTENING_VEHICLE_TOO_NEW:
     'First registration must be more than one year before handover.',
   CUSTOMER_VAT_ID_INVALID:
@@ -166,6 +168,7 @@ export const CANONICAL_EN_MESSAGES = {
   ATTENDANCE_NOTE_REQUIRED: 'Enter a note or reason for this manual entry.',
   ATTENDANCE_EVENT_NOT_FOUND: 'Time entry not found.',
   ATTENDANCE_EVENT_ALREADY_CANCELLED: 'This time entry is already cancelled.',
+  VEHICLE_VIN_DUPLICATE: 'This VIN belongs to {{existingVehicleLabel}}.',
   CUSTOMER_EMAIL_TAKEN: 'This email already belongs to {{existingCustomerName}}.',
   CUSTOMER_NAME_REQUIRED:
     'Enter a name: last or first name, or the company name for companies.',
@@ -580,6 +583,7 @@ export const CANONICAL_EN_MESSAGES = {
   VEHICLE_NOTICE_DISMISS_WITH_ORDER: 'A dismissed notice cannot be linked to a workshop order.',
   VEHICLE_NOTICE_NOT_EDITABLE: 'Only open remarks and warnings can be edited.',
   VEHICLE_NOTICE_NOT_OPEN: 'This notice is already closed.',
+  VEHICLE_NOTICE_RESOLUTION_REASON_REQUIRED: 'Please select a reason.',
   VEHICLE_NOTICE_ORDER_VEHICLE_MISMATCH: 'The workshop order belongs to a different vehicle.',
   VEHICLE_NOTICE_WRITE_FORBIDDEN: 'Your role cannot change notices of this vehicle.',
   WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED: 'The order already has started work. Please confirm the handover.',

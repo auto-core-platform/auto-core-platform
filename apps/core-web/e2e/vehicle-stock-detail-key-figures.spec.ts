@@ -38,6 +38,9 @@ async function mockApi(page: Page, opts: { listing: 'price' | 'none'; vehicle?: 
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}`), (route) =>
     json(route, opts.vehicle ?? stockVehicle),
   )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
+    json(route, { data: [], meta: { total: 0, page: 1, limit: 10, pageCount: 0, totalPages: 0 } }),
+  )
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}/listing`), (route) =>
     opts.listing === 'price'
       ? json(route, { id: 'l1', revision: 1, listing_ref: 'L1', description_language: 'DE', price_display: { price_gross_eur: '24990.00' }, photos: [], channels: [] })

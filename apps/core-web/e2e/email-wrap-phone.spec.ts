@@ -121,8 +121,8 @@ test.describe('E-mail stays whole on customer surfaces at phone widths (AUT-1107
         await mockCustomerApi(page, email)
         await new AutoCorePage(page, DE_CUSTOMERS.list.addCustomer).navigate('/customers/cust-1107')
 
-        // The pencil icon sits in the same button and has its own baseline; the span holds the address itself.
-        const field = page.getByRole('button', { name: email, exact: true })
+        // AUT-1766: the address is a mailto: link; the span inside holds the address itself.
+        const field = page.locator('a[href^="mailto:"]')
         const shown = field.locator('span')
         await expect(shown).toBeVisible()
         expect((await field.boundingBox())!.height, `${width}px e-mail field is below the 44px touch target`).toBeGreaterThanOrEqual(44)

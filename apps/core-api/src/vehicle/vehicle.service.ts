@@ -16,7 +16,10 @@ import type {
 } from './dto/pickerl-due-list.dto.js';
 import { buildPickerlDueCsv } from './vehicle-pickerl-csv.util.js';
 import { stripVehicleIdentityResolutionState } from './vehicle-identity.util.js';
-import { VehicleQueryBuilder } from './vehicle-query.builder.js';
+import {
+  VehicleQueryBuilder,
+  type VehicleKind,
+} from './vehicle-query.builder.js';
 import { omitCustomFields } from '../custom-fields/custom-fields.validation.js';
 import {
   VehiclePersistenceService,
@@ -25,6 +28,7 @@ import {
 import { VehiclePickerlDueService } from './vehicle-pickerl-due.service.js';
 import { VehiclePickerlBarrierService } from './vehicle-pickerl-barrier.service.js';
 import { rethrowVehiclePrismaError } from './vehicle-prisma-error.util.js';
+import { throwIfVinDuplicate } from './vehicle-vin-duplicate.js';
 import {
   toVehicleDetailResponse,
   toVehicleListResponse,
@@ -161,6 +165,11 @@ export class VehicleService {
         stripVehicleIdentityResolutionState(createdVehicle),
       );
     } catch (error: unknown) {
+      await throwIfVinDuplicate(
+        error,
+        (vin) => this.persistence.findVehicleByVin(tenantId, vin),
+        data.vin,
+      );
       rethrowVehiclePrismaError(error);
     }
   }
@@ -171,6 +180,7 @@ export class VehicleService {
     pageSize?: number;
     sortField?: string;
     sortDirection?: 'asc' | 'desc';
+    vehicleKind?: VehicleKind;
   }) {
     const tenantId = await this.tenantContext.getTenantId();
     const authorizedSiteIds: string[] =
@@ -183,7 +193,12 @@ export class VehicleService {
     const { rows, total } = await this.persistence.listVehicles({
       tenantId,
       search: params.search,
-      where: VehicleQueryBuilder.buildWhere(tenantId, params.search),
+      where: VehicleQueryBuilder.buildWhere(
+        tenantId,
+        params.search,
+        params.vehicleKind,
+        authorizedSiteIds,
+      ),
       orderBy: VehicleQueryBuilder.computeOrderBy(
         params.sortField,
         sortDirection,
@@ -272,6 +287,11 @@ export class VehicleService {
         stripVehicleIdentityResolutionState(updatedVehicle),
       );
     } catch (error: unknown) {
+      await throwIfVinDuplicate(
+        error,
+        (vin) => this.persistence.findVehicleByVin(tenantId, vin, id),
+        updateVehicleDto.vin,
+      );
       rethrowVehiclePrismaError(error);
     }
   }

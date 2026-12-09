@@ -30,6 +30,15 @@ import {
   type VehicleRegulatoryValues,
 } from '@/components/vehicles/VehicleRegulatorySection'
 import { useTranslation } from 'react-i18next'
+import {
+    DEFAULT_VEHICLE,
+    EMPTY_REGULATORY,
+    createFormValues,
+    regulatoryFromPayload,
+    type VehicleCreateDraft,
+    type VehicleFormValues,
+} from './vehicle-dialog-values'
+import { VinDuplicateNotice, parseVinDuplicate } from './vehicle-vin-duplicate'
 
 interface VehicleDialogProps {
     vehicle?: Vehicle & { customer?: Customer | null }
@@ -40,31 +49,13 @@ interface VehicleDialogProps {
      * List create: the caller sends the create behind a pending row. The dialog closes at once and
      * submits only once per opening, so a double click cannot create the vehicle twice.
      */
-    onCreate?: (payload: components['schemas']['CreateVehicleDto']) => void
+    onCreate?: (payload: components['schemas']['CreateVehicleDto'], customer: Customer | null) => void
+    /** Create mode: the entries of a refused create the form starts with, and the refusal shown at its field. */
+    draft?: VehicleCreateDraft
     /** Create from a customer page: the owner is fixed and shown as text instead of the search. */
     defaultCustomer?: Customer
     /** Called with the saved vehicle once the server confirmed the create. */
     onSaved?: (vehicle: Vehicle) => void
-}
-
-type VehicleFormValues = Omit<components['schemas']['CreateVehicleDto'], 'customer_id'>
-
-const DEFAULT_VEHICLE: VehicleFormValues = {
-    make: '',
-    model: '',
-    year: new Date().getFullYear(),
-    engine_code: '',
-    vin: '',
-    plate: '',
-}
-
-const EMPTY_REGULATORY: VehicleRegulatoryValues = {
-    first_registration_date: null,
-    co2_wltp_g_km: null,
-    co2_nedc_g_km: null,
-    typenschein_no: null,
-    nova_class: null,
-    emission_class: null,
 }
 
 function regulatoryFromVehicle(
@@ -85,6 +76,16 @@ function regulatoryFromVehicle(
         nova_class: (vehicle.nova_class as VehicleNovaClass | null) ?? null,
         emission_class: vehicle.emission_class ?? null,
     }
+}
+
+/** Text under the VIN field while it still holds the VIN a refused create named as taken. */
+function VinConflict({ draft, currentVin }: { draft?: VehicleCreateDraft; currentVin: string | null | undefined }) {
+    if (!draft || !parseVinDuplicate(draft.error) || normalizeVin(currentVin) !== normalizeVin(draft.payload.vin)) return null
+    return (
+        <p className="text-sm font-medium text-destructive" role="alert">
+            <VinDuplicateNotice error={draft.error} />
+        </p>
+    )
 }
 
 const customerOrNone = (customer?: Customer): Customer | null => customer ?? null
@@ -130,7 +131,7 @@ function VehicleCustomerField({ fixedCustomer, value, onChange }: {
     )
 }
 
-export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenChange, onCreate, defaultCustomer, onSaved }: VehicleDialogProps) {
+export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenChange, onCreate, defaultCustomer, onSaved, draft }: VehicleDialogProps) {
     const { t } = useTranslation(['vehicles', 'common'])
     const resetCustomer = customerOrNone(defaultCustomer)
     const [open, setOpen] = useState(false)
@@ -164,7 +165,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
         },
     })
     const onSubmit = (data: VehicleFormValues) =>
-        submit({ ...data, make: data.make.trim(), model: data.model.trim(), vin: normalizeVin(data.vin), ...regulatoryValues, year: Number(data.year), customer_id: selectedCustomer?.id || null })
+        submit({ ...data, make: data.make.trim(), model: data.model.trim(), vin: normalizeVin(data.vin), ...regulatoryValues, year: Number(data.year), customer_id: selectedCustomer?.id || null }, selectedCustomer)
 
     useEffect(() => {
         if (vehicle) {
@@ -179,11 +180,11 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
             setSelectedCustomer(vehicle.customer || null)
             setRegulatoryValues(regulatoryFromVehicle(vehicle))
         } else {
-            form.reset(DEFAULT_VEHICLE)
-            setSelectedCustomer(resetCustomer)
-            setRegulatoryValues(EMPTY_REGULATORY)
+            form.reset(createFormValues(draft?.payload))
+            setSelectedCustomer(draft?.customer ?? resetCustomer)
+            setRegulatoryValues(regulatoryFromPayload(draft?.payload))
         }
-    }, [vehicle, resetCustomer, form])
+    }, [vehicle, resetCustomer, form, draft])
 
     const handleOpenChange = (newOpen: boolean) => {
         setOpen(newOpen)
@@ -270,6 +271,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                                             {t('vehicles:dialog.vinCount', { count: normalizeVin(field.value).length, max: VIN_LENGTH })}
                                         </p>
                                         <FormMessage />
+                                        <VinConflict draft={draft} currentVin={field.value} />
                                     </FormItem>
                                 )}
                             />
