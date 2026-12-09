@@ -42,7 +42,7 @@ export function LegalEntityDeactivateDialog({ entity, isPending, onConfirm, onCl
                   count: blockingSites.length,
                   sites: blockingSites.map((site) => site.name).join(', '),
                 })
-              : t('legalEntities.deactivateDialog.description')}
+              : t('legalEntities.deactivateDialog.confirmText')}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {isBlocked ? (
