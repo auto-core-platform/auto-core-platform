@@ -9,6 +9,8 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { formatCurrency, formatDateTime, formatNumber } from '@/lib/format'
+import { useQuantityWithUnit } from '@/lib/inventory-unit'
+import { LedgerReference } from './LedgerReference'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import {
   formatInventoryTransactionType,
@@ -66,8 +68,12 @@ function formatReasonCell(transaction: InventoryTransaction, emDash: string): st
   return transaction.note ? `${label} — ${transaction.note}` : label
 }
 
-function formatBalanceAfter(transaction: InventoryTransaction, emDash: string): string {
-  return transaction.balance_after == null ? emDash : formatNumber(transaction.balance_after)
+function formatBalanceAfter(
+  transaction: InventoryTransaction,
+  emDash: string,
+  formatQuantity: (quantity: number, unit?: string | null) => string,
+): string {
+  return transaction.balance_after == null ? emDash : formatQuantity(Number(transaction.balance_after), transaction.item?.unit)
 }
 
 function canReverseTransaction(transaction: InventoryTransaction, canManage: boolean, itemId?: string): boolean {
@@ -137,6 +143,7 @@ function InventoryLedgerMobileList({
   onReverseClick: (id: string) => void
 }) {
   const { t } = useTranslation('inventory')
+  const formatQuantity = useQuantityWithUnit()
   return (
     <ul data-testid="inventory-ledger-mobile-list" className="divide-y divide-border lg:hidden">
       {transactions.map((transaction) => {
@@ -157,7 +164,7 @@ function InventoryLedgerMobileList({
               </div>
               <span className="shrink-0 text-base font-bold tabular-nums">
                 {quantity > 0 ? '+' : ''}
-                {quantity}
+                {formatQuantity(quantity, transaction.item?.unit)}
               </span>
             </div>
             <div className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
@@ -178,11 +185,11 @@ function InventoryLedgerMobileList({
               </span>
               <span>
                 {t('ledger.columns.balanceAfter')}:{' '}
-                <span className="text-foreground tabular-nums">{formatBalanceAfter(transaction, emDash)}</span>
+                <span className="text-foreground tabular-nums">{formatBalanceAfter(transaction, emDash, formatQuantity)}</span>
               </span>
               <span>
                 {t('ledger.columns.reference')}:{' '}
-                <span className="break-all text-foreground">{transaction.reference_id ?? emDash}</span>
+                <span className="text-foreground"><LedgerReference reference={transaction.reference} emDash={emDash} /></span>
               </span>
               <span>
                 {t('ledger.columns.location')}:{' '}
@@ -228,6 +235,7 @@ function InventoryLedgerTable({
   onReverseClick: (id: string) => void
 }) {
   const { t } = useTranslation('inventory')
+  const formatQuantity = useQuantityWithUnit()
   const showActions = Boolean(canManage && itemId)
 
   return (
@@ -271,21 +279,23 @@ function InventoryLedgerTable({
                       <TransactionBadges transaction={transaction} />
                     </div>
                   </TableCell>
-                  <TableCell className="max-w-32 whitespace-normal break-words">{transaction.reference_id ?? emDash}</TableCell>
+                  <TableCell className="max-w-32 whitespace-normal break-words">
+                    <LedgerReference reference={transaction.reference} emDash={emDash} />
+                  </TableCell>
                   <TableCell className="max-w-32 whitespace-normal break-words">
                     {formatLedgerLocation(transaction.location, t, emDash)}
                   </TableCell>
-                  <TableCell className="text-right tabular-nums">
+                  <TableCell className="whitespace-nowrap text-right tabular-nums">
                     <div>
                       {quantity > 0 ? '+' : ''}
-                      {quantity}
+                      {formatQuantity(quantity, transaction.item?.unit)}
                     </div>
                     <div
                       className="text-xs text-muted-foreground"
                       title={t('ledger.columns.balanceAfter')}
                       data-testid="ledger-balance-after"
                     >
-                      {t('ledger.balanceAfterShort', { qty: formatBalanceAfter(transaction, emDash) })}
+                      {t('ledger.balanceAfterShort', { qty: formatBalanceAfter(transaction, emDash, formatQuantity) })}
                     </div>
                   </TableCell>
                   <TableCell className="text-right tabular-nums">

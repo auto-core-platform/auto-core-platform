@@ -19,6 +19,7 @@ import type { Customer } from '@/api/types'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { createVehicleSaleActions } from '@/features/actions/vehicle-stock-actions'
+import { VehicleSaleReservedHint } from './reserved-customer'
 import { useVehicleSaleForm } from './useVehicleSaleForm'
 import { useVehicleSaleAutosave } from './useVehicleSaleAutosave'
 import { useVehicleSaleInvoicing } from './useVehicleSaleInvoicing'
@@ -128,7 +129,7 @@ export default function VehicleSalePage() {
     void ensureNamespaceLoaded('vehicleStock')
   }, [])
   const { id, existing, vehicleId, vehicle, hasOpenRecall, listingPrice, prefillPrice } = useVehicleSaleRecord()
-  const form = useVehicleSaleForm(existing, vehicleId, prefillPrice)
+  const form = useVehicleSaleForm(existing, vehicleId, prefillPrice, vehicle)
   const invoicing = useVehicleSaleInvoicing()
   const { isDraft, isCancelled, locked, tradeInPurchase } = getSaleStatusFlags(
     existing,
@@ -205,6 +206,7 @@ export default function VehicleSalePage() {
           <div className="space-y-1 text-sm">
             <span id={buyerLabelId} className="text-muted-foreground">{t('sale.buyer')}</span>
             <CustomerSearch value={form.customer} onChange={handleCustomerChange} labelledBy={buyerLabelId} />
+            <VehicleSaleReservedHint vehicle={vehicle} isDraft={isDraft} />
           </div>
           <VehicleSaleTradeInSection
             ref={tradeInRef}
@@ -212,6 +214,7 @@ export default function VehicleSalePage() {
             salePrice={form.priceNumber}
             purchase={tradeInPurchase}
             editable={!locked}
+            customer={form.customer}
             onCurrentChange={setCurrentTradeIn}
           />
         </div>

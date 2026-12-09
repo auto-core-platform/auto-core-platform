@@ -17,6 +17,8 @@ export function noticeAuditSnapshot(row: VehicleNotice) {
     external_ref: row.external_ref,
     resolved_at: row.resolved_at?.toISOString() ?? null,
     resolved_workshop_order_id: row.resolved_workshop_order_id,
+    resolution_reason: row.resolution_reason,
+    resolution_note: row.resolution_note,
   };
 }
 

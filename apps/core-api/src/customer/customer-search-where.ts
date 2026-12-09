@@ -15,7 +15,7 @@ function textContains(value: string): Prisma.StringFilter {
 }
 
 /** Every word must appear in first name, last name, company or email ("Max Mustermann" in either order). */
-function nameWhere(search: string): Prisma.CustomerWhereInput {
+export function nameWhere(search: string): Prisma.CustomerWhereInput {
   const terms = splitSearchTerms(search);
   return {
     AND: terms.map((term) => ({
