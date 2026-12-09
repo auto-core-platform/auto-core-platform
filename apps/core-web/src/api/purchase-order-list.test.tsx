@@ -63,7 +63,7 @@ describe('purchase order list state (AUT-961)', () => {
     const { result } = renderHook(
       () =>
         usePurchaseOrderListState(
-          query({ search: 'PO-1', filters: [{ field: 'status', value: 'SENT' }], sortField: 'createdAt', sortDirection: 'desc' }),
+          query({ search: 'PO-1', filters: [{ field: 'status', value: 'DRAFT' }], sortField: 'createdAt', sortDirection: 'desc' }),
         ),
       { wrapper: wrapper() },
     )
@@ -75,14 +75,29 @@ describe('purchase order list state (AUT-961)', () => {
       pagination: 'cursor',
       limit: '50',
       search: 'PO-1',
-      status: 'SENT',
+      status: 'DRAFT',
       sortField: 'createdAt',
       sortDirection: 'desc',
     })
     await waitFor(() => {
       const count = vi.mocked(fetchWithAuth).mock.calls.map(urlOf).find((url) => url.pathname === '/api/purchase-orders/capped-count')
-      expect(Object.fromEntries(count?.searchParams ?? [])).toEqual({ search: 'PO-1', status: 'SENT' })
+      expect(Object.fromEntries(count?.searchParams ?? [])).toEqual({ search: 'PO-1', status: 'DRAFT' })
     })
+  })
+
+  it('WHEN no status is in the URL THEN the list asks for sent and partial orders; ALL asks for no status', async () => {
+    const open = renderHook(() => usePurchaseOrderListState(query({})), { wrapper: wrapper() })
+    await waitFor(() => expect(open.result.current.orders).toEqual([{ id: 'po-1' }]))
+    const openList = vi.mocked(fetchWithAuth).mock.calls.map(urlOf).find((url) => url.pathname === '/api/purchase-orders')
+    expect(openList?.searchParams.get('status')).toBe('in_transit')
+
+    vi.mocked(fetchWithAuth).mockClear()
+    const all = renderHook(() => usePurchaseOrderListState(query({ filters: [{ field: 'status', value: 'ALL' }] })), {
+      wrapper: wrapper(),
+    })
+    await waitFor(() => expect(all.result.current.orders).toEqual([{ id: 'po-1' }]))
+    const allList = vi.mocked(fetchWithAuth).mock.calls.map(urlOf).find((url) => url.pathname === '/api/purchase-orders')
+    expect(allList?.searchParams.has('status')).toBe(false)
   })
 
   it('WHEN the vendor sort is active THEN the offset list loads and nothing asks for a cursor', async () => {

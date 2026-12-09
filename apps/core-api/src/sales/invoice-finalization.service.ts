@@ -25,6 +25,7 @@ import {
   assertInvoiceHasSourceDocument,
   InvoiceSnapshotCommitService,
 } from '../invoices/invoice-snapshot-commit.service.js';
+import { DOCUMENT_LINE_ORDER } from './helpers/document-line-order.js';
 import { generateInvoiceNumber } from './helpers/invoice-number.helpers.js';
 import { StockMoveService } from '../inventory/stock-move.service.js';
 import { processSaleInventoryDeduction } from './helpers/invoice-inventory.helpers.js';
@@ -98,7 +99,7 @@ export class InvoiceFinalizationService {
           const fullInvoice = await tx.invoice.findFirst({
             where: { id: invoice.id, tenant_id: tenantId },
             include: {
-              items: { orderBy: { createdAt: 'asc' } },
+              items: { orderBy: [...DOCUMENT_LINE_ORDER] },
               customer: true,
               vehicle: true,
             },

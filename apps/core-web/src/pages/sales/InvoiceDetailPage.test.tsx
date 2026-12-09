@@ -54,6 +54,9 @@ vi.mock('@/api/useCreditNotes', async (importOriginal) => {
 vi.mock('@/api/workshop', () => ({
   useWorkshopOrder: () => ({ data: undefined, isLoading: false, error: null }),
 }))
+vi.mock('@/api/sales-orders', () => ({
+  useSalesOrder: () => ({ data: undefined, isLoading: false, error: null }),
+}))
 vi.mock('@/api/invoices', () => ({
   fetchInvoicePdfGenerationError: vi.fn().mockResolvedValue(null),
 }))

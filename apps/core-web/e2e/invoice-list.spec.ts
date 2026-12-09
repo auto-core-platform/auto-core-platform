@@ -1100,6 +1100,12 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
       contentType: 'image/png',
     });
 
+    // AUT-1587: below 2xl the Bezahlt column is hidden by CSS only; on a wide screen its cell shows the paid amount.
+    await expect(page.locator('thead th').filter({ hasText: DE_SALES.invoices.list.columns.paid })).toBeHidden();
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await expect(page.locator('thead th').filter({ hasText: DE_SALES.invoices.list.columns.paid })).toBeVisible();
+    await expect(partialDesktopRow.getByRole('cell').filter({ hasText: /^€\s*50,00$/ })).toBeVisible();
+
     await page.setViewportSize({ width: 375, height: 812 });
     const partialMobileRow = page.locator('li[data-table-row="true"]').filter({ hasText: 'RE-2026-0003' });
     await expect(partialMobileRow).toBeVisible();

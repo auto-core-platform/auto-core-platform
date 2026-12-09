@@ -631,8 +631,19 @@ describe('InvoiceListPage', () => {
     },
   )
 
-  it('does not allow sorting by paid_amount or outstanding_amount on the cursor endpoint', async () => {
+  it('AUT-1587: WHEN a saved view or link carries cols=paid_amount THEN Bezahlt stays hidden, and without it Bezahlt stays shown', async () => {
     renderPage('/sales/invoices?cols=paid_amount')
+    await screen.findByText('RE-2026-0001')
+    expect(screen.queryByRole('columnheader', { name: deSales.invoices.list.columns.paid })).not.toBeInTheDocument()
+    cleanup()
+
+    renderPage('/sales/invoices')
+    await screen.findByText('RE-2026-0001')
+    expect(screen.getByRole('columnheader', { name: deSales.invoices.list.columns.paid })).toBeInTheDocument()
+  })
+
+  it('does not allow sorting by paid_amount or outstanding_amount on the cursor endpoint', async () => {
+    renderPage('/sales/invoices')
     await screen.findByText('RE-2026-0001')
 
     const paidHeader = screen.getByRole('columnheader', { name: deSales.invoices.list.columns.paid })

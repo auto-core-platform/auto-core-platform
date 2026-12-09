@@ -6,6 +6,7 @@ import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import enFinance from '../../../locales/en/finance.json' with { type: 'json' }
 import enSales from '../../../locales/en/sales.json' with { type: 'json' }
+import { createMockWorkshopOrder } from './utils/mock-factories'
 import { mockCursorList, mockScopeContextHandshake } from './utils/cursor-list-mock'
 import { collectFlowErrors } from './helpers/flow-errors'
 import { controlsShorterThan44, expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout'
@@ -24,6 +25,9 @@ const issuedInvoice = {
   total_gross: '120.00',
   tax_mode: 'STANDARD',
   workshop_order_id: 'wo-phone-1',
+  customer_id: 'cust-phone-1',
+  vehicle_id: 'veh-phone-1',
+  vehicle: { id: 'veh-phone-1', make: 'VW', model: 'Golf', year: 2019, plate: 'W-12345A' },
   customer: {
     id: 'cust-phone-1',
     type: 'PRIVATE',
@@ -31,7 +35,7 @@ const issuedInvoice = {
     last_name: 'Doe',
     company_name: null,
     email: 'jane@example.com',
-    phone: null,
+    phone: '+43 660 1234567',
   },
   items: [],
 }
@@ -55,6 +59,8 @@ async function openInvoice(
   invoice: Record<string, unknown> = issuedInvoice,
 ) {
   await mockJson(page, `/api/sales/invoices/${INVOICE_ID}`, invoice)
+  // AUT-1598: the origin order row reads the order number of the linked order.
+  await mockJson(page, '/api/sales-orders/so-phone-1', { id: 'so-phone-1', order_number: 'SO-2026-0042', status: 'CONFIRMED', items: [] })
   await mockJson(page, `/api/invoices/${INVOICE_ID}/settlement`, {
     invoiceId: INVOICE_ID,
     invoiceStatus: 'ISSUED',
@@ -211,6 +217,7 @@ test.describe('Invoice detail settlement for a sales-order invoice (AUT-1600)', 
           payment: settled ? settledPayment : null,
         })
       })
+      await mockJson(page, '/api/sales-orders/so-phone-1', { id: 'so-phone-1', order_number: 'SO-2026-0042', status: 'CONFIRMED', items: [] })
       await mockJson(page, `/api/invoices/${INVOICE_ID}/credit-notes`, {
         originalInvoiceId: INVOICE_ID, coverageStatus: 'NONE', creditedGross: '0.00', remainingGross: '120.00', creditNotes: [],
       })
@@ -904,6 +911,97 @@ test.describe('Invoice detail Positionen table overflow (AUT-1109)', () => {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
+  })
+})
+
+
+// AUT-1598: customer, origin order and vehicle on the invoice detail are links when the member may read them.
+test.describe('Invoice detail linked records (AUT-1598)', () => {
+  const linkNames = {
+    customer: 'Jane Doe · +43 660 1234567',
+    order: 'WO-2026-0006',
+    vehicle: 'W-12345A · VW Golf',
+  }
+
+  async function mockWorkshopOrder(page: Page) {
+    await mockJson(page, '/api/workshop/orders/wo-phone-1', createMockWorkshopOrder({ id: 'wo-phone-1', order_number: linkNames.order }))
+    await mockJson(page, '/api/workshop/orders/wo-phone-1/estimates', [])
+  }
+
+  for (const viewport of [
+    { width: 375, height: 812 },
+    { width: 1280, height: 800 },
+  ]) {
+    test(`WHEN invoice RE-2026-0004 opens at ${viewport.width}px THEN customer, WO-2026-0006 and vehicle are links`, async ({ page }, testInfo) => {
+      const errors = collectFlowErrors(page)
+      await mockShellEndpoints(page)
+      await mockWorkshopOrder(page)
+      await page.setViewportSize(viewport)
+      await openInvoice(page)
+
+      const links = Object.values(linkNames).map((name) => page.getByRole('link', { name }))
+      await expect(links[0]).toHaveAttribute('href', '/customers/cust-phone-1')
+      await expect(links[1]).toHaveAttribute('href', '/workshop/orders/wo-phone-1')
+      await expect(links[2]).toHaveAttribute('href', '/vehicles/veh-phone-1')
+      await links[2].scrollIntoViewIfNeeded()
+      await expectNoPageScroll(page)
+      if (viewport.width === 375) {
+        for (const link of links) expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      }
+      expect(errors).toEqual([])
+      await testInfo.attach(`invoice-detail-links-de-${viewport.width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    })
+  }
+
+  test('WHEN the order link is clicked THEN the workshop order detail opens with WO-2026-0006', async ({ page }, testInfo) => {
+    const errors = collectFlowErrors(page)
+    await mockShellEndpoints(page)
+    await mockWorkshopOrder(page)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await openInvoice(page)
+    // The invoice flow is clean; the workshop order page loads side resources this spec does not mock.
+    expect(errors).toEqual([])
+    await page.getByRole('link', { name: linkNames.order }).click()
+    await expect(page).toHaveURL(/\/workshop\/orders\/wo-phone-1$/)
+    await expect(page.getByRole('heading', { name: new RegExp(linkNames.order) }).first()).toBeVisible()
+    await testInfo.attach('invoice-detail-order-link-opened-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('WHEN the member has no read rights THEN customer and vehicle are plain text and the order row is hidden', async ({ page }, testInfo) => {
+    const errors = collectFlowErrors(page)
+    await page.addInitScript(() => window.localStorage.setItem('e2e-permissions-override', JSON.stringify(['invoice.read'])))
+    await mockShellEndpoints(page)
+    await mockWorkshopOrder(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    await openInvoice(page)
+
+    await expect(page.getByText(linkNames.customer)).toBeVisible()
+    await expect(page.getByText(linkNames.vehicle)).toBeVisible()
+    await expect(page.getByRole('link', { name: linkNames.customer })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: linkNames.vehicle })).toHaveCount(0)
+    const infoCard = page.getByText(linkNames.customer).locator('../..')
+    await expect(infoCard.getByText(deSales.invoices.detail.workshopOrder, { exact: true })).toHaveCount(0)
+    expect(errors).toEqual([])
+    await testInfo.attach('invoice-detail-links-no-access-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
+
+  test('WHEN a sales-order invoice opens THEN the SO number is a link to the sales order', async ({ page }, testInfo) => {
+    const errors = collectFlowErrors(page)
+    await mockShellEndpoints(page)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await openInvoice(page, {}, { ...issuedInvoice, workshop_order_id: null, sales_order_id: 'so-phone-1' })
+    await expect(page.getByRole('link', { name: 'SO-2026-0042' })).toHaveAttribute('href', '/sales-orders/so-phone-1')
+    expect(errors).toEqual([])
+    await testInfo.attach('invoice-detail-sales-order-link-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })
 

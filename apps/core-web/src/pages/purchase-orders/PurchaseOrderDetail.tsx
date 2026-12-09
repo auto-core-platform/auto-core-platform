@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
 import {
@@ -38,7 +38,14 @@ import { PurchaseOrderSummaryCards } from "./PurchaseOrderSummaryCards";
 import { QuickAddBar } from "./PurchaseOrderQuickAdd";
 import { PurchaseOrderEditGate } from "./PurchaseOrderEditGate";
 import { usePurchaseOrderEditAccess, type PurchaseOrderEditAccess } from "./usePurchaseOrderEditAccess";
-import { ReceiveQuantityInput, exceedsRemaining, openRemainder } from "./ReceiveQuantityInput";
+import { ReceiveQuantityInput, openRemainder } from "./ReceiveQuantityInput";
+import {
+  OverDeliveryChoice,
+  OverDeliveryHint,
+  hasUndecidedExcess,
+  overDeliveryExcess,
+  type OverDeliveryDecision,
+} from "./ReceiveOverDelivery";
 import { ReceiveWarehouseSelect, warehousesOf } from "./ReceiveWarehouseSelect";
 import { LineItemsTable } from "./PurchaseOrderLineItems";
 import { usePurchaseOrderLineEditing } from "./usePurchaseOrderLineEditing";
@@ -214,6 +221,7 @@ function ReceiveGoodsDialog({
   const [receiveQuantities, setReceiveQuantities] = useState<
     Record<string, number>
   >({});
+  const [decisions, setDecisions] = useState<Record<string, OverDeliveryDecision>>({});
   const receiveGoods = useReceiveGoods();
   const navigate = useNavigate();
   const [warehouseId, setWarehouseId] = useState("");
@@ -221,22 +229,25 @@ function ReceiveGoodsDialog({
   const warehouses = warehousesOf(locations.data);
   const needsWarehouse = warehouses.length > 1;
 
-  const hasOverReceipt = po.items.some((item) =>
-    exceedsRemaining(receiveQuantities[item.id], openRemainder(item)),
-  );
 
   const handleQuantityChange = (itemId: string, qty: number) => {
     setReceiveQuantities((prev) => ({ ...prev, [itemId]: qty }));
   };
 
+  const undecided = hasUndecidedExcess(po.items, receiveQuantities, decisions);
+  const hasExcess = po.items.some((item) => overDeliveryExcess(item, receiveQuantities[item.id] ?? 0) > 0);
+
   const handleSubmit = () => {
     const itemsToReceive = Object.entries(receiveQuantities)
       .filter(([, qty]) => qty > 0)
-      .map(([itemId, quantity]) => ({ itemId, quantity }));
+      .map(([itemId, quantity]) => {
+        const item = po.items.find((i) => i.id === itemId);
+        const decision = item && overDeliveryExcess(item, quantity) > 0 ? decisions[itemId] : undefined;
+        return { itemId, quantity, ...(decision ? { overDelivery: decision } : {}) };
+      });
 
-    if (itemsToReceive.length === 0) return;
+    if (itemsToReceive.length === 0 || undecided) return;
     if (needsWarehouse && !warehouseId) return;
-    if (hasOverReceipt) return;
 
     receiveGoods.mutate(
       {
@@ -255,6 +266,7 @@ function ReceiveGoodsDialog({
           });
           onOpenChange(false);
           setReceiveQuantities({});
+          setDecisions({});
         },
         onError: (error) => {
           toast.error(getErrorMessage(error, t("purchaseOrders.detail.toast.receiveFailed")));
@@ -292,28 +304,47 @@ function ReceiveGoodsDialog({
                 const remaining = openRemainder(item);
                 if (remaining <= 0) return null;
 
+                const excess = overDeliveryExcess(item, receiveQuantities[item.id] ?? 0);
+
                 return (
-                  <TableRow key={item.id}>
-                    <TableCell>
-                      <div className="font-medium">{item.catalog_item?.sku}</div>
-                      <div className="text-sm text-muted-foreground">
-                        {item.catalog_item?.name}
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-right">{remaining}</TableCell>
-                    <TableCell>
-                      <ReceiveQuantityInput
-                        value={receiveQuantities[item.id]}
-                        remaining={remaining}
-                        onChange={(qty) => handleQuantityChange(item.id, qty)}
-                      />
-                    </TableCell>
-                  </TableRow>
+                  <Fragment key={item.id}>
+                    <TableRow>
+                      <TableCell>
+                        <div className="font-medium">{item.catalog_item?.sku}</div>
+                        <div className="text-sm text-muted-foreground">
+                          {item.catalog_item?.name}
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-right">{remaining}</TableCell>
+                      <TableCell>
+                        <ReceiveQuantityInput
+                          value={receiveQuantities[item.id]}
+                          onChange={(qty) => handleQuantityChange(item.id, qty)}
+                        />
+                      </TableCell>
+                    </TableRow>
+                    {excess > 0 && (
+                      <TableRow>
+                        <TableCell colSpan={3}>
+                          <OverDeliveryChoice
+                            itemId={item.id}
+                            excess={excess}
+                            value={decisions[item.id]}
+                            onChange={(itemId, decision) =>
+                              setDecisions((prev) => ({ ...prev, [itemId]: decision }))
+                            }
+                          />
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </Fragment>
                 );
               })}
             </TableBody>
           </Table>
         </div>
+
+        {hasExcess && <OverDeliveryHint undecided={undecided} />}
 
         <DialogFooter>
           <Button variant="outline" className="max-sm:min-h-11" onClick={() => onOpenChange(false)}>
@@ -323,7 +354,7 @@ function ReceiveGoodsDialog({
             pending={receiveGoods.isPending}
             label={t("actions.confirmReceipt")}
             onClick={handleSubmit}
-            disabled={locations.isLoading || (needsWarehouse && !warehouseId) || hasOverReceipt}
+            disabled={locations.isLoading || (needsWarehouse && !warehouseId) || undecided}
             className="max-sm:min-h-11"
           />
         </DialogFooter>

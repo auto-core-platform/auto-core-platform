@@ -1,14 +1,12 @@
 import { useEffect, useMemo } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { getInvoiceOverdueDays } from '@/lib/invoice-overdue'
-import { Plus } from 'lucide-react'
 import { formatInvoiceCustomerName, splitInvoiceStatusFilter, useInvoiceListState } from '@/api/invoice-list'
 import { invoiceDetailQueryOptions } from '@/api/sales'
 import type { Invoice } from '@/api/types'
-import { Button } from '@/components/ui/button'
 import { isDataTablePendingRow } from '@/components/data-table/data-table-states'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
@@ -40,6 +38,7 @@ import {
   InvoiceStatusCell,
   InvoiceTotalCell,
 } from './invoice-list-cells'
+import { NewInvoiceButton } from './InvoiceOrderPickerDialog'
 import { InvoiceBacklogPanel } from './InvoiceBacklogPanel'
 import { useInvoicePendingCreate } from './useInvoicePendingCreate'
 import { InvoiceStatusFilterChips, isStatusImpliedByFilter } from './InvoiceStatusBadge'
@@ -133,8 +132,8 @@ export default function InvoiceListPage() {
     {
       accessorKey: 'paid_amount',
       enableSorting: false,
-      // AUT-1587: starts hidden so Fällig am and Summe fit at 1280px; one click away in the column menu and always in the CSV.
-      meta: { mobile: 'hidden', defaultHidden: true, alwaysExport: true },
+      // AUT-1587: hidden by CSS below 2xl so Fällig am and Summe fit at 1280px; ?cols=, saved views and the CSV are unchanged.
+      meta: { mobile: 'hidden', hideBelow2xl: true },
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('invoices.list.columns.paid')} className="text-right" />
       ),
@@ -169,11 +168,7 @@ export default function InvoiceListPage() {
         <div className="min-w-0 max-sm:w-full">
           <h1 className="text-2xl font-semibold tracking-tight">{t('invoices.list.title')}</h1>
         </div>
-        <Button asChild>
-          <Link to={APP_ROUTE_PATHS.salesInvoiceNew}>
-            <Plus className="mr-2 h-4 w-4" /> {t('invoices.list.newInvoice')}
-          </Link>
-        </Button>
+        <NewInvoiceButton submit={pending.submit} />
       </div>
 
       <InvoiceBacklogPanel />

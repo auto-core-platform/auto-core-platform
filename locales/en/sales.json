@@ -60,19 +60,18 @@
       "open": "Open",
       "credited": "Credited"
     },
-    "newPage": {
-      "title": "Sales invoices need a source order",
-      "descriptionBefore": "Standalone invoice drafts are not supported. Create a sales order first, then use",
-      "createInvoiceAction": "Create Invoice",
-      "descriptionAfter": "on the order to open an editable draft linked to that order.",
-      "workflowTitle": "Recommended workflow",
-      "step1": "Create or open a sales order with customer and line items.",
-      "step2Before": "On the order detail page, select",
-      "step2Action": "Create Invoice",
-      "step2After": ".",
-      "step3": "Review the draft, adjust lines if needed, then finalize from the draft editor.",
-      "openOrders": "Open sales orders",
-      "newOrder": "+ Sales Order"
+    "picker": {
+      "title": "Bill an order",
+      "dialogLabel": "Pick a completed sales order.",
+      "searchPlaceholder": "Customer or order no.",
+      "loading": "Loading orders…",
+      "loadFailed": "Could not load orders.",
+      "empty": "No billable orders.",
+      "create": "Create invoice",
+      "openDraft": "Open draft",
+      "workshopHint": "Bill workshop orders on the order itself.",
+      "workshopLink": "Open workshop orders",
+      "openOrders": "Open sales orders"
     },
     "detail": {
       "loading": "Loading invoice...",
@@ -120,7 +119,10 @@
         "total": "Total",
         "paid": "Paid",
         "outstanding": "Outstanding"
-      }
+      },
+      "vehicle": "Vehicle",
+      "workshopOrder": "Workshop order",
+      "salesOrder": "Sales order"
     },
     "draft": {
       "notFound": "Invoice not found",
@@ -163,6 +165,10 @@
       "description": "Manage your sales pipeline and job cards.",
       "newOrder": "New order",
       "searchPlaceholder": "Search orders...",
+      "quickFilters": {
+        "label": "Status filter",
+        "open": "Open"
+      },
       "saveViewTitle": "Sales Orders",
       "deleteConfirmTitle": "Delete sales order",
       "deleteConfirm": "Are you sure you want to delete this sales order?",
@@ -216,6 +222,7 @@
       "releaseLinePicks": "Reset line",
       "picksReleased": "Picking reset",
       "noItems": "No items on this order.",
+      "tableAria": "Order line items",
       "orderTotal": "Order Total",
       "totalAmount": "Total Amount:"
     },
@@ -251,6 +258,7 @@
       "removeLineAria": "Remove {{label}}",
       "totalAmount": "Total Amount:",
       "rowNumber": "#",
+      "tableAria": "Line items",
       "errors": {
         "descriptionRequired": "Description required",
         "quantityPositive": "Quantity must be greater than 0",
