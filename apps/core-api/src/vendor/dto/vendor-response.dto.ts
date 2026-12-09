@@ -55,3 +55,17 @@ export class VendorCursorPageResponseDto {
   @ApiProperty({ type: ListCursorPageMetaDto })
   meta!: ListCursorPageMetaDto;
 }
+
+export class VendorDuplicateCandidateDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty()
+  accountNumber!: string;
+
+  @ApiProperty({ enum: ['name', 'email'], isArray: true })
+  matchedOn!: Array<'name' | 'email'>;
+}

@@ -823,6 +823,7 @@
     "VEHICLE_STOCK_PURCHASE_REQUIRED": "Ausstattung kann nur für ein Fahrzeug mit erfasstem Bestandseinkauf gespeichert werden.",
     "VEHICLE_VIN_DUPLICATE": "Diese FIN gehört zu {{existingVehicleLabel}}.",
     "VEHICLE_VIN_INVALID": "Die FIN muss 17 Zeichen haben (A–Z ohne I, O, Q und 0–9).",
+    "VENDOR_ACCOUNT_NUMBER_TAKEN": "Diese Kontonummer gehört zu {{existingVendorName}}.",
     "VENDOR_HAS_LINKED_RECORDS": "Lieferant kann nicht gelöscht werden. Verknüpft – Bestellungen: {{purchaseOrders}}, Eingangsrechnungen: {{purchaseInvoices}}, Fahrzeugankäufe: {{vehiclePurchases}}, Artikelzuordnungen: {{vendorArticles}}.",
     "WARRANTY_CLAIM_CLOSED": "Garantieantrag geschlossen.",
     "WARRANTY_CLAIM_DECISION_DATE_REQUIRED": "Entscheidungsdatum des Garantieantrags erforderlich.",

@@ -1,4 +1,8 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
@@ -13,6 +17,7 @@ describe('VendorService', () => {
       create: jest.fn(),
       findUnique: jest.fn(),
       findFirst: jest.fn(),
+      findMany: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
       deleteMany: jest.fn(),
@@ -91,6 +96,153 @@ describe('VendorService', () => {
     });
   });
 
+  describe('account number unique per tenant (AUT-1833)', () => {
+    const base = {
+      name: 'Bosch Parts Direct',
+      email: 'sales@bosch-parts.com',
+      accountNumber: ' VEND-BOS ',
+    };
+
+    beforeEach(() => {
+      mockPrisma.vendor.findFirst.mockReset();
+      mockPrisma.vendor.findMany.mockReset();
+    });
+
+    it('answers 409 VENDOR_ACCOUNT_NUMBER_TAKEN naming the existing vendor and does not create', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({
+        id: 'v-existing',
+        name: 'Bosch Parts Direct',
+      });
+
+      const error = await service.create(base).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(ConflictException);
+      expect((error as ConflictException).getResponse()).toMatchObject({
+        code: 'VENDOR_ACCOUNT_NUMBER_TAKEN',
+        existingVendorId: 'v-existing',
+        existingVendorName: 'Bosch Parts Direct',
+      });
+      expect(mockPrisma.vendor.create).not.toHaveBeenCalled();
+      const where = mockPrisma.vendor.findFirst.mock.calls[0][0].where;
+      expect(where).toMatchObject({
+        tenant_id: 'tenant-1',
+        account_number: { equals: 'VEND-BOS', mode: 'insensitive' },
+      });
+    });
+
+    it('stores the trimmed account number when it is free', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue(null);
+      mockPrisma.vendor.create.mockResolvedValue({ id: 'v-1' });
+
+      await service.create(base);
+
+      expect(
+        mockPrisma.vendor.create.mock.calls[0][0].data.account_number,
+      ).toBe('VEND-BOS');
+    });
+
+    it('maps a lost race at the unique index to the same 409', async () => {
+      mockPrisma.vendor.findFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ id: 'v-winner', name: 'Bosch Parts Direct' });
+      mockPrisma.vendor.create.mockRejectedValue({ code: 'P2002' });
+
+      await expect(service.create(base)).rejects.toMatchObject({
+        response: {
+          code: 'VENDOR_ACCOUNT_NUMBER_TAKEN',
+          existingVendorId: 'v-winner',
+        },
+      });
+    });
+
+    it('rethrows other create errors unchanged', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue(null);
+      const boom = new Error('db down');
+      mockPrisma.vendor.create.mockRejectedValue(boom);
+
+      await expect(service.create(base)).rejects.toBe(boom);
+    });
+
+    it('update refuses an account number another vendor holds', async () => {
+      mockPrisma.vendor.findFirst
+        .mockResolvedValueOnce({ id: 'v-1', account_number: 'OLD-1' })
+        .mockResolvedValueOnce({ id: 'v-2', name: 'Other' });
+
+      await expect(
+        service.update('v-1', { accountNumber: 'VEND-BOS' }),
+      ).rejects.toMatchObject({
+        response: {
+          code: 'VENDOR_ACCOUNT_NUMBER_TAKEN',
+          existingVendorId: 'v-2',
+        },
+      });
+      expect(mockPrisma.vendor.update).not.toHaveBeenCalled();
+    });
+
+    it('update keeps an unchanged account number without a lookup (existing duplicates stay editable)', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValueOnce({
+        id: 'v-1',
+        account_number: 'VEND-BOS',
+        payment_term_days: null,
+        skonto_days: null,
+        skonto_percent: null,
+      });
+      mockPrisma.vendor.update.mockResolvedValue({ id: 'v-1' });
+
+      await service.update('v-1', { accountNumber: 'vend-bos', name: 'New' });
+
+      expect(mockPrisma.vendor.findFirst).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.vendor.update).toHaveBeenCalled();
+    });
+
+    it('lists same-name and same-email vendors of the tenant as hints', async () => {
+      mockPrisma.vendor.findMany.mockResolvedValue([
+        {
+          id: 'v-1',
+          name: 'Bosch Parts Direct',
+          email: 'other@x.at',
+          account_number: 'A-1',
+        },
+        {
+          id: 'v-2',
+          name: 'Other',
+          email: 'Sales@Bosch-Parts.com',
+          account_number: 'A-2',
+        },
+      ]);
+
+      const result = await service.findDuplicateCandidates({
+        name: ' bosch parts direct ',
+        email: 'sales@bosch-parts.com',
+      });
+
+      expect(result).toEqual([
+        {
+          id: 'v-1',
+          name: 'Bosch Parts Direct',
+          accountNumber: 'A-1',
+          matchedOn: ['name'],
+        },
+        {
+          id: 'v-2',
+          name: 'Other',
+          accountNumber: 'A-2',
+          matchedOn: ['email'],
+        },
+      ]);
+      expect(mockPrisma.vendor.findMany.mock.calls[0][0].where.tenant_id).toBe(
+        'tenant-1',
+      );
+    });
+
+    it('returns no hints and does not query for empty input', async () => {
+      await expect(
+        service.findDuplicateCandidates({ name: '  ' }),
+      ).resolves.toEqual([]);
+      expect(mockPrisma.vendor.findMany).not.toHaveBeenCalled();
+    });
+  });
+
   describe('payment terms (AUT-1537)', () => {
     const base = { name: 'ZZ', email: 'a@b.at', accountNumber: 'ZZ-1' };
 
@@ -152,7 +304,10 @@ describe('VendorService', () => {
 
       await service.update('v-1', { skontoDays: null, skontoPercent: null });
       const arg = mockPrisma.vendor.update.mock.calls[0][0];
-      expect(arg.data).toMatchObject({ skonto_days: null, skonto_percent: null });
+      expect(arg.data).toMatchObject({
+        skonto_days: null,
+        skonto_percent: null,
+      });
     });
   });
 

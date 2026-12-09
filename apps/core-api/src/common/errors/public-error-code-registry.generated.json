@@ -3466,6 +3466,13 @@
       "public": false,
       "params": []
     },
+    "VENDOR_ACCOUNT_NUMBER_TAKEN": {
+      "public": true,
+      "params": [
+        "existingVendorId",
+        "existingVendorName"
+      ]
+    },
     "VENDOR_HAS_LINKED_RECORDS": {
       "public": true,
       "params": [

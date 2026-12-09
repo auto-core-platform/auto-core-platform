@@ -7,6 +7,21 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { Vendor, Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
+import {
+  accountNumberTaken,
+  isUniqueViolation,
+  normalizeVendorAccountNumber,
+  type VendorMatchReason,
+} from './vendor-duplicate.js';
+
+const DUPLICATE_CANDIDATE_LIMIT = 5;
+
+export type VendorDuplicateCandidate = {
+  id: string;
+  name: string;
+  accountNumber: string;
+  matchedOn: VendorMatchReason[];
+};
 
 /** Skonto needs days and percent together, and its window ends before the net due date. */
 function assertValidPaymentTerms(terms: {
@@ -65,27 +80,129 @@ export class VendorService {
 
     assertValidPaymentTerms(data);
 
-    const vendor = await this.prisma.vendor.create({
-      data: {
-        tenant_id: tenantId,
-        name: data.name,
-        email: data.email,
-        account_number: data.accountNumber,
-        payment_term_days: data.paymentTermDays,
-        skonto_days: data.skontoDays,
-        skonto_percent: data.skontoPercent,
-        supportedBrands: data.brandIds?.length
-          ? {
-              connect: data.brandIds.map((id) => ({ id })),
-            }
-          : undefined,
-      },
-      include: {
-        supportedBrands: true,
-      },
-    });
+    const accountNumber = normalizeVendorAccountNumber(data.accountNumber);
+    await this.assertAccountNumberFree(tenantId, accountNumber);
+
+    const vendor = await this.prisma.vendor
+      .create({
+        data: {
+          tenant_id: tenantId,
+          name: data.name,
+          email: data.email,
+          account_number: accountNumber,
+          payment_term_days: data.paymentTermDays,
+          skonto_days: data.skontoDays,
+          skonto_percent: data.skontoPercent,
+          supportedBrands: data.brandIds?.length
+            ? {
+                connect: data.brandIds.map((id) => ({ id })),
+              }
+            : undefined,
+        },
+        include: {
+          supportedBrands: true,
+        },
+      })
+      .catch((error: unknown) =>
+        this.rethrowAccountNumberTaken(error, tenantId, accountNumber),
+      );
 
     return vendor;
+  }
+
+  /** Throws 409 VENDOR_ACCOUNT_NUMBER_TAKEN when another vendor of the tenant has the number (case-insensitive). */
+  private async assertAccountNumberFree(
+    tenantId: string,
+    accountNumber: string,
+    excludeId?: string,
+  ): Promise<void> {
+    const holder = await this.findAccountNumberHolder(
+      tenantId,
+      accountNumber,
+      excludeId,
+    );
+    if (holder) throw accountNumberTaken(holder);
+  }
+
+  private findAccountNumberHolder(
+    tenantId: string,
+    accountNumber: string,
+    excludeId?: string,
+  ) {
+    return this.prisma.vendor.findFirst({
+      where: {
+        tenant_id: tenantId,
+        account_number: { equals: accountNumber, mode: 'insensitive' },
+        ...(excludeId ? { id: { not: excludeId } } : {}),
+      },
+      select: { id: true, name: true },
+      orderBy: { createdAt: 'asc' },
+    });
+  }
+
+  /** The trimmed new account number, checked against the tenant's other vendors; unchanged numbers pass without a lookup. */
+  private async checkedAccountNumberChange(
+    tenantId: string,
+    existing: Vendor,
+    requested: string | undefined,
+  ): Promise<string | undefined> {
+    if (requested === undefined) return undefined;
+    const accountNumber = normalizeVendorAccountNumber(requested);
+    const unchanged =
+      accountNumber.toLowerCase() ===
+      existing.account_number.trim().toLowerCase();
+    if (!unchanged) {
+      await this.assertAccountNumberFree(tenantId, accountNumber, existing.id);
+    }
+    return accountNumber;
+  }
+
+  /** A concurrent create loses the race at the unique index: answer with the same business error. */
+  private async rethrowAccountNumberTaken(
+    error: unknown,
+    tenantId: string,
+    accountNumber: string,
+  ): Promise<never> {
+    if (!isUniqueViolation(error)) throw error;
+    const holder = await this.findAccountNumberHolder(tenantId, accountNumber);
+    if (!holder) throw error;
+    throw accountNumberTaken(holder);
+  }
+
+  /** Vendors of the tenant with the same name or email (case-insensitive): a hint before saving, never a block. */
+  async findDuplicateCandidates(params: {
+    name?: string;
+    email?: string;
+    excludeId?: string;
+  }): Promise<VendorDuplicateCandidate[]> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const name = params.name?.trim();
+    const email = params.email?.trim();
+    const matchers: Prisma.VendorWhereInput[] = [];
+    if (name) matchers.push({ name: { equals: name, mode: 'insensitive' } });
+    if (email) matchers.push({ email: { equals: email, mode: 'insensitive' } });
+    if (!matchers.length) return [];
+    const rows = await this.prisma.vendor.findMany({
+      where: {
+        tenant_id: tenantId,
+        OR: matchers,
+        ...(params.excludeId ? { id: { not: params.excludeId } } : {}),
+      },
+      select: { id: true, name: true, email: true, account_number: true },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      take: DUPLICATE_CANDIDATE_LIMIT,
+    });
+    const same = (a: string, b?: string) =>
+      b !== undefined && a.trim().toLowerCase() === b.toLowerCase();
+    return rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      accountNumber: row.account_number,
+      matchedOn: [
+        ...(same(row.name, name) ? (['name'] as const) : []),
+        ...(same(row.email, email) ? (['email'] as const) : []),
+      ],
+    }));
   }
 
   async findAll(params?: Prisma.VendorFindManyArgs): Promise<{
@@ -174,6 +291,12 @@ export class VendorService {
       throw new NotFoundException(`Vendor ${id} not found`);
     }
 
+    const accountNumber = await this.checkedAccountNumberChange(
+      tenantId,
+      existing,
+      data.accountNumber,
+    );
+
     assertValidPaymentTerms({
       paymentTermDays:
         data.paymentTermDays === undefined
@@ -203,25 +326,33 @@ export class VendorService {
       }
     }
 
-    const vendor = await this.prisma.vendor.update({
-      where: { id },
-      data: {
-        name: data.name,
-        email: data.email,
-        account_number: data.accountNumber,
-        payment_term_days: data.paymentTermDays,
-        skonto_days: data.skontoDays,
-        skonto_percent: data.skontoPercent,
-        supportedBrands: data.brandIds
-          ? {
-              set: data.brandIds.map((id) => ({ id })),
-            }
-          : undefined,
-      },
-      include: {
-        supportedBrands: true,
-      },
-    });
+    const vendor = await this.prisma.vendor
+      .update({
+        where: { id },
+        data: {
+          name: data.name,
+          email: data.email,
+          account_number: accountNumber,
+          payment_term_days: data.paymentTermDays,
+          skonto_days: data.skontoDays,
+          skonto_percent: data.skontoPercent,
+          supportedBrands: data.brandIds
+            ? {
+                set: data.brandIds.map((id) => ({ id })),
+              }
+            : undefined,
+        },
+        include: {
+          supportedBrands: true,
+        },
+      })
+      .catch((error: unknown) =>
+        this.rethrowAccountNumberTaken(
+          error,
+          tenantId,
+          accountNumber ?? existing.account_number,
+        ),
+      );
 
     return vendor;
   }

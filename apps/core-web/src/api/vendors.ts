@@ -188,3 +188,29 @@ export function useVendorArticles(vendorId: string | null | undefined) {
         },
     })
 }
+
+export type VendorDuplicateCandidate = {
+    id: string
+    name: string
+    accountNumber: string
+    matchedOn: Array<'name' | 'email'>
+}
+
+/** Vendors of the tenant with the same name or email: a hint before saving, never a block (AUT-1833). */
+export function useVendorDuplicates(name: string, email: string) {
+    const trimmedName = name.trim()
+    const trimmedEmail = email.trim()
+    return useQuery<VendorDuplicateCandidate[]>({
+        queryKey: [...vendorKeys.all, 'duplicates', trimmedName, trimmedEmail] as const,
+        enabled: trimmedName.length > 0 || trimmedEmail.length > 0,
+        staleTime: 0,
+        queryFn: async () => {
+            const params = new URLSearchParams()
+            if (trimmedName) params.set('name', trimmedName)
+            if (trimmedEmail) params.set('email', trimmedEmail)
+            const res = await fetchWithAuth(`${VENDORS_API}/duplicates?${params.toString()}`)
+            if (!res.ok) throw new Error('Failed to check vendor duplicates')
+            return res.json()
+        },
+    })
+}

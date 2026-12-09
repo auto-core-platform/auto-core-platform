@@ -1,0 +1,36 @@
+import { ConflictException } from '@nestjs/common';
+
+export const VENDOR_ACCOUNT_NUMBER_TAKEN_CODE = 'VENDOR_ACCOUNT_NUMBER_TAKEN';
+
+export type VendorMatchReason = 'name' | 'email';
+
+export type ExistingVendorRef = { id: string; name: string };
+
+/** Surrounding whitespace never makes an account number different (matches the unique index on btrim). */
+export function normalizeVendorAccountNumber(value: string): string {
+  return value.trim();
+}
+
+/**
+ * Prisma 7 with the pg adapter does not reliably fill `meta.target`, so only the code is checked here.
+ * The tenant-scoped account number lookup then proves whether the account number caused the conflict.
+ */
+export function isUniqueViolation(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    (error as { code?: unknown }).code === 'P2002'
+  );
+}
+
+/** 409 VENDOR_ACCOUNT_NUMBER_TAKEN naming the vendor of the same tenant that already holds the number (AUT-1833). */
+export function accountNumberTaken(
+  existing: ExistingVendorRef,
+): ConflictException {
+  return new ConflictException({
+    code: VENDOR_ACCOUNT_NUMBER_TAKEN_CODE,
+    message: 'Another vendor already uses this account number.',
+    existingVendorId: existing.id,
+    existingVendorName: existing.name,
+  });
+}
