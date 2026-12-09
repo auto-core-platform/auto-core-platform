@@ -146,7 +146,13 @@ describe('MoveInventoryStockDialog', () => {
     fireEvent.change(screen.getByLabelText(move.quantity), { target: { value: '0,5' } })
     fireEvent.click(screen.getByRole('button', { name: move.submit }))
 
-    expect(await screen.findByText('Nur ganze Stückzahlen möglich.')).toBeInTheDocument()
+    const hint = await screen.findByText('Nur ganze Stückzahlen möglich.')
+    const field = screen.getByLabelText(move.quantity)
+    expect(field).toHaveAttribute('aria-invalid', 'true')
+    expect(field.getAttribute('aria-describedby')).toBe(hint.id)
     expect(onDone).not.toHaveBeenCalled()
+
+    fireEvent.change(field, { target: { value: '1' } })
+    expect(screen.queryByText('Nur ganze Stückzahlen möglich.')).not.toBeInTheDocument()
   })
 })

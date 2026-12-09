@@ -18,7 +18,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { isDefaultBin, presetTargetBin } from './default-bin'
-import { getErrorMessage } from '@/lib/error-utils'
+import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import { formatNumber } from '@/lib/format'
 
 type MoveInventoryStockDialogProps = {
@@ -108,12 +108,14 @@ function MoveQuantityField({
   onChange,
   freeAtSource,
   exceedsFree,
+  error,
   label,
 }: {
   value: string
   onChange: (value: string) => void
   freeAtSource: number | null
   exceedsFree: boolean
+  error: string | null
   label: string
 }) {
   const { t } = useTranslation('inventory')
@@ -126,9 +128,14 @@ function MoveQuantityField({
         className="min-h-11 sm:min-h-9"
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        aria-invalid={exceedsFree ? true : undefined}
-        aria-describedby={exceedsFree ? 'move-quantity-hint' : undefined}
+        aria-invalid={exceedsFree || error ? true : undefined}
+        aria-describedby={error ? 'move-quantity-error' : exceedsFree ? 'move-quantity-hint' : undefined}
       />
+      {error ? (
+        <p id="move-quantity-error" role="alert" className="text-xs text-destructive">
+          {error}
+        </p>
+      ) : null}
       {freeAtSource !== null ? (
         <div className="flex min-h-11 items-center justify-between gap-2 sm:min-h-0">
           <p id="move-quantity-hint" role="alert" className="text-xs text-destructive">
@@ -162,6 +169,11 @@ export function MoveInventoryStockDialog({ item, open, onOpenChange, onDone, ini
   const [quantity, setQuantity] = React.useState('')
   const [setAsDefault, setSetAsDefault] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
+  const [quantityError, setQuantityError] = React.useState<string | null>(null)
+  const changeQuantity = (value: string) => {
+    setQuantity(value)
+    setQuantityError(null)
+  }
   const amountText = Number(quantity.replace(',', '.'))
   const exceedsFree = freeAtSource !== null && Number.isFinite(amountText) && amountText > freeAtSource
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -173,13 +185,16 @@ export function MoveInventoryStockDialog({ item, open, onOpenChange, onDone, ini
     }
     if (exceedsFree) return
     setError(null)
+    setQuantityError(null)
     try {
       await moveMutation.mutateAsync({ fromLocationId: fromId, toLocationId: toId, quantity: amount, setAsDefault })
       toast.success(t('moveStock.success'))
       onDone()
       onOpenChange(false)
     } catch (failure: unknown) {
-      setError(getErrorMessage(failure, t('moveStock.failed')))
+      const message = getErrorMessage(failure, t('moveStock.failed'))
+      if (getErrorCode(failure) === 'STOCK_QUANTITY_NOT_WHOLE') setQuantityError(message)
+      else setError(message)
     }
   }
 
@@ -221,9 +236,10 @@ export function MoveInventoryStockDialog({ item, open, onOpenChange, onDone, ini
             />
             <MoveQuantityField
               value={quantity}
-              onChange={setQuantity}
+              onChange={changeQuantity}
               freeAtSource={freeAtSource}
               exceedsFree={exceedsFree}
+              error={quantityError}
               label={t('moveStock.quantity')}
             />
             <label htmlFor="move-default" className="flex min-h-11 items-center gap-3 text-sm">

@@ -205,7 +205,10 @@ test.describe('Umlagern whole-number hint at 375px (AUT-1467)', () => {
     await dialog.getByLabel(move.quantity).fill('0,5');
     await dialog.getByRole('button', { name: move.submit }).click();
 
-    await expect(dialog.getByText('Nur ganze Stückzahlen möglich.')).toBeVisible();
+    const quantityField = dialog.getByLabel(move.quantity);
+    await expect(quantityField).toHaveAttribute('aria-invalid', 'true');
+    await expect(quantityField).toHaveAttribute('aria-describedby', 'move-quantity-error');
+    await expect(dialog.locator('#move-quantity-error')).toHaveText('Nur ganze Stückzahlen möglich.');
     expect(bodies).toEqual([{ fromLocationId: 'bin-a', toLocationId: 'bin-b', quantity: 0.5, setAsDefault: false }]);
     expect(await pageOverflow(page)).toBe(0);
     expect(errors.filter((entry) => !/^400: |^console: Failed to load resource.*400/.test(entry))).toEqual([]);
