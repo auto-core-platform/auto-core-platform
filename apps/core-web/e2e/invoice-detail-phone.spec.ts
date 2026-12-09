@@ -919,7 +919,7 @@ test.describe('Invoice detail Positionen table overflow (AUT-1109)', () => {
 
 
 test.describe('Invoice PDF toast language (AUT-1604)', () => {
-  test('WHEN the PDF download starts in DE THEN the loading toast is German and shows no console or network errors', async ({
+  test('WHEN the PDF download starts in DE THEN the loading toast is German, the download succeeds and there are no console or network errors', async ({
     page,
   }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
@@ -929,10 +929,16 @@ test.describe('Invoice PDF toast language (AUT-1604)', () => {
     const postHeld = new Promise<void>((resolve) => {
       releasePost = resolve
     })
+    // POST starts generation (held so the loading toast stays visible), GET then serves the finished PDF.
     await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/pdf`), async (route) => {
-      await postHeld
-      await route.fulfill({ status: 202, contentType: 'application/json', body: '{}' })
+      if (route.request().method() === 'POST') {
+        await postHeld
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ mode: 'cached' }) })
+        return
+      }
+      await route.fulfill({ status: 200, contentType: 'application/pdf', body: '%PDF-1.4\n%%EOF\n' })
     })
+    // The invoice detail page loads its workshop order next to the invoice; unmocked it would answer 502.
     await mockJson(page, '/api/workshop/orders/wo-phone-1', {
       id: 'wo-phone-1',
       order_number: 'WO-2026-0001',
@@ -942,14 +948,19 @@ test.describe('Invoice PDF toast language (AUT-1604)', () => {
 
     await page.getByRole('button', { name: deSales.invoices.detail.downloadPdf }).click()
 
-    const toast = page.locator('[data-sonner-toast]').filter({ hasText: deCommon.pdf.preparing })
-    await expect(toast).toBeVisible()
+    const loadingToast = page.locator('[data-sonner-toast]').filter({ hasText: deCommon.pdf.preparing })
+    await expect(loadingToast).toBeVisible()
+    await expect(loadingToast).toHaveAttribute('data-mounted', 'true')
     await expect(page.getByText('Preparing PDF')).toHaveCount(0)
     await testInfo.attach('aut-1604-pdf-preparing-toast-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
+
     releasePost()
-    expect(errors.filter((entry) => !entry.includes('/pdf'))).toEqual([])
+    await expect(
+      page.locator('[data-sonner-toast]').filter({ hasText: deSales.invoices.detail.pdfSuccess }),
+    ).toBeVisible()
+    expect(errors).toEqual([])
   })
 })

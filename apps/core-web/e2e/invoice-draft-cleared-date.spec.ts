@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { AutoCorePage } from './pom/AutoCorePage'
+import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import enSales from '../../../locales/en/sales.json' with { type: 'json' }
 
@@ -92,4 +93,62 @@ test.describe('Invoice draft date fields (AUT-1584)', () => {
       })
     }
   }
+})
+
+test.describe('Invoice finalize toast (AUT-1604)', () => {
+  test('WHEN a draft is finalized at 375px THEN the detail page opens and the toast offers no Öffnen action', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const { copy, pageErrors, consoleErrors, failedRequests, httpErrors } = await openDraft(page, 'de')
+    const finalized = { ...draft, status: 'FINALIZED', invoice_number: 'RE-2026-0042' }
+    // After the finalize PUT the detail query is refetched and must return the numbered invoice.
+    let isFinalized = false
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}/finalize`), (route) => {
+      isFinalized = true
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(finalized) })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) => {
+      // Finalize saves the draft with a PATCH first; the GET after finalize must return the numbered invoice.
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(isFinalized ? finalized : draft),
+      })
+    })
+    await mockJson(page, `/api/invoices/${INVOICE_ID}/settlement`, {
+      invoiceId: INVOICE_ID,
+      invoiceStatus: 'FINALIZED',
+      rksvMode: 'REQUIRED_EXTERNAL_KASSE',
+      payment: null,
+    })
+    await mockJson(page, `/api/invoices/${INVOICE_ID}/credit-notes`, {
+      originalInvoiceId: INVOICE_ID,
+      coverageStatus: 'NONE',
+      creditedGross: '120.00',
+      remainingGross: '120.00',
+      creditNotes: [],
+    })
+
+    await page.getByRole('button', { name: copy.invoices.draft.finalize }).click()
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: copy.invoiceEditor.finalizeDialog.confirm })
+      .click()
+
+    await expect(page).toHaveURL(new RegExp(`/sales/invoices/${INVOICE_ID}$`))
+    const toast = page.locator('[data-sonner-toast]').filter({ hasText: copy.invoices.draft.finalizedSuccess })
+    await expect(toast).toBeVisible()
+    await expect(toast).toHaveAttribute('data-mounted', 'true')
+    await expect(toast.getByRole('button')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: deCommon.actions.open, exact: true })).toHaveCount(0)
+    await testInfo.attach('aut-1604-finalize-toast-no-open-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect({ pageErrors, consoleErrors, failedRequests, httpErrors }).toEqual({
+      pageErrors: [],
+      consoleErrors: [],
+      failedRequests: [],
+      httpErrors: [],
+    })
+  })
 })
