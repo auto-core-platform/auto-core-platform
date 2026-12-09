@@ -39,7 +39,8 @@
     "processing": "Wird verarbeitet…",
     "generating": "Wird erstellt…",
     "saving": "Speichern…",
-    "loading": "Laden…"
+    "loading": "Laden…",
+    "creating": "Wird angelegt…"
   },
   "columns": {
     "document": "Beleg",
@@ -75,6 +76,8 @@
     "unitCost": "Stückkosten",
     "unitPrice": "Stückpreis",
     "lineTotal": "Positionssumme",
+    "netColumn": "Netto",
+    "grossColumn": "Brutto",
     "taxPercent": "USt (%)",
     "quantity": "Menge",
     "invoiceNumber": "Rechnungs-Nr.",
@@ -325,7 +328,8 @@
       "brandFilter": "Marke filtern",
       "brandAll": "Alle Marken",
       "noVendors": "Keine Lieferanten angelegt.",
-      "noMatch": "Kein Lieferant gefunden."
+      "noMatch": "Kein Lieferant gefunden.",
+      "createButton": "Bestellung anlegen"
     },
     "detail": {
       "loadError": "Bestellung konnte nicht geladen werden",
@@ -400,6 +404,13 @@
     "detail": {
       "loading": "Eingangsrechnung wird geladen…",
       "loadFailed": "Eingangsrechnung konnte nicht geladen werden. Möglicherweise wurde sie gelöscht.",
+      "totals": {
+        "title": "Summen",
+        "net": "Netto",
+        "tax": "USt",
+        "gross": "Brutto",
+        "taxRateRow": "USt {{rate}} % auf {{net}}"
+      },
       "lineItems": "Positionen",
       "paidAmount": "Bezahlt",
       "openAmount": "Offen"
@@ -442,6 +453,11 @@
       "suggestionCostUnknown": "EK unbekannt",
       "unitCostRequired": "Einkaufspreis für manuell hinzugefügte Positionen angeben",
       "importedFrom": "Importiert aus {{number}}",
+      "orderUnitCost": "Bestellung {{amount}}",
+      "priceDeviation": "{{delta}} ({{percent}}) ggü. Bestellung",
+      "priceDeviationNoPercent": "{{delta}} ggü. Bestellung",
+      "postPriceDeviationSummary_one": "{{count}} Position teurer als bestellt, {{total}}",
+      "postPriceDeviationSummary_other": "{{count}} Positionen teurer als bestellt, {{total}}",
       "toast": {
         "billCreated": "Eingangsrechnung angelegt",
         "createFailed": "Eingangsrechnung konnte nicht angelegt werden",

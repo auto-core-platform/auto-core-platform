@@ -30,7 +30,7 @@ for (const viewport of viewports) {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
     });
 
-    test(`WHEN the vendor is typed THEN it is found by name, account number or brand and Enter creates (${viewport.name})`, async ({
+    test(`WHEN the vendor is typed THEN it is found by name, account number or brand and Enter twice creates (${viewport.name})`, async ({
       page,
     }, testInfo) => {
       const errors = trackErrors(page);
@@ -67,6 +67,10 @@ for (const viewport of viewports) {
         contentType: "image/png",
       });
 
+      await page.keyboard.press("Enter");
+      const createButton = page.getByRole("button", { name: create.createButton });
+      await expect(createButton).toBeFocused();
+      expect(posts).toHaveLength(0);
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(/\/purchase-orders$/);
       await expect.poll(() => posts.length).toBe(1);

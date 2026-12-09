@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Check } from 'lucide-react'
 import type { Brand, Vendor } from '@/api/types'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -18,7 +19,17 @@ function brandsWithVendors(vendors: Vendor[]): Brand[] {
   return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name))
 }
 
-function VendorRow({ vendor, prefix, onPick }: { vendor: Vendor; prefix: string; onPick: (vendor: Vendor) => void }) {
+function VendorRow({
+  vendor,
+  prefix,
+  selected,
+  onPick,
+}: {
+  vendor: Vendor
+  prefix: string
+  selected: boolean
+  onPick: (vendor: Vendor) => void
+}) {
   const brandNames = vendorBrands(vendor).map((brand) => brand.name)
   return (
     <CommandItem
@@ -27,7 +38,10 @@ function VendorRow({ vendor, prefix, onPick }: { vendor: Vendor; prefix: string;
       onSelect={() => onPick(vendor)}
       className="min-h-11 flex-col items-start gap-0.5"
     >
-      <span className="font-medium">{vendor.name}</span>
+      <span className="flex items-center gap-2 font-medium">
+        {vendor.name}
+        {selected && <Check aria-hidden="true" className="h-4 w-4" />}
+      </span>
       <span className="text-xs text-muted-foreground">
         {[vendor.account_number, ...brandNames].filter(Boolean).join(' · ')}
       </span>
@@ -37,10 +51,12 @@ function VendorRow({ vendor, prefix, onPick }: { vendor: Vendor; prefix: string;
 
 export function PurchaseOrderVendorPicker({
   vendors,
+  selectedVendorId,
   onPick,
   disabled,
 }: {
   vendors: Vendor[]
+  selectedVendorId: string
   onPick: (vendor: Vendor) => void
   disabled: boolean
 }) {
@@ -101,13 +117,13 @@ export function PurchaseOrderVendorPicker({
           {recent.length > 0 && (
             <CommandGroup heading={t('purchaseOrders.create.recent')}>
               {recent.map((vendor) => (
-                <VendorRow key={vendor.id} vendor={vendor} prefix="recent-" onPick={onPick} />
+                <VendorRow key={vendor.id} vendor={vendor} prefix="recent-" selected={vendor.id === selectedVendorId} onPick={onPick} />
               ))}
             </CommandGroup>
           )}
           <CommandGroup heading={t('purchaseOrders.create.allVendors')}>
             {visible.map((vendor) => (
-              <VendorRow key={vendor.id} vendor={vendor} prefix="" onPick={onPick} />
+              <VendorRow key={vendor.id} vendor={vendor} prefix="" selected={vendor.id === selectedVendorId} onPick={onPick} />
             ))}
           </CommandGroup>
         </CommandList>

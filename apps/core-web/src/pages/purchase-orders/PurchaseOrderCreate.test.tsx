@@ -64,4 +64,23 @@ describe('PurchaseOrderCreate vendor search', () => {
     fireEvent.click(screen.getByRole('combobox', { name: 'Marke filtern' }))
     expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Alle Marken', 'Bosch', 'Fiat'])
   })
+
+  it('picking a vendor queues no create, even after the autosave delay', async () => {
+    renderPage()
+    fireEvent.click(screen.getByText('Birner'))
+    await new Promise((done) => setTimeout(done, 1200))
+
+    expect(screen.queryByText('order-list')).not.toBeInTheDocument()
+    expect(takeQueuedPurchaseOrderCreate()).toBeNull()
+    expect(screen.getByRole('button', { name: 'Bestellung anlegen' })).toHaveFocus()
+  })
+
+  it('hands the vendor to the order list only when "Bestellung anlegen" is clicked', async () => {
+    renderPage()
+    fireEvent.click(screen.getByText('Birner'))
+    fireEvent.click(screen.getByRole('button', { name: 'Bestellung anlegen' }))
+
+    expect(await screen.findByText('order-list')).toBeInTheDocument()
+    expect(takeQueuedPurchaseOrderCreate()).toEqual({ vendorId: 'vendor-3', vendorName: 'Birner' })
+  })
 })
