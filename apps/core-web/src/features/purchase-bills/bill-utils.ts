@@ -1,5 +1,6 @@
 import type { PurchaseInvoiceLine, PurchaseInvoiceLineDto, UnbilledReceiptItem } from '@/api/types'
 import { generateId } from '@/lib/id'
+import { formatNumber } from '@/lib/format'
 import type { BillLine, ReceiptSummary } from './types'
 
 export const DEFAULT_TAX_RATE = 20
@@ -34,6 +35,27 @@ export function calculateBillTotals(lines: BillLine[]) {
     taxTotal,
     grandTotal: subtotal + taxTotal,
   }
+}
+
+/** The gross amount typed from the paper bill; null when empty or not a non-negative number. */
+export function parseDocumentTotal(value: string): number | null {
+  const normalized = value.trim().replace(',', '.')
+  if (!normalized) return null
+  const parsed = Number(normalized)
+  return Number.isFinite(parsed) && parsed >= 0 ? Math.round(parsed * 100) / 100 : null
+}
+
+/** Stored decimal string ("133.20") as the user types it in the app locale ("133,20"); '' when unset. */
+export function formatDocumentTotalInput(stored: string | null | undefined): string {
+  if (!stored || !Number.isFinite(Number(stored))) return ''
+  return formatNumber(stored, { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false })
+}
+
+/** Document total minus calculated total in cents precision; null while no document total is entered. */
+export function calculateTotalDifference(documentTotal: string, grandTotal: number): number | null {
+  const entered = parseDocumentTotal(documentTotal)
+  if (entered === null) return null
+  return (Math.round(entered * 100) - Math.round(grandTotal * 100)) / 100
 }
 
 export function groupReceiptSummaries(unbilledItems: UnbilledReceiptItem[]): ReceiptSummary[] {
@@ -118,6 +140,11 @@ export function appendFreeTextLine(currentLines: BillLine[], description: string
       taxRate: DEFAULT_TAX_RATE,
     },
   ]
+}
+
+/** True when both yyyy-MM-dd dates are set and the due date lies before the bill date. */
+export function isDueBeforeInvoiceDate(invoiceDate: string, dueDate: string): boolean {
+  return Boolean(invoiceDate && dueDate && dueDate < invoiceDate)
 }
 
 /** A manually added line without a purchase cost must be filled in before saving. */

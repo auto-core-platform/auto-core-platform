@@ -1,3 +1,4 @@
+import { findLatestMechanicFinding } from './mechanic-latest-finding.js';
 import { assertPartRequestQtyWithinLimit } from './part-request-quantity.js';
 import { AtpService } from '../inventory/atp.service.js';
 import { lockReservationRows } from '../workshop/workshop-task.helpers.js';
@@ -52,6 +53,7 @@ import {
   mapToMechanicQueueItem,
   sortMechanicQueueItems,
   mapToMechanicTaskDetail,
+  sumLaborMinutes,
   type RunningTaskRecord,
 } from './mechanic-queue.mapper.js';
 import {
@@ -198,7 +200,11 @@ export class MechanicExecutionService {
         employee_id: mechanicId,
         ended_at: null,
       },
-      select: { id: true },
+      select: { id: true, started_at: true },
+    });
+    const laborEntries = await this.prisma.laborEntry.findMany({
+      where: { tenant_id: tenantId, workshop_task_id: taskId },
+      select: { started_at: true, ended_at: true },
     });
 
     const runningElsewhere =
@@ -225,6 +231,12 @@ export class MechanicExecutionService {
       reservations,
     );
 
+    const latestFinding = await findLatestMechanicFinding(
+      this.prisma,
+      tenantId,
+      taskId,
+    );
+
     // Same authorization as `MechanicFindingService.resolveAuthorizedMedia`, so the UI can show what a finding carries.
     const media = await this.prisma.workshopMedia.findMany({
       where: {
@@ -242,7 +254,12 @@ export class MechanicExecutionService {
         task,
         openLaborEntry !== null,
         blockingLineIds,
+        {
+          startedAt: openLaborEntry?.started_at ?? null,
+          minutesTotal: sumLaborMinutes(laborEntries, new Date()),
+        },
         runningElsewhere,
+        latestFinding,
       ),
       mediaIds: media.map((row) => row.id),
     };

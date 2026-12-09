@@ -54,6 +54,36 @@ describe('purchasing and vendor permission predicates', () => {
   })
 })
 
+describe('purchase order actions per role (AUT-1554)', () => {
+  const detail = createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>)
+  const list = createPurchaseOrderListActions(passthroughT as TFunction<'finance'>)
+  const po = poRecord({ status: 'DRAFT', unbilledCount: 1 })
+  const detailActions = [detail.markAsSent, detail.createBill, detail.receive, detail.quickAdd, detail.edit, detail.deleteItem, detail.remove]
+
+  it.each(['ACCOUNTING', 'DEMO', 'TECH'] as const)('offers %s no purchase order action', (role) => {
+    expect(filterEntityActions([list.create], accessForRole(role), {})).toEqual([])
+    expect(filterEntityActions([list.remove], accessForRole(role), po)).toEqual([])
+    expect(filterEntityActions(detailActions, accessForRole(role), po)).toEqual([])
+  })
+
+  it.each(['ACCOUNTING', 'DEMO'] as const)('offers %s no vendor.newPurchaseOrder action', (role) => {
+    const vendorDetail = createVendorDetailActions(passthroughT as TFunction<'finance'>)
+    expect(filterEntityActions([vendorDetail.newPurchaseOrder], accessForRole(role), { id: 'vendor-1', name: 'Nordteile' })).toEqual([])
+  })
+
+  it('keeps the actions for a role holding the permissions', () => {
+    expect(filterEntityActions([list.create], accessForRole('SALES'), {}).map((a) => a.id)).toEqual(['purchaseOrder.create'])
+    expect(filterEntityActions(detailActions, accessForRole('SALES'), po).map((a) => a.id)).toEqual([
+      'purchaseOrder.markAsSent',
+      'purchaseOrder.createBill',
+      'purchaseOrder.receive',
+      'purchaseOrder.quickAdd',
+      'purchaseOrder.deleteItem',
+      'purchaseOrder.delete',
+    ])
+  })
+})
+
 describe('purchase order lock actions (AUT-1555)', () => {
   const detail = createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>)
   const ids = (status: 'DRAFT' | 'SENT' | 'PARTIAL' | 'COMPLETED') =>
