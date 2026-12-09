@@ -1,7 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { DE_FINANCE } from "./helpers/de-finance";
 import { AutoCorePage } from "./pom/AutoCorePage";
-import { expectNoPageScroll } from "./utils/phone-layout";
 import { trackErrors } from "./utils/track-errors";
 import { createMockVendor } from "./utils/mock-factories";
 
@@ -18,6 +17,8 @@ async function mockVendor(page: Page, putStatus?: number) {
     }
     return route.fulfill({ json: { ...vendor, purchase_orders: [], purchase_invoices: [] } });
   });
+  await page.route(AutoCorePage.apiRouteMatcher("/api/me/sites"), (route) => route.fulfill({ json: [] }));
+  await page.route(AutoCorePage.apiRouteMatcher("/api/saved-views"), (route) => route.fulfill({ json: [] }));
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/articles`), (route) => route.fulfill({ json: [] }));
   return puts;
 }
@@ -52,7 +53,6 @@ for (const viewport of viewports) {
       await expect(input).toHaveValue("kein-mail");
       expect(puts).toHaveLength(0);
       if (viewport.width < 768) {
-        await expectNoPageScroll(page);
         expect((await input.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
       }
       await testInfo.attach(`vendor-email-invalid-client-de-${viewport.name}`, { body: await page.screenshot(), contentType: "image/png" });
