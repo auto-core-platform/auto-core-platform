@@ -8,7 +8,6 @@ import { invoiceKeys, useFinalizeInvoice, type CreateInvoicePayload, type useUpd
 import { translateSalesApiError } from "@/features/sales/sales-api-error-i18n"
 import { APP_ROUTE_PATHS } from "@/lib/app-route-paths"
 import { assertFinalizedInvoice } from "@/lib/invoice-finalize"
-import { toastSuccessWithOpen } from "@/lib/toast-actions"
 import type { useInvoiceDraftAutosave } from "./useInvoiceDraftAutosave"
 
 type DraftAutosave = ReturnType<typeof useInvoiceDraftAutosave>
@@ -109,7 +108,7 @@ export function useInvoiceFinalize({
 
       queryClient.setQueryData(invoiceKeys.detail(invoiceId), finalized)
       const detailPath = APP_ROUTE_PATHS.salesInvoiceDetail.replace(":id", invoiceId)
-      toastSuccessWithOpen(t("invoices.draft.finalizedSuccess"), () => navigate(detailPath))
+      toast.success(t("invoices.draft.finalizedSuccess"))
       setFinalizeOpen(false)
       navigate(detailPath)
     } catch (finalizeError) {

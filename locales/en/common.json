@@ -456,6 +456,9 @@
     "outOfRange": "The date is outside the allowed range."
   },
   "pdf": {
+    "preparing": "Preparing PDF, this may take a few seconds...",
+    "generating": "Generating PDF in the background...",
+    "downloaded": "PDF downloaded successfully",
     "generationFailed": "PDF generation failed",
     "downloadFailed": "Failed to download PDF"
   },
