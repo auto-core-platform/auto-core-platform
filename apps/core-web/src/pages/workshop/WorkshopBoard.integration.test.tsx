@@ -1,3 +1,4 @@
+import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { toast } from 'sonner'
@@ -55,7 +56,7 @@ describe('WorkshopBoard integration', () => {
         })
       }
 
-      if (url === '/api/workshop/board/active') {
+      if (url.startsWith('/api/workshop/board/active')) {
         if (boardGate) return boardGate
         return jsonResponse({
           data: [
@@ -115,7 +116,7 @@ describe('WorkshopBoard integration', () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <WorkshopBoard />
+        <MemoryRouter><WorkshopBoard /></MemoryRouter>
       </QueryClientProvider>,
     )
 
@@ -151,7 +152,7 @@ describe('WorkshopBoard integration', () => {
 
     render(
       <QueryClientProvider client={createQueryClient()}>
-        <WorkshopBoard />
+        <MemoryRouter><WorkshopBoard /></MemoryRouter>
       </QueryClientProvider>,
     )
 
@@ -185,7 +186,7 @@ describe('WorkshopBoard integration', () => {
   it('moves the card immediately when /board/assign confirms and shows a success toast', async () => {
     render(
       <QueryClientProvider client={createQueryClient()}>
-        <WorkshopBoard />
+        <MemoryRouter><WorkshopBoard /></MemoryRouter>
       </QueryClientProvider>,
     )
 
