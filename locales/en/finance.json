@@ -379,6 +379,7 @@
       "receiveDialog": {
         "title": "Receive goods for {{orderNumber}}",
         "receiveNow": "Receive now",
+        "maxRemaining": "At most {{remaining}} open",
         "warehouse": "Target warehouse",
         "warehousePlaceholder": "Select warehouse"
       }
