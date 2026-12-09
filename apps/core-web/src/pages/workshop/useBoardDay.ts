@@ -15,24 +15,20 @@ export function parseBoardDate(value: string | null): string | null {
 
 /** Board day from `?date=`, falling back to today in Vienna. Today keeps the URL clean (no `date`). */
 export function useBoardDay() {
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams] = useSearchParams()
   const today = formatLocalDateInZone(new Date(), BOARD_TIME_ZONE)
   const date = parseBoardDate(searchParams.get('date')) ?? today
 
-  const setDate = React.useCallback(
-    (next: string) => {
-      setSearchParams(
-        (current) => {
-          const params = new URLSearchParams(current)
-          if (next === today) params.delete('date')
-          else params.set('date', next)
-          return params
-        },
-        { replace: true },
-      )
+  const hrefFor = React.useCallback(
+    (day: string | null) => {
+      const params = new URLSearchParams(searchParams)
+      if (day === null || day === today) params.delete('date')
+      else params.set('date', day)
+      const query = params.toString()
+      return query ? `?${query}` : '?'
     },
-    [setSearchParams, today],
+    [searchParams, today],
   )
 
-  return { date, isToday: date === today, setDate }
+  return { date, isToday: date === today, hrefFor }
 }

@@ -103,7 +103,7 @@ export default function WorkshopBoard() {
         actions={<BoardViewToggle value={viewMode} onChange={setViewMode} />}
       />
 
-      <BoardDayNav date={boardDay.date} isToday={boardDay.isToday} onChange={boardDay.setDate} />
+      <BoardDayNav date={boardDay.date} isToday={boardDay.isToday} hrefFor={boardDay.hrefFor} />
 
       {isLoading ? (
         <div role="status" aria-busy="true" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">

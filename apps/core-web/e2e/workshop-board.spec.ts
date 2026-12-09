@@ -330,7 +330,7 @@ test.describe('Blueprint: Workshop Board', () => {
         expect(requestedDates[0]).toMatch(/^\d{4}-\d{2}-\d{2}$/)
         if (width === 375) {
           await expectNoPageScroll(page)
-          const next = await page.getByRole('button', { name: DE_WORKSHOP.board.day.next }).boundingBox()
+          const next = await page.getByRole('link', { name: DE_WORKSHOP.board.day.next }).boundingBox()
           expect(next?.width ?? 0).toBeGreaterThanOrEqual(44)
           expect(next?.height ?? 0).toBeGreaterThanOrEqual(44)
         }
@@ -367,11 +367,11 @@ test.describe('Blueprint: Workshop Board', () => {
       await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board?date=2999-01-01')
       await expect(page.getByText('WO-2026-0001-LATER')).toHaveCount(0)
 
-      await page.getByRole('button', { name: DE_WORKSHOP.board.day.next }).click()
+      await page.getByRole('link', { name: DE_WORKSHOP.board.day.next }).click()
 
       await expect(page.getByText('WO-2026-0001-LATER')).toBeVisible()
       await expect(page).toHaveURL(/date=2999-01-02/)
-      await page.getByRole('button', { name: DE_WORKSHOP.board.day.today }).click()
+      await page.getByRole('link', { name: DE_WORKSHOP.board.day.today }).click()
       await expect(page).not.toHaveURL(/date=/)
       await testInfo.attach('workshop-board-day-next-de-1280', {
         body: await page.screenshot(),
