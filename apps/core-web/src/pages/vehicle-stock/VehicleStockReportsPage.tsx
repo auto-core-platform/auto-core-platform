@@ -1,5 +1,6 @@
 import type { Access } from '@/access/access'
 import { useEffect, useState } from 'react'
+import type { UseQueryResult } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
@@ -10,7 +11,7 @@ import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { TableSkeleton } from '@/components/ui/skeleton-presets'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { useVehicleStockAgeReport, useVehicleStockMarginReport, type VehicleStockAgeBucket, type VehicleStockAgeReportRow, type VehicleStockMarginReportRow } from '@/api/vehicle-stock'
+import { useVehicleStockAgeReport, useVehicleStockMarginReport, type VehicleStockAgeBucket, type VehicleStockAgeReportResponse, type VehicleStockMarginReportResponse, type VehicleStockAgeReportRow, type VehicleStockMarginReportRow } from '@/api/vehicle-stock'
 import { downloadCsv, serializeCsv } from '@/lib/csv'
 import { formatCurrency, formatDate, formatPercent } from '@/lib/format'
 import type { TFunction } from 'i18next'
@@ -167,9 +168,6 @@ export default function VehicleStockReportsPage() {
   const activeRows = tab === 'age' ? ageRows : marginRows
   const activeReport = tab === 'age' ? ageReport : marginReport
   const isLoading = activeReport.isLoading
-  const loadFailed = activeReport.isError
-  const ageFailed = ageReport.isError
-  const marginFailed = marginReport.isError
 
   const changeTab = (nextTab: ReportTab) => {
     setTab(nextTab)
@@ -177,7 +175,6 @@ export default function VehicleStockReportsPage() {
   }
 
   const totalPages = activeReport.data?.meta.pageCount ?? 0
-  const pageTotalLabel = loadFailed ? emDash : totalPages
   const actionRecord = { tab, page, pageCount: totalPages }
   const actionContext: VehicleStockReportsActionContext = {
     navigate,
@@ -256,7 +253,8 @@ export default function VehicleStockReportsPage() {
               </SelectContent>
             </Select>
           </div>
-          {ageFailed ? <ReportLoadError error={ageReport.error} onRetry={() => void ageReport.refetch()} /> : <ReportTable
+          <ReportTable
+            query={ageReport}
             loading={isLoading}
             headers={ageHeaders}
             rows={ageRows.map((row) => [
@@ -266,13 +264,8 @@ export default function VehicleStockReportsPage() {
               formatMoney(row.cost_basis), formatMoney(row.asking_price), row.location ?? emDash,
             ])}
             onRowClick={(index) => navigate(`/vehicle-stock/${ageRows[index].id}`)}
-          />}
-          <p className="text-sm text-muted-foreground">
-            {t('reports.over90Summary', {
-              count: ageFailed ? emDash : ageReport.data?.summary.over_90_count ?? 0,
-              cost: ageFailed ? emDash : formatMoney(ageReport.data?.summary.over_90_cost_basis ?? '0.00'),
-            })}
-          </p>
+          />
+          <Over90Summary report={ageReport} formatMoney={formatMoney} emDash={emDash} />
         </>
       ) : (
         <>
@@ -280,15 +273,9 @@ export default function VehicleStockReportsPage() {
             <label className="grid gap-1 text-sm">{t('reports.from')}<input aria-label={t('reports.from')} type="date" className="h-10 rounded-md border px-3" value={from} onChange={(event) => { setFrom(event.target.value); setPage(1) }} /></label>
             <label className="grid gap-1 text-sm">{t('reports.to')}<input aria-label={t('reports.to')} type="date" className="h-10 rounded-md border px-3" value={to} onChange={(event) => { setTo(event.target.value); setPage(1) }} /></label>
           </div>
-          <Card><CardContent className="flex gap-8 py-4 text-sm">
-            <span>{t('reports.marginTotals.sales')}: <strong>{marginFailed ? emDash : marginReport.data?.totals.count ?? 0}</strong></span>
-            <span>{t('reports.marginTotals.grossTotal', {
-              known: marginFailed ? emDash : marginReport.data?.totals.gross_margin_known_count ?? 0,
-              total: marginFailed ? emDash : marginReport.data?.totals.count ?? 0,
-            })}: <strong>{marginFailed ? emDash : formatMoney(marginReport.data?.totals.gross_margin_total ?? '0.00')}</strong></span>
-            <span>{t('reports.marginTotals.grossAverage')}: <strong>{marginFailed ? emDash : formatMoney(marginReport.data?.totals.gross_margin_average ?? null)}</strong></span>
-          </CardContent></Card>
-          {marginFailed ? <ReportLoadError error={marginReport.error} onRetry={() => void marginReport.refetch()} /> : <ReportTable
+          <MarginTotals report={marginReport} formatMoney={formatMoney} emDash={emDash} />
+          <ReportTable
+            query={marginReport}
             loading={isLoading}
             headers={marginHeaders}
             rows={marginRows.map((row) => [
@@ -298,23 +285,72 @@ export default function VehicleStockReportsPage() {
               formatMoney(row.gross_margin_eur), row.gross_margin_percent === null ? emDash : formatPercent(Number(row.gross_margin_percent), { maximumFractionDigits: 2 }),
               row.days_to_sell === null ? emDash : t('reports.daysUnit', { count: row.days_to_sell }), formatTaxMode(row.margin_taxed),
             ])}
-          />}
+          />
         </>
       )}
 
       <div className="flex items-center justify-between text-sm">
-        <span>{t('reports.pageSummary', { page, total: pageTotalLabel })}</span>
+        <span>{t('reports.pageSummary', { page, total: pageTotalLabel(activeReport.isError, totalPages, emDash) })}</span>
         <div className="flex gap-2">
           <RegistryActionButton action={reportActions.previousPage} record={actionRecord} runContext={actionContext} access={access} showIcon={false} variant="outline" />
           <RegistryActionButton action={reportActions.nextPage} record={actionRecord} runContext={actionContext} access={access} showIcon={false} variant="outline" />
         </div>
       </div>
-      {activeRows.length === 0 && !isLoading && !loadFailed ? (
-        <Empty className="p-6 md:p-6">
-          <EmptyDescription>{t('reports.empty')}</EmptyDescription>
-        </Empty>
-      ) : null}
+      <ReportEmpty report={activeReport} rows={activeRows} />
     </div>
+  )
+}
+
+type ReportQuery = { isError: boolean; isLoading: boolean; error: unknown; refetch: () => unknown }
+type MoneyFormatter = (value: string | null) => string
+
+function pageTotalLabel(failed: boolean, totalPages: number, emDash: string) {
+  return failed ? emDash : totalPages
+}
+
+function Over90Summary({ report, formatMoney, emDash }: { report: UseQueryResult<VehicleStockAgeReportResponse>; formatMoney: MoneyFormatter; emDash: string }) {
+  const { t } = useTranslation('vehicleStock')
+  const summary = report.data?.summary
+  return (
+    <p className="text-sm text-muted-foreground">
+      {t('reports.over90Summary', {
+        count: report.isError ? emDash : summary?.over_90_count ?? 0,
+        cost: report.isError ? emDash : formatMoney(summary?.over_90_cost_basis ?? '0.00'),
+      })}
+    </p>
+  )
+}
+
+function marginTotalsView(report: UseQueryResult<VehicleStockMarginReportResponse>, formatMoney: MoneyFormatter, emDash: string) {
+  const totals = report.data?.totals
+  const show = (value: string | number) => (report.isError ? emDash : value)
+  return {
+    count: show(totals?.count ?? 0),
+    known: show(totals?.gross_margin_known_count ?? 0),
+    total: show(formatMoney(totals?.gross_margin_total ?? '0.00')),
+    average: show(formatMoney(totals?.gross_margin_average ?? null)),
+  }
+}
+
+function MarginTotals({ report, formatMoney, emDash }: { report: UseQueryResult<VehicleStockMarginReportResponse>; formatMoney: MoneyFormatter; emDash: string }) {
+  const { t } = useTranslation('vehicleStock')
+  const view = marginTotalsView(report, formatMoney, emDash)
+  return (
+    <Card><CardContent className="flex gap-8 py-4 text-sm">
+      <span>{t('reports.marginTotals.sales')}: <strong>{view.count}</strong></span>
+      <span>{t('reports.marginTotals.grossTotal', { known: view.known, total: view.count })}: <strong>{view.total}</strong></span>
+      <span>{t('reports.marginTotals.grossAverage')}: <strong>{view.average}</strong></span>
+    </CardContent></Card>
+  )
+}
+
+function ReportEmpty({ report, rows }: { report: ReportQuery; rows: unknown[] }) {
+  const { t } = useTranslation('vehicleStock')
+  if (rows.length > 0 || report.isLoading || report.isError) return null
+  return (
+    <Empty className="p-6 md:p-6">
+      <EmptyDescription>{t('reports.empty')}</EmptyDescription>
+    </Empty>
   )
 }
 
@@ -336,12 +372,15 @@ function ReportTable({
   rows,
   loading,
   onRowClick,
+  query,
 }: {
+  query: ReportQuery
   headers: string[]
   rows: string[][]
   loading: boolean
   onRowClick?: (index: number) => void
 }) {
+  if (query.isError) return <ReportLoadError error={query.error} onRetry={() => void query.refetch()} />
   return (
     <div className="rounded-md border">
       <Table>
