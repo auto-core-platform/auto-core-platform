@@ -232,6 +232,7 @@
   },
   "invoiceEditor": {
     "lineItemsTable": {
+      "tableAria": "Positionen",
       "description": "Position / Beschreibung",
       "qty": "Menge",
       "price": "Preis (€)",

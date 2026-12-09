@@ -40,7 +40,7 @@ export function InvoiceLineItemsTable({
 
   return (
     <div className="mb-12">
-      <div role="table" aria-label={t('invoiceEditor.lineItemsTable.description')}>
+      <div role="table" aria-label={t('invoiceEditor.lineItemsTable.tableAria')}>
         <div role="row" className={cn(ROW_GRID, 'hidden border-b py-2 text-sm font-medium text-muted-foreground @2xl:grid')}>
           <span role="columnheader" className="text-center">#</span>
           <span role="columnheader">{t('invoiceEditor.lineItemsTable.description')}</span>
@@ -132,7 +132,7 @@ export function InvoiceLineItemsTable({
                   onChange={(e) => onUpdateItem(index, { tax_rate: parseFloat(e.target.value) || 0 })}
                 />
               </div>
-              <div role="cell" className="col-span-2 text-right font-medium @2xl:col-span-1">
+              <div role="cell" className="col-span-3 text-right font-medium @2xl:col-span-1">
                 <span className="mr-2 text-sm font-normal text-muted-foreground @2xl:hidden">
                   {t('invoiceEditor.lineItemsTable.total')}
                 </span>
