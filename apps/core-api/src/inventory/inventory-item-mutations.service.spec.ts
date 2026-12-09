@@ -194,6 +194,20 @@ describe('InventoryItemMutationsService', () => {
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
+    it('rejects a fractional opening quantity for a piece item before any write', async () => {
+      const error = await service
+        .createItemWithInitialStock({
+          ...dto,
+          initial_stock: { locationId: 'loc-1', quantity: 0.5 },
+        })
+        .catch((e: unknown) => e);
+
+      expect((error as BadRequestException).getResponse()).toMatchObject({
+        code: 'STOCK_QUANTITY_NOT_WHOLE',
+      });
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
     it('does not keep the item when the receipt is refused (rollback via thrown error)', async () => {
       inventoryService.createItem.mockResolvedValue({ id: 'item-new' });
       ledgerService.recordTransactions.mockRejectedValueOnce(
@@ -205,6 +219,42 @@ describe('InventoryItemMutationsService', () => {
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(auditService.recordTenantMutation).not.toHaveBeenCalled();
     });
+  });
+
+  it('rejects a fractional receipt for a piece item with STOCK_QUANTITY_NOT_WHOLE', async () => {
+    prisma.catalogItem.findFirst.mockResolvedValue({
+      id: 'item-1',
+      unit: 'pcs',
+    });
+
+    const error = await service
+      .receiveStock('item-1', { locationId: 'loc-1', quantity: 0.5 })
+      .catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(BadRequestException);
+    expect((error as BadRequestException).getResponse()).toMatchObject({
+      code: 'STOCK_QUANTITY_NOT_WHOLE',
+    });
+    expect(prisma.catalogItem.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'item-1', tenant_id: 'tenant-1' },
+      }),
+    );
+    expect(ledgerService.recordTransactions).not.toHaveBeenCalled();
+  });
+
+  it('accepts a fractional receipt for a litre item', async () => {
+    prisma.catalogItem.findFirst.mockResolvedValue({ id: 'item-1', unit: 'l' });
+
+    await service.receiveStock('item-1', {
+      locationId: 'loc-1',
+      quantity: 0.5,
+    });
+
+    expect(ledgerService.recordTransactions).toHaveBeenCalledWith(
+      [expect.objectContaining({ itemId: 'item-1', quantity: 0.5 })],
+      tx,
+    );
   });
 
   it('books the automatic average (not cost_price) when no unit cost is entered', async () => {
@@ -258,6 +308,43 @@ describe('InventoryItemMutationsService', () => {
       ],
       tx,
     );
+  });
+
+  it('rejects a fractional counted quantity for a piece item', async () => {
+    prisma.catalogItem.findFirst.mockResolvedValue({
+      id: 'item-1',
+      unit: 'pcs',
+    });
+
+    await expect(
+      service.adjustStock('item-1', {
+        locationId: 'loc-1',
+        countedQuantity: 2.5,
+        expectedQuantity: 2,
+        reason: StockAdjustmentReason.INVENTORY_COUNT,
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'STOCK_QUANTITY_NOT_WHOLE' },
+    });
+    expect(ledgerService.recordTransactions).not.toHaveBeenCalled();
+  });
+
+  it('rejects a fractional correction for a piece item', async () => {
+    prisma.catalogItem.findFirst.mockResolvedValue({
+      id: 'item-1',
+      unit: 'Stk.',
+    });
+
+    await expect(
+      service.adjustStock('item-1', {
+        locationId: 'loc-1',
+        quantity: -0.5,
+        reason: StockAdjustmentReason.SHRINKAGE,
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'STOCK_QUANTITY_NOT_WHOLE' },
+    });
+    expect(ledgerService.recordTransactions).not.toHaveBeenCalled();
   });
 
   it('records an adjustment with a stable ledger reference and audit reason', async () => {
@@ -384,6 +471,29 @@ describe('InventoryItemMutationsService', () => {
 
       expect(ledgerService.recordTransactions).toHaveBeenCalledWith(
         [expect.objectContaining({ quantity: -2, locationId: 'loc-1' })],
+        tx,
+      );
+    });
+
+    it('lets a whole count of a piece item repair fractional stock', async () => {
+      prisma.catalogItem.findFirst.mockResolvedValue({
+        id: 'item-1',
+        unit: 'pcs',
+      });
+      const bin = { quantity_on_hand: '17.5', location: { name: 'Bin 1' } };
+      tx.inventoryStock.findFirst
+        .mockResolvedValueOnce(bin)
+        .mockResolvedValueOnce(bin)
+        .mockResolvedValueOnce({ ...bin, quantity_on_hand: '17' });
+
+      await service.adjustStock('item-1', {
+        ...base,
+        countedQuantity: 17,
+        expectedQuantity: 17.5,
+      });
+
+      expect(ledgerService.recordTransactions).toHaveBeenCalledWith(
+        [expect.objectContaining({ quantity: -0.5, locationId: 'loc-1' })],
         tx,
       );
     });

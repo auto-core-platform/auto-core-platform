@@ -27,6 +27,7 @@ import { canCreateInvoiceCreditNote, invoicePdfConfig } from '@/features/actions
 import { useActionDialogParam } from '@/features/actions/use-action-dialog-param'
 import { InvoiceDetailHeader } from './InvoiceDetailHeader'
 import { InvoiceLineItemsCard } from './InvoiceLineItemsCard'
+import { InvoiceCustomerRow, InvoiceOriginOrderRow, InvoiceVehicleRow } from './invoice-info-links'
 import { InvoiceWorkshopOrderCard } from './InvoiceWorkshopOrderCard'
 import { isWorkshopDraft } from '@/features/actions/invoice-actions'
 import { RelatedCreditNotesCard } from './RelatedCreditNotesCard'
@@ -118,10 +119,9 @@ function InvoiceInfoCard({ invoice }: { invoice: Invoice }) {
         <CardTitle className="text-base font-semibold">{t('invoices.detail.invoiceInfo')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4 text-sm">
-        <div>
-          <div className="text-muted-foreground">{t('invoices.detail.customer')}</div>
-          <div className="font-medium">{customerDisplayName(invoice.customer)}</div>
-        </div>
+        <InvoiceCustomerRow invoice={invoice} name={customerDisplayName(invoice.customer)} />
+        <InvoiceOriginOrderRow invoice={invoice} />
+        <InvoiceVehicleRow invoice={invoice} />
         <div>
           <div className="text-muted-foreground">{t('invoices.detail.date')}</div>
           <div className="font-medium">{formatDate(invoice.date)}</div>

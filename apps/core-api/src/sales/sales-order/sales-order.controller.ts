@@ -24,6 +24,7 @@ import { PermissionGuard } from '../../permissions/permission.guard.js';
 import { SalesOrderService } from './sales-order.service.js';
 import { salesOrderBarcode } from './sales-order-barcode.js';
 import { SalesOrderListService } from './sales-order-list.service.js';
+import { salesOrderStatusQueryFilter } from './sales-order-list-cursor.js';
 import { CreateSalesOrderDto } from './dto/create-sales-order.dto.js';
 import { ReleaseSalesOrderPicksDto } from './dto/release-sales-order-picks.dto.js';
 import { UpdateSalesOrderDto } from './dto/update-sales-order.dto.js';
@@ -34,7 +35,6 @@ import {
   SalesOrderResponseDto,
 } from './dto/sales-order-response.dto.js';
 import { InvoiceResponseDto } from '../dto/invoice-response.dto.js';
-import { SalesOrderStatus } from '@prisma/client';
 import {
   QueryBuilder,
   type QueryParams,
@@ -67,10 +67,9 @@ export class SalesOrderController {
   @ApiQuery({
     name: 'status',
     required: false,
-    schema: {
-      type: 'string',
-      enum: ['DRAFT', 'CONFIRMED', 'IN_PROGRESS', 'COMPLETED', 'INVOICED'],
-    },
+    description:
+      'One or more of DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, comma separated.',
+    schema: { type: 'string' },
   })
   @ApiQuery({ name: 'search', required: false, schema: { type: 'string' } })
   @ApiQuery({ name: 'params', required: false, schema: { type: 'string' } })
@@ -99,10 +98,9 @@ export class SalesOrderController {
   @ApiQuery({
     name: 'status',
     required: false,
-    schema: {
-      type: 'string',
-      enum: ['DRAFT', 'CONFIRMED', 'IN_PROGRESS', 'COMPLETED', 'INVOICED'],
-    },
+    description:
+      'One or more of DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, comma separated.',
+    schema: { type: 'string' },
   })
   @ApiQuery({ name: 'search', required: false, schema: { type: 'string' } })
   @ApiListOffsetPaginationQueries()
@@ -132,7 +130,7 @@ export class SalesOrderController {
     },
   })
   async findAll(
-    @Query('status') status?: SalesOrderStatus,
+    @Query('status') status?: string,
     @Query('params') rawParams?: string,
     @Query('page') page?: string,
     @Query('pageSize') pageSize?: string,
@@ -172,7 +170,7 @@ export class SalesOrderController {
   }
 
   private async findAllOffset(query: {
-    status?: SalesOrderStatus;
+    status?: string;
     rawParams?: string;
     page?: string;
     pageSize?: string;
@@ -200,15 +198,8 @@ export class SalesOrderController {
       ];
     }
 
-    if (query.status) {
-      queryParams.filters = [
-        {
-          field: 'status',
-          operator: 'equals',
-          value: query.status,
-        },
-      ];
-    }
+    const statusFilter = salesOrderStatusQueryFilter(query.status);
+    if (statusFilter) queryParams.filters = [statusFilter];
 
     const whitelist = [
       'status',

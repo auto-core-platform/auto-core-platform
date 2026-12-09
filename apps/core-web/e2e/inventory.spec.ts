@@ -1320,6 +1320,59 @@ test.describe('Inventory ledger on a phone (AUT-973)', () => {
     await expect(page).toHaveURL('/inventory');
   });
 
+  test('AUT-1455: WHEN a correction with note is booked THEN the ledger shows author, note and balance after', async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
+    await mockLedger(page, [
+      {
+        id: 'tx-2',
+        quantity: '-1',
+        type: 'ADJUSTMENT',
+        reference_id: 'manual-adjustment',
+        reason: 'BREAKAGE',
+        note: 'Karton gerissen',
+        created_by_name: 'Anna Lager',
+        balance_after: '11',
+        createdAt: '2026-10-11T09:15:00.000Z',
+        item: { sku: ledgerItem.sku, name: ledgerItem.name },
+        location: { name: 'Hauptlager Wien' },
+      },
+      { ...transactions[0], created_by_name: null, balance_after: '12' },
+    ]);
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await new AutoCorePage(page, '').navigate(`/inventory/${ledgerItem.id}/ledger`);
+    const table = page.getByTestId('inventory-ledger-table');
+    const correction = table.getByRole('row').filter({ hasText: 'manual-adjustment' });
+    await expect(correction.getByText('Anna Lager')).toBeVisible();
+    await expect(correction.getByText(/Karton gerissen/)).toBeVisible();
+    await expect(correction.getByTestId('ledger-balance-after')).toHaveText('Bestand 11');
+    const receipt = table.getByRole('row').filter({ hasText: 'PO-2026-0042' });
+    await expect(receipt.getByText(DE_INVENTORY.ledger.systemUser)).toBeVisible();
+    await expect(receipt.getByTestId('ledger-balance-after')).toHaveText('Bestand 12');
+    // The table fits the card: nothing is hidden behind a horizontal scroll.
+    const overflow = await table.evaluate((el) => el.parentElement!.scrollWidth - el.parentElement!.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+    await table.scrollIntoViewIfNeeded();
+    await testInfo.attach('aut-1455-ledger-author-note-balance-de-1280', {
+      body: await table.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    const list = page.getByTestId('inventory-ledger-mobile-list');
+    const card = list.getByRole('listitem').filter({ hasText: 'manual-adjustment' });
+    await card.scrollIntoViewIfNeeded();
+    await expect(card).toContainText(`${DE_INVENTORY.ledger.columns.by}: Anna Lager`);
+    await expect(card).toContainText('Karton gerissen');
+    await expect(card).toContainText(`${DE_INVENTORY.ledger.columns.balanceAfter}: 11`);
+    await expectNoPageScroll(page);
+    expect(errors).toEqual([]);
+    await testInfo.attach('aut-1455-ledger-author-note-balance-de-375', {
+      body: await list.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
   test('AUT-1456: WHEN the ledger is opened on a 768px tablet THEN quantity is visible without horizontal scroll', async ({ page }, testInfo) => {
     const errors = trackErrors(page);
     const uuid = '3f2a9c1e-7b4d-4e86-9a15-c0d2e8b6f471';

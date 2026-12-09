@@ -262,6 +262,7 @@ describe('Inventory Valuation (e2e)', () => {
               accounting_snapshot: null,
               workshop_task_line_item_id: null,
               is_shop_supplies: false,
+              position: 0,
               createdAt: new Date(),
               updatedAt: new Date(),
             },

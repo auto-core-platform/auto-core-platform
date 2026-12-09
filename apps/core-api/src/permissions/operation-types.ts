@@ -50,7 +50,7 @@ export type ApiKeyOperation = {
   policy: string;
   apiKeyScope: PublicApiScope;
   permissions: readonly PermissionId[];
-  /** Roles of a signed-in member who calls the route with a session instead of a key (the global restrictions decide). */
+  /** Roles the legacy chain recorded for the route. A session is refused on API-key routes (AUT-2421); kept for the decision matrix. */
   legacy: readonly LegacyRole[];
 };
 

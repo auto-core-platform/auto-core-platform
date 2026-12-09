@@ -12,6 +12,7 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
+import { VendorPaymentTermsCard } from './VendorPaymentTermsCard'
 import {
   VendorArticlesTab,
   VendorBrandsTab,
@@ -101,13 +102,19 @@ export default function VendorDetail() {
       />
 
       <div className='grid grid-cols-1 lg:grid-cols-3 gap-6 items-start'>
-        <VendorContactCard
-          vendor={vendor}
-          onSaveField={saveField}
-          failures={failures}
-          onRetryField={retryField}
-          onDismissField={dismissField}
-        />
+        <div className='space-y-6 lg:col-span-1'>
+          <VendorContactCard
+            vendor={vendor}
+            onSaveField={saveField}
+            failures={failures}
+            onRetryField={retryField}
+            onDismissField={dismissField}
+          />
+          <VendorPaymentTermsCard
+            key={`${vendor.id}:${vendor.payment_term_days}:${vendor.skonto_days}:${vendor.skonto_percent}`}
+            vendor={vendor}
+          />
+        </div>
 
         <div className='lg:col-span-2'>
           <Tabs defaultValue='orders'>
