@@ -28523,6 +28523,41 @@
           "location_id"
         ]
       },
+      "InventoryOnOrderSourceDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "PURCHASE_ORDER",
+              "STOCK_TRANSFER"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string",
+            "description": "Order or transfer number"
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Open quantity (not yet received)"
+          },
+          "partner_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Supplier (order) or origin site (transfer)"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "number",
+          "quantity",
+          "partner_name"
+        ]
+      },
       "InventorySuccessorRefDto": {
         "type": "object",
         "properties": {
@@ -28624,6 +28659,16 @@
           "revision": {
             "type": "integer",
             "format": "int64"
+          },
+          "quantity_on_order": {
+            "type": "number",
+            "description": "Open quantity on order or in transit to this site (sent purchase orders, shipped transfers)"
+          },
+          "on_order_sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryOnOrderSourceDto"
+            }
           },
           "superseded_by": {
             "nullable": true,
@@ -28954,6 +28999,16 @@
           "revision": {
             "type": "integer",
             "format": "int64"
+          },
+          "quantity_on_order": {
+            "type": "number",
+            "description": "Open quantity on order or in transit to this site (sent purchase orders, shipped transfers)"
+          },
+          "on_order_sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryOnOrderSourceDto"
+            }
           },
           "superseded_by": {
             "nullable": true,
@@ -58701,6 +58756,10 @@
             "type": "string",
             "nullable": true,
             "description": "Parts only: bin with the most available stock at the active site."
+          },
+          "onOrderQuantity": {
+            "type": "number",
+            "description": "Parts only: open quantity on order or in transit to the active site."
           }
         },
         "required": [

@@ -30,13 +30,13 @@ function DraftDateField({ id, label, value, onChange, optional = false, error }:
   const { t } = useTranslation("sales")
   const errorId = `${id}-error`
   return (
-    <div className="flex flex-col items-end gap-2">
+    <div className="flex flex-col items-start gap-2 @2xl:items-end">
       <Label htmlFor={id} className="text-muted-foreground uppercase text-xs font-bold tracking-wider">
         {label}
       </Label>
       <DateField
         id={id}
-        className="text-right"
+        className="@2xl:text-right"
         value={toIso(value)}
         onChange={(iso) => onChange(fromIso(iso))}
       />
@@ -54,7 +54,7 @@ export function InvoiceDraftParties({ editor }: { editor: InvoiceEditor }) {
   const { t } = useTranslation("sales")
 
   return (
-    <div className="grid grid-cols-2 gap-12 mb-12">
+    <div className="grid grid-cols-1 gap-8 @2xl:grid-cols-2 @2xl:gap-12 mb-12">
       <div className="space-y-4">
         <Label className="text-muted-foreground uppercase text-xs font-bold tracking-wider">
           {t("invoices.draft.billTo")}
@@ -72,7 +72,7 @@ export function InvoiceDraftParties({ editor }: { editor: InvoiceEditor }) {
         )}
       </div>
 
-      <div className="space-y-4 text-right">
+      <div className="space-y-4 @2xl:text-right">
         <DraftDateField
           id="invoice-draft-date"
           label={t("invoices.draft.invoiceDate")}

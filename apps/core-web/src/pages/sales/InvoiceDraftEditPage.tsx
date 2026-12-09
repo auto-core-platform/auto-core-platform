@@ -122,7 +122,7 @@ export default function InvoiceDraftEditPage() {
         onFinalize={() => finalizeParam.onOpenChange(true)}
       />
 
-      <div className="max-w-5xl mx-auto bg-card shadow-sm border rounded-lg p-8">
+      <div className="@container max-w-5xl mx-auto bg-card shadow-sm border rounded-lg p-4 sm:p-8">
         <InvoiceDraftParties editor={editor} />
 
         <InvoiceLineItemsTable
@@ -140,7 +140,7 @@ export default function InvoiceDraftEditPage() {
         />
 
         <div className="flex justify-end border-t pt-8">
-          <div className="w-64 space-y-3">
+          <div className="w-full space-y-3 @2xl:w-64">
             <div className="flex justify-between text-sm text-muted-foreground">
               <span>{t("invoices.draft.subtotal")}</span>
               <span>{formatCurrency(editor.totals.subtotal)}</span>

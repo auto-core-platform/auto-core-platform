@@ -387,6 +387,84 @@ test.describe('Sales order line validation (AUT-1616)', () => {
   }
 })
 
+test.describe('Sales order free line (AUT-1623)', () => {
+  test.use({ viewport: PHONE })
+
+  test('adds a free line from the search with the keyboard and saves it at 375px', async ({ page }, testInfo) => {
+    const customer = createMockCustomer({ id: 'cust-so-1', first_name: 'Ada', last_name: 'Lovelace' })
+    const patchBodies: Array<{ items: Array<Record<string, unknown>> }> = []
+    const consoleErrors: string[] = []
+    const failedResponses: string[] = []
+    page.on('console', (message) => {
+      if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
+        consoleErrors.push(message.text())
+      }
+    })
+    page.on('response', (res) => {
+      if (/\/api\/(sales-orders|inventory|customers)/.test(res.url()) && res.status() >= 400) {
+        failedResponses.push(`${res.request().method()} ${res.url()} ${res.status()}`)
+      }
+    })
+    const saved = () => ({
+      ...createMockSalesOrder({ id: 'so-free-1', order_number: 'SO-2026-0700', status: 'DRAFT', customer }),
+      items: [{ id: 'line-1' }],
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) =>
+      route.fulfill({ json: createMockListResponse([customer]) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
+      route.fulfill({ json: createMockListResponse([]) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders'), (route) =>
+      route.request().method() === 'POST'
+        ? route.fulfill({ status: 201, json: saved() })
+        : route.fulfill({ json: createMockListResponse([]) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders/so-free-1'), async (route) => {
+      if (route.request().method() === 'PATCH') patchBodies.push(route.request().postDataJSON())
+      await route.fulfill({ json: saved() })
+    })
+
+    await new AutoCorePage(page, deSales.orders.create.title).navigate('/sales-orders/new')
+    await page.getByRole('combobox').first().click()
+    await page.getByRole('option', { name: /Ada Lovelace/i }).click()
+
+    await page.getByRole('button', { name: deSales.orders.create.addLine }).click()
+    await page.getByPlaceholder(deSales.orders.create.searchPartsBySku).fill('Altbatterie Pfand')
+    await expect(page.getByText(deSales.orders.create.noParts)).toBeVisible()
+    const freeOption = page.getByRole('option', { name: /Freie Position „Altbatterie Pfand“/ })
+    await expect(freeOption).toBeVisible()
+    expect((await freeOption.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await testInfo.attach('sales-order-free-line-offer-no-hits-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    const created = page.waitForResponse((res) => res.request().method() === 'POST' && res.url().includes('/api/sales-orders'))
+    await page.keyboard.press('Enter')
+    await created
+    const price = page.locator('input[type="number"]').nth(1)
+    await expect(price).toBeFocused()
+    await expect(page.locator('input[value="Altbatterie Pfand"]')).toBeVisible()
+
+    const patched = page.waitForResponse(
+      (res) => res.request().method() === 'PATCH' && res.url().includes('/api/sales-orders/so-free-1'),
+    )
+    await price.fill('15')
+    await patched
+    const last = patchBodies[patchBodies.length - 1]
+    expect(last.items[0]).toMatchObject({ description: 'Altbatterie Pfand', quantity: 1, unit_price: 15 })
+    expect(last.items[0]).not.toHaveProperty('catalog_item_id')
+    expect(consoleErrors, 'console errors').toEqual([])
+    expect(failedResponses, 'failed responses').toEqual([])
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    await testInfo.attach('sales-order-free-line-saved-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+})
+
 test.describe('Sales order with an existing invoice draft (AUT-1595)', () => {
   test('offers opening the draft instead of creating a second invoice', async ({ page }, testInfo) => {
     const order = {
@@ -488,5 +566,68 @@ test.describe('Sales order status filter (AUT-1633)', () => {
     await expect(page.getByText(deCommon.dataTable.noResults)).toBeVisible()
     await expect(page.getByTestId('sales-order-quick-filter-INVOICED')).toHaveAttribute('aria-pressed', 'true')
     await testInfo.attach('sales-orders-status-filter-empty-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})
+
+test.describe('Sales order part search stock (AUT-1622)', () => {
+  test.use({ viewport: PHONE })
+
+  test('part search and line show available stock and out-of-stock hint at 375px', async ({ page }, testInfo) => {
+    const inStock = createMockInventoryItem({
+      id: 'part-in',
+      sku: 'OIL-1003',
+      name: 'Oil Filter',
+      price: 18,
+      quantity_available: 4,
+      default_location: 'A-01',
+    })
+    const outOfStock = createMockInventoryItem({
+      id: 'part-out',
+      sku: 'OIL-1004',
+      name: 'Oil Filter XL',
+      price: 22,
+      quantity_available: 0,
+      status: 'OUT_OF_STOCK',
+    })
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(`console: ${message.text()}`)
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
+      route.fulfill({ json: createMockListResponse([inStock, outOfStock]) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders'), async (route) => {
+      await route.fulfill({ json: createMockListResponse([]) })
+    })
+
+    await new AutoCorePage(page, deSales.orders.create.title).navigate('/sales-orders/new')
+    await page.getByRole('button', { name: deSales.orders.create.addLine }).click()
+    const inStockOption = page.getByRole('option', { name: /OIL-1003/ })
+    const outOfStockOption = page.getByRole('option', { name: /OIL-1004/ })
+    await expect(inStockOption).toContainText('verfügbar 4')
+    await expect(inStockOption).toContainText('Lagerplatz A-01')
+    await expect(outOfStockOption).toContainText(deSales.orders.create.stock.none)
+    expect((await inStockOption.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    const popover = await page.locator('[data-radix-popper-content-wrapper] > *').first().boundingBox()
+    expect(popover).not.toBeNull()
+    expect(popover!.x).toBeGreaterThanOrEqual(0)
+    expect(popover!.x + popover!.width).toBeLessThanOrEqual(PHONE.width)
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    await testInfo.attach('sales-order-part-search-stock-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await outOfStockOption.click()
+    await expect(page.locator('[data-stock-state="out-of-stock"]')).toHaveText(deSales.orders.create.stock.none)
+    expect(errors).toEqual([])
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    await testInfo.attach('sales-order-line-out-of-stock-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
   })
 })
