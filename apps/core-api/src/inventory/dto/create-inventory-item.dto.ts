@@ -10,6 +10,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { trimSku } from '../catalog-item-sku.js';
+import { TrimText } from '../../common/validation/trimmed-text.js';
 
 export class InitialStockDto {
   @IsUUID()
@@ -26,6 +27,7 @@ export class CreateInventoryItemDto {
   @IsNotEmpty()
   sku!: string;
 
+  @TrimText()
   @IsString()
   @IsNotEmpty()
   name!: string;
