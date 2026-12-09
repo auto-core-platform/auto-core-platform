@@ -21613,6 +21613,36 @@
         ]
       }
     },
+    "/api/platform/tenants/{id}/history": {
+      "get": {
+        "operationId": "PlatformAdminController_findHistory",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformTenantHistoryResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "platform-tenants"
+        ]
+      }
+    },
     "/api/platform/session": {
       "get": {
         "operationId": "PlatformSessionController_getSession",
@@ -55591,6 +55621,87 @@
             "type": "boolean"
           }
         }
+      },
+      "PlatformTenantHistoryChangeDto": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "description": "Changed tenant field (name, slug, isActive, ...)"
+          },
+          "before": {
+            "type": "string",
+            "nullable": true,
+            "description": "JSON-encoded value before the change"
+          },
+          "after": {
+            "type": "string",
+            "nullable": true,
+            "description": "JSON-encoded value after the change"
+          }
+        },
+        "required": [
+          "field",
+          "before",
+          "after"
+        ]
+      },
+      "PlatformTenantHistoryEntryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "CREATE",
+              "UPDATE",
+              "DELETE"
+            ]
+          },
+          "actorUserId": {
+            "type": "string",
+            "nullable": true
+          },
+          "actorEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "occurredAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlatformTenantHistoryChangeDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "action",
+          "actorUserId",
+          "actorEmail",
+          "occurredAt",
+          "changes"
+        ]
+      },
+      "PlatformTenantHistoryResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlatformTenantHistoryEntryDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
       },
       "PlatformSessionResponseDto": {
         "type": "object",
