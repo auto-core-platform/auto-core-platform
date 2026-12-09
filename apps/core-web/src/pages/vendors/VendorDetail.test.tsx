@@ -14,6 +14,7 @@ vi.mock('@/api/vendors', () => ({
   useVendor: vi.fn(),
   useUpdateVendor: vi.fn(),
   useVendorArticles: vi.fn(),
+  useVendorBankHistory: vi.fn(),
 }))
 
 vi.mock('@/api/brands', () => ({
@@ -152,6 +153,11 @@ describe('VendorDetail Price List & Articles integration', () => {
       data: mockArticles,
       isLoading: false,
     })
+    ;(vendorsApi.useVendorBankHistory as ReturnType<typeof vi.fn>).mockReturnValue({
+      data: [],
+      isLoading: false,
+      isError: false,
+    })
   })
 
   afterEach(() => {
@@ -181,6 +187,7 @@ describe('VendorDetail Price List & Articles integration', () => {
     // Payment terms are shown but cannot be edited or saved without vendor.update.
     expect(screen.getByLabelText(/Zahlungsziel/)).toHaveAttribute('readonly')
     expect(screen.queryByRole('button', { name: 'Speichern' })).toBeNull()
+    expect(screen.getByTestId('vendor-bank-form').querySelector('button[type="submit"]')).toBeNull()
   })
 
   it('AUT-1827: ADMIN keeps the price-list, bill and inline edit entries', () => {
@@ -189,7 +196,8 @@ describe('VendorDetail Price List & Articles integration', () => {
     expect(document.querySelector('[data-action-id="vendor.newPurchaseBill"]')).not.toBeNull()
     expect(screen.getByRole('button', { name: /Stahlgruber GmbH/ })).toBeInTheDocument()
     expect(screen.getByLabelText(/Zahlungsziel/)).not.toHaveAttribute('readonly')
-    expect(screen.getByRole('button', { name: 'Speichern' })).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: /Speichern/ }).length).toBeGreaterThan(0)
+    expect(screen.getByTestId('vendor-bank-form').querySelector('button[type="submit"]')).not.toBeNull()
   })
 
   it('AUT-1827: a read-only role cannot change the supported brands', () => {
