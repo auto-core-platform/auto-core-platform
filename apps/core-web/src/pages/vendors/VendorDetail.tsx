@@ -1,9 +1,9 @@
 import { useEffect } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft, FileUp, Package, ReceiptText } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { useAccess } from '@/access/use-access'
-import { canCreateBillFromPurchaseOrder, canCreatePurchaseOrder, canUpdateVendor } from '@/features/actions/action-role-predicates'
+import { canUpdateVendor } from '@/features/actions/action-role-predicates'
 import { useVendor, useVendorArticles } from '@/api/vendors'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -12,6 +12,7 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
+import { VendorDetailActions } from './VendorDetailActions'
 import { VendorPaymentTermsCard } from './VendorPaymentTermsCard'
 import {
   VendorArticlesTab,
@@ -71,38 +72,7 @@ export default function VendorDetail() {
         title={vendor.name}
         description={t('vendors.detail.idLabel', { ns: 'finance', idShort: vendor.id.substring(0, 8) })}
         actions={
-          <>
-          {canEdit && (
-          <Button variant='outline' className='max-sm:min-h-11' asChild>
-            <Link
-              to={`/settings/data-import?entity=SUPPLIER_PRICE_LIST&vendorId=${vendor.id}`}
-              data-action-id='vendor.importPriceList'
-            >
-              <FileUp className='mr-2 h-4 w-4' /> {t('vendors.detail.importPriceList', { ns: 'finance' })}
-            </Link>
-          </Button>
-          )}
-          {canCreatePurchaseOrder(access) && (
-            <Button className='max-sm:min-h-11' asChild>
-              <Link
-                to={`/purchase-orders/new?vendorId=${vendor.id}`}
-                data-action-id='vendor.newPurchaseOrder'
-              >
-                <Package className='mr-2 h-4 w-4' /> {t('vendors.detail.purchaseOrder', { ns: 'finance' })}
-              </Link>
-            </Button>
-          )}
-          {canCreateBillFromPurchaseOrder(access) && (
-          <Button variant='outline' className='max-sm:min-h-11' asChild>
-            <Link
-              to={`/purchase-bills/new?vendorId=${vendor.id}`}
-              data-action-id='vendor.newPurchaseBill'
-            >
-              <ReceiptText className='mr-2 h-4 w-4' /> {t('vendors.detail.purchaseBill', { ns: 'finance' })}
-            </Link>
-          </Button>
-          )}
-          </>
+          <VendorDetailActions vendorId={vendor.id} />
         }
       />
 
