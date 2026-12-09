@@ -762,6 +762,7 @@ test.describe("Blueprint: Purchase Order Detail", () => {
       await page.route(AutoCorePage.apiRouteMatcher("/api/me/sites"), json([]));
       await page.route(AutoCorePage.apiRouteMatcher("/api/saved-views"), json([]));
       await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}`), json(order));
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}/receipts`), json([]));
       await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}/receive`), async (route) => {
         receiveRequests.push(route.request().url());
         await json({ ...order, status: "COMPLETED" })(route);
