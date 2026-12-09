@@ -58,6 +58,7 @@ const RECEIVABLE_STATUSES: ReadonlySet<PurchaseOrderStatus> = new Set([
 const RECEIPT_PO_INCLUDE = {
   items: {
     include: {
+      catalog_item: { select: { sku: true } },
       parts_reservation: {
         select: {
           id: true,
