@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { useCreateInventoryItem, type CreateInventoryItemInput } from '@/api/inventory'
 import { describeAddItemFieldErrors, type AddItemDraft } from '@/components/add-item-form'
 import type { InventoryItem } from '@/api/types'
+import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import { describePendingCreateError, useListPendingCreate } from '@/features/interaction/use-list-pending-create'
 
 /** Presentation-only placeholder: the entered name, no article number, price or actions. */
@@ -40,10 +41,12 @@ export function useInventoryPendingCreate(
     serverRows,
     dataUpdatedAt,
     describeError: (error) =>
-      describePendingCreateError(error, {
-        unconfirmed: t('addItemDialog.createUnconfirmed'),
-        failed: t('addItemDialog.createFailed'),
-      }),
+      getErrorCode(error) === 'INVENTORY_ITEM_SKU_EXISTS'
+        ? getErrorMessage(error)
+        : describePendingCreateError(error, {
+          unconfirmed: t('addItemDialog.createUnconfirmed'),
+          failed: t('addItemDialog.createFailed'),
+        }),
     onCreated: (created, payload) => {
       toast.success(t('addItemDialog.created'), {
         action: {
