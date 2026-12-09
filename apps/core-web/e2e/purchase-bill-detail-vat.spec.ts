@@ -64,7 +64,7 @@ test.describe('AUT-1532: Eingangsrechnung Detail mit Netto, USt und Brutto', () 
     }
     const row = table.getByRole('row', { name: /Bremsscheibe/ })
     // Columns: description, quantity, unit price, USt (%), net, gross
-    await expect(row.getByRole('cell').nth(3)).toHaveText('20')
+    await expect(row.getByRole('cell').nth(4)).toHaveText('20')
     await expect(row).toContainText('636,00')
     await expect(row).toContainText('763,20')
 
