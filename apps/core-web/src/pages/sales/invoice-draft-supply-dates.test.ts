@@ -13,6 +13,13 @@ describe("draftSupplyDates", () => {
     expect(result.supplyDateTo).toEqual(new Date(2026, 8, 2))
   })
 
+  it.each([
+    ["winter CET, 00:30 Vienna", "2026-12-31T23:30:00.000Z", new Date(2027, 0, 1)],
+    ["summer CEST, 00:30 Vienna", "2026-09-21T22:30:00.000Z", new Date(2026, 8, 22)],
+  ])("falls back to the Vienna day of the invoice timestamp (%s)", (_label, date, expected) => {
+    expect(draftSupplyDates({ date, supply_date_from: null, supply_date_to: null }).supplyDate).toEqual(expected)
+  })
+
   it("falls back to the invoice date and drops an end equal to the start", () => {
     const result = draftSupplyDates({
       date: "2026-09-21T00:00:00.000Z",

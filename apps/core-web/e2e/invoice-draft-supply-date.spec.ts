@@ -150,6 +150,7 @@ test.describe('Invoice draft supply date (AUT-1609)', () => {
       const label = page.getByText(copy.invoices.detail.supplyDate, { exact: true })
       await expect(label).toBeVisible()
       await expect(label.locator('xpath=following-sibling::div')).toContainText(/28\..*–.*2\./)
+      await label.scrollIntoViewIfNeeded()
       await testInfo.attach(`invoice-detail-supply-period-${locale}-${width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',

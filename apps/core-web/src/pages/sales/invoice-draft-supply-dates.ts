@@ -1,6 +1,8 @@
 import { format, isValid, parseISO } from "date-fns"
 
 import type { Invoice } from "@/api/types"
+import { formatIsoDateTimeInZone } from "@/lib/format"
+import { DEFAULT_TIME_ZONE } from "@/lib/i18n/constants"
 
 /** Calendar day of an API date (`2026-11-30T00:00:00.000Z` or `2026-11-30`) without timezone shifts. */
 function calendarDay(value: string | null | undefined): Date | null {
@@ -9,12 +11,17 @@ function calendarDay(value: string | null | undefined): Date | null {
   return isValid(parsed) ? parsed : null
 }
 
+/** Calendar day of an invoice timestamp in the business time zone, as the issued invoice and the detail page use it. */
+function invoiceDay(value: string): Date | null {
+  return calendarDay(formatIsoDateTimeInZone(value, DEFAULT_TIME_ZONE))
+}
+
 /**
  * Supply dates shown in the draft. A draft without stored dates starts on its invoice date,
  * the same default the issued invoice and its PDF use.
  */
 export function draftSupplyDates(invoice: Pick<Invoice, "date" | "supply_date_from" | "supply_date_to">) {
-  const from = calendarDay(invoice.supply_date_from) ?? calendarDay(invoice.date)
+  const from = calendarDay(invoice.supply_date_from) ?? invoiceDay(invoice.date)
   const to = calendarDay(invoice.supply_date_to)
   return { supplyDate: from, supplyDateTo: to && from && to.getTime() !== from.getTime() ? to : null }
 }
