@@ -286,7 +286,11 @@
       "grossMarginPercent": "Rohertrag (%)",
       "daysToSell": "Standzeit bis Verkauf (Tage)",
       "marginTaxation": "Margenbesteuerung"
-    }
+    },
+    "site": "Standort",
+    "siteAll": "Alle meine Standorte",
+    "scopeAll": "Alle Standorte",
+    "scopeSite": "Standort: {{name}}"
   },
   "listing": {
     "title": "Inserat bearbeiten",

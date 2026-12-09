@@ -31,11 +31,13 @@ const DEALER_ROLES = [
 ] as const;
 const DEFAULT_PAGE_SIZE = 25;
 const MAX_PAGE_SIZE = 100;
+/** `siteId` value for all sites the caller is authorized for. */
+const ALL_REPORT_SITES = 'ALL';
 
 /**
- * MCP scope on top of the REST query. The REST controller never sets these, so REST
- * responses do not change. `siteId` must be a site the caller is authorized for; when
- * it is absent the active site is used.
+ * Scope on top of the REST query. `siteId` is a site the caller is authorized for, or
+ * `ALL` for every authorized site; when it is absent the active site is used. `offset`
+ * is MCP only.
  */
 type ReportScope = {
   siteId?: string;
@@ -138,6 +140,11 @@ function stockReceivedWindow(
   return { AND: [{ stock_received_at: { gte: start, lte: end } }] };
 }
 
+/** Plain equality for one site keeps the single-site queries unchanged. */
+function siteFilter(siteIds: string[]): string | { in: string[] } {
+  return siteIds.length === 1 ? siteIds[0] : { in: siteIds };
+}
+
 function asDecimal(value: Prisma.Decimal | null | undefined): Prisma.Decimal {
   return value ?? new Prisma.Decimal(0);
 }
@@ -173,21 +180,26 @@ export class VehicleStockReportsService {
     private readonly siteContext: SiteContextService,
   ) {}
 
-  /** The requested site when the caller is authorized for it; otherwise the active site. */
-  private async resolveReportSiteId(siteId?: string): Promise<string> {
+  /**
+   * The sites a report covers: the active site by default, one authorized site, or
+   * (`ALL`) every site the caller is authorized for. Never a site outside that list.
+   */
+  private async resolveReportSiteIds(siteId?: string): Promise<string[]> {
     if (siteId === undefined) {
-      return this.siteContext.getSiteId();
+      return [await this.siteContext.getSiteId()];
     }
     const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
+    if (siteId === ALL_REPORT_SITES) return authorizedSiteIds;
     if (!authorizedSiteIds.includes(siteId)) {
       throw new NotFoundException('Vehicle stock report site not found');
     }
-    return siteId;
+    return [siteId];
   }
 
   async stockAge(params: VehicleStockAgeReportParams) {
     const tenantId = await this.tenantContext.getTenantId();
-    const siteId = await this.resolveReportSiteId(params.siteId);
+    const siteIds = await this.resolveReportSiteIds(params.siteId);
+    const siteId = siteFilter(siteIds);
     const { page, limit, skip } = pageWindow(
       params.page,
       params.limit,
@@ -284,6 +296,7 @@ export class VehicleStockReportsService {
           cost_basis: asDecimal(vehicle.stock_cost_basis).toFixed(2),
           asking_price: vehicle.sales[0]?.sale_price.toFixed(2) ?? null,
           location: vehicle.location?.name ?? null,
+          site_id: vehicle.site_id,
         };
       }),
       meta: paginationMeta(total, page, limit),
@@ -297,7 +310,8 @@ export class VehicleStockReportsService {
 
   async margin(params: VehicleStockMarginReportParams) {
     const tenantId = await this.tenantContext.getTenantId();
-    const siteId = await this.resolveReportSiteId(params.siteId);
+    const siteIds = await this.resolveReportSiteIds(params.siteId);
+    const siteId = siteFilter(siteIds);
     const { start, end } = validatePeriod(params.from, params.to);
     const { page, limit, skip } = pageWindow(
       params.page,
@@ -363,11 +377,7 @@ export class VehicleStockReportsService {
       }),
       this.prisma.vehicleSale.count({ where: saleWhere }),
       this.prisma.vehicleSale.count({
-        where: {
-          ...knownSnapshotWhere,
-          tenant_id: tenantId,
-          site_id: siteId,
-        },
+        where: knownSnapshotWhere,
       }),
       this.prisma.vehicleSale.aggregate({
         where: saleWhere,
@@ -431,6 +441,7 @@ export class VehicleStockReportsService {
             : null,
           days_to_sell: sale.days_to_sell_snapshot,
           margin_taxed: sale.invoice!.tax_mode === 'MARGIN_SCHEME',
+          site_id: sale.site_id,
         };
       }),
       meta: paginationMeta(count, page, limit),

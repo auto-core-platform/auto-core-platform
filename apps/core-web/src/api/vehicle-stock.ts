@@ -88,12 +88,15 @@ export type VehicleStockAgeReportFilters = {
   inventory_role?: string
   stock_status?: string
   bucket?: VehicleStockAgeBucket
+  /** Site UUID or ALL; omitted = active site. */
+  siteId?: string
   page?: number
   limit?: number
 }
 export type VehicleStockMarginReportFilters = {
   from: string
   to: string
+  siteId?: string
   page?: number
   limit?: number
 }

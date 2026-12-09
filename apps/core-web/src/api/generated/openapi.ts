@@ -13851,6 +13851,7 @@ export interface components {
             cost_basis: string;
             asking_price: string | null;
             location: string | null;
+            site_id: string | null;
         };
         VehicleStockReportPaginationMetaDto: {
             total: number;
@@ -13888,6 +13889,7 @@ export interface components {
             gross_margin_percent: string | null;
             days_to_sell: number | null;
             margin_taxed: boolean;
+            site_id: string | null;
         };
         VehicleStockMarginReportTotalsDto: {
             count: number;
@@ -27093,6 +27095,8 @@ export interface operations {
                 inventory_role?: "USED" | "NEW" | "DEMO";
                 limit?: number;
                 page?: number;
+                /** @description Site UUID, or ALL for every authorized site. Default: active site. */
+                siteId?: string;
                 stock_status?: "IN_STOCK" | "RESERVED" | "IN_PREP";
             };
             header?: never;
@@ -27118,6 +27122,8 @@ export interface operations {
                 from: string;
                 limit?: number;
                 page?: number;
+                /** @description Site UUID, or ALL for every authorized site. Default: active site. */
+                siteId?: string;
                 to: string;
             };
             header?: never;

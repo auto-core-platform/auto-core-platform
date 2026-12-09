@@ -50,3 +50,53 @@ for (const { name, width, height } of [
     await testInfo.attach(`vehicle-stock-reports-margin-via-cmdk-${name}`, { body: await page.screenshot(), contentType: 'image/png' });
   });
 }
+
+/** AUT-1728: reports cover one site or all authorized sites; the page says which. */
+const SITE_WIEN = { id: '11111111-1111-4111-8111-111111111111', code: 'W', name: 'Wien', legalEntityId: 'le-1' };
+const SITE_GRAZ = { id: '22222222-2222-4222-8222-222222222222', code: 'G', name: 'Graz', legalEntityId: 'le-1' };
+
+function ageRow(id: string, siteId: string) {
+  return {
+    id, make: 'VW', model: 'Golf', year: 2020, vin: null, plate: null, inventory_role: 'USED', stock_status: 'IN_STOCK',
+    days_in_stock: 10, missing_stock_in_date: false, stock_in_date: null, age_bucket: '0_30', cost_basis: '10000.00',
+    asking_price: null, location: null, site_id: siteId,
+  };
+}
+
+for (const { name, width, height } of [
+  { name: '375', width: 375, height: 800 },
+  { name: '1280', width: 1280, height: 800 },
+]) {
+  test(`reports page: site selector shows all sites and one site (${name})`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([SITE_WIEN, SITE_GRAZ]) }),
+    );
+    const requestedSites: (string | null)[] = [];
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/stock-age'), (route) => {
+      const siteId = new URL(route.request().url()).searchParams.get('siteId');
+      requestedSites.push(siteId);
+      const data = siteId === SITE_GRAZ.id ? [ageRow('v-g', SITE_GRAZ.id)] : [ageRow('v-w', SITE_WIEN.id), ageRow('v-g', SITE_GRAZ.id)];
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...AGE_REPORT, data }) });
+    });
+    await page.goto('/vehicle-stock/reports');
+
+    const picker = page.getByRole('combobox', { name: 'Standort' });
+    await picker.click();
+    await page.getByRole('option', { name: 'Alle meine Standorte' }).click();
+    await expect(page.getByTestId('reports-site-scope')).toHaveText('Alle Standorte');
+    await expect(page.getByRole('columnheader', { name: 'Standort' }).last()).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'Wien' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'Graz' })).toBeVisible();
+    expect(requestedSites).toContain('ALL');
+    await testInfo.attach(`vehicle-stock-reports-all-sites-${name}`, { body: await page.screenshot(), contentType: 'image/png' });
+
+    await picker.click();
+    await page.getByRole('option', { name: 'Graz' }).click();
+    await expect(page.getByTestId('reports-site-scope')).toHaveText('Standort: Graz');
+    await expect(page.getByRole('cell', { name: 'Wien' })).toHaveCount(0);
+    expect(requestedSites).toContain(SITE_GRAZ.id);
+    expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0);
+    await testInfo.attach(`vehicle-stock-reports-one-site-${name}`, { body: await page.screenshot(), contentType: 'image/png' });
+  });
+}

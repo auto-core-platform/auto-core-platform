@@ -13274,6 +13274,15 @@
             }
           },
           {
+            "name": "siteId",
+            "required": false,
+            "in": "query",
+            "description": "Site UUID, or ALL for every authorized site. Default: active site.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "stock_status",
             "required": false,
             "in": "query",
@@ -13338,6 +13347,15 @@
               "maximum": 90071992547410,
               "default": 1,
               "type": "number"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": false,
+            "in": "query",
+            "description": "Site UUID, or ALL for every authorized site. Default: active site.",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -46113,6 +46131,10 @@
           "location": {
             "type": "string",
             "nullable": true
+          },
+          "site_id": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -46130,7 +46152,8 @@
           "age_bucket",
           "cost_basis",
           "asking_price",
-          "location"
+          "location",
+          "site_id"
         ]
       },
       "VehicleStockReportPaginationMetaDto": {
@@ -46261,6 +46284,10 @@
           },
           "margin_taxed": {
             "type": "boolean"
+          },
+          "site_id": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -46277,7 +46304,8 @@
           "gross_margin_eur",
           "gross_margin_percent",
           "days_to_sell",
-          "margin_taxed"
+          "margin_taxed",
+          "site_id"
         ]
       },
       "VehicleStockMarginReportTotalsDto": {

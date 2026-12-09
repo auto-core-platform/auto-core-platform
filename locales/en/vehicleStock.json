@@ -286,7 +286,11 @@
       "grossMarginPercent": "Gross margin (%)",
       "daysToSell": "Days to sell",
       "marginTaxation": "Margin taxation"
-    }
+    },
+    "site": "Site",
+    "siteAll": "All my sites",
+    "scopeAll": "All sites",
+    "scopeSite": "Site: {{name}}"
   },
   "listing": {
     "title": "Edit listing",
