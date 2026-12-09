@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { formatCurrency } from '@/lib/utils'
+import { SalesOrderStockBadge } from './SalesOrderStockBadge'
 
 /** Popover that searches the parts inventory and hands the picked part back. */
 export function SalesOrderItemSearch({ onPick }: { onPick: (item: InventoryItem) => void }) {
@@ -42,6 +43,7 @@ export function SalesOrderItemSearch({ onPick }: { onPick: (item: InventoryItem)
               {inventory?.data.map((item) => (
                 <CommandItem
                   key={item.id}
+                  className="min-h-11"
                   onSelect={() => {
                     onPick(item)
                     setOpen(false)
@@ -50,6 +52,14 @@ export function SalesOrderItemSearch({ onPick }: { onPick: (item: InventoryItem)
                   <div className="flex flex-col">
                     <span className="font-medium">{item.sku}</span>
                     <span className="text-xs text-muted-foreground">{item.name}</span>
+                    <span className="flex flex-wrap items-center gap-x-2">
+                      <SalesOrderStockBadge available={item.quantity_available} />
+                      {item.default_location ? (
+                        <span className="text-xs text-muted-foreground">
+                          {t('orders.create.stock.location', { location: item.default_location })}
+                        </span>
+                      ) : null}
+                    </span>
                   </div>
                   <div className="ml-auto font-medium">{formatCurrency(item.price)}</div>
                 </CommandItem>
