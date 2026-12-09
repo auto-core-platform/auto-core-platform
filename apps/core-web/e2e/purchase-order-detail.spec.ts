@@ -271,6 +271,7 @@ test.describe("Blueprint: Purchase Order Detail", () => {
       if (route.request().method() !== "GET") return route.fallback();
       return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
     };
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}/receipts`), json([]));
     await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}`), json(mockPO));
     await page.route(AutoCorePage.apiRouteMatcher("/api/vendors"), json(createMockListResponse([mockVendor])));
     await page.route(AutoCorePage.apiRouteMatcher("/api/inventory"), json(createMockListResponse([])));
@@ -1139,6 +1140,9 @@ test.describe('AUT-1565: order value', () => {
   test('detail shows line totals, net total and open value', async ({ page }, testInfo) => {
     const errors = collectAppErrors(page);
     await mockScopeContextHandshake(page);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-dear/receipts'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    )
     await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-dear'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(dear) }),
     );
