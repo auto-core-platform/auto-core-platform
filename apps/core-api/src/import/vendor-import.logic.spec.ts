@@ -208,7 +208,6 @@ describe('vendor-import.logic', () => {
         supported_brands: '',
       },
       IDENTITY_MAPPING,
-      'incadea:pilot',
       context,
     );
     expect(normalized.row?.address_country).toBe('AT');
@@ -233,7 +232,6 @@ describe('vendor-import.logic', () => {
         address_country: 'Austria',
       },
       IDENTITY_MAPPING,
-      'incadea:pilot',
       emptyVendorContext(),
     );
     expect(normalized.row).toBeNull();
