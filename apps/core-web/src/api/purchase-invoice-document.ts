@@ -5,6 +5,12 @@ import { fetchWithAuth } from './client'
 /** Same root as `purchaseInvoiceKeys.all`: an upload refreshes the bill detail and lists. */
 const PURCHASE_INVOICES_ROOT = ['purchase-invoices'] as const
 
+const documentKeys = {
+    upload: (invoiceId: string) => [...PURCHASE_INVOICES_ROOT, 'document-upload', invoiceId] as const,
+    file: (invoiceId: string, version: string | undefined) =>
+        [...PURCHASE_INVOICES_ROOT, 'detail', invoiceId, 'document', version] as const,
+}
+
 type PurchaseInvoiceDocumentInfo = {
     filename: string
     contentType: string
@@ -20,7 +26,7 @@ function documentUrl(invoiceId: string): string {
 export function useUploadPurchaseInvoiceDocument(invoiceId: string) {
     const queryClient = useQueryClient()
     return useMutation({
-        mutationKey: [...PURCHASE_INVOICES_ROOT, 'document-upload', invoiceId],
+        mutationKey: documentKeys.upload(invoiceId),
         mutationFn: async (file: File): Promise<PurchaseInvoiceDocumentInfo> => {
             const form = new FormData()
             form.append('file', file, file.name)
@@ -28,14 +34,14 @@ export function useUploadPurchaseInvoiceDocument(invoiceId: string) {
             if (!response.ok) await throwHttpError(response)
             return response.json()
         },
-        onSuccess: () => queryClient.invalidateQueries({ queryKey: PURCHASE_INVOICES_ROOT }),
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: [...PURCHASE_INVOICES_ROOT] }),
     })
 }
 
 /** The stored file as a Blob; `version` (the upload time) refreshes it after a replacement. */
 export function usePurchaseInvoiceDocumentBlob(invoiceId: string, version: string | undefined) {
     return useQuery<Blob>({
-        queryKey: [...PURCHASE_INVOICES_ROOT, 'detail', invoiceId, 'document', version],
+        queryKey: documentKeys.file(invoiceId, version),
         enabled: Boolean(version),
         staleTime: Infinity,
         queryFn: async () => {

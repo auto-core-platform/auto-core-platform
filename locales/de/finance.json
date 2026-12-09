@@ -481,7 +481,7 @@
     },
     "document": {
       "title": "Originalbeleg",
-      "hint": "PDF, JPG oder PNG bis 10 MB. Bis zum Buchen ersetzbar, danach unveränderbar. Aufbewahrung wie bei Ausgangsrechnungen.",
+      "retention": "PDF, JPG oder PNG bis 10 MB. Bis zum Buchen ersetzbar, danach unveränderbar. Aufbewahrung wie bei Ausgangsrechnungen.",
       "hintLabel": "Hinweis zum Originalbeleg",
       "dropTitle": "Beleg hier ablegen",
       "choose": "Datei wählen",

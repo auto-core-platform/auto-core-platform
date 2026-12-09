@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Download, ExternalLink, FileUp, Loader2 } from 'lucide-react'
@@ -45,7 +45,6 @@ function DocumentPreview({ url, filename, contentType }: { url: string; filename
 function DocumentDropzone({ hasDocument, invoiceId }: { hasDocument: boolean; invoiceId: string }) {
     const { t } = useTranslation('finance')
     const upload = useUploadPurchaseInvoiceDocument(invoiceId)
-    const inputRef = useRef<HTMLInputElement>(null)
     const [dragging, setDragging] = useState(false)
 
     const send = (file: File | undefined) => {
@@ -78,25 +77,26 @@ function DocumentDropzone({ hasDocument, invoiceId }: { hasDocument: boolean; in
             className={`flex flex-col items-center gap-2 rounded-md border border-dashed p-4 text-center text-sm ${dragging ? 'border-primary bg-primary/5' : ''}`}
         >
             {!hasDocument && <p className="text-muted-foreground">{t('purchaseBills.document.dropTitle')}</p>}
-            <input
-                ref={inputRef}
-                type="file"
-                accept={PURCHASE_DOCUMENT_ACCEPT}
-                className="sr-only"
-                tabIndex={-1}
-                data-testid="purchase-bill-document-input"
-                onChange={(event) => {
-                    send(event.target.files?.[0])
-                    event.target.value = ''
-                }}
-            />
-            <Button type="button" variant="outline" className="min-h-11" disabled={upload.isPending} onClick={() => inputRef.current?.click()}>
-                {upload.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileUp className="mr-2 h-4 w-4" />}
-                {upload.isPending
-                    ? t('purchaseBills.document.uploading')
-                    : hasDocument
-                      ? t('purchaseBills.document.replace')
-                      : t('purchaseBills.document.choose')}
+            <Button variant="outline" className="min-h-11 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring" asChild>
+                <label aria-disabled={upload.isPending} className={upload.isPending ? 'pointer-events-none opacity-50' : 'cursor-pointer'}>
+                    {upload.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileUp className="mr-2 h-4 w-4" />}
+                    {upload.isPending
+                        ? t('purchaseBills.document.uploading')
+                        : hasDocument
+                          ? t('purchaseBills.document.replace')
+                          : t('purchaseBills.document.choose')}
+                    <input
+                        type="file"
+                        accept={PURCHASE_DOCUMENT_ACCEPT}
+                        className="sr-only"
+                        disabled={upload.isPending}
+                        data-testid="purchase-bill-document-input"
+                        onChange={(event) => {
+                            send(event.target.files?.[0])
+                            event.target.value = ''
+                        }}
+                    />
+                </label>
             </Button>
         </div>
     )
@@ -113,7 +113,7 @@ export function PurchaseBillDocumentPanel({ invoice, editable }: Props) {
         <section className="bg-card rounded-lg border p-4 space-y-4" aria-label={t('purchaseBills.document.title')}>
             <div className="flex items-center gap-1">
                 <h2 className="text-lg font-semibold">{t('purchaseBills.document.title')}</h2>
-                <InfoHint label={t('purchaseBills.document.hintLabel')}>{t('purchaseBills.document.hint')}</InfoHint>
+                <InfoHint label={t('purchaseBills.document.hintLabel')}>{t('purchaseBills.document.retention')}</InfoHint>
             </div>
 
             {editable && <DocumentDropzone hasDocument={Boolean(document)} invoiceId={invoice.id} />}

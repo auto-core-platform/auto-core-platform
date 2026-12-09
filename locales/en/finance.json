@@ -481,7 +481,7 @@
     },
     "document": {
       "title": "Original document",
-      "hint": "PDF, JPG or PNG up to 10 MB. Replaceable until posting, locked afterwards. Retained like outgoing invoices.",
+      "retention": "PDF, JPG or PNG up to 10 MB. Replaceable until posting, locked afterwards. Retained like outgoing invoices.",
       "hintLabel": "Note on the original document",
       "dropTitle": "Drop document here",
       "choose": "Choose file",
