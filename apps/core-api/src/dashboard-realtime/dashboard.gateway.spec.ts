@@ -356,6 +356,74 @@ describe('session maximum age (AUT-747)', () => {
       expect(client.disconnect).toHaveBeenCalledWith(true);
     });
 
+    function liveGatewayWithSite(
+      resolveSiteId: jest.Mock<SiteContextService['resolveSiteId']>,
+    ) {
+      const gateway = new DashboardGateway(
+        asFake<AuthService>({}),
+        asFake<PermissionResolver>({}),
+        asFake<SiteContextService>({ resolveSiteId }),
+      );
+      gateway.afterInit(
+        asFake<Server>({
+          use: jest.fn<(fn: unknown) => Server>(),
+          engine: new EventEmitter() as unknown as Server['engine'],
+        }),
+        '',
+      );
+      return gateway;
+    }
+
+    it('arms the max-age timer before the site resolution finishes', () => {
+      const resolveSiteId = jest
+        .fn<SiteContextService['resolveSiteId']>()
+        .mockReturnValue(new Promise<string | null>(() => undefined));
+      const gateway = liveGatewayWithSite(resolveSiteId);
+      const client = createClient();
+      client.data = { tenantId: 'tenant-a', userId: 'user-1' };
+
+      void gateway.handleConnection(client);
+      return Promise.resolve().then(async () => {
+        await Promise.resolve();
+        expect(resolveSiteId).toHaveBeenCalled();
+        expect(jest.getTimerCount()).toBe(1);
+        jest.advanceTimersByTime(60_000);
+        expect(client.disconnect).toHaveBeenCalledWith(true);
+      });
+    });
+
+    it('does not reject, logs ws_site_resolve_failed and disconnects when the site resolution fails', async () => {
+      const resolveSiteId = jest
+        .fn<SiteContextService['resolveSiteId']>()
+        .mockRejectedValue(new Error('P2024 pool timeout'));
+      const gateway = liveGatewayWithSite(resolveSiteId);
+      const warnSpy = jest.spyOn(
+        (gateway as unknown as { logger: Logger }).logger,
+        'warn',
+      );
+      const debugSpy = jest.spyOn(
+        (gateway as unknown as { logger: Logger }).logger,
+        'debug',
+      );
+      const client = createClient();
+      client.data = { tenantId: 'tenant-a', userId: 'user-1' };
+
+      await expect(gateway.handleConnection(client)).resolves.toBeUndefined();
+
+      expect(client.disconnect).toHaveBeenCalledWith(true);
+      const warned = warnSpy.mock.calls.map((c) => JSON.parse(c[0] as string));
+      expect(warned).toContainEqual({
+        type: 'ws_site_resolve_failed',
+        socketId: 'socket-1',
+        tenantId: 'tenant-a',
+        userId: 'user-1',
+        error: 'P2024 pool timeout',
+      });
+      expect(
+        debugSpy.mock.calls.some((c) => String(c[0]).includes('ws_connect')),
+      ).toBe(false);
+    });
+
     it('does not close a session that already disconnected', async () => {
       const gateway = liveGateway();
       const client = createClient();
