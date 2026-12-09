@@ -55,6 +55,7 @@ export class CreateSalesOrderItemDto {
   line_discount_type?: DiscountType | null;
 
   @ApiPropertyOptional({
+    type: Number,
     nullable: true,
     description:
       'Line discount: percent (0-100) or flat amount up to the line value.',

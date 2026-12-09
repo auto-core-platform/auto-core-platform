@@ -69,4 +69,12 @@ describe('line discount', () => {
     expect(getLineErrors({ ...line, line_discount_type: 'FLAT_AMOUNT', line_discount_value: 100 })).toEqual({})
     expect(getLineErrors({ ...line, line_discount_type: 'PERCENTAGE', line_discount_value: '' })).toEqual({})
   })
+
+  it('flags more than two decimals and ignores an invalid discount in the totals', () => {
+    const bad = { ...line, line_discount_type: 'PERCENTAGE' as const, line_discount_value: '10.555' }
+    expect(getLineErrors(bad)).toEqual({ discount: 'discountInvalid' })
+    const over = { ...line, line_discount_type: 'PERCENTAGE' as const, line_discount_value: 150 }
+    expect(calculateOrderDiscount([over])).toBe(0)
+    expect(calculateOrderTotal([over])).toBe(100)
+  })
 })

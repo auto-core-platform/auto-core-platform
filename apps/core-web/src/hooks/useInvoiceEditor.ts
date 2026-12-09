@@ -1,6 +1,8 @@
 import { useState, useMemo, useCallback } from 'react'
 import { generateId } from '@/lib/id'
 import type { Customer } from '../api/types'
+import type { DiscountType } from '@/api/types'
+import { calculateDiscountAmount, parseDiscountValue } from '@/lib/discount'
 import { invoiceLineHasError, invoiceTotalIsNegative } from '@/lib/invoice-line-validation'
 
 export interface InvoiceEditorItem {
@@ -12,6 +14,18 @@ export interface InvoiceEditorItem {
     quantity: number
     unit_price: number
     tax_rate: number
+    /** Read-only: the discount stored on the draft line (e.g. taken over from a sales order). */
+    line_discount_type?: DiscountType | null
+    line_discount_value?: number | string | null
+}
+
+/** Discount of one draft line in money; 0 for lines without a stored discount. */
+export function invoiceEditorLineDiscount(item: InvoiceEditorItem): number {
+    return calculateDiscountAmount(
+        item.quantity * item.unit_price,
+        item.line_discount_type,
+        parseDiscountValue(item.line_discount_value),
+    )
 }
 
 export function useInvoiceEditor() {
@@ -29,7 +43,7 @@ export function useInvoiceEditor() {
         let taxTotal = 0
 
         items.forEach(item => {
-            const lineTotal = item.quantity * item.unit_price
+            const lineTotal = item.quantity * item.unit_price - invoiceEditorLineDiscount(item)
             const lineTax = lineTotal * (item.tax_rate / 100)
             subtotal += lineTotal
             taxTotal += lineTax

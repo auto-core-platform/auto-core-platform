@@ -51,7 +51,7 @@ export function lineDiscountAmount(item: SalesOrderItemForm) {
 }
 
 export function lineNetAmount(item: SalesOrderItemForm) {
-  return lineGrossAmount(item) - lineDiscountAmount(item)
+  return lineGrossAmount(item) - (hasInvalidDiscount(item) ? 0 : lineDiscountAmount(item))
 }
 
 /** The discount fields as sent to the API: both set, or both omitted when no value is entered. */
@@ -66,7 +66,7 @@ export function calculateOrderSubtotal(items: SalesOrderItemForm[]) {
 }
 
 export function calculateOrderDiscount(items: SalesOrderItemForm[]) {
-  return items.reduce((sum, item) => sum + lineDiscountAmount(item), 0)
+  return items.reduce((sum, item) => sum + (hasInvalidDiscount(item) ? 0 : lineDiscountAmount(item)), 0)
 }
 
 export function calculateOrderTotal(items: SalesOrderItemForm[]) {
@@ -92,6 +92,7 @@ function hasInvalidDiscount(item: SalesOrderItemForm): boolean {
   if (raw === null || raw === undefined || String(raw).trim() === '') return false
   const value = parseDiscountValue(raw)
   if (value === null || value <= 0 || !item.line_discount_type) return true
+  if (Math.abs(value * 100 - Math.round(value * 100)) > 1e-6) return true
   return item.line_discount_type === 'PERCENTAGE' ? value > 100 : value > lineGrossAmount(item)
 }
 

@@ -37507,7 +37507,7 @@
             ]
           },
           "line_discount_value": {
-            "type": "object",
+            "type": "number",
             "nullable": true,
             "description": "Line discount: percent (0-100) or flat amount up to the line value."
           }
@@ -37786,7 +37786,7 @@
             ]
           },
           "line_discount_value": {
-            "type": "object",
+            "type": "number",
             "nullable": true,
             "description": "Line discount: percent (0-100) or flat amount up to the line value."
           },

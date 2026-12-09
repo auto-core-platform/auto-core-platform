@@ -260,7 +260,8 @@
         "quantity": "Quantity must be > 0",
         "totalNegative": "Total below 0. Use a credit note."
       },
-      "addLine": "Add line item"
+      "addLine": "Add line item",
+      "discountLine": "Discount {{value}}"
     },
     "finalizeDialog": {
       "title": "Finalize invoice?",

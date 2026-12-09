@@ -73,6 +73,8 @@ export function useInvoiceDraftAutosave({
       quantity: Number(item.quantity),
       unit_price: Number(item.unit_price),
       tax_rate: Number(item.tax_rate),
+      line_discount_type: item.line_discount_type ?? null,
+      line_discount_value: item.line_discount_value ?? null,
     }))
     draftNotesRef.current = invoice.notes ?? undefined
     editor.hydrateFromSnapshot({

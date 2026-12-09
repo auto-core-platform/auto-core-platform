@@ -1,7 +1,8 @@
 import { Plus, Search, Trash2 } from "lucide-react"
 import { useTranslation } from 'react-i18next'
 
-import type { InvoiceEditorItem } from "@/hooks/useInvoiceEditor"
+import { invoiceEditorLineDiscount, type InvoiceEditorItem } from "@/hooks/useInvoiceEditor"
+import { formatCurrency } from "@/lib/utils"
 import { invoiceLineErrors, invoiceTotalIsNegative } from "@/lib/invoice-line-validation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -113,7 +114,17 @@ export function InvoiceLineItemsTable({
                 />
               </TableCell>
               <TableCell className="text-right font-medium">
-                €{((item.quantity * item.unit_price) * (1 + item.tax_rate / 100)).toFixed(2)}
+                €{((item.quantity * item.unit_price - invoiceEditorLineDiscount(item)) * (1 + item.tax_rate / 100)).toFixed(2)}
+                {invoiceEditorLineDiscount(item) > 0 && (
+                  <div className="text-xs font-normal text-muted-foreground" data-testid={`invoice-line-discount-${index}`}>
+                    {t('invoiceEditor.lineItemsTable.discountLine', {
+                      value:
+                        item.line_discount_type === 'PERCENTAGE'
+                          ? `${Number(item.line_discount_value)} %`
+                          : formatCurrency(Number(item.line_discount_value)),
+                    })}
+                  </div>
+                )}
               </TableCell>
               <TableCell>
                 <Button variant="ghost" size="icon" aria-label={t('invoiceEditor.lineItemsTable.removeLineAria', { index: index + 1 })} onClick={() => onRemoveItem(index)}>

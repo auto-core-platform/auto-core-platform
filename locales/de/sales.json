@@ -260,7 +260,8 @@
         "quantity": "Menge > 0",
         "totalNegative": "Summe unter 0. Gutschrift verwenden."
       },
-      "addLine": "Position hinzufügen"
+      "addLine": "Position hinzufügen",
+      "discountLine": "Rabatt {{value}}"
     },
     "finalizeDialog": {
       "title": "Rechnung ausstellen?",

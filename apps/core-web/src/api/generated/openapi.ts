@@ -11338,7 +11338,7 @@ export interface components {
             /** @description Line discount type. Requires line_discount_value; null clears the discount. */
             line_discount_type?: components["schemas"]["DiscountType"] | null;
             /** @description Line discount: percent (0-100) or flat amount up to the line value. */
-            line_discount_value?: Record<string, never> | null;
+            line_discount_value?: number | null;
         };
         CreateSalesOrderDto: {
             /** Format: uuid */
@@ -11419,7 +11419,7 @@ export interface components {
             /** @description Line discount type. Requires line_discount_value; null clears the discount. */
             line_discount_type?: components["schemas"]["DiscountType"] | null;
             /** @description Line discount: percent (0-100) or flat amount up to the line value. */
-            line_discount_value?: Record<string, never> | null;
+            line_discount_value?: number | null;
             /**
              * Format: uuid
              * @description Id of an existing line of this order. Lines without id are inserted; stored lines missing from the request are deleted.
