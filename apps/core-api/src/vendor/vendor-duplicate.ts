@@ -6,9 +6,9 @@ export type VendorMatchReason = 'name' | 'email';
 
 export type ExistingVendorRef = { id: string; name: string };
 
-/** Surrounding whitespace never makes an account number different (matches the unique index on btrim). */
+/** Surrounding spaces never make an account number different. Spaces only, like btrim in the unique index. */
 export function normalizeVendorAccountNumber(value: string): string {
-  return value.trim();
+  return value.replace(/^ +| +$/g, '');
 }
 
 /**

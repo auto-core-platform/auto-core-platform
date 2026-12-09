@@ -61,6 +61,7 @@ describe('VendorService', () => {
 
     service = module.get<VendorService>(VendorService);
     jest.clearAllMocks();
+    mockPrisma.vendor.findMany.mockResolvedValue([]);
   });
 
   describe('create', () => {
@@ -202,10 +203,13 @@ describe('VendorService', () => {
     });
 
     it('answers 409 VENDOR_ACCOUNT_NUMBER_TAKEN naming the existing vendor and does not create', async () => {
-      mockPrisma.vendor.findFirst.mockResolvedValue({
-        id: 'v-existing',
-        name: 'Bosch Parts Direct',
-      });
+      mockPrisma.vendor.findMany.mockResolvedValue([
+        {
+          id: 'v-existing',
+          name: 'Bosch Parts Direct',
+          account_number: 'vend-bos',
+        },
+      ]);
 
       const error = await service.create(base).catch((e: unknown) => e);
 
@@ -216,15 +220,26 @@ describe('VendorService', () => {
         existingVendorName: 'Bosch Parts Direct',
       });
       expect(mockPrisma.vendor.create).not.toHaveBeenCalled();
-      const where = mockPrisma.vendor.findFirst.mock.calls[0][0].where;
+      const where = mockPrisma.vendor.findMany.mock.calls[0][0].where;
       expect(where).toMatchObject({
         tenant_id: 'tenant-1',
         account_number: { equals: 'VEND-BOS', mode: 'insensitive' },
       });
     });
 
+    it('ignores database matches that only match through LIKE wildcards', async () => {
+      mockPrisma.vendor.findMany.mockResolvedValue([
+        { id: 'v-x', name: 'Other', account_number: 'VEND-01' },
+      ]);
+      mockPrisma.vendor.create.mockResolvedValue({ id: 'v-1' });
+
+      await service.create({ ...base, accountNumber: 'VEND_01' });
+
+      expect(mockPrisma.vendor.create).toHaveBeenCalledTimes(1);
+    });
+
     it('stores the trimmed account number when it is free', async () => {
-      mockPrisma.vendor.findFirst.mockResolvedValue(null);
+      mockPrisma.vendor.findMany.mockResolvedValue([]);
       mockPrisma.vendor.create.mockResolvedValue({ id: 'v-1' });
 
       await service.create(base);
@@ -235,9 +250,15 @@ describe('VendorService', () => {
     });
 
     it('maps a lost race at the unique index to the same 409', async () => {
-      mockPrisma.vendor.findFirst
-        .mockResolvedValueOnce(null)
-        .mockResolvedValueOnce({ id: 'v-winner', name: 'Bosch Parts Direct' });
+      mockPrisma.vendor.findMany
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([
+          {
+            id: 'v-winner',
+            name: 'Bosch Parts Direct',
+            account_number: 'VEND-BOS',
+          },
+        ]);
       mockPrisma.vendor.create.mockRejectedValue({ code: 'P2002' });
 
       await expect(service.create(base)).rejects.toMatchObject({
@@ -249,7 +270,7 @@ describe('VendorService', () => {
     });
 
     it('rethrows other create errors unchanged', async () => {
-      mockPrisma.vendor.findFirst.mockResolvedValue(null);
+      mockPrisma.vendor.findMany.mockResolvedValue([]);
       const boom = new Error('db down');
       mockPrisma.vendor.create.mockRejectedValue(boom);
 
@@ -257,9 +278,13 @@ describe('VendorService', () => {
     });
 
     it('update refuses an account number another vendor holds', async () => {
-      mockPrisma.vendor.findFirst
-        .mockResolvedValueOnce({ id: 'v-1', account_number: 'OLD-1' })
-        .mockResolvedValueOnce({ id: 'v-2', name: 'Other' });
+      mockPrisma.vendor.findFirst.mockResolvedValueOnce({
+        id: 'v-1',
+        account_number: 'OLD-1',
+      });
+      mockPrisma.vendor.findMany.mockResolvedValueOnce([
+        { id: 'v-2', name: 'Other', account_number: 'VEND-BOS' },
+      ]);
 
       await expect(
         service.update('v-1', { accountNumber: 'VEND-BOS' }),
@@ -284,8 +309,16 @@ describe('VendorService', () => {
 
       await service.update('v-1', { accountNumber: 'vend-bos', name: 'New' });
 
-      expect(mockPrisma.vendor.findFirst).toHaveBeenCalledTimes(1);
-      expect(mockPrisma.vendor.update).toHaveBeenCalled();
+      expect(mockPrisma.vendor.findMany).not.toHaveBeenCalled();
+      expect(mockPrisma.vendor.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'v-1' },
+          data: expect.objectContaining({
+            account_number: 'vend-bos',
+            name: 'New',
+          }),
+        }),
+      );
     });
 
     it('lists same-name and same-email vendors of the tenant as hints', async () => {

@@ -133,20 +133,54 @@ export class VendorService {
     if (holder) throw accountNumberTaken(holder);
   }
 
-  private findAccountNumberHolder(
+  /**
+   * Compared like the unique index: upper(btrim(...)). The insensitive `equals` is only the database
+   * pre-filter (it may treat `_` and `%` as wildcards), the exact comparison happens here.
+   */
+  private async findAccountNumberHolder(
     tenantId: string,
     accountNumber: string,
     excludeId?: string,
   ) {
-    return this.prisma.vendor.findFirst({
+    const wanted = normalizeVendorAccountNumber(accountNumber).toUpperCase();
+    const candidates = await this.prisma.vendor.findMany({
       where: {
         tenant_id: tenantId,
-        account_number: { equals: accountNumber, mode: 'insensitive' },
+        account_number: {
+          equals: normalizeVendorAccountNumber(accountNumber),
+          mode: 'insensitive',
+        },
         ...(excludeId ? { id: { not: excludeId } } : {}),
       },
-      select: { id: true, name: true },
+      select: { id: true, name: true, account_number: true },
       orderBy: { createdAt: 'asc' },
+      take: 50,
     });
+    return (
+      candidates.find(
+        (candidate) =>
+          normalizeVendorAccountNumber(
+            candidate.account_number,
+          ).toUpperCase() === wanted,
+      ) ?? null
+    );
+  }
+
+  /** A concurrent create loses the race at the unique index: answer with the same business error. */
+  private async rethrowAccountNumberTaken(
+    error: unknown,
+    tenantId: string,
+    accountNumber: string,
+    excludeId?: string,
+  ): Promise<never> {
+    if (!isUniqueViolation(error)) throw error;
+    const holder = await this.findAccountNumberHolder(
+      tenantId,
+      accountNumber,
+      excludeId,
+    );
+    if (!holder) throw error;
+    throw accountNumberTaken(holder);
   }
 
   /** The trimmed new account number, checked against the tenant's other vendors; unchanged numbers pass without a lookup. */
@@ -158,24 +192,12 @@ export class VendorService {
     if (requested === undefined) return undefined;
     const accountNumber = normalizeVendorAccountNumber(requested);
     const unchanged =
-      accountNumber.toLowerCase() ===
-      existing.account_number.trim().toLowerCase();
+      accountNumber.toUpperCase() ===
+      normalizeVendorAccountNumber(existing.account_number).toUpperCase();
     if (!unchanged) {
       await this.assertAccountNumberFree(tenantId, accountNumber, existing.id);
     }
     return accountNumber;
-  }
-
-  /** A concurrent create loses the race at the unique index: answer with the same business error. */
-  private async rethrowAccountNumberTaken(
-    error: unknown,
-    tenantId: string,
-    accountNumber: string,
-  ): Promise<never> {
-    if (!isUniqueViolation(error)) throw error;
-    const holder = await this.findAccountNumberHolder(tenantId, accountNumber);
-    if (!holder) throw error;
-    throw accountNumberTaken(holder);
   }
 
   /** Vendors of the tenant with the same name or email (case-insensitive): a hint before saving, never a block. */
@@ -364,6 +386,7 @@ export class VendorService {
           error,
           tenantId,
           accountNumber ?? existing.account_number,
+          id,
         ),
       );
 
