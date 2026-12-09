@@ -66,6 +66,7 @@ export function useVehicleStockReportsUrlState() {
   // fallback fires for an id nobody handles) and then reads the latest params.
   const latestRef = useRef(searchParams)
   const pendingRef = useRef<VehicleStockReportsUrlPatch | null>(null)
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const hasPendingAction = searchParams.has('action')
 
   const flush = useCallback(() => {
@@ -80,10 +81,16 @@ export function useVehicleStockReportsUrlState() {
     if (!searchParams.has('action')) flush()
   }, [searchParams, flush])
 
+  useEffect(() => () => {
+    if (timerRef.current) clearTimeout(timerRef.current)
+    pendingRef.current = null
+  }, [])
+
   const update = useCallback((patch: VehicleStockReportsUrlPatch) => {
     if (hasPendingAction) {
       pendingRef.current = { ...pendingRef.current, ...patch }
-      setTimeout(flush, 100)
+      if (timerRef.current) clearTimeout(timerRef.current)
+      timerRef.current = setTimeout(flush, 100)
     } else {
       setSearchParams(applyPatch(latestRef.current, patch), { replace: true })
     }
