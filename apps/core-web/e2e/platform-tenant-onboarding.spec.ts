@@ -400,26 +400,40 @@ for (const viewport of [
       expect(errors).toEqual([])
     })
 
-    test('the open filter finds the newest open tenant among more than 100 tenants and says what it checked', async ({ page }) => {
-      const errors = trackErrors(page)
-      const done: OnboardingStepId[] = ['adminInvited', 'legalEntity', 'site', 'financeSettings', 'firstData']
-      const finished = Array.from({ length: 120 }, (_, index) => {
-        const n = String(index + 1).padStart(3, '0')
-        const day = String((index % 28) + 1).padStart(2, '0')
-        return tenantRow(`t-${n}`, `Autohaus Alt ${n}`, `autohaus-alt-${n}`, 2, true, done, `2025-01-${day}T10:00:00.000Z`)
-      })
-      await mockPlatform(page, {
-        platformRole: 'SUPER_ADMIN',
-        initial: [...finished, tenantRow('t-newest', 'Autohaus Allerneuest', 'autohaus-allerneuest', 0, true, [], '2026-12-01T10:00:00.000Z')],
-      })
-      await page.goto('/platform/tenants')
-      await page.waitForLoadState('networkidle')
+    for (const sort of [
+      { label: 'no sort', query: '', attach: true },
+      { label: 'a name sort from the URL', query: '?sortField=name&sortDirection=desc', attach: false },
+    ]) {
+      test(`the open filter finds the newest open tenant among more than 100 tenants with ${sort.label} and says what it checked`, async ({ page }, testInfo) => {
+        const errors = trackErrors(page)
+        const done: OnboardingStepId[] = ['adminInvited', 'legalEntity', 'site', 'financeSettings', 'firstData']
+        const finished = Array.from({ length: 120 }, (_, index) => {
+          const n = String(index + 1).padStart(3, '0')
+          const day = String((index % 28) + 1).padStart(2, '0')
+          return tenantRow(`t-${n}`, `Autohaus Alt ${n}`, `autohaus-alt-${n}`, 2, true, done, `2025-01-${day}T10:00:00.000Z`)
+        })
+        await mockPlatform(page, {
+          platformRole: 'SUPER_ADMIN',
+          initial: [
+            ...finished,
+            tenantRow('t-newest', 'Autohaus Allerneuest', 'autohaus-allerneuest', 0, true, [], '2026-12-01T10:00:00.000Z'),
+          ],
+        })
+        await page.goto(`/platform/tenants${sort.query}`)
+        await page.waitForLoadState('networkidle')
 
-      await page.getByRole('checkbox', { name: T.onboarding.filterOpen }).click()
-      await expect(rowFor(page, 'Autohaus Allerneuest')).toContainText('0/5')
-      await expect(page.getByRole('status').filter({ hasText: '100' })).toBeVisible()
-      expect(errors).toEqual([])
-    })
+        await page.getByRole('checkbox', { name: T.onboarding.filterOpen }).click()
+        await expect(rowFor(page, 'Autohaus Allerneuest')).toContainText('0/5')
+        await expect(page.getByRole('status').filter({ hasText: '100' })).toBeVisible()
+        if (sort.attach) {
+          await testInfo.attach(`platform-tenants-filter-setup-open-capped-de-${viewport.name}`, {
+            body: await page.screenshot(),
+            contentType: 'image/png',
+          })
+        }
+        expect(errors).toEqual([])
+      })
+    }
 
     test('the open filter shows an empty list when every tenant is set up', async ({ page }, testInfo) => {
       const errors = trackErrors(page)

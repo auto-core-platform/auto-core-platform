@@ -24,25 +24,51 @@ function toTenantListOptions(
   },
   onlyOpenSetup: boolean,
 ): ListPlatformTenantsOptions {
-  const userSort = isTenantSortField(params.sortField)
+  if (onlyOpenSetup) {
+    // The newest tenants are the ones most likely still in setup, so the capped fetch always starts with them.
+    // The sort the user picked is applied to the loaded rows (see pageOpenSetupTenants).
+    return {
+      includeInactive: true,
+      search: params.search,
+      page: 1,
+      limit: OPEN_SETUP_FETCH_LIMIT,
+      sortField: 'createdAt',
+      sortDirection: 'desc',
+    }
+  }
+  const sort = isTenantSortField(params.sortField)
     ? { sortField: params.sortField, sortDirection: params.sortDirection }
     : {}
-  // The newest tenants are the ones most likely still in setup, so the capped fetch starts with them.
-  const sort = onlyOpenSetup && !userSort.sortField ? { sortField: 'createdAt' as const, sortDirection: 'desc' as const } : userSort
-  const paging = onlyOpenSetup
-    ? { page: 1, limit: OPEN_SETUP_FETCH_LIMIT }
-    : { page: params.page, limit: params.pageSize }
-  return { includeInactive: true, search: params.search, ...paging, ...sort }
+  return { includeInactive: true, search: params.search, page: params.page, limit: params.pageSize, ...sort }
+}
+
+const TENANT_COMPARATORS: Record<(typeof TENANT_SORT_FIELDS)[number], (a: PlatformTenant, b: PlatformTenant) => number> = {
+  name: (a, b) => a.name.localeCompare(b.name),
+  slug: (a, b) => a.slug.localeCompare(b.slug),
+  memberCount: (a, b) => a.memberCount - b.memberCount,
+  isActive: (a, b) => Number(a.isActive) - Number(b.isActive),
+  createdAt: (a, b) => a.createdAt.localeCompare(b.createdAt),
+}
+
+/** Applies the column sort of the URL to rows the server returned newest first; no sort keeps that order. */
+function sortLoadedTenants(tenants: PlatformTenant[], sortField?: string, sortDirection?: 'asc' | 'desc') {
+  if (!isTenantSortField(sortField)) return tenants
+  const sign = sortDirection === 'desc' ? -1 : 1
+  return [...tenants].sort((a, b) => sign * TENANT_COMPARATORS[sortField](a, b))
 }
 
 /** Tenants with open setup, paged on the client (see OPEN_SETUP_FETCH_LIMIT). */
-export function pageOpenSetupTenants(tenants: PlatformTenant[], page: number, pageSize: number) {
-  const open = tenants.filter(isOnboardingOpen)
+export function pageOpenSetupTenants(
+  tenants: PlatformTenant[],
+  page: number,
+  pageSize: number,
+  sort: { sortField?: string; sortDirection?: 'asc' | 'desc' } = {},
+) {
+  const open = sortLoadedTenants(tenants.filter(isOnboardingOpen), sort.sortField, sort.sortDirection)
   const pageCount = Math.max(1, Math.ceil(open.length / pageSize))
   const start = (Math.min(page, pageCount) - 1) * pageSize
   return { rows: open.slice(start, start + pageSize), pageCount }
 }
-
 
 /** Search, sort and paging of the tenant list, plus the "setup open" filter. */
 export function useTenantList() {
@@ -69,9 +95,9 @@ export function useTenantList() {
     if (!onlyOpenSetup) {
       return { tenants: loadedTenants, pageCount: Math.max(1, responseData?.meta.totalPages ?? 1) }
     }
-    const { rows, pageCount: openPageCount } = pageOpenSetupTenants(loadedTenants, queryParams.page, queryParams.pageSize)
+    const { rows, pageCount: openPageCount } = pageOpenSetupTenants(loadedTenants, queryParams.page, queryParams.pageSize, queryParams)
     return { tenants: rows, pageCount: openPageCount }
-  }, [loadedTenants, onlyOpenSetup, queryParams.page, queryParams.pageSize, responseData?.meta.totalPages])
+  }, [loadedTenants, onlyOpenSetup, queryParams, responseData?.meta.totalPages])
   const checkedLimit = (responseData?.meta.total ?? 0) > OPEN_SETUP_FETCH_LIMIT ? OPEN_SETUP_FETCH_LIMIT : undefined
 
   return {

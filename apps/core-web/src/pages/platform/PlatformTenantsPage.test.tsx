@@ -455,6 +455,19 @@ describe('pageOpenSetupTenants', () => {
     expect(result.pageCount).toBe(pageCount)
   })
 
+  it('applies the sort of the URL to the loaded open tenants, newest first without a sort', () => {
+    const named = [{ ...tenant('b', 0), name: 'Zeta' }, { ...tenant('c', 3), name: 'Alpha' }]
+    expect(pageOpenSetupTenants(named, 1, 10).rows.map((row) => row.name)).toEqual(['Zeta', 'Alpha'])
+    expect(pageOpenSetupTenants(named, 1, 10, { sortField: 'name', sortDirection: 'asc' }).rows.map((row) => row.name)).toEqual([
+      'Alpha',
+      'Zeta',
+    ])
+    expect(pageOpenSetupTenants(named, 1, 10, { sortField: 'name', sortDirection: 'desc' }).rows.map((row) => row.name)).toEqual([
+      'Zeta',
+      'Alpha',
+    ])
+  })
+
   it('has one empty page when every tenant is set up', () => {
     expect(pageOpenSetupTenants([tenant('a', 5)], 1, 10)).toEqual({ rows: [], pageCount: 1 })
   })

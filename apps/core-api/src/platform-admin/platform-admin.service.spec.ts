@@ -341,7 +341,7 @@ describe('PlatformAdminService', () => {
 
     expect(mockSystemPrisma.tenant.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        orderBy: [{ created_at: 'desc' }, { created_at: 'asc' }, { id: 'asc' }],
+        orderBy: [{ created_at: 'desc' }, { id: 'asc' }],
       }),
     );
   });

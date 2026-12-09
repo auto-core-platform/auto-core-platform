@@ -327,7 +327,9 @@ export class PlatformAdminService {
     // `id` keeps pages stable when the primary key ties.
     return [
       ...(primary ? [primary] : []),
-      { created_at: 'asc' },
+      ...(query.sortField === 'createdAt'
+        ? []
+        : [{ created_at: 'asc' as const }]),
       { id: 'asc' },
     ];
   }
