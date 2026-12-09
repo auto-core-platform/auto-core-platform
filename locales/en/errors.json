@@ -569,6 +569,7 @@
     "PRISMA_P2025": "The requested record was not found.",
     "PROVIDER_READ_FAILED": "Provider read failed.",
     "PUBLIC_API_APPOINTMENT_INVALID": "The appointment request is invalid (time grid, opening hours, lead time or service duration).",
+    "PUBLIC_API_KEY_REQUIRED": "The public API accepts tenant API keys only, not user sessions.",
     "PUBLIC_API_SITE_INVALID": "The site is missing or not active.",
     "PUBLIC_API_SLOT_UNAVAILABLE": "No bay is free for the requested time.",
     "PUBLIC_API_WRITE_DISABLED": "Public API write access is not enabled for this tenant.",

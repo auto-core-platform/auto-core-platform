@@ -569,6 +569,7 @@
     "PRISMA_P2025": "Der Eintrag wurde nicht gefunden.",
     "PROVIDER_READ_FAILED": "Anbieter konnte nicht gelesen werden.",
     "PUBLIC_API_APPOINTMENT_INVALID": "Der Terminwunsch ist ungültig (Zeitraster, Öffnungszeiten, Vorlauf oder Terminart).",
+    "PUBLIC_API_KEY_REQUIRED": "Die öffentliche API akzeptiert nur Mandanten-API-Schlüssel, keine Benutzersitzungen.",
     "PUBLIC_API_SITE_INVALID": "Der Standort fehlt oder ist nicht aktiv.",
     "PUBLIC_API_SLOT_UNAVAILABLE": "Für diesen Zeitraum ist kein Platz frei.",
     "PUBLIC_API_WRITE_DISABLED": "Schreibzugriff über die öffentliche API ist für diesen Mandanten nicht aktiviert.",

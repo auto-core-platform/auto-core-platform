@@ -511,6 +511,7 @@
   "PRESET_NOT_CONFIGURED": "Die Leistung ist erkannt, aber am Standort nicht hinterlegt.",
   "PRICE_JUMP_EXCEEDED": "Die Preisänderung überschreitet den erlaubten Schwellenwert. Bitte prüfen Sie den neuen Preis.",
   "PROVIDER_READ_FAILED": "Anbieter konnte nicht gelesen werden.",
+  "PUBLIC_API_KEY_REQUIRED": "Die öffentliche API akzeptiert nur Mandanten-API-Schlüssel, keine Benutzersitzungen.",
   "PUBLIC_API_WRITE_DISABLED": "Schreibzugriff über die öffentliche API ist für diesen Mandanten nicht aktiviert.",
   "PUSH_MESSAGE_REJECTED": "Der Push-Dienst hat die Nachricht als ungültig abgelehnt.",
   "PUSH_PROVIDER_UNAVAILABLE": "Der Push-Dienst hat die Nachricht nicht angenommen. Sie wird erneut versucht.",
