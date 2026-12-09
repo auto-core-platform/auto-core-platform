@@ -319,11 +319,11 @@ test.describe('Sales order draft without lines (AUT-1619)', () => {
   test.use({ viewport: PHONE })
 
   for (const scenario of [
-    { name: 'picking a customer', url: '/sales-orders/new', shot: 'sales-order-customer-picked-no-post-de-375' },
+    { name: 'picking a customer', url: '/sales-orders/new', fromCustomer: false },
     {
       name: 'opening from the customer',
       url: '/sales-orders/new?customerId=cust-so-1',
-      shot: 'sales-order-from-customer-no-post-de-375',
+      fromCustomer: true,
     },
   ]) {
     test(`${scenario.name} sends no POST and Cancel leaves no draft at 375px`, async ({ page }, testInfo) => {
@@ -361,7 +361,12 @@ test.describe('Sales order draft without lines (AUT-1619)', () => {
       await page.waitForTimeout(AUTOSAVE_DEBOUNCE_MS * 2)
       expect(writes).toEqual([])
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
-      await testInfo.attach(scenario.shot, { body: await page.screenshot(), contentType: 'image/png' })
+      const body = await page.screenshot()
+      if (scenario.fromCustomer) {
+        await testInfo.attach('sales-order-from-customer-no-post-de-375', { body, contentType: 'image/png' })
+      } else {
+        await testInfo.attach('sales-order-customer-picked-no-post-de-375', { body, contentType: 'image/png' })
+      }
 
       await page.getByRole('button', { name: deSales.shared.cancel }).click()
       await expect(page).toHaveURL(/\/sales-orders$/)
