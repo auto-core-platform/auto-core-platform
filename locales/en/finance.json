@@ -655,6 +655,7 @@
       "create": "Vendor",
       "saveViewTitle": "Vendors",
       "searchPlaceholder": "Search vendors…",
+      "brandFilter": "Brand",
       "deleteConfirmTitle": "Delete vendor",
       "deleteConfirm": "Are you sure you want to delete this vendor?",
       "deleted": "Vendor deleted",

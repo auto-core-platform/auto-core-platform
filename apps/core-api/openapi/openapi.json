@@ -3778,6 +3778,15 @@
         "operationId": "VendorController_findAll",
         "parameters": [
           {
+            "name": "brandIds",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated brand ids; suppliers carrying any of them.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "cursor",
             "required": false,
             "in": "query",
@@ -3893,6 +3902,15 @@
       "get": {
         "operationId": "VendorController_cappedCount",
         "parameters": [
+          {
+            "name": "brandIds",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated brand ids; suppliers carrying any of them.",
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "name": "page",
             "required": true,

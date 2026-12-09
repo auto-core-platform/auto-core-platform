@@ -21977,6 +21977,8 @@ export interface operations {
     VendorController_findAll: {
         parameters: {
             query?: {
+                /** @description Comma-separated brand ids; suppliers carrying any of them. */
+                brandIds?: string;
                 /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
                 cursor?: string;
                 /** @description Cursor mode only. Default 50, maximum 100. */
@@ -22034,6 +22036,8 @@ export interface operations {
     VendorController_cappedCount: {
         parameters: {
             query: {
+                /** @description Comma-separated brand ids; suppliers carrying any of them. */
+                brandIds?: string;
                 page: string;
                 pageSize: string;
                 search?: string;
