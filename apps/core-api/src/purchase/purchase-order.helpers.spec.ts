@@ -26,6 +26,7 @@ import {
   toPurchaseOrderItemCreateData,
   toPurchaseOrderItemNestedCreateData,
   buildLegacyPurchaseOrderWhere,
+  executeFindAllPurchaseOrdersByTotal,
   isPurchaseOrderFindManyArgs,
   executeGetPurchaseOrderItems,
   executeGetPurchaseOrderItem,
@@ -794,5 +795,91 @@ describe('purchase-order.helpers', () => {
       );
       expect(result).toEqual({ data: [{ id: 'po-1' }], total: 1 });
     });
+  });
+});
+
+describe('executeFindAllPurchaseOrdersByTotal', () => {
+  const line = (quantity: string, unit_cost: string) => ({
+    quantity: new Prisma.Decimal(quantity),
+    unit_cost: new Prisma.Decimal(unit_cost),
+  });
+  const slimRow = (id: string, items: ReturnType<typeof line>[]) => ({
+    id,
+    order_number: `PO-${id}`,
+    items,
+  });
+  const makePrisma = (slim: ReturnType<typeof slimRow>[]) => ({
+    purchaseOrder: {
+      findMany: jest
+        .fn()
+        .mockResolvedValueOnce(slim)
+        .mockImplementationOnce((args: { where: { id: { in: string[] } } }) =>
+          Promise.resolve(
+            [...args.where.id.in].reverse().map((id) => ({ id, items: [] })),
+          ),
+        ),
+    },
+  });
+
+  it('sorts by quantity x unit cost, pages and loads only the page', async () => {
+    const prisma = makePrisma([
+      slimRow('a', [line('2', '10.00')]),
+      slimRow('b', [line('1', '5.00'), line('3', '30.00')]),
+      slimRow('c', []),
+    ]);
+    const result = await executeFindAllPurchaseOrdersByTotal(
+      prisma as never,
+      'tenant-1',
+      'site-1',
+      { where: { status: 'SENT' } },
+      'desc',
+      0,
+      2,
+    );
+    expect(result.data.map((o) => o.id)).toEqual(['b', 'a']);
+    expect(result.total).toBe(3);
+    expect(prisma.purchaseOrder.findMany).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        where: {
+          id: { in: ['b', 'a'] },
+          tenant_id: 'tenant-1',
+          site_id: 'site-1',
+        },
+      }),
+    );
+  });
+
+  it('keeps every order above 2,000 rows and reports the exact total', async () => {
+    const slim = Array.from({ length: 2500 }, (_, n) =>
+      slimRow(String(n).padStart(4, '0'), [line('1', String(n))]),
+    );
+    const prisma = makePrisma(slim);
+    const result = await executeFindAllPurchaseOrdersByTotal(
+      prisma as never,
+      'tenant-1',
+      'site-1',
+      {},
+      'desc',
+      0,
+      3,
+    );
+    expect(result.total).toBe(2500);
+    expect(result.data.map((o) => o.id)).toEqual(['2499', '2498', '2497']);
+  });
+
+  it('returns an empty page without a second query when nothing matches', async () => {
+    const prisma = makePrisma([]);
+    const result = await executeFindAllPurchaseOrdersByTotal(
+      prisma as never,
+      'tenant-1',
+      'site-1',
+      {},
+      'asc',
+      0,
+      10,
+    );
+    expect(result).toEqual({ data: [], total: 0 });
+    expect(prisma.purchaseOrder.findMany).toHaveBeenCalledTimes(1);
   });
 });

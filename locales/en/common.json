@@ -456,6 +456,9 @@
     "outOfRange": "The date is outside the allowed range."
   },
   "pdf": {
+    "preparing": "Preparing PDF, this may take a few seconds...",
+    "generating": "Generating PDF in the background...",
+    "downloaded": "PDF downloaded successfully",
     "generationFailed": "PDF generation failed",
     "downloadFailed": "Failed to download PDF"
   },
@@ -501,6 +504,7 @@
     },
     "purchaseInvoices": {
       "createFailed": "Failed to create bill",
+      "postFailed": "Purchase bill could not be posted",
       "updateFailed": "Failed to save bill",
       "checkNumberFailed": "Failed to check bill number",
       "deleteFailed": "Failed to delete bill"
@@ -509,6 +513,7 @@
       "createFailed": "Failed to create PO",
       "fetchFailed": "Failed to fetch PO",
       "markSentFailed": "Failed to mark PO as sent",
+      "historyFailed": "Failed to load history",
       "receiveFailed": "Failed to receive goods",
       "addItemsFailed": "Failed to add items to PO",
       "updateItemFailed": "Failed to update PO item",
@@ -516,7 +521,8 @@
       "deleteFailed": "Failed to delete purchase order"
     },
     "sales": {
-      "fetchInvoiceFailed": "Failed to fetch invoice"
+      "fetchInvoiceFailed": "Failed to fetch invoice",
+      "fetchBillableOrdersFailed": "Failed to load orders to bill"
     },
     "vehicles": {
       "createFailed": "Failed to create vehicle",

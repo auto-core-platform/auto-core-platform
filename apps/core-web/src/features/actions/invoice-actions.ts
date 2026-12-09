@@ -1,12 +1,14 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { Download, Plus } from 'lucide-react'
+import { ArrowRight, Download, Plus } from 'lucide-react'
+import type { NavigateFunction } from 'react-router-dom'
 import { fetchInvoicePdfGenerationError } from '@/api/invoices'
 import { usePdfDownload, type UsePdfDownloadConfig } from '@/hooks/usePdfDownload'
 import type { Invoice } from '@/api/types'
 import type { InvoiceCreditContextResponseDto } from '@/api/useCreditNotes'
 import { can } from '@/access/access'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { canOpenBackOfficeDetail } from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 
@@ -66,6 +68,27 @@ export function createInvoiceDownloadAction<TRunContext extends Pick<InvoiceDeta
     shortcutKey: 'p',
     isEnabled: (invoice) => invoice.status !== 'DRAFT' || !invoice.sales_order_id,
     run: async (invoice, { onDownloadPdf }) => { await onDownloadPdf(invoice) },
+  }
+}
+
+/** A draft created from a workshop order is issued in that order. */
+export function isWorkshopDraft(invoice: Pick<Invoice, 'status' | 'workshop_order_id'>): boolean {
+  return invoice.status === 'DRAFT' && Boolean(invoice.workshop_order_id)
+}
+
+export function invoiceOpenWorkshopOrderAction(
+  t: TFunction<'sales'>,
+): EntityActionDefinition<Invoice, { navigate: NavigateFunction }> {
+  return {
+    id: ENTITY_ACTION_IDS.invoiceOpenWorkshopOrder,
+    kind: 'navigate',
+    label: t('invoices.detail.issueInOrder'),
+    icon: ArrowRight,
+    isAllowed: (access) => can(access, 'workshop.order.read'),
+    isEnabled: isWorkshopDraft,
+    run: (invoice, { navigate }) => {
+      navigate(APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', invoice.workshop_order_id ?? ''))
+    },
   }
 }
 

@@ -5,7 +5,10 @@ import {
   ConflictException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { CreatePurchaseInvoiceDto } from './dto/create-purchase-invoice.dto.js';
+import {
+  CreatePurchaseInvoiceDto,
+  PostPurchaseInvoiceDto,
+} from './dto/create-purchase-invoice.dto.js';
 import { PurchaseInvoiceStatus, Prisma } from '@prisma/client';
 import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { chunkedPromiseAll } from '../common/utils/promise.util.js';
@@ -27,6 +30,11 @@ import {
   normalizeVendorInvoiceNumber,
   PoItemWithOrderVendor,
 } from './purchase-invoice.helpers.js';
+
+import {
+  omitDocumentStorage,
+  toDetailWithDocument,
+} from './purchase-invoice-document.helpers.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -255,6 +263,7 @@ export class PurchaseInvoiceService {
           due_date: new Date(data.dueDate),
           status: PurchaseInvoiceStatus.DRAFT,
           total_amount: totalAmount,
+          document_total: data.documentTotal ?? null,
           lines: {
             create: linesData,
           },
@@ -281,7 +290,7 @@ export class PurchaseInvoiceService {
       entityId: invoice.id,
     });
 
-    return invoice;
+    return omitDocumentStorage(invoice);
   }
 
   async update(id: string, updateDto: CreatePurchaseInvoiceDto) {
@@ -358,6 +367,9 @@ export class PurchaseInvoiceService {
           invoice_date: new Date(data.invoiceDate),
           due_date: new Date(data.dueDate),
           total_amount: totalAmount,
+          ...(data.documentTotal !== undefined
+            ? { document_total: data.documentTotal }
+            : {}),
         },
       });
 
@@ -407,12 +419,16 @@ export class PurchaseInvoiceService {
       entityId: id,
     });
 
-    return updatedInvoice;
+    return omitDocumentStorage(updatedInvoice);
   }
 
-  async post(id: string) {
+  async post(id: string, dto: PostPurchaseInvoiceDto = {}) {
     const tenantId = await this.tenantContext.getTenantId();
-    await this.lifecycleService.post(tenantId, id);
+    await this.lifecycleService.post(
+      tenantId,
+      id,
+      dto.acknowledgeTotalDifference === true,
+    );
 
     this.realtimeService.emitEntityUpdated(tenantId, {
       type: 'PURCHASE_INVOICE',
@@ -580,6 +596,6 @@ export class PurchaseInvoiceService {
       },
     });
     if (!invoice) throw new NotFoundException('Invoice not found');
-    return withPaymentSummary(invoice, invoice.payments);
+    return toDetailWithDocument(withPaymentSummary(invoice, invoice.payments));
   }
 }

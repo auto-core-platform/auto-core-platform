@@ -43,7 +43,7 @@ export function InvoiceDraftHeader({
   )
 
   return (
-    <div className="flex items-center justify-between mb-8">
+    <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
       <div className="flex items-center gap-4">
         <Button variant="ghost" size="icon" asChild>
           <Link to={`/sales-orders/${invoice.sales_order_id}`} aria-label={t("invoices.draft.backToOrderAria")}>
@@ -53,7 +53,7 @@ export function InvoiceDraftHeader({
         <h1 className="text-2xl font-semibold tracking-tight">{t("invoices.draft.title")}</h1>
         <StatusBadge status="DRAFT" />
       </div>
-      <div className="flex gap-4 items-center">
+      <div className="flex flex-wrap items-center gap-4">
         <DocumentSaveIndicator status={saveStatus} />
         {salesOrderBlocksFinalize && salesOrderStatus === "INVOICED" && (
           <p className="text-sm text-muted-foreground max-w-sm text-right">

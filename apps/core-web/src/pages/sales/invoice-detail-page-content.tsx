@@ -27,6 +27,8 @@ import { canCreateInvoiceCreditNote, invoicePdfConfig } from '@/features/actions
 import { useActionDialogParam } from '@/features/actions/use-action-dialog-param'
 import { InvoiceDetailHeader } from './InvoiceDetailHeader'
 import { InvoiceLineItemsCard } from './InvoiceLineItemsCard'
+import { InvoiceWorkshopOrderCard } from './InvoiceWorkshopOrderCard'
+import { isWorkshopDraft } from '@/features/actions/invoice-actions'
 import { RelatedCreditNotesCard } from './RelatedCreditNotesCard'
 import { toNumber } from './invoice-detail-lines'
 import { CustomerCreditNotice } from '@/components/finance/CustomerCreditNotice'
@@ -35,6 +37,15 @@ import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 
 const formatDate = (value: string) => formatDateShort(value)
+
+/** Supply date or period; falls back to the invoice date like the PDF does. */
+function formatSupplyPeriod(invoice: Invoice): string {
+  const from = invoice.supply_date_from ?? invoice.date
+  const to = invoice.supply_date_to
+  const fromLabel = formatDate(String(from))
+  const toLabel = to ? formatDate(String(to)) : null
+  return toLabel && toLabel !== fromLabel ? `${fromLabel} – ${toLabel}` : fromLabel
+}
 
 type InvoiceQuery = Pick<ReturnType<typeof useInvoice>, 'data' | 'isLoading' | 'isPending' | 'isError' | 'error'>
 
@@ -119,6 +130,10 @@ function InvoiceInfoCard({ invoice }: { invoice: Invoice }) {
           <div className="text-muted-foreground">{t('invoices.detail.dueDate')}</div>
           <div className="font-medium">{formatDate(invoice.due_date)}</div>
         </div>
+        <div>
+          <div className="text-muted-foreground">{t('invoices.detail.supplyDate')}</div>
+          <div className="font-medium">{formatSupplyPeriod(invoice)}</div>
+        </div>
         {invoice.payment_terms?.text ? (
           <div>
             <div className="text-muted-foreground">{t('invoices.detail.paymentTerms')}</div>
@@ -145,6 +160,8 @@ function InvoiceDetailView({ invoice, settlement, creditNotes, pdf }: InvoiceDet
         onDownloadPdf={pdf.download}
         isDownloadingPdf={pdf.isLoading}
       />
+
+      {isWorkshopDraft(invoice) ? <InvoiceWorkshopOrderCard invoice={invoice} /> : null}
 
       <CustomerCreditNotice amount={invoice.customer_credit_amount} />
 

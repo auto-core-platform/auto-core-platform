@@ -159,6 +159,25 @@ export function mapToMechanicQueueItem(
   } satisfies MechanicQueueItemDto;
 }
 
+export interface TaskLaborTime {
+  startedAt: Date | null;
+  minutesTotal: number;
+}
+
+/**
+ * Sums labor entry durations in whole minutes; open entries run until `now`.
+ */
+export function sumLaborMinutes(
+  entries: ReadonlyArray<{ started_at: Date; ended_at: Date | null }>,
+  now: Date,
+): number {
+  const ms = entries.reduce((sum, e) => {
+    const end = e.ended_at ?? now;
+    return sum + Math.max(0, end.getTime() - e.started_at.getTime());
+  }, 0);
+  return Math.floor(ms / 60000);
+}
+
 export type RunningTaskRecord = {
   started_at: Date;
   workshop_task: {
@@ -178,6 +197,7 @@ export function mapToMechanicTaskDetail(
   task: RawTaskDetailRecord,
   hasOpenLaborEntry: boolean,
   blockingLineIds: ReadonlySet<string> = new Set(),
+  labor: TaskLaborTime = { startedAt: null, minutesTotal: 0 },
   runningElsewhere: RunningTaskRecord | null = null,
   latestFinding: MechanicLatestFindingDto | null = null,
 ): MechanicTaskDetailDto {
@@ -190,6 +210,8 @@ export function mapToMechanicTaskDetail(
     taskTitle: task.title,
     taskStatus: task.status,
     hasOpenLaborEntry,
+    laborStartedAt: labor.startedAt ? labor.startedAt.toISOString() : null,
+    laborMinutesTotal: labor.minutesTotal,
     runningTask: runningElsewhere
       ? {
           taskId: runningElsewhere.workshop_task.id,
