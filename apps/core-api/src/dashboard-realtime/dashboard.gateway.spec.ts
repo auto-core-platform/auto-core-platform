@@ -269,9 +269,12 @@ describe('WebSocket origin check (AUT-747)', () => {
   const check = createWebSocketOriginCheck(['https://app.example.com']);
   const decide = (url: string, origin?: string) => {
     let result: boolean | undefined;
-    check({ url, headers: origin === undefined ? {} : { origin } }, (_err, ok) => {
-      result = ok;
-    });
+    check(
+      { url, headers: origin === undefined ? {} : { origin } },
+      (_err, ok) => {
+        result = ok;
+      },
+    );
     return result;
   };
   const ws = '/api/socket.io/?EIO=4&transport=websocket';
@@ -289,15 +292,24 @@ describe('WebSocket origin check (AUT-747)', () => {
 
   it('does not touch a handshake without an Origin header (not a browser page; the token still decides) or polling (CORS decides)', () => {
     expect(decide(ws)).toBe(true);
-    expect(decide('/api/socket.io/?EIO=4&transport=polling', 'https://evil.example.com')).toBe(true);
+    expect(
+      decide(
+        '/api/socket.io/?EIO=4&transport=polling',
+        'https://evil.example.com',
+      ),
+    ).toBe(true);
   });
 });
 
 describe('session maximum age (AUT-747)', () => {
   it('defaults to 30 minutes, reads the environment value, and 0 turns it off', () => {
-    expect(resolveMaxConnectionAgeMs(undefined)).toBe(DEFAULT_MAX_CONNECTION_AGE_MS);
+    expect(resolveMaxConnectionAgeMs(undefined)).toBe(
+      DEFAULT_MAX_CONNECTION_AGE_MS,
+    );
     expect(resolveMaxConnectionAgeMs('')).toBe(DEFAULT_MAX_CONNECTION_AGE_MS);
-    expect(resolveMaxConnectionAgeMs('not a number')).toBe(DEFAULT_MAX_CONNECTION_AGE_MS);
+    expect(resolveMaxConnectionAgeMs('not a number')).toBe(
+      DEFAULT_MAX_CONNECTION_AGE_MS,
+    );
     expect(resolveMaxConnectionAgeMs('-5')).toBe(DEFAULT_MAX_CONNECTION_AGE_MS);
     expect(resolveMaxConnectionAgeMs('120000')).toBe(120_000);
     expect(resolveMaxConnectionAgeMs('0')).toBe(0);
@@ -318,6 +330,7 @@ describe('session maximum age (AUT-747)', () => {
 
     afterEach(() => {
       jest.useRealTimers();
+      jest.restoreAllMocks();
       if (originalAge === undefined) {
         delete process.env.REALTIME_MAX_CONNECTION_AGE_MS;
       } else {
@@ -325,7 +338,7 @@ describe('session maximum age (AUT-747)', () => {
       }
     });
 
-    function liveGateway() {
+    function liveGateway(siteContext?: SiteContextService) {
       const gateway = new DashboardGateway(
         asFake<AuthService>({
           authenticateBearerToken:
@@ -334,6 +347,7 @@ describe('session maximum age (AUT-747)', () => {
             >(),
         }),
         asFake<PermissionResolver>({}),
+        siteContext,
       );
       const server = asFake<Server>({
         use: jest.fn<(fn: unknown) => Server>(),
@@ -354,6 +368,52 @@ describe('session maximum age (AUT-747)', () => {
 
       jest.advanceTimersByTime(6_001);
       expect(client.disconnect).toHaveBeenCalledWith(true);
+    });
+
+    it('arms the max-age timer before the site resolution finishes', async () => {
+      const resolveSiteId = jest
+        .fn<SiteContextService['resolveSiteId']>()
+        .mockReturnValue(new Promise<string | null>(() => undefined));
+      const gateway = liveGateway(
+        asFake<SiteContextService>({ resolveSiteId }),
+      );
+      const client = createClient();
+      client.data = { tenantId: 'tenant-a', userId: 'user-1' };
+
+      void gateway.handleConnection(client);
+      await jest.advanceTimersByTimeAsync(0);
+      expect(resolveSiteId).toHaveBeenCalledTimes(1);
+      expect(jest.getTimerCount()).toBe(1);
+      jest.advanceTimersByTime(60_000);
+      expect(client.disconnect).toHaveBeenCalledWith(true);
+    });
+
+    it('does not reject, logs ws_site_resolve_failed and disconnects when the site resolution fails', async () => {
+      const resolveSiteId = jest
+        .fn<SiteContextService['resolveSiteId']>()
+        .mockRejectedValue(new Error('P2024 pool timeout'));
+      const gateway = liveGateway(
+        asFake<SiteContextService>({ resolveSiteId }),
+      );
+      const warnSpy = jest.spyOn(Logger.prototype, 'warn');
+      const debugSpy = jest.spyOn(Logger.prototype, 'debug');
+      const client = createClient();
+      client.data = { tenantId: 'tenant-a', userId: 'user-1' };
+
+      await expect(gateway.handleConnection(client)).resolves.toBeUndefined();
+
+      expect(client.disconnect).toHaveBeenCalledWith(true);
+      const warned = warnSpy.mock.calls.map((c) => JSON.parse(c[0] as string));
+      expect(warned).toContainEqual({
+        type: 'ws_site_resolve_failed',
+        socketId: 'socket-1',
+        tenantId: 'tenant-a',
+        userId: 'user-1',
+        error: 'P2024 pool timeout',
+      });
+      expect(
+        debugSpy.mock.calls.some((c) => String(c[0]).includes('ws_connect')),
+      ).toBe(false);
     });
 
     it('does not close a session that already disconnected', async () => {
@@ -510,9 +570,10 @@ describe('DashboardGateway', () => {
   beforeEach(() => {
     findMembers.mockReset();
     authService = {
-      authenticateBearerToken: jest.fn<
-        (authorizationHeader?: string) => Promise<TenantAuthenticatedUser>
-      >(),
+      authenticateBearerToken:
+        jest.fn<
+          (authorizationHeader?: string) => Promise<TenantAuthenticatedUser>
+        >(),
     };
     siteContext = {
       resolveSiteId: jest
@@ -672,7 +733,8 @@ describe('DashboardGateway', () => {
   });
 
   it('emits realtime updates only to tenant-prefixed room without tenantId in payload', () => {
-    const emit = jest.fn<(event: string, payload: Record<string, unknown>) => boolean>();
+    const emit =
+      jest.fn<(event: string, payload: Record<string, unknown>) => boolean>();
     const to = jest
       .fn<Server['to']>()
       .mockReturnValue(asFake<ReturnType<Server['to']>>({ emit }));
@@ -804,7 +866,8 @@ describe('DashboardGateway', () => {
   });
 
   it('emits claims refresh events only to the affected user room', () => {
-    const emit = jest.fn<(event: string, payload: Record<string, unknown>) => boolean>();
+    const emit =
+      jest.fn<(event: string, payload: Record<string, unknown>) => boolean>();
     const to = jest
       .fn<Server['to']>()
       .mockReturnValue(asFake<ReturnType<Server['to']>>({ emit }));
@@ -822,7 +885,8 @@ describe('DashboardGateway', () => {
   });
 
   it('emits site access scope events only to the affected user room', () => {
-    const emit = jest.fn<(event: string, payload: Record<string, unknown>) => boolean>();
+    const emit =
+      jest.fn<(event: string, payload: Record<string, unknown>) => boolean>();
     const to = jest
       .fn<Server['to']>()
       .mockReturnValue(asFake<ReturnType<Server['to']>>({ emit }));
@@ -841,7 +905,8 @@ describe('DashboardGateway', () => {
   function connectTransferRecipients(
     users: { userId: string; tenantId: string }[],
   ) {
-    const emit = jest.fn<(event: string, payload: Record<string, unknown>) => boolean>();
+    const emit =
+      jest.fn<(event: string, payload: Record<string, unknown>) => boolean>();
     gateway.server = asFake<Server>({
       in: () =>
         asFake<ReturnType<Server['in']>>({
@@ -923,7 +988,8 @@ describe('DashboardGateway', () => {
   });
 
   it('moves every user-room socket to the new site room then emits site context updated', async () => {
-    const emit = jest.fn<(event: string, payload: Record<string, unknown>) => boolean>();
+    const emit =
+      jest.fn<(event: string, payload: Record<string, unknown>) => boolean>();
     const to = jest
       .fn<Server['to']>()
       .mockReturnValue(asFake<ReturnType<Server['to']>>({ emit }));
@@ -964,7 +1030,8 @@ describe('DashboardGateway', () => {
   });
 
   it('clears the site room when site context updates with null', async () => {
-    const emit = jest.fn<(event: string, payload: Record<string, unknown>) => boolean>();
+    const emit =
+      jest.fn<(event: string, payload: Record<string, unknown>) => boolean>();
     const to = jest
       .fn<Server['to']>()
       .mockReturnValue(asFake<ReturnType<Server['to']>>({ emit }));

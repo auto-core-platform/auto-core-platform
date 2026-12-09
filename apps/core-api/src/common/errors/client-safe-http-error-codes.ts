@@ -65,6 +65,11 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH',
   'SCHEDULE_START_IN_PAST',
   'VEHICLE_PURCHASE_STOCK_DATA_DIFFERS',
+  'VEHICLE_PURCHASE_VIN_INVALID',
+  'VEHICLE_PURCHASE_MAKE_REQUIRED',
+  'VEHICLE_PURCHASE_MODEL_REQUIRED',
+  'VEHICLE_PURCHASE_YEAR_INVALID',
+  'VEHICLE_PURCHASE_VIN_IN_STOCK',
   'HUMAN_ONLY_EXCLUDED',
   'WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED',
   'WORKSHOP_PICK_STAGING_INCOMPLETE',
@@ -799,6 +804,7 @@ export const CLIENT_SAFE_HTTP_ERROR_STRUCTURED_DETAIL_KEYS: Partial<
 export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   Record<string, readonly string[]>
 > = {
+  VEHICLE_PURCHASE_YEAR_INVALID: ['maxYear'],
   VEHICLE_HAS_ACTIVE_ORDER: ['orderId', 'orderNumber'],
   // Employee delete conflicts (AUT-1399): name and number of blocking records.
   // isActive lets the client offer "deactivate instead" from the server's current state.
@@ -848,6 +854,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'currentModel',
     'newModel',
   ],
+  // The VIN already belongs to an active dealer-stock vehicle: its id lets the client link to it.
+  VEHICLE_PURCHASE_VIN_IN_STOCK: ['vehicleId'],
   // Parts pick: names the part and the requested/available quantity; lineId marks the drawer row.
   WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED: [
     'lineId',

@@ -73,10 +73,14 @@ for (const viewport of [
 
       await new AutoCorePage(page, '').navigate('/settings/legal-entities');
       const footerField = page.locator('#brand-footer-text');
+      const branding = page.getByRole('link', { name: 'Briefpapier' });
+      await branding.click();
       await expect(footerField).toHaveValue(OLD_FOOTER);
       await expect(page.getByTestId('brand-footer-stale-hint')).toHaveCount(0);
 
+      await page.getByRole('link', { name: 'Rechnungsdaten' }).click();
       await page.locator('#seller-street').fill(NEW_STREET);
+      await branding.click();
       const hint = page.getByTestId('brand-footer-stale-hint');
       await expect(hint).toBeVisible();
       await expect(hint).toContainText('Fußtext enthält noch alte Firmendaten.');

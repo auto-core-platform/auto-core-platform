@@ -19,14 +19,22 @@ import {
   CreatePlatformTenantDto,
   InvitePlatformTenantAdminDto,
   ListPlatformTenantsQueryDto,
+  type PlatformTenantSortField,
   UpdatePlatformTenantDto,
 } from './dto/platform-tenant.dto.js';
+import { PrismaService } from '../prisma/prisma.service.js';
 import { SystemPrismaService } from '../prisma/system-prisma.service.js';
 import { seedPickerlInspectionTemplate } from '../prisma/fixtures/pickerl-inspection-template.fixture.js';
 import { seedAnnahmeCheckInspectionTemplate } from '../prisma/fixtures/annahme-check-inspection-template.fixture.js';
 import { seedVehicleEquipmentOptions } from '../vehicle/equipment/seed-vehicle-equipment-options.js';
 import { advanceScopeEpoch } from '../auth/scope-epoch.js';
 import { ensureSystemRoles } from '../permissions/system-roles.js';
+import {
+  buildOnboarding,
+  loadTenantOnboarding,
+  NEW_TENANT_STEPS,
+  type PlatformTenantOnboarding,
+} from './platform-tenant-onboarding.js';
 import {
   mapPlatformTenantHistoryEntry,
   PLATFORM_TENANT_AUDIT_ENTITY,
@@ -62,6 +70,7 @@ const memberRoleRank = (role: TenantMemberRole): number => {
 export class PlatformAdminService {
   constructor(
     private readonly systemPrisma: SystemPrismaService,
+    private readonly prisma: PrismaService,
     private readonly tenantMembers: TenantMemberService,
   ) {}
 
@@ -86,8 +95,16 @@ export class PlatformAdminService {
       this.systemPrisma.tenant.count({ where }),
     ]);
 
+    const onboarding = await loadTenantOnboarding(
+      this.systemPrisma,
+      this.prisma,
+      tenants.map((tenant) => tenant.id),
+    );
+
     return {
-      data: tenants.map((tenant) => this.mapTenant(tenant)),
+      data: tenants.map((tenant) =>
+        this.mapTenant(tenant, onboarding.get(tenant.id)),
+      ),
       meta: {
         total,
         page,
@@ -131,7 +148,8 @@ export class PlatformAdminService {
         return createdTenant;
       });
 
-      return this.mapTenant(tenant);
+      // A tenant that was just created has no members, legal entities, sites or customers yet.
+      return this.mapTenant(tenant, buildOnboarding(NEW_TENANT_STEPS));
     } catch (error) {
       throw await this.mapPersistenceError(error, dto.slug);
     }
@@ -263,7 +281,10 @@ export class PlatformAdminService {
         return row;
       });
 
-      return this.mapTenant(updatedTenant);
+      return this.mapTenant(
+        updatedTenant,
+        await this.loadOnboardingFor(updatedTenant.id),
+      );
     } catch (error) {
       throw await this.mapPersistenceError(error, dto.slug, id);
     }
@@ -289,21 +310,26 @@ export class PlatformAdminService {
     query: ListPlatformTenantsQueryDto,
   ): PrismaTypes.TenantOrderByWithRelationInput[] {
     const direction = query.sortDirection === 'desc' ? 'desc' : 'asc';
-    const primary: PrismaTypes.TenantOrderByWithRelationInput | undefined =
-      query.sortField === 'name'
-        ? { name: direction }
-        : query.sortField === 'slug'
-          ? { slug: direction }
-          : query.sortField === 'isActive'
-            ? { is_active: direction }
-            : query.sortField === 'memberCount'
-              ? { memberships: { _count: direction } }
-              : undefined;
+    const primaryBySortField: Record<
+      PlatformTenantSortField,
+      PrismaTypes.TenantOrderByWithRelationInput
+    > = {
+      name: { name: direction },
+      slug: { slug: direction },
+      isActive: { is_active: direction },
+      memberCount: { memberships: { _count: direction } },
+      createdAt: { created_at: direction },
+    };
+    const primary = query.sortField
+      ? primaryBySortField[query.sortField]
+      : undefined;
 
     // `id` keeps pages stable when the primary key ties.
     return [
       ...(primary ? [primary] : []),
-      { created_at: 'asc' },
+      ...(query.sortField === 'createdAt'
+        ? []
+        : [{ created_at: 'asc' as const }]),
       { id: 'asc' },
     ];
   }
@@ -351,7 +377,16 @@ export class PlatformAdminService {
     };
   }
 
-  private mapTenant(tenant: PlatformTenantRecord) {
+  private async loadOnboardingFor(tenantId: string) {
+    return (
+      await loadTenantOnboarding(this.systemPrisma, this.prisma, [tenantId])
+    ).get(tenantId);
+  }
+
+  private mapTenant(
+    tenant: PlatformTenantRecord,
+    onboarding: PlatformTenantOnboarding | undefined,
+  ) {
     return {
       id: tenant.id,
       name: tenant.name,
@@ -360,6 +395,7 @@ export class PlatformAdminService {
       customFieldsEnabled: tenant.custom_fields_enabled,
       publicApiWriteEnabled: tenant.public_api_write_enabled,
       memberCount: tenant._count.memberships,
+      onboarding,
       createdAt: tenant.created_at,
       updatedAt: tenant.updated_at,
     };

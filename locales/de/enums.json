@@ -134,7 +134,8 @@
     "INVALID": "Ungültig",
     "OPEN": "Offen",
     "COUNTING": "In Zählung",
-    "ALL": "Alle"
+    "ALL": "Alle",
+    "PURCHASE_DRAFT": "Ankauf-Entwurf"
   },
   "tyreSetStatus": {
     "NEW": "Nicht eingelagert"

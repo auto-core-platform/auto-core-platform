@@ -1,13 +1,14 @@
 import type { DataTableQueryParams, FilterParam } from '@/hooks/useDataTableQuery'
 
-/** Chips of the purchase order status quick filter, in display order. `OPEN` (sent + partially received) is the default. */
-export const PURCHASE_ORDER_STATUS_FILTERS = ['OPEN', 'DRAFT', 'COMPLETED', 'ALL'] as const
+/** Chips of the purchase order status quick filter, in display order. `OPEN` (sent + partially received) is the default; `OVERDUE` is the open orders past their delivery day. */
+export const PURCHASE_ORDER_STATUS_FILTERS = ['OPEN', 'OVERDUE', 'DRAFT', 'COMPLETED', 'ALL'] as const
 
 export type PurchaseOrderStatusFilter = (typeof PURCHASE_ORDER_STATUS_FILTERS)[number]
 
 /** `status` value the list and the count endpoint expect for a chip; `undefined` is no status restriction. */
 const API_STATUS: Record<PurchaseOrderStatusFilter, string | undefined> = {
   OPEN: 'in_transit',
+  OVERDUE: 'OVERDUE',
   DRAFT: 'DRAFT',
   COMPLETED: 'COMPLETED',
   ALL: undefined,

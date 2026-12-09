@@ -204,9 +204,13 @@
     "columns": {
       "vehicle": "Vehicle",
       "customer": "Customer",
+      "phone": "Phone",
+      "email": "Email",
+      "saleNumber": "Sale",
       "handover": "Handover",
       "warrantyEnds": "Warranty ends",
-      "presumptionEnds": "Presumption period ends"
+      "presumptionEnds": "Presumption period ends",
+      "remaining": "Time left"
     }
   },
   "novaPreview": {
@@ -440,5 +444,8 @@
     "previous": "Previous",
     "next": "Next",
     "pageOf": "Page {{page}} of {{pageCount}}"
+  },
+  "customerContact": {
+    "noCall": "Do not call"
   }
 }

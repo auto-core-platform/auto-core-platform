@@ -14,6 +14,21 @@ export function toastSuccessWithOpen(message: string, onOpen: () => void) {
   })
 }
 
+/**
+ * Success toast with "Open" and a second next-step action (e.g. start a service order on the new record).
+ * Both actions are real buttons: sonner renders the second one as the toast's cancel button.
+ */
+export function toastSuccessWithOpenAnd(
+  message: string,
+  onOpen: () => void,
+  next: { label: string; onClick: () => void },
+) {
+  return toast.success(message, {
+    action: { label: i18n.t('common:actions.open'), onClick: onOpen },
+    cancel: { label: next.label, onClick: next.onClick },
+  })
+}
+
 /** Discoverability toast for a committed undo-eligible edit (ADR-0036 R3). */
 export function toastSuccessWithUndo(
   message: string,

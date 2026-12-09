@@ -40,6 +40,10 @@ describe('buildDataTableCsvFromDom companion text', () => {
     },
   )
 
+  it('WHEN a cell marks an action data-csv-skip THEN the CSV leaves its label out', () => {
+    expect(exportCell(<><span>Entwurf</span><div data-csv-skip><button type="button">Löschen</button></div></>)).toEqual(['Summe', 'Entwurf'])
+  })
+
   it('WHEN a pending row renders its sr-only label THEN the label is not exported', () => {
     expect(exportCell(<DataTablePendingIcon label="Wird gespeichert" />)).toEqual(['Summe'])
   })

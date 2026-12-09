@@ -8,6 +8,8 @@ import type { StockTransfer } from '@/api/stock-transfers'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { StockTransferDetailHeader } from './StockTransferDetailHeader'
+import { SiteSwitchHint } from './SiteSwitchHint'
+import { StockTransferHistoryCard } from './StockTransferHistoryCard'
 import { StockTransferLinesCard } from './StockTransferLinesCard'
 import type { TransferAccess } from './stock-transfer-detail-logic'
 import { canSubmitShip } from './stock-transfer-permissions'
@@ -32,18 +34,26 @@ function SiteSwitchHints({ transfer, access }: TransferSectionProps) {
   return (
     <>
       {access.needsFromSiteForShip ? (
-        <p className="text-sm text-warning">
-          {t('inventory:stockTransfers.detail.switchToSourceSite', {
+        <SiteSwitchHint
+          transferId={transfer.id}
+          transferNumber={transfer.transferNumber}
+          siteId={transfer.fromSiteId}
+          siteName={transfer.fromSiteName ?? null}
+          message={t('inventory:stockTransfers.detail.switchToSourceSite', {
             site: transfer.fromSiteName ?? t('inventory:stockTransfers.detail.switchToSourceSiteFallback'),
           })}
-        </p>
+        />
       ) : null}
       {access.needsToSiteForReceive ? (
-        <p className="text-sm text-warning">
-          {t('inventory:stockTransfers.detail.switchToDestSite', {
+        <SiteSwitchHint
+          transferId={transfer.id}
+          transferNumber={transfer.transferNumber}
+          siteId={transfer.toSiteId}
+          siteName={transfer.toSiteName ?? null}
+          message={t('inventory:stockTransfers.detail.switchToDestSite', {
             site: transfer.toSiteName ?? t('inventory:stockTransfers.detail.switchToDestSiteFallback'),
           })}
-        </p>
+        />
       ) : null}
     </>
   )
@@ -74,6 +84,12 @@ function TransferRouteCard({ transfer }: { transfer: StockTransfer }) {
             <p>{transfer.rejectReason}</p>
           </div>
         ) : null}
+        {transfer.returnReason ? (
+          <div>
+            <p className="text-muted-foreground">{t('inventory:stockTransfers.detail.returnReasonLabel')}</p>
+            <p>{t(`inventory:stockTransfers.detail.returnReasons.${transfer.returnReason}`)}</p>
+          </div>
+        ) : null}
         {transfer.cancelReason ? (
           <div>
             <p className="text-muted-foreground">{t('inventory:stockTransfers.detail.cancelReason')}</p>
@@ -97,7 +113,7 @@ export default function StockTransferDetail() {
 
   const { access, memberSiteIds } = useTransferAccess(id, transfer)
   const { data: locations = [] } = useLocations({
-    enabled: access.showShipControls || access.showReceiveControls,
+    enabled: access.showApproveSourceBin || access.showShipControls || access.showReceiveControls,
   })
   const labels = useTransferLabels(locations)
   const inputs = useTransferLineInputs()
@@ -136,6 +152,7 @@ export default function StockTransferDetail() {
           locations={locations}
           inputs={inputs}
         />
+        <StockTransferHistoryCard transferId={transfer.id} />
       </div>
     </div>
   )
