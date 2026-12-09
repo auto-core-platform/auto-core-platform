@@ -461,8 +461,13 @@
         "to": "Nach",
         "status": "Status",
         "requested": "Angefragt",
-        "lines": "Positionen"
+        "lines": "Positionen",
+        "receiptProgress": "Empfang"
       }
+    },
+    "progress": {
+      "partial": "Teilweise empfangen",
+      "difference": "Abgeschlossen mit Differenz"
     },
     "detail": {
       "loading": "Umlagerung wird geladen…",
@@ -482,6 +487,7 @@
         "shipped": "Versendet",
         "received": "Empfangen",
         "returned": "Zurückgebucht",
+        "outstanding": "Offen",
         "sourceBin": "Quell-Lagerplatz",
         "destBin": "Ziel-Lagerplatz"
       },

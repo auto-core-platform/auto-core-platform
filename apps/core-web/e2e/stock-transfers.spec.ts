@@ -723,7 +723,7 @@ test.describe('Stock Transfer detail at desktop width (AUT-909)', () => {
     await expect(page.locator('[data-table-list="true"]')).toHaveCount(0)
     const columns = DE_INVENTORY.stockTransfers.detail.columns
     const headers = page.getByRole('columnheader')
-    await expect(headers).toHaveCount(8)
+    await expect(headers).toHaveCount(9)
 
     const boxes = await headers.evaluateAll((cells) =>
       cells.map((cell) => {
@@ -824,7 +824,7 @@ test.describe('Stock Transfer detail with long labels (AUT-914)', () => {
   test('WHEN the page opens at 1400px THEN all position columns are visible', async ({ page }) => {
     await openLongTransfer(page, { width: 1400, height: 900 })
     const headers = page.getByRole('columnheader')
-    await expect(headers).toHaveCount(8)
+    await expect(headers).toHaveCount(9)
     const rights = await headers.evaluateAll((cells) => cells.map((cell) => cell.getBoundingClientRect().right))
     for (const right of rights) expect(right).toBeLessThanOrEqual(1400)
     await expectNoPageScroll(page)
@@ -1377,6 +1377,155 @@ test.describe('Stock Transfer list site columns (AUT-1282)', () => {
     await expect(main.getByText('Vienna Workshop').first()).toBeVisible()
     await expect(main.getByText('Linz Depot')).toHaveCount(0)
     await testInfo.attach('stock-transfer-list-search-source-site-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+})
+
+/** AUT-1676: partial receipt and close-with-difference are visible in list and detail. */
+test.describe('Stock Transfer partial receipt (AUT-1676)', () => {
+  const line = (shipped: string, received: string, returned: string) => ({
+    id: 'line-1',
+    catalogItemId: CATALOG_ITEM_ID,
+    requestedQty: '3.000',
+    approvedQty: '3.000',
+    shippedQty: shipped,
+    receivedQty: received,
+    returnedQty: returned,
+    sourceLocationId: null,
+    destLocationId: null,
+  })
+  const transferWith = (id: string, number: string, status: string, qty: [string, string, string]) =>
+    createMockStockTransfer({
+      id,
+      transferNumber: number,
+      fromSiteId: MAIN_SITE_ID,
+      toSiteId: GRZ_SITE_ID,
+      status,
+      version: 4,
+      requestedByUserId: 'e2e-test-user',
+      lines: [line(...qty)],
+    })
+
+  const expectClean = (page: Page) => {
+    const problems: string[] = []
+    page.on('pageerror', (error) => problems.push(error.message))
+    page.on('response', (res) => {
+      if ((res.url().includes('/api/stock-transfers') || res.url().includes('/api/me/sites')) && res.status() >= 400) problems.push(`${res.status()} ${res.url()}`)
+    })
+    return () => expect(problems).toEqual([])
+  }
+
+  for (const size of [
+    { width: 1280, height: 900 },
+    { width: 375, height: 800 },
+  ]) {
+    test(`WHEN 2 of 3 are received THEN the detail shows "Teilweise empfangen" and open 1 (${size.width}px)`, async ({ page }, testInfo) => {
+      const assertClean = expectClean(page)
+      await page.setViewportSize(size)
+      await routeTransferDetail(page, transferWith(BIN_DETAIL_ID, 'TR-2026-0001', 'SHIPPED', ['3.000', '2.000', '0.000']), {
+        activeSiteId: GRZ_SITE_ID,
+      })
+
+      const main = page.locator('main')
+      await expect(main.getByText(deInventory.stockTransfers.progress.partial).first()).toBeVisible()
+      if (size.width >= 1280) {
+        await expect(main.getByRole('columnheader', { name: deInventory.stockTransfers.detail.columns.outstanding })).toBeVisible()
+        await expect(main.getByTestId('outstanding-qty')).toHaveText('1')
+      } else {
+        await expect(main.getByText('offen 1')).toBeVisible()
+      }
+      assertClean()
+      await testInfo.attach(`stock-transfer-detail-partial-de-${size.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  }
+
+  test('WHEN the rest is returned THEN the detail shows "Abgeschlossen mit Differenz" and open 0 (1280px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await routeTransferDetail(page, transferWith(BIN_DETAIL_ID, 'TR-2026-0001', 'COMPLETED', ['3.000', '2.500', '0.500']), {
+      activeSiteId: GRZ_SITE_ID,
+    })
+
+    const main = page.locator('main')
+    await expect(main.getByText(deInventory.stockTransfers.progress.difference).first()).toBeVisible()
+    await expect(main.getByTestId('outstanding-qty')).toHaveText('0')
+    await testInfo.attach('stock-transfer-detail-difference-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('WHEN everything is received THEN the status stays plain "Abgeschlossen" without difference (1280px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await routeTransferDetail(page, transferWith(BIN_DETAIL_ID, 'TR-2026-0001', 'COMPLETED', ['3.000', '3.000', '0.000']), {
+      activeSiteId: GRZ_SITE_ID,
+    })
+
+    const main = page.locator('main')
+    await expect(main.getByText(DE_STATUS.COMPLETED).first()).toBeVisible()
+    await expect(main.getByText(deInventory.stockTransfers.progress.difference)).toHaveCount(0)
+    await expect(main.getByTestId('outstanding-qty')).toHaveText('0')
+    await testInfo.attach('stock-transfer-detail-full-receipt-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('WHEN the list has partial, difference and full transfers THEN badges differ and the filter narrows to the difference (1280px)', async ({
+    page,
+  }, testInfo) => {
+    const assertClean = expectClean(page)
+    await page.setViewportSize({ width: 1280, height: 900 })
+    const transfers = [
+      transferWith('l-partial', 'TR-L-PARTIAL', 'SHIPPED', ['3.000', '2.000', '0.000']),
+      transferWith('l-diff', 'TR-L-DIFF', 'COMPLETED', ['3.000', '2.500', '0.500']),
+      transferWith('l-full', 'TR-L-FULL', 'COMPLETED', ['3.000', '3.000', '0.000']),
+    ]
+    await page.addInitScript((siteId) => window.localStorage.setItem('e2e-active-site-id', siteId), GRZ_SITE_ID)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MAIN_GRZ_SITES) })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers'), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(transfers) })
+    })
+
+    await new AutoCorePage(page, '').navigate('/stock-transfers')
+    const main = page.locator('main')
+    await expect(main.getByText(deInventory.stockTransfers.progress.partial)).toBeVisible()
+    await expect(main.getByText(deInventory.stockTransfers.progress.difference)).toBeVisible()
+    await expect(main.getByText(DE_STATUS.COMPLETED, { exact: true })).toBeVisible()
+    await testInfo.attach('stock-transfer-list-progress-badges-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await new AutoCorePage(page, '').navigate('/stock-transfers?filter_receiptProgress=DIFFERENCE')
+    await expect(main.getByText('TR-L-DIFF')).toBeVisible()
+    await expect(main.getByText('TR-L-PARTIAL')).toHaveCount(0)
+    await expect(main.getByText('TR-L-FULL')).toHaveCount(0)
+    assertClean()
+    await testInfo.attach('stock-transfer-list-filter-difference-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('WHEN no transfer exists THEN the list shows the empty state at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MAIN_GRZ_SITES) })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers'), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
+    })
+    await new AutoCorePage(page, '').navigate('/stock-transfers')
+    await expect(page.locator('main').getByText(deInventory.stockTransfers.progress.partial)).toHaveCount(0)
+    await expectNoPageScroll(page)
+    await testInfo.attach('stock-transfer-list-empty-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })

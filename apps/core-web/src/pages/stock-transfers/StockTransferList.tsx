@@ -6,7 +6,6 @@ import { useStockTransfers, type StockTransfer } from '@/api/stock-transfers'
 import { useAccess } from '@/access/use-access'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
-import { StatusBadge } from '@/components/status/StatusBadge'
 import { DataTablePendingIcon, InteractionErrorMarker, isDataTablePendingRow } from '@/components/data-table/data-table-states'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
@@ -16,6 +15,8 @@ import type { PendingCreateRow } from '@/features/interaction/use-list-pending-c
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { formatDate } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { splitFilterValue } from '@/components/data-table/data-table-column-meta'
+import { receiptProgress, TransferStatusBadge } from './stock-transfer-progress'
 import { StockTransferCreateDialog } from './StockTransferCreateDialog'
 import { useStockTransferPendingCreate } from './useStockTransferPendingCreate'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
@@ -57,7 +58,11 @@ export default function StockTransferList() {
   const navigate = useNavigate()
   const [createOpen, setCreateOpen] = useState(false)
   const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 25 })
-  const { data = [], isLoading, dataUpdatedAt } = useStockTransfers()
+  const { data: transfers = [], isLoading, dataUpdatedAt } = useStockTransfers()
+  const data = useMemo(
+    () => transfers.map((transfer) => ({ ...transfer, receiptProgress: receiptProgress(transfer) ?? '' })),
+    [transfers],
+  )
 
   const filteredData = useMemo(() => {
     const search = queryParams.search?.trim().toLowerCase()
@@ -66,7 +71,7 @@ export default function StockTransferList() {
     for (const filter of queryParams.filters) {
       rows = rows.filter((row) => {
         const value = (row as Record<string, unknown>)[filter.field]
-        return String(value ?? '') === filter.value
+        return splitFilterValue(filter.value).includes(String(value ?? ''))
       })
     }
 
@@ -129,7 +134,25 @@ export default function StockTransferList() {
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('stockTransfers.list.columns.status')} />
         ),
-        cell: ({ row }) => (isDataTablePendingRow(row.original) ? null : <StatusBadge status={row.original.status} />),
+        cell: ({ row }) => (isDataTablePendingRow(row.original) ? null : <TransferStatusBadge transfer={row.original} />),
+      },
+      {
+        accessorKey: 'receiptProgress',
+        header: t('stockTransfers.list.columns.receiptProgress'),
+        enableSorting: false,
+        cell: () => null,
+        meta: {
+          defaultHidden: true,
+          mobile: 'hidden' as const,
+          filter: {
+            type: 'faceted' as const,
+            title: t('stockTransfers.list.columns.receiptProgress'),
+            options: [
+              { value: 'PARTIAL', label: t('stockTransfers.progress.partial') },
+              { value: 'DIFFERENCE', label: t('stockTransfers.progress.difference') },
+            ],
+          },
+        },
       },
       {
         accessorKey: 'createdAt',

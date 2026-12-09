@@ -461,8 +461,13 @@
         "to": "To",
         "status": "Status",
         "requested": "Requested",
-        "lines": "Lines"
+        "lines": "Lines",
+        "receiptProgress": "Receipt"
       }
+    },
+    "progress": {
+      "partial": "Partially received",
+      "difference": "Completed with difference"
     },
     "detail": {
       "loading": "Loading transfer…",
@@ -482,6 +487,7 @@
         "shipped": "Shipped",
         "received": "Received",
         "returned": "Returned",
+        "outstanding": "Open",
         "sourceBin": "Source bin",
         "destBin": "Dest bin"
       },

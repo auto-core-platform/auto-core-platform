@@ -24,6 +24,7 @@ import { formatNumber } from '@/lib/format'
 import { useIsMobile } from '@/hooks/use-mobile'
 import type { TransferAccess } from './stock-transfer-detail-logic'
 import { shouldShowSourceBinDetails } from './stock-transfer-permissions'
+import { outstandingQty } from './stock-transfer-progress'
 import type { TransferLineInputs, useTransferLabels } from './use-stock-transfer-detail'
 
 type TransferLine = StockTransfer['lines'][number]
@@ -46,10 +47,6 @@ interface LineProps {
 function formatQty(value: string) {
   const parsed = Number(value)
   return Number.isFinite(parsed) ? formatNumber(parsed) : value
-}
-
-function outstandingQty(line: TransferLine) {
-  return Number(line.shippedQty) - Number(line.receivedQty) - Number(line.returnedQty)
 }
 
 /** The controls a line gets; desktop and phone render exactly this set. */
@@ -272,6 +269,15 @@ function PartCell({ line }: LineProps) {
   )
 }
 
+function OutstandingCell({ line }: { line: TransferLine }) {
+  const outstanding = outstandingQty(line)
+  return (
+    <span className={outstanding > 0 ? 'font-semibold text-warning' : undefined} data-testid="outstanding-qty">
+      {formatNumber(outstanding)}
+    </span>
+  )
+}
+
 const qtyColumns = [
   { key: 'requested', field: 'requestedQty' },
   { key: 'approved', field: 'approvedQty' },
@@ -317,6 +323,12 @@ function buildLineColumns(
       meta: { mobile: 'title' as const },
     },
     ...quantityColumns,
+    {
+      id: 'outstanding',
+      header: t('stockTransfers.detail.columns.outstanding'),
+      cell: ({ row }) => <OutstandingCell line={row.original} />,
+      meta: { numeric: true, mobile: 'hidden' as const },
+    },
     {
       id: 'sourceBin',
       header: t('stockTransfers.detail.columns.sourceBin'),
