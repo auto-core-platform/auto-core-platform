@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { pageOverflow } from './utils/phone-layout';
+import { trackErrors } from './utils/track-errors';
 
 /** AUT-1167: the reports page actions are registry actions; Cmd+K runs the same ones. */
 
@@ -73,6 +74,7 @@ for (const { name, width, height } of [
   { name: '1280', width: 1280, height: 800 },
 ]) {
   test(`reports page: margin KPI row shows revenue, margin percent and days to sell (${name})`, async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
     await page.setViewportSize({ width, height });
     await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
@@ -94,6 +96,7 @@ for (const { name, width, height } of [
     await expect(kpis).toContainText('Ø Standzeit bis Verkauf');
     await expect(kpis).toContainText('332 Tage');
     expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0);
+    expect(errors, 'console, page or network errors during the flow').toEqual([]);
     await testInfo.attach(`vehicle-stock-reports-margin-kpis-de-${name}`, { body: await page.screenshot(), contentType: 'image/png' });
   });
 }
