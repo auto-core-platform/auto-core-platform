@@ -53,7 +53,7 @@ test.describe('Gewährleistung fällig Restlaufzeit (AUT-1771)', () => {
       await expect(list.nth(1)).toContainText('morgen')
       await expect(list.nth(2)).toContainText('in 10 Tagen')
       await expect(list.nth(3)).toContainText('in 45 Tagen')
-      await expect(page.getByText('abgelaufen')).toHaveCount(2)
+      await expect(page.getByText('abgelaufen', { exact: true })).toHaveCount(2)
       await expectNoPageScroll(page)
       await attach(testInfo, `gewaehrleistung-due-remaining-de-${width}`, page)
     })

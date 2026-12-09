@@ -35,3 +35,13 @@ describe('PlannerCreateUrlOpener', () => {
     expect(setOpen).toHaveBeenCalledWith(true)
   })
 })
+
+describe('PlannerCreateUrlOpener vehicle prefill', () => {
+  it('passes vehicleId and reason from the URL', () => {
+    const { setPrefill, setOpen } = renderOpener(
+      '/workshop/planner?action=create&vehicleId=veh-9&reason=Gew%C3%A4hrleistungs-Check',
+    )
+    expect(setPrefill).toHaveBeenCalledWith({ vehicleId: 'veh-9', reportedProblem: 'Gewährleistungs-Check' })
+    expect(setOpen).toHaveBeenCalledWith(true)
+  })
+})

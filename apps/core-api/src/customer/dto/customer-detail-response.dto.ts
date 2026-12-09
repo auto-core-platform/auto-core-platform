@@ -204,6 +204,20 @@ export class VehicleSummaryDto {
 
   @ApiProperty({ type: String, required: false, nullable: true })
   plate?: string | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'date',
+    required: false,
+    nullable: true,
+  })
+  first_registration_date?: string | null;
+
+  @ApiProperty({ type: Number, required: false, nullable: true })
+  mileage?: number | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  color?: string | null;
 }
 
 export class SalesOrderSummaryDto {

@@ -1,0 +1,149 @@
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+
+import { useCreateVehicleCost, type VehicleCostCategory } from '@/api/vehicle-stock'
+import { getErrorMessage } from '@/lib/error-utils'
+import { Button } from '@/components/ui/button'
+import { DateField } from '@/components/ui/date-field'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { VEHICLE_COST_CATEGORIES, toCostInput, type VehicleCostFormValues } from './vehicle-cost-form'
+
+/** Literal keys (no dynamic key prefix), so the i18n check sees every label as used. */
+export function useCostCategoryLabel(): (category: VehicleCostCategory) => string {
+  const { t } = useTranslation('vehicleStock')
+  const labels: Record<VehicleCostCategory, string> = {
+    PAINT: t('stockDetail.cost.categories.PAINT'),
+    TRANSPORT: t('stockDetail.cost.categories.TRANSPORT'),
+    INSPECTION: t('stockDetail.cost.categories.INSPECTION'),
+    REPAIR: t('stockDetail.cost.categories.REPAIR'),
+    OTHER: t('stockDetail.cost.categories.OTHER'),
+  }
+  return (category) => labels[category]
+}
+
+const EMPTY: VehicleCostFormValues = {
+  amount: '',
+  category: 'REPAIR',
+  supplier: '',
+  documentReference: '',
+  postingDate: '',
+  notes: '',
+}
+
+/** Books external cost (paint shop, transport, external inspection) on a stock vehicle (AUT-1706). */
+export function VehicleCostDialog({
+  vehicleId,
+  open,
+  onOpenChange,
+}: {
+  vehicleId: string
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
+  const { t } = useTranslation('vehicleStock')
+  const categoryLabel = useCostCategoryLabel()
+  const create = useCreateVehicleCost(vehicleId)
+  const [values, setValues] = useState<VehicleCostFormValues>(EMPTY)
+  const [amountInvalid, setAmountInvalid] = useState(false)
+  const set = <K extends keyof VehicleCostFormValues>(key: K, value: VehicleCostFormValues[K]) =>
+    setValues((current) => ({ ...current, [key]: value }))
+
+  const close = (next: boolean) => {
+    if (!next) {
+      setValues(EMPTY)
+      setAmountInvalid(false)
+    }
+    onOpenChange(next)
+  }
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault()
+    const input = toCostInput(values)
+    if (!input) {
+      setAmountInvalid(true)
+      return
+    }
+    try {
+      await create.mutateAsync(input)
+      toast.success(t('stockDetail.cost.booked'))
+      close(false)
+    } catch (error) {
+      toast.error(getErrorMessage(error, t('stockDetail.cost.bookFailed')))
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={close}>
+      <DialogContent className="sm:max-w-[425px]">
+        <DialogHeader>
+          <DialogTitle>{t('stockDetail.cost.title')}</DialogTitle>
+        </DialogHeader>
+        <form onSubmit={submit} className="grid gap-4" noValidate>
+          <div className="grid gap-2">
+            <Label htmlFor="cost-amount">{t('stockDetail.cost.amount')}</Label>
+            <Input
+              id="cost-amount"
+              inputMode="decimal"
+              value={values.amount}
+              aria-invalid={amountInvalid}
+              aria-describedby={amountInvalid ? 'cost-amount-error' : undefined}
+              onChange={(event) => {
+                set('amount', event.target.value)
+                setAmountInvalid(false)
+              }}
+            />
+            {amountInvalid ? (
+              <p id="cost-amount-error" role="alert" className="text-sm text-destructive">
+                {t('stockDetail.cost.amountInvalid')}
+              </p>
+            ) : null}
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="cost-category">{t('stockDetail.cost.category')}</Label>
+            <Select value={values.category} onValueChange={(value) => set('category', value as VehicleCostCategory)}>
+              <SelectTrigger id="cost-category">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {VEHICLE_COST_CATEGORIES.map((category) => (
+                  <SelectItem key={category} value={category}>
+                    {categoryLabel(category)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="cost-supplier">{t('stockDetail.cost.supplier')}</Label>
+            <Input id="cost-supplier" value={values.supplier} onChange={(event) => set('supplier', event.target.value)} />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="cost-document">{t('stockDetail.cost.document')}</Label>
+            <Input
+              id="cost-document"
+              value={values.documentReference}
+              onChange={(event) => set('documentReference', event.target.value)}
+            />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="cost-date">{t('stockDetail.cost.date')}</Label>
+            <DateField id="cost-date" value={values.postingDate} onChange={(value) => set('postingDate', value)} />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="cost-notes">{t('stockDetail.cost.notes')}</Label>
+            <Input id="cost-notes" value={values.notes} onChange={(event) => set('notes', event.target.value)} />
+          </div>
+          <DialogFooter>
+            <Button type="submit" className="max-sm:min-h-11" disabled={create.isPending}>
+              {t('stockDetail.cost.save')}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
