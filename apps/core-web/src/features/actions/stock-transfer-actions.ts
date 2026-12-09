@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import { Ban, Check, PackageCheck, Plus, RotateCcw, Truck, X } from 'lucide-react'
+import { Ban, Check, PackageCheck, Plus, RotateCcw, Truck, X, ArrowRightLeft } from 'lucide-react'
 
 import { can } from '@/access/access'
 import type { StockTransfer } from '@/api/stock-transfers'
@@ -26,6 +26,29 @@ export function createStockTransferCreateAction(
     isEnabled: () => true,
     run: (_record, { openCreate }) => {
       openCreate()
+    },
+  }
+}
+
+export type StockTransferSwitchSiteRecord = { siteId: string; siteName: string | null }
+
+export type StockTransferSwitchSiteContext = {
+  switchSite: (siteId: string) => void
+}
+
+/** Button of the site hint on the detail page: switches the active site to the one the transfer step needs. */
+export function createStockTransferSwitchSiteAction(
+  t: TFunction<'inventory'>,
+): EntityActionDefinition<StockTransferSwitchSiteRecord, StockTransferSwitchSiteContext> {
+  return {
+    id: ENTITY_ACTION_IDS.stockTransferSwitchSite,
+    kind: 'run',
+    label: t('stockTransfers.detail.switchSiteActionFallback'),
+    icon: ArrowRightLeft,
+    isAllowed: (access) => can(access, 'stock.transfer.ship') || can(access, 'stock.transfer.receive'),
+    isEnabled: () => true,
+    run: (record, { switchSite }) => {
+      switchSite(record.siteId)
     },
   }
 }
