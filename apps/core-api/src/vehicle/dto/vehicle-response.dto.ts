@@ -22,6 +22,12 @@ export class OpenPickerlOrderDto {
 
   @ApiProperty()
   order_number!: string;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  pickerl_task_id?: string | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  pickerl_task_status?: string | null;
 }
 
 export class VehicleResponseDto extends DryRunMetaDto {

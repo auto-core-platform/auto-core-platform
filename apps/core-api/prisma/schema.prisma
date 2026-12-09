@@ -2302,6 +2302,9 @@ model Vendor {
   name              String
   email             String
   account_number    String
+  /// AUT-1828 bank details: IBAN stored compact and upper-case, BIC upper-case. Changes are audited.
+  iban              String?
+  bic               String?
   /// AUT-1537 payment terms: net days, Skonto days and Skonto percent. All null = default 30 days, no Skonto.
   payment_term_days Int?
   skonto_days       Int?
@@ -3353,12 +3356,15 @@ model VehicleInspectionRecord {
   external_inspection_result_id String?                       @map("external_inspection_result_id")
   externalInspectionResult      ExternalInspectionResult?     @relation(fields: [tenant_id, external_inspection_result_id], references: [tenant_id, id], onDelete: Restrict)
   notes                         String?
+  /// AUT-1808: the §57a workshop task this record was captured for (no FK: deleting orders must not be blocked).
+  workshop_task_id              String?                       @map("workshop_task_id")
   created_by_user_id            String?                       @map("created_by_user_id")
   createdAt                     DateTime                      @default(now())
   updatedAt                     DateTime                      @updatedAt
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, external_inspection_result_id])
+  @@index([tenant_id, workshop_task_id], map: "idx_vehicle_inspection_records_workshop_task")
   @@index([tenant_id, vehicle_id, inspected_on], map: "idx_vehicle_inspection_records_vehicle_inspected")
   @@index([tenant_id, plaketten_valid_until_year, plaketten_valid_until_month], map: "idx_vehicle_inspection_records_tenant_valid_until")
   @@map("vehicle_inspection_records")
@@ -5256,6 +5262,14 @@ enum NotificationEventType {
   ONLINE_BOOKING_OTP
   /// AUT-1483: a mechanic requested a part on a task; in-app notice to the parts staff.
   WORKSHOP_PART_REQUESTED
+  /// AUT-1682: stock transfer requested; in-app notice to the source site.
+  STOCK_TRANSFER_REQUESTED
+  /// AUT-1682: stock transfer approved; in-app notice to the requesting site.
+  STOCK_TRANSFER_APPROVED
+  /// AUT-1682: stock transfer rejected; in-app notice to the requesting site.
+  STOCK_TRANSFER_REJECTED
+  /// AUT-1682: stock transfer shipped; in-app notice to the destination site.
+  STOCK_TRANSFER_SHIPPED
 }
 
 enum NotificationChannel {

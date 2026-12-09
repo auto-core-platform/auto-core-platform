@@ -356,6 +356,9 @@
     "notesOptional": "Note (optional)",
     "saved": "Pickerl recorded",
     "saveFailed": "Could not save Pickerl",
+    "openOrder": "Open §57a order:",
+    "markTaskDone": "Mark task in order {{order}} as done",
+    "taskCompleteFailed": "Could not complete the task",
     "reason": {
       "toleranceMonthKept": "Within tolerance: month stays {{month}}",
       "annualByAge": "Vehicle {{years}}+ years old: yearly",
@@ -490,7 +493,16 @@
     "empty": "No open campaigns.",
     "previous": "Previous",
     "next": "Next",
-    "pageOf": "Page {{page}} of {{pageCount}}"
+    "pageOf": "Page {{page}} of {{pageCount}}",
+    "due": {
+      "on": "Due {{date}}",
+      "mileage": "Due at {{mileage}}",
+      "overdue_one": "Overdue by {{count}} day",
+      "overdue_other": "Overdue by {{count}} days",
+      "today": "Due today",
+      "in_one": "In {{count}} day",
+      "in_other": "In {{count}} days"
+    }
   },
   "customerContact": {
     "noCall": "Do not call"

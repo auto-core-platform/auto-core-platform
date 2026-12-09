@@ -542,7 +542,8 @@
       "unhidePickerlFailed": "Pickerl-Erinnerung konnte nicht eingeblendet werden"
     },
     "vendors": {
-      "articlesLoadFailed": "Lieferantenartikel konnten nicht geladen werden"
+      "articlesLoadFailed": "Lieferantenartikel konnten nicht geladen werden",
+      "bankHistoryLoadFailed": "Änderungsverlauf der Bankdaten konnte nicht geladen werden"
     },
     "workshop": {
       "deleteTaskFailed": "Aufgabe konnte nicht gelöscht werden",

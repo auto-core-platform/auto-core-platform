@@ -4072,6 +4072,39 @@
         ]
       }
     },
+    "/api/vendors/{id}/bank-history": {
+      "get": {
+        "operationId": "VendorController_getBankHistory",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VendorBankChangeResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Vendor"
+        ]
+      }
+    },
     "/api/sales/invoices": {
       "post": {
         "operationId": "SalesController_createDraft",
@@ -21095,6 +21128,37 @@
         ]
       }
     },
+    "/api/stock-transfers/open-steps": {
+      "get": {
+        "operationId": "StockTransferController_openSteps",
+        "parameters": [
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockTransferOpenStepsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Count transfer steps waiting at one site (403 without membership on the site)",
+        "tags": [
+          "stock-transfers"
+        ]
+      }
+    },
     "/api/stock-transfers/{id}": {
       "get": {
         "operationId": "StockTransferController_detail",
@@ -29073,6 +29137,17 @@
           "retail_price": {
             "type": "number"
           },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "pcs",
+              "l",
+              "m",
+              "kg",
+              "set"
+            ],
+            "description": "Unit of measure; omitted keeps the current unit."
+          },
           "brandId": {
             "type": "integer"
           }
@@ -29255,11 +29330,16 @@
           },
           "name": {
             "type": "string"
+          },
+          "unit": {
+            "type": "string",
+            "description": "Unit of measure (pcs, l, m, kg, set)"
           }
         },
         "required": [
           "sku",
-          "name"
+          "name",
+          "unit"
         ]
       },
       "InventoryTransactionLocationDto": {
@@ -29616,6 +29696,10 @@
           "quantity_available": {
             "type": "number"
           },
+          "unit": {
+            "type": "string",
+            "description": "Unit of measure (pcs, l, m, kg, set)"
+          },
           "warehouse_location": {
             "type": "string"
           },
@@ -29672,6 +29756,7 @@
           "price",
           "status",
           "quantity_available",
+          "unit",
           "warehouse_location",
           "revision"
         ]
@@ -29956,6 +30041,10 @@
           "quantity_available": {
             "type": "number"
           },
+          "unit": {
+            "type": "string",
+            "description": "Unit of measure (pcs, l, m, kg, set)"
+          },
           "warehouse_location": {
             "type": "string"
           },
@@ -30002,13 +30091,27 @@
           "price",
           "status",
           "quantity_available",
+          "unit",
           "warehouse_location",
           "revision"
         ]
       },
       "CreateInventoryItemDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "unit": {
+            "type": "string",
+            "enum": [
+              "pcs",
+              "l",
+              "m",
+              "kg",
+              "set"
+            ],
+            "default": "pcs",
+            "description": "Unit of measure; defaults to pcs."
+          }
+        }
       },
       "AuditLogResponseDto": {
         "type": "object",
@@ -30287,6 +30390,14 @@
           },
           "account_number": {
             "type": "string"
+          },
+          "iban": {
+            "type": "string",
+            "nullable": true
+          },
+          "bic": {
+            "type": "string",
+            "nullable": true
           },
           "payment_term_days": {
             "type": "number",
@@ -32719,6 +32830,43 @@
           "updatedAt"
         ]
       },
+      "VendorBankChangeResponseDto": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "enum": [
+              "iban",
+              "bic"
+            ]
+          },
+          "oldValue": {
+            "type": "string",
+            "nullable": true,
+            "description": "Masked value"
+          },
+          "newValue": {
+            "type": "string",
+            "nullable": true,
+            "description": "Masked value"
+          },
+          "actorEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "occurredAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "oldValue",
+          "newValue",
+          "actorEmail",
+          "occurredAt"
+        ]
+      },
       "CreateInvoiceItemDto": {
         "type": "object",
         "properties": {
@@ -33023,6 +33171,14 @@
           },
           "order_number": {
             "type": "string"
+          },
+          "pickerl_task_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "pickerl_task_status": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -52360,6 +52516,10 @@
             "type": "string",
             "nullable": true
           },
+          "workshop_task_id": {
+            "type": "string",
+            "nullable": true
+          },
           "created_by_user_id": {
             "type": "string",
             "nullable": true
@@ -52414,6 +52574,10 @@
           },
           "notes": {
             "type": "string"
+          },
+          "workshop_task_id": {
+            "type": "string",
+            "description": "AUT-1808: §57a workshop task this record is captured for"
           }
         },
         "required": [
@@ -56019,6 +56183,19 @@
           "createdAt",
           "updatedAt",
           "lines"
+        ]
+      },
+      "StockTransferOpenStepsResponseDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number",
+            "example": 3,
+            "description": "Transfer steps the caller can act on at the site: approve/reject (OWNER/ADMIN) and ship at the source, receive at the destination."
+          }
+        },
+        "required": [
+          "count"
         ]
       },
       "StockTransferHistoryLineDto": {

@@ -1602,6 +1602,10 @@
       "public": true,
       "params": []
     },
+    "INVENTORY_UNIT_INVALID": {
+      "public": true,
+      "params": []
+    },
     "INVOICE_BILL_TO_CHANGED": {
       "public": false,
       "params": []
@@ -3462,6 +3466,10 @@
       "public": false,
       "params": []
     },
+    "VENDOR_BIC_INVALID": {
+      "public": true,
+      "params": []
+    },
     "VENDOR_HAS_LINKED_RECORDS": {
       "public": true,
       "params": [
@@ -3470,6 +3478,14 @@
         "vehiclePurchases",
         "vendorArticles"
       ]
+    },
+    "VENDOR_IBAN_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VENDOR_VALIDATION_FAILED": {
+      "public": true,
+      "params": []
     },
     "WARRANTY_CLAIM_CLOSED": {
       "public": true,
