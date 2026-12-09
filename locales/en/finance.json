@@ -380,6 +380,7 @@
       "receiveDialog": {
         "title": "Receive goods for {{orderNumber}}",
         "receiveNow": "Receive now",
+        "maxRemaining": "At most {{remaining}} open",
         "warehouse": "Target warehouse",
         "warehousePlaceholder": "Select warehouse"
       }
@@ -430,6 +431,10 @@
       "summaryItems": "Items",
       "summaryTax": "Tax",
       "summaryTotal": "Total",
+      "documentTotal": "Document total (gross)",
+      "summaryDifference": "Difference",
+      "postDifferenceDescription": "The total differs from the document by {{difference}}. Post anyway?",
+      "postAnyway": "Post anyway",
       "postConfirmTitle": "Are you sure?",
       "postConfirmDescription": "Posting this bill will lock it for further editing. Are you sure?",
       "vendorBillNumber": "Vendor bill #",
