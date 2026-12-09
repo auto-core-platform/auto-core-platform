@@ -133,7 +133,8 @@
     "NOT_FOUND": "Not found",
     "INVALID": "Invalid",
     "OPEN": "Open",
-    "COUNTING": "Counting"
+    "COUNTING": "Counting",
+    "ALL": "All"
   },
   "tyreSetStatus": {
     "NEW": "Not stored"

@@ -58,8 +58,12 @@
       "cost": "Cost",
       "value": "Value",
       "reason": "Reason",
+      "by": "By",
+      "balanceAfter": "Balance after",
       "actions": "Actions"
     },
+    "balanceAfterShort": "Stock {{qty}}",
+    "systemUser": "System",
     "loadingLedger": "Loading ledger…",
     "loadLedgerFailed": "Failed to load ledger.",
     "loadMore": "Load more",
@@ -547,7 +551,10 @@
       "createUnconfirmed": "Transfer not confirmed. Check the transfer list before requesting it again.",
       "sourceBinOptional": "Source bin (optional)",
       "requestedQtyAria": "Requested quantity for {{sku}}",
-      "sourceBinAria": "Source bin for {{sku}}"
+      "sourceBinAria": "Source bin for {{sku}}",
+      "availableAtSource": "Source: {{qty}} pcs",
+      "availableAtDest": "Dest.: {{qty}} pcs",
+      "qtyExceedsAvailable": "Only {{qty}} pcs available"
     },
     "errors": {
       "listLoadFailed": "Failed to load stock transfers",

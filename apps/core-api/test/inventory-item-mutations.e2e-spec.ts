@@ -115,7 +115,9 @@ describe('Inventory item mutations (e2e)', () => {
       type: 'PURCHASE_RECEIPT',
       quantity: '3',
       reference_id: 'manual-receipt',
+      balance_after: '3',
     });
+    expect(JSON.stringify(history.body)).not.toContain('@');
   });
 
   it.each([

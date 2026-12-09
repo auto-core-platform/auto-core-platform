@@ -2,6 +2,7 @@ import type { ColumnFiltersState } from '@tanstack/react-table'
 
 import type { StockTransfer } from '@/api/stock-transfers'
 import { parseStatusFilterValues } from '@/components/data-table/data-table-status-filter-chips'
+import { stockTransferMatchesSearch } from './stock-transfer-search'
 import type { DataTableQueryParams, FilterParam } from '@/hooks/useDataTableQuery'
 
 export const OPEN_TRANSFER_STATUSES = ['REQUESTED', 'APPROVED', 'SHIPPED'] as const
@@ -66,12 +67,6 @@ export function toggleTodoFilter(previous: ColumnFiltersState): ColumnFiltersSta
   return others.length === previous.length ? [...others, { id: TODO_FILTER_ID, value: '1' }] : others
 }
 
-function matchesSearch(row: StockTransfer, search: string) {
-  return [row.transferNumber, row.fromSiteName, row.toSiteName, row.status]
-    .filter(Boolean)
-    .some((value) => String(value).toLowerCase().includes(search))
-}
-
 /** Status/todo filters, other column filters (exact match), list search and sort of the client-side list. */
 export function filterAndSortTransfers(
   data: StockTransfer[],
@@ -82,7 +77,7 @@ export function filterAndSortTransfers(
   const columnFilters = params.filters.filter((filter) => filter.field !== 'status' && filter.field !== TODO_FILTER_ID)
   const rows = filterTransfersByStatusAndTodo(data, params.filters, activeSiteId)
     .filter((row) => columnFilters.every((filter) => String((row as Record<string, unknown>)[filter.field] ?? '') === filter.value))
-    .filter((row) => !search || matchesSearch(row, search))
+    .filter((row) => !search || stockTransferMatchesSearch(row, search))
   const field = params.sortField
   if (!field) return rows
   const direction = params.sortDirection === 'desc' ? -1 : 1

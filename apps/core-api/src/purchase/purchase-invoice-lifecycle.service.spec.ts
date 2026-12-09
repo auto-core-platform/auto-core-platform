@@ -18,6 +18,7 @@ describe('PurchaseInvoiceLifecycleService', () => {
         updateMany: jest.fn(),
         deleteMany: jest.fn(),
       },
+      purchaseInvoicePayment: { count: jest.fn() },
       purchaseInvoiceLine: {
         count: jest.fn(),
         findFirst: jest.fn(),
@@ -241,6 +242,73 @@ describe('PurchaseInvoiceLifecycleService', () => {
         where: { id: 'inv-1', tenant_id: 't-1', status: PurchaseInvoiceStatus.DRAFT },
         data: { total_amount: 100 },
       });
+    });
+  });
+
+  describe('cancel (AUT-1539)', () => {
+    const now = new Date('2026-12-09T10:00:00.000Z');
+
+    it('cancels a posted bill with reason, user and time and releases the order quantities', async () => {
+      mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.purchaseInvoicePayment.count.mockResolvedValue(0);
+      mockPrisma.purchaseInvoiceLine.findMany.mockResolvedValue([
+        { purchase_order_item_id: 'poi-1', quantity: 4 },
+        { purchase_order_item_id: null, quantity: 1 },
+      ]);
+
+      await service.cancel('t-1', 'u-1', 'inv-1', '  Zahlendreher  ', now);
+
+      expect(mockPrisma.purchaseOrderItem.updateMany).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.purchaseOrderItem.updateMany).toHaveBeenCalledWith({
+        where: { id: 'poi-1', tenant_id: 't-1' },
+        data: { quantity_invoiced: { decrement: 4 } },
+      });
+      expect(mockPrisma.purchaseInvoice.updateMany).toHaveBeenLastCalledWith({
+        where: { id: 'inv-1', tenant_id: 't-1', status: PurchaseInvoiceStatus.POSTED },
+        data: {
+          status: PurchaseInvoiceStatus.CANCELLED,
+          cancelled_at: now,
+          cancelled_by_user_id: 'u-1',
+          cancel_reason: 'Zahlendreher',
+        },
+      });
+    });
+
+    it('rejects a blank reason before touching the bill', async () => {
+      await expect(service.cancel('t-1', 'u-1', 'inv-1', '   ')).rejects.toMatchObject({
+        response: { code: 'PURCHASE_INVOICE_CANCEL_REASON_REQUIRED' },
+      });
+      expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('404 when the bill is not in this tenant', async () => {
+      mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 0 });
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValue(null);
+
+      await expect(service.cancel('t-1', 'u-1', 'foreign', 'x')).rejects.toThrow(NotFoundException);
+      expect(mockPrisma.purchaseInvoice.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: expect.objectContaining({ tenant_id: 't-1' }) }),
+      );
+    });
+
+    it('rejects drafts, paid and already cancelled bills with NOT_CANCELLABLE', async () => {
+      mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 0 });
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValue({ id: 'inv-1' });
+
+      await expect(service.cancel('t-1', 'u-1', 'inv-1', 'x')).rejects.toMatchObject({
+        response: { code: 'PURCHASE_INVOICE_NOT_CANCELLABLE' },
+      });
+      expect(mockPrisma.purchaseOrderItem.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('rejects a bill with active payments with HAS_PAYMENTS', async () => {
+      mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.purchaseInvoicePayment.count.mockResolvedValue(1);
+
+      await expect(service.cancel('t-1', 'u-1', 'inv-1', 'x')).rejects.toMatchObject({
+        response: { code: 'PURCHASE_INVOICE_HAS_PAYMENTS' },
+      });
+      expect(mockPrisma.purchaseOrderItem.updateMany).not.toHaveBeenCalled();
     });
   });
 });
