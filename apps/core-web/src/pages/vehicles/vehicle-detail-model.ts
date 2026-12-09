@@ -137,3 +137,8 @@ export function getActiveOrders(vehicle: VehicleDetailResponse): ActiveOrderRow[
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
   )
 }
+
+/** Open (not yet invoiced) orders that stay with the current holder when the vehicle is re-assigned. */
+export function getOpenOrdersForHolderChange(vehicle: VehicleDetailResponse): ActiveOrderRow[] {
+  return vehicle.customer ? getActiveOrders(vehicle) : []
+}

@@ -514,6 +514,29 @@ describe('VehicleDetail', () => {
       expect(screen.getByTestId('customer-search-value')).toHaveTextContent('cust-1')
     })
 
+    it('names open orders of the previous holder with links once another customer is picked', () => {
+      renderVehicle({
+        workshop_orders: [
+          { id: 'wo-open', order_number: 'WO-2026-0003', status: 'IN_PROGRESS', createdAt: '2026-02-01T10:00:00.000Z' },
+          { id: 'wo-done', order_number: 'WO-2026-0001', status: 'INVOICED', createdAt: '2026-01-01T10:00:00.000Z' },
+        ],
+      })
+      fireEvent.click(screen.getByRole('button', { name: d.changeCustomer }))
+      expect(screen.queryByRole('status')).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'pick-customer' }))
+      const notice = screen.getByRole('status')
+      expect(notice).toHaveTextContent('1 offener Vorgang bleibt beim bisherigen Halter')
+      expect(within(notice).getByRole('link', { name: 'WO-2026-0003' })).toHaveAttribute('href', '/workshop/orders/wo-open')
+      expect(within(notice).queryByRole('link', { name: 'WO-2026-0001' })).not.toBeInTheDocument()
+    })
+
+    it('shows no extra notice without open orders', () => {
+      renderVehicle({ workshop_orders: [], sales_orders: [] })
+      fireEvent.click(screen.getByRole('button', { name: d.changeCustomer }))
+      fireEvent.click(screen.getByRole('button', { name: 'pick-customer' }))
+      expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    })
+
     it('closes without saving when the customer did not change', async () => {
       renderVehicle()
       fireEvent.click(screen.getByRole('button', { name: d.changeCustomer }))

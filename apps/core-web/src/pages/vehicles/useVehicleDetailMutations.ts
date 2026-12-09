@@ -7,7 +7,7 @@ import { isVehicleUpdateOptimisticEligible } from '@/features/interaction/custom
 import { useOptimisticFieldSave } from '@/features/interaction/use-optimistic-field-save'
 import { getErrorMessage } from '@/lib/error-utils'
 import type { VehicleRegulatoryValues } from '@/components/vehicles/VehicleRegulatorySection'
-import type { VehicleDetailResponse } from './vehicle-detail-model'
+import { getCustomerName, getOpenOrdersForHolderChange, type VehicleDetailResponse } from './vehicle-detail-model'
 
 export type EditableVehicleField = 'make' | 'model' | 'year' | 'engine_code' | 'vin' | 'plate'
 
@@ -79,5 +79,15 @@ export function useChangeCustomer(vehicle: VehicleDetailResponse) {
     }
   }
 
-  return { openDialog, dialogProps: { open, onOpenChange: setOpen, selected, onSelect: setSelected, onSave: save } }
+  return { openDialog, dialogProps: {
+      open,
+      onOpenChange: setOpen,
+      selected,
+      onSelect: setSelected,
+      onSave: save,
+      // Only a real holder change leaves open orders with the previous holder.
+      openOrders: (selected?.id ?? null) === (vehicle.customer?.id ?? null) ? [] : getOpenOrdersForHolderChange(vehicle),
+      currentHolderName: vehicle.customer ? getCustomerName(vehicle.customer) : '',
+    },
+  }
 }
