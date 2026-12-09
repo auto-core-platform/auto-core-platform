@@ -437,7 +437,11 @@
           "pickDecision": "Choose for extra units",
           "excess_one": "{{count}} unit more than ordered",
           "excess_other": "{{count}} units more than ordered"
-        }
+        },
+        "deliveryNoteNumber": "Delivery note no.",
+        "receivedOn": "Delivery date",
+        "note": "Note",
+        "notePlaceholder": "e.g. box damaged"
       },
       "overDelivery": {
         "accepted_one": "{{count}} unit over-delivery accepted",
@@ -447,7 +451,18 @@
       },
       "onOrderSuggestion": "{{qty}} on order",
       "alreadyOrderedPurchaseOrder": "Already {{qty}} pcs ordered from {{partner}} ({{number}})",
-      "alreadyOrderedTransfer": "Already {{qty}} pcs in transit from {{partner}} ({{number}})"
+      "alreadyOrderedTransfer": "Already {{qty}} pcs in transit from {{partner}} ({{number}})",
+      "receipts": {
+        "title": "Goods receipts",
+        "empty": "No goods receipt booked yet.",
+        "loadError": "Goods receipts could not be loaded",
+        "noDeliveryNote": "—",
+        "colDate": "Date",
+        "colDeliveryNote": "Delivery note",
+        "colQuantities": "Quantities",
+        "colBy": "By",
+        "colNote": "Note"
+      }
     }
   },
   "purchaseBills": {

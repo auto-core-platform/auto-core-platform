@@ -41,6 +41,7 @@ export class StockTransferQueryService {
     return transfers.map((transfer) =>
       serializeStockTransfer(transfer, {
         includeSourceBin: access.accessBySite.has(transfer.from_site_id),
+        viewerUserId: access.userId,
       }),
     );
   }
@@ -69,7 +70,10 @@ export class StockTransferQueryService {
       throw new NotFoundException('Stock transfer not found');
     }
     await attachLineBins(this.prisma, access.tenantId, [transfer]);
-    const serialized = serializeStockTransfer(transfer, { includeSourceBin });
+    const serialized = serializeStockTransfer(transfer, {
+      includeSourceBin,
+      viewerUserId: access.userId,
+    });
     await attachLineAvailability(
       this.prisma,
       access.tenantId,

@@ -29,7 +29,13 @@ describe('site.validator', () => {
           { name: 'Entity', countryIso: 'AT' },
           { id: 'le-1' },
         ),
-      ).toThrow(ConflictException);
+      ).toThrow(
+        expect.objectContaining({
+          response: expect.objectContaining({
+            code: 'LEGAL_ENTITY_NAME_TAKEN',
+          }),
+        }),
+      );
     });
 
     it('passes for valid input', () => {

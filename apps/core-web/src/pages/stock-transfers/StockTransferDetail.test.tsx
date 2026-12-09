@@ -89,6 +89,7 @@ const baseTransfer: StockTransfer = {
   status: 'REQUESTED',
   version: 7,
   requestedByUserId: 'requester-1',
+  requestedByMe: false,
   approvedByUserId: null,
   shippedByUserId: null,
   receivedByUserId: null,
@@ -113,7 +114,6 @@ interface Scenario {
   role?: Role | null
   activeSiteId?: string | null
   memberSiteIds?: string[]
-  userId?: string
   catalog?: typeof inventoryItems
 }
 
@@ -144,7 +144,7 @@ function setup(scenario: Scenario = {}) {
   apiMocks.useAuth.mockReturnValue({ user: { uid: 'firebase-uid', email: 'u@example.test' } })
   apiMocks.useAuthSession.mockReturnValue({
     data: {
-      userId: scenario.userId ?? 'session-user',
+      userId: 'session-user',
       activeRole: scenario.role === undefined ? 'ADMIN' : scenario.role,
       activeSiteId: scenario.activeSiteId === undefined ? FROM_SITE : scenario.activeSiteId,
     },
@@ -427,7 +427,7 @@ describe('StockTransferDetail', () => {
     })
 
     it('offers only cancel to the requester without an admin role', () => {
-      setup({ role: 'SALES', userId: 'requester-1' })
+      setup({ role: 'SALES', transfer: { requestedByMe: true } })
       renderPage()
 
       expect(screen.getByRole('button', { name: 'Abbrechen' })).toBeInTheDocument()
@@ -478,17 +478,6 @@ describe('StockTransferDetail', () => {
       expect(screen.queryByRole('button', { name: actions.receiveStock })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: actions.returnUnreceived })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Abbrechen' })).not.toBeInTheDocument()
-    })
-
-    it('uses the firebase uid as current user when the session has no user id', () => {
-      setup({ role: 'SALES' })
-      apiMocks.useAuthSession.mockReturnValue({
-        data: { activeRole: 'SALES', activeSiteId: FROM_SITE },
-      })
-      apiMocks.useAuth.mockReturnValue({ user: { uid: 'requester-1' } })
-      renderPage()
-
-      expect(screen.getByRole('button', { name: 'Abbrechen' })).toBeInTheDocument()
     })
 
     it('disables the pending action buttons', () => {
@@ -1179,7 +1168,7 @@ describe('StockTransferDetail', () => {
     })
 
     it('omits approve and reject from both page and Cmd+K when role is SALES', async () => {
-      setup({ transfer: { status: 'REQUESTED' }, role: 'SALES', userId: 'requester-1' })
+      setup({ transfer: { status: 'REQUESTED', requestedByMe: true }, role: 'SALES' })
       const { container } = renderWithPalette()
 
       await waitFor(() => {

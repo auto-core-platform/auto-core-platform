@@ -9,7 +9,8 @@
     "columns": {
       "name": "Name",
       "members": "Members",
-      "status": "Status"
+      "status": "Status",
+      "updatedAt": "Last changed"
     },
     "createDialog": {
       "title": "Create tenant",
@@ -81,6 +82,25 @@
     "statusDialog": {
       "cancel": "Cancel",
       "srDescription": "Confirmation for activating or deactivating the tenant."
+    },
+    "history": {
+      "title": "History",
+      "loading": "Loading…",
+      "loadFailed": "Failed to load history.",
+      "emptyState": "No changes yet.",
+      "created": "Tenant created",
+      "updated": "Tenant changed",
+      "unknownActor": "Unknown",
+      "empty": "empty",
+      "on": "On",
+      "off": "Off",
+      "fields": {
+        "name": "Name",
+        "slug": "Slug",
+        "isActive": "Status",
+        "customFieldsEnabled": "Custom fields",
+        "publicApiWriteEnabled": "Public API (write)"
+      }
     },
     "features": {
       "title": "Features",

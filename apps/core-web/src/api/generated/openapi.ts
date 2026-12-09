@@ -575,6 +575,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchase-orders/{id}/receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PurchaseController_listReceipts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchase-orders/{id}/mark-as-sent": {
         parameters: {
             query?: never;
@@ -6577,6 +6593,22 @@ export interface paths {
         patch: operations["PlatformAdminController_update"];
         trace?: never;
     };
+    "/api/platform/tenants/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PlatformAdminController_findHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/platform/session": {
         parameters: {
             query?: never;
@@ -9197,6 +9229,33 @@ export interface components {
              * @description Target warehouse of the receipt. Optional when the site has exactly one warehouse; required otherwise (RECEIPT_WAREHOUSE_REQUIRED).
              */
             warehouseRootId?: string;
+            /** @description Delivery note number of the paper delivery. */
+            deliveryNoteNumber?: string;
+            /**
+             * @description Delivery date (YYYY-MM-DD); defaults to today.
+             * @example 2026-12-09
+             */
+            receivedOn?: string;
+            note?: string;
+        };
+        PurchaseReceiptUserResponseDto: {
+            id: string;
+            name: string;
+        };
+        PurchaseReceiptLineResponseDto: {
+            purchase_order_item_id: string;
+            quantity: number;
+        };
+        PurchaseReceiptResponseDto: {
+            id: string;
+            delivery_note_number: string | null;
+            /** @example 2026-12-09 */
+            received_on: string;
+            note: string | null;
+            received_by: components["schemas"]["PurchaseReceiptUserResponseDto"] | null;
+            /** Format: date-time */
+            createdAt: string;
+            lines: components["schemas"]["PurchaseReceiptLineResponseDto"][];
         };
         PurchaseOrderPaginatedResponseDto: {
             data: components["schemas"]["PurchaseOrderResponseDto"][];
@@ -10107,6 +10166,10 @@ export interface components {
         };
         /** @enum {string} */
         InvoiceStatus: "DRAFT" | "FINALIZED" | "ISSUED" | "PAID" | "CANCELLED";
+        InvoiceOrderRefDto: {
+            /** @example SO-2026-1001 */
+            order_number: string;
+        };
         /**
          * @description Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on.
          * @enum {string}
@@ -10157,8 +10220,22 @@ export interface components {
             /** @example RE-D-1042 */
             draft_number?: string;
             status: components["schemas"]["InvoiceStatus"];
+            /**
+             * @description VAT rates a line of this invoice may carry (legal entity country, AUT-1607). Set on the detail response.
+             * @example [
+             *       20,
+             *       13,
+             *       10,
+             *       0
+             *     ]
+             */
+            allowed_tax_rates?: number[];
             sales_order_id?: string | null;
             workshop_order_id?: string | null;
+            /** @description Origin sales order number, searchable in the list. */
+            sales_order?: components["schemas"]["InvoiceOrderRefDto"] | null;
+            /** @description Origin workshop order number, searchable in the list. */
+            workshop_order?: components["schemas"]["InvoiceOrderRefDto"] | null;
             /** @description Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on. */
             cost_bearer?: components["schemas"]["CostBearer"];
             /** @description Warranty claim shown on WARRANTY/GOODWILL invoices. */
@@ -10269,8 +10346,22 @@ export interface components {
             /** @example RE-D-1042 */
             draft_number?: string;
             status: components["schemas"]["InvoiceStatus"];
+            /**
+             * @description VAT rates a line of this invoice may carry (legal entity country, AUT-1607). Set on the detail response.
+             * @example [
+             *       20,
+             *       13,
+             *       10,
+             *       0
+             *     ]
+             */
+            allowed_tax_rates?: number[];
             sales_order_id?: string | null;
             workshop_order_id?: string | null;
+            /** @description Origin sales order number, searchable in the list. */
+            sales_order?: components["schemas"]["InvoiceOrderRefDto"] | null;
+            /** @description Origin workshop order number, searchable in the list. */
+            workshop_order?: components["schemas"]["InvoiceOrderRefDto"] | null;
             /** @description Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on. */
             cost_bearer?: components["schemas"]["CostBearer"];
             /** @description Warranty claim shown on WARRANTY/GOODWILL invoices. */
@@ -11642,6 +11733,9 @@ export interface components {
         SalesOrderInvoiceSummaryDto: {
             id: string;
             invoice_number?: string | null;
+            /** @description Draft number, shown until an invoice number is assigned. */
+            draft_number?: string;
+            status: components["schemas"]["InvoiceStatus"];
         };
         SalesOrderResponseDto: {
             customer_id: string;
@@ -16415,6 +16509,7 @@ export interface components {
             status: "REQUESTED" | "APPROVED" | "SHIPPED" | "COMPLETED" | "REJECTED" | "CANCELLED";
             version: number;
             requestedByUserId: string;
+            requestedByMe: boolean;
             approvedByUserId: string | null;
             shippedByUserId: string | null;
             receivedByUserId: string | null;
@@ -16667,6 +16762,28 @@ export interface components {
             isActive?: boolean;
             customFieldsEnabled?: boolean;
             publicApiWriteEnabled?: boolean;
+        };
+        PlatformTenantHistoryChangeDto: {
+            /** @description Changed tenant field (name, slug, isActive, ...) */
+            field: string;
+            /** @description JSON-encoded value before the change */
+            before: string | null;
+            /** @description JSON-encoded value after the change */
+            after: string | null;
+        };
+        PlatformTenantHistoryEntryDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            action: "CREATE" | "UPDATE" | "DELETE";
+            actorUserId: string | null;
+            actorEmail: string | null;
+            /** Format: date-time */
+            occurredAt: string;
+            changes: components["schemas"]["PlatformTenantHistoryChangeDto"][];
+        };
+        PlatformTenantHistoryResponseDto: {
+            data: components["schemas"]["PlatformTenantHistoryEntryDto"][];
         };
         PlatformSessionResponseDto: {
             userId: string;
@@ -20267,6 +20384,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PurchaseOrderResponseDto"];
+                };
+            };
+        };
+    };
+    PurchaseController_listReceipts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseReceiptResponseDto"][];
                 };
             };
         };
@@ -31982,6 +32120,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlatformTenantResponseDto"];
+                };
+            };
+        };
+    };
+    PlatformAdminController_findHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformTenantHistoryResponseDto"];
                 };
             };
         };
