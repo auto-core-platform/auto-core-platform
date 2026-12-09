@@ -600,12 +600,12 @@ describe('Global search (e2e)', () => {
     });
     // Task without its own mechanic: ownership falls back to the order's mechanic (ADR-0014 §2.2).
     for (const [suffix, mechanicId, key] of [
-      ['fremd', employee.id, 'orderOtherMechanic'],
-      ['eigen', techEmployee.id, 'orderOwnMechanic'],
+      ['fremd', employee.id, 'taskOtherMechanicOrder'],
+      ['eigen', techEmployee.id, 'taskOwnMechanicOrder'],
     ] as const) {
       const orderId = await createOrder(
         mainSiteId,
-        `WO-SRCH-${SUFFIX}-M${suffix}`,
+        `WO-MECH-${SUFFIX}-M${suffix}`,
         customer.id,
         vehicle.id,
       );
@@ -1210,7 +1210,7 @@ describe('Global search (e2e)', () => {
       const byPlate = await groupsFor(techToken, PLATE);
       expect(byPlate).toHaveLength(1);
       expect(byPlate[0].results.map((r) => r.id).sort()).toEqual(
-        [ids.mechanic_task, ids.orderOwnMechanic].sort(),
+        [ids.mechanic_task, ids.taskOwnMechanicOrder].sort(),
       );
     });
 
@@ -1228,7 +1228,7 @@ describe('Global search (e2e)', () => {
         `Ölservice Auftrag eigen ${SUFFIX}`,
       );
       expect(inheritedOwn[0].results.map((r) => r.id)).toEqual([
-        ids.orderOwnMechanic,
+        ids.taskOwnMechanicOrder,
       ]);
     });
 
