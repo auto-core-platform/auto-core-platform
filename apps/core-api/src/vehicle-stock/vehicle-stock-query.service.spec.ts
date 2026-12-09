@@ -446,6 +446,41 @@ describe('VehicleStockQueryService', () => {
       expect(draftWhere.OR).toBeDefined();
     });
 
+    it.each(['E12 5', 'e125', 'E12-5'])(
+      'search "%s" matches plate_normalized and compact draft plate, tenant and site scoped',
+      (search) => {
+        const { vehicleWhere, draftWhere } = buildVehicleListWhere(
+          'tenant-1',
+          'site-1',
+          undefined,
+          search,
+        );
+
+        expect(vehicleWhere.tenant_id).toBe('tenant-1');
+        expect(vehicleWhere.site_id).toBe('site-1');
+        expect(vehicleWhere.OR).toContainEqual({
+          plate_normalized: { contains: 'E125' },
+        });
+        expect(draftWhere.tenant_id).toBe('tenant-1');
+        expect(draftWhere.OR).toContainEqual({
+          plate: {
+            contains: search.replace(/[\s-]/g, ''),
+            mode: 'insensitive',
+          },
+        });
+      },
+    );
+
+    it('search of only separators adds no empty plate or VIN condition', () => {
+      const { vehicleWhere } = buildVehicleListWhere(
+        't',
+        's',
+        undefined,
+        ' - ',
+      );
+      expect(JSON.stringify(vehicleWhere.OR)).not.toContain('plate_normalized');
+    });
+
     it('mapDraftVehiclePurchase maps all fields correctly', () => {
       const purchase = {
         id: 'p-1',
