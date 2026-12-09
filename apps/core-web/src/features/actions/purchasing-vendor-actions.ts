@@ -4,7 +4,15 @@ import { FileUp, Package, PackageCheck, Pencil, Plus, Receipt, ReceiptText, Send
 
 import type { PurchaseOrder, Vendor } from '@/api/types'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
-import { canManagePurchaseOrders, canManageVendors } from './action-role-predicates'
+import {
+  canCreateBillFromPurchaseOrder,
+  canCreatePurchaseOrder,
+  canDeletePurchaseOrder,
+  canManageVendors,
+  canReceivePurchaseOrder,
+  canSendPurchaseOrder,
+  canUpdatePurchaseOrder,
+} from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionChild, type EntityActionDefinition } from './entity-action'
 import { buildActionDialogHref } from './use-action-dialog-param'
 
@@ -53,7 +61,7 @@ export function createPurchaseOrderListActions(t: TFunction<'finance'>) {
     kind: 'navigate',
     label: t('purchaseOrders.list.create'),
     icon: Plus,
-    isAllowed: canManagePurchaseOrders,
+    isAllowed: canCreatePurchaseOrder,
     isEnabled: () => true,
     run: (_record, { navigate }) => {
       navigate(APP_ROUTE_PATHS.purchaseOrderNew)
@@ -71,7 +79,7 @@ export function createPurchaseOrderListActions(t: TFunction<'finance'>) {
       description: t('purchaseOrders.list.deleteConfirm'),
       confirmLabel: t('actions.delete'),
     },
-    isAllowed: canManagePurchaseOrders,
+    isAllowed: canDeletePurchaseOrder,
     isEnabled: (order) => order.status === 'DRAFT',
     run: (order, { onDelete }) => {
       void onDelete(order.id)
@@ -90,7 +98,7 @@ export function createPurchaseOrderDetailActions(t: TFunction<'finance'>, unbill
     kind: 'run',
     label: t('actions.markAsSent'),
     icon: Send,
-    isAllowed: canManagePurchaseOrders,
+    isAllowed: canSendPurchaseOrder,
     isEnabled: (po) => po.status === 'DRAFT',
     run: (po, { onMarkAsSent }) => onMarkAsSent(po),
   }
@@ -103,7 +111,7 @@ export function createPurchaseOrderDetailActions(t: TFunction<'finance'>, unbill
     kind: 'navigate',
     label: t('purchaseOrders.detail.createBill', { count: unbilledCount }),
     icon: Receipt,
-    isAllowed: canManagePurchaseOrders,
+    isAllowed: canCreateBillFromPurchaseOrder,
     isEnabled: (po) => po.unbilledCount > 0,
     whenUnavailable: 'disable',
     run: (po, { navigate }) => {
@@ -119,7 +127,7 @@ export function createPurchaseOrderDetailActions(t: TFunction<'finance'>, unbill
     kind: 'dialog',
     label: t('actions.receiveGoods'),
     icon: PackageCheck,
-    isAllowed: canManagePurchaseOrders,
+    isAllowed: canReceivePurchaseOrder,
     isEnabled: (po) => po.status !== 'COMPLETED',
     run: (po, { onReceive }) => onReceive(po),
   }
@@ -132,7 +140,7 @@ export function createPurchaseOrderDetailActions(t: TFunction<'finance'>, unbill
     kind: 'dialog',
     label: t('purchaseOrders.detail.quickAddLabel'),
     icon: Plus,
-    isAllowed: canManagePurchaseOrders,
+    isAllowed: canUpdatePurchaseOrder,
     isEnabled: (po) => po.status === 'DRAFT',
     run: (po, { onQuickAdd }) => onQuickAdd(po),
   }
@@ -145,7 +153,7 @@ export function createPurchaseOrderDetailActions(t: TFunction<'finance'>, unbill
     kind: 'dialog',
     label: t('purchaseOrders.detail.editOrder'),
     icon: Pencil,
-    isAllowed: canManagePurchaseOrders,
+    isAllowed: canUpdatePurchaseOrder,
     isEnabled: (po) => po.status === 'SENT' || po.status === 'PARTIAL',
     run: (po, { onEdit }) => onEdit(po),
   }
@@ -158,7 +166,7 @@ export function createPurchaseOrderDetailActions(t: TFunction<'finance'>, unbill
     kind: 'run',
     label: t('purchaseOrders.detail.deleteItem'),
     icon: Trash2,
-    isAllowed: canManagePurchaseOrders,
+    isAllowed: canUpdatePurchaseOrder,
     isEnabled: (po) =>
       po.status === 'DRAFT' && po.items.some((item) => item.quantity_received === 0),
     children: (po): EntityActionChild<PurchaseOrderDetailActionRecord, PurchaseOrderActionContext>[] =>
@@ -197,7 +205,7 @@ export function createPurchaseOrderDetailActions(t: TFunction<'finance'>, unbill
       description: t('purchaseOrders.list.deleteConfirm'),
       confirmLabel: t('actions.delete'),
     },
-    isAllowed: canManagePurchaseOrders,
+    isAllowed: canDeletePurchaseOrder,
     isEnabled: (po) => po.status === 'DRAFT',
     run: (po, { onDeleteOrder }) => onDeleteOrder(po.id),
   }
@@ -255,7 +263,7 @@ export function createVendorDetailActions(t: TFunction<'finance'>) {
     kind: 'navigate',
     label: t('vendors.detail.purchaseOrder'),
     icon: Package,
-    isAllowed: canManageVendors,
+    isAllowed: canCreatePurchaseOrder,
     isEnabled: () => true,
     run: (vendor, { navigate }) => {
       navigate(`/purchase-orders/new?vendorId=${vendor.id}`)
