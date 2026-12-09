@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { useUpdatePOItem } from "@/api/purchase-orders";
 import type { PurchaseOrderItem } from "@/api/types";
+import { InfoHint } from "@/components/ui/info-hint";
 import { Input } from "@/components/ui/input";
 import { getErrorMessage } from "@/lib/error-utils";
 import { parseDecimalInput } from "@/lib/decimal-input";
@@ -39,8 +40,11 @@ export function UnitCostCell({
 
   if (item.quantity_received > 0) {
     return (
-      <span title={t("purchaseOrders.detail.costLockedReceived")} data-testid="po-cost-locked">
+      <span className="inline-flex items-center justify-end gap-1" data-testid="po-cost-locked">
         {label}
+        <InfoHint label={t("purchaseOrders.detail.editCost")} data-testid="po-cost-locked-hint">
+          {t("purchaseOrders.detail.costLockedReceived")}
+        </InfoHint>
       </span>
     );
   }
@@ -50,18 +54,21 @@ export function UnitCostCell({
     setDraft(null);
   };
 
-  const commit = () => {
+  const commit = (fromBlur = false) => {
     if (settled.current || draft === null) return;
     const value = parseDecimalInput(draft);
     if (value === null || value < 0) {
+      if (fromBlur) {
+        close();
+        return;
+      }
       toast.error(t("purchaseOrders.detail.toast.invalidCost"), {
         description: t("purchaseOrders.detail.toast.invalidCostHint"),
       });
-      close();
       return;
     }
     close();
-    if (value === Number(item.unit_cost)) return;
+    if (item.unit_cost != null && value === Number(item.unit_cost)) return;
     updateItem.mutate(
       { orderId, itemId: item.id, updates: { unitCost: value } },
       {
@@ -79,8 +86,9 @@ export function UnitCostCell({
         inputMode="decimal"
         aria-label={t("purchaseOrders.detail.editCost")}
         value={draft}
+        aria-invalid={parseDecimalInput(draft) === null || undefined}
         onChange={(e) => setDraft(e.target.value)}
-        onBlur={commit}
+        onBlur={() => commit(true)}
         onKeyDown={(e) => {
           if (e.key === "Enter") commit();
           else if (e.key === "Escape") close();
