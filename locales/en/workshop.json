@@ -346,7 +346,10 @@
         "upload": "Upload Photo / Video",
         "uploaded": "Uploaded ✓",
         "failed": "Upload failed — please retry",
-        "acceptedTypes": "Accepted: JPEG, PNG, WebP, MP4, MOV"
+        "acceptedTypes": "Accepted: JPEG, PNG, WebP, MP4, MOV",
+        "attached_one": "{{count}} file is sent with the finding",
+        "attached_other": "{{count}} files are sent with the finding",
+        "attachedList": "Attached files"
       },
       "requestPart": {
         "title": "Request a Part",

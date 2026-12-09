@@ -157,6 +157,14 @@ export class MechanicTaskDetailDto {
   })
   blockedByParts!: boolean;
 
+  @ApiProperty({
+    type: [String],
+    required: false,
+    description:
+      'Ids of the media this mechanic uploaded for the task; a finding without explicit media_ids carries all of them.',
+  })
+  mediaIds?: string[];
+
   @ApiProperty({ type: [MechanicTaskLineItemDto] })
   lineItems!: MechanicTaskLineItemDto[];
 
