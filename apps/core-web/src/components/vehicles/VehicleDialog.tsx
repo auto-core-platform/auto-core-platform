@@ -150,13 +150,6 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
     const submitVehicle = (data: VehicleFormValues) =>
         submit({ ...data, make: data.make.trim(), model: data.model.trim(), vin: normalizeVin(data.vin), ...regulatoryValues, year: Number(data.year), customer_id: selectedCustomer?.id || null })
 
-    const { plateConflict, guardedSubmit, openConflicting, confirmAnyway } = useVehiclePlateGuard({
-        form,
-        vehicle,
-        submitVehicle,
-        closeDialog: () => handleOpenChange(false),
-    })
-
     useEffect(() => {
         if (vehicle) {
             form.reset({
@@ -177,7 +170,6 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
     }, [vehicle, resetCustomer, form])
 
     const handleOpenChange = (newOpen: boolean) => {
-        plateConflict.clear()
         setOpen(newOpen)
         onOpenChange?.(newOpen)
         if (!newOpen && !isEdit) {
@@ -185,6 +177,14 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
             setSelectedCustomer(resetCustomer)
         }
     }
+
+    const { plateConflict, guardedSubmit, openConflicting, confirmAnyway } = useVehiclePlateGuard({
+        form,
+        vehicle,
+        submitVehicle,
+        isOpen,
+        onOpenChange: handleOpenChange,
+    })
 
     return (
         <Dialog open={isOpen} onOpenChange={handleOpenChange}>

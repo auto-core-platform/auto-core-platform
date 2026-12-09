@@ -42,6 +42,7 @@ type EditableFieldConfig = {
   emptyText?: string
   wide?: boolean
   schema?: ZodType<string>
+  onSave: (nextValue: string) => Promise<void> | void
 }
 
 function VehicleCustomerAssignment({ vehicle }: VehicleInfoCardProps) {
@@ -91,6 +92,7 @@ export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
   const editableFields: EditableFieldConfig[] = [
     {
       field: 'year',
+      onSave: (nextValue) => saveVehicleField('year', nextValue),
       label: t('detail.year'),
       value: vehicle.year > 0 ? String(vehicle.year) : '',
       placeholder: t('detail.placeholders.year'),
@@ -98,6 +100,7 @@ export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
     },
     {
       field: 'engine_code',
+      onSave: (nextValue) => saveVehicleField('engine_code', nextValue),
       label: t('detail.engine'),
       value: vehicle.engine_code,
       placeholder: t('detail.placeholders.engineCode'),
@@ -106,6 +109,7 @@ export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
     },
     {
       field: 'make',
+      onSave: (nextValue) => saveVehicleField('make', nextValue),
       label: t('detail.make'),
       value: vehicle.make,
       placeholder: t('detail.placeholders.make'),
@@ -114,6 +118,7 @@ export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
     },
     {
       field: 'model',
+      onSave: (nextValue) => saveVehicleField('model', nextValue),
       label: t('detail.model'),
       value: vehicle.model,
       placeholder: t('detail.placeholders.model'),
@@ -122,6 +127,7 @@ export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
     },
     {
       field: 'vin',
+      onSave: (nextValue) => saveVehicleField('vin', nextValue),
       label: t('detail.vin'),
       value: vehicle.vin,
       placeholder: t('detail.placeholders.vin'),
@@ -131,6 +137,7 @@ export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
     },
     {
       field: 'plate',
+      onSave: plateSave.savePlate,
       label: t('detail.plate'),
       value: vehicle.plate,
       placeholder: t('detail.placeholders.plate'),
@@ -168,12 +175,12 @@ export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
           </LazyNamespaceContentGate>
         ) : null}
         <div className='grid grid-cols-2 gap-3'>
-          {editableFields.map(({ field, label, value, placeholder, emptyText, ariaLabel, wide, schema }) => (
+          {editableFields.map(({ field, label, value, placeholder, emptyText, ariaLabel, wide, schema, onSave }) => (
             <div key={field} className={wide ? 'col-span-2' : undefined}>
               <div className='text-muted-foreground'>{label}</div>
               <InlineEdit
                 value={value}
-                onSave={(nextValue) => (field === 'plate' ? plateSave.savePlate(nextValue) : saveVehicleField(field, nextValue))}
+                onSave={onSave}
                 placeholder={placeholder}
                 emptyText={emptyText}
                 ariaLabel={ariaLabel}
