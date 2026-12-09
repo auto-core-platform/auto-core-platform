@@ -25,6 +25,7 @@ import { InvoiceInternalNote, invoiceInternalNote } from "./InvoiceInternalNote"
 import { invoiceEditorLineToPayloadItem } from "./invoice-draft-item-payload"
 import { useInvoiceDraftAutosave } from "./useInvoiceDraftAutosave"
 import { useInvoiceFinalize } from "./useInvoiceFinalize"
+import { supplyDatePayload } from "./invoice-draft-supply-dates"
 import { useInvoicePartSearch } from "./useInvoicePartSearch"
 
 /** The draft from the route, its linked sales order and the editor state. */
@@ -71,10 +72,11 @@ export default function InvoiceDraftEditPage() {
         ...invoiceEditorLineToPayloadItem(item),
         taxRate: item.tax_rate,
       })),
+      ...supplyDatePayload(editor.supplyDate, editor.supplyDateTo),
       notes: draftNotesRef.current,
       ...(internalNotesRef.current ? { internalNotes: internalNotesRef.current } : {}),
     }
-  }, [editor.customer, editor.items])
+  }, [editor.customer, editor.items, editor.supplyDate, editor.supplyDateTo])
   const autosave = useInvoiceDraftAutosave({
     invoiceId,
     invoice: record.invoice,

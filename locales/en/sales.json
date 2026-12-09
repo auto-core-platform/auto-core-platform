@@ -80,6 +80,7 @@
       "customer": "Customer",
       "date": "Date",
       "dueDate": "Due Date",
+      "supplyDate": "Supply date",
       "paymentTerms": "Payment terms",
       "lineItems": "Line Items",
       "columns": {
@@ -121,6 +122,9 @@
       "emailLabel": "Email: {{email}}",
       "invoiceDate": "Invoice Date",
       "dueDate": "Due Date",
+      "supplyDate": "Supply date",
+      "supplyDateTo": "Supply end (optional)",
+      "supplyRangeInvalid": "End before start",
       "dateRequired": "Date required",
       "subtotal": "Subtotal",
       "taxVat": "Tax (VAT)",
