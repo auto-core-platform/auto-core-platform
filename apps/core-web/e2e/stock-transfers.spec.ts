@@ -637,7 +637,7 @@ const DEFAULT_PART_ITEMS: PartLabelItem[] = [
 async function routeTransferDetail(
   page: Page,
   transfer: ReturnType<typeof createMockStockTransfer>,
-  options: { locations?: unknown[]; activeSiteId?: string; items?: unknown[] } = {},
+  options: { locations?: unknown[]; activeSiteId?: string; items?: unknown[]; history?: unknown[] | 'error' } = {},
 ) {
   if (options.activeSiteId) {
     await page.addInitScript(
@@ -682,6 +682,18 @@ async function routeTransferDetail(
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify(withPartLabels(transfer, (options.items as PartLabelItem[] | undefined) ?? DEFAULT_PART_ITEMS)),
+    })
+  })
+
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/stock-transfers/${BIN_DETAIL_ID}/history`), async (route) => {
+    if (options.history === 'error') {
+      await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'boom' }) })
+      return
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(options.history ?? []),
     })
   })
 
@@ -1478,6 +1490,90 @@ test.describe('Stock Transfer detail part labels (AUT-1679)', () => {
       })
     })
   }
+})
+
+/** AUT-1681: who did which step and when, with names instead of IDs. */
+test.describe('Stock Transfer detail history (AUT-1681)', () => {
+  const copy = deInventory.stockTransfers.detail.history
+  const line = (quantity: string) => ({ sku: 'OF-1043-VOL', name: 'Ölfilter', quantity })
+  const events = [
+    { id: 'requested', kind: 'REQUESTED', occurredAt: '2026-12-01T08:00:00.000Z', actorName: 'Ben Maier', reason: null, lines: [] },
+    { id: 'approved', kind: 'APPROVED', occurredAt: '2026-12-01T09:00:00.000Z', actorName: 'Anna Huber', reason: null, lines: [] },
+    { id: 'shipped', kind: 'SHIPPED', occurredAt: '2026-12-01T10:00:00.000Z', actorName: 'Anna Huber', reason: null, lines: [line('5.000')] },
+    { id: 'received-0', kind: 'RECEIVED', occurredAt: '2026-12-02T10:00:00.000Z', actorName: 'Ben Maier', reason: null, lines: [line('2.000')] },
+    { id: 'received-1', kind: 'RECEIVED', occurredAt: '2026-12-03T10:00:00.000Z', actorName: 'Ben Maier', reason: null, lines: [line('1.000')] },
+    { id: 'returned-2', kind: 'RETURNED', occurredAt: '2026-12-04T10:00:00.000Z', actorName: 'Anna Huber', reason: null, lines: [line('2.000')] },
+  ]
+  const shipped = () =>
+    createMockStockTransfer({
+      id: BIN_DETAIL_ID,
+      transferNumber: 'TR-2026-0001',
+      fromSiteId: MAIN_SITE_ID,
+      toSiteId: GRZ_SITE_ID,
+      status: 'COMPLETED',
+      version: 5,
+      requestedByUserId: 'e2e-test-user',
+      lines: [
+        {
+          id: 'line-1',
+          catalogItemId: CATALOG_ITEM_ID,
+          requestedQty: '5.000',
+          approvedQty: '5.000',
+          shippedQty: '5.000',
+          receivedQty: '3.000',
+          returnedQty: '2.000',
+          sourceLocationId: null,
+          destLocationId: null,
+        },
+      ],
+    })
+
+  for (const size of [
+    { width: 1280, height: 900, label: '1280' },
+    { width: 375, height: 800, label: '375' },
+  ]) {
+    test(`WHEN a transfer was approved, shipped, partly received and returned THEN every step shows name and time (${size.label}px)`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize(size)
+      await routeTransferDetail(page, shipped(), { activeSiteId: MAIN_SITE_ID, history: events })
+
+      const card = page.getByTestId('transfer-history-RECEIVED').first()
+      await card.scrollIntoViewIfNeeded()
+      await expect(page.getByTestId('transfer-history-RECEIVED')).toHaveCount(2)
+      await expect(page.getByTestId('transfer-history-APPROVED')).toContainText('Anna Huber')
+      await expect(page.getByTestId('transfer-history-REQUESTED')).toContainText('Ben Maier')
+      await expect(page.getByTestId('transfer-history-RETURNED')).toContainText('2 × OF-1043-VOL · Ölfilter')
+      await expect(page.getByText(/[0-9a-f]{8}-[0-9a-f]{4}-/)).toHaveCount(0)
+      await expectNoPageScroll(page)
+      await testInfo.attach(`stock-transfer-history-steps-de-${size.label}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    })
+  }
+
+  test('WHEN the history is empty THEN the empty text is shown at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    await routeTransferDetail(page, shipped(), { activeSiteId: MAIN_SITE_ID, history: [] })
+    await expect(page.getByText(copy.empty)).toBeVisible()
+    await testInfo.attach('stock-transfer-history-empty-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
+
+  test('WHEN the history request fails THEN an error is shown and the positions stay usable at 375px', async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    await routeTransferDetail(page, shipped(), { activeSiteId: MAIN_SITE_ID, history: 'error' })
+    await expect(page.getByRole('alert').filter({ hasText: deInventory.stockTransfers.errors.historyLoadFailed })).toBeVisible()
+    await testInfo.attach('stock-transfer-history-error-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
 })
 
 test.describe('Stock Transfer list site columns (AUT-1282)', () => {

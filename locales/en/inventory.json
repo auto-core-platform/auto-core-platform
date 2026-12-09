@@ -543,6 +543,23 @@
         "enterReturnQty": "Enter return quantity for at least one line",
         "approveQtyInvalid": "Approve quantity: 0 up to the requested quantity, max. 3 decimals"
       },
+      "history": {
+        "title": "History",
+        "empty": "No steps yet",
+        "timeUnknown": "Time not recorded",
+        "actorUnknown": "Unknown",
+        "steps": {
+          "REQUESTED": "Requested",
+          "APPROVED": "Approved",
+          "REJECTED": "Rejected",
+          "CANCELLED": "Cancelled",
+          "SHIPPED": "Shipped",
+          "RECEIVED": "Received",
+          "RETURNED": "Returned to stock"
+        },
+        "by": "by {{name}}",
+        "lineQty": "{{qty}} × {{label}}"
+      },
       "approveSourceBin": "Source bin (optional)",
       "approveQtyLabel": "Approve: {{part}}",
       "partialApproval": "Partial"
@@ -580,7 +597,8 @@
       "cancelFailed": "Failed to cancel stock transfer",
       "shipFailed": "Failed to ship stock transfer",
       "receiveFailed": "Failed to receive stock transfer",
-      "returnFailed": "Failed to return stock transfer"
+      "returnFailed": "Failed to return stock transfer",
+      "historyLoadFailed": "Could not load history"
     }
   },
   "tyreStorage": {

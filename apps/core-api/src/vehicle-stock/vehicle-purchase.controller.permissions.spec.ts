@@ -10,6 +10,7 @@ type Handler = (...args: never[]) => unknown;
 
 const HANDLERS = {
   create: { method: 'POST', path: '/api/vehicle-purchases' },
+  checkVin: { method: 'GET', path: '/api/vehicle-purchases/vin-check' },
   findAll: { method: 'GET', path: '/api/vehicle-purchases' },
   findOne: { method: 'GET', path: '/api/vehicle-purchases/p1' },
   updateDraft: { method: 'PATCH', path: '/api/vehicle-purchases/p1' },
