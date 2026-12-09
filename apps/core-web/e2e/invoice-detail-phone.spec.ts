@@ -917,7 +917,6 @@ test.describe('Invoice detail Positionen table overflow (AUT-1109)', () => {
   })
 })
 
-
 test.describe('Invoice PDF toast language (AUT-1604)', () => {
   test('WHEN the PDF download starts in DE THEN the loading toast is German, the download succeeds and there are no console or network errors', async ({
     page,
@@ -951,9 +950,11 @@ test.describe('Invoice PDF toast language (AUT-1604)', () => {
     const loadingToast = page.locator('[data-sonner-toast]').filter({ hasText: deCommon.pdf.preparing })
     await expect(loadingToast).toBeVisible()
     await expect(loadingToast).toHaveAttribute('data-mounted', 'true')
+    // Sonner fades the toast in; the screenshot is only readable once it is fully opaque.
+    await expect(loadingToast).toHaveCSS('opacity', '1')
     await expect(page.getByText('Preparing PDF')).toHaveCount(0)
     await testInfo.attach('aut-1604-pdf-preparing-toast-de-375', {
-      body: await page.screenshot(),
+      body: await loadingToast.screenshot(),
       contentType: 'image/png',
     })
 

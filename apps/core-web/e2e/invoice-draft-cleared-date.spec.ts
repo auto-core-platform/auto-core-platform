@@ -137,7 +137,10 @@ test.describe('Invoice finalize toast (AUT-1604)', () => {
     await expect(page).toHaveURL(new RegExp(`/sales/invoices/${INVOICE_ID}$`))
     const toast = page.locator('[data-sonner-toast]').filter({ hasText: copy.invoices.draft.finalizedSuccess })
     await expect(toast).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'RE-2026-0042' })).toBeVisible()
     await expect(toast).toHaveAttribute('data-mounted', 'true')
+    // Sonner fades the toast in; the screenshot is only readable once it is fully opaque.
+    await expect(toast).toHaveCSS('opacity', '1')
     await expect(toast.getByRole('button')).toHaveCount(0)
     await expect(page.getByRole('button', { name: deCommon.actions.open, exact: true })).toHaveCount(0)
     await testInfo.attach('aut-1604-finalize-toast-no-open-de-375', {
