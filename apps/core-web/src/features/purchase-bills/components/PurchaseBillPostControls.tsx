@@ -12,6 +12,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { cn, formatCurrency } from '@/lib/utils'
+import { formatSignedCurrency, summarizePriceDeviations } from '../price-deviation'
 import type { PurchaseBillFormModel } from '../form-model'
 
 function differenceTone(difference: number | null) {
@@ -48,6 +49,7 @@ export function PurchaseBillPostDialog({
   const { t } = useTranslation('finance')
   const { totalDifference, isPosting } = form
   const hasDifference = totalDifference !== null && totalDifference !== 0
+  const deviationSummary = summarizePriceDeviations(form.lines)
   const spinner = isPosting ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null
 
   return (
@@ -63,6 +65,18 @@ export function PurchaseBillPostDialog({
                 })
               : t('purchaseBills.form.postConfirmDescription')}
           </AlertDialogDescription>
+          {deviationSummary.count > 0 && (
+            <p
+              role="status"
+              data-testid="post-price-deviation-summary"
+              className="text-sm font-medium text-destructive"
+            >
+              {t('purchaseBills.form.postPriceDeviationSummary', {
+                count: deviationSummary.count,
+                total: formatSignedCurrency(deviationSummary.total),
+              })}
+            </p>
+          )}
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>{t('actions.cancel')}</AlertDialogCancel>

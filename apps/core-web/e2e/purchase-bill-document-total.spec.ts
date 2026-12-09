@@ -79,7 +79,7 @@ for (const viewport of VIEWPORTS) {
     test('difference is red at 140,00 vs 133,20 and turns green when the amounts match', async ({ page }, testInfo) => {
       const flowErrors = trackFlowErrors(page);
       const { saved } = await openDraft(page, '140.00');
-      await expect(documentTotalInput(page)).toHaveValue('140');
+      await expect(documentTotalInput(page)).toHaveValue('140,00');
       await expect(tile(page)).toContainText('6,80');
       await expect(tile(page)).toHaveClass(/text-destructive/);
       await tile(page).scrollIntoViewIfNeeded();
@@ -153,6 +153,8 @@ for (const viewport of VIEWPORTS) {
         .getByRole('button', { name: DE_FINANCE.actions.postBill })
         .click();
       await expect(page.getByText(DE_FINANCE.purchaseBills.form.toast.postFailed)).toBeVisible();
+      await expect(documentTotalInput(page)).toHaveValue('133,20');
+      await page.waitForTimeout(600);
       await attach(page, testInfo, `post-mismatch-rejected-de-${viewport.width}`);
     });
   });

@@ -1,5 +1,6 @@
 import type { PurchaseInvoiceLine, PurchaseInvoiceLineDto, UnbilledReceiptItem } from '@/api/types'
 import { generateId } from '@/lib/id'
+import { formatNumber } from '@/lib/format'
 import type { BillLine, ReceiptSummary } from './types'
 
 export const DEFAULT_TAX_RATE = 20
@@ -44,6 +45,12 @@ export function parseDocumentTotal(value: string): number | null {
   return Number.isFinite(parsed) && parsed >= 0 ? Math.round(parsed * 100) / 100 : null
 }
 
+/** Stored decimal string ("133.20") as the user types it in the app locale ("133,20"); '' when unset. */
+export function formatDocumentTotalInput(stored: string | null | undefined): string {
+  if (!stored || !Number.isFinite(Number(stored))) return ''
+  return formatNumber(stored, { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false })
+}
+
 /** Document total minus calculated total in cents precision; null while no document total is entered. */
 export function calculateTotalDifference(documentTotal: string, grandTotal: number): number | null {
   const entered = parseDocumentTotal(documentTotal)
@@ -76,6 +83,12 @@ export function groupReceiptSummaries(unbilledItems: UnbilledReceiptItem[]): Rec
   return Array.from(grouped.values()).sort((a, b) => a.number.localeCompare(b.number))
 }
 
+function parseOrderUnitCost(value: string | undefined): number | undefined {
+  if (value == null) return undefined
+  const parsed = parseFloat(value)
+  return Number.isFinite(parsed) ? parsed : undefined
+}
+
 export function mapInvoiceLinesToBillLines(lines: PurchaseInvoiceLine[]): BillLine[] {
   return lines.map((line) => ({
     tempId: line.id,
@@ -86,6 +99,7 @@ export function mapInvoiceLinesToBillLines(lines: PurchaseInvoiceLine[]): BillLi
     description: line.description,
     quantity: parseFloat(line.quantity),
     unitCost: parseFloat(line.unit_price),
+    orderUnitCost: parseOrderUnitCost(line.purchase_order_item?.unit_cost),
     // Prisma Decimal arrives as a JSON string ("20"); the DTO needs a number.
     taxRate: parseNumber(String(line.tax_rate), DEFAULT_TAX_RATE),
   }))

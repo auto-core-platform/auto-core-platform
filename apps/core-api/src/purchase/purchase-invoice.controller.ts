@@ -14,6 +14,7 @@ import {
   ApiCreatedResponse,
   ApiExtraModels,
   ApiHeader,
+  ApiBody,
   ApiOkResponse,
   ApiOperation,
   ApiQuery,
@@ -220,6 +221,7 @@ export class PurchaseInvoiceController {
   }
 
   @Patch(':id/post')
+  @ApiBody({ type: PostPurchaseInvoiceDto, required: false })
   @ApiOkResponse({ type: PurchaseInvoiceResponseDto })
   post(@Param('id') id: string, @Body() dto: PostPurchaseInvoiceDto = {}) {
     return this.service.post(id, dto);

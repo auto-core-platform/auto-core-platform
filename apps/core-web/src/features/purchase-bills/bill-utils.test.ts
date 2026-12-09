@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { UnbilledReceiptItem } from '@/api/types'
 import {
   calculateTotalDifference,
+  formatDocumentTotalInput,
   parseDocumentTotal,
   appendFreeTextLine,
   applyBillLineUpdates,
@@ -47,6 +48,22 @@ describe('parseDocumentTotal', () => {
     ['-5', null],
   ])('parses %j as %j', (input, expected) => {
     expect(parseDocumentTotal(input)).toBe(expected)
+  })
+})
+
+describe('formatDocumentTotalInput', () => {
+  it.each([
+    ['133.20', '133,20'],
+    ['140.00', '140,00'],
+    ['1234.5', '1234,50'],
+    [null, ''],
+    [undefined, ''],
+  ])('formats %j as %j', (stored, expected) => {
+    expect(formatDocumentTotalInput(stored)).toBe(expected)
+  })
+
+  it('round-trips through parseDocumentTotal', () => {
+    expect(parseDocumentTotal(formatDocumentTotalInput('133.20'))).toBe(133.2)
   })
 })
 
@@ -163,6 +180,7 @@ describe('mapInvoiceLinesToBillLines', () => {
         purchase_order_item: {
           id: 'poi-1',
           purchase_order_id: 'po-1',
+          unit_cost: '45.50',
           purchase_order: { id: 'po-1', order_number: 'PO-1' },
         },
         description: 'Part A',
@@ -183,6 +201,7 @@ describe('mapInvoiceLinesToBillLines', () => {
         description: 'Part A',
         quantity: 2,
         unitCost: 50,
+        orderUnitCost: 45.5,
         taxRate: 20,
       },
     ])

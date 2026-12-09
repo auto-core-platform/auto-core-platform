@@ -629,6 +629,37 @@
         ]
       }
     },
+    "/api/inventory/sku-lookup/{sku}": {
+      "get": {
+        "operationId": "InventoryController_lookupSku",
+        "parameters": [
+          {
+            "name": "sku",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkuLookupResultDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Find the item that already holds a part number (trimmed, case-insensitive)",
+        "tags": [
+          "Inventory"
+        ]
+      }
+    },
     "/api/inventory/capped-count": {
       "get": {
         "operationId": "InventoryController_cappedCount",
@@ -2486,7 +2517,7 @@
           }
         ],
         "requestBody": {
-          "required": true,
+          "required": false,
           "content": {
             "application/json": {
               "schema": {
@@ -21078,6 +21109,39 @@
         ]
       }
     },
+    "/api/platform/tenants/{id}/members": {
+      "get": {
+        "operationId": "PlatformAdminController_listMembers",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PlatformTenantMemberResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "platform-tenants"
+        ]
+      }
+    },
     "/api/platform/tenants/{id}/members/invite": {
       "post": {
         "operationId": "PlatformAdminController_inviteAdmin",
@@ -28140,6 +28204,22 @@
           "is_superseded"
         ]
       },
+      "SkuLookupResultDto": {
+        "type": "object",
+        "properties": {
+          "exists": {
+            "type": "boolean"
+          },
+          "itemId": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "exists",
+          "itemId"
+        ]
+      },
       "CappedListCountResponseDto": {
         "type": "object",
         "properties": {
@@ -29423,6 +29503,10 @@
           "purchase_order_id": {
             "type": "string"
           },
+          "unit_cost": {
+            "type": "string",
+            "example": "17.00"
+          },
           "purchase_order": {
             "$ref": "#/components/schemas/PurchaseInvoiceLinePurchaseOrderDto"
           }
@@ -29430,6 +29514,7 @@
         "required": [
           "id",
           "purchase_order_id",
+          "unit_cost",
           "purchase_order"
         ]
       },
@@ -54360,6 +54445,49 @@
         "required": [
           "name",
           "slug"
+        ]
+      },
+      "PlatformTenantMemberResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string",
+            "nullable": true
+          },
+          "role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TenantMemberRole"
+              }
+            ]
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "userId",
+          "email",
+          "displayName",
+          "role",
+          "isActive",
+          "createdAt"
         ]
       },
       "PlatformInviteRole": {

@@ -25,6 +25,7 @@ import {
   groupReceiptSummaries,
   mapInvoiceLinesToBillLines,
   calculateTotalDifference,
+  formatDocumentTotalInput,
   parseDocumentTotal,
   toLocalDateIsoString,
 } from '../bill-utils'
@@ -99,6 +100,7 @@ export function addReceiptLines(
       description: item.catalogItemName,
       quantity: item.quantityPending,
       unitCost: item.lastUnitCost,
+      orderUnitCost: item.lastUnitCost,
       taxRate: DEFAULT_TAX_RATE,
       maxQuantity: item.quantityPending,
     }))
@@ -558,7 +560,7 @@ export function usePurchaseBillForm({ initialData, onSuccess, onCancel }: Purcha
     formatDateField(initialData?.due_date, defaultDueDate),
   )
   const [documentTotal, setDocumentTotal] = useState(() =>
-    initialData?.document_total ? String(Number(initialData.document_total)) : '',
+    formatDocumentTotalInput(initialData?.document_total),
   )
   const [receiptFilter, setReceiptFilter] = useState('')
   const [isPosting, setIsPosting] = useState(false)
