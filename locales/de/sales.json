@@ -212,6 +212,8 @@
       "addLine": "Position hinzufügen",
       "searchParts": "Teile suchen…",
       "noParts": "Keine Teile gefunden.",
+      "freeLine": "Freie Position hinzufügen",
+      "freeLineNamed": "Freie Position „{{text}}“ hinzufügen",
       "lineLabel": "Position {{index}}",
       "lineNamed": "{{description}} (Position {{index}})",
       "columns": {
