@@ -77,10 +77,10 @@ export default function InvoiceListPage() {
     isDataTablePendingRow(row) || (row.status === singleStatusFilter && !(Number(row.paid_amount) > 0 && Number(row.outstanding_amount) > 0))
   ))
 
-  // "Open" covers issued and finalized; the API derives OVERDUE itself.
+  // "Open" and "overdue" are derived by the API: issued or finalized with a remaining balance (overdue: due date passed).
   const quickFilterOptions = [
     { key: 'draft', label: t('invoices.list.quickFilters.draft'), statuses: ['DRAFT'] },
-    { key: 'open', label: t('invoices.list.quickFilters.open'), statuses: ['ISSUED', 'FINALIZED'] },
+    { key: 'open', label: t('invoices.list.quickFilters.open'), statuses: ['OPEN'] },
     { key: 'overdue', label: t('invoices.list.quickFilters.overdue'), statuses: ['OVERDUE'] },
     { key: 'paid', label: t('invoices.list.quickFilters.paid'), statuses: ['PAID'] },
   ]

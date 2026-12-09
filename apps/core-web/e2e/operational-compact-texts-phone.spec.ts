@@ -2003,8 +2003,8 @@ test.describe('AUT-1112: Kompakte Texte leftovers (per-row repeats and empty-sta
         await mockCursorList(page, { path: '/api/sales/invoices', rows: [issuedInvoice] })
         await page.goto('/sales/invoices?filter_status=ISSUED')
         await expect(page.getByText('RE-2026-0001')).toBeVisible()
-        await expect(page.getByTestId('invoice-quick-filter-open')).toHaveAttribute('aria-pressed', 'true')
-        await expect(page.getByText(enumsLocale.status.ISSUED, { exact: true })).toHaveCount(0)
+        await expect(page.getByTestId('status-filter-chip-ISSUED')).toHaveText(enumsLocale.status.ISSUED)
+        await expect(page.getByText(enumsLocale.status.ISSUED, { exact: true })).toHaveCount(1)
         await testInfo.attach(`aut-1112-invoices-filtered-${language}-${viewport.name}`, {
           body: await page.screenshot(),
           contentType: 'image/png',

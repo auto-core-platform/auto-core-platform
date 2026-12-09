@@ -376,13 +376,13 @@ describe('InvoiceListPage', () => {
 
     await screen.findByText('RE-2026-0001')
     expect(screen.getByTestId('invoice-quick-filter-draft')).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByTestId('invoice-quick-filter-open')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByTestId('status-filter-chip-ISSUED')).toBeInTheDocument()
     const requests = vi.mocked(fetchWithAuth).mock.calls.map(([url]) => new URL(String(url), 'http://acp.test'))
     expect(requests.some((url) => !url.pathname.endsWith('/capped-count') && url.searchParams.get('status') === 'DRAFT,ISSUED')).toBe(true)
     expect(requests.some((url) => url.pathname.endsWith('/capped-count') && url.searchParams.get('status') === 'DRAFT,ISSUED')).toBe(true)
   })
 
-  it('WHEN a status chip is removed THEN the status leaves the request', async () => {
+  it('WHEN the Entwürfe quick filter is toggled off THEN the status leaves the request', async () => {
     renderPage('/sales/invoices?filter_status=DRAFT')
     fireEvent.click(await screen.findByTestId('invoice-quick-filter-draft'))
 
@@ -404,13 +404,16 @@ describe('InvoiceListPage', () => {
   })
 
   it.each([
-    ['OVERDUE', ['RE-2026-0001'], ['RE-2026-0002', 'RE-2026-0003', 'RE-2026-0004']],
+    ['OVERDUE', ['RE-2026-0001'], ['RE-2026-0002', 'RE-2026-0003', 'RE-2026-0005']],
+    ['OPEN', ['RE-2026-0001', 'RE-2026-0002'], ['RE-2026-0003', 'RE-2026-0005', 'RE-D-1042']],
     ['DRAFT', ['RE-D-1042'], ['RE-2026-0001', 'RE-2026-0002', 'RE-2026-0003']],
   ])('WHEN the unpaged list has filter_status=%s THEN only matching invoices remain', (status, shown, hidden) => {
     asMock(salesApi.useInvoices).mockReturnValue({
       data: [
-        makeInvoice({ id: 'inv-late', invoice_number: 'RE-2026-0001', status: 'ISSUED', due_date: '2020-01-01T00:00:00.000Z' }),
-        makeInvoice({ id: 'inv-future', invoice_number: 'RE-2026-0002', status: 'ISSUED', due_date: '2999-01-01T00:00:00.000Z' }),
+        makeInvoice({ id: 'inv-late', invoice_number: 'RE-2026-0001', status: 'ISSUED', due_date: '2020-01-01T00:00:00.000Z', outstanding_amount: '119.00' }),
+        makeInvoice({ id: 'inv-future', invoice_number: 'RE-2026-0002', status: 'ISSUED', due_date: '2999-01-01T00:00:00.000Z', outstanding_amount: '119.00' }),
+        // Fully credited: the status stays ISSUED, but nothing is left to pay.
+        makeInvoice({ id: 'inv-credited', invoice_number: 'RE-2026-0005', status: 'ISSUED', due_date: '2020-01-01T00:00:00.000Z', outstanding_amount: '0.00' }),
         makeInvoice({ id: 'inv-paid', invoice_number: 'RE-2026-0003', status: 'PAID', due_date: '2020-01-01T00:00:00.000Z' }),
         makeInvoice({ id: 'inv-draft', invoice_number: undefined, draft_number: 'RE-D-1042', status: 'DRAFT', due_date: '2999-01-01T00:00:00.000Z' }),
       ],
@@ -638,8 +641,8 @@ describe('InvoiceListPage', () => {
     renderPage('/sales/invoices?filter_status=ISSUED')
 
     await screen.findByText('RE-2026-0001')
-    expect(screen.getByTestId('invoice-quick-filter-open')).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.queryByText(deEnums.status.ISSUED)).not.toBeInTheDocument()
+    expect(screen.getByTestId('status-filter-chip-ISSUED')).toHaveTextContent(deEnums.status.ISSUED)
+    expect(screen.getAllByText(deEnums.status.ISSUED)).toHaveLength(1)
     expect(screen.queryByRole('columnheader', { name: deSales.invoices.list.columns.status })).not.toBeInTheDocument()
 
     cleanup()
@@ -651,7 +654,7 @@ describe('InvoiceListPage', () => {
 
     await screen.findByText('RE-2026-0001')
     expect(screen.getByRole('columnheader', { name: deSales.invoices.list.columns.status })).toBeInTheDocument()
-    expect(screen.getAllByText(deEnums.status.ISSUED)).toHaveLength(1)
+    expect(screen.getAllByText(deEnums.status.ISSUED)).toHaveLength(2)
     expect(screen.getAllByText(deEnums.status.DRAFT)).toHaveLength(1)
 
     cleanup()

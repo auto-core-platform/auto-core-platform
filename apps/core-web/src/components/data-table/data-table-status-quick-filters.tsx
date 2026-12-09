@@ -17,7 +17,7 @@ export function statusesWithoutQuickFilter(
 }
 
 function isQuickFilterActive(values: string[], statuses: readonly string[]) {
-  return statuses.some((status) => values.includes(status))
+  return statuses.every((status) => values.includes(status))
 }
 
 /** Adds or removes the statuses of one quick filter, keeping every other status in the URL value. */
