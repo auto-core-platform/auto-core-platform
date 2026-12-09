@@ -35,7 +35,8 @@ export function createSalesOrderInvoiceAction(
     icon: FileText,
     shortcutKey: 'i',
     isAllowed: canOpenBackOfficeDetail,
-    isEnabled: (order) => order.status !== 'INVOICED',
+    isEnabled: (order) => order.status !== 'INVOICED' && (order.invoice != null || order.items.length > 0),
+    whenUnavailable: (order) => (order.status === 'INVOICED' ? 'hide' : 'disable'),
     confirm: (order) => order.invoice ? null : ({
       title: t('orders.detail.createInvoiceTitle'),
       description: order.status === 'DRAFT'

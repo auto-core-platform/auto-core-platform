@@ -155,6 +155,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'INVOICE_ITEM_QUANTITY_INVALID',
   'INVOICE_TOTAL_NEGATIVE',
   'SALES_ORDER_HAS_INVOICE',
+  'SALES_ORDER_NO_ITEMS',
   'BRAND_EXTRACTION_UNAVAILABLE',
   'DRY_RUN_NOT_SUPPORTED',
   // Scanner integration type-3 errors (ADR-0044). The SOAP adapter maps them to A309xx status codes.

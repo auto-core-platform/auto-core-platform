@@ -68,6 +68,7 @@ export function SalesOrderHeaderActions({
       className="gap-2 max-sm:min-h-11"
       disabled={pending}
       aria-busy={pending}
+      title={!order.invoice && order.items.length === 0 ? t('orders.detail.createInvoiceNoItems') : undefined}
     />
   )
 }

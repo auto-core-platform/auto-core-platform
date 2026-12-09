@@ -634,6 +634,7 @@
     "RRP_MISSING_FOR_MARGIN_RULE": "Für die Preisberechnung fehlt die UVP. Bitte ergänzen Sie sie oder legen Sie einen Aufschlag fest.",
     "SALES_ORDER_HAS_INVOICE": "Zu diesem Auftrag gibt es bereits eine Rechnung. Sie wird jetzt geöffnet.",
     "SALES_ORDER_INVOICED_LOCKED": "Fakturierter Kundenauftrag: Positionen, Kunde und Fahrzeug sind gesperrt.",
+    "SALES_ORDER_NO_ITEMS": "Der Auftrag hat keine Positionen. Erfasse zuerst Positionen, dann kannst du eine Rechnung erstellen.",
     "SALES_ORDER_TAX_RATE_NOT_ALLOWED": "Dieser USt-Satz ist für den Rechtsträger nicht erlaubt.",
     "SALES_PICK_EXCEEDS_LINE": "Die Menge übersteigt die bestellte Menge.",
     "SALES_PICK_INSUFFICIENT_AVAILABLE": "Nicht genug freier Bestand zum Kommissionieren.",

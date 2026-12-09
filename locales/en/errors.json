@@ -634,6 +634,7 @@
     "RRP_MISSING_FOR_MARGIN_RULE": "The recommended retail price is missing for the price calculation. Enter it or set a markup.",
     "SALES_ORDER_HAS_INVOICE": "Order already has an invoice",
     "SALES_ORDER_INVOICED_LOCKED": "Sales order invoiced locked.",
+    "SALES_ORDER_NO_ITEMS": "Order has no items",
     "SALES_ORDER_TAX_RATE_NOT_ALLOWED": "This VAT rate is not allowed for this legal entity.",
     "SALES_PICK_EXCEEDS_LINE": "Pick quantity exceeds the ordered quantity.",
     "SALES_PICK_INSUFFICIENT_AVAILABLE": "Not enough free stock to pick this quantity.",
