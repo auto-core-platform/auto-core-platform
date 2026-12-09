@@ -367,6 +367,7 @@ async function routeMainGrzTransfers(
     })
   })
 
+  await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers/open-steps'), (route) => route.fulfill({ json: { count: 0 } }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers'), async (route) => {
     if (route.request().method() !== 'POST') {
       await route.fulfill({
@@ -646,6 +647,7 @@ async function routeTransferDetail(
     )
   }
 
+  await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers/open-steps'), (route) => route.fulfill({ json: { count: 0 } }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), async (route) => {
     await route.fulfill({
       status: 200,
@@ -1649,6 +1651,7 @@ test.describe('Stock transfer list filters (AUT-1665)', () => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MAIN_GRZ_SITES) }),
     )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers/open-steps'), (route) => route.fulfill({ json: { count: 0 } }))
     await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(transfers) }),
     )
