@@ -27,6 +27,7 @@ const apiMocks = vi.hoisted(() => ({
   useInventoryItem: vi.fn(),
   useLocations: vi.fn(),
   useStockTransfer: vi.fn(),
+  useStockTransferHistory: vi.fn(),
   useApproveStockTransfer: vi.fn(),
   useRejectStockTransfer: vi.fn(),
   useCancelStockTransfer: vi.fn(),
@@ -48,6 +49,7 @@ vi.mock('@/api/inventory', () => ({
 vi.mock('@/api/locations', () => ({ useLocations: apiMocks.useLocations }))
 vi.mock('@/api/stock-transfers', () => ({
   useStockTransfer: apiMocks.useStockTransfer,
+  useStockTransferHistory: apiMocks.useStockTransferHistory,
   useApproveStockTransfer: apiMocks.useApproveStockTransfer,
   useRejectStockTransfer: apiMocks.useRejectStockTransfer,
   useCancelStockTransfer: apiMocks.useCancelStockTransfer,
@@ -188,6 +190,7 @@ function setup(scenario: Scenario = {}) {
     },
   })
   apiMocks.useStockTransfer.mockReturnValue({ data: transfer, isLoading: false, error: null })
+  apiMocks.useStockTransferHistory.mockReturnValue({ data: [], isLoading: false, error: null })
   apiMocks.useApproveStockTransfer.mockReturnValue(mutations.approve)
   apiMocks.useRejectStockTransfer.mockReturnValue(mutations.reject)
   apiMocks.useCancelStockTransfer.mockReturnValue(mutations.cancel)
@@ -234,6 +237,25 @@ afterEach(() => {
 describe('StockTransferDetail', () => {
   beforeEach(() => {
     setup()
+  })
+
+  describe('history timeline (AUT-1681)', () => {
+    it('WHEN a cancelled step has no recorded actor and time THEN it shows Unbekannt and Zeit nicht erfasst', async () => {
+      setup({})
+      apiMocks.useStockTransferHistory.mockReturnValue({
+        data: [
+          { id: 'requested', kind: 'REQUESTED', occurredAt: '2026-12-01T08:00:00.000Z', actorName: 'Ben Maier', reason: null, lines: [] },
+          { id: 'cancelled', kind: 'CANCELLED', occurredAt: null, actorName: null, reason: 'Kein Bedarf', lines: [] },
+        ],
+        isLoading: false,
+        error: null,
+      })
+      renderPage()
+
+      const cancelled = await screen.findByTestId('transfer-history-CANCELLED')
+      expect(cancelled).toHaveTextContent(detail.history.actorUnknown)
+      expect(cancelled).toHaveTextContent(detail.history.timeUnknown)
+    })
   })
 
   describe('loading, not found and header', () => {
@@ -333,6 +355,7 @@ describe('StockTransferDetail', () => {
 
     it('renders sku, name and formatted quantities per line', () => {
       setup({
+        transfer: { status: 'APPROVED' },
         lines: [
           {
             ...baseLine,
@@ -429,7 +452,12 @@ describe('StockTransferDetail', () => {
       expect(within(lineRow()).getAllByRole('cell')[6]).toHaveTextContent('bin-1')
     })
 
-    it('loads locations only while ship or receive controls are visible', () => {
+    it('loads locations only while approve, ship or receive controls are visible', () => {
+      renderPage()
+      expect(apiMocks.useLocations).toHaveBeenLastCalledWith({ enabled: true })
+
+      cleanup()
+      setup({ role: 'SALES' })
       renderPage()
       expect(apiMocks.useLocations).toHaveBeenLastCalledWith({ enabled: false })
 
@@ -581,7 +609,74 @@ describe('StockTransferDetail', () => {
       fireEvent.click(screen.getByRole('button', { name: actions.approve }))
 
       await waitFor(() => expect(toast.success).toHaveBeenCalledWith(detail.toast.approved))
-      expect(mutations.approve.mutateAsync).toHaveBeenCalledWith({ expectedVersion: 7 })
+      expect(mutations.approve.mutateAsync).toHaveBeenCalledWith({
+        expectedVersion: 7,
+        lines: [{ id: 'line-1', approvedQty: 5 }],
+      })
+    })
+
+    it('sends the typed partial quantity and the chosen source bin', async () => {
+      const mutations = setup()
+      renderPage()
+
+      fireEvent.change(screen.getByLabelText(/Freigeben: BRK-001/), { target: { value: '2' } })
+      fireEvent.click(screen.getByRole('combobox'))
+      fireEvent.click(await screen.findByRole('option', { name: /A-2/ }))
+      fireEvent.click(screen.getByRole('button', { name: actions.approve }))
+
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith(detail.toast.approved))
+      expect(mutations.approve.mutateAsync).toHaveBeenCalledWith({
+        expectedVersion: 7,
+        lines: [{ id: 'line-1', approvedQty: 2, sourceLocationId: 'bin-2' }],
+      })
+    })
+
+    it('sends 0 for a position that is not delivered', async () => {
+      const mutations = setup()
+      renderPage()
+
+      fireEvent.change(screen.getByLabelText(/Freigeben: BRK-001/), { target: { value: '0' } })
+      fireEvent.click(screen.getByRole('button', { name: actions.approve }))
+
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith(detail.toast.approved))
+      expect(mutations.approve.mutateAsync).toHaveBeenCalledWith({
+        expectedVersion: 7,
+        lines: [{ id: 'line-1', approvedQty: 0 }],
+      })
+    })
+
+    it.each(['6', '-1', '', '1.2345'])('rejects the approve quantity "%s" without calling the API', (value) => {
+      const mutations = setup()
+      renderPage()
+
+      fireEvent.change(screen.getByLabelText(/Freigeben: BRK-001/), { target: { value } })
+      fireEvent.click(screen.getByRole('button', { name: actions.approve }))
+
+      expect(toast.error).toHaveBeenCalledWith(detail.toast.approveQtyInvalid)
+      expect(mutations.approve.mutateAsync).not.toHaveBeenCalled()
+    })
+
+    it('hides the source bin select and skips locations when the active site is not the source site', () => {
+      setup({ activeSiteId: TO_SITE })
+      renderPage()
+
+      expect(screen.getByLabelText(/Freigeben: BRK-001/)).toBeInTheDocument()
+      expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+      expect(apiMocks.useLocations).toHaveBeenLastCalledWith({ enabled: false })
+    })
+
+    it('flags a position approved below the request after approval', () => {
+      setup({ transfer: { status: 'APPROVED' }, lines: [{ ...baseLine, approvedQty: '2.000' }] })
+      renderPage()
+
+      expect(within(lineRow()).getByText(detail.partialApproval)).toBeInTheDocument()
+    })
+
+    it('shows no partial flag when the full quantity is approved', () => {
+      setup({ transfer: { status: 'APPROVED' }, lines: [{ ...baseLine, approvedQty: '5.000' }] })
+      renderPage()
+
+      expect(within(lineRow()).queryByText(detail.partialApproval)).not.toBeInTheDocument()
     })
 
     it('reports a failed action with the generic message', async () => {
@@ -1010,6 +1105,30 @@ describe('StockTransferDetail', () => {
       fireEvent.click(screen.getByRole('button', { name: actions.receiveStock }))
 
       await waitFor(() => expect(toast.error).toHaveBeenCalledWith(detail.toast.actionFailed))
+    })
+
+    it('marks the position the server names when a receive fails', async () => {
+      const mutations = setup(shipped)
+      mutations.receive.mutateAsync.mockRejectedValue({
+        response: {
+          status: 422,
+          data: {
+            code: 'STOCK_TRANSFER_RECEIVE_EXCEEDS_OUTSTANDING',
+            lineId: shipped.lines[0].id,
+            sku: 'SKU-1',
+            outstanding: '3',
+          },
+        },
+      })
+      renderPage()
+
+      fireEvent.change(within(lineRow('SKU-1')).getByPlaceholderText(detail.receiveQtyPlaceholder), {
+        target: { value: '9' },
+      })
+      fireEvent.click(screen.getByRole('button', { name: actions.receiveStock }))
+
+      await waitFor(() => expect(within(lineRow('SKU-1')).getByRole('alert')).toBeInTheDocument())
+      expect(within(lineRow('SKU-1')).getByRole('alert')).toHaveTextContent('SKU-1')
     })
 
     it('rejects returning without a quantity', () => {

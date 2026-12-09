@@ -25,6 +25,9 @@ import { createVehiclePurchaseActions } from '@/features/actions/vehicle-stock-a
 import { getErrorMessage } from '@/lib/error-utils'
 import { StockDataDiffDialog } from './StockDataDiffDialog'
 import { PurchaseYearField } from './PurchaseYearField'
+import { PurchaseFieldError } from './PurchaseFieldError'
+import { purchaseFieldA11y, toPurchaseIdentity, validatePurchaseIdentity } from './purchase-validation'
+import { PurchaseVinField, usePurchaseVinInStock } from './PurchaseVinField'
 import { useReceiveWithStockDiff } from './useReceiveWithStockDiff'
 
 const AUTO_SAVE_DEBOUNCE_MS = 750
@@ -60,7 +63,8 @@ const emptyForm: PurchaseForm = {
 function toPayload(form: PurchaseForm): CreateVehiclePurchaseInput | null {
   const year = Number(form.year)
   const purchase_price = Number(form.purchase_price)
-  if (!form.vin || !form.make || !form.model || !year || !purchase_price) {
+  const identity = toPurchaseIdentity(form)
+  if (!identity || !year || !purchase_price) {
     return null
   }
   if (form.seller_type === 'VENDOR' && !form.vendor_id) return null
@@ -69,9 +73,7 @@ function toPayload(form: PurchaseForm): CreateVehiclePurchaseInput | null {
     seller_type: form.seller_type,
     vendor_id: form.seller_type === 'VENDOR' ? form.vendor_id : undefined,
     customer_id: form.seller_type === 'CUSTOMER' ? form.customer_id : undefined,
-    vin: form.vin,
-    make: form.make,
-    model: form.model,
+    ...identity,
     year,
     plate: form.plate || undefined,
     color: form.color || undefined,
@@ -122,9 +124,10 @@ export default function VehiclePurchasePage() {
   const { mutateAsync: createPurchase } = useCreateVehiclePurchase()
   const [purchaseId, setPurchaseId] = useState(isNew ? '' : id)
   const { mutateAsync: updatePurchase } = useUpdateVehiclePurchase(purchaseId)
-  const { receive, stockDiffs, dismissStockDiffs } = useReceiveWithStockDiff(purchaseId)
-  const { data: vendorsResponse } = useVendors({ page: 1, pageSize: 50, filters: [] })
   const [form, setForm] = useState<PurchaseForm>(emptyForm)
+  const { vehicleId: vinInStockId, checkVin, learnFromError } = usePurchaseVinInStock(form.vin)
+  const { receive, stockDiffs, dismissStockDiffs } = useReceiveWithStockDiff(purchaseId, learnFromError)
+  const { data: vendorsResponse } = useVendors({ page: 1, pageSize: 50, filters: [] })
   const [customer, setCustomer] = useState<Customer | null>(null)
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const lastSavedSerialized = useRef<string | null>(null)
@@ -142,16 +145,21 @@ export default function VehiclePurchasePage() {
   }, [existing])
 
   const payload = useMemo(() => toPayload(form), [form])
+  const identityErrors = useMemo(() => validatePurchaseIdentity(form), [form])
   const isDraft = !existing || existing.status === 'DRAFT'
 
   useEffect(() => {
-    if (!isDraft || !payload) return
+    if (!isDraft || !payload || vinInStockId) return
     const serialized = JSON.stringify(payload)
     if (serialized === lastSavedSerialized.current) return
     const handle = window.setTimeout(() => {
       void (async () => {
         setSaveStatus('saving')
         try {
+          if (await checkVin()) {
+            setSaveStatus('idle')
+            return
+          }
           if (!purchaseId) {
             const created = await createPurchase(payload)
             setPurchaseId(created.id)
@@ -163,18 +171,25 @@ export default function VehiclePurchasePage() {
           }
           setSaveStatus('saved')
         } catch (error) {
-          setSaveStatus('error')
-          toast.error(getErrorMessage(error, t('purchase.saveFailed')))
+          if (learnFromError(error)) {
+            setSaveStatus('idle')
+          } else {
+            setSaveStatus('error')
+            toast.error(getErrorMessage(error, t('purchase.saveFailed')))
+          }
         }
       })()
     }, AUTO_SAVE_DEBOUNCE_MS)
     return () => window.clearTimeout(handle)
-  }, [payload, isDraft, purchaseId, navigate, createPurchase, updatePurchase])
+  }, [payload, isDraft, purchaseId, navigate, createPurchase, updatePurchase, checkVin, learnFromError, vinInStockId, t])
 
   const access = useActionAccess()
   const purchaseActions = useMemo(() => createVehiclePurchaseActions(t), [t])
 
-  const purchaseRecord = useMemo(() => ({ id: purchaseId, isDraft }), [isDraft, purchaseId])
+  const purchaseRecord = useMemo(
+    () => ({ id: purchaseId, isDraft: isDraft && !vinInStockId }),
+    [isDraft, purchaseId, vinInStockId],
+  )
   const purchaseRunContext = useMemo(() => ({ navigate, receive }), [navigate, receive])
   const publishedActions = useMemo(
     () => (purchaseId ? [purchaseActions.back, purchaseActions.receive] : []),
@@ -283,33 +298,38 @@ export default function VehiclePurchasePage() {
             />
           </div>
         )}
-        <label className="space-y-1 text-sm">
-          <span className="text-muted-foreground">{t('purchase.vin')}</span>
-          <Input
-            disabled={!isDraft}
-            value={form.vin}
-            onChange={(event) => setForm((current) => ({ ...current, vin: event.target.value }))}
-          />
-        </label>
+        <PurchaseVinField
+          value={form.vin}
+          disabled={!isDraft}
+          vehicleId={vinInStockId}
+          onChange={(vin) => setForm((current) => ({ ...current, vin }))}
+          onBlur={() => void checkVin()}
+          errors={identityErrors}
+        />
         <label className="space-y-1 text-sm">
           <span className="text-muted-foreground">{t('purchase.make')}</span>
           <Input
             disabled={!isDraft}
+            {...purchaseFieldA11y(identityErrors, 'make')}
             value={form.make}
             onChange={(event) => setForm((current) => ({ ...current, make: event.target.value }))}
           />
+          <PurchaseFieldError field="make" errors={identityErrors} />
         </label>
         <label className="space-y-1 text-sm">
           <span className="text-muted-foreground">{t('purchase.model')}</span>
           <Input
             disabled={!isDraft}
+            {...purchaseFieldA11y(identityErrors, 'model')}
             value={form.model}
             onChange={(event) => setForm((current) => ({ ...current, model: event.target.value }))}
           />
+          <PurchaseFieldError field="model" errors={identityErrors} />
         </label>
         <PurchaseYearField
           form={form}
           disabled={!isDraft}
+          error={identityErrors}
           onChange={(year) => setForm((current) => ({ ...current, year }))}
         />
         <label className="space-y-1 text-sm">

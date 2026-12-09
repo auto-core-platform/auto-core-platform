@@ -27,6 +27,53 @@ const TRANSFER_ID = 'transfer-dest-only-1'
 const CATALOG_ITEM_ID = 'catalog-1'
 
 test.describe('Stock Transfers — destination-only request and cancel', () => {
+  for (const width of [375, 1280]) {
+    test(`WHEN the active site is Graz and the create dialog opens at ${width}px THEN to shows Graz, from shows Vienna, and swap reverses without errors`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 })
+      await page.addInitScript((siteId) => window.localStorage.setItem('e2e-active-site-id', siteId), GRZ_SITE_ID)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MAIN_GRZ_SITES) }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/sites'), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MAIN_GRZ_SITES) }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers'), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
+      )
+
+      const errors = trackErrors(page)
+      const corePage = new AutoCorePage(page, DE_INVENTORY.stockTransfers.list.newTransfer)
+      await corePage.navigate('/stock-transfers')
+      await corePage.createButton.click()
+
+      const from = page.locator('#transfer-from-site')
+      const to = page.locator('#transfer-to-site')
+      await expect(to).toHaveText('Graz Workshop (GRZ)')
+      await expect(from).toHaveText('Vienna Workshop (MAIN)')
+      await testInfo.attach(`transfer-create-prefilled-sites-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+
+      const swap = page.getByRole('button', { name: DE_INVENTORY.stockTransfers.create.swapSites })
+      expect((await swap.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+      await swap.click()
+      await expect(to).toHaveText('Vienna Workshop (MAIN)')
+      await expect(from).toHaveText('Graz Workshop (GRZ)')
+      await testInfo.attach(`transfer-create-swapped-sites-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(errors).toEqual([])
+    })
+  }
+
   test('creates a request without source bins and cancels it', async ({ page }) => {
     let transfer = createMockStockTransfer({
       id: TRANSFER_ID,
@@ -637,7 +684,7 @@ const DEFAULT_PART_ITEMS: PartLabelItem[] = [
 async function routeTransferDetail(
   page: Page,
   transfer: ReturnType<typeof createMockStockTransfer>,
-  options: { locations?: unknown[]; activeSiteId?: string; items?: unknown[] } = {},
+  options: { locations?: unknown[]; activeSiteId?: string; items?: unknown[]; history?: unknown[] | 'error' } = {},
 ) {
   if (options.activeSiteId) {
     await page.addInitScript(
@@ -682,6 +729,18 @@ async function routeTransferDetail(
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify(withPartLabels(transfer, (options.items as PartLabelItem[] | undefined) ?? DEFAULT_PART_ITEMS)),
+    })
+  })
+
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/stock-transfers/${BIN_DETAIL_ID}/history`), async (route) => {
+    if (options.history === 'error') {
+      await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'boom' }) })
+      return
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(options.history ?? []),
     })
   })
 
@@ -1480,6 +1539,90 @@ test.describe('Stock Transfer detail part labels (AUT-1679)', () => {
   }
 })
 
+/** AUT-1681: who did which step and when, with names instead of IDs. */
+test.describe('Stock Transfer detail history (AUT-1681)', () => {
+  const copy = deInventory.stockTransfers.detail.history
+  const line = (quantity: string) => ({ sku: 'OF-1043-VOL', name: 'Ölfilter', quantity })
+  const events = [
+    { id: 'requested', kind: 'REQUESTED', occurredAt: '2026-12-01T08:00:00.000Z', actorName: 'Ben Maier', reason: null, lines: [] },
+    { id: 'approved', kind: 'APPROVED', occurredAt: '2026-12-01T09:00:00.000Z', actorName: 'Anna Huber', reason: null, lines: [] },
+    { id: 'shipped', kind: 'SHIPPED', occurredAt: '2026-12-01T10:00:00.000Z', actorName: 'Anna Huber', reason: null, lines: [line('5.000')] },
+    { id: 'received-0', kind: 'RECEIVED', occurredAt: '2026-12-02T10:00:00.000Z', actorName: 'Ben Maier', reason: null, lines: [line('2.000')] },
+    { id: 'received-1', kind: 'RECEIVED', occurredAt: '2026-12-03T10:00:00.000Z', actorName: 'Ben Maier', reason: null, lines: [line('1.000')] },
+    { id: 'returned-2', kind: 'RETURNED', occurredAt: '2026-12-04T10:00:00.000Z', actorName: 'Anna Huber', reason: null, lines: [line('2.000')] },
+  ]
+  const shipped = () =>
+    createMockStockTransfer({
+      id: BIN_DETAIL_ID,
+      transferNumber: 'TR-2026-0001',
+      fromSiteId: MAIN_SITE_ID,
+      toSiteId: GRZ_SITE_ID,
+      status: 'COMPLETED',
+      version: 5,
+      requestedByUserId: 'e2e-test-user',
+      lines: [
+        {
+          id: 'line-1',
+          catalogItemId: CATALOG_ITEM_ID,
+          requestedQty: '5.000',
+          approvedQty: '5.000',
+          shippedQty: '5.000',
+          receivedQty: '3.000',
+          returnedQty: '2.000',
+          sourceLocationId: null,
+          destLocationId: null,
+        },
+      ],
+    })
+
+  for (const size of [
+    { width: 1280, height: 900, label: '1280' },
+    { width: 375, height: 800, label: '375' },
+  ]) {
+    test(`WHEN a transfer was approved, shipped, partly received and returned THEN every step shows name and time (${size.label}px)`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize(size)
+      await routeTransferDetail(page, shipped(), { activeSiteId: MAIN_SITE_ID, history: events })
+
+      const card = page.getByTestId('transfer-history-RECEIVED').first()
+      await card.scrollIntoViewIfNeeded()
+      await expect(page.getByTestId('transfer-history-RECEIVED')).toHaveCount(2)
+      await expect(page.getByTestId('transfer-history-APPROVED')).toContainText('Anna Huber')
+      await expect(page.getByTestId('transfer-history-REQUESTED')).toContainText('Ben Maier')
+      await expect(page.getByTestId('transfer-history-RETURNED')).toContainText('2 × OF-1043-VOL · Ölfilter')
+      await expect(page.getByText(/[0-9a-f]{8}-[0-9a-f]{4}-/)).toHaveCount(0)
+      await expectNoPageScroll(page)
+      await testInfo.attach(`stock-transfer-history-steps-de-${size.label}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    })
+  }
+
+  test('WHEN the history is empty THEN the empty text is shown at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    await routeTransferDetail(page, shipped(), { activeSiteId: MAIN_SITE_ID, history: [] })
+    await expect(page.getByText(copy.empty)).toBeVisible()
+    await testInfo.attach('stock-transfer-history-empty-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
+
+  test('WHEN the history request fails THEN an error is shown and the positions stay usable at 375px', async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    await routeTransferDetail(page, shipped(), { activeSiteId: MAIN_SITE_ID, history: 'error' })
+    await expect(page.getByRole('alert').filter({ hasText: deInventory.stockTransfers.errors.historyLoadFailed })).toBeVisible()
+    await testInfo.attach('stock-transfer-history-error-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
+})
+
 test.describe('Stock Transfer list site columns (AUT-1282)', () => {
   test('WHEN the active site is the source site THEN the source site name is shown instead of a dash at 375px', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
@@ -1620,6 +1763,130 @@ test.describe('Stock Transfer list site columns (AUT-1282)', () => {
   })
 })
 
+test.describe('Stock transfer partial approval (AUT-1672)', () => {
+  function requestedTransfer(status: 'REQUESTED' | 'APPROVED', approved: string) {
+    return createMockStockTransfer({
+      id: BIN_DETAIL_ID,
+      transferNumber: 'TR-2026-0001',
+      fromSiteId: MAIN_SITE_ID,
+      fromSiteName: 'Vienna Workshop',
+      toSiteId: GRZ_SITE_ID,
+      toSiteName: 'Graz Workshop',
+      status,
+      version: status === 'REQUESTED' ? 1 : 2,
+      requestedByUserId: 'e2e-test-user',
+      lines: [
+        {
+          id: 'line-1',
+          catalogItemId: CATALOG_ITEM_ID,
+          requestedQty: '3.000',
+          approvedQty: approved,
+          shippedQty: '0.000',
+          receivedQty: '0.000',
+          returnedQty: '0.000',
+          sourceLocationId: null,
+          destLocationId: null,
+        },
+      ],
+    })
+  }
+
+  for (const { width, height } of PHONE_SIZES) {
+    test(`WHEN 3 are requested and 2 are approved at ${width}px THEN approve sends approvedQty 2 and the detail shows the partial approval`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height })
+      const consoleErrors: string[] = []
+      page.on('console', (msg) => {
+        if (msg.type() === 'error' && !msg.text().startsWith('Failed to load resource')) consoleErrors.push(msg.text())
+      })
+      page.on('pageerror', (error) => consoleErrors.push(error.message))
+      let approveBody: unknown = null
+      let transfer = requestedTransfer('REQUESTED', '0.000')
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/stock-transfers/${BIN_DETAIL_ID}/approve`), async (route) => {
+        approveBody = route.request().postDataJSON()
+        transfer = requestedTransfer('APPROVED', '2.000')
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(transfer) })
+      })
+      await routeTransferDetail(page, transfer, { locations: QA_BINS, activeSiteId: MAIN_SITE_ID })
+      // routeTransferDetail registered its own detail route first; the later one below wins for refetches.
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/stock-transfers/${BIN_DETAIL_ID}`), async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(withPartLabels(transfer, DEFAULT_PART_ITEMS)),
+        })
+      })
+
+      const row = page.locator('[data-table-row="true"]')
+      const qty = page.getByLabel(/Freigeben: FILTER-01/)
+      await expect(qty).toHaveValue('3')
+      await qty.fill('2')
+      await expect(qty).toHaveValue('2')
+      expect(await controlsShorterThan44(row)).toEqual([])
+      await expectNoPageScroll(page)
+      await qty.scrollIntoViewIfNeeded()
+      await testInfo.attach(`partial-approval-input-de-${width}`, {
+        body: await row.screenshot(),
+        contentType: 'image/png',
+      })
+
+      await page.getByRole('button', { name: DE_INVENTORY.actions.approve }).click()
+
+      const toast = page.getByText(detailCopy.toast.approved).first()
+      await expect(toast).toBeVisible()
+      expect(approveBody).toEqual({ expectedVersion: 1, lines: [{ id: 'line-1', approvedQty: 2 }] })
+      await expect(row.getByText(detailCopy.partialApproval)).toBeVisible()
+      await expect(toast).toBeHidden({ timeout: 15000 })
+      await row.getByText(detailCopy.partialApproval).scrollIntoViewIfNeeded()
+      await testInfo.attach(`partial-approval-deviation-de-${width}`, {
+        body: await row.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(consoleErrors).toEqual([])
+    })
+  }
+
+  test('WHEN the approve quantity exceeds the request THEN no request is sent and the error shows', async ({ page }, testInfo) => {
+    let approveCalls = 0
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/stock-transfers/${BIN_DETAIL_ID}/approve`), async (route) => {
+      approveCalls += 1
+      await route.abort()
+    })
+    await routeTransferDetail(page, requestedTransfer('REQUESTED', '0.000'), { activeSiteId: MAIN_SITE_ID })
+
+    await page.getByLabel(/Freigeben: FILTER-01/).fill('4')
+    await page.getByRole('button', { name: DE_INVENTORY.actions.approve }).click()
+
+    const toast = page.getByText(detailCopy.toast.approveQtyInvalid).first()
+    await expect(toast).toBeVisible()
+    await page.waitForTimeout(500)
+    expect(approveCalls).toBe(0)
+    await testInfo.attach('partial-approval-invalid-qty-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('WHEN an approved transfer has less approved than requested THEN the list marks it next to the status at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.addInitScript((siteId) => window.localStorage.setItem('e2e-active-site-id', siteId), MAIN_SITE_ID)
+    const partial = requestedTransfer('APPROVED', '2.000')
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MAIN_GRZ_SITES) })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers'), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([partial]) })
+    })
+
+    await new AutoCorePage(page, '').navigate('/stock-transfers')
+
+    await expect(page.locator('main').getByText(DE_INVENTORY.stockTransfers.list.partialApproval)).toBeVisible()
+    await testInfo.attach('partial-approval-list-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+})
+
 /**
  * AUT-1665: status filter (default open) and the "Zu erledigen" view for the active site.
  */
@@ -1709,4 +1976,101 @@ test.describe('Stock transfer list filters (AUT-1665)', () => {
     await testInfo.attach('stock-transfers-status-filter-empty-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors).toEqual([])
   })
+})
+
+/** AUT-1674: a 422 from ship/receive names part number and bin code, and marks the position. */
+test.describe('Stock Transfer action errors name the position (AUT-1674)', () => {
+  const failures = [
+    {
+      name: 'ship-insufficient-stock',
+      status: 'APPROVED' as const,
+      quantities: { approved: '100.000', shipped: '0.000', received: '0.000' },
+      activeSiteId: MAIN_SITE_ID,
+      endpoint: 'ship',
+      button: DE_INVENTORY.actions.ship,
+      body: {
+        code: 'STOCK_TRANSFER_INSUFFICIENT_STOCK',
+        lineId: 'line-1',
+        sku: 'OF-1007-MAH',
+        locationCode: 'WH-VIE-01-A01',
+        available: '5',
+        requested: '100',
+      },
+      expected: 'OF-1007-MAH: auf WH-VIE-01-A01 nur 5 Stk. verfügbar (100 benötigt).',
+    },
+    {
+      name: 'receive-frozen-bin',
+      status: 'SHIPPED' as const,
+      quantities: { approved: '4.000', shipped: '4.000', received: '1.000' },
+      activeSiteId: GRZ_SITE_ID,
+      endpoint: 'receive',
+      button: DE_INVENTORY.actions.receiveStock,
+      body: {
+        code: 'STOCK_TRANSFER_DEST_BIN_FROZEN',
+        lineId: 'line-1',
+        sku: 'OF-1007-MAH',
+        locationCode: 'WH-GRZ-01-B07',
+      },
+      expected: 'OF-1007-MAH: Der Rest muss auf WH-GRZ-01-B07 gebucht werden.',
+    },
+  ]
+
+  for (const failure of failures) {
+    for (const size of [
+      { width: 1280, height: 900 },
+      { width: 375, height: 812 },
+    ]) {
+      test(`WHEN ${failure.endpoint} fails with ${failure.body.code} THEN the toast and the position name part and bin, no UUID (${size.width}px)`, async ({
+        page,
+      }, testInfo) => {
+        const consoleErrors: string[] = []
+        const failedResponses: string[] = []
+        page.on('console', (msg) => {
+          if (msg.type() === 'error' && !msg.text().startsWith('Failed to load resource')) consoleErrors.push(msg.text())
+        })
+        page.on('pageerror', (error) => consoleErrors.push(error.message))
+        page.on('response', (res) => {
+          const mockedAction = res.url().endsWith(`/api/stock-transfers/${BIN_DETAIL_ID}/${failure.endpoint}`)
+          if (res.url().includes('/api/stock-transfers') && !mockedAction && res.status() >= 400) {
+            failedResponses.push(`${res.request().method()} ${res.url()} ${res.status()}`)
+          }
+        })
+        await page.setViewportSize(size)
+        await routeTransferDetail(page, binTransfer(failure.status, failure.quantities), {
+          locations: QA_BINS,
+          activeSiteId: failure.activeSiteId,
+          items: [{ id: CATALOG_ITEM_ID, sku: 'OF-1007-MAH', name: 'Oil Filter' }],
+        })
+        await page.route(
+          AutoCorePage.apiRouteMatcher(`/api/stock-transfers/${BIN_DETAIL_ID}/${failure.endpoint}`),
+          async (route) => {
+            await route.fulfill({
+              status: 422,
+              contentType: 'application/json',
+              body: JSON.stringify({ statusCode: 422, message: 'x', ...failure.body }),
+            })
+          },
+        )
+
+        const row = page.locator('[data-table-row="true"]')
+        if (failure.endpoint === 'receive') {
+          await row.getByPlaceholder(detailCopy.receiveQtyPlaceholder).fill('3')
+        }
+        await page.getByRole('button', { name: failure.button, exact: true }).click()
+
+        await expect(row.getByRole('alert')).toHaveText(failure.expected)
+        await expect(page.getByText(failure.expected)).toHaveCount(1)
+        await expect(page.locator('[data-sonner-toast]').getByText(DE_INVENTORY.stockTransfers.detail.toast.actionFailed)).toBeVisible()
+        await expect(page.locator('body')).not.toContainText(SOURCE_BIN_UUID)
+        expect(consoleErrors).toEqual([])
+        expect(failedResponses).toEqual([])
+        await row.getByRole('alert').scrollIntoViewIfNeeded()
+        await expect(row.getByRole('alert')).toBeInViewport({ ratio: 1 })
+        await testInfo.attach(`stock-transfer-${failure.name}-de-${size.width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+      })
+    }
+  }
 })
