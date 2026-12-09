@@ -1329,6 +1329,7 @@ test.describe('Inventory ledger on a phone (AUT-973)', () => {
         quantity: '-1',
         type: 'ADJUSTMENT',
         reference_id: 'manual-adjustment',
+        reference: { kind: 'MANUAL_ADJUSTMENT', number: null, document_id: null },
         reason: 'BREAKAGE',
         note: 'Karton gerissen',
         created_by_name: 'Anna Lager',
@@ -1343,7 +1344,7 @@ test.describe('Inventory ledger on a phone (AUT-973)', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await new AutoCorePage(page, '').navigate(`/inventory/${ledgerItem.id}/ledger`);
     const table = page.getByTestId('inventory-ledger-table');
-    const correction = table.getByRole('row').filter({ hasText: 'manual-adjustment' });
+    const correction = table.getByRole('row').filter({ hasText: 'Manuelle Korrektur' });
     await expect(correction.getByText('Anna Lager')).toBeVisible();
     await expect(correction.getByText(/Karton gerissen/)).toBeVisible();
     await expect(correction.getByTestId('ledger-balance-after')).toHaveText('Bestand 11');
@@ -1361,7 +1362,7 @@ test.describe('Inventory ledger on a phone (AUT-973)', () => {
 
     await page.setViewportSize({ width: 375, height: 812 });
     const list = page.getByTestId('inventory-ledger-mobile-list');
-    const card = list.getByRole('listitem').filter({ hasText: 'manual-adjustment' });
+    const card = list.getByRole('listitem').filter({ hasText: 'Manuelle Korrektur' });
     await card.scrollIntoViewIfNeeded();
     await expect(card).toContainText(`${DE_INVENTORY.ledger.columns.by}: Anna Lager`);
     await expect(card).toContainText('Karton gerissen');
