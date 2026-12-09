@@ -23,6 +23,15 @@ async function openMenu(page: Page, count: number, width = 1280) {
   return entry
 }
 
+/** The toast fades in: wait until it is opaque and in place, then capture the toast itself. */
+async function settledToastShot(page: Page) {
+  const toast = page.locator('[data-sonner-toast]').first()
+  await expect(toast).toHaveCSS('opacity', '1')
+  await expect(toast).toHaveAttribute('data-visible', 'true')
+  await page.waitForTimeout(500)
+  return toast.screenshot()
+}
+
 test.describe('Stock transfers — open steps in the menu (AUT-1682)', () => {
   test('shows the steps waiting for the active site', async ({ page }, testInfo) => {
     const entry = await openMenu(page, 3)
@@ -66,9 +75,8 @@ test.describe('Stock transfers — open steps in the menu (AUT-1682)', () => {
       },
     )
 
-    const toast = page.getByText('Neue Anfrage TR-2026-0042 aus Graz')
-    await expect(toast).toBeVisible()
-    await testInfo.attach('transfer-notice-new-request-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    await expect(page.getByText('Neue Anfrage TR-2026-0042 aus Graz')).toBeVisible()
+    await testInfo.attach('transfer-notice-new-request-de-1280', { body: await settledToastShot(page), contentType: 'image/png' })
   })
 
   test('a shipment notice at the destination site shows the position count', async ({ page }, testInfo) => {
@@ -89,6 +97,6 @@ test.describe('Stock transfers — open steps in the menu (AUT-1682)', () => {
     )
 
     await expect(page.getByText('TR-2026-0043 versendet (3 Pos.)')).toBeVisible()
-    await testInfo.attach('transfer-notice-shipped-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    await testInfo.attach('transfer-notice-shipped-de-1280', { body: await settledToastShot(page), contentType: 'image/png' })
   })
 })
