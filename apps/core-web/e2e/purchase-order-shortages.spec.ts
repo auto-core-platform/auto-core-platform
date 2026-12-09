@@ -234,6 +234,38 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     expect(bodies[1]).toEqual({ vendorId: 'vendor-vw', items: [{ reservationId: 'res-1', unitCost: 42.5 }] })
   })
 
+  test('discarding a raised requisition releases its reservations and the lines return to the queue', async ({ page }) => {
+    let shortages: unknown[] = [shortage]
+    const released: string[] = []
+    await mockShell(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/parts-requisitions/shortages'), (route) =>
+      route.fulfill(json({ data: shortages, meta: { total: shortages.length, page: 1, pageSize: 1, pageCount: 1 } })),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), (route) => route.fulfill(json(createMockListResponse([vendor]))))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/parts-requisitions'), (route) => {
+      shortages = []
+      return route.fulfill(json({ id: 'req-1', lines: [{ id: 'l1', workshopTaskLineItemId: 'line-1', reservationId: 'res-1', itemNo: 'BP-1', description: 'Bremsbeläge vorne', workshopOrderNumber: 'WO-2026-0003', quantity: '1' }] }, 201))
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/parts-requisitions/req-1/create-purchase-order'), (route) =>
+      route.fulfill(json({ statusCode: 500, message: 'down' }, 500)),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/parts-reservations/res-1/release'), (route) => {
+      released.push('res-1')
+      shortages = [shortage]
+      return route.fulfill(json({ id: 'res-1', status: 'RELEASED' }))
+    })
+    await page.setViewportSize(DESKTOP)
+    await page.goto('/purchase-orders/shortages')
+    await pickVendor(page)
+    await page.getByRole('button', { name: text.order }).click()
+    await expect(page.getByTestId('pending-requisition')).toBeVisible()
+
+    await page.getByRole('button', { name: text.discard }).click()
+    await expect(page.getByTestId('pending-requisition')).toHaveCount(0)
+    await expect(page.getByTestId('shortage-row')).toHaveCount(1)
+    expect(released).toEqual(['res-1'])
+  })
+
   test('closes to no access without the ordering permission and hides the entry', async ({ page }, testInfo) => {
     await mockQueue(page, [shortage])
     await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'ACCOUNTING'))

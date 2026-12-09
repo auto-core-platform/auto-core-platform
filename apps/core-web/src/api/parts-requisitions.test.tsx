@@ -3,7 +3,7 @@ import { renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fetchWithAuth } from './client'
-import { RequisitionOrderError, useOrderShortages, usePartsShortages } from './parts-requisitions'
+import { RequisitionOrderError, useOrderShortages, usePartsShortages, useReleaseRequisitionReservations } from './parts-requisitions'
 import type { PartsRequisition, PartsShortage } from './types'
 
 vi.mock('./client', () => ({ fetchWithAuth: vi.fn() }))
@@ -87,5 +87,40 @@ describe('parts requisition hooks', () => {
     const { result } = renderHook(() => useOrderShortages(), { wrapper })
     await expect(result.current.mutateAsync(input)).rejects.toBeInstanceOf(Error)
     expect(fetchWithAuth).toHaveBeenCalledTimes(1)
+  })
+
+  describe('releasing a discarded requisition', () => {
+    const twoLines = {
+      id: 'req-1',
+      lines: [
+        { workshopTaskLineItemId: 'line-1', reservationId: 'res-1' },
+        { workshopTaskLineItemId: 'line-2', reservationId: 'res-2' },
+      ],
+    } as PartsRequisition
+    const status = (code: number) => ({ ok: code < 400, status: code, json: async () => ({ message: 'x' }) }) as Response
+
+    it('releases every reservation of the requisition', async () => {
+      vi.mocked(fetchWithAuth).mockResolvedValue(json({}))
+      const { result } = renderHook(() => useReleaseRequisitionReservations(), { wrapper })
+      await result.current.mutateAsync(twoLines)
+      expect(vi.mocked(fetchWithAuth).mock.calls.map(([url]) => url)).toEqual([
+        '/api/parts-reservations/res-1/release',
+        '/api/parts-reservations/res-2/release',
+      ])
+    })
+
+    it('treats an already released reservation as done and still releases the rest', async () => {
+      vi.mocked(fetchWithAuth).mockResolvedValueOnce(status(409)).mockResolvedValueOnce(json({}))
+      const { result } = renderHook(() => useReleaseRequisitionReservations(), { wrapper })
+      await result.current.mutateAsync(twoLines)
+      expect(fetchWithAuth).toHaveBeenCalledTimes(2)
+    })
+
+    it('fails on a server error so the requisition is not dropped', async () => {
+      vi.mocked(fetchWithAuth).mockResolvedValueOnce(status(500))
+      const { result } = renderHook(() => useReleaseRequisitionReservations(), { wrapper })
+      await expect(result.current.mutateAsync(twoLines)).rejects.toBeInstanceOf(Error)
+      expect(fetchWithAuth).toHaveBeenCalledTimes(1)
+    })
   })
 })

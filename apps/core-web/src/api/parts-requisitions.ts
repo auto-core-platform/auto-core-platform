@@ -120,3 +120,34 @@ export function useOrderShortages() {
     },
   })
 }
+
+/** The reservation is already released, consumed or gone: releasing it again has nothing left to do. */
+const RELEASE_DONE_STATUSES: ReadonlySet<number> = new Set([404, 409, 422])
+
+/**
+ * Releases the open reservations of a requisition that will not be ordered, so its lines return to the queue.
+ * Stops at the first real failure and keeps the rest releasable for a repeat (AUT-1575).
+ */
+export function useReleaseRequisitionReservations() {
+  const queryClient = useQueryClient()
+  return useMutation<void, Error, PartsRequisition>({
+    mutationKey: [...partsShortageKeys.all, 'release'],
+    mutationFn: async (requisition) => {
+      for (const line of requisition.lines) {
+        try {
+          await postJson<unknown>(
+            `/api/parts-reservations/${line.reservationId}/release`,
+            {},
+            i18n.t('finance:shortages.discardFailed'),
+          )
+        } catch (error) {
+          const status = getHttpErrorStatus(error)
+          if (status === null || !RELEASE_DONE_STATUSES.has(status)) throw error
+        }
+      }
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: partsShortageKeys.all })
+    },
+  })
+}

@@ -976,6 +976,7 @@
     "requisitionFailed": "Parts request could not be created.",
     "orderFailed": "Purchase order could not be created.",
     "pendingNotice": "Order failed – order again",
-    "discard": "Discard"
+    "discard": "Discard",
+    "discardFailed": "Discard failed"
   }
 }
