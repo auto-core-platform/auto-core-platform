@@ -67,6 +67,19 @@ describe('OpenCampaignsList', () => {
     )
   })
 
+  it('passes the trimmed search together with code and make and resets to page 1', () => {
+    mockQuery({ data: { data: [], total: 0 }, isSuccess: true })
+
+    renderList()
+    fireEvent.change(screen.getByLabelText(deVehicles.openCampaigns.filters.code), { target: { value: 'SYN-9' } })
+    fireEvent.change(screen.getByLabelText(deVehicles.openCampaigns.filters.make), { target: { value: 'Skoda' } })
+    fireEvent.change(screen.getByLabelText(deVehicles.openCampaigns.filters.search), { target: { value: ' w-12345ab ' } })
+
+    expect(noticesApi.useOpenVehicleNotices).toHaveBeenLastCalledWith(
+      expect.objectContaining({ search: 'w-12345ab', external_ref: 'SYN-9', make: 'Skoda', page: 1 }),
+    )
+  })
+
   it('shows the empty state', () => {
     mockQuery({ data: { data: [], total: 0 }, isSuccess: true })
 

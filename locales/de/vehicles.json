@@ -23,7 +23,15 @@
       "vin": "FIN",
       "plate": "Kennzeichen",
       "customer": "Kunde"
-    }
+    },
+    "kind": {
+      "label": "Fahrzeugart",
+      "customer": "Kundenfahrzeuge",
+      "stock": "Bestand",
+      "all": "Alle"
+    },
+    "stockBadge": "Bestand",
+    "stockBadgeAria": "Bestandsfahrzeug {{vehicle}} öffnen"
   },
   "peek": {
     "titleFallback": "Fahrzeug",
@@ -102,7 +110,9 @@
       "title": "Fahrzeugkunde ändern",
       "save": "Speichern",
       "cancel": "Abbrechen",
-      "unassign": "Zuweisung aufheben"
+      "unassign": "Zuweisung aufheben",
+      "openOrders_one": "{{name}}: 1 offener Vorgang bleibt beim bisherigen Halter",
+      "openOrders_other": "{{name}}: {{count}} offene Vorgänge bleiben beim bisherigen Halter"
     },
     "idLabel": "ID: {{id}}",
     "fieldSaveFailed": "{{record}}: {{field}} nicht gespeichert, vorheriger Wert wiederhergestellt.",
@@ -196,7 +206,9 @@
     "windowLabel": "Zeitraum",
     "windowAria": "Zeitraum",
     "windowDays": "{{count}} Tage",
+    "windowExpired": "Abgelaufen (30 Tage)",
     "empty": "Keine fälligen Fahrzeuge im gewählten Zeitraum.",
+    "emptyExpired": "Keine abgelaufenen Fristen in den letzten 30 Tagen.",
     "searchPlaceholder": "Fahrzeug, Kunde oder Frist",
     "columns": {
       "vehicle": "Fahrzeug",
@@ -435,6 +447,7 @@
   "openCampaigns": {
     "title": "Offene Aktionen",
     "filters": {
+      "search": "Kennzeichen, FIN, Kunde",
       "code": "Aktionscode",
       "make": "Marke"
     },

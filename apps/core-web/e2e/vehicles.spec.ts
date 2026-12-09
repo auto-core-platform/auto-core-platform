@@ -4,6 +4,7 @@ import { test, expect } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { createMockCustomer, createMockListResponse, createMockVehicleListItem } from './utils/mock-factories';
 import { trackErrors } from './utils/track-errors';
+import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake';
 import { mockCursorList, requestedBlocks } from './utils/cursor-list-mock';
 import { DE_COMMON } from './helpers/de-common';
 import { DE_VEHICLES, deVehicleListRowAria } from './helpers/de-vehicles';
@@ -151,6 +152,64 @@ test.describe('Blueprint: Vehicles Module', () => {
     await expect(customerLink).toHaveAttribute('href', `/customers/${mockVehicle.customer.id}`);
     await expectNoCriticalA11yViolations(page);
   });
+
+  for (const width of [375, 1280]) {
+    test(`${width}px: vehicle detail shows the customer phone and e-mail as tel:/mailto: links without an edit button (AUT-1766)`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page);
+      await ensureDefaultScopeContextHandshake(page);
+      // Shell calls this flow does not care about answer empty, so the error check only sees real failures.
+      await page.setViewportSize({ width, height: 844 });
+      const mockVehicle = {
+        ...createMockVehicleListItem({ make: 'Ford', model: 'Focus', year: 2018, plate: 'FD-5678' }),
+        sales_orders: [],
+        workshop_orders: [],
+        invoices: [],
+        customer: createMockCustomer({
+          first_name: 'Andrea',
+          last_name: 'Steiner',
+          phone: '+43 660 1234567',
+          email: 'steiner@example.com',
+        }),
+      };
+      const quiet: Array<[string, unknown]> = [
+        ['/api/me/sites', []],
+        ['/api/saved-views', []],
+        ['/api/inspection-source-connections', { data: [] }],
+        [`/api/vehicles/${mockVehicle.id}/inspection-records`, []],
+        [`/api/vehicles/${mockVehicle.id}/notices`, { data: [] }],
+        [`/api/vehicles/${mockVehicle.id}/pickerl-open-order`, null],
+        [`/api/tyre-sets/by-vehicle/${mockVehicle.id}`, []],
+        [`/api/tyre-sets/by-customer/${mockVehicle.customer.id}`, []],
+      ];
+      for (const [path, body] of quiet) {
+        await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+          route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }),
+        );
+      }
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${mockVehicle.id}`), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(mockVehicle) }),
+      );
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${mockVehicle.id}/parties`), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [], suggested_bill_to: null }) }),
+      );
+
+      await page.goto(`/vehicles/${mockVehicle.id}`);
+
+      const phone = page.locator('a[href="tel:+436601234567"]');
+      const mail = page.locator('a[href="mailto:steiner@example.com"]');
+      await expect(phone).toBeVisible();
+      await expect(mail).toBeVisible();
+      await expect(page.locator('a[href^="tel:"], a[href^="mailto:"]').locator('xpath=following-sibling::button')).toHaveCount(0);
+      if (width === 375) expect((await phone.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+
+      await phone.scrollIntoViewIfNeeded();
+      await testInfo.attach(`vehicle-main-contact-links-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      expect(errors).toEqual([]);
+    });
+  }
 
   test('parties card lists the OWNER returned by the parties endpoint', async ({ page }) => {
     const mockVehicle = {
@@ -392,7 +451,7 @@ test.describe('Blueprint: Vehicles Module', () => {
       await new AutoCorePage(page, DE_VEHICLES.list.addVehicle).navigate('/vehicles');
       await expect(page.locator('li[data-table-row="true"]').first()).toBeVisible();
       await expect(page.getByTestId('data-table-count')).toHaveText('60 Treffer');
-      expect(Object.fromEntries(requests.list[0].searchParams)).toEqual({ pagination: 'cursor', limit: '50' });
+      expect(Object.fromEntries(requests.list[0].searchParams)).toEqual({ pagination: 'cursor', limit: '50', vehicleKind: 'customer' });
       await expect(page.getByRole('combobox', { name: DE_COMMON.dataTable.rowsPerPageAria })).toHaveCount(0);
 
       const loadMore = page.getByRole('button', { name: DE_COMMON.dataTable.infinite.loadMore });
