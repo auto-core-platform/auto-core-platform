@@ -58,6 +58,7 @@ function lineActionsFor(line: TransferLine, access: TransferAccess) {
   const hasOutstanding = outstandingQty(line) > 0
   return {
     approve: access.canApprove,
+    approveSource: access.showApproveSourceBin,
     ship: access.showShipControls && Number(line.approvedQty) > 0,
     receive: access.showReceiveControls && hasOutstanding,
     returnQty: access.canReturn && hasOutstanding,
@@ -246,7 +247,7 @@ function SourceBinContent({ line, ctx }: LineProps) {
           <ShipSourceSelect line={line} ctx={ctx} />
         </div>
       ) : null}
-      {actions.approve && !line.sourceLocationId ? (
+      {actions.approveSource && !line.sourceLocationId ? (
         <div className="mt-2">
           <ShipSourceSelect line={line} ctx={ctx} forApproval />
         </div>
@@ -270,34 +271,41 @@ function DestBinContent({ line, ctx }: LineProps) {
   )
 }
 
-/** Phone quantities: approve input, the partial-approval flag and the summary line of the active control set. */
-function PhoneQtyBlock({ line, ctx }: LineProps) {
+/** Phone summary line of the active control set, flagged when the approval is below the request. */
+function PhoneSummary({ line, ctx }: LineProps) {
   const { t } = useTranslation(['inventory'])
   const actions = lineActionsFor(line, ctx.access)
   const hasControls = actions.ship || actions.receive || actions.returnQty || actions.approve
+  const deviation = lineHasQtyDeviation(ctx.transfer, line)
+  if (!hasControls && !deviation) return null
 
   return (
+    <p className={deviation ? 'text-sm font-medium text-warning' : 'text-sm text-muted-foreground'}>
+      <span>{hasControls ? phoneSummary(t, line, actions) : approvedSummary(t, line)}</span>
+      {deviation ? <span>{` · ${t('inventory:stockTransfers.detail.partialApproval')}`}</span> : null}
+    </p>
+  )
+}
+
+/** Phone quantities: approve input and summary. */
+function PhoneQtyBlock({ line, ctx }: LineProps) {
+  return (
     <>
-      {actions.approve ? <ApproveQtyInput line={line} ctx={ctx} /> : null}
-      {lineHasQtyDeviation(ctx.transfer, line) ? (
-        <p className="text-sm font-medium text-warning">
-          {t('inventory:stockTransfers.detail.summary.approved', { qty: formatQty(line.approvedQty) })}
-          {' · '}
-          {t('inventory:stockTransfers.detail.partialApproval')}
-        </p>
-      ) : null}
-      {hasControls ? <p className="text-sm text-muted-foreground">{phoneSummary(t, line, actions)}</p> : null}
+      {lineActionsFor(line, ctx.access).approve ? <ApproveQtyInput line={line} ctx={ctx} /> : null}
+      <PhoneSummary line={line} ctx={ctx} />
     </>
   )
+}
+
+function approvedSummary(t: InventoryT, line: TransferLine) {
+  return t('stockTransfers.detail.summary.approved', { qty: formatQty(line.approvedQty) })
 }
 
 function phoneSummary(t: InventoryT, line: TransferLine, actions: ReturnType<typeof lineActionsFor>) {
   if (actions.approve) {
     return t('stockTransfers.detail.summary.requested', { qty: formatQty(line.requestedQty) })
   }
-  if (actions.ship) {
-    return t('stockTransfers.detail.summary.approved', { qty: formatQty(line.approvedQty) })
-  }
+  if (actions.ship) return approvedSummary(t, line)
   return t('stockTransfers.detail.summary.shippedOutstanding', {
     shipped: formatQty(line.shippedQty),
     outstanding: formatNumber(outstandingQty(line)),
@@ -325,7 +333,7 @@ function LinePhoneDetails({ line, ctx }: LineProps) {
       </dl>
       <PhoneQtyBlock line={line} ctx={ctx} />
       {actions.ship ? <ShipSourceSelect line={line} ctx={ctx} /> : null}
-      {actions.approve && !line.sourceLocationId ? (
+      {actions.approveSource && !line.sourceLocationId ? (
         <ShipSourceSelect line={line} ctx={ctx} forApproval />
       ) : null}
       {actions.receive || actions.returnQty ? <ReceiveReturnControls line={line} ctx={ctx} /> : null}

@@ -1414,6 +1414,11 @@ test.describe('Stock transfer partial approval (AUT-1672)', () => {
   for (const { width, height } of PHONE_SIZES) {
     test(`WHEN 3 are requested and 2 are approved at ${width}px THEN approve sends approvedQty 2 and the detail shows the partial approval`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height })
+      const consoleErrors: string[] = []
+      page.on('console', (msg) => {
+        if (msg.type() === 'error' && !msg.text().startsWith('Failed to load resource')) consoleErrors.push(msg.text())
+      })
+      page.on('pageerror', (error) => consoleErrors.push(error.message))
       let approveBody: unknown = null
       let transfer = requestedTransfer('REQUESTED', '0.000')
       await page.route(AutoCorePage.apiRouteMatcher(`/api/stock-transfers/${BIN_DETAIL_ID}/approve`), async (route) => {
@@ -1431,25 +1436,32 @@ test.describe('Stock transfer partial approval (AUT-1672)', () => {
         })
       })
 
+      const row = page.locator('[data-table-row="true"]')
       const qty = page.getByLabel(/Freigeben: FILTER-01/)
       await expect(qty).toHaveValue('3')
       await qty.fill('2')
-      expect(await controlsShorterThan44(page.locator('[data-table-row="true"]'))).toEqual([])
+      await expect(qty).toHaveValue('2')
+      expect(await controlsShorterThan44(row)).toEqual([])
       await expectNoPageScroll(page)
+      await qty.scrollIntoViewIfNeeded()
       await testInfo.attach(`partial-approval-input-de-${width}`, {
-        body: await page.screenshot(),
+        body: await row.screenshot(),
         contentType: 'image/png',
       })
 
       await page.getByRole('button', { name: DE_INVENTORY.actions.approve }).click()
 
-      await expect(page.getByText(detailCopy.toast.approved).first()).toBeVisible()
+      const toast = page.getByText(detailCopy.toast.approved).first()
+      await expect(toast).toBeVisible()
       expect(approveBody).toEqual({ expectedVersion: 1, lines: [{ id: 'line-1', approvedQty: 2 }] })
-      await expect(page.locator('[data-table-row="true"]').getByText(detailCopy.partialApproval)).toBeVisible()
+      await expect(row.getByText(detailCopy.partialApproval)).toBeVisible()
+      await expect(toast).toBeHidden({ timeout: 15000 })
+      await row.getByText(detailCopy.partialApproval).scrollIntoViewIfNeeded()
       await testInfo.attach(`partial-approval-deviation-de-${width}`, {
-        body: await page.screenshot(),
+        body: await row.screenshot(),
         contentType: 'image/png',
       })
+      expect(consoleErrors).toEqual([])
     })
   }
 
@@ -1464,9 +1476,31 @@ test.describe('Stock transfer partial approval (AUT-1672)', () => {
     await page.getByLabel(/Freigeben: FILTER-01/).fill('4')
     await page.getByRole('button', { name: DE_INVENTORY.actions.approve }).click()
 
-    await expect(page.getByText(detailCopy.toast.approveQtyInvalid).first()).toBeVisible()
+    const toast = page.getByText(detailCopy.toast.approveQtyInvalid).first()
+    await expect(toast).toBeVisible()
+    await page.waitForTimeout(500)
     expect(approveCalls).toBe(0)
     await testInfo.attach('partial-approval-invalid-qty-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('WHEN an approved transfer has less approved than requested THEN the list marks it next to the status at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.addInitScript((siteId) => window.localStorage.setItem('e2e-active-site-id', siteId), MAIN_SITE_ID)
+    const partial = requestedTransfer('APPROVED', '2.000')
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MAIN_GRZ_SITES) })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers'), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([partial]) })
+    })
+
+    await new AutoCorePage(page, '').navigate('/stock-transfers')
+
+    await expect(page.locator('main').getByText(DE_INVENTORY.stockTransfers.list.partialApproval)).toBeVisible()
+    await testInfo.attach('partial-approval-list-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })

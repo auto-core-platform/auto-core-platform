@@ -97,7 +97,7 @@ export default function StockTransferDetail() {
 
   const { access, memberSiteIds } = useTransferAccess(id, transfer)
   const { data: locations = [] } = useLocations({
-    enabled: access.canApprove || access.showShipControls || access.showReceiveControls,
+    enabled: access.showApproveSourceBin || access.showShipControls || access.showReceiveControls,
   })
   const labels = useTransferLabels(locations)
   const inputs = useTransferLineInputs()

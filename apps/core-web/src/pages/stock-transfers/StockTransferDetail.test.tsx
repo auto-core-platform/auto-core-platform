@@ -591,7 +591,7 @@ describe('StockTransferDetail', () => {
       fireEvent.change(screen.getByLabelText(/Freigeben: BRK-001/), { target: { value: '0' } })
       fireEvent.click(screen.getByRole('button', { name: actions.approve }))
 
-      await waitFor(() => expect(toast.success).toHaveBeenCalled())
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith(detail.toast.approved))
       expect(mutations.approve.mutateAsync).toHaveBeenCalledWith({
         expectedVersion: 7,
         lines: [{ id: 'line-1', approvedQty: 0 }],
@@ -607,6 +607,15 @@ describe('StockTransferDetail', () => {
 
       expect(toast.error).toHaveBeenCalledWith(detail.toast.approveQtyInvalid)
       expect(mutations.approve.mutateAsync).not.toHaveBeenCalled()
+    })
+
+    it('hides the source bin select and skips locations when the active site is not the source site', () => {
+      setup({ activeSiteId: TO_SITE })
+      renderPage()
+
+      expect(screen.getByLabelText(/Freigeben: BRK-001/)).toBeInTheDocument()
+      expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+      expect(apiMocks.useLocations).toHaveBeenLastCalledWith({ enabled: false })
     })
 
     it('flags a position approved below the request after approval', () => {

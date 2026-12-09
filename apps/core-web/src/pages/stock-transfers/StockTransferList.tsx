@@ -113,6 +113,7 @@ export default function StockTransferList() {
       },
       {
         accessorKey: 'fromSiteName',
+        meta: { mobile: 'subtitle' as const },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('stockTransfers.list.columns.from')} />
         ),
@@ -127,6 +128,7 @@ export default function StockTransferList() {
       },
       {
         accessorKey: 'status',
+        meta: { mobile: 'status' as const },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('stockTransfers.list.columns.status')} />
         ),
