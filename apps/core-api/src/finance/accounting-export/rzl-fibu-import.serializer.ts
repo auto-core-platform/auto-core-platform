@@ -152,6 +152,10 @@ export function buildRzlFibuImportBookingFields(
   row: AccountingExportBookingRow,
   steuercodes: RzlSteuercodes,
 ): string[] {
+  if (row.documentKind === 'PURCHASE_INVOICE') {
+    // Incoming bills are only loaded for DATEV profiles (AUT-1541).
+    throw new Error('RZL export does not support incoming bills');
+  }
   if (row.documentKind === 'STOCK_ADJUSTMENT') {
     return buildRzlStockAdjustmentFields(row);
   }

@@ -1,7 +1,9 @@
 import { useTranslation } from "react-i18next";
 import type { PurchaseOrder } from "@/api/types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatDate } from '@/lib/format';
+import { formatCurrency, formatDate } from '@/lib/format';
+import { purchaseOrderOpenValue, purchaseOrderTotal } from './purchase-order-total';
+import { PurchaseOrderHistoryCard } from "./PurchaseOrderHistoryCard";
 
 export function PurchaseOrderSummaryCards({
   po,
@@ -36,6 +38,14 @@ export function PurchaseOrderSummaryCards({
             <div className="font-medium">{po.items.length}</div>
           </div>
           <div>
+            <div className="text-muted-foreground">{t("purchaseOrders.detail.totalNet")}</div>
+            <div className="font-medium" data-testid="po-total-net">{formatCurrency(purchaseOrderTotal(po.items))}</div>
+          </div>
+          <div>
+            <div className="text-muted-foreground">{t("purchaseOrders.detail.openValue")}</div>
+            <div className="font-medium" data-testid="po-open-value">{formatCurrency(purchaseOrderOpenValue(po.items))}</div>
+          </div>
+          <div>
             <div className="text-muted-foreground">{t("purchaseOrders.detail.unbilledReceipts")}</div>
             <div className="font-medium">{t("shared.itemsCount", { count: unbilledCount })}</div>
           </div>
@@ -58,6 +68,8 @@ export function PurchaseOrderSummaryCards({
           )}
         </CardContent>
       </Card>
+
+      <PurchaseOrderHistoryCard orderId={po.id} />
     </div>
   );
 }

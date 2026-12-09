@@ -1,0 +1,161 @@
+import { expect, test, type Page } from '@playwright/test'
+import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
+import { mockScopeContextHandshake } from './utils/scope-context-handshake'
+import { AutoCorePage } from './pom/AutoCorePage'
+import deSales from '../../../locales/de/sales.json' with { type: 'json' }
+import enSales from '../../../locales/en/sales.json' with { type: 'json' }
+
+/** AUT-1609: the supply date (Leistungsdatum) is editable on the draft, saved, and survives a reload. */
+const INVOICE_ID = 'inv-draft-1609'
+
+type Locale = 'de' | 'en'
+
+function makeDraft() {
+  return {
+    id: INVOICE_ID,
+    status: 'DRAFT',
+    sales_order_id: 'so-1609',
+    customer_id: 'cust-1609',
+    customer: {
+      id: 'cust-1609',
+      type: 'PRIVATE',
+      first_name: 'Jane',
+      last_name: 'Doe',
+      email: 'jane@example.com',
+      block_level: 'NONE',
+    },
+    date: '2026-09-21T00:00:00.000Z',
+    due_date: '2026-10-05T00:00:00.000Z',
+    supply_date_from: null as string | null,
+    supply_date_to: null as string | null,
+    total_net: '100.00',
+    total_tax: '20.00',
+    total_gross: '120.00',
+    items: [
+      { id: 'line-1', description: 'Bremsbeläge', quantity: '1', unit_price: '100', tax_rate: '20', line_total: '100' },
+    ],
+  }
+}
+
+async function mockJson(page: Page, path: string, body: unknown) {
+  await page.route(AutoCorePage.apiRouteMatcher(path), (route) => {
+    if (route.request().method() !== 'GET') return route.fallback()
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+  })
+}
+
+/** The draft endpoint keeps what the PATCH sent, like the real API, so a reload shows the saved value. */
+async function mockDraftApi(page: Page, locale: Locale) {
+  const draft = makeDraft()
+  const patches: Array<Record<string, unknown>> = []
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (message) => message.type() === 'error' && errors.push(message.text()))
+  page.on('response', (response) => response.status() >= 400 && errors.push(`${response.status()} ${response.url()}`))
+  await page.addInitScript(([key, lang]) => localStorage.setItem(key, lang), [UI_LANGUAGE_STORAGE_KEY, locale])
+  await mockScopeContextHandshake(page)
+  await mockJson(page, '/api/me/sites', [])
+  await mockJson(page, '/api/saved-views', { data: [] })
+  await mockJson(page, '/api/inventory', { data: [], total: 0 })
+  await mockJson(page, '/api/sales-orders/so-1609', { id: 'so-1609', status: 'CONFIRMED', items: [] })
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) => {
+    const request = route.request()
+    if (request.method() === 'PATCH') {
+      const payload = request.postDataJSON() as Record<string, unknown>
+      patches.push(payload)
+      draft.supply_date_from = payload.supplyDateFrom ? `${String(payload.supplyDateFrom)}T00:00:00.000Z` : null
+      draft.supply_date_to = payload.supplyDateTo ? `${String(payload.supplyDateTo)}T00:00:00.000Z` : null
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(draft) })
+  })
+  return { patches, errors }
+}
+
+test.describe('Invoice draft supply date (AUT-1609)', () => {
+  for (const [locale, width] of [['de', 375], ['de', 1280], ['en', 375]] as const) {
+    test(`WHEN the supply date is changed and the page reloaded (${locale}, ${width}px) THEN the saved value stays`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 812 })
+      const { patches, errors } = await mockDraftApi(page, locale)
+      const copy = locale === 'de' ? deSales : enSales
+      await page.goto(`/sales/invoices/${INVOICE_ID}/edit`)
+      const field = page.getByLabel(copy.invoices.draft.supplyDate, { exact: true })
+
+      // Prefilled with the invoice date while nothing is stored.
+      await expect(field).toHaveValue('21.09.2026')
+      await field.fill('30.08.2026')
+      await expect.poll(() => patches.length).toBeGreaterThan(0)
+      expect(patches.at(-1)).toMatchObject({ supplyDateFrom: '2026-08-30', supplyDateTo: null })
+
+      await page.reload()
+      await expect(page.getByLabel(copy.invoices.draft.supplyDate, { exact: true })).toHaveValue('30.08.2026')
+      if (width < 600) {
+        const box = (await page.getByLabel(copy.invoices.draft.supplyDate, { exact: true }).boundingBox())!
+        expect(box.x + box.width).toBeLessThanOrEqual(width)
+        expect(box.height).toBeGreaterThanOrEqual(44)
+      }
+      expect(errors).toEqual([])
+      await testInfo.attach(`invoice-draft-supply-date-saved-after-reload-${locale}-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  }
+
+  test('WHEN the supply end is before the start THEN an error shows and nothing is sent', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const { patches } = await mockDraftApi(page, 'de')
+    await page.goto(`/sales/invoices/${INVOICE_ID}/edit`)
+
+    await page.getByLabel(deSales.invoices.draft.supplyDateTo, { exact: true }).fill('01.01.2020')
+
+    await expect(page.getByRole('alert').filter({ hasText: deSales.invoices.draft.supplyRangeInvalid })).toBeVisible()
+    await expect(page.getByRole('button', { name: deSales.invoices.draft.finalize })).toBeDisabled()
+    expect(patches).toEqual([])
+    await testInfo.attach('invoice-draft-supply-range-invalid-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  for (const [locale, width] of [['de', 375], ['en', 1280]] as const) {
+    test(`WHEN a finalized invoice has a supply period THEN the detail shows it (${locale}, ${width}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 812 })
+      const { errors } = await mockDraftApi(page, locale)
+      const copy = locale === 'de' ? deSales : enSales
+      const finalized = {
+        ...makeDraft(),
+        status: 'ISSUED',
+        invoice_number: 'RE-2026-1609',
+        supply_date_from: '2026-08-28T00:00:00.000Z',
+        supply_date_to: '2026-09-02T00:00:00.000Z',
+      }
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(finalized) }),
+      )
+      await mockJson(page, `/api/invoices/${INVOICE_ID}/settlement`, {
+        invoiceId: INVOICE_ID,
+        invoiceStatus: 'ISSUED',
+        rksvMode: 'REQUIRED_EXTERNAL_KASSE',
+        payment: null,
+      })
+      await mockJson(page, `/api/invoices/${INVOICE_ID}/credit-notes`, {
+        originalInvoiceId: INVOICE_ID,
+        coverageStatus: 'NONE',
+        creditedGross: '0.00',
+        remainingGross: '120.00',
+        creditNotes: [],
+      })
+      await page.goto(`/sales/invoices/${INVOICE_ID}`)
+
+      const label = page.getByText(copy.invoices.detail.supplyDate, { exact: true })
+      await expect(label).toBeVisible()
+      await expect(label.locator('xpath=following-sibling::div')).toContainText(/28\..*–.*2\./)
+      await label.scrollIntoViewIfNeeded()
+      await testInfo.attach(`invoice-detail-supply-period-${locale}-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(errors).toEqual([])
+    })
+  }
+})

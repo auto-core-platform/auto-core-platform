@@ -424,6 +424,12 @@ describe('Accounting export readiness (e2e)', () => {
           exportableCount: 0,
           blockedCount: 0,
         },
+        {
+          kind: 'PURCHASE_INVOICE',
+          documentCount: 0,
+          exportableCount: 0,
+          blockedCount: 0,
+        },
       ],
       reasons: [
         { code: 'LEGACY_DOCUMENT_UNSUPPORTED', documentCount: 1 },

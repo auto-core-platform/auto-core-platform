@@ -31,6 +31,7 @@
     },
     "form": {
       "name": "Name",
+      "useSuggestedSlug": "{{slug}} übernehmen",
       "slug": "Slug",
       "status": "Status",
       "statusActive": "Aktiv",
@@ -76,6 +77,13 @@
     "statusDialog": {
       "cancel": "Abbrechen",
       "srDescription": "Bestätigung für Aktivierung oder Deaktivierung des Mandanten."
+    },
+    "members": {
+      "title": "Mitglieder",
+      "empty": "Noch keine Mitglieder.",
+      "loadFailed": "Mitglieder konnten nicht geladen werden.",
+      "active": "Aktiv",
+      "inactive": "Inaktiv"
     }
   }
 }

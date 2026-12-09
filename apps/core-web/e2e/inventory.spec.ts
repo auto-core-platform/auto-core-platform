@@ -1,9 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
+import { inventoryHistoryPage } from './helpers/inventory-history-page'
 import { AutoCorePage } from './pom/AutoCorePage';
 import { DE_INVENTORY } from './helpers/de-inventory';
 import { DE_COMMON } from './helpers/de-common';
 import deSettings from '../../../locales/de/settings.json' with { type: 'json' };
 import enSettings from '../../../locales/en/settings.json' with { type: 'json' };
+import enInventory from '../../../locales/en/inventory.json' with { type: 'json' };
 import enCommon from '../../../locales/en/common.json' with { type: 'json' };
 import { e2eCappedCountBody, e2eCursorPageBody, mockCursorList, requestedBlocks } from './utils/cursor-list-mock';
 import { createMockInventoryItem, createMockListResponse } from './utils/mock-factories';
@@ -252,6 +254,222 @@ test.describe('Inventory — brand picker copy (AUT-1458)', () => {
       });
     });
   }
+});
+
+/** AUT-1463: whitespace-only SKU/name are refused in the add and edit dialogs with a field error. */
+test.describe('Inventory — blank SKU/name field errors (AUT-1463)', () => {
+  async function mockInventoryPages(page: Page) {
+    await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) =>
+      route.fulfill({ json: { data: [], meta: { total: 0, page: 1, limit: 100, totalPages: 0 } } }),
+    );
+    for (const path of ['/api/me/sites', '/api/saved-views', '/api/inventory/locations']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }));
+    }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/price-operations'), (route) =>
+      route.fulfill({ json: priceDiscoveryPage([]) }),
+    );
+    await mockCursorList(page, { path: '/api/inventory', rows: [createMockInventoryItem({ sku: 'MOCK-SKU-001' })] });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-1'), (route) =>
+      route.fulfill({ json: createMockInventoryItem({ id: 'item-1', sku: 'MOCK-SKU-001', cost_price: 5 }) }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-1/stock-by-location'), (route) =>
+      route.fulfill({ json: [] }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-1/history'), (route) =>
+      route.fulfill({ json: inventoryHistoryPage([]) }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-1/stock-other-sites'), (route) =>
+      route.fulfill({ json: [] }),
+    );
+  }
+
+  function collectProblems(page: Page) {
+    const problems: string[] = [];
+    const writes: string[] = [];
+    page.on('console', (message) => {
+      if (message.type() === 'error') problems.push(`console: ${message.text()}`);
+    });
+    page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
+    page.on('requestfailed', (request) => problems.push(`requestfailed: ${request.url()}`));
+    page.on('response', (response) => {
+      if (response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`);
+    });
+    page.on('request', (request) => {
+      if (['POST', 'PATCH', 'PUT'].includes(request.method()) && request.url().includes('/api/inventory')) {
+        writes.push(`${request.method()} ${request.url()}`);
+      }
+    });
+    return { problems, writes };
+  }
+
+  for (const language of ['de', 'en'] as const) {
+    const copy = language === 'de' ? DE_INVENTORY : enInventory;
+
+    test(`AUT-1463: WHEN add-dialog name and SKU are only spaces (${language}, 375px) THEN field errors show and nothing is sent`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      await page.addInitScript((lng) => window.localStorage.setItem('acp:ui-language', lng), language);
+      await mockInventoryPages(page);
+      const { problems, writes } = collectProblems(page);
+      await page.goto('/inventory');
+      await page.locator('[data-table-row="true"]').first().waitFor();
+
+      await page.getByRole('button', { name: copy.addItemDialog.trigger, exact: true }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByLabel(copy.addItemDialog.sku).fill('   ');
+      await dialog.getByLabel(copy.addItemDialog.name).fill('   ');
+      await dialog.getByLabel(copy.addItemDialog.costPrice).fill('1');
+      await dialog.getByLabel(copy.addItemDialog.retailPrice).fill('2');
+      await dialog.getByRole('button', { name: copy.addItemDialog.submit }).click();
+
+      await expect(dialog.getByText(copy.addItemDialog.errors.required)).toHaveCount(2);
+      expect(writes).toEqual([]);
+      expect(problems).toEqual([]);
+      await testInfo.attach(`aut-1463-blank-name-sku-errors-${language}-375`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+
+    test(`AUT-1463: WHEN edit-dialog name and SKU are only spaces (${language}, 375px) THEN field errors show and no PATCH is sent`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      await page.addInitScript((lng) => window.localStorage.setItem('acp:ui-language', lng), language);
+      await mockInventoryPages(page);
+      const { problems, writes } = collectProblems(page);
+      await page.goto('/inventory/item-1/ledger');
+
+      await page.getByRole('button', { name: copy.actions.edit, exact: true }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByLabel(copy.dialogs.editItem.sku).fill('   ');
+      await dialog.getByLabel(copy.dialogs.editItem.name).fill('   ');
+      await dialog.getByRole('button', { name: copy.actions.saveChanges }).click();
+
+      await expect(dialog.getByText(copy.addItemDialog.errors.required)).toHaveCount(2);
+      expect(writes).toEqual([]);
+      expect(problems).toEqual([]);
+      await testInfo.attach(`aut-1463-edit-blank-name-sku-errors-${language}-375`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+  }
+});
+
+/**
+ * AUT-1459: a SKU that already exists is reported at the field with a link to the item, and the server answers a
+ * racing duplicate with INVENTORY_ITEM_SKU_EXISTS instead of PRISMA_P2002. Demo data only, every API response is mocked.
+ */
+test.describe('Inventory — duplicate SKU (AUT-1459)', () => {
+  const COPY = {
+    de: { addTrigger: DE_INVENTORY.addItemDialog.trigger, exists: 'OF-1007-MAH existiert bereits.', open: 'Artikel öffnen' },
+    en: { addTrigger: 'Item', exists: 'OF-1007-MAH already exists.', open: 'Open item' },
+  } as const;
+
+  /** AUT-1459 AC4: console errors, page errors and failed or refused requests of the flow. */
+  function collectProblems(page: Page) {
+    const problems: string[] = [];
+    page.on('console', (message) => {
+      if (message.type() === 'error') problems.push(`console: ${message.text()}`);
+    });
+    page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
+    page.on('requestfailed', (request) => problems.push(`requestfailed: ${request.url()}`));
+    page.on('response', (response) => {
+      if (response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`);
+    });
+    return problems;
+  }
+
+  async function openAddDialog(page: Page, language: 'de' | 'en', lookup: { exists: boolean; itemId: string | null }) {
+    await page.addInitScript((lng) => window.localStorage.setItem('acp:ui-language', lng), language);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) =>
+      route.fulfill({ json: { data: [], meta: { total: 0, page: 1, limit: 100, totalPages: 0 } } }),
+    );
+    for (const path of ['/api/me/sites', '/api/saved-views']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }));
+    }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/price-operations'), (route) =>
+      route.fulfill({ json: priceDiscoveryPage([]) }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/sku-lookup/OF-1007-MAH'), (route) =>
+      route.fulfill({ json: lookup }),
+    );
+    await mockCursorList(page, { path: '/api/inventory', rows: [createMockInventoryItem({ sku: 'MOCK-SKU-001' })] });
+    await page.goto('/inventory');
+    await page.locator('[data-table-row="true"]').first().waitFor();
+    await page.getByRole('button', { name: COPY[language].addTrigger, exact: true }).click();
+    return page.getByRole('dialog');
+  }
+
+  for (const [language, viewport] of [
+    ['de', { width: 1280, height: 800 }],
+    ['en', { width: 375, height: 800 }],
+  ] as const) {
+    test(`WHEN the SKU field is left with an existing SKU (${language}) THEN the field names it and links to the item`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize(viewport);
+      const problems = collectProblems(page);
+      const dialog = await openAddDialog(page, language, { exists: true, itemId: 'item-0042' });
+      await dialog.getByLabel(/SKU/).fill('OF-1007-MAH');
+      await dialog.getByLabel(/SKU/).blur();
+
+      const alert = dialog.getByRole('alert');
+      await expect(alert).toContainText(COPY[language].exists);
+      const link = alert.getByRole('link', { name: COPY[language].open });
+      await expect(link).toHaveAttribute('href', /\/inventory\/item-0042\/ledger\?sku=OF-1007-MAH$/);
+      expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+      await expect(dialog).not.toContainText('skuExists');
+      expect(problems).toEqual([]);
+      await testInfo.attach(`aut-1459-sku-exists-${language}-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+  }
+
+  test('WHEN the SKU field is left with a free SKU THEN no duplicate hint shows', async ({ page }, testInfo) => {
+    const problems = collectProblems(page);
+    const dialog = await openAddDialog(page, 'de', { exists: false, itemId: null });
+    await dialog.getByLabel(/SKU/).fill('OF-1007-MAH');
+    await dialog.getByLabel(/SKU/).blur();
+    await expect(dialog.getByLabel(/SKU/)).toHaveValue('OF-1007-MAH');
+    await expect(dialog.getByRole('alert')).toHaveCount(0);
+    expect(problems).toEqual([]);
+    await testInfo.attach('aut-1459-sku-free-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('WHEN the server refuses the create with INVENTORY_ITEM_SKU_EXISTS THEN the pending row names the SKU', async ({
+    page,
+  }, testInfo) => {
+    const dialog = await openAddDialog(page, 'de', { exists: false, itemId: null });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      await route.fulfill({
+        status: 409,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          code: 'INVENTORY_ITEM_SKU_EXISTS',
+          message: 'An item with SKU OF-1007-MAH already exists.',
+          sku: 'OF-1007-MAH',
+          itemId: 'item-0042',
+        }),
+      });
+    });
+    await dialog.getByLabel(/SKU/).fill('OF-1007-MAH');
+    await dialog.getByLabel(/Bezeichnung/).fill('Ölfilter Mahle Dublette');
+    await dialog.getByLabel(/Einkaufspreis/).fill('10');
+    await dialog.getByLabel(/Verkaufspreis/).fill('20');
+    await dialog.getByRole('button', { name: DE_INVENTORY.addItemDialog.submit }).click();
+    await expect(page.getByText('OF-1007-MAH existiert bereits.')).toBeVisible();
+    await expect(page.locator('body')).not.toContainText('PRISMA_P2002');
+    await testInfo.attach('aut-1459-create-refused-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+  });
 });
 
 /**
@@ -1046,7 +1264,7 @@ test.describe('Inventory ledger on a phone (AUT-973)', () => {
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ledgerItem) }),
     );
     await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ledgerItem.id}/history`), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(rows) }),
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(inventoryHistoryPage(rows)) }),
     );
     await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ledgerItem.id}/stock-by-location`), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
@@ -1193,7 +1411,7 @@ test.describe('Inventory ledger on a phone (AUT-973)', () => {
       await route.fulfill({ status: 404, json: { message: 'Item not found' } });
     });
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/unknown-item/history'), (route) =>
-      route.fulfill({ status: 200, json: [] }),
+      route.fulfill({ status: 200, json: inventoryHistoryPage([]) }),
     );
     await page.goto('/inventory/unknown-item');
 
@@ -1471,6 +1689,9 @@ test.describe('Inventory — create in the cursor list (mocked)', () => {
         body: JSON.stringify({ data: [], meta: { hasNextPage: false, nextCursor: null } }),
       });
     });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/sku-lookup/UIA-INV-0002'), (route) =>
+      route.fulfill({ json: { exists: false, itemId: null } }),
+    );
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), async (route) => {
       if (route.request().method() !== 'POST') return route.fallback();
       rows.push(createMockInventoryItem({ id: 'item-new', sku: 'UIA-INV-0002', name: 'Pending-Test', price: 2 }));
@@ -1579,6 +1800,8 @@ test.describe('Inventory — create item keeps entries on error (AUT-1460)', () 
     await page.route(/\/api\/inventory\/item-1(\?.*)?$/, (route) =>
       route.fulfill({ json: createMockInventoryItem({ id: 'item-1', sku: 'MOCK-SKU-001' }) }),
     );
+    // The SKU field checks for an existing part number when it is left (AUT-1459).
+    await page.route(/\/api\/inventory\/sku-lookup\//, (route) => route.fulfill({ json: { exists: false, itemId: null } }));
     const posts: unknown[] = [];
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), async (route) => {
       if (route.request().method() !== 'POST') return route.fallback();
