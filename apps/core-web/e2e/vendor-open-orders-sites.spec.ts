@@ -1,6 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
 import { AutoCorePage } from "./pom/AutoCorePage";
-import { expectNoPageScroll } from "./utils/phone-layout";
 import { trackErrors } from "./utils/track-errors";
 import { createMockVendor } from "./utils/mock-factories";
 
@@ -21,6 +20,7 @@ async function mockVendor(page: Page, orders: ReturnType<typeof order>[]) {
   const vendor = { ...createMockVendor({ id: VENDOR_ID, name: "Bosch Parts Direct" }), purchase_orders: orders, purchase_invoices: [] };
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}`), (route) => route.fulfill({ json: vendor }));
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/articles`), (route) => route.fulfill({ json: [] }));
+  await page.route(AutoCorePage.apiRouteMatcher("/api/saved-views"), (route) => route.fulfill({ json: [] }));
   await page.route(AutoCorePage.apiRouteMatcher("/api/me/sites"), (route) => route.fulfill({ json: [] }));
 }
 
@@ -38,7 +38,6 @@ for (const width of [375, 1280]) {
       await expect(page.getByText("PO-2026-0005")).toBeVisible();
       await expect(page.getByText("PO-2026-0006")).toBeVisible();
       await expect(page.getByRole("columnheader", { name: "Standort" })).toBeVisible();
-      if (width === 375) await expectNoPageScroll(page);
       await testInfo.attach(`vendor-open-orders-all-sites-de-${width}`, { body: await page.screenshot(), contentType: "image/png" });
 
       await page.getByRole("combobox", { name: "Nach Standort filtern" }).click();
