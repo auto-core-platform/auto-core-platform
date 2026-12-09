@@ -95,7 +95,11 @@ export class VehicleNoticeService {
       where: this.openActionWhere(tenantId, type),
       select: {
         vehicle: {
-          select: { make: true, makeBrand: { select: { name: true } } },
+          select: {
+            make: true,
+            make_brand_id: true,
+            makeBrand: { select: { name: true } },
+          },
         },
       },
     });
@@ -117,14 +121,30 @@ export class VehicleNoticeService {
   ): Promise<Prisma.VehicleNoticeWhereInput> {
     const wanted = noticeMakeKey({ make, makeBrand: null });
     const sources = await this.openMakeSources(tenantId, type);
-    const makes = [
+    const group = sources.filter((source) => noticeMakeKey(source) === wanted);
+    // Same grouping as the options: linked vehicles by brand, unlinked by make text.
+    const brandIds = [
       ...new Set(
-        sources
-          .filter((source) => noticeMakeKey(source) === wanted)
+        group.flatMap((source) =>
+          source.make_brand_id === null ? [] : [source.make_brand_id],
+        ),
+      ),
+    ];
+    const unlinkedMakes = [
+      ...new Set(
+        group
+          .filter((source) => source.make_brand_id === null)
           .map((source) => source.make),
       ),
     ];
-    return { vehicle: { make: { in: makes } } };
+    return {
+      vehicle: {
+        OR: [
+          { make_brand_id: { in: brandIds } },
+          { make_brand_id: null, make: { in: unlinkedMakes } },
+        ],
+      },
+    };
   }
 
   async listOpen(query: ListOpenVehicleNoticesQueryDto) {

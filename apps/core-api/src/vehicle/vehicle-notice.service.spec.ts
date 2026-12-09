@@ -109,9 +109,15 @@ describe('VehicleNoticeService', () => {
       const { service, prisma } = buildService();
       prisma.vehicleNotice.findMany
         .mockResolvedValueOnce([
-          { vehicle: { make: 'Skoda', makeBrand: null } },
-          { vehicle: { make: 'Škoda', makeBrand: null } },
-          { vehicle: { make: 'Volkswagen', makeBrand: null } },
+          { vehicle: { make: 'Skoda', make_brand_id: null, makeBrand: null } },
+          { vehicle: { make: 'Škoda', make_brand_id: null, makeBrand: null } },
+          {
+            vehicle: {
+              make: 'Volkswagen',
+              make_brand_id: null,
+              makeBrand: null,
+            },
+          },
         ])
         .mockResolvedValueOnce([]);
       prisma.vehicleNotice.count.mockResolvedValue(0);
@@ -134,7 +140,12 @@ describe('VehicleNoticeService', () => {
         status: VehicleNoticeStatus.OPEN,
         type: { in: [VehicleNoticeType.CAMPAIGN, VehicleNoticeType.RECALL] },
         external_ref: { contains: 'camp', mode: 'insensitive' },
-        vehicle: { make: { in: ['Skoda', 'Škoda'] } },
+        vehicle: {
+          OR: [
+            { make_brand_id: { in: [] } },
+            { make_brand_id: null, make: { in: ['Skoda', 'Škoda'] } },
+          ],
+        },
       });
       expect(args.skip).toBe(10);
       expect(args.take).toBe(10);
@@ -145,11 +156,30 @@ describe('VehicleNoticeService', () => {
       const { service, prisma } = buildService();
       prisma.vehicleNotice.findMany
         .mockResolvedValueOnce([
-          { vehicle: { make: 'VW', makeBrand: { name: 'Volkswagen' } } },
           {
-            vehicle: { make: 'Volkswagen', makeBrand: { name: 'Volkswagen' } },
+            vehicle: {
+              make: 'VW',
+              make_brand_id: 7,
+              makeBrand: { name: 'Volkswagen' },
+            },
           },
-          { vehicle: { make: 'Audi', makeBrand: null } },
+          {
+            vehicle: {
+              make: 'Volkswagen',
+              make_brand_id: 7,
+              makeBrand: { name: 'Volkswagen' },
+            },
+          },
+          // unlinked vehicle with the same make text: belongs to its own "VW" option
+          {
+            vehicle: {
+              make: 'VW',
+              make_brand_id: null,
+              make_brand_id: null,
+              makeBrand: null,
+            },
+          },
+          { vehicle: { make: 'Audi', make_brand_id: null, makeBrand: null } },
         ])
         .mockResolvedValueOnce([]);
       prisma.vehicleNotice.count.mockResolvedValue(0);
@@ -158,14 +188,19 @@ describe('VehicleNoticeService', () => {
 
       expect(
         prisma.vehicleNotice.findMany.mock.calls[1][0].where.vehicle,
-      ).toEqual({ make: { in: ['VW', 'Volkswagen'] } });
+      ).toEqual({
+        OR: [
+          { make_brand_id: { in: [7] } },
+          { make_brand_id: null, make: { in: [] } },
+        ],
+      });
     });
 
     it('lists makes of open actions with counts, merged across spellings', async () => {
       const { service, prisma } = buildService();
       prisma.vehicleNotice.findMany.mockResolvedValue([
-        { vehicle: { make: 'Skoda', makeBrand: null } },
-        { vehicle: { make: 'Škoda', makeBrand: null } },
+        { vehicle: { make: 'Skoda', make_brand_id: null, makeBrand: null } },
+        { vehicle: { make: 'Škoda', make_brand_id: null, makeBrand: null } },
         { vehicle: { make: 'VW', makeBrand: { name: 'Volkswagen' } } },
       ]);
 

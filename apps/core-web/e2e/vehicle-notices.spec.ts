@@ -5,6 +5,8 @@ import deVehicles from '../../../locales/de/vehicles.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import { createMockCustomer, createMockVehicleListItem, createMockWorkshopOrder } from './utils/mock-factories'
 import { controlsShorterThan44, expectNoPageScroll } from './utils/phone-layout'
+import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
+import { trackErrors } from './utils/track-errors'
 
 /** AUT-642: vehicle notices panel, "Offene Aktionen" list and the campaign banner with its quick action. */
 const vehicle = {
@@ -113,6 +115,10 @@ test.describe('Vehicle notices (AUT-642)', () => {
   })
 
   test('375px: "Offene Aktionen" filters by a selected make with counts', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await ensureDefaultScopeContextHandshake(page)
+    await mockJson(page, '/api/me/sites', [])
+    await mockJson(page, '/api/saved-views', [])
     const seen: string[] = []
     await mockJson(page, '/api/vehicle-notices/open/makes', {
       data: [
@@ -142,6 +148,7 @@ test.describe('Vehicle notices (AUT-642)', () => {
 
     await expect.poll(() => seen.some((url) => url.includes('make=SKODA'))).toBe(true)
     await expect(page.getByText('Škoda Octavia')).toBeVisible()
+    expect(errors).toEqual([])
     await attach(page, testInfo, 'open-campaigns-make-selected-de-375')
   })
 
