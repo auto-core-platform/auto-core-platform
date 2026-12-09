@@ -52,7 +52,7 @@ export class GewaehrleistungDueCursorListService {
             baseWhere: buildGewaehrleistungDueCursorWhere(
               tenantId,
               siteId,
-              query.endsWithinDays,
+              query,
             ),
           },
           {
@@ -78,7 +78,7 @@ export class GewaehrleistungDueCursorListService {
   cappedListCount(
     query: Pick<
       GewaehrleistungDueCursorQuery,
-      'endsWithinDays' | 'page' | 'pageSize'
+      'endsWithinDays' | 'expiredWithinDays' | 'page' | 'pageSize'
     >,
     scopeContextHeader: string | undefined,
   ) {
@@ -90,11 +90,7 @@ export class GewaehrleistungDueCursorListService {
         return cappedGewaehrleistungDueListCount(
           tx,
           { tenantId, siteId },
-          buildGewaehrleistungDueCursorWhere(
-            tenantId,
-            siteId,
-            query.endsWithinDays,
-          ),
+          buildGewaehrleistungDueCursorWhere(tenantId, siteId, query),
         );
       },
     );

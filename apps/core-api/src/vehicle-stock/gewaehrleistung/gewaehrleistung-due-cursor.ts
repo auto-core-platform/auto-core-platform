@@ -9,7 +9,8 @@ import {
 } from '../../common/list-cursor/index.js';
 import { gewaehrleistungDueWhere } from './gewaehrleistung-due.select.js';
 import {
-  gewaehrleistungDueWindow,
+  resolveGewaehrleistungDueWindow,
+  type GewaehrleistungDueRange,
   viennaIsoDay,
 } from './gewaehrleistung-status.js';
 
@@ -35,8 +36,7 @@ const GEWAEHRLEISTUNG_DUE_CURSOR_SORTS: Record<
   },
 };
 
-export type GewaehrleistungDueCursorQuery = {
-  endsWithinDays: 30 | 60 | 90;
+export type GewaehrleistungDueCursorQuery = GewaehrleistungDueRange & {
   sortField?: string;
   sortDirection?: KeysetSortDirection;
   limit?: string;
@@ -86,21 +86,24 @@ export function resolveGewaehrleistungDueCursorLimit(limit?: string): number {
  * Vienna day, so the hash binds the window length, never a timestamp.
  */
 export function gewaehrleistungDueFilterContext(
-  query: Pick<GewaehrleistungDueCursorQuery, 'endsWithinDays'>,
+  query: GewaehrleistungDueRange,
 ) {
-  return { endsWithinDays: query.endsWithinDays };
+  return {
+    endsWithinDays: query.endsWithinDays,
+    expiredWithinDays: query.expiredWithinDays,
+  };
 }
 
 /** Same visibility as the unpaged list: tenant, active site, consumer sales inside the window. */
 export function buildGewaehrleistungDueCursorWhere(
   tenantId: string,
   siteId: string,
-  endsWithinDays: GewaehrleistungDueCursorQuery['endsWithinDays'],
+  range: GewaehrleistungDueRange,
   now: Date = new Date(),
 ): Prisma.VehicleSaleWhereInput {
   return gewaehrleistungDueWhere(
     tenantId,
     siteId,
-    gewaehrleistungDueWindow(viennaIsoDay(now), endsWithinDays),
+    resolveGewaehrleistungDueWindow(viennaIsoDay(now), range),
   );
 }

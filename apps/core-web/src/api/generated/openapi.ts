@@ -27339,10 +27339,13 @@ export interface operations {
     };
     VehicleStockController_gewaehrleistungDueCappedCount: {
         parameters: {
-            query: {
+            query?: {
                 /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
                 cursor?: string;
-                endsWithinDays: 30 | 60 | 90;
+                /** @description Required unless expiredWithinDays is set. */
+                endsWithinDays?: 30 | 60 | 90;
+                /** @description Expired Basisfrist of the last 30 days (today excluded). Mutually exclusive with endsWithinDays. */
+                expiredWithinDays?: 30;
                 /** @description Cursor mode only. Default 50, maximum 100. */
                 limit?: string;
                 /** @description Not accepted in cursor mode (400 LIST_CURSOR_PARAM_FORBIDDEN). */
@@ -27373,10 +27376,13 @@ export interface operations {
     };
     VehicleStockController_gewaehrleistungDue: {
         parameters: {
-            query: {
+            query?: {
                 /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
                 cursor?: string;
-                endsWithinDays: 30 | 60 | 90;
+                /** @description Required unless expiredWithinDays is set. */
+                endsWithinDays?: 30 | 60 | 90;
+                /** @description Expired Basisfrist of the last 30 days (today excluded). Mutually exclusive with endsWithinDays. */
+                expiredWithinDays?: 30;
                 /** @description Cursor mode only. Default 50, maximum 100. */
                 limit?: string;
                 /** @description Not accepted in cursor mode (400 LIST_CURSOR_PARAM_FORBIDDEN). */

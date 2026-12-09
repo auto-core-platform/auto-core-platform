@@ -13494,14 +13494,27 @@
           },
           {
             "name": "endsWithinDays",
-            "required": true,
+            "required": false,
             "in": "query",
+            "description": "Required unless expiredWithinDays is set.",
             "schema": {
               "type": "number",
               "enum": [
                 30,
                 60,
                 90
+              ]
+            }
+          },
+          {
+            "name": "expiredWithinDays",
+            "required": false,
+            "in": "query",
+            "description": "Expired Basisfrist of the last 30 days (today excluded). Mutually exclusive with endsWithinDays.",
+            "schema": {
+              "type": "number",
+              "enum": [
+                30
               ]
             }
           },
@@ -13609,14 +13622,27 @@
           },
           {
             "name": "endsWithinDays",
-            "required": true,
+            "required": false,
             "in": "query",
+            "description": "Required unless expiredWithinDays is set.",
             "schema": {
               "type": "number",
               "enum": [
                 30,
                 60,
                 90
+              ]
+            }
+          },
+          {
+            "name": "expiredWithinDays",
+            "required": false,
+            "in": "query",
+            "description": "Expired Basisfrist of the last 30 days (today excluded). Mutually exclusive with endsWithinDays.",
+            "schema": {
+              "type": "number",
+              "enum": [
+                30
               ]
             }
           },

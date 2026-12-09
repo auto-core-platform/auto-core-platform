@@ -1,15 +1,40 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, IsString, Min } from 'class-validator';
+import {
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  Min,
+  ValidateIf,
+} from 'class-validator';
 import { ListCursorPageMetaDto } from '../../common/dto/list-cursor-response.dto.js';
 import { PaginationMetaDto } from '../../common/dto/paginated-response.dto.js';
 
 export class GewaehrleistungDueListQueryDto {
-  @ApiProperty({ enum: [30, 60, 90], required: true })
+  @ApiPropertyOptional({
+    enum: [30, 60, 90],
+    description: 'Required unless expiredWithinDays is set.',
+  })
+  @ValidateIf(
+    (query: GewaehrleistungDueListQueryDto) =>
+      query.expiredWithinDays === undefined,
+  )
   @Type(() => Number)
   @IsInt()
   @IsIn([30, 60, 90])
-  endsWithinDays!: 30 | 60 | 90;
+  endsWithinDays?: 30 | 60 | 90;
+
+  @ApiPropertyOptional({
+    enum: [30],
+    description:
+      'Expired Basisfrist of the last 30 days (today excluded). Mutually exclusive with endsWithinDays.',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @IsIn([30])
+  expiredWithinDays?: 30;
 
   @ApiPropertyOptional({ enum: ['gewaehrleistung_ends_on'] })
   @IsOptional()

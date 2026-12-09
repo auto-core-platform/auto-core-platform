@@ -6,12 +6,28 @@ import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { useGewaehrleistungDueListState } from '@/api/gewaehrleistung-due-list'
-import type { VehicleGewaehrleistungDueRow } from '@/api/vehicle-stock'
+import type { GewaehrleistungDueWindow, VehicleGewaehrleistungDueRow } from '@/api/vehicle-stock'
 import { formatDateUtcMedium, localeCompareDisplay, normalizeForSearch } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { daysExpiredSince } from './gewaehrleistung-expired'
 
-const WINDOWS = [30, 60, 90] as const
+const WINDOWS: readonly GewaehrleistungDueWindow[] = [30, 60, 90, 'expired']
+
+function parseWindow(value: string): GewaehrleistungDueWindow {
+  return value === 'expired' ? 'expired' : (Number(value) as 30 | 60 | 90)
+}
+
+function WarrantyEndsCell({ label, expiredDays }: { label: string; expiredDays: number }) {
+  const { t } = useTranslation('vehicles')
+  if (expiredDays === 0) return <>{label}</>
+  return (
+    <span className="flex flex-wrap items-center gap-x-2">
+      <span>{label}</span>
+      <span className="font-medium text-destructive">{t('gewaehrleistungDue.expiredSince', { count: expiredDays })}</span>
+    </span>
+  )
+}
 
 function formatDueDate(value: string) {
   return formatDateUtcMedium(`${value.slice(0, 10)}T00:00:00Z`)
@@ -33,6 +49,7 @@ type DueRow = {
   handedOverLabel: string
   warrantyEnds: string
   warrantyEndsLabel: string
+  expiredDays: number
   presumptionEnds: string
   presumptionEndsLabel: string
 }
@@ -43,7 +60,7 @@ export default function GewaehrleistungDueList() {
     void ensureNamespaceLoaded('vehicles')
   }, [])
   const navigate = useNavigate()
-  const [windowDays, setWindowDays] = useState<(typeof WINDOWS)[number]>(30)
+  const [windowDays, setWindowDays] = useState<GewaehrleistungDueWindow>(30)
   const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 25 })
   const { setPagination } = tableState
   const { search } = queryParams
@@ -73,6 +90,7 @@ export default function GewaehrleistungDueList() {
         handedOverLabel: row.handed_over_at ? formatDueDate(row.handed_over_at) : emDash,
         warrantyEnds: row.gewaehrleistung_ends_on.slice(0, 10),
         warrantyEndsLabel: formatDueDate(row.gewaehrleistung_ends_on),
+        expiredDays: daysExpiredSince(row.gewaehrleistung_ends_on),
         presumptionEnds: row.presumption_ends_on?.slice(0, 10) ?? '',
         presumptionEndsLabel: row.presumption_ends_on
           ? formatDueDate(row.presumption_ends_on)
@@ -111,13 +129,14 @@ export default function GewaehrleistungDueList() {
     () => [
       {
         accessorKey: 'vehicle',
-        meta: { rowLink: true },
+        meta: { rowLink: true, mobile: 'title' },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('gewaehrleistungDue.columns.vehicle')} />
         ),
       },
       {
         accessorKey: 'customer',
+        meta: { mobile: 'subtitle' },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('gewaehrleistungDue.columns.customer')} />
         ),
@@ -131,13 +150,16 @@ export default function GewaehrleistungDueList() {
       },
       {
         accessorKey: 'warrantyEnds',
+        meta: { mobile: 'status' },
         header: ({ column }) => (
           <DataTableColumnHeader
             column={column}
             title={t('gewaehrleistungDue.columns.warrantyEnds')}
           />
         ),
-        cell: ({ row }) => row.original.warrantyEndsLabel,
+        cell: ({ row }) => (
+          <WarrantyEndsCell label={row.original.warrantyEndsLabel} expiredDays={row.original.expiredDays} />
+        ),
       },
       {
         accessorKey: 'presumptionEnds',
@@ -162,11 +184,13 @@ export default function GewaehrleistungDueList() {
           aria-label={t('gewaehrleistungDue.windowAria')}
           className="h-10 w-full rounded-md border bg-background px-3 text-base md:text-sm"
           value={windowDays}
-          onChange={(event) => setWindowDays(Number(event.target.value) as (typeof WINDOWS)[number])}
+          onChange={(event) => setWindowDays(parseWindow(event.target.value))}
         >
           {WINDOWS.map((days) => (
             <option key={days} value={days}>
-              {t('gewaehrleistungDue.windowDays', { count: days })}
+              {days === 'expired'
+                ? t('gewaehrleistungDue.windowExpired')
+                : t('gewaehrleistungDue.windowDays', { count: days })}
             </option>
           ))}
         </select>
