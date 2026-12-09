@@ -120,7 +120,7 @@ export class VehiclePickerlDueService {
       );
     const projected =
       projectVehicleListOperationalFields(
-        ordered.map(stripPickerlPersistenceColumns),
+        ordered.map(stripVehicleIdentityResolutionState),
         scope.authorizedSiteIds,
       ) ?? [];
 
@@ -350,31 +350,6 @@ export class VehiclePickerlDueService {
       );
     return consentMap.get(customerId) ?? false;
   }
-}
-
-/** Drops the identity state and the persisted due columns (AUT-1820): internal, not part of the row. */
-function stripPickerlPersistenceColumns<
-  T extends {
-    identity_resolution_generation?: string | null;
-    identity_resolution_token?: string | null;
-    pickerl_record_month_idx: number | null;
-    pickerl_forced_unknown: boolean;
-    pickerl_due_idx_legacy: number | null;
-    pickerl_due_idx_kfg42: number | null;
-  },
->(vehicle: T) {
-  const {
-    pickerl_record_month_idx: recordMonthIdx,
-    pickerl_forced_unknown: forcedUnknown,
-    pickerl_due_idx_legacy: dueIdxLegacy,
-    pickerl_due_idx_kfg42: dueIdxKfg42,
-    ...rest
-  } = vehicle;
-  void recordMonthIdx;
-  void forcedUnknown;
-  void dueIdxLegacy;
-  void dueIdxKfg42;
-  return stripVehicleIdentityResolutionState(rest);
 }
 
 function resolveContactAuditSource(

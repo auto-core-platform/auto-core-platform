@@ -424,7 +424,13 @@ export class VehiclePersistenceService {
       include: {
         customer: true,
         inspection_records: {
-          orderBy: { inspected_on: 'desc' },
+          // Same-day tie-break as the persisted due state: the attach step sorts ascending by day and keeps
+          // the tie order, so the later expiry must come last here to be the record SQL ranked by.
+          orderBy: [
+            { inspected_on: 'desc' },
+            { plaketten_valid_until_year: 'asc' },
+            { plaketten_valid_until_month: 'asc' },
+          ],
           select: {
             inspected_on: true,
             plaketten_valid_until_year: true,

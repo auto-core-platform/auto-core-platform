@@ -86,10 +86,13 @@ DECLARE
   v_first_registration DATE;
   s RECORD;
 BEGIN
+  -- Lock the vehicle first: concurrent child writes for one vehicle then run one after the other, and
+  -- the state query below (VOLATILE, fresh snapshot) sees the other transaction's committed rows.
   SELECT v."tenant_id", v."first_registration_date"
     INTO v_tenant_id, v_first_registration
     FROM "vehicles" v
-   WHERE v."id" = p_vehicle_id;
+   WHERE v."id" = p_vehicle_id
+     FOR NO KEY UPDATE;
   IF NOT FOUND THEN
     RETURN;
   END IF;

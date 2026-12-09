@@ -278,7 +278,11 @@ describe('VehiclePersistenceService', () => {
       include: {
         customer: true,
         inspection_records: {
-          orderBy: { inspected_on: 'desc' },
+          orderBy: [
+            { inspected_on: 'desc' },
+            { plaketten_valid_until_year: 'asc' },
+            { plaketten_valid_until_month: 'asc' },
+          ],
           select: {
             inspected_on: true,
             plaketten_valid_until_year: true,

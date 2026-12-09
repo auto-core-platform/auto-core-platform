@@ -351,7 +351,15 @@ describe('Pickerl due list: SQL equals Node computation (AUT-1820)', () => {
   async function nodeReference(query: VehiclePickerlQuery, today: Date) {
     const vehicles = await prisma.vehicle.findMany({
       where: { tenant_id: tenantId, inventory_role: 'CUSTOMER' },
-      include: { inspection_records: true },
+      include: {
+        inspection_records: {
+          orderBy: [
+            { inspected_on: 'desc' },
+            { plaketten_valid_until_year: 'asc' },
+            { plaketten_valid_until_month: 'asc' },
+          ],
+        },
+      },
     });
     const barrierMap = await barriers.loadBarrierFlagsByVehicleIds(
       tenantId,
@@ -543,5 +551,56 @@ describe('Pickerl due list: SQL equals Node computation (AUT-1820)', () => {
     expect(flags.was.pickerl_forced_unknown).toBe(true);
     expect(flags.cleared.pickerl_forced_unknown).toBe(false);
     expect(flags.again.pickerl_forced_unknown).toBe(true);
+  });
+
+  it('keeps the stored due state right when two transactions write records of one vehicle (lock)', async () => {
+    const stored = await runWithTenantContext(tenantId, async () => {
+      const vehicle = await createVehicle(
+        'P-CONCURRENT',
+        new Date(Date.UTC(2019, 5, 1)),
+      );
+      const record = (on: Date, year: number) => ({
+        tenant_id: tenantId,
+        vehicle_id: vehicle.id,
+        inspection_type: 'PICKERL_57A' as const,
+        inspected_on: on,
+        plaketten_valid_until_year: year,
+        plaketten_valid_until_month: 1,
+      });
+      let releaseFirst: () => void = () => undefined;
+      const firstWritten = new Promise<void>((resolve) => {
+        releaseFirst = resolve;
+      });
+      let firstDone: () => void = () => undefined;
+      const firstCommitGate = new Promise<void>((resolve) => {
+        firstDone = resolve;
+      });
+
+      // T1 writes the newer record and stays open; T2 writes an older one meanwhile.
+      const first = prisma.$transaction(async (tx) => {
+        await tx.vehicleInspectionRecord.create({
+          data: record(new Date(Date.UTC(2024, 5, 1)), 2027),
+        });
+        releaseFirst();
+        await firstCommitGate;
+      });
+      await firstWritten;
+      const second = prisma.$transaction(async (tx) => {
+        await tx.vehicleInspectionRecord.create({
+          data: record(new Date(Date.UTC(2022, 5, 1)), 2030),
+        });
+      });
+      // T2 waits on the vehicle row lock of T1; commit T1 so T2 recomputes with T1's row visible.
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      firstDone();
+      await Promise.all([first, second]);
+
+      return prisma.vehicle.findFirstOrThrow({
+        where: { tenant_id: tenantId, id: vehicle.id },
+      });
+    });
+
+    expect(stored.pickerl_record_month_idx).toBe(2027 * 12);
+    expect(stored.pickerl_due_idx_legacy).toBe(2027 * 12);
   });
 });
