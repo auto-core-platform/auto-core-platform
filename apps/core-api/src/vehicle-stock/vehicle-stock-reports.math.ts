@@ -23,6 +23,20 @@ export function daysInStock(
   return Math.max(0, Math.floor((asOfDay - stockInDay) / MILLISECONDS_PER_DAY));
 }
 
+/** Mean days in stock over vehicles with a known stock-in date; null if none. */
+export function averageDaysInStock(
+  stockInDates: readonly (Date | null)[],
+  asOf: Date,
+): number | null {
+  const days = stockInDates
+    .map((date) => daysInStock(date, asOf))
+    .filter((value): value is number => value !== null);
+  if (days.length === 0) return null;
+  return (
+    Math.round((days.reduce((sum, d) => sum + d, 0) / days.length) * 10) / 10
+  );
+}
+
 export function stockAgeBucket(
   days: number | null,
 ): VehicleStockAgeBucket | null {

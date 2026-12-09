@@ -110,6 +110,10 @@
     "selectVendor": "Select vendor...",
     "receivedSuccess": "Vehicle received into stock",
     "yearRequired": "Enter the year",
+    "vinInvalid": "VIN: 17 characters, no I, O, Q",
+    "makeRequired": "Enter the make",
+    "modelRequired": "Enter the model",
+    "yearTooLate": "Year at most {{max}}",
     "diff": {
       "title": "Known vehicle will be overwritten",
       "change": "{{current}} → {{incoming}}",
@@ -124,6 +128,13 @@
     "viewStock": "View stock",
     "buyer": "Buyer",
     "salePriceGross": "Sale price (gross)",
+    "priceInsight": {
+      "fromListing": "From listing",
+      "listingPrice": "Listing price",
+      "discount": "Discount",
+      "markup": "Markup",
+      "margin": "Margin"
+    },
     "gewaehrleistung": "Warranty",
     "contractDate": "Contract date",
     "handoverDate": "Handover date",
@@ -256,7 +267,14 @@
     "pageSummary": "Page {{page}} of {{total}}",
     "daysUnit": "{{count}} days",
     "dateMissing": "Date missing",
-    "over90Summary": "Over 90 days: {{count}} vehicles · cost basis {{cost}}",
+    "ageTotals": {
+      "vehicles": "Vehicles",
+      "stockValue": "Stock value",
+      "avgDays": "Avg. days in stock",
+      "over90": "Over 90 days",
+      "over90Detail": "{{count}} · {{cost}} · {{share}}",
+      "aria": "Stock age totals"
+    },
     "marginTotals": {
       "sales": "Sales",
       "grossTotal": "Total gross margin ({{known}}/{{total}} known)",
@@ -285,6 +303,8 @@
       "daysToSell": "Days to sell",
       "taxation": "Taxation"
     },
+    "exportCapped": "Export limited to {{max}} rows – narrow your filter",
+    "exportFailed": "CSV export failed. Please try again.",
     "csvAgeFilename": "vehicle-stock-age.csv",
     "csvMarginFilename": "vehicle-stock-margin.csv",
     "csvAge": {
