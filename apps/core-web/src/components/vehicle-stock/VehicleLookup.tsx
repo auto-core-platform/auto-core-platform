@@ -1,16 +1,15 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
-import { useVehicleLookup } from '@/api/vehicle-lookup'
-import type { VehicleListApiRow } from '@/api/vehicles'
+import { useCustomerVehicles, useVehicleLookup } from '@/api/vehicle-lookup'
 import type { Customer } from '@/api/types'
 import {
   applyLookupFields,
-  customerSearchTerm,
   findVehicleByVin,
   lookupFieldsFromVehicle,
   normalizeVin,
   type LookupFields,
+  type LookupVehicle,
 } from '@/lib/vehicle-lookup'
 
 const VIN_LENGTH = 17
@@ -35,6 +34,8 @@ function useVinAutofill(vin: string, enabled: boolean, onApply: OnApply) {
 
   useEffect(() => {
     if (typedVin !== appliedVin.current) setApplied(false)
+    // A cleared or incomplete VIN forgets the last takeover, so typing the same VIN again applies it again.
+    if (typedVin.length !== VIN_LENGTH) appliedVin.current = null
   }, [typedVin])
 
   const markApplied = (fields: LookupFields) => {
@@ -44,7 +45,7 @@ function useVinAutofill(vin: string, enabled: boolean, onApply: OnApply) {
   return { applied, isError: lookup.isError, markApplied }
 }
 
-function CustomerVehicleButtons({ vehicles, onPick }: { vehicles: VehicleListApiRow[]; onPick: (v: VehicleListApiRow) => void }) {
+function CustomerVehicleButtons({ vehicles, onPick }: { vehicles: LookupVehicle[]; onPick: (v: LookupVehicle) => void }) {
   const { t } = useTranslation('vehicleStock')
   return (
     <div role="group" aria-label={t('lookup.customerVehicles')} className="space-y-1">
@@ -66,19 +67,20 @@ type VehicleLookupProps = {
   /** The VIN typed into the form; a known VIN fills the empty fields. */
   vin: string
   disabled: boolean
+  /** Look up a typed VIN. Off for a stored record, whose empty fields must stay as saved. */
+  autofill: boolean
   /** Must be a stable callback (useCallback). `all`: a vehicle was picked. `empty`: a typed VIN matched. */
   onApply: OnApply
 }
 
 /** "Fahrzeug wählen oder neu erfassen": offers the customer's vehicles and takes over a typed, known VIN. */
-export function VehicleLookup({ customer, vin, disabled, onApply }: VehicleLookupProps) {
+export function VehicleLookup({ customer, vin, disabled, autofill: autofillEnabled, onApply }: VehicleLookupProps) {
   const { t } = useTranslation('vehicleStock')
-  const customerId = customer?.id ?? null
-  const owned = useVehicleLookup(customerSearchTerm(customer), !disabled && customerId !== null)
-  const customerVehicles = owned.vehicles.filter((vehicle) => vehicle.customer_id === customerId)
-  const autofill = useVinAutofill(vin, !disabled, onApply)
+  const owned = useCustomerVehicles(disabled ? null : (customer?.id ?? null))
+  const customerVehicles = owned.vehicles
+  const autofill = useVinAutofill(vin, !disabled && autofillEnabled, onApply)
 
-  const pick = (vehicle: VehicleListApiRow) => {
+  const pick = (vehicle: LookupVehicle) => {
     const fields = lookupFieldsFromVehicle(vehicle)
     autofill.markApplied(fields)
     onApply(fields, 'all')

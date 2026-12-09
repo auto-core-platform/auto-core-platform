@@ -8,13 +8,15 @@ export function TradeInVehicleLookup({
   customer,
   vin,
   canEdit,
+  autofill,
   setDraft,
 }: {
   customer: Customer | null
   vin: string
   canEdit: boolean
+  autofill: boolean
   setDraft: Dispatch<SetStateAction<TradeInDraft>>
 }) {
   const onApply = useLookupApplier(setDraft)
-  return <VehicleLookup customer={customer} vin={vin} disabled={!canEdit} onApply={onApply} />
+  return <VehicleLookup customer={customer} vin={vin} disabled={!canEdit} autofill={autofill} onApply={onApply} />
 }

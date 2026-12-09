@@ -284,7 +284,7 @@ export default function VehiclePurchasePage() {
             />
           </div>
         )}
-        <PurchaseVehicleLookup form={form} setForm={setForm} customer={customer} disabled={!isDraft} />
+        <PurchaseVehicleLookup form={form} setForm={setForm} customer={customer} disabled={!isDraft} autofill={isNew} />
         <label className="space-y-1 text-sm">
           <span className="text-muted-foreground">{t('purchase.vin')}</span>
           <Input

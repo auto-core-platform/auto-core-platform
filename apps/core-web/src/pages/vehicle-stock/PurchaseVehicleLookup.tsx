@@ -10,11 +10,13 @@ export function PurchaseVehicleLookup<T extends PurchaseLookupForm>({
   setForm,
   customer,
   disabled,
+  autofill,
 }: {
   form: T
   setForm: Dispatch<SetStateAction<T>>
   customer: Customer | null
   disabled: boolean
+  autofill: boolean
 }) {
   const onApply = useLookupApplier(setForm)
   return (
@@ -23,6 +25,7 @@ export function PurchaseVehicleLookup<T extends PurchaseLookupForm>({
         customer={form.seller_type === 'CUSTOMER' ? customer : null}
         vin={form.vin}
         disabled={disabled}
+        autofill={autofill}
         onApply={onApply}
       />
     </div>

@@ -1,5 +1,3 @@
-import type { VehicleListApiRow } from '@/api/vehicles'
-import type { Customer } from '@/api/types'
 
 /** The vehicle facts of the Fahrzeugakte that a purchase or trade-in form can take over. */
 export type LookupFields = {
@@ -9,9 +7,24 @@ export type LookupFields = {
   year: string
   plate: string
   firstRegistrationDate: string
+  mileage: string
+  color: string
 }
 
-export function lookupFieldsFromVehicle(vehicle: VehicleListApiRow): LookupFields {
+/** What a Fahrzeugakte row offers; both the vehicle list and the customer detail return it. */
+export type LookupVehicle = {
+  id: string
+  vin?: string | null
+  make: string
+  model: string
+  year: number
+  plate?: string | null
+  first_registration_date?: string | null
+  mileage?: number | null
+  color?: string | null
+}
+
+export function lookupFieldsFromVehicle(vehicle: LookupVehicle): LookupFields {
   return {
     vin: vehicle.vin ?? '',
     make: vehicle.make,
@@ -19,6 +32,8 @@ export function lookupFieldsFromVehicle(vehicle: VehicleListApiRow): LookupField
     year: String(vehicle.year),
     plate: vehicle.plate ?? '',
     firstRegistrationDate: vehicle.first_registration_date?.slice(0, 10) ?? '',
+    mileage: vehicle.mileage == null ? '' : String(vehicle.mileage),
+    color: vehicle.color ?? '',
   }
 }
 
@@ -39,17 +54,11 @@ export function applyLookupFields<T extends Record<string, string>>(
   return next as T
 }
 
-/** The text that finds a customer's vehicles: the list search matches names, the owner is checked afterwards. */
-export function customerSearchTerm(customer: Customer | null): string {
-  if (!customer) return ''
-  return (customer.type === 'COMPANY' ? customer.company_name : customer.last_name)?.trim() ?? ''
-}
-
 export function normalizeVin(vin: string): string {
   return vin.replace(/\s+/g, '').toUpperCase()
 }
 
-export function findVehicleByVin(vehicles: VehicleListApiRow[], vin: string): VehicleListApiRow | null {
+export function findVehicleByVin<T extends LookupVehicle>(vehicles: T[], vin: string): T | null {
   const wanted = normalizeVin(vin)
   return vehicles.find((vehicle) => vehicle.vin && normalizeVin(vehicle.vin) === wanted) ?? null
 }

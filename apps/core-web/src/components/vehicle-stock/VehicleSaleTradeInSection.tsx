@@ -220,7 +220,7 @@ export function VehicleSaleTradeInSection({
       <p className="text-xs text-muted-foreground">
         {saleId ? t('sale.tradeIn.hintWithSale') : t('sale.tradeIn.hintSaveFirst')}
       </p>
-      <TradeInVehicleLookup customer={customer} vin={draft.vin} canEdit={canEdit} setDraft={setDraft} />
+      <TradeInVehicleLookup customer={customer} vin={draft.vin} canEdit={canEdit} autofill={purchase === null} setDraft={setDraft} />
       <div className="grid gap-3 md:grid-cols-2">
         <label className="space-y-1 text-sm">
           <span className="text-muted-foreground">{t('sale.tradeIn.allowanceLabel')}</span>

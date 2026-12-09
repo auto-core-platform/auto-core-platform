@@ -17,8 +17,17 @@ const GOLF = {
   year: 2018,
   plate: 'W-12345AB',
   first_registration_date: '2018-05-04',
+  mileage: 98000,
+  color: 'Schwarz',
 };
-const OTHER_OWNER = { ...GOLF, id: 'veh-other', customer_id: 'cust-2', vin: 'WVWZZZ1KZAW999999', plate: 'W-99999ZZ' };
+/** More other-owner rows than one list page: the customer's own vehicles must not depend on the list. */
+const FOREIGN_ROWS = Array.from({ length: 60 }, (_, index) => ({
+  ...GOLF,
+  id: `veh-other-${index}`,
+  customer_id: 'cust-2',
+  vin: `WVWZZZ1KZAW9${String(index).padStart(5, '0')}`,
+  plate: `W-9${String(index).padStart(4, '0')}ZZ`,
+}));
 
 test.use({ viewport: { width: 375, height: 812 } });
 
@@ -26,7 +35,7 @@ async function fulfillJson(route: Route, body: unknown) {
   await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
 }
 
-async function mockBase(page: Page, vehicles: unknown[]) {
+async function mockBase(page: Page, listRows: unknown[], ownedVehicles: unknown[] = []) {
   for (const path of ['/api/me/sites', '/api/saved-views']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => fulfillJson(route, []));
   }
@@ -34,9 +43,12 @@ async function mockBase(page: Page, vehicles: unknown[]) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) =>
     fulfillJson(route, createMockListResponse([CUSTOMER])),
   );
+  await page.route(AutoCorePage.apiRouteMatcher('/api/customers/cust-1'), (route) =>
+    fulfillJson(route, { ...CUSTOMER, vehicles: ownedVehicles, workshop_orders: [] }),
+  );
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles'), (route) => {
     const search = (new URL(route.request().url()).searchParams.get('search') ?? '').toLowerCase();
-    const rows = vehicles.filter((vehicle) => JSON.stringify(vehicle).toLowerCase().includes(search) || search === 'mustermann');
+    const rows = listRows.filter((vehicle) => JSON.stringify(vehicle).toLowerCase().includes(search));
     return fulfillJson(route, createMockListResponse(rows));
   });
 }
@@ -53,12 +65,12 @@ test.describe('Vehicle lookup in purchase (AUT-1690)', () => {
     page,
   }, testInfo) => {
     const errors = trackErrors(page);
-    await mockBase(page, [GOLF, OTHER_OWNER]);
+    await mockBase(page, FOREIGN_ROWS, [GOLF]);
     await new AutoCorePage(page, deVehicleStock.purchase.title).navigate('/vehicle-stock/purchases/new');
     await pickCustomerSeller(page);
 
     await expect(page.getByRole('button', { name: /Golf VII · W-12345AB/ })).toBeVisible();
-    await expect(page.getByRole('button', { name: /W-99999ZZ/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /ZZ/ })).toHaveCount(0);
     await page.getByRole('button', { name: /Golf VII · W-12345AB/ }).click();
 
     await expect(page.getByLabel(deVehicleStock.purchase.vin)).toHaveValue(GOLF.vin);
@@ -66,6 +78,8 @@ test.describe('Vehicle lookup in purchase (AUT-1690)', () => {
     await expect(page.getByLabel(deVehicleStock.purchase.model)).toHaveValue('Golf VII');
     await expect(page.getByLabel(new RegExp(`^${deVehicleStock.purchase.year}`))).toHaveValue('2018');
     await expect(page.getByLabel(deVehicleStock.purchase.plate)).toHaveValue('W-12345AB');
+    await expect(page.getByLabel(deVehicleStock.purchase.mileage)).toHaveValue('98000');
+    await expect(page.getByLabel(deVehicleStock.purchase.color)).toHaveValue('Schwarz');
     await expect(page.getByRole('status').filter({ hasText: deVehicleStock.lookup.applied })).toBeVisible();
     await expectNoPageScroll(page);
     await testInfo.attach('aut1690-purchase-customer-vehicle-picked-de-375', {
@@ -99,8 +113,9 @@ test.describe('Vehicle lookup in purchase (AUT-1690)', () => {
     await mockBase(page, [GOLF]);
     await new AutoCorePage(page, deVehicleStock.purchase.title).navigate('/vehicle-stock/purchases/new');
 
+    const lookup = page.waitForResponse((response) => response.url().includes('/api/vehicles?') && response.url().includes('search=WVWZZZ1KZAW000000'));
     await page.getByLabel(deVehicleStock.purchase.vin).fill('WVWZZZ1KZAW000000');
-    await page.waitForTimeout(500);
+    await lookup;
     await expect(page.getByLabel(deVehicleStock.purchase.model)).toHaveValue('');
     await expect(page.getByRole('status').filter({ hasText: deVehicleStock.lookup.applied })).toHaveCount(0);
     await testInfo.attach('aut1690-purchase-vin-unknown-de-375', {
@@ -126,7 +141,7 @@ const SALE = {
 test.describe('Vehicle lookup in trade-in (AUT-1690)', () => {
   test('WHEN the buyer has vehicles THEN the trade-in offers them and a click fills the fields', async ({ page }, testInfo) => {
     const errors = trackErrors(page);
-    await mockBase(page, [GOLF, OTHER_OWNER]);
+    await mockBase(page, FOREIGN_ROWS, [GOLF]);
     await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/vehicle-1'), (route) => fulfillJson(route, STOCK_VEHICLE));
     await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/vehicle-1/notices'), (route) =>
       fulfillJson(route, { data: [], open_count: 0 }),
@@ -142,12 +157,13 @@ test.describe('Vehicle lookup in trade-in (AUT-1690)', () => {
     await expect(tradeIn.getByLabel(deVehicleStock.sale.tradeIn.year)).toHaveValue('2018');
     await expect(tradeIn.getByLabel(deVehicleStock.sale.tradeIn.firstRegistration)).toHaveValue('2018-05-04');
     await expect(tradeIn.getByLabel(deVehicleStock.sale.tradeIn.plateOptional)).toHaveValue('W-12345AB');
+    await expect(tradeIn.getByLabel(deVehicleStock.sale.tradeIn.mileage)).toHaveValue('98000');
     await expect(tradeIn.getByRole('status').filter({ hasText: deVehicleStock.lookup.applied })).toBeVisible();
     await tradeIn.scrollIntoViewIfNeeded();
     await testInfo.attach('aut1690-tradein-customer-vehicle-picked-de-375', {
       body: await tradeIn.screenshot(),
       contentType: 'image/png',
     });
-    expect(errors.filter((error) => !error.includes('/trade-in'))).toEqual([]);
+    expect(errors).toEqual([]);
   });
 });

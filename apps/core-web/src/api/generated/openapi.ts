@@ -10026,6 +10026,8 @@ export interface components {
             customer_id?: string | null;
             /** Format: date */
             first_registration_date?: string | null;
+            mileage?: number | null;
+            color?: string | null;
             co2_wltp_g_km?: number | null;
             co2_nedc_g_km?: number | null;
             typenschein_no?: string | null;
@@ -10569,6 +10571,10 @@ export interface components {
             year: number;
             vin?: string | null;
             plate?: string | null;
+            /** Format: date */
+            first_registration_date?: string | null;
+            mileage?: number | null;
+            color?: string | null;
         };
         CustomerVehiclePartyVehicleDto: {
             id: string;
@@ -12018,6 +12024,8 @@ export interface components {
             customer_id?: string | null;
             /** Format: date */
             first_registration_date?: string | null;
+            mileage?: number | null;
+            color?: string | null;
             co2_wltp_g_km?: number | null;
             co2_nedc_g_km?: number | null;
             typenschein_no?: string | null;
@@ -12074,6 +12082,8 @@ export interface components {
             customer_id?: string | null;
             /** Format: date */
             first_registration_date?: string | null;
+            mileage?: number | null;
+            color?: string | null;
             co2_wltp_g_km?: number | null;
             co2_nedc_g_km?: number | null;
             typenschein_no?: string | null;
