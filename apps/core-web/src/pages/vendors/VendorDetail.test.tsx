@@ -188,6 +188,7 @@ describe('VendorDetail Price List & Articles integration', () => {
     expect(screen.getByLabelText(/Zahlungsziel/)).toHaveAttribute('readonly')
     expect(screen.queryByRole('button', { name: 'Speichern' })).toBeNull()
     expect(screen.getByTestId('vendor-bank-form').querySelector('button[type="submit"]')).toBeNull()
+    expect(screen.getByTestId('vendor-address-form').querySelector('button[type="submit"]')).toBeNull()
   })
 
   it('AUT-1827: ADMIN keeps the price-list, bill and inline edit entries', () => {
@@ -206,7 +207,7 @@ describe('VendorDetail Price List & Articles integration', () => {
     ;(vendorsApi.useUpdateVendor as ReturnType<typeof vi.fn>).mockReturnValue({ mutateAsync, isPending: false })
     ;(brandsApi.useBrands as ReturnType<typeof vi.fn>).mockReturnValue({ data: [{ id: 7, name: 'Bosch' }], isLoading: false })
     renderComponent()
-    fireEvent.click(screen.getByRole('tab', { name: /Unterstützte Marken/i }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Marken' }))
     const combobox = screen.getByRole('combobox', { name: /Marken/i })
     expect(combobox).toHaveClass('pointer-events-none')
     fireEvent.click(combobox)
@@ -225,10 +226,10 @@ describe('VendorDetail Price List & Articles integration', () => {
     )
   })
 
-  it('renders "Lieferanten-Artikelnummern" tab with mapped articles', () => {
+  it('renders "Artikel" tab with mapped articles', () => {
     renderComponent()
 
-    const tabTrigger = screen.getByRole('tab', { name: /Lieferanten-Artikelnummern/i })
+    const tabTrigger = screen.getByRole('tab', { name: /Artikel/i })
     expect(tabTrigger).toBeInTheDocument()
 
     fireEvent.click(tabTrigger)

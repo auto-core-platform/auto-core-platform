@@ -81,6 +81,7 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       await expect(page.getByLabel('Lieferantenname')).toHaveCount(0)
       await expect(page.getByTestId('vendor-payment-terms-form').getByRole('button')).toHaveCount(0)
       await expect(page.getByTestId('vendor-bank-form').getByRole('button')).toHaveCount(0)
+      await expect(page.getByTestId('vendor-address-form').getByRole('button')).toHaveCount(0)
       expect(result.consoleErrors).toEqual([])
       await testInfo.attach(`vendors-demo-detail-read-only-${label}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
     })
