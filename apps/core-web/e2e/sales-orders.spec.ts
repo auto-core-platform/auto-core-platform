@@ -170,7 +170,7 @@ test.describe('Sales orders list after mutations (AUT-1628)', () => {
 
   test('list shows the new status after creating the invoice and going back', async ({ page }, testInfo) => {
     const errors = collectFlowErrors(page)
-    const draft = { ...createMockSalesOrder({ id: 'so-invoice', order_number: 'SO-2026-1301', status: 'DRAFT' }), items: [], invoice: null }
+    const draft = { ...createMockSalesOrder({ id: 'so-invoice', order_number: 'SO-2026-1301', status: 'DRAFT' }), items: [{ id: 'line-1' }], invoice: null }
     let invoiceCreated = false
     const rows = [draft]
     await mockCursorList(page, { path: '/api/sales-orders', rows })
