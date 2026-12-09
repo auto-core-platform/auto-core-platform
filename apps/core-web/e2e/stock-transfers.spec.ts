@@ -6,6 +6,7 @@ import enFinance from '../../../locales/en/finance.json' with { type: 'json' }
 import enInventory from '../../../locales/en/inventory.json' with { type: 'json' }
 import { DE_STATUS } from './helpers/de-enums'
 import { DE_COMMON_ACTIONS, DE_INVENTORY } from './helpers/de-inventory'
+import { trackFlowErrors } from './helpers/flow-errors'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { contentClippedByAncestor, controlsShorterThan44, expectNoPageScroll, pageOverflow } from './utils/phone-layout'
 import {
@@ -1426,6 +1427,7 @@ test.describe('Stock Transfer approval checks the source stock (AUT-1671)', () =
     { width: 1280, height: 800 },
   ]) {
     test(`shows the shortfall and asks before approving at ${width}px`, async ({ page }, testInfo) => {
+      const flowErrors = trackFlowErrors(page)
       await page.setViewportSize({ width, height })
       await routeTransferDetail(page, shortStockRequest(), { activeSiteId: MAIN_SITE_ID })
 
@@ -1433,8 +1435,13 @@ test.describe('Stock Transfer approval checks the source stock (AUT-1671)', () =
       await expect(availability).toContainText('Nur 5 von 100 verfügbar')
       await expect(availability).toContainText(`${SOURCE_BIN.code}: 5`)
       await expectNoPageScroll(page)
+      // Capture the positions card itself so the availability block is in the image at phone width too.
+      await availability.evaluate((node) => node.scrollIntoView({ block: 'center' }))
+      const positionsCard = page
+        .getByRole('heading', { name: detailCopy.linesTitle })
+        .locator('xpath=ancestor::div[contains(@class,"rounded-xl")][1]')
       await testInfo.attach(`transfer-request-availability-short-de-${width}`, {
-        body: await page.screenshot(),
+        body: await positionsCard.screenshot(),
         contentType: 'image/png',
       })
 
@@ -1460,6 +1467,8 @@ test.describe('Stock Transfer approval checks the source stock (AUT-1671)', () =
         expectedVersion: 1,
         lines: [{ id: 'line-1', approvedQty: 5 }],
       })
+      expect(flowErrors.consoleErrors).toEqual([])
+      expect(flowErrors.failedResponses).toEqual([])
     })
   }
 })

@@ -883,6 +883,46 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
       expect(await onHandAt(grzBinId)).toBe(0);
     });
 
+    it('AUT-1671: shows source-site stock to the source site only, and only until shipping', async () => {
+      const grzOnlyToken = await createGrzOnlyToken();
+      await seedBinStock(mainSiteId, mainBinId, 5);
+      const created = await postTransfer({
+        fromSiteId: mainSiteId,
+        toSiteId: grzSiteId,
+        lines: [{ catalogItemId, requestedQty: 100 }],
+      }).expect(201);
+      const transferId: string = created.body.id;
+
+      const asSource = await getDetail(transferId).expect(200);
+      expect(asSource.body.lines[0]).toMatchObject({
+        availableQty: '5',
+        availableByBin: [{ locationId: mainBinId, code: 'BIN-A1', qty: '5' }],
+      });
+
+      const asDestination = await getDetail(transferId, grzOnlyToken).expect(200);
+      expect(asDestination.body.lines[0]).toMatchObject({
+        availableQty: null,
+        availableByBin: null,
+      });
+
+      await postAction(transferId, 'approve', {
+        expectedVersion: 1,
+        lines: [{ id: created.body.lines[0].id, approvedQty: 5 }],
+      }).expect(201);
+      const approved = await getDetail(transferId).expect(200);
+      expect(approved.body.lines[0].availableQty).toBe('5');
+
+      await postAction(transferId, 'ship', {
+        expectedVersion: 2,
+        lines: [{ id: created.body.lines[0].id, sourceLocationId: mainBinId }],
+      }).expect(201);
+      const shipped = await getDetail(transferId).expect(200);
+      expect(shipped.body.lines[0]).toMatchObject({
+        availableQty: null,
+        availableByBin: null,
+      });
+    });
+
     it('AUT-909: hides the source bin code from a to-site-only caller and keeps the destination bin code visible', async () => {
       const grzOnlyToken = await createGrzOnlyToken();
       const { transferId, lineId } = await shipMainToGrz(2);

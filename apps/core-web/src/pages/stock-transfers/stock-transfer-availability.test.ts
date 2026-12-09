@@ -5,7 +5,13 @@ import { buildPartialApprovalLines, findApprovalShortfalls } from './stock-trans
 function transfer(status: string, lines: Array<[string, string, string | null]>): StockTransfer {
   return {
     status,
-    lines: lines.map(([id, requestedQty, availableQty]) => ({ id, requestedQty, availableQty })),
+    lines: lines.map(([id, requestedQty, availableQty]) => ({
+      id,
+      requestedQty,
+      availableQty,
+      sourceLocationId: null,
+      availableByBin: availableQty ? [{ locationId: `bin-${id}`, qty: availableQty }] : [],
+    })),
   } as unknown as StockTransfer
 }
 
@@ -26,5 +32,45 @@ describe('stock transfer availability (AUT-1671)', () => {
   it('has no shortfall without availability data or after approval', () => {
     expect(findApprovalShortfalls(transfer('REQUESTED', [['a', '3.000', null]]))).toEqual([])
     expect(findApprovalShortfalls(transfer('APPROVED', [['a', '3.000', '1.000']]))).toEqual([])
+  })
+
+  it('compares against one bin, not the site total, when stock is split', () => {
+    const split = {
+      status: 'REQUESTED',
+      lines: [
+        {
+          id: 'a',
+          requestedQty: '4.000',
+          availableQty: '5.000',
+          sourceLocationId: null,
+          availableByBin: [
+            { locationId: 'bin-1', qty: '3.000' },
+            { locationId: 'bin-2', qty: '2.000' },
+          ],
+        },
+      ],
+    } as unknown as StockTransfer
+    const shortfalls = findApprovalShortfalls(split)
+    expect(shortfalls.map((entry) => entry.available)).toEqual([3])
+    expect(buildPartialApprovalLines(split, shortfalls)).toEqual([{ id: 'a', approvedQty: 3 }])
+  })
+
+  it('uses the line source bin when one is set', () => {
+    const fixed = {
+      status: 'REQUESTED',
+      lines: [
+        {
+          id: 'a',
+          requestedQty: '2.000',
+          availableQty: '6.000',
+          sourceLocationId: 'bin-2',
+          availableByBin: [
+            { locationId: 'bin-1', qty: '4.000' },
+            { locationId: 'bin-2', qty: '1.000' },
+          ],
+        },
+      ],
+    } as unknown as StockTransfer
+    expect(findApprovalShortfalls(fixed).map((entry) => entry.available)).toEqual([1])
   })
 })

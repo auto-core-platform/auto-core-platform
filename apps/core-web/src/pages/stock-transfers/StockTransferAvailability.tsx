@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import type { StockTransfer } from '@/api/stock-transfers'
 import { formatNumber } from '@/lib/format'
-import { hasAvailability } from './stock-transfer-availability'
+import { hasAvailability, shippableQty } from './stock-transfer-availability'
 
 type TransferLine = StockTransfer['lines'][number]
 
@@ -11,8 +11,9 @@ export function AvailabilityCell({ line, transfer }: { line: TransferLine; trans
   if (!hasAvailability(line)) return <>{t('inventory:shared.emDash')}</>
 
   const available = Number(line.availableQty)
+  const shippable = shippableQty(line)
   const needed = Number(transfer.status === 'REQUESTED' ? line.requestedQty : line.approvedQty)
-  const isShort = available < needed
+  const isShort = shippable < needed
   const bins = line.availableByBin ?? []
 
   return (
@@ -20,7 +21,7 @@ export function AvailabilityCell({ line, transfer }: { line: TransferLine; trans
       <div className={isShort ? 'font-medium text-warning' : 'font-medium'} role={isShort ? 'status' : undefined}>
         {isShort
           ? t('inventory:stockTransfers.detail.availability.short', {
-              available: formatNumber(available),
+              available: formatNumber(shippable),
               requested: formatNumber(needed),
             })
           : formatNumber(available)}
@@ -33,7 +34,7 @@ export function AvailabilityCell({ line, transfer }: { line: TransferLine; trans
             </li>
           ))}
         </ul>
-      ) : (
+      ) : isShort ? null : (
         <div className="text-xs text-muted-foreground">{t('inventory:stockTransfers.detail.availability.none')}</div>
       )}
     </div>
