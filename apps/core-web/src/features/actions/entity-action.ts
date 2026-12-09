@@ -65,6 +65,8 @@ export const ENTITY_ACTION_IDS = {
   workOrderOpenInvoice: 'workOrder.openInvoice',
   workOrderCreateDraftInvoice: 'workOrder.createDraftInvoice',
   workOrderIssueInvoice: 'workOrder.issueInvoice',
+  workOrderRegenerateDraftInvoice: 'workOrder.regenerateDraftInvoice',
+  workOrderDiscardDraftInvoice: 'workOrder.discardDraftInvoice',
   workOrderReopenTask: 'workOrder.reopenTask',
   workOrderAddTask: 'workOrder.addTask',
   workOrderAddNoticeTask: 'workOrder.addNoticeTask',

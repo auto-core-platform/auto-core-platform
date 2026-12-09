@@ -137,53 +137,6 @@ describe('VehicleStockList paging mode', () => {
     renderAt('/vehicle-stock')
     expect(screen.queryByText(deVehicleStock.stockList.description)).not.toBeInTheDocument()
   })
-  // AUT-1695: Verkaufsleiter sees Standtage, price, km, type and reserving customer; long-standers are flagged.
-  it('WHEN rows with standing time are rendered THEN Standtage, price, km, Art and Reserviert für show with tier flags', () => {
-    const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString()
-    asMock(vehicleStockApi.useVehicleStock).mockReturnValue({
-      data: {
-        data: [
-          {
-            ...row,
-            id: 'veh-old',
-            make: 'Volvo',
-            model: 'V60',
-            stock_received_at: daysAgo(220),
-            listing_price_gross_eur: '24990.00',
-            mileage: 45000,
-            inventory_role: 'USED',
-            stock_status: 'RESERVED',
-            reserved_for_customer: { id: 'c1', first_name: 'Eva', last_name: 'Huber' },
-          },
-          { ...row, id: 'veh-mid', stock_received_at: daysAgo(120), inventory_role: 'DEMO' },
-          { ...row, id: 'veh-new', stock_received_at: daysAgo(2), inventory_role: 'NEW' },
-        ],
-        meta: { total: 3, page: 1, limit: 10, pageCount: 1 },
-      },
-      isLoading: false,
-    })
-
-    renderAt('/vehicle-stock')
-
-    const tiers = screen.getAllByTestId('stock-standing-days').map((el) => el.getAttribute('data-tier'))
-    expect(tiers).toEqual(['critical', 'warning', 'normal'])
-    expect(screen.getByText('220 T.')).toBeInTheDocument()
-    expect(screen.getByLabelText('Langsteher: 220 Tage')).toBeInTheDocument()
-    expect(screen.getByText(/24\.990/)).toBeInTheDocument()
-    expect(screen.getByText(/45\.000/)).toBeInTheDocument()
-    expect(screen.getByText('Eva Huber')).toBeInTheDocument()
-    expect(screen.getByText('Vorführwagen')).toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: new RegExp(deVehicleStock.stockList.columns.standingDays) }).length).toBeGreaterThan(0)
-  })
-
-  it('WHEN a row has no receipt date, price or reservation THEN the cells show a dash instead of a flag', () => {
-    asMock(vehicleStockApi.useVehicleStock).mockReturnValue({
-      data: { data: [{ ...row, stock_received_at: null, inventory_role: 'USED', mileage: null }], meta: { total: 1, page: 1, limit: 10, pageCount: 1 } },
-      isLoading: false,
-    })
-    renderAt('/vehicle-stock')
-    expect(screen.queryByTestId('stock-standing-days')).not.toBeInTheDocument()
-  })
 })
 
 

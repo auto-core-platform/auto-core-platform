@@ -169,6 +169,32 @@ describe('VehicleStockQueryService', () => {
     });
   });
 
+  describe('list sorting', () => {
+    it.each([
+      ['asc', 'desc'],
+      ['desc', 'asc'],
+    ] as const)(
+      'offset Standtage %s sorts the receipt date %s with missing dates last',
+      async (direction, sort) => {
+        prisma.vehicle.count.mockResolvedValue(0);
+        prisma.vehiclePurchase.count.mockResolvedValue(0);
+        prisma.vehicle.findMany.mockResolvedValue([]);
+
+        await service.list({
+          stock_status: 'IN_STOCK',
+          sortField: 'stock_days',
+          sortDirection: direction,
+        });
+
+        expect(prisma.vehicle.findMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            orderBy: [{ stock_received_at: { sort, nulls: 'last' } }],
+          }),
+        );
+      },
+    );
+  });
+
   describe('detail', () => {
     it('does not expose identity resolution state from stock detail vehicles', async () => {
       prisma.vehicle.findFirst.mockResolvedValue({
@@ -448,22 +474,57 @@ describe('VehicleStockQueryService', () => {
       expect(draftWhere.OR).toBeDefined();
     });
 
-    it('buildVehicleListWhere finds stock vehicles by the reserving customer, drafts only by vehicle fields', () => {
+    it.each(['E12 5', 'e125', 'E12-5'])(
+      'search "%s" matches plate_normalized and compact draft plate, tenant and site scoped',
+      (search) => {
+        const { vehicleWhere, draftWhere } = buildVehicleListWhere(
+          'tenant-1',
+          'site-1',
+          undefined,
+          search,
+        );
+
+        expect(vehicleWhere.tenant_id).toBe('tenant-1');
+        expect(vehicleWhere.site_id).toBe('site-1');
+        expect(vehicleWhere.OR).toContainEqual({
+          plate_normalized: { contains: 'E125' },
+        });
+        expect(draftWhere.tenant_id).toBe('tenant-1');
+        expect(draftWhere.OR).toContainEqual({
+          plate: {
+            contains: search.replace(/[\s-]/g, ''),
+            mode: 'insensitive',
+          },
+        });
+      },
+    );
+
+    it('search of only separators adds no empty plate or VIN condition', () => {
+      const { vehicleWhere } = buildVehicleListWhere(
+        't',
+        's',
+        undefined,
+        ' - ',
+      );
+      expect(JSON.stringify(vehicleWhere.OR)).not.toContain('plate_normalized');
+    });
+
+    it('buildVehicleListWhere finds stock vehicles by every word of the reserving customer name, drafts only by vehicle fields', () => {
       const { vehicleWhere, draftWhere } = buildVehicleListWhere(
         'tenant-1',
         'site-1',
         undefined,
-        'Hofer',
+        'Eva Huber',
       );
-      const contains = { contains: 'Hofer', mode: 'insensitive' };
+      const term = (value: string) => ({
+        OR: [
+          { first_name: { contains: value, mode: 'insensitive' } },
+          { last_name: { contains: value, mode: 'insensitive' } },
+          { company_name: { contains: value, mode: 'insensitive' } },
+        ],
+      });
       expect(vehicleWhere.OR).toContainEqual({
-        reserved_for_customer: {
-          OR: [
-            { first_name: contains },
-            { last_name: contains },
-            { company_name: contains },
-          ],
-        },
+        reserved_for_customer: { AND: [term('Eva'), term('Huber')] },
       });
       expect(JSON.stringify(draftWhere.OR)).not.toContain('reserved_for');
     });

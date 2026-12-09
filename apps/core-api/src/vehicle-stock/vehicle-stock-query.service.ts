@@ -31,6 +31,10 @@ import {
   reverseSortDirection,
   VEHICLE_STOCK_CURSOR_ENDPOINT,
 } from './vehicle-stock-list-cursor.js';
+import {
+  customerNameTermWhere,
+  splitSearchTerms,
+} from '../workshop/workshop-customer-name-search.helpers.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
 import { omitKaufvertragArchiveInternals } from './kaufvertrag/kaufvertrag-sale-response.js';
 import {
@@ -88,7 +92,7 @@ const VEHICLE_LIST_INCLUDE = {
   // Newest listing of the vehicle: its gross price is the asking price shown in the list.
   listings: {
     select: { price_gross_eur: true },
-    orderBy: { updatedAt: 'desc' },
+    orderBy: { createdAt: 'desc' },
     take: 1,
   },
   // Open campaigns and recalls: the list flags vehicles that must not be handed over yet.
@@ -125,37 +129,55 @@ function shouldIncludeDrafts(stockStatus?: VehicleStockStatus): boolean {
   return !stockStatus || stockStatus === VehicleStockStatus.ON_ORDER;
 }
 
-function searchTerms(search: string) {
-  return [
-    { vin: { contains: search, mode: 'insensitive' as const } },
-    { plate: { contains: search, mode: 'insensitive' as const } },
-    { make: { contains: search, mode: 'insensitive' as const } },
-    { model: { contains: search, mode: 'insensitive' as const } },
-    { color: { contains: search, mode: 'insensitive' as const } },
-  ];
+const TEXT_SEARCH_FIELDS = ['make', 'model', 'color'] as const;
+
+/** Strips whitespace and separators so "E12 5", "e125" and "E12-5" are one key. */
+function compactSearchKey(search: string): string {
+  return search.replace(/[\s.-]+/g, '');
 }
 
-function searchClause(search?: string) {
+/**
+ * Vehicles match the plate through `plate_normalized` and the VIN without separators; drafts have no
+ * normalized plate column, so they match the typed text and the compact form on `plate`.
+ */
+function searchClause(
+  search: string | undefined,
+  normalizedPlate: boolean,
+): Prisma.VehicleWhereInput & Prisma.VehiclePurchaseWhereInput {
   if (!search) return {};
-  return { OR: searchTerms(search) };
-}
-
-/** Stock vehicles are also found by the customer they are reserved for. */
-function vehicleSearchClause(search?: string): Prisma.VehicleWhereInput {
-  if (!search) return {};
-  const contains = { contains: search, mode: 'insensitive' as const };
+  const compact = compactSearchKey(search);
+  const plateTerms = normalizedPlate
+    ? compact
+      ? [{ plate_normalized: { contains: compact.toUpperCase() } }]
+      : []
+    : [search, compact]
+        .filter((term, i, all) => term && all.indexOf(term) === i)
+        .map((term) => ({
+          plate: { contains: term, mode: 'insensitive' as const },
+        }));
   return {
     OR: [
-      ...searchTerms(search),
-      {
-        reserved_for_customer: {
-          OR: [
-            { first_name: contains },
-            { last_name: contains },
-            { company_name: contains },
-          ],
-        },
-      },
+      { vin: { contains: search, mode: 'insensitive' as const } },
+      ...(compact && compact !== search
+        ? [{ vin: { contains: compact, mode: 'insensitive' as const } }]
+        : []),
+      ...plateTerms,
+      ...TEXT_SEARCH_FIELDS.map((field) => ({
+        [field]: { contains: search, mode: 'insensitive' as const },
+      })),
+    ],
+  };
+}
+
+/** Stock vehicles are also found by the reserving customer: every word must match a name column. */
+function vehicleSearchClause(search?: string): Prisma.VehicleWhereInput {
+  const base = searchClause(search, true);
+  const terms = splitSearchTerms(search ?? '');
+  if (!base.OR || terms.length === 0) return base;
+  return {
+    OR: [
+      ...base.OR,
+      { reserved_for_customer: { AND: terms.map(customerNameTermWhere) } },
     ],
   };
 }
@@ -228,20 +250,21 @@ function buildListOrderBy(sortField?: string, sortDirection?: 'asc' | 'desc') {
   const direction = sortDirection ?? 'asc';
   const sorting = sortField ? [{ field: sortField, direction }] : [];
   // "Standtage" sorts by the receipt date, reversed: most days first is the oldest date first.
-  const vehicleSorting =
-    sortField === 'stock_days'
-      ? [
-          {
-            field: 'stock_received_at',
-            direction: reverseSortDirection(direction),
-          },
-        ]
-      : sorting;
+  const standingOrderBy: Prisma.VehicleOrderByWithRelationInput[] = [
+    {
+      stock_received_at: {
+        sort: reverseSortDirection(direction),
+        nulls: 'last',
+      },
+    },
+  ];
   return {
-    vehicleOrderBy: (QueryBuilder.buildOrderBy(
-      vehicleSorting,
-      STOCK_SORT_WHITELIST,
-    ) ?? [DEFAULT_ORDER_BY]) as Prisma.VehicleOrderByWithRelationInput[],
+    vehicleOrderBy:
+      sortField === 'stock_days'
+        ? standingOrderBy
+        : ((QueryBuilder.buildOrderBy(sorting, STOCK_SORT_WHITELIST) ?? [
+            DEFAULT_ORDER_BY,
+          ]) as Prisma.VehicleOrderByWithRelationInput[]),
     draftOrderBy: (QueryBuilder.buildOrderBy(sorting, DRAFT_SORT_WHITELIST) ?? [
       DEFAULT_ORDER_BY,
     ]) as Prisma.VehiclePurchaseOrderByWithRelationInput[],
@@ -257,7 +280,6 @@ export function buildVehicleListWhere(
   vehicleWhere: Prisma.VehicleWhereInput;
   draftWhere: Prisma.VehiclePurchaseWhereInput;
 } {
-  const searchFilter = searchClause(search);
   const vehicleWhere: Prisma.VehicleWhereInput = {
     tenant_id: tenantId,
     site_id: siteId,
@@ -272,7 +294,7 @@ export function buildVehicleListWhere(
     site_id: siteId,
     status: VehiclePurchaseStatus.DRAFT,
     acquisition_kind: VehicleAcquisitionKind.DIRECT,
-    ...searchFilter,
+    ...searchClause(search, false),
   };
   return { vehicleWhere, draftWhere };
 }

@@ -38,6 +38,7 @@ for (const viewport of viewports) {
       const order = createMockPurchaseOrder({ id: "po-new", order_number: "PO-2026-0007", vendor_id: mahle.id, vendor: mahle });
       const posts: unknown[] = [];
       await mockCursorList(page, { path: "/api/purchase-orders", rows: [order] });
+      await page.route(AutoCorePage.apiRouteMatcher("/api/purchase-orders/po-new/receipts"), (route) => route.fulfill({ json: [] }));
       await page.route(AutoCorePage.apiRouteMatcher("/api/purchase-orders/po-new"), (route) => route.fulfill({ json: order }));
       await page.route(AutoCorePage.apiRouteMatcher("/api/inventory"), (route) =>
         route.fulfill({ json: createMockListResponse([]) }),

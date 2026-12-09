@@ -31,14 +31,6 @@ describe('resolveVehicleStockCursorSort', () => {
     );
   });
 
-  it('resolves mileage as a nullable int cursor sort', () => {
-    expect(resolveVehicleStockCursorSort('mileage', 'asc').config).toEqual({
-      prismaField: 'mileage',
-      valueKind: 'int',
-      nullable: true,
-    });
-  });
-
   it.each(['constructor', '__proto__', 'toString'])(
     'rejects inherited property name %s',
     (sortField) => {

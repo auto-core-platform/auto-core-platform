@@ -36,7 +36,7 @@
         "paid": "Paid"
       },
       "unknownStatusFilter": "Unknown status filter ignored: {{values}}",
-      "searchPlaceholder": "Search invoices...",
+      "searchPlaceholder": "No., customer, plate, order, total",
       "balanceSummary": "Paid: {{paid}} · Outstanding: {{outstanding}}",
       "columns": {
         "invoiceNumber": "Invoice #",
@@ -190,6 +190,8 @@
       "createInvoiceNoItems": "Add items first",
       "createInvoiceDraftConfirm": "This confirms the sales order and creates a draft invoice linked to it. Review and finalize the invoice from the draft editor.",
       "createInvoiceLinkedConfirm": "This creates a draft invoice linked to this sales order. Review and finalize it from the draft editor.",
+      "openInvoice": "Open invoice",
+      "invoiceCardTitle": "Invoice",
       "openInvoiceDraft": "Open invoice draft",
       "invoiceDraftCreated": "Invoice draft created",
       "invoiceCreateFailed": "Failed to create invoice",
@@ -289,7 +291,8 @@
       "errors": {
         "description": "Description required",
         "quantity": "Quantity must be > 0",
-        "totalNegative": "Total below 0. Use a credit note."
+        "totalNegative": "Total below 0. Use a credit note.",
+        "taxRate": "Choose a VAT rate"
       },
       "addLine": "Add line item"
     },

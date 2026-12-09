@@ -9,6 +9,27 @@ export function useIssueConfirmState() {
   return { isOpen, setIsOpen, isConfirming, setIsConfirming }
 }
 
+/**
+ * Totals shown in the issue dialog: the invoice's own total_net/tax/gross (what will be issued).
+ * The client-side order-line totals are only a fallback while the invoice has no usable totals.
+ */
+export function resolveIssueDialogTotals(
+  invoice: Invoice | null | undefined,
+  clientTotals: IssueInvoiceTotals,
+): IssueInvoiceTotals {
+  const net = parseAmount(invoice?.total_net)
+  const tax = parseAmount(invoice?.total_tax)
+  const gross = parseAmount(invoice?.total_gross)
+  if (net === null || tax === null || gross === null) return clientTotals
+  return { discount: clientTotals.discount, net, tax, gross }
+}
+
+function parseAmount(value: string | null | undefined): number | null {
+  if (value === null || value === undefined || value === '') return null
+  const parsed = Number(value)
+  return Number.isFinite(parsed) ? parsed : null
+}
+
 /** Props of the issue dialog; busy covers the discount save and the issue request. */
 export function buildIssueDialogProps(params: {
   isOpen: boolean
