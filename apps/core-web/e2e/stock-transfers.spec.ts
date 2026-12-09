@@ -1,12 +1,14 @@
 import { test, expect, type Locator, type Page } from '@playwright/test'
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
 import deInventory from '../../../locales/de/inventory.json' with { type: 'json' }
+import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import enEnums from '../../../locales/en/enums.json' with { type: 'json' }
 import enFinance from '../../../locales/en/finance.json' with { type: 'json' }
 import enInventory from '../../../locales/en/inventory.json' with { type: 'json' }
 import { DE_STATUS } from './helpers/de-enums'
 import { DE_COMMON_ACTIONS, DE_INVENTORY } from './helpers/de-inventory'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import { contentClippedByAncestor, controlsShorterThan44, expectNoPageScroll, pageOverflow } from './utils/phone-layout'
 import {
   createMockInventoryItem,
@@ -16,6 +18,7 @@ import {
   createMockVendor,
 } from './utils/mock-factories'
 
+const deCommonDataTable = deCommon.dataTable
 const FROM_SITE_ID = 'site-from'
 const TO_SITE_ID = 'site-to'
 const TRANSFER_ID = 'transfer-dest-only-1'
@@ -1380,5 +1383,97 @@ test.describe('Stock Transfer list site columns (AUT-1282)', () => {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
+  })
+})
+
+/**
+ * AUT-1665: status filter (default open) and the "Zu erledigen" view for the active site.
+ */
+test.describe('Stock transfer list filters (AUT-1665)', () => {
+  const row = (id: string, number: string, status: 'REQUESTED' | 'APPROVED' | 'SHIPPED' | 'COMPLETED' | 'CANCELLED') =>
+    createMockStockTransfer({
+      id,
+      transferNumber: number,
+      fromSiteId: MAIN_SITE_ID,
+      fromSiteName: 'Wien',
+      toSiteId: GRZ_SITE_ID,
+      toSiteName: 'Graz',
+      status,
+    })
+  const transfers = [
+    row('f1', 'TR-2026-0001', 'REQUESTED'),
+    row('f2', 'TR-2026-0002', 'APPROVED'),
+    row('f3', 'TR-2026-0003', 'SHIPPED'),
+    row('f4', 'TR-2026-0004', 'COMPLETED'),
+    row('f5', 'TR-2026-0005', 'CANCELLED'),
+  ]
+
+  async function openList(page: Page, activeSiteId: string, url = '/stock-transfers') {
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+    page.on('response', (response) => {
+      if (response.url().includes('/api/stock-transfers') && response.status() >= 400) errors.push(`${response.status()} ${response.url()}`)
+    })
+    await page.addInitScript((siteId) => window.localStorage.setItem('e2e-active-site-id', siteId), activeSiteId)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MAIN_GRZ_SITES) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(transfers) }),
+    )
+    await ensureDefaultScopeContextHandshake(page)
+    await page.goto(url)
+    await page.waitForLoadState('networkidle')
+    return errors
+  }
+
+  for (const viewport of [
+    { name: '1280', width: 1280, height: 800 },
+    { name: '375', width: 375, height: 812 },
+  ]) {
+    test(`Wien: open by default, Abgeschlossen reachable, Zu erledigen shows release/ship steps at ${viewport.name}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height })
+      const errors = await openList(page, MAIN_SITE_ID)
+      const main = page.locator('main')
+      await expect(main.getByText('TR-2026-0003').first()).toBeVisible()
+      await expect(main.getByText('TR-2026-0004')).toHaveCount(0)
+      await expect(main.getByText('TR-2026-0005')).toHaveCount(0)
+      await testInfo.attach(`stock-transfers-open-default-wien-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await main.getByTestId('stock-transfer-quick-filter-COMPLETED').click()
+      await expect(main.getByText('TR-2026-0004').first()).toBeVisible()
+      await expect(page).toHaveURL(/filter_status=REQUESTED(,|%2C)APPROVED(,|%2C)SHIPPED(,|%2C)COMPLETED/)
+      await page.reload()
+      await expect(main.getByText('TR-2026-0004').first()).toBeVisible()
+      await testInfo.attach(`stock-transfers-completed-reload-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await main.getByRole('button', { name: deCommonDataTable.reset }).click()
+      const todo = main.getByTestId('stock-transfer-quick-filter-todo')
+      await expect(todo).toHaveText('Zu erledigen (2)')
+      await todo.click()
+      await expect(main.getByText('TR-2026-0001').first()).toBeVisible()
+      await expect(main.getByText('TR-2026-0002').first()).toBeVisible()
+      await expect(main.getByText('TR-2026-0003')).toHaveCount(0)
+      await expect(page).toHaveURL(/filter_todo=1/)
+      await testInfo.attach(`stock-transfers-todo-wien-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+  }
+
+  test('Graz: Zu erledigen shows the shipped transfer to receive', async ({ page }, testInfo) => {
+    await openList(page, GRZ_SITE_ID, '/stock-transfers?filter_todo=1')
+    const main = page.locator('main')
+    await expect(main.getByText('TR-2026-0003').first()).toBeVisible()
+    await expect(main.getByText('TR-2026-0001')).toHaveCount(0)
+    await expect(main.getByTestId('stock-transfer-quick-filter-todo')).toHaveText('Zu erledigen (1)')
+    await testInfo.attach('stock-transfers-todo-graz-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('An empty status result keeps the filters visible', async ({ page }, testInfo) => {
+    await openList(page, MAIN_SITE_ID, '/stock-transfers?filter_status=REJECTED')
+    const main = page.locator('main')
+    await expect(main.getByText(deCommonDataTable.noResults)).toBeVisible()
+    await expect(main.getByTestId('stock-transfer-quick-filter-REJECTED')).toHaveAttribute('aria-pressed', 'true')
+    await testInfo.attach('stock-transfers-status-filter-empty-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })

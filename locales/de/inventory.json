@@ -454,6 +454,12 @@
       "description": "Umlagerungen innerhalb derselben GmbH zwischen Standorten anfordern und verfolgen.",
       "newTransfer": "Neue Umlagerung",
       "saveViewTitle": "Umlagerungen",
+      "quickFilters": {
+        "label": "Statusfilter",
+        "open": "Offen",
+        "all": "Alle",
+        "todo": "Zu erledigen ({{count}})"
+      },
       "searchPlaceholder": "Umlagerungen suchen…",
       "columns": {
         "transferNumber": "Umlagerung #",

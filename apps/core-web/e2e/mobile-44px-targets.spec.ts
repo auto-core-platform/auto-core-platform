@@ -211,7 +211,7 @@ const MOCK_TRANSFER = {
   fromSiteName: 'Zentrale',
   toSiteId: 's2',
   toSiteName: 'Filiale',
-  status: 'PENDING',
+  status: 'REQUESTED',
   version: 1,
   requestedByUserId: 'u1',
   approvedByUserId: null,
