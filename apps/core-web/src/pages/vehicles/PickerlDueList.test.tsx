@@ -147,23 +147,20 @@ describe("PickerlDueList", () => {
     });
   });
 
-  it("keeps all periods when filter_window=ALL and the status filter is UNKNOWN", async () => {
-    renderList("/vehicles/pickerl-due?filter_window=ALL");
+  it.each([
+    ["/vehicles/pickerl-due?filter_window=ALL", { exclude_unknown: "true" }, ["window", "status"]],
+    ["/vehicles/pickerl-due?filter_status=UNKNOWN", { status: "UNKNOWN" }, ["window", "exclude_unknown"]],
+    ["/vehicles/pickerl-due?filter_contacted=no", { contacted: "no", exclude_unknown: "true" }, ["window", "status"]],
+    ["/vehicles/pickerl-due?filter_status=OK", { status: "OK" }, ["window", "exclude_unknown"]],
+  ])("sends the legacy meaning of %s", async (url, expected, absentKeys) => {
+    renderList(url);
     await waitFor(() => {
-      expect(vehiclesApi.usePickerlDueList).toHaveBeenCalled();
+      expect(vehiclesApi.usePickerlDueList).toHaveBeenCalledWith(expect.objectContaining(expected));
     });
-    expect(
-      vi.mocked(vehiclesApi.usePickerlDueList).mock.calls.every(([params]) => params.window !== 30),
-    ).toBe(true);
-    cleanup();
-    vi.mocked(vehiclesApi.usePickerlDueList).mockClear();
-    renderList("/vehicles/pickerl-due?filter_status=UNKNOWN");
-    await waitFor(() => {
-      expect(vehiclesApi.usePickerlDueList).toHaveBeenCalledWith(expect.objectContaining({ status: "UNKNOWN" }));
-    });
-    expect(
-      vi.mocked(vehiclesApi.usePickerlDueList).mock.calls.every(([params]) => params.window === undefined),
-    ).toBe(true);
+    for (const [params] of vi.mocked(vehiclesApi.usePickerlDueList).mock.calls) {
+      if (params.status === "UNKNOWN" && params.pageSize === 1) continue;
+      for (const key of absentKeys) expect(params).not.toHaveProperty(key);
+    }
   });
 
   it("shows the unknown hint with count and switches to the UNKNOWN status filter", async () => {
@@ -178,6 +175,15 @@ describe("PickerlDueList", () => {
       expect(vehiclesApi.usePickerlDueList).toHaveBeenCalledWith(expect.objectContaining({ status: "UNKNOWN" }));
       expect(screen.queryByTestId("pickerl-unknown-hint")).not.toBeInTheDocument();
     });
+  });
+
+  it("uses the singular hint text for one vehicle", async () => {
+    vi.mocked(vehiclesApi.usePickerlDueList).mockReturnValue({
+      data: { data: [], meta: { total: 1, page: 1, pageSize: 25, pageCount: 1 } },
+      isLoading: false,
+    } as unknown as ReturnType<typeof vehiclesApi.usePickerlDueList>);
+    renderList();
+    expect(await screen.findByTestId("pickerl-unknown-hint")).toHaveTextContent("1 Fahrzeug ohne Pickerl-Daten");
   });
 
   it("requests CSV export from the API", async () => {

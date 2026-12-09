@@ -19,6 +19,7 @@ import { PickerlDueFilters } from '@/components/vehicles/PickerlDueFilters'
 import {
   buildPickerlDueColumns,
   buildPickerlDueQueryParams,
+  PICKERL_DEFAULT_FILTERS,
   mapPickerlDueRow,
   type PickerlDueRow,
 } from '@/components/vehicles/pickerl-due-columns'
@@ -42,6 +43,7 @@ function PickerlExportButton({
     const searchParams = new URLSearchParams()
     if (queryParams.window) searchParams.set('window', queryParams.window.toString())
     if (queryParams.status) searchParams.set('status', queryParams.status)
+    if (queryParams.exclude_unknown) searchParams.set('exclude_unknown', queryParams.exclude_unknown)
     if (queryParams.contacted) searchParams.set('contacted', queryParams.contacted)
     if (queryParams.search) searchParams.set('search', queryParams.search)
     if (queryParams.contactedDays) {
@@ -88,7 +90,7 @@ export default function PickerlDueList() {
   const {
     queryParams: tableQueryParams,
     columnFilters,
-    setColumnFilters,
+    setColumnFilters: setUrlColumnFilters,
     setPagination,
     globalFilter,
     setGlobalFilter,
@@ -105,7 +107,17 @@ export default function PickerlDueList() {
     setPagination((current) => (current.pageIndex === 0 ? current : { ...current, pageIndex: 0 }))
   }
 
-  const queryParams = buildPickerlDueQueryParams(tableQueryParams, columnFilters)
+  // The 30-day default applies only while the URL carries no filter. Edits start from that effective state, so a
+  // second filter does not silently drop the visible window.
+  const effectiveFilters = columnFilters.length === 0 ? PICKERL_DEFAULT_FILTERS : columnFilters
+  const setColumnFilters: typeof setUrlColumnFilters = (updater) => {
+    setUrlColumnFilters((current) => {
+      const base = current.length === 0 ? PICKERL_DEFAULT_FILTERS : current
+      return typeof updater === 'function' ? updater(base) : updater
+    })
+  }
+
+  const queryParams = buildPickerlDueQueryParams(tableQueryParams, effectiveFilters)
   const pickerlQuery = usePickerlDueList(queryParams)
   const { data: responseData, isLoading } = pickerlQuery
   const unknownQuery = usePickerlDueList({ status: 'UNKNOWN', page: 1, pageSize: 1 })
@@ -183,7 +195,7 @@ export default function PickerlDueList() {
               ]
             : undefined,
         }}
-        columnFilters={columnFilters}
+        columnFilters={effectiveFilters}
         setColumnFilters={setColumnFilters}
         setPagination={setPagination}
         globalFilter={globalFilter}

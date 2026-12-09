@@ -29,6 +29,16 @@ export class PickerlDueListQueryDto {
 
   @ApiProperty({
     required: false,
+    enum: ['true'],
+    description:
+      'Leaves out vehicles without Pickerl data (UNKNOWN) when no status filter is set.',
+  })
+  @IsOptional()
+  @IsIn(['true'])
+  exclude_unknown?: 'true';
+
+  @ApiProperty({
+    required: false,
     enum: ['yes', 'no', 'older_than'],
   })
   @IsOptional()
@@ -88,6 +98,16 @@ export class PickerlDueListExportQueryDto {
   @IsOptional()
   @IsIn(['OK', 'DUE_SOON', 'OVERDUE', 'UNKNOWN'])
   status?: PickerlDueStatus;
+
+  @ApiProperty({
+    required: false,
+    enum: ['true'],
+    description:
+      'Leaves out vehicles without Pickerl data (UNKNOWN) when no status filter is set.',
+  })
+  @IsOptional()
+  @IsIn(['true'])
+  exclude_unknown?: 'true';
 
   @ApiProperty({
     required: false,

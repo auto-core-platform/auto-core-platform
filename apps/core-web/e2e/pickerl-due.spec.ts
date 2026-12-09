@@ -305,6 +305,9 @@ test.describe('Pickerl due list and dashboard widgets', () => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/pickerl-due'), async (route) => {
       const url = new URL(route.request().url())
       const contactedParam = url.searchParams.get('contacted')
+      if (contactedParam === 'no') {
+        scenario5Windows.push(url.searchParams.get('window'))
+      }
       const rows = [
         {
           id: 'v-consented',
@@ -453,6 +456,7 @@ test.describe('Pickerl due list and dashboard widgets', () => {
 
   test('saves and reopens contacted=no view (Scenario 5)', async ({ page }, testInfo) => {
     const savedViews: Array<Record<string, unknown>> = []
+    const scenario5Windows: Array<string | null> = []
 
     await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), async (route) => {
       if (route.request().method() === 'GET') {
@@ -562,6 +566,9 @@ test.describe('Pickerl due list and dashboard widgets', () => {
     await expect(page).toHaveURL(/filter_contacted=no/)
     await expect(page.getByText('W-EMAIL-1').first()).toBeVisible()
     await expect(page.getByText('W-CALL-1')).toHaveCount(0)
+    // The saved view was made on the 30-day default, so it carries filter_window=30 and keeps it on reopening.
+    await expect(page).toHaveURL(/filter_window=30/)
+    expect(scenario5Windows.at(-1)).toBe('30')
     await testInfo.attach('pickerl-due-saved-view-reopened-de', {
       body: await page.screenshot(),
       contentType: 'image/png',

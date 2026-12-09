@@ -35,6 +35,7 @@ export type PickerlDueRow = {
 export type PickerlDueQueryParams = {
   window?: 30 | 60 | 90
   status?: string
+  exclude_unknown?: 'true'
   contacted?: ContactedFilter
   contactedDays?: number
   search?: string
@@ -42,7 +43,8 @@ export type PickerlDueQueryParams = {
   pageSize?: number
 }
 
-const PICKERL_DEFAULT_WINDOW = 30
+/** Default work list = dashboard card. Applied by the page only when the URL carries no filter at all, so older links and saved views keep their meaning. */
+export const PICKERL_DEFAULT_FILTERS: ColumnFiltersState = [{ id: 'window', value: '30' }]
 
 export function buildPickerlDueQueryParams(
   tableQueryParams: { page?: number; pageSize?: number; search?: string },
@@ -61,13 +63,12 @@ export function buildPickerlDueQueryParams(
     params.status = statusFilter.value as string
   }
   const windowFilter = columnFilters.find((f) => f.id === 'window')
-  if (windowFilter?.value === WINDOW_ALL) {
-    // Explicit "all periods": no window.
-  } else if (windowFilter?.value) {
+  if (windowFilter?.value && windowFilter.value !== WINDOW_ALL) {
     params.window = Number(windowFilter.value) as 30 | 60 | 90
-  } else if (params.status !== 'UNKNOWN') {
-    // Default work list = dashboard card; vehicles without Pickerl data have no due date and only show via status filter.
-    params.window = PICKERL_DEFAULT_WINDOW
+  }
+  if (!params.window && !params.status) {
+    // Vehicles without Pickerl data are a data-maintenance task: only the status filter "Unbekannt" lists them.
+    params.exclude_unknown = 'true'
   }
   const contactedFilter = columnFilters.find((f) => f.id === 'contacted')
   if (contactedFilter?.value) {

@@ -37,7 +37,7 @@ export const DE_VEHICLES = {
   },
   pickerlDue: {
     title: vehiclesDe.pickerlDue.title,
-    unknownHint: vehiclesDe.pickerlDue.unknownHint.replace('{{count}} ', ''),
+    unknownHint: vehiclesDe.pickerlDue.unknownHint_other.replace('{{count}} ', ''),
     exportCsv: vehiclesDe.pickerlDue.exportCsv,
     searchPlaceholder: vehiclesDe.pickerlDue.searchPlaceholder,
     createOrder: vehiclesDe.pickerlDue.createOrder,

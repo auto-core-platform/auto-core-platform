@@ -29984,6 +29984,8 @@ export interface operations {
             query?: {
                 contacted?: "yes" | "no" | "older_than";
                 contactedDays?: number;
+                /** @description Leaves out vehicles without Pickerl data (UNKNOWN) when no status filter is set. */
+                exclude_unknown?: "true";
                 page?: number;
                 /** @description Larger values are clamped to 50. */
                 pageSize?: number;
@@ -30013,6 +30015,8 @@ export interface operations {
             query?: {
                 contacted?: "yes" | "no" | "older_than";
                 contactedDays?: number;
+                /** @description Leaves out vehicles without Pickerl data (UNKNOWN) when no status filter is set. */
+                exclude_unknown?: "true";
                 /** @description Searches all matches: plate (normalised), VIN, customer name, phone, email. */
                 search?: string;
                 status?: "OK" | "DUE_SOON" | "OVERDUE" | "UNKNOWN";

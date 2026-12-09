@@ -329,6 +329,17 @@ describe('Pickerl Due (e2e)', () => {
     },
   );
 
+  it('GET /vehicles/pickerl-due?exclude_unknown=true leaves out vehicles without Pickerl data', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/api/vehicles/pickerl-due?exclude_unknown=true&pageSize=50')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+
+    const plates = res.body.data.map((v: { plate: string }) => v.plate);
+    expect(plates).toContain('W-OVERDUE');
+    expect(plates).not.toContain('W-UNKNOWN');
+  });
+
   it('GET /vehicles/pickerl-due?status=UNKNOWN returns only unknown vehicles', async () => {
     const res = await request(app.getHttpServer())
       .get('/api/vehicles/pickerl-due?status=UNKNOWN')

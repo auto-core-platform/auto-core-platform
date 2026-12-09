@@ -122,6 +122,15 @@ export class VehiclePickerlQueryBuilder {
       return false;
     }
 
+    // Vehicles without Pickerl data are a data-maintenance task (AUT-1811): the work list opts out of them.
+    if (
+      query.exclude_unknown === 'true' &&
+      !query.status &&
+      pickerlDue.status === 'UNKNOWN'
+    ) {
+      return false;
+    }
+
     if (!query.window || !windowEndDate) {
       return true;
     }

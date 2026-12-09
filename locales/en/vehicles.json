@@ -199,7 +199,8 @@
         "MARKETING_CALL_WITHOUT_CONSENT": "Marketing call without consent"
       }
     },
-    "unknownHint": "{{count}} vehicles without Pickerl data",
+    "unknownHint_one": "{{count}} vehicle without Pickerl data",
+    "unknownHint_other": "{{count}} vehicles without Pickerl data",
     "unknownHintAction": "Complete data"
   },
   "gewaehrleistungDue": {
