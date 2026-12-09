@@ -567,6 +567,86 @@ test.describe("Blueprint: Purchase Order Detail", () => {
     });
   }
 
+  // AUT-1560: over-receipt is caught at the field before the request is sent.
+  for (const viewport of [
+    { name: "1280", width: 1280, height: 900 },
+    { name: "768", width: 768, height: 1024 },
+    { name: "375", width: 375, height: 812 },
+  ]) {
+    test(`AUT-1560: WHEN more than the open remainder is entered THEN the field is marked and submit is blocked (de-${viewport.name})`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      const mockVendor = createMockVendor({ id: VENDOR_ID, name: "Nordstern Ersatzteile GmbH" });
+      const order = createMockPurchaseOrder({
+        id: PO_ID,
+        order_number: "PO-2026-0002",
+        status: "PARTIAL",
+        vendor_id: VENDOR_ID,
+        vendor: mockVendor,
+        items: [
+          {
+            id: "item-1",
+            catalog_item_id: "cat-1",
+            quantity: 10,
+            quantity_received: 0,
+            unit_cost: 15.0,
+            catalog_item: { sku: "TEST-SKU-1", name: "Test Part" },
+          },
+        ],
+      });
+      const receiveRequests: string[] = [];
+      const flowErrors: string[] = [];
+      page.on("console", (message) => {
+        if (message.type() === "error") flowErrors.push(`console: ${message.text()}`);
+      });
+      page.on("pageerror", (error) => flowErrors.push(`pageerror: ${error.message}`));
+      page.on("response", (response) => {
+        if (response.status() >= 400) flowErrors.push(`${response.status()} ${response.url()}`);
+      });
+      const json = (body: unknown) => (route: import("@playwright/test").Route) =>
+        route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+      await mockScopeContextHandshake(page);
+      await page.route(AutoCorePage.apiRouteMatcher("/api/me/sites"), json([]));
+      await page.route(AutoCorePage.apiRouteMatcher("/api/saved-views"), json([]));
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}`), json(order));
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}/receive`), async (route) => {
+        receiveRequests.push(route.request().url());
+        await json({ ...order, status: "COMPLETED" })(route);
+      });
+      await page.route(AutoCorePage.apiRouteMatcher("/api/vendors"), json(createMockListResponse([mockVendor])));
+      await page.route(AutoCorePage.apiRouteMatcher("/api/inventory"), json(createMockListResponse([])));
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/unbilled-receipts`), json([]));
+      await page.route(
+        AutoCorePage.apiRouteMatcher("/api/inventory/locations"),
+        json([createMockStorageLocation({ id: "wh-1", code: "WH-VIE-01", name: "Teilelager", type: "warehouse" })]),
+      );
+
+      await page.goto(`/purchase-orders/${PO_ID}`);
+      await page.getByRole("button", { name: DE_FINANCE.actions.receiveGoods }).click();
+      const dialog = page.getByRole("dialog");
+      const input = dialog.getByRole("spinbutton");
+      const confirm = dialog.getByRole("button", { name: DE_FINANCE.actions.confirmReceipt });
+
+      await input.fill("15");
+      await expect(input).toHaveAttribute("aria-invalid", "true");
+      await expect(dialog.getByRole("alert")).toHaveText("Höchstens 10 offen");
+      await expect(confirm).toBeDisabled();
+      await testInfo.attach(`receipt-over-remaining-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+
+      await input.fill("10");
+      await expect(dialog.getByRole("alert")).toHaveCount(0);
+      await expect(confirm).toBeEnabled();
+      await confirm.click();
+      await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.toast.received)).toBeVisible();
+      expect(receiveRequests).toHaveLength(1);
+      expect(flowErrors).toEqual([]);
+    });
+  }
+
   // AUT-707: Cmd+K parity, ?action= dialog handoff, and registry confirm dialog at 1280px and 375px.
   test("AUT-707: purchase order Cmd+K actions, ?action= receive handoff, and delete confirm at 1280 and 375px", async ({
     page,
