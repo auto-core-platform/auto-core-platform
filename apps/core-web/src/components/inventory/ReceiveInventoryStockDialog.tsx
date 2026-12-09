@@ -3,7 +3,7 @@ import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Link } from 'react-router-dom'
-import { useAdjustmentValuation, useReceiveInventoryStock } from '@/api/inventory'
+import { useAdjustmentValuation, useInventoryItem, useReceiveInventoryStock } from '@/api/inventory'
 import { useLocations } from '@/api/locations'
 import { BinPicker } from './BinPicker'
 import { SubmitButtonPending } from '@/components/data-table/data-table-states'
@@ -17,6 +17,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { InfoHint } from '@/components/ui/info-hint'
+import { isDefaultBin, presetReceiveBin } from './default-bin'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency, formatNumber } from '@/lib/format'
 import { formatStockAdjustmentValueSource } from '@/lib/i18n/enum-labels'
@@ -90,7 +91,10 @@ export function ReceiveInventoryStockDialog({
 
   const receiveMutation = useReceiveInventoryStock(itemId)
   const { data: locations } = useLocations({ enabled: open })
-  const [locationId, setLocationId] = React.useState('')
+  const { data: item } = useInventoryItem(open ? itemId : '')
+  const [pickedId, setPickedId] = React.useState<string | null>(null)
+  const presetId = presetReceiveBin(item?.default_locations, locations ?? [])
+  const locationId = pickedId ?? presetId
   const [quantityText, setQuantityText] = React.useState(defaultQuantity ?? '')
   const [unitCostText, setUnitCostText] = React.useState('')
   const { data: valuation } = useAdjustmentValuation(itemId, locationId, open)
@@ -99,7 +103,7 @@ export function ReceiveInventoryStockDialog({
 
   React.useEffect(() => {
     if (!open) {
-      setLocationId('')
+      setPickedId(null)
       setUnitCostText('')
     }
     setQuantityText(defaultQuantity ?? '')
@@ -147,9 +151,12 @@ export function ReceiveInventoryStockDialog({
                 ariaLabel={t('dialogs.receiveStock.storageBin')}
                 placeholder={t('dialogs.receiveStock.selectBin')}
                 value={locationId}
-                onChange={setLocationId}
+                onChange={setPickedId}
                 locations={locations ?? []}
               />
+              {isDefaultBin(item?.default_locations, locationId) ? (
+                <p className="text-xs text-muted-foreground">{t('dialogs.receiveStock.defaultBin')}</p>
+              ) : null}
             </div>
             <div className="grid gap-2">
               <Label htmlFor="receive-quantity">{t('dialogs.receiveStock.quantity')}</Label>

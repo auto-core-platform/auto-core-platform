@@ -6,6 +6,7 @@ import { ReceiveInventoryStockDialog } from './ReceiveInventoryStockDialog'
 const mutateAsync = vi.fn()
 
 vi.mock('@/api/inventory', () => ({
+  useInventoryItem: () => ({ data: undefined }),
   useReceiveInventoryStock: () => ({ mutateAsync, isPending: false }),
   useAdjustmentValuation: (_id: string, locationId: string) => ({
     data: locationId ? { unitCost: '17', valueSource: 'AVG', canOverrideValue: false } : undefined,
