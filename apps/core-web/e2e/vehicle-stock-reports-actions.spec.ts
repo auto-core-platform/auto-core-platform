@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { pageOverflow } from './utils/phone-layout';
-import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake';
+import { ensureDefaultScopeContextHandshake, mockScopeContextHandshake } from './utils/scope-context-handshake';
 import { trackErrors } from './utils/track-errors';
 import { mockVehicleStockReports } from './utils/vehicle-stock-reports-mocks';
 
@@ -271,6 +271,7 @@ for (const { name, width, height } of [
     const errors = trackErrors(page);
     await page.setViewportSize({ width, height });
     await ensureDefaultScopeContextHandshake(page);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers/open-steps'), (route) => route.fulfill({ json: { count: 0 } }));
     await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
     );
