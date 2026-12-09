@@ -133,6 +133,45 @@ function ReceiveCostFields({
   )
 }
 
+function useReceiveSubmit({
+  itemId,
+  locationId,
+  parsedUnitCost,
+  onDone,
+}: {
+  itemId: string
+  locationId: string
+  parsedUnitCost: number | null | undefined
+  onDone: () => void
+}) {
+  const { t } = useTranslation('inventory')
+  const receiveMutation = useReceiveInventoryStock(itemId)
+
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const formData = new FormData(event.currentTarget)
+    const quantity = Number(formData.get('quantity'))
+    if (!locationId || Number.isNaN(quantity) || quantity <= 0) {
+      toast.error(t('dialogs.receiveStock.validationRequired'))
+      return
+    }
+    if (parsedUnitCost === null) {
+      toast.error(t('dialogs.receiveStock.invalidCost'))
+      return
+    }
+    const reference = String(formData.get('reference') ?? '').trim()
+    try {
+      await receiveMutation.mutateAsync(buildReceiveRequest(locationId, quantity, parsedUnitCost, reference))
+      toast.success(t('dialogs.receiveStock.success'))
+      onDone()
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error, t('dialogs.receiveStock.failed')))
+    }
+  }
+
+  return { submit, isPending: receiveMutation.isPending }
+}
+
 export function ReceiveInventoryStockDialog({
   itemId,
   open,
@@ -144,7 +183,6 @@ export function ReceiveInventoryStockDialog({
     void ensureNamespaceLoaded('inventory')
   }, [])
 
-  const receiveMutation = useReceiveInventoryStock(itemId)
   const { data: locations } = useLocations({ enabled: open })
   const { data: item } = useInventoryItem(open ? itemId : '')
   const [pickedId, setPickedId] = React.useState<string | null>(null)
@@ -164,33 +202,17 @@ export function ReceiveInventoryStockDialog({
     setQuantityText(defaultQuantity ?? '')
   }, [open, defaultQuantity])
 
-  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    const formData = new FormData(event.currentTarget)
-    const quantity = Number(formData.get('quantity'))
-    if (!locationId || Number.isNaN(quantity) || quantity <= 0) {
-      toast.error(t('dialogs.receiveStock.validationRequired'))
-      return
-    }
-    if (parsedUnitCost === null) {
-      toast.error(t('dialogs.receiveStock.invalidCost'))
-      return
-    }
-    const reference = String(formData.get('reference') ?? '').trim()
-
-    try {
-      await receiveMutation.mutateAsync(buildReceiveRequest(locationId, quantity, parsedUnitCost, reference))
-      toast.success(t('dialogs.receiveStock.success'))
-      onOpenChange(false)
-    } catch (error: unknown) {
-      toast.error(getErrorMessage(error, t('dialogs.receiveStock.failed')))
-    }
-  }
+  const handleSubmit = useReceiveSubmit({
+    itemId,
+    locationId,
+    parsedUnitCost,
+    onDone: () => onOpenChange(false),
+  })
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[425px]">
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit.submit}>
           <DialogHeader>
             <DialogTitle>{t('dialogs.receiveStock.title')}</DialogTitle>
           </DialogHeader>
@@ -246,7 +268,7 @@ export function ReceiveInventoryStockDialog({
           <DialogFooter>
             <SubmitButtonPending
               type="submit"
-              pending={receiveMutation.isPending}
+              pending={handleSubmit.isPending}
               label={t('dialogs.receiveStock.submit')}
               className="max-sm:min-h-11"
             />
