@@ -3,6 +3,7 @@ import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { DE_COMMON } from './helpers/de-common';
 import { DE_SALES } from './helpers/de-sales';
+import { collectFlowErrors } from './helpers/flow-errors';
 import { e2eCappedCountBody, e2eCursorPageBody, mockCursorList, requestedBlocks } from './utils/cursor-list-mock';
 import { contentClippedByAncestor, pageOverflow } from './utils/phone-layout';
 
@@ -1069,8 +1070,6 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
 
     const totalHeader = page.locator('thead th').filter({ hasText: DE_SALES.invoices.list.columns.total });
     await expect(totalHeader).toBeVisible();
-    // AUT-1587: the Fällig-am column makes the table wider than the region at 1280px; it scrolls inside its own region.
-    await totalHeader.scrollIntoViewIfNeeded();
     const totalHeaderBox = await totalHeader.boundingBox();
     const scrollRegionBox = await scrollRegion(page).boundingBox();
     expect(totalHeaderBox).not.toBeNull();
@@ -1249,10 +1248,15 @@ test.describe('Invoice list — overdue (AUT-1587)', () => {
     row('inv-credit', 'RE-2026-0009', 'FINALIZED', 14, '-20.00'),
     row('inv-future', 'RE-2026-0010', 'FINALIZED', -10, '1068.00'),
   ];
-  const openList = (page: Page) =>
-    new AutoCorePage(page, DE_SALES.invoices.list.newInvoice).navigate('/sales/invoices?sortField=due_date&sortDirection=asc');
+  // Answers the shell requests next to the list call, so error collection only sees this flow.
+  const openList = async (page: Page) => {
+    await page.route('**/api/me/sites', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+    await page.route('**/api/saved-views**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+    await new AutoCorePage(page, DE_SALES.invoices.list.newInvoice).navigate('/sales/invoices?sortField=due_date&sortDirection=asc');
+  };
 
   test('WHEN an open invoice is past its due date THEN the list shows the due date and "Überfällig · 14 Tage" only for that invoice (1280px)', async ({ page }, testInfo) => {
+    const errors = collectFlowErrors(page);
     await page.setViewportSize({ width: 1280, height: 800 });
     await mockCursorList(page, { path: '/api/sales/invoices', rows, unpaged: 'array' });
     await openList(page);
@@ -1262,9 +1266,11 @@ test.describe('Invoice list — overdue (AUT-1587)', () => {
     await expect(page.getByRole('row', { name: /RE-2026-0007/ }).getByText('Überfällig · 14 Tage')).toBeVisible();
     await expect(page.locator('tbody').getByText(/Überfällig/)).toHaveCount(1);
     await testInfo.attach('aut-1587-invoice-list-overdue-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+    expect(errors).toEqual([]);
   });
 
   test('WHEN the list is open on a phone THEN the overdue badge is shown on the card without horizontal scroll (375px)', async ({ page }, testInfo) => {
+    const errors = collectFlowErrors(page);
     await page.setViewportSize({ width: 375, height: 812 });
     await mockCursorList(page, { path: '/api/sales/invoices', rows, unpaged: 'array' });
     await openList(page);
@@ -1272,5 +1278,6 @@ test.describe('Invoice list — overdue (AUT-1587)', () => {
     await expect(page.getByText('Überfällig · 14 Tage')).toHaveCount(1);
     expect(await pageOverflow(page)).toBe(0);
     await testInfo.attach('aut-1587-invoice-list-overdue-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+    expect(errors).toEqual([]);
   });
 });

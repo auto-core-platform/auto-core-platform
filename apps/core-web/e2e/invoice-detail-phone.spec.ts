@@ -7,6 +7,7 @@ import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import enFinance from '../../../locales/en/finance.json' with { type: 'json' }
 import enSales from '../../../locales/en/sales.json' with { type: 'json' }
 import { mockCursorList, mockScopeContextHandshake } from './utils/cursor-list-mock'
+import { collectFlowErrors } from './helpers/flow-errors'
 import { controlsShorterThan44, expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout'
 
 /** AUT-777: the invoice detail header keeps the number on one line and stacks its actions on a phone. */
@@ -46,21 +47,6 @@ async function mockShellEndpoints(page: Page) {
   await mockScopeContextHandshake(page)
   await mockJson(page, '/api/me/sites', [])
   await mockJson(page, '/api/saved-views', [])
-}
-
-/** Collects console errors, page errors and failed API responses of the flow. */
-function collectFlowErrors(page: Page): string[] {
-  const errors: string[] = []
-  page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(`console: ${message.text()}`)
-  })
-  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
-  page.on('response', (response) => {
-    if (response.url().includes('/api/') && response.status() >= 400) {
-      errors.push(`http ${response.status()}: ${response.url()}`)
-    }
-  })
-  return errors
 }
 
 async function openInvoice(
@@ -932,19 +918,27 @@ test.describe('Invoice detail overdue (AUT-1587)', () => {
   }
 
   test('WHEN an open invoice is past its due date THEN the detail shows "Überfällig · 14 Tage" next to the due date (1280px)', async ({ page }, testInfo) => {
+    const errors = collectFlowErrors(page)
+    await mockShellEndpoints(page)
+    await mockJson(page, '/api/workshop/orders/wo-phone-1', { id: 'wo-phone-1', order_number: 'WO-2026-0001', tasks: [] })
     await page.setViewportSize({ width: 1280, height: 800 })
     await openInvoice(page, { outstanding: '120.00' }, overdueInvoice)
 
     await expect(page.getByText('Überfällig · 14 Tage')).toBeVisible()
     await testInfo.attach('aut-1587-invoice-detail-overdue-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
   })
 
   test('WHEN the invoice is not past its due date THEN the detail shows no overdue badge', async ({ page }, testInfo) => {
+    const errors = collectFlowErrors(page)
+    await mockShellEndpoints(page)
+    await mockJson(page, '/api/workshop/orders/wo-phone-1', { id: 'wo-phone-1', order_number: 'WO-2026-0001', tasks: [] })
     await page.setViewportSize({ width: 1280, height: 800 })
     await openInvoice(page, { outstanding: '120.00' }, { ...overdueInvoice, due_date: new Date(Date.now() + 5 * 86_400_000).toISOString() })
 
     await expect(page.getByText('Rechnungsdaten')).toBeVisible()
     await expect(page.getByText(/Überfällig/)).toHaveCount(0)
     await testInfo.attach('aut-1587-invoice-detail-not-overdue-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
   })
 })

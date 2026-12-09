@@ -4,7 +4,7 @@ import type { Invoice } from '@/api/types'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { InvoiceDueDateCell, InvoiceStatusCell } from './invoice-list-cells'
 import { InvoiceOverdueBadge } from './InvoiceOverdueBadge'
-import { getInvoiceOverdueDays } from './invoice-overdue'
+import { getInvoiceOverdueDays } from '@/lib/invoice-overdue'
 
 registerGermanUiForTests()
 afterEach(cleanup)

@@ -8,7 +8,7 @@ import { InvoiceStatusBadge, isStatusImpliedByFilter } from './InvoiceStatusBadg
 import type { PendingCreateRow } from '@/features/interaction/use-list-pending-create'
 import { formatCurrency, formatDateShort, formatInvoiceNumber } from '@/lib/format'
 import { hasInvoiceBalance, isInvoicePartiallyPaid } from './invoice-balance-display'
-import { getInvoiceOverdueDays } from './invoice-overdue'
+import { getInvoiceOverdueDays } from '@/lib/invoice-overdue'
 import { InvoiceOverdueBadge } from './InvoiceOverdueBadge'
 
 export function InvoiceNumberCell({ invoice }: { invoice: Invoice }) {

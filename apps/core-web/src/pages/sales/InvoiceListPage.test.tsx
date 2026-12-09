@@ -19,6 +19,7 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { deSales } from '@/test/de-sales'
 import { changeUiLanguage } from '@/lib/i18n'
 import { triggerBlobDownload } from '@/lib/download'
+import { formatDateShort } from '@/lib/format'
 import { formatCurrency } from '@/lib/format'
 import { registerGermanUiForTests } from '@/test/german-ui'
 
@@ -455,9 +456,41 @@ describe('InvoiceListPage', () => {
 
     renderPage('/sales/invoices?sortField=due_date&sortDirection=asc')
 
-    expect(screen.getAllByRole('button', { name: new RegExp(deSales.invoices.list.columns.dueDate) }).length).toBeGreaterThan(0)
+    expect(screen.getByRole('columnheader', { name: new RegExp(deSales.invoices.list.columns.dueDate) })).toBeVisible()
     expect(screen.getAllByText('Überfällig · 14 Tage')).toHaveLength(1)
     expect(vi.mocked(fetchWithAuth)).not.toHaveBeenCalled()
+  })
+
+  it('AUT-1587: WHEN filter_status=FINALIZED contains an overdue open invoice THEN its row still shows the overdue badge and the status column stays', async () => {
+    const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString()
+    serveInvoices(() => [
+      makeInvoice({ id: 'inv-late', invoice_number: 'RE-2026-0007', status: 'FINALIZED', due_date: daysAgo(14), outstanding_amount: '1068.00', paid_amount: '0.00' }),
+      makeInvoice({ id: 'inv-ok', invoice_number: 'RE-2026-0010', status: 'FINALIZED', due_date: daysAgo(-10), outstanding_amount: '119.00', paid_amount: '0.00' }),
+    ])
+    renderPage('/sales/invoices?filter_status=FINALIZED')
+
+    await screen.findByText('RE-2026-0007')
+    expect(screen.getByRole('columnheader', { name: deSales.invoices.list.columns.status })).toBeInTheDocument()
+    expect(within(rowOf('RE-2026-0007')).getByText('Überfällig · 14 Tage')).toBeVisible()
+    expect(within(rowOf('RE-2026-0010')).queryByText(/Überfällig/)).not.toBeInTheDocument()
+  })
+
+  it('AUT-1587: WHEN the list is exported THEN the CSV has the Fällig-am column with the due date and the overdue badge text', async () => {
+    const dueDate = new Date(Date.now() - 14 * 86_400_000).toISOString()
+    serveInvoices(() => [
+      makeInvoice({ id: 'inv-late', invoice_number: 'RE-2026-0007', status: 'FINALIZED', due_date: dueDate, outstanding_amount: '1068.00', paid_amount: '0.00' }),
+    ])
+    renderPage('/sales/invoices')
+
+    await screen.findByText('RE-2026-0007')
+    fireEvent.click(screen.getByRole('button', { name: deCommon.dataTable.exportCsv }))
+    await waitFor(() => expect(triggerBlobDownload).toHaveBeenCalled())
+    const csv = await vi.mocked(triggerBlobDownload).mock.calls.at(-1)![0].text()
+    const [header, line] = csv.split(/\r?\n/)
+
+    expect(header).toContain(deSales.invoices.list.columns.dueDate)
+    expect(line).toContain(formatDateShort(dueDate))
+    expect(line).toContain('Überfällig · 14 Tage')
   })
 
   it('sorts the unpaged list by customer name', () => {
@@ -582,7 +615,7 @@ describe('InvoiceListPage', () => {
   )
 
   it('does not allow sorting by paid_amount or outstanding_amount on the cursor endpoint', async () => {
-    renderPage('/sales/invoices')
+    renderPage('/sales/invoices?cols=paid_amount')
     await screen.findByText('RE-2026-0001')
 
     const paidHeader = screen.getByRole('columnheader', { name: deSales.invoices.list.columns.paid })

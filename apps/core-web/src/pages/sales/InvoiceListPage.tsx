@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
+import { getInvoiceOverdueDays } from '@/lib/invoice-overdue'
 import { Plus } from 'lucide-react'
 import { formatInvoiceCustomerName, splitInvoiceStatusFilter, useInvoiceListState } from '@/api/invoice-list'
 import { invoiceDetailQueryOptions } from '@/api/sales'
@@ -75,7 +76,7 @@ export default function InvoiceListPage() {
 
   const { unknown: unknownStatuses, chipValue: statusFilter, single: singleStatusFilter } = splitInvoiceStatusFilter(queryParams.filters)
   const hideStatusColumn = Boolean(singleStatusFilter) && pending.rows.every((row) => (
-    isDataTablePendingRow(row) || (isStatusImpliedByFilter(row, singleStatusFilter) && !(Number(row.paid_amount) > 0 && Number(row.outstanding_amount) > 0))
+    isDataTablePendingRow(row) || (isStatusImpliedByFilter(row, singleStatusFilter) && !(Number(row.paid_amount) > 0 && Number(row.outstanding_amount) > 0) && getInvoiceOverdueDays(row) === 0)
   ))
 
   // "Open" and "overdue" are derived by the API: issued or finalized with a remaining balance (overdue: due date passed).
@@ -91,7 +92,7 @@ export default function InvoiceListPage() {
       accessorKey: 'invoice_number',
       meta: { mobile: 'title' },
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title={t('invoices.list.columns.invoiceNumber')} />
+        <DataTableColumnHeader column={column} title={t('invoices.list.columns.invoiceNumber')} compact="wide" />
       ),
       cell: ({ row }) => <InvoiceNumberCell invoice={row.original} />,
     },
@@ -99,7 +100,7 @@ export default function InvoiceListPage() {
       accessorKey: 'date',
       meta: { mobile: 'details' },
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title={t('invoices.list.columns.date')} />
+        <DataTableColumnHeader column={column} title={t('invoices.list.columns.date')} compact="wide" />
       ),
       cell: ({ row }) => <InvoiceDateCell invoice={row.original} />,
     },
@@ -107,7 +108,7 @@ export default function InvoiceListPage() {
       accessorKey: 'due_date',
       meta: { mobile: 'additional' },
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title={t('invoices.list.columns.dueDate')} />
+        <DataTableColumnHeader column={column} title={t('invoices.list.columns.dueDate')} compact="wide" />
       ),
       cell: ({ row }) => <InvoiceDueDateCell invoice={row.original} />,
     },
@@ -116,7 +117,7 @@ export default function InvoiceListPage() {
       meta: { mobile: 'subtitle' },
       accessorFn: (row) => formatInvoiceCustomerName(row),
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title={t('invoices.list.columns.customer')} />
+        <DataTableColumnHeader column={column} title={t('invoices.list.columns.customer')} compact="wide" />
       ),
       cell: ({ row }) => <InvoiceCustomerCell invoice={row.original} onDismiss={pending.dismiss} />,
     },
@@ -124,14 +125,15 @@ export default function InvoiceListPage() {
       accessorKey: 'status',
       meta: { mobile: 'status' },
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title={t('invoices.list.columns.status')} />
+        <DataTableColumnHeader column={column} title={t('invoices.list.columns.status')} compact="wide" />
       ),
       cell: ({ row }) => <InvoiceStatusCell invoice={row.original} filteredStatus={singleStatusFilter} />,
     },
     {
       accessorKey: 'paid_amount',
       enableSorting: false,
-      meta: { mobile: 'hidden' },
+      // AUT-1587: starts hidden so Fällig am and Summe fit at 1280px; one click away in the column menu and always in the CSV.
+      meta: { mobile: 'hidden', defaultHidden: true, alwaysExport: true },
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('invoices.list.columns.paid')} className="text-right" />
       ),
@@ -150,7 +152,7 @@ export default function InvoiceListPage() {
       accessorKey: 'total_gross',
       meta: { mobile: 'trailing' },
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title={t('invoices.list.columns.total')} />
+        <DataTableColumnHeader column={column} title={t('invoices.list.columns.total')} compact="wide" />
       ),
       cell: ({ row }) => <InvoiceTotalCell invoice={row.original} />,
     },
