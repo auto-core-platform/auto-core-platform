@@ -318,7 +318,8 @@
           "PENDING_PICK": "Requested",
           "STAGED": "Staged",
           "CONSUMED": "Issued",
-          "CANCELLED": "Cancelled"
+          "CANCELLED": "Cancelled",
+          "NONE": "No status"
         }
       },
       "media": {
