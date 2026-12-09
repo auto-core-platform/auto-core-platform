@@ -27,7 +27,10 @@ import {
   PoItemWithOrderVendor,
 } from './purchase-invoice.helpers.js';
 
-import { toDetailWithDocument } from './purchase-invoice-document.helpers.js';
+import {
+  omitDocumentStorage,
+  toDetailWithDocument,
+} from './purchase-invoice-document.helpers.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -281,7 +284,7 @@ export class PurchaseInvoiceService {
       entityId: invoice.id,
     });
 
-    return invoice;
+    return omitDocumentStorage(invoice);
   }
 
   async update(id: string, updateDto: CreatePurchaseInvoiceDto) {
@@ -406,7 +409,7 @@ export class PurchaseInvoiceService {
       entityId: id,
     });
 
-    return updatedInvoice;
+    return omitDocumentStorage(updatedInvoice);
   }
 
   async post(id: string) {

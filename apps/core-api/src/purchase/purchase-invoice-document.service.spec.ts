@@ -104,22 +104,24 @@ describe('PurchaseInvoiceDocumentService (AUT-1538)', () => {
     );
   });
 
-  it('rejects missing, oversized and unsupported files', async () => {
-    await expect(service.upload('inv-1', undefined)).rejects.toThrow(
-      BadRequestException,
-    );
-    await expect(
-      service.upload('inv-1', {
+  it.each([
+    ['missing', undefined, BadRequestException],
+    [
+      'oversized',
+      {
         originalname: 'big.pdf',
         buffer: Buffer.alloc(PURCHASE_DOCUMENT_MAX_BYTES + 1),
-      }),
-    ).rejects.toThrow(PayloadTooLargeException);
-    await expect(
-      service.upload('inv-1', {
-        originalname: 'x.pdf',
-        buffer: Buffer.from('MZ not a pdf'),
-      }),
-    ).rejects.toThrow(UnsupportedMediaTypeException);
+      },
+      PayloadTooLargeException,
+    ],
+    [
+      'unsupported',
+      { originalname: 'x.pdf', buffer: Buffer.from('MZ not a pdf') },
+      UnsupportedMediaTypeException,
+    ],
+  ])('rejects a %s file', async (_name, file, error) => {
+    await expect(service.upload('inv-1', file)).rejects.toThrow(error);
+    expect(storage.publishImmutableObject).not.toHaveBeenCalled();
   });
 
   it('streams the stored document of the tenant', async () => {

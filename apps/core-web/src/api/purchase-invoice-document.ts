@@ -6,9 +6,11 @@ import { fetchWithAuth } from './client'
 const PURCHASE_INVOICES_ROOT = ['purchase-invoices'] as const
 
 const documentKeys = {
+    detail: (invoiceId: string) => [...PURCHASE_INVOICES_ROOT, 'detail', invoiceId] as const,
+    lists: () => [...PURCHASE_INVOICES_ROOT, 'list'] as const,
     upload: (invoiceId: string) => [...PURCHASE_INVOICES_ROOT, 'document-upload', invoiceId] as const,
     file: (invoiceId: string, version: string | undefined) =>
-        [...PURCHASE_INVOICES_ROOT, 'detail', invoiceId, 'document', version] as const,
+        [...documentKeys.detail(invoiceId), 'document', version] as const,
 }
 
 type PurchaseInvoiceDocumentInfo = {
@@ -34,7 +36,12 @@ export function useUploadPurchaseInvoiceDocument(invoiceId: string) {
             if (!response.ok) await throwHttpError(response)
             return response.json()
         },
-        onSuccess: () => queryClient.invalidateQueries({ queryKey: [...PURCHASE_INVOICES_ROOT] }),
+        // Detail and lists only: the old file blob stays cached under its own upload-time key until it is replaced.
+        onSuccess: () =>
+            Promise.all([
+                queryClient.invalidateQueries({ queryKey: documentKeys.detail(invoiceId), exact: true }),
+                queryClient.invalidateQueries({ queryKey: documentKeys.lists() }),
+            ]),
     })
 }
 

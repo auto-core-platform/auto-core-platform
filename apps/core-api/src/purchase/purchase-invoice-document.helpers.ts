@@ -107,3 +107,17 @@ export function toDetailWithDocument<T extends DocumentColumns>(row: T) {
         : null,
   };
 }
+
+type StorageColumn =
+  'document_storage_bucket' | 'document_storage_key' | 'document_sha256';
+
+/** Drops the storage columns from any bill row (list, create, update), so they never leave the server. */
+export function omitDocumentStorage<T extends object>(
+  row: T,
+): Omit<T, StorageColumn> {
+  const copy = { ...row } as Record<string, unknown>;
+  delete copy.document_storage_bucket;
+  delete copy.document_storage_key;
+  delete copy.document_sha256;
+  return copy as Omit<T, StorageColumn>;
+}

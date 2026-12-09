@@ -23,7 +23,21 @@ async function mockBill(page: Page, options: { status?: 'DRAFT' | 'POSTED'; stor
   const state = { status: options.status ?? 'DRAFT', stored: options.stored ?? null as Stored | null, uploads: 0 }
   const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
   const view = () => ({
-    ...createMockPurchaseBill({ id: BILL_ID, vendor_invoice_number: 'RE-1538', vendor, status: state.status, total_amount: '0.00' }),
+    ...createMockPurchaseBill({ id: BILL_ID, vendor_invoice_number: 'RE-1538', vendor, status: state.status,
+      total_amount: '12.00',
+      lines: [
+        {
+          id: 'line-1',
+          purchase_invoice_id: BILL_ID,
+          purchase_order_item_id: null,
+          description: 'Fracht',
+          quantity: '1',
+          unit_price: '10.00',
+          tax_rate: '20',
+          line_total: '10.00',
+        },
+      ],
+    }),
     paid_amount: '0.00',
     open_amount: '0.00',
     payments: [],
@@ -123,14 +137,15 @@ test.describe('Original supplier document on purchase bills (AUT-1538)', () => {
     await page.getByTestId('purchase-bill-document-input').setInputFiles({ name: 'beleg.pdf', mimeType: 'application/pdf', buffer: PDF_BYTES })
     await expect(panel(page).locator('iframe')).toHaveAttribute('src', /^blob:/)
 
-    state.status = 'POSTED'
-    await page.reload()
+    await page.getByRole('button', { name: DE_FINANCE.actions.postBill }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: DE_FINANCE.actions.postBill }).click()
 
     await expect(panel(page).getByRole('link', { name: DOC.open })).toHaveAttribute('href', /^blob:/)
     const download = panel(page).getByRole('link', { name: DOC.download })
     await expect(download).toHaveAttribute('download', 'beleg.pdf')
     await expect(panel(page).getByTestId('purchase-bill-document-dropzone')).toHaveCount(0)
     await expect(panel(page).getByText(DOC.replace)).toHaveCount(0)
+    expect(state.uploads).toBe(1)
     await shot(page, testInfo, 'document-posted-open-download-de-1280')
     expect(errors.failedResponses).toEqual([])
   })

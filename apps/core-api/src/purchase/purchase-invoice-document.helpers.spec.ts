@@ -2,6 +2,7 @@ import { BadRequestException, PayloadTooLargeException } from '@nestjs/common';
 import {
   assertPurchaseDocument,
   detectPurchaseDocumentType,
+  omitDocumentStorage,
   purchaseDocumentKey,
   PURCHASE_DOCUMENT_MAX_BYTES,
   sanitizePurchaseDocumentFilename,
@@ -74,5 +75,17 @@ describe('purchase invoice document helpers (AUT-1538)', () => {
     expect(
       toDetailWithDocument({ ...base, document_storage_key: null }).document,
     ).toBeNull();
+  });
+
+  it('omits bucket, key and hash from other bill responses', () => {
+    expect(
+      omitDocumentStorage({
+        id: 'i1',
+        document_storage_bucket: 'b',
+        document_storage_key: 'k',
+        document_sha256: 's',
+        document_filename: 'a.pdf',
+      }),
+    ).toEqual({ id: 'i1', document_filename: 'a.pdf' });
   });
 });

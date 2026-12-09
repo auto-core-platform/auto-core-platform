@@ -49,7 +49,7 @@ function DocumentDropzone({ hasDocument, invoiceId }: { hasDocument: boolean; in
 
     const send = (file: File | undefined) => {
         if (!file) return
-        const problem = validatePurchaseDocumentFile(file)
+        const problem = validatePurchaseDocumentFile({ type: file.type, size: file.size, name: file.name })
         if (problem) {
             toast.error(problem === 'tooLarge' ? t('purchaseBills.document.toast.tooLarge') : t('purchaseBills.document.toast.invalidType'))
             return
