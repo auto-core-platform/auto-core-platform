@@ -601,6 +601,32 @@ describe('InvoiceDetailPage per-rate VAT breakdown and payment terms (AUT-1094)'
     expect(screen.queryByText('Umsatzsteuer-Aufschlüsselung')).not.toBeInTheDocument()
   })
 
+  it('hides the line VAT rate column for MARGIN_SCHEME invoices (AUT-1709)', () => {
+    renderPage(
+      makeInvoice({
+        status: 'ISSUED',
+        tax_mode: 'MARGIN_SCHEME',
+        items: [
+          { id: 'i1', description: 'Volvo V60', quantity: '1', unit_price: '24990.00', tax_rate: 20 },
+        ],
+      } as Partial<Invoice>),
+    )
+
+    expect(screen.getByText('Volvo V60')).toBeInTheDocument()
+    expect(screen.queryByText('20%')).not.toBeInTheDocument()
+  })
+
+  it('keeps the line VAT rate column for standard invoices (AUT-1709)', () => {
+    renderPage(
+      makeInvoice({
+        status: 'ISSUED',
+        items: [{ id: 'i1', description: 'Bremsscheiben', quantity: '1', unit_price: '80.00', tax_rate: 20 }],
+      } as Partial<Invoice>),
+    )
+
+    expect(screen.getByText('20%')).toBeInTheDocument()
+  })
+
   // AUT-1109: Positionen table shows scroll cue fades when columns overflow on narrow screens.
   it('shows horizontal scroll cue fades on Positionen table when overflowing', () => {
     const invoice = makeInvoice({
