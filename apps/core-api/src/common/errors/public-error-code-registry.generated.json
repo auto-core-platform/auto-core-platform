@@ -2856,6 +2856,10 @@
       "public": true,
       "params": []
     },
+    "STOCK_QUANTITY_NOT_WHOLE": {
+      "public": true,
+      "params": []
+    },
     "STOCK_QUANTITY_TOO_LARGE": {
       "public": true,
       "params": [

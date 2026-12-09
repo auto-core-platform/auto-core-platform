@@ -692,6 +692,7 @@
     "STOCK_MOVE_CROSS_SITE": "Beide Lagerplätze müssen zum selben Standort gehören.",
     "STOCK_MOVE_INSUFFICIENT_AVAILABLE": "Die Menge übersteigt den freien Bestand am Quellplatz.",
     "STOCK_MOVE_INVALID": "Diese Umlagerung ist nicht möglich.",
+    "STOCK_QUANTITY_NOT_WHOLE": "Nur ganze Stückzahlen möglich.",
     "STOCK_QUANTITY_TOO_LARGE": "Die Menge ist zu groß (max. {{max}} pro Buchung).",
     "TENANT_INACTIVE": "Ihr Autohaus-Zugang ist derzeit deaktiviert. Bitte wenden Sie sich an Ihre Werkstattleitung oder den Support.",
     "TENANT_MEMBER_INVITE_NOT_PENDING": "Dieses Mitglied hat sich bereits angemeldet. Eine neue Einladung ist nicht nötig.",
