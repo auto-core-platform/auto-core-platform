@@ -6,6 +6,7 @@ import { CustomerBlockBadge } from "@/components/customers/CustomerBlockBadge"
 import { DateField } from "@/components/ui/date-field"
 import { Label } from "@/components/ui/label"
 import type { useInvoiceEditor } from "@/hooks/useInvoiceEditor"
+import { supplyDateRangeError } from "./invoice-draft-supply-dates"
 
 type InvoiceEditor = ReturnType<typeof useInvoiceEditor>
 
@@ -16,11 +17,15 @@ const fromIso = (iso: string) => {
 }
 
 /** One date input of the draft; an empty value stays empty and shows a field error instead of crashing. */
-function DraftDateField({ id, label, value, onChange }: {
+function DraftDateField({ id, label, value, onChange, optional = false, error }: {
   id: string
   label: string
   value: Date | null
   onChange: (date: Date | null) => void
+  /** An optional field may stay empty without an error. */
+  optional?: boolean
+  /** A specific error that replaces the required message. */
+  error?: string
 }) {
   const { t } = useTranslation("sales")
   const errorId = `${id}-error`
@@ -35,9 +40,9 @@ function DraftDateField({ id, label, value, onChange }: {
         value={toIso(value)}
         onChange={(iso) => onChange(fromIso(iso))}
       />
-      {!value && (
+      {(error || (!value && !optional)) && (
         <p id={errorId} role="alert" className="text-xs text-destructive">
-          {t("invoices.draft.dateRequired")}
+          {error ?? t("invoices.draft.dateRequired")}
         </p>
       )}
     </div>
@@ -79,6 +84,25 @@ export function InvoiceDraftParties({ editor }: { editor: InvoiceEditor }) {
           label={t("invoices.draft.dueDate")}
           value={editor.dueDate}
           onChange={editor.setDueDate}
+        />
+        <DraftDateField
+          id="invoice-draft-supply-date"
+          label={t("invoices.draft.supplyDate")}
+          value={editor.supplyDate}
+          onChange={editor.setSupplyDate}
+          optional
+        />
+        <DraftDateField
+          id="invoice-draft-supply-date-to"
+          label={t("invoices.draft.supplyDateTo")}
+          value={editor.supplyDateTo}
+          onChange={editor.setSupplyDateTo}
+          optional
+          error={
+            supplyDateRangeError(editor.supplyDate, editor.supplyDateTo)
+              ? t("invoices.draft.supplyRangeInvalid")
+              : undefined
+          }
         />
       </div>
     </div>

@@ -18,8 +18,8 @@ import InvoiceListPage from './InvoiceListPage'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { deSales } from '@/test/de-sales'
 import { changeUiLanguage } from '@/lib/i18n'
-import { triggerBlobDownload } from '@/lib/download'
 import { formatCurrency } from '@/lib/format'
+import { triggerBlobDownload } from '@/lib/download'
 import { registerGermanUiForTests } from '@/test/german-ui'
 
 vi.mock('@/lib/download', () => ({ triggerBlobDownload: vi.fn() }))
@@ -204,6 +204,23 @@ describe('InvoiceListPage', () => {
     expect(screen.getByRole('heading', { name: deSales.invoices.list.title })).toBeInTheDocument()
     expect(await screen.findByText('RE-2026-0001')).toBeInTheDocument()
     expect(screen.getByText('Ada Lovelace')).toBeInTheDocument()
+  })
+
+  it('AUT-1592: WHEN an invoice with a balance is exported THEN no CSV column holds phone-only or screen-reader text', async () => {
+    serveInvoices(() => [makeInvoice({ total_gross: '19900.00', paid_amount: '0.00', outstanding_amount: '19900.00' })])
+    renderPage()
+    await screen.findByText('RE-2026-0001')
+
+    fireEvent.click(screen.getByRole('button', { name: dt.exportCsv }))
+
+    await waitFor(() => expect(triggerBlobDownload).toHaveBeenCalledTimes(1))
+    const blob = vi.mocked(triggerBlobDownload).mock.calls[0]?.[0] as Blob
+    const [header, row] = (await blob.text()).trim().split(/\r?\n/)
+    const plain = (text: string) => text.replace(/\s+/g, ' ')
+    const cells = plain(row).split(';')
+    expect(cells.at(-1)).toBe(plain(formatCurrency(19900)))
+    expect(cells).toHaveLength(plain(header).split(';').length)
+    expect(plain(row)).not.toMatch(/Bezahlt:|Offen:/)
   })
 
   // AUT-946 scenario 1: capped count appears before page one — skeleton must not outlive the count.

@@ -212,6 +212,7 @@
   "PURCHASE_ORDER_RECIPIENT_INVALID": "Die E-Mail-Adresse des Empfängers fehlt oder ist ungültig.",
   "PURCHASE_ORDER_EMAIL_NOT_DELIVERED": "Die Bestellung konnte nicht per E-Mail zugestellt werden und bleibt im Entwurf. Bitte erneut versuchen oder nur als gesendet markieren.",
   "PURCHASE_ORDER_PDF_UNAVAILABLE": "Das Bestell-PDF konnte nicht erstellt werden. Bitte später erneut versuchen.",
+  "PURCHASE_ORDER_NO_ITEMS": "Fügen Sie zuerst Positionen hinzu, bevor Sie die Bestellung senden.",
   "RECEIPT_WAREHOUSE_REQUIRED": "Dieser Standort hat mehrere Lager. Bitte wählen Sie das Ziellager für den Wareneingang.",
   "FISCAL_PATH_DISABLED": "Fiskalpfad ist deaktiviert.",
   "BANK_RECONCILIATION_CONFLICT": "Die Banktransaktion oder Rechnung wurde geändert oder der Betrag überschreitet den offenen Saldo. Bitte laden Sie die Seite neu und prüfen Sie die Beträge.",

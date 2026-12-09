@@ -177,6 +177,9 @@ export async function switchToEnglishViaAccountMenu(page: Page) {
     await page.getByRole('button', { name: /@/ }).first().click()
   }
   await englishOption.click()
+  // The menu closes only after the language is applied and saved; navigating earlier reloads in German.
+  await expect(englishOption).toBeHidden()
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
 }
 
 export const EN_CHECKOUT_SUMMARY = workshopEn.checkoutSummary
