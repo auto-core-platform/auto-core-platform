@@ -1914,7 +1914,9 @@ test.describe('Inventory — unit of measure (AUT-1466)', () => {
     await page.setViewportSize({ width: 375, height: 812 });
     const errors = trackErrors(page);
     await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) => route.fulfill({ json: createMockListResponse([]) }));
-    await page.route(/\/api\/inventory\/sku-lookup\//, (route) => route.fulfill({ json: { exists: false, itemId: null } }));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/sku-lookup/OIL-5W30'), (route) =>
+      route.fulfill({ json: { exists: false, itemId: null } }),
+    );
     await openUnitList(page, []);
     let posted: Record<string, unknown> | null = null;
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), async (route) => {
