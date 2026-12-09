@@ -9,6 +9,16 @@ import { ME_ID, OTHER_ID, REMAINING_AFTER, REMAINING_AFTER_EDIT, REMAINING_BEFOR
 const PALETTE_INPUT = 'Teile, Kunden, Fahrzeuge, Aufträge oder Befehle suchen'
 const bookedCell = (page: Page, state: HrLeaveMockState) => page.getByTestId(`leave-cell-${OTHER_ID}-${state.from}`)
 
+/** Below lg the calendar shows one week (AUT-1431): page back to the week that holds the booking. */
+async function showBookedWeek(page: Page, state: HrLeaveMockState) {
+  await expect(page.getByTestId('team-leave-week-range')).toBeVisible()
+  await expect(page.getByText('Florian Brandl').first()).toBeVisible()
+  const previousWeek = page.getByRole('button', { name: 'Vorherige Woche' })
+  while ((await previousWeek.count()) > 0 && (await previousWeek.isEnabled()) && !(await bookedCell(page, state).count())) {
+    await previousWeek.click()
+  }
+}
+
 for (const [width, height] of [[1280, 800], [375, 812]] as const) {
   test(`AUT-1416: WHEN an admin opens a foreign booked cell and cancels THEN the calendar cell is free again (${width}px)`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height })
@@ -18,6 +28,7 @@ for (const [width, height] of [[1280, 800], [375, 812]] as const) {
     await new AutoCorePage(page, '').navigate('/hr/leave')
     await expect(page.getByTitle(new RegExp(`^Rest \\d{4}: ${REMAINING_BEFORE} Min\\.$`))).toBeVisible()
 
+    if (width < 1024) await showBookedWeek(page, state)
     await bookedCell(page, state).scrollIntoViewIfNeeded()
     await expect(bookedCell(page, state)).toBeVisible()
     expect((await bookedCell(page, state).boundingBox())!.height).toBe(44)
@@ -157,8 +168,17 @@ for (const [width, height] of [[1280, 800], [375, 812]] as const) {
     await expect(ownRow(page, newEnd)).toBeVisible()
     if (width >= 640) await expect(page.getByText('Verlängert').first()).toBeVisible()
     // The team calendar shows the extended day as booked (the month is navigated when the new end falls into the next one).
-    if (newEnd.slice(0, 7) !== state.from.slice(0, 7)) await page.locator('[data-action-id="hrLeave.nextMonth"]').click()
     const endCell = page.getByTestId(`leave-cell-${ME_ID}-${newEnd}`)
+    if (width >= 1024) {
+      if (newEnd.slice(0, 7) !== state.from.slice(0, 7)) await page.locator('[data-action-id="hrLeave.nextMonth"]').click()
+    } else {
+      // Below lg the calendar shows one week (AUT-1431): page forward, into the next month when the month's last week is reached.
+      const nextWeek = page.getByRole('button', { name: 'Nächste Woche' })
+      for (let i = 0; i < 12 && !(await endCell.count()); i += 1) {
+        if (await nextWeek.isEnabled()) await nextWeek.click()
+        else await page.locator('[data-action-id="hrLeave.nextMonth"]').click()
+      }
+    }
     await endCell.scrollIntoViewIfNeeded()
     await expect(endCell).toContainText('Gebucht')
     expect(errors).toEqual([])

@@ -17,14 +17,6 @@ import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -43,6 +35,8 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { InfoHint } from '@/components/ui/info-hint'
 import { TenantStatusAction } from '@/components/platform/TenantStatusAction'
 import { PlatformTenantInviteSection } from './PlatformTenantInviteSection'
+import { PlatformTenantCreateDialog } from './PlatformTenantCreateDialog'
+import { SlugField } from './PlatformTenantSlugField'
 
 type TenantFormState = {
   name: string
@@ -70,42 +64,6 @@ function reportTenantError(error: unknown, state: SlugErrorState, form: SlugForm
 
 function slugSetter(setForm: React.Dispatch<React.SetStateAction<TenantFormState>>) {
   return (slug: string) => setForm((previous) => ({ ...previous, slug }))
-}
-
-type SlugFieldProps = {
-  id: string
-  value: string
-  error: string | null
-  placeholder?: string
-  onValueChange: (slug: string) => void
-  onClearError: () => void
-}
-
-function SlugField({ id, value, error, placeholder, onValueChange, onClearError }: SlugFieldProps) {
-  const { t } = useTranslation('platform')
-  const errorId = `${id}-error`
-  return (
-    <div className='space-y-2'>
-      <Label htmlFor={id}>{t('tenants.form.slug')}</Label>
-      <Input
-        id={id}
-        value={value}
-        onChange={(event) => {
-          onClearError()
-          onValueChange(event.target.value)
-        }}
-        placeholder={placeholder}
-        aria-invalid={error !== null}
-        aria-describedby={error ? errorId : undefined}
-        required
-      />
-      {error && (
-        <p id={errorId} role='alert' className='text-xs text-destructive'>
-          {error}
-        </p>
-      )}
-    </div>
-  )
 }
 
 const defaultTenantFormState: TenantFormState = {
@@ -350,10 +308,8 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
     }
   }
 
-  const handleCreate = async (event: React.FormEvent) => {
-    event.preventDefault()
+  const createTenant = async () => {
     slugState.set('create', null)
-
     try {
       const created = await createMutation.mutateAsync({
         name: createFormState.name.trim(),
@@ -372,6 +328,13 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
     } catch (createError: unknown) {
       reportTenantError(createError, slugState, 'create', t('tenants.toast.createFailed'))
     }
+  }
+
+  const openSimilarTenant = (tenant: PlatformTenant) => {
+    setCreateOpen(false)
+    setSelectedTenant(tenant)
+    setEditFormState(toEditFormState(tenant))
+    setSheetOpen(true)
   }
 
   const saveTenant = async (
@@ -440,59 +403,18 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
         {...tableState}
       />
 
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t('tenants.createDialog.title')}</DialogTitle>
-            <DialogDescription>
-              {t('tenants.createDialog.description')}
-            </DialogDescription>
-          </DialogHeader>
-
-          <form onSubmit={handleCreate} className='space-y-4'>
-            <div className='space-y-2'>
-              <Label htmlFor='tenant-name'>{t('tenants.form.name')}</Label>
-              <Input
-                id='tenant-name'
-                value={createFormState.name}
-                onChange={(event) => setCreateFormState((previous) => ({
-                  ...previous,
-                  name: event.target.value,
-                }))}
-                required
-              />
-            </div>
-
-            <SlugField
-              id='tenant-slug'
-              value={createFormState.slug}
-              error={slugErrors.create}
-              placeholder={t('tenants.createDialog.slugPlaceholder')}
-              onClearError={() => slugState.set('create', null)}
-              onValueChange={slugSetter(setCreateFormState)}
-            />
-
-            <div className='space-y-2'>
-              <Label htmlFor='tenant-admin-email'>{t('tenants.createDialog.adminEmail')}</Label>
-              <Input
-                id='tenant-admin-email'
-                type='email'
-                value={createFormState.adminEmail}
-                onChange={(event) => setCreateFormState((previous) => ({
-                  ...previous,
-                  adminEmail: event.target.value,
-                }))}
-              />
-            </div>
-
-            <DialogFooter>
-              <Button type='submit' disabled={createMutation.isPending}>
-                {t('tenants.createDialog.submit')}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+      <PlatformTenantCreateDialog
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        form={createFormState}
+        onFormChange={(patch) => setCreateFormState((previous) => ({ ...previous, ...patch }))}
+        isPending={createMutation.isPending}
+        tenants={tenants}
+        onCreate={createTenant}
+        slugError={slugErrors.create}
+        onClearSlugError={() => slugState.set('create', null)}
+        onOpenSimilar={openSimilarTenant}
+      />
 
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
         <SheetContent side='right' className='w-full sm:max-w-xl'>
