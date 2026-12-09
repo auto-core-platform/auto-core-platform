@@ -217,10 +217,16 @@ describe('query-key factory invalidation', () => {
     })
   })
 
-  it('refreshes inventory lists after receiving PO goods', async () => {
+  it.each([
+    {
+      name: 'inventory lists',
+      key: inventoryKeys.list({ page: 1 }),
+      data: { data: [], meta: { total: 0, page: 1, limit: 10, pageCount: 1 } },
+    },
+    { name: 'unbilled receipts', key: purchaseInvoiceKeys.unbilled('vendor-1'), data: [] },
+  ])('refreshes $name after receiving PO goods', async ({ key, data }) => {
     const queryClient = createQueryClient()
-    const inventoryListKey = inventoryKeys.list({ page: 1 })
-    queryClient.setQueryData(inventoryListKey, { data: [], meta: { total: 0, page: 1, limit: 10, pageCount: 1 } })
+    queryClient.setQueryData(key, data)
     mocks.fetchWithAuth.mockResolvedValue(jsonOk({ id: 'po-1' }))
 
     const { result } = renderHook(() => useReceiveGoods(), { wrapper: createWrapper(queryClient) })
@@ -231,25 +237,7 @@ describe('query-key factory invalidation', () => {
     })
 
     await waitFor(() => {
-      expect(queryClient.getQueryState(inventoryListKey)?.isInvalidated).toBe(true)
-    })
-  })
-
-  it('refreshes unbilled receipts after receiving PO goods', async () => {
-    const queryClient = createQueryClient()
-    const unbilledKey = purchaseInvoiceKeys.unbilled('vendor-1')
-    queryClient.setQueryData(unbilledKey, [])
-    mocks.fetchWithAuth.mockResolvedValue(jsonOk({ id: 'po-1' }))
-
-    const { result } = renderHook(() => useReceiveGoods(), { wrapper: createWrapper(queryClient) })
-
-    await result.current.mutateAsync({
-      orderId: 'po-1',
-      items: [{ itemId: 'item-1', quantity: 2 }],
-    })
-
-    await waitFor(() => {
-      expect(queryClient.getQueryState(unbilledKey)?.isInvalidated).toBe(true)
+      expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true)
     })
   })
 })

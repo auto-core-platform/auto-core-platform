@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { DE_STATUS } from "./helpers/de-enums";
+import { trackFlowErrors } from "./helpers/flow-errors";
 import { DE_FINANCE } from "./helpers/de-finance";
 import deCommon from "../../../locales/de/common.json" with { type: "json" };
 import deWorkshop from "../../../locales/de/workshop.json" with { type: "json" };
@@ -362,6 +363,7 @@ test.describe("Blueprint: Purchase Order Detail", () => {
   test("WHEN a remaining quantity is received on a SENT/PARTIAL purchase order THEN the confirmed quantities appear and a success toast is shown", async ({
     page,
   }, testInfo) => {
+    const flowErrors = trackFlowErrors(page);
     const corePage = new AutoCorePage(page, DE_FINANCE.purchaseOrders.list.create);
     const mockVendor = createMockVendor({
       id: VENDOR_ID,
@@ -446,6 +448,16 @@ test.describe("Blueprint: Purchase Order Detail", () => {
       },
     );
 
+    await page.route(AutoCorePage.apiRouteMatcher("/api/inventory/locations"), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify([
+          createMockStorageLocation({ id: "wh-main", code: "WH-01", name: "Hauptlager", type: "warehouse" }),
+        ]),
+      });
+    });
+
     await corePage.navigate(`/purchase-orders/${PO_ID}`);
     await expect(page.getByRole("heading", { name: "PO-2026-0003", exact: true })).toBeVisible();
 
@@ -464,6 +476,8 @@ test.describe("Blueprint: Purchase Order Detail", () => {
     // AUT-1564: the header count refreshes without reloading; the toast offers the bill.
     await expect(page.getByRole("button", { name: /Eingangsrechnung anlegen \(1 Position\)/ })).toBeEnabled();
     await expect(page.getByRole("button", { name: DE_FINANCE.purchaseOrders.detail.toast.createBill })).toBeVisible();
+    expect(flowErrors.consoleErrors).toEqual([]);
+    expect(flowErrors.failedResponses).toEqual([]);
     await testInfo.attach("po-receive-bill-enabled-de-1280", { body: await page.screenshot(), contentType: "image/png" });
   });
 
