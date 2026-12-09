@@ -2,7 +2,7 @@ import type { ColumnFiltersState } from '@tanstack/react-table'
 
 import type { StockTransfer } from '@/api/stock-transfers'
 import { parseStatusFilterValues } from '@/components/data-table/data-table-status-filter-chips'
-import type { FilterParam } from '@/hooks/useDataTableQuery'
+import type { DataTableQueryParams, FilterParam } from '@/hooks/useDataTableQuery'
 
 export const OPEN_TRANSFER_STATUSES = ['REQUESTED', 'APPROVED', 'SHIPPED'] as const
 export const SINGLE_TRANSFER_STATUSES = [...OPEN_TRANSFER_STATUSES, 'COMPLETED', 'REJECTED', 'CANCELLED'] as const
@@ -64,4 +64,28 @@ export function showAllTransferStatuses(previous: ColumnFiltersState): ColumnFil
 export function toggleTodoFilter(previous: ColumnFiltersState): ColumnFiltersState {
   const others = previous.filter((filter) => filter.id !== TODO_FILTER_ID)
   return others.length === previous.length ? [...others, { id: TODO_FILTER_ID, value: '1' }] : others
+}
+
+function matchesSearch(row: StockTransfer, search: string) {
+  return [row.transferNumber, row.fromSiteName, row.toSiteName, row.status]
+    .filter(Boolean)
+    .some((value) => String(value).toLowerCase().includes(search))
+}
+
+/** Status/todo filters, other column filters (exact match), list search and sort of the client-side list. */
+export function filterAndSortTransfers(
+  data: StockTransfer[],
+  params: Pick<DataTableQueryParams, 'filters' | 'search' | 'sortField' | 'sortDirection'>,
+  activeSiteId: string | null,
+): StockTransfer[] {
+  const search = params.search?.trim().toLowerCase()
+  const columnFilters = params.filters.filter((filter) => filter.field !== 'status' && filter.field !== TODO_FILTER_ID)
+  const rows = filterTransfersByStatusAndTodo(data, params.filters, activeSiteId)
+    .filter((row) => columnFilters.every((filter) => String((row as Record<string, unknown>)[filter.field] ?? '') === filter.value))
+    .filter((row) => !search || matchesSearch(row, search))
+  const field = params.sortField
+  if (!field) return rows
+  const direction = params.sortDirection === 'desc' ? -1 : 1
+  const text = (row: StockTransfer) => String((row as Record<string, unknown>)[field] ?? '')
+  return rows.sort((left, right) => text(left).localeCompare(text(right)) * direction)
 }

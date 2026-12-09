@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { useStockTransfers, type StockTransfer } from '@/api/stock-transfers'
 import { useAccess } from '@/access/use-access'
-import { useAuthSession } from '@/api/auth-session'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { StatusBadge } from '@/components/status/StatusBadge'
@@ -21,12 +20,7 @@ import { StockTransferCreateDialog } from './StockTransferCreateDialog'
 import { useStockTransferPendingCreate } from './useStockTransferPendingCreate'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { StockTransferListFilters } from './StockTransferListFilters'
-import {
-  TODO_FILTER_ID,
-  filterTransfersByStatusAndTodo,
-  hasStepForSite,
-  isTodoFilterActive,
-} from './stock-transfer-list-filters'
+import { useStockTransferListView } from './useStockTransferListView'
 
 function siteLabel(siteId: string, siteName: string | null | undefined) {
   return siteName ?? siteId
@@ -66,47 +60,8 @@ export default function StockTransferList() {
   const [createOpen, setCreateOpen] = useState(false)
   const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 25 })
   const { data = [], isLoading, dataUpdatedAt } = useStockTransfers()
-  const { data: session } = useAuthSession()
-  const activeSiteId = session?.activeSiteId ?? null
-  const todoCount = useMemo(() => data.filter((row) => hasStepForSite(row, activeSiteId)).length, [data, activeSiteId])
-
-  const filteredData = useMemo(() => {
-    const search = queryParams.search?.trim().toLowerCase()
-    let rows = filterTransfersByStatusAndTodo(data, queryParams.filters, activeSiteId)
-
-    for (const filter of queryParams.filters) {
-      if (filter.field === 'status' || filter.field === TODO_FILTER_ID) continue
-      rows = rows.filter((row) => {
-        const value = (row as Record<string, unknown>)[filter.field]
-        return String(value ?? '') === filter.value
-      })
-    }
-
-    if (search) {
-      rows = rows.filter((row) =>
-        [
-          row.transferNumber,
-          row.fromSiteName,
-          row.toSiteName,
-          row.status,
-        ]
-          .filter(Boolean)
-          .some((value) => String(value).toLowerCase().includes(search)),
-      )
-    }
-
-    if (queryParams.sortField) {
-      const direction = queryParams.sortDirection === 'desc' ? -1 : 1
-      const field = queryParams.sortField
-      rows.sort((left, right) => {
-        const leftValue = String((left as Record<string, unknown>)[field] ?? '')
-        const rightValue = String((right as Record<string, unknown>)[field] ?? '')
-        return leftValue.localeCompare(rightValue) * direction
-      })
-    }
-
-    return rows
-  }, [activeSiteId, data, queryParams.filters, queryParams.search, queryParams.sortDirection, queryParams.sortField])
+  const view = useStockTransferListView(data, queryParams)
+  const filteredData = view.rows
 
   const access = useAccess()
   const createAction = useMemo(() => createStockTransferCreateAction(t), [t])
@@ -187,10 +142,7 @@ export default function StockTransferList() {
         searchPlaceholder={t('stockTransfers.list.searchPlaceholder')}
         toolbarFilters={
           <StockTransferListFilters
-            statusFilter={queryParams.filters.find((filter) => filter.field === 'status')?.value}
-            todoActive={isTodoFilterActive(queryParams.filters)}
-            todoCount={todoCount}
-            hasActiveSite={activeSiteId !== null}
+            {...view.filterBar}
             onChange={tableState.setColumnFilters}
           />
         }
