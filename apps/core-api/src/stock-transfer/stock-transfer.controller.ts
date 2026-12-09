@@ -6,6 +6,7 @@ import {
   HttpStatus,
   Param,
   Post,
+  Query,
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
@@ -19,11 +20,13 @@ import {
   CreateStockTransferDto,
   ReceiveStockTransferDto,
   RejectStockTransferDto,
+  StockTransferOpenStepsQueryDto,
   ReturnStockTransferDto,
   ShipStockTransferDto,
 } from './dto/stock-transfer.dto.js';
 import {
   StockTransferHistoryEventDto,
+  StockTransferOpenStepsResponseDto,
   StockTransferResponseDto,
 } from './dto/stock-transfer-response.dto.js';
 import { StockTransferHistoryService } from './stock-transfer-history.service.js';
@@ -45,6 +48,16 @@ export class StockTransferController {
   @ApiOkResponse({ type: [StockTransferResponseDto] })
   list() {
     return this.stockTransferService.list();
+  }
+
+  @Get('open-steps')
+  @ApiOperation({
+    summary:
+      'Count transfer steps waiting at one site (403 without membership on the site)',
+  })
+  @ApiOkResponse({ type: StockTransferOpenStepsResponseDto })
+  openSteps(@Query() query: StockTransferOpenStepsQueryDto) {
+    return this.stockTransferService.countOpenSteps(query.siteId);
   }
 
   @Get(':id')
