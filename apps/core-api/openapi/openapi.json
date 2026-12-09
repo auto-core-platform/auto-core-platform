@@ -13806,6 +13806,72 @@
         ]
       }
     },
+    "/api/vehicle-stock/{vehicleId}/costs": {
+      "post": {
+        "operationId": "VehicleStockController_createCost",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVehicleCostDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Book external cost on a stock vehicle",
+        "tags": [
+          "vehicle-stock"
+        ]
+      }
+    },
+    "/api/vehicle-stock/{vehicleId}/costs/{entryId}/reverse": {
+      "post": {
+        "operationId": "VehicleStockController_reverseCost",
+        "parameters": [
+          {
+            "name": "entryId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Cancel (storno) a booked external cost entry",
+        "tags": [
+          "vehicle-stock"
+        ]
+      }
+    },
     "/api/vehicle-stock/{vehicleId}/photos": {
       "get": {
         "operationId": "VehicleMediaController_list",
@@ -46927,6 +46993,51 @@
           "toSiteId",
           "toLocationId",
           "expectedLocationId"
+        ]
+      },
+      "VehicleCostCategory": {
+        "type": "string",
+        "enum": [
+          "PAINT",
+          "TRANSPORT",
+          "INSPECTION",
+          "REPAIR",
+          "OTHER"
+        ]
+      },
+      "CreateVehicleCostDto": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "number",
+            "description": "Net amount in EUR, at most two decimals"
+          },
+          "category": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleCostCategory"
+              }
+            ]
+          },
+          "supplier": {
+            "type": "string"
+          },
+          "documentReference": {
+            "type": "string",
+            "description": "Receipt or invoice number"
+          },
+          "postingDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Defaults to today"
+          },
+          "notes": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "category"
         ]
       },
       "VehicleMediaDto": {
