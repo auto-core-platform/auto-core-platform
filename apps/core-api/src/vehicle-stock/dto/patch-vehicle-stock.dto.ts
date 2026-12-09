@@ -1,6 +1,8 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsInt,
+  IsISO8601,
+  Max,
   IsNumber,
   Matches,
   MaxLength,
@@ -38,6 +40,7 @@ export class PatchVehicleStockDto extends VehicleRegulatoryFieldsDto {
   @IsOptional()
   @ValidateIf((_, value: unknown) => value !== null)
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsISO8601({ strict: true })
   reserved_until?: string | null;
 
   @ApiPropertyOptional({ nullable: true })
@@ -52,6 +55,7 @@ export class PatchVehicleStockDto extends VehicleRegulatoryFieldsDto {
   @ValidateIf((_, value: unknown) => value !== null)
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
+  @Max(9_999_999_999.99)
   reservation_deposit?: number | null;
 
   @ApiPropertyOptional()

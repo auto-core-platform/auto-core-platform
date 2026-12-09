@@ -116,6 +116,39 @@ test.describe('Vehicle reservation details (AUT-1703)', () => {
     await shot(page, testInfo, 'reservation-valid-detail-de-375')
   })
 
+  test('WHEN a reservation is changed THEN it asks first and then saves the new customer', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await mockCommon(page)
+    let current: unknown = reservedVehicle(isoDay(3))
+    const patches: Array<Record<string, unknown>> = []
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}`), (route) => {
+      if (route.request().method() === 'PATCH') {
+        patches.push(route.request().postDataJSON() as Record<string, unknown>)
+        current = reservedVehicle(isoDay(5))
+      }
+      return json(route, current)
+    })
+    await new AutoCorePage(page, DE_VEHICLE_STOCK.stockList.addVehicle).navigate(`/vehicle-stock/${VEHICLE_ID}`)
+
+    await page.getByRole('button', { name: t.change }).click()
+    const confirm = page.getByRole('alertdialog')
+    await expect(confirm).toContainText(t.confirm.change.title)
+    expect(patches).toHaveLength(0)
+    await shot(page, testInfo, 'reservation-change-confirm-de-375')
+
+    await confirm.getByRole('button', { name: t.confirm.change.action }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('combobox').click()
+    await page.getByText('Susi Sorglos', { exact: true }).click()
+    await dialog.getByRole('button', { name: t.save }).click()
+
+    await expect(page.getByTestId('stock-reservation-summary')).toContainText(`bis ${displayDay(isoDay(5))}`)
+    expect(patches).toHaveLength(1)
+    expect(patches[0]).toMatchObject({ reserved_for_customer_id: customer.id })
+    await shot(page, testInfo, 'reservation-changed-de-375')
+    expect(errors).toEqual([])
+  })
+
   test('WHEN the reservation is released THEN it asks first and then frees the vehicle', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     await mockCommon(page)

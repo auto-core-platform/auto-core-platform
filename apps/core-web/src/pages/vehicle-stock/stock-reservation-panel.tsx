@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { Customer } from '@/api/types'
@@ -20,6 +20,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { createVehicleStockReservationActions } from '@/features/actions/vehicle-stock-actions'
 import { Badge } from '@/components/ui/badge'
@@ -261,12 +262,26 @@ export function StockReservation({
   const [formKey, setFormKey] = useState(0)
   const [formOpen, setFormOpen] = useState(false)
   const reserved = toCustomer(vehicle) !== null
-  const openForm = () => {
+  const openForm = useCallback(() => {
     setFormKey((key) => key + 1)
     setFormOpen(true)
-  }
+  }, [])
   const access = useActionAccess()
   const actions = useMemo(() => createVehicleStockReservationActions(t), [t])
+  const runContext = useMemo(
+    () => ({
+      reserve: openForm,
+      change: () => setConfirm('change'),
+      release: () => setConfirm('release'),
+    }),
+    [openForm],
+  )
+  // Cmd+K offers the same actions the buttons show: reserve while free, re-reserve and release while reserved.
+  const paletteActions = useMemo(
+    () => (reserved ? [actions.change, actions.release] : [actions.reserve]),
+    [actions, reserved],
+  )
+  usePublishCurrentRecordActions('vehicle_stock', vehicle, paletteActions, runContext, access, t('stockDetail.reservedFor'))
   const buttonProps = {
     record: vehicle,
     access,
@@ -275,11 +290,7 @@ export function StockReservation({
     whenUnavailable: 'disable' as const,
     disabled: reserving,
     className: 'h-11 md:h-8',
-    runContext: {
-      reserve: openForm,
-      change: () => setConfirm('change'),
-      release: () => setConfirm('release'),
-    },
+    runContext,
   }
 
   const confirmed = () => {

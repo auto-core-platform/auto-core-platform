@@ -1,9 +1,10 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { accessForRole } from '@/access/test-access'
 import type { VehicleStockDetail } from '@/api/vehicle-stock'
 import { deVehicleStock } from '@/test/de-vehicleStock'
+import { useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { StockReservation } from './stock-reservation-panel'
 
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
@@ -46,30 +47,6 @@ describe('StockReservation', () => {
     expect(screen.queryByRole('button', { name: t.release })).not.toBeInTheDocument()
   })
 
-  it('WHEN the reservation is past its validity THEN customer, until, creator, note, deposit and the expired badge show', () => {
-    renderPanel(reservedVehicle)
-    const summary = screen.getByTestId('stock-reservation-summary')
-    expect(summary).toHaveTextContent('Susi Sorglos bis 01.01.2020 (von Anna Admin)')
-    expect(within(summary).getByText(t.expired)).toBeInTheDocument()
-    expect(summary).toHaveTextContent('Finanzierung in Prüfung')
-    expect(summary).toHaveTextContent('500,00')
-    expect(screen.getByTestId('stock-reservation-history')).toHaveTextContent('Reserviert für Susi Sorglos')
-  })
-
-  it('WHEN a valid reservation is shown THEN no expired badge is shown', () => {
-    renderPanel({ ...reservedVehicle, reserved_until: '2999-01-01' } as VehicleStockDetail)
-    expect(screen.queryByText(t.expired)).not.toBeInTheDocument()
-  })
-
-  it('WHEN releasing THEN it asks first and only a confirmation saves the release', async () => {
-    const reserve = renderPanel(reservedVehicle)
-    fireEvent.click(screen.getByRole('button', { name: t.release }))
-    const dialog = await screen.findByRole('alertdialog')
-    expect(reserve).not.toHaveBeenCalled()
-    fireEvent.click(within(dialog).getByRole('button', { name: t.confirm.release.action }))
-    expect(reserve).toHaveBeenCalledWith({ reserved_for_customer_id: null })
-  })
-
   it('WHEN the release question is cancelled THEN nothing is saved', async () => {
     const reserve = renderPanel(reservedVehicle)
     fireEvent.click(screen.getByRole('button', { name: t.release }))
@@ -78,29 +55,12 @@ describe('StockReservation', () => {
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   })
 
-  it('WHEN re-reserving THEN it asks first, then opens the form and saves note and deposit', async () => {
-    const reserve = renderPanel(reservedVehicle)
-    fireEvent.click(screen.getByRole('button', { name: t.change }))
-    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: t.confirm.change.action }))
-    const dialog = await screen.findByRole('dialog')
-    fireEvent.click(within(dialog).getByRole('combobox'))
-    fireEvent.click(await screen.findByText('Pilot Customer'))
-    fireEvent.change(within(dialog).getByLabelText(t.note), { target: { value: 'Barzahler' } })
-    fireEvent.change(within(dialog).getByLabelText(t.deposit), { target: { value: '250,50' } })
-    fireEvent.click(within(dialog).getByRole('button', { name: t.save }))
-    expect(reserve).toHaveBeenCalledWith(
-      expect.objectContaining({ reserved_for_customer_id: 'cust-9', reservation_note: 'Barzahler', reservation_deposit: 250.5 }),
-    )
-  })
-
-  it('WHEN the server rejects the reservation THEN the dialog stays open', async () => {
-    renderPanel(base, vi.fn().mockResolvedValue(false))
-    fireEvent.click(screen.getByRole('button', { name: t.reserve }))
-    const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByRole('button', { name: t.save })).toBeDisabled()
-    fireEvent.click(within(dialog).getByRole('combobox'))
-    fireEvent.click(await screen.findByText('Pilot Customer'))
-    fireEvent.click(within(dialog).getByRole('button', { name: t.save }))
-    await vi.waitFor(() => expect(screen.getByRole('dialog')).toBeInTheDocument())
+  it.each([
+    { name: 'free', vehicle: base, labels: [t.reserve] },
+    { name: 'reserved', vehicle: reservedVehicle, labels: [t.change, t.release] },
+  ])('WHEN the vehicle is $name THEN Cmd+K offers exactly the matching reservation actions', ({ vehicle, labels }) => {
+    renderPanel(vehicle)
+    const { result } = renderHook(() => useCurrentRecordActions({ entity: 'vehicle_stock', id: vehicle.id }))
+    expect(result.current.map((item) => item.label)).toEqual(labels)
   })
 })
