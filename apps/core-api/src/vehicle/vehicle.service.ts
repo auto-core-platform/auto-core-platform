@@ -191,6 +191,7 @@ export class VehicleService {
         tenantId,
         params.search,
         params.vehicleKind,
+        authorizedSiteIds,
       ),
       orderBy: VehicleQueryBuilder.computeOrderBy(
         params.sortField,

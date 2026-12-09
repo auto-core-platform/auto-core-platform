@@ -12,22 +12,46 @@ export interface VehiclePaginationParams {
 export const VEHICLE_KINDS = ['customer', 'stock', 'all'] as const;
 export type VehicleKind = (typeof VEHICLE_KINDS)[number];
 
-export function vehicleKindWhere(kind?: VehicleKind): Prisma.VehicleWhereInput {
+const STOCK_ROLES = [
+  VehicleInventoryRole.USED,
+  VehicleInventoryRole.NEW,
+  VehicleInventoryRole.DEMO,
+];
+
+/**
+ * Kind predicate on the role the caller actually sees. The list projection nulls the dealer role of stock parked
+ * outside the caller's sites (ruling 48), so `stock` only matches lots on authorized sites and `customer` also
+ * takes the stock the caller cannot see (it is listed with `inventory_role: null`).
+ */
+export function vehicleKindWhere(
+  kind: VehicleKind | undefined,
+  authorizedSiteIds: readonly string[],
+): Prisma.VehicleWhereInput[] {
+  const sites = [...authorizedSiteIds];
+  const stockOnVisibleLot: Prisma.VehicleWhereInput = {
+    inventory_role: { in: STOCK_ROLES },
+    location_id: { not: null },
+    site_id: { in: sites },
+  };
+  if (kind === 'stock') return [stockOnVisibleLot];
   if (kind === 'customer') {
-    return { inventory_role: VehicleInventoryRole.CUSTOMER };
-  }
-  if (kind === 'stock') {
-    return {
-      inventory_role: {
-        in: [
-          VehicleInventoryRole.USED,
-          VehicleInventoryRole.NEW,
-          VehicleInventoryRole.DEMO,
+    return [
+      {
+        OR: [
+          { inventory_role: VehicleInventoryRole.CUSTOMER },
+          {
+            inventory_role: { in: STOCK_ROLES },
+            OR: [
+              { location_id: null },
+              { site_id: null },
+              { site_id: { notIn: sites } },
+            ],
+          },
         ],
       },
-    };
+    ];
   }
-  return {};
+  return [];
 }
 
 /** Common short forms typed at the counter that are no substring of the stored make. */
@@ -47,8 +71,12 @@ export class VehicleQueryBuilder {
     tenantId: string,
     search?: string,
     kind?: VehicleKind,
+    authorizedSiteIds: readonly string[] = [],
   ): Prisma.VehicleWhereInput {
-    const kindWhere = vehicleKindWhere(kind);
+    const kindConditions = vehicleKindWhere(kind, authorizedSiteIds);
+    const kindWhere: Prisma.VehicleWhereInput = kindConditions.length
+      ? { AND: kindConditions }
+      : {};
     if (!search) {
       return { tenant_id: tenantId, ...kindWhere };
     }

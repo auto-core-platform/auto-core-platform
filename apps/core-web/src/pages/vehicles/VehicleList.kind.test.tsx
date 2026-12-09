@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -6,6 +6,7 @@ import { fetchWithAuth } from '@/api/client'
 import { mockListLayout, settleVirtualizerTimers } from '@/components/data-table/data-table-infinite-test-utils'
 import { DashboardWidgetsProvider } from '@/features/dashboard-widgets/DashboardWidgetsProvider'
 import { SavedViewsProvider } from '@/features/saved-views/SavedViewsProvider'
+import deCommon from '../../../../../locales/de/common.json'
 import deVehiclesJson from '../../../../../locales/de/vehicles.json'
 import VehicleList from './VehicleList'
 import { parseVehicleKind } from './useVehicleKind'
@@ -77,43 +78,8 @@ afterEach(async () => {
   vi.mocked(fetchWithAuth).mockReset()
 })
 
-const kindRequests = () => requests.map((url) => new URL(url, 'http://x').searchParams.get('vehicleKind'))
-
+// Scenario flows (default, switch, URL restore, empty) live in e2e/vehicles-kind-filter.spec.ts; this file keeps role and error cases.
 describe('VehicleList kind filter (AUT-1758)', () => {
-  it('defaults to customer vehicles and asks the server for them', async () => {
-    renderList()
-
-    await screen.findByText('Skoda Octavia')
-    expect(screen.queryByText('Fiat 500 Hybrid')).not.toBeInTheDocument()
-    expect(kindRequests().every((kind) => kind === 'customer')).toBe(true)
-    expect(screen.getByRole('radio', { name: kinds.customer })).toBeChecked()
-    expect(screen.getByTestId('url')).toHaveTextContent('')
-  })
-
-  it('shows stock rows with a Bestand badge that links to the stock detail, and keeps kind in the URL', async () => {
-    renderList()
-    await screen.findByText('Skoda Octavia')
-
-    fireEvent.click(screen.getByRole('radio', { name: kinds.stock }))
-
-    const row = (await screen.findByText('Fiat 500 Hybrid')).closest('tr')!
-    const badgeLink = within(row).getByRole('link', { name: deVehiclesJson.list.stockBadgeAria.replace('{{vehicle}}', 'Fiat 500 Hybrid') })
-    expect(badgeLink).toHaveAttribute('href', '/vehicle-stock/veh-s1')
-    expect(badgeLink).toHaveTextContent(deVehiclesJson.list.stockBadge)
-    expect(within(row).queryByText('—')).not.toBeInTheDocument()
-    expect(kindRequests()).toContain('stock')
-    await waitFor(() => expect(screen.getByTestId('url')).toHaveTextContent('kind=stock'))
-  })
-
-  it('restores the kind from the URL and shows both kinds for "all"', async () => {
-    renderList('/vehicles?kind=all')
-
-    await screen.findByText('Fiat 500 Hybrid')
-    expect(screen.getByText('Skoda Octavia')).toBeInTheDocument()
-    expect(screen.getByRole('radio', { name: kinds.all })).toBeChecked()
-    expect(kindRequests()).toContain('all')
-  })
-
   it('shows the stock badge without a link when the user may not open vehicle stock', async () => {
     access.role = 'TECH'
     renderList('/vehicles?kind=all')
@@ -123,27 +89,13 @@ describe('VehicleList kind filter (AUT-1758)', () => {
     expect(within(row).queryByRole('link', { name: /Bestandsfahrzeug/ })).not.toBeInTheDocument()
   })
 
-  it('shows the empty state when no vehicle of the kind exists', async () => {
-    vi.mocked(fetchWithAuth).mockImplementation(async (url) => {
-      const target = String(url)
-      if (target.startsWith('/api/vehicles/capped-count')) return httpResponse(200, { count: 0, isCapped: false })
-      if (!target.startsWith('/api/vehicles')) return httpResponse(200, { data: [] })
-      return httpResponse(200, { data: [], meta: { hasNextPage: false, nextCursor: null } })
-    })
-    renderList('/vehicles?kind=stock')
-
-    await waitFor(() => expect(screen.queryByText('Skoda Octavia')).not.toBeInTheDocument())
-    expect(screen.getByRole('radio', { name: kinds.stock })).toBeChecked()
-    expect(screen.queryAllByRole('row').length).toBeLessThanOrEqual(2)
-  })
-
   it('does not break the filter when the list request fails', async () => {
     failList = true
     renderList('/vehicles?kind=stock')
 
-    await waitFor(() => expect(requests.length).toBeGreaterThan(0))
+    expect(await screen.findByText(deCommon.dataTable.loading.loadFailed)).toBeInTheDocument()
+    expect(requests.length).toBeGreaterThan(0)
     expect(screen.getByRole('radio', { name: kinds.stock })).toBeChecked()
-    expect(screen.getByRole('radio', { name: kinds.customer })).toBeInTheDocument()
   })
 
   it('treats an unknown kind in the URL as the customer default', () => {
