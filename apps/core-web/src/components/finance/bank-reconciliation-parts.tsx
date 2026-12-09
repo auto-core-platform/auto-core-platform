@@ -58,13 +58,24 @@ const EMPTY_KEYS_BY_STATUS = {
 
 function EmptyTransactionList({
   statusFilter,
+  hasFilters,
   onUploadClick,
 }: {
   statusFilter: BankTransactionStatus
+  hasFilters: boolean
   onUploadClick: () => void
 }) {
   const { t } = useTranslation(['finance'])
   const emptyKeys = EMPTY_KEYS_BY_STATUS[statusFilter]
+
+  if (hasFilters) {
+    return (
+      <Empty>
+        <EmptyTitle>{t('finance:bankReconciliation.filter.noResultsTitle')}</EmptyTitle>
+        <EmptyDescription>{t('finance:bankReconciliation.filter.noResultsDescription')}</EmptyDescription>
+      </Empty>
+    )
+  }
 
   return (
     <Empty>
@@ -89,6 +100,7 @@ function EmptyTransactionList({
 export function TransactionListPane({
   transactions,
   statusFilter,
+  hasFilters,
   isLoading,
   isError,
   onRetry,
@@ -101,6 +113,7 @@ export function TransactionListPane({
 }: {
   transactions: readonly BankTransactionItem[]
   statusFilter: BankTransactionStatus
+  hasFilters: boolean
   isLoading: boolean
   isError: boolean
   onRetry: () => void
@@ -137,7 +150,7 @@ export function TransactionListPane({
   }
 
   if (transactions.length === 0) {
-    return <EmptyTransactionList statusFilter={statusFilter} onUploadClick={onUploadClick} />
+    return <EmptyTransactionList statusFilter={statusFilter} hasFilters={hasFilters} onUploadClick={onUploadClick} />
   }
 
   return (
