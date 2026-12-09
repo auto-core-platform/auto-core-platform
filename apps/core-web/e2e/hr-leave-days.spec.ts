@@ -111,9 +111,9 @@ for (const width of [1280]) {
     await page.setViewportSize({ width, height: 812 })
     const problems = trackProblems(page)
     await mockEmployees(page, [employee])
-    await new AutoCorePage(page, '').navigate('/hr/employees')
+    await new AutoCorePage(page, '').navigate('/hr/employees?cols=annualLeaveMinutes')
 
-    await expect(page.getByLabel('Urlaub (Tage) Max Mechaniker')).toHaveValue('25')
+    await expect(page.getByRole('cell', { name: '25 Tage' })).toBeVisible()
     await expect(page.getByText('20,8 Tage')).toHaveAttribute('title', '9960 Min.')
     await expect(page.getByText('Urlaub (Min.)')).toHaveCount(0)
     await expect(page.getByText(/\b9960\b|\b12000\b/)).toHaveCount(0)
@@ -127,7 +127,7 @@ test('AUT-1395: WHEN the table is exported as CSV THEN allowance and remaining a
   await page.setViewportSize({ width: 1280, height: 812 })
   const problems = trackProblems(page)
   await mockEmployees(page, [employee])
-  await new AutoCorePage(page, '').navigate('/hr/employees')
+  await new AutoCorePage(page, '').navigate('/hr/employees?cols=annualLeaveMinutes')
   await expect(page.getByText('20,8 Tage')).toBeVisible()
 
   const downloadPromise = page.waitForEvent('download')
@@ -156,15 +156,17 @@ test('AUT-1395: WHEN the allowance is edited in days THEN the API receives minut
   const problems = trackProblems(page)
   const calls = await mockEmployees(page, [employee])
   await new AutoCorePage(page, '').navigate('/hr/employees')
+  await page.getByRole('button', { name: 'Max Mechaniker' }).click()
 
-  const input = page.getByLabel('Urlaub (Tage) Max Mechaniker')
+  const sheet = page.getByRole('dialog')
+  await sheet.getByRole('button', { name: 'Urlaub', exact: true }).click()
+  const input = sheet.getByLabel('Urlaubsanspruch (Tage)')
   await input.fill('30')
-  await input.blur()
+  await sheet.getByRole('button', { name: 'Urlaub speichern' }).click()
 
   await expect.poll(() => calls.employeePatches).toEqual([{ annualLeaveMinutes: 30 * AVG_MINUTES }])
   await settledToast(page, 'Urlaubsanspruch aktualisiert')
-  await expect(input).toHaveValue('30')
-  await input.scrollIntoViewIfNeeded()
+  await sheet.getByText('Urlaubsanspruch', { exact: true }).scrollIntoViewIfNeeded()
   await testInfo.attach('hr-employees-allowance-days-saved-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   expect(problems).toEqual([])
 })
@@ -180,18 +182,20 @@ for (const width of [1280, 375]) {
       : page.getByRole('button', { name: 'Max Mechaniker' }).click())
 
     const sheet = page.getByRole('dialog')
-    const carryover = sheet.getByLabel('Übertrag dieses Jahr')
+    await sheet.getByRole('button', { name: 'Urlaub', exact: true }).click()
+    const carryover = sheet.getByLabel('Übertrag dieses Jahr', { exact: true })
     await expect(carryover).toHaveValue('3')
     await expect(sheet.getByText('Übertrag dieses Jahr (Tage)')).toBeVisible()
     await expect(sheet.getByText('25 Tage').first()).toBeVisible()
 
-    // Saving the untouched, rounded value must not rewrite the exact minutes.
-    await sheet.getByRole('button', { name: 'Urlaubssaldo speichern' }).click()
+    // The untouched, rounded value is not a change: Save stays disabled and the exact minutes are not rewritten.
+    await expect(sheet.getByRole('button', { name: 'Urlaub speichern' })).toBeDisabled()
     expect(calls.balancePatches).toEqual([])
 
     await carryover.fill('4.5')
-    await sheet.getByRole('button', { name: 'Urlaubssaldo speichern' }).click()
+    await sheet.getByRole('button', { name: 'Urlaub speichern' }).click()
     await expect.poll(() => calls.balancePatches).toEqual([{ year: 2026, carryoverMinutes: 4.5 * AVG_MINUTES }])
+    await carryover.scrollIntoViewIfNeeded()
     await testInfo.attach(`hr-employees-carryover-days-saved-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     expect(problems).toEqual([])
   })
@@ -205,8 +209,9 @@ test('AUT-1395: WHEN a negative carryover is entered THEN an error shows and not
   await page.getByRole('button', { name: 'Max Mechaniker' }).click()
 
   const sheet = page.getByRole('dialog')
-  await sheet.getByLabel('Übertrag dieses Jahr').fill('-2')
-  await sheet.getByRole('button', { name: 'Urlaubssaldo speichern' }).click()
+  await sheet.getByRole('button', { name: 'Urlaub', exact: true }).click()
+  await sheet.getByLabel('Übertrag dieses Jahr', { exact: true }).fill('-2')
+  await sheet.getByRole('button', { name: 'Urlaub speichern' }).click()
 
   await settledToast(page, 'Übertrag muss eine nicht negative Zahl (Tage) sein')
   expect(calls.balancePatches).toEqual([])
@@ -218,7 +223,7 @@ test('AUT-1395: WHEN there are no employees THEN the empty state shows without l
   await page.setViewportSize({ width: 1280, height: 812 })
   const problems = trackProblems(page)
   await mockEmployees(page, [])
-  await new AutoCorePage(page, '').navigate('/hr/employees')
+  await new AutoCorePage(page, '').navigate('/hr/employees?cols=annualLeaveMinutes')
 
   await page.getByText('Urlaub (Tage)').scrollIntoViewIfNeeded()
   await expect(page.getByText('Urlaub (Tage)')).toBeVisible()
@@ -250,6 +255,7 @@ async function mockLeavePage(page: Page, bookings: unknown[], scheduleStatus = 2
       : route.fulfill({ status: scheduleStatus, contentType: 'application/json', body: JSON.stringify({ statusCode: scheduleStatus, message: 'Forbidden' }) }),
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/leave'), (route) => route.fulfill(json([])))
+  await page.route(/\/api\/workshop\/holidays(\?.*)?$/, (route) => route.fulfill(json({ data: [] })))
   await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>
     route.fulfill(json({ data: [employee], meta: { total: 1, page: 1, limit: 100, totalPages: 1 } })),
   )

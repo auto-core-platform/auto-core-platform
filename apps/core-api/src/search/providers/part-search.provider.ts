@@ -1,4 +1,10 @@
-import type { Prisma } from '@prisma/client';
+import { LocationType, type Prisma } from '@prisma/client';
+import {
+  catalogCodeWhere,
+  describeCodeMatch,
+} from '../../inventory/catalog-code-match.js';
+import { normalizeIdentifier } from '../../common/utils/identifier-search.util.js';
+import { loadOnOrder } from '../../inventory/inventory-on-order.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
   collectMatches,
@@ -14,13 +20,25 @@ import type {
 } from '../search.types.js';
 
 const NAME_OR_SKU_KINDS = new Set(['number', 'plate', 'name']);
-const SELECT = { id: true, sku: true, name: true } as const;
+const SELECT = {
+  id: true,
+  sku: true,
+  name: true,
+  ean: true,
+  oem_normalized: true,
+} as const;
 const ORDER_BY: Prisma.CatalogItemOrderByWithRelationInput[] = [
   { name: 'asc' },
   { id: 'asc' },
 ];
 
-type PartRow = { id: string; sku: string; name: string };
+type PartRow = {
+  id: string;
+  sku: string;
+  name: string;
+  ean: string | null;
+  oem_normalized: string[];
+};
 
 /** Contains-tier names match word by word ("brake pad" finds "Pad, brake"); exact and prefix match the phrase. */
 function nameWhere(
@@ -37,18 +55,84 @@ function matchWhere(
   tier: MatchTier,
 ): Prisma.CatalogItemWhereInput | null {
   if (query.kind === 'uuid') return { id: query.text.toLowerCase() };
-  if (!NAME_OR_SKU_KINDS.has(query.kind)) return null;
+  if (query.kind === 'email') return null;
+  // Exact tier only; digits-only or VIN-like scanner input is not a name/SKU kind but may be an EAN/OEM number.
+  const byCode = tier === 'exact' ? catalogCodeWhere(query.text) : [];
+  if (!NAME_OR_SKU_KINDS.has(query.kind)) {
+    return byCode.length > 0 ? { OR: byCode } : null;
+  }
+  const normalized = normalizeIdentifier(query.text);
   return {
-    OR: [{ sku: tierFilter(tier, query.text) }, nameWhere(query, tier)],
+    OR: [
+      { sku: tierFilter(tier, query.text) },
+      ...(normalized ? [{ sku_search: tierFilter(tier, normalized) }] : []),
+      nameWhere(query, tier),
+      ...byCode,
+    ],
   };
 }
 
-function toResult({ row, score }: ScoredRow<PartRow>): SearchResult {
+type PartStock = {
+  availableQuantity: number;
+  binLocation: string | null;
+  onOrderQuantity?: number;
+};
+
+type StockRow = {
+  catalog_item_id: string;
+  quantity_on_hand: Prisma.Decimal;
+  quantity_reserved: Prisma.Decimal;
+  location: { name: string };
+};
+
+/** Same eligibility as `filterAtpStocks`: active site only, no staging totes and no transit. */
+const EXCLUDED_LOCATION_TYPES = [
+  LocationType.staging_tote,
+  LocationType.in_transit,
+];
+
+/** Available quantity at the site and the bin holding the most of it; stocks must already be eligible. */
+function summarizeStocks(rows: readonly StockRow[]): Map<string, PartStock> {
+  const byItem = new Map<
+    string,
+    { total: number; best: number; bin: string | null }
+  >();
+  for (const row of rows) {
+    const available = row.quantity_on_hand
+      .sub(row.quantity_reserved)
+      .toNumber();
+    const entry = byItem.get(row.catalog_item_id) ?? {
+      total: 0,
+      best: 0,
+      bin: null,
+    };
+    entry.total += available;
+    if (available > entry.best) {
+      entry.best = available;
+      entry.bin = row.location.name;
+    }
+    byItem.set(row.catalog_item_id, entry);
+  }
+  return new Map(
+    [...byItem].map(([id, { total, bin }]) => [
+      id,
+      { availableQuantity: Math.max(total, 0), binLocation: bin },
+    ]),
+  );
+}
+
+function toResult(
+  { row, score }: ScoredRow<PartRow>,
+  stock: PartStock | undefined,
+  text: string,
+): SearchResult {
+  const via = describeCodeMatch(row, text);
   return {
+    ...(stock ?? {}),
     type: 'part',
     id: row.id,
     title: row.name,
-    subtitle: row.sku,
+    subtitle: via ? `${row.sku} · ${via.toUpperCase()} ${text}` : row.sku,
     href: `/inventory/${row.id}/ledger?sku=${encodeURIComponent(row.sku)}`,
     score,
   };
@@ -73,6 +157,52 @@ export class PartSearchProvider implements SearchProvider {
           take: ctx.limit,
         }),
     );
-    return rows.map(toResult);
+    const stocks = await this.loadStocks(ctx, rows);
+    return rows.map((scored) =>
+      toResult(scored, stocks.get(scored.row.id), ctx.query.text),
+    );
+  }
+
+  /** Stock is site-scoped; without an active site the hit carries no quantity at all. */
+  private async loadStocks(
+    ctx: SearchContext,
+    rows: readonly ScoredRow<PartRow>[],
+  ): Promise<Map<string, PartStock>> {
+    const { activeSiteId } = await ctx.getSiteScope();
+    if (!activeSiteId || rows.length === 0) return new Map();
+    const stocks = await this.prisma.inventoryStock.findMany({
+      where: {
+        tenant_id: ctx.tenantId,
+        site_id: activeSiteId,
+        catalog_item_id: { in: rows.map(({ row }) => row.id) },
+        location: { type: { notIn: EXCLUDED_LOCATION_TYPES } },
+      },
+      select: {
+        catalog_item_id: true,
+        quantity_on_hand: true,
+        quantity_reserved: true,
+        location: { select: { name: true } },
+      },
+    });
+    const summary = summarizeStocks(stocks);
+    const onOrder = await loadOnOrder(
+      this.prisma,
+      ctx.tenantId,
+      activeSiteId,
+      rows.map(({ row }) => row.id),
+    );
+    // Parts that have no stock row at the site show "0", not nothing.
+    for (const { row } of rows) {
+      if (!summary.has(row.id)) {
+        summary.set(row.id, { availableQuantity: 0, binLocation: null });
+      }
+    }
+    for (const [id, stock] of summary) {
+      summary.set(id, {
+        ...stock,
+        onOrderQuantity: onOrder.get(id)?.quantity_on_order ?? 0,
+      });
+    }
+    return summary;
   }
 }

@@ -34,11 +34,10 @@ export function canSuggestSourceBin(fromSiteId: string, memberSiteIds: Set<strin
 export function canCancelTransfer(
   transfer: StockTransfer,
   memberSiteIds: Set<string>,
-  currentUserId: string | null,
   access: Access | null | undefined,
 ) {
   if (transfer.status !== 'REQUESTED' && transfer.status !== 'APPROVED') return false
-  if (currentUserId && transfer.requestedByUserId === currentUserId) return true
+  if (transfer.requestedByMe) return true
   const isAdmin = holdsTransferAdminPermission(access)
   return isAdmin && hasSiteMembership(transfer.fromSiteId, memberSiteIds)
 }

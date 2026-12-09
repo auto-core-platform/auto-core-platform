@@ -10,11 +10,12 @@ const SORT_WHITELIST = [
   'order_number',
   'status',
   'vendor.name',
-  'total_amount',
   'createdAt',
   'created_at',
   'expected_date',
 ] as const;
+
+const TOTAL_SORT_FIELD = 'total_amount';
 
 const SEARCH_FIELDS = ['order_number', 'vendor.name'] as const;
 
@@ -34,6 +35,11 @@ export interface PurchaseOrderPaginatedResponse {
 export class PurchaseOrderQueryBuilder {
   static usesAdvancedQuery(query: FindPurchaseOrdersQueryDto): boolean {
     return Object.keys(this.toQueryParams(query)).length > 0;
+  }
+
+  /** `total_amount` is computed from the lines: the offset list sorts it in memory (see `executeFindAllPurchaseOrdersByTotal`). */
+  static sortsByTotal(query: FindPurchaseOrdersQueryDto): boolean {
+    return query.sortField === TOTAL_SORT_FIELD;
   }
 
   static toLegacyStatus(query: FindPurchaseOrdersQueryDto): string | undefined {
@@ -98,7 +104,7 @@ export class PurchaseOrderQueryBuilder {
     if (query.pageSize) {
       queryParams.pageSize = query.pageSize;
     }
-    if (query.sortField) {
+    if (query.sortField && query.sortField !== TOTAL_SORT_FIELD) {
       queryParams.sorting = [
         {
           field: query.sortField,
@@ -106,7 +112,15 @@ export class PurchaseOrderQueryBuilder {
         },
       ];
     }
-    if (query.status && query.status !== 'open' && query.status !== 'all') {
+    if (query.status === 'in_transit') {
+      queryParams.filters = [
+        { field: 'status', operator: 'in', value: ['SENT', 'PARTIAL'] },
+      ];
+    } else if (
+      query.status &&
+      query.status !== 'open' &&
+      query.status !== 'all'
+    ) {
       queryParams.filters = [
         { field: 'status', operator: 'equals', value: query.status },
       ];

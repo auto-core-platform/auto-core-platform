@@ -8,7 +8,7 @@ import type { FixtureRole } from '@/access/role-permissions'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import type { TFunction } from 'i18next'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
-import { createHrLeaveCancelAction } from '@/features/actions/hr-actions'
+import { createHrLeaveCancelAction, createHrLeaveEditAction } from '@/features/actions/hr-actions'
 import { i18n } from '@/lib/i18n'
 import { LeaveBookingSheet } from './LeaveBookingSheet'
 
@@ -17,6 +17,7 @@ registerGermanUiForTests()
 const apiMocks = vi.hoisted(() => ({
   useCreateLeave: vi.fn(),
   useCreateEmployeeLeave: vi.fn(),
+  useUpdateLeave: vi.fn(),
 }))
 
 const holidayMocks = vi.hoisted(() => ({ useWorkshopHolidays: vi.fn() }))
@@ -33,6 +34,7 @@ vi.mock('@/access/use-access', () => ({
 vi.mock('@/api/hr', () => ({
   useCreateLeave: apiMocks.useCreateLeave,
   useCreateEmployeeLeave: apiMocks.useCreateEmployeeLeave,
+  useUpdateLeave: apiMocks.useUpdateLeave,
 }))
 
 vi.mock('@/api/workshop', () => ({
@@ -122,6 +124,42 @@ describe('LeaveBookingSheet', () => {
 
     expect(screen.getByLabelText(deHr.leave.bookingSheet.start)).toHaveValue('2026-08-24')
     expect(screen.getByLabelText(deHr.leave.bookingSheet.end)).toHaveValue('2026-08-24')
+  })
+
+  it('moves the end to the new start when the start is set after the end', () => {
+    setupMutations()
+    session.role = 'SALES'
+    renderSheet({ initialStartOn: '2026-12-08', initialEndOn: '2026-12-08' })
+
+    fireEvent.change(screen.getByLabelText(deHr.leave.bookingSheet.start), { target: { value: '2026-12-10' } })
+
+    expect(screen.getByLabelText(deHr.leave.bookingSheet.end)).toHaveValue('2026-12-10')
+    expect(screen.getByLabelText(deHr.leave.bookingSheet.end)).toHaveAttribute('min', '2026-12-10')
+  })
+
+  it('keeps a later end when the start moves earlier', () => {
+    setupMutations()
+    session.role = 'SALES'
+    renderSheet({ initialStartOn: '2026-12-08', initialEndOn: '2026-12-15' })
+
+    fireEvent.change(screen.getByLabelText(deHr.leave.bookingSheet.start), { target: { value: '2026-12-10' } })
+
+    expect(screen.getByLabelText(deHr.leave.bookingSheet.end)).toHaveValue('2026-12-15')
+  })
+
+  it('blocks submit and flags the end field when the end is before the start', () => {
+    const { createLeave } = setupMutations()
+    session.role = 'SALES'
+    renderSheet({ initialStartOn: '2026-12-10', initialEndOn: '2026-12-10' })
+
+    fireEvent.change(screen.getByLabelText(deHr.leave.bookingSheet.end), { target: { value: '2026-12-08' } })
+
+    expect(screen.getByLabelText(deHr.leave.bookingSheet.end)).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('alert')).toHaveTextContent(deHr.leave.bookingSheet.endBeforeStart)
+    const submit = screen.getByRole('button', { name: deHr.leave.bookLeave })
+    expect(submit).toBeDisabled()
+    fireEvent.click(submit)
+    expect(createLeave).not.toHaveBeenCalled()
   })
 
   it('sets today as the minimum start for self-booking and clamps a past initial range', () => {
@@ -315,7 +353,7 @@ describe('LeaveBookingSheet', () => {
           employee={employees[0]}
           employees={employees}
           booking={foreignBooking}
-          cancel={{ action, record: { id: foreignBooking.id, canCancel: true }, context: { onCancel } }}
+          cancel={{ action, record: { id: foreignBooking.id, canCancel: true, canEdit: true }, context: { onCancel, onEdit: vi.fn() } }}
         />
         <EntityActionConfirmHost />
       </MemoryRouter>,
@@ -349,6 +387,41 @@ describe('LeaveBookingSheet', () => {
     fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookLeave }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(expectedMessage)
+  })
+
+  it('leaves the edit form through cancel without saving', () => {
+    setupMutations()
+    apiMocks.useUpdateLeave.mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    session.role = 'ADMIN'
+    const onEditingChange = vi.fn()
+    render(
+      <MemoryRouter>
+        <LeaveBookingSheet
+          open
+          onOpenChange={vi.fn()}
+          employee={employees[0]}
+          employees={employees}
+          booking={foreignBooking}
+          cancel={{
+            action: createHrLeaveCancelAction(i18n.getFixedT('de', 'hr') as TFunction<'hr'>),
+            record: { id: foreignBooking.id, canCancel: true, canEdit: true },
+            context: { onCancel: vi.fn(), onEdit: vi.fn() },
+            edit: {
+              action: createHrLeaveEditAction(i18n.getFixedT('de', 'hr') as TFunction<'hr'>),
+              record: { id: foreignBooking.id, canCancel: true, canEdit: true },
+              context: { onCancel: vi.fn(), onEdit: vi.fn() },
+              editing: true,
+              onEditingChange,
+            },
+          }}
+        />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText(deHr.leave.bookingSheet.editDescription)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookingSheet.cancelEdit }))
+
+    expect(onEditingChange).toHaveBeenCalledWith(false)
   })
 
   describe('planned orders warning', () => {

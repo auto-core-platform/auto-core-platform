@@ -6,10 +6,27 @@ import { useInventory } from '@/api/inventory'
 import { useLocations } from '@/api/locations'
 import { useMySites, useSiteDirectory } from '@/api/sites'
 import { buildMemberSiteIdSet, canSuggestSourceBin, resolveDefaultToSiteId } from './stock-transfer-permissions'
+import { useTransferPartStock } from './useTransferPartStock'
 import type { DraftLine } from './stock-transfer-create-parts'
 
+/** Optional start values, e.g. from the item detail: source site and one part with its quantity. */
+export type StockTransferCreatePrefill = {
+  fromSiteId: string
+  part: { id: string; sku: string; name: string }
+  quantity: string
+}
+
+function initialDraft(prefill?: StockTransferCreatePrefill): { fromSiteId: string; lines: DraftLine[] } {
+  if (!prefill) return { fromSiteId: '', lines: [] }
+  const { part, quantity } = prefill
+  return {
+    fromSiteId: prefill.fromSiteId,
+    lines: [{ catalogItemId: part.id, sku: part.sku, name: part.name, requestedQty: quantity }],
+  }
+}
+
 /** Sites, part search and draft lines of the new stock transfer dialog. */
-export function useStockTransferCreateForm(open: boolean) {
+export function useStockTransferCreateForm(open: boolean, prefill?: StockTransferCreatePrefill) {
   const { t } = useTranslation(['inventory', 'common'])
   const sessionQuery = useAuthSession()
   const { data: mySites = [] } = useMySites(open)
@@ -22,10 +39,10 @@ export function useStockTransferCreateForm(open: boolean) {
     mySites.map((site) => site.id),
   )
 
-  const [fromSiteId, setFromSiteId] = useState('')
+  const [fromSiteId, setFromSiteId] = useState(() => initialDraft(prefill).fromSiteId)
   const [toSiteId, setToSiteId] = useState(defaultToSiteId)
   const [searchQuery, setSearchQuery] = useState('')
-  const [lines, setLines] = useState<DraftLine[]>([])
+  const [lines, setLines] = useState<DraftLine[]>(() => initialDraft(prefill).lines)
 
   const showSourceBin = canSuggestSourceBin(fromSiteId, memberSiteIds)
   const { data: locations = [] } = useLocations({ enabled: open && showSourceBin })
@@ -34,16 +51,19 @@ export function useStockTransferCreateForm(open: boolean) {
     { enabled: open && searchQuery.trim().length > 0 },
   )
 
+  const partStock = useTransferPartStock(open, fromSiteId, toSiteId, inventoryResponse?.data, lines)
+
   useEffect(() => {
     if (!open) return
     setToSiteId(defaultToSiteId)
   }, [open, defaultToSiteId])
 
   const reset = () => {
-    setFromSiteId('')
+    const initial = initialDraft(prefill)
+    setFromSiteId(initial.fromSiteId)
     setToSiteId(defaultToSiteId)
     setSearchQuery('')
-    setLines([])
+    setLines(initial.lines)
   }
 
   const addLine = (item: { id: string; sku: string; name: string }) => {
@@ -74,7 +94,10 @@ export function useStockTransferCreateForm(open: boolean) {
     reset,
     showSourceBin,
     sourceBins: locations.filter((location) => location.type === 'bin'),
-    inventoryResults: inventoryResponse?.data ?? [],
+    inventoryResults: partStock.sortedResults,
+    sourceResultAvailable: partStock.sourceResultAvailable,
+    destResultAvailable: partStock.destResultAvailable,
+    sourceLineAvailable: partStock.sourceLineAvailable,
     isSearchingInventory,
     availableFromSites: siteDirectory.filter((site) => site.id !== toSiteId),
     availableToSites: siteDirectory.filter((site) => site.id !== fromSiteId),

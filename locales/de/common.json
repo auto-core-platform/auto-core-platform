@@ -151,6 +151,12 @@
     "undoRemoveWidget": "Rückgängig",
     "loadingWidget": "Widget wird geladen…",
     "loadWidgetFailed": "Widget-Daten konnten nicht geladen werden.",
+    "loadingWidgets": "Widgets werden geladen…",
+    "widgetsLoadFailed": "Widgets konnten nicht geladen werden.",
+    "widgetSaveFailed": "Widget konnte nicht gespeichert werden.",
+    "widgetRemoveFailed": "Widget konnte nicht entfernt werden.",
+    "widgetsImported_one": "{{count}} Widget übernommen",
+    "widgetsImported_other": "{{count}} Widgets übernommen",
     "cardLoadFailed": "Konnte nicht geladen werden",
     "retry": "Erneut versuchen",
     "noWidgetData": "Keine Daten für dieses Widget.",
@@ -403,6 +409,11 @@
       "requestOnLanding": "Fordern Sie auf der Auto-Core-Landingpage einen neuen Demo-Link an."
     }
   },
+  "tenantInactive": {
+    "title": "Zugang deaktiviert",
+    "message": "Ihr Autohaus-Zugang ist derzeit deaktiviert. Bitte wenden Sie sich an Ihre Werkstattleitung oder den Support.",
+    "signOut": "Abmelden"
+  },
   "shortcuts": {
     "title": "Tastenkürzel",
     "description": "Aktive Tastenkürzel in Auto Core.",
@@ -445,6 +456,9 @@
     "outOfRange": "Das Datum liegt außerhalb des erlaubten Bereichs."
   },
   "pdf": {
+    "preparing": "PDF wird erstellt …",
+    "generating": "PDF wird im Hintergrund erstellt …",
+    "downloaded": "PDF erfolgreich heruntergeladen",
     "generationFailed": "PDF-Erstellung fehlgeschlagen",
     "downloadFailed": "PDF-Download fehlgeschlagen"
   },
@@ -475,6 +489,8 @@
     },
     "invoices": {
       "createDraftFailed": "Rechnungsentwurf konnte nicht erstellt werden",
+      "regenerateDraftFailed": "Rechnungsentwurf konnte nicht neu erzeugt werden",
+      "discardDraftFailed": "Rechnungsentwurf konnte nicht verworfen werden",
       "updateDiscountsFailed": "Rechnungsrabatte konnten nicht aktualisiert werden",
       "issueFailed": "Rechnung konnte nicht ausgestellt werden"
     },
@@ -490,6 +506,7 @@
     },
     "purchaseInvoices": {
       "createFailed": "Eingangsrechnung konnte nicht angelegt werden",
+      "postFailed": "Eingangsrechnung konnte nicht gebucht werden",
       "updateFailed": "Eingangsrechnung konnte nicht gespeichert werden",
       "checkNumberFailed": "Rechnungsnummer konnte nicht geprüft werden",
       "deleteFailed": "Eingangsrechnung konnte nicht gelöscht werden"
@@ -498,6 +515,7 @@
       "createFailed": "Bestellung konnte nicht erstellt werden",
       "fetchFailed": "Bestellung konnte nicht geladen werden",
       "markSentFailed": "Bestellung konnte nicht als versendet markiert werden",
+      "historyFailed": "Verlauf konnte nicht geladen werden",
       "receiveFailed": "Wareneingang konnte nicht gebucht werden",
       "addItemsFailed": "Positionen konnten nicht hinzugefügt werden",
       "updateItemFailed": "Bestellposition konnte nicht aktualisiert werden",
@@ -505,7 +523,8 @@
       "deleteFailed": "Bestellung konnte nicht gelöscht werden"
     },
     "sales": {
-      "fetchInvoiceFailed": "Rechnung konnte nicht geladen werden"
+      "fetchInvoiceFailed": "Rechnung konnte nicht geladen werden",
+      "fetchBillableOrdersFailed": "Abzurechnende Aufträge konnten nicht geladen werden"
     },
     "vehicles": {
       "createFailed": "Fahrzeug konnte nicht erstellt werden",

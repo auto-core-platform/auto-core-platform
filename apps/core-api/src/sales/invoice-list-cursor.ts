@@ -1,6 +1,10 @@
 import { BadRequestException } from '@nestjs/common';
 import { InvoiceStatus, type Prisma } from '@prisma/client';
 import {
+  computeInvoiceBalance,
+  invoiceBalanceSelect,
+} from '../finance/receivables/invoice-balance.js';
+import {
   GLOBAL_LIST_LIMIT_MAX,
   LIST_CURSOR_ENDPOINT,
   LIST_STATUS_INVALID_CODE,
@@ -8,6 +12,7 @@ import {
   type CursorSortConfig,
   type KeysetSortDirection,
 } from '../common/list-cursor/index.js';
+import { vehicleSearchConditions } from '../customer/customer-search-where.js';
 
 export const INVOICE_CURSOR_ENDPOINT = LIST_CURSOR_ENDPOINT.invoices;
 
@@ -50,7 +55,7 @@ const INVOICE_CURSOR_SORTS: Record<InvoiceCursorSortField, CursorSortConfig> = {
 
 export type InvoiceListQuery = {
   search?: string;
-  /** Comma-separated invoice statuses and/or the derived `OVERDUE`. */
+  /** Comma-separated invoice statuses and/or the derived `OPEN` and `OVERDUE`. */
   status?: string;
   sortField?: string;
   sortDirection?: KeysetSortDirection;
@@ -85,8 +90,12 @@ export function resolveInvoiceCursorLimit(limit?: string): number {
   return Math.min(Math.max(1, requested), GLOBAL_LIST_LIMIT_MAX);
 }
 
-/** `OVERDUE` is derived: an issued or finalized invoice whose due date has passed. */
+/**
+ * `OPEN` and `OVERDUE` are derived and need a remaining balance > 0 (credit notes and payments counted, like the
+ * receivables): `OPEN` is an issued or finalized invoice, `OVERDUE` one whose due date has passed as well.
+ */
 const INVOICE_OVERDUE_FILTER = 'OVERDUE';
+const INVOICE_OPEN_FILTER = 'OPEN';
 const OVERDUE_BASE_STATUSES: InvoiceStatus[] = [
   InvoiceStatus.FINALIZED,
   InvoiceStatus.ISSUED,
@@ -95,6 +104,7 @@ const OVERDUE_BASE_STATUSES: InvoiceStatus[] = [
 export type InvoiceStatusFilter = {
   statuses: InvoiceStatus[];
   overdue: boolean;
+  open: boolean;
 };
 
 /** Parses the `status` query. Unknown values are rejected, never silently ignored. */
@@ -111,6 +121,7 @@ export function parseInvoiceStatusFilter(
   const valid = new Set<string>([
     ...Object.values(InvoiceStatus),
     INVOICE_OVERDUE_FILTER,
+    INVOICE_OPEN_FILTER,
   ]);
   if (values.some((value) => !valid.has(value))) {
     throw new BadRequestException({
@@ -123,6 +134,7 @@ export function parseInvoiceStatusFilter(
       values.includes(status),
     ),
     overdue: values.includes(INVOICE_OVERDUE_FILTER),
+    open: values.includes(INVOICE_OPEN_FILTER),
   };
 }
 
@@ -134,6 +146,7 @@ export function invoiceListFilterContext(query: InvoiceListQuery) {
       ? [
           ...filter.statuses,
           ...(filter.overdue ? [INVOICE_OVERDUE_FILTER] : []),
+          ...(filter.open ? [INVOICE_OPEN_FILTER] : []),
         ]
       : [],
   };
@@ -144,9 +157,16 @@ function startOfUtcDay(now: Date): Date {
   return new Date(`${now.toISOString().slice(0, 10)}T00:00:00.000Z`);
 }
 
+/** True when the filter needs the ids of invoices with a remaining balance (see {@link buildInvoiceListWhere}). */
+export function invoiceListNeedsBalance(query: InvoiceListQuery): boolean {
+  const filter = parseInvoiceStatusFilter(query.status);
+  return Boolean(filter && (filter.open || filter.overdue));
+}
+
 function statusWhere(
   filter: InvoiceStatusFilter,
   now: Date,
+  balanceIds: readonly string[],
 ): Prisma.InvoiceWhereInput {
   const overdueBefore = startOfUtcDay(now);
   return {
@@ -154,11 +174,20 @@ function statusWhere(
       ...(filter.statuses.length > 0
         ? [{ status: { in: filter.statuses } }]
         : []),
+      ...(filter.open
+        ? [
+            {
+              status: { in: OVERDUE_BASE_STATUSES },
+              id: { in: [...balanceIds] },
+            },
+          ]
+        : []),
       ...(filter.overdue
         ? [
             {
               status: { in: OVERDUE_BASE_STATUSES },
               due_date: { lt: overdueBefore },
+              id: { in: [...balanceIds] },
             },
           ]
         : []),
@@ -187,11 +216,13 @@ function customerNameMatch(
   };
 }
 
-/** Same fields the list page searched client-side: number, customer name and status. */
+/** Searches number, customer name, status, vehicle plate/VIN, origin order number and gross amount. */
 export function buildInvoiceListWhere(
   tenantId: string,
   query: InvoiceListQuery,
   now: Date = new Date(),
+  /** Ids of issued or finalized invoices with a balance > 0; required for `OPEN` and `OVERDUE`. */
+  balanceIds: readonly string[] = [],
 ): Prisma.InvoiceWhereInput {
   const statusFilter = parseInvoiceStatusFilter(query.status);
   const searchWhere = buildInvoiceSearchWhere(tenantId, query);
@@ -200,8 +231,72 @@ export function buildInvoiceListWhere(
   }
   return {
     tenant_id: tenantId,
-    AND: [searchWhere, statusWhere(statusFilter, now)],
+    AND: [searchWhere, statusWhere(statusFilter, now, balanceIds)],
   };
+}
+
+/**
+ * Exact gross amount from a typed search: `1068`, `1068.00`, `1068,00` and `1.068,00` all give `1068.00`.
+ * Dots only as grouping (`1.068`, `1.068.000`) are thousands separators, as in the German UI.
+ */
+export function parseInvoiceSearchAmount(search: string): string | null {
+  const raw = search.replace(/\s|€/g, '');
+  if (!/^\d[\d.,]*$/.test(raw)) {
+    return null;
+  }
+  const lastComma = raw.lastIndexOf(',');
+  const lastDot = raw.lastIndexOf('.');
+  let integer = raw;
+  let fraction = '';
+  const groupedThousands = lastComma < 0 && /^\d{1,3}(\.\d{3})+$/.test(raw);
+  if (!groupedThousands && (lastComma >= 0 || lastDot >= 0)) {
+    const decimalAt = Math.max(lastComma, lastDot);
+    integer = raw.slice(0, decimalAt);
+    if (integer.includes(raw[decimalAt])) {
+      return null;
+    }
+    fraction = raw.slice(decimalAt + 1);
+  }
+  integer = integer.replace(/[.,]/g, '');
+  if (!/^\d+$/.test(integer) || !/^\d{0,2}$/.test(fraction)) {
+    return null;
+  }
+  return `${integer}.${fraction.padEnd(2, '0')}`;
+}
+
+/** Plate or VIN of the invoice vehicle, order number of the origin order and exact gross amount. */
+function invoiceReferenceMatches(
+  tenantId: string,
+  search: string,
+): Prisma.InvoiceWhereInput[] {
+  const matches: Prisma.InvoiceWhereInput[] = [];
+  const vehicleOr = vehicleSearchConditions(search);
+  if (vehicleOr.length > 0) {
+    matches.push({ vehicle: { is: { tenant_id: tenantId, OR: vehicleOr } } });
+  }
+  matches.push(
+    {
+      sales_order: {
+        is: {
+          tenant_id: tenantId,
+          order_number: { contains: search, mode: 'insensitive' },
+        },
+      },
+    },
+    {
+      workshop_order: {
+        is: {
+          tenant_id: tenantId,
+          order_number: { contains: search, mode: 'insensitive' },
+        },
+      },
+    },
+  );
+  const amount = parseInvoiceSearchAmount(search);
+  if (amount) {
+    matches.push({ total_gross: amount });
+  }
+  return matches;
 }
 
 function buildInvoiceSearchWhere(
@@ -222,7 +317,22 @@ function buildInvoiceSearchWhere(
       { invoice_number: { contains: search, mode: 'insensitive' } },
       customerNameMatch(tenantId, search.split(/\s+/)),
       { draft_number: { contains: search, mode: 'insensitive' } },
+      ...invoiceReferenceMatches(tenantId, search),
       ...(statuses.length > 0 ? [{ status: { in: statuses } }] : []),
     ],
   };
+}
+
+/** Ids of issued or finalized invoices with a remaining balance > 0 (credit notes and payments counted). */
+export async function findInvoiceIdsWithBalance(
+  tx: { invoice: Pick<Prisma.TransactionClient['invoice'], 'findMany'> },
+  tenantId: string,
+): Promise<string[]> {
+  const invoices = await tx.invoice.findMany({
+    where: { tenant_id: tenantId, status: { in: OVERDUE_BASE_STATUSES } },
+    select: { id: true, ...invoiceBalanceSelect(tenantId) },
+  });
+  return invoices
+    .filter((invoice) => computeInvoiceBalance(invoice).outstanding.gt(0))
+    .map((invoice) => invoice.id);
 }

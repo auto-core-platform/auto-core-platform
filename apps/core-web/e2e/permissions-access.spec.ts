@@ -70,7 +70,7 @@ test.describe('AUT-866: permission driven shell', () => {
   test('a record action hidden on the page is absent in Cmd+K, a permitted one stays', async ({ page }, testInfo) => {
     const order = {
       ...createMockSalesOrder({ id: 'so-palette', order_number: 'SO-2026-0777' }),
-      items: [],
+      items: [{ id: 'line-1' }],
       notes: null,
     }
     await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${order.id}`), (route) => route.fulfill(json(order)))
@@ -93,7 +93,7 @@ test.describe('AUT-866: permission driven shell', () => {
 
     // Hidden: without `sales.order.delete` the delete action leaves the palette, the invoice action stays.
     await page.evaluate(() =>
-      window.localStorage.setItem('e2e-permissions-override', JSON.stringify(['sales.order.read', 'invoice.read'])),
+      window.localStorage.setItem('e2e-permissions-override', JSON.stringify(['sales.order.read', 'sales.order.invoice', 'invoice.read'])),
     )
     await page.keyboard.press('Escape')
     await openPalette()

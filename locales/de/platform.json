@@ -9,14 +9,20 @@
     "columns": {
       "name": "Name",
       "members": "Mitglieder",
-      "status": "Status"
+      "status": "Status",
+      "updatedAt": "Zuletzt geändert"
     },
     "createDialog": {
       "title": "Mandant anlegen",
-      "description": "Legt den Mandanten und die Standard-Finanzeinstellungen an.",
-      "slugPlaceholder": "north-branch",
+      "slugPlaceholder": "autohaus-gruber",
       "submit": "Mandant anlegen",
       "adminEmail": "Erster Admin (E-Mail, optional)"
+    },
+    "similar": {
+      "title": "Ähnlicher Mandant vorhanden",
+      "item": "{{name}} ({{slug}}, angelegt am {{date}})",
+      "confirm": "Trotzdem anlegen",
+      "cancel": "Abbrechen"
     },
     "editSheet": {
       "title": "Mandantendetails",
@@ -26,7 +32,11 @@
     },
     "form": {
       "name": "Name",
-      "slug": "Slug",
+      "slug": "Kurzname (URL)",
+      "slugHintLabel": "Hinweis zum Kurznamen",
+      "slugHint": "Nur Kleinbuchstaben, Ziffern und Bindestrich (z. B. autohaus-gruber).",
+      "slugInvalid": "Nur Kleinbuchstaben a–z, Ziffern und Bindestrich erlaubt.",
+      "useSuggestedSlug": "{{slug}} übernehmen",
       "status": "Status",
       "statusActive": "Aktiv",
       "ownTenantHintLabel": "Eigener Mandant: nicht deaktivierbar",
@@ -42,7 +52,8 @@
       "inviteFailed": "Admin konnte nicht eingeladen werden.",
       "createdInviteFailed": "Mandant angelegt, Einladung fehlgeschlagen.",
       "activated": "Mandant aktiviert",
-      "deactivated": "Mandant deaktiviert"
+      "deactivated": "Mandant deaktiviert",
+      "featuresUpdated": "Funktionen aktualisiert"
     },
     "invite": {
       "title": "Admin einladen",
@@ -71,6 +82,50 @@
     "statusDialog": {
       "cancel": "Abbrechen",
       "srDescription": "Bestätigung für Aktivierung oder Deaktivierung des Mandanten."
+    },
+    "history": {
+      "title": "Verlauf",
+      "loading": "Lädt…",
+      "loadFailed": "Verlauf konnte nicht geladen werden.",
+      "emptyState": "Noch keine Änderungen.",
+      "created": "Mandant angelegt",
+      "updated": "Mandant geändert",
+      "unknownActor": "Unbekannt",
+      "empty": "leer",
+      "on": "An",
+      "off": "Aus",
+      "fields": {
+        "name": "Name",
+        "slug": "Slug",
+        "isActive": "Status",
+        "customFieldsEnabled": "Eigene Felder",
+        "publicApiWriteEnabled": "Öffentliche API (Schreiben)"
+      }
+    },
+    "features": {
+      "title": "Funktionen",
+      "hintLabel": "Hinweis zu Funktionen",
+      "customFieldsEnabled": {
+        "label": "Zusatzfelder",
+        "description": "Eigene Felder an Kunden und Fahrzeugen."
+      },
+      "publicApiWriteEnabled": {
+        "label": "API-Schreibzugriff",
+        "description": "Öffentliche API darf Daten ändern."
+      },
+      "enableTitle": "{{feature}} einschalten?",
+      "disableTitle": "{{feature}} ausschalten?",
+      "confirmDescription": "Gilt nur für {{name}}.",
+      "confirm": "Bestätigen",
+      "scopeInfo": "Gilt nur für diesen Mandanten und wirkt sofort für alle seine Nutzer.",
+      "srDescription": "Bestätigung für die Änderung der Mandanten-Funktion."
+    },
+    "members": {
+      "title": "Mitglieder",
+      "empty": "Noch keine Mitglieder.",
+      "loadFailed": "Mitglieder konnten nicht geladen werden.",
+      "active": "Aktiv",
+      "inactive": "Inaktiv"
     }
   }
 }

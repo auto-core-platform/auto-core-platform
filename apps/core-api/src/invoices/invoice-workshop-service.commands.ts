@@ -7,6 +7,10 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import type { UpdateInvoiceDiscountsDto } from './dto/update-invoice-discounts.dto.js';
 import { executeCreateDraftInvoice } from './invoice-split-creation.helpers.js';
 import { executeUpdateInvoiceDiscounts } from './invoice-discount.helpers.js';
+import {
+  executeDiscardDraftInvoice,
+  executeRegenerateDraftInvoice,
+} from './invoice-draft-staleness.helpers.js';
 import { executeIssueInvoice } from './invoice-issue.helpers.js';
 import { InvoiceSnapshotCommitService } from './invoice-snapshot-commit.service.js';
 import {
@@ -66,6 +70,38 @@ export async function issueTenantInvoice(
   );
 }
 
+export async function regenerateTenantInvoiceDraft(
+  deps: InvoicesServiceDeps,
+  targetInvoiceId: string,
+) {
+  assertRequiredStringId(targetInvoiceId, 'Invoice ID');
+  return runInvoiceTenantTransaction(
+    deps.prisma,
+    deps.tenantContext,
+    (transactionClient, scopedTenantId) =>
+      executeRegenerateDraftInvoice(transactionClient, {
+        tenantId: scopedTenantId,
+        invoiceId: targetInvoiceId,
+      }),
+  );
+}
+
+export async function discardTenantInvoiceDraft(
+  deps: InvoicesServiceDeps,
+  targetInvoiceId: string,
+) {
+  assertRequiredStringId(targetInvoiceId, 'Invoice ID');
+  return runInvoiceTenantTransaction(
+    deps.prisma,
+    deps.tenantContext,
+    (transactionClient, scopedTenantId) =>
+      executeDiscardDraftInvoice(transactionClient, {
+        tenantId: scopedTenantId,
+        invoiceId: targetInvoiceId,
+      }),
+  );
+}
+
 export async function updateTenantInvoiceDiscounts(
   deps: InvoicesServiceDeps,
   targetInvoiceId: string,
@@ -109,6 +145,14 @@ export class InvoicesService {
 
   issueInvoice(targetInvoiceId: string, override?: CustomerBlockOverrideDto) {
     return issueTenantInvoice(this.deps(), targetInvoiceId, override);
+  }
+
+  regenerateDraft(targetInvoiceId: string) {
+    return regenerateTenantInvoiceDraft(this.deps(), targetInvoiceId);
+  }
+
+  discardDraft(targetInvoiceId: string) {
+    return discardTenantInvoiceDraft(this.deps(), targetInvoiceId);
   }
 
   updateDiscounts(targetInvoiceId: string, dto: UpdateInvoiceDiscountsDto) {

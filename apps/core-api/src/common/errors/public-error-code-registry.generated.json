@@ -345,6 +345,10 @@
       "public": true,
       "params": []
     },
+    "CATALOG_ITEM_SKU_TAKEN": {
+      "public": true,
+      "params": []
+    },
     "CHECK_IN_COMPLETED": {
       "public": true,
       "params": []
@@ -572,6 +576,10 @@
       "public": true,
       "params": []
     },
+    "CUSTOM_FIELD_REORDER_INVALID": {
+      "public": true,
+      "params": []
+    },
     "CUSTOM_FIELD_SELECT_OPTIONS_REQUIRED": {
       "public": true,
       "params": []
@@ -581,6 +589,14 @@
       "params": []
     },
     "CUSTOM_FIELD_VALUE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "DASHBOARD_WIDGET_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "DASHBOARD_WIDGET_LIMIT": {
       "public": true,
       "params": []
     },
@@ -1575,6 +1591,13 @@
         "uncountedCount"
       ]
     },
+    "INVENTORY_ITEM_SKU_EXISTS": {
+      "public": true,
+      "params": [
+        "sku",
+        "itemId"
+      ]
+    },
     "INVENTORY_REVISION_CONFLICT": {
       "public": true,
       "params": []
@@ -1595,6 +1618,14 @@
       "public": false,
       "params": []
     },
+    "INVOICE_DRAFT_COST_BEARER_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "INVOICE_DRAFT_STALE": {
+      "public": true,
+      "params": []
+    },
     "INVOICE_ITEM_DESCRIPTION_REQUIRED": {
       "public": true,
       "params": []
@@ -1602,6 +1633,13 @@
     "INVOICE_ITEM_QUANTITY_INVALID": {
       "public": true,
       "params": []
+    },
+    "INVOICE_ITEM_TAX_RATE_NOT_ALLOWED": {
+      "public": true,
+      "params": [
+        "line",
+        "rates"
+      ]
     },
     "INVOICE_NOT_DRAFT": {
       "public": false,
@@ -1739,12 +1777,20 @@
       "public": true,
       "params": []
     },
+    "LEGAL_ENTITY_HAS_ACTIVE_SITES": {
+      "public": true,
+      "params": []
+    },
     "LEGAL_ENTITY_IBAN_INVALID": {
       "public": true,
       "params": []
     },
     "LEGAL_ENTITY_INACTIVE": {
       "public": false,
+      "params": []
+    },
+    "LEGAL_ENTITY_NAME_TAKEN": {
+      "public": true,
       "params": []
     },
     "LEGAL_ENTITY_TAX_NUMBER_INVALID": {
@@ -1992,6 +2038,10 @@
       "public": true,
       "params": []
     },
+    "MECHANIC_ATTENDANCE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "MECHANIC_TASK_PARTS_OPEN": {
       "public": true,
       "params": [
@@ -2075,6 +2125,10 @@
       "params": []
     },
     "MIGRATION_UNSUPPORTED_FORMAT_VERSION": {
+      "public": false,
+      "params": []
+    },
+    "MISSING_CREDITOR_ACCOUNT": {
       "public": false,
       "params": []
     },
@@ -2230,6 +2284,12 @@
       "public": false,
       "params": []
     },
+    "PART_REQUEST_QTY_TOO_LARGE": {
+      "public": true,
+      "params": [
+        "max"
+      ]
+    },
     "PICKERL_57A_PREP": {
       "public": false,
       "params": []
@@ -2265,6 +2325,17 @@
       "public": true,
       "params": []
     },
+    "PLATFORM_TENANT_SLUG_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "PLATFORM_TENANT_SLUG_TAKEN": {
+      "public": true,
+      "params": [
+        "existingTenantName",
+        "suggestedSlug"
+      ]
+    },
     "PRICE_JUMP_EXCEEDED": {
       "public": true,
       "params": []
@@ -2293,6 +2364,10 @@
       "public": true,
       "params": []
     },
+    "PUBLIC_API_KEY_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "PUBLIC_API_SITE_INVALID": {
       "public": true,
       "params": []
@@ -2305,17 +2380,87 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_CANCEL_REASON_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_DUE_BEFORE_INVOICE_DATE": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_INVOICE_DUPLICATE_NUMBER": {
       "public": true,
       "params": []
+    },
+    "PURCHASE_INVOICE_HAS_PAYMENTS": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_LINE_DESCRIPTION_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_NOT_CANCELLABLE": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_NOT_COPYABLE": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_NUMBER_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_QTY_TOO_LARGE": {
+      "public": true,
+      "params": [
+        "max"
+      ]
     },
     "PURCHASE_INVOICE_QUANTITY_NOT_POSITIVE": {
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_TOTAL_MISMATCH": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_TOTAL_TOO_LARGE": {
+      "public": true,
+      "params": [
+        "max"
+      ]
+    },
+    "PURCHASE_INVOICE_UNIT_PRICE_NEGATIVE": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_UNIT_PRICE_TOO_LARGE": {
+      "public": true,
+      "params": [
+        "max"
+      ]
+    },
     "PURCHASE_ORDER_COMPLETED_READ_ONLY": {
       "public": true,
       "params": []
+    },
+    "PURCHASE_ORDER_NO_ITEMS": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_ORDER_QTY_TOO_LARGE": {
+      "public": true,
+      "params": [
+        "max"
+      ]
+    },
+    "PURCHASE_ORDER_UNIT_COST_TOO_LARGE": {
+      "public": true,
+      "params": [
+        "max"
+      ]
     },
     "PURCHASE_PAYMENT_ALREADY_CANCELLED": {
       "public": true,
@@ -2340,6 +2485,17 @@
     "PURCHASE_PAYMENT_NOT_FOUND": {
       "public": true,
       "params": []
+    },
+    "PURCHASE_RECEIPT_ACCEPT_RESERVED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_RECEIPT_EXCEEDS_REMAINING": {
+      "public": true,
+      "params": [
+        "sku",
+        "remaining"
+      ]
     },
     "PUSH_MESSAGE_REJECTED": {
       "public": false,
@@ -2523,6 +2679,10 @@
       "public": true,
       "params": []
     },
+    "SALES_ORDER_NO_ITEMS": {
+      "public": true,
+      "params": []
+    },
     "SALES_ORDER_TAX_RATE_NOT_ALLOWED": {
       "public": true,
       "params": []
@@ -2685,6 +2845,13 @@
       "public": false,
       "params": []
     },
+    "STOCK_ADJUST_COUNT_CONFLICT": {
+      "public": true,
+      "params": [
+        "locationName",
+        "available"
+      ]
+    },
     "STOCK_ADJUST_INSUFFICIENT_ON_HAND": {
       "public": true,
       "params": [
@@ -2709,6 +2876,20 @@
       "params": []
     },
     "STOCK_MOVE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "STOCK_QUANTITY_NOT_WHOLE": {
+      "public": true,
+      "params": []
+    },
+    "STOCK_QUANTITY_TOO_LARGE": {
+      "public": true,
+      "params": [
+        "max"
+      ]
+    },
+    "TENANT_INACTIVE": {
       "public": true,
       "params": []
     },

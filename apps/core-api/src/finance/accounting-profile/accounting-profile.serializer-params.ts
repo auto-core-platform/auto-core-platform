@@ -40,6 +40,7 @@ export type AccountingProfileSerializerParams = {
   roundingAccount?: string;
   roundingSteuercode?: string;
   stockAdjustmentAccount?: string;
+  purchaseExpenseAccount?: string;
 };
 
 /** Request-side shape before parsing: a PATCH may send only some margin fields. */
@@ -50,6 +51,7 @@ export type AccountingProfileSerializerParamsInput = {
   roundingAccount?: string | null;
   roundingSteuercode?: string | null;
   stockAdjustmentAccount?: string | null;
+  purchaseExpenseAccount?: string | null;
 };
 
 const STEUERCODE_PATTERN = /^[0-9]{1,4}$/;
@@ -72,7 +74,10 @@ export function parseRoundingSerializerParams(
   value: unknown,
 ): Pick<
   AccountingProfileSerializerParams,
-  'roundingAccount' | 'roundingSteuercode' | 'stockAdjustmentAccount'
+  | 'roundingAccount'
+  | 'roundingSteuercode'
+  | 'stockAdjustmentAccount'
+  | 'purchaseExpenseAccount'
 > {
   if (!isPlainObject(value)) return {};
   const roundingAccount = parseOptionalAccountDigitParam(
@@ -83,6 +88,10 @@ export function parseRoundingSerializerParams(
     value.stockAdjustmentAccount,
     'serializerParams.stockAdjustmentAccount',
   );
+  const purchaseExpenseAccount = parseOptionalAccountDigitParam(
+    value.purchaseExpenseAccount,
+    'serializerParams.purchaseExpenseAccount',
+  );
   const steuercode = parseSteuercodeValue(
     value.roundingSteuercode,
     'serializerParams.roundingSteuercode',
@@ -91,6 +100,7 @@ export function parseRoundingSerializerParams(
     ...(roundingAccount ? { roundingAccount } : {}),
     ...(steuercode === null ? {} : { roundingSteuercode: steuercode }),
     ...(stockAdjustmentAccount ? { stockAdjustmentAccount } : {}),
+    ...(purchaseExpenseAccount ? { purchaseExpenseAccount } : {}),
   };
 }
 
@@ -324,6 +334,10 @@ export function mergeAccountingProfileSerializerParams(
       patch.stockAdjustmentAccount === undefined
         ? current.stockAdjustmentAccount
         : patch.stockAdjustmentAccount,
+    purchaseExpenseAccount:
+      patch.purchaseExpenseAccount === undefined
+        ? current.purchaseExpenseAccount
+        : patch.purchaseExpenseAccount,
   };
   if (
     patchMargin !== null &&

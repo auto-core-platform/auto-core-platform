@@ -3,6 +3,10 @@ import { Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import {
+  calendarYearInTimeZone,
+  resolvePrefixYear,
+} from '../sales/helpers/invoice-number.helpers.js';
 import type { CallerAccess } from './stock-transfer-access.types.js';
 import {
   serializeStockTransfer,
@@ -23,8 +27,8 @@ export class StockTransferCommitService {
 
   async generateTransferNumber(tx: Prisma.TransactionClient) {
     const tenantId = await this.tenantContext.getTenantId();
-    const currentYear = new Date().getFullYear();
-    const prefix = `TR-${currentYear}-`;
+    const currentYear = calendarYearInTimeZone(new Date());
+    const prefix = 'TR-{YYYY}-';
 
     await tx.financeSettings.upsert({
       where: { tenant_id: tenantId },
@@ -36,7 +40,7 @@ export class StockTransferCommitService {
         next_invoice_number: 1,
         invoice_prefix: 'RE-{YYYY}-',
         next_sales_order_number: 1001,
-        sales_order_prefix: 'SO-2026-',
+        sales_order_prefix: 'SO-{YYYY}-',
         next_workshop_order_number: 1,
         workshop_order_prefix: `WO-${currentYear}-`,
         stock_transfer_prefix: prefix,
@@ -54,7 +58,7 @@ export class StockTransferCommitService {
     const paddedSequence = String(
       settings.next_stock_transfer_number - 1,
     ).padStart(4, '0');
-    return `${settings.stock_transfer_prefix}${paddedSequence}`;
+    return `${resolvePrefixYear(settings.stock_transfer_prefix, currentYear)}${paddedSequence}`;
   }
 
   async resolveRecipients(
@@ -116,6 +120,7 @@ export class StockTransferCommitService {
     }
     return serializeStockTransfer(transfer, {
       includeSourceBin: access.accessBySite.has(transfer.from_site_id),
+      viewerUserId: access.userId,
     });
   }
 

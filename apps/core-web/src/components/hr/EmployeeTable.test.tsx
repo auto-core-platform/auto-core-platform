@@ -21,8 +21,6 @@ vi.mock('@/lib/download', () => ({ triggerBlobDownload: vi.fn() }))
 
 // Matches apps/core-api/test/tenant-test-utils.ts
 const HR_TEST_ANNUAL_LEAVE_MINUTES = 12875
-const HR_TEST_ALLOWANCE_30_MINUTES = 15450
-const HR_TEST_ALLOWANCE_30_DAYS = 30
 const HR_TEST_CARRYOVER_3_MINUTES = 1545
 const HR_TEST_CARRYOVER_3_DAYS = 3
 const HR_TEST_CARRYOVER_4_MINUTES = 2060
@@ -30,8 +28,6 @@ const HR_TEST_CARRYOVER_4_DAYS = 4
 const HR_TEST_REMAINING_22_MINUTES = 11330
 const HR_TEST_AVG_WORKDAY_MINUTES = 515
 
-const hireDateAria = (name: string) => `${deHr.employees.columns.hireDate} ${name}`
-const leaveDaysAria = (name: string) => `${deHr.employees.columns.leaveDays} ${name}`
 const daysText = (days: number) => deHr.leaveMinutes.days_other.replace('{{days}}', String(days))
 const remainingChip = daysText(22)
 
@@ -107,6 +103,7 @@ vi.mock('@/api/employees', () => ({
   useCreateEmployee: vi.fn(),
   useDeleteEmployee: vi.fn(),
   useUpdateEmployee: vi.fn(),
+  useEmployeeOpenOrders: () => ({ data: { count: 0, orders: [] }, isLoading: false, isError: false }),
 }))
 
 vi.mock('@/api/tenant-members', () => ({
@@ -139,10 +136,12 @@ vi.mock('@/components/hr/WorkScheduleEditor', () => ({
   WorkScheduleEditor: () => <div data-testid='work-schedule-editor' />,
 }))
 
-function renderEmployeeTable(role: 'OWNER' | 'ADMIN' | 'SALES' | 'DEMO') {
+const ALL_COLUMNS_URL = '/hr/employees?cols=motherLanguageCode,sortOrder,hiredOn,annualLeaveMinutes'
+
+function renderEmployeeTable(role: 'OWNER' | 'ADMIN' | 'SALES' | 'DEMO', url: string | undefined = ALL_COLUMNS_URL) {
   session.role = role
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={url ? [url] : undefined}>
       <EmployeeTable
         canEditHr={can(accessForRole(session.role), 'hr.leave_balance.update')}
         createOpen={false}
@@ -226,7 +225,36 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
+/** The leave section is collapsed by default; expand it once, then return its save button. */
+async function findLeaveSaveButton() {
+  const toggle = await screen.findByRole('button', {
+    name: new RegExp(`^${deHr.employees.detailSheet.sections.leave}\\s*(${deHr.employees.detailSheet.unsaved})?$`),
+  })
+  if (toggle.getAttribute('aria-expanded') !== 'true') fireEvent.click(toggle)
+  return screen.getByRole('button', { name: deHr.employees.detailSheet.saveLeave })
+}
+
 describe('EmployeeTable', () => {
+  it('names the sort order column "Reihenfolge im Planer" when shown', () => {
+    renderEmployeeTable('OWNER')
+
+    expect(screen.getByText('Reihenfolge im Planer')).toBeInTheDocument()
+  })
+
+  it('shows only the core columns by default', () => {
+    renderEmployeeTable('OWNER', '')
+
+    expect(screen.getByText(deHr.employees.columns.name)).toBeInTheDocument()
+    expect(screen.getByText(deHr.employees.columns.role)).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: new RegExp(deHr.employees.columns.active) })).toBeInTheDocument()
+    expect(screen.getByText(deHr.employees.columns.remainingDays)).toBeInTheDocument()
+    expect(screen.getByText(deHr.employees.columns.login)).toBeInTheDocument()
+    expect(screen.queryByText(deHr.employees.columns.motherLanguage)).not.toBeInTheDocument()
+    expect(screen.queryByText(deHr.employees.columns.sortOrder)).not.toBeInTheDocument()
+    expect(screen.queryByText(deHr.employees.columns.hireDate)).not.toBeInTheDocument()
+    expect(screen.queryByText(deHr.employees.columns.leaveDays)).not.toBeInTheDocument()
+  })
+
   it('renders the extended employee roster columns and values', () => {
     renderEmployeeTable('OWNER')
 
@@ -234,8 +262,9 @@ describe('EmployeeTable', () => {
     expect(screen.getByText(deHr.employees.columns.leaveDays)).toBeInTheDocument()
     expect(screen.getByText(deHr.employees.columns.remainingDays)).toBeInTheDocument()
     expect(screen.getByText(deHr.employees.columns.login)).toBeInTheDocument()
-    expect(screen.getByLabelText(hireDateAria('Ada Lovelace'))).toHaveValue('2024-03-01')
-    expect(screen.getByLabelText(leaveDaysAria('Ada Lovelace'))).toHaveValue(25)
+    expect(screen.getByText('2024-03-01')).toBeInTheDocument()
+    expect(screen.getByText(daysText(25))).toBeInTheDocument()
+    expect(screen.getByText(deHr.employees.roles.MECHANIC)).toBeInTheDocument()
     expect(screen.getByText(remainingChip)).toBeInTheDocument()
     expect(screen.queryByText(/11330|12875/)).not.toBeInTheDocument()
     expect(screen.getByText('Ada Lovelace (ada@example.com)')).toBeInTheDocument()
@@ -361,7 +390,7 @@ describe('EmployeeTable', () => {
     expect(within(row).queryByRole('button', { name: String(employeeFixture.sortOrder) })).not.toBeInTheDocument()
     expect(screen.getByText(deHr.employees.roles.MECHANIC)).toBeInTheDocument()
     expect(within(row).queryByRole('button', { name: /Aktiv/ })).not.toBeInTheDocument()
-    expect(screen.queryByLabelText(hireDateAria('Ada Lovelace'))).not.toBeInTheDocument()
+    expect(within(row).queryByLabelText(deHr.employees.columns.hireDate)).not.toBeInTheDocument()
   })
 
   it('DEMO sees no deactivate action on an active row, SALES does', () => {
@@ -393,70 +422,119 @@ describe('EmployeeTable', () => {
     expect(screen.queryByText(deHr.employees.deactivate)).not.toBeInTheDocument()
   })
 
-  it.each(['OWNER', 'ADMIN'] as const)('%s can edit hire date and allowance', (role) => {
+  it.each(['OWNER', 'ADMIN', 'SALES'] as const)('%s: the list has no editable role, language, status, date or leave field', (role) => {
     renderEmployeeTable(role)
 
-    expect(screen.getByLabelText(hireDateAria('Ada Lovelace'))).toBeEnabled()
-    expect(screen.getByLabelText(leaveDaysAria('Ada Lovelace'))).toBeEnabled()
-    expect(screen.getByLabelText(leaveDaysAria('Ada Lovelace'))).toHaveAttribute('min', '0')
+    const table = within(screen.getByRole('table'))
+    expect(table.queryAllByRole('combobox')).toHaveLength(0)
+    expect(table.queryAllByRole('spinbutton')).toHaveLength(0)
+    expect(table.queryAllByRole('switch')).toHaveLength(0)
+    expect(screen.getByRole('table').querySelectorAll('input[type="date"]')).toHaveLength(0)
+    expect(screen.queryByRole('button', { name: deHr.employees.notSet })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByText(deHr.employees.roles.MECHANIC))
+    expect(updateEmployee).not.toHaveBeenCalled()
   })
 
-  it('SALES sees hire date and allowance as read-only values', () => {
-    renderEmployeeTable('SALES')
-
-    expect(screen.queryByLabelText(hireDateAria('Ada Lovelace'))).not.toBeInTheDocument()
-    expect(screen.queryByLabelText(leaveDaysAria('Ada Lovelace'))).not.toBeInTheDocument()
-    expect(screen.getByText('2024-03-01')).toBeInTheDocument()
-    expect(screen.getByText('25')).toBeInTheDocument()
-  })
-
-  it.each(['OWNER', 'ADMIN'] as const)('%s sees Not set and can edit a missing hire date', (role) => {
+  it('empty state: missing hire date reads as Not set text', () => {
     vi.mocked(useEmployees).mockReturnValue({
-      data: {
-        data: [employeeWithoutHireDate],
-        meta: { total: 1, page: 1, limit: 100, totalPages: 1 },
-      },
+      data: { data: [employeeWithoutHireDate], meta: { total: 1, page: 1, limit: 100, totalPages: 1 } },
       isLoading: false,
     } as ReturnType<typeof useEmployees>)
-
-    renderEmployeeTable(role)
-
-    expect(screen.getByText(deHr.employees.notSet)).toBeInTheDocument()
-    expect(screen.queryByLabelText(hireDateAria('Grace Hopper'))).not.toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: deHr.employees.notSet }))
-
-    expect(screen.getByLabelText(hireDateAria('Grace Hopper'))).toBeEnabled()
-  })
-
-  it('OWNER saves hire date on blur', async () => {
     renderEmployeeTable('OWNER')
 
-    const input = screen.getByLabelText(hireDateAria('Ada Lovelace'))
-    fireEvent.change(input, { target: { value: '2026-02-03' } })
-    fireEvent.blur(input)
+    expect(screen.getByText(deHr.employees.notSet)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deHr.employees.notSet })).not.toBeInTheDocument()
+  })
 
+  it.each(['OWNER', 'ADMIN'] as const)('%s edits master data in the sheet and saves only on Save', async (role) => {
+    renderEmployeeTable(role)
+    fireEvent.click(screen.getByRole('button', { name: 'Ada Lovelace' }))
+
+    const hiredOn = await screen.findByLabelText(deHr.employees.columns.hireDate)
+    const save = screen.getByRole('button', { name: deHr.employees.detailSheet.saveMaster })
+    expect(save).toBeDisabled()
+
+    fireEvent.change(hiredOn, { target: { value: '2026-02-03' } })
+    fireEvent.change(screen.getByLabelText(deHr.employees.columns.sortOrder), { target: { value: '5' } })
+    expect(updateEmployee).not.toHaveBeenCalled()
+
+    fireEvent.click(save)
     await waitFor(() => {
       expect(updateEmployee).toHaveBeenCalledWith({
         id: employeeFixture.id,
-        data: { hiredOn: '2026-02-03' },
+        data: { hiredOn: '2026-02-03', sortOrder: 5 },
       })
     })
   })
 
-  it('ADMIN saves allowance on blur', async () => {
-    renderEmployeeTable('ADMIN')
+  it('an invalid sort order blocks Save and shows the error', async () => {
+    renderEmployeeTable('OWNER')
+    fireEvent.click(screen.getByRole('button', { name: 'Ada Lovelace' }))
 
-    const input = screen.getByLabelText(leaveDaysAria('Ada Lovelace'))
-    fireEvent.change(input, { target: { value: String(HR_TEST_ALLOWANCE_30_DAYS) } })
-    fireEvent.blur(input)
+    fireEvent.change(await screen.findByLabelText(deHr.employees.columns.sortOrder), { target: { value: '-3' } })
 
+    expect(screen.getByRole('alert')).toHaveTextContent(deHr.employees.validation.sortOrderNonNegative)
+    expect(screen.getByRole('button', { name: deHr.employees.detailSheet.saveMaster })).toBeDisabled()
+  })
+
+  it('a failed save keeps the input and does not close the form', async () => {
+    updateEmployee.mockRejectedValueOnce(new Error('boom'))
+    renderEmployeeTable('OWNER')
+    fireEvent.click(screen.getByRole('button', { name: 'Ada Lovelace' }))
+
+    const sortOrder = await screen.findByLabelText(deHr.employees.columns.sortOrder)
+    fireEvent.change(sortOrder, { target: { value: '7' } })
+    fireEvent.click(screen.getByRole('button', { name: deHr.employees.detailSheet.saveMaster }))
+
+    await waitFor(() =>
+      expect(updateEmployee).toHaveBeenCalledWith({ id: employeeFixture.id, data: { sortOrder: 7 } }),
+    )
+    expect(sortOrder).toHaveValue(7)
+  })
+
+  it('Aktiv = Nein opens the deactivate dialog first; the patch is sent only after confirming', async () => {
+    renderEmployeeTable('OWNER')
+    fireEvent.click(screen.getByRole('button', { name: 'Ada Lovelace' }))
+
+    const sortOrder = await screen.findByLabelText(deHr.employees.columns.sortOrder)
+    fireEvent.change(sortOrder, { target: { value: '4' } })
+    fireEvent.click(document.getElementById('employee-edit-active') as HTMLElement)
+    fireEvent.click(await screen.findByRole('option', { name: deHr.employees.no }))
+    fireEvent.click(screen.getByRole('button', { name: deHr.employees.detailSheet.saveMaster }))
+
+    const dialog = await screen.findByTestId('employee-deactivate-dialog')
+    expect(updateEmployee).not.toHaveBeenCalled()
+
+    fireEvent.click(within(dialog).getByRole('button', { name: deHr.employees.deactivateDialog.confirm }))
     await waitFor(() => {
-      expect(updateEmployee).toHaveBeenCalledWith({
-        id: employeeFixture.id,
-        data: { annualLeaveMinutes: HR_TEST_ALLOWANCE_30_MINUTES },
-      })
+      expect(updateEmployee).toHaveBeenCalledWith({ id: employeeFixture.id, data: { sortOrder: 4 } })
+      expect(updateEmployee).toHaveBeenCalledWith({ id: employeeFixture.id, data: { isActive: false } })
     })
+  })
+
+  it('cancelling the deactivate dialog sends nothing and keeps the form dirty', async () => {
+    renderEmployeeTable('OWNER')
+    fireEvent.click(screen.getByRole('button', { name: 'Ada Lovelace' }))
+
+    await screen.findByLabelText(deHr.employees.columns.sortOrder)
+    fireEvent.click(document.getElementById('employee-edit-active') as HTMLElement)
+    fireEvent.click(await screen.findByRole('option', { name: deHr.employees.no }))
+    fireEvent.click(screen.getByRole('button', { name: deHr.employees.detailSheet.saveMaster }))
+    const dialog = await screen.findByTestId('employee-deactivate-dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }))
+
+    await waitFor(() => expect(screen.queryByTestId('employee-deactivate-dialog')).not.toBeInTheDocument())
+    expect(updateEmployee).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: deHr.employees.detailSheet.saveMaster })).toBeEnabled()
+  })
+
+  it('SALES sees the master data read-only without a save button', async () => {
+    renderEmployeeTable('SALES')
+    fireEvent.click(screen.getByRole('button', { name: 'Ada Lovelace' }))
+
+    expect(await screen.findByLabelText(deHr.employees.detailSheet.carryoverAria)).toBeDisabled()
+    expect(screen.getByLabelText(deHr.employees.columns.hireDate)).toBeDisabled()
+    expect(screen.queryByRole('button', { name: deHr.employees.detailSheet.saveMaster })).not.toBeInTheDocument()
   })
 
   it('shows the server remaining leave in the detail after saving the allowance days', async () => {
@@ -468,7 +546,7 @@ describe('EmployeeTable', () => {
     expect(detailSheet.textContent).toContain(remainingChip)
 
     fireEvent.change(allowanceInput, { target: { value: '30' } })
-    fireEvent.click(screen.getByRole('button', { name: deHr.employees.detailSheet.saveAllowance }))
+    fireEvent.click((await findLeaveSaveButton()))
 
     // 22 days remaining, allowance 25 -> 30 days: 27 days.
     const expectedRemaining = daysText(27)
@@ -476,9 +554,7 @@ describe('EmployeeTable', () => {
       expect(updateEmployee).toHaveBeenCalledTimes(1)
       expect(screen.getByTestId('employee-detail-sheet').textContent).toContain(expectedRemaining)
     })
-    expect(screen.getByTestId('employee-detail-sheet').textContent).not.toContain(
-      remainingChip,
-    )
+    expect(screen.getByTestId('employee-detail-sheet').textContent).not.toContain(remainingChip)
   })
 
   it.each(['OWNER', 'ADMIN'] as const)('%s can save current-year carryover from the employee sheet', async (role) => {
@@ -487,7 +563,7 @@ describe('EmployeeTable', () => {
     fireEvent.click(screen.getByText(remainingChip))
     const carryoverInput = await screen.findByLabelText(deHr.employees.detailSheet.carryoverAria)
     fireEvent.change(carryoverInput, { target: { value: String(HR_TEST_CARRYOVER_4_DAYS) } })
-    fireEvent.click(screen.getByRole('button', { name: deHr.employees.detailSheet.saveLeaveBalance }))
+    fireEvent.click((await findLeaveSaveButton()))
 
     await waitFor(() => {
       expect(patchLeaveBalance).toHaveBeenCalledWith({
@@ -507,7 +583,7 @@ describe('EmployeeTable', () => {
     const carryoverInput = await screen.findByLabelText(deHr.employees.detailSheet.carryoverAria)
     expect(carryoverInput).toHaveValue(HR_TEST_CARRYOVER_3_DAYS)
 
-    fireEvent.click(screen.getByRole('button', { name: deHr.employees.detailSheet.saveLeaveBalance }))
+    fireEvent.click((await findLeaveSaveButton()))
 
     expect(patchLeaveBalance).not.toHaveBeenCalled()
   })
@@ -522,7 +598,7 @@ describe('EmployeeTable', () => {
     expect(within(detailSheet).getAllByText(remainingChip).length).toBeGreaterThan(0)
 
     fireEvent.change(carryoverInput, { target: { value: String(HR_TEST_CARRYOVER_4_DAYS) } })
-    fireEvent.click(screen.getByRole('button', { name: deHr.employees.detailSheet.saveLeaveBalance }))
+    fireEvent.click((await findLeaveSaveButton()))
 
     await waitFor(() => {
       expect(patchLeaveBalance).toHaveBeenCalledTimes(1)
@@ -530,7 +606,7 @@ describe('EmployeeTable', () => {
     })
 
     fireEvent.change(carryoverInput, { target: { value: String(HR_TEST_CARRYOVER_3_DAYS) } })
-    fireEvent.click(screen.getByRole('button', { name: deHr.employees.detailSheet.saveLeaveBalance }))
+    fireEvent.click((await findLeaveSaveButton()))
 
     await waitFor(() => {
       expect(patchLeaveBalance).toHaveBeenCalledTimes(2)
@@ -619,7 +695,7 @@ describe('EmployeeTable', () => {
     fireEvent.click(screen.getByText(remainingChip))
 
     expect(await screen.findByLabelText(deHr.employees.detailSheet.carryoverAria)).toBeDisabled()
-    expect(screen.queryByRole('button', { name: deHr.employees.detailSheet.saveLeaveBalance })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deHr.employees.detailSheet.saveLeave })).not.toBeInTheDocument()
   })
 
   it('omits annualLeaveMinutes on create when the field is left blank', async () => {
@@ -699,7 +775,7 @@ describe('EmployeeTable', () => {
     fireEvent.change(await screen.findByLabelText(deHr.employees.detailSheet.allowanceDays), {
       target: { value: '30' },
     })
-    fireEvent.click(screen.getByRole('button', { name: deHr.employees.detailSheet.saveAllowance }))
+    fireEvent.click((await findLeaveSaveButton()))
 
     await waitFor(() => {
       expect(updateEmployee).toHaveBeenCalledWith({

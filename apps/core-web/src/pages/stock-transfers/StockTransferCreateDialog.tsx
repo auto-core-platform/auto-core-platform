@@ -18,19 +18,21 @@ import {
   toTransferPayloadLines,
   transferDraftBlocker,
 } from './stock-transfer-create-parts'
-import { useStockTransferCreateForm } from './useStockTransferCreateForm'
+import { useStockTransferCreateForm, type StockTransferCreatePrefill } from './useStockTransferCreateForm'
 import type { StockTransferCreateRequest } from './useStockTransferPendingCreate'
 
 type StockTransferCreateDialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   onCreate: (input: StockTransferCreateRequest) => void
+  prefill?: StockTransferCreatePrefill
 }
 
 export function StockTransferCreateDialog({
   open,
   onOpenChange,
   onCreate,
+  prefill,
 }: StockTransferCreateDialogProps) {
   const { t } = useTranslation(['inventory', 'common'])
   useEffect(() => {
@@ -38,7 +40,7 @@ export function StockTransferCreateDialog({
   }, [])
 
   const submitted = useRef(false)
-  const form = useStockTransferCreateForm(open)
+  const form = useStockTransferCreateForm(open, prefill)
   const { fromSiteId, toSiteId, lines, showSourceBin } = form
 
   useEffect(() => {
@@ -108,6 +110,8 @@ export function StockTransferCreateDialog({
           onQueryChange={form.setSearchQuery}
           isSearching={form.isSearchingInventory}
           results={form.inventoryResults}
+          sourceAvailable={form.sourceResultAvailable}
+          destAvailable={form.destResultAvailable}
           onPick={form.addLine}
         />
 
@@ -117,6 +121,7 @@ export function StockTransferCreateDialog({
               <DraftLineRow
                 key={line.catalogItemId}
                 line={line}
+                available={form.sourceLineAvailable?.get(line.catalogItemId)}
                 showSourceBin={showSourceBin}
                 sourceBins={form.sourceBins}
                 onChange={(patch) => form.updateLine(line.catalogItemId, patch)}

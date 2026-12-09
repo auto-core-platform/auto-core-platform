@@ -8,6 +8,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -20,6 +21,7 @@ import {
   ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiQuery,
   ApiServiceUnavailableResponse,
   ApiTags,
   ApiTooManyRequestsResponse,
@@ -28,12 +30,17 @@ import {
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { MechanicQueueResponseDto } from './dto/mechanic-queue-item.dto.js';
 import { MechanicTaskDetailDto } from './dto/mechanic-task-detail.dto.js';
-import { PauseTaskDto, SwitchTaskDto } from './dto/task-execution.dto.js';
+import {
+  PauseTaskDto,
+  StartTaskDto,
+  SwitchTaskDto,
+} from './dto/task-execution.dto.js';
 import {
   SaveDiagnosticsDto,
   SaveDiagnosticsResponseDto,
 } from './dto/save-diagnostics.dto.js';
 import {
+  MechanicPartSuggestionListDto,
   RequestPartDto,
   RequestPartResponseDto,
 } from './dto/request-part.dto.js';
@@ -53,6 +60,7 @@ import { MechanicPartHandoverService } from './mechanic-part-handover.service.js
 import { MechanicMediaService } from './mechanic-media.service.js';
 import { MechanicVoiceNoteService } from './mechanic-voice-note.service.js';
 import { MechanicFindingService } from './mechanic-finding.service.js';
+import { MechanicPartSuggestionService } from './mechanic-part-suggestion.service.js';
 import {
   SubmitMechanicFindingDto,
   SubmitMechanicFindingResponseDto,
@@ -73,6 +81,7 @@ export class MechanicController {
     private readonly inspections: WorkshopInspectionService,
     private readonly findings: MechanicFindingService,
     private readonly partHandover: MechanicPartHandoverService,
+    private readonly partSuggestions: MechanicPartSuggestionService,
   ) {}
 
   /**
@@ -139,12 +148,14 @@ export class MechanicController {
   @Post('tasks/:taskId/start')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Start a task (punch in)' })
+  @ApiBody({ type: StartTaskDto, required: false })
   @ApiOkResponse({ type: MechanicTaskDetailDto })
   async startTask(
     @Param('taskId', ParseUUIDPipe) taskId: string,
+    @Body() dto: StartTaskDto | undefined,
   ): Promise<MechanicTaskDetailDto> {
     const mechanicId = await this.identity.resolveMechanic();
-    return this.execution.startTask(mechanicId, taskId);
+    return this.execution.startTask(mechanicId, taskId, dto?.clockIn === true);
   }
 
   /**
@@ -247,6 +258,26 @@ export class MechanicController {
   ): Promise<SubmitMechanicFindingResponseDto> {
     const mechanicId = await this.identity.resolveMechanic();
     return this.findings.submitFinding(mechanicId, taskId, dto);
+  }
+
+  @Get('tasks/:taskId/part-suggestions')
+  @ApiOperation({
+    summary:
+      'Catalog suggestions for a part request (tenant and site scoped, no prices)',
+  })
+  @ApiQuery({ name: 'q', required: true, type: String })
+  @ApiOkResponse({ type: MechanicPartSuggestionListDto })
+  async suggestParts(
+    @Param('taskId', ParseUUIDPipe) taskId: string,
+    @Query('q') q: string | string[] | undefined,
+  ): Promise<MechanicPartSuggestionListDto> {
+    const mechanicId = await this.identity.resolveMechanic();
+    const data = await this.partSuggestions.search(
+      mechanicId,
+      taskId,
+      (Array.isArray(q) ? q[0] : q) ?? '',
+    );
+    return { data };
   }
 
   @Post('tasks/:taskId/parts')

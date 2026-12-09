@@ -7,7 +7,6 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
-  Matches,
   Max,
   Min,
 } from 'class-validator';
@@ -31,6 +30,15 @@ function parseOptionalBoolean(value: unknown): unknown {
   if (value === false || value === 'false') return false;
   return value;
 }
+
+export const PLATFORM_TENANT_SORT_FIELDS = [
+  'name',
+  'slug',
+  'memberCount',
+  'isActive',
+] as const;
+export type PlatformTenantSortField =
+  (typeof PLATFORM_TENANT_SORT_FIELDS)[number];
 
 export class ListPlatformTenantsQueryDto {
   @ApiPropertyOptional({ description: 'Search by tenant name or slug' })
@@ -58,6 +66,19 @@ export class ListPlatformTenantsQueryDto {
   @Min(1)
   @Max(100)
   limit?: number;
+
+  @ApiPropertyOptional({
+    enum: PLATFORM_TENANT_SORT_FIELDS,
+    description: 'Sort field; default is creation order',
+  })
+  @IsOptional()
+  @IsIn(PLATFORM_TENANT_SORT_FIELDS)
+  sortField?: PlatformTenantSortField;
+
+  @ApiPropertyOptional({ enum: ['asc', 'desc'] })
+  @IsOptional()
+  @IsIn(['asc', 'desc'])
+  sortDirection?: 'asc' | 'desc';
 }
 
 export class CreatePlatformTenantDto {
@@ -72,8 +93,6 @@ export class CreatePlatformTenantDto {
   })
   @Transform(({ value }) => trimIfString(value as unknown))
   @IsString()
-  @IsNotEmpty()
-  @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
   slug!: string;
 }
 
@@ -108,8 +127,6 @@ export class UpdatePlatformTenantDto {
   @IsOptional()
   @Transform(({ value }) => trimIfString(value as unknown))
   @IsString()
-  @IsNotEmpty()
-  @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
   slug?: string;
 
   @ApiPropertyOptional()
@@ -177,4 +194,27 @@ export class PlatformTenantListResponseDto {
 
   @ApiProperty({ type: PlatformTenantListMetaDto })
   meta!: PlatformTenantListMetaDto;
+}
+
+export class PlatformTenantMemberResponseDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({ format: 'uuid' })
+  userId!: string;
+
+  @ApiProperty()
+  email!: string;
+
+  @ApiProperty({ nullable: true, type: String })
+  displayName!: string | null;
+
+  @ApiProperty({ enum: TenantMemberRole, enumName: 'TenantMemberRole' })
+  role!: TenantMemberRole;
+
+  @ApiProperty()
+  isActive!: boolean;
+
+  @ApiProperty()
+  createdAt!: Date;
 }

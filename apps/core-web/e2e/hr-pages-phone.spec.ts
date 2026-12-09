@@ -52,6 +52,7 @@ async function mockHr(page: Page, options: { scheduleDelayMs?: number; meDelayMs
     if (options.leaveDelayMs) await wait(options.leaveDelayMs)
     await route.fulfill(json({ year: 2026, allowanceMinutes: 12875, carryoverMinutes: 0, remainingMinutes: 12875, bookings: [] }))
   })
+  await page.route(/\/api\/workshop\/holidays(\?.*)?$/, (route) => route.fulfill(json({ data: [] })))
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/leave'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
@@ -465,7 +466,7 @@ test.describe('Personal pages on a phone (AUT-769)', () => {
       await nameButton.click()
       const dialog = page.getByRole('dialog')
       await expect(dialog).toBeVisible()
-      await expect(dialog.getByText('Max Mechaniker').first()).toBeVisible()
+      await expect(dialog.getByLabel('Name', { exact: true })).toHaveValue('Max Mechaniker')
       expect(problems).toEqual([])
       await testInfo.attach(`hr-employee-detail-opened-by-name-de-${width}`, {
         body: await page.screenshot(),
@@ -483,7 +484,7 @@ test.describe('Personal pages on a phone (AUT-769)', () => {
     await page.getByRole('button', { name: /Zeilenaktionen|Aktionen für/ }).first().click()
     await page.getByRole('menuitem', { name: 'Details', exact: true }).click()
     const dialog = page.getByRole('dialog')
-    await expect(dialog.getByText('Max Mechaniker').first()).toBeVisible()
+    await expect(dialog.getByLabel('Name', { exact: true })).toHaveValue('Max Mechaniker')
     expect(problems).toEqual([])
     await testInfo.attach('hr-employee-detail-opened-by-menu-de-390', {
       body: await page.screenshot(),

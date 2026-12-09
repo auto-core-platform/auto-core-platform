@@ -14,6 +14,7 @@ import {
   Query,
   Req,
   UseGuards,
+  BadRequestException,
 } from '@nestjs/common';
 import type { Request } from 'express';
 import {
@@ -36,9 +37,13 @@ import {
   AvailabilityCheckResultDto,
   CatalogItemResponseDto,
   InventoryItemDetailResponseDto,
+  InventoryOtherSiteStockDto,
+  InventorySiteItemStockDto,
   InventoryStockByLocationDto,
   InventoryItemResponseDto,
+  InventoryTransactionPageResponseDto,
   InventoryTransactionResponseDto,
+  SkuLookupResultDto,
 } from './dto/inventory-response.dto.js';
 import { ApiPaginatedResponse } from '../common/dto/paginated-response.dto.js';
 import {
@@ -61,10 +66,16 @@ import {
   GuardedPriceReceiptDto,
 } from './dto/guarded-inventory-price.dto.js';
 import { UpdateInventoryItemDto } from './dto/update-inventory-item.dto.js';
+import { MAX_SITE_STOCK_ITEMS } from './inventory-site-stock.js';
 import { InventoryPatchBodyPipe } from './inventory-patch-body.pipe.js';
 import { GuardedPriceService } from './guarded-price/guarded-price.service.js';
 import { SCOPE_CONTEXT_HEADER } from '../auth/scope-context/scope-context.constants.js';
 import { CappedListCountResponseDto } from '../common/dto/list-cursor-response.dto.js';
+import {
+  DEFAULT_HISTORY_LIMIT,
+  MAX_HISTORY_LIMIT,
+  resolveHistoryLimit,
+} from './inventory-history-query.js';
 import { ApiListCursorModeQuery } from '../common/dto/list-cursor-query.decorator.js';
 
 @ApiExtraModels(
@@ -89,6 +100,53 @@ export class InventoryController {
   @ApiOkResponse({ type: AvailabilityCheckResultDto })
   async checkAvailability(@Param('sku') sku: string) {
     return await this.inventoryService.checkAvailability(sku);
+  }
+
+  @Get('sku-lookup/:sku')
+  @ApiOperation({
+    summary:
+      'Find the item that already holds a part number (trimmed, case-insensitive)',
+  })
+  @ApiOkResponse({ type: SkuLookupResultDto })
+  async lookupSku(@Param('sku') sku: string): Promise<SkuLookupResultDto> {
+    const existing = await this.inventoryService.findBySku(sku);
+    return { exists: existing !== null, itemId: existing?.id ?? null };
+  }
+
+  @Get('stock-at-site')
+  @ApiOperation({
+    summary: 'Available stock of up to 50 items at one site of the tenant',
+  })
+  @ApiQuery({
+    name: 'siteId',
+    required: true,
+    schema: { type: 'string', format: 'uuid' },
+  })
+  @ApiQuery({
+    name: 'itemIds',
+    required: true,
+    description: 'Comma-separated catalog item ids (max 50)',
+    schema: { type: 'string' },
+  })
+  @ApiOkResponse({ type: [InventorySiteItemStockDto] })
+  async stockAtSite(
+    @Query('siteId', ParseUUIDPipe) siteId: string,
+    @Query('itemIds') itemIds: string,
+  ) {
+    const ids = [
+      ...new Set(
+        (itemIds ?? '')
+          .split(',')
+          .map((id) => id.trim())
+          .filter((id) => id.length > 0),
+      ),
+    ];
+    if (ids.length > MAX_SITE_STOCK_ITEMS || !ids.every((id) => isUUID(id))) {
+      throw new BadRequestException(
+        `itemIds must be up to ${MAX_SITE_STOCK_ITEMS} comma-separated UUIDs`,
+      );
+    }
+    return await this.inventoryService.findStockAtSite(siteId, ids);
   }
 
   @Get('capped-count')
@@ -121,30 +179,60 @@ export class InventoryController {
     required: false,
     schema: { type: 'string', format: 'uuid' },
   })
-  @ApiOkResponse({ type: [InventoryTransactionResponseDto] })
+  @ApiQuery({
+    name: 'cursor',
+    required: false,
+    description: 'Opaque cursor from meta.nextCursor of the previous page',
+    schema: { type: 'string' },
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    schema: {
+      type: 'integer',
+      minimum: 1,
+      maximum: MAX_HISTORY_LIMIT,
+      default: DEFAULT_HISTORY_LIMIT,
+    },
+  })
+  @ApiOkResponse({ type: InventoryTransactionPageResponseDto })
   async getHistory(
     @Param('id', ParseUUIDPipe) id: string,
     @Query('movement') movement?: string,
+    @Query('cursor') cursor?: string,
+    @Query('limit') limit?: string,
   ) {
-    const transactions = await this.ledgerService.getTransactionHistory(id);
-    const newest = transactions.slice(0, 20);
+    const page = await this.ledgerService.getTransactionHistoryPage(id, {
+      limit: resolveHistoryLimit(limit),
+      cursor,
+    });
     // A deep link (e.g. from the accounting export) must always show its movement.
     // A malformed id (hand-edited link) is ignored instead of failing the whole ledger.
     if (
       movement &&
+      !cursor &&
       isUUID(movement) &&
-      !newest.some((tx) => tx.id === movement)
+      !page.data.some((tx) => tx.id === movement)
     ) {
-      const linked = transactions.find((tx) => tx.id === movement);
-      if (linked) newest.push(linked);
+      const linked = await this.ledgerService.findTransactionHistoryEntry(
+        id,
+        movement,
+      );
+      if (linked) page.data.push(linked);
     }
-    return newest;
+    return page;
   }
 
   @Get(':id/stock-by-location')
   @ApiOkResponse({ type: [InventoryStockByLocationDto] })
   async getStockByLocation(@Param('id', ParseUUIDPipe) id: string) {
     return await this.inventoryService.findStockByLocation(id);
+  }
+
+  @Get(':id/stock-other-sites')
+  @ApiOkResponse({ type: [InventoryOtherSiteStockDto] })
+  async getStockAtOtherSites(@Param('id', ParseUUIDPipe) id: string) {
+    return await this.inventoryService.findStockAtOtherSites(id);
   }
 
   @Get(':id')
@@ -209,6 +297,7 @@ export class InventoryController {
       toLocationId: dto.toLocationId,
       quantity: dto.quantity,
       setAsDefault: dto.setAsDefault,
+      requireWholeUnits: true,
     });
   }
 
@@ -308,6 +397,12 @@ export class InventoryController {
     required: false,
     schema: { type: 'integer', minimum: 1 },
   })
+  @ApiQuery({ name: 'vendorId', required: false, schema: { type: 'string' } })
+  @ApiQuery({
+    name: 'notVendorId',
+    required: false,
+    schema: { type: 'string' },
+  })
   @ApiInventorySort()
   @ApiPaginatedResponse(InventoryItemResponseDto)
   async findAll(
@@ -317,6 +412,8 @@ export class InventoryController {
     @Query('location') location?: string,
     @Query('brand') brand?: string,
     @Query('brandId') brandId?: string,
+    @Query('vendorId') vendorId?: string,
+    @Query('notVendorId') notVendorId?: string,
     @Query('sortField') sortField?: string,
     @Query('sortDirection') sortDirection?: string,
     @Query('limit') limit?: string,
@@ -335,6 +432,8 @@ export class InventoryController {
           location,
           brand,
           brandId: parsePositiveInt(brandId),
+          vendorId,
+          notVendorId,
           sortField,
           sortDirection: parseSortDirection(sortDirection),
           cursor,
@@ -349,6 +448,8 @@ export class InventoryController {
       location,
       brand,
       brandId: parsePositiveInt(brandId),
+      vendorId,
+      notVendorId,
       sortField,
       sortDirection: parseSortDirection(sortDirection),
     });

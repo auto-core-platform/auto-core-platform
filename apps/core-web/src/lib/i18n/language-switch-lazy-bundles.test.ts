@@ -51,4 +51,25 @@ describe('UI language switch and lazily loaded namespaces (AUT-718)', () => {
 
     expect(englishWorkshopTitle()).toBe('Office access restricted')
   })
+
+  it('adds the bundles of the new language without a store event per bundle', async () => {
+    stripLazyNamespacesForTest()
+    await i18n.changeLanguage('de')
+    const added: string[] = []
+    const onAdded = (language: string, namespace: string) => added.push(`${language}:${namespace}`)
+    i18n.store.on('added', onAdded)
+
+    try {
+      // Each 'added' event re-renders every translated component; a burst of them crashed the dashboard.
+      await changeUiLanguage('en')
+      expect(added).toEqual([])
+
+      // A namespace that loads for the active language still announces itself, so its keys do not stay raw.
+      i18n.removeResourceBundle('en', 'workshop')
+      await ensureNamespaceLoaded('workshop')
+      expect(added).toEqual(['en:workshop'])
+    } finally {
+      i18n.store.off('added', onAdded)
+    }
+  })
 })

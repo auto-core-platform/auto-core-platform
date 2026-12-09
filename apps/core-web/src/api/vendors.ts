@@ -103,7 +103,14 @@ export function useCreateVendor() {
     })
 }
 
-type UpdateVendorVariables = { id: string; data: Partial<Vendor> & { brandIds?: number[] } }
+type UpdateVendorVariables = { id: string; data: Partial<Vendor> & {
+        brandIds?: number[]
+        /** AUT-1537: null clears a term. */
+        paymentTermDays?: number | null
+        skontoDays?: number | null
+        skontoPercent?: number | null
+    }
+}
 
 const updateVendorOptimistic = optimisticMutationOptions<unknown, UpdateVendorVariables>({
     queryKey: ({ id }) => vendorKeys.detail(id),
@@ -134,6 +141,9 @@ export function useUpdateVendor() {
                     email: data.email,
                     accountNumber: data.account_number,
                     brandIds: data.brandIds,
+                    paymentTermDays: data.paymentTermDays,
+                    skontoDays: data.skontoDays,
+                    skontoPercent: data.skontoPercent,
                 }),
             })
             if (!res.ok) await throwApiResponseError(res, 'Failed to update vendor')

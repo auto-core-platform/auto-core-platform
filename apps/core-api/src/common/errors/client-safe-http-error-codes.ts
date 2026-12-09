@@ -25,6 +25,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'CUSTOM_FIELD_LIMIT_EXCEEDED',
   'CUSTOM_FIELD_NOT_FOUND',
   'CUSTOM_FIELD_PURPOSE_REQUIRED',
+  'CUSTOM_FIELD_REORDER_INVALID',
   'CUSTOM_FIELD_SELECT_OPTIONS_REQUIRED',
   'CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED',
   'CUSTOM_FIELD_VALUE_INVALID',
@@ -46,6 +47,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ONLINE_BOOKING_SLUG_TAKEN',
   'PLATFORM_TENANT_NOT_FOUND',
   'PLATFORM_TENANT_INACTIVE',
+  // AUT-1507: slug is not lowercase letters, digits and hyphens.
+  'PLATFORM_TENANT_SLUG_INVALID',
   'TENANT_MEMBER_INVITE_NOT_PENDING',
   'CONTEXT_REQUIRED',
   'CONTEXT_MISMATCH',
@@ -91,6 +94,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LOANER_FLEET_NOT_BOOKABLE',
   'LOANER_VEHICLE_OVERDUE',
   'PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN',
+  'PLATFORM_TENANT_SLUG_TAKEN',
+  // AUT-1505: the login screen explains a deactivated tenant.
+  'TENANT_INACTIVE',
   'LOCALE_UNSUPPORTED',
   'PLAN_STALE',
   'STAGING_TOTE_OCCUPIED',
@@ -149,8 +155,12 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'INVOICE_PAYMENT_TERMS_MISSING',
   'INVOICE_ITEM_DESCRIPTION_REQUIRED',
   'INVOICE_ITEM_QUANTITY_INVALID',
+  'INVOICE_ITEM_TAX_RATE_NOT_ALLOWED',
   'INVOICE_TOTAL_NEGATIVE',
+  'INVOICE_DRAFT_STALE',
+  'INVOICE_DRAFT_COST_BEARER_MISSING',
   'SALES_ORDER_HAS_INVOICE',
+  'SALES_ORDER_NO_ITEMS',
   'BRAND_EXTRACTION_UNAVAILABLE',
   'DRY_RUN_NOT_SUPPORTED',
   // Scanner integration type-3 errors (ADR-0044). The SOAP adapter maps them to A309xx status codes.
@@ -167,10 +177,16 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'SCANNER_SITE_NOT_ALLOWED',
   'API_KEYS_NOT_CONFIGURED',
   'API_KEY_SCOPE_EXCEEDS_CREATOR',
+  'PUBLIC_API_KEY_REQUIRED',
   'PUBLIC_API_WRITE_DISABLED',
   'WEBHOOK_URL_NOT_ALLOWED',
   'WEBHOOK_EVENT_TYPE_UNKNOWN',
+  'PURCHASE_INVOICE_NUMBER_REQUIRED',
+  'PURCHASE_INVOICE_LINE_DESCRIPTION_REQUIRED',
+  'PURCHASE_INVOICE_DUE_BEFORE_INVOICE_DATE',
+  'PURCHASE_INVOICE_UNIT_PRICE_NEGATIVE',
   'PURCHASE_INVOICE_QUANTITY_NOT_POSITIVE',
+  'PURCHASE_RECEIPT_EXCEEDS_REMAINING',
   'WEBHOOK_ENDPOINT_REVOKED',
   'EMPLOYEE_USER_ALREADY_LINKED',
   'EMPLOYEE_NOT_FOUND',
@@ -202,6 +218,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'IDEMPOTENCY_KEY_EXPIRED',
   'IDEMPOTENCY_KEY_REUSED',
   'INVENTORY_REVISION_CONFLICT',
+  'INVENTORY_ITEM_SKU_EXISTS',
+  // AUT-1461: part number already used (case-insensitive, per tenant).
+  'CATALOG_ITEM_SKU_TAKEN',
   'OPERATION_FENCED',
   'OPERATION_UNRESOLVED',
   'OUTCOME_UNAVAILABLE',
@@ -212,7 +231,20 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // AUT-1444: bin corrections. The adjust dialog shows the message at the quantity field.
   'STOCK_ADJUST_INSUFFICIENT_ON_HAND',
   'STOCK_ADJUST_ZERO_QUANTITY',
+  // AUT-1467: piece-counted items accept whole quantities only. Dialogs show it at the quantity field.
+  'STOCK_QUANTITY_NOT_WHOLE',
+  'STOCK_QUANTITY_TOO_LARGE',
+  'STOCK_ADJUST_COUNT_CONFLICT',
   'STOCK_LOCATION_NOT_STOCKABLE',
+  // AUT-1486: part request quantity cap. The request dialog shows the message at the quantity field.
+  'PART_REQUEST_QTY_TOO_LARGE',
+  // AUT-1543: purchase invoice caps. The bill form shows the message at the line.
+  'PURCHASE_INVOICE_QTY_TOO_LARGE',
+  'PURCHASE_INVOICE_UNIT_PRICE_TOO_LARGE',
+  'PURCHASE_INVOICE_TOTAL_TOO_LARGE',
+  // AUT-1571: purchase order item caps. The order screen shows the message at the item.
+  'PURCHASE_ORDER_QTY_TOO_LARGE',
+  'PURCHASE_ORDER_UNIT_COST_TOO_LARGE',
   // AS-5c sales picks (AUT-1203). The sales order screen shows the message inline.
   'SALES_PICK_INVALID_QUANTITY',
   'SALES_PICK_LINE_NOT_PICKABLE',
@@ -263,6 +295,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'CUSTOMER_IS_BILL_TO',
   'CUSTOMER_NAME_REQUIRED',
   'ATTENDANCE_SEQUENCE_INVALID',
+  'MECHANIC_ATTENDANCE_REQUIRED',
   'ATTENDANCE_NOTE_REQUIRED',
   'ATTENDANCE_EVENT_NOT_FOUND',
   'ATTENDANCE_EVENT_ALREADY_CANCELLED',
@@ -349,9 +382,13 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'EXPORT_SCOPE_INCOMPLETE',
   'EXPORT_SERIALIZER_UNSUPPORTED',
   'ACP_RKSV_UNAVAILABLE',
+  'LEGAL_ENTITY_NAME_TAKEN',
+  'LEGAL_ENTITY_HAS_ACTIVE_SITES',
   'FISCAL_PATH_DISABLED',
   'RECEIPT_WAREHOUSE_REQUIRED',
+  'PURCHASE_RECEIPT_ACCEPT_RESERVED',
   'PURCHASE_ORDER_COMPLETED_READ_ONLY',
+  'PURCHASE_ORDER_NO_ITEMS',
   'FISCAL_REGISTER_MISSING',
   'SETTLEMENT_NOT_IN_SLICE',
   'SETTLEMENT_NOTHING_OUTSTANDING',
@@ -629,8 +666,18 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'SAVED_VIEW_DUPLICATE',
   'SAVED_VIEW_INVALID',
   'ALREADY_IMPORTED',
+  // Server-backed dashboard widgets (AUT-1256).
+  'DASHBOARD_WIDGET_LIMIT',
+  'DASHBOARD_WIDGET_INVALID',
   // Duplicate vendor bill number on a purchase invoice (AUT-1524). The bill form shows it at the number field.
   'PURCHASE_INVOICE_DUPLICATE_NUMBER',
+  // Cancel a posted bill and copy it as a draft (AUT-1539). The detail page shows them in the cancel dialog.
+  'PURCHASE_INVOICE_NOT_CANCELLABLE',
+  'PURCHASE_INVOICE_HAS_PAYMENTS',
+  'PURCHASE_INVOICE_CANCEL_REASON_REQUIRED',
+  'PURCHASE_INVOICE_NOT_COPYABLE',
+  // Bill total differs from the document total at posting (AUT-1534). The bill page asks for confirmation.
+  'PURCHASE_INVOICE_TOTAL_MISMATCH',
   // Legal entity master data (AUT-1638). The settings form shows each field issue at its field.
   'LEGAL_ENTITY_VALIDATION_FAILED',
   'LEGAL_ENTITY_IBAN_INVALID',
@@ -758,6 +805,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   ],
   // Names the customer of the same tenant that already uses the email (AUT-1238).
   CUSTOMER_EMAIL_TAKEN: ['existingCustomerId', 'existingCustomerName'],
+  PLATFORM_TENANT_SLUG_TAKEN: ['existingTenantName', 'suggestedSlug'],
   // Month number (1-12) the fiscal year starts in, so the text can name the boundary.
   EXPORT_RANGE_CROSSES_FISCAL_YEAR: ['fiscalYearStartMonth'],
   PICK_STOCK_SHORTAGE: [
@@ -784,6 +832,15 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'requested',
     'available',
   ],
+  STOCK_QUANTITY_TOO_LARGE: ['max'],
+  PART_REQUEST_QTY_TOO_LARGE: ['max'],
+  // 1-based position of the invalid line and the comma-joined rates allowed for the legal entity.
+  INVOICE_ITEM_TAX_RATE_NOT_ALLOWED: ['line', 'rates'],
+  PURCHASE_INVOICE_QTY_TOO_LARGE: ['max'],
+  PURCHASE_INVOICE_UNIT_PRICE_TOO_LARGE: ['max'],
+  PURCHASE_INVOICE_TOTAL_TOO_LARGE: ['max'],
+  PURCHASE_ORDER_QTY_TOO_LARGE: ['max'],
+  PURCHASE_ORDER_UNIT_COST_TOO_LARGE: ['max'],
   WORKSHOP_PICK_STAGING_INCOMPLETE: ['lineId', 'itemNo'],
   WORKSHOP_PICK_SOURCE_BIN_MISSING: ['itemNo'],
   WORKSHOP_PICK_STOCK_MISSING: ['itemNo'],
@@ -823,6 +880,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   WORKSHOP_ESTIMATE_NOT_APPROVED: ['estimateNumber', 'estimateStatus'],
   // Names the bin and its on-hand quantity so the client can say how much is left.
   STOCK_ADJUST_INSUFFICIENT_ON_HAND: ['locationName', 'available'],
+  // Count-mode correction: names the bin and its current on-hand quantity.
+  STOCK_ADJUST_COUNT_CONFLICT: ['locationName', 'available'],
   // Names the first line, and all lines (comma-joined), whose posting would take on-hand below reserved.
   INVENTORY_COUNT_POSTING_BELOW_RESERVED: [
     'sku',
@@ -831,6 +890,9 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   ],
   // Names the other stocktake that already counts these bins, and the first bin it was already posted for.
   INVENTORY_COUNT_OVERLAP: ['countNumber', 'countId'],
+  // Names the SKU and the item that already holds it, so the client can link to it.
+  INVENTORY_ITEM_SKU_EXISTS: ['sku', 'itemId'],
+  PURCHASE_RECEIPT_EXCEEDS_REMAINING: ['sku', 'remaining'],
   // Names how many lines still have no count entry.
   INVENTORY_COUNT_UNCOUNTED_LINES: ['uncountedCount'],
   INVENTORY_COUNT_POSTING_ALREADY_BOOKED: [
@@ -847,6 +909,7 @@ const CLIENT_SAFE_HTTP_ERROR_NULLABLE_DETAIL_KEYS: Partial<
   Record<string, readonly string[]>
 > = {
   IMPORT_APPLY_IN_PROGRESS: ['leaseExpiresAt'],
+  INVENTORY_ITEM_SKU_EXISTS: ['itemId'],
 };
 
 export function isClientSafeOperationalHttpError(

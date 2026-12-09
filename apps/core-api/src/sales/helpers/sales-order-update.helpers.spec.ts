@@ -247,22 +247,24 @@ describe('sales-order-update.helpers', () => {
       ]);
     });
 
-    it('rejects replacement items missing catalog_item_id', async () => {
-      await expect(
-        prepareReplacementItems(
-          prisma as never,
-          'tenant-1',
-          [
-            {
-              description: 'Oil Filter',
-              quantity: 3,
-              unit_price: 10,
-              tax_rate: 20,
-            },
-          ],
-          AT_POLICY,
-        ),
-      ).rejects.toThrow('Each sales order item must include catalog_item_id');
+    it('accepts replacement items without catalog_item_id as free lines', async () => {
+      const result = await prepareReplacementItems(
+        prisma as never,
+        'tenant-1',
+        [
+          {
+            description: 'Altbatterie Pfand',
+            quantity: 1,
+            unit_price: 15,
+            tax_rate: 20,
+          },
+        ],
+        AT_POLICY,
+      );
+
+      expect(result.items).toHaveLength(1);
+      expect(result.items[0].catalog_item_id).toBeNull();
+      expect(Number(result.totalAmount)).toBe(15);
     });
   });
 
@@ -291,6 +293,7 @@ describe('sales-order-update.helpers', () => {
 
     const stored = (id: string, quantity: number) => ({
       id,
+      position: 0,
       catalog_item_id: 'item-1',
       description: 'Oil Filter',
       quantity: new Prisma.Decimal(quantity),
@@ -352,6 +355,26 @@ describe('sales-order-update.helpers', () => {
       });
 
       expect(tx.salesOrderItem.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('AUT-1629: persists the requested line order for unchanged and new lines', async () => {
+      tx.salesOrderItem.findMany.mockResolvedValue([stored('keep', 1)]);
+
+      await reconcileSalesOrderItems(tx as never, {
+        salesOrderId: 'so-1',
+        tenantId: 'tenant-1',
+        items: [{ ...make('new', 1), generatedId: true }, make('keep', 1)],
+      });
+
+      expect(tx.salesOrderItem.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ id: 'keep' }),
+          data: { position: 1 },
+        }),
+      );
+      expect(tx.salesOrderItem.createMany).toHaveBeenCalledWith({
+        data: [expect.objectContaining({ id: 'new', position: 0 })],
+      });
     });
 
     it('does not release when quantity grows', async () => {

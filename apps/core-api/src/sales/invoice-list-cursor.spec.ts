@@ -1,6 +1,8 @@
 import {
   buildInvoiceListWhere,
   invoiceListFilterContext,
+  parseInvoiceSearchAmount,
+  invoiceListNeedsBalance,
   parseInvoiceStatusFilter,
   resolveInvoiceCursorLimit,
   resolveInvoiceCursorSort,
@@ -96,12 +98,80 @@ describe('invoice list cursor helpers', () => {
     expect(customerBranch.customer.is.AND).toHaveLength(2);
   });
 
+  it.each([
+    ['1068', '1068.00'],
+    ['1068.00', '1068.00'],
+    ['1068,00', '1068.00'],
+    ['1.068,00', '1068.00'],
+    ['1.068', '1068.00'],
+    ['12,5', '12.50'],
+    ['W-12345AB', null],
+    ['2026-0007', null],
+    ['1.2.3', null],
+  ])('WHEN the search is %s THEN the exact amount is %s', (search, amount) => {
+    expect(parseInvoiceSearchAmount(search)).toBe(amount);
+  });
+
+  it('WHEN the search is a plate THEN the invoice vehicle is matched on the normalized plate inside the tenant', () => {
+    const withHyphen = buildInvoiceListWhere('tenant-1', {
+      search: 'W-12345AB',
+    });
+    const withoutHyphen = buildInvoiceListWhere('tenant-1', {
+      search: 'w12345ab',
+    });
+    const vehicleBranch = {
+      vehicle: {
+        is: {
+          tenant_id: 'tenant-1',
+          OR: expect.arrayContaining([
+            { plate_normalized: { contains: 'W12345AB' } },
+          ]),
+        },
+      },
+    };
+
+    expect(withHyphen.OR).toContainEqual(vehicleBranch);
+    expect(withoutHyphen.OR).toContainEqual(vehicleBranch);
+  });
+
+  it('WHEN the search is an order number THEN the sales and workshop order of the invoice are matched inside the tenant', () => {
+    const where = buildInvoiceListWhere('tenant-1', { search: 'SO-2026-6' });
+
+    expect(where.OR).toContainEqual({
+      sales_order: {
+        is: {
+          tenant_id: 'tenant-1',
+          order_number: { contains: 'SO-2026-6', mode: 'insensitive' },
+        },
+      },
+    });
+    expect(where.OR).toContainEqual({
+      workshop_order: {
+        is: {
+          tenant_id: 'tenant-1',
+          order_number: { contains: 'SO-2026-6', mode: 'insensitive' },
+        },
+      },
+    });
+  });
+
+  it('WHEN the search is an amount THEN the gross total is compared exactly, and plain text adds no amount filter', () => {
+    expect(
+      buildInvoiceListWhere('t', { search: '1.068,00' }).OR,
+    ).toContainEqual({ total_gross: '1068.00' });
+    expect(
+      JSON.stringify(buildInvoiceListWhere('t', { search: 'Moser' }).OR),
+    ).not.toContain('total_gross');
+  });
+
   it('WHEN the search matches an invoice status THEN the status is searched, otherwise it is not', () => {
     const withStatus = buildInvoiceListWhere('t', { search: 'pai' });
     const withoutStatus = buildInvoiceListWhere('t', { search: 'RE-2026' });
 
     expect(withStatus.OR).toContainEqual({ status: { in: ['PAID'] } });
-    expect(withoutStatus.OR).toHaveLength(3);
+    expect(withoutStatus.OR).not.toContainEqual({
+      status: expect.anything(),
+    });
   });
 
   it('WHEN the search only differs in surrounding blanks THEN the cursor filter context is equal', () => {
@@ -136,16 +206,38 @@ describe('invoice list cursor helpers', () => {
     });
   });
 
-  it('WHEN the status is OVERDUE THEN issued or finalized invoices past their due date match', () => {
-    const where = buildInvoiceListWhere('tenant-1', { status: 'OVERDUE' }, NOW);
+  it('WHEN the status is OVERDUE THEN issued or finalized invoices past their due date with a balance match', () => {
+    const where = buildInvoiceListWhere('tenant-1', { status: 'OVERDUE' }, NOW, ['inv-1']);
     expect(where.AND).toContainEqual({
       OR: [
         {
           status: { in: ['FINALIZED', 'ISSUED'] },
           due_date: { lt: new Date('2030-06-15T00:00:00.000Z') },
+          id: { in: ['inv-1'] },
         },
       ],
     });
+  });
+
+  it('WHEN the status is OPEN THEN only issued or finalized invoices with a balance match, without a due date condition', () => {
+    const where = buildInvoiceListWhere('tenant-1', { status: 'OPEN' }, NOW, ['inv-1']);
+    expect(where.AND).toContainEqual({
+      OR: [{ status: { in: ['FINALIZED', 'ISSUED'] }, id: { in: ['inv-1'] } }],
+    });
+  });
+
+  it('WHEN no invoice has a balance THEN OPEN matches the empty id list instead of every invoice', () => {
+    const where = buildInvoiceListWhere('tenant-1', { status: 'OPEN' }, NOW);
+    expect(where.AND).toContainEqual({
+      OR: [{ status: { in: ['FINALIZED', 'ISSUED'] }, id: { in: [] } }],
+    });
+  });
+
+  it('WHEN the status is only DRAFT or PAID THEN no balance lookup is needed, for OPEN and OVERDUE it is', () => {
+    expect(invoiceListNeedsBalance({ status: 'DRAFT,PAID' })).toBe(false);
+    expect(invoiceListNeedsBalance({})).toBe(false);
+    expect(invoiceListNeedsBalance({ status: 'OPEN' })).toBe(true);
+    expect(invoiceListNeedsBalance({ status: 'DRAFT,OVERDUE' })).toBe(true);
   });
 
   it('WHEN status and search are combined THEN both must match', () => {
@@ -160,6 +252,9 @@ describe('invoice list cursor helpers', () => {
           { invoice_number: { contains: 'RE-2026', mode: 'insensitive' } },
           expect.objectContaining({ customer: expect.anything() }),
           { draft_number: { contains: 'RE-2026', mode: 'insensitive' } },
+          expect.objectContaining({ vehicle: expect.anything() }),
+          expect.objectContaining({ sales_order: expect.anything() }),
+          expect.objectContaining({ workshop_order: expect.anything() }),
         ],
       }),
       { OR: [{ status: { in: ['PAID'] } }] },

@@ -13,6 +13,7 @@ import {
   useMyLeave,
   useTeamLeave,
 } from '@/api/hr'
+import { useMonthHolidays } from '@/components/hr/useMonthHolidays'
 import { LeaveBookingSheet, type LeaveEmployee } from '@/components/hr/LeaveBookingSheet'
 import { TeamLeaveMonthGrid } from '@/components/hr/TeamLeaveMonthGrid'
 import { DataTable } from '@/components/data-table/DataTable'
@@ -108,6 +109,7 @@ export default function HrLeavePage() {
   const monthRange = getMonthRange(month)
   const myLeaveQuery = useMyLeave(year)
   const teamLeaveQuery = useTeamLeave(monthRange.from, monthRange.to)
+  const holidays = useMonthHolidays(monthRange)
   const employeesQuery = useEmployees({ includeInactive: false, limit: 100 })
   const cancelLeave = useCancelLeave()
   const { selectedBooking, openBookingDetail } = useLeaveBookingDetail(setSheetOpen)
@@ -263,6 +265,8 @@ export default function HrLeavePage() {
             employees={leaveEmployees}
             leaveRequests={teamLeaveQuery.data ?? []}
             canBook={isManager}
+            holidays={holidays}
+            today={tenantToday}
             onEmptyCellClick={(employeeId, date) => openCreateSheet(employeeId, date, date)}
             onBookedCellClick={openBookingDetail}
           />

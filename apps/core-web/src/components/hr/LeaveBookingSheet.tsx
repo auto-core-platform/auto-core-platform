@@ -12,6 +12,7 @@ import {
 } from '@/api/hr'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
+import { LeaveBookingEditForm } from '@/components/hr/LeaveBookingEditForm'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import type { HrLeaveSheetCancel } from '@/features/actions/hr-actions'
 import { StatusBadge } from '@/components/status/StatusBadge'
@@ -94,6 +95,15 @@ function getInitialFormState(
   }
 }
 
+function withStartOn(state: LeaveFormState, startOn: string): LeaveFormState {
+  const endOn = startOn && state.endOn && state.endOn < startOn ? startOn : state.endOn
+  return { ...state, startOn, endOn }
+}
+
+function isEndBeforeStart(state: LeaveFormState): boolean {
+  return Boolean(state.startOn && state.endOn && state.endOn < state.startOn)
+}
+
 function getNotePayload(note: string): Pick<CreateLeavePayload, 'note'> {
   const normalizedNote = note.trim()
   return normalizedNote ? { note: normalizedNote } : {}
@@ -108,46 +118,43 @@ function getBookingAverageWorkday(booking: LeaveRequest, employee: LeaveEmployee
   return owner?.averageWorkdayMinutes ?? 0
 }
 
-function LeaveSheetTitles({ isView, t }: { isView: boolean; t: TFunction<'hr'> }) {
-  const scope = isView ? 'view' : 'book'
+function LeaveSheetTitles({ scope, t }: { scope: 'view' | 'book' | 'edit'; t: TFunction<'hr'> }) {
   return (
     <div className='space-y-2'>
-      <SheetTitle>{t(`leave.bookingSheet.${scope}Title`)}</SheetTitle>
+      <SheetTitle>{t(`leave.bookingSheet.${scope === 'edit' ? 'view' : scope}Title`)}</SheetTitle>
       <SheetDescription>{t(`leave.bookingSheet.${scope}Description`)}</SheetDescription>
     </div>
   )
 }
 
-function LeaveSheetAction({
-  booking,
-  isPending,
-  cancel,
-  t,
-}: {
-  booking?: LeaveRequest | null
-  isPending: boolean
-  cancel?: HrLeaveSheetCancel
-  t: TFunction<'hr'>
-}) {
-  const access = useAccess()
-  if (booking) {
-    if (!cancel) return null
-    return (
-      <RegistryActionButton
-        action={cancel.action}
-        record={cancel.record}
-        runContext={cancel.context}
-        access={access}
-        variant='destructive'
-        showIcon={false}
-        className='max-sm:min-h-11'
-      />
-    )
-  }
+function LeaveSheetAction({ isPending, invalid, t }: { isPending: boolean; invalid: boolean; t: TFunction<'hr'> }) {
   return (
-    <Button type='submit' form='leave-booking-form' disabled={isPending}>
+    <Button type='submit' form='leave-booking-form' disabled={isPending || invalid} className='min-h-11'>
       {isPending ? t('leave.bookingSheet.saving') : t('leave.bookLeave')}
     </Button>
+  )
+}
+
+function LeaveBookingActions({ cancel }: { cancel?: HrLeaveSheetCancel }) {
+  const access = useAccess()
+  const edit = cancel?.edit
+  return (
+    <div className='flex gap-2'>
+      {[edit, cancel].map((item) =>
+        item ? (
+          <RegistryActionButton
+            key={item.action.id}
+            action={item.action}
+            record={item.record}
+            runContext={item.context}
+            access={access}
+            variant={item === cancel ? 'destructive' : 'outline'}
+            showIcon={false}
+            className='max-sm:min-h-11'
+          />
+        ) : null,
+      )}
+    </div>
   )
 }
 
@@ -195,6 +202,87 @@ function LeaveBookingDetails({
   )
 }
 
+function LeaveBookingView({
+  booking,
+  employeeName,
+  avgMinutesPerWorkday,
+  cancel,
+  onClose,
+  t,
+}: {
+  booking: LeaveRequest
+  employeeName: string
+  avgMinutesPerWorkday: number
+  cancel?: HrLeaveSheetCancel
+  onClose: () => void
+  t: TFunction<'hr'>
+}) {
+  const edit = cancel?.edit
+  const editing = Boolean(edit?.editing)
+  return (
+    <>
+      <SheetHeader className='mb-6 flex-row items-start justify-between text-left'>
+        <LeaveSheetTitles scope={editing ? 'edit' : 'view'} t={t} />
+      </SheetHeader>
+      {editing ? (
+        <LeaveBookingEditForm key={booking.id} booking={booking} t={t} onCancel={() => edit?.onEditingChange(false)} onSaved={onClose} />
+      ) : (
+        <>
+          <div className='mb-6'>
+            <LeaveBookingActions cancel={cancel} />
+          </div>
+          <LeaveBookingDetails booking={booking} employeeName={employeeName} avgMinutesPerWorkday={avgMinutesPerWorkday} t={t} />
+        </>
+      )}
+    </>
+  )
+}
+
+function LeaveDateRangeFields({
+  startOn,
+  minStartOn,
+  endOn,
+  invalid,
+  onStartChange,
+  onEndChange,
+  t,
+}: {
+  startOn: string
+  minStartOn?: string
+  endOn: string
+  invalid: boolean
+  onStartChange: (value: string) => void
+  onEndChange: (value: string) => void
+  t: TFunction<'hr'>
+}) {
+  return (
+    <div className='grid gap-4 sm:grid-cols-2'>
+      <div className='space-y-2'>
+        <Label htmlFor='leave-start'>{t('leave.bookingSheet.start')}</Label>
+        <Input id='leave-start' type='date' min={minStartOn} value={startOn} onChange={(event) => onStartChange(event.target.value)} required />
+      </div>
+      <div className='space-y-2'>
+        <Label htmlFor='leave-end'>{t('leave.bookingSheet.end')}</Label>
+        <Input
+          id='leave-end'
+          type='date'
+          min={startOn || undefined}
+          aria-invalid={invalid || undefined}
+          aria-describedby={invalid ? 'leave-end-error' : undefined}
+          value={endOn}
+          onChange={(event) => onEndChange(event.target.value)}
+          required
+        />
+        {invalid ? (
+          <p id='leave-end-error' role='alert' className='text-sm text-destructive'>
+            {t('leave.bookingSheet.endBeforeStart')}
+          </p>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
 export function LeaveBookingSheet({
   open,
   onOpenChange,
@@ -226,6 +314,7 @@ export function LeaveBookingSheet({
     setErrorMessage(null)
   }, [employee, initialEmployeeId, initialStartOn, initialEndOn, open, timezone, minStartOn])
 
+  const endBeforeStart = isEndBeforeStart(formState)
   const planned = useLeavePlannedOrders(formState.employeeId, formState.startOn, formState.endOn, timezone, open && !booking)
 
   const isPending = createLeave.isPending || createEmployeeLeave.isPending
@@ -233,6 +322,7 @@ export function LeaveBookingSheet({
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setErrorMessage(null)
+    if (endBeforeStart) return
 
     try {
       if (isManager) {
@@ -266,19 +356,23 @@ export function LeaveBookingSheet({
         className='w-full overflow-y-auto sm:max-w-xl'
         {...(booking ? { 'data-table-row': 'true', 'data-row-id': booking.id } : {})}
       >
-        <SheetHeader className='mb-6 flex-row items-start justify-between text-left'>
-          <LeaveSheetTitles isView={Boolean(booking)} t={t} />
-          <LeaveSheetAction booking={booking} isPending={isPending} cancel={cancel} t={t} />
-        </SheetHeader>
-
         {booking ? (
-          <LeaveBookingDetails
+          <LeaveBookingView
             booking={booking}
             employeeName={getBookingEmployeeName(booking, employees)}
             avgMinutesPerWorkday={getBookingAverageWorkday(booking, employee, employees)}
+            cancel={cancel}
+            onClose={() => onOpenChange(false)}
             t={t}
           />
         ) : (
+          <SheetHeader className='mb-6 flex-row items-start justify-between text-left'>
+            <LeaveSheetTitles scope='book' t={t} />
+            <LeaveSheetAction isPending={isPending} invalid={endBeforeStart} t={t} />
+          </SheetHeader>
+        )}
+
+        {booking ? null : (
           <form id='leave-booking-form' onSubmit={handleSubmit} className='space-y-5'>
             <div className='space-y-2'>
               <Label htmlFor='leave-employee'>{t('leave.bookingSheet.employee')}</Label>
@@ -302,33 +396,15 @@ export function LeaveBookingSheet({
               )}
             </div>
 
-            <div className='grid gap-4 sm:grid-cols-2'>
-              <div className='space-y-2'>
-                <Label htmlFor='leave-start'>{t('leave.bookingSheet.start')}</Label>
-                <Input
-                  id='leave-start'
-                  type='date'
-                  min={minStartOn}
-                  value={formState.startOn}
-                  onChange={(event) => {
-                    setFormState((current) => ({ ...current, startOn: event.target.value }))
-                  }}
-                  required
-                />
-              </div>
-              <div className='space-y-2'>
-                <Label htmlFor='leave-end'>{t('leave.bookingSheet.end')}</Label>
-                <Input
-                  id='leave-end'
-                  type='date'
-                  value={formState.endOn}
-                  onChange={(event) => {
-                    setFormState((current) => ({ ...current, endOn: event.target.value }))
-                  }}
-                  required
-                />
-              </div>
-            </div>
+            <LeaveDateRangeFields
+              startOn={formState.startOn}
+              minStartOn={minStartOn}
+              endOn={formState.endOn}
+              invalid={endBeforeStart}
+              onStartChange={(value) => setFormState((current) => withStartOn(current, value))}
+              onEndChange={(value) => setFormState((current) => ({ ...current, endOn: value }))}
+              t={t}
+            />
 
             <LeaveYearSplitHint startOn={formState.startOn} endOn={formState.endOn} />
             <LeaveMissingHolidaysHint startOn={formState.startOn} endOn={formState.endOn} />

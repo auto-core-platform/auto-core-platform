@@ -103,6 +103,10 @@ export const CLASSIFIED_OPERATIONS: OperationTable = {
     'platform_admin',
     'Platform super-admin only. Tenant provisioning, outside tenant roles.',
   ),
+  'PlatformAdminController.listMembers': classified(
+    'platform_admin',
+    'Platform super-admin only. Read-only member list of one explicit tenant.',
+  ),
   'PlatformAdminController.inviteAdmin': classified(
     'platform_admin',
     'Platform super-admin only. Invites the first tenant admin into an explicit tenant.',
@@ -110,6 +114,10 @@ export const CLASSIFIED_OPERATIONS: OperationTable = {
   'PlatformAdminController.update': classified(
     'platform_admin',
     'Platform super-admin only. Tenant provisioning, outside tenant roles.',
+  ),
+  'PlatformAdminController.findHistory': classified(
+    'platform_admin',
+    'Platform super-admin only. Platform change history of one tenant.',
   ),
   'PlatformSessionController.getSession': classified(
     'platform_admin',

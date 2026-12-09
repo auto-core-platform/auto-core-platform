@@ -9,7 +9,13 @@ import {
   canAssignWorkshopOrderMechanic,
   canBookLeave,
   canCheckInWorkshopOrder,
+  canCreateBillFromPurchaseOrder,
+  canCreatePurchaseOrder,
   canCreateStockTransfer,
+  canDeletePurchaseOrder,
+  canReceivePurchaseOrder,
+  canSendPurchaseOrder,
+  canUpdatePurchaseOrder,
   canCreateWorkshopEntry,
   canDeleteCustomerFromList,
   canEditBillTo,
@@ -95,6 +101,13 @@ const BEFORE: readonly [string, (access: Access | null | undefined) => boolean, 
   ['canBookLeave', canBookLeave, EVERYONE],
   ['canManagePurchaseOrders', canManagePurchaseOrders, NOT_TECH],
   ['canManageVendors', canManageVendors, NOT_TECH],
+  // AUT-1554: each order action follows its own permission; DEMO only reads and ACCOUNTING holds none.
+  ['canCreatePurchaseOrder', canCreatePurchaseOrder, BACK_OFFICE],
+  ['canUpdatePurchaseOrder', canUpdatePurchaseOrder, BACK_OFFICE],
+  ['canDeletePurchaseOrder', canDeletePurchaseOrder, BACK_OFFICE],
+  ['canSendPurchaseOrder', canSendPurchaseOrder, BACK_OFFICE],
+  ['canReceivePurchaseOrder', canReceivePurchaseOrder, BACK_OFFICE],
+  ['canCreateBillFromPurchaseOrder', canCreateBillFromPurchaseOrder, BACK_OFFICE],
   ['canWriteTyreSet', canWriteTyreSet, BACK_OFFICE],
   ['canPrintTyreSetTag', canPrintTyreSetTag, EVERYONE],
   ['canCreateStockTransfer', canCreateStockTransfer, NOT_TECH],
@@ -116,7 +129,7 @@ describe('action-role-predicates', () => {
   it('limits sales order delete to back-office roles and draft orders without an invoice', () => {
         expect(isSalesOrderDraftDeletable({ status: 'DRAFT', invoice: null })).toBe(true)
     expect(isSalesOrderDraftDeletable({ status: 'CONFIRMED', invoice: null })).toBe(false)
-    expect(isSalesOrderDraftDeletable({ status: 'DRAFT', invoice: { id: 'inv-1' } })).toBe(false)
+    expect(isSalesOrderDraftDeletable({ status: 'DRAFT', invoice: { id: 'inv-1', status: 'DRAFT' } })).toBe(false)
   })
 
   it('evaluates workshop order status predicates consistently', () => {

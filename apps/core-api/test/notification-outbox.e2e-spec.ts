@@ -94,6 +94,17 @@ describe('Notification outbox: WAITING_CUSTOMER (e2e)', () => {
       });
       mechanicId = mechanic.id;
 
+      // AUT-1492: starting a task needs an attendance (clocked in).
+      await basePrisma.attendanceEvent.create({
+        data: {
+          tenant_id: tenantId,
+          employee_id: mechanic.id,
+          type: 'CLOCK_IN',
+          source: 'SELF',
+          occurred_at: new Date(Date.now() - 60_000),
+        },
+      });
+
       const customer = await basePrisma.customer.create({
         data: {
           tenant_id: tenantId,

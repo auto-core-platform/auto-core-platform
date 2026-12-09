@@ -1,3 +1,5 @@
+import { findLatestMechanicFinding } from './mechanic-latest-finding.js';
+import { assertPartRequestQtyWithinLimit } from './part-request-quantity.js';
 import { AtpService } from '../inventory/atp.service.js';
 import { lockReservationRows } from '../workshop/workshop-task.helpers.js';
 import { reserveNewPartLines } from '../workshop/workshop-line-reservation.helpers.js';
@@ -36,6 +38,7 @@ import type {
   RequestPartDto,
   RequestPartResponseDto,
 } from './dto/request-part.dto.js';
+import { mechanicFindingMediaPurposeFilter } from '../workshop/workshop-media-purpose.helpers.js';
 import { listBlockingPartLineIds } from '../parts-requisition/parts-requisition.helpers.js';
 import { buildPartRequestedNotification } from './mechanic-part-request.notification.js';
 import { buildWaitingCustomerNotification } from './mechanic-waiting-customer.notification.js';
@@ -48,8 +51,12 @@ import {
   QUEUE_ORDER_STATUSES,
   buildScheduledDateFilter,
   mapToMechanicQueueItem,
+  sortMechanicQueueItems,
   mapToMechanicTaskDetail,
+  sumLaborMinutes,
+  type RunningTaskRecord,
 } from './mechanic-queue.mapper.js';
+import { ensureMechanicClockedIn } from './mechanic-attendance.js';
 import {
   closeLaborEntryAndTransitionTask,
   completeLaborAndTask,
@@ -130,6 +137,12 @@ export class MechanicExecutionService {
             part_execution_status: true,
           },
         },
+        labor_entries: {
+          where: { employee_id: mechanicId, ended_at: null },
+          select: { started_at: true },
+          orderBy: { started_at: 'desc' },
+          take: 1,
+        },
       },
       orderBy: [
         { sequence: 'asc' },
@@ -138,7 +151,7 @@ export class MechanicExecutionService {
       ],
     });
 
-    return tasks.map(mapToMechanicQueueItem);
+    return sortMechanicQueueItems(tasks.map(mapToMechanicQueueItem));
   }
 
   /**
@@ -188,8 +201,17 @@ export class MechanicExecutionService {
         employee_id: mechanicId,
         ended_at: null,
       },
-      select: { id: true },
+      select: { id: true, started_at: true },
     });
+    const laborEntries = await this.prisma.laborEntry.findMany({
+      where: { tenant_id: tenantId, workshop_task_id: taskId },
+      select: { started_at: true, ended_at: true },
+    });
+
+    const runningElsewhere =
+      openLaborEntry === null
+        ? await this.findRunningElsewhere(tenantId, mechanicId, taskId)
+        : null;
 
     const reservations = await this.prisma.partsReservation.findMany({
       where: {
@@ -210,11 +232,70 @@ export class MechanicExecutionService {
       reservations,
     );
 
-    return mapToMechanicTaskDetail(
-      task,
-      openLaborEntry !== null,
-      blockingLineIds,
+    const latestFinding = await findLatestMechanicFinding(
+      this.prisma,
+      tenantId,
+      taskId,
     );
+
+    // Same authorization as `MechanicFindingService.resolveAuthorizedMedia`, so the UI can show what a finding carries.
+    const media = await this.prisma.workshopMedia.findMany({
+      where: {
+        tenant_id: tenantId,
+        workshop_task_id: taskId,
+        workshop_order_id: task.workshop_order_id,
+        uploaded_by_employee_id: mechanicId,
+        purpose: mechanicFindingMediaPurposeFilter(),
+      },
+      select: { id: true },
+    });
+
+    return {
+      ...mapToMechanicTaskDetail(
+        task,
+        openLaborEntry !== null,
+        blockingLineIds,
+        {
+          startedAt: openLaborEntry?.started_at ?? null,
+          minutesTotal: sumLaborMinutes(laborEntries, new Date()),
+        },
+        runningElsewhere,
+        latestFinding,
+      ),
+      mediaIds: media.map((row) => row.id),
+    };
+  }
+
+  /** The task the mechanic is currently clocked in on, if it is not `taskId`. */
+  private async findRunningElsewhere(
+    tenantId: string,
+    mechanicId: string,
+    taskId: string,
+  ): Promise<RunningTaskRecord | null> {
+    return this.prisma.laborEntry.findFirst({
+      where: {
+        tenant_id: tenantId,
+        employee_id: mechanicId,
+        ended_at: null,
+        workshop_task_id: { not: taskId },
+      },
+      orderBy: { started_at: 'desc' },
+      select: {
+        started_at: true,
+        workshop_task: {
+          select: {
+            id: true,
+            title: true,
+            workshop_order: {
+              select: {
+                order_number: true,
+                vehicle: { select: { plate: true } },
+              },
+            },
+          },
+        },
+      },
+    });
   }
 
   // ─── Execution Engine ──────────────────────────────────────────────────────
@@ -229,6 +310,7 @@ export class MechanicExecutionService {
   async startTask(
     mechanicId: string,
     taskId: string,
+    clockIn = false,
   ): Promise<MechanicTaskDetailDto> {
     const tenantId = await this.tenantContext.getTenantId();
 
@@ -276,6 +358,11 @@ export class MechanicExecutionService {
       task.status === WorkshopTaskStatus.IN_PROGRESS;
 
     await this.prisma.$transaction(async (tx) => {
+      await ensureMechanicClockedIn(tx, {
+        tenantId,
+        employeeId: mechanicId,
+        clockIn,
+      });
       await startLaborAndTransitionTask(tx, {
         tenantId,
         taskId,
@@ -398,6 +485,11 @@ export class MechanicExecutionService {
       targetTask.status === WorkshopTaskStatus.IN_PROGRESS;
 
     const pushRowIds = await this.prisma.$transaction(async (tx) => {
+      await ensureMechanicClockedIn(tx, {
+        tenantId,
+        employeeId: mechanicId,
+        clockIn: dto.clockIn === true,
+      });
       // Close previous labor entry and transition previous task.
       await closeLaborEntryAndTransitionTask(tx, {
         tenantId,
@@ -748,6 +840,7 @@ export class MechanicExecutionService {
     taskId: string,
     dto: RequestPartDto,
   ): Promise<RequestPartResponseDto> {
+    assertPartRequestQtyWithinLimit(dto.qty);
     const tenantId = await this.tenantContext.getTenantId();
 
     const task = await this.prisma.workshopTask.findFirst({
@@ -771,17 +864,19 @@ export class MechanicExecutionService {
       `Cannot add parts to completed task ${taskId}.`,
     );
 
-    const itemNo = dto.itemNo.trim();
+    const itemNo = (dto.itemNo ?? '').trim();
     // Tenant-scoped lookup: a part number that is a catalog article links the line, so price, stock
     // and picking run as for any catalog line. Anything else stays a requested free-text line.
-    const catalogItem = await this.prisma.catalogItem.findFirst({
-      where: {
-        tenant_id: tenantId,
-        sku: { equals: itemNo, mode: 'insensitive' },
-        superseded_by_id: null,
-      },
-      select: { id: true, sku: true, name: true, retail_price: true },
-    });
+    const catalogItem = itemNo
+      ? await this.prisma.catalogItem.findFirst({
+          where: {
+            tenant_id: tenantId,
+            sku: { equals: itemNo, mode: 'insensitive' },
+            superseded_by_id: null,
+          },
+          select: { id: true, sku: true, name: true, retail_price: true },
+        })
+      : null;
 
     let pushRowIds: string[] = [];
     const lineItem = await this.prisma.$transaction(async (tx) => {

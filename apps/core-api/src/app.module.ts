@@ -9,6 +9,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { ScheduleModule } from '@nestjs/schedule';
 import { AppController } from './app.controller.js';
+import { AccountingWriteGuard } from './permissions/accounting-write.guard.js';
 import { AppService } from './app.service.js';
 import { TenantContextMiddleware } from './common/services/tenant-context.middleware.js';
 import { InventoryModule } from './inventory/inventory.module.js';
@@ -85,6 +86,7 @@ import { DryRunModule } from './dry-run/dry-run.module.js';
 import { MarginRuleModule } from './margin-rule/margin-rule.module.js';
 import { SettlementModule } from './settlement/settlement.module.js';
 import { SearchModule } from './search/search.module.js';
+import { DashboardWidgetsModule } from './dashboard-widgets/dashboard-widgets.module.js';
 import { SavedViewsModule } from './saved-views/saved-views.module.js';
 import { CustomFieldsModule } from './custom-fields/custom-fields.module.js';
 import { OnlineBookingModule } from './online-booking/online-booking.module.js';
@@ -159,6 +161,7 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     SettlementModule,
     SearchModule,
     SavedViewsModule,
+    DashboardWidgetsModule,
     CustomFieldsModule,
     OnlineBookingModule,
     AgentPolicyModule,
@@ -188,6 +191,11 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     {
       provide: APP_GUARD,
       useClass: JwtAuthGuard,
+    },
+    // AUT-2420: interim ACCOUNTING write restriction; must run after JwtAuthGuard sets request.user.
+    {
+      provide: APP_GUARD,
+      useClass: AccountingWriteGuard,
     },
   ],
 })

@@ -58,6 +58,12 @@ export const INVENTORY_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO,
     'site',
   ),
+  'InventoryController.getStockAtOtherSites': op(
+    'stock.read',
+    BACK_OFFICE_DEMO,
+    'site',
+  ),
+  'InventoryController.stockAtSite': op('stock.read', BACK_OFFICE_DEMO, 'site'),
   'InventoryController.findOne': op('stock.read', BACK_OFFICE_DEMO, 'site'),
   'InventoryController.receiveStock': op('stock.receive', ADMINS, 'site', [
     'fiscal_lock',
@@ -107,6 +113,11 @@ export const INVENTORY_OPERATIONS: OperationTable = {
   ),
   'InventoryController.findAll': op('stock.read', BACK_OFFICE_DEMO, 'site'),
   'InventoryController.cappedCount': op('stock.read', BACK_OFFICE_DEMO, 'site'),
+  'InventoryController.lookupSku': op(
+    'stock.item.create',
+    BACK_OFFICE_DEMO,
+    'site',
+  ),
   'InventoryController.createItem': op(
     'stock.item.create',
     BACK_OFFICE_DEMO,

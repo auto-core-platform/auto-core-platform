@@ -818,7 +818,7 @@ export async function generateNextVehiclePurchaseNumber(
         create: {
           tenant_id: tenantId,
           workshop_order_prefix: `WO-${year}-`,
-          vehicle_purchase_prefix: prefix,
+          vehicle_purchase_prefix: 'VP-{YYYY}-',
         },
       });
       return tx.financeSettings.update({

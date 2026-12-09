@@ -2,6 +2,8 @@ import { useEffect } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft, FileUp, Package, ReceiptText } from 'lucide-react'
+import { useAccess } from '@/access/use-access'
+import { canCreatePurchaseOrder } from '@/features/actions/action-role-predicates'
 import { useVendor, useVendorArticles } from '@/api/vendors'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -10,6 +12,7 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
+import { VendorPaymentTermsCard } from './VendorPaymentTermsCard'
 import {
   VendorArticlesTab,
   VendorBrandsTab,
@@ -30,6 +33,7 @@ function VendorMessage({ children }: { children: string }) {
 
 export default function VendorDetail() {
   const { t } = useTranslation(['finance', 'common'])
+  const access = useAccess()
   useEffect(() => {
     void ensureNamespaceLoaded('finance')
   }, [])
@@ -75,14 +79,16 @@ export default function VendorDetail() {
               <FileUp className='mr-2 h-4 w-4' /> {t('vendors.detail.importPriceList', { ns: 'finance' })}
             </Link>
           </Button>
-          <Button className='max-sm:min-h-11' asChild>
-            <Link
-              to={`/purchase-orders/new?vendorId=${vendor.id}`}
-              data-action-id='vendor.newPurchaseOrder'
-            >
-              <Package className='mr-2 h-4 w-4' /> {t('vendors.detail.purchaseOrder', { ns: 'finance' })}
-            </Link>
-          </Button>
+          {canCreatePurchaseOrder(access) && (
+            <Button className='max-sm:min-h-11' asChild>
+              <Link
+                to={`/purchase-orders/new?vendorId=${vendor.id}`}
+                data-action-id='vendor.newPurchaseOrder'
+              >
+                <Package className='mr-2 h-4 w-4' /> {t('vendors.detail.purchaseOrder', { ns: 'finance' })}
+              </Link>
+            </Button>
+          )}
           <Button variant='outline' className='max-sm:min-h-11' asChild>
             <Link
               to={`/purchase-bills/new?vendorId=${vendor.id}`}
@@ -96,13 +102,19 @@ export default function VendorDetail() {
       />
 
       <div className='grid grid-cols-1 lg:grid-cols-3 gap-6 items-start'>
-        <VendorContactCard
-          vendor={vendor}
-          onSaveField={saveField}
-          failures={failures}
-          onRetryField={retryField}
-          onDismissField={dismissField}
-        />
+        <div className='space-y-6 lg:col-span-1'>
+          <VendorContactCard
+            vendor={vendor}
+            onSaveField={saveField}
+            failures={failures}
+            onRetryField={retryField}
+            onDismissField={dismissField}
+          />
+          <VendorPaymentTermsCard
+            key={`${vendor.id}:${vendor.payment_term_days}:${vendor.skonto_days}:${vendor.skonto_percent}`}
+            vendor={vendor}
+          />
+        </div>
 
         <div className='lg:col-span-2'>
           <Tabs defaultValue='orders'>

@@ -1,15 +1,17 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { FixtureRole } from '@/access/role-permissions'
 import * as purchaseInvoicesApi from '@/api/usePurchaseInvoices'
 import deFinance from '../../../../../locales/de/finance.json'
 import PurchaseBillDetailPage from './PurchaseBillDetailPage'
 
 vi.mock('@/api/usePurchaseInvoices')
+let role: FixtureRole = 'ADMIN'
 vi.mock('@/access/use-access', async () => {
   const { accessForRole } = await import('@/access/test-access')
-  return { useAccess: () => accessForRole('ADMIN') }
+  return { useAccess: () => accessForRole(role) }
 })
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
@@ -18,15 +20,15 @@ const postedBill = {
   status: 'POSTED',
   vendor_invoice_number: 'ER-2026-17',
   vendor: { name: 'Teile GmbH' },
-  total_amount: '270.00',
+  total_amount: '324.00',
   paid_amount: '0.00',
-  open_amount: '270.00',
+  open_amount: '324.00',
   payments: [],
   invoice_date: '2026-10-01',
   due_date: '2026-10-31',
   lines: [
-    { id: 'l1', description: 'Bremsbeläge vorne', quantity: '2', unit_price: '50.00', line_total: '100.00' },
-    { id: 'l2', description: 'Ölfilter', quantity: '2', unit_price: '85.00', line_total: '170.00' },
+    { id: 'l1', description: 'Bremsbeläge vorne', quantity: '2', unit_price: '50.00', tax_rate: 20, line_total: '120.00' },
+    { id: 'l2', description: 'Ölfilter', quantity: '2', unit_price: '85.00', tax_rate: 20, line_total: '204.00' },
   ],
 }
 
@@ -36,10 +38,15 @@ function mockQuery(result: { data?: unknown; isLoading?: boolean; error?: unknow
   )
 }
 
+function LocationProbe() {
+  return <p data-testid="location">{useLocation().pathname}</p>
+}
+
 function renderPage() {
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter initialEntries={['/purchase-bills/pb-1']}>
+        <LocationProbe />
         <Routes>
           <Route path="/purchase-bills/:id" element={<PurchaseBillDetailPage />} />
         </Routes>
@@ -50,6 +57,13 @@ function renderPage() {
 
 const payMutate = vi.fn()
 const cancelMutate = vi.fn()
+const cancelBillMutate = vi.fn()
+const copyMutate = vi.fn()
+const CANCEL = deFinance.purchaseBills.cancel
+const activePayment = {
+  id: 'pay-1', paid_at: '2026-12-01T00:00:00.000Z', amount: '100.00', discount_amount: '0.00', note: null,
+  recorded_by_user: null, cancelled_at: null, cancelled_by_user: null, cancel_reason: null,
+}
 
 describe('PurchaseBillDetailPage (AUT-659)', () => {
   beforeEach(() => {
@@ -59,8 +73,15 @@ describe('PurchaseBillDetailPage (AUT-659)', () => {
     vi.mocked(purchaseInvoicesApi.useCancelPurchaseInvoicePayment).mockReturnValue(
       { mutateAsync: cancelMutate, isPending: false } as unknown as ReturnType<typeof purchaseInvoicesApi.useCancelPurchaseInvoicePayment>,
     )
+    vi.mocked(purchaseInvoicesApi.useCancelPurchaseInvoice).mockReturnValue(
+      { mutateAsync: cancelBillMutate, isPending: false } as unknown as ReturnType<typeof purchaseInvoicesApi.useCancelPurchaseInvoice>,
+    )
+    vi.mocked(purchaseInvoicesApi.useCopyPurchaseInvoiceAsDraft).mockReturnValue(
+      { mutateAsync: copyMutate, isPending: false } as unknown as ReturnType<typeof purchaseInvoicesApi.useCopyPurchaseInvoiceAsDraft>,
+    )
   })
   afterEach(() => {
+    role = 'ADMIN'
     cleanup()
     vi.clearAllMocks()
   })
@@ -93,7 +114,83 @@ describe('PurchaseBillDetailPage (AUT-659)', () => {
     const table = within(region)
     expect(table.getByText('Bremsbeläge vorne')).toBeInTheDocument()
     expect(table.getByText('Ölfilter')).toBeInTheDocument()
-    expect(table.getByText(/170,00/)).toBeInTheDocument()
+    expect(table.getByText(/204,00/)).toBeInTheDocument()
+  })
+
+  // AUT-1532
+  it('WHEN a posted bill is shown THEN lines show VAT rate, net and gross with labelled columns', () => {
+    mockQuery({ data: postedBill, isLoading: false, error: null })
+    renderPage()
+
+    const table = within(screen.getByRole('region', { name: 'Scrollbare Tabelle' }))
+    for (const name of [deFinance.columns.taxPercent, deFinance.columns.netColumn, deFinance.columns.grossColumn]) {
+      expect(table.getByRole('columnheader', { name })).toBeInTheDocument()
+    }
+    const row = table.getByText('Ölfilter').closest('tr') as HTMLElement
+    expect(within(row).getAllByRole('cell')[4]).toHaveTextContent(/^20$/)
+    expect(row).toHaveTextContent(/170,00/)
+    expect(row).toHaveTextContent(/204,00/)
+  })
+
+  it('WHEN a posted bill is shown THEN the totals block shows net, VAT per rate and gross', () => {
+    mockQuery({ data: postedBill, isLoading: false, error: null })
+    renderPage()
+
+    const totals = within(screen.getByLabelText(deFinance.purchaseBills.detail.totals.title))
+    expect(totals.getByText(deFinance.purchaseBills.detail.totals.net).nextSibling).toHaveTextContent(/270,00/)
+    expect(totals.getByText(deFinance.purchaseBills.detail.totals.tax).nextSibling).toHaveTextContent(/54,00/)
+    expect(totals.getByText(deFinance.purchaseBills.detail.totals.gross).nextSibling).toHaveTextContent(/324,00/)
+    expect(totals.getByText(/USt 20 % auf/)).toBeInTheDocument()
+  })
+
+  // AUT-1530: overdue hint in the detail summary, never for paid bills.
+  it('WHEN a posted bill is past due THEN the summary shows the overdue badge, a paid bill shows none', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-06T11:00:00Z') })
+    try {
+      mockQuery({ data: { ...postedBill, due_date: '2026-12-01' }, isLoading: false, error: null })
+      renderPage()
+      expect(screen.getByTestId('purchase-bill-due-badge')).toHaveTextContent('Überfällig (5 Tage)')
+      cleanup()
+
+      mockQuery({ data: { ...postedBill, status: 'PAID', due_date: '2026-12-01', paid_amount: '270.00', open_amount: '0.00' }, isLoading: false, error: null })
+      renderPage()
+      expect(screen.queryByTestId('purchase-bill-due-badge')).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('WHEN the bill has an internal number THEN it is the heading and the vendor number stays visible', () => {
+    mockQuery({ data: { ...postedBill, invoice_number: 'ER-2026-0042' }, isLoading: false, error: null })
+    renderPage()
+
+    expect(screen.getByRole('heading', { name: 'ER-2026-0042' })).toBeInTheDocument()
+    expect(screen.getByText(/ER-2026-17/)).toBeInTheDocument()
+  })
+
+  // AUT-1533: linked records are links.
+  it('WHEN a line has a purchase order THEN vendor and order number are links, free lines show no link', () => {
+    mockQuery({
+      data: {
+        ...postedBill,
+        vendor_id: 'v-1',
+        vendor: { id: 'v-1', name: 'Teile GmbH' },
+        lines: [
+          {
+            ...postedBill.lines[0],
+            purchase_order_item: { id: 'poi-1', purchase_order_id: 'po-9', purchase_order: { id: 'po-9', order_number: 'PO-2026-0004' } },
+          },
+          postedBill.lines[1],
+        ],
+      },
+      isLoading: false,
+      error: null,
+    })
+    renderPage()
+
+    expect(screen.getByRole('link', { name: 'Teile GmbH' })).toHaveAttribute('href', '/vendors/v-1')
+    expect(screen.getByRole('link', { name: 'PO-2026-0004' })).toHaveAttribute('href', '/purchase-orders/po-9')
+    expect(within(screen.getByRole('region', { name: 'Scrollbare Tabelle' })).getAllByRole('link')).toHaveLength(1)
   })
 
   // AUT-1526: "Als bezahlt markieren" opens a dialog instead of paying on click.
@@ -162,5 +259,52 @@ describe('PurchaseBillDetailPage (AUT-659)', () => {
     renderPage()
 
     expect(screen.queryByRole('button', { name: deFinance.actions.markAsPaid })).not.toBeInTheDocument()
+  })
+  // AUT-1539: unit-only parts of the cancel flow; the dialog, error and history states are covered by purchase-bill-cancel.spec.ts.
+  it('WHEN a posted, unpaid bill is cancelled THEN the trimmed reason is sent', async () => {
+    cancelBillMutate.mockResolvedValue({ id: 'pb-1' })
+    mockQuery({ data: postedBill, isLoading: false, error: null })
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: CANCEL.action }))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText(CANCEL.reason), { target: { value: ' Zahlendreher ' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: CANCEL.confirm }))
+
+    await waitFor(() => expect(cancelBillMutate).toHaveBeenCalledWith({ id: 'pb-1', reason: 'Zahlendreher' }))
+  })
+
+  it.each([
+    ['posted with an active payment', { status: 'POSTED', payments: [activePayment], paid_amount: '40.00' }],
+    ['paid', { status: 'PAID', payments: [activePayment], paid_amount: '270.00', open_amount: '0.00' }],
+  ])('WHEN the bill is %s THEN there is no cancel button, only the hint', (_name, overrides) => {
+    mockQuery({ data: { ...postedBill, ...overrides }, isLoading: false, error: null })
+    renderPage()
+
+    expect(screen.queryByRole('button', { name: CANCEL.action })).not.toBeInTheDocument()
+    expect(screen.getByTestId('purchase-bill-cancel-hint')).toBeInTheDocument()
+  })
+
+  it('WHEN Als Entwurf kopieren is clicked on a cancelled bill THEN the new draft opens', async () => {
+    copyMutate.mockResolvedValue({ id: 'draft-9' })
+    mockQuery({ data: { ...postedBill, status: 'CANCELLED', cancelled_at: '2026-12-09T09:30:00.000Z', cancel_reason: 'x' }, isLoading: false, error: null })
+    renderPage()
+
+    expect(screen.queryByRole('button', { name: CANCEL.action })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: CANCEL.copyAsDraft }))
+
+    await waitFor(() => expect(copyMutate).toHaveBeenCalledWith('pb-1'))
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/purchase-bills/draft-9'))
+  })
+
+  it.each<FixtureRole>(['TECH', 'DEMO'])('WHEN the role %s lacks the permission THEN no cancel or copy button shows', (denied) => {
+    role = denied
+    mockQuery({ data: postedBill, isLoading: false, error: null })
+    renderPage()
+    expect(screen.queryByRole('button', { name: CANCEL.action })).not.toBeInTheDocument()
+    cleanup()
+    mockQuery({ data: { ...postedBill, status: 'CANCELLED', cancelled_at: '2026-12-09T09:30:00.000Z', cancel_reason: 'x' }, isLoading: false, error: null })
+    renderPage()
+    expect(screen.queryByRole('button', { name: CANCEL.copyAsDraft })).not.toBeInTheDocument()
   })
 })

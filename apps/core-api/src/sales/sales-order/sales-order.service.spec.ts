@@ -4,7 +4,8 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { Prisma, SalesOrderStatus } from '@prisma/client';
+import { SALES_ORDER_INVOICE_SELECT } from '../helpers/sales-order-query.helpers.js';
+import { InvoiceStatus, Prisma, SalesOrderStatus } from '@prisma/client';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import { SiteContextService } from '../../site/site-context.service.js';
 import { FinanceService } from '../../finance/finance.service.js';
@@ -212,6 +213,38 @@ describe('SalesOrderService', () => {
     expect(result.vehicle).not.toHaveProperty('identity_resolution_token');
   });
 
+  it('resolves the {YYYY} prefix with the issue year, not the setup year (AUT-1631)', async () => {
+    jest.useFakeTimers({ now: new Date('2027-01-02T12:00:00.000Z') });
+    try {
+      mockPrisma.customer.findFirst.mockResolvedValue({ id: 'customer-1' });
+      transactionContext.$queryRaw.mockResolvedValue([
+        { id: 'site-1', is_active: true },
+      ]);
+      transactionContext.financeSettings.upsert.mockResolvedValue({});
+      transactionContext.financeSettings.update.mockResolvedValue({
+        sales_order_prefix: 'SO-{YYYY}-',
+        next_sales_order_number: 1002,
+      });
+      mockPrisma.$transaction.mockImplementation(async (callback: any) =>
+        callback(transactionContext),
+      );
+      transactionContext.salesOrder.create.mockResolvedValue({
+        id: 'so-1',
+        items: [],
+      });
+
+      await service.create({ customer_id: 'customer-1', items: [] });
+
+      expect(transactionContext.salesOrder.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ order_number: 'SO-2027-1001' }),
+        }),
+      );
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('checks line rates against the order site legal entity country within the tenant', async () => {
     mockPrisma.customer.findFirst.mockResolvedValue({ id: 'customer-1' });
     mockPrisma.catalogItem.count.mockResolvedValue(1);
@@ -329,6 +362,36 @@ describe('SalesOrderService', () => {
     expect(result.vehicle).not.toHaveProperty('identity_resolution_token');
   });
 
+  it('loads the linked invoice with number and status (AUT-1627)', async () => {
+    mockPrisma.salesOrder.findFirst.mockResolvedValue({
+      id: 'so-1',
+      items: [],
+      vehicle: null,
+      invoice: {
+        id: 'inv-1',
+        invoice_number: null,
+        draft_number: 'RE-D-14',
+        status: 'DRAFT',
+      },
+    });
+
+    const result = await service.findOne('so-1');
+
+    expect(mockPrisma.salesOrder.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        include: expect.objectContaining({
+          invoice: SALES_ORDER_INVOICE_SELECT,
+        }),
+      }),
+    );
+    expect(result.invoice).toEqual({
+      id: 'inv-1',
+      invoice_number: null,
+      draft_number: 'RE-D-14',
+      status: 'DRAFT',
+    });
+  });
+
   it('reports the open picked quantity per line', async () => {
     mockPrisma.salesOrder.findFirst.mockResolvedValue({
       id: 'so-1',
@@ -359,7 +422,9 @@ describe('SalesOrderService', () => {
   ])('rejects %s changes on an invoiced order', async (_name, dto) => {
     jest
       .spyOn(service, 'findOne')
-      .mockResolvedValue(foundSalesOrder({ status: SalesOrderStatus.INVOICED }));
+      .mockResolvedValue(
+        foundSalesOrder({ status: SalesOrderStatus.INVOICED }),
+      );
     await expect(service.update('so-1', dto)).rejects.toMatchObject({
       response: { code: 'SALES_ORDER_INVOICED_LOCKED' },
     });
@@ -367,11 +432,16 @@ describe('SalesOrderService', () => {
   });
 
   it('rejects item changes on an order with a linked invoice', async () => {
-    jest
-      .spyOn(service, 'findOne')
-      .mockResolvedValue(
-        foundSalesOrder({ invoice: { id: 'inv-1', invoice_number: 'RE-1' } }),
-      );
+    jest.spyOn(service, 'findOne').mockResolvedValue(
+      foundSalesOrder({
+        invoice: {
+          id: 'inv-1',
+          invoice_number: 'RE-1',
+          draft_number: 'RE-D-1',
+          status: InvoiceStatus.DRAFT,
+        },
+      }),
+    );
     await expect(service.update('so-1', { items: [] })).rejects.toMatchObject({
       response: { code: 'SALES_ORDER_INVOICED_LOCKED' },
     });
@@ -380,7 +450,9 @@ describe('SalesOrderService', () => {
   it('still allows notes on an invoiced order', async () => {
     jest
       .spyOn(service, 'findOne')
-      .mockResolvedValue(foundSalesOrder({ status: SalesOrderStatus.INVOICED }));
+      .mockResolvedValue(
+        foundSalesOrder({ status: SalesOrderStatus.INVOICED }),
+      );
     mockPrisma.$transaction.mockResolvedValue({ id: 'so-1' });
     const result = await service.update('so-1', { notes: 'Hinweis' });
     expect(result).toEqual({ id: 'so-1' });
@@ -433,10 +505,27 @@ describe('SalesOrderService', () => {
     );
   });
 
+  it('refuses an invoice for an order without items with 422 and creates nothing (AUT-1630)', async () => {
+    jest.spyOn(service, 'findOne').mockResolvedValue(
+      foundSalesOrder({ items: [] }),
+    );
+
+    await expect(service.createInvoiceFromOrder('so-1')).rejects.toMatchObject({
+      status: 422,
+      response: { code: 'SALES_ORDER_NO_ITEMS' },
+    });
+    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+  });
+
   it('refuses a second invoice with a code that names the existing one (AUT-1595)', async () => {
     jest.spyOn(service, 'findOne').mockResolvedValue(
       foundSalesOrder({
-        invoice: { id: 'inv-existing', invoice_number: null },
+        invoice: {
+          id: 'inv-existing',
+          invoice_number: null,
+          draft_number: 'RE-D-2',
+          status: InvoiceStatus.DRAFT,
+        },
       }),
     );
 
@@ -450,7 +539,25 @@ describe('SalesOrderService', () => {
   });
 
   it('names the invoice a concurrent request created first (AUT-1595)', async () => {
-    jest.spyOn(service, 'findOne').mockResolvedValue(foundSalesOrder({}));
+    jest.spyOn(service, 'findOne').mockResolvedValue(
+      foundSalesOrder({
+        items: [
+          {
+            id: 'item-1',
+            tenant_id: 'tenant-1',
+            sales_order_id: 'so-1',
+            catalog_item_id: 'cat-1',
+            catalog_item: null,
+            picked_quantity: '0',
+            description: 'Brake pads',
+            quantity: new Prisma.Decimal(1),
+            unit_price: new Prisma.Decimal(10),
+            tax_rate: new Prisma.Decimal(20),
+            total: new Prisma.Decimal(10),
+          } as FoundSalesOrder['items'][number],
+        ],
+      }),
+    );
     mockPrisma.$transaction.mockRejectedValueOnce(
       new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
         code: 'P2002',
@@ -487,6 +594,7 @@ describe('SalesOrderService', () => {
             unit_price: new Prisma.Decimal(10),
             tax_rate: new Prisma.Decimal(20),
             total: new Prisma.Decimal(10),
+            position: 0,
             createdAt: new Date(),
             updatedAt: new Date(),
           },
@@ -531,6 +639,116 @@ describe('SalesOrderService', () => {
     expect(invoiceTransaction.invoice.create).toHaveBeenCalled();
   });
 
+  it('AUT-1629: createInvoiceFromOrder copies line order and position 1:1 for five lines', async () => {
+    const items = ['E', 'D', 'C', 'B', 'A'].map((label, position) => ({
+      id: `item-${label}`,
+      tenant_id: 'tenant-1',
+      sales_order_id: 'so-1',
+      catalog_item_id: `cat-${label}`,
+      catalog_item: null,
+      picked_quantity: '0',
+      description: `Part ${label}`,
+      quantity: new Prisma.Decimal(1),
+      unit_price: new Prisma.Decimal('10.00'),
+      tax_rate: new Prisma.Decimal(20),
+      total: new Prisma.Decimal('10.00'),
+      position,
+      createdAt: new Date('2026-12-06T02:25:59.844Z'),
+      updatedAt: new Date('2026-12-06T02:25:59.844Z'),
+    }));
+    jest
+      .spyOn(service, 'findOne')
+      .mockResolvedValue(foundSalesOrder({ items }));
+    const invoiceTransaction = {
+      site: {
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
+      },
+      salesOrder: {
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ status: SalesOrderStatus.DRAFT }),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+      invoice: {
+        create: jest.fn().mockResolvedValue({ id: 'inv-1', status: 'DRAFT' }),
+      },
+    };
+    mockPrisma.$transaction.mockImplementation(async (callback: unknown) =>
+      (callback as (tx: typeof invoiceTransaction) => Promise<unknown>)(
+        invoiceTransaction,
+      ),
+    );
+
+    await service.createInvoiceFromOrder('so-1');
+
+    const created = invoiceTransaction.invoice.create.mock.calls[0][0].data
+      .items.create as Array<{ description: string; position: number }>;
+    expect(created.map((line) => [line.description, line.position])).toEqual([
+      ['Part E', 0],
+      ['Part D', 1],
+      ['Part C', 2],
+      ['Part B', 3],
+      ['Part A', 4],
+    ]);
+  });
+
+  it('AUT-1629: createInvoiceFromOrder numbers lines by display order when legacy order lines all have position 0', async () => {
+    const items = ['E', 'D', 'C', 'B', 'A'].map((label, position) => ({
+      id: `item-${label}`,
+      tenant_id: 'tenant-1',
+      sales_order_id: 'so-1',
+      catalog_item_id: `cat-${label}`,
+      catalog_item: null,
+      picked_quantity: '0',
+      description: `Part ${label}`,
+      quantity: new Prisma.Decimal(1),
+      unit_price: new Prisma.Decimal('10.00'),
+      tax_rate: new Prisma.Decimal(20),
+      total: new Prisma.Decimal('10.00'),
+      position: 0,
+      createdAt: new Date('2026-12-06T02:25:59.844Z'),
+      updatedAt: new Date('2026-12-06T02:25:59.844Z'),
+    }));
+    jest
+      .spyOn(service, 'findOne')
+      .mockResolvedValue(foundSalesOrder({ items }));
+    const invoiceTransaction = {
+      site: {
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
+      },
+      salesOrder: {
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ status: SalesOrderStatus.DRAFT }),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+      invoice: {
+        create: jest.fn().mockResolvedValue({ id: 'inv-1', status: 'DRAFT' }),
+      },
+    };
+    mockPrisma.$transaction.mockImplementation(async (callback: unknown) =>
+      (callback as (tx: typeof invoiceTransaction) => Promise<unknown>)(
+        invoiceTransaction,
+      ),
+    );
+
+    await service.createInvoiceFromOrder('so-1');
+
+    const created = invoiceTransaction.invoice.create.mock.calls[0][0].data
+      .items.create as Array<{ description: string; position: number }>;
+    expect(created.map((line) => [line.description, line.position])).toEqual([
+      ['Part E', 0],
+      ['Part D', 1],
+      ['Part C', 2],
+      ['Part B', 3],
+      ['Part A', 4],
+    ]);
+  });
+
   it('Scenario 3: createInvoiceFromOrder uses shared per-line half-up totals matching snapshot', async () => {
     jest.spyOn(service, 'findOne').mockResolvedValue(
       foundSalesOrder({
@@ -547,6 +765,7 @@ describe('SalesOrderService', () => {
             unit_price: new Prisma.Decimal('12.38'),
             tax_rate: new Prisma.Decimal(20),
             total: new Prisma.Decimal('12.38'),
+            position: 0,
             createdAt: new Date(),
             updatedAt: new Date(),
           },
@@ -562,6 +781,7 @@ describe('SalesOrderService', () => {
             unit_price: new Prisma.Decimal('12.38'),
             tax_rate: new Prisma.Decimal(20),
             total: new Prisma.Decimal('12.38'),
+            position: 0,
             createdAt: new Date(),
             updatedAt: new Date(),
           },
@@ -604,6 +824,84 @@ describe('SalesOrderService', () => {
       }),
     );
   });
+
+  it.each([
+    { name: 'free line before a catalog line', freeFirst: true },
+    { name: 'free line after a catalog line', freeFirst: false },
+  ])(
+    'carries a free line (catalog_item_id null) into the invoice draft: $name (AUT-1623)',
+    async ({ freeFirst }) => {
+      const line = (
+        id: string,
+        catalogItemId: string | null,
+        description: string,
+        price: number,
+      ) => ({
+        id,
+        tenant_id: 'tenant-1',
+        sales_order_id: 'so-1',
+        catalog_item_id: catalogItemId,
+        catalog_item: null,
+        picked_quantity: '0',
+        description,
+        quantity: new Prisma.Decimal(1),
+        unit_price: new Prisma.Decimal(price),
+        tax_rate: new Prisma.Decimal(20),
+        total: new Prisma.Decimal(price),
+        position: 0,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      const free = line('item-free', null, 'Altbatterie Pfand', 15);
+      const catalog = line('item-cat', 'cat-1', 'Brake pads', 10);
+      jest.spyOn(service, 'findOne').mockResolvedValue(
+        foundSalesOrder({
+          items: freeFirst ? [free, catalog] : [catalog, free],
+        }),
+      );
+      const invoiceTransaction = {
+        site: {
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
+        },
+        salesOrder: {
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ status: SalesOrderStatus.DRAFT }),
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        },
+        invoice: {
+          create: jest.fn().mockResolvedValue({ id: 'inv-1', status: 'DRAFT' }),
+        },
+      };
+      mockPrisma.$transaction.mockImplementation(async (callback: unknown) =>
+        (callback as (tx: typeof invoiceTransaction) => Promise<unknown>)(
+          invoiceTransaction,
+        ),
+      );
+
+      await service.createInvoiceFromOrder('so-1');
+
+      const data = invoiceTransaction.invoice.create.mock.calls[0][0].data;
+      expect(data.items.create).toHaveLength(2);
+      expect(data.items.create).toContainEqual(
+        expect.objectContaining({
+          catalog_item_id: null,
+          description: 'Altbatterie Pfand',
+          unit_price: new Prisma.Decimal(15),
+          line_total: new Prisma.Decimal(15),
+        }),
+      );
+      expect(data).toEqual(
+        expect.objectContaining({
+          total_net: new Prisma.Decimal('25'),
+          total_tax: new Prisma.Decimal('5'),
+          total_gross: new Prisma.Decimal('30'),
+        }),
+      );
+    },
+  );
 
   it('deletes sales order only when it is DRAFT and has no invoice, after releasing its picks', async () => {
     mockPrisma.$transaction.mockImplementation(async (callback: any) =>
@@ -776,23 +1074,39 @@ describe('SalesOrderService', () => {
     expect(mockPrisma.$transaction).not.toHaveBeenCalled();
   });
 
-  it('rejects replacement items that omit catalog_item_id', async () => {
+  it('stores a replacement item without catalog_item_id as a free line', async () => {
     jest.spyOn(service, 'findOne').mockResolvedValue(foundSalesOrder());
+    transactionContext.salesOrder.updateMany.mockResolvedValue({ count: 1 });
+    transactionContext.salesOrder.findFirst.mockResolvedValue({
+      id: 'so-1',
+      total_amount: new Prisma.Decimal(15),
+      items: [],
+    });
+    mockPrisma.$transaction.mockImplementation(async (callback: any) =>
+      callback(transactionContext),
+    );
 
-    await expect(
-      service.update('so-1', {
-        items: [
-          {
-            description: 'Oil Filter',
-            quantity: 3,
-            unit_price: 10,
-            tax_rate: 20,
-          },
-        ],
-      }),
-    ).rejects.toThrow('Each sales order item must include catalog_item_id');
+    await service.update('so-1', {
+      items: [
+        {
+          description: 'Altbatterie Pfand',
+          quantity: 1,
+          unit_price: 15,
+          tax_rate: 20,
+        },
+      ],
+    });
 
-    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+    expect(mockPrisma.catalogItem.count).not.toHaveBeenCalled();
+    expect(transactionContext.salesOrderItem.createMany).toHaveBeenCalledWith({
+      data: [
+        expect.objectContaining({
+          sales_order_id: 'so-1',
+          catalog_item_id: null,
+          description: 'Altbatterie Pfand',
+        }),
+      ],
+    });
   });
 
   describe('guarded retargeting', () => {

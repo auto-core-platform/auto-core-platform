@@ -133,7 +133,8 @@
     "NOT_FOUND": "Nicht gefunden",
     "INVALID": "Ungültig",
     "OPEN": "Offen",
-    "COUNTING": "In Zählung"
+    "COUNTING": "In Zählung",
+    "ALL": "Alle"
   },
   "tyreSetStatus": {
     "NEW": "Nicht eingelagert"
@@ -478,7 +479,8 @@
     "ADMIN": "Administrator",
     "TECH": "Mechaniker",
     "SALES": "Verkauf",
-    "ACCOUNTING": "Buchhaltung"
+    "ACCOUNTING": "Buchhaltung",
+    "DEMO": "Demo"
   },
   "vehiclePartyRole": {
     "OWNER": "Halter",

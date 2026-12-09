@@ -155,3 +155,57 @@ describe('LegalEntityService rksvMode guard (AUT-1071)', () => {
   });
 });
 
+
+describe('LegalEntityService conflict codes (AUT-1649)', () => {
+  const tenantContext = {
+    getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'OWNER' }),
+    getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+  } as unknown as TenantContextService;
+
+  it('rejects a duplicate name on rename with LEGAL_ENTITY_NAME_TAKEN in the tenant scope', async () => {
+    const findFirst = jest
+      .fn()
+      .mockResolvedValueOnce({ id: 'entity-1', name: 'A', is_active: true })
+      .mockResolvedValueOnce({ id: 'entity-2' });
+    const prisma = { legalEntity: { findFirst } } as unknown as PrismaService;
+    const service = new LegalEntityService(prisma, tenantContext);
+
+    await expect(
+      service.updateLegalEntity('entity-1', { name: 'B' }),
+    ).rejects.toMatchObject({
+      response: { code: 'LEGAL_ENTITY_NAME_TAKEN' },
+    });
+    expect(findFirst).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ tenant_id: 'tenant-1' }),
+      }),
+    );
+  });
+
+  it('rejects deactivation with LEGAL_ENTITY_HAS_ACTIVE_SITES while a site is active', async () => {
+    const tx = {
+      legalEntity: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+      site: { findFirst: jest.fn().mockResolvedValue({ id: 'site-1' }) },
+    };
+    const prisma = {
+      legalEntity: {
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ id: 'entity-1', name: 'A', is_active: true }),
+      },
+      $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
+    } as unknown as PrismaService;
+    const service = new LegalEntityService(prisma, tenantContext);
+
+    await expect(
+      service.updateLegalEntity('entity-1', { isActive: false }),
+    ).rejects.toMatchObject({
+      response: { code: 'LEGAL_ENTITY_HAS_ACTIVE_SITES' },
+    });
+    expect(tx.site.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ tenant_id: 'tenant-1' }),
+      }),
+    );
+  });
+});

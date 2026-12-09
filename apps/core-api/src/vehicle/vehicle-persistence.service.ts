@@ -34,6 +34,11 @@ import {
   setOwnerInTx,
 } from './vehicle-party.writer.js';
 
+/** Merges incoming custom_fields against the row state locked inside `tx`. */
+export type ResolveCustomFields = (
+  tx: Prisma.TransactionClient,
+) => Promise<Prisma.InputJsonValue>;
+
 export interface VehicleListQuery {
   tenantId: string;
   search?: string;
@@ -129,10 +134,22 @@ export class VehiclePersistenceService {
     tenantId: string,
     existingVehicle: ExistingVehicleIdentity,
     data: Prisma.VehicleUncheckedUpdateManyInput,
+    resolveCustomFields?: ResolveCustomFields,
   ): Promise<number> {
     // customer_id is written by setOwnerInTx only, together with the OWNER party.
     const vehicleData = { ...data };
     delete vehicleData.customer_id;
+    if (resolveCustomFields) {
+      // custom_fields: lock + merge + guarded write in one transaction.
+      return this.prisma.$transaction(async (tx) => {
+        vehicleData.custom_fields = await resolveCustomFields(tx);
+        const { count } = await tx.vehicle.updateMany({
+          where: buildVehicleIdentityGuard(id, tenantId, existingVehicle),
+          data: withPlateNormalized(vehicleData),
+        });
+        return count;
+      });
+    }
     const { count } = await this.prisma.vehicle.updateMany({
       where: buildVehicleIdentityGuard(id, tenantId, existingVehicle),
       data: withPlateNormalized(vehicleData),
@@ -151,6 +168,7 @@ export class VehiclePersistenceService {
     data: Prisma.VehicleUncheckedUpdateManyInput;
     customerId: string | null;
     today: string;
+    resolveCustomFields?: ResolveCustomFields;
   }): Promise<number> {
     const { id, tenantId, existingVehicle, customerId, today } = input;
     // customer_id is written by setOwnerInTx only, together with the OWNER party.
@@ -159,6 +177,9 @@ export class VehiclePersistenceService {
     return this.prisma.$transaction(async (tx) => {
       // Lock first: the "customer unchanged" decision must see what the previous writer committed.
       await lockVehicleForPartyWrite(tx, tenantId, id);
+      if (input.resolveCustomFields) {
+        data.custom_fields = await input.resolveCustomFields(tx);
+      }
       const current = await tx.vehicle.findFirst({
         where: { id, tenant_id: tenantId },
         select: { customer_id: true },
