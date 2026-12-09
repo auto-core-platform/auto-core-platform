@@ -25,6 +25,10 @@ describe('summarizeTax', () => {
     expect(summarizeTax([{ net: 10, rate: undefined }])).toMatchObject({ net: 10, complete: false })
   })
 
+  it('rounds each line before grouping like the invoice draft', () => {
+    expect(summarizeTax([{ net: 0.335, rate: 20 }, { net: 0.335, rate: 20 }]).net).toBe(0.68)
+  })
+
   it('handles an empty order', () => {
     expect(summarizeTax([])).toMatchObject({ net: 0, tax: 0, gross: 0, complete: true })
   })
@@ -34,6 +38,12 @@ describe('allowedRatesFor', () => {
   it('infers the country list from a known rate', () => {
     expect(allowedRatesFor([undefined, 20])).toEqual([20, 13, 10, 0])
     expect(allowedRatesFor([7])).toEqual([19, 7, 0])
+  })
+  it.each([[[0, 20]], [[0, 7]]])('ignores 0 %% when inferring (%j)', (rates) => {
+    expect(allowedRatesFor(rates)).toEqual(rates.includes(20) ? [20, 13, 10, 0] : [19, 7, 0])
+  })
+  it('is empty with only 0 % known', () => {
+    expect(allowedRatesFor([0])).toEqual([])
   })
   it('is empty without a known rate', () => {
     expect(allowedRatesFor([undefined])).toEqual([])

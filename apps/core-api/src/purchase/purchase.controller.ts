@@ -148,7 +148,14 @@ export class PurchaseController {
     }
     if (PurchaseOrderQueryBuilder.usesAdvancedQuery(query)) {
       const prismaQuery = PurchaseOrderQueryBuilder.toPrismaQuery(query);
-      const result = await this.purchaseService.findAll(prismaQuery);
+      const result = PurchaseOrderQueryBuilder.sortsByTotal(query)
+        ? await this.purchaseService.findAllByTotal(
+            prismaQuery,
+            query.sortDirection ?? 'asc',
+            prismaQuery.skip ?? 0,
+            prismaQuery.take ?? 25,
+          )
+        : await this.purchaseService.findAll(prismaQuery);
       return PurchaseOrderQueryBuilder.toPaginatedResponse(result, query);
     }
 

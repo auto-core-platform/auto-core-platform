@@ -152,7 +152,7 @@ export function AppRoutes() {
               </Route>
               <Route element={<LazyNamespaceLayout namespaces={['sales']} />}>
                 <Route path={APP_ROUTE_PATHS.salesOrders} element={<Lazy.SalesOrderList />} />
-                <Route path={APP_ROUTE_PATHS.salesOrderNew} element={<Lazy.SalesOrderCreate />} />
+                <Route path={APP_ROUTE_PATHS.salesOrderNew} element={<RequirePermission anyOf={['sales.order.create']}><Lazy.SalesOrderCreate /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.salesOrderDetail} element={<Lazy.SalesOrderDetail />} />
               </Route>
               <Route element={<LazyNamespaceLayout namespaces={['sales', 'finance']} />}>

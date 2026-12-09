@@ -21,6 +21,7 @@ import { allowedRatesFor, summarizeTax } from './sales-order-tax'
 import { OrderTotalsFooter } from '@/components/sales/OrderTotalsFooter'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { SalesOrderItemSearch } from './SalesOrderItemSearch'
+import { SalesOrderStockBadge } from './SalesOrderStockBadge'
 import { useSalesOrderDraft } from './useSalesOrderDraft'
 import { useSalesOrderCreateGuards } from './useSalesOrderCreateGuards'
 
@@ -31,11 +32,14 @@ function LineRow({
   index,
   remove,
   allowedRates,
+  available,
 }: {
   form: UseFormReturn<SalesOrderForm>
   index: number
   remove: (index: number) => void
   allowedRates: readonly number[]
+  /** Available stock of the picked part at the active site; unset for free-text lines. */
+  available?: number
 }) {
   const { t } = useTranslation('sales')
   const description = String(form.watch(`items.${index}.description`) ?? '').trim()
@@ -58,6 +62,7 @@ function LineRow({
             <>
               <Input {...field} aria-invalid={Boolean(errors.description)} />
               {fieldError('description')}
+              {available === undefined ? null : <SalesOrderStockBadge available={available} />}
             </>
           )}
         />
@@ -96,7 +101,7 @@ function LineRow({
               onValueChange={(value) => field.onChange(Number(value))}
               disabled={allowedRates.length === 0}
             >
-              <SelectTrigger aria-label={t('orders.create.taxRateAria', { index: index + 1 })} data-testid={`sales-order-tax-rate-${index}`}>
+              <SelectTrigger className="min-w-[5.5rem]" aria-label={t('orders.create.taxRateAria', { index: index + 1 })} data-testid={`sales-order-tax-rate-${index}`}>
                 <SelectValue placeholder="–" />
               </SelectTrigger>
               <SelectContent>
@@ -135,18 +140,28 @@ export function SalesOrderLinesCard({ form, lines }: { form: UseFormReturn<Sales
   const { t } = useTranslation('sales')
   const { fields, append, remove } = lines
   const items = form.watch('items')
-  const allowedRates = allowedRatesFor(items.map((item) => item?.tax_rate))
+  // 0 % exists in every country list, so a list inferred earlier is kept while only 0 % lines remain.
+  const inferred = allowedRatesFor(items.map((item) => item?.tax_rate))
+  const [kept, setKept] = useState<readonly number[]>([])
+  useEffect(() => {
+    if (inferred.length > 0) setKept(inferred)
+  }, [inferred])
+  const allowedRates = inferred.length > 0 ? inferred : kept
   const summary = summarizeTax(
     items.map((item) => ({ net: Number(item.quantity) * Number(item.unit_price), rate: item.tax_rate })),
   )
 
-  const addItem = (item: InventoryItem) =>
+  const [stock, setStock] = useState<Record<string, number>>({})
+
+  const addItem = (item: InventoryItem) => {
+    setStock((prev) => ({ ...prev, [item.id]: Number(item.quantity_available ?? 0) }))
     append({
       catalog_item_id: item.id,
       description: `${item.sku} - ${item.name}`,
       quantity: 1,
       unit_price: Number(item.price),
     })
+  }
 
   return (
     <Card>
@@ -162,7 +177,7 @@ export function SalesOrderLinesCard({ form, lines }: { form: UseFormReturn<Sales
               <TableHead className="w-[40%]">{t('orders.create.columns.description')}</TableHead>
               <TableHead className="w-[15%]">{t('orders.create.columns.qty')}</TableHead>
               <TableHead className="w-[15%]">{t('orders.create.columns.price')}</TableHead>
-              <TableHead className="w-[12%]">{t('orders.create.columns.tax')}</TableHead>
+              <TableHead className="min-w-[6.5rem]">{t('orders.create.columns.tax')}</TableHead>
               <TableHead className="w-[15%]">{t('orders.create.columns.total')}</TableHead>
               <TableHead className="w-[50px]" />
             </TableRow>
@@ -176,7 +191,14 @@ export function SalesOrderLinesCard({ form, lines }: { form: UseFormReturn<Sales
               </TableRow>
             ) : (
               fields.map((item, index) => (
-                <LineRow key={item.id} form={form} index={index} remove={remove} allowedRates={allowedRates} />
+                <LineRow
+                  key={item.id}
+                  form={form}
+                  index={index}
+                  remove={remove}
+                  allowedRates={allowedRates}
+                  available={item.catalog_item_id ? stock[item.catalog_item_id] : undefined}
+                />
               ))
             )}
           </TableBody>

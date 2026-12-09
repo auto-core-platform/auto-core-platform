@@ -168,7 +168,16 @@ test.describe("Blueprint: Purchase Order Detail", () => {
       status: "DRAFT",
       vendor_id: VENDOR_ID,
       vendor: mockVendor,
-      items: [],
+      items: [
+        {
+          id: "item-1",
+          catalog_item_id: "cat-1",
+          quantity: 10,
+          quantity_received: 0,
+          unit_cost: 15.0,
+          catalog_item: { sku: "TEST-SKU-1", name: "Test Part" },
+        },
+      ],
     });
 
     await page.route(
@@ -246,6 +255,57 @@ test.describe("Blueprint: Purchase Order Detail", () => {
     await expect(sendButton).toBeVisible();
     await sendButton.click();
     await expect(page.getByText(DE_STATUS.SENT, { exact: true })).toBeVisible();
+  });
+
+  test("AUT-1559: WHEN a draft order has no items THEN send and receive are disabled with a hint, in DE and at 375px", async ({ page }, testInfo) => {
+    const mockVendor = createMockVendor({ id: VENDOR_ID, name: "Nordstern Ersatzteile GmbH" });
+    const mockPO = createMockPurchaseOrder({
+      id: PO_ID,
+      order_number: "PO-2026-0005",
+      status: "DRAFT",
+      vendor_id: VENDOR_ID,
+      vendor: mockVendor,
+      items: [],
+    });
+    const json = (body: unknown) => async (route: import("@playwright/test").Route) => {
+      if (route.request().method() !== "GET") return route.fallback();
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+    };
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}`), json(mockPO));
+    await page.route(AutoCorePage.apiRouteMatcher("/api/vendors"), json(createMockListResponse([mockVendor])));
+    await page.route(AutoCorePage.apiRouteMatcher("/api/inventory"), json(createMockListResponse([])));
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/unbilled-receipts`), json([]));
+
+    await mockScopeContextHandshake(page);
+    await page.route(AutoCorePage.apiRouteMatcher("/api/me/sites"), json([]));
+    await page.route(AutoCorePage.apiRouteMatcher("/api/saved-views"), json({ data: [] }));
+    const problems: string[] = [];
+    page.on("console", (message) => {
+      if (message.type() === "error") problems.push(`console: ${message.text()}`);
+    });
+    page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
+    page.on("requestfailed", (request) => {
+      if (request.url().includes("/api/")) problems.push(`requestfailed: ${request.url()}`);
+    });
+    page.on("response", (response) => {
+      if (response.url().includes("/api/") && response.status() >= 400) {
+        problems.push(`${response.status()}: ${response.url()}`);
+      }
+    });
+
+    await page.setViewportSize({ width: 375, height: 844 });
+    await page.goto(`/purchase-orders/${PO_ID}`);
+    await expect(page.getByRole("heading", { name: "PO-2026-0005", exact: true })).toBeVisible();
+
+    await expect(page.getByRole("button", { name: DE_FINANCE.actions.markAsSent })).toBeDisabled();
+    await expect(page.getByRole("button", { name: DE_FINANCE.actions.receiveGoods })).toBeDisabled();
+    await expect(page.getByTestId("po-no-items-hint")).toBeVisible();
+    expect(problems, "no console, page or API errors while the empty order loads").toEqual([]);
+    await expectNoPageScroll(page);
+    await testInfo.attach("purchase-order-no-items-actions-disabled-de-375", {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
   });
 
   test.fixme("Purchase Order Detail - auto-save on field change", async ({
@@ -827,6 +887,24 @@ test.describe("Blueprint: Purchase Order Detail", () => {
   });
 });
 
+/** App errors of a flow: page errors, console errors, failed or >= 400 purchase-order/inventory calls. */
+function collectAppErrors(page: import("@playwright/test").Page): string[] {
+  const errors: string[] = [];
+  const watched = (url: string) => url.includes("/api/purchase-orders") || url.includes("/api/inventory");
+  page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+  page.on("console", (m) => {
+    // The unmocked background endpoints answer 502 from the dev proxy; only app errors count.
+    if (m.type() === "error" && !m.text().startsWith("Failed to load resource")) errors.push(`console: ${m.text()}`);
+  });
+  page.on("response", (r) => {
+    if (r.status() >= 400 && watched(r.url())) errors.push(`http ${r.status()}: ${r.url()}`);
+  });
+  page.on("requestfailed", (r) => {
+    if (watched(r.url())) errors.push(`requestfailed: ${r.url()}`);
+  });
+  return errors;
+}
+
 async function setupQuickAdd(
   page: import("@playwright/test").Page,
   part: Record<string, unknown>,
@@ -841,19 +919,8 @@ async function setupQuickAdd(
   const order = createMockPurchaseOrder({ id: poId, status: "DRAFT", vendor_id: vendor.id, vendor, items: [] });
   const json = (body: () => unknown) => (route: import("@playwright/test").Route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body()) });
-  const errors: string[] = [];
+  const errors = collectAppErrors(page);
   const posts: { items: { unitCost: number }[] }[] = [];
-  page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
-  page.on("console", (m) => {
-    // The unmocked background endpoints answer 502 from the dev proxy; only app errors count.
-    if (m.type() === "error" && !m.text().startsWith("Failed to load resource")) errors.push(`console: ${m.text()}`);
-  });
-  page.on("response", (r) => {
-    if (r.status() >= 400 && (r.url().includes("/api/purchase-orders") || r.url().includes("/api/inventory"))) errors.push(`http ${r.status()}: ${r.url()}`);
-  });
-  page.on("requestfailed", (r) => {
-    if (r.url().includes("/api/purchase-orders") || r.url().includes("/api/inventory")) errors.push(`requestfailed: ${r.url()}`);
-  });
 
   await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${poId}/items`), async (route) => {
     const body = JSON.parse(route.request().postData() || "{}");
@@ -925,6 +992,81 @@ test("AUT-1552: WHEN a part has no purchase price THEN the suggestion says EK fe
   await testInfo.attach("purchase-order-quick-add-ek-missing-toast-de-1280", { body: await page.screenshot(), contentType: "image/png" });
   expect(errors).toEqual([]);
 });
+
+test.describe('AUT-1565: order value', () => {
+  const vendor = createMockVendor({ name: 'Nordteile' });
+  const items = [
+    { id: 'i1', catalog_item_id: 'c1', quantity: 8, quantity_received: 3, unit_cost: 67, catalog_item: { sku: 'A-1', name: 'Bremsbelag' } },
+    { id: 'i2', catalog_item_id: 'c2', quantity: 2, quantity_received: 0, unit_cost: 1234.5, catalog_item: { sku: 'B-2', name: 'Filter' } },
+  ];
+  const cheap = createMockPurchaseOrder({ id: 'po-cheap', order_number: 'PO-2026-0101', vendor, vendor_id: vendor.id, items: [items[0]] });
+  const dear = createMockPurchaseOrder({ id: 'po-dear', order_number: 'PO-2026-0102', vendor, vendor_id: vendor.id, items });
+
+  test('list shows the value column and sorts by it on the server', async ({ page }, testInfo) => {
+    const errors = collectAppErrors(page);
+    const requests: string[] = [];
+    await mockScopeContextHandshake(page);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/capped-count'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ count: 2, isCapped: false }) }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders'), async (route) => {
+      requests.push(route.request().url());
+      const desc = new URL(route.request().url()).searchParams.get('sortDirection') === 'desc';
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: desc ? [dear, cheap] : [cheap, dear],
+          meta: { total: 2, page: 1, pageSize: 10, pageCount: 1 },
+        }),
+      });
+    });
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/purchase-orders');
+    await page.getByRole('button', { name: 'Wert', exact: true }).click();
+    await expect.poll(() => requests.some((url) => url.includes('sortField=total_amount'))).toBe(true);
+    await expect(page.getByRole('cell', { name: /536,00/ })).toBeVisible();
+    await expect(page.getByRole('cell', { name: /3\.005,00/ })).toBeVisible();
+    await testInfo.attach('purchase-order-list-value-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+    expect(errors).toEqual([]);
+  });
+
+  test('list shows the value on the phone card', async ({ page }, testInfo) => {
+    const errors = collectAppErrors(page);
+    await mockCursorList(page, { path: '/api/purchase-orders', rows: [cheap, dear] });
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/purchase-orders');
+    const card = page.locator('li[data-table-row="true"]').filter({ hasText: dear.order_number });
+    await expect(card.getByText(/3\.005,00/)).toBeVisible();
+    await expectNoPageScroll(page);
+    await testInfo.attach('purchase-order-list-value-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+    expect(errors).toEqual([]);
+  });
+
+  test('detail shows line totals, net total and open value', async ({ page }, testInfo) => {
+    const errors = collectAppErrors(page);
+    await mockScopeContextHandshake(page);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-dear'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(dear) }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${vendor.id}/unbilled-receipts`), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockListResponse([])) }),
+    );
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/purchase-orders/po-dear');
+    await expect(page.getByTestId('po-total-net')).toContainText('3.005,00');
+    await expect(page.getByTestId('po-open-value')).toContainText('2.804,00');
+    await expect(page.getByTestId('po-line-total').first()).toContainText('536,00');
+    await expect(page.getByTestId('po-line-total').first()).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId('po-line-total').nth(1)).toBeInViewport({ ratio: 1 });
+    await testInfo.attach('purchase-order-detail-totals-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
+    expect(errors).toEqual([]);
+});
+  });
 
 const brakePad = () => ({
   ...createMockInventoryItem({ id: "cat-bp", sku: "BP-1020-BOS", name: "Bremsbeläge", price: 80 }),

@@ -4,10 +4,11 @@ const ALLOWED_RATES_BY_DEFAULT_RATE: Record<number, readonly number[]> = {
   19: [19, 7, 0],
 }
 
-/** Rates a line may carry, inferred from a rate the server already assigned; empty while none is known. */
+/** Rates a line may carry, inferred from a non-zero rate the server already assigned; empty while none is known. */
 export function allowedRatesFor(knownRates: ReadonlyArray<number | undefined>): readonly number[] {
   for (const rate of knownRates) {
-    if (rate === undefined) continue
+    // 0 % is in every list and says nothing about the country.
+    if (rate === undefined || Number(rate) === 0) continue
     const list = Object.values(ALLOWED_RATES_BY_DEFAULT_RATE).find((rates) => rates.includes(Number(rate)))
     if (list) return list
   }
@@ -38,7 +39,7 @@ export function summarizeTax(lines: TaxLine[]): TaxSummary {
   let net = 0
   let complete = true
   for (const line of lines) {
-    const amount = Number.isFinite(line.net) ? line.net : 0
+    const amount = Number.isFinite(line.net) ? round2(line.net) : 0
     net += amount
     if (line.rate === undefined) {
       complete = false

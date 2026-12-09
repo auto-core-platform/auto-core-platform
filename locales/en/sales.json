@@ -80,6 +80,7 @@
       "customer": "Customer",
       "date": "Date",
       "dueDate": "Due Date",
+      "supplyDate": "Supply date",
       "paymentTerms": "Payment terms",
       "lineItems": "Line Items",
       "columns": {
@@ -121,6 +122,9 @@
       "emailLabel": "Email: {{email}}",
       "invoiceDate": "Invoice Date",
       "dueDate": "Due Date",
+      "supplyDate": "Supply date",
+      "supplyDateTo": "Supply end (optional)",
+      "supplyRangeInvalid": "End before start",
       "dateRequired": "Date required",
       "subtotal": "Subtotal",
       "taxVat": "Tax (VAT)",
@@ -222,6 +226,7 @@
       "total": "Total",
       "internalNotes": "Internal Notes",
       "addItem": "Add Item",
+      "stock": {"available": "{{count}} available", "none": "out of stock", "location": "Bin {{location}}"},
       "searchPartsBySku": "Search parts by SKU or Name...",
       "noItemsAddItem": "No items added. Click \"Add Item\" to start.",
       "removeLineAria": "Remove {{label}}",
@@ -248,6 +253,7 @@
   },
   "invoiceEditor": {
     "lineItemsTable": {
+      "tableAria": "Line items",
       "description": "Item / description",
       "qty": "Qty",
       "price": "Price (€)",
