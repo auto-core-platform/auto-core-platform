@@ -1,4 +1,3 @@
-import { mockEmptyPurchaseOrderHistory } from './purchase-order-history-mock';
 import { expect, type Page } from '@playwright/test';
 import { AutoCorePage } from '../pom/AutoCorePage';
 import { DE_SETTINGS } from '../helpers/de-settings';
@@ -220,7 +219,6 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     name: 'purchase order detail',
     path: A11Y_SMOKE_PATHS_BY_NAME['purchase order detail'],
     mock: async (page) => {
-      await mockEmptyPurchaseOrderHistory(page);
       const vendor = createMockVendor({ id: VENDOR_ID, name: 'Bosch Automotive' });
       await mockApi(
         page,

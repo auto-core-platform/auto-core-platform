@@ -7,7 +7,6 @@ import { AutoCorePage } from "./pom/AutoCorePage";
 import { mockScopeContextHandshake } from "./utils/scope-context-handshake";
 import { mockCursorList } from "./utils/cursor-list-mock";
 import { expectNoPageScroll, PHONE_WIDTHS } from "./utils/phone-layout";
-import { mockEmptyPurchaseOrderHistory } from "./utils/purchase-order-history-mock";
 import {
   createMockPurchaseOrder,
   createMockVendor,
@@ -76,7 +75,6 @@ test.describe("Blueprint: Purchase Order Detail", () => {
       ],
     });
 
-    await mockEmptyPurchaseOrderHistory(page);
     await page.route(
       AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}`),
       async (route) => {
@@ -172,7 +170,6 @@ test.describe("Blueprint: Purchase Order Detail", () => {
       items: [],
     });
 
-    await mockEmptyPurchaseOrderHistory(page);
     await page.route(
       AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}`),
       async (route) => {
@@ -267,7 +264,6 @@ test.describe("Blueprint: Purchase Order Detail", () => {
       items: [],
     });
 
-    await mockEmptyPurchaseOrderHistory(page);
     await page.route(
       AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}`),
       async (route) => {
@@ -345,7 +341,6 @@ test.describe("Blueprint: Purchase Order Detail", () => {
       if (route.request().method() !== "GET") return route.fallback();
       return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
     };
-    await mockEmptyPurchaseOrderHistory(page);
     await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}`), json(mockPO));
     await page.route(AutoCorePage.apiRouteMatcher("/api/vendors"), json(createMockListResponse([mockVendor])));
     await page.route(AutoCorePage.apiRouteMatcher("/api/inventory"), json(createMockListResponse([createMockInventoryItem()])));
@@ -393,7 +388,6 @@ test.describe("Blueprint: Purchase Order Detail", () => {
       ],
     });
 
-    await mockEmptyPurchaseOrderHistory(page);
     await page.route(
       AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}`),
       async (route) => {
@@ -509,7 +503,6 @@ test.describe("Blueprint: Purchase Order Detail", () => {
       await mockScopeContextHandshake(page);
       await page.route(AutoCorePage.apiRouteMatcher("/api/me/sites"), json([]));
       await page.route(AutoCorePage.apiRouteMatcher("/api/saved-views"), json([]));
-      await mockEmptyPurchaseOrderHistory(page);
       await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}`), json(order));
       await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}/receive`), async (route) => {
         receiveBody = route.request().postDataJSON();
@@ -586,7 +579,6 @@ test.describe("Blueprint: Purchase Order Detail", () => {
     await page.route(AutoCorePage.apiRouteMatcher("/api/search/stream"), (route) =>
       route.fulfill({ status: 200, contentType: "application/x-ndjson", body: "" }),
     );
-    await mockEmptyPurchaseOrderHistory(page);
     await page.route(
       AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}`),
       async (route) => route.fulfill({ json: mockPO }),
@@ -681,7 +673,6 @@ test.describe("Blueprint: Purchase Order Detail", () => {
     await page.route(AutoCorePage.apiRouteMatcher("/api/search/stream"), (route) =>
       route.fulfill({ status: 200, contentType: "application/x-ndjson", body: "" }),
     );
-    await mockEmptyPurchaseOrderHistory(page);
     await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}`), (route) =>
       route.fulfill({ json: mockPO }),
     );
@@ -778,7 +769,6 @@ async function setupQuickAdd(
     ] as typeof order.items;
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(order) });
   });
-  await mockEmptyPurchaseOrderHistory(page);
   await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${poId}`), json(() => order));
   await page.route(AutoCorePage.apiRouteMatcher("/api/vendors"), json(() => createMockListResponse([vendor])));
   await page.route(AutoCorePage.apiRouteMatcher("/api/inventory"), json(() => createMockListResponse([part])));

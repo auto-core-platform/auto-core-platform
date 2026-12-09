@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import deCommon from "../../../locales/de/common.json" with { type: "json" };
 import deFinance from "../../../locales/de/finance.json" with { type: "json" };
 import { AutoCorePage } from "./pom/AutoCorePage";
+import { ensureDefaultScopeContextHandshake } from "./utils/scope-context-handshake";
 import { expectNoPageScroll } from "./utils/phone-layout";
 import {
   createMockPurchaseOrder,
@@ -61,6 +62,8 @@ async function mockOrderPage(
   page: Page,
   historyRoute: (route: import("@playwright/test").Route) => Promise<void>,
 ) {
+  // First, so its default empty-history route is overridden by the route below.
+  await ensureDefaultScopeContextHandshake(page);
   const vendor = createMockVendor({
     id: VENDOR_ID,
     name: "Nordstern Ersatzteile GmbH",
