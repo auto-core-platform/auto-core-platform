@@ -372,6 +372,7 @@
         "markedSent": "Bestellung als gesendet markiert",
         "markSentFailed": "Senden fehlgeschlagen",
         "received": "Wareneingang gebucht",
+        "createBill": "Eingangsrechnung erfassen",
         "receiveFailed": "Wareneingang fehlgeschlagen"
       },
       "receiveDialog": {

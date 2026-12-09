@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { inventoryKeys } from './inventory'
 import { useCreateDraftInvoice, useIssueInvoice, useUpdateInvoiceDiscount } from './invoices'
 import { useReceiveGoods } from './purchase-orders'
+import { purchaseInvoiceKeys } from './usePurchaseInvoices'
 import {
   invoiceKeys,
   useFinalizeInvoice,
@@ -231,6 +232,24 @@ describe('query-key factory invalidation', () => {
 
     await waitFor(() => {
       expect(queryClient.getQueryState(inventoryListKey)?.isInvalidated).toBe(true)
+    })
+  })
+
+  it('refreshes unbilled receipts after receiving PO goods', async () => {
+    const queryClient = createQueryClient()
+    const unbilledKey = purchaseInvoiceKeys.unbilled('vendor-1')
+    queryClient.setQueryData(unbilledKey, [])
+    mocks.fetchWithAuth.mockResolvedValue(jsonOk({ id: 'po-1' }))
+
+    const { result } = renderHook(() => useReceiveGoods(), { wrapper: createWrapper(queryClient) })
+
+    await result.current.mutateAsync({
+      orderId: 'po-1',
+      items: [{ itemId: 'item-1', quantity: 2 }],
+    })
+
+    await waitFor(() => {
+      expect(queryClient.getQueryState(unbilledKey)?.isInvalidated).toBe(true)
     })
   })
 })
