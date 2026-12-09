@@ -7,6 +7,7 @@ import {
   IsOptional,
   IsNumber,
   Max,
+  MaxLength,
   Min,
 } from 'class-validator';
 
@@ -45,4 +46,29 @@ export class CreateVendorDto {
   @Max(100)
   @IsOptional()
   skontoPercent?: number | null;
+
+  @IsString()
+  @MaxLength(200)
+  @IsOptional()
+  addressStreet?: string | null;
+
+  @IsString()
+  @MaxLength(20)
+  @IsOptional()
+  addressZip?: string | null;
+
+  @IsString()
+  @MaxLength(100)
+  @IsOptional()
+  addressCity?: string | null;
+
+  @IsString()
+  @MaxLength(2)
+  @IsOptional()
+  addressCountry?: string | null;
+
+  @IsString()
+  @MaxLength(32)
+  @IsOptional()
+  vatId?: string | null;
 }

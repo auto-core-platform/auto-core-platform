@@ -1474,10 +1474,6 @@
       "public": true,
       "params": []
     },
-    "IMPORT_VENDOR_ADDRESS_NOT_STORED": {
-      "public": true,
-      "params": []
-    },
     "IMPORT_VENDOR_NAME_REQUIRED": {
       "public": true,
       "params": []
@@ -3466,6 +3462,10 @@
       "public": false,
       "params": []
     },
+    "VENDOR_COUNTRY_INVALID": {
+      "public": true,
+      "params": []
+    },
     "VENDOR_HAS_LINKED_RECORDS": {
       "public": true,
       "params": [
@@ -3474,6 +3474,10 @@
         "vehiclePurchases",
         "vendorArticles"
       ]
+    },
+    "VENDOR_VAT_ID_INVALID": {
+      "public": true,
+      "params": []
     },
     "WARRANTY_CLAIM_CLOSED": {
       "public": true,
