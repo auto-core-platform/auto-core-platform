@@ -256,7 +256,7 @@ async function correctSameDayOwner(
   });
 }
 
-/** Ends the active OWNER today and starts the next one today. */
+/** Ends the active OWNER on `effective` and starts the next one that day. */
 async function handOverOwner(
   tx: Prisma.TransactionClient,
   ctx: PartyWriteContext,
