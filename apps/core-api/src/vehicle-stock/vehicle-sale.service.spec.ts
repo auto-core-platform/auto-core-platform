@@ -182,57 +182,39 @@ describe('VehicleSaleService', () => {
   describe('Gewaehrleistung sale facts', () => {
     it('scopes the related vehicle when updating a draft sale', async () => {
       // pass-through: this test asserts the vehicle scope, not findOne's result
-      jest
-        .spyOn(service, 'findOne')
-        .mockResolvedValue(
-          passThrough<Awaited<ReturnType<VehicleSaleService['findOne']>>>(),
-        );
+      jest.spyOn(service, 'findOne').mockResolvedValue(
+        passThrough<Awaited<ReturnType<VehicleSaleService['findOne']>>>(),
+      );
       prisma.vehicleSale.findFirst.mockResolvedValue({
         id: saleId,
         tenant_id: tenantId,
         site_id: 'site-1',
         status: VehicleSaleStatus.DRAFT,
         vehicle_id: vehicleId,
-        vehicle: {
-          first_registration_date: new Date('2020-01-01'),
-          location: { site_id: 'site-1' },
-        },
+        vehicle: { first_registration_date: new Date('2020-01-01'), location: { site_id: 'site-1' } },
       });
       prisma.vehicleSale.updateMany.mockResolvedValue({ count: 1 });
-      prisma.vehicleSale.findFirst
-        .mockResolvedValueOnce({
-          id: saleId,
-          tenant_id: tenantId,
-          site_id: 'site-1',
-          status: VehicleSaleStatus.DRAFT,
-          vehicle_id: vehicleId,
-          vehicle: {
-            first_registration_date: new Date('2020-01-01'),
-            location: { site_id: 'site-1' },
-          },
-        })
-        .mockResolvedValueOnce({
-          id: saleId,
-          vehicle_id: vehicleId,
-          sale_price: 100,
-        });
+      prisma.vehicleSale.findFirst.mockResolvedValueOnce({
+        id: saleId,
+        tenant_id: tenantId,
+        site_id: 'site-1',
+        status: VehicleSaleStatus.DRAFT,
+        vehicle_id: vehicleId,
+        vehicle: { first_registration_date: new Date('2020-01-01'), location: { site_id: 'site-1' } },
+      }).mockResolvedValueOnce({ id: saleId, vehicle_id: vehicleId, sale_price: 100 });
 
       await transitions.updateDraft(saleId, { gewaehrleistung_note: 'note' });
 
-      expect(
-        prisma.vehicleSale.findFirst.mock.calls[0][0].where.vehicle,
-      ).toEqual({
+      expect(prisma.vehicleSale.findFirst.mock.calls[0][0].where.vehicle).toEqual({
         is: { tenant_id: tenantId, site_id: { in: ['site-1'] } },
       });
     });
 
     it('scopes the related vehicle when correcting an invoiced sale', async () => {
       // pass-through: this test asserts the vehicle scope, not findOne's result
-      jest
-        .spyOn(service, 'findOne')
-        .mockResolvedValue(
-          passThrough<Awaited<ReturnType<VehicleSaleService['findOne']>>>(),
-        );
+      jest.spyOn(service, 'findOne').mockResolvedValue(
+        passThrough<Awaited<ReturnType<VehicleSaleService['findOne']>>>(),
+      );
       prisma.vehicleSale.findFirst.mockResolvedValue({
         id: saleId,
         tenant_id: tenantId,
@@ -252,9 +234,7 @@ describe('VehicleSaleService', () => {
         reason: 'Corrected contract facts',
       });
 
-      expect(
-        prisma.vehicleSale.findFirst.mock.calls[0][0].where.vehicle,
-      ).toEqual({
+      expect(prisma.vehicleSale.findFirst.mock.calls[0][0].where.vehicle).toEqual({
         is: { tenant_id: tenantId, site_id: { in: ['site-1'] } },
       });
     });
@@ -530,7 +510,8 @@ describe('VehicleSaleService', () => {
             gewaehrleistung_note: null,
             gewaehrleistung_ends_on: sale.gewaehrleistung_ends_on,
             presumption_ends_on: sale.presumption_ends_on,
-            gewaehrleistung_rule_version: sale.gewaehrleistung_rule_version,
+            gewaehrleistung_rule_version:
+              sale.gewaehrleistung_rule_version,
           }),
         }),
       );
@@ -800,9 +781,7 @@ describe('VehicleSaleService', () => {
       handed_over_at: new Date('2026-10-08T00:00:00.000Z'),
       buyer_is_consumer: true,
       gewaehrleistung_shortened_negotiated: true,
-      vehicle: {
-        first_registration_date: new Date('2026-01-01T00:00:00.000Z'),
-      },
+      vehicle: { first_registration_date: new Date('2026-01-01T00:00:00.000Z') },
       customer: { id: customerId },
     };
     prisma.vehicleSale.findFirst.mockResolvedValue(sale);

@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { pageOverflow } from './utils/phone-layout';
+import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake';
+import { trackErrors } from './utils/track-errors';
 
 /** AUT-1167: the reports page actions are registry actions; Cmd+K runs the same ones. */
 
@@ -64,10 +66,14 @@ for (const { name, width, height } of [
   { name: '1280', width: 1280, height: 800 },
 ]) {
   test(`margin report shows New, Demo and Unknown roles per sale (${name})`, async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
     await page.setViewportSize({ width, height });
-    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
-    );
+    await ensureDefaultScopeContextHandshake(page);
+    for (const path of ['/api/me/sites', '/api/saved-views']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+      );
+    }
     await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/stock-age'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(AGE_REPORT) }),
     );
@@ -90,6 +96,8 @@ for (const { name, width, height } of [
     await expect(table.getByText('Vorführwagen')).toBeVisible();
     await expect(table.getByText('Unbekannt')).toBeVisible();
     await expect(table.getByText('Gebraucht')).toHaveCount(0);
+    expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0);
+    expect(errors).toEqual([]);
     await testInfo.attach(`vehicle-stock-margin-roles-de-${name}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
   });
 }
