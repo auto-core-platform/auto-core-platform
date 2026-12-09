@@ -570,6 +570,7 @@ VALUES
   ('purchase_invoice_payments', 'users', 'recorded_by_user_id', 'id', 'SET NULL', 'CASCADE'),
   ('purchase_invoice_sequences', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('purchase_invoices', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('purchase_invoices', 'users', 'cancelled_by_user_id', 'id', 'SET NULL', 'CASCADE'),
   ('purchase_invoices', 'vendors', 'vendor_id', 'id', 'RESTRICT', 'CASCADE'),
   ('purchase_order_items', 'catalog_items', 'catalog_item_id', 'id', 'RESTRICT', 'CASCADE'),
   ('purchase_order_items', 'purchase_orders', 'purchase_order_id', 'id', 'RESTRICT', 'CASCADE'),

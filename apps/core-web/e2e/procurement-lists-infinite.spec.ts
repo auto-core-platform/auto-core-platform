@@ -99,7 +99,8 @@ for (const list of LISTS) {
         expect(url.searchParams.has('pagination')).toBe(false)
         expect(url.searchParams.get('page')).toBe('1')
       }
-      expect(requests.count).toHaveLength(0)
+      // The list itself reads no count in offset mode; the purchase order status chips (AUT-1566) read one each.
+      await expect.poll(() => requests.count.length).toBe(list.name === 'purchase-orders' ? 4 : 0)
       await expect(page.getByRole('combobox', { name: deCommon.dataTable.rowsPerPageAria })).toBeVisible()
       await attach(testInfo, `${list.name}-offset-sort-unchanged-de-1280`, page)
     })

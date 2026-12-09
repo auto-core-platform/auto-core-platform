@@ -405,6 +405,7 @@ model User {
   paymentsRecorded                  Payment[]                    @relation("PaymentRecordedBy")
   purchasePaymentsRecorded          PurchaseInvoicePayment[]     @relation("PurchaseInvoicePaymentRecordedBy")
   purchasePaymentsCancelled         PurchaseInvoicePayment[]     @relation("PurchaseInvoicePaymentCancelledBy")
+  purchaseInvoicesCancelled         PurchaseInvoice[]            @relation("PurchaseInvoiceCancelledBy")
   bankStatementImportsUploaded      BankStatementImport[]        @relation("BankStatementImportUploadedBy")
   landingDemoSignInGrants           LandingDemoSignInGrant[]
   tyreMeasurements                  TyreMeasurement[]
@@ -4110,6 +4111,8 @@ model SalesOrderItem {
   unit_price  Decimal @db.Decimal(10, 2)
   total       Decimal @db.Decimal(10, 2) // quantity * unit_price
   tax_rate    Decimal @default(20) @db.Decimal(5, 2)
+  /// Line position on the document (0-based); ties fall back to createdAt, id (AUT-1629).
+  position    Int     @default(0)
 
   picks SalesOrderItemPick[]
 
@@ -4311,6 +4314,8 @@ model InvoiceItem {
   revenue_group_name  String? // Snapshot for accounting export
   accounting_snapshot Json?
   is_shop_supplies    Boolean       @default(false)
+  /// Line position on the document (0-based); ties fall back to createdAt, id (AUT-1629).
+  position            Int           @default(0)
 
   credit_note_items CreditNoteItem[]
 
@@ -4400,6 +4405,8 @@ enum PurchaseInvoiceStatus {
   DRAFT
   POSTED
   PAID
+  /// Posted, unpaid bill reversed with a reason (AUT-1539): order quantities are released again.
+  CANCELLED
 }
 
 /// ER-YYYY-NNNN counter per tenant and calendar year, assigned when a purchase invoice is posted (AUT-1540).
@@ -4429,6 +4436,10 @@ model PurchaseInvoice {
   invoice_date                     DateTime
   due_date                         DateTime
   total_amount                     Decimal               @db.Decimal(10, 2)
+  cancelled_at                     DateTime?
+  cancelled_by_user_id             String?
+  cancelled_by_user                User?                 @relation("PurchaseInvoiceCancelledBy", fields: [cancelled_by_user_id], references: [id], onDelete: SetNull)
+  cancel_reason                    String?
   /// Gross amount printed on the paper bill (AUT-1534). Null = not entered; posting compares it with total_amount.
   document_total                   Decimal?              @db.Decimal(10, 2)
 

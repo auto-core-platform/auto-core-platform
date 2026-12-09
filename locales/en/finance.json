@@ -425,6 +425,9 @@
         "receiveNow": "Receive now",
         "warehouse": "Target warehouse",
         "warehousePlaceholder": "Select warehouse",
+        "receiveAll": "Receive all",
+        "takeRest": "Take remaining",
+        "quantityRequired": "Enter at least one quantity",
         "overDelivery": {
           "title": "Over-delivery",
           "hintLabel": "Over-delivery hint",
@@ -522,6 +525,8 @@
       "searchPartsPlaceholder": "Search part number or name…",
       "selectVendorFirst": "Select a vendor first",
       "noMatchingItems": "No matching items.",
+      "vendorBrandGroup": "Vendor brand items",
+      "otherPartsGroup": "Other items",
       "addFreeLine": "Add “{{text}}” as free line (Enter)",
       "quickCost": {
         "freight": "Freight",
@@ -581,6 +586,23 @@
         "exceedsOpen": "At most {{open}} possible.",
         "reasonRequired": "Enter a reason."
       }
+    },
+    "cancel": {
+      "action": "Cancel bill",
+      "title": "Cancel bill",
+      "effect": "Order quantities become available again. Then: Copy as draft.",
+      "reason": "Reason",
+      "reasonRequired": "Please enter a reason.",
+      "confirm": "Cancel bill",
+      "done": "Bill cancelled",
+      "failed": "Could not cancel the bill",
+      "copyAsDraft": "Copy as draft",
+      "copied": "Draft created",
+      "copyFailed": "Could not create the draft",
+      "history": "History",
+      "cancelledBy": "Cancelled on {{date}} by {{user}}",
+      "paidHintLabel": "Note on cancelling",
+      "paidHint": "With payments: cancel the payments first, then the bill."
     },
     "document": {
       "title": "Original document",

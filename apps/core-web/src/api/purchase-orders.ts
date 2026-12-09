@@ -25,6 +25,8 @@ export const purchaseOrderKeys = {
     [...purchaseOrderKeys.cursorLists(), params] as const,
   cappedCount: (filters: CursorListQueryParams) =>
     [...purchaseOrderKeys.all, "capped-count", filters] as const,
+  statusCount: (digest: string | undefined, chip: string) =>
+    [...purchaseOrderKeys.all, "status-count", digest, chip] as const,
   detail: (id: string) => [...purchaseOrderKeys.all, "detail", id] as const,
   /** Under `detail`, so a receipt booking that invalidates the order refreshes the list too. */
   receipts: (id: string) => [...purchaseOrderKeys.detail(id), "receipts"] as const,
@@ -177,6 +179,8 @@ export function useReceiveGoods() {
         queryClient.invalidateQueries({
           queryKey: purchaseOrderKeys.detail(variables.orderId),
         }),
+        // A receipt moves the order between status chips: list and counts must refetch.
+        queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all }),
         queryClient.invalidateQueries({ queryKey: inventoryKeys.all }),
         queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.unbilledAll() }),
       ]),

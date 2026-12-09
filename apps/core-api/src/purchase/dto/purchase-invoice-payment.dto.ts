@@ -47,3 +47,11 @@ export class CancelPurchaseInvoicePaymentDto {
   @MaxLength(500)
   reason!: string;
 }
+
+export class CancelPurchaseInvoiceDto {
+  @ApiProperty({ description: 'Why the posted bill is reversed.' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(500)
+  reason!: string;
+}

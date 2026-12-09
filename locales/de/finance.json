@@ -425,6 +425,9 @@
         "receiveNow": "Jetzt empfangen",
         "warehouse": "Ziellager",
         "warehousePlaceholder": "Lager wählen",
+        "receiveAll": "Alles erhalten",
+        "takeRest": "Rest übernehmen",
+        "quantityRequired": "Mindestens eine Menge eintragen",
         "overDelivery": {
           "title": "Mehrlieferung",
           "hintLabel": "Hinweis zur Mehrlieferung",
@@ -522,6 +525,8 @@
       "searchPartsPlaceholder": "Teilenummer oder Bezeichnung suchen…",
       "selectVendorFirst": "Zuerst einen Lieferanten wählen",
       "noMatchingItems": "Keine passenden Artikel.",
+      "vendorBrandGroup": "Artikel der Lieferantenmarken",
+      "otherPartsGroup": "Weitere Artikel",
       "addFreeLine": "„{{text}}“ als freie Position hinzufügen (Enter)",
       "quickCost": {
         "freight": "Fracht",
@@ -581,6 +586,23 @@
         "exceedsOpen": "Maximal {{open}} möglich.",
         "reasonRequired": "Bitte einen Grund angeben."
       }
+    },
+    "cancel": {
+      "action": "Rechnung stornieren",
+      "title": "Rechnung stornieren",
+      "effect": "Die Bestellmengen werden wieder frei. Danach: Als Entwurf kopieren.",
+      "reason": "Grund",
+      "reasonRequired": "Bitte einen Grund angeben.",
+      "confirm": "Stornieren",
+      "done": "Rechnung storniert",
+      "failed": "Rechnung konnte nicht storniert werden",
+      "copyAsDraft": "Als Entwurf kopieren",
+      "copied": "Entwurf angelegt",
+      "copyFailed": "Entwurf konnte nicht angelegt werden",
+      "history": "Verlauf",
+      "cancelledBy": "Storniert am {{date}} von {{user}}",
+      "paidHintLabel": "Hinweis zum Stornieren",
+      "paidHint": "Bei Zahlungen: erst die Zahlungen stornieren, dann die Rechnung."
     },
     "document": {
       "title": "Originalbeleg",

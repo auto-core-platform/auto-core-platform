@@ -22,6 +22,7 @@ export function useSalesOrderCreateGuards(
   form: UseFormReturn<SalesOrderForm>,
   finish: () => Promise<void>,
   hasUnsavedEntries: () => boolean,
+  discardEmptyDraft: () => Promise<boolean>,
 ) {
   const { t } = useTranslation('sales')
   const navigate = useNavigate()
@@ -40,12 +41,12 @@ export function useSalesOrderCreateGuards(
     await finish()
   }
 
-  const leave = (target: string | number) => {
+  const leave = async (target: string | number) => {
     if (hasUnsavedEntries()) {
       setLeaveTarget(target)
       return
     }
-    go(target)
+    if (await discardEmptyDraft()) go(target)
   }
 
   const leaveDialog = (
