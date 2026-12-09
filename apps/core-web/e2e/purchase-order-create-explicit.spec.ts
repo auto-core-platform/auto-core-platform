@@ -35,6 +35,7 @@ async function mockFlow(page: Page) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), json(createMockListResponse([vendor])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), json(createMockListResponse([])))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${vendor.id}/unbilled-receipts`), json([]))
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${order.id}/receipts`), json([]))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${order.id}`), json(order))
   await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/capped-count'), json({ count: 0, isCapped: false }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders'), async (route) => {
