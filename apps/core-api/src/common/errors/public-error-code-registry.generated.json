@@ -2652,6 +2652,10 @@
       "public": true,
       "params": []
     },
+    "SALES_ORDER_NO_ITEMS": {
+      "public": true,
+      "params": []
+    },
     "SALES_ORDER_TAX_RATE_NOT_ALLOWED": {
       "public": true,
       "params": []

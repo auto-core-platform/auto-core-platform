@@ -469,6 +469,18 @@ describe('SalesOrderService', () => {
     );
   });
 
+  it('refuses an invoice for an order without items with 422 and creates nothing (AUT-1630)', async () => {
+    jest.spyOn(service, 'findOne').mockResolvedValue(
+      foundSalesOrder({ items: [] }),
+    );
+
+    await expect(service.createInvoiceFromOrder('so-1')).rejects.toMatchObject({
+      status: 422,
+      response: { code: 'SALES_ORDER_NO_ITEMS' },
+    });
+    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+  });
+
   it('refuses a second invoice with a code that names the existing one (AUT-1595)', async () => {
     jest.spyOn(service, 'findOne').mockResolvedValue(
       foundSalesOrder({
@@ -486,7 +498,25 @@ describe('SalesOrderService', () => {
   });
 
   it('names the invoice a concurrent request created first (AUT-1595)', async () => {
-    jest.spyOn(service, 'findOne').mockResolvedValue(foundSalesOrder({}));
+    jest.spyOn(service, 'findOne').mockResolvedValue(
+      foundSalesOrder({
+        items: [
+          {
+            id: 'item-1',
+            tenant_id: 'tenant-1',
+            sales_order_id: 'so-1',
+            catalog_item_id: 'cat-1',
+            catalog_item: null,
+            picked_quantity: '0',
+            description: 'Brake pads',
+            quantity: new Prisma.Decimal(1),
+            unit_price: new Prisma.Decimal(10),
+            tax_rate: new Prisma.Decimal(20),
+            total: new Prisma.Decimal(10),
+          } as FoundSalesOrder['items'][number],
+        ],
+      }),
+    );
     mockPrisma.$transaction.mockRejectedValueOnce(
       new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
         code: 'P2002',
