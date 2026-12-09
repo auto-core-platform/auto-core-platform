@@ -190,13 +190,30 @@ describe('RecordPickerlDialog', () => {
       expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
     })
 
+    it('offers no other order when the dialog was opened for a specific task', async () => {
+      openOrder = order
+      const create = mockCreate()
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <MemoryRouter>
+            <RecordPickerlDialog vehicleId='vehicle-1' open workshopTaskId='other-task' onOpenChange={vi.fn()} />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      )
+
+      expect(screen.queryByTestId('pickerl-open-order')).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+      await waitFor(() => expect(create).toHaveBeenCalledWith(expect.objectContaining({ workshop_task_id: 'other-task' })))
+      expect(updateTask).not.toHaveBeenCalled()
+    })
+
     it('shows no order block and sends no task id without an open order', async () => {
       const create = mockCreate()
       renderDialog()
 
       expect(screen.queryByTestId('pickerl-open-order')).not.toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
-      await waitFor(() => expect(create).toHaveBeenCalled())
+      await waitFor(() => expect(create).toHaveBeenCalledTimes(1))
       expect(create.mock.calls[0][0].workshop_task_id).toBeUndefined()
       expect(updateTask).not.toHaveBeenCalled()
     })

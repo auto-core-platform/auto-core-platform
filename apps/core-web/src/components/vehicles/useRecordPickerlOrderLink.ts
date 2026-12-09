@@ -15,7 +15,10 @@ export function useRecordPickerlOrderLink(vehicleId: string, open: boolean, work
     if (open) setMarkTaskDone(true)
   }, [open])
 
-  const openOrder = openOrderQuery.data?.pickerl_task_id ? openOrderQuery.data : null
+  const found = openOrderQuery.data
+  // With a known task (completion flow) only the order that owns that task may be offered.
+  const matchesTask = !workshopTaskId || found?.pickerl_task_id === workshopTaskId
+  const openOrder = found?.pickerl_task_id && matchesTask ? found : null
   const canMarkDone = Boolean(openOrder && openOrder.pickerl_task_status !== 'DONE')
 
   async function completeTaskIfChosen() {
