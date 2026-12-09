@@ -53593,7 +53593,7 @@
           "employeeId"
         ]
       },
-      "LeavePreviewResponseDto": {
+      "LeavePreviewPartDto": {
         "type": "object",
         "properties": {
           "year": {
@@ -53603,7 +53603,7 @@
           "workdays": {
             "type": "number",
             "example": 8,
-            "description": "Days in range that are charged"
+            "description": "Days of this year part that are charged"
           },
           "minutesCharged": {
             "type": "number",
@@ -53611,7 +53611,8 @@
           },
           "remainingBeforeMinutes": {
             "type": "number",
-            "example": 12000
+            "example": 12000,
+            "description": "Remaining leave of the year incl. hire-year proration"
           },
           "remainingAfterMinutes": {
             "type": "number",
@@ -53619,8 +53620,7 @@
           },
           "bookable": {
             "type": "boolean",
-            "example": true,
-            "description": "False when the range has no chargeable day or exceeds the remaining leave"
+            "example": true
           }
         },
         "required": [
@@ -53630,6 +53630,38 @@
           "remainingBeforeMinutes",
           "remainingAfterMinutes",
           "bookable"
+        ]
+      },
+      "LeavePreviewResponseDto": {
+        "type": "object",
+        "properties": {
+          "workdays": {
+            "type": "number",
+            "example": 8,
+            "description": "Days in range that are charged"
+          },
+          "minutesCharged": {
+            "type": "number",
+            "example": 3840
+          },
+          "bookable": {
+            "type": "boolean",
+            "example": true,
+            "description": "False when the range has no chargeable day or a year part exceeds its remaining leave"
+          },
+          "parts": {
+            "description": "One entry per calendar year with chargeable days (ranges over New Year are split like the booking)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeavePreviewPartDto"
+            }
+          }
+        },
+        "required": [
+          "workdays",
+          "minutesCharged",
+          "bookable",
+          "parts"
         ]
       },
       "UpdateLeaveRequestDto": {

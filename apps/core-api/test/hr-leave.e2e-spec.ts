@@ -366,11 +366,13 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
         .set('Authorization', `Bearer ${techAuthToken}`)
         .expect(200);
 
-      expect(res.body.year).toBe(bookingYear);
+      expect(res.body.parts).toHaveLength(1);
+      const [part] = res.body.parts;
+      expect(part.year).toBe(bookingYear);
       expect(res.body.workdays).toBeGreaterThan(0);
       expect(res.body.minutesCharged).toBeGreaterThan(0);
-      expect(res.body.remainingAfterMinutes).toBe(
-        res.body.remainingBeforeMinutes - res.body.minutesCharged,
+      expect(part.remainingAfterMinutes).toBe(
+        part.remainingBeforeMinutes - res.body.minutesCharged,
       );
       expect(res.body.bookable).toBe(true);
 
@@ -390,16 +392,27 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
         .expect(200);
 
       expect(res.body.bookable).toBe(false);
-      expect(res.body.remainingAfterMinutes).toBeLessThan(0);
+      expect(res.body.parts[0].remainingAfterMinutes).toBeLessThan(0);
     });
 
-    it('GET /api/hr/leave/preview rejects a range spanning two years with 400', async () => {
-      await request(app.getHttpServer())
+    it('GET /api/hr/leave/preview splits a range spanning two years like the booking', async () => {
+      const res = await request(app.getHttpServer())
         .get(
           `/api/hr/leave/preview?startOn=${addDays(bookingStart, 350)}&endOn=${addDays(bookingStart, 380)}`,
         )
         .set('Authorization', `Bearer ${techAuthToken}`)
-        .expect(400);
+        .expect(200);
+
+      const years = res.body.parts.map((part: { year: number }) => part.year);
+      expect(years).toEqual([...years].sort());
+      expect(new Set(years).size).toBe(years.length);
+      expect(res.body.minutesCharged).toBe(
+        res.body.parts.reduce(
+          (sum: number, part: { minutesCharged: number }) =>
+            sum + part.minutesCharged,
+          0,
+        ),
+      );
     });
 
     it('cancels leave booking and restores remaining minutes', async () => {
@@ -637,8 +650,8 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
 
       expect(res.body.minutesCharged).toBe(HR_TEST_WEEK_LEAVE_MINUTES);
       expect(res.body.workdays).toBe(5);
-      expect(res.body.remainingAfterMinutes).toBe(
-        res.body.remainingBeforeMinutes - HR_TEST_WEEK_LEAVE_MINUTES,
+      expect(res.body.parts[0].remainingAfterMinutes).toBe(
+        res.body.parts[0].remainingBeforeMinutes - HR_TEST_WEEK_LEAVE_MINUTES,
       );
 
       await request(app.getHttpServer())

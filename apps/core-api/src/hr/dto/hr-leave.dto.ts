@@ -171,28 +171,52 @@ export class QueryLeavePreviewDto {
   endOn!: string;
 }
 
-export class LeavePreviewResponseDto {
+export class LeavePreviewPartDto {
   @ApiProperty({ example: 2026 })
   year!: number;
 
+  @ApiProperty({
+    example: 8,
+    description: 'Days of this year part that are charged',
+  })
+  workdays!: number;
+
+  @ApiProperty({ example: 3840 })
+  minutesCharged!: number;
+
+  @ApiProperty({
+    example: 12000,
+    description: 'Remaining leave of the year incl. hire-year proration',
+  })
+  remainingBeforeMinutes!: number;
+
+  @ApiProperty({ example: 8160 })
+  remainingAfterMinutes!: number;
+
+  @ApiProperty({ example: true })
+  bookable!: boolean;
+}
+
+export class LeavePreviewResponseDto {
   @ApiProperty({ example: 8, description: 'Days in range that are charged' })
   workdays!: number;
 
   @ApiProperty({ example: 3840 })
   minutesCharged!: number;
 
-  @ApiProperty({ example: 12000 })
-  remainingBeforeMinutes!: number;
-
-  @ApiProperty({ example: 8160 })
-  remainingAfterMinutes!: number;
-
   @ApiProperty({
     example: true,
     description:
-      'False when the range has no chargeable day or exceeds the remaining leave',
+      'False when the range has no chargeable day or a year part exceeds its remaining leave',
   })
   bookable!: boolean;
+
+  @ApiProperty({
+    type: [LeavePreviewPartDto],
+    description:
+      'One entry per calendar year with chargeable days (ranges over New Year are split like the booking)',
+  })
+  parts!: LeavePreviewPartDto[];
 }
 
 export class QueryMyLeaveDto {

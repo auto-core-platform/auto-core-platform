@@ -16022,9 +16022,27 @@ export interface components {
              */
             employeeId: string;
         };
-        LeavePreviewResponseDto: {
+        LeavePreviewPartDto: {
             /** @example 2026 */
             year: number;
+            /**
+             * @description Days of this year part that are charged
+             * @example 8
+             */
+            workdays: number;
+            /** @example 3840 */
+            minutesCharged: number;
+            /**
+             * @description Remaining leave of the year incl. hire-year proration
+             * @example 12000
+             */
+            remainingBeforeMinutes: number;
+            /** @example 8160 */
+            remainingAfterMinutes: number;
+            /** @example true */
+            bookable: boolean;
+        };
+        LeavePreviewResponseDto: {
             /**
              * @description Days in range that are charged
              * @example 8
@@ -16032,15 +16050,13 @@ export interface components {
             workdays: number;
             /** @example 3840 */
             minutesCharged: number;
-            /** @example 12000 */
-            remainingBeforeMinutes: number;
-            /** @example 8160 */
-            remainingAfterMinutes: number;
             /**
-             * @description False when the range has no chargeable day or exceeds the remaining leave
+             * @description False when the range has no chargeable day or a year part exceeds its remaining leave
              * @example true
              */
             bookable: boolean;
+            /** @description One entry per calendar year with chargeable days (ranges over New Year are split like the booking) */
+            parts: components["schemas"]["LeavePreviewPartDto"][];
         };
         UpdateLeaveRequestDto: {
             /**

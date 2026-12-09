@@ -12,15 +12,12 @@ const EMPLOYEE_ID = '11111111-1111-4111-8111-111111111111'
 
 type PreviewMock = { requests: string[]; respond: (route: Route) => Promise<void> }
 
-const previewBody = (overrides: Record<string, unknown>) => ({
-  year: 2026,
-  workdays: 8,
-  minutesCharged: 4320,
-  remainingBeforeMinutes: 13500,
-  remainingAfterMinutes: 9180,
-  bookable: true,
-  ...overrides,
-})
+type PreviewPart = { year: number; workdays: number; minutesCharged: number; remainingBeforeMinutes: number; remainingAfterMinutes: number; bookable: boolean }
+
+const previewBody = (part: Partial<PreviewPart> = {}, total: Record<string, unknown> = {}) => {
+  const first: PreviewPart = { year: 2026, workdays: 8, minutesCharged: 4320, remainingBeforeMinutes: 13500, remainingAfterMinutes: 9180, bookable: true, ...part }
+  return { workdays: first.workdays, minutesCharged: first.minutesCharged, bookable: first.bookable, parts: [first], ...total }
+}
 
 function previewMock(respond: (route: Route) => Promise<void>): PreviewMock {
   return { requests: [], respond }
@@ -140,10 +137,38 @@ test.describe('Urlaub buchen: Vorschau (AUT-1421)', () => {
     })
   }
 
+  test('WHEN the range spans New Year THEN the rest is shown per year at 375px', async ({ page }, testInfo) => {
+    const errors = collectErrors(page)
+    const preview = previewMock((route) =>
+      route.fulfill(
+        json({
+          workdays: 8,
+          minutesCharged: 4320,
+          bookable: true,
+          parts: [
+            { year: 2026, workdays: 2, minutesCharged: 1080, remainingBeforeMinutes: 13500, remainingAfterMinutes: 12420, bookable: true },
+            { year: 2027, workdays: 6, minutesCharged: 3240, remainingBeforeMinutes: 13500, remainingAfterMinutes: 10260, bookable: true },
+          ],
+        }),
+      ),
+    )
+    await mockLeave(page, preview)
+    await openSheet(page, 375, '2026-12-28', '2027-01-08')
+
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByTestId('leave-preview')).toHaveText('8 Arbeitstage · Rest 2026: 25 → 23 Tage · Rest 2027: 25 → 19 Tage')
+    await expect(dialog.getByRole('button', { name: '+ Urlaub' })).toBeEnabled()
+    const params = new URLSearchParams(preview.requests.at(-1))
+    expect(params.get('startOn')).toBe('2026-12-28')
+    expect(params.get('endOn')).toBe('2027-01-08')
+    await attach(page, testInfo, 'leave-preview-new-year-de-375')
+    expect(errors, 'console and network errors').toEqual([])
+  })
+
   test('WHEN the range has no workday THEN it says so and blocks booking at 375px', async ({ page }, testInfo) => {
     const errors = collectErrors(page)
     const preview = previewMock((route) =>
-      route.fulfill(json(previewBody({ workdays: 0, minutesCharged: 0, remainingAfterMinutes: 13500, bookable: false }))),
+      route.fulfill(json(previewBody({}, { workdays: 0, minutesCharged: 0, bookable: false, parts: [] }))),
     )
     await mockLeave(page, preview)
     await openSheet(page, 375, '2026-12-12', '2026-12-13')

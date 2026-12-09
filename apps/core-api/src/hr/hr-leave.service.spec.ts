@@ -497,17 +497,24 @@ describe('HrLeaveService', () => {
     it('returns workdays and remaining before/after for an employee', async () => {
       const result = await service.previewLeave(query);
 
-      expect(mockIdentityService.assertOwnerAdmin).toHaveBeenCalled();
+      expect(mockIdentityService.assertOwnerAdmin).toHaveBeenCalledTimes(1);
       expect(mockPrisma.employee.findFirst).toHaveBeenCalledWith({
         where: { id: 'emp-2', tenant_id: 'tenant-1' },
       });
       expect(result).toEqual({
-        year: 2026,
         workdays: 8,
         minutesCharged: 4320,
-        remainingBeforeMinutes: 10000,
-        remainingAfterMinutes: 5680,
         bookable: true,
+        parts: [
+          {
+            year: 2026,
+            workdays: 8,
+            minutesCharged: 4320,
+            remainingBeforeMinutes: 10000,
+            remainingAfterMinutes: 5680,
+            bookable: true,
+          },
+        ],
       });
       expect(mockPrisma.employeeLeaveBalance.upsert).not.toHaveBeenCalled();
     });
@@ -520,7 +527,7 @@ describe('HrLeaveService', () => {
 
       const result = await service.previewLeave(query);
 
-      expect(result.remainingBeforeMinutes).toBe(4000);
+      expect(result.parts[0].remainingBeforeMinutes).toBe(4000);
       expect(mockPrisma.leaveRequest.aggregate).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
@@ -539,7 +546,7 @@ describe('HrLeaveService', () => {
 
       const result = await service.previewLeave(query);
 
-      expect(result.remainingAfterMinutes).toBe(-1000);
+      expect(result.parts[0].remainingAfterMinutes).toBe(-1000);
       expect(result.bookable).toBe(false);
     });
 
@@ -552,7 +559,36 @@ describe('HrLeaveService', () => {
       const result = await service.previewLeave(query);
 
       expect(result.workdays).toBe(0);
+      expect(result.parts).toEqual([]);
       expect(result.bookable).toBe(false);
+    });
+
+    it('prorates the allowance in the hire year like the booking', async () => {
+      mockPrisma.employee.findFirst.mockResolvedValue({
+        id: 'emp-2',
+        annual_leave_minutes: 12000,
+        hired_on: new Date('2026-07-01T00:00:00.000Z'),
+      });
+
+      const result = await service.previewLeave(query);
+
+      // 6 of 12 months = 6000 minutes, minus 2000 already booked
+      expect(result.parts[0].remainingBeforeMinutes).toBe(4000);
+      expect(result.parts[0].remainingAfterMinutes).toBe(-320);
+      expect(result.bookable).toBe(false);
+    });
+
+    it('rejects a start before the hire date like the booking', async () => {
+      mockPrisma.employee.findFirst.mockResolvedValue({
+        id: 'emp-2',
+        annual_leave_minutes: 12000,
+        hired_on: new Date('2026-12-25T00:00:00.000Z'),
+      });
+
+      await expect(service.previewLeave(query)).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      expect(mockWorkdayService.countChargeable).not.toHaveBeenCalled();
     });
 
     it('previews for the linked employee without employeeId', async () => {
@@ -597,10 +633,47 @@ describe('HrLeaveService', () => {
       );
     });
 
-    it('rejects ranges spanning two years like the booking', async () => {
-      await expect(
-        service.previewLeave({ ...query, endOn: '2027-01-02' }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+    it('previews each year part of a range over New Year with its own balance', async () => {
+      mockWorkdayService.countChargeable
+        .mockResolvedValueOnce({ minutes: 1000, workdays: 2 })
+        .mockResolvedValueOnce({ minutes: 3000, workdays: 6 });
+      mockPrisma.employeeLeaveBalance.findFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({
+          allowance_minutes: 2000,
+          carryover_minutes: 0,
+        });
+      mockPrisma.leaveRequest.aggregate.mockResolvedValue({
+        _sum: { minutes_charged: 0 },
+      });
+
+      const result = await service.previewLeave({
+        ...query,
+        startOn: '2026-12-28',
+        endOn: '2027-01-08',
+      });
+
+      expect(result.workdays).toBe(8);
+      expect(result.minutesCharged).toBe(4000);
+      expect(result.parts).toEqual([
+        {
+          year: 2026,
+          workdays: 2,
+          minutesCharged: 1000,
+          remainingBeforeMinutes: 12000,
+          remainingAfterMinutes: 11000,
+          bookable: true,
+        },
+        {
+          year: 2027,
+          workdays: 6,
+          minutesCharged: 3000,
+          remainingBeforeMinutes: 2000,
+          remainingAfterMinutes: -1000,
+          bookable: false,
+        },
+      ]);
+      expect(result.bookable).toBe(false);
     });
   });
 

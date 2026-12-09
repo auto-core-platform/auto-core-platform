@@ -93,7 +93,8 @@ async function mockLeavePage(page: Page, refused: RefusedCase) {
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
   await page.route(new RegExp(`/api/hr/employees/${EMPLOYEE_ID}/work-schedule`), (route) => route.fulfill(json(schedule)))
-  await mockBookablePreview(page)
+  // The preview is only a precondition here: the refusals below come from the booking itself, also for weekend ranges.
+  await mockBookablePreview(page, { everyDay: true })
   await page.route(LEAVE_URL, (route) => {
     if (route.request().method() !== 'POST') return route.fulfill(json([]))
     return route.fulfill({

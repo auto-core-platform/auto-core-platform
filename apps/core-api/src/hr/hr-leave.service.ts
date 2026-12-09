@@ -13,6 +13,7 @@ import type {
   CreateEmployeeLeaveDto,
   CreateMyLeaveDto,
   LeaveBalanceResponseDto,
+  LeavePreviewPartDto,
   LeavePreviewResponseDto,
   LeaveRequestResponseDto,
   MyLeaveResponseDto,
@@ -201,7 +202,11 @@ export class HrLeaveService {
     query: QueryLeavePreviewDto,
   ): Promise<LeavePreviewResponseDto> {
     const tenantId = await this.tenantContext.getTenantId();
-    let target: { id: string; annual_leave_minutes: number };
+    let target: {
+      id: string;
+      annual_leave_minutes: number;
+      hired_on: Date | null;
+    };
     if (query.employeeId) {
       this.identityService.assertOwnerAdmin();
       const employee = await this.prisma.employee.findFirst({
@@ -215,44 +220,65 @@ export class HrLeaveService {
       target = await this.identityService.resolveMe();
     }
 
-    const range = validateDateRange(query.startOn, query.endOn);
+    const ranges = splitDateRangeByYear(query.startOn, query.endOn);
+    assertNotBeforeHireDate(target.hired_on, query.startOn);
     const calendar = await this.workdayService.loadTenantCalendar(tenantId);
-    const { minutes, workdays } = await this.workdayService.countChargeable(
-      tenantId,
-      target.id,
-      range.startOnStr,
-      range.endOnStr,
-      calendar.timezone,
-      calendar.openingHours,
-      calendar.holidays,
-    );
 
-    const balance = await this.prisma.employeeLeaveBalance.findFirst({
-      where: {
-        tenant_id: tenantId,
-        employee_id: target.id,
+    const parts: LeavePreviewPartDto[] = [];
+    for (const range of ranges) {
+      const { minutes, workdays } = await this.workdayService.countChargeable(
+        tenantId,
+        target.id,
+        range.startOnStr,
+        range.endOnStr,
+        calendar.timezone,
+        calendar.openingHours,
+        calendar.holidays,
+      );
+      if (minutes === 0) continue;
+
+      const balance = await this.prisma.employeeLeaveBalance.findFirst({
+        where: {
+          tenant_id: tenantId,
+          employee_id: target.id,
+          year: range.year,
+        },
+      });
+      const alreadyBooked = await this.sumBookedMinutes(
+        this.prisma,
+        tenantId,
+        target.id,
+        range.year,
+      );
+      const entitled = entitledBalance(
+        {
+          allowance_minutes:
+            balance?.allowance_minutes ?? target.annual_leave_minutes,
+          carryover_minutes: balance?.carryover_minutes ?? 0,
+        },
+        target.hired_on,
+        range.year,
+      );
+      const remainingBeforeMinutes = calculateRemainingLeaveMinutes(
+        entitled.allowance_minutes,
+        entitled.carryover_minutes,
+        alreadyBooked,
+      );
+      parts.push({
         year: range.year,
-      },
-    });
-    const alreadyBooked = await this.sumBookedMinutes(
-      this.prisma,
-      tenantId,
-      target.id,
-      range.year,
-    );
-    const remainingBeforeMinutes = calculateRemainingLeaveMinutes(
-      balance?.allowance_minutes ?? target.annual_leave_minutes,
-      balance?.carryover_minutes ?? 0,
-      alreadyBooked,
-    );
+        workdays,
+        minutesCharged: minutes,
+        remainingBeforeMinutes,
+        remainingAfterMinutes: remainingBeforeMinutes - minutes,
+        bookable: minutes <= remainingBeforeMinutes,
+      });
+    }
 
     return {
-      year: range.year,
-      workdays,
-      minutesCharged: minutes,
-      remainingBeforeMinutes,
-      remainingAfterMinutes: remainingBeforeMinutes - minutes,
-      bookable: minutes > 0 && minutes <= remainingBeforeMinutes,
+      workdays: parts.reduce((sum, part) => sum + part.workdays, 0),
+      minutesCharged: parts.reduce((sum, part) => sum + part.minutesCharged, 0),
+      bookable: parts.length > 0 && parts.every((part) => part.bookable),
+      parts,
     };
   }
 

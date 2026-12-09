@@ -7,10 +7,9 @@ import { approxLeaveDays } from '@/lib/hr-leave-minutes'
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 
-/** A range the booking API accepts: both dates set, end not before start, one calendar year. */
+/** A range the booking API accepts: both dates set and the end not before the start (ranges over New Year are split per year). */
 export function isPreviewableRange(startOn: string, endOn: string): boolean {
-  if (!ISO_DATE.test(startOn) || !ISO_DATE.test(endOn)) return false
-  return endOn >= startOn && startOn.slice(0, 4) === endOn.slice(0, 4)
+  return ISO_DATE.test(startOn) && ISO_DATE.test(endOn) && endOn >= startOn
 }
 
 function dayLabel(minutes: number, avgMinutesPerWorkday: number): string {
@@ -62,12 +61,16 @@ function PreviewSummary({ preview }: { preview: LeavePreview }) {
   const summary = (
     <>
       <span className='font-medium'>{t('leave.preview.days', { count: preview.workdays })}</span>
-      {' · '}
-      {t('leave.preview.rest', {
-        year: preview.year,
-        before: dayLabel(preview.remainingBeforeMinutes, avg),
-        after: dayLabel(preview.remainingAfterMinutes, avg),
-      })}
+      {preview.parts.map((part) => (
+        <span key={part.year}>
+          {' · '}
+          {t('leave.preview.rest', {
+            year: part.year,
+            before: dayLabel(part.remainingBeforeMinutes, avg),
+            after: dayLabel(part.remainingAfterMinutes, avg),
+          })}
+        </span>
+      ))}
     </>
   )
 
