@@ -1,6 +1,4 @@
 import { useEffect, useMemo, useRef, type Dispatch, type SetStateAction } from 'react'
-import type { NavigateFunction } from 'react-router-dom'
-import type { TFunction } from 'i18next'
 import type { PaginationState } from '@tanstack/react-table'
 import type { useGewaehrleistungDueListState } from '@/api/gewaehrleistung-due-list'
 import type { VehicleGewaehrleistungDueRow } from '@/api/vehicle-stock'
@@ -103,14 +101,6 @@ export function useDueTableRows(listState: DueListRows, query: DueQueryParams, {
   // Infinite mode shows every loaded block; the unpaged list is searched, sorted and paged here.
   const pageRows = listState.infinite ? rows : filteredRows.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize)
   return { filteredRows, pageRows }
-}
-
-export function dueRowBehaviour(navigate: NavigateFunction, t: TFunction<'vehicles'>) {
-  return {
-    getRowHref: (row: DueRow) => `/vehicles/${row.vehicleId}`,
-    getRowAccessibleName: (row: DueRow) => t('list.rowAria', { vehicle: row.vehicle }),
-    onRowClick: (row: DueRow) => navigate(`/vehicles/${row.vehicleId}`),
-  }
 }
 
 /** Props the table takes from the list state: the infinite view, or the loading flag of the unpaged list. */

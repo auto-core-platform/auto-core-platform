@@ -12,7 +12,7 @@ import type { GewaehrleistungFollowUpStand } from '@/api/vehicle-stock'
 import { FollowUpStandFilter } from './gewaehrleistung-follow-up'
 import { useDueColumns } from './gewaehrleistung-due-columns'
 import { DueLoadError, FollowUpRowDialog, WindowSelect, type DueWindow } from './gewaehrleistung-due-controls'
-import { dueRowBehaviour, dueTableProps, useDueTableRows, useResetPageOnChange, type DueRow } from './gewaehrleistung-due-rows'
+import { dueTableProps, useDueTableRows, useResetPageOnChange, type DueRow } from './gewaehrleistung-due-rows'
 
 export default function GewaehrleistungDueList() {
   const { t } = useTranslation('vehicles')
@@ -46,7 +46,11 @@ export default function GewaehrleistungDueList() {
         pageCount={Math.max(1, Math.ceil(filteredRows.length / tableState.pagination.pageSize))}
         emptyStateMessage={t('gewaehrleistungDue.empty')}
         searchPlaceholder={t('gewaehrleistungDue.searchPlaceholder')}
-        rowBehaviour={dueRowBehaviour(navigate, t)}
+        rowBehaviour={{
+          getRowHref: (row) => `/vehicles/${row.vehicleId}`,
+          getRowAccessibleName: (row) => t('list.rowAria', { vehicle: row.vehicle }),
+          onRowClick: (row) => navigate(`/vehicles/${row.vehicleId}`),
+        }}
         {...tableState}
         {...dueTableProps(listState)}
       />

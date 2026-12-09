@@ -374,6 +374,7 @@ describe('Gewährleistung-due cursor list (AUT-963 e2e)', () => {
       [
         'customer',
         'customer_id',
+        'follow_up',
         'gewaehrleistung_ends_on',
         'gewaehrleistung_rule_version',
         'handed_over_at',
@@ -382,6 +383,7 @@ describe('Gewährleistung-due cursor list (AUT-963 e2e)', () => {
         'sale_number',
         'vehicle',
         'vehicle_id',
+        'work_order',
       ].sort(),
     );
     expect(Object.keys(row.customer as object).sort()).toEqual(

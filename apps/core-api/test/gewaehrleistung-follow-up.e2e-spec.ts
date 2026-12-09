@@ -1,6 +1,7 @@
 import { createE2eApp } from './helpers/e2e-suite.js';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
+import { SCOPE_CONTEXT_HEADER } from '../src/auth/scope-context/scope-context.constants.js';
 import { AuthService } from '../src/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import {
@@ -215,13 +216,27 @@ describe('Gewährleistung follow-up (e2e, AUT-1769)', () => {
   });
 
   it('applies the stand filter to the cursor list and the capped count', async () => {
+    const handshake = await request(app.getHttpServer())
+      .post('/api/auth/scope-context')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    const context = handshake.body.scopeContext as string;
     const cursor = await request(app.getHttpServer())
       .get(
         '/api/vehicle-stock/gewaehrleistung-due?endsWithinDays=30&pagination=cursor&followUpStand=ACTIVE',
       )
       .set('Authorization', `Bearer ${token}`)
+      .set(SCOPE_CONTEXT_HEADER, context)
       .expect(200);
     expect(cursor.body.data).toHaveLength(2);
+    const count = await request(app.getHttpServer())
+      .get(
+        '/api/vehicle-stock/gewaehrleistung-due/capped-count?endsWithinDays=30&followUpStand=DONE',
+      )
+      .set('Authorization', `Bearer ${token}`)
+      .set(SCOPE_CONTEXT_HEADER, context)
+      .expect(200);
+    expect(count.body).toMatchObject({ count: 1, isCapped: false });
   });
 
   it('shows the open workshop order of the vehicle with its number', async () => {
