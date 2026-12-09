@@ -9,7 +9,26 @@
     "searchLabel": "Search settings",
     "searchPlaceholder": "Search settings…",
     "empty": "No matching settings found.",
-    "clearSearch": "Clear search"
+    "clearSearch": "Clear search",
+    "setup": {
+      "title": "Setup: {{done}} of {{total}} done",
+      "done": "done",
+      "open": "open",
+      "steps": {
+        "legalEntity": "Legal entity",
+        "site": "Site",
+        "team": "Team",
+        "accounting": "Accounting"
+      }
+    },
+    "hints": {
+      "legalEntitiesIncomplete_one": "{{count}} legal entity incomplete",
+      "legalEntitiesIncomplete_other": "{{count}} legal entities incomplete",
+      "sitesWithoutMembers_one": "{{count}} site without members",
+      "sitesWithoutMembers_other": "{{count}} sites without members",
+      "accountingInactive_one": "Accounting export not active",
+      "accountingInactive_other": "Accounting export not active ({{count}})"
+    }
   },
   "groups": {
     "company": "Company",
