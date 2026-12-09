@@ -5,6 +5,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { VehicleNoticeStatus, VehicleNoticeType } from '@prisma/client';
+import { vehicleNoticeSearchWhere } from './vehicle-notice-search.js';
 import {
   VEHICLE_NOTICE_ERROR_CODES,
   VehicleNoticeService,
@@ -130,38 +131,68 @@ describe('VehicleNoticeService', () => {
       expect(result).toEqual({ data: [], total: 0, page: 2, limit: 10 });
     });
 
-    it('searches plate, VIN and customer name inside the tenant and combines with make', async () => {
+    it('combines make and search inside the tenant', async () => {
       const { service, prisma } = buildService();
       prisma.vehicleNotice.findMany.mockResolvedValue([]);
       prisma.vehicleNotice.count.mockResolvedValue(0);
 
       await service.listOpen({ make: 'VW', search: ' w-12345ab ' });
-      await service.listOpen({ search: 'wvwzzz1kz' });
 
       const where = prisma.vehicleNotice.findMany.mock.calls[0][0].where;
       expect(where.tenant_id).toBe(tenantId);
-      expect(where.vehicle.AND[0]).toEqual({
-        make: { equals: 'VW', mode: 'insensitive' },
-      });
-      const or = where.vehicle.AND[1].OR;
-      expect(or).toContainEqual({ plate_normalized: { contains: 'W12345AB' } });
-      expect(or[or.length - 1].customer.AND).toHaveLength(1);
-      const vinWhere = prisma.vehicleNotice.findMany.mock.calls[1][0].where;
-      expect(vinWhere.vehicle.OR).toContainEqual({
-        vin: { contains: 'wvwzzz1kz', mode: 'insensitive' },
-      });
+      expect(where.vehicle.AND).toEqual([
+        { make: { equals: 'VW', mode: 'insensitive' } },
+        vehicleNoticeSearchWhere('w-12345ab'),
+      ]);
     });
 
-    it('matches first and last name in any order', async () => {
+    it.each([
+      ['W12345AB', { plate_normalized: { contains: 'W12345AB' } }],
+      ['w-12345ab', { plate_normalized: { contains: 'W12345AB' } }],
+      ['wvwzzz1kz', { vin: { contains: 'wvwzzz1kz', mode: 'insensitive' } }],
+    ])('searches the plate or VIN branch for %s', async (search, branch) => {
       const { service, prisma } = buildService();
       prisma.vehicleNotice.findMany.mockResolvedValue([]);
       prisma.vehicleNotice.count.mockResolvedValue(0);
 
-      await service.listOpen({ search: 'Mustermann Max' });
+      await service.listOpen({ search });
 
       const where = prisma.vehicleNotice.findMany.mock.calls[0][0].where;
-      expect(where.vehicle.OR.at(-1).customer.AND).toHaveLength(2);
+      expect(where.vehicle.OR).toContainEqual(branch);
     });
+
+    it.each([
+      ['Mustermann', ['Mustermann']],
+      ['Max Mustermann', ['Max', 'Mustermann']],
+      ['Mustermann Max', ['Mustermann', 'Max']],
+    ])(
+      'matches the customer name words of "%s" in first or last name',
+      async (search, words) => {
+        const { service, prisma } = buildService();
+        prisma.vehicleNotice.findMany.mockResolvedValue([]);
+        prisma.vehicleNotice.count.mockResolvedValue(0);
+
+        await service.listOpen({ search });
+
+        const where = prisma.vehicleNotice.findMany.mock.calls[0][0].where;
+        const wordFilter = (word: string) => ({
+          contains: word,
+          mode: 'insensitive',
+        });
+        expect(where.vehicle.OR).toContainEqual({
+          customer: {
+            AND: words.map((word) => ({
+              OR: [
+                { first_name: wordFilter(word) },
+                { last_name: wordFilter(word) },
+                { company_name: wordFilter(word) },
+                { email: wordFilter(word) },
+              ],
+            })),
+          },
+        });
+      },
+    );
 
     it('defaults to the first page of 50', async () => {
       const { service, prisma } = buildService();

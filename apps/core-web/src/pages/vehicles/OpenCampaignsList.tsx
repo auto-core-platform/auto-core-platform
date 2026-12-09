@@ -1,24 +1,20 @@
-import { useEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
-import {
-  useOpenVehicleNotices,
-  type OpenNoticeFilters,
-  type OpenVehicleNoticesResponse,
-} from "@/api/vehicle-notices";
-import { PageHeader } from "@/components/layout/PageHeader";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { createOpenCampaignsPagerActions } from "@/features/actions/vehicle-notice-actions";
-import { Empty, EmptyDescription } from "@/components/ui/empty";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { ensureNamespaceLoaded } from "@/lib/i18n";
-import { PHONE_TOUCH_CONTROLS } from "@/lib/touch-targets";
-import { cn } from "@/lib/utils";
-import { formatVehicleNoticeType } from "./vehicle-notice-model";
+import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
+import { useOpenVehicleNotices, type OpenNoticeFilters, type OpenVehicleNoticesResponse } from '@/api/vehicle-notices'
+import { PageHeader } from '@/components/layout/PageHeader'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { createOpenCampaignsPagerActions } from '@/features/actions/vehicle-notice-actions'
+import { Empty, EmptyDescription } from '@/components/ui/empty'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { PHONE_TOUCH_CONTROLS } from '@/lib/touch-targets'
+import { cn } from '@/lib/utils'
+import { formatVehicleNoticeType } from './vehicle-notice-model'
 
-const PAGE_SIZE = 25;
+const PAGE_SIZE = 25
 
 function FilterField({
   id,
@@ -26,57 +22,47 @@ function FilterField({
   value,
   onChange,
 }: {
-  id: string;
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
+  id: string
+  label: string
+  value: string
+  onChange: (value: string) => void
 }) {
   return (
-    <div className="space-y-1">
+    <div className='space-y-1'>
       <Label htmlFor={id}>{label}</Label>
-      <Input
-        id={id}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-      />
+      <Input id={id} value={value} onChange={(event) => onChange(event.target.value)} />
     </div>
-  );
+  )
 }
 
-function CampaignRow({
-  row,
-}: {
-  row: OpenVehicleNoticesResponse["data"][number];
-}) {
-  const { t } = useTranslation("vehicles");
+function CampaignRow({ row }: { row: OpenVehicleNoticesResponse['data'][number] }) {
+  const { t } = useTranslation('vehicles')
   return (
-    <li className="rounded-md border p-3 text-sm">
-      <div className="flex flex-wrap items-center gap-2">
-        <Badge variant="outline">{formatVehicleNoticeType(row.type)}</Badge>
-        {row.external_ref ? (
-          <span className="font-mono text-xs">{row.external_ref}</span>
-        ) : null}
-        <span className="break-words font-medium">{row.title}</span>
+    <li className='rounded-md border p-3 text-sm'>
+      <div className='flex flex-wrap items-center gap-2'>
+        <Badge variant='outline'>{formatVehicleNoticeType(row.type)}</Badge>
+        {row.external_ref ? <span className='font-mono text-xs'>{row.external_ref}</span> : null}
+        <span className='break-words font-medium'>{row.title}</span>
       </div>
-      <div className="mt-1 flex flex-wrap items-center gap-x-3 text-muted-foreground">
+      <div className='mt-1 flex flex-wrap items-center gap-x-3 text-muted-foreground'>
         <Link
-          className="underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center"
+          className='underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center'
           to={`/vehicles/${row.vehicle.id}`}
         >
-          {[row.vehicle.make, row.vehicle.model].join(" ")}
-          {row.vehicle.plate ? ` · ${row.vehicle.plate}` : ""}
+          {[row.vehicle.make, row.vehicle.model].join(' ')}
+          {row.vehicle.plate ? ` · ${row.vehicle.plate}` : ''}
         </Link>
         {row.workshop_order_id ? (
           <Link
-            className="underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center"
+            className='underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center'
             to={`/workshop/orders/${row.workshop_order_id}`}
           >
-            {t("notices.planned", { number: row.workshop_order_number ?? "" })}
+            {t('notices.planned', { number: row.workshop_order_number ?? '' })}
           </Link>
         ) : null}
       </div>
     </li>
-  );
+  )
 }
 
 function CampaignsPager({
@@ -84,54 +70,52 @@ function CampaignsPager({
   pageCount,
   onPage,
 }: {
-  page: number;
-  pageCount: number;
-  onPage: (delta: -1 | 1) => void;
+  page: number
+  pageCount: number
+  onPage: (delta: -1 | 1) => void
 }) {
-  const { t } = useTranslation("vehicles");
-  const pager = createOpenCampaignsPagerActions(t);
-  const ctx = { onPage };
+  const { t } = useTranslation('vehicles')
+  const pager = createOpenCampaignsPagerActions(t)
+  const ctx = { onPage }
   return (
-    <div className="flex items-center justify-between gap-2">
+    <div className='flex items-center justify-between gap-2'>
       <Button
-        variant="outline"
+        variant='outline'
         disabled={page <= 1}
         data-action-id={pager.previous.id}
         onClick={() => void pager.previous.run(null, ctx)}
       >
-        {t("openCampaigns.previous")}
+        {t('openCampaigns.previous')}
       </Button>
-      <span className="text-sm text-muted-foreground">
-        {t("openCampaigns.pageOf", { page, pageCount })}
-      </span>
+      <span className='text-sm text-muted-foreground'>{t('openCampaigns.pageOf', { page, pageCount })}</span>
       <Button
-        variant="outline"
+        variant='outline'
         disabled={page >= pageCount}
         data-action-id={pager.next.id}
         onClick={() => void pager.next.run(null, ctx)}
       >
-        {t("openCampaigns.next")}
+        {t('openCampaigns.next')}
       </Button>
     </div>
-  );
+  )
 }
 
 function useCampaignFilters() {
-  const [search, setSearch] = useState("");
-  const [code, setCode] = useState("");
-  const [make, setMake] = useState("");
-  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState('')
+  const [code, setCode] = useState('')
+  const [make, setMake] = useState('')
+  const [page, setPage] = useState(1)
   const setFilter = (apply: (value: string) => void) => (value: string) => {
-    apply(value);
-    setPage(1);
-  };
+    apply(value)
+    setPage(1)
+  }
   const filters: OpenNoticeFilters = {
     search: search.trim() || undefined,
     external_ref: code.trim() || undefined,
     make: make.trim() || undefined,
     page,
     limit: PAGE_SIZE,
-  };
+  }
   return {
     search,
     onSearch: setFilter(setSearch),
@@ -142,90 +126,56 @@ function useCampaignFilters() {
     onCode: setFilter(setCode),
     onMake: setFilter(setMake),
     onPage: (delta: -1 | 1) => setPage((current) => current + delta),
-  };
+  }
 }
 
-function CampaignsStatus({
-  isError,
-  isEmpty,
-}: {
-  isError: boolean;
-  isEmpty: boolean;
-}) {
-  const { t } = useTranslation("vehicles");
+function CampaignsStatus({ isError, isEmpty }: { isError: boolean; isEmpty: boolean }) {
+  const { t } = useTranslation('vehicles')
   if (isError) {
     return (
-      <p role="alert" className="text-sm text-destructive">
-        {t("openCampaigns.loadFailed")}
+      <p role='alert' className='text-sm text-destructive'>
+        {t('openCampaigns.loadFailed')}
       </p>
-    );
+    )
   }
   return isEmpty ? (
     <Empty>
-      <EmptyDescription>{t("openCampaigns.empty")}</EmptyDescription>
+      <EmptyDescription>{t('openCampaigns.empty')}</EmptyDescription>
     </Empty>
-  ) : null;
+  ) : null
 }
 
 /** "Offene Aktionen": open campaigns and recalls across vehicles, filtered by campaign code and make. */
 export default function OpenCampaignsList() {
-  const { t } = useTranslation("vehicles");
+  const { t } = useTranslation('vehicles')
   useEffect(() => {
-    void ensureNamespaceLoaded("vehicles");
-  }, []);
-  const {
-    search,
-    onSearch,
-    code,
-    make,
-    page,
-    filters,
-    onCode,
-    onMake,
-    onPage,
-  } = useCampaignFilters();
-  const query = useOpenVehicleNotices(filters);
-  const rows = query.data?.data ?? [];
-  const pageCount = Math.max(
-    1,
-    Math.ceil((query.data?.total ?? 0) / PAGE_SIZE),
-  );
+    void ensureNamespaceLoaded('vehicles')
+  }, [])
+  const { search, onSearch, code, make, page, filters, onCode, onMake, onPage } = useCampaignFilters()
+  const query = useOpenVehicleNotices(filters)
+  const rows = query.data?.data ?? []
+  const pageCount = Math.max(1, Math.ceil((query.data?.total ?? 0) / PAGE_SIZE))
 
   return (
-    <div className={cn("space-y-6", PHONE_TOUCH_CONTROLS)}>
-      <PageHeader className="mb-0" title={t("openCampaigns.title")} />
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <div className={cn('space-y-6', PHONE_TOUCH_CONTROLS)}>
+      <PageHeader className='mb-0' title={t('openCampaigns.title')} />
+      <div className='grid gap-3 sm:grid-cols-2 lg:grid-cols-3'>
         <FilterField
-          id="open-campaigns-search"
-          label={t("openCampaigns.filters.search")}
+          id='open-campaigns-search'
+          label={t('openCampaigns.filters.search')}
           value={search}
           onChange={onSearch}
         />
-        <FilterField
-          id="open-campaigns-code"
-          label={t("openCampaigns.filters.code")}
-          value={code}
-          onChange={onCode}
-        />
-        <FilterField
-          id="open-campaigns-make"
-          label={t("openCampaigns.filters.make")}
-          value={make}
-          onChange={onMake}
-        />
+        <FilterField id='open-campaigns-code' label={t('openCampaigns.filters.code')} value={code} onChange={onCode} />
+        <FilterField id='open-campaigns-make' label={t('openCampaigns.filters.make')} value={make} onChange={onMake} />
       </div>
-      <CampaignsStatus
-        isError={query.isError}
-        isEmpty={query.isSuccess && rows.length === 0}
-      />
-      <ul className="space-y-3" data-testid="open-campaigns-list">
+      <CampaignsStatus isError={query.isError} isEmpty={query.isSuccess && rows.length === 0} />
+      <ul className='space-y-3' data-testid='open-campaigns-list'>
         {rows.map((row) => (
           <CampaignRow key={row.id} row={row} />
         ))}
       </ul>
-      {pageCount > 1 ? (
-        <CampaignsPager page={page} pageCount={pageCount} onPage={onPage} />
-      ) : null}
+      {pageCount > 1 ? <CampaignsPager page={page} pageCount={pageCount} onPage={onPage} /> : null}
     </div>
-  );
+  )
 }
