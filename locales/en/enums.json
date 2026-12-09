@@ -83,6 +83,7 @@
     "NO_SHOW": "No Show",
     "OK": "Ok",
     "DUE_SOON": "Due Soon",
+    "IN_GRACE": "In grace period",
     "OVERDUE": "Overdue",
     "START_MISSED": "Start missed",
     "UNKNOWN": "Unknown",

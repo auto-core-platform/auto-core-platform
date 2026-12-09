@@ -83,6 +83,7 @@
     "NO_SHOW": "Nicht erschienen",
     "OK": "OK",
     "DUE_SOON": "Bald fällig",
+    "IN_GRACE": "In Nachfrist",
     "OVERDUE": "Überfällig",
     "START_MISSED": "Start verpasst",
     "UNKNOWN": "Unbekannt",
