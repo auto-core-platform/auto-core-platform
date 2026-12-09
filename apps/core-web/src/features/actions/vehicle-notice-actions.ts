@@ -41,12 +41,6 @@ export function createVehicleNoticeActions(t: TFunction<'vehicles'>) {
     id: ids.vehicleNoticeDismiss,
     kind: 'run',
     label: t('notices.dismiss'),
-    destructive: true,
-    confirm: {
-      title: t('notices.dismissConfirmTitle'),
-      description: t('notices.dismissConfirmDescription'),
-      confirmLabel: t('notices.dismiss'),
-    },
     isAllowed: canManageVehicleParties,
     isEnabled: (notice) => notice.status === 'OPEN',
     run: (notice, { onResolve }) => onResolve(notice, 'DISMISSED'),

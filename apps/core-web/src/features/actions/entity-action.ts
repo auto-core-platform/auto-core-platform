@@ -325,6 +325,8 @@ export type EntityActionDefinition<TRecord, TRunContext> = {
   isEnabled: (record: TRecord) => boolean
   /** `disable` keeps a permitted action visible but not runnable (page button and Cmd+K). */
   whenUnavailable?: 'hide' | 'disable' | ((record: TRecord) => 'hide' | 'disable')
+  /** Why a disabled action cannot run; the page shows it as visible text (not yet used by the shared button or Cmd+K). */
+  unavailableReason?: (record: TRecord) => string | undefined
   children?: EntityActionChildren<TRecord, TRunContext>
   run: (record: TRecord, context: TRunContext) => void | Promise<void>
 } & EntityActionConfirmationVariant<TRecord>
