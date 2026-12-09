@@ -52,7 +52,7 @@ function orderDrafts(row: PurchaseOrderAuditRow): Draft[] {
   }
   if (row.action !== 'UPDATE') return [];
   const status = asRecord(asRecord(row.diff).status);
-  return status.after === 'SENT'
+  return status.before === 'DRAFT' && status.after === 'SENT'
     ? [{ type: 'ORDER_SENT', from: null, to: null, itemId: null }]
     : [];
 }
@@ -118,8 +118,8 @@ export function auditRowCatalogItemId(
 
 /**
  * Turns audit rows of an order and its lines into chronological history events. One audit row can yield several
- * events (quantity and price changed in one save). Order status changes other than "sent" are left out: partial and
- * complete follow from the goods receipts shown.
+ * events (quantity and price changed in one save). Only DRAFT to SENT counts as "sent": partial, complete and the
+ * return to sent after a full reversal follow from the goods receipts shown.
  */
 export function mapPurchaseOrderHistory(
   rows: readonly PurchaseOrderAuditRow[],

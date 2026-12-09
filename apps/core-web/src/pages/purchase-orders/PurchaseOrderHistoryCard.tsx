@@ -3,6 +3,7 @@ import {
   usePurchaseOrderHistory,
   type PurchaseOrderHistoryEvent,
 } from "@/api/purchase-order-history";
+import { LoadMoreButton } from "@/components/list/LoadMoreButton";
 import { DataTableFetchError } from "@/components/data-table/data-table-states";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatCurrency, formatDateTime, formatQuantity } from "@/lib/format";
@@ -113,8 +114,16 @@ function HistoryEntry({ event }: { event: PurchaseOrderHistoryEvent }) {
 
 export function PurchaseOrderHistoryCard({ orderId }: { orderId: string }) {
   const { t } = useTranslation("finance");
-  const { data, isLoading, isError, refetch } =
-    usePurchaseOrderHistory(orderId);
+  const {
+    data,
+    isLoading,
+    isError,
+    refetch,
+    hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+  } = usePurchaseOrderHistory(orderId);
+  const events = data?.pages.flatMap((page) => page.data) ?? [];
 
   return (
     <Card data-testid="purchase-order-history-card">
@@ -129,12 +138,20 @@ export function PurchaseOrderHistoryCard({ orderId }: { orderId: string }) {
             message={t("purchaseOrders.detail.history.loadError")}
             onRetry={() => void refetch()}
           />
-        ) : isLoading ? null : data && data.length > 0 ? (
-          <ol className="space-y-4">
-            {data.map((event) => (
-              <HistoryEntry key={event.id} event={event} />
-            ))}
-          </ol>
+        ) : isLoading ? null : events.length > 0 || hasNextPage ? (
+          <>
+            <ol className="space-y-4">
+              {events.map((event) => (
+                <HistoryEntry key={event.id} event={event} />
+              ))}
+            </ol>
+            {hasNextPage && (
+              <LoadMoreButton
+                isLoading={isFetchingNextPage}
+                onLoadMore={() => void fetchNextPage()}
+              />
+            )}
+          </>
         ) : (
           <p className="text-muted-foreground">
             {t("purchaseOrders.detail.history.empty")}

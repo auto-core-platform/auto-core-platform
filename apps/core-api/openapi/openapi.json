@@ -1932,9 +1932,18 @@
     },
     "/api/purchase-orders/{id}/history": {
       "get": {
-        "description": "Chronological history of one order: created, lines added, removed or changed (quantity and unit cost, old and new), sent and goods received, each with user and time.",
+        "description": "History of one order, newest first, paged by cursor: created, lines added, removed or changed (quantity and unit cost, old and new), sent and goods received, each with user and time.",
         "operationId": "PurchaseController_getHistory",
         "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "nextCursor of the previous page. The history is read newest first.",
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "name": "id",
             "required": true,
@@ -29483,10 +29492,16 @@
             "items": {
               "$ref": "#/components/schemas/PurchaseOrderHistoryEventDto"
             }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Cursor of the next (older) page. Null when nothing is left."
           }
         },
         "required": [
-          "data"
+          "data",
+          "nextCursor"
         ]
       },
       "UpdatePurchaseOrderDto": {

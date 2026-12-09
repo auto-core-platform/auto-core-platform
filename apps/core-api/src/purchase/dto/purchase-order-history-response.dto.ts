@@ -73,4 +73,11 @@ export class PurchaseOrderHistoryEventDto {
 export class PurchaseOrderHistoryResponseDto {
   @ApiProperty({ type: [PurchaseOrderHistoryEventDto] })
   data!: PurchaseOrderHistoryEventDto[];
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Cursor of the next (older) page. Null when nothing is left.',
+  })
+  nextCursor!: string | null;
 }

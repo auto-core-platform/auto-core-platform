@@ -46,6 +46,19 @@ describe('mapPurchaseOrderHistory', () => {
     });
   });
 
+  it('does not count the return to sent after a full reversal as a second send', () => {
+    const events = mapPurchaseOrderHistory(
+      [
+        row({
+          entity_type: 'PurchaseOrder',
+          diff: { status: { before: 'PARTIAL', after: 'SENT' } },
+        }),
+      ],
+      labels,
+    );
+    expect(events).toEqual([]);
+  });
+
   it('ignores automatic status changes such as partial and completed', () => {
     const events = mapPurchaseOrderHistory(
       [

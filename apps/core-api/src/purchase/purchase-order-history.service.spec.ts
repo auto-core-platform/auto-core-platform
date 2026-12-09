@@ -1,14 +1,31 @@
 import { NotFoundException } from '@nestjs/common';
 import { PurchaseOrderHistoryService } from './purchase-order-history.service.js';
 
+function auditRow(id: string, at: string, over: Record<string, unknown> = {}) {
+  return {
+    id,
+    entity_type: 'PurchaseOrderItem',
+    entity_id: 'line-1',
+    action: 'UPDATE',
+    actor_user_id: 'u1',
+    actor_email: 'lead@example.test',
+    actor_type: 'USER',
+    occurred_at: new Date(at),
+    before: null,
+    after: null,
+    diff: { quantity: { before: '8.000', after: '53.000' } },
+    ...over,
+  };
+}
+
 describe('PurchaseOrderHistoryService', () => {
   const prisma = {
     purchaseOrder: { findFirst: jest.fn() },
     auditLog: { findMany: jest.fn() },
     catalogItem: { findMany: jest.fn() },
   };
-  const tenantContext = { getTenantId: jest.fn().mockResolvedValue('t1') };
-  const siteContext = { getSiteId: jest.fn().mockResolvedValue('s1') };
+  const tenantContext = { getTenantId: jest.fn() };
+  const siteContext = { getSiteId: jest.fn() };
   const service = new PurchaseOrderHistoryService(
     prisma as never,
     tenantContext as never,
@@ -16,9 +33,12 @@ describe('PurchaseOrderHistoryService', () => {
   );
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    jest.resetAllMocks();
     tenantContext.getTenantId.mockResolvedValue('t1');
     siteContext.getSiteId.mockResolvedValue('s1');
+    prisma.catalogItem.findMany.mockResolvedValue([
+      { id: 'cat-1', sku: 'OF-1', name: 'Ölfilter' },
+    ]);
   });
 
   it('throws NotFound for an order outside tenant or site scope', async () => {
@@ -35,43 +55,13 @@ describe('PurchaseOrderHistoryService', () => {
     expect(prisma.auditLog.findMany).not.toHaveBeenCalled();
   });
 
-  it('reads tenant-scoped audit rows of the order and of current and removed lines', async () => {
+  it('reads tenant-scoped rows newest first for the order, its lines and removed lines', async () => {
     prisma.purchaseOrder.findFirst.mockResolvedValue({
       items: [{ id: 'line-1', catalog_item_id: 'cat-1' }],
     });
     prisma.auditLog.findMany
       .mockResolvedValueOnce([{ entity_id: 'line-gone' }])
-      .mockResolvedValueOnce([
-        {
-          id: 'a1',
-          entity_type: 'PurchaseOrder',
-          entity_id: 'po-1',
-          action: 'CREATE',
-          actor_user_id: 'u1',
-          actor_email: 'lead@example.test',
-          actor_type: 'USER',
-          occurred_at: new Date('2026-12-06T08:00:00.000Z'),
-          before: null,
-          after: {},
-          diff: null,
-        },
-        {
-          id: 'a2',
-          entity_type: 'PurchaseOrderItem',
-          entity_id: 'line-1',
-          action: 'UPDATE',
-          actor_user_id: 'u1',
-          actor_email: 'lead@example.test',
-          actor_type: 'USER',
-          occurred_at: new Date('2026-12-06T09:00:00.000Z'),
-          before: null,
-          after: null,
-          diff: { quantity: { before: '8.000', after: '53.000' } },
-        },
-      ]);
-    prisma.catalogItem.findMany.mockResolvedValue([
-      { id: 'cat-1', sku: 'OF-1', name: 'Ölfilter' },
-    ]);
+      .mockResolvedValueOnce([auditRow('a2', '2026-12-06T09:00:00.000Z')]);
 
     const result = await service.getHistory('po-1');
 
@@ -87,6 +77,7 @@ describe('PurchaseOrderHistoryService', () => {
             },
           ],
         },
+        orderBy: [{ occurred_at: 'desc' }, { id: 'desc' }],
       }),
     );
     expect(prisma.catalogItem.findMany).toHaveBeenCalledWith(
@@ -94,8 +85,8 @@ describe('PurchaseOrderHistoryService', () => {
         where: { tenant_id: 't1', id: { in: ['cat-1'] } },
       }),
     );
+    expect(result.nextCursor).toBeNull();
     expect(result.data).toMatchObject([
-      { type: 'ORDER_CREATED' },
       {
         type: 'QUANTITY_CHANGED',
         from: '8',
@@ -103,5 +94,36 @@ describe('PurchaseOrderHistoryService', () => {
         itemLabel: 'OF-1 · Ölfilter',
       },
     ]);
+  });
+
+  it('keeps reading past rows without events and returns a cursor when the page is full', async () => {
+    prisma.purchaseOrder.findFirst.mockResolvedValue({
+      items: [{ id: 'line-1', catalog_item_id: 'cat-1' }],
+    });
+    const full = (prefix: string, diff: unknown) =>
+      Array.from({ length: 200 }, (_, i) =>
+        auditRow(`${prefix}${i}`, '2026-12-06T09:00:00.000Z', { diff }),
+      );
+    prisma.auditLog.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce(
+        full('inv', { quantity_invoiced: { before: '0', after: '1' } }),
+      )
+      .mockResolvedValueOnce(
+        full('chg', { quantity: { before: '1', after: '2' } }),
+      );
+
+    const result = await service.getHistory('po-1');
+
+    expect(prisma.auditLog.findMany).toHaveBeenCalledTimes(3);
+    expect(result.data).toHaveLength(200);
+    expect(result.nextCursor).toEqual(expect.any(String));
+
+    prisma.auditLog.findMany.mockReset().mockResolvedValue([]);
+    await service.getHistory('po-1', result.nextCursor ?? undefined);
+    const secondQuery = prisma.auditLog.findMany.mock.calls.at(-1)?.[0] as {
+      where: { AND: unknown[] };
+    };
+    expect(secondQuery.where.AND).toHaveLength(2);
   });
 });

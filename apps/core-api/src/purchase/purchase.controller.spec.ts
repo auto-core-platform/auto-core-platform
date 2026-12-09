@@ -70,7 +70,9 @@ describe('PurchaseController', () => {
       deleteItemFromPurchaseOrder: jest.fn().mockResolvedValue(sampleOrder),
     };
 
-    history = { getHistory: jest.fn().mockResolvedValue({ data: [] }) };
+    history = {
+      getHistory: jest.fn().mockResolvedValue({ data: [], nextCursor: null }),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [PurchaseController],
@@ -164,10 +166,10 @@ describe('PurchaseController', () => {
 
   describe('getHistory', () => {
     it('GET /purchase-orders/:id/history returns the order history', async () => {
-      const result = await controller.getHistory('po-1');
+      const result = await controller.getHistory('po-1', { cursor: 'c1' });
 
-      expect(result).toEqual({ data: [] });
-      expect(history.getHistory).toHaveBeenCalledWith('po-1');
+      expect(result).toEqual({ data: [], nextCursor: null });
+      expect(history.getHistory).toHaveBeenCalledWith('po-1', 'c1');
     });
   });
 

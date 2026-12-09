@@ -616,7 +616,7 @@ export interface paths {
         };
         /**
          * Purchase order history
-         * @description Chronological history of one order: created, lines added, removed or changed (quantity and unit cost, old and new), sent and goods received, each with user and time.
+         * @description History of one order, newest first, paged by cursor: created, lines added, removed or changed (quantity and unit cost, old and new), sent and goods received, each with user and time.
          */
         get: operations["PurchaseController_getHistory"];
         put?: never;
@@ -9061,6 +9061,8 @@ export interface components {
         };
         PurchaseOrderHistoryResponseDto: {
             data: components["schemas"]["PurchaseOrderHistoryEventDto"][];
+            /** @description Cursor of the next (older) page. Null when nothing is left. */
+            nextCursor: string | null;
         };
         UpdatePurchaseOrderDto: {
             /**
@@ -20065,7 +20067,10 @@ export interface operations {
     };
     PurchaseController_getHistory: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description nextCursor of the previous page. The history is read newest first. */
+                cursor?: string;
+            };
             header?: never;
             path: {
                 id: string;

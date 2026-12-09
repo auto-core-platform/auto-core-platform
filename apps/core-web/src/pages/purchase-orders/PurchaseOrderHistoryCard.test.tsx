@@ -28,6 +28,10 @@ function event(
   };
 }
 
+function pages(...lists: PurchaseOrderHistoryEvent[][]) {
+  return { pages: lists.map((data) => ({ data, nextCursor: null })) };
+}
+
 function mockHistory(value: Record<string, unknown>) {
   vi.mocked(historyApi.usePurchaseOrderHistory).mockReturnValue({
     data: undefined,
@@ -43,7 +47,7 @@ describe("PurchaseOrderHistoryCard", () => {
 
   it("lists events with actor, old and new values", () => {
     mockHistory({
-      data: [
+      data: pages([
         event({}),
         event({
           id: "e2:0",
@@ -59,7 +63,7 @@ describe("PurchaseOrderHistoryCard", () => {
           to: "5",
           actor: { userId: null, email: null, isSystem: true },
         }),
-      ],
+      ]),
     });
     render(<PurchaseOrderHistoryCard orderId="po-1" />);
 
@@ -74,8 +78,24 @@ describe("PurchaseOrderHistoryCard", () => {
     expect(entries[3]).toHaveTextContent("5 Stk.");
   });
 
+  it("offers the next page while older entries remain", () => {
+    const fetchNextPage = vi.fn();
+    mockHistory({
+      data: pages([event({})]),
+      hasNextPage: true,
+      fetchNextPage,
+    });
+    render(<PurchaseOrderHistoryCard orderId="po-1" />);
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: deCommon.dataTable.infinite.loadMore,
+      }),
+    );
+    expect(fetchNextPage).toHaveBeenCalledTimes(1);
+  });
+
   it("shows the empty state", () => {
-    mockHistory({ data: [] });
+    mockHistory({ data: pages([]) });
     render(<PurchaseOrderHistoryCard orderId="po-1" />);
     expect(screen.getByText(history.empty)).toBeInTheDocument();
   });
@@ -88,6 +108,6 @@ describe("PurchaseOrderHistoryCard", () => {
     fireEvent.click(
       screen.getByRole("button", { name: deCommon.dataTable.loading.retry }),
     );
-    expect(refetch).toHaveBeenCalled();
+    expect(refetch).toHaveBeenCalledTimes(1);
   });
 });
