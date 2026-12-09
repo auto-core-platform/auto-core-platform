@@ -169,6 +169,7 @@ describe('mechanic-queue.mapper', () => {
           blocksCompletion: false,
         },
       ],
+      latestFinding: null,
       createdAt: raw.createdAt,
       updatedAt: raw.updatedAt,
     });

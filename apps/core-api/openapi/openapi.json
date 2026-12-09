@@ -28624,7 +28624,21 @@
       },
       "ReceiveInventoryStockDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "number",
+            "minimum": 0.001,
+            "maximum": 100000
+          }
+        },
+        "required": [
+          "locationId",
+          "quantity"
+        ]
       },
       "AdjustmentValuationResponseDto": {
         "type": "object",
@@ -28662,11 +28676,14 @@
             "format": "uuid"
           },
           "quantity": {
-            "type": "number"
+            "type": "number",
+            "minimum": -100000,
+            "maximum": 100000
           },
           "countedQuantity": {
             "type": "number",
-            "minimum": 0
+            "minimum": 0,
+            "maximum": 100000
           },
           "expectedQuantity": {
             "type": "number",
@@ -28710,7 +28727,8 @@
           },
           "quantity": {
             "type": "number",
-            "minimum": 0.001
+            "minimum": 0.001,
+            "maximum": 100000
           },
           "setAsDefault": {
             "type": "boolean",
@@ -46192,6 +46210,40 @@
           "blocksCompletion"
         ]
       },
+      "MechanicLatestFindingDto": {
+        "type": "object",
+        "properties": {
+          "proposalId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "APPROVED",
+              "REJECTED",
+              "EXPIRED",
+              "EXECUTED",
+              "FAILED"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "text": {
+            "type": "string",
+            "description": "Trimmed finding text that was sent."
+          }
+        },
+        "required": [
+          "proposalId",
+          "status",
+          "createdAt",
+          "text"
+        ]
+      },
       "MechanicTaskDetailDto": {
         "type": "object",
         "properties": {
@@ -46278,6 +46330,16 @@
             "items": {
               "$ref": "#/components/schemas/MechanicTaskLineItemDto"
             }
+          },
+          "latestFinding": {
+            "nullable": true,
+            "description": "Latest finding sent to the advisor for this task (any status), or null.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MechanicLatestFindingDto"
+              }
+            ]
           },
           "createdAt": {
             "format": "date-time",
@@ -46458,12 +46520,29 @@
           "actionType": {
             "type": "string",
             "example": "workshop_order.mechanic_finding"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "APPROVED",
+              "REJECTED",
+              "EXPIRED",
+              "EXECUTED",
+              "FAILED"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [
           "proposalId",
           "traceId",
-          "actionType"
+          "actionType",
+          "status",
+          "createdAt"
         ]
       },
       "MechanicPartSuggestionDto": {
@@ -54313,7 +54392,8 @@
           "quantity": {
             "type": "number",
             "example": 8,
-            "minimum": 0
+            "minimum": 0,
+            "maximum": 100000
           },
           "installationId": {
             "type": "string",
