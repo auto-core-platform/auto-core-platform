@@ -26,6 +26,7 @@ import {
 } from '@/features/actions/stock-transfer-actions'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { formatDateTime } from '@/lib/format'
+import { StockTransferReturnDialog } from './StockTransferReturnDialog'
 import type { TransferAccess } from './stock-transfer-detail-logic'
 import type { useFulfilmentActions, useRequestActions } from './use-stock-transfer-detail'
 
@@ -99,6 +100,7 @@ function TransferActionButtons({
   const actionAccess = useAccess()
   const [rejectOpen, setRejectOpen] = useState(false)
   const [cancelOpen, setCancelOpen] = useState(false)
+  const [returnOpen, setReturnOpen] = useState(false)
 
   const [approveAction, rejectAction, cancelAction, shipAction, receiveAction, returnAction] =
     useMemo(() => createStockTransferDetailActions(t), [t])
@@ -131,7 +133,9 @@ function TransferActionButtons({
       openCancelDialog: () => setCancelOpen(true),
       ship: (target) => fulfilmentActions.ship(target),
       receive: (target) => fulfilmentActions.receive(target),
-      returnUnreceived: (target) => fulfilmentActions.returnUnreceived(target),
+      returnUnreceived: (target) => {
+        if (fulfilmentActions.hasReturnLines(target)) setReturnOpen(true)
+      },
     }),
     [fulfilmentActions, requestActions],
   )
@@ -233,17 +237,30 @@ function TransferActionButtons({
         loading={fulfilmentActions.receivePending}
       />
 
-      <RegistryActionButton
-        action={returnAction}
-        record={record}
-        runContext={runContext}
-        access={actionAccess}
-        variant="outline"
-        showIcon={false}
-        className="max-lg:min-h-11"
-        aria-busy={fulfilmentActions.returnPending}
-        loading={fulfilmentActions.returnPending}
-      />
+      {/* Receive and return are separate steps: the return sits apart and is confirmed in a dialog (AUT-1677). */}
+      <div className="flex basis-full justify-end border-t pt-2 sm:basis-auto sm:border-l sm:border-t-0 sm:pl-3 sm:pt-0">
+        <RegistryActionButton
+          action={returnAction}
+          record={record}
+          runContext={runContext}
+          access={actionAccess}
+          variant="outline"
+          showIcon={false}
+          className="max-lg:min-h-11"
+          aria-busy={fulfilmentActions.returnPending}
+          loading={fulfilmentActions.returnPending}
+        />
+      </div>
+
+      {access.canReturn ? (
+        <StockTransferReturnDialog
+          open={returnOpen}
+          onOpenChange={setReturnOpen}
+          transfer={transfer}
+          lines={fulfilmentActions.returnLines(transfer)}
+          onConfirm={(reason) => void fulfilmentActions.returnUnreceived(transfer, reason)}
+        />
+      ) : null}
     </div>
   )
 }
