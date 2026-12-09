@@ -149,6 +149,44 @@ export function useVehicleStockMarginReport(filters: VehicleStockMarginReportFil
   })
 }
 
+const REPORT_EXPORT_PAGE_SIZE = 100
+
+type ReportPage<Row> = { data: Row[]; meta: { pageCount: number } }
+
+/** Loads page after page (API maximum 100 rows) until the last page or `maxRows`; `capped` tells that rows were left out. */
+async function fetchAllReportRows<Row>(
+  fetchPage: (page: number, limit: number) => Promise<ReportPage<Row>>,
+  maxRows: number,
+): Promise<{ rows: Row[]; capped: boolean }> {
+  const rows: Row[] = []
+  let page = 1
+  let pageCount = 1
+  while (page <= pageCount && rows.length < maxRows) {
+    const result = await fetchPage(page, REPORT_EXPORT_PAGE_SIZE)
+    rows.push(...result.data)
+    pageCount = result.meta.pageCount
+    page += 1
+  }
+  const capped = rows.length > maxRows || page <= pageCount
+  return { rows: rows.slice(0, maxRows), capped }
+}
+
+export function fetchAllVehicleStockAgeRows(filters: Omit<VehicleStockAgeReportFilters, 'page' | 'limit'>, maxRows: number) {
+  return fetchAllReportRows<VehicleStockAgeReportRow>(async (page, limit) => {
+    const response = await fetchWithAuth(`/api/vehicle-stock/reports/stock-age?${reportQuery({ ...filters, page, limit })}`)
+    if (!response.ok) throw new Error('Failed to fetch stock age report')
+    return response.json()
+  }, maxRows)
+}
+
+export function fetchAllVehicleStockMarginRows(filters: Omit<VehicleStockMarginReportFilters, 'page' | 'limit'>, maxRows: number) {
+  return fetchAllReportRows<VehicleStockMarginReportRow>(async (page, limit) => {
+    const response = await fetchWithAuth(`/api/vehicle-stock/reports/margin?${reportQuery({ ...filters, page, limit })}`)
+    if (!response.ok) throw new Error('Failed to fetch vehicle margin report')
+    return response.json()
+  }, maxRows)
+}
+
 export type VehicleStockRow = {
   id: string
   make: string

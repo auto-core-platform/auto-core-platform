@@ -13,6 +13,7 @@ import {
   resolveGewaehrleistungDueCursorSort,
   type GewaehrleistungDueCursorQuery,
 } from './gewaehrleistung-due-cursor.js';
+import { GewaehrleistungDueContactService } from './gewaehrleistung-due-contact.service.js';
 import { gewaehrleistungDueRowSelect } from './gewaehrleistung-due.select.js';
 
 /**
@@ -21,7 +22,10 @@ import { gewaehrleistungDueRowSelect } from './gewaehrleistung-due.select.js';
  */
 @Injectable()
 export class GewaehrleistungDueCursorListService {
-  constructor(private readonly scopeContext: ScopeContextSnapshotService) {}
+  constructor(
+    private readonly scopeContext: ScopeContextSnapshotService,
+    private readonly contact: GewaehrleistungDueContactService,
+  ) {}
 
   findAllWithCursor(
     query: GewaehrleistungDueCursorQuery,
@@ -30,14 +34,14 @@ export class GewaehrleistungDueCursorListService {
     return this.scopeContext.read(
       scopeContextHeader,
       { id: 'VehicleStockController.gewaehrleistungDue' },
-      ({ tx, tenantId, siteId, scopeContextDigest }) => {
+      async ({ tx, tenantId, siteId, scopeContextDigest }) => {
         assertNoGewaehrleistungDueOffsetParams(query);
         const { field, direction, config } =
           resolveGewaehrleistungDueCursorSort(
             query.sortField,
             query.sortDirection,
           );
-        return fetchKeysetListPage(
+        const page = await fetchKeysetListPage(
           {
             endpoint: GEWAEHRLEISTUNG_DUE_CURSOR_ENDPOINT,
             tenantId,
@@ -70,6 +74,10 @@ export class GewaehrleistungDueCursorListService {
               row[prismaField as keyof typeof row],
           },
         );
+        return {
+          ...page,
+          data: await this.contact.withPhoneConsent(tenantId, page.data),
+        };
       },
     );
   }

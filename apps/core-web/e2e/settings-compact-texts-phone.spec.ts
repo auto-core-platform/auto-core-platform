@@ -176,7 +176,7 @@ test.describe('Settings compact texts on 375px mobile (AUT-843)', () => {
     await page.screenshot({ path: testInfo.outputPath('aut-843-settings-legal-entities-375.png'), fullPage: true })
   })
 
-  test('letterhead & mappings: info triggers stay 44px and open by click and keyboard at 375px in DE and EN', async ({ page }, testInfo) => {
+  test('letterhead: info triggers stay 44px and open by click and keyboard at 375px in DE and EN', async ({ page }, testInfo) => {
     await mockCommonSettingsApi(page)
     const entity = createMockLegalEntity()
     await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), async (route) => {
@@ -217,7 +217,7 @@ test.describe('Settings compact texts on 375px mobile (AUT-843)', () => {
       }))
     })
 
-    await new AutoCorePage(page, '').navigate('/settings/legal-entities')
+    await new AutoCorePage(page, '').navigate(`/settings/legal-entities/${entity.id}/branding`)
 
     for (const language of ['de', 'en'] as const) {
       await ensureUiLanguage(page, language)
@@ -250,17 +250,6 @@ test.describe('Settings compact texts on 375px mobile (AUT-843)', () => {
       })
       expect(logoHintLayout.lines, 'logo hint wraps to several lines at 375px').toBe(1)
       expect(logoHintLayout.clipped, 'logo hint is clipped at 375px').toBe(false)
-
-      // The row sits next to the longest headings in the tab; a shrinking trigger would drop below 44px here.
-      const mappingsBtn = page.getByRole('button', { name: copy.legalEntities.profile.mappings.infoAria })
-      await expect(mappingsBtn).toBeVisible()
-      await expectReachableRow(mappingsBtn)
-      await mappingsBtn.click()
-      await expect(page.getByText(copy.legalEntities.profile.mappings.description)).toBeVisible()
-      await page.keyboard.press('Escape')
-      await mappingsBtn.focus()
-      await page.keyboard.press('Enter')
-      await expect(page.getByText(copy.legalEntities.profile.mappings.description)).toBeVisible()
 
       await expectNoPageScroll(page)
       await page.screenshot({ path: testInfo.outputPath(`aut-901-settings-info-icons-375-${language}.png`), fullPage: true })

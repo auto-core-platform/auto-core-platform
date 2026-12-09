@@ -31,6 +31,7 @@ import {
   partyWriteContext,
   setOwnerInTx,
 } from '../vehicle/vehicle-party.writer.js';
+import { assertPurchaseIdentityForReceipt } from './vehicle-purchase.identity.js';
 import type { CreateVehiclePurchaseDto } from './dto/create-vehicle-purchase.dto.js';
 import type { PatchVehiclePurchaseDto } from './dto/patch-vehicle-purchase.dto.js';
 import {
@@ -793,6 +794,9 @@ export async function executeReceivePurchaseTx(
     params.id,
     persistedSiteId,
   );
+  if (purchase.acquisition_kind !== VehicleAcquisitionKind.TRADE_IN) {
+    assertPurchaseIdentityForReceipt(purchase);
+  }
   const vehicleId = await upsertLotVehicleHelper(
     params.tx,
     params.tenantId,

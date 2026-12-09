@@ -306,6 +306,19 @@ const PROVIDER_FIXTURES: Record<SearchResultType, ProviderFixture> = {
       vendor: { name: 'Bosch GmbH' },
     },
   },
+  stock_transfer: {
+    model: 'stockTransfer',
+    q: 'TR-2026-0006',
+    row: {
+      id: 'st1',
+      transfer_number: 'TR-2026-0006',
+      status: 'REQUESTED',
+      from_site_id: 'site-a',
+      to_site_id: 'site-b',
+      from_site: { name: 'Wien' },
+      to_site: { name: 'Graz' },
+    },
+  },
   employee: {
     model: 'employee',
     q: 'Anna',
@@ -1594,6 +1607,126 @@ describe('tyre set provider', () => {
     );
     expect(emptyHits).toEqual([]);
     expect(emptyFind).not.toHaveBeenCalled();
+  });
+});
+
+describe('stock transfer provider', () => {
+  const row = PROVIDER_FIXTURES.stock_transfer.row;
+
+  it('WHEN searching "TR-2026-0006" THEN the transfer is a hit with status and direction', async () => {
+    const findMany = jest.fn().mockResolvedValue([row]);
+    const hits = await provider(
+      createSearchProviders({ stockTransfer: { findMany } } as never),
+      'stock_transfer',
+    ).search(ctx('TR-2026-0006'));
+
+    expect(hits[0]).toMatchObject({
+      type: 'stock_transfer',
+      id: 'st1',
+      title: 'TR-2026-0006',
+      subtitle: 'REQUESTED · Wien → Graz',
+      href: '/stock-transfers/st1',
+    });
+  });
+
+  it('matches the partial number "0006" by contains', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await provider(
+      createSearchProviders({ stockTransfer: { findMany } } as never),
+      'stock_transfer',
+    ).search(ctx('0006'));
+
+    const wheres = findMany.mock.calls.map(
+      ([args]) => args.where.AND[0].transfer_number,
+    );
+    expect(wheres).toContainEqual({ contains: '0006', mode: 'insensitive' });
+  });
+
+  it('scopes to tenant_id and to transfers touching a member site, and fails closed without sites', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await provider(
+      createSearchProviders({ stockTransfer: { findMany } } as never),
+      'stock_transfer',
+    ).search(ctx('TR-2026-0006'));
+
+    const { where } = findMany.mock.calls[0][0];
+    expect(where.tenant_id).toBe('tenant-a');
+    expect(where.AND[1].OR).toEqual([
+      { from_site_id: { in: ['site-a'] } },
+      { to_site_id: { in: ['site-a'] } },
+    ]);
+
+    const emptyFind = jest.fn();
+    const emptyHits = await provider(
+      createSearchProviders({
+        stockTransfer: { findMany: emptyFind },
+      } as never),
+      'stock_transfer',
+    ).search(
+      ctx('TR-2026-0006', { siteScope: { activeSiteId: null, siteIds: [] } }),
+    );
+    expect(emptyHits).toEqual([]);
+    expect(emptyFind).not.toHaveBeenCalled();
+  });
+
+  it('returns a transfer between two member sites once', async () => {
+    const findMany = jest.fn().mockResolvedValue([row]);
+    const hits = await provider(
+      createSearchProviders({ stockTransfer: { findMany } } as never),
+      'stock_transfer',
+    ).search(
+      ctx('TR-2026-0006', {
+        siteScope: { activeSiteId: 'site-b', siteIds: ['site-a', 'site-b'] },
+      }),
+    );
+    expect(findMany.mock.calls.length).toBeGreaterThan(3);
+    expect(hits.map((h) => h.id)).toEqual(['st1']);
+  });
+
+  it('ranks an incoming transfer by the active destination site', async () => {
+    const findMany = jest.fn().mockResolvedValue([row]);
+    const hits = await provider(
+      createSearchProviders({ stockTransfer: { findMany } } as never),
+      'stock_transfer',
+    ).search(
+      ctx('TR-2026-0006', {
+        siteScope: { activeSiteId: 'site-b', siteIds: ['site-b'] },
+      }),
+    );
+    expect(hits[0].siteId).toBe('site-b');
+  });
+
+  it('matches a site name on either end of the transfer, scoped to the tenant', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await provider(
+      createSearchProviders({ stockTransfer: { findMany } } as never),
+      'stock_transfer',
+    ).search(ctx('Graz'));
+
+    const { where } = findMany.mock.calls[0][0];
+    expect(where.AND[0].OR).toEqual([
+      {
+        from_site: {
+          tenant_id: 'tenant-a',
+          name: { equals: 'Graz', mode: 'insensitive' },
+        },
+      },
+      {
+        to_site: {
+          tenant_id: 'tenant-a',
+          name: { equals: 'Graz', mode: 'insensitive' },
+        },
+      },
+    ]);
+  });
+
+  it('allows exactly OWNER, ADMIN, SALES and DEMO (no TECH, no API_KEY)', () => {
+    const { allowedRoles } = provider(
+      createSearchProviders({} as never),
+      'stock_transfer',
+    );
+    expect(allowedRoles).not.toContain('TECH');
+    expect(allowedRoles).toEqual(['OWNER', 'ADMIN', 'SALES', 'DEMO']);
   });
 });
 

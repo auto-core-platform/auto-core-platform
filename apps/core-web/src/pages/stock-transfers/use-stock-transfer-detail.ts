@@ -15,11 +15,12 @@ import {
   useReturnStockTransfer,
   useShipStockTransfer,
 } from '@/api/stock-transfers'
-import type { StockTransfer } from '@/api/stock-transfers'
+import type { ReturnStockTransferPayload, StockTransfer } from '@/api/stock-transfers'
 import { generateId } from '@/lib/id'
 import { normalizeApiError } from '@/api/api-error'
 import { getErrorMessage } from '@/lib/error-utils'
 import {
+  buildApproveLines,
   buildReceiveLines,
   buildReturnLines,
   buildShipLines,
@@ -101,6 +102,7 @@ function lineSetter(update: Dispatch<SetStateAction<QtyByLine>>) {
 
 /** Per-line values the user typed or picked in the lines table. */
 export function useTransferLineInputs() {
+  const [approveQtyByLine, setApproveQtyByLine] = useState<QtyByLine>({})
   const [receiveQtyByLine, setReceiveQtyByLine] = useState<QtyByLine>({})
   const [returnQtyByLine, setReturnQtyByLine] = useState<QtyByLine>({})
   const [destLocationByLine, setDestLocationByLine] = useState<QtyByLine>({})
@@ -108,12 +110,14 @@ export function useTransferLineInputs() {
   const [lineError, setLineError] = useState<TransferLineError | null>(null)
 
   return {
+    approveQtyByLine,
     lineError,
     setLineError,
     receiveQtyByLine,
     returnQtyByLine,
     destLocationByLine,
     sourceLocationByLine,
+    setApproveQty: lineSetter(setApproveQtyByLine),
     setReceiveQty: lineSetter(setReceiveQtyByLine),
     setReturnQty: lineSetter(setReturnQtyByLine),
     setDestLocation: lineSetter(setDestLocationByLine),
@@ -142,10 +146,15 @@ export function useRequestActions(id: string, inputs: TransferLineInputs) {
     approvePending: approveMutation.isPending,
     approve: (transfer: StockTransfer) => {
       if (approveMutation.isPending) return
+      const lines = buildApproveLines(transfer, inputs.approveQtyByLine, inputs.sourceLocationByLine)
+      if (!lines) {
+        toast.error(t('inventory:stockTransfers.detail.toast.approveQtyInvalid'))
+        return
+      }
       return runAction(
         t('inventory:stockTransfers.detail.toast.approved'),
         failed,
-        () => approveMutation.mutateAsync({ expectedVersion: transfer.version }),
+        () => approveMutation.mutateAsync({ expectedVersion: transfer.version, lines }),
         inputs.setLineError,
       )
     },
@@ -222,17 +231,21 @@ export function useFulfilmentActions(
         inputs.clearReceiveQty()
       }, inputs.setLineError)
     },
-    returnUnreceived: (transfer: StockTransfer) => {
+    returnLines: (transfer: StockTransfer) => buildReturnLines(transfer, inputs.returnQtyByLine),
+    /** Validates the typed quantities; true when the confirmation dialog may open. */
+    hasReturnLines: (transfer: StockTransfer) => {
+      if (buildReturnLines(transfer, inputs.returnQtyByLine).length > 0) return true
+      toast.error(t('inventory:stockTransfers.detail.toast.enterReturnQty'))
+      return false
+    },
+    returnUnreceived: (transfer: StockTransfer, reason: ReturnStockTransferPayload['reason']) => {
       if (returnMutation.isPending) return
       const lines = buildReturnLines(transfer, inputs.returnQtyByLine)
-      if (lines.length === 0) {
-        toast.error(t('inventory:stockTransfers.detail.toast.enterReturnQty'))
-        return
-      }
       return runAction(t('inventory:stockTransfers.detail.toast.returned'), failed, () =>
         returnMutation.mutateAsync({
           expectedVersion: transfer.version,
           idempotencyKey: generateId(),
+          reason,
           lines,
         }),
         inputs.setLineError,

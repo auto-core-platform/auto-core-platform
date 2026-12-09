@@ -21,6 +21,7 @@ function buildTransfer(
     received_by_user_id: null,
     reject_reason: null,
     cancel_reason: null,
+    return_reason: null,
     createdAt: new Date('2026-09-17T10:00:00.000Z'),
     updatedAt: new Date('2026-09-17T10:00:00.000Z'),
     from_site: { name: 'Wien' },
