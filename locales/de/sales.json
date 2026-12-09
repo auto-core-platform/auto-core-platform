@@ -16,6 +16,18 @@
       "description": "Ausgestellte Rechnungen und Rechnungsentwürfe aus allen Verkaufsbereichen.",
       "newInvoice": "Rechnung",
       "saveViewTitle": "Rechnungen",
+      "backlog": {
+        "title": "Abzurechnen ({{count}})",
+        "regionLabel": "Abgeschlossene Aufträge ohne Rechnung",
+        "salesOrder": "Kundenauftrag",
+        "workshopOrder": "Werkstattauftrag",
+        "createInvoice": "Rechnung erstellen",
+        "creating": "Wird erstellt…",
+        "createFailed": "Rechnung konnte nicht erstellt werden",
+        "loadFailed": "Abzurechnende Aufträge nicht ladbar",
+        "retry": "Erneut laden",
+        "more": "+ {{count}} weitere"
+      },
       "quickFilters": {
         "label": "Statusfilter",
         "draft": "Entwürfe",
@@ -215,6 +227,8 @@
       "addLine": "Position hinzufügen",
       "searchParts": "Teile suchen…",
       "noParts": "Keine Teile gefunden.",
+      "freeLine": "Freie Position hinzufügen",
+      "freeLineNamed": "Freie Position „{{text}}“ hinzufügen",
       "lineLabel": "Position {{index}}",
       "lineNamed": "{{description}} (Position {{index}})",
       "columns": {

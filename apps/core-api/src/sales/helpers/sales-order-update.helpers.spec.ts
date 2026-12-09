@@ -306,22 +306,24 @@ describe('sales-order-update.helpers', () => {
       ]);
     });
 
-    it('rejects replacement items missing catalog_item_id', async () => {
-      await expect(
-        prepareReplacementItems(
-          prisma as never,
-          'tenant-1',
-          [
-            {
-              description: 'Oil Filter',
-              quantity: 3,
-              unit_price: 10,
-              tax_rate: 20,
-            },
-          ],
-          AT_POLICY,
-        ),
-      ).rejects.toThrow('Each sales order item must include catalog_item_id');
+    it('accepts replacement items without catalog_item_id as free lines', async () => {
+      const result = await prepareReplacementItems(
+        prisma as never,
+        'tenant-1',
+        [
+          {
+            description: 'Altbatterie Pfand',
+            quantity: 1,
+            unit_price: 15,
+            tax_rate: 20,
+          },
+        ],
+        AT_POLICY,
+      );
+
+      expect(result.items).toHaveLength(1);
+      expect(result.items[0].catalog_item_id).toBeNull();
+      expect(Number(result.totalAmount)).toBe(15);
     });
   });
 
