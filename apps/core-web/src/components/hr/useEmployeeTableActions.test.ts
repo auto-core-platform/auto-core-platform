@@ -10,7 +10,8 @@ import {
   applyCarryoverBalanceUpdate,
   parseAllowanceDays,
   parseAnnualLeaveDaysFromForm,
-  parseCarryoverMinutes,
+  leaveDaysInputValue,
+  parseCarryoverDays,
   useEmployeeTableActions,
   validateAndBuildCreatePayload,
 } from './useEmployeeTableActions'
@@ -28,6 +29,7 @@ const dummyEmployee: Employee = {
   hiredOn: '2024-03-01',
   annualLeaveMinutes: 12875,
   carryoverMinutes: 1545,
+  averageWorkdayMinutes: 515,
   leaveBalanceYear: 2025,
   remainingLeaveMinutes: 11330,
   createdAt: '2024-03-01T00:00:00.000Z',
@@ -63,15 +65,27 @@ describe('useEmployeeTableActions pure helpers', () => {
     })
   })
 
-  describe('parseCarryoverMinutes', () => {
-    it('parses valid non-negative integer', () => {
-      expect(parseCarryoverMinutes('0')).toBe(0)
-      expect(parseCarryoverMinutes(' 1500 ')).toBe(1500)
+  describe('parseCarryoverDays', () => {
+    it('parses valid non-negative day values', () => {
+      expect(parseCarryoverDays('0')).toBe(0)
+      expect(parseCarryoverDays(' 3.5 ')).toBe(3.5)
     })
 
-    it('throws error for negative or float values', () => {
-      expect(() => parseCarryoverMinutes('-5')).toThrow(deHr.employees.validation.carryoverNonNegative)
-      expect(() => parseCarryoverMinutes('12.5')).toThrow(deHr.employees.validation.carryoverNonNegative)
+    it('throws error for negative, empty or invalid values', () => {
+      expect(() => parseCarryoverDays('-5')).toThrow(deHr.employees.validation.carryoverNonNegative)
+      expect(() => parseCarryoverDays('')).toThrow(deHr.employees.validation.carryoverNonNegative)
+      expect(() => parseCarryoverDays('abc')).toThrow(deHr.employees.validation.carryoverNonNegative)
+    })
+  })
+
+  describe('leaveDaysInputValue', () => {
+    it('shows minutes as days with one decimal', () => {
+      expect(leaveDaysInputValue(12875, 515)).toBe('25')
+      expect(leaveDaysInputValue(9960, 480)).toBe('20.8')
+    })
+
+    it('is empty while the workday is unknown', () => {
+      expect(leaveDaysInputValue(9960, 0)).toBe('')
     })
   })
 
@@ -204,8 +218,8 @@ describe('useEmployeeTableActions hook', () => {
         onCreateOpenChange: vi.fn(),
         sheetAllowanceDays: '',
         sheetAvgMinutes: 480,
-        carryoverMinutes: '0',
-        setCarryoverMinutes: vi.fn(),
+        carryoverDays: '0',
+        setCarryoverDays: vi.fn(),
       }),
     )
 
@@ -239,8 +253,8 @@ describe('useEmployeeTableActions hook', () => {
         onCreateOpenChange: vi.fn(),
         sheetAllowanceDays: '',
         sheetAvgMinutes: 480,
-        carryoverMinutes: '0',
-        setCarryoverMinutes: vi.fn(),
+        carryoverDays: '0',
+        setCarryoverDays: vi.fn(),
       }),
     )
 
@@ -272,8 +286,8 @@ describe('useEmployeeTableActions hook', () => {
         onCreateOpenChange: vi.fn(),
         sheetAllowanceDays: '',
         sheetAvgMinutes: 480,
-        carryoverMinutes: '0',
-        setCarryoverMinutes: vi.fn(),
+        carryoverDays: '0',
+        setCarryoverDays: vi.fn(),
       }),
     )
   }
@@ -341,8 +355,8 @@ describe('useEmployeeTableActions hook', () => {
         onCreateOpenChange: vi.fn(),
         sheetAllowanceDays: '',
         sheetAvgMinutes: 480,
-        carryoverMinutes: '0',
-        setCarryoverMinutes: vi.fn(),
+        carryoverDays: '0',
+        setCarryoverDays: vi.fn(),
       }),
     )
   }
@@ -476,8 +490,8 @@ describe('useEmployeeTableActions handleDeactivate', () => {
         onCreateOpenChange: vi.fn(),
         sheetAllowanceDays: '',
         sheetAvgMinutes: 480,
-        carryoverMinutes: '0',
-        setCarryoverMinutes: vi.fn(),
+        carryoverDays: '0',
+        setCarryoverDays: vi.fn(),
       }),
     )
   }

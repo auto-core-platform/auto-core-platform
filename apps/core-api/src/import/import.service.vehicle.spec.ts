@@ -102,7 +102,7 @@ function storedVehicle(overrides: Record<string, unknown> = {}) {
     model: 'Golf',
     year: 2019,
     vin: VIN,
-    plate: 'W12AB',
+    plate: 'W 12 AB',
     mileage: 120000,
     color: 'Blau',
     key_number: 'S-7',
@@ -163,7 +163,7 @@ describe('ImportService vehicle import (characterization)', () => {
           model: 'Golf',
           year: 2019,
           vin: VIN,
-          plate: 'W12AB',
+          plate: 'W 12 AB',
           mileage: 120000,
           color: 'Blau',
           key_number: 'S-7',
@@ -301,6 +301,19 @@ describe('ImportService vehicle import (characterization)', () => {
       });
     });
 
+    it('plans a lower-case CSV plate "w 777 ua" as "W 777 UA" with plate_normalized-compatible matching', async () => {
+      const text = vehicleCsv(
+        completeRow('V-7', { [COL.plate]: ' w  777 ua ' }),
+      );
+
+      const [row] = await dryRunRows(text);
+
+      expect(row).toMatchObject({
+        action: ImportRowAction.CREATE,
+        normalized_json: { plate: 'W 777 UA' },
+      });
+    });
+
     it('matches by plate with a warning when the VIN is empty', async () => {
       h.prisma.vehicle.findMany.mockResolvedValue([
         storedVehicle({ vin: null, plate: 'W 12 AB' }),
@@ -422,6 +435,23 @@ describe('ImportService vehicle import (characterization)', () => {
         color: 'Blau',
         key_number: 'S-7',
         customer_id: 'cust-1',
+      });
+    });
+
+    it('writes a CSV plate "w 777 ua" as plate "W 777 UA" with plate_normalized "W777UA"', async () => {
+      arrangeApply(
+        h,
+        importJobRecord({ entity_type: ImportEntityType.VEHICLE }),
+        [createRow(1, 'V-1', { ...plannedFields, plate: 'W 777 UA' })],
+      );
+
+      await h.service.applyJob(JOB_ID);
+
+      expect(h.prisma.vehicle.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          plate: 'W 777 UA',
+          plate_normalized: 'W777UA',
+        }),
       });
     });
 
