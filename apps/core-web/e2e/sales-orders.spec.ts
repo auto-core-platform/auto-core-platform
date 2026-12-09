@@ -772,7 +772,7 @@ test.describe('Sales order with an existing invoice draft (AUT-1595)', () => {
     const order = {
       ...createMockSalesOrder({ id: 'so-has-issued', status: 'CONFIRMED' }),
       items: [],
-      invoice: { id: 'inv-issued-1', invoice_number: 'RE-2026-0012', status: 'ISSUED' },
+      invoice: { id: 'inv-issued-1', invoice_number: 'RE-2026-0012', draft_number: 'RE-D-12', status: 'ISSUED' },
     }
     await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${order.id}`), (route) =>
       route.fulfill({ json: order }),

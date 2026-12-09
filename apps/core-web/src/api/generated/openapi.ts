@@ -11538,7 +11538,7 @@ export interface components {
         SalesOrderInvoiceSummaryDto: {
             id: string;
             invoice_number?: string | null;
-            /** @description Draft number, set until the invoice is finalized. */
+            /** @description Draft number, shown until an invoice number is assigned. */
             draft_number?: string;
             status: components["schemas"]["InvoiceStatus"];
         };

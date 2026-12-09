@@ -14,7 +14,7 @@ export class SalesOrderInvoiceSummaryDto {
 
   @ApiProperty({
     required: false,
-    description: 'Draft number, set until the invoice is finalized.',
+    description: 'Draft number, shown until an invoice number is assigned.',
   })
   draft_number?: string;
 

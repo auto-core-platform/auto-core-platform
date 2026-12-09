@@ -38087,7 +38087,7 @@
           },
           "draft_number": {
             "type": "string",
-            "description": "Draft number, set until the invoice is finalized."
+            "description": "Draft number, shown until an invoice number is assigned."
           },
           "status": {
             "allOf": [
