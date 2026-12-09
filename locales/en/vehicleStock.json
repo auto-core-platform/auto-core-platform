@@ -15,7 +15,7 @@
     "sales": "Sales",
     "addVehicle": "Vehicle",
     "saveViewTitle": "Vehicle Stock",
-    "searchPlaceholder": "VIN, plate, vehicle, color",
+    "searchPlaceholder": "VIN, plate, vehicle, customer",
     "statusFilterAria": "Filter by status",
     "allStatuses": "All statuses",
     "deleteDraftTitle": "Delete draft purchase",
@@ -29,9 +29,23 @@
       "plate": "Plate",
       "color": "Color",
       "status": "Status",
-      "rowIndicator": "Vehicle"
+      "rowIndicator": "Vehicle",
+      "standingDays": "Days in stock",
+      "price": "Price",
+      "mileage": "km",
+      "kind": "Type",
+      "reservedFor": "Reserved for",
+      "location": "Location"
     },
     "openRecallBadge": "Recall open",
+    "standingDaysUnit": "{{count}} d",
+    "standingDaysLong": "Long-stander: {{count}} days",
+    "standingDaysAria": "{{count}} days in stock",
+    "kind": {
+      "USED": "Used",
+      "NEW": "New",
+      "DEMO": "Demo"
+    },
     "draftAge_one": "created {{count}} day ago",
     "draftAge_other": "created {{count}} days ago",
     "draftAgeToday": "created today",
@@ -85,6 +99,18 @@
       "key_number": "Key number",
       "registration_certificate_no": "Registration certificate"
     },
+    "openPrep": "Open stock prep",
+    "prep": {
+      "title": "Stock prep",
+      "loadFailed": "Stock prep could not be loaded.",
+      "none": "No stock prep running.",
+      "order": "Order",
+      "status": "Status",
+      "appointment": "Appointment",
+      "noAppointment": "No appointment",
+      "value": "Order value (net)"
+    },
+    "unavailableReason": "Only for “In Stock” or “Reserved”.",
     "cost": {
       "add": "Add cost",
       "title": "Book external cost",
@@ -173,6 +199,7 @@
     "backAria": "Back to vehicle stock",
     "backToVehicleAria": "Back to vehicle",
     "viewStock": "View stock",
+    "reservedBuyerHint": "Reserved for {{name}}",
     "buyer": "Buyer",
     "salePriceGross": "Sale price (gross)",
     "priceInsight": {
@@ -356,6 +383,7 @@
       "saleNumber": "Sale number",
       "buyer": "Buyer",
       "vehicle": "Vehicle",
+      "invoiceNumber": "Invoice number",
       "role": "Role",
       "netSale": "Net sale",
       "costBasis": "Cost basis",

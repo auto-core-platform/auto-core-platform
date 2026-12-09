@@ -1,7 +1,7 @@
 import type { Access } from '@/access/access'
-import { useEffect } from 'react'
+import { useEffect, type MouseEvent, type ReactElement } from 'react'
 import type { UseQueryResult } from '@tanstack/react-query'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
@@ -261,6 +261,7 @@ export default function VehicleStockReportsPage() {
     t('reports.marginTable.saleNumber'),
     t('reports.marginTable.buyer'),
     t('reports.marginTable.vehicle'),
+    t('reports.marginTable.invoiceNumber'),
     t('reports.marginTable.role'),
     t('reports.marginTable.netSale'),
     t('reports.marginTable.costBasis'),
@@ -342,8 +343,14 @@ export default function VehicleStockReportsPage() {
             loading={isLoading}
             headers={marginHeaders}
             rows={marginRows.map((row) => [
-              formatDate(row.invoice_date), row.sale_number, row.buyer_name,
-              `${row.make} ${row.model} (${row.year})`, formatRole(row.inventory_role),
+              formatDate(row.invoice_date),
+              <ReportLink key="sale" to={`/vehicle-stock/sales/${row.id}`}>{row.sale_number}</ReportLink>,
+              row.buyer_name,
+              <ReportLink key="vehicle" to={`/vehicle-stock/${row.vehicle_id}`}>{`${row.make} ${row.model} (${row.year})`}</ReportLink>,
+              row.invoice_number
+                ? <ReportLink key="invoice" to={`/sales/invoices/${row.invoice_id}`}>{row.invoice_number}</ReportLink>
+                : emDash,
+              formatRole(row.inventory_role),
               formatMoney(row.sale_price), formatMoney(row.cost_basis_snapshot),
               formatMoney(row.gross_margin_eur), row.gross_margin_percent === null ? emDash : formatPercent(Number(row.gross_margin_percent), { maximumFractionDigits: 2 }),
               row.days_to_sell === null ? emDash : t('reports.daysUnit', { count: row.days_to_sell }), formatTaxMode(row.margin_taxed),
@@ -376,6 +383,18 @@ type MoneyFormatter = (value: string | null) => string
 
 function pageTotalLabel(failed: boolean, totalPages: number, emDash: string) {
   return failed ? emDash : totalPages
+}
+
+function ReportLink({ to, children }: { to: string; children: string }) {
+  return (
+    <Link
+      to={to}
+      className="inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline"
+      onClick={(event: MouseEvent) => event.stopPropagation()}
+    >
+      {children}
+    </Link>
+  )
 }
 
 function MarginTotalsCard({ report, formatMoney, emDash }: { report: UseQueryResult<VehicleStockMarginReportResponse>; formatMoney: MoneyFormatter; emDash: string }) {
@@ -417,7 +436,16 @@ function ReportEmpty({ report, rows }: { report: ReportQuery; rows: unknown[] })
   )
 }
 
-type ReportCell = string | { text: string; title: string }
+type ReportCell = string | ReactElement | { text: string; title: string }
+
+function ReportTableCell({ cell }: { cell: ReportCell }) {
+  const isText = typeof cell === 'object' && 'text' in cell
+  return (
+    <TableCell className="whitespace-nowrap" title={isText ? cell.title : undefined}>
+      {isText ? cell.text : cell}
+    </TableCell>
+  )
+}
 
 type ReportCard = { title: string; subtitle: string; trailing: string; trailingSub: string; detail?: string; detailTitle?: string }
 
@@ -471,8 +499,8 @@ function ReportTable({
         </TableHeader>
         <TableBody>
           {loading ? <TableSkeleton cols={headers.length} /> : rows.map((row, index) => (
-            <TableRow key={`${typeof row[0] === 'string' ? row[0] : row[0].text}-${index}`} className={onRowClick ? 'cursor-pointer' : undefined} onClick={() => onRowClick?.(index)}>
-              {row.map((cell, cellIndex) => <TableCell key={`${headers[cellIndex]}-${index}`} className="whitespace-nowrap" title={typeof cell === 'string' ? undefined : cell.title}>{typeof cell === 'string' ? cell : cell.text}</TableCell>)}
+            <TableRow key={index} className={onRowClick ? 'cursor-pointer' : undefined} onClick={() => onRowClick?.(index)}>
+              {row.map((cell, cellIndex) => <ReportTableCell key={`${headers[cellIndex]}-${index}`} cell={cell} />)}
             </TableRow>
           ))}
         </TableBody>

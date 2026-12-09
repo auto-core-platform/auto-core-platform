@@ -26,6 +26,8 @@ export function toNoticeResponse(row: NoticeRow): VehicleNoticeResponseDto {
     resolved_at: row.resolved_at,
     workshop_order_id: row.resolved_workshop_order_id,
     workshop_order_number: row.resolved_workshop_order?.order_number ?? null,
+    resolution_reason: row.resolution_reason,
+    resolution_note: row.resolution_note,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
