@@ -25,7 +25,10 @@ import {
   uploadInterpolationParams,
   uploadMaxMiB,
 } from "./letterhead-source-messages";
-import { isFooterTextStale } from "./footer-staleness";
+import {
+  outdatedFooterValues,
+  useReplacedSellerValues,
+} from "./footer-staleness";
 import { LetterheadImport } from "./LetterheadImport";
 import { LetterheadSourceAsset } from "./LetterheadSourceAsset";
 import { DocumentSaveIndicator } from "@/components/document-save/DocumentSaveIndicator";
@@ -94,6 +97,7 @@ export function DocumentBrandingSettings({
       : profile?.draftSourceAsset?.state === "READY"
         ? profile.draftSourceAssetId
         : null;
+  const replacedSellerValues = useReplacedSellerValues(entity);
   const revisionRef = React.useRef(0);
   const entityIdRef = React.useRef(entity.id);
   const recoveryRequestRef = React.useRef(0);
@@ -571,6 +575,8 @@ export function DocumentBrandingSettings({
       </p>
     );
   if (!theme) return null;
+  const footerIsStale =
+    outdatedFooterValues(theme.footerText, replacedSellerValues, entity).length > 0;
 
   const hasUnsavedChanges =
     JSON.stringify(theme) !== JSON.stringify(savedTheme);
@@ -847,7 +853,7 @@ export function DocumentBrandingSettings({
               {themeFieldErrors.footerText}
             </p>
           ) : null}
-          {isFooterTextStale(theme.footerText, entity) ? (
+          {footerIsStale ? (
             <div
               role="status"
               data-testid="brand-footer-stale-hint"

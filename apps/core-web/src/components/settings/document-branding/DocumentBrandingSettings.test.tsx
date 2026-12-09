@@ -824,18 +824,30 @@ describe("DocumentBrandingSettings", () => {
 describe("DocumentBrandingSettings stale footer hint", () => {
   const sellerEntity = {
     ...entity,
-    address_street: "Mariahilfer Straße 99",
+    address_street: "Hauptstraße 1",
     address_zip: "1010",
     address_city: "Wien",
     vat_id: "ATU12345678",
   } as LegalEntityRecord;
+  const staleFooter =
+    "Example GmbH · Hauptstraße 1 · 1010 Wien · UID ATU12345678";
 
-  it("shows the hint with a jump to the footer field after an address change", () => {
+  function renderWithFooter(footerText: string) {
     fixtures.profile.draftTheme = {
       ...fixtures.profile.activeTheme,
-      footerText: "Example GmbH · Hauptstraße 1 · 1010 Wien · UID ATU12345678",
+      footerText,
     };
-    render(<DocumentBrandingSettings entity={sellerEntity} />);
+    return render(<DocumentBrandingSettings entity={sellerEntity} />);
+  }
+
+  it("shows the hint with a jump to the footer field after an address change", () => {
+    const { rerender } = renderWithFooter(staleFooter);
+    expect(screen.queryByTestId("brand-footer-stale-hint")).toBeNull();
+    rerender(
+      <DocumentBrandingSettings
+        entity={{ ...sellerEntity, address_street: "Mariahilfer Straße 99" }}
+      />,
+    );
     expect(screen.getByText(branding.footerStale.message)).toBeTruthy();
     fireEvent.click(
       screen.getByRole("button", { name: branding.footerStale.action }),
@@ -843,16 +855,17 @@ describe("DocumentBrandingSettings stale footer hint", () => {
     expect(document.activeElement?.id).toBe("brand-footer-text");
   });
 
-  it("shows no hint for an empty footer or a current footer", () => {
-    render(<DocumentBrandingSettings entity={sellerEntity} />);
-    expect(screen.queryByTestId("brand-footer-stale-hint")).toBeNull();
-    cleanup();
-    fixtures.profile.draftTheme = {
-      ...fixtures.profile.activeTheme,
-      footerText:
-        "Example GmbH · Mariahilfer Straße 99 · 1010 Wien · UID ATU12345678",
-    };
-    render(<DocumentBrandingSettings entity={sellerEntity} />);
+  it.each([
+    ["empty footer", ""],
+    ["name-only free text", "Example GmbH – Ihr Meisterbetrieb seit 1990"],
+    ["name and UID without address", "Example GmbH · UID ATU12345678"],
+  ])("shows no hint after an address change for %s", (_label, footerText) => {
+    const { rerender } = renderWithFooter(footerText);
+    rerender(
+      <DocumentBrandingSettings
+        entity={{ ...sellerEntity, address_street: "Mariahilfer Straße 99" }}
+      />,
+    );
     expect(screen.queryByTestId("brand-footer-stale-hint")).toBeNull();
   });
 });
