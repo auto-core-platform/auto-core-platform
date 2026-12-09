@@ -1,8 +1,10 @@
-import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { useEffect, useMemo } from 'react'
+import { useInfiniteQuery, useQuery, useMutation, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query'
 import type { InventoryItem, InventoryOtherSiteStock, InventoryResponse, InventoryStockByLocation, InventoryTransaction } from './types'
 import { throwApiResponseError } from './api-error'
 import { fetchWithAuth } from './client'
 import { useCursorList } from './cursor-list'
+import { isCursorListApiError, throwCursorListApiError } from './cursor-list-api-error'
 import { readOffsetPage } from './cursor-recovery'
 import { readScopedOffset, scopedOffsetKey } from './offset-scope-gate'
 import { withScopeContextHeader } from '@/auth/scope-context-client'
@@ -39,7 +41,7 @@ export function isInventoryCursorSort(sortField?: string): boolean {
 
 export const inventoryKeys = {
     all: ['inventory'] as const,
-    list: (params: { page?: number; pageSize?: number; search?: string; brand?: string; location?: string; sortField?: string; sortDirection?: 'asc' | 'desc' }) => [...inventoryKeys.all, 'list', params] as const,
+    list: (params: { page?: number; pageSize?: number; search?: string; brand?: string; vendorId?: string; notVendorId?: string; location?: string; sortField?: string; sortDirection?: 'asc' | 'desc' }) => [...inventoryKeys.all, 'list', params] as const,
     cursorList: (params: InventoryCursorParams) => [...inventoryKeys.all, 'cursor-list', params] as const,
     cappedCount: (filters: InventoryCursorFilters) => [...inventoryKeys.all, 'capped-count', filters] as const,
     detail: (itemId: string) => [...inventoryKeys.all, 'detail', itemId] as const,
@@ -71,6 +73,10 @@ export function useInventory(
         pageSize?: number
         search?: string
         brand?: string
+        /** Only parts of brands this vendor supports (filtered by the API). */
+        vendorId?: string
+        /** Only parts of brands this vendor does not support. */
+        notVendorId?: string
         location?: string
         sortField?: string
         sortDirection?: 'asc' | 'desc'
@@ -91,6 +97,8 @@ export function useInventory(
                 pageSize: params.pageSize,
                 search: params.search,
                 brand: params.brand,
+                vendorId: params.vendorId,
+                notVendorId: params.notVendorId,
                 location: params.location,
                 sortField: params.sortField,
                 sortDirection: params.sortDirection,
@@ -161,19 +169,63 @@ export function useInventoryItem(itemId: string) {
     })
 }
 
+function isInvalidHistoryCursor(error: unknown): boolean {
+    return isCursorListApiError(error) && error.code === 'LIST_CURSOR_INVALID'
+}
+
+type InventoryHistoryPage = {
+    data: InventoryTransaction[]
+    meta: { nextCursor: string | null; hasNextPage: boolean; limit: number }
+}
+
+/** Ledger entries of an item, newest first, loaded page by page (cursor, ADR-0035). */
 export function useInventoryHistory(itemId: string, movementId?: string) {
-    return useQuery<InventoryTransaction[]>({
+    const query = useInfiniteQuery<
+        InventoryHistoryPage,
+        Error,
+        InfiniteData<InventoryHistoryPage, string | undefined>,
+        readonly unknown[],
+        string | undefined
+    >({
         queryKey: [...inventoryKeys.history(itemId), movementId ?? null],
-        queryFn: async () => {
-            const query = movementId ? `?movement=${encodeURIComponent(movementId)}` : ''
-            const response = await fetchWithAuth(`/api/inventory/${itemId}/history${query}`)
+        initialPageParam: undefined,
+        queryFn: async ({ pageParam }) => {
+            const params = new URLSearchParams()
+            if (pageParam) params.set('cursor', pageParam)
+            else if (movementId) params.set('movement', movementId)
+            const suffix = params.size > 0 ? `?${params.toString()}` : ''
+            const response = await fetchWithAuth(`/api/inventory/${itemId}/history${suffix}`)
             if (!response.ok) {
-                throw new Error('Failed to fetch inventory history')
+                return throwCursorListApiError(response, 'Failed to fetch inventory history')
             }
-            return response.json()
+            return response.json() as Promise<InventoryHistoryPage>
         },
+        getNextPageParam: (last) => last.meta.nextCursor ?? undefined,
+        retry: (failureCount, error) => !isInvalidHistoryCursor(error) && failureCount < 1,
         enabled: !!itemId,
     })
+    const queryClient = useQueryClient()
+    const cursorInvalid = isInvalidHistoryCursor(query.error)
+    // ADR-0035: a rejected cursor restarts the list at page one instead of retrying the same cursor.
+    useEffect(() => {
+        if (cursorInvalid) void queryClient.resetQueries({ queryKey: inventoryKeys.history(itemId) })
+    }, [cursorInvalid, itemId, queryClient])
+    const transactions = useMemo(() => {
+        if (!query.data) return undefined
+        const seen = new Set<string>()
+        return query.data.pages
+            .flatMap((page) => page.data)
+            .filter((tx) => !seen.has(tx.id) && seen.add(tx.id))
+    }, [query.data])
+    return {
+        data: transactions,
+        isLoading: query.isLoading,
+        error: query.isError && !query.isFetchNextPageError ? query.error : null,
+        hasNextPage: query.hasNextPage,
+        fetchNextPage: query.fetchNextPage,
+        isFetchingNextPage: query.isFetchingNextPage,
+        isFetchNextPageError: query.isFetchNextPageError,
+    }
 }
 
 export function useInventoryStockByLocation(itemId: string) {

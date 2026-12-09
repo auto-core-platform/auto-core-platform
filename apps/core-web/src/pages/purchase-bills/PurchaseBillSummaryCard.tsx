@@ -1,12 +1,14 @@
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { PurchaseInvoice } from '@/api/types'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { parseLocalDate } from '@/lib/date-utils'
 import { formatCurrency, formatDate } from '@/lib/format'
+import { PurchaseBillDueBadge } from './PurchaseBillDueBadge'
 import { PurchaseBillLinesTable } from './PurchaseBillLinesTable'
 
-function BillDate({ label, value }: { label: string; value: string }) {
+function BillDate({ label, value, children }: { label: string; value: string; children?: ReactNode }) {
     const { t } = useTranslation('finance')
     const date = parseLocalDate(value)
 
@@ -16,6 +18,7 @@ function BillDate({ label, value }: { label: string; value: string }) {
             <p className="text-base font-medium">
                 {date ? formatDate(date) : t('placeholders.missing', { ns: 'common' })}
             </p>
+            {children}
         </div>
     )
 }
@@ -30,7 +33,12 @@ export function PurchaseBillSummaryCard({ invoice }: { invoice: PurchaseInvoice 
         <div className="bg-card rounded-lg border p-6">
             <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
                 <div className="min-w-0">
-                    <h1 className="text-2xl font-semibold tracking-tight">{invoice.vendor_invoice_number}</h1>
+                    <h1 className="text-2xl font-semibold tracking-tight">{invoice.invoice_number ?? invoice.vendor_invoice_number}</h1>
+                    {invoice.invoice_number && (
+                        <p className="text-sm text-muted-foreground">
+                            {t('columns.billNumber')} {invoice.vendor_invoice_number}
+                        </p>
+                    )}
                     <p className="text-muted-foreground">
                         {invoice.vendor ? (
                             <Link to={`/vendors/${invoice.vendor.id}`} className="inline-flex min-h-11 items-center font-medium text-primary hover:underline">
@@ -55,7 +63,11 @@ export function PurchaseBillSummaryCard({ invoice }: { invoice: PurchaseInvoice 
 
             <div className="grid grid-cols-2 gap-6 pt-6 border-t">
                 <BillDate label={t('columns.issueDate')} value={invoice.invoice_date} />
-                <BillDate label={t('columns.dueDate')} value={invoice.due_date} />
+                <BillDate label={t('columns.dueDate')} value={invoice.due_date}>
+                    <div className="mt-1">
+                        <PurchaseBillDueBadge bill={invoice} />
+                    </div>
+                </BillDate>
             </div>
 
             <PurchaseBillLinesTable lines={invoice.lines} totalAmount={invoice.total_amount} />

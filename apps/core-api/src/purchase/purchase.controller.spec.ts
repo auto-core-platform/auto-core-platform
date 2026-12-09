@@ -9,6 +9,7 @@ const SWAGGER_API_RESPONSE = 'swagger/apiResponse';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { PurchaseController } from './purchase.controller.js';
 import { PurchaseOrderListService } from './purchase-order-list.service.js';
+import { PurchaseOrderHistoryService } from './purchase-order-history.service.js';
 import { PurchaseService } from './purchase.service.js';
 import type { PurchaseOrderWithRelations } from './purchase.service.js';
 import { PurchaseOrderResponseDto } from './dto/purchase-order-response.dto.js';
@@ -17,11 +18,13 @@ import { PurchaseOrderQueryBuilder } from './purchase-order-query.builder.js';
 
 describe('PurchaseController', () => {
   let controller: PurchaseController;
+  let history: { getHistory: jest.Mock };
   let service: {
     createPurchaseOrder: jest.Mock;
     receiveItems: jest.Mock;
     markAsSent: jest.Mock;
     findAll: jest.Mock;
+    findAllByTotal: jest.Mock;
     findOne: jest.Mock;
     remove: jest.Mock;
     getPurchaseOrderItems: jest.Mock;
@@ -59,6 +62,9 @@ describe('PurchaseController', () => {
       receiveItems: jest.fn().mockResolvedValue(sampleOrder),
       markAsSent: jest.fn().mockResolvedValue(sampleOrder),
       findAll: jest.fn().mockResolvedValue({ data: [sampleOrder], total: 1 }),
+      findAllByTotal: jest
+        .fn()
+        .mockResolvedValue({ data: [sampleOrder], total: 1 }),
       findOne: jest.fn().mockResolvedValue(sampleOrder),
       remove: jest.fn().mockResolvedValue(sampleOrder),
       getPurchaseOrderItems: jest.fn().mockResolvedValue([sampleItem]),
@@ -68,11 +74,16 @@ describe('PurchaseController', () => {
       deleteItemFromPurchaseOrder: jest.fn().mockResolvedValue(sampleOrder),
     };
 
+    history = {
+      getHistory: jest.fn().mockResolvedValue({ data: [], nextCursor: null }),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       controllers: [PurchaseController],
       providers: [
         { provide: PurchaseService, useValue: service },
         { provide: PurchaseOrderListService, useValue: {} },
+        { provide: PurchaseOrderHistoryService, useValue: history },
       ],
     })
       .overrideGuard(PermissionGuard)
@@ -157,6 +168,15 @@ describe('PurchaseController', () => {
     });
   });
 
+  describe('getHistory', () => {
+    it('GET /purchase-orders/:id/history returns the order history', async () => {
+      const result = await controller.getHistory('po-1', { cursor: 'c1' });
+
+      expect(result).toEqual({ data: [], nextCursor: null });
+      expect(history.getHistory).toHaveBeenCalledWith('po-1', 'c1');
+    });
+  });
+
   describe('findAll', () => {
     it('uses advanced query path when filters are present', async () => {
       const query = {
@@ -187,6 +207,24 @@ describe('PurchaseController', () => {
         query,
       );
       expect(result).toMatchObject({ meta: { page: 2 } });
+    });
+
+    it('sorts by order value through findAllByTotal with the page window', async () => {
+      const result = await controller.findAll({
+        page: 2,
+        pageSize: 10,
+        sortField: 'total_amount',
+        sortDirection: 'desc',
+      });
+
+      expect(service.findAll).not.toHaveBeenCalled();
+      expect(service.findAllByTotal).toHaveBeenCalledWith(
+        expect.anything(),
+        'desc',
+        10,
+        10,
+      );
+      expect(result.meta).toMatchObject({ page: 2, pageSize: 10 });
     });
 
     it('uses legacy list path for open/all status without other filters', async () => {

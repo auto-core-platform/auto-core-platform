@@ -1,6 +1,6 @@
 import { CalendarPlus, CalendarSearch, CircleDot, ClipboardList, Package, ReceiptText, Truck, Wrench } from 'lucide-react'
 import type { Access } from '@/access/access'
-import { canCreateTyreSet, canCreateWorkshopEntry, canEditInventoryItems } from '@/features/actions/action-role-predicates'
+import { canCreatePurchaseOrder, canCreateSalesOrder, canCreateTyreSet, canCreateWorkshopEntry, canEditInventoryItems } from '@/features/actions/action-role-predicates'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { buildActionDialogHref } from '@/features/actions/use-action-dialog-param'
 import { i18n } from '@/lib/i18n'
@@ -60,12 +60,14 @@ export function getGlobalSearchQuickActionSections(
       icon: ClipboardList,
       label: i18n.t('nav:globalSearch.quickActions.createSalesOrder.label'),
       description: i18n.t('nav:globalSearch.quickActions.createSalesOrder.description'),
+      isAllowed: canCreateSalesOrder,
     },
     {
       href: '/purchase-orders/new',
       icon: Truck,
       label: i18n.t('nav:globalSearch.quickActions.createPurchaseOrder.label'),
       description: i18n.t('nav:globalSearch.quickActions.createPurchaseOrder.description'),
+      isAllowed: canCreatePurchaseOrder,
     },
     {
       href: '/purchase-bills/new',

@@ -106,7 +106,7 @@ describe('PurchaseBillDetailPage (AUT-659)', () => {
       expect(table.getByRole('columnheader', { name })).toBeInTheDocument()
     }
     const row = table.getByText('Ölfilter').closest('tr') as HTMLElement
-    expect(within(row).getAllByRole('cell')[3]).toHaveTextContent(/^20$/)
+    expect(within(row).getAllByRole('cell')[4]).toHaveTextContent(/^20$/)
     expect(row).toHaveTextContent(/170,00/)
     expect(row).toHaveTextContent(/204,00/)
   })
@@ -120,6 +120,31 @@ describe('PurchaseBillDetailPage (AUT-659)', () => {
     expect(totals.getByText(deFinance.purchaseBills.detail.totals.tax).nextSibling).toHaveTextContent(/54,00/)
     expect(totals.getByText(deFinance.purchaseBills.detail.totals.gross).nextSibling).toHaveTextContent(/324,00/)
     expect(totals.getByText(/USt 20 % auf/)).toBeInTheDocument()
+  })
+
+  // AUT-1530: overdue hint in the detail summary, never for paid bills.
+  it('WHEN a posted bill is past due THEN the summary shows the overdue badge, a paid bill shows none', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-06T11:00:00Z') })
+    try {
+      mockQuery({ data: { ...postedBill, due_date: '2026-12-01' }, isLoading: false, error: null })
+      renderPage()
+      expect(screen.getByTestId('purchase-bill-due-badge')).toHaveTextContent('Überfällig (5 Tage)')
+      cleanup()
+
+      mockQuery({ data: { ...postedBill, status: 'PAID', due_date: '2026-12-01', paid_amount: '270.00', open_amount: '0.00' }, isLoading: false, error: null })
+      renderPage()
+      expect(screen.queryByTestId('purchase-bill-due-badge')).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('WHEN the bill has an internal number THEN it is the heading and the vendor number stays visible', () => {
+    mockQuery({ data: { ...postedBill, invoice_number: 'ER-2026-0042' }, isLoading: false, error: null })
+    renderPage()
+
+    expect(screen.getByRole('heading', { name: 'ER-2026-0042' })).toBeInTheDocument()
+    expect(screen.getByText(/ER-2026-17/)).toBeInTheDocument()
   })
 
   // AUT-1533: linked records are links.

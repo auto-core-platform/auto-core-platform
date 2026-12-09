@@ -9,6 +9,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { MAX_STOCK_QUANTITY_PER_BOOKING } from '../stock-quantity-limit.js';
 
 export class AdjustInventoryStockDto {
   @ApiProperty({ format: 'uuid' })
@@ -16,13 +17,19 @@ export class AdjustInventoryStockDto {
   locationId!: string;
 
   /** Signed correction: positive adds stock, negative removes stock. Exclusive with `countedQuantity`. */
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({
+    minimum: -MAX_STOCK_QUANTITY_PER_BOOKING,
+    maximum: MAX_STOCK_QUANTITY_PER_BOOKING,
+  })
   @IsOptional()
   @IsNumber()
   quantity?: number;
 
   /** Counted bin stock; the delta is derived server-side. Requires `expectedQuantity`. */
-  @ApiPropertyOptional({ minimum: 0 })
+  @ApiPropertyOptional({
+    minimum: 0,
+    maximum: MAX_STOCK_QUANTITY_PER_BOOKING,
+  })
   @IsOptional()
   @IsNumber()
   @Min(0)
