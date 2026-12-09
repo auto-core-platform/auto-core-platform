@@ -745,6 +745,7 @@ describe('SalesOrderService', () => {
         unit_price: new Prisma.Decimal(price),
         tax_rate: new Prisma.Decimal(20),
         total: new Prisma.Decimal(price),
+        position: 0,
         createdAt: new Date(),
         updatedAt: new Date(),
       });
