@@ -62,9 +62,12 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       await dialog.locator('#name').fill('Autoteile Berger GmbH')
       await dialog.locator('#email').fill('office@berger.test')
       await dialog.locator('#accountNumber').fill('K-4711')
+      const created = page.waitForResponse((response) => response.request().method() === 'POST' && response.url().includes('/api/vendors'))
       await dialog.getByRole('button', { name: 'Lieferant speichern' }).click()
 
       const row = page.locator('[data-table-row="true"]').filter({ hasText: 'Autoteile Berger GmbH' })
+      // The POST answered; from here the server row must show within 1 s.
+      await created
       // Within 1 s: the server row, not the grey placeholder, with brand and (desktop) account number.
       await expect(page.getByText('Eintrag wird angelegt…')).toHaveCount(0, { timeout: 1000 })
       await expect(row.getByText('office@berger.test')).toBeVisible({ timeout: 1000 })

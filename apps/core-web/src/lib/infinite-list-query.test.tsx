@@ -57,6 +57,27 @@ describe('infinite-list-query helpers', () => {
     expect(client.getQueryData(exactKey)).toEqual({ count: 119, isCapped: false })
   })
 
+  it('removeRowFromInfiniteLists decrements a shared count once and flags counts of lists without the row', () => {
+    const client = new QueryClient()
+    const sharedKey = ['t', 'count', 'shared']
+    const otherKey = ['t', 'count', 'search']
+    client.setQueryData(sharedKey, { count: 120, isCapped: false })
+    client.setQueryData(otherKey, { count: 5, isCapped: false })
+    const listData = (ids: string[]) => ({ pages: [{ data: ids.map((id) => ({ id })), meta: { nextCursor: null } }], pageParams: [undefined] })
+    const seed = (key: string[], ids: string[], countKey: string[]) => {
+      client.setQueryData(key, listData(ids))
+      client.getQueryCache().find({ queryKey: key })?.setOptions({ meta: infiniteListQueryMeta(countKey) })
+    }
+    seed(['t', 'cursor', 'default'], ['a', 'b'], sharedKey)
+    seed(['t', 'cursor', 'name-desc'], ['b', 'a'], sharedKey)
+    seed(['t', 'cursor', 'search'], ['c'], otherKey)
+    removeRowFromInfiniteLists(client, ['t', 'cursor'], 'b')
+    expect(client.getQueryData(sharedKey)).toEqual({ count: 119, isCapped: false })
+    expect(client.getQueryData(otherKey)).toEqual({ count: 5, isCapped: false })
+    expect(client.getQueryState(otherKey)?.isInvalidated).toBe(true)
+    expect(client.getQueryState(sharedKey)?.isInvalidated).toBe(false)
+  })
+
   it('refreshInfiniteList loads page one and count', async () => {
     const listKey = ['test', 'refresh'] as const
     const countKey = ['test', 'refresh', 'count'] as const
