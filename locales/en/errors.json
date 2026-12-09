@@ -679,6 +679,7 @@
     "STOCK_MOVE_CROSS_SITE": "Both bins must belong to the same site.",
     "STOCK_MOVE_INSUFFICIENT_AVAILABLE": "Move quantity exceeds the free stock of the source bin.",
     "STOCK_MOVE_INVALID": "Move quantity must be greater than zero.",
+    "STOCK_QUANTITY_TOO_LARGE": "Quantity too large (max. {{max}} per booking).",
     "TENANT_INACTIVE": "Your workshop access is currently deactivated. Please contact your workshop administrator or support.",
     "TENANT_MEMBER_INVITE_NOT_PENDING": "This member has already signed in. No new invitation is needed.",
     "TENANT_MEMBER_LAST_ADMIN": "The last active admin cannot be changed or removed.",
