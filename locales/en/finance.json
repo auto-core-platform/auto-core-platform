@@ -441,6 +441,11 @@
       "unitCostRequired": "Enter the purchase cost for manually added lines",
       "dueBeforeInvoiceDate": "Due date is before the bill date",
       "importedFrom": "Imported from {{number}}",
+      "orderUnitCost": "Order {{amount}}",
+      "priceDeviation": "{{delta}} ({{percent}}) vs. order",
+      "priceDeviationNoPercent": "{{delta}} vs. order",
+      "postPriceDeviationSummary_one": "{{count}} line more expensive than ordered, {{total}}",
+      "postPriceDeviationSummary_other": "{{count}} lines more expensive than ordered, {{total}}",
       "toast": {
         "billCreated": "Bill created",
         "createFailed": "Failed to create bill",

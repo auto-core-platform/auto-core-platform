@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addOrMergeStagedItem, validatePurchaseBillForm } from './usePurchaseBillForm'
+import { addOrMergeStagedItem, addReceiptLines, validatePurchaseBillForm } from './usePurchaseBillForm'
 import type { BillLine } from '../types'
 
 const staged = (unitCost: number) => ({ id: 'cat-oil', sku: 'OF-1007-MAH', name: 'Oil Filter', unitCost })
@@ -55,5 +55,22 @@ describe('validatePurchaseBillForm due date (AUT-1542)', () => {
     expect(validatePurchaseBillForm('v', '   ', 1).errorKey).toBe(
       'purchaseBills.form.vendorInvoiceNumberRequired',
     )
+  })
+})
+
+describe('addReceiptLines order price (AUT-1535)', () => {
+  it('keeps the order unit cost next to the editable invoice cost', () => {
+    const [line] = addReceiptLines([], 'po-1', [
+      {
+        purchaseOrderId: 'po-1',
+        purchaseOrderNumber: 'PO-2026-0002',
+        catalogItemId: 'cat-1',
+        purchaseOrderItemId: 'poi-1',
+        catalogItemName: 'Oil Filter',
+        quantityPending: 4,
+        lastUnitCost: 17,
+      },
+    ])
+    expect(line).toMatchObject({ unitCost: 17, orderUnitCost: 17 })
   })
 })

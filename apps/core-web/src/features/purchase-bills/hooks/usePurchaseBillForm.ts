@@ -103,6 +103,7 @@ export function addReceiptLines(
       description: item.catalogItemName,
       quantity: item.quantityPending,
       unitCost: item.lastUnitCost,
+      orderUnitCost: item.lastUnitCost,
       taxRate: DEFAULT_TAX_RATE,
       maxQuantity: item.quantityPending,
     }))
