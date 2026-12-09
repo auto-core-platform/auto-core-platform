@@ -43,6 +43,14 @@ export function vehicleComparableForUpdate(
   );
 }
 
+/** The map is keyed by the compact plate, the row carries the stored (canonical) form. */
+function vehicleIdByPlate(
+  vehicleByPlate: Map<string, string>,
+  plate: string,
+): string | null {
+  return vehicleByPlate.get(normalizePlate(plate) ?? '') ?? null;
+}
+
 function buildVehiclePayload(
   row: NormalizedVehicleRow,
   customerId: string | null,
@@ -150,8 +158,7 @@ export function planVehicleDryRunRow(
   }
 
   if (!entityId && !row.vin && row.plate) {
-    entityId =
-      context.vehicleByPlate.get(normalizePlate(row.plate) ?? '') ?? null;
+    entityId = vehicleIdByPlate(context.vehicleByPlate, row.plate);
     if (entityId) {
       matchedBy = 'plate';
       warnings.push({
