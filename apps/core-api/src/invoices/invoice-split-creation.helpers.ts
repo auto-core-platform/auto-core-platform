@@ -304,3 +304,24 @@ export async function buildCurrentDraftLines(
   if (!group) return null;
   return (await groupLinesAndPayer(tx, params, group, goodwillPayer)).lines;
 }
+
+/**
+ * AUT-2422: cost bearers with billable lines on the order but no invoice yet. A draft of another
+ * bearer must not be issued (or regenerated) while these lines would be left unbilled.
+ */
+export async function findUninvoicedBearers(
+  tx: Prisma.TransactionClient,
+  params: SplitParams,
+): Promise<CostBearer[]> {
+  const invoiced = new Set(
+    (params.order.invoices ?? []).map((invoice) => invoice.cost_bearer),
+  );
+  const goodwillPayer = await resolveGoodwillPayer(tx, params, invoiced);
+  const { groups } = planSplit(
+    params.order,
+    goodwillPayer?.laborHourlyRate ?? null,
+  );
+  return groups
+    .map((group) => group.costBearer)
+    .filter((bearer) => !invoiced.has(bearer));
+}

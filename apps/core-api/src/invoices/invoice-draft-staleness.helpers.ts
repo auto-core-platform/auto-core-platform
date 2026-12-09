@@ -15,6 +15,7 @@ import {
 } from './invoice-creation.helpers.js';
 import {
   buildCurrentDraftLines,
+  findUninvoicedBearers,
   isSplitInvoicingEnabled,
 } from './invoice-split-creation.helpers.js';
 import { loadShopSuppliesSettings } from './shop-supplies.helpers.js';
@@ -164,6 +165,30 @@ export async function loadLockedOrderForDraft(
   );
 }
 
+/** Split invoicing: lines of another cost bearer without an invoice would stay unbilled. */
+async function assertNoUnbilledBearer(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  invoice: DraftForCheck,
+  order: WorkshopOrderForDraftInvoice,
+): Promise<void> {
+  const siteId = invoice.site_id ?? order.site_id!;
+  if (!(await isSplitInvoicingEnabled(tx, tenantId))) return;
+  const missing = await findUninvoicedBearers(tx, {
+    order,
+    tenantId,
+    orderSiteId: siteId,
+    shopSupplies: await loadShopSuppliesSettings(tx, tenantId, siteId),
+  });
+  if (missing.length === 0) return;
+  throw new ConflictException({
+    code: INVOICE_DRAFT_STALE_CODE,
+    message:
+      'The order has lines for another cost bearer without a draft. Discard this draft and create the drafts again.',
+    changes: { added: missing, removed: [], changed: [] },
+  });
+}
+
 /**
  * AUT-2422: a draft is only issued while it still matches the order. Refuses with a stable code
  * and the changed lines, so the user can regenerate the draft or discard it.
@@ -183,7 +208,10 @@ export async function assertDraftMatchesOrder(
     expected = null;
   }
   const changes = diffDraftLines(invoice.items, expected ?? []);
-  if (expected !== null && !hasChanges(changes)) return;
+  if (expected !== null && !hasChanges(changes)) {
+    await assertNoUnbilledBearer(tx, tenantId, invoice, order);
+    return;
+  }
   throw new ConflictException({
     code: INVOICE_DRAFT_STALE_CODE,
     message:
@@ -236,6 +264,7 @@ export async function executeRegenerateDraftInvoice(
       'The order has no billable lines left for this draft. Discard the draft.',
     );
   }
+  await assertNoUnbilledBearer(tx, tenantId, draft, order);
   const kept = new Map(
     draft.items
       .filter((item) => item.workshop_task_line_item_id)
