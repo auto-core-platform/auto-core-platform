@@ -202,7 +202,7 @@
     },
     "switchSite": {
       "title": "Standort wechseln?",
-      "description": "Der Auftrag {{orderNumber}} liegt am Standort {{site}}. Zum Öffnen wird dieser Standort aktiv.",
+      "message": "Der Auftrag {{orderNumber}} liegt am Standort {{site}}. Zum Öffnen wird dieser Standort aktiv.",
       "confirm": "Wechseln und öffnen",
       "cancel": "Abbrechen",
       "failed": "Standort konnte nicht gewechselt werden."

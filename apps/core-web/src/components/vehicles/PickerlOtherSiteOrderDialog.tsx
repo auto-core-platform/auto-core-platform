@@ -36,7 +36,7 @@ export function PickerlOtherSiteOrderDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>{t('pickerlDue.switchSite.title')}</AlertDialogTitle>
           <AlertDialogDescription>
-            {t('pickerlDue.switchSite.description', {
+            {t('pickerlDue.switchSite.message', {
               orderNumber: order?.order_number ?? '',
               site: order?.site_name ?? '',
             })}

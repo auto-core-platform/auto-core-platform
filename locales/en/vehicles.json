@@ -202,7 +202,7 @@
     },
     "switchSite": {
       "title": "Switch site?",
-      "description": "Order {{orderNumber}} is at site {{site}}. Opening it makes that site active.",
+      "message": "Order {{orderNumber}} is at site {{site}}. Opening it makes that site active.",
       "confirm": "Switch and open",
       "cancel": "Cancel",
       "failed": "Could not switch the site."
