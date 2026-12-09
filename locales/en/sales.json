@@ -67,6 +67,8 @@
       "taskSubtotal": "Task Subtotal",
       "creditFully": "Fully credited",
       "creditPartially": "Partially credited",
+      "workshopOrder": "Workshop order",
+      "issueInOrder": "Issue in workshop order",
       "creditNoteGuidance": "Credit notes can only be issued by OWNER or ADMIN.",
       "creditNote": "Credit Note",
       "generatingPdf": "Generating...",

@@ -67,6 +67,8 @@
       "taskSubtotal": "Aufgabensumme",
       "creditFully": "Vollständig gutgeschrieben",
       "creditPartially": "Teilweise gutgeschrieben",
+      "workshopOrder": "Werkstattauftrag",
+      "issueInOrder": "Im Werkstattauftrag ausstellen",
       "creditNoteGuidance": "Gutschriften können nur Inhaber oder Administratoren ausstellen.",
       "creditNote": "Gutschrift",
       "generatingPdf": "Wird erstellt…",
