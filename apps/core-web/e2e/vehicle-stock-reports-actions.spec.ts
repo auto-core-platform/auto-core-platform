@@ -1,20 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { AutoCorePage } from './pom/AutoCorePage';
 import { pageOverflow } from './utils/phone-layout';
 import { trackErrors } from './utils/track-errors';
+import { mockVehicleStockReports } from './utils/vehicle-stock-reports-mocks';
 
 /** AUT-1167: the reports page actions are registry actions; Cmd+K runs the same ones. */
-
-const AGE_REPORT = {
-  data: [],
-  meta: { total: 75, page: 1, limit: 25, pageSize: 25, totalPages: 3, pageCount: 3 },
-  summary: { over_90_count: 0, over_90_cost_basis: '0.00', bucket_counts: {} },
-};
-const MARGIN_REPORT = {
-  data: [],
-  meta: { total: 0, page: 1, limit: 25, pageSize: 25, totalPages: 0, pageCount: 0 },
-  totals: { count: 0, gross_margin_total: '0.00', gross_margin_average: null, gross_margin_known_count: 0, gross_margin_unknown_count: 0, by_inventory_role: {} },
-};
 
 for (const { name, width, height } of [
   { name: '375', width: 375, height: 800 },
@@ -22,15 +11,7 @@ for (const { name, width, height } of [
 ]) {
   test(`reports page: Cmd+K switches to the margin report (${name})`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height });
-    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
-    );
-    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/stock-age'), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(AGE_REPORT) }),
-    );
-    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/margin'), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MARGIN_REPORT) }),
-    );
+    await mockVehicleStockReports(page, { ageTotal: 75 });
     await page.goto('/vehicle-stock/reports');
 
     const ageTab = page.getByRole('tab', { name: 'Standzeit' });
@@ -54,7 +35,7 @@ for (const { name, width, height } of [
 
 /** AUT-1722: the margin KPI row shows net revenue, average margin percent and days to sell. */
 const MARGIN_KPI_REPORT = {
-  ...MARGIN_REPORT,
+  data: [],
   meta: { total: 4, page: 1, limit: 25, pageSize: 25, totalPages: 1, pageCount: 1 },
   totals: {
     count: 4,
@@ -76,15 +57,7 @@ for (const { name, width, height } of [
   test(`reports page: margin KPI row shows revenue, margin percent and days to sell (${name})`, async ({ page }, testInfo) => {
     const errors = trackErrors(page);
     await page.setViewportSize({ width, height });
-    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
-    );
-    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/stock-age'), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(AGE_REPORT) }),
-    );
-    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/margin'), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MARGIN_KPI_REPORT) }),
-    );
+    await mockVehicleStockReports(page, { marginReport: MARGIN_KPI_REPORT });
     await page.goto('/vehicle-stock/reports');
     await page.getByRole('tab', { name: 'Rohertrag' }).click();
 

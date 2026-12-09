@@ -107,6 +107,8 @@ type MockVehicleStockRow = {
   inventory_role: string;
   mileage: number | null;
   draft_purchase_id?: string | null;
+  purchase_number?: string | null;
+  created_at?: string | null;
 };
 
 export const createMockVehicleStockRow = (

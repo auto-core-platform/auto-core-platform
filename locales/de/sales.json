@@ -41,6 +41,7 @@
       "columns": {
         "invoiceNumber": "Rechnung Nr.",
         "date": "Datum",
+        "dueDate": "Fällig am",
         "customer": "Kunde",
         "status": "Status",
         "paid": "Bezahlt",
@@ -49,6 +50,10 @@
       },
       "createUnconfirmed": "Entwurf nicht bestätigt. Bitte prüfen Sie die Rechnungsliste, bevor Sie ihn erneut anlegen.",
       "createFailed": "Rechnungsentwurf konnte nicht angelegt werden."
+    },
+    "overdue": {
+      "badge_one": "Überfällig · {{count}} Tag",
+      "badge_other": "Überfällig · {{count}} Tage"
     },
     "paymentState": {
       "partiallyPaid": "Teilweise bezahlt",
@@ -175,7 +180,7 @@
         "customer": "Kunde",
         "vehicle": "Fahrzeug",
         "status": "Status",
-        "total": "Summe"
+        "total": "Netto"
       }
     },
     "detail": {
@@ -212,7 +217,8 @@
         "qty": "Menge",
         "price": "Preis",
         "picked": "Kommissioniert",
-        "total": "Summe"
+        "total": "Netto",
+        "tax": "USt."
       },
       "advance": {
         "confirm": "Bestätigen",
@@ -227,8 +233,7 @@
       "picksReleased": "Kommissionierung zurückgesetzt",
       "noItems": "Keine Positionen auf diesem Auftrag.",
       "tableAria": "Auftragspositionen",
-      "orderTotal": "Auftragssumme",
-      "totalAmount": "Gesamtbetrag:"
+      "orderTotal": "Auftragssumme"
     },
     "create": {
       "backAria": "Zurück",
@@ -249,7 +254,7 @@
         "qty": "Menge",
         "price": "Preis",
         "tax": "USt.",
-        "total": "Summe"
+        "total": "Netto"
       },
       "done": "Fertig",
       "descriptionPlaceholder": "Beschreibung",
@@ -260,7 +265,6 @@
       "searchPartsBySku": "Teile nach Artikelnummer oder Name suchen…",
       "noItemsAddItem": "Keine Positionen. Mit „Position hinzufügen“ starten.",
       "removeLineAria": "Position {{label}} entfernen",
-      "totalAmount": "Gesamtbetrag:",
       "rowNumber": "#",
       "tableAria": "Positionen",
       "errors": {
@@ -274,7 +278,13 @@
         "message": "Die erfassten Positionen sind noch nicht gespeichert.",
         "stay": "Bleiben",
         "discard": "Verwerfen"
-      }
+      },
+      "taxRateAria": "USt.-Satz Zeile {{index}}"
+    },
+    "totals": {
+      "net": "Netto",
+      "tax": "USt. {{rate}} %",
+      "gross": "Brutto"
     }
   },
   "invoiceEditor": {

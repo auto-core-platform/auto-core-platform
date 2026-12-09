@@ -166,6 +166,9 @@ export const authSessionResult: { data?: { customFieldsEnabled?: boolean }; isLo
 
 export const accessState: { role: FixtureRole | null } = { role: 'ADMIN' }
 
+vi.mock('@/components/settings/useSettingsSetupStatus', () => ({
+  useSettingsSetupStatus: () => ({ steps: [], hints: {} }),
+}))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(accessState.role) }))
 
 vi.mock('@/api/auth-session', () => ({
