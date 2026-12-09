@@ -18,6 +18,7 @@ import { formatDate } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { hasQtyDeviation } from './stock-transfer-detail-logic'
 import { StockTransferCreateDialog } from './StockTransferCreateDialog'
+import { stockTransferMatchesSearch } from './stock-transfer-search'
 import { useStockTransferPendingCreate } from './useStockTransferPendingCreate'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 
@@ -71,18 +72,7 @@ export default function StockTransferList() {
       })
     }
 
-    if (search) {
-      rows = rows.filter((row) =>
-        [
-          row.transferNumber,
-          row.fromSiteName,
-          row.toSiteName,
-          row.status,
-        ]
-          .filter(Boolean)
-          .some((value) => String(value).toLowerCase().includes(search)),
-      )
-    }
+    if (search) rows = rows.filter((row) => stockTransferMatchesSearch(row, search))
 
     if (queryParams.sortField) {
       const direction = queryParams.sortDirection === 'desc' ? -1 : 1

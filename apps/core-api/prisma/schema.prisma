@@ -248,6 +248,8 @@ model Tenant {
   scannerUserLinks                 ScannerUserLink[]
   scannerWrites                    ScannerWrite[]
   scannerReceipts                  ScannerReceipt[]
+  purchaseReceipts                 PurchaseReceipt[]
+  purchaseReceiptLines             PurchaseReceiptLine[]
   putawayLines                     PutawayLine[]
   scannerReceiptReversals          ScannerReceiptReversal[]
   scannerRequestLogs               ScannerRequestLog[]
@@ -395,6 +397,7 @@ model User {
   scannerUserLinks                  ScannerUserLink[]
   scannerWrites                     ScannerWrite[]
   scannerReceipts                   ScannerReceipt[]
+  purchaseReceiptsRecorded          PurchaseReceipt[]            @relation("PurchaseReceiptReceivedBy")
   revokedTenantApiKeys              TenantApiKey[]               @relation("TenantApiKeyRevokedBy")
   workshopEstimateApprovalsRecorded WorkshopEstimateApproval[]   @relation("WorkshopEstimateApprovalRecordedBy")
   workshopEstimateOverrunsNotified  WorkshopEstimateOverrun[]    @relation("WorkshopEstimateOverrunNotifiedBy")
@@ -1492,6 +1495,8 @@ model CatalogItem {
   external_article_id      String?
   ean                      String?
   oem_numbers              Json?
+  // Trigger-maintained (catalog_items_oem_normalized_trg): oem_numbers upper-cased, letters and digits only.
+  oem_normalized           String[]                     @default([])
   specs                    Json?
   superseded_by_id         String?
   superseded_by            CatalogItem?                 @relation("Supersession", fields: [superseded_by_id], references: [id])
@@ -1528,6 +1533,8 @@ model CatalogItem {
   @@index([tenant_id, sku, id])
   @@index([tenant_id, name, id])
   @@index([tenant_id, retail_price, id])
+  @@index([tenant_id, ean], map: "catalog_items_tenant_ean_idx")
+  @@index([oem_normalized], type: Gin, map: "catalog_items_oem_normalized_idx")
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "catalog_items_name_trgm_idx")
   @@index([sku(ops: raw("gin_trgm_ops"))], type: Gin, map: "catalog_items_sku_trgm_idx")
   @@index([sku_search(ops: raw("gin_trgm_ops"))], type: Gin, map: "catalog_items_sku_search_trgm_idx")
@@ -2280,13 +2287,17 @@ model DecisionShadowLog {
 }
 
 model Vendor {
-  id              String  @id @default(uuid())
-  tenant_id       String
-  tenant          Tenant  @relation(fields: [tenant_id], references: [id])
-  name            String
-  email           String
-  account_number  String
-  supportedBrands Brand[] @relation("VendorBrands")
+  id                String   @id @default(uuid())
+  tenant_id         String
+  tenant            Tenant   @relation(fields: [tenant_id], references: [id])
+  name              String
+  email             String
+  account_number    String
+  /// AUT-1537 payment terms: net days, Skonto days and Skonto percent. All null = default 30 days, no Skonto.
+  payment_term_days Int?
+  skonto_days       Int?
+  skonto_percent    Decimal? @db.Decimal(5, 2)
+  supportedBrands   Brand[]  @relation("VendorBrands")
 
   purchase_orders   PurchaseOrder[]
   purchase_invoices PurchaseInvoice[]
@@ -2323,10 +2334,12 @@ model PurchaseOrder {
   status       PurchaseOrderStatus @default(DRAFT)
   order_number String
   items        PurchaseOrderItem[]
+  receipts     PurchaseReceipt[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@unique([tenant_id, id])
   @@unique([tenant_id, order_number]) // tenant-scoped
   @@index([tenant_id])
   @@index([tenant_id, site_id])
@@ -2368,6 +2381,7 @@ model PurchaseOrderItem {
   purchase_invoice_lines PurchaseInvoiceLine[]
   parts_reservation      PartsReservation?
   scanner_receipts       ScannerReceipt[]
+  receipt_lines          PurchaseReceiptLine[]
   putaway_lines          PutawayLine[]
 
   createdAt DateTime @default(now())
@@ -2376,6 +2390,42 @@ model PurchaseOrderItem {
   @@unique([tenant_id, id])
   @@index([tenant_id])
   @@map("purchase_order_items")
+}
+
+/// One goods receipt (Wareneingang) of a purchase order: the paper delivery it belongs to (delivery note number,
+/// delivery date, note) and who booked it. Partial deliveries create one receipt each.
+model PurchaseReceipt {
+  id                   String                @id @default(uuid())
+  tenant_id            String
+  tenant               Tenant                @relation(fields: [tenant_id], references: [id])
+  purchase_order_id    String
+  purchase_order       PurchaseOrder         @relation(fields: [tenant_id, purchase_order_id], references: [tenant_id, id])
+  delivery_note_number String?               @db.VarChar(100)
+  received_on          DateTime              @db.Date
+  note                 String?               @db.VarChar(500)
+  received_by_user_id  String?
+  received_by_user     User?                 @relation("PurchaseReceiptReceivedBy", fields: [received_by_user_id], references: [id], onDelete: SetNull)
+  lines                PurchaseReceiptLine[]
+  createdAt            DateTime              @default(now())
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, purchase_order_id, createdAt])
+  @@map("purchase_receipts")
+}
+
+model PurchaseReceiptLine {
+  id                     String            @id @default(uuid())
+  tenant_id              String
+  tenant                 Tenant            @relation(fields: [tenant_id], references: [id])
+  receipt_id             String
+  receipt                PurchaseReceipt   @relation(fields: [tenant_id, receipt_id], references: [tenant_id, id], onDelete: Cascade)
+  purchase_order_item_id String
+  purchase_order_item    PurchaseOrderItem @relation(fields: [tenant_id, purchase_order_item_id], references: [tenant_id, id])
+  quantity               Decimal           @db.Decimal(10, 3)
+
+  @@index([tenant_id, receipt_id])
+  @@index([tenant_id, purchase_order_item_id])
+  @@map("purchase_receipt_lines")
 }
 
 enum CustomerType {
@@ -4393,6 +4443,9 @@ model PurchaseInvoice {
   status                           PurchaseInvoiceStatus @default(DRAFT)
   invoice_date                     DateTime
   due_date                         DateTime
+  /// AUT-1537 snapshot of the vendor's Skonto when the bill was saved: last day and percent. Null = no Skonto.
+  skonto_deadline                  DateTime?             @db.Date
+  skonto_percent                   Decimal?              @db.Decimal(5, 2)
   total_amount                     Decimal               @db.Decimal(10, 2)
   cancelled_at                     DateTime?
   cancelled_by_user_id             String?

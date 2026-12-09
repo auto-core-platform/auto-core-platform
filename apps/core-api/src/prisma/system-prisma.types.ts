@@ -25,7 +25,10 @@ import type { Prisma, PrismaClient } from '@prisma/client';
  *   the same transaction as the legacy membership write under the tenant authorization advisory lock. Not service
  *   delegates; every row carries tenant_id.
  * - auditLog.create: transaction client only, so a membership write can insert its audit row
- *   in the same transaction. Not a service delegate. tenant_id is the calling user's tenant.
+ *   in the same transaction. Not a service delegate. tenant_id is the calling user's tenant; a platform write
+ *   (AUT-1511) carries the target tenant's id.
+ * - auditLog.findMany: transaction client only, so a platform admin can read the history of a target tenant
+ *   (AUT-1511). Callers always filter by the target tenant id.
  */
 export const SYSTEM_PRISMA_MODEL_DELEGATES = [
   'tenant',
@@ -72,6 +75,7 @@ export type SystemPrismaTransactionClient = Pick<
 > & {
   auditLog: {
     create: PrismaClient['auditLog']['create'];
+    findMany: PrismaClient['auditLog']['findMany'];
   };
   tenantRole: PrismaClient['tenantRole'];
   tenantMemberRoleAssignment: PrismaClient['tenantMemberRoleAssignment'];
@@ -141,6 +145,7 @@ export function createSystemPrismaTransactionClient(
     scheduledJobRun: client.scheduledJobRun,
     auditLog: {
       create: (args) => client.auditLog.create(args),
+      findMany: (args) => client.auditLog.findMany(args),
     },
     $executeRaw: client['$executeRaw'].bind(client),
   };
