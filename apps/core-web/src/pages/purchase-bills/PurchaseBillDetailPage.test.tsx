@@ -127,7 +127,7 @@ describe('PurchaseBillDetailPage (AUT-659)', () => {
       expect(table.getByRole('columnheader', { name })).toBeInTheDocument()
     }
     const row = table.getByText('Ölfilter').closest('tr') as HTMLElement
-    expect(within(row).getAllByRole('cell')[3]).toHaveTextContent(/^20$/)
+    expect(within(row).getAllByRole('cell')[4]).toHaveTextContent(/^20$/)
     expect(row).toHaveTextContent(/170,00/)
     expect(row).toHaveTextContent(/204,00/)
   })
