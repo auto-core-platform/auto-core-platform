@@ -11,6 +11,7 @@ import type { PlannerSearchVehicle } from './planner-search-results'
 export function usePlannerVehiclePrefill(
   vehicleId: string | undefined,
   onLoaded: (vehicle: PlannerSearchVehicle) => void,
+  hasSelection = false,
 ) {
   const { t } = useTranslation('workshop')
   const { data, isError } = useVehicle(vehicleId ?? '')
@@ -24,10 +25,10 @@ export function usePlannerVehiclePrefill(
     if (handled.current === vehicleId) return
     if (data) {
       handled.current = vehicleId
-      onLoaded({ ...data, customer: data.customer ?? null })
+      if (!hasSelection) onLoaded({ ...data, customer: data.customer ?? null })
     } else if (isError) {
       handled.current = vehicleId
       toast.error(t('planner.createSheet.toastVehicleNotFound'))
     }
-  }, [vehicleId, data, isError, onLoaded, t])
+  }, [vehicleId, data, isError, onLoaded, hasSelection, t])
 }

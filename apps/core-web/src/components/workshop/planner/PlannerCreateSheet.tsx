@@ -104,7 +104,7 @@ export function PlannerCreateSheet({
     applyPlannerPrefill(prefill, { setBayId, setStartAt, setEndAt, setReportedIssue })
   }, [open, prefill])
 
-  usePlannerVehiclePrefill(open ? prefill?.vehicleId : undefined, setSelectedVehicle)
+  usePlannerVehiclePrefill(open ? prefill?.vehicleId : undefined, setSelectedVehicle, !!selectedVehicle)
 
   const resetState = () => {
     setSearch('')
