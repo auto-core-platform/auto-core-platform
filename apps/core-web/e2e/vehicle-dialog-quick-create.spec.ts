@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { DE_COMMON } from './helpers/de-common'
 import { DE_VEHICLES } from './helpers/de-vehicles'
 import { e2eCappedCountBody } from './utils/cursor-list-mock'
 import { createMockListResponse, createMockVehicleListItem } from './utils/mock-factories'
@@ -174,6 +175,30 @@ test.describe('Vehicle edit dialog, extra fields (AUT-1764)', () => {
     const dialog = await openEdit(page, { engine_code: null, typenschein_no: 'TS-PW-1', co2_wltp_g_km: 118 })
     await expect(dialog.getByLabel(FIELD.typenschein)).toHaveValue('TS-PW-1')
     await testInfo.attach('aut1764-edit-extra-filled-open-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN extra values are typed and cancelled THEN a later save does not send them', async ({ page }, testInfo) => {
+    const dialog = await openEdit(page, { engine_code: null, first_registration_date: null, co2_wltp_g_km: null, co2_nedc_g_km: null, typenschein_no: null, nova_class: null, emission_class: null })
+    await dialog.getByRole('button', { name: DE_VEHICLES.dialog.moreDetails }).click()
+    await dialog.getByLabel(FIELD.typenschein).fill('TS-9')
+    await dialog.getByRole('button', { name: DE_COMMON.actions.cancel }).click()
+    await expect(dialog).toBeHidden()
+
+    let body: Record<string, unknown> | undefined
+    await page.route(AutoCorePage.apiRouteMatcher(/\/api\/vehicles\/[^/?]+(\?.*)?$/), (route) => {
+      if (route.request().method() === 'GET') return route.fallback()
+      body = route.request().postDataJSON() as Record<string, unknown>
+      return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' })
+    })
+    await page.getByRole('button', { name: DE_VEHICLES.detail.editVehicle }).click()
+    const reopened = page.getByRole('dialog', { name: DE_VEHICLES.dialog.editTitle })
+    await expect(reopened).toBeVisible()
+    await expect(reopened.getByRole('button', { name: DE_VEHICLES.dialog.moreDetails })).toHaveAttribute('aria-expanded', 'false')
+    await reopened.getByLabel(DE_VEHICLES.dialog.plate).fill('W-9')
+    await testInfo.attach('aut1764-edit-cancelled-extras-dropped-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    await reopened.getByRole('button', { name: DE_VEHICLES.dialog.saveChanges }).click()
+    await expect.poll(() => body?.plate).toBe('W-9')
+    expect(body?.typenschein_no ?? null).toBeNull()
   })
 
   test('WHEN no extra field is filled THEN the edit dialog keeps "Weitere Angaben" collapsed', async ({ page }, testInfo) => {

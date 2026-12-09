@@ -118,6 +118,17 @@ function VehicleMoreDetails({ defaultOpen, forceOpen, children }: { defaultOpen:
     )
 }
 
+function formValuesFromVehicle(vehicle: Vehicle): VehicleFormValues {
+    return {
+        make: vehicle.make,
+        model: vehicle.model,
+        year: vehicle.year,
+        engine_code: vehicle.engine_code || '',
+        vin: vehicle.vin || '',
+        plate: vehicle.plate || '',
+    }
+}
+
 const customerOrNone = (customer?: Customer): Customer | null => customer ?? null
 
 function VehiclePlateField({ control }: { control: Control<VehicleFormValues> }) {
@@ -205,14 +216,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
 
     useEffect(() => {
         if (vehicle) {
-            form.reset({
-                make: vehicle.make,
-                model: vehicle.model,
-                year: vehicle.year,
-                engine_code: vehicle.engine_code || '',
-                vin: vehicle.vin || '',
-                plate: vehicle.plate || '',
-            })
+            form.reset(formValuesFromVehicle(vehicle))
             setSelectedCustomer(vehicle.customer || null)
             setRegulatoryValues(regulatoryFromVehicle(vehicle))
         } else {
@@ -226,6 +230,12 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
         setOpen(newOpen)
         onOpenChange?.(newOpen)
         if (!newOpen) setCo2Errors({})
+        if (!newOpen && vehicle) {
+            // Edit: drop cancelled input, so hidden "Weitere Angaben" values cannot be saved later.
+            form.reset(formValuesFromVehicle(vehicle))
+            setSelectedCustomer(vehicle.customer || null)
+            setRegulatoryValues(regulatoryFromVehicle(vehicle))
+        }
         if (!newOpen && !isEdit) {
             form.reset()
             setSelectedCustomer(resetCustomer)
