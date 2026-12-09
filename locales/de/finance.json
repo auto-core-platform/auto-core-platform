@@ -379,7 +379,10 @@
         "receiveNow": "Jetzt empfangen",
         "warehouse": "Ziellager",
         "warehousePlaceholder": "Lager wählen"
-      }
+      },
+      "onOrderSuggestion": "{{qty}} bestellt",
+      "alreadyOrderedPurchaseOrder": "Bereits {{qty}} Stk. bei {{partner}} bestellt ({{number}})",
+      "alreadyOrderedTransfer": "Bereits {{qty}} Stk. unterwegs aus {{partner}} ({{number}})"
     }
   },
   "purchaseBills": {

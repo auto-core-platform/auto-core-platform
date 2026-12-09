@@ -8724,6 +8724,17 @@ export interface components {
             warehouse_root_id: string | null;
             location_id: string;
         };
+        InventoryOnOrderSourceDto: {
+            /** @enum {string} */
+            kind: "PURCHASE_ORDER" | "STOCK_TRANSFER";
+            id: string;
+            /** @description Order or transfer number */
+            number: string;
+            /** @description Open quantity (not yet received) */
+            quantity: number;
+            /** @description Supplier (order) or origin site (transfer) */
+            partner_name: string | null;
+        };
         InventorySuccessorRefDto: {
             id: string;
             sku: string;
@@ -8751,6 +8762,9 @@ export interface components {
             default_locations?: components["schemas"]["InventoryDefaultLocationDto"][];
             /** Format: int64 */
             revision: number;
+            /** @description Open quantity on order or in transit to this site (sent purchase orders, shipped transfers) */
+            quantity_on_order?: number;
+            on_order_sources?: components["schemas"]["InventoryOnOrderSourceDto"][];
             /** @description Direct successor (only set for superseded items) */
             superseded_by?: components["schemas"]["InventorySuccessorRefDto"] | null;
             /** @description End of the supersession chain with its available quantity */
@@ -8831,6 +8845,9 @@ export interface components {
             default_locations?: components["schemas"]["InventoryDefaultLocationDto"][];
             /** Format: int64 */
             revision: number;
+            /** @description Open quantity on order or in transit to this site (sent purchase orders, shipped transfers) */
+            quantity_on_order?: number;
+            on_order_sources?: components["schemas"]["InventoryOnOrderSourceDto"][];
             /** @description Direct successor (only set for superseded items) */
             superseded_by?: components["schemas"]["InventorySuccessorRefDto"] | null;
         };
@@ -17667,6 +17684,8 @@ export interface components {
             availableQuantity?: number;
             /** @description Parts only: bin with the most available stock at the active site. */
             binLocation?: string | null;
+            /** @description Parts only: open quantity on order or in transit to the active site. */
+            onOrderQuantity?: number;
         };
         SearchGroupDto: {
             /** @enum {string} */

@@ -71,6 +71,27 @@ export class InventoryAvailableSuccessorDto extends InventorySuccessorRefDto {
   quantity_available!: number;
 }
 
+export class InventoryOnOrderSourceDto {
+  @ApiProperty({ enum: ['PURCHASE_ORDER', 'STOCK_TRANSFER'] })
+  kind!: 'PURCHASE_ORDER' | 'STOCK_TRANSFER';
+
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({ description: 'Order or transfer number' })
+  number!: string;
+
+  @ApiProperty({ description: 'Open quantity (not yet received)' })
+  quantity!: number;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Supplier (order) or origin site (transfer)',
+  })
+  partner_name!: string | null;
+}
+
 export class InventoryItemResponseDto {
   @ApiProperty()
   id!: string;
@@ -113,6 +134,16 @@ export class InventoryItemResponseDto {
 
   @ApiProperty({ type: 'integer', format: 'int64' })
   revision!: number;
+
+  @ApiProperty({
+    required: false,
+    description:
+      'Open quantity on order or in transit to this site (sent purchase orders, shipped transfers)',
+  })
+  quantity_on_order?: number;
+
+  @ApiProperty({ type: [InventoryOnOrderSourceDto], required: false })
+  on_order_sources?: InventoryOnOrderSourceDto[];
 
   @ApiProperty({
     type: InventorySuccessorRefDto,
