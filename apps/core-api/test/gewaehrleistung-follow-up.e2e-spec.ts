@@ -75,16 +75,17 @@ describe('Gewährleistung follow-up (e2e, AUT-1769)', () => {
 
     const salesUid = `e2e-sales-follow-up-${Date.now()}`;
     const salesUser = await prisma.user.create({
-      data: {
-        firebaseUid: salesUid,
-        email: `${salesUid}@test.local`,
-        active_site_id: siteId,
-      },
+      data: { firebaseUid: salesUid, email: `${salesUid}@test.local` },
     });
     await seedTestTenantMember(prisma, {
       tenantId,
       userId: salesUser.id,
       role: 'SALES',
+    });
+    // seedTestTenantMember clears the active site; the list is site-scoped.
+    await prisma.user.update({
+      where: { id: salesUser.id },
+      data: { active_site_id: siteId },
     });
     salesToken = authService.createTestToken({
       sub: salesUid,
