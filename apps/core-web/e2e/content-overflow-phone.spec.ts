@@ -424,7 +424,14 @@ test.describe('Page content on a phone (AUT-752)', () => {
       }
 
       await page.setViewportSize({ width: 1280, height: 800 })
-      const deactivateDesktop = page.getByRole('button', { name: deSettings.legalEntities.table.deactivate }).first()
+      // The resize swaps the phone list for the desktop table once useIsMobile sees the media-query
+      // change. Until then the phone list's button is still attached, and a locator that resolved to
+      // it hit a detached node mid-scroll. Target the button in the table row, which only exists on
+      // desktop.
+      const deactivateDesktop = page
+        .getByRole('row')
+        .filter({ hasText: entity.name })
+        .getByRole('button', { name: deSettings.legalEntities.table.deactivate })
       await deactivateDesktop.scrollIntoViewIfNeeded()
       await expect(deactivateDesktop).toBeInViewport()
       await expectNoPageScroll(page)
