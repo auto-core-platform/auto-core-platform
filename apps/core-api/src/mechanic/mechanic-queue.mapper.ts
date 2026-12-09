@@ -5,7 +5,10 @@ import {
   WorkshopTaskStatus,
 } from '@prisma/client';
 import type { MechanicQueueItemDto } from './dto/mechanic-queue-item.dto.js';
-import type { MechanicTaskDetailDto } from './dto/mechanic-task-detail.dto.js';
+import type {
+  MechanicLatestFindingDto,
+  MechanicTaskDetailDto,
+} from './dto/mechanic-task-detail.dto.js';
 
 export const QUEUE_ORDER_STATUSES: WorkshopOrderStatus[] = [
   WorkshopOrderStatus.INTAKE,
@@ -196,6 +199,7 @@ export function mapToMechanicTaskDetail(
   blockingLineIds: ReadonlySet<string> = new Set(),
   labor: TaskLaborTime = { startedAt: null, minutesTotal: 0 },
   runningElsewhere: RunningTaskRecord | null = null,
+  latestFinding: MechanicLatestFindingDto | null = null,
 ): MechanicTaskDetailDto {
   const order = task.workshop_order;
   const vehicle = order.vehicle;
@@ -247,6 +251,7 @@ export function mapToMechanicTaskDetail(
       partExecutionStatus: li.part_execution_status ?? null,
       blocksCompletion: blockingLineIds.has(li.id),
     })),
+    latestFinding,
     createdAt: task.createdAt,
     updatedAt: task.updatedAt,
   } satisfies MechanicTaskDetailDto;

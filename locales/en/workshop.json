@@ -284,7 +284,8 @@
         "title": "Diagnostics & Notes",
         "placeholder": "Record diagnostic findings, measurements, or notes here…",
         "sending": "Sending…",
-        "sendFinding": "Send finding to advisor"
+        "sendFinding": "Send finding to advisor",
+        "sendAddition": "Send addition"
       },
       "complaint": {
         "title": "Customer Complaint"
@@ -448,8 +449,17 @@
       "finding": {
         "toast": {
           "notesSaveFailed": "Could not save diagnostic notes",
-          "sentToAdvisor": "Finding sent to the service advisor",
-          "sendFailed": "Could not send finding to the advisor"
+          "sentToAdvisor": "Finding sent to advisor",
+          "sendFailed": "Could not send finding"
+        },
+        "sentAt": "Finding sent at {{time}}",
+        "status": {
+          "PENDING": "waiting for advisor",
+          "APPROVED": "approved",
+          "REJECTED": "rejected",
+          "EXPIRED": "expired",
+          "EXECUTED": "done",
+          "FAILED": "failed"
         }
       },
       "mediaToast": {
