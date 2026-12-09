@@ -2,6 +2,7 @@ import { createE2eApp } from './helpers/e2e-suite.js';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
+import { SCOPE_CONTEXT_HEADER } from '../src/auth/scope-context/scope-context.constants.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { viennaIsoDay } from '../src/vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
 import {
@@ -127,13 +128,17 @@ describe('Vehicle Gewaehrleistung due list (e2e)', () => {
   });
 
   it('serves the expired window in cursor mode with the same two rows', async () => {
-    await request(app.getHttpServer())
-      .get('/api/vehicle-stock/gewaehrleistung-due?expiredWithinDays=30&pagination=cursor')
+    const handshake = await request(app.getHttpServer())
+      .post('/api/auth/scope-context')
       .set('Authorization', `Bearer ${token}`)
-      .expect(200)
-      .expect((response) => {
-        expect(response.body.data).toHaveLength(2);
-      });
+      .expect(200);
+    const response = await request(app.getHttpServer())
+      .get('/api/vehicle-stock/gewaehrleistung-due')
+      .query({ expiredWithinDays: '30', pagination: 'cursor' })
+      .set('Authorization', `Bearer ${token}`)
+      .set(SCOPE_CONTEXT_HEADER, handshake.body.scopeContext as string)
+      .expect(200);
+    expect(response.body.data).toHaveLength(2);
   });
 
   it.each([
