@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { PurchaseInvoice } from '@/api/types'
 import { StatusBadge } from '@/components/status/StatusBadge'
@@ -35,7 +36,13 @@ export function PurchaseBillSummaryCard({ invoice }: { invoice: PurchaseInvoice 
                             {t('columns.billNumber')} {invoice.vendor_invoice_number}
                         </p>
                     )}
-                    <p className="text-muted-foreground">{invoice.vendor?.name}</p>
+                    <p className="text-muted-foreground">
+                        {invoice.vendor ? (
+                            <Link to={`/vendors/${invoice.vendor.id}`} className="inline-flex min-h-11 items-center font-medium text-primary hover:underline">
+                                {invoice.vendor.name}
+                            </Link>
+                        ) : null}
+                    </p>
                 </div>
                 <div className="text-right">
                     <div className="text-3xl font-bold">{formatCurrency(parseFloat(invoice.total_amount))}</div>
