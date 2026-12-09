@@ -1236,6 +1236,14 @@
             }
           },
           {
+            "name": "notVendorId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "page",
             "required": false,
             "in": "query",
@@ -1297,6 +1305,14 @@
                 "name",
                 "price"
               ]
+            }
+          },
+          {
+            "name": "vendorId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -28557,6 +28573,21 @@
           "quantity_available"
         ]
       },
+      "InventoryBrandVendorDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
       "InventoryVendorCostDto": {
         "type": "object",
         "properties": {
@@ -28642,6 +28673,13 @@
           "brand_id": {
             "type": "number",
             "nullable": true
+          },
+          "brand_vendors": {
+            "description": "Vendors supplying the brand; only set when notVendorId is used.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryBrandVendorDto"
+            }
           },
           "price": {
             "type": "number"
@@ -28965,6 +29003,13 @@
           "brand_id": {
             "type": "number",
             "nullable": true
+          },
+          "brand_vendors": {
+            "description": "Vendors supplying the brand; only set when notVendorId is used.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryBrandVendorDto"
+            }
           },
           "price": {
             "type": "number"
