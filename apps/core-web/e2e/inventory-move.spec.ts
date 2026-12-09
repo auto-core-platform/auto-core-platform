@@ -3,13 +3,15 @@ import { AutoCorePage } from './pom/AutoCorePage';
 import { DE_INVENTORY } from './helpers/de-inventory';
 import { DE_COMMON } from './helpers/de-common';
 import { mockCursorList } from './utils/cursor-list-mock';
-import { createMockInventoryItem } from './utils/mock-factories';
+import { createMockInventoryItem, createMockListResponse } from './utils/mock-factories';
 import { pageOverflow } from './utils/phone-layout';
 import { mockInventoryPageChrome } from './utils/inventory-chrome-mock';
 import { trackErrors } from './utils/track-errors';
 
 const move = DE_INVENTORY.moveStock;
 const MIN_TARGET = 44;
+const ITEM_ID = 'catalog-demo-1';
+const BIN_ID = 'bin-demo-1';
 
 const stockRows = [
   { location_id: 'bin-a', location_code: 'A1', location_name: 'Fach A1', quantity_on_hand: 8, quantity_reserved: 0, last_movement_at: null },
@@ -24,7 +26,7 @@ const binLocations = [
 ];
 
 const items = [
-  { ...createMockInventoryItem({ id: 'item-0001', sku: 'SKU-0001', name: 'Bremsscheibe vorn' }), default_location: 'Fach A1' },
+  { ...createMockInventoryItem({ id: 'item-0001', sku: 'SKU-0001', name: 'Bremsscheibe vorn' }), default_location: 'Fach A1', default_locations: [{ warehouse_root_id: null, location_id: 'bin-b' }] },
   createMockInventoryItem({ id: 'item-0002', sku: 'SKU-0002', name: 'Bremsscheibe hinten' }),
 ];
 
@@ -187,6 +189,49 @@ test.describe('Korrigieren at 375px', () => {
   });
 });
 
+test.describe('Umlagern default bin at 375px', () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  test('WHEN Umlagern opens for an article with a default bin THEN "Nach" is prefilled and marked Standardplatz', async ({ page }, testInfo) => {
+    const bodies: unknown[] = [];
+    const errors = trackErrors(page);
+    await mockInventoryPageChrome(page);
+    await openParts(page, bodies);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001'), (route) =>
+      route.fulfill({ json: { ...items[0], cost_price: 5, revision: 2 } }),
+    );
+
+    const dialog = await selectFirstRow(page, true);
+    await pickBin(page, move.from, 'Fach A1');
+
+    await expect(dialog.getByRole('combobox', { name: move.to })).toContainText('Fach B2');
+    await expect(dialog.getByText(move.defaultBin, { exact: true })).toBeVisible();
+    expect(await pageOverflow(page)).toBe(0);
+    await testInfo.attach('umlagern-to-prefilled-default-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+
+    await dialog.getByLabel(move.quantity).fill('3');
+    await dialog.getByRole('button', { name: move.submit }).click();
+    await expect(page.getByText(move.success)).toBeVisible();
+    expect(bodies).toEqual([{ fromLocationId: 'bin-a', toLocationId: 'bin-b', quantity: 3, setAsDefault: false }]);
+    expect(errors).toEqual([]);
+  });
+
+  test('WHEN the article has no default bin THEN "Nach" stays empty', async ({ page }, testInfo) => {
+    await openParts(page, []);
+    const phoneRow = page.locator('li[data-table-row="true"]').nth(1);
+    await phoneRow
+      .locator('label')
+      .filter({ has: page.getByRole('checkbox', { name: DE_COMMON.dataTable.selectRow }) })
+      .click();
+    await page.getByRole('toolbar', { name: DE_COMMON.dataTable.actionBar.label }).getByRole('button', { name: move.action }).click();
+    const dialog = page.getByRole('dialog', { name: move.title });
+
+    await expect(dialog.getByRole('combobox', { name: move.to })).toContainText(move.selectBin);
+    await expect(dialog.getByText(move.defaultBin, { exact: true })).toBeHidden();
+    await testInfo.attach('umlagern-to-empty-no-default-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+});
+
 test.describe('Umlagern list refresh at 1280px', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -221,3 +266,57 @@ test.describe('Umlagern list refresh at 1280px', () => {
     await testInfo.attach('umlagern-row-default-bin-updated-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });
+
+test.describe('Einbuchen default bin (AUT-1443, mocked)', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
+
+  async function openLedger(page: Page, defaultLocationId: string | null) {
+    const item = {
+      ...createMockInventoryItem({ id: ITEM_ID, sku: 'FILTER-DEMO-01', name: 'Demo oil filter', quantity_available: 0, status: 'OUT_OF_STOCK' }),
+      cost_price: 4.5,
+      default_locations: defaultLocationId ? [{ warehouse_root_id: null, location_id: defaultLocationId }] : [],
+    }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
+      route.fulfill({
+        json: { user: { id: 'admin-user', email: 'admin@example.invalid' }, tenant: { id: 'tenant-demo', name: 'Demo tenant' }, activeRole: 'ADMIN' },
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}`), (route) => route.fulfill({ json: item }))
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/history`), (route) => route.fulfill({ json: [] }))
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/stock-by-location`), (route) => route.fulfill({ json: [] }))
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/stock-other-sites`), (route) => route.fulfill({ json: [] }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) => route.fulfill({ json: createMockListResponse([item]) }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/auth/scope-context'), (route) => route.fulfill({ json: {} }))
+    await mockInventoryPageChrome(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+      route.fulfill({
+        json: [
+          { id: BIN_ID, name: 'Demo bin A1', code: 'BIN-A1', type: 'bin' },
+          { id: 'bin-demo-2', name: 'Demo bin B2', code: 'BIN-B2', type: 'bin' },
+        ],
+      }),
+    )
+    await page.goto(`/inventory/${ITEM_ID}/ledger?sku=${encodeURIComponent(item.sku)}`)
+    await page.getByRole('button', { name: DE_INVENTORY.actions.receive }).click()
+    return page.getByRole('dialog', { name: DE_INVENTORY.dialogs.receiveStock.title })
+  }
+
+  test('WHEN Einbuchen opens for an article with a default bin THEN "Lagerplatz" is prefilled and marked Standardplatz', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    const dialog = await openLedger(page, 'bin-demo-2')
+
+    await expect(dialog.getByRole('combobox')).toContainText('Demo bin B2')
+    await expect(dialog.getByText(DE_INVENTORY.dialogs.receiveStock.defaultBin, { exact: true })).toBeVisible()
+    expect(await pageOverflow(page)).toBe(0)
+    expect(errors).toEqual([])
+    await testInfo.attach('einbuchen-bin-prefilled-default-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN the article has no default bin THEN "Lagerplatz" stays empty', async ({ page }, testInfo) => {
+    const dialog = await openLedger(page, null)
+
+    await expect(dialog.getByRole('combobox')).toContainText(DE_INVENTORY.dialogs.receiveStock.selectBin)
+    await expect(dialog.getByText(DE_INVENTORY.dialogs.receiveStock.defaultBin, { exact: true })).toBeHidden()
+    await testInfo.attach('einbuchen-bin-empty-no-default-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})

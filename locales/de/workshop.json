@@ -325,7 +325,8 @@
           "PENDING_PICK": "Angefordert",
           "STAGED": "Bereitgelegt",
           "CONSUMED": "Ausgegeben",
-          "CANCELLED": "Storniert"
+          "CANCELLED": "Storniert",
+          "NONE": "Ohne Status"
         }
       },
       "media": {
