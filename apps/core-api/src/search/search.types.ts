@@ -4,6 +4,7 @@ export const SEARCH_RESULT_TYPES = [
   'stock_vehicle',
   'tyre_set',
   'workshop_order',
+  'mechanic_task',
   'appointment',
   'estimate',
   'sales_order',
@@ -65,6 +66,8 @@ export interface SearchContext {
   /** From the tenant context only. */
   tenantId: string;
   role: string;
+  /** Signed-in user, for providers that scope hits to the caller's own employee record. */
+  authUser: { userId: string; email: string } | null;
   query: ParsedSearchQuery;
   limit: number;
   /** Resolved on first call only, so providers without a site rule cost no site queries. */
