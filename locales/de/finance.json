@@ -379,6 +379,7 @@
       "receiveDialog": {
         "title": "Wareneingang für {{orderNumber}}",
         "receiveNow": "Jetzt empfangen",
+        "maxRemaining": "Höchstens {{remaining}} offen",
         "warehouse": "Ziellager",
         "warehousePlaceholder": "Lager wählen"
       }
@@ -420,6 +421,10 @@
       "summaryItems": "Positionen",
       "summaryTax": "USt",
       "summaryTotal": "Gesamt",
+      "documentTotal": "Betrag laut Beleg (brutto)",
+      "summaryDifference": "Differenz",
+      "postDifferenceDescription": "Die Summe weicht um {{difference}} vom Beleg ab. Trotzdem buchen?",
+      "postAnyway": "Trotzdem buchen",
       "postConfirmTitle": "Wirklich buchen?",
       "postConfirmDescription": "Nach dem Buchen ist die Rechnung für weitere Bearbeitung gesperrt. Fortfahren?",
       "vendorBillNumber": "Lieferanten-Rechnungsnr.",
