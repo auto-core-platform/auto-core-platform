@@ -201,7 +201,7 @@ export default function GewaehrleistungDueList() {
         searchPlaceholder={t('gewaehrleistungDue.searchPlaceholder')}
         rowBehaviour={{
           getRowHref: (row) => `/vehicles/${row.vehicleId}`,
-          getRowAccessibleName: (row) => t('list.rowAria', { vehicle: row.vehicle }),
+          getRowAccessibleName: (row) => t('list.rowAria', { vehicle: `${row.vehicle} ${row.vehicleDetail}` }),
           onRowClick: (row) => navigate(`/vehicles/${row.vehicleId}`),
         }}
         {...tableState}

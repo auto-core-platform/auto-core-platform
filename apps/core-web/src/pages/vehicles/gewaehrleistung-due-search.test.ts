@@ -40,6 +40,12 @@ describe('matchesDueSearch', () => {
     expect(matchesDueSearch(bare, '0650')).toBe(false)
   })
 
+  it('keeps a local number tail that starts with 43', () => {
+    const local = { ...golf, phone: '0664 4312345' }
+    expect(matchesDueSearch(local, '4312345')).toBe(true)
+    expect(phoneDigits('4312345')).toBe('4312345')
+  })
+
   it('normalises country prefixes', () => {
     expect(phoneDigits('+43 650 5550002')).toBe('06505550002')
     expect(phoneDigits('0043 650 5550002')).toBe('06505550002')
