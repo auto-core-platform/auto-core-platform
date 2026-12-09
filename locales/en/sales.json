@@ -36,7 +36,7 @@
         "paid": "Paid"
       },
       "unknownStatusFilter": "Unknown status filter ignored: {{values}}",
-      "searchPlaceholder": "Search invoices...",
+      "searchPlaceholder": "No., customer, plate, order, total",
       "balanceSummary": "Paid: {{paid}} · Outstanding: {{outstanding}}",
       "columns": {
         "invoiceNumber": "Invoice #",

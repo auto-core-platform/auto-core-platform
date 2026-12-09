@@ -10123,6 +10123,10 @@ export interface components {
         };
         /** @enum {string} */
         InvoiceStatus: "DRAFT" | "FINALIZED" | "ISSUED" | "PAID" | "CANCELLED";
+        InvoiceOrderRefDto: {
+            /** @example SO-2026-1001 */
+            order_number: string;
+        };
         /**
          * @description Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on.
          * @enum {string}
@@ -10175,6 +10179,10 @@ export interface components {
             status: components["schemas"]["InvoiceStatus"];
             sales_order_id?: string | null;
             workshop_order_id?: string | null;
+            /** @description Origin sales order number, searchable in the list. */
+            sales_order?: components["schemas"]["InvoiceOrderRefDto"] | null;
+            /** @description Origin workshop order number, searchable in the list. */
+            workshop_order?: components["schemas"]["InvoiceOrderRefDto"] | null;
             /** @description Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on. */
             cost_bearer?: components["schemas"]["CostBearer"];
             /** @description Warranty claim shown on WARRANTY/GOODWILL invoices. */
@@ -10287,6 +10295,10 @@ export interface components {
             status: components["schemas"]["InvoiceStatus"];
             sales_order_id?: string | null;
             workshop_order_id?: string | null;
+            /** @description Origin sales order number, searchable in the list. */
+            sales_order?: components["schemas"]["InvoiceOrderRefDto"] | null;
+            /** @description Origin workshop order number, searchable in the list. */
+            workshop_order?: components["schemas"]["InvoiceOrderRefDto"] | null;
             /** @description Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on. */
             cost_bearer?: components["schemas"]["CostBearer"];
             /** @description Warranty claim shown on WARRANTY/GOODWILL invoices. */

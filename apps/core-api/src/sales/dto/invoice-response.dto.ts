@@ -73,6 +73,11 @@ export class InvoicePaymentTermsDto {
   text!: string;
 }
 
+export class InvoiceOrderRefDto {
+  @ApiProperty({ example: 'SO-2026-1001' })
+  order_number!: string;
+}
+
 export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
   @ApiProperty()
   id!: string;
@@ -91,6 +96,22 @@ export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
 
   @ApiProperty({ type: String, required: false, nullable: true })
   workshop_order_id?: string | null;
+
+  @ApiProperty({
+    type: () => InvoiceOrderRefDto,
+    required: false,
+    nullable: true,
+    description: 'Origin sales order number, searchable in the list.',
+  })
+  sales_order?: InvoiceOrderRefDto | null;
+
+  @ApiProperty({
+    type: () => InvoiceOrderRefDto,
+    required: false,
+    nullable: true,
+    description: 'Origin workshop order number, searchable in the list.',
+  })
+  workshop_order?: InvoiceOrderRefDto | null;
 
   @ApiProperty({
     enum: CostBearer,
