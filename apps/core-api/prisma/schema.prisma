@@ -2302,6 +2302,9 @@ model Vendor {
   email             String?
   /// AUT-1832: creditor number of the bookkeeping; optional, needed only for the accounting export.
   account_number    String?
+  /// AUT-1828 bank details: IBAN stored compact and upper-case, BIC upper-case. Changes are audited.
+  iban              String?
+  bic               String?
   /// AUT-1537 payment terms: net days, Skonto days and Skonto percent. All null = default 30 days, no Skonto.
   payment_term_days Int?
   skonto_days       Int?

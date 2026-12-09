@@ -8,7 +8,7 @@ import { throwApiResponseError } from './api-error'
 import { fetchWithAuth } from './client'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { buildDataTableUrl } from './data-table-query'
-import type { Vendor, VendorArticle } from './types'
+import type { Vendor, VendorArticle, VendorBankChange } from './types'
 import type { CursorListQueryParams } from './cursor-list'
 import { readOffsetPage } from './cursor-recovery'
 import { readScopedOffset, scopedOffsetKey } from './offset-scope-gate'
@@ -25,6 +25,7 @@ export const vendorKeys = {
     cappedCount: (filters: CursorListQueryParams) => [...vendorKeys.all, 'capped-count', filters] as const,
     detail: (id: string) => [...vendorKeys.all, 'detail', id] as const,
     articles: (vendorId: string) => [...vendorKeys.all, 'articles', vendorId] as const,
+    bankHistory: (vendorId: string) => [...vendorKeys.all, 'bank-history', vendorId] as const,
 }
 
 type VendorListResponse = {
@@ -105,6 +106,9 @@ export function useCreateVendor() {
 
 type UpdateVendorVariables = { id: string; data: Partial<Vendor> & {
         brandIds?: number[]
+        /** AUT-1828: null or empty clears the bank detail. */
+        iban?: string | null
+        bic?: string | null
         /** AUT-1537: null clears a term. */
         paymentTermDays?: number | null
         skontoDays?: number | null
@@ -141,6 +145,8 @@ export function useUpdateVendor() {
                     // A cleared inline edit sends '': optional fields are stored as null.
                     email: data.email === '' ? null : data.email,
                     accountNumber: data.account_number === '' ? null : data.account_number,
+                    iban: data.iban,
+                    bic: data.bic,
                     brandIds: data.brandIds,
                     paymentTermDays: data.paymentTermDays,
                     skontoDays: data.skontoDays,
@@ -186,6 +192,21 @@ export function useVendorArticles(vendorId: string | null | undefined) {
                 await throwHttpError(res, i18n.t('common:apiErrors.vendors.articlesLoadFailed'))
             }
             return res.json() as Promise<VendorArticle[]>
+        },
+    })
+}
+
+/** Who changed the IBAN or BIC and when (AUT-1828). Values come masked from the API. */
+export function useVendorBankHistory(vendorId: string | null | undefined) {
+    return useQuery({
+        queryKey: vendorKeys.bankHistory(vendorId ?? ''),
+        enabled: Boolean(vendorId),
+        queryFn: async () => {
+            const res = await fetchWithAuth(`${VENDORS_API}/${vendorId}/bank-history`)
+            if (!res.ok) {
+                await throwHttpError(res, i18n.t('common:apiErrors.vendors.bankHistoryLoadFailed'))
+            }
+            return res.json() as Promise<VendorBankChange[]>
         },
     })
 }

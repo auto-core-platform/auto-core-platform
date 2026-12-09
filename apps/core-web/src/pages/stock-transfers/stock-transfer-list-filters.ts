@@ -2,6 +2,8 @@ import type { ColumnFiltersState } from '@tanstack/react-table'
 
 import type { StockTransfer } from '@/api/stock-transfers'
 import { parseStatusFilterValues } from '@/components/data-table/data-table-status-filter-chips'
+import { splitFilterValue } from '@/components/data-table/data-table-column-meta'
+import { receiptProgress } from './stock-transfer-progress'
 import { stockTransferMatchesSearch } from './stock-transfer-search'
 import type { DataTableQueryParams, FilterParam } from '@/hooks/useDataTableQuery'
 
@@ -12,6 +14,7 @@ export const SINGLE_TRANSFER_STATUSES = [...OPEN_TRANSFER_STATUSES, 'COMPLETED',
 export const ALL_STATUSES = 'ALL'
 /** `filter_todo=1`: only transfers with a step for the active site. */
 export const TODO_FILTER_ID = 'todo'
+const RECEIPT_FILTER_ID = 'receiptProgress'
 
 export function effectiveTransferStatuses(statusFilter: string | undefined): string[] | null {
   const values = parseStatusFilterValues(statusFilter)
@@ -30,12 +33,22 @@ export function isTodoFilterActive(filters: readonly Pick<FilterParam, 'field' |
   return filters.some((filter) => filter.field === TODO_FILTER_ID && filter.value === '1')
 }
 
+/**
+ * The status value the list and its chips act on. A receipt filter ("Abgeschlossen mit Differenz") targets completed
+ * transfers, so without an explicit status it lifts the default open-only view to all statuses.
+ */
+export function listStatusFilterValue(filters: readonly { id: string; value: unknown }[]): string | undefined {
+  const explicit = filters.find((filter) => filter.id === 'status')?.value
+  if (explicit) return String(explicit)
+  return filters.some((filter) => filter.id === RECEIPT_FILTER_ID) ? ALL_STATUSES : undefined
+}
+
 export function filterTransfersByStatusAndTodo(
   rows: StockTransfer[],
   filters: readonly Pick<FilterParam, 'field' | 'value'>[],
   activeSiteId: string | null,
 ): StockTransfer[] {
-  const statuses = effectiveTransferStatuses(filters.find((filter) => filter.field === 'status')?.value)
+  const statuses = effectiveTransferStatuses(listStatusFilterValue(filters.map((filter) => ({ id: filter.field, value: filter.value }))))
   const todo = isTodoFilterActive(filters)
   return rows.filter((row) => {
     if (statuses && !statuses.includes(row.status)) return false
@@ -50,7 +63,7 @@ function withStatus(previous: ColumnFiltersState, statuses: string[]): ColumnFil
 
 /** Toggles one quick filter. Starts from the shown statuses (default open); an empty selection means all. */
 export function toggleTransferStatuses(previous: ColumnFiltersState, statuses: readonly string[]): ColumnFiltersState {
-  const shown = effectiveTransferStatuses(String(previous.find((filter) => filter.id === 'status')?.value ?? '')) ?? []
+  const shown = effectiveTransferStatuses(listStatusFilterValue(previous)) ?? []
   const active = statuses.every((status) => shown.includes(status))
   const next = active
     ? shown.filter((status) => !statuses.includes(status))
@@ -67,6 +80,12 @@ export function toggleTodoFilter(previous: ColumnFiltersState): ColumnFiltersSta
   return others.length === previous.length ? [...others, { id: TODO_FILTER_ID, value: '1' }] : others
 }
 
+/** Column value a filter compares against; the receipt progress is derived from the lines. */
+function filterValue(row: StockTransfer, field: string): string {
+  if (field === RECEIPT_FILTER_ID) return receiptProgress(row) ?? ''
+  return String((row as Record<string, unknown>)[field] ?? '')
+}
+
 /** Status/todo filters, other column filters (exact match), list search and sort of the client-side list. */
 export function filterAndSortTransfers(
   data: StockTransfer[],
@@ -76,7 +95,7 @@ export function filterAndSortTransfers(
   const search = params.search?.trim().toLowerCase()
   const columnFilters = params.filters.filter((filter) => filter.field !== 'status' && filter.field !== TODO_FILTER_ID)
   const rows = filterTransfersByStatusAndTodo(data, params.filters, activeSiteId)
-    .filter((row) => columnFilters.every((filter) => String((row as Record<string, unknown>)[filter.field] ?? '') === filter.value))
+    .filter((row) => columnFilters.every((filter) => splitFilterValue(filter.value).includes(filterValue(row, filter.field))))
     .filter((row) => !search || stockTransferMatchesSearch(row, search))
   const field = params.sortField
   if (!field) return rows
