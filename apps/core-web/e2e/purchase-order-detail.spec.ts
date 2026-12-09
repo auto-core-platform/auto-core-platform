@@ -168,7 +168,16 @@ test.describe("Blueprint: Purchase Order Detail", () => {
       status: "DRAFT",
       vendor_id: VENDOR_ID,
       vendor: mockVendor,
-      items: [],
+      items: [
+        {
+          id: "item-1",
+          catalog_item_id: "cat-1",
+          quantity: 10,
+          quantity_received: 0,
+          unit_cost: 15.0,
+          catalog_item: { sku: "TEST-SKU-1", name: "Test Part" },
+        },
+      ],
     });
 
     await page.route(
@@ -246,6 +255,57 @@ test.describe("Blueprint: Purchase Order Detail", () => {
     await expect(sendButton).toBeVisible();
     await sendButton.click();
     await expect(page.getByText(DE_STATUS.SENT, { exact: true })).toBeVisible();
+  });
+
+  test("AUT-1559: WHEN a draft order has no items THEN send and receive are disabled with a hint, in DE and at 375px", async ({ page }, testInfo) => {
+    const mockVendor = createMockVendor({ id: VENDOR_ID, name: "Nordstern Ersatzteile GmbH" });
+    const mockPO = createMockPurchaseOrder({
+      id: PO_ID,
+      order_number: "PO-2026-0005",
+      status: "DRAFT",
+      vendor_id: VENDOR_ID,
+      vendor: mockVendor,
+      items: [],
+    });
+    const json = (body: unknown) => async (route: import("@playwright/test").Route) => {
+      if (route.request().method() !== "GET") return route.fallback();
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+    };
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}`), json(mockPO));
+    await page.route(AutoCorePage.apiRouteMatcher("/api/vendors"), json(createMockListResponse([mockVendor])));
+    await page.route(AutoCorePage.apiRouteMatcher("/api/inventory"), json(createMockListResponse([])));
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/unbilled-receipts`), json([]));
+
+    await mockScopeContextHandshake(page);
+    await page.route(AutoCorePage.apiRouteMatcher("/api/me/sites"), json([]));
+    await page.route(AutoCorePage.apiRouteMatcher("/api/saved-views"), json({ data: [] }));
+    const problems: string[] = [];
+    page.on("console", (message) => {
+      if (message.type() === "error") problems.push(`console: ${message.text()}`);
+    });
+    page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
+    page.on("requestfailed", (request) => {
+      if (request.url().includes("/api/")) problems.push(`requestfailed: ${request.url()}`);
+    });
+    page.on("response", (response) => {
+      if (response.url().includes("/api/") && response.status() >= 400) {
+        problems.push(`${response.status()}: ${response.url()}`);
+      }
+    });
+
+    await page.setViewportSize({ width: 375, height: 844 });
+    await page.goto(`/purchase-orders/${PO_ID}`);
+    await expect(page.getByRole("heading", { name: "PO-2026-0005", exact: true })).toBeVisible();
+
+    await expect(page.getByRole("button", { name: DE_FINANCE.actions.markAsSent })).toBeDisabled();
+    await expect(page.getByRole("button", { name: DE_FINANCE.actions.receiveGoods })).toBeDisabled();
+    await expect(page.getByTestId("po-no-items-hint")).toBeVisible();
+    expect(problems, "no console, page or API errors while the empty order loads").toEqual([]);
+    await expectNoPageScroll(page);
+    await testInfo.attach("purchase-order-no-items-actions-disabled-de-375", {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
   });
 
   test.fixme("Purchase Order Detail - auto-save on field change", async ({

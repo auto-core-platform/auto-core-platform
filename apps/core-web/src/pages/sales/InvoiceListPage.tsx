@@ -38,6 +38,7 @@ import {
   InvoiceStatusCell,
   InvoiceTotalCell,
 } from './invoice-list-cells'
+import { InvoiceBacklogPanel } from './InvoiceBacklogPanel'
 import { useInvoicePendingCreate } from './useInvoicePendingCreate'
 import { InvoiceStatusFilterChips, isStatusImpliedByFilter } from './InvoiceStatusBadge'
 
@@ -163,6 +164,8 @@ export default function InvoiceListPage() {
           </Link>
         </Button>
       </div>
+
+      <InvoiceBacklogPanel />
 
       <UnknownStatusFilterNotice values={unknownStatuses} />
 

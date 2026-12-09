@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchWithAuth } from '@/api/client'
 import { triggerBlobDownload } from '@/lib/download'
 import { toast } from 'sonner'
+import deCommon from '../../../../locales/de/common.json'
 import { usePdfDownload } from './usePdfDownload'
 
 vi.mock('sonner', () => {
@@ -93,8 +94,8 @@ describe('usePdfDownload', () => {
     expect(result.current.isDownloading).toBe(false)
     expect(triggerBlobDownload).toHaveBeenCalledTimes(1)
     expect(triggerBlobDownload).toHaveBeenCalledWith(dummyBlob, filename)
-    expect(toast.loading).toHaveBeenCalledWith('Preparing PDF, this may take a few seconds...')
-    expect(toast.success).toHaveBeenCalledWith('PDF downloaded successfully', { id: expect.any(String) })
+    expect(toast.loading).toHaveBeenCalledWith(deCommon.pdf.preparing)
+    expect(toast.success).toHaveBeenCalledWith(deCommon.pdf.downloaded, { id: expect.any(String) })
     expect(onSuccess).toHaveBeenCalledWith(dummyBlob)
   })
 
@@ -147,7 +148,7 @@ describe('usePdfDownload', () => {
     })
 
     expect(getAttempt).toBe(1)
-    expect(toast.loading).toHaveBeenCalledWith('Generating PDF in the background...', {
+    expect(toast.loading).toHaveBeenCalledWith(deCommon.pdf.generating, {
       id: expect.any(String),
     })
 
@@ -161,7 +162,7 @@ describe('usePdfDownload', () => {
     expect(success).toBe(true)
     expect(getAttempt).toBe(2)
     expect(triggerBlobDownload).toHaveBeenCalledWith(dummyBlob, filename)
-    expect(toast.success).toHaveBeenCalledWith('PDF downloaded successfully', { id: expect.any(String) })
+    expect(toast.success).toHaveBeenCalledWith(deCommon.pdf.downloaded, { id: expect.any(String) })
     expect(result.current.isLoading).toBe(false)
   })
 
