@@ -530,6 +530,21 @@ describe('Global search (e2e)', () => {
     });
     ids.purchase_invoice = purchaseInvoice.id;
 
+    const requester = await basePrisma.user.findFirstOrThrow({
+      where: { firebaseUid: tenantA.firebaseUid },
+      select: { id: true },
+    });
+    const stockTransfer = await prismaA.stockTransfer.create({
+      data: {
+        tenant_id: tenantA.tenantId,
+        transfer_number: `TR-SRCH-${SUFFIX}`,
+        from_site_id: mainSiteId,
+        to_site_id: branchSiteId,
+        requested_by_user_id: requester.id,
+      },
+    });
+    ids.stock_transfer = stockTransfer.id;
+
     const source = { tenant_id: tenantA.tenantId, source_system: 'synthetic' };
     const legacyImportJob = await prismaA.importJob.create({
       data: {
@@ -969,6 +984,12 @@ describe('Global search (e2e)', () => {
         `/purchase-bills/`,
       ],
       [
+        'stock_transfer',
+        `TR-SRCH-${SUFFIX}`,
+        'stock_transfer',
+        `/stock-transfers/`,
+      ],
+      [
         'employee',
         `Searchable Mechanic ${SUFFIX}`,
         'employee',
@@ -1176,6 +1197,7 @@ describe('Global search (e2e)', () => {
         vendor: `VND-${SUFFIX}`,
         purchase_order: `PO-SRCH-${SUFFIX}`,
         purchase_invoice: `ER-SRCH-${SUFFIX}`,
+        stock_transfer: `TR-SRCH-${SUFFIX}`,
         employee: `Searchable Mechanic ${SUFFIX}`,
         user: `User${SUFFIX}`,
         legal_entity: `ATU${SUFFIX}`,
