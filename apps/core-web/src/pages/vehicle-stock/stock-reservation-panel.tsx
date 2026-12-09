@@ -1,0 +1,299 @@
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import type { Customer } from '@/api/types'
+import type {
+  PatchVehicleStockInput,
+  VehicleReservationEntry,
+  VehicleReservationEvent,
+  VehicleStockDetail,
+} from '@/api/vehicle-stock'
+import { CustomerSearch } from '@/components/sales/CustomerSearch'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { DateField } from '@/components/ui/date-field'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { formatCurrency } from '@/lib/utils'
+import {
+  defaultReservationUntil,
+  formatReservationDay,
+  isReservationExpired,
+  reservedByName,
+  reservedCustomerName,
+} from './stock-reservation'
+
+type Confirm = 'change' | 'release' | null
+
+function toCustomer(vehicle: VehicleStockDetail): Customer | null {
+  const reserved = vehicle.reserved_for_customer
+  if (!reserved) return null
+  return {
+    id: reserved.id,
+    first_name: reserved.first_name,
+    last_name: reserved.last_name,
+    company_name: reserved.company_name,
+    type: reserved.company_name ? 'COMPANY' : 'PRIVATE',
+    email: '',
+  } as Customer
+}
+
+function ReservationDialog({
+  open,
+  onOpenChange,
+  pending,
+  onSubmit,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  pending: boolean
+  onSubmit: (patch: PatchVehicleStockInput) => Promise<boolean>
+}) {
+  const { t } = useTranslation('vehicleStock')
+  const [customer, setCustomer] = useState<Customer | null>(null)
+  const [until, setUntil] = useState(() => defaultReservationUntil(new Date()))
+  const [note, setNote] = useState('')
+  const [deposit, setDeposit] = useState('')
+  const depositValue = deposit.trim() === '' ? null : Number(deposit.replace(',', '.'))
+  const depositInvalid = depositValue !== null && (!Number.isFinite(depositValue) || depositValue < 0)
+
+  const submit = async () => {
+    if (!customer) return
+    const saved = await onSubmit({
+      reserved_for_customer_id: customer.id,
+      reserved_until: until || null,
+      reservation_note: note.trim() || null,
+      reservation_deposit: depositValue,
+    })
+    if (saved) onOpenChange(false)
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t('reservation.dialogTitle')}</DialogTitle>
+          <DialogDescription className="sr-only">{t('reservation.dialogTitle')}</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3">
+          <div>
+            <div id="reservation-customer-label" className="mb-1 text-xs text-muted-foreground">
+              {t('reservation.customer')}
+            </div>
+            <CustomerSearch value={customer} onChange={setCustomer} labelledBy="reservation-customer-label" />
+          </div>
+          <div>
+            <Label htmlFor="reservation-until" className="mb-1 text-xs text-muted-foreground">
+              {t('reservation.until')}
+            </Label>
+            <DateField id="reservation-until" value={until} onChange={setUntil} aria-label={t('reservation.until')} />
+          </div>
+          <div>
+            <Label htmlFor="reservation-note" className="mb-1 text-xs text-muted-foreground">
+              {t('reservation.note')}
+            </Label>
+            <Input
+              id="reservation-note"
+              value={note}
+              maxLength={500}
+              className="h-11 md:h-9"
+              onChange={(event) => setNote(event.target.value)}
+            />
+          </div>
+          <div>
+            <Label htmlFor="reservation-deposit" className="mb-1 text-xs text-muted-foreground">
+              {t('reservation.deposit')}
+            </Label>
+            <Input
+              id="reservation-deposit"
+              inputMode="decimal"
+              value={deposit}
+              aria-invalid={depositInvalid}
+              className="h-11 md:h-9"
+              onChange={(event) => setDeposit(event.target.value)}
+            />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" className="h-11 md:h-9" onClick={() => onOpenChange(false)}>
+            {t('reservation.cancel')}
+          </Button>
+          <Button className="h-11 md:h-9" disabled={!customer || depositInvalid || pending} onClick={() => void submit()}>
+            {t('reservation.save')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function ReservationConfirm({
+  kind,
+  onCancel,
+  onConfirm,
+}: {
+  kind: Confirm
+  onCancel: () => void
+  onConfirm: () => void
+}) {
+  const { t } = useTranslation('vehicleStock')
+  const copy = {
+    change: {
+      title: t('reservation.confirm.change.title'),
+      description: t('reservation.confirm.change.description'),
+      action: t('reservation.confirm.change.action'),
+    },
+    release: {
+      title: t('reservation.confirm.release.title'),
+      description: t('reservation.confirm.release.description'),
+      action: t('reservation.confirm.release.action'),
+    },
+  }
+  const current = kind ? copy[kind] : { title: '', description: '', action: '' }
+  return (
+    <AlertDialog open={kind !== null} onOpenChange={(open) => !open && onCancel()}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{current.title}</AlertDialogTitle>
+          <AlertDialogDescription>{current.description}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel className="h-11 md:h-9">{t('reservation.cancel')}</AlertDialogCancel>
+          <AlertDialogAction className="h-11 md:h-9" onClick={onConfirm}>
+            {current.action}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}
+
+function ReservationSummary({ vehicle }: { vehicle: VehicleStockDetail }) {
+  const { t } = useTranslation('vehicleStock')
+  const expired = isReservationExpired(vehicle, new Date())
+  const by = reservedByName(vehicle.reserved_by)
+  const until = formatReservationDay(vehicle.reserved_until)
+  const name = reservedCustomerName(vehicle.reserved_for_customer)
+  const deposit = vehicle.reservation_deposit
+  return (
+    <div className="space-y-1 text-sm" data-testid="stock-reservation-summary">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-medium">
+          {until ? t('reservation.summaryUntil', { name, date: until }) : name}
+          {by ? ` ${t('reservation.by', { name: by })}` : ''}
+        </span>
+        {expired ? <Badge variant="destructive">{t('reservation.expired')}</Badge> : null}
+      </div>
+      {vehicle.reservation_note ? <p className="text-muted-foreground">{vehicle.reservation_note}</p> : null}
+      {deposit != null && Number(deposit) > 0 ? (
+        <p className="text-muted-foreground">{t('reservation.depositLine', { amount: formatCurrency(deposit) })}</p>
+      ) : null}
+    </div>
+  )
+}
+
+function useEventLabels() {
+  const { t } = useTranslation('vehicleStock')
+  return (entry: VehicleReservationEntry): Record<VehicleReservationEvent, string> => {
+    const names = { name: entry.customer_name ?? '', previous: entry.previous_customer_name ?? '' }
+    return {
+      RESERVED: t('reservation.events.RESERVED', names),
+      RESERVATION_CHANGED: t('reservation.events.RESERVATION_CHANGED', names),
+      RESERVATION_RELEASED: t('reservation.events.RESERVATION_RELEASED', names),
+    }
+  }
+}
+
+function ReservationHistory({ entries }: { entries: NonNullable<VehicleStockDetail['reservation_history']> }) {
+  const { t } = useTranslation('vehicleStock')
+  const eventLabels = useEventLabels()
+  if (entries.length === 0) return null
+  return (
+    <div>
+      <div className="text-xs text-muted-foreground">{t('reservation.history')}</div>
+      <ul className="space-y-0.5 text-xs" data-testid="stock-reservation-history">
+        {entries.slice(0, 5).map((entry) => (
+          <li key={entry.id}>
+            {formatReservationDay(entry.occurred_at)} ·{' '}
+            {entry.event ? eventLabels(entry)[entry.event] : ''}
+            {entry.reserved_until ? ` ${t('reservation.untilShort', { date: formatReservationDay(entry.reserved_until) })}` : ''}
+            {entry.actor_email ? ` ${t('reservation.by', { name: entry.actor_email })}` : ''}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+/** Reservation of a stock vehicle: who, until when, note, deposit, who made it, and the journal of changes. */
+export function StockReservation({
+  vehicle,
+  reserving,
+  reserve,
+}: {
+  vehicle: VehicleStockDetail
+  reserving: boolean
+  reserve: (patch: PatchVehicleStockInput) => Promise<boolean>
+}) {
+  const { t } = useTranslation('vehicleStock')
+  const [confirm, setConfirm] = useState<Confirm>(null)
+  const [formKey, setFormKey] = useState(0)
+  const [formOpen, setFormOpen] = useState(false)
+  const reserved = toCustomer(vehicle) !== null
+
+  const openForm = () => {
+    setFormKey((key) => key + 1)
+    setFormOpen(true)
+  }
+  const confirmed = () => {
+    const kind = confirm
+    setConfirm(null)
+    if (kind === 'change') openForm()
+    if (kind === 'release') void reserve({ reserved_for_customer_id: null })
+  }
+
+  return (
+    <div className="space-y-2">
+      <div className="text-xs text-muted-foreground">{t('stockDetail.reservedFor')}</div>
+      {reserved ? <ReservationSummary vehicle={vehicle} /> : <p className="text-sm text-muted-foreground">{t('reservation.none')}</p>}
+      <div className="flex flex-wrap gap-2">
+        {reserved ? (
+          <>
+            <Button variant="outline" className="h-11 md:h-8" disabled={reserving} onClick={() => setConfirm('change')}>
+              {t('reservation.change')}
+            </Button>
+            <Button variant="outline" className="h-11 md:h-8" disabled={reserving} onClick={() => setConfirm('release')}>
+              {t('reservation.release')}
+            </Button>
+          </>
+        ) : (
+          <Button variant="outline" className="h-11 md:h-8" disabled={reserving} onClick={openForm}>
+            {t('reservation.reserve')}
+          </Button>
+        )}
+      </div>
+      <ReservationHistory entries={vehicle.reservation_history ?? []} />
+      <ReservationConfirm kind={confirm} onCancel={() => setConfirm(null)} onConfirm={confirmed} />
+      <ReservationDialog key={formKey} open={formOpen} onOpenChange={setFormOpen} pending={reserving} onSubmit={reserve} />
+    </div>
+  )
+}
+

@@ -46241,6 +46241,19 @@
             "type": "object",
             "nullable": true
           },
+          "reserved_until": {
+            "type": "object",
+            "nullable": true,
+            "description": "Last day the reservation holds (YYYY-MM-DD)."
+          },
+          "reservation_note": {
+            "type": "object",
+            "nullable": true
+          },
+          "reservation_deposit": {
+            "type": "object",
+            "nullable": true
+          },
           "mileage": {
             "type": "number"
           },

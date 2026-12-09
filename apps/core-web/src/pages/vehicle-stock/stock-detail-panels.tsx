@@ -1,9 +1,7 @@
 import { useTranslation } from 'react-i18next'
 
-import type { Customer } from '@/api/types'
 import type { VehicleStockDetail } from '@/api/vehicle-stock'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
-import { CustomerSearch } from '@/components/sales/CustomerSearch'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { VehicleRegulatorySection, type VehicleNovaClass } from '@/components/vehicles/VehicleRegulatorySection'
@@ -14,6 +12,7 @@ import {
 } from '@/components/vehicles/vehicle-regulatory-copy'
 import { FieldSaveFailures } from '@/features/interaction/use-optimistic-field-save'
 import { formatCurrency } from '@/lib/utils'
+import { StockReservation } from './stock-reservation-panel'
 import { useVehicleStockFieldSaves } from './useVehicleStockFieldSaves'
 
 function RegistrationCertificateField({
@@ -41,23 +40,9 @@ function RegistrationCertificateField({
   )
 }
 
-function toReservedCustomer(vehicle: VehicleStockDetail): Customer | null {
-  const reserved = vehicle.reserved_for_customer
-  if (!reserved) return null
-  return {
-    id: reserved.id,
-    first_name: reserved.first_name,
-    last_name: reserved.last_name,
-    company_name: reserved.company_name,
-    type: reserved.company_name ? 'COMPANY' : 'PRIVATE',
-    email: '',
-  } as Customer
-}
-
 export function StockDetailsPanel({ vehicle, vehicleId }: { vehicle: VehicleStockDetail; vehicleId: string }) {
   const { t } = useTranslation('vehicleStock')
   const { descriptiveSave, reserving, reserve, saveRegulatory } = useVehicleStockFieldSaves(vehicleId)
-  const reservedCustomer = toReservedCustomer(vehicle)
 
   return (
     <div className="rounded-lg border p-4 space-y-3">
@@ -126,14 +111,7 @@ export function StockDetailsPanel({ vehicle, vehicleId }: { vehicle: VehicleStoc
           </div>
         )}
       />
-      <div>
-        <div className="text-xs text-muted-foreground mb-1">{t('stockDetail.reservedFor')}</div>
-        <CustomerSearch
-          value={reservedCustomer}
-          pending={reserving}
-          onChange={(customer) => void reserve(customer?.id ?? null)}
-        />
-      </div>
+      <StockReservation vehicle={vehicle} reserving={reserving} reserve={reserve} />
     </div>
   )
 }

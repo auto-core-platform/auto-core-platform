@@ -30,7 +30,8 @@
       "status": "Status",
       "rowIndicator": "Fahrzeug"
     },
-    "openRecallBadge": "Rückruf offen"
+    "openRecallBadge": "Rückruf offen",
+    "reservationExpiredFilter": "Reservierung abgelaufen"
   },
   "stockDetail": {
     "loading": "Bestandsfahrzeug wird geladen…",
@@ -420,6 +421,42 @@
         "title": "Portal deaktivieren?",
         "description": "Das Angebot wird vom Portal genommen.",
         "confirmLabel": "Deaktivieren"
+      }
+    }
+  },
+  "reservation": {
+    "none": "Nicht reserviert",
+    "reserve": "Reservieren",
+    "change": "Umreservieren",
+    "release": "Aufheben",
+    "dialogTitle": "Fahrzeug reservieren",
+    "customer": "Kunde",
+    "until": "Gültig bis",
+    "note": "Notiz",
+    "deposit": "Anzahlung (€)",
+    "save": "Reservieren",
+    "cancel": "Abbrechen",
+    "expired": "Abgelaufen",
+    "summaryUntil": "{{name}} bis {{date}}",
+    "by": "(von {{name}})",
+    "untilShort": "bis {{date}}",
+    "depositLine": "Anzahlung {{amount}}",
+    "history": "Verlauf",
+    "events": {
+      "RESERVED": "Reserviert für {{name}}",
+      "RESERVATION_CHANGED": "Umreserviert von {{previous}} auf {{name}}",
+      "RESERVATION_RELEASED": "Reservierung aufgehoben ({{previous}})"
+    },
+    "confirm": {
+      "change": {
+        "title": "Umreservieren?",
+        "description": "Die bestehende Reservierung wird ersetzt und im Verlauf protokolliert.",
+        "action": "Umreservieren"
+      },
+      "release": {
+        "title": "Reservierung aufheben?",
+        "description": "Das Fahrzeug ist danach wieder frei. Die Änderung wird im Verlauf protokolliert.",
+        "action": "Aufheben"
       }
     }
   }

@@ -1,0 +1,203 @@
+import { expect, test, type Page, type Route, type TestInfo } from '@playwright/test'
+import { AutoCorePage } from './pom/AutoCorePage'
+import { DE_VEHICLE_STOCK } from './helpers/de-vehicle-stock'
+import { createMockCustomer, createMockListResponse, createMockVehicleStockRow } from './utils/mock-factories'
+import { expectNoPageScroll } from './utils/phone-layout'
+import { trackErrors } from './utils/track-errors'
+import deVehicleStock from '../../../locales/de/vehicleStock.json' with { type: 'json' }
+
+/** AUT-1703: a reservation carries validity, note, deposit and creator; expired ones are flagged and filterable. */
+const VEHICLE_ID = 'veh-reserve-1'
+const t = deVehicleStock.reservation
+const customer = createMockCustomer({ id: 'cust-susi', first_name: 'Susi', last_name: 'Sorglos' })
+
+function isoDay(offsetDays: number): string {
+  const date = new Date()
+  date.setDate(date.getDate() + offsetDays)
+  const pad = (value: number) => String(value).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+const displayDay = (iso: string) => iso.split('-').reverse().join('.')
+
+const freeVehicle = {
+  id: VEHICLE_ID, year: 2022, make: 'Volvo', model: 'V60', vin: null, plate: null, color: null,
+  stock_status: 'IN_STOCK', inventory_role: 'USED', mileage: 1000, cost_basis: 10000,
+  first_registration_date: '2022-01-02', reserved_for_customer_id: null, reserved_for_customer: null,
+  reserved_until: null, reservation_note: null, reservation_deposit: null, reserved_by: null, reservation_history: [],
+  location_id: null, key_number: null, registration_certificate_no: null,
+  ledger_entries: [], purchases: [], sales: [], workshop_orders: [],
+}
+const reservedVehicle = (until: string) => ({
+  ...freeVehicle,
+  stock_status: 'RESERVED',
+  reserved_for_customer_id: customer.id,
+  reserved_for_customer: { id: customer.id, first_name: 'Susi', last_name: 'Sorglos', company_name: null },
+  reserved_until: until,
+  reservation_note: 'Finanzierung in Prüfung',
+  reservation_deposit: '500.00',
+  reserved_by: { id: 'u-1', firstName: 'Anna', lastName: 'Verkauf', email: 'anna@example.com' },
+  reservation_history: [
+    {
+      id: 'h-1', occurred_at: `${isoDay(-3)}T09:00:00.000Z`, event: 'RESERVED', actor_email: 'anna@example.com',
+      customer_name: 'Susi Sorglos', previous_customer_name: null, reserved_until: until, note: 'Finanzierung in Prüfung',
+    },
+  ],
+})
+
+const json = (route: Route, body: unknown, status = 200) =>
+  route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
+
+async function mockCommon(page: Page) {
+  for (const path of ['/api/me/sites', '/api/saved-views']) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) => json(route, []))
+  }
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${VEHICLE_ID}/notices`), (route) =>
+    json(route, { data: [], open_count: 0 }),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) => json(route, createMockListResponse([customer])))
+}
+
+async function shot(page: Page, testInfo: TestInfo, name: string) {
+  await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+}
+
+test.describe('Vehicle reservation details (AUT-1703)', () => {
+  test.use({ viewport: { width: 375, height: 844 } })
+
+  test('WHEN a vehicle is reserved with a validity of yesterday THEN the detail marks it expired', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await mockCommon(page)
+    const yesterday = isoDay(-1)
+    let current: unknown = freeVehicle
+    let patched: Record<string, unknown> | null = null
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}`), (route) => {
+      if (route.request().method() === 'PATCH') {
+        patched = route.request().postDataJSON() as Record<string, unknown>
+        current = reservedVehicle(String(patched.reserved_until))
+      }
+      return json(route, current)
+    })
+    await new AutoCorePage(page, DE_VEHICLE_STOCK.stockList.addVehicle).navigate(`/vehicle-stock/${VEHICLE_ID}`)
+
+    await page.getByRole('button', { name: t.reserve }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('combobox').click()
+    await page.getByText('Susi Sorglos').click()
+    await dialog.getByRole('textbox', { name: t.until }).fill(displayDay(yesterday))
+    await dialog.getByLabel(t.note).fill('Finanzierung in Prüfung')
+    await dialog.getByLabel(t.deposit).fill('500')
+    await shot(page, testInfo, 'reservation-dialog-filled-de-375')
+    await dialog.getByRole('button', { name: t.save }).click()
+
+    const summary = page.getByTestId('stock-reservation-summary')
+    await expect(summary).toContainText(`Susi Sorglos bis ${displayDay(yesterday)}`)
+    await expect(summary).toContainText('Anna Verkauf')
+    await expect(summary).toContainText('Finanzierung in Prüfung')
+    await expect(summary.getByText(t.expired)).toBeVisible()
+    expect(patched).toMatchObject({
+      reserved_for_customer_id: customer.id,
+      reserved_until: yesterday,
+      reservation_note: 'Finanzierung in Prüfung',
+      reservation_deposit: 500,
+    })
+    await expect(page.getByTestId('stock-reservation-history')).toContainText('Reserviert für Susi Sorglos')
+    await shot(page, testInfo, 'reservation-expired-detail-de-375')
+    expect(errors).toEqual([])
+  })
+
+  test('WHEN a valid reservation is shown THEN no expired badge appears', async ({ page }, testInfo) => {
+    await mockCommon(page)
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}`), (route) => json(route, reservedVehicle(isoDay(3))))
+    await new AutoCorePage(page, DE_VEHICLE_STOCK.stockList.addVehicle).navigate(`/vehicle-stock/${VEHICLE_ID}`)
+
+    await expect(page.getByTestId('stock-reservation-summary')).toContainText(`bis ${displayDay(isoDay(3))}`)
+    await expect(page.getByTestId('stock-reservation-summary').getByText(t.expired)).toHaveCount(0)
+    await expectNoPageScroll(page)
+    await shot(page, testInfo, 'reservation-valid-detail-de-375')
+  })
+
+  test('WHEN the reservation is released THEN it asks first and then frees the vehicle', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await mockCommon(page)
+    let current: unknown = reservedVehicle(isoDay(3))
+    const patches: unknown[] = []
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}`), (route) => {
+      if (route.request().method() === 'PATCH') {
+        patches.push(route.request().postDataJSON())
+        current = freeVehicle
+      }
+      return json(route, current)
+    })
+    await new AutoCorePage(page, DE_VEHICLE_STOCK.stockList.addVehicle).navigate(`/vehicle-stock/${VEHICLE_ID}`)
+
+    await page.getByRole('button', { name: t.release }).click()
+    const dialog = page.getByRole('alertdialog')
+    await expect(dialog).toContainText(t.confirm.release.title)
+    expect(patches).toHaveLength(0)
+    await shot(page, testInfo, 'reservation-release-confirm-de-375')
+
+    await dialog.getByRole('button', { name: t.confirm.release.action }).click()
+    await expect(page.getByText(t.none)).toBeVisible()
+    expect(patches).toEqual([{ reserved_for_customer_id: null }])
+    await shot(page, testInfo, 'reservation-released-de-375')
+    expect(errors).toEqual([])
+  })
+
+  test('WHEN the server rejects the reservation THEN the error shows and the dialog stays open', async ({ page }, testInfo) => {
+    await mockCommon(page)
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}`), (route) =>
+      route.request().method() === 'PATCH' ? json(route, { message: 'Konflikt' }, 409) : json(route, freeVehicle),
+    )
+    await new AutoCorePage(page, DE_VEHICLE_STOCK.stockList.addVehicle).navigate(`/vehicle-stock/${VEHICLE_ID}`)
+
+    await page.getByRole('button', { name: t.reserve }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('combobox').click()
+    await page.getByText('Susi Sorglos').click()
+    await dialog.getByRole('button', { name: t.save }).click()
+
+    await expect(page.getByText('Konflikt').first()).toBeVisible()
+    await expect(dialog).toBeVisible()
+    await shot(page, testInfo, 'reservation-save-error-de-375')
+  })
+
+  test('WHEN the list shows reserved vehicles THEN reservee, validity and the expired flag show and the expired filter is sent', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await mockCommon(page)
+    const expiredRow = {
+      ...createMockVehicleStockRow({ id: 'veh-expired', make: 'Volvo', model: 'V60', stock_status: 'RESERVED' }),
+      reserved_for_customer: { id: customer.id, first_name: 'Susi', last_name: 'Sorglos', company_name: null },
+      reserved_until: isoDay(-1),
+      reserved_by: { id: 'u-1', firstName: 'Anna', lastName: 'Verkauf', email: 'anna@example.com' },
+    }
+    const validRow = {
+      ...createMockVehicleStockRow({ id: 'veh-valid', make: 'Audi', model: 'A4', stock_status: 'RESERVED' }),
+      reserved_for_customer: { id: 'cust-max', first_name: 'Max', last_name: 'Muster', company_name: null },
+      reserved_until: isoDay(2),
+      reserved_by: null,
+    }
+    const requests: string[] = []
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/capped-count'), (route) => json(route, { count: 1, capped: false }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock'), (route) => {
+      const url = route.request().url()
+      requests.push(url)
+      if (url.includes('stock_status=RESERVATION_EXPIRED')) {
+        return json(route, { data: [expiredRow], meta: { nextCursor: null, hasNextPage: false, limit: 25 } })
+      }
+      return json(route, createMockListResponse([expiredRow, validRow]))
+    })
+    await new AutoCorePage(page, DE_VEHICLE_STOCK.stockList.addVehicle).navigate('/vehicle-stock')
+
+    await expect(page.getByTestId('stock-reservation-info')).toHaveCount(2)
+    await expect(page.getByTestId('stock-reservation-expired-badge')).toHaveCount(1)
+    await expect(page.getByTestId('stock-reservation-info').first()).toContainText(`Susi Sorglos bis ${displayDay(isoDay(-1))}`)
+    await shot(page, testInfo, 'stock-list-reservations-de-375')
+
+    await page.getByRole('combobox', { name: deVehicleStock.stockList.statusFilterAria }).click()
+    await page.getByRole('option', { name: deVehicleStock.stockList.reservationExpiredFilter }).click()
+    await expect.poll(() => requests.some((url) => url.includes('stock_status=RESERVATION_EXPIRED'))).toBe(true)
+    await expect(page.getByTestId('stock-reservation-info')).toHaveCount(1)
+    await shot(page, testInfo, 'stock-list-expired-filter-de-375')
+    expect(errors).toEqual([])
+  })
+})

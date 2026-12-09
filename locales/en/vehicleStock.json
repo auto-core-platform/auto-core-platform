@@ -30,7 +30,8 @@
       "status": "Status",
       "rowIndicator": "Vehicle"
     },
-    "openRecallBadge": "Recall open"
+    "openRecallBadge": "Recall open",
+    "reservationExpiredFilter": "Reservation expired"
   },
   "stockDetail": {
     "loading": "Loading stock vehicle...",
@@ -420,6 +421,42 @@
         "title": "Turn off portal?",
         "description": "The offer comes off the portal.",
         "confirmLabel": "Turn off"
+      }
+    }
+  },
+  "reservation": {
+    "none": "Not reserved",
+    "reserve": "Reserve",
+    "change": "Re-reserve",
+    "release": "Release",
+    "dialogTitle": "Reserve vehicle",
+    "customer": "Customer",
+    "until": "Valid until",
+    "note": "Note",
+    "deposit": "Deposit (€)",
+    "save": "Reserve",
+    "cancel": "Cancel",
+    "expired": "Expired",
+    "summaryUntil": "{{name}} until {{date}}",
+    "by": "(by {{name}})",
+    "untilShort": "until {{date}}",
+    "depositLine": "Deposit {{amount}}",
+    "history": "History",
+    "events": {
+      "RESERVED": "Reserved for {{name}}",
+      "RESERVATION_CHANGED": "Re-reserved from {{previous}} to {{name}}",
+      "RESERVATION_RELEASED": "Reservation released ({{previous}})"
+    },
+    "confirm": {
+      "change": {
+        "title": "Re-reserve?",
+        "description": "The current reservation is replaced and logged in the history.",
+        "action": "Re-reserve"
+      },
+      "release": {
+        "title": "Release reservation?",
+        "description": "The vehicle is free again. The change is logged in the history.",
+        "action": "Release"
       }
     }
   }

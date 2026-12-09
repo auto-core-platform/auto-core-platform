@@ -13863,6 +13863,10 @@ export interface components {
             location_id?: Record<string, never> | null;
             expectedLocationId?: string;
             reserved_for_customer_id?: Record<string, never> | null;
+            /** @description Last day the reservation holds (YYYY-MM-DD). */
+            reserved_until?: Record<string, never> | null;
+            reservation_note?: Record<string, never> | null;
+            reservation_deposit?: Record<string, never> | null;
             mileage?: number;
             color?: string;
             key_number?: string;

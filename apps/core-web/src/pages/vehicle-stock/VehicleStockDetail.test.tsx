@@ -100,8 +100,8 @@ describe('VehicleStockDetail (AUT-659)', () => {
     expect(table.getByText(/250,00/)).toBeInTheDocument()
   })
 
-  // Scenario 4 (reserve): the reservation is a shared-resource write, so it waits for the server and only the picker shows pending.
-  it('WHEN a customer is picked for the reservation THEN only the picker is pending and the page waits for the server', async () => {
+  // Scenario 4 (reserve): the reservation is a shared-resource write, so it waits for the server and only the dialog's save shows pending.
+  it('WHEN a customer is reserved in the dialog THEN only the save button is pending and the page waits for the server', async () => {
     let resolvePatch: ((value: unknown) => void) | undefined
     const mutateAsync = vi.fn().mockReturnValue(new Promise((resolve) => { resolvePatch = resolve }))
     vi.mocked(vehicleStockApi.usePatchVehicleStock).mockReturnValue(
@@ -110,20 +110,23 @@ describe('VehicleStockDetail (AUT-659)', () => {
     mockDetail({ data: stockVehicle })
     renderPage()
 
-    fireEvent.click(screen.getByRole('combobox'))
+    fireEvent.click(screen.getByRole('button', { name: deVehicleStock.reservation.reserve }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('combobox'))
     fireEvent.click(await screen.findByText('Pilot Customer'))
+    fireEvent.click(within(dialog).getByRole('button', { name: deVehicleStock.reservation.save }))
 
-    expect(mutateAsync).toHaveBeenCalledWith({ reserved_for_customer_id: 'cust-9' })
-    const picker = screen.getByRole('combobox')
-    expect(picker).toHaveAttribute('aria-busy', 'true')
-    expect(picker).toBeDisabled()
-    // Nothing else on the page is pending and nothing shows the reservation before the server confirmed it.
-    expect(document.querySelectorAll('[aria-busy="true"]')).toHaveLength(1)
-    expect(screen.getByRole('button', { name: deVehicleStock.stockDetail.sell })).toBeEnabled()
-    expect(screen.queryByText('Pilot Customer')).not.toBeInTheDocument()
+    expect(mutateAsync).toHaveBeenCalledWith({
+      reserved_for_customer_id: 'cust-9',
+      reserved_until: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      reservation_note: null,
+      reservation_deposit: null,
+    })
+    expect(within(dialog).getByRole('button', { name: deVehicleStock.reservation.save })).toBeDisabled()
+    expect(screen.getByRole('button', { name: deVehicleStock.stockDetail.sell, hidden: true })).toBeEnabled()
 
     await act(async () => resolvePatch?.({}))
-    expect(screen.getByRole('combobox')).not.toHaveAttribute('aria-busy', 'true')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   // Scenario 2/3 for the stock detail: the editor closes at once, a rejection leaves a marker and a 403 gets the permission text.

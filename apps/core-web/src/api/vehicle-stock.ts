@@ -20,7 +20,15 @@ type VehicleStockCursorFilters = { search?: string; stock_status?: string }
 type VehicleStockCursorParams = VehicleStockCursorFilters & { sortField?: string; sortDirection?: 'asc' | 'desc' }
 
 /** Statuses of the filter select. ON_ORDER also lists the draft purchases, which only the offset list can merge in. */
-export const VEHICLE_STOCK_STATUS_OPTIONS = ['IN_STOCK', 'RESERVED', 'IN_PREP', 'SOLD', 'ON_ORDER'] as const
+export const RESERVATION_EXPIRED_FILTER = 'RESERVATION_EXPIRED'
+export const VEHICLE_STOCK_STATUS_OPTIONS = [
+  'IN_STOCK',
+  'RESERVED',
+  RESERVATION_EXPIRED_FILTER,
+  'IN_PREP',
+  'SOLD',
+  'ON_ORDER',
+] as const
 export const VEHICLE_STOCK_SEARCH_FILTER_FIELDS = ['vin', 'plate', 'make', 'model', 'color']
 const VEHICLE_STOCK_CURSOR_SORT_FIELDS = new Set(['make', 'model', 'year', 'vin', 'plate', 'color', 'stock_status', 'updatedAt'])
 
@@ -160,6 +168,10 @@ export type VehicleStockRow = {
     last_name: string
     company_name?: string | null
   } | null
+  /** Last valid day of the reservation (`yyyy-MM-dd` or ISO timestamp). */
+  reserved_until?: string | null
+  reservation_note?: string | null
+  reserved_by?: { id: string; firstName: string | null; lastName: string | null; email: string } | null
 }
 
 export type VehicleStockListResponse = {
@@ -180,6 +192,19 @@ export type VehicleLedgerEntry = {
   notes: string | null
 }
 
+export type VehicleReservationEvent = 'RESERVED' | 'RESERVATION_CHANGED' | 'RESERVATION_RELEASED'
+
+export type VehicleReservationEntry = {
+  id: string
+  occurred_at: string
+  event: VehicleReservationEvent | null
+  actor_email: string | null
+  customer_name: string | null
+  previous_customer_name: string | null
+  reserved_until: string | null
+  note: string | null
+}
+
 export type VehicleStockDetail = VehicleStockRow & {
   cost_basis: string | number
   key_number: string | null
@@ -191,6 +216,9 @@ export type VehicleStockDetail = VehicleStockRow & {
   nova_class?: string | null
   emission_class?: string | null
   reserved_for_customer_id: string | null
+  reservation_deposit?: string | number | null
+  reserved_at?: string | null
+  reservation_history?: VehicleReservationEntry[]
   location_id: string | null
   ledger_entries: VehicleLedgerEntry[]
   purchases: Array<{ id: string; purchase_number: string; status: string }>
@@ -309,6 +337,9 @@ export type PatchVehiclePurchaseInput = Partial<CreateVehiclePurchaseInput>
 export type PatchVehicleStockInput = {
   location_id?: string | null
   reserved_for_customer_id?: string | null
+  reserved_until?: string | null
+  reservation_note?: string | null
+  reservation_deposit?: number | null
   mileage?: number
   color?: string
   key_number?: string

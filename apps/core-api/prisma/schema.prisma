@@ -380,6 +380,7 @@ model User {
   siteMemberships                   SiteMembership[]
   platformAdmin                     PlatformAdmin?
   employees                         Employee[]
+  vehiclesReserved                  Vehicle[]                    @relation("VehicleReservedBy")
   transfersRequested                StockTransfer[]              @relation("StockTransferRequestedBy")
   transfersApproved                 StockTransfer[]              @relation("StockTransferApprovedBy")
   transfersShipped                  StockTransfer[]              @relation("StockTransferShippedBy")
@@ -2717,6 +2718,13 @@ model Vehicle {
   location                        StorageLocation?                @relation("VehicleLot", fields: [tenant_id, site_id, location_id], references: [tenant_id, site_id, id], onDelete: Restrict)
   reserved_for_customer_id        String?
   reserved_for_customer           Customer?                       @relation("VehicleStockReservation", fields: [tenant_id, reserved_for_customer_id], references: [tenant_id, id], onDelete: SetNull)
+  /// AUT-1703: last day the reservation holds; past it the reservation counts as expired (Vienna day).
+  reserved_until                  DateTime?                       @db.Date
+  reservation_note                String?
+  reservation_deposit             Decimal?                        @db.Decimal(12, 2)
+  reserved_at                     DateTime?
+  reserved_by_user_id             String?
+  reserved_by                     User?                           @relation("VehicleReservedBy", fields: [reserved_by_user_id], references: [id], onDelete: SetNull)
   invoices                        Invoice[]
   sales_orders                    SalesOrder[]
   workshop_orders                 WorkshopOrder[]
@@ -2752,6 +2760,8 @@ model Vehicle {
   @@index([tenant_id])
   @@index([tenant_id, national_code])
   @@index([tenant_id, inventory_role, stock_status])
+  @@index([tenant_id, stock_status, reserved_until])
+  @@index([reserved_by_user_id])
   @@index([tenant_id, site_id, stock_received_at])
   @@index([tenant_id, hsn, tsn])
   @@index([tenant_id, site_id])

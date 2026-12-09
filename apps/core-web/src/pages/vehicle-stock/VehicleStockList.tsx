@@ -10,9 +10,11 @@ import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { StatusBadge, formatStatusLabel } from '@/components/status/StatusBadge'
 import { Badge } from '@/components/ui/badge'
+import { ReservationListInfo } from './ReservationListInfo'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useVehicleStockListState } from '@/api/vehicle-stock-list'
 import {
+  RESERVATION_EXPIRED_FILTER,
   VEHICLE_STOCK_STATUS_OPTIONS,
   useDeleteVehiclePurchase,
   vehiclePurchaseDetailQueryOptions,
@@ -160,6 +162,7 @@ export default function VehicleStockList() {
             {row.original.stock_status && row.original.stock_status !== 'IN_STOCK' ? (
               <StatusBadge status={row.original.stock_status} />
             ) : null}
+            <ReservationListInfo row={row.original} />
             {(row.original.open_notice_count ?? 0) > 0 ? (
               <Badge variant="destructive" data-testid="stock-open-recall-badge">
                 {t('stockList.openRecallBadge')}
@@ -209,7 +212,7 @@ export default function VehicleStockList() {
             <SelectItem value="_all">{t('stockList.allStatuses')}</SelectItem>
             {VEHICLE_STOCK_STATUS_OPTIONS.map((status) => (
               <SelectItem key={status} value={status}>
-                {formatStatusLabel(status)}
+                {status === RESERVATION_EXPIRED_FILTER ? t('stockList.reservationExpiredFilter') : formatStatusLabel(status)}
               </SelectItem>
             ))}
           </SelectContent>
