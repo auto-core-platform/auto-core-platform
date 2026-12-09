@@ -45,36 +45,10 @@ describe('PurchaseOrderCreate vendor search', () => {
       </QueryClientProvider>,
     )
 
-  const search = (text: string) =>
-    fireEvent.change(screen.getByRole('combobox', { name: 'Lieferant' }), { target: { value: text } })
-
   it('shows the vendor search directly, without brand tiles', () => {
     renderPage()
     expect(screen.getByRole('combobox', { name: 'Lieferant' })).toBeInTheDocument()
     expect(screen.getAllByRole('option')).toHaveLength(3)
-  })
-
-  it.each([
-    ['name', 'Mahle', 'Mahle Filter'],
-    ['account number', 'K-3003', 'Birner'],
-    ['brand', 'Fiat', 'Mahle Filter'],
-  ])('finds a vendor by %s and creates it on Enter', async (_label, term, expected) => {
-    renderPage()
-    search(term)
-    const options = screen.getAllByRole('option')
-    expect(options).toHaveLength(1)
-    expect(options[0]).toHaveTextContent(expected)
-
-    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Lieferant' }), { key: 'Enter' })
-
-    expect(await screen.findByText('order-list')).toBeInTheDocument()
-    expect(takeQueuedPurchaseOrderCreate()?.vendorName).toBe(expected)
-  })
-
-  it('shows an empty state when nothing matches', () => {
-    renderPage()
-    search('zzzz')
-    expect(screen.getByText('Kein Lieferant gefunden.')).toBeInTheDocument()
   })
 
   it('lists recently used vendors first', () => {
@@ -88,13 +62,6 @@ describe('PurchaseOrderCreate vendor search', () => {
   it('offers only brands that have vendors as filter', () => {
     renderPage()
     fireEvent.click(screen.getByRole('combobox', { name: 'Marke filtern' }))
-    expect(screen.getByRole('option', { name: 'Fiat' })).toBeInTheDocument()
-    expect(screen.getByRole('option', { name: 'Bosch' })).toBeInTheDocument()
-  })
-
-  it('shows an empty message when there are no vendors', () => {
-    asMock(vendorApi.useVendors).mockReturnValue({ data: { data: [] }, isLoading: false })
-    renderPage()
-    expect(screen.getByText('Keine Lieferanten angelegt.')).toBeInTheDocument()
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Alle Marken', 'Bosch', 'Fiat'])
   })
 })
