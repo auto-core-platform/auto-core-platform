@@ -80,9 +80,9 @@ test.describe('Rechnung ausstellen needs confirmation (AUT-2024)', () => {
     await expect(dialog.getByText('Erika Muster')).toBeVisible()
     // AUT-2423: totals come from the invoice (items are empty, so client-side lines would show 0).
     const summary = dialog.getByTestId('issue-confirm-summary')
-    await expect(summary).toContainText(/100,00\s*€/)
-    await expect(summary).toContainText(/20,00\s*€/)
-    await expect(summary).toContainText(/120,00\s*€/)
+    await expect(summary).toContainText(/€\s*100,00/)
+    await expect(summary).toContainText(/€\s*20,00/)
+    await expect(summary).toContainText(/€\s*120,00/)
     expect(issueRequests).toEqual([])
     expect(await pageOverflow(page)).toBe(0)
     expect(await controlsShorterThan44(dialog), 'dialog controls under 44px').toEqual([])
