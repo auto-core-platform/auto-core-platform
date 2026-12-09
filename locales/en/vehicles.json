@@ -282,6 +282,8 @@
     "engineCode": "Engine code",
     "makeRequired": "Enter a make",
     "modelRequired": "Enter a model",
+    "yearRange": "Enter a year between {{min}} and {{max}}",
+    "yearHint": "Required. Taken from the first registration if entered.",
     "makePlaceholder": "Toyota",
     "modelPlaceholder": "Corolla",
     "customer": "Customer",
@@ -295,7 +297,6 @@
     "moreDetails": "More details",
     "requiredNote": "* Required",
     "yearRequired": "Enter a year",
-    "yearInvalid": "Enter a whole-number year from 1900 to 2100",
     "co2OutOfRange": "Enter CO₂ as a whole number from 0 to 600"
   },
   "pickerlSection": {

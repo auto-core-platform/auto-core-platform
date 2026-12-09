@@ -282,6 +282,8 @@
     "engineCode": "Motorcode",
     "makeRequired": "Marke angeben",
     "modelRequired": "Modell angeben",
+    "yearRange": "Baujahr zwischen {{min}} und {{max}} angeben",
+    "yearHint": "Pflicht. Kommt aus der Erstzulassung, falls eingetragen.",
     "makePlaceholder": "Toyota",
     "modelPlaceholder": "Corolla",
     "customer": "Kunde",
@@ -295,7 +297,6 @@
     "moreDetails": "Weitere Angaben",
     "requiredNote": "* Pflichtfeld",
     "yearRequired": "Baujahr angeben",
-    "yearInvalid": "Baujahr als ganze Zahl von 1900 bis 2100 angeben",
     "co2OutOfRange": "CO₂ als ganze Zahl von 0 bis 600 angeben"
   },
   "pickerlSection": {
