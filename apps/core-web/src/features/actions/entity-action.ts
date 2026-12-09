@@ -202,12 +202,15 @@ export const ENTITY_ACTION_IDS = {
   hrLeaveNextYear: 'hrLeave.nextYear',
   hrLeaveCancel: 'hrLeave.cancel',
   vehicleStockReports: 'vehicleStock.reports',
+  vehicleStockSales: 'vehicleStock.sales',
   vehicleStockCreatePurchase: 'vehicleStock.createPurchase',
   vehicleStockDeleteDraft: 'vehicleStock.deleteDraft',
   vehicleStockBack: 'vehicleStock.back',
   vehicleStockListing: 'vehicleStock.listing',
   vehicleStockPrep: 'vehicleStock.stockPrep',
   vehicleStockSell: 'vehicleStock.sell',
+  vehicleStockCostAdd: 'vehicleStock.costAdd',
+  vehicleStockCostReverse: 'vehicleStock.costReverse',
   vehicleStockReportsStock: 'vehicleStockReports.stock',
   vehicleStockReportsExportCsv: 'vehicleStockReports.exportCsv',
   vehicleStockReportsShowAge: 'vehicleStockReports.showAge',
@@ -321,6 +324,8 @@ export type EntityActionDefinition<TRecord, TRunContext> = {
   isEnabled: (record: TRecord) => boolean
   /** `disable` keeps a permitted action visible but not runnable (page button and Cmd+K). */
   whenUnavailable?: 'hide' | 'disable' | ((record: TRecord) => 'hide' | 'disable')
+  /** Why a disabled action cannot run; the page shows it as visible text (not yet used by the shared button or Cmd+K). */
+  unavailableReason?: (record: TRecord) => string | undefined
   children?: EntityActionChildren<TRecord, TRunContext>
   run: (record: TRecord, context: TRunContext) => void | Promise<void>
 } & EntityActionConfirmationVariant<TRecord>

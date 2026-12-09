@@ -50,6 +50,9 @@ type VehicleListResponse = {
   }
 }
 
+/** Kind filter of the vehicle list (AUT-1758): customer vehicles, dealer stock or both. */
+export type VehicleKind = 'customer' | 'stock' | 'all'
+
 export const vehicleKeys = {
   all: ['vehicles'] as const,
   lists: () => [...vehicleKeys.all, 'list'] as const,
@@ -127,7 +130,7 @@ export function useEndVehicleParty(vehicleId: string) {
   })
 }
 
-export function useOpenPickerlWorkshopOrder(vehicleId: string) {
+export function useOpenPickerlWorkshopOrder(vehicleId: string, enabled = true) {
   return useQuery<OpenPickerlWorkshopOrder | null>({
     queryKey: vehicleKeys.openPickerlOrder(vehicleId),
     queryFn: async () => {
@@ -135,17 +138,17 @@ export function useOpenPickerlWorkshopOrder(vehicleId: string) {
       if (!response.ok) throw new Error('Failed to check for an open Pickerl order')
       return response.json() as Promise<OpenPickerlWorkshopOrder | null>
     },
-    enabled: Boolean(vehicleId),
+    enabled: Boolean(vehicleId) && enabled,
   })
 }
 
 export function useVehicles(
   queryParams?: DataTableQueryParams,
-  options?: { enabled?: boolean; offsetEpisodeKey?: string; fresh?: boolean; scopeDigest?: string },
+  options?: { enabled?: boolean; offsetEpisodeKey?: string; fresh?: boolean; scopeDigest?: string; vehicleKind?: VehicleKind },
 ) {
   const scopeDigest = options?.scopeDigest
   return useQuery<VehicleListResponse>({
-    queryKey: scopedOffsetKey(vehicleKeys.list(queryParams), scopeDigest),
+    queryKey: scopedOffsetKey([...vehicleKeys.list(queryParams), options?.vehicleKind ?? 'all'], scopeDigest),
     enabled: options?.enabled ?? true,
     ...(options?.fresh ? { staleTime: 0 } : {}),
     placeholderData: keepPreviousData,
@@ -155,6 +158,7 @@ export function useVehicles(
           const url = buildDataTableUrl('/api/vehicles', queryParams, {
             searchFallbackFilterFields: ['make', 'model', 'vin', 'plate'],
             maxPageSize: MAX_VEHICLE_LIST_PAGE_SIZE,
+            extraParams: options?.vehicleKind ? { vehicleKind: options.vehicleKind } : undefined,
           })
           const response = await fetchWithAuth(url)
           if (!response.ok) throw new Error('Failed to fetch vehicles')
@@ -170,7 +174,7 @@ export function vehicleDetailQueryOptions<TVehicle = Vehicle>(id: string) {
   return {
     queryKey: vehicleKeys.detail(id),
     queryFn: async () => {
-      const response = await fetchWithAuth(`/api/vehicles/${id}`)
+      const response = await fetchWithAuth(`/api/vehicles/${encodeURIComponent(id)}`)
       if (!response.ok) throw new Error('Failed to fetch vehicle')
       return response.json() as Promise<TVehicle>
     },

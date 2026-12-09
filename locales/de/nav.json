@@ -19,7 +19,9 @@
   },
   "aria": {
     "mainNavigation": "Hauptnavigation",
-    "navigatedTo": "Navigiert zu {{title}}"
+    "navigatedTo": "Navigiert zu {{title}}",
+    "stockTransfersOpenSteps_one": "{{count}} offener Schritt",
+    "stockTransfersOpenSteps_other": "{{count}} offene Schritte"
   },
   "phoneNav": {
     "aria": "Schnellzugriff",

@@ -5,6 +5,7 @@ import { useDeleteVendor } from '@/api/vendors'
 import { useCustomerNoteActionMutations } from '@/features/actions/customer-note-actions'
 import { useVehiclePartyEnd } from '@/features/actions/customer-vehicle-page-actions'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { buildActionDialogHref } from '@/features/actions/use-action-dialog-param'
 import { useInvoicePdfActionContext } from '@/features/actions/invoice-actions'
 import {
   openPurchaseOrderDialogParam,
@@ -103,6 +104,10 @@ export function usePaletteContextRunContexts(
       },
     },
     invoice: isDownloadingInvoice ? undefined : { ...invoice, navigate },
-    vehicleStock: { navigate, startPrep },
+    vehicleStock: {
+      navigate,
+      startPrep,
+      openCostDialog: () => navigate(buildActionDialogHref(location.pathname, ENTITY_ACTION_IDS.vehicleStockCostAdd, location.search), { replace: true }),
+    },
   }
 }

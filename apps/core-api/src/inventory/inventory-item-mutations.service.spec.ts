@@ -274,7 +274,9 @@ describe('InventoryItemMutationsService', () => {
   it('books the last EK when no average exists and null when nothing is known', async () => {
     prisma.catalogItem.findFirst.mockResolvedValue({ id: 'item-1' });
     tx.inventoryValuation.findFirst.mockResolvedValue(null);
-    valuationService.resolveLastEk.mockResolvedValueOnce(new Prisma.Decimal('7.5'));
+    valuationService.resolveLastEk.mockResolvedValueOnce(
+      new Prisma.Decimal('7.5'),
+    );
 
     await service.receiveStock('item-1', { locationId: 'loc-1', quantity: 1 });
     await service.receiveStock('item-1', { locationId: 'loc-1', quantity: 1 });
@@ -704,5 +706,20 @@ describe('InventoryItemMutationsService', () => {
     ).rejects.toMatchObject({
       response: { code: 'CATALOG_ITEM_SKU_TAKEN' },
     });
+  });
+
+  it('rejects an unknown unit on update before touching the database', async () => {
+    await expect(
+      service.updateItem('item-1', {
+        sku: 'NEW',
+        name: 'New name',
+        cost_price: 3,
+        retail_price: 4,
+        unit: 'banane',
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'INVENTORY_UNIT_INVALID' },
+    });
+    expect(tx.catalogItem.update).not.toHaveBeenCalled();
   });
 });

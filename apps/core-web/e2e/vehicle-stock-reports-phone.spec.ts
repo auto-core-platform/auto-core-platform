@@ -13,7 +13,7 @@ const AGE_ROW = {
   stock_status: 'IN_STOCK', days_in_stock: 220, cost_basis: '23500.00', asking_price: '25900.00', location: 'Hof Süd',
 };
 const MARGIN_ROW = {
-  id: 'sale-1', sale_number: 'VS-2026-0042', vehicle_id: 'veh-peugeot', make: 'Peugeot', model: '3008', year: 2020,
+  id: 'sale-1', sale_number: 'VS-2026-0042', vehicle_id: 'veh-peugeot', buyer_name: 'Erika Beispiel', make: 'Peugeot', model: '3008', year: 2020,
   inventory_role: 'USED', invoice_date: '2026-12-06T00:00:00.000Z', sale_price: '19250.00', cost_basis_snapshot: '16265.00',
   gross_margin_eur: '2985.00', gross_margin_percent: '15.50', days_to_sell: 41, margin_taxed: false,
 };
@@ -33,6 +33,10 @@ async function mockApi(page: Page, opts: { empty?: boolean } = {}) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/margin'), (route) =>
     json(route, { data: opts.empty ? [] : [MARGIN_ROW], meta: META, totals: TOTALS }),
   );
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-sales/sale-1'), (route) =>
+    json(route, { id: 'sale-1', sale_number: 'VS-2026-0042', status: 'INVOICED', vehicle_id: 'veh-peugeot', customer_id: 'buyer-1', sale_price: 19250, buyer_is_consumer: true, trade_in_purchase: null, customer: { id: 'buyer-1', type: 'PRIVATE', first_name: 'Test', last_name: 'Customer', email: null } }),
+  );
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-peugeot/notices'), (route) => json(route, { data: [], open_count: 0 }));
   for (const id of ['veh-volvo', 'veh-peugeot']) {
     await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${id}`), (route) =>
       json(route, { id, year: 2021, make: 'Volvo', model: 'V60', stock_status: 'IN_STOCK', inventory_role: 'USED', ledger_entries: [], purchases: [], sales: [], workshop_orders: [] }),
@@ -63,7 +67,7 @@ test('Standzeit: card shows vehicle, days and cost basis and opens the vehicle (
   expect(errors).toEqual([]);
 });
 
-test('Rohertrag: card shows vehicle, gross margin EUR and percent, date and opens the vehicle (390)', async ({ page }, testInfo) => {
+test('Rohertrag: card shows vehicle, gross margin EUR and percent, date and opens the sale (390)', async ({ page }, testInfo) => {
   const errors = trackErrors(page);
   await mockApi(page);
   await page.goto('/vehicle-stock/reports');
@@ -72,11 +76,12 @@ test('Rohertrag: card shows vehicle, gross margin EUR and percent, date and open
   await expect(card).toContainText('2.985');
   await expect(card).toContainText('15,5');
   await expect(card).toContainText('VS-2026-0042');
+  await expect(card).toContainText('Erika Beispiel');
   await expect(page.getByRole('table')).toBeHidden();
   await expectNoPageScroll(page);
   await testInfo.attach('vehicle-stock-reports-margin-cards-de-390', { body: await page.screenshot(), contentType: 'image/png' });
   await card.tap();
-  await expect(page).toHaveURL(/\/vehicle-stock\/veh-peugeot$/);
+  await expect(page).toHaveURL(/\/vehicle-stock\/sales\/sale-1$/);
   expect(errors).toEqual([]);
 });
 
