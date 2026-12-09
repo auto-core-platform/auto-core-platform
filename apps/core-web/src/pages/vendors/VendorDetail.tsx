@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft, FileUp, Package, ReceiptText } from 'lucide-react'
 import { useAccess } from '@/access/use-access'
-import { canCreatePurchaseOrder } from '@/features/actions/action-role-predicates'
+import { canCreateBillFromPurchaseOrder, canCreatePurchaseOrder, canUpdateVendor } from '@/features/actions/action-role-predicates'
 import { useVendor, useVendorArticles } from '@/api/vendors'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -41,6 +41,7 @@ export default function VendorDetail() {
   const { id } = useParams<{ id: string }>()
   const { data: vendor, isLoading, error } = useVendor<VendorDetailResponse>(id ?? '')
   const { data: articles = [], isLoading: isLoadingArticles } = useVendorArticles(vendor?.id)
+  const canEdit = canUpdateVendor(access)
   const { brandIds, saveField, changeBrands, isUpdating, failures, retryField, dismissField } = useVendorDetailActions(vendor)
 
   if (isLoading) {
@@ -71,6 +72,7 @@ export default function VendorDetail() {
         description={t('vendors.detail.idLabel', { ns: 'finance', idShort: vendor.id.substring(0, 8) })}
         actions={
           <>
+          {canEdit && (
           <Button variant='outline' className='max-sm:min-h-11' asChild>
             <Link
               to={`/settings/data-import?entity=SUPPLIER_PRICE_LIST&vendorId=${vendor.id}`}
@@ -79,6 +81,7 @@ export default function VendorDetail() {
               <FileUp className='mr-2 h-4 w-4' /> {t('vendors.detail.importPriceList', { ns: 'finance' })}
             </Link>
           </Button>
+          )}
           {canCreatePurchaseOrder(access) && (
             <Button className='max-sm:min-h-11' asChild>
               <Link
@@ -89,6 +92,7 @@ export default function VendorDetail() {
               </Link>
             </Button>
           )}
+          {canCreateBillFromPurchaseOrder(access) && (
           <Button variant='outline' className='max-sm:min-h-11' asChild>
             <Link
               to={`/purchase-bills/new?vendorId=${vendor.id}`}
@@ -97,6 +101,7 @@ export default function VendorDetail() {
               <ReceiptText className='mr-2 h-4 w-4' /> {t('vendors.detail.purchaseBill', { ns: 'finance' })}
             </Link>
           </Button>
+          )}
           </>
         }
       />
@@ -105,6 +110,7 @@ export default function VendorDetail() {
         <div className='space-y-6 lg:col-span-1'>
           <VendorContactCard
             vendor={vendor}
+            canEdit={canEdit}
             onSaveField={saveField}
             failures={failures}
             onRetryField={retryField}
@@ -132,7 +138,7 @@ export default function VendorDetail() {
               <VendorInvoicesTab invoices={vendor.purchase_invoices ?? []} />
             </TabsContent>
             <TabsContent value='brands' className='mt-4'>
-              <VendorBrandsTab vendor={vendor} brandIds={brandIds} isUpdating={isUpdating} onChange={changeBrands} />
+              <VendorBrandsTab vendor={vendor} canEdit={canEdit} brandIds={brandIds} isUpdating={isUpdating} onChange={changeBrands} />
             </TabsContent>
             <TabsContent value='articles' className='mt-4'>
               <VendorArticlesTab articles={articles} isLoading={isLoadingArticles} />

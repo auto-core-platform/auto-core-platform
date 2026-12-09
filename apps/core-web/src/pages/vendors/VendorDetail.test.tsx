@@ -171,6 +171,21 @@ describe('VendorDetail Price List & Articles integration', () => {
     }
   })
 
+  it('AUT-1827: DEMO (read only) sees no price-list, bill or inline edit entry', () => {
+    roleMock.role = 'DEMO'
+    renderComponent()
+    expect(screen.getByRole('heading', { name: 'Stahlgruber GmbH' })).toBeInTheDocument()
+    expect(document.querySelector('[data-action-id="vendor.importPriceList"]')).toBeNull()
+    expect(document.querySelector('[data-action-id="vendor.newPurchaseBill"]')).toBeNull()
+    expect(screen.queryByLabelText('Lieferantenname')).toBeNull()
+  })
+
+  it('AUT-1827: ADMIN keeps the price-list, bill and inline edit entries', () => {
+    renderComponent()
+    expect(document.querySelector('[data-action-id="vendor.importPriceList"]')).not.toBeNull()
+    expect(document.querySelector('[data-action-id="vendor.newPurchaseBill"]')).not.toBeNull()
+  })
+
   it('renders "+ Preisliste importieren" action button with preselected vendorId link', () => {
     renderComponent()
 
