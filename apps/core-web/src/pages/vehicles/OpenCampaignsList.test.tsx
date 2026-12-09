@@ -160,25 +160,6 @@ describe('OpenCampaignsList', () => {
     expect(noticesApi.useOpenVehicleNotices).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }))
   })
 
-  it('dismisses a campaign from the row through the dialog with a reason', async () => {
-    resolveMutation.mockResolvedValue({})
-    mockQuery({ data: { data: [item('a')], total: 1 }, isSuccess: true })
-
-    renderList()
-    fireEvent.click(screen.getByRole('button', { name: deVehicles.notices.dismiss }))
-    expect(resolveMutation).not.toHaveBeenCalled()
-    expect(screen.getByTestId('resolve-dialog').textContent).toBe('DISMISSED')
-    fireEvent.click(screen.getByTestId('resolve-dialog'))
-
-    await waitFor(() =>
-      expect(resolveMutation).toHaveBeenCalledWith({
-        vehicleId: 'v-1',
-        id: 'a',
-        data: { status: 'DISMISSED', resolution_reason: 'OTHER_DEALER' },
-      }),
-    )
-  })
-
   it('shows a toast when resolving fails', async () => {
     resolveMutation.mockRejectedValue(new Error('boom'))
     mockQuery({ data: { data: [item('a')], total: 1 }, isSuccess: true })

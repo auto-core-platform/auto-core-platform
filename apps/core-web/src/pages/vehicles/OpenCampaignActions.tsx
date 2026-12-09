@@ -34,7 +34,7 @@ export function useOpenCampaignActions(rows: readonly OpenCampaignRow[]) {
         ),
       )
       const failed = targets.filter((_row, index) => results[index]?.status === 'rejected')
-      setSelected(new Set(failed.map((row) => row.id)))
+      if (bulk) setSelected(new Set(failed.map((row) => row.id)))
       setResolving(null)
       if (!bulk) {
         const rejected = results[0]

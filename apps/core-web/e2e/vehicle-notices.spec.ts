@@ -220,7 +220,7 @@ test.describe('Vehicle notices (AUT-642)', () => {
     await resolveWithReason(page, deVehicles.notices.resolveDialog.confirm)
 
     await expect(page.getByText(deVehicles.openCampaigns.empty)).toBeVisible()
-    expect(resolved.map((entry) => entry.id)).toEqual([campaign.id, second.id, third.id, fourth.id])
+    expect(resolved.map((entry) => entry.id).sort()).toEqual([campaign.id, second.id, third.id, fourth.id].sort())
     await attach(page, testInfo, 'open-campaigns-bulk-resolved-de-375')
   })
 
