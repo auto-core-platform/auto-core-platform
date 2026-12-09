@@ -1,7 +1,7 @@
 import { accessForRole } from '@/access/test-access'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as vehicleStockApi from '@/api/vehicle-stock'
 import { triggerBlobDownload } from '@/lib/download'
@@ -12,6 +12,32 @@ vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN'),
 vi.mock('@/lib/download', () => ({ triggerBlobDownload: vi.fn() }))
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+
+type MarginRowOverrides = Partial<Record<string, unknown>>
+
+function mockMarginReport(rows: MarginRowOverrides[], totals: Record<string, unknown> = {}) {
+  const count = rows.length
+  vi.mocked(vehicleStockApi.useVehicleStockMarginReport).mockReturnValue({
+    data: {
+      data: rows,
+      meta: { total: count, page: 1, limit: 25, pageSize: 25, totalPages: count ? 1 : 0, pageCount: count ? 1 : 0 },
+      totals: {
+        count, gross_margin_total: '0.00', gross_margin_average: null,
+        gross_margin_known_count: 0, gross_margin_unknown_count: 0, by_inventory_role: {}, ...totals,
+      },
+    },
+    isLoading: false,
+  } as unknown as ReturnType<typeof vehicleStockApi.useVehicleStockMarginReport>)
+}
+
+function marginRow(overrides: MarginRowOverrides = {}) {
+  return {
+    id: 'sale-1', sale_number: 'VS-1', vehicle_id: 'vehicle-1', buyer_name: 'Max Muster', make: 'Audi',
+    model: 'A4', year: 2020, inventory_role: 'USED', invoice_date: '2026-10-05T00:00:00.000Z',
+    sale_price: '9500.00', cost_basis_snapshot: '10000.00', gross_margin_eur: '-500.00',
+    gross_margin_percent: '-5.00', days_to_sell: 40, margin_taxed: true, ...overrides,
+  }
+}
 
 function renderPage() {
   return render(
@@ -156,25 +182,14 @@ describe('VehicleStockReportsPage', () => {
   })
 
   it('exports the exact visible invoiced margin rows as German semicolon CSV', async () => {
-    vi.mocked(vehicleStockApi.useVehicleStockMarginReport).mockReturnValue({
-      data: {
-        data: [{
-          id: 'sale-1', sale_number: 'VS-1', vehicle_id: 'vehicle-1', buyer_name: 'Max Muster', make: 'Audi',
-          model: 'A4', year: 2020, inventory_role: 'USED', invoice_date: '2026-10-05T00:00:00.000Z',
-          sale_price: '9500.00', cost_basis_snapshot: '10000.00', gross_margin_eur: '-500.00',
-          gross_margin_percent: '-5.00', days_to_sell: 40, margin_taxed: true,
-        }],
-        meta: { total: 1, page: 1, limit: 25, pageSize: 25, totalPages: 1, pageCount: 1 },
-        totals: {
-          count: 1, gross_margin_total: '-500.00', gross_margin_average: '-500.00',
-          gross_margin_known_count: 1, gross_margin_unknown_count: 0, by_inventory_role: {},
-        },
-      },
-      isLoading: false,
-    } as unknown as ReturnType<typeof vehicleStockApi.useVehicleStockMarginReport>)
+    mockMarginReport([marginRow()], {
+      gross_margin_total: '-500.00', gross_margin_average: '-500.00', gross_margin_known_count: 1,
+    })
     renderPage()
     fireEvent.click(screen.getByRole('tab', { name: 'Rohertrag' }))
     expect(screen.getByText('VS-1')).toBeInTheDocument()
+    expect(within(screen.getByRole('table')).getByText('Käufer')).toBeInTheDocument()
+    expect(within(screen.getByRole('table')).getByText('Max Muster')).toBeInTheDocument()
     expect(within(screen.getByRole('table')).getAllByText(/^-€\s500,00$/).length).toBeGreaterThanOrEqual(1)
     expect(within(screen.getByRole('table')).getAllByText(/^-5\s%$/).length).toBeGreaterThanOrEqual(1)
     expect(within(screen.getByRole('table')).getByText('Gebraucht')).toBeInTheDocument()
@@ -192,53 +207,12 @@ describe('VehicleStockReportsPage', () => {
   })
 
   it('shows how many sales have a known cost basis in margin totals', () => {
-    vi.mocked(vehicleStockApi.useVehicleStockMarginReport).mockReturnValue({
-      data: {
-        data: [],
-        meta: { total: 2, page: 1, limit: 25, pageSize: 25, totalPages: 1, pageCount: 1 },
-        totals: {
-          count: 2, gross_margin_total: '1666.67', gross_margin_average: '1666.67',
-          gross_margin_known_count: 1, gross_margin_unknown_count: 1, by_inventory_role: {},
-        },
-      },
-      isLoading: false,
-    } as unknown as ReturnType<typeof vehicleStockApi.useVehicleStockMarginReport>)
+    mockMarginReport([], {
+      count: 2, gross_margin_total: '1666.67', gross_margin_average: '1666.67',
+      gross_margin_known_count: 1, gross_margin_unknown_count: 1,
+    })
     renderPage()
     fireEvent.click(screen.getByRole('tab', { name: 'Rohertrag' }))
     expect(screen.getByText('Rohertrag gesamt (1/2 bekannt):')).toBeInTheDocument()
-  })
-
-  it('WHEN opened with ?tab=margin THEN the sales list shows buyer and a row opens the sale', () => {
-    vi.mocked(vehicleStockApi.useVehicleStockMarginReport).mockReturnValue({
-      data: {
-        data: [{
-          id: 'sale-1', sale_number: 'VS-1', vehicle_id: 'vehicle-1', buyer_name: 'Max Muster', make: 'Volvo',
-          model: 'V60', year: 2021, inventory_role: 'USED', invoice_date: '2026-10-05T00:00:00.000Z',
-          sale_price: '9500.00', cost_basis_snapshot: '9000.00', gross_margin_eur: '500.00',
-          gross_margin_percent: '5.00', days_to_sell: 40, margin_taxed: false,
-        }],
-        meta: { total: 1, page: 1, limit: 25, pageSize: 25, totalPages: 1, pageCount: 1 },
-        totals: {
-          count: 1, gross_margin_total: '500.00', gross_margin_average: '500.00',
-          gross_margin_known_count: 1, gross_margin_unknown_count: 0, by_inventory_role: {},
-        },
-      },
-      isLoading: false,
-    } as unknown as ReturnType<typeof vehicleStockApi.useVehicleStockMarginReport>)
-    render(
-      <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={['/vehicle-stock/reports?tab=margin']}>
-          <Routes>
-            <Route path="/vehicle-stock/reports" element={<VehicleStockReportsPage />} />
-            <Route path="/vehicle-stock/sales/:id" element={<div>sale-detail-opened</div>} />
-          </Routes>
-        </MemoryRouter>
-      </QueryClientProvider>,
-    )
-    const table = screen.getByRole('table')
-    expect(within(table).getByText('Käufer')).toBeInTheDocument()
-    expect(within(table).getByText('Max Muster')).toBeInTheDocument()
-    fireEvent.click(within(table).getByText('VS-1'))
-    expect(screen.getByText('sale-detail-opened')).toBeInTheDocument()
   })
 })

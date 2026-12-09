@@ -2,6 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { createMockListResponse, createMockVehicleStockRow } from './utils/mock-factories';
 import { pageOverflow } from './utils/phone-layout';
+import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake';
+import { trackErrors } from './utils/track-errors';
 
 /** AUT-1696: no dead "Verkauft" filter; sold vehicles of a period are reachable from the stock list. */
 
@@ -19,7 +21,14 @@ const totals = (count: number) => ({
 async function mockApis(page: Page, rows: unknown[]) {
   const json = (body: unknown) => (route: { fulfill: (o: object) => Promise<void> }) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+  await ensureDefaultScopeContextHandshake(page);
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), json([]));
+  await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), json([]));
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/stock-age'), json({
+    data: [],
+    meta: { total: 0, page: 1, limit: 25, pageSize: 25, totalPages: 0, pageCount: 0 },
+    summary: { over_90_count: 0, over_90_cost_basis: '0.00', bucket_counts: {} },
+  }));
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock'), json(createMockListResponse([createMockVehicleStockRow()])));
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/margin'), json({
     data: rows,
@@ -34,6 +43,7 @@ for (const { name, width, height } of [
 ]) {
   test(`stock list: status filter has no Verkauft option and Verkäufe opens the sales list (${name})`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height });
+    const errors = trackErrors(page);
     await mockApis(page, [SALE_ROW]);
     await page.goto('/vehicle-stock');
 
@@ -53,14 +63,17 @@ for (const { name, width, height } of [
 
     await table.getByText('VS-2026-0011').click();
     await expect(page).toHaveURL(/\/vehicle-stock\/sales\/sale-1/);
+    expect(errors).toEqual([]);
   });
 }
 
 test('sales list: empty period shows the empty state (375)', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 375, height: 800 });
+  const errors = trackErrors(page);
   await mockApis(page, []);
   await page.goto('/vehicle-stock/reports?tab=margin');
   await expect(page.getByRole('tab', { name: 'Rohertrag' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('table').getByText('Erika Beispiel')).toHaveCount(0);
   await testInfo.attach('vehicle-stock-sales-list-empty-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+  expect(errors).toEqual([]);
 });
