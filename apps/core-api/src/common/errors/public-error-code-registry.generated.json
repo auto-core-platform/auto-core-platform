@@ -1478,10 +1478,6 @@
       "public": true,
       "params": []
     },
-    "IMPORT_VENDOR_ADDRESS_NOT_STORED": {
-      "public": true,
-      "params": []
-    },
     "IMPORT_VENDOR_NAME_REQUIRED": {
       "public": true,
       "params": []
@@ -3478,6 +3474,10 @@
       "public": true,
       "params": []
     },
+    "VENDOR_COUNTRY_INVALID": {
+      "public": true,
+      "params": []
+    },
     "VENDOR_HAS_LINKED_RECORDS": {
       "public": true,
       "params": [
@@ -3492,6 +3492,10 @@
       "params": []
     },
     "VENDOR_VALIDATION_FAILED": {
+      "public": true,
+      "params": []
+    },
+    "VENDOR_VAT_ID_INVALID": {
       "public": true,
       "params": []
     },

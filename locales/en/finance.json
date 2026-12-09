@@ -655,6 +655,7 @@
       "create": "Vendor",
       "saveViewTitle": "Vendors",
       "searchPlaceholder": "Search vendors…",
+      "brandFilter": "Brand",
       "deleteConfirmTitle": "Delete vendor",
       "deleteConfirm": "Are you sure you want to delete this vendor?",
       "deleted": "Vendor deleted",
@@ -688,10 +689,10 @@
         "account_number": "Account number"
       },
       "tabs": {
-        "activeOrders": "Active orders",
-        "invoiceHistory": "Invoice history",
-        "supportedBrands": "Supported brands",
-        "vendorArticles": "Vendor article numbers"
+        "activeOrders": "Orders",
+        "invoiceHistory": "Invoices",
+        "supportedBrands": "Brands",
+        "vendorArticles": "Articles"
       },
       "openOrderAria": "Open purchase order {{number}}",
       "noActiveOrders": "No active purchase orders",
@@ -722,6 +723,17 @@
           "skontoPair": "Skonto days and % go together",
           "skontoWindow": "Skonto days must be below net days"
         }
+      },
+      "address": {
+        "title": "Address and VAT ID",
+        "street": "Street",
+        "zip": "ZIP",
+        "city": "City",
+        "country": "Country (ISO)",
+        "vatId": "VAT ID",
+        "save": "Save",
+        "saved": "Address saved",
+        "saveFailed": "Address not saved"
       },
       "bank": {
         "title": "Payment",
