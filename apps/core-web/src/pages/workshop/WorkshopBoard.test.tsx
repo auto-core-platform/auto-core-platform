@@ -1,3 +1,4 @@
+import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import * as React from 'react'
@@ -201,7 +202,7 @@ describe('WorkshopBoard', () => {
     })
     render(
       <QueryClientProvider client={createQueryClient()}>
-        <WorkshopBoard />
+        <MemoryRouter><WorkshopBoard /></MemoryRouter>
       </QueryClientProvider>,
     )
 
@@ -224,7 +225,7 @@ describe('WorkshopBoard', () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <WorkshopBoard />
+        <MemoryRouter><WorkshopBoard /></MemoryRouter>
       </QueryClientProvider>,
     )
 
@@ -244,7 +245,7 @@ describe('WorkshopBoard', () => {
   function renderBoard() {
     return render(
       <QueryClientProvider client={createQueryClient()}>
-        <WorkshopBoard />
+        <MemoryRouter><WorkshopBoard /></MemoryRouter>
       </QueryClientProvider>,
     )
   }
@@ -305,7 +306,7 @@ describe('WorkshopBoard', () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <WorkshopBoard />
+        <MemoryRouter><WorkshopBoard /></MemoryRouter>
       </QueryClientProvider>,
     )
 
@@ -326,7 +327,7 @@ describe('WorkshopBoard', () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <WorkshopBoard />
+        <MemoryRouter><WorkshopBoard /></MemoryRouter>
       </QueryClientProvider>,
     )
 
@@ -415,7 +416,7 @@ describe('WorkshopBoard', () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <WorkshopBoard />
+        <MemoryRouter><WorkshopBoard /></MemoryRouter>
       </QueryClientProvider>,
     )
 
@@ -490,7 +491,7 @@ describe('WorkshopBoard', () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <WorkshopBoard />
+        <MemoryRouter><WorkshopBoard /></MemoryRouter>
       </QueryClientProvider>,
     )
 
@@ -525,7 +526,7 @@ describe('WorkshopBoard', () => {
 
       render(
         <QueryClientProvider client={createQueryClient()}>
-          <WorkshopBoard />
+          <MemoryRouter><WorkshopBoard /></MemoryRouter>
         </QueryClientProvider>,
       )
 

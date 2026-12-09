@@ -657,6 +657,59 @@ test.describe('Blueprint: Workshop Board', () => {
     })
   })
 
+  test.describe('AUT-1864: order number links to the order', () => {
+    test.beforeEach(async ({ page }) => {
+      await setupBoardRoutes(page)
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) =>
+        route.fulfill({ status: 404, contentType: 'application/json', body: '{}' }),
+      )
+      await page.addInitScript(() => {
+        window.localStorage.removeItem('workshop-board-view-mode')
+      })
+      await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board')
+    })
+
+    test('WHEN the order number is read THEN it is a link to the order; Tab + Enter opens it', async ({ page }, testInfo) => {
+      const link = page.getByRole('link', { name: 'WO-2026-0001' })
+      await expect(link).toHaveAttribute('href', `/workshop/orders/${ORDER_ID}`)
+      await link.focus()
+      await expect(link).toBeFocused()
+      await testInfo.attach('aut-1864-order-link-focused-de', { body: await page.screenshot(), contentType: 'image/png' })
+      await page.keyboard.press('Enter')
+      await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}$`))
+    })
+
+    test('WHEN ctrl+click on the order number THEN a new tab opens and the board stays', async ({ page, context }, testInfo) => {
+      const link = page.getByRole('link', { name: 'WO-2026-0001' })
+      const popup = context.waitForEvent('page')
+      await link.click({ modifiers: ['ControlOrMeta'] })
+      const newTab = await popup
+      expect(newTab.url()).toContain(`/workshop/orders/${ORDER_ID}`)
+      await expect(page).toHaveURL(/\/workshop\/board/)
+      await testInfo.attach('aut-1864-order-link-ctrl-click-board-stays-de', { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('WHEN a card is dragged from the order number THEN the link is not followed and the card moves', async ({ page }, testInfo) => {
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/assign'), (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ id: ORDER_ID_2, mechanicId: MECHANIC_ID, bayId: null, updatedAt: new Date().toISOString() }),
+        }),
+      )
+      const link = page.getByRole('link', { name: 'WO-2026-0002' })
+      const linkBox = await link.boundingBox()
+      const targetBox = await page.getByTestId(`board-column-${MECHANIC_ID}`).boundingBox()
+      if (!linkBox || !targetBox) throw new Error('Expected link and target column')
+      await page.mouse.move(linkBox.x + 4, linkBox.y + linkBox.height / 2)
+      await page.mouse.down()
+      await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + 80, { steps: 12 })
+      await page.mouse.up()
+      await expect(page).toHaveURL(/\/workshop\/board/)
+      await testInfo.attach('aut-1864-drag-from-link-no-navigation-de', { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  })
+
   async function setupDragBoard(page: import('@playwright/test').Page, assignStatus: number) {
     const mechanic2 = createMockEmployee({
       id: 'emp-mech-002',
