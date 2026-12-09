@@ -74,7 +74,18 @@ export function useInvoiceEditor() {
     const updateItem = (index: number, updates: Partial<InvoiceEditorItem>) => {
         setItems(prev => {
             const newItems = [...prev]
-            newItems[index] = { ...newItems[index], ...updates }
+            const current = newItems[index]
+            // The server keeps a stored discount only while the line is matched again; a renamed free
+            // line is stored without it, so the editor stops showing it.
+            const loseDiscount =
+                !current.catalog_item_id &&
+                updates.description !== undefined &&
+                updates.description !== current.description
+            newItems[index] = {
+                ...current,
+                ...updates,
+                ...(loseDiscount ? { line_discount_type: null, line_discount_value: null } : {}),
+            }
             return newItems
         })
     }
