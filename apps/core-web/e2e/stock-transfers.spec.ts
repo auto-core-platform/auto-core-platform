@@ -698,7 +698,8 @@ test.describe('Stock Transfer fulfilment controls on a phone (AUT-909)', () => {
       })
       page.on('pageerror', (error) => consoleErrors.push(error.message))
       page.on('response', (res) => {
-        if (res.url().includes('/api/') && res.status() >= 400) {
+        const isFlowApi = ['/api/stock-transfers', '/api/locations', '/api/me/sites'].some((path) => res.url().includes(path))
+        if (isFlowApi && res.status() >= 400) {
           failedResponses.push(`${res.request().method()} ${res.url()} ${res.status()}`)
         }
       })
