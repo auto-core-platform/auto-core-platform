@@ -27,6 +27,7 @@ const apiMocks = vi.hoisted(() => ({
   useInventoryItem: vi.fn(),
   useLocations: vi.fn(),
   useStockTransfer: vi.fn(),
+  useStockTransferHistory: vi.fn(),
   useApproveStockTransfer: vi.fn(),
   useRejectStockTransfer: vi.fn(),
   useCancelStockTransfer: vi.fn(),
@@ -48,6 +49,7 @@ vi.mock('@/api/inventory', () => ({
 vi.mock('@/api/locations', () => ({ useLocations: apiMocks.useLocations }))
 vi.mock('@/api/stock-transfers', () => ({
   useStockTransfer: apiMocks.useStockTransfer,
+  useStockTransferHistory: apiMocks.useStockTransferHistory,
   useApproveStockTransfer: apiMocks.useApproveStockTransfer,
   useRejectStockTransfer: apiMocks.useRejectStockTransfer,
   useCancelStockTransfer: apiMocks.useCancelStockTransfer,
@@ -189,6 +191,7 @@ function setup(scenario: Scenario = {}) {
     },
   })
   apiMocks.useStockTransfer.mockReturnValue({ data: transfer, isLoading: false, error: null })
+  apiMocks.useStockTransferHistory.mockReturnValue({ data: [], isLoading: false, error: null })
   apiMocks.useApproveStockTransfer.mockReturnValue(mutations.approve)
   apiMocks.useRejectStockTransfer.mockReturnValue(mutations.reject)
   apiMocks.useCancelStockTransfer.mockReturnValue(mutations.cancel)
@@ -235,6 +238,25 @@ afterEach(() => {
 describe('StockTransferDetail', () => {
   beforeEach(() => {
     setup()
+  })
+
+  describe('history timeline (AUT-1681)', () => {
+    it('WHEN a cancelled step has no recorded actor and time THEN it shows Unbekannt and Zeit nicht erfasst', async () => {
+      setup({})
+      apiMocks.useStockTransferHistory.mockReturnValue({
+        data: [
+          { id: 'requested', kind: 'REQUESTED', occurredAt: '2026-12-01T08:00:00.000Z', actorName: 'Ben Maier', reason: null, lines: [] },
+          { id: 'cancelled', kind: 'CANCELLED', occurredAt: null, actorName: null, reason: 'Kein Bedarf', lines: [] },
+        ],
+        isLoading: false,
+        error: null,
+      })
+      renderPage()
+
+      const cancelled = await screen.findByTestId('transfer-history-CANCELLED')
+      expect(cancelled).toHaveTextContent(detail.history.actorUnknown)
+      expect(cancelled).toHaveTextContent(detail.history.timeUnknown)
+    })
   })
 
   describe('loading, not found and header', () => {

@@ -553,6 +553,23 @@
         "switchSiteBeforeReceive": "Switch your active site to the destination site before receiving",
         "enterReceiveQty": "Enter receive quantity and destination bin for at least one line",
         "enterReturnQty": "Enter return quantity for at least one line"
+      },
+      "history": {
+        "title": "History",
+        "empty": "No steps yet",
+        "timeUnknown": "Time not recorded",
+        "actorUnknown": "Unknown",
+        "steps": {
+          "REQUESTED": "Requested",
+          "APPROVED": "Approved",
+          "REJECTED": "Rejected",
+          "CANCELLED": "Cancelled",
+          "SHIPPED": "Shipped",
+          "RECEIVED": "Received",
+          "RETURNED": "Returned to stock"
+        },
+        "by": "by {{name}}",
+        "lineQty": "{{qty}} × {{label}}"
       }
     },
     "create": {
@@ -588,7 +605,8 @@
       "cancelFailed": "Failed to cancel stock transfer",
       "shipFailed": "Failed to ship stock transfer",
       "receiveFailed": "Failed to receive stock transfer",
-      "returnFailed": "Failed to return stock transfer"
+      "returnFailed": "Failed to return stock transfer",
+      "historyLoadFailed": "Could not load history"
     }
   },
   "tyreStorage": {
