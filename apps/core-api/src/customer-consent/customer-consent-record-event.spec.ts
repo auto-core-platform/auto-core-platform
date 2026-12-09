@@ -47,6 +47,7 @@ describe('CustomerConsentService.recordCommunicationEvent P2002 replay', () => {
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce(replayRow);
     const stateFindFirst = jest.fn().mockResolvedValue({ revision: 4 });
+    const stateUpsert = jest.fn().mockResolvedValue({});
     const prisma = {
       customer: {
         findFirst: jest.fn().mockResolvedValue({ id: customerId }),
@@ -56,7 +57,10 @@ describe('CustomerConsentService.recordCommunicationEvent P2002 replay', () => {
         findFirst: jest.fn().mockResolvedValue({ id: controllerId }),
       },
       customerConsent: { findFirst: consentFindFirst },
-      customerCommunicationState: { findFirst: stateFindFirst },
+      customerCommunicationState: {
+        findFirst: stateFindFirst,
+        upsert: stateUpsert,
+      },
       $transaction: jest.fn().mockRejectedValue(transactionError),
     };
     const tenantContext = {
@@ -69,17 +73,14 @@ describe('CustomerConsentService.recordCommunicationEvent P2002 replay', () => {
       tenantContext as never,
       {} as never,
     );
-    const internals = service as unknown as {
-      ensureCommunicationStateRow: () => Promise<void>;
-    };
-    jest
-      .spyOn(internals, 'ensureCommunicationStateRow')
-      .mockResolvedValue(undefined);
-    return { service, prisma, consentFindFirst };
+    return { service, prisma, consentFindFirst, stateUpsert };
   }
 
   it('returns the existing row summary with the current revision after a P2002 race', async () => {
-    const { service, consentFindFirst } = buildService(p2002(), existingRow);
+    const { service, consentFindFirst, stateUpsert } = buildService(
+      p2002(),
+      existingRow,
+    );
 
     const result = await service.recordCommunicationEvent(customerId, dto);
 
@@ -96,6 +97,17 @@ describe('CustomerConsentService.recordCommunicationEvent P2002 replay', () => {
       revoked_at: '2026-01-01T10:00:00.000Z',
       revision: 4,
     });
+    expect(stateUpsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          tenant_id_controller_legal_entity_id_customer_id: {
+            tenant_id: tenantId,
+            controller_legal_entity_id: controllerId,
+            customer_id: customerId,
+          },
+        },
+      }),
+    );
     expect(consentFindFirst).toHaveBeenLastCalledWith({
       where: {
         tenant_id: tenantId,
