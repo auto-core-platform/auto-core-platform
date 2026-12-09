@@ -4,10 +4,12 @@ import deEnums from '../../../locales/de/enums.json' with { type: 'json' }
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import deVehicles from '../../../locales/de/vehicles.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
-import { createMockCustomer, createMockVehicleListItem, createMockWorkshopOrder } from './utils/mock-factories'
+import { createMockCustomer, createMockListResponse, createMockVehicleListItem, createMockWorkshopOrder } from './utils/mock-factories'
 import { watchForErrors } from './utils/vehicle-purchase-mocks'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { controlsShorterThan44, expectNoPageScroll } from './utils/phone-layout'
+import { trackErrors } from './utils/track-errors'
+import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 
 /** AUT-642: vehicle notices panel, "Offene Aktionen" list and the campaign banner with its quick action. */
 const vehicle = {
@@ -52,6 +54,14 @@ async function mockVehicle(page: Page) {
   await mockJson(page, '/api/inspection-source-connections', { data: [{ id: 'conn-1' }] })
 }
 
+/** React catches render errors in its error boundary without a console error: assert the order page really rendered. */
+async function expectOrderPageRendered(page: Page, orderNumber: string) {
+  // A query that resolves late can still crash the page: let it settle before checking.
+  await page.waitForLoadState('networkidle')
+  await expect(page.getByText(orderNumber).first()).toBeVisible()
+  await expect(page.getByText(deCommon.errorBoundary.unexpectedTitle)).toHaveCount(0)
+}
+
 /** Console errors, page errors and failed (>= 400) API responses of the open-campaigns flow. */
 function collectBrowserErrors(page: Page) {
   const errors: string[] = []
@@ -67,6 +77,21 @@ function collectBrowserErrors(page: Page) {
 
 async function attach(page: Page, testInfo: TestInfo, name: string) {
   await testInfo.attach(name, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+}
+
+/** Background reads this flow does not care about answer 200, so error tracking stays meaningful. Register first: later routes win. */
+async function stubBackgroundApi(page: Page) {
+  await page.route('**/api/**', (route) => {
+    const url = route.request().url()
+    if (url.includes('/api/auth/scope-context')) return route.fulfill({ json: {} })
+    if (route.request().method() !== 'GET') return route.fallback()
+    if (url.includes('/api/saved-views')) return route.fulfill({ json: { data: [] } })
+    if (url.includes('/finance/settings') || url.includes('/catalog-providers')) return route.fulfill({ json: {} })
+    if (url.includes('/measurements?')) return route.fulfill({ json: { data: [], meta: { page: 1, limit: 50, total: 0, totalPages: 0 } } })
+    if (url.includes('/workshop/resources')) return route.fulfill({ json: { mechanics: [], bays: [] } })
+    if (url.includes('/api/me/sites') || url.includes('/api/tyre-sets/')) return route.fulfill({ json: [] })
+    return route.fulfill({ json: { data: [] } })
+  })
 }
 
 test.describe('Vehicle notices (AUT-642)', () => {
@@ -333,8 +358,147 @@ test.describe('Vehicle notices (AUT-642)', () => {
     await expectNoPageScroll(page)
     await attach(page, testInfo, 'mechanic-tablet-banner-de-375')
   })
-})
 
+  test.describe('AUT-1793: tasks taken over when the service starts', () => {
+    const recall = { ...campaign, id: 'notice-recall-77', type: 'RECALL', title: 'Synthetic brake line recall', external_ref: 'UIA-RC-77' }
+    const createdOrder = createMockWorkshopOrder({ id: 'ws-1793', order_number: 'WO-1793-0001', vehicle: vehicle as never })
+
+    async function openServiceDialog(page: Page, notices: unknown[]) {
+      await stubBackgroundApi(page)
+      await mockVehicle(page)
+      await mockJson(page, `/api/vehicles/${vehicle.id}/notices`, { data: notices, open_count: notices.length })
+      await mockJson(page, `/api/workshop/orders/${createdOrder.id}`, createdOrder)
+      await mockJson(page, `/api/workshop/orders/${createdOrder.id}/estimates`, [])
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => {
+        if (route.request().method() !== 'POST') return route.fallback()
+        return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(createdOrder) })
+      })
+      await page.goto(`/vehicles/${vehicle.id}`)
+      await page.getByRole('button', { name: deVehicles.detail.serviceOrder }).click()
+      const dialog = page.getByRole('dialog', { name: deWorkshop.startService.title })
+      await expect(dialog).toBeVisible()
+      await dialog.getByLabel(deWorkshop.startService.odometer).fill('12000')
+      return dialog
+    }
+
+    test('the recall is preselected, the campaign can be ticked, both become tasks of the new order', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const posted: string[] = []
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${createdOrder.id}/notice-tasks`), (route) => {
+        posted.push((route.request().postDataJSON() as { notice_id: string }).notice_id)
+        return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 'task-new' }) })
+      })
+      const dialog = await openServiceDialog(page, [recall, campaign, warning])
+
+      const boxes = dialog.getByRole('checkbox', { name: deWorkshop.vehicleNotices.takeAsTask })
+      await expect(boxes).toHaveCount(2)
+      await expect(boxes.nth(0)).toBeChecked()
+      await expect(boxes.nth(1)).not.toBeChecked()
+      // The whole label row is the touch target (the 16 px box inside it is not).
+      for (const row of await dialog.locator('label', { hasText: deWorkshop.vehicleNotices.takeAsTask }).all()) {
+        expect((await row.boundingBox())?.height).toBeGreaterThanOrEqual(43.5)
+      }
+      await boxes.nth(1).check()
+      await attach(page, testInfo, 'service-dialog-notice-tasks-checked-de-375')
+      await dialog.getByRole('button', { name: deWorkshop.startService.submit }).click()
+
+      await expect.poll(() => posted.sort()).toEqual([campaign.id, recall.id].sort())
+      await expect(page).toHaveURL(new RegExp(`/workshop/orders/${createdOrder.id}`))
+      await expectOrderPageRendered(page, createdOrder.order_number)
+
+      // Both notices are now planned on the new order: "Offene Aktionen" shows "Geplant: Auftrag …".
+      const planned = (notice: typeof campaign) => ({
+        ...notice,
+        workshop_order_id: createdOrder.id,
+        workshop_order_number: createdOrder.order_number,
+        vehicle: { id: vehicle.id, make: 'Skoda', model: 'Octavia', plate: 'W-642QA', vin: null },
+      })
+      await mockJson(page, '/api/vehicle-notices/open', { data: [planned(recall), planned(campaign)], total: 2, page: 1, limit: 25 })
+      // Let the order page finish loading its lazy chunks, so leaving it aborts nothing.
+      await page.waitForLoadState('networkidle')
+      await page.goto('/vehicles/open-campaigns')
+      const list = page.getByTestId('open-campaigns-list')
+      await expect(list.getByRole('link', { name: `Geplant: Auftrag ${createdOrder.order_number}` })).toHaveCount(2)
+      await attach(page, testInfo, 'open-campaigns-planned-after-intake-de-375')
+      expect(errors).toEqual([])
+    })
+
+    test('a failing task keeps the order and the message names the action', async ({ page }, testInfo) => {
+      const errors = trackErrors(page, { status: 500, urlSuffix: '/notice-tasks' })
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${createdOrder.id}/notice-tasks`), (route) =>
+        route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'down' }) }),
+      )
+      const dialog = await openServiceDialog(page, [recall])
+      await dialog.getByRole('button', { name: deWorkshop.startService.submit }).click()
+
+      await expect(page).toHaveURL(new RegExp(`/workshop/orders/${createdOrder.id}`))
+      await expectOrderPageRendered(page, createdOrder.order_number)
+      const message = deWorkshop.vehicleNotices.intakeTaskFailed.replace('{{actions}}', '')
+      await expect(page.getByText(message.split(':')[0], { exact: false }).first()).toBeVisible()
+      await expect(page.getByText(recall.external_ref, { exact: false }).first()).toBeVisible()
+      await expectOrderPageRendered(page, createdOrder.order_number)
+      await attach(page, testInfo, 'service-dialog-notice-task-failed-de-375')
+      expect(errors).toEqual([])
+    })
+
+    test('without campaigns or recalls the dialog offers no task checkbox (empty state)', async ({ page }) => {
+      const dialog = await openServiceDialog(page, [warning])
+
+      await expect(dialog.getByTestId('vehicle-notice-banner')).toBeVisible()
+      await expect(dialog.getByRole('checkbox')).toHaveCount(0)
+    })
+
+    test('the order intake dialog offers the tasks on the existing-vehicle tab only and creates them', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const posted: string[] = []
+      await stubBackgroundApi(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/search'), (route) =>
+        route.fulfill({
+          json: { data: { vehicles: [{ id: vehicle.id, year: 2020, make: 'Skoda', model: 'Octavia', vin: null, plate: 'W-642QA', customer: { id: 'cus-1', first_name: 'Jane', last_name: 'Smith' } }], customers: [] } },
+        }),
+      )
+      await mockJson(page, `/api/vehicles/${vehicle.id}/notices`, { data: [recall, campaign], open_count: 2 })
+      await mockJson(page, '/api/workshop/orders', createMockListResponse([]))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => {
+        if (route.request().method() !== 'POST') return route.fallback()
+        return route.fulfill({ status: 201, json: createdOrder })
+      })
+      await mockJson(page, `/api/workshop/orders/${createdOrder.id}`, createdOrder)
+      await mockJson(page, `/api/workshop/orders/${createdOrder.id}/estimates`, [])
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${createdOrder.id}/notice-tasks`), (route) => {
+        posted.push((route.request().postDataJSON() as { notice_id: string }).notice_id)
+        return route.fulfill({ status: 201, json: { id: 'task-new' } })
+      })
+      await page.goto('/workshop/orders')
+      await page.getByRole('button', { name: deWorkshop.orders.list.newOrder, exact: true }).click()
+      const dialog = page.getByRole('dialog')
+      await dialog.getByPlaceholder(deWorkshop.orderIntake.searchPlaceholder).fill('Skoda')
+      await dialog.getByRole('button', { name: /Skoda Octavia/ }).click()
+      await dialog.getByLabel(deWorkshop.orderIntake.odometerPlaceholder).fill('12000')
+
+      const boxes = dialog.getByRole('checkbox', { name: deWorkshop.vehicleNotices.takeAsTask })
+      await expect(boxes).toHaveCount(2)
+      await expect(boxes.nth(0)).toBeChecked()
+      await expect(boxes.nth(1)).not.toBeChecked()
+      await dialog.getByTestId('vehicle-notice-banner').scrollIntoViewIfNeeded()
+      await attach(page, testInfo, 'order-intake-dialog-notice-tasks-de-375')
+
+      await dialog.getByRole('tab', { name: deWorkshop.orderIntake.tabNewVehicle }).click()
+      await expect(dialog.getByTestId('vehicle-notice-banner')).toBeVisible()
+      await expect(dialog.getByRole('checkbox', { name: deWorkshop.vehicleNotices.takeAsTask })).toHaveCount(0)
+      await dialog.getByTestId('vehicle-notice-banner').scrollIntoViewIfNeeded()
+      await attach(page, testInfo, 'order-intake-dialog-new-vehicle-tab-no-tasks-de-375')
+
+      await dialog.getByRole('tab', { name: deWorkshop.orderIntake.tabExisting }).click()
+      await dialog.getByRole('button', { name: deWorkshop.orderIntake.createOrder }).click()
+      await expect.poll(() => posted).toEqual([recall.id])
+      // The order list creates in place: the dialog closes and the list stays.
+      await expect(dialog).toBeHidden()
+      await expect(page.getByText(deWorkshop.orderIntake.toastOrderCreated).first()).toBeVisible()
+      expect(errors).toEqual([])
+    })
+  })
+})
 
 /** AUT-1795: dismissing or closing a campaign without an order needs a reason. */
 test.describe('Vehicle notice resolution reason (AUT-1795)', () => {
