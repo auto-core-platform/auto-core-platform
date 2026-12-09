@@ -853,7 +853,7 @@ test.describe('Stock Transfer receive controls on a tablet (AUT-1688)', () => {
     await expect(page.getByRole('table')).toHaveCount(0)
     await expect(row.getByPlaceholder(detailCopy.receiveQtyPlaceholder)).toBeInViewport()
     await expect(row.getByPlaceholder(detailCopy.returnQtyPlaceholder)).toBeInViewport()
-    await expect(row.getByRole('combobox')).toBeInViewport()
+    await expect(row.getByText(detailCopy.destinationFixed)).toBeInViewport()
     expect(await controlsShorterThan44(row), 'controls shorter than 44px').toEqual([])
     await expectNoPageScroll(page)
     for (const name of [DE_INVENTORY.actions.receiveStock, DE_INVENTORY.actions.returnUnreceived]) {
