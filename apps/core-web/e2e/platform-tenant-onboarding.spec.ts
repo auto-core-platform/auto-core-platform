@@ -3,6 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
 import { deErrorCode } from './helpers/de-errors'
+import deEnums from '../../../locales/de/enums.json' with { type: 'json' }
 import dePlatform from '../../../locales/de/platform.json' with { type: 'json' }
 
 /**
@@ -296,7 +297,7 @@ for (const viewport of [
       const rows = section.getByTestId('platform-tenant-member')
       await expect(rows).toHaveCount(3)
       await expect(rows.first()).toContainText('testauto@auto.core.at')
-      await expect(rows.first()).toContainText(T.members.roles.ADMIN)
+      await expect(rows.first()).toContainText(deEnums.tenantMemberRole.ADMIN)
       await expect(rows.first()).toContainText(T.members.active)
       await expect(rows.nth(2)).toContainText(T.members.inactive)
       await section.scrollIntoViewIfNeeded()

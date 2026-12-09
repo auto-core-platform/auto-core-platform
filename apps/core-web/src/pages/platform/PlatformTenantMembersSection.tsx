@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 
 import { type PlatformTenantMember, usePlatformTenantMembers } from '@/api/platform-tenants'
 import { Badge } from '@/components/ui/badge'
+import { formatTenantMemberRole } from '@/lib/i18n/enum-labels'
 
 function MemberRow({ member }: { member: PlatformTenantMember }) {
   const { t } = useTranslation('platform')
@@ -15,7 +16,7 @@ function MemberRow({ member }: { member: PlatformTenantMember }) {
         {member.displayName ? <p className='truncate text-xs text-muted-foreground'>{member.displayName}</p> : null}
       </div>
       <div className='flex items-center gap-2'>
-        <Badge variant='secondary'>{t(`tenants.members.roles.${member.role}`)}</Badge>
+        <Badge variant='secondary'>{formatTenantMemberRole(member.role)}</Badge>
         <Badge variant={member.isActive ? 'outline' : 'destructive'}>
           {member.isActive ? t('tenants.members.active') : t('tenants.members.inactive')}
         </Badge>

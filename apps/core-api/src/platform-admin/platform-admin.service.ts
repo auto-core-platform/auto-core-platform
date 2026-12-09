@@ -41,6 +41,12 @@ const MEMBER_ROLE_ORDER: readonly TenantMemberRole[] = [
   TenantMemberRole.DEMO,
 ];
 
+/** Unknown (future) roles sort last instead of first. */
+const memberRoleRank = (role: TenantMemberRole): number => {
+  const index = MEMBER_ROLE_ORDER.indexOf(role);
+  return index === -1 ? MEMBER_ROLE_ORDER.length : index;
+};
+
 @Injectable()
 export class PlatformAdminService {
   constructor(
@@ -150,8 +156,8 @@ export class PlatformAdminService {
       }))
       .sort(
         (a, b) =>
-          MEMBER_ROLE_ORDER.indexOf(a.role) -
-            MEMBER_ROLE_ORDER.indexOf(b.role) || a.email.localeCompare(b.email),
+          memberRoleRank(a.role) - memberRoleRank(b.role) ||
+          a.email.localeCompare(b.email),
       );
   }
 

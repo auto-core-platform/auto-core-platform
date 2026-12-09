@@ -82,15 +82,7 @@
       "empty": "Noch keine Mitglieder.",
       "loadFailed": "Mitglieder konnten nicht geladen werden.",
       "active": "Aktiv",
-      "inactive": "Inaktiv",
-      "roles": {
-        "OWNER": "Inhaber",
-        "ADMIN": "Admin",
-        "TECH": "Technik",
-        "SALES": "Verkauf",
-        "ACCOUNTING": "Buchhaltung",
-        "DEMO": "Demo"
-      }
+      "inactive": "Inaktiv"
     }
   }
 }

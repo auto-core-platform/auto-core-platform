@@ -82,15 +82,7 @@
       "empty": "No members yet.",
       "loadFailed": "Could not load members.",
       "active": "Active",
-      "inactive": "Inactive",
-      "roles": {
-        "OWNER": "Owner",
-        "ADMIN": "Admin",
-        "TECH": "Technician",
-        "SALES": "Sales",
-        "ACCOUNTING": "Accounting",
-        "DEMO": "Demo"
-      }
+      "inactive": "Inactive"
     }
   }
 }
