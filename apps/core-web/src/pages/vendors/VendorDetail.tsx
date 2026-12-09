@@ -12,6 +12,7 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
+import { VendorBankCard } from './VendorBankCard'
 import { VendorPaymentTermsCard } from './VendorPaymentTermsCard'
 import { VendorInactiveBadge, VendorStatusToggle } from './VendorStatusControls'
 import {
@@ -118,6 +119,7 @@ export default function VendorDetail() {
             onRetryField={retryField}
             onDismissField={dismissField}
           />
+          <VendorBankCard key={`${vendor.id}:${vendor.iban}:${vendor.bic}`} vendor={vendor} />
           <VendorPaymentTermsCard
             key={`${vendor.id}:${vendor.payment_term_days}:${vendor.skonto_days}:${vendor.skonto_percent}`}
             vendor={vendor}

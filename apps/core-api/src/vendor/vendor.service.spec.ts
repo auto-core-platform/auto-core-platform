@@ -26,6 +26,9 @@ describe('VendorService', () => {
       findMany: jest.fn(),
       count: jest.fn(),
     },
+    auditLog: {
+      findMany: jest.fn(),
+    },
     purchaseOrder: {
       count: jest.fn(),
     },
@@ -90,6 +93,96 @@ describe('VendorService', () => {
         service.create({ ...base, brandIds: [1, 2] }),
       ).rejects.toThrow(BadRequestException);
       expect(mockPrisma.vendor.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('bank details (AUT-1828)', () => {
+    const base = { name: 'ZZ', email: 'a@b.at', accountNumber: 'ZZ-1' };
+
+    it('stores a normalized IBAN and BIC scoped to the tenant on create', async () => {
+      mockPrisma.vendor.create.mockResolvedValue({ id: 'v-1' });
+
+      await service.create({
+        ...base,
+        iban: 'AT61 1904 3002 3457 3201',
+        bic: 'bkauatww',
+      });
+
+      expect(mockPrisma.vendor.create.mock.calls[0][0].data).toMatchObject({
+        tenant_id: 'tenant-1',
+        iban: 'AT611904300234573201',
+        bic: 'BKAUATWW',
+      });
+    });
+
+    it('rejects an invalid IBAN on create without writing', async () => {
+      await expect(
+        service.create({ ...base, iban: 'AT611904300234573202' }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(mockPrisma.vendor.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects an invalid IBAN on update without writing', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'v-1' });
+
+      await expect(
+        service.update('v-1', { iban: 'DE00 1234' }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(mockPrisma.vendor.update).not.toHaveBeenCalled();
+    });
+
+    it('clears the IBAN with null and leaves the BIC alone', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({
+        id: 'v-1',
+        payment_term_days: null,
+        skonto_days: null,
+        skonto_percent: null,
+      });
+      mockPrisma.vendor.update.mockResolvedValue({ id: 'v-1' });
+
+      await service.update('v-1', { iban: null });
+
+      const data = mockPrisma.vendor.update.mock.calls[0][0].data;
+      expect(data.iban).toBeNull();
+      expect('bic' in data).toBe(false);
+    });
+
+    it('returns masked bank changes from the tenant audit log', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'v-1' });
+      mockPrisma.auditLog.findMany.mockResolvedValue([
+        {
+          before: { iban: null },
+          after: { iban: 'AT611904300234573201' },
+          actor_email: 'buchhaltung@example.test',
+          occurred_at: new Date('2026-01-01T10:00:00Z'),
+        },
+      ]);
+
+      const history = await service.getBankHistory('v-1');
+
+      expect(mockPrisma.auditLog.findMany.mock.calls[0][0].where).toMatchObject(
+        {
+          tenant_id: 'tenant-1',
+          entity_type: 'Vendor',
+          entity_id: 'v-1',
+        },
+      );
+      expect(history).toEqual([
+        expect.objectContaining({
+          field: 'iban',
+          oldValue: null,
+          newValue: 'AT61************3201',
+          actorEmail: 'buchhaltung@example.test',
+        }),
+      ]);
+    });
+
+    it('answers 404 for the history of an unknown vendor', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue(null);
+
+      await expect(service.getBankHistory('nope')).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
     });
   });
 
