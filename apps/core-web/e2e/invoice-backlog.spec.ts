@@ -1,0 +1,79 @@
+import { test, expect, type Page } from '@playwright/test';
+import { AutoCorePage } from './pom/AutoCorePage';
+import { DE_SALES } from './helpers/de-sales';
+import { mockCursorList } from './utils/cursor-list-mock';
+
+/** AUT-1594: "Abzurechnen (n)" above the invoice list. Demo data only, every API response is mocked. */
+const copy = DE_SALES.invoices.list.backlog;
+
+const backlog = {
+  total: 2,
+  sales_order_total: 1,
+  workshop_order_total: 1,
+  sales_orders: [{ id: 'so-4', order_number: 'SO-2026-4', customer_name: 'Muster GmbH', completed_at: '2026-03-01T10:00:00.000Z' }],
+  workshop_orders: [{ id: 'wo-5', order_number: 'WO-2026-0005', customer_name: 'Eva Test', completed_at: '2026-03-02T10:00:00.000Z' }],
+};
+
+const emptyBacklog = { ...backlog, total: 0, sales_order_total: 0, workshop_order_total: 0, sales_orders: [], workshop_orders: [] };
+
+async function openList(page: Page, body: object | null, status = 200) {
+  await mockCursorList(page, { path: '/api/sales/invoices', rows: [], unpaged: 'array' });
+  await page.route(AutoCorePage.apiRouteMatcher('/api/sales/invoices/billable-orders'), async (route) => {
+    await route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body ?? {}) });
+  });
+  await new AutoCorePage(page, DE_SALES.invoices.list.newInvoice).navigate('/sales/invoices');
+}
+
+test.describe('Invoice backlog "Abzurechnen" (AUT-1594)', () => {
+  for (const [width, height] of [
+    [1280, 800],
+    [375, 812],
+  ] as const) {
+    test(`WHEN two completed orders have no invoice THEN the list shows Abzurechnen (2) with a create button per order (${width}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height });
+      await openList(page, backlog);
+
+      const panel = page.getByTestId('invoice-backlog');
+      await expect(panel.getByRole('heading', { name: 'Abzurechnen (2)' })).toBeVisible();
+      await expect(panel.getByText('SO-2026-4')).toBeVisible();
+      await expect(panel.getByText('WO-2026-0005')).toBeVisible();
+      const buttons = panel.getByRole('button', { name: copy.createInvoice });
+      await expect(buttons).toHaveCount(2);
+      for (const button of await buttons.all()) {
+        expect((await button.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      await testInfo.attach(`invoice-backlog-two-orders-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
+    });
+  }
+
+  test('WHEN Rechnung erstellen is clicked on a sales order THEN the invoice draft opens', async ({ page }) => {
+    await openList(page, backlog);
+    const created: string[] = [];
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders/so-4/create-invoice'), async (route) => {
+      created.push(route.request().method());
+      await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 'inv-new' }) });
+    });
+    await page.getByTestId('invoice-backlog-row-SO-2026-4').getByRole('button', { name: copy.createInvoice }).click();
+    await page.waitForURL('**/sales/invoices/inv-new/edit');
+    expect(created).toEqual(['POST']);
+  });
+
+  test('WHEN nothing is waiting for an invoice THEN no Abzurechnen panel is shown', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openList(page, emptyBacklog);
+    await expect(page.getByRole('heading', { name: DE_SALES.invoices.list.title })).toBeVisible();
+    await expect(page.getByTestId('invoice-backlog')).toHaveCount(0);
+    await expect(page.getByTestId('invoice-backlog-error')).toHaveCount(0);
+    await testInfo.attach('invoice-backlog-empty-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('WHEN the backlog request fails THEN an inline error with retry is shown', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openList(page, { statusCode: 500, message: 'boom' }, 500);
+    const error = page.getByTestId('invoice-backlog-error');
+    await expect(error.getByText(copy.loadFailed)).toBeVisible();
+    await expect(error.getByRole('button', { name: copy.retry })).toBeVisible();
+    await testInfo.attach('invoice-backlog-error-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+});

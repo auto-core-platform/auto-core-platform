@@ -28,6 +28,8 @@ import {
 } from './dto/invoice-response.dto.js';
 import { parseSortDirection } from '../inventory/inventory-list-query.js';
 import { InvoiceListService } from './invoice-list.service.js';
+import { InvoiceBacklogService } from './invoice-backlog.service.js';
+import { BillableOrdersResponseDto } from './dto/billable-orders-response.dto.js';
 import { SCOPE_CONTEXT_HEADER } from '../auth/scope-context/scope-context.constants.js';
 import { CappedListCountResponseDto } from '../common/dto/list-cursor-response.dto.js';
 import { ApiListCursorModeQuery } from '../common/dto/list-cursor-query.decorator.js';
@@ -48,6 +50,7 @@ export class SalesController {
   constructor(
     private readonly salesService: SalesService,
     private readonly invoiceList: InvoiceListService,
+    private readonly invoiceBacklog: InvoiceBacklogService,
   ) {}
 
   @Post('invoices')
@@ -74,6 +77,16 @@ export class SalesController {
   @ApiOkResponse({ type: InvoiceResponseDto })
   finalize(@Param('id') id: string, @Body() body?: CustomerBlockOverrideDto) {
     return this.salesService.finalize(id, body);
+  }
+
+  @Get('invoices/billable-orders')
+  @ApiOperation({
+    summary:
+      'Completed sales and workshop orders without an invoice (tenant and site scoped)',
+  })
+  @ApiOkResponse({ type: BillableOrdersResponseDto })
+  billableOrders() {
+    return this.invoiceBacklog.findBillableOrders();
   }
 
   @Get('invoices/capped-count')

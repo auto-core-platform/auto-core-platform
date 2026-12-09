@@ -516,7 +516,8 @@
       "deleteFailed": "Failed to delete purchase order"
     },
     "sales": {
-      "fetchInvoiceFailed": "Failed to fetch invoice"
+      "fetchInvoiceFailed": "Failed to fetch invoice",
+      "fetchBillableOrdersFailed": "Failed to load orders to bill"
     },
     "vehicles": {
       "createFailed": "Failed to create vehicle",

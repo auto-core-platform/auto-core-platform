@@ -16,6 +16,18 @@
       "description": "Finalized and draft customer invoices across sales channels.",
       "newInvoice": "Invoice",
       "saveViewTitle": "Invoices",
+      "backlog": {
+        "title": "To bill ({{count}})",
+        "regionLabel": "Completed orders without an invoice",
+        "salesOrder": "Sales order",
+        "workshopOrder": "Work order",
+        "createInvoice": "Create invoice",
+        "creating": "Creating…",
+        "createFailed": "Could not create the invoice",
+        "loadFailed": "Orders to bill could not be loaded",
+        "retry": "Reload",
+        "more": "+ {{count}} more"
+      },
       "unknownStatusFilter": "Unknown status filter ignored: {{values}}",
       "searchPlaceholder": "Search invoices...",
       "balanceSummary": "Paid: {{paid}} · Outstanding: {{outstanding}}",

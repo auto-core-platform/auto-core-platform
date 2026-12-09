@@ -34,6 +34,7 @@ import {
   InvoiceStatusCell,
   InvoiceTotalCell,
 } from './invoice-list-cells'
+import { InvoiceBacklogPanel } from './InvoiceBacklogPanel'
 import { useInvoicePendingCreate } from './useInvoicePendingCreate'
 
 function UnknownStatusFilterNotice({ values }: { values: string[] }) {
@@ -150,6 +151,8 @@ export default function InvoiceListPage() {
           </Link>
         </Button>
       </div>
+
+      <InvoiceBacklogPanel />
 
       <UnknownStatusFilterNotice values={unknownStatuses} />
 

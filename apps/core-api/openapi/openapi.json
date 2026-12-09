@@ -4016,6 +4016,28 @@
         ]
       }
     },
+    "/api/sales/invoices/billable-orders": {
+      "get": {
+        "operationId": "SalesController_billableOrders",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillableOrdersResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Completed sales and workshop orders without an invoice (tenant and site scoped)",
+        "tags": [
+          "Sales"
+        ]
+      }
+    },
     "/api/sales/invoices/capped-count": {
       "get": {
         "operationId": "SalesController_cappedCount",
@@ -32438,6 +32460,68 @@
             "maxLength": 500
           }
         }
+      },
+      "BillableOrderDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "order_number": {
+            "type": "string"
+          },
+          "customer_name": {
+            "type": "string"
+          },
+          "completed_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "order_number",
+          "customer_name",
+          "completed_at"
+        ]
+      },
+      "BillableOrdersResponseDto": {
+        "type": "object",
+        "properties": {
+          "sales_order_total": {
+            "type": "number",
+            "description": "Completed sales orders without an invoice."
+          },
+          "workshop_order_total": {
+            "type": "number",
+            "description": "Completed workshop orders without an invoice."
+          },
+          "total": {
+            "type": "number",
+            "description": "Sum of both order types."
+          },
+          "sales_orders": {
+            "description": "Capped preview.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BillableOrderDto"
+            }
+          },
+          "workshop_orders": {
+            "description": "Capped preview.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BillableOrderDto"
+            }
+          }
+        },
+        "required": [
+          "sales_order_total",
+          "workshop_order_total",
+          "total",
+          "sales_orders",
+          "workshop_orders"
+        ]
       },
       "InvoiceCursorPageResponseDto": {
         "type": "object",
