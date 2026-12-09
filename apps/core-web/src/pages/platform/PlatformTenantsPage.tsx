@@ -36,7 +36,9 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { InfoHint } from '@/components/ui/info-hint'
 import { TenantStatusAction } from '@/components/platform/TenantStatusAction'
+import { formatDateTime } from '@/lib/format'
 import { TenantFeaturesSection, type TenantFeatureKey } from '@/components/platform/TenantFeaturesSection'
+import { PlatformTenantHistorySection } from './PlatformTenantHistorySection'
 import { PlatformTenantPeopleSections } from './PlatformTenantPeopleSections'
 import { TenantSlugField } from './TenantSlugField'
 import { parseSlugTaken, type SlugTaken } from './tenant-slug-taken'
@@ -202,6 +204,14 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
         cell: ({ row }) => (
           <StatusBadge status={row.original.isActive ? 'ACTIVE' : 'INACTIVE'} />
         ),
+      },
+      {
+        accessorKey: 'updatedAt',
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('tenants.columns.updatedAt')} />,
+        cell: ({ row }) => formatDateTime(row.original.updatedAt),
+        // The list API sorts by name, slug, members and status only.
+        enableSorting: false,
+        meta: { mobile: 'details' },
       },
     ],
     [t],
@@ -414,6 +424,7 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
                 isPending={updateMutation.isPending}
                 onConfirm={handleFeatureChange}
               />
+              <PlatformTenantHistorySection tenantId={detailTenant.id} />
             </>
           ) : null}
         </SheetContent>

@@ -451,6 +451,20 @@
       "serverConfirmedReason": "A discount changes the price and the tax. The server recalculates both."
     },
     {
+      "operationId": "invoice.draft.regenerate",
+      "owningHook": "useRegenerateDraftInvoice",
+      "sourceFile": "api/invoices.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server rebuilds the draft lines and totals from the current order."
+    },
+    {
+      "operationId": "invoice.draft.discard",
+      "owningHook": "useDiscardDraftInvoice",
+      "sourceFile": "api/invoices.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server deletes the draft only while it is still a draft."
+    },
+    {
       "operationId": "invoice.issue",
       "owningHook": "useIssueInvoice",
       "sourceFile": "api/invoices.ts",
@@ -650,6 +664,13 @@
       "sourceFile": "api/tenant-members.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Resending creates a fresh sign-in link and sends an e-mail on the server, so the client shows the result only after the server reports whether the mail went out."
+    },
+    {
+      "operationId": "tenant-member.setSites",
+      "owningHook": "useSetTenantMemberSites",
+      "sourceFile": "api/tenant-members.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Replacing a member's site memberships revokes access scopes and clears an active site on the server, so the checkboxes show the saved selection only after the server confirms."
     },
     {
       "operationId": "custom-field.create",

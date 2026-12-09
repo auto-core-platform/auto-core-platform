@@ -12,6 +12,7 @@ import { useVehicleStockAgeReport, useVehicleStockMarginReport, type VehicleStoc
 import { downloadCsv, serializeCsv } from '@/lib/csv'
 import { formatCurrency, formatDate, formatPercent } from '@/lib/format'
 import type { TFunction } from 'i18next'
+import { yearToDateInputRange } from '@/lib/date-utils'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { usePublishVehicleStockReportsRecord } from '@/features/actions/vehicle-stock-reports-palette-state'
 import { useVehicleStockReportsActions } from '@/features/actions/use-vehicle-stock-reports-actions'
@@ -130,8 +131,9 @@ export default function VehicleStockReportsPage() {
   const [inventoryRole, setInventoryRole] = useState('ALL')
   const [stockStatus, setStockStatus] = useState('ALL')
   const [page, setPage] = useState(1)
-  const [from, setFrom] = useState(() => `${new Date().getFullYear()}-01-01`)
-  const [to, setTo] = useState(() => new Date().toISOString().slice(0, 10))
+  const [defaultRange] = useState(() => yearToDateInputRange())
+  const [from, setFrom] = useState(defaultRange.from)
+  const [to, setTo] = useState(defaultRange.to)
 
   const emDash = t('shared.emDash')
 

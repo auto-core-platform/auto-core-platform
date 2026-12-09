@@ -26,7 +26,8 @@ describe('isVehicleStockCursorMode', () => {
     ['SOLD', 'make', false],
     ['RESERVED', 'updatedAt', true],
     [undefined, undefined, false],
-    ['ON_ORDER', 'make', false],
+    ['ON_ORDER', 'make', true],
+    ['PURCHASE_DRAFT', 'make', false],
     ['IN_STOCK', 'stock_status', true],
     ['unknown', 'make', false],
   ])('status %s + sortField %s -> cursor mode %s', (stockStatus, sortField, expected) => {

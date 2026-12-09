@@ -40,6 +40,7 @@ export class StockTransferQueryService {
     return transfers.map((transfer) =>
       serializeStockTransfer(transfer, {
         includeSourceBin: access.accessBySite.has(transfer.from_site_id),
+        viewerUserId: access.userId,
       }),
     );
   }
@@ -68,7 +69,10 @@ export class StockTransferQueryService {
       throw new NotFoundException('Stock transfer not found');
     }
     await attachLineBins(this.prisma, access.tenantId, [transfer]);
-    return serializeStockTransfer(transfer, { includeSourceBin });
+    return serializeStockTransfer(transfer, {
+      includeSourceBin,
+      viewerUserId: access.userId,
+    });
   }
 
   /** Response reads resolve line bins in one extra query (AUT-909). */
