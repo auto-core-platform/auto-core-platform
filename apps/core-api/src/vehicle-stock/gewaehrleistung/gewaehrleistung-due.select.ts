@@ -77,3 +77,17 @@ export function gewaehrleistungDueWhere(
     },
   };
 }
+
+/** Soonest end first, id as tiebreaker: the order of the unpaged list and of the cursor chain. */
+export const GEWAEHRLEISTUNG_DUE_ORDER_BY: Prisma.VehicleSaleOrderByWithRelationInput[] =
+  [{ gewaehrleistung_ends_on: 'asc' }, { id: 'asc' }];
+
+/** Paging meta of the unpaged list: everything on one page. */
+export function gewaehrleistungDueUnpagedMeta(total: number) {
+  return {
+    total,
+    page: 1,
+    pageSize: total,
+    pageCount: total === 0 ? 0 : 1,
+  };
+}

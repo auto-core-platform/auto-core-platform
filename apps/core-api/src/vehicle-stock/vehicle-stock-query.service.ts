@@ -47,7 +47,9 @@ import {
 } from './gewaehrleistung/gewaehrleistung-status.js';
 import { attachFollowUpState } from './gewaehrleistung/gewaehrleistung-due-follow-up.js';
 import {
+  GEWAEHRLEISTUNG_DUE_ORDER_BY,
   gewaehrleistungDueRowSelect,
+  gewaehrleistungDueUnpagedMeta,
   gewaehrleistungDueWhere,
 } from './gewaehrleistung/gewaehrleistung-due.select.js';
 import { toGewaehrleistungReadFields } from './vehicle-sale.warranty.js';
@@ -568,17 +570,12 @@ export class VehicleStockQueryService {
         site_id: siteId,
       },
       select: gewaehrleistungDueRowSelect,
-      orderBy: [{ gewaehrleistung_ends_on: 'asc' }, { id: 'asc' }],
+      orderBy: GEWAEHRLEISTUNG_DUE_ORDER_BY,
     });
 
     return {
       data: await attachFollowUpState(this.prisma, { tenantId, siteId }, data),
-      meta: {
-        total: data.length,
-        page: 1,
-        pageSize: data.length,
-        pageCount: data.length === 0 ? 0 : 1,
-      },
+      meta: gewaehrleistungDueUnpagedMeta(data.length),
     };
   }
 
