@@ -125,8 +125,22 @@ test.describe('Vehicle reservation details (AUT-1703)', () => {
     const patches: Array<Record<string, unknown>> = []
     await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}`), (route) => {
       if (route.request().method() === 'PATCH') {
-        patches.push(route.request().postDataJSON() as Record<string, unknown>)
-        current = reservedVehicle(isoDay(5))
+        const body = route.request().postDataJSON() as Record<string, unknown>
+        patches.push(body)
+        const before = reservedVehicle(isoDay(3))
+        current = {
+          ...before,
+          reserved_for_customer_id: otherCustomer.id,
+          reserved_for_customer: { id: otherCustomer.id, first_name: 'Max', last_name: 'Muster', company_name: null },
+          reserved_until: body.reserved_until,
+          reservation_history: [
+            {
+              id: 'h-2', occurred_at: new Date().toISOString(), event: 'RESERVATION_CHANGED', actor_email: 'anna@example.com',
+              customer_name: 'Max Muster', previous_customer_name: 'Susi Sorglos', reserved_until: body.reserved_until, note: null,
+            },
+            ...before.reservation_history,
+          ],
+        }
       }
       return json(route, current)
     })
@@ -144,9 +158,13 @@ test.describe('Vehicle reservation details (AUT-1703)', () => {
     await page.getByText('Max Muster', { exact: true }).click()
     await dialog.getByRole('button', { name: t.save }).click()
 
-    await expect(page.getByTestId('stock-reservation-summary')).toContainText(`bis ${displayDay(isoDay(5))}`)
+    const summary = page.getByTestId('stock-reservation-summary')
+    await expect(summary).toContainText('Max Muster bis')
+    await expect(summary).not.toContainText('Susi Sorglos')
+    await expect(page.getByTestId('stock-reservation-history')).toContainText('Umreserviert von Susi Sorglos auf Max Muster')
     expect(patches).toHaveLength(1)
     expect(patches[0]).toMatchObject({ reserved_for_customer_id: otherCustomer.id })
+    await summary.scrollIntoViewIfNeeded()
     await shot(page, testInfo, 'reservation-changed-de-375')
     expect(errors).toEqual([])
   })
