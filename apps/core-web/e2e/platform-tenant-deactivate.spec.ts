@@ -35,6 +35,9 @@ async function mockTenants(page: Page, tenant: MockTenant) {
     Object.assign(tenant, body);
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(tenant) });
   });
+  await page.route(/\/api\/platform\/tenants\/[^/?]+\/members$/, (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
+  );
   for (const path of ["/api/me/sites", "/api/saved-views"]) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
       route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),

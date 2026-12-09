@@ -7,7 +7,6 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
-  Matches,
   Max,
   Min,
 } from 'class-validator';
@@ -73,8 +72,6 @@ export class CreatePlatformTenantDto {
   })
   @Transform(({ value }) => trimIfString(value as unknown))
   @IsString()
-  @IsNotEmpty()
-  @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
   slug!: string;
 }
 
@@ -109,8 +106,6 @@ export class UpdatePlatformTenantDto {
   @IsOptional()
   @Transform(({ value }) => trimIfString(value as unknown))
   @IsString()
-  @IsNotEmpty()
-  @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
   slug?: string;
 
   @ApiPropertyOptional()
@@ -216,4 +211,27 @@ export class PlatformTenantListResponseDto {
 
   @ApiProperty({ type: PlatformTenantListMetaDto })
   meta!: PlatformTenantListMetaDto;
+}
+
+export class PlatformTenantMemberResponseDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({ format: 'uuid' })
+  userId!: string;
+
+  @ApiProperty()
+  email!: string;
+
+  @ApiProperty({ nullable: true, type: String })
+  displayName!: string | null;
+
+  @ApiProperty({ enum: TenantMemberRole, enumName: 'TenantMemberRole' })
+  role!: TenantMemberRole;
+
+  @ApiProperty()
+  isActive!: boolean;
+
+  @ApiProperty()
+  createdAt!: Date;
 }
