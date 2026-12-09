@@ -49,9 +49,11 @@ type AppSidebarNavProps = {
   accessContext: NavAccessContext
   showPickerl: boolean
   activeSiteId: string | null
+  siteCount: number
 }
 
-function AppSidebarNav({ groups, accessContext, showPickerl, activeSiteId }: AppSidebarNavProps) {
+// A transfer needs two sites: a single-site user has none, so the menu counter requests no list for them.
+function AppSidebarNav({ groups, accessContext, showPickerl, activeSiteId, siteCount }: AppSidebarNavProps) {
   const { t } = useTranslation('nav')
 
   return (
@@ -59,7 +61,7 @@ function AppSidebarNav({ groups, accessContext, showPickerl, activeSiteId }: App
       {groups.map((group, index) => (
         <Fragment key={group.id}>
           {index > 0 ? <SidebarSeparator /> : null}
-          <NavGroupMenu group={group} accessContext={accessContext} activeSiteId={activeSiteId} />
+          <NavGroupMenu group={group} accessContext={accessContext} activeSiteId={siteCount > 1 ? activeSiteId : null} />
         </Fragment>
       ))}
       <SidebarSeparator />
@@ -151,8 +153,8 @@ export function AppSidebar({
           groups={groups}
           accessContext={accessContext}
           showPickerl={Boolean(capabilities?.pickerl57a)}
-          // A transfer needs two sites: a single-site user has none, so no list request for the counter.
-          activeSiteId={sites.length > 1 ? activeSiteId : null}
+          activeSiteId={activeSiteId}
+          siteCount={sites.length}
         />
 
         <ShellGlossaryHints />
