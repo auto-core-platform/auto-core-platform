@@ -1325,7 +1325,11 @@
         "buKey": "BU key",
         "margin": "Margin",
         "automatic": "Automatic",
-        "manualBu": "Manual BU"
+        "manualBu": "Manual BU",
+        "applySuggested": "Apply suggested accounts",
+        "suggestion": "Suggestion: {{account}}",
+        "rowMissing": "Missing",
+        "missingNamed": "No revenue account ({{count}}): {{names}}"
       },
       "version": "Profile version: {{version}}"
     },
