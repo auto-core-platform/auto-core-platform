@@ -1,4 +1,5 @@
-import type { SalesOrderItemForm } from './sales-order-form'
+import type { UseFormReturn } from 'react-hook-form'
+import type { SalesOrderForm, SalesOrderItemForm, SalesOrderPayload } from './sales-order-form'
 
 type SavedLine = { id: string }
 
@@ -29,4 +30,23 @@ export function attachSavedItemIds(
     matches.push({ index, id: serverId })
   })
   return matches
+}
+
+/**
+ * After a save: gives the stored rows their server ids (later saves update instead of recreating) and
+ * returns what was actually sent, ids merged by position. The payload is a copy taken before the request:
+ * the form snapshot is live, so edits made while the request was in flight stay different from it and get saved.
+ */
+export function recordSavedLines(
+  form: UseFormReturn<SalesOrderForm>,
+  payload: SalesOrderPayload,
+  savedItems: SavedLine[],
+): string {
+  const sentItems = payload.items.map((row, index) => ({ ...row, id: row.id ?? savedItems[index]?.id }))
+  const sentRows = payload.items.map(({ id, ...row }) => ({ ...row, order_item_id: id }))
+  // One path per row: replacing the whole array would regenerate the row keys and remount the inputs.
+  for (const { index, id } of attachSavedItemIds(sentRows, form.getValues('items'), savedItems)) {
+    form.setValue(`items.${index}.order_item_id`, id, { shouldDirty: false })
+  }
+  return JSON.stringify({ ...payload, items: sentItems })
 }
