@@ -10,6 +10,7 @@ import deVehicleStock from '../../../locales/de/vehicleStock.json' with { type: 
 const VEHICLE_ID = 'veh-reserve-1'
 const t = deVehicleStock.reservation
 const customer = createMockCustomer({ id: 'cust-susi', first_name: 'Susi', last_name: 'Sorglos' })
+const otherCustomer = createMockCustomer({ id: 'cust-max', first_name: 'Max', last_name: 'Muster' })
 
 function isoDay(offsetDays: number): string {
   const date = new Date()
@@ -54,7 +55,7 @@ async function mockCommon(page: Page) {
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${VEHICLE_ID}/notices`), (route) =>
     json(route, { data: [], open_count: 0 }),
   )
-  await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) => json(route, createMockListResponse([customer])))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) => json(route, createMockListResponse([customer, otherCustomer])))
 }
 
 async function shot(page: Page, testInfo: TestInfo, name: string) {
@@ -112,6 +113,7 @@ test.describe('Vehicle reservation details (AUT-1703)', () => {
 
     await expect(page.getByTestId('stock-reservation-summary')).toContainText(`bis ${displayDay(isoDay(3))}`)
     await expect(page.getByTestId('stock-reservation-summary').getByText(t.expired)).toHaveCount(0)
+    await page.getByTestId('stock-reservation-summary').scrollIntoViewIfNeeded()
     await expectNoPageScroll(page)
     await shot(page, testInfo, 'reservation-valid-detail-de-375')
   })
@@ -139,12 +141,12 @@ test.describe('Vehicle reservation details (AUT-1703)', () => {
     await confirm.getByRole('button', { name: t.confirm.change.action }).click()
     const dialog = page.getByRole('dialog')
     await dialog.getByRole('combobox').click()
-    await page.getByText('Susi Sorglos', { exact: true }).click()
+    await page.getByText('Max Muster', { exact: true }).click()
     await dialog.getByRole('button', { name: t.save }).click()
 
     await expect(page.getByTestId('stock-reservation-summary')).toContainText(`bis ${displayDay(isoDay(5))}`)
     expect(patches).toHaveLength(1)
-    expect(patches[0]).toMatchObject({ reserved_for_customer_id: customer.id })
+    expect(patches[0]).toMatchObject({ reserved_for_customer_id: otherCustomer.id })
     await shot(page, testInfo, 'reservation-changed-de-375')
     expect(errors).toEqual([])
   })
@@ -224,12 +226,17 @@ test.describe('Vehicle reservation details (AUT-1703)', () => {
     await expect(page.getByTestId('stock-reservation-info')).toHaveCount(2)
     await expect(page.getByTestId('stock-reservation-expired-badge')).toHaveCount(1)
     await expect(page.getByTestId('stock-reservation-info').first()).toContainText(`Susi Sorglos bis ${displayDay(isoDay(-1))}`)
+    await expect(page.getByTestId('stock-reservation-expired-badge')).toBeVisible()
+    await expect(page.getByTestId('stock-reservation-info').first()).toBeInViewport()
+    await expectNoPageScroll(page)
     await shot(page, testInfo, 'stock-list-reservations-de-375')
 
     await page.getByRole('combobox', { name: deVehicleStock.stockList.statusFilterAria }).click()
     await page.getByRole('option', { name: deVehicleStock.stockList.reservationExpiredFilter }).click()
     await expect.poll(() => requests.some((url) => url.includes('stock_status=RESERVATION_EXPIRED'))).toBe(true)
     await expect(page.getByTestId('stock-reservation-info')).toHaveCount(1)
+    await expect(page.getByTestId('stock-reservation-expired-badge')).toBeVisible()
+    await expectNoPageScroll(page)
     await shot(page, testInfo, 'stock-list-expired-filter-de-375')
     expect(errors).toEqual([])
   })

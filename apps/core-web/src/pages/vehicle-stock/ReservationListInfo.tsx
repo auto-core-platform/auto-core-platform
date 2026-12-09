@@ -18,15 +18,18 @@ export function ReservationListInfo({ row }: { row: VehicleStockRow }) {
   const by = reservedByName(row.reserved_by)
   return (
     <>
-      <span className="text-xs text-muted-foreground" data-testid="stock-reservation-info">
-        {until ? t('reservation.summaryUntil', { name, date: until }) : name}
-        {by ? ` ${t('reservation.by', { name: by })}` : ''}
-      </span>
       {isReservationExpired(row, new Date()) ? (
         <Badge variant="destructive" data-testid="stock-reservation-expired-badge">
           {t('reservation.expired')}
         </Badge>
       ) : null}
+      <span
+        className="min-w-0 max-w-full basis-full whitespace-normal break-words text-right text-xs sm:text-left text-muted-foreground"
+        data-testid="stock-reservation-info"
+      >
+        {until ? t('reservation.summaryUntil', { name, date: until }) : name}
+        {by ? ` ${t('reservation.by', { name: by })}` : ''}
+      </span>
     </>
   )
 }

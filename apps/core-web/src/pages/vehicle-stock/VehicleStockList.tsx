@@ -167,7 +167,7 @@ export default function VehicleStockList() {
         cell: ({ row }) => row.original.draft_purchase_id ? (
           <DraftStatusCell row={row.original} />
         ) : (
-          <span className="flex flex-wrap items-center gap-1">
+          <span className="flex min-w-0 max-w-[10rem] flex-wrap items-center justify-end gap-1 sm:max-w-none sm:justify-start">
             {row.original.stock_status && row.original.stock_status !== 'IN_STOCK' ? (
               <StatusBadge status={row.original.stock_status} />
             ) : null}
