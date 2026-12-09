@@ -7,6 +7,36 @@ const DE_ERRORS = {
   nameTaken: 'Ein Rechtsträger mit diesem Namen existiert bereits.',
 };
 
+const BRANDING_PROFILE = {
+  revision: 1,
+  activeRevision: 1,
+  activeTheme: {
+    schemaVersion: 1,
+    presetId: 'standard-v1',
+    logoAssetId: null,
+    primaryColor: '#111827',
+    secondaryColor: '#E5E7EB',
+    fontId: 'acp-sans-v1',
+    headerBand: 'none',
+    footerBand: 'none',
+    headerText: '',
+    footerText: '',
+  },
+  draftTheme: null,
+  confirmedAt: null,
+  confirmedByUserId: null,
+  capabilities: {
+    extractionAvailable: false,
+    theme: { decorativeTextMaxCodePoints: 120 },
+    uploads: {
+      logo: { maxBytes: 2097152, mimeTypes: ['image/png'], accept: 'image/png', requirementLabel: 'PNG' },
+      source: { maxBytes: 10485760, mimeTypes: ['application/pdf'], accept: 'application/pdf', requirementLabel: 'PDF' },
+    },
+  },
+  draftSourceAssetId: null,
+  draftSourceAsset: null,
+};
+
 const DEACTIVATE_LABEL = DE_SETTINGS.legalEntities.table.deactivate;
 
 function site(id: string, name: string, legalEntityId: string, isActive = true) {
@@ -65,6 +95,25 @@ async function mockLegalEntities(
     );
   }
 
+  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+  });
+  await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+  });
+  for (const entity of entities) {
+    await page.route(
+      AutoCorePage.apiRouteMatcher(`/api/legal-entities/${entity.id}/document-branding`),
+      async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(BRANDING_PROFILE),
+        });
+      },
+    );
+  }
+
   await page.route(AutoCorePage.apiRouteMatcher('/api/sites'), async (route) => {
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(options.sites) });
   });
@@ -73,6 +122,28 @@ async function mockLegalEntities(
 }
 
 test.describe('Legal entity conflicts (AUT-1649)', () => {
+  let problems: string[] = [];
+
+  test.beforeEach(({ page }) => {
+    problems = [];
+    page.on('console', (message) => {
+      // The mocked 409 responses of these scenarios are logged by the browser on purpose.
+      if (message.type() === 'error' && !message.text().includes('409')) {
+        problems.push(`console: ${message.text()}`);
+      }
+    });
+    page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
+    page.on('response', (response) => {
+      if (response.status() >= 400 && response.status() !== 409) {
+        problems.push(`http ${response.status()}: ${response.url()}`);
+      }
+    });
+  });
+
+  test.afterEach(() => {
+    expect(problems).toEqual([]);
+  });
+
   test('WHEN the name is already taken THEN the name field shows the message, keeps the input and opens the existing entity', async ({
     page,
   }, testInfo) => {
@@ -201,7 +272,11 @@ test.describe('Legal entity conflicts (AUT-1649)', () => {
     await page.getByRole('row', { name: /Default Workshop/ }).getByRole('button', { name: DEACTIVATE_LABEL }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: DEACTIVATE_LABEL }).click();
 
-    await expect(page.getByText('Der Rechtsträger hat noch aktive Standorte.')).toBeVisible();
+    const toast = page
+      .locator('[data-sonner-toast]')
+      .filter({ hasText: 'Der Rechtsträger hat noch aktive Standorte.' });
+    await expect(toast).toHaveAttribute('data-visible', 'true');
+    await expect(toast).toHaveCSS('opacity', '1');
     await testInfo.attach('legal-entity-deactivate-server-conflict-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',

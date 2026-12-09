@@ -1362,6 +1362,7 @@
       "blocked_one": "1 active site left: {{sites}}. Move or deactivate it first.",
       "blocked_other": "{{count}} active sites left: {{sites}}. Move or deactivate them first.",
       "title": "Deactivate {{name}}?",
+      "checking": "Checking sites …",
       "confirmText": "The legal entity becomes inactive. You can reactivate it anytime.",
       "openSites": "Go to sites",
       "close": "Close"

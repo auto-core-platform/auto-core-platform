@@ -1362,6 +1362,7 @@
       "blocked_one": "Noch 1 aktiver Standort: {{sites}}. Zuerst Standort umziehen oder deaktivieren.",
       "blocked_other": "Noch {{count}} aktive Standorte: {{sites}}. Zuerst Standorte umziehen oder deaktivieren.",
       "title": "{{name}} deaktivieren?",
+      "checking": "Standorte werden geprüft …",
       "confirmText": "Der Rechtsträger wird inaktiv. Reaktivieren ist jederzeit möglich.",
       "openSites": "Zu den Standorten",
       "close": "Schließen"

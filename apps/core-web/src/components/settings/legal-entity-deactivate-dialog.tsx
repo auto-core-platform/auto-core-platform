@@ -37,12 +37,14 @@ export function LegalEntityDeactivateDialog({ entity, isPending, onConfirm, onCl
               : t('legalEntities.deactivateDialog.title', { name: entity.name })}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {isBlocked
-              ? t('legalEntities.deactivateDialog.blocked', {
-                  count: blockingSites.length,
-                  sites: blockingSites.map((site) => site.name).join(', '),
-                })
-              : t('legalEntities.deactivateDialog.confirmText')}
+            {isLoading
+              ? t('legalEntities.deactivateDialog.checking')
+              : isBlocked
+                ? t('legalEntities.deactivateDialog.blocked', {
+                    count: blockingSites.length,
+                    sites: blockingSites.map((site) => site.name).join(', '),
+                  })
+                : t('legalEntities.deactivateDialog.confirmText')}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {isBlocked ? (
