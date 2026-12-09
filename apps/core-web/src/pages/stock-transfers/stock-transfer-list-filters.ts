@@ -14,6 +14,7 @@ export const SINGLE_TRANSFER_STATUSES = [...OPEN_TRANSFER_STATUSES, 'COMPLETED',
 export const ALL_STATUSES = 'ALL'
 /** `filter_todo=1`: only transfers with a step for the active site. */
 export const TODO_FILTER_ID = 'todo'
+const RECEIPT_FILTER_ID = 'receiptProgress'
 
 export function effectiveTransferStatuses(statusFilter: string | undefined): string[] | null {
   const values = parseStatusFilterValues(statusFilter)
@@ -32,15 +33,22 @@ export function isTodoFilterActive(filters: readonly Pick<FilterParam, 'field' |
   return filters.some((filter) => filter.field === TODO_FILTER_ID && filter.value === '1')
 }
 
+/**
+ * The status value the list and its chips act on. A receipt filter ("Abgeschlossen mit Differenz") targets completed
+ * transfers, so without an explicit status it lifts the default open-only view to all statuses.
+ */
+export function listStatusFilterValue(filters: readonly { id: string; value: unknown }[]): string | undefined {
+  const explicit = filters.find((filter) => filter.id === 'status')?.value
+  if (explicit) return String(explicit)
+  return filters.some((filter) => filter.id === RECEIPT_FILTER_ID) ? ALL_STATUSES : undefined
+}
+
 export function filterTransfersByStatusAndTodo(
   rows: StockTransfer[],
   filters: readonly Pick<FilterParam, 'field' | 'value'>[],
   activeSiteId: string | null,
 ): StockTransfer[] {
-  const explicitStatus = filters.find((filter) => filter.field === 'status')?.value
-  // A receipt filter ("Abgeschlossen mit Differenz") targets completed transfers, so it lifts the default open-only view.
-  const receiptFilter = filters.some((filter) => filter.field === 'receiptProgress')
-  const statuses = receiptFilter && !explicitStatus ? null : effectiveTransferStatuses(explicitStatus)
+  const statuses = effectiveTransferStatuses(listStatusFilterValue(filters.map((filter) => ({ id: filter.field, value: filter.value }))))
   const todo = isTodoFilterActive(filters)
   return rows.filter((row) => {
     if (statuses && !statuses.includes(row.status)) return false
@@ -55,7 +63,7 @@ function withStatus(previous: ColumnFiltersState, statuses: string[]): ColumnFil
 
 /** Toggles one quick filter. Starts from the shown statuses (default open); an empty selection means all. */
 export function toggleTransferStatuses(previous: ColumnFiltersState, statuses: readonly string[]): ColumnFiltersState {
-  const shown = effectiveTransferStatuses(String(previous.find((filter) => filter.id === 'status')?.value ?? '')) ?? []
+  const shown = effectiveTransferStatuses(listStatusFilterValue(previous)) ?? []
   const active = statuses.every((status) => shown.includes(status))
   const next = active
     ? shown.filter((status) => !statuses.includes(status))
@@ -74,7 +82,7 @@ export function toggleTodoFilter(previous: ColumnFiltersState): ColumnFiltersSta
 
 /** Column value a filter compares against; the receipt progress is derived from the lines. */
 function filterValue(row: StockTransfer, field: string): string {
-  if (field === 'receiptProgress') return receiptProgress(row) ?? ''
+  if (field === RECEIPT_FILTER_ID) return receiptProgress(row) ?? ''
   return String((row as Record<string, unknown>)[field] ?? '')
 }
 

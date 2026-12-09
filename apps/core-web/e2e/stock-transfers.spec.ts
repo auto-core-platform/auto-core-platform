@@ -1839,6 +1839,8 @@ test.describe('Stock Transfer partial receipt (AUT-1676)', () => {
     await expect(main.getByRole('row', { name: /TR-L-FULL/ })).not.toContainText(deInventory.stockTransfers.progress.difference)
 
     await new AutoCorePage(page, '').navigate('/stock-transfers?filter_receiptProgress=DIFFERENCE')
+    await expect(main.getByTestId('stock-transfer-quick-filter-all')).toHaveAttribute('aria-pressed', 'true')
+    await expect(main.getByTestId('stock-transfer-quick-filter-open')).toHaveAttribute('aria-pressed', 'false')
     await expect(main.getByText('TR-L-DIFF')).toBeVisible()
     await expect(main.getByText('TR-L-PARTIAL')).toHaveCount(0)
     await expect(main.getByText('TR-L-FULL')).toHaveCount(0)

@@ -5,6 +5,7 @@ import {
   filterAndSortTransfers,
   filterTransfersByStatusAndTodo,
   hasStepForSite,
+  listStatusFilterValue,
   showAllTransferStatuses,
   toggleTodoFilter,
   toggleTransferStatuses,
@@ -66,5 +67,14 @@ describe('stock transfer list filters', () => {
       filterAndSortTransfers(rows, { ...params, filters } as never, null).map((r) => r.id)
     expect(ids([{ field: 'receiptProgress', value: 'DIFFERENCE' }])).toEqual(['diff'])
     expect(ids([{ field: 'receiptProgress', value: 'PARTIAL,DIFFERENCE' }])).toEqual(['partial', 'diff'])
+  })
+
+  it('WHEN the receipt filter lifts the open view THEN the chips show all statuses and a chip then selects just that status', () => {
+    const receipt = { id: 'receiptProgress', value: 'DIFFERENCE' }
+    expect(listStatusFilterValue([receipt])).toBe('ALL')
+    expect(listStatusFilterValue([receipt, { id: 'status', value: 'COMPLETED' }])).toBe('COMPLETED')
+    expect(listStatusFilterValue([])).toBeUndefined()
+    const next = toggleTransferStatuses([receipt], ['SHIPPED'])
+    expect(next.find((filter) => filter.id === 'status')?.value).toBe('SHIPPED')
   })
 })
