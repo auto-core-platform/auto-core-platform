@@ -140,6 +140,46 @@ describe("PickerlDueList", () => {
     });
   });
 
+  it("defaults to the 30-day window without URL parameters", async () => {
+    renderList();
+    await waitFor(() => {
+      expect(vehiclesApi.usePickerlDueList).toHaveBeenCalledWith(expect.objectContaining({ window: 30 }));
+    });
+  });
+
+  it("keeps all periods when filter_window=ALL and the status filter is UNKNOWN", async () => {
+    renderList("/vehicles/pickerl-due?filter_window=ALL");
+    await waitFor(() => {
+      expect(vehiclesApi.usePickerlDueList).toHaveBeenCalled();
+    });
+    expect(
+      vi.mocked(vehiclesApi.usePickerlDueList).mock.calls.every(([params]) => params.window !== 30),
+    ).toBe(true);
+    cleanup();
+    vi.mocked(vehiclesApi.usePickerlDueList).mockClear();
+    renderList("/vehicles/pickerl-due?filter_status=UNKNOWN");
+    await waitFor(() => {
+      expect(vehiclesApi.usePickerlDueList).toHaveBeenCalledWith(expect.objectContaining({ status: "UNKNOWN" }));
+    });
+    expect(
+      vi.mocked(vehiclesApi.usePickerlDueList).mock.calls.every(([params]) => params.window === undefined),
+    ).toBe(true);
+  });
+
+  it("shows the unknown hint with count and switches to the UNKNOWN status filter", async () => {
+    vi.mocked(vehiclesApi.usePickerlDueList).mockReturnValue({
+      data: { data: [], meta: { total: 17, page: 1, pageSize: 25, pageCount: 1 } },
+      isLoading: false,
+    } as unknown as ReturnType<typeof vehiclesApi.usePickerlDueList>);
+    renderList();
+    expect(await screen.findByTestId("pickerl-unknown-hint")).toHaveTextContent("17 Fahrzeuge ohne Pickerl-Daten");
+    fireEvent.click(screen.getByRole("button", { name: "Nachpflegen" }));
+    await waitFor(() => {
+      expect(vehiclesApi.usePickerlDueList).toHaveBeenCalledWith(expect.objectContaining({ status: "UNKNOWN" }));
+      expect(screen.queryByTestId("pickerl-unknown-hint")).not.toBeInTheDocument();
+    });
+  });
+
   it("requests CSV export from the API", async () => {
     vi.mocked(fetchWithAuth).mockResolvedValue({
       ok: true,
@@ -154,7 +194,7 @@ describe("PickerlDueList", () => {
 
     await waitFor(() => {
       expect(fetchWithAuth).toHaveBeenCalledWith(
-        "/api/vehicles/pickerl-due/export?",
+        "/api/vehicles/pickerl-due/export?window=30",
       );
     });
   });
@@ -211,7 +251,7 @@ describe("PickerlDueList", () => {
 
     await waitFor(() => {
       expect(fetchWithAuth).toHaveBeenCalledWith(
-        "/api/vehicles/pickerl-due/export?search=W-PK20",
+        "/api/vehicles/pickerl-due/export?window=30&search=W-PK20",
       );
     });
   });

@@ -198,7 +198,9 @@
         "ACTIVE_ORDER": "Laufender Auftrag",
         "MARKETING_CALL_WITHOUT_CONSENT": "Werbeanruf ohne Einwilligung"
       }
-    }
+    },
+    "unknownHint": "{{count}} Fahrzeuge ohne Pickerl-Daten",
+    "unknownHintAction": "Nachpflegen"
   },
   "gewaehrleistungDue": {
     "title": "Gewährleistung fällig",

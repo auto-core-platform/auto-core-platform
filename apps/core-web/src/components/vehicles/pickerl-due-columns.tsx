@@ -13,7 +13,7 @@ import {
   PickerlPhoneCell,
   type PickerlContactChannel,
 } from './PickerlContactCell'
-import { DEFAULT_OLDER_THAN_DAYS, type ContactedFilter } from './PickerlDueFilters'
+import { DEFAULT_OLDER_THAN_DAYS, WINDOW_ALL, type ContactedFilter } from './PickerlDueFilters'
 
 export type PickerlDueRow = {
   id: string
@@ -42,6 +42,8 @@ export type PickerlDueQueryParams = {
   pageSize?: number
 }
 
+const PICKERL_DEFAULT_WINDOW = 30
+
 export function buildPickerlDueQueryParams(
   tableQueryParams: { page?: number; pageSize?: number; search?: string },
   columnFilters: ColumnFiltersState,
@@ -54,13 +56,18 @@ export function buildPickerlDueQueryParams(
   if (search) {
     params.search = search
   }
-  const windowFilter = columnFilters.find((f) => f.id === 'window')
-  if (windowFilter?.value) {
-    params.window = Number(windowFilter.value) as 30 | 60 | 90
-  }
   const statusFilter = columnFilters.find((f) => f.id === 'status')
   if (statusFilter?.value) {
     params.status = statusFilter.value as string
+  }
+  const windowFilter = columnFilters.find((f) => f.id === 'window')
+  if (windowFilter?.value === WINDOW_ALL) {
+    // Explicit "all periods": no window.
+  } else if (windowFilter?.value) {
+    params.window = Number(windowFilter.value) as 30 | 60 | 90
+  } else if (params.status !== 'UNKNOWN') {
+    // Default work list = dashboard card; vehicles without Pickerl data have no due date and only show via status filter.
+    params.window = PICKERL_DEFAULT_WINDOW
   }
   const contactedFilter = columnFilters.find((f) => f.id === 'contacted')
   if (contactedFilter?.value) {

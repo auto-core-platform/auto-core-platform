@@ -82,6 +82,61 @@ test.describe('Pickerl due list and dashboard widgets', () => {
     { name: 'desktop', width: 1280, height: 800 },
     { name: '375', width: 375, height: 800 },
   ]) {
+    test(`default view uses the 30-day window and links unknown vehicles (${viewport.name})`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height })
+      const browserErrors = collectBrowserErrors(page)
+      const requests: Array<{ window: string | null; status: string | null }> = []
+      await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/pickerl-due'), async (route) => {
+        const url = new URL(route.request().url())
+        if (url.pathname.endsWith('/export')) return route.continue()
+        const status = url.searchParams.get('status')
+        requests.push({ window: url.searchParams.get('window'), status })
+        const unknown = status === 'UNKNOWN'
+        const item = {
+          id: unknown ? 'v-unknown' : 'v-due',
+          make: 'VW',
+          model: 'Golf',
+          plate: unknown ? 'W-UNBEKANNT-1' : 'W-FAELLIG-1',
+          customer: { first_name: 'Max', last_name: 'Mustermann', type: 'PRIVATE' },
+          pickerl_due: unknown
+            ? { status: 'UNKNOWN', due_month: null, warnings: [] }
+            : { status: 'OVERDUE', due_month: '2025-01', warnings: [] },
+        }
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            data: [item],
+            meta: { total: unknown ? 17 : 1, page: 1, pageSize: 25, pageCount: 1 },
+          }),
+        })
+      })
+
+      await page.goto('/vehicles/pickerl-due')
+      await expect(page.getByText('W-FAELLIG-1')).toBeVisible()
+      expect(requests.some((request) => request.window === '30' && request.status === null)).toBe(true)
+      const hint = page.getByTestId('pickerl-unknown-hint')
+      await expect(hint).toContainText(`17 ${DE_VEHICLES.pickerlDue.unknownHint}`)
+      await testInfo.attach(`pickerl-due-default-30-days-hint-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+
+      await hint.getByRole('button').click()
+      await expect(page.getByText('W-UNBEKANNT-1')).toBeVisible()
+      expect(requests.at(-1)).toEqual({ window: null, status: 'UNKNOWN' })
+      await testInfo.attach(`pickerl-due-unknown-status-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(browserErrors).toEqual([])
+    })
+  }
+
+  for (const viewport of [
+    { name: 'desktop', width: 1280, height: 800 },
+    { name: '375', width: 375, height: 800 },
+  ]) {
     test(`search is sent to the API and finds a row beyond page 1 (${viewport.name})`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height })
       const browserErrors = collectBrowserErrors(page)

@@ -198,7 +198,9 @@
         "ACTIVE_ORDER": "Active order",
         "MARKETING_CALL_WITHOUT_CONSENT": "Marketing call without consent"
       }
-    }
+    },
+    "unknownHint": "{{count}} vehicles without Pickerl data",
+    "unknownHintAction": "Complete data"
   },
   "gewaehrleistungDue": {
     "title": "Warranty due",

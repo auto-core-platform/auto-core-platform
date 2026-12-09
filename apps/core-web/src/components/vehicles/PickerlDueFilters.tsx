@@ -11,7 +11,7 @@ import {
 
 export type ContactedFilter = 'yes' | 'no' | 'older_than'
 
-const WINDOW_ALL = 'ALL'
+export const WINDOW_ALL = 'ALL'
 const STATUS_ALL = 'ALL'
 const CONTACTED_ALL = 'ALL'
 export const DEFAULT_OLDER_THAN_DAYS = 14
@@ -51,7 +51,7 @@ export function PickerlDueFilters({
         value={window ? String(window) : WINDOW_ALL}
         onValueChange={(value) => {
           setColumnFilters((current) =>
-            upsertFilter(current, 'window', value === WINDOW_ALL ? null : value),
+            upsertFilter(current, 'window', value),
           )
           resetPage()
         }}

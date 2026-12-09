@@ -14,6 +14,7 @@ import { triggerBlobDownload } from '@/lib/download'
 import { fetchWithAuth } from '@/api/client'
 import { RecordPickerlDialog } from '@/components/vehicles/RecordPickerlDialog'
 import { RecordPickerlContactDialog } from '@/components/vehicles/RecordPickerlContactDialog'
+import { PickerlDueUnknownHint } from '@/components/vehicles/PickerlDueUnknownHint'
 import { PickerlDueFilters } from '@/components/vehicles/PickerlDueFilters'
 import {
   buildPickerlDueColumns,
@@ -107,6 +108,8 @@ export default function PickerlDueList() {
   const queryParams = buildPickerlDueQueryParams(tableQueryParams, columnFilters)
   const pickerlQuery = usePickerlDueList(queryParams)
   const { data: responseData, isLoading } = pickerlQuery
+  const unknownQuery = usePickerlDueList({ status: 'UNKNOWN', page: 1, pageSize: 1 })
+  const unknownCount = queryParams.status === 'UNKNOWN' ? 0 : (unknownQuery.data?.meta.total ?? 0)
 
   const [recordPickerlVehicleId, setRecordPickerlVehicleId] = useState<string | null>(null)
   const [intakeVehicleId, setIntakeVehicleId] = useState<string | null>(null)
@@ -145,6 +148,12 @@ export default function PickerlDueList() {
         status={queryParams.status}
         contacted={queryParams.contacted}
         contactedDays={queryParams.contactedDays}
+        setColumnFilters={setColumnFilters}
+        resetPage={() => setPagination((current) => ({ ...current, pageIndex: 0 }))}
+      />
+
+      <PickerlDueUnknownHint
+        count={unknownCount}
         setColumnFilters={setColumnFilters}
         resetPage={() => setPagination((current) => ({ ...current, pageIndex: 0 }))}
       />
