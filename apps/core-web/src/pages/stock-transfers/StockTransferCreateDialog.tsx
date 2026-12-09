@@ -2,7 +2,8 @@ import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeftRight } from 'lucide-react'
 import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import {
   Dialog,
   DialogContent,
@@ -97,16 +98,14 @@ export function StockTransferCreateDialog({
             onChange={form.setFromSiteId}
             sites={form.sites}
           />
-          <Button
+          <button
             type="button"
-            variant="outline"
-            size="icon"
-            className="min-h-11 min-w-11 justify-self-center sm:mt-7"
+            className={cn(buttonVariants({ variant: 'outline', size: 'icon' }), 'min-h-11 min-w-11 justify-self-center sm:mt-7')}
             aria-label={t('inventory:stockTransfers.create.swapSites')}
             onClick={form.swapSites}
           >
             <ArrowLeftRight className="h-4 w-4 max-sm:rotate-90" aria-hidden="true" />
-          </Button>
+          </button>
           <SiteSelect
             id="transfer-to-site"
             label={t('inventory:stockTransfers.create.toSite')}
