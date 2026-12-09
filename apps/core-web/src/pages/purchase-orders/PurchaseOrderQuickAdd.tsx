@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/command";
 import { ENTITY_ACTION_IDS } from "@/features/actions/entity-action";
 import { formatCurrency } from "@/lib/utils";
+import { formatNumber } from "@/lib/format";
 import { resolvePurchaseUnitCost } from "./purchase-unit-cost";
 import type { InventoryItem, OnOrderSource, PurchaseOrderQuickAdd as QuickAdd } from "./usePurchaseOrderQuickAdd";
 
@@ -30,7 +31,7 @@ function AlreadyOrderedHint({ sources }: { sources: OnOrderSource[] }) {
               className="underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center"
             >
               {t(isOrder ? "purchaseOrders.detail.alreadyOrderedPurchaseOrder" : "purchaseOrders.detail.alreadyOrderedTransfer", {
-                qty: source.quantity,
+                qty: formatNumber(source.quantity),
                 partner: source.partner_name ?? "",
                 number: source.number,
               })}
@@ -94,7 +95,7 @@ function PartSuggestions({
                       <div>{t("shared.stock", { count: item.quantity_available })}</div>
                       {(item.quantity_on_order ?? 0) > 0 && (
                         <div className="font-medium text-foreground">
-                          {t("purchaseOrders.detail.onOrderSuggestion", { qty: item.quantity_on_order })}
+                          {t("purchaseOrders.detail.onOrderSuggestion", { qty: formatNumber(item.quantity_on_order ?? 0) })}
                         </div>
                       )}
                     </div>

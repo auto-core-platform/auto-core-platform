@@ -47,7 +47,12 @@ function addSource(
     on_order_sources: [],
   };
   entry.quantity_on_order += source.quantity;
-  entry.on_order_sources.push(source);
+  // Several lines of one document for the same article show as one source.
+  const same = entry.on_order_sources.find(
+    (existing) => existing.kind === source.kind && existing.id === source.id,
+  );
+  if (same) same.quantity += source.quantity;
+  else entry.on_order_sources.push(source);
   map.set(itemId, entry);
 }
 

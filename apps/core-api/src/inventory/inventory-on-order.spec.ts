@@ -83,6 +83,15 @@ describe('loadOnOrder', () => {
     });
   });
 
+  it('combines several lines of one order for the same article into one source', async () => {
+    const { db } = makeDb([poLine(3, 0), poLine(2, 0)], []);
+    const entry = (await loadOnOrder(db, 't1', 's1', ['item-1'])).get('item-1');
+
+    expect(entry?.quantity_on_order).toBe(5);
+    expect(entry?.on_order_sources).toHaveLength(1);
+    expect(entry?.on_order_sources[0].quantity).toBe(5);
+  });
+
   it('ignores fully received lines and skips the query for no ids', async () => {
     const { db, poFindMany } = makeDb([poLine(3, 3)], []);
     expect((await loadOnOrder(db, 't1', 's1', ['item-1'])).size).toBe(0);

@@ -125,6 +125,6 @@ test('WHEN a part with an open order is staged in the purchase-order quick add T
   const hint = page.getByTestId('po-already-ordered-hint');
   await expect(hint).toContainText('Bereits 4 Stk. bei Mahle bestellt (PO-2026-0002)');
   await expect(hint.getByRole('link')).toHaveAttribute('href', '/purchase-orders/po-2026-0002');
-  expect(errors.filter((entry) => !entry.includes('Failed to load resource'))).toEqual([]);
+  expect(errors).toEqual([]);
   await testInfo.attach('purchase-order-already-ordered-hint-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
 });
