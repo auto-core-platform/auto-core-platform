@@ -2415,9 +2415,12 @@
       "public": true,
       "params": []
     },
-    "PURCHASE_RECEIPT_EXCEEDS_ORDERED": {
+    "PURCHASE_RECEIPT_EXCEEDS_REMAINING": {
       "public": true,
-      "params": []
+      "params": [
+        "sku",
+        "remaining"
+      ]
     },
     "PUSH_MESSAGE_REJECTED": {
       "public": false,
@@ -2796,6 +2799,12 @@
     "STOCK_MOVE_INVALID": {
       "public": true,
       "params": []
+    },
+    "STOCK_QUANTITY_TOO_LARGE": {
+      "public": true,
+      "params": [
+        "max"
+      ]
     },
     "TENANT_INACTIVE": {
       "public": true,

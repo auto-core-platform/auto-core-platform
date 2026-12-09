@@ -28,7 +28,6 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import type { PurchaseOrder, PurchaseOrderItem } from "@/api/types";
 import { ensureNamespaceLoaded } from "@/lib/i18n";
@@ -39,6 +38,7 @@ import { PurchaseOrderSummaryCards } from "./PurchaseOrderSummaryCards";
 import { QuickAddBar } from "./PurchaseOrderQuickAdd";
 import { PurchaseOrderEditGate } from "./PurchaseOrderEditGate";
 import { usePurchaseOrderEditAccess, type PurchaseOrderEditAccess } from "./usePurchaseOrderEditAccess";
+import { ReceiveQuantityInput, openRemainder } from "./ReceiveQuantityInput";
 import {
   OverDeliveryChoice,
   OverDeliveryHint,
@@ -228,6 +228,7 @@ function ReceiveGoodsDialog({
   const warehouses = warehousesOf(locations.data);
   const needsWarehouse = warehouses.length > 1;
 
+
   const handleQuantityChange = (itemId: string, qty: number) => {
     setReceiveQuantities((prev) => ({ ...prev, [itemId]: qty }));
   };
@@ -293,7 +294,7 @@ function ReceiveGoodsDialog({
             </TableHeader>
             <TableBody>
               {po.items.map((item: PurchaseOrderItem) => {
-                const remaining = item.quantity - item.quantity_received;
+                const remaining = openRemainder(item);
                 if (remaining <= 0) return null;
 
                 const excess = overDeliveryExcess(item, receiveQuantities[item.id] ?? 0);
@@ -309,19 +310,9 @@ function ReceiveGoodsDialog({
                       </TableCell>
                       <TableCell className="text-right">{remaining}</TableCell>
                       <TableCell>
-                        <Input
-                          type="number"
-                          min="0"
-                          step="0.001"
-                          className="text-right max-sm:min-h-11"
-                          placeholder="0"
-                          value={receiveQuantities[item.id] || ""}
-                          onChange={(e) =>
-                            handleQuantityChange(
-                              item.id,
-                              parseFloat(e.target.value) || 0,
-                            )
-                          }
+                        <ReceiveQuantityInput
+                          value={receiveQuantities[item.id]}
+                          onChange={(qty) => handleQuantityChange(item.id, qty)}
                         />
                       </TableCell>
                     </TableRow>

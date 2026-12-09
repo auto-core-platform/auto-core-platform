@@ -1,5 +1,4 @@
 import { BadRequestException } from '@nestjs/common';
-import { PURCHASE_ERROR_CODES } from './purchase.constants.js';
 import {
   PartsReservationStatus,
   Prisma,
@@ -21,6 +20,7 @@ export interface PoItemSummary {
   quantity: number | Decimal;
   quantity_received: number | Decimal;
   unit_cost: number | Decimal;
+  catalog_item?: { sku: string } | null;
 }
 
 export interface ValidatedAggregatedReceiptItem {
@@ -43,7 +43,7 @@ function applyOverDelivery(
   aggregate: ValidatedAggregatedReceiptItem,
   currentItem: PoItemSummary,
 ): void {
-  const { quantity, received, overDelivery } = aggregate;
+  const { quantity, overDelivery } = aggregate;
   const rest = new Decimal(currentItem.quantity).sub(
     currentItem.quantity_received,
   );
@@ -51,9 +51,12 @@ function applyOverDelivery(
     return;
   }
   if (!overDelivery || rest.lte(0)) {
+    const sku = currentItem.catalog_item?.sku ?? currentItem.catalog_item_id;
     throw new BadRequestException({
-      code: PURCHASE_ERROR_CODES.PURCHASE_RECEIPT_EXCEEDS_ORDERED,
-      message: `Cannot receive more than ordered for item ${received.itemId}`,
+      code: 'PURCHASE_RECEIPT_EXCEEDS_REMAINING',
+      message: `Cannot receive more than ordered for ${sku}: ${rest.toString()} open`,
+      sku,
+      remaining: rest.toString(),
     });
   }
   aggregate.excess = quantity.sub(rest);

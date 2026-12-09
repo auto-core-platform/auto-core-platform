@@ -179,6 +179,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PURCHASE_INVOICE_DUE_BEFORE_INVOICE_DATE',
   'PURCHASE_INVOICE_UNIT_PRICE_NEGATIVE',
   'PURCHASE_INVOICE_QUANTITY_NOT_POSITIVE',
+  'PURCHASE_RECEIPT_EXCEEDS_REMAINING',
   'WEBHOOK_ENDPOINT_REVOKED',
   'EMPLOYEE_USER_ALREADY_LINKED',
   'EMPLOYEE_NOT_FOUND',
@@ -223,6 +224,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // AUT-1444: bin corrections. The adjust dialog shows the message at the quantity field.
   'STOCK_ADJUST_INSUFFICIENT_ON_HAND',
   'STOCK_ADJUST_ZERO_QUANTITY',
+  'STOCK_QUANTITY_TOO_LARGE',
   'STOCK_ADJUST_COUNT_CONFLICT',
   'STOCK_LOCATION_NOT_STOCKABLE',
   // AUT-1486: part request quantity cap. The request dialog shows the message at the quantity field.
@@ -369,7 +371,6 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ACP_RKSV_UNAVAILABLE',
   'FISCAL_PATH_DISABLED',
   'RECEIPT_WAREHOUSE_REQUIRED',
-  'PURCHASE_RECEIPT_EXCEEDS_ORDERED',
   'PURCHASE_RECEIPT_ACCEPT_RESERVED',
   'PURCHASE_ORDER_COMPLETED_READ_ONLY',
   'FISCAL_REGISTER_MISSING',
@@ -808,6 +809,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'requested',
     'available',
   ],
+  STOCK_QUANTITY_TOO_LARGE: ['max'],
   PART_REQUEST_QTY_TOO_LARGE: ['max'],
   PURCHASE_INVOICE_QTY_TOO_LARGE: ['max'],
   PURCHASE_INVOICE_UNIT_PRICE_TOO_LARGE: ['max'],
@@ -863,6 +865,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   INVENTORY_COUNT_OVERLAP: ['countNumber', 'countId'],
   // Names the SKU and the item that already holds it, so the client can link to it.
   INVENTORY_ITEM_SKU_EXISTS: ['sku', 'itemId'],
+  PURCHASE_RECEIPT_EXCEEDS_REMAINING: ['sku', 'remaining'],
   // Names how many lines still have no count entry.
   INVENTORY_COUNT_UNCOUNTED_LINES: ['uncountedCount'],
   INVENTORY_COUNT_POSTING_ALREADY_BOOKED: [

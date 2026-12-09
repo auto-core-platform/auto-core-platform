@@ -267,7 +267,7 @@ describe('Purchase Order Receipt Flow (e2e)', () => {
         })
         .expect(400)
         .expect((res) =>
-          expect(res.body.code).toBe('PURCHASE_RECEIPT_EXCEEDS_ORDERED'),
+          expect(res.body.code).toBe('PURCHASE_RECEIPT_EXCEEDS_REMAINING'),
         );
     });
 

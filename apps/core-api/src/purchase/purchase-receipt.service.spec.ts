@@ -585,7 +585,7 @@ describe('PurchaseReceiptService', () => {
       await expect(
         service.receiveItems('order-1', [{ itemId: 'poi-1', quantity: 6 }]),
       ).rejects.toMatchObject({
-        response: { code: 'PURCHASE_RECEIPT_EXCEEDS_ORDERED' },
+        response: { code: 'PURCHASE_RECEIPT_EXCEEDS_REMAINING' },
       });
       expect(mockPrismaService.purchaseOrderItem.updateMany).not.toHaveBeenCalled();
     });
