@@ -38,11 +38,10 @@ function phoneWhere(search: string): Prisma.CustomerWhereInput | null {
     : null;
 }
 
-/** Plate (normalized like `plate_normalized`) or VIN of a vehicle that belongs to the customer's tenant. */
-function vehicleWhere(
-  tenantId: string,
+/** Plate (normalized like `plate_normalized`) and VIN conditions on a vehicle row; shared with the invoice list search. */
+export function vehicleSearchConditions(
   search: string,
-): Prisma.CustomerWhereInput | null {
+): Prisma.VehicleWhereInput[] {
   const or: Prisma.VehicleWhereInput[] = [];
   const plate = normalizePlate(search);
   if (plate && plate.length >= MIN_PLATE_LENGTH && /\d/.test(plate)) {
@@ -56,6 +55,15 @@ function vehicleWhere(
   ) {
     or.push({ vin: textContains(compact) });
   }
+  return or;
+}
+
+/** Plate or VIN of a vehicle that belongs to the customer's tenant. */
+function vehicleWhere(
+  tenantId: string,
+  search: string,
+): Prisma.CustomerWhereInput | null {
+  const or = vehicleSearchConditions(search);
   return or.length
     ? { vehicles: { some: { tenant_id: tenantId, OR: or } } }
     : null;

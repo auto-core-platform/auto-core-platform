@@ -146,7 +146,15 @@ export class SalesService {
     const { credit_notes, payments } = invoiceBalanceSelect(tenantId);
     const invoices = await this.prisma.invoice.findMany({
       where: { tenant_id: tenantId },
-      include: { customer: true, items: true, credit_notes, payments },
+      include: {
+        customer: true,
+        items: true,
+        credit_notes,
+        payments,
+        vehicle: true,
+        sales_order: { select: { order_number: true } },
+        workshop_order: { select: { order_number: true } },
+      },
       orderBy: { createdAt: 'desc' },
     });
     return invoices.map(omitInvoiceSnapshot);

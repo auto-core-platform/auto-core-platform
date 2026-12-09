@@ -51,6 +51,9 @@ export class InvoiceListService {
                 include: {
                   customer: true,
                   items: true,
+                  vehicle: true,
+                  sales_order: { select: { order_number: true } },
+                  workshop_order: { select: { order_number: true } },
                   credit_notes,
                   payments,
                 },

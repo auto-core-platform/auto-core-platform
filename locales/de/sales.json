@@ -17,7 +17,7 @@
       "newInvoice": "Rechnung",
       "saveViewTitle": "Rechnungen",
       "unknownStatusFilter": "Unbekannter Statusfilter ignoriert: {{values}}",
-      "searchPlaceholder": "Rechnungen durchsuchen…",
+      "searchPlaceholder": "Nr., Kunde, Kennz., Auftr., Betrag",
       "balanceSummary": "Bezahlt: {{paid}} · Offen: {{outstanding}}",
       "columns": {
         "invoiceNumber": "Rechnung Nr.",

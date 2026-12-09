@@ -32121,6 +32121,18 @@
           "CANCELLED"
         ]
       },
+      "InvoiceOrderRefDto": {
+        "type": "object",
+        "properties": {
+          "order_number": {
+            "type": "string",
+            "example": "SO-2026-1001"
+          }
+        },
+        "required": [
+          "order_number"
+        ]
+      },
       "CostBearer": {
         "type": "string",
         "enum": [
@@ -32293,6 +32305,26 @@
           "workshop_order_id": {
             "type": "string",
             "nullable": true
+          },
+          "sales_order": {
+            "nullable": true,
+            "description": "Origin sales order number, searchable in the list.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceOrderRefDto"
+              }
+            ]
+          },
+          "workshop_order": {
+            "nullable": true,
+            "description": "Origin workshop order number, searchable in the list.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceOrderRefDto"
+              }
+            ]
           },
           "cost_bearer": {
             "description": "Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on.",
@@ -32537,6 +32569,26 @@
           "workshop_order_id": {
             "type": "string",
             "nullable": true
+          },
+          "sales_order": {
+            "nullable": true,
+            "description": "Origin sales order number, searchable in the list.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceOrderRefDto"
+              }
+            ]
+          },
+          "workshop_order": {
+            "nullable": true,
+            "description": "Origin workshop order number, searchable in the list.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceOrderRefDto"
+              }
+            ]
           },
           "cost_bearer": {
             "description": "Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on.",
