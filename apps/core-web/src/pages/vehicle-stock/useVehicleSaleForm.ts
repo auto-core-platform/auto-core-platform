@@ -7,6 +7,7 @@ import {
   customerFromSale,
   storedSaleFormValues,
 } from './vehicle-sale-draft'
+import { useVehicleSalePrice } from './useVehicleSalePrice'
 
 export type VehicleSaleForm = ReturnType<typeof useVehicleSaleForm>
 
@@ -17,8 +18,7 @@ export function useVehicleSaleForm(
   listingPrice: number | null = null,
 ) {
   const [customer, setCustomer] = useState<Customer | null>(null)
-  const [salePrice, setSalePriceValue] = useState('')
-  const [priceFromListing, setPriceFromListing] = useState(false)
+  const { salePrice, setSalePrice, priceFromListing } = useVehicleSalePrice(existing, listingPrice)
   const [contractDate, setContractDate] = useState(() => new Date().toISOString().slice(0, 10))
   const [handoverDate, setHandoverDate] = useState('')
   const [buyerIsConsumer, setBuyerIsConsumer] = useState(true)
@@ -28,29 +28,12 @@ export function useVehicleSaleForm(
   const [garantieTerms, setGarantieTerms] = useState('')
   const garantie = parseGarantieMonths(garantieMonthsInput)
   const hydratedSaleId = useRef<string | null>(null)
-  const listingPriceApplied = useRef(false)
-
-  const setSalePrice = (value: string) => {
-    listingPriceApplied.current = true
-    setPriceFromListing(false)
-    setSalePriceValue(value)
-  }
-
-  // A new sale starts at the listing price; typing or a stored sale wins over it.
-  useEffect(() => {
-    if (existing || listingPrice == null || listingPriceApplied.current) return
-    listingPriceApplied.current = true
-    setPriceFromListing(true)
-    setSalePriceValue(String(listingPrice))
-  }, [existing, listingPrice])
 
   useEffect(() => {
     if (!existing || hydratedSaleId.current === existing.id) return
     hydratedSaleId.current = existing.id
-    listingPriceApplied.current = true
-    setPriceFromListing(false)
     const stored = storedSaleFormValues(existing)
-    setSalePriceValue(stored.salePrice)
+    setSalePrice(stored.salePrice)
     setContractDate(stored.contractDate)
     setHandoverDate(stored.handoverDate)
     setBuyerIsConsumer(stored.buyerIsConsumer)

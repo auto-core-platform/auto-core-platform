@@ -1,9 +1,10 @@
 import { useTranslation } from 'react-i18next'
+import type { VehicleSaleForm } from './useVehicleSaleForm'
 import { formatCurrency, formatPercent } from '@/lib/format'
-import type { SalePriceInsight } from './vehicle-sale-price-insight'
+import { computeSalePriceInsight, type SalePriceInsight } from './vehicle-sale-price-insight'
 
 /** Listing price, deviation (€ and %) and margin next to the sale price field. */
-export function VehicleSalePriceInsight({ insight }: { insight: SalePriceInsight }) {
+function PriceInsightList({ insight }: { insight: SalePriceInsight }) {
   const { t } = useTranslation('vehicleStock')
   const isMarkup = insight.deviation > 0
   return (
@@ -21,5 +22,27 @@ export function VehicleSalePriceInsight({ insight }: { insight: SalePriceInsight
         {formatCurrency(insight.margin)}
       </dd>
     </dl>
+  )
+}
+
+/** "From listing" hint and the live deviation/margin under the sale price field. */
+export function VehicleSalePriceNotes({
+  form,
+  listingPrice,
+  vehicle,
+}: {
+  form: VehicleSaleForm
+  listingPrice: number | null
+  vehicle: { cost_basis: number | string } | undefined
+}) {
+  const { t } = useTranslation('vehicleStock')
+  const insight = computeSalePriceInsight(form.priceNumber, listingPrice, vehicle?.cost_basis)
+  return (
+    <>
+      {form.priceFromListing && (
+        <p className="text-xs text-muted-foreground">{t('sale.priceInsight.fromListing')}</p>
+      )}
+      {insight && <PriceInsightList insight={insight} />}
+    </>
   )
 }

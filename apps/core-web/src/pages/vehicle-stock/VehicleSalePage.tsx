@@ -13,7 +13,6 @@ import { VehicleNoticeBanner } from '@/components/vehicles/VehicleNoticeBanner'
 import { useVehicleNotices } from '@/api/vehicle-notices'
 import { selectOpenRecalls } from '@/pages/vehicles/vehicle-notice-model'
 import { useVehicleSale, useVehicleStockDetail } from '@/api/vehicle-stock'
-import { useVehicleListing } from '@/api/vehicle-listing'
 import { CapabilityGate } from '@/components/CapabilityGate'
 import { selectEffectiveCapabilities, useAuthSession } from '@/api/auth-session'
 import type { Customer } from '@/api/types'
@@ -25,8 +24,8 @@ import { useVehicleSaleAutosave } from './useVehicleSaleAutosave'
 import { useVehicleSaleInvoicing } from './useVehicleSaleInvoicing'
 import { useKaufvertragDownload } from './useKaufvertragDownload'
 import { buildVehicleSaleConfirmSummary } from './vehicle-sale-confirm'
-import { VehicleSalePriceInsight } from './VehicleSalePriceInsight'
-import { computeSalePriceInsight, listingGrossPrice } from './vehicle-sale-price-insight'
+import { VehicleSalePriceNotes } from './VehicleSalePriceInsight'
+import { useNewSaleListingPrice } from './useVehicleSalePrice'
 import { VehicleSaleActions, VehicleSaleTitle } from './VehicleSaleHeader'
 import { VehicleSaleWarrantySection } from './VehicleSaleWarrantySection'
 import {
@@ -45,7 +44,8 @@ function useVehicleSaleRecord() {
   // Same query as the banner (shared cache): open recalls make the invoice confirmation warn.
   const { data: notices } = useVehicleNotices(vehicleId, 'OPEN')
   const hasOpenRecall = selectOpenRecalls(notices?.data ?? []).length > 0
-  return { id, existing, vehicleId, vehicle, hasOpenRecall }
+  const listingPrice = useNewSaleListingPrice(vehicleId, id)
+  return { id, existing, vehicleId, vehicle, hasOpenRecall, listingPrice }
 }
 
 function getSaleStatusFlags(
@@ -127,12 +127,8 @@ export default function VehicleSalePage() {
   useEffect(() => {
     void ensureNamespaceLoaded('vehicleStock')
   }, [])
-  const { id, existing, vehicleId, vehicle, hasOpenRecall } = useVehicleSaleRecord()
-  const { data: listing } = useVehicleListing(vehicleId)
-  const listingPrice = listingGrossPrice(listing)
-  // Only a new sale is prefilled; a stored sale keeps its own price.
-  const form = useVehicleSaleForm(existing, vehicleId, id === 'new' ? listingPrice : null)
-  const priceInsight = computeSalePriceInsight(form.priceNumber, listingPrice, vehicle?.cost_basis)
+  const { id, existing, vehicleId, vehicle, hasOpenRecall, listingPrice } = useVehicleSaleRecord()
+  const form = useVehicleSaleForm(existing, vehicleId, listingPrice)
   const invoicing = useVehicleSaleInvoicing()
   const { isDraft, isCancelled, locked, tradeInPurchase } = getSaleStatusFlags(
     existing,
@@ -229,10 +225,7 @@ export default function VehicleSalePage() {
               onChange={(event) => form.setSalePrice(event.target.value)}
             />
           </label>
-          {form.priceFromListing && (
-            <p className="text-xs text-muted-foreground">{t('sale.priceInsight.fromListing')}</p>
-          )}
-          {priceInsight && <VehicleSalePriceInsight insight={priceInsight} />}
+          <VehicleSalePriceNotes form={form} listingPrice={listingPrice} vehicle={vehicle} />
           <VehicleSaleWarrantySection
             form={form}
             sale={existing}
