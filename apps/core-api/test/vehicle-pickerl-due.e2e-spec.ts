@@ -832,7 +832,12 @@ describe('Pickerl Due (e2e)', () => {
       const res = await request(app.getHttpServer())
         .post(`/api/vehicles/${contactVehicleId}/pickerl-contacts`)
         .set('Authorization', `Bearer ${adminToken}`)
-        .send({ channel: 'EMAIL', contacted_at: '1999-01-01T10:00:00Z' })
+        .send({
+          channel: 'EMAIL',
+          contacted_at: new Date(
+            Date.now() - 10 * 365 * 24 * 3_600_000,
+          ).toISOString(),
+        })
         .expect(400);
       expect(res.body.code).toBe('PICKERL_CONTACT_TOO_OLD');
     });
