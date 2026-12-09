@@ -67,19 +67,34 @@ describe('ACCOUNTING write restriction (AUT-2420 e2e)', () => {
   });
 
   /** One money write per area: vehicle sale, credit note, invoice, purchase invoice, settlement. */
-  const moneyWrites: Array<[string, Method, string, object?]> = [
-    ['vehicle sale finalize', 'post', `/api/vehicle-sales/${MISSING}/finalize`],
+  const moneyWrites: Array<[string, Method, string, object]> = [
+    [
+      'vehicle sale finalize',
+      'post',
+      `/api/vehicle-sales/${MISSING}/finalize`,
+      {},
+    ],
     [
       'vehicle sale create',
       'post',
       '/api/vehicle-sales',
       { vehicleId: MISSING },
     ],
-    ['credit note finalize', 'post', `/api/credit-notes/${MISSING}/finalize`],
+    [
+      'credit note finalize',
+      'post',
+      `/api/credit-notes/${MISSING}/finalize`,
+      {},
+    ],
     ['credit note create', 'post', `/api/invoices/${MISSING}/credit-notes`, {}],
     ['invoice draft', 'post', '/api/invoices/drafts', {}],
     ['purchase invoice create', 'post', '/api/purchase-invoices', {}],
-    ['purchase invoice pay', 'patch', `/api/purchase-invoices/${MISSING}/pay`],
+    [
+      'purchase invoice pay',
+      'patch',
+      `/api/purchase-invoices/${MISSING}/pay`,
+      {},
+    ],
     ['settlement record', 'post', `/api/invoices/${MISSING}/settlement`, {}],
   ];
 
@@ -100,7 +115,11 @@ describe('ACCOUNTING write restriction (AUT-2420 e2e)', () => {
     });
 
     it('keeps allowed reads', async () => {
-      await call('get', '/api/credit-notes', bearers.ACCOUNTING).expect(200);
+      await call(
+        'get',
+        '/api/saved-views?listPath=%2Fsales%2Finvoices',
+        bearers.ACCOUNTING,
+      ).expect(200);
     });
   });
 
