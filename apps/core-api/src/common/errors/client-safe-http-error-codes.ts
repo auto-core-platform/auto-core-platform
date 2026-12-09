@@ -65,6 +65,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH',
   'SCHEDULE_START_IN_PAST',
   'VEHICLE_PURCHASE_STOCK_DATA_DIFFERS',
+  'VEHICLE_COST_ENTRY_NOT_FOUND',
+  'VEHICLE_COST_ALREADY_REVERSED',
+  'VEHICLE_COST_NOT_ALLOWED',
   'VEHICLE_PURCHASE_VIN_INVALID',
   'VEHICLE_PURCHASE_MAKE_REQUIRED',
   'VEHICLE_PURCHASE_MODEL_REQUIRED',
@@ -280,6 +283,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'GEWAEHRLEISTUNG_FIRST_REGISTRATION_REQUIRED',
   'GEWAEHRLEISTUNG_SHORTENING_VEHICLE_TOO_NEW',
   'GEWAEHRLEISTUNG_SHORTENING_REQUIRES_CONSUMER',
+  // Selling a reserved vehicle to someone else: the sale page names the reserving customer.
+  'VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER',
   // A 409 the workshop intake dialog turns into an "Open <order>" link. The filter drops `code` without this entry.
   'VEHICLE_HAS_ACTIVE_ORDER',
   // Picking a part line found too little free stock at the site; the pick drawer names the missing quantity.
@@ -807,6 +812,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
 > = {
   VEHICLE_PURCHASE_YEAR_INVALID: ['maxYear'],
   VEHICLE_HAS_ACTIVE_ORDER: ['orderId', 'orderNumber'],
+  VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER: ['customerName'],
   // Employee delete conflicts (AUT-1399): name and number of blocking records.
   // isActive lets the client offer "deactivate instead" from the server's current state.
   EMPLOYEE_HAS_WORKSHOP_ORDERS: ['employeeName', 'count', 'isActive'],

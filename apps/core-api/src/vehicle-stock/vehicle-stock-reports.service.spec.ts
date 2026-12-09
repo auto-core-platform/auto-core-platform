@@ -275,6 +275,8 @@ describe('VehicleStockReportsService', () => {
         cost_basis_snapshot: new Prisma.Decimal('10000.00'),
         days_to_sell_snapshot: 4,
         invoice: {
+          id: 'invoice-1',
+          invoice_number: 'RE-2026-0001',
           date: new Date('2026-10-05T00:00:00Z'),
           total_net: new Prisma.Decimal('11666.67'),
           tax_mode: 'MARGIN_SCHEME',
@@ -312,6 +314,8 @@ describe('VehicleStockReportsService', () => {
       limit: 10,
     });
 
+    expect(report.data[0].invoice_id).toBe('invoice-1');
+    expect(report.data[0].invoice_number).toBe('RE-2026-0001');
     expect(report.data[0].sale_price).toBe('11666.67');
     expect(report.data[0].gross_margin_eur).toBe('1666.67');
     expect(report.data[0].gross_margin_percent).toBe('14.29');
@@ -540,20 +544,31 @@ describe('VehicleStockReportsService', () => {
       );
     });
 
-    it('searches plate, VIN, make and model case-insensitively', async () => {
-      ageCounts();
-      prisma.vehicle.findMany.mockResolvedValue([]);
+    it.each([
+      [' w-123 ', 'W123', 'w-123', 'w123'],
+      ['w 123-ab', 'W123AB', 'w 123-ab', 'w123ab'],
+      ['VW', 'VW', 'VW', undefined],
+    ])(
+      'searches plate (normalized), VIN, make and model for %j',
+      async (q, plate, term, compact) => {
+        ageCounts();
+        prisma.vehicle.findMany.mockResolvedValue([]);
 
-      await service.stockAge({ q: ' w-123 ' });
+        await service.stockAge({ q });
 
-      const contains = { contains: 'w-123', mode: 'insensitive' };
-      expect(prisma.vehicle.findMany.mock.calls[0][0].where.OR).toEqual([
-        { plate: contains },
-        { vin: contains },
-        { make: contains },
-        { model: contains },
-      ]);
-    });
+        const contains = (value: string) => ({
+          contains: value,
+          mode: 'insensitive',
+        });
+        expect(prisma.vehicle.findMany.mock.calls[0][0].where.OR).toEqual([
+          { plate_normalized: { contains: plate } },
+          { vin: contains(term) },
+          ...(compact ? [{ vin: contains(compact) }] : []),
+          { make: contains(term) },
+          { model: contains(term) },
+        ]);
+      },
+    );
 
     const marginSale = (id: string, net: string, cost: string | null) => ({
       id,

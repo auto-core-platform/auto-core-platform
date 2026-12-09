@@ -155,17 +155,29 @@ function stockReceivedWindow(
   return { AND: [{ stock_received_at: { gte: start, lte: end } }] };
 }
 
-/** Case-insensitive search in plate, VIN, make and model. */
+/** Strips whitespace and separators so "W 123-AB", "w123ab" and "W-123AB" are one key (same as the stock list). */
+function compactSearchKey(term: string): string {
+  return term.replace(/[\s.-]+/g, '');
+}
+
+/** Case-insensitive search in plate (via `plate_normalized`), VIN, make and model. */
 function vehicleSearchFilter(q?: string): Prisma.VehicleWhereInput {
   const term = q?.trim();
   if (!term) return {};
-  const contains = { contains: term, mode: 'insensitive' as const };
+  const compact = compactSearchKey(term);
+  const contains = (value: string) => ({
+    contains: value,
+    mode: 'insensitive' as const,
+  });
   return {
     OR: [
-      { plate: contains },
-      { vin: contains },
-      { make: contains },
-      { model: contains },
+      ...(compact
+        ? [{ plate_normalized: { contains: compact.toUpperCase() } }]
+        : []),
+      { vin: contains(term) },
+      ...(compact && compact !== term ? [{ vin: contains(compact) }] : []),
+      { make: contains(term) },
+      { model: contains(term) },
     ],
   };
 }
@@ -693,7 +705,13 @@ export class VehicleStockReportsService {
         },
         include: {
           invoice: {
-            select: { id: true, date: true, total_net: true, tax_mode: true },
+            select: {
+              id: true,
+              invoice_number: true,
+              date: true,
+              total_net: true,
+              tax_mode: true,
+            },
           },
           vehicle: {
             select: { id: true, make: true, model: true, year: true },
@@ -782,6 +800,8 @@ export class VehicleStockReportsService {
           model: sale.vehicle.model,
           year: sale.vehicle.year,
           inventory_role: VehicleInventoryRole.USED,
+          invoice_id: sale.invoice!.id,
+          invoice_number: sale.invoice!.invoice_number,
           invoice_date: sale.invoice!.date.toISOString(),
           sale_price: salePrice.toFixed(2),
           cost_basis_snapshot: cost?.toFixed(2) ?? null,

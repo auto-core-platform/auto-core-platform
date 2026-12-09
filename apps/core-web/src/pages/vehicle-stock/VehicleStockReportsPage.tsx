@@ -1,6 +1,6 @@
 import type { Access } from '@/access/access'
-import { useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, type MouseEvent } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { Card, CardContent } from '@/components/ui/card'
@@ -266,6 +266,7 @@ export default function VehicleStockReportsPage() {
     { label: t('reports.marginTable.saleNumber') },
     { label: t('reports.marginTable.buyer') },
     { label: t('reports.marginTable.vehicle') },
+    { label: t('reports.marginTable.invoiceNumber') },
     { label: t('reports.marginTable.role') },
     { label: t('reports.marginTable.netSale') },
     { label: t('reports.marginTable.costBasis') },
@@ -352,8 +353,14 @@ export default function VehicleStockReportsPage() {
             onSort={onSort}
             onSetSort={setSort}
             rows={marginRows.map((row) => [
-              formatDate(row.invoice_date), row.sale_number, row.buyer_name,
-              `${row.make} ${row.model} (${row.year})`, formatRole(row.inventory_role),
+              formatDate(row.invoice_date),
+              <ReportLink key="sale" to={`/vehicle-stock/sales/${row.id}`}>{row.sale_number}</ReportLink>,
+              row.buyer_name,
+              <ReportLink key="vehicle" to={`/vehicle-stock/${row.vehicle_id}`}>{`${row.make} ${row.model} (${row.year})`}</ReportLink>,
+              row.invoice_number
+                ? <ReportLink key="invoice" to={`/sales/invoices/${row.invoice_id}`}>{row.invoice_number}</ReportLink>
+                : emDash,
+              formatRole(row.inventory_role),
               formatMoney(row.sale_price), formatMoney(row.cost_basis_snapshot),
               formatMoney(row.gross_margin_eur), row.gross_margin_percent === null ? emDash : formatPercent(Number(row.gross_margin_percent), { maximumFractionDigits: 2 }),
               row.days_to_sell === null ? emDash : t('reports.daysUnit', { count: row.days_to_sell }), formatTaxMode(row.margin_taxed),
@@ -378,6 +385,18 @@ export default function VehicleStockReportsPage() {
       </div>
       {activeRows.length === 0 && !isLoading ? <ReportEmptyState searching={searching} /> : null}
     </div>
+  )
+}
+
+function ReportLink({ to, children }: { to: string; children: string }) {
+  return (
+    <Link
+      to={to}
+      className="inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline"
+      onClick={(event: MouseEvent) => event.stopPropagation()}
+    >
+      {children}
+    </Link>
   )
 }
 

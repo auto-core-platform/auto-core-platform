@@ -3251,6 +3251,18 @@
       "public": false,
       "params": []
     },
+    "VEHICLE_COST_ALREADY_REVERSED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_COST_ENTRY_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_COST_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_EQUIPMENT_OPTION_INVALID": {
       "public": false,
       "params": []
@@ -3331,6 +3343,10 @@
       "params": []
     },
     "VEHICLE_NOTICE_ORDER_VEHICLE_MISMATCH": {
+      "public": false,
+      "params": []
+    },
+    "VEHICLE_NOTICE_RESOLUTION_REASON_REQUIRED": {
       "public": false,
       "params": []
     },
@@ -3419,6 +3435,12 @@
       "public": true,
       "params": [
         "maxYear"
+      ]
+    },
+    "VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER": {
+      "public": true,
+      "params": [
+        "customerName"
       ]
     },
     "VEHICLE_STALE_PROPOSAL": {

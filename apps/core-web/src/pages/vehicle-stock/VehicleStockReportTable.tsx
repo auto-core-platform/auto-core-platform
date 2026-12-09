@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactElement } from 'react'
 import { ArrowDown, ArrowUp, ChevronsUpDown, Search } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useIsMobile } from '@/hooks/use-mobile'
@@ -37,7 +37,16 @@ function ReportHead({ header, sort, onSort }: { header: ReportHeader; sort?: Rep
   )
 }
 
-export type ReportCell = string | { text: string; title: string }
+export type ReportCell = string | ReactElement | { text: string; title: string }
+
+function ReportTableCell({ cell }: { cell: ReportCell }) {
+  const isText = typeof cell === 'object' && 'text' in cell
+  return (
+    <TableCell className="whitespace-nowrap" title={isText ? cell.title : undefined}>
+      {isText ? cell.text : cell}
+    </TableCell>
+  )
+}
 
 export type ReportCard = { title: string; subtitle: string; trailing: string; trailingSub: string; detail?: string; detailTitle?: string }
 
@@ -127,8 +136,8 @@ export function ReportTable({
         </TableHeader>
         <TableBody>
           {loading ? <TableSkeleton cols={headers.length} /> : rows.map((row, index) => (
-            <TableRow key={`${typeof row[0] === 'string' ? row[0] : row[0].text}-${index}`} className={onRowClick ? 'cursor-pointer' : undefined} onClick={() => onRowClick?.(index)}>
-              {row.map((cell, cellIndex) => <TableCell key={`${headers[cellIndex].label}-${index}`} className="whitespace-nowrap" title={typeof cell === 'string' ? undefined : cell.title}>{typeof cell === 'string' ? cell : cell.text}</TableCell>)}
+            <TableRow key={index} className={onRowClick ? 'cursor-pointer' : undefined} onClick={() => onRowClick?.(index)}>
+              {row.map((cell, cellIndex) => <ReportTableCell key={`${headers[cellIndex].label}-${index}`} cell={cell} />)}
             </TableRow>
           ))}
         </TableBody>
@@ -143,7 +152,7 @@ const SEARCH_DEBOUNCE_MS = 300
 export function ReportSearchField({ value, onChange }: { value: string; onChange: (next: string) => void }) {
   const { t } = useTranslation('vehicleStock')
   const [draft, setDraft] = useState(value)
-  useEffect(() => setDraft(value), [value])
+  useEffect(() => setDraft((current) => (current.trim() === value ? current : value)), [value])
   useEffect(() => {
     if (draft === value) return undefined
     const timer = setTimeout(() => onChange(draft), SEARCH_DEBOUNCE_MS)

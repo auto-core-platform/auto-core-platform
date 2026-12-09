@@ -4095,6 +4095,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vehicle-stock/{vehicleId}/costs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Book external cost on a stock vehicle */
+        post: operations["VehicleStockController_createCost"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-stock/{vehicleId}/costs/{entryId}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel (storno) a booked external cost entry */
+        post: operations["VehicleStockController_reverseCost"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-stock/{vehicleId}/photos": {
         parameters: {
             query?: never;
@@ -10250,6 +10284,11 @@ export interface components {
             nova_class?: string | null;
             emission_class?: string | null;
             customer?: components["schemas"]["CustomerResponseDto"] | null;
+            /**
+             * @description CUSTOMER, or dealer stock (USED/NEW/DEMO). Null when the stock location is outside the caller sites.
+             * @enum {string|null}
+             */
+            inventory_role?: "CUSTOMER" | "USED" | "NEW" | "DEMO" | null;
             pickerl_due?: components["schemas"]["PickerlDueDto"];
             /** @description Detail only: parties active today, each with role and customer. */
             parties?: components["schemas"]["VehiclePartyResponseDto"][];
@@ -12293,6 +12332,11 @@ export interface components {
             nova_class?: string | null;
             emission_class?: string | null;
             customer?: components["schemas"]["CustomerResponseDto"] | null;
+            /**
+             * @description CUSTOMER, or dealer stock (USED/NEW/DEMO). Null when the stock location is outside the caller sites.
+             * @enum {string|null}
+             */
+            inventory_role?: "CUSTOMER" | "USED" | "NEW" | "DEMO" | null;
             pickerl_due?: components["schemas"]["PickerlDueDto"];
             /** @description Detail only: parties active today, each with role and customer. */
             parties?: components["schemas"]["VehiclePartyResponseDto"][];
@@ -12351,6 +12395,11 @@ export interface components {
             nova_class?: string | null;
             emission_class?: string | null;
             customer: components["schemas"]["CustomerResponseDto"] | null;
+            /**
+             * @description CUSTOMER, or dealer stock (USED/NEW/DEMO). Null when the stock location is outside the caller sites.
+             * @enum {string|null}
+             */
+            inventory_role?: "CUSTOMER" | "USED" | "NEW" | "DEMO" | null;
             pickerl_due?: components["schemas"]["PickerlDueDto"];
             /** @description Detail only: parties active today, each with role and customer. */
             parties?: components["schemas"]["VehiclePartyResponseDto"][];
@@ -14030,6 +14079,8 @@ export interface components {
             year: number;
             /** @enum {string} */
             inventory_role: "USED" | "NEW" | "DEMO";
+            invoice_id: string;
+            invoice_number: string | null;
             invoice_date: string;
             sale_price: string;
             cost_basis_snapshot: string | null;
@@ -14087,6 +14138,22 @@ export interface components {
             toSiteId: string;
             toLocationId: string;
             expectedLocationId: string;
+        };
+        /** @enum {string} */
+        VehicleCostCategory: "PAINT" | "TRANSPORT" | "INSPECTION" | "REPAIR" | "OTHER";
+        CreateVehicleCostDto: {
+            /** @description Net amount in EUR, at most two decimals */
+            amount: number;
+            category: components["schemas"]["VehicleCostCategory"];
+            supplier?: string;
+            /** @description Receipt or invoice number */
+            documentReference?: string;
+            /**
+             * Format: date
+             * @description Defaults to today
+             */
+            postingDate?: string;
+            notes?: string;
         };
         VehicleMediaDto: {
             /** Format: uuid */
@@ -15674,6 +15741,11 @@ export interface components {
         VehicleActionNoticeType: "CAMPAIGN" | "RECALL";
         /** @enum {string} */
         VehicleNoticeStatus: "OPEN" | "DONE" | "DISMISSED";
+        /**
+         * @description Why the notice was closed without a workshop order.
+         * @enum {string}
+         */
+        VehicleNoticeResolutionReason: "OTHER_DEALER" | "VEHICLE_SOLD" | "NOT_AFFECTED" | "CUSTOMER_DECLINED" | "OTHER";
         OpenVehicleNoticeVehicleDto: {
             id: string;
             make: string;
@@ -15699,6 +15771,9 @@ export interface components {
             /** @description Workshop order of the campaign task. While OPEN the task is planned; once DONE the order did the work. */
             workshop_order_id: string | null;
             workshop_order_number: string | null;
+            /** @description Why the notice was closed without a workshop order. */
+            resolution_reason: components["schemas"]["VehicleNoticeResolutionReason"] | null;
+            resolution_note: string | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -15729,6 +15804,9 @@ export interface components {
             /** @description Workshop order of the campaign task. While OPEN the task is planned; once DONE the order did the work. */
             workshop_order_id: string | null;
             workshop_order_number: string | null;
+            /** @description Why the notice was closed without a workshop order. */
+            resolution_reason: components["schemas"]["VehicleNoticeResolutionReason"] | null;
+            resolution_note: string | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -15764,6 +15842,10 @@ export interface components {
             workshop_order_id?: string | null;
             /** @description DONE by default. DISMISSED never links an order. */
             status?: components["schemas"]["VehicleNoticeResolution"];
+            /** @description Required when the notice is dismissed or done without a workshop order. Ignored when an order did the work. */
+            resolution_reason?: components["schemas"]["VehicleNoticeResolutionReason"];
+            /** @description Optional note to the reason. Blank counts as none. */
+            resolution_note?: string | null;
         };
         PreviewInspectionImportDto: {
             connection_id: string;
@@ -27437,10 +27519,13 @@ export interface operations {
     };
     VehicleStockController_gewaehrleistungDueCappedCount: {
         parameters: {
-            query: {
+            query?: {
                 /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
                 cursor?: string;
-                endsWithinDays: 30 | 60 | 90;
+                /** @description Required unless expiredWithinDays is set. */
+                endsWithinDays?: 30 | 60 | 90;
+                /** @description Expired Basisfrist of the last 30 days (today excluded). Mutually exclusive with endsWithinDays. */
+                expiredWithinDays?: 30;
                 /** @description Cursor mode only. Default 50, maximum 100. */
                 limit?: string;
                 /** @description Not accepted in cursor mode (400 LIST_CURSOR_PARAM_FORBIDDEN). */
@@ -27471,10 +27556,13 @@ export interface operations {
     };
     VehicleStockController_gewaehrleistungDue: {
         parameters: {
-            query: {
+            query?: {
                 /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
                 cursor?: string;
-                endsWithinDays: 30 | 60 | 90;
+                /** @description Required unless expiredWithinDays is set. */
+                endsWithinDays?: 30 | 60 | 90;
+                /** @description Expired Basisfrist of the last 30 days (today excluded). Mutually exclusive with endsWithinDays. */
+                expiredWithinDays?: 30;
                 /** @description Cursor mode only. Default 50, maximum 100. */
                 limit?: string;
                 /** @description Not accepted in cursor mode (400 LIST_CURSOR_PARAM_FORBIDDEN). */
@@ -27561,6 +27649,49 @@ export interface operations {
                 "application/json": components["schemas"]["MoveVehicleSiteDto"];
             };
         };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleStockController_createCost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateVehicleCostDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleStockController_reverseCost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entryId: string;
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             201: {
                 headers: {
@@ -29861,6 +29992,8 @@ export interface operations {
             query?: {
                 /** @description Same search as the customer vehicle list */
                 search?: string;
+                /** @description Vehicle kind: `customer` (customer vehicles), `stock` (dealer stock USED/NEW/DEMO) or `all` (default). */
+                vehicleKind?: "customer" | "stock" | "all";
             };
             header: {
                 "X-ACP-Scope-Context": string;
@@ -29896,6 +30029,8 @@ export interface operations {
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: string;
+                /** @description Vehicle kind: customer, stock (dealer stock) or all (default). */
+                vehicleKind?: "customer" | "stock" | "all";
             };
             header?: {
                 /** @description Required in cursor mode (ADR-0038). */
@@ -30314,6 +30449,8 @@ export interface operations {
                 /** @description Vehicle make, case-insensitive. */
                 make?: string;
                 page?: number;
+                /** @description Licence plate (any spelling), VIN part or customer name (first and last name in any order). */
+                search?: string;
                 type?: components["schemas"]["VehicleActionNoticeType"];
             };
             header?: never;
