@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { ListCursorPageMetaDto } from '../../common/dto/list-cursor-response.dto.js';
 import {
   StockAdjustmentReason,
   StockAdjustmentValueSource,
@@ -208,6 +209,14 @@ export class InventoryTransactionResponseDto {
 
   @ApiProperty({ type: InventoryTransactionLocationDto })
   location!: InventoryTransactionLocationDto;
+}
+
+export class InventoryTransactionPageResponseDto {
+  @ApiProperty({ type: [InventoryTransactionResponseDto] })
+  data!: InventoryTransactionResponseDto[];
+
+  @ApiProperty({ type: () => ListCursorPageMetaDto })
+  meta!: ListCursorPageMetaDto;
 }
 
 export class AdjustmentValuationResponseDto {
