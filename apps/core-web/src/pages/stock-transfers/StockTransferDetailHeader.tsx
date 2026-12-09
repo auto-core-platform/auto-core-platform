@@ -17,7 +17,6 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { StatusBadge } from '@/components/status/StatusBadge'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import {
   createStockTransferDetailActions,
@@ -28,6 +27,7 @@ import { usePublishCurrentRecordActions } from '@/features/actions/use-current-r
 import { formatDateTime } from '@/lib/format'
 import { StockTransferReturnDialog } from './StockTransferReturnDialog'
 import type { TransferAccess } from './stock-transfer-detail-logic'
+import { TransferStatusBadge } from './stock-transfer-progress'
 import type { useFulfilmentActions, useRequestActions } from './use-stock-transfer-detail'
 
 interface ReasonDialogProps {
@@ -280,7 +280,7 @@ export function StockTransferDetailHeader(props: TransferActionButtonsProps) {
         <div>
           <h1 className="flex items-center gap-3 text-2xl font-semibold tracking-tight">
             {transfer.transferNumber}
-            <StatusBadge status={transfer.status} />
+            <TransferStatusBadge transfer={transfer} />
           </h1>
           <p className="text-muted-foreground">
             {t('inventory:stockTransfers.detail.requestedAt', {
