@@ -392,7 +392,7 @@ test.describe('Sales order with an existing invoice draft (AUT-1595)', () => {
     const order = {
       ...createMockSalesOrder({ id: 'so-has-draft', status: 'CONFIRMED' }),
       items: [],
-      invoice: { id: 'inv-draft-1', invoice_number: null },
+      invoice: { id: 'inv-draft-1', invoice_number: 'RE-D-14', status: 'DRAFT' },
     }
     await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${order.id}`), (route) =>
       route.fulfill({ json: order }),
@@ -401,6 +401,9 @@ test.describe('Sales order with an existing invoice draft (AUT-1595)', () => {
 
     const action = page.locator('[data-action-id="salesOrder.createInvoice"]')
     await expect(action).toHaveText(deSales.orders.detail.openInvoiceDraft)
+    const card = page.getByTestId('sales-order-invoice-card')
+    await expect(card).toContainText('RE-D-14')
+    await expect(card).toContainText(deSales.orders.detail.openInvoiceDraft)
     await testInfo.attach('sales-order-open-invoice-draft-de', { body: await page.screenshot(), contentType: 'image/png' })
 
     await action.click()
@@ -431,5 +434,36 @@ test.describe('Sales order with an existing invoice draft (AUT-1595)', () => {
     await expect(page.getByText(deErrors.codes.SALES_ORDER_HAS_INVOICE).first()).toBeVisible()
     await testInfo.attach('sales-order-existing-invoice-redirect-de', { body: await page.screenshot(), contentType: 'image/png' })
     await expect(page).toHaveURL(/\/sales\/invoices\/inv-draft-2\/edit/)
+  })
+
+  test('shows the issued invoice number, status and a link to its detail at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    const order = {
+      ...createMockSalesOrder({ id: 'so-has-issued', status: 'CONFIRMED' }),
+      items: [],
+      invoice: { id: 'inv-issued-1', invoice_number: 'RE-2026-0012', status: 'ISSUED' },
+    }
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${order.id}`), (route) =>
+      route.fulfill({ json: order }),
+    )
+    await page.goto(`/sales-orders/${order.id}`)
+
+    const card = page.getByTestId('sales-order-invoice-card')
+    await expect(card).toContainText('RE-2026-0012')
+    await card.scrollIntoViewIfNeeded()
+    await testInfo.attach('sales-order-issued-invoice-card-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await card.getByRole('link', { name: deSales.orders.detail.openInvoice }).click()
+    await expect(page).toHaveURL(/\/sales\/invoices\/inv-issued-1$/)
+  })
+
+  test('shows no invoice card while the order has no invoice', async ({ page }) => {
+    const order = { ...createMockSalesOrder({ id: 'so-no-invoice', status: 'CONFIRMED' }), items: [], invoice: null }
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${order.id}`), (route) =>
+      route.fulfill({ json: order }),
+    )
+    await page.goto(`/sales-orders/${order.id}`)
+    await expect(page.locator('[data-action-id="salesOrder.createInvoice"]')).toHaveText(deSales.orders.detail.createInvoice)
+    await expect(page.getByTestId('sales-order-invoice-card')).toHaveCount(0)
   })
 })

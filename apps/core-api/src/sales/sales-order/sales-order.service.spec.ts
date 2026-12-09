@@ -329,6 +329,32 @@ describe('SalesOrderService', () => {
     expect(result.vehicle).not.toHaveProperty('identity_resolution_token');
   });
 
+  it('loads the linked invoice with number and status (AUT-1627)', async () => {
+    mockPrisma.salesOrder.findFirst.mockResolvedValue({
+      id: 'so-1',
+      items: [],
+      vehicle: null,
+      invoice: { id: 'inv-1', invoice_number: 'RE-D-14', status: 'DRAFT' },
+    });
+
+    const result = await service.findOne('so-1');
+
+    expect(mockPrisma.salesOrder.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        include: expect.objectContaining({
+          invoice: {
+            select: { id: true, invoice_number: true, status: true },
+          },
+        }),
+      }),
+    );
+    expect(result.invoice).toEqual({
+      id: 'inv-1',
+      invoice_number: 'RE-D-14',
+      status: 'DRAFT',
+    });
+  });
+
   it('reports the open picked quantity per line', async () => {
     mockPrisma.salesOrder.findFirst.mockResolvedValue({
       id: 'so-1',

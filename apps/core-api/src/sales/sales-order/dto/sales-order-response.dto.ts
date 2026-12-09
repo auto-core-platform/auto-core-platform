@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { SalesOrderStatus } from '@prisma/client';
+import { InvoiceStatus, SalesOrderStatus } from '@prisma/client';
 import { ListCursorPageMetaDto } from '../../../common/dto/list-cursor-response.dto.js';
 import { PaginationMetaDto } from '../../../common/dto/paginated-response.dto.js';
 import { CatalogItemResponseDto } from '../../../inventory/dto/inventory-response.dto.js';
@@ -11,6 +11,9 @@ export class SalesOrderInvoiceSummaryDto {
 
   @ApiProperty({ type: String, required: false, nullable: true })
   invoice_number?: string | null;
+
+  @ApiProperty({ enum: InvoiceStatus, enumName: 'InvoiceStatus' })
+  status!: InvoiceStatus;
 }
 
 export class SalesOrderItemResponseDto {

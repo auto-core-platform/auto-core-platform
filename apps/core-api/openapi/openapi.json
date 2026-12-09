@@ -37601,10 +37601,18 @@
           "invoice_number": {
             "type": "string",
             "nullable": true
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceStatus"
+              }
+            ]
           }
         },
         "required": [
-          "id"
+          "id",
+          "status"
         ]
       },
       "SalesOrderResponseDto": {

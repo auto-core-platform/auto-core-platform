@@ -5,11 +5,36 @@ import type { SalesOrder } from '@/api/types'
 import { useAccess } from '@/access/use-access'
 import { createSalesOrderLineReleasePicksAction } from '@/features/actions/sales-order-row-actions'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { StatusBadge } from '@/components/status/StatusBadge'
+import { salesOrderInvoiceHref } from './sales-order-invoice-link'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { formatCurrency } from '@/lib/utils'
+
+export function SalesOrderInvoiceCard({ invoice }: { invoice: NonNullable<SalesOrder['invoice']> }) {
+  const { t } = useTranslation('sales')
+
+  return (
+    <Card data-testid="sales-order-invoice-card">
+      <CardHeader>
+        <CardTitle className="text-base font-semibold">{t('orders.detail.invoiceCardTitle')}</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-medium text-lg">{invoice.invoice_number ?? t('orders.detail.invoiceDraftNumber')}</span>
+          <StatusBadge status={invoice.status} />
+        </div>
+        <Button variant="link" className="px-0 max-sm:min-h-11" asChild>
+          <Link to={salesOrderInvoiceHref(invoice)}>
+            {t(invoice.status === 'DRAFT' ? 'orders.detail.openInvoiceDraft' : 'orders.detail.openInvoice')}
+          </Link>
+        </Button>
+      </CardContent>
+    </Card>
+  )
+}
 
 export function SalesOrderCustomerCard({ customer }: { customer: SalesOrder['customer'] }) {
   const { t } = useTranslation('sales')

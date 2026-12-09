@@ -16,6 +16,7 @@ import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { PageHeader } from '@/components/layout/PageHeader'
 import {
   SalesOrderCustomerCard,
+  SalesOrderInvoiceCard,
   SalesOrderItemsCard,
   SalesOrderNotesCard,
   SalesOrderScannerCard,
@@ -59,7 +60,7 @@ export function SalesOrderHeaderActions({
   return (
     <RegistryActionButton
       action={createSalesOrderInvoiceAction(t)}
-      label={order.invoice ? t('orders.detail.openInvoiceDraft') : undefined}
+      label={order.invoice ? t(order.invoice.status === 'DRAFT' ? 'orders.detail.openInvoiceDraft' : 'orders.detail.openInvoice') : undefined}
       record={order}
       runContext={{ navigate, onCreateInvoice }}
       access={access}
@@ -192,6 +193,7 @@ export default function SalesOrderDetail() {
         <div className="space-y-6 lg:col-span-1">
           <SalesOrderCustomerCard customer={order.customer} />
           {order.vehicle && <SalesOrderVehicleCard vehicle={order.vehicle} />}
+          {order.invoice && <SalesOrderInvoiceCard invoice={order.invoice} />}
           <SalesOrderScannerCard order={order} />
           <SalesOrderNotesCard
             notes={order.notes}

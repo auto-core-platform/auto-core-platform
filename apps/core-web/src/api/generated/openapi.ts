@@ -11367,6 +11367,7 @@ export interface components {
         SalesOrderInvoiceSummaryDto: {
             id: string;
             invoice_number?: string | null;
+            status: components["schemas"]["InvoiceStatus"];
         };
         SalesOrderResponseDto: {
             customer_id: string;

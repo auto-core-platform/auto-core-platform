@@ -213,7 +213,9 @@ export class SalesOrderService {
         },
         customer: true,
         vehicle: true,
-        invoice: { select: { id: true, invoice_number: true } },
+        invoice: {
+          select: { id: true, invoice_number: true, status: true },
+        },
       },
     });
     if (!order) throw new NotFoundException(`Sales Order ${id} not found`);
