@@ -9,7 +9,7 @@ import { SavedViewsProvider } from '@/features/saved-views/SavedViewsProvider'
 import deCommon from '../../../../../locales/de/common.json'
 import deVehiclesJson from '../../../../../locales/de/vehicles.json'
 import VehicleList from './VehicleList'
-import { parseVehicleKind } from './useVehicleKind'
+import { parseVehicleKind } from '@/lib/vehicle-kind'
 
 // Only the network boundary is faked: the real list, kind filter and vehicles queries run together (AUT-1758).
 vi.mock('@/api/client', () => ({ API_BASE_URL: 'http://127.0.0.1:3000', fetchWithAuth: vi.fn() }))

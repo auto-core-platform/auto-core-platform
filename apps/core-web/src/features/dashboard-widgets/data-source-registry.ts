@@ -4,7 +4,7 @@ import { fetchWithAuth } from '@/api/client'
 import { resolveWorkshopOrderDays, WORKSHOP_ORDER_EXACT_FILTER_MAP } from '@/api/workshop-order-filters'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { applyClientFiltersAndSort, parseDataTableQueryParams } from '@/features/dashboard-widgets/utils'
-import { parseVehicleKind } from '@/pages/vehicles/useVehicleKind'
+import { parseVehicleKind } from '@/lib/vehicle-kind'
 import { isAbortError } from '@/lib/error-utils'
 import { MAX_LIST_PAGE_SIZE, MAX_VEHICLE_LIST_PAGE_SIZE } from '@/lib/list-page-size'
 

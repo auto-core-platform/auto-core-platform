@@ -1,13 +1,7 @@
 import { useCallback } from 'react'
 import { useDataTableUrl } from '@/hooks/use-data-table-url'
 import type { VehicleKind } from '@/api/vehicles'
-
-/** Service list default: customer vehicles only (AUT-1758). Stored in the URL as `kind`, omitted for the default. */
-export const DEFAULT_VEHICLE_KIND: VehicleKind = 'customer'
-
-export function parseVehicleKind(value: string | null): VehicleKind {
-  return value === 'stock' || value === 'all' || value === 'customer' ? value : DEFAULT_VEHICLE_KIND
-}
+import { DEFAULT_VEHICLE_KIND, parseVehicleKind } from '@/lib/vehicle-kind'
 
 export function useVehicleKind() {
   const { searchParams, updateSearch } = useDataTableUrl()
