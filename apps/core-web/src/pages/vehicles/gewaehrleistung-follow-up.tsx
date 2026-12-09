@@ -79,7 +79,7 @@ export function FollowUpStandFilter({ value, onChange }: StandFilterProps) {
 
 type FollowUpRow = { followUp: FollowUp; workOrder: WorkOrder }
 
-/** "Stand" column (full-width details line on phones) and, with the permission, the row button that opens the dialog. */
+/** "Stand" column (full-width line on phones) with, given the permission, the button that opens the dialog. */
 export function buildFollowUpColumns<TRow extends FollowUpRow>({
   t,
   canFollowUp,
@@ -89,30 +89,30 @@ export function buildFollowUpColumns<TRow extends FollowUpRow>({
   canFollowUp: boolean
   onFollowUp: (row: TRow) => void
 }): ColumnDef<TRow>[] {
+  // One column: the button sits under the stand, so on phones it shares the full-width line and never squeezes the title.
   const standColumn: ColumnDef<TRow> = {
     id: 'followUp',
     enableSorting: false,
     meta: { mobile: 'additional' },
     header: () => t('followUp.columns.stand'),
-    cell: ({ row }) => <FollowUpStandCell followUp={row.original.followUp} workOrder={row.original.workOrder} />,
-  }
-  const actionColumn: ColumnDef<TRow> = {
-    id: 'actions',
-    enableSorting: false,
-    header: () => <span className="sr-only">{t('followUp.columns.action')}</span>,
     cell: ({ row }) => (
-      <div role="presentation" onClick={(event) => event.stopPropagation()}>
-        <Button
-          variant="outline"
-          size="sm"
-          className="max-sm:min-h-11"
-          data-action-id={ENTITY_ACTION_IDS.gewaehrleistungFollowUp}
-          onClick={() => onFollowUp(row.original)}
-        >
-          {t('followUp.action')}
-        </Button>
+      <div className="space-y-2">
+        <FollowUpStandCell followUp={row.original.followUp} workOrder={row.original.workOrder} />
+        {canFollowUp ? (
+          <div role="presentation" onClick={(event) => event.stopPropagation()}>
+            <Button
+              variant="outline"
+              size="sm"
+              className="max-sm:min-h-11"
+              data-action-id={ENTITY_ACTION_IDS.gewaehrleistungFollowUp}
+              onClick={() => onFollowUp(row.original)}
+            >
+              {t('followUp.action')}
+            </Button>
+          </div>
+        ) : null}
       </div>
     ),
   }
-  return canFollowUp ? [standColumn, actionColumn] : [standColumn]
+  return [standColumn]
 }

@@ -474,8 +474,7 @@
     "filterLabel": "Stand",
     "filterAria": "Stand filtern",
     "columns": {
-      "stand": "Stand",
-      "action": "Nachfassen"
+      "stand": "Stand"
     },
     "stand": {
       "OPEN": "Offen",

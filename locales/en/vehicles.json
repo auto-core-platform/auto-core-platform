@@ -474,8 +474,7 @@
     "filterLabel": "Status",
     "filterAria": "Filter by status",
     "columns": {
-      "stand": "Status",
-      "action": "Follow up"
+      "stand": "Status"
     },
     "stand": {
       "OPEN": "Open",

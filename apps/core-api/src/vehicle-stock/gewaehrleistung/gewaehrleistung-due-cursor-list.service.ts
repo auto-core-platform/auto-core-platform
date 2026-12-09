@@ -93,7 +93,11 @@ export class GewaehrleistungDueCursorListService {
   cappedListCount(
     query: Pick<
       GewaehrleistungDueCursorQuery,
-      'endsWithinDays' | 'expiredWithinDays' | 'followUpStand' | 'page' | 'pageSize'
+      | 'endsWithinDays'
+      | 'expiredWithinDays'
+      | 'followUpStand'
+      | 'page'
+      | 'pageSize'
     >,
     scopeContextHeader: string | undefined,
   ) {
