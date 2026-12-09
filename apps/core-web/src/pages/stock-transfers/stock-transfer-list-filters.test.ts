@@ -20,14 +20,16 @@ describe('stock transfer list filters', () => {
     expect(filterTransfersByStatusAndTodo(rows, [{ field: 'status', value: 'COMPLETED,CANCELLED' }], null)).toHaveLength(2)
   })
 
-  it('WHEN a site is active THEN release/ship belongs to the source site and receive to the destination site', () => {
-    expect(hasStepForSite(row('REQUESTED'), 'wien')).toBe(true)
-    expect(hasStepForSite(row('APPROVED'), 'wien')).toBe(true)
-    expect(hasStepForSite(row('APPROVED'), 'graz')).toBe(false)
-    expect(hasStepForSite(row('SHIPPED'), 'graz')).toBe(true)
-    expect(hasStepForSite(row('SHIPPED'), 'wien')).toBe(false)
-    expect(hasStepForSite(row('COMPLETED'), 'graz')).toBe(false)
-    expect(hasStepForSite(row('REQUESTED'), null)).toBe(false)
+  it.each([
+    ['REQUESTED', 'wien', true],
+    ['APPROVED', 'wien', true],
+    ['APPROVED', 'graz', false],
+    ['SHIPPED', 'graz', true],
+    ['SHIPPED', 'wien', false],
+    ['COMPLETED', 'graz', false],
+    ['REQUESTED', null, false],
+  ] as const)('WHEN a %s transfer is checked for site %s THEN the step is %s', (status, site, expected) => {
+    expect(hasStepForSite(row(status), site)).toBe(expected)
   })
 
   it('WHEN the todo filter is on THEN only rows with a step for the active site stay', () => {

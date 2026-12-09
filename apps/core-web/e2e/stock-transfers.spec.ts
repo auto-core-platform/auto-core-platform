@@ -8,6 +8,7 @@ import enInventory from '../../../locales/en/inventory.json' with { type: 'json'
 import { DE_STATUS } from './helpers/de-enums'
 import { DE_COMMON_ACTIONS, DE_INVENTORY } from './helpers/de-inventory'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { trackErrors } from './utils/track-errors'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import { contentClippedByAncestor, controlsShorterThan44, expectNoPageScroll, pageOverflow } from './utils/phone-layout'
 import {
@@ -1409,11 +1410,8 @@ test.describe('Stock transfer list filters (AUT-1665)', () => {
   ]
 
   async function openList(page: Page, activeSiteId: string, url = '/stock-transfers') {
-    const errors: string[] = []
-    page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
-    page.on('response', (response) => {
-      if (response.url().includes('/api/stock-transfers') && response.status() >= 400) errors.push(`${response.status()} ${response.url()}`)
-    })
+    const errors = trackErrors(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
     await page.addInitScript((siteId) => window.localStorage.setItem('e2e-active-site-id', siteId), activeSiteId)
     await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MAIN_GRZ_SITES) }),
@@ -1449,7 +1447,7 @@ test.describe('Stock transfer list filters (AUT-1665)', () => {
 
       await main.getByRole('button', { name: deCommonDataTable.reset }).click()
       const todo = main.getByTestId('stock-transfer-quick-filter-todo')
-      await expect(todo).toHaveText('Zu erledigen (2)')
+      await expect(todo).toHaveText(deInventory.stockTransfers.list.quickFilters.todo.replace('{{count}}', '2'))
       await todo.click()
       await expect(main.getByText('TR-2026-0001').first()).toBeVisible()
       await expect(main.getByText('TR-2026-0002').first()).toBeVisible()
@@ -1461,19 +1459,21 @@ test.describe('Stock transfer list filters (AUT-1665)', () => {
   }
 
   test('Graz: Zu erledigen shows the shipped transfer to receive', async ({ page }, testInfo) => {
-    await openList(page, GRZ_SITE_ID, '/stock-transfers?filter_todo=1')
+    const errors = await openList(page, GRZ_SITE_ID, '/stock-transfers?filter_todo=1')
     const main = page.locator('main')
     await expect(main.getByText('TR-2026-0003').first()).toBeVisible()
     await expect(main.getByText('TR-2026-0001')).toHaveCount(0)
-    await expect(main.getByTestId('stock-transfer-quick-filter-todo')).toHaveText('Zu erledigen (1)')
+    await expect(main.getByTestId('stock-transfer-quick-filter-todo')).toHaveText(deInventory.stockTransfers.list.quickFilters.todo.replace('{{count}}', '1'))
     await testInfo.attach('stock-transfers-todo-graz-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
   })
 
   test('An empty status result keeps the filters visible', async ({ page }, testInfo) => {
-    await openList(page, MAIN_SITE_ID, '/stock-transfers?filter_status=REJECTED')
+    const errors = await openList(page, MAIN_SITE_ID, '/stock-transfers?filter_status=REJECTED')
     const main = page.locator('main')
     await expect(main.getByText(deCommonDataTable.noResults)).toBeVisible()
     await expect(main.getByTestId('stock-transfer-quick-filter-REJECTED')).toHaveAttribute('aria-pressed', 'true')
     await testInfo.attach('stock-transfers-status-filter-empty-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
   })
 })
