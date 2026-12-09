@@ -223,6 +223,8 @@
     "costPrice": "Cost price (€)",
     "retailPrice": "Retail price (€)",
     "submit": "Create",
+    "skuExists": "{{sku}} already exists.",
+    "skuExistsOpen": "Open item",
     "createFailed": "Failed to create item",
     "createUnconfirmed": "Item not confirmed. Check the parts list before creating it again.",
     "created": "Inventory item created",
@@ -274,7 +276,18 @@
       "validationRequired": "Choose a bin and enter a positive quantity.",
       "success": "Stock received",
       "failed": "Failed to receive stock",
-      "submit": "Receive"
+      "submit": "Receive",
+      "unitCost": "Unit cost (€/pc)",
+      "usedValue": "Unit value used",
+      "valueEntered": "Entered",
+      "valueNone": "No average available",
+      "valueTotal": "Total value",
+      "reference": "Reference / delivery note",
+      "referencePlaceholder": "Optional",
+      "purchaseOrderHint": "For a purchase order, book the goods receipt there: quantity, price and document come from the order. Here you only book goods without an order.",
+      "purchaseOrderLink": "Go to purchase orders",
+      "invalidCost": "Unit cost must be 0 or greater.",
+      "purchaseOrderHintLabel": "Note on purchase orders"
     },
     "editItem": {
       "title": "Edit item",

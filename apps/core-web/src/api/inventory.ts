@@ -273,7 +273,7 @@ export function useReceiveInventoryStock(itemId: string) {
     const queryClient = useQueryClient()
     return useMutation({
         mutationKey: [...inventoryKeys.all, 'receive-stock'],
-        mutationFn: async (data: { locationId: string; quantity: number }) => {
+        mutationFn: async (data: { locationId: string; quantity: number; unitCost?: number; reference?: string }) => {
             const response = await fetchWithAuth(`/api/inventory/${itemId}/receive`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -423,6 +423,14 @@ export type CreateInventoryItemInput = {
     retail_price: number
     brandId?: number
     revenue_group_id?: number
+}
+
+/** The id of the item that already holds this part number (trimmed, case-insensitive), or null. */
+export async function lookupInventorySku(sku: string): Promise<string | null> {
+    const response = await fetchWithAuth(`/api/inventory/sku-lookup/${encodeURIComponent(sku)}`)
+    if (!response.ok) throw await parseApiError(response, 'Failed to check SKU')
+    const result = (await response.json()) as { exists: boolean; itemId: string | null }
+    return result.exists ? result.itemId : null
 }
 
 export function useCreateInventoryItem() {

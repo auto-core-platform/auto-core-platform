@@ -113,6 +113,31 @@ describe('PurchaseBillDetailPage (AUT-659)', () => {
     }
   })
 
+  // AUT-1533: linked records are links.
+  it('WHEN a line has a purchase order THEN vendor and order number are links, free lines show no link', () => {
+    mockQuery({
+      data: {
+        ...postedBill,
+        vendor_id: 'v-1',
+        vendor: { id: 'v-1', name: 'Teile GmbH' },
+        lines: [
+          {
+            ...postedBill.lines[0],
+            purchase_order_item: { id: 'poi-1', purchase_order_id: 'po-9', purchase_order: { id: 'po-9', order_number: 'PO-2026-0004' } },
+          },
+          postedBill.lines[1],
+        ],
+      },
+      isLoading: false,
+      error: null,
+    })
+    renderPage()
+
+    expect(screen.getByRole('link', { name: 'Teile GmbH' })).toHaveAttribute('href', '/vendors/v-1')
+    expect(screen.getByRole('link', { name: 'PO-2026-0004' })).toHaveAttribute('href', '/purchase-orders/po-9')
+    expect(within(screen.getByRole('region', { name: 'Scrollbare Tabelle' })).getAllByRole('link')).toHaveLength(1)
+  })
+
   // AUT-1526: "Als bezahlt markieren" opens a dialog instead of paying on click.
   it('WHEN a partial amount is saved THEN the payment is sent with date and amount', async () => {
     payMutate.mockResolvedValue({ id: 'pb-1' })
