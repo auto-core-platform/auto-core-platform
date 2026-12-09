@@ -111,13 +111,14 @@ export default function GewaehrleistungDueList() {
     () => [
       {
         accessorKey: 'vehicle',
-        meta: { rowLink: true },
+        meta: { rowLink: true, mobile: 'title' },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('gewaehrleistungDue.columns.vehicle')} />
         ),
       },
       {
         accessorKey: 'customer',
+        meta: { mobile: 'subtitle' },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('gewaehrleistungDue.columns.customer')} />
         ),
@@ -131,13 +132,19 @@ export default function GewaehrleistungDueList() {
       },
       {
         accessorKey: 'warrantyEnds',
+        meta: { mobile: 'trailing' },
         header: ({ column }) => (
           <DataTableColumnHeader
             column={column}
             title={t('gewaehrleistungDue.columns.warrantyEnds')}
           />
         ),
-        cell: ({ row }) => row.original.warrantyEndsLabel,
+        cell: ({ row }) => (
+          <>
+            <span className="text-xs md:hidden">{t('gewaehrleistungDue.columns.warrantyEnds')} </span>
+            {row.original.warrantyEndsLabel}
+          </>
+        ),
       },
       {
         accessorKey: 'presumptionEnds',

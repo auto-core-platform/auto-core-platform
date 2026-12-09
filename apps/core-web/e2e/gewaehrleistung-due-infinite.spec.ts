@@ -122,6 +122,20 @@ test.describe('Gewährleistung fällig infinite list (AUT-963)', () => {
     await attach(testInfo, 'gewaehrleistung-due-search-unpaged-de-1280', page)
   })
 
+  test('phone cards show vehicle, customer and Basisfrist end at 390px', async ({ page }, testInfo) => {
+    await mockCursorList(page, { path: API, rows: dueRows() })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await new AutoCorePage(page, deVehicles.gewaehrleistungDue.title).navigate(PATH)
+
+    const card = rowLocator(page, 390).first()
+    await expect(card).toContainText('W-1000 · 2020')
+    await expect(card).toContainText('Maria Gruber 1')
+    await expect(card).toContainText('10.01.2027')
+    await expect(card).toContainText(deVehicles.gewaehrleistungDue.columns.warrantyEnds)
+    await expectNoPageScroll(page)
+    await attach(testInfo, 'gewaehrleistung-due-card-basisfrist-de-390', page)
+  })
+
   test('shows the empty state at 375px', async ({ page }, testInfo) => {
     await mockCursorList(page, { path: API, rows: [] })
     await page.setViewportSize({ width: 375, height: 812 })
