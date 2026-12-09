@@ -6,7 +6,8 @@ import { Button } from '@/components/ui/button'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Plus } from 'lucide-react'
-import { formatDate } from '@/lib/format'
+import { formatCurrency, formatDate } from '@/lib/format'
+import { purchaseOrderTotal } from './purchase-order-total'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
@@ -103,6 +104,13 @@ export default function PurchaseOrderList() {
             header: t('columns.items'),
             enableSorting: false,
             cell: ({ row }) => (isDataTablePendingRow(row.original) ? null : <div className="text-right">{row.original.items?.length || 0}</div>),
+        },
+        {
+            id: 'total_amount',
+            accessorFn: (order) => purchaseOrderTotal(order.items ?? []),
+            meta: { mobile: 'trailing', numeric: true },
+            header: ({ column }) => <DataTableColumnHeader column={column} title={t('columns.value')} />,
+            cell: ({ row }) => (isDataTablePendingRow(row.original) ? null : formatCurrency(purchaseOrderTotal(row.original.items ?? []))),
         },
     ], [pending.dismiss, t])
 
