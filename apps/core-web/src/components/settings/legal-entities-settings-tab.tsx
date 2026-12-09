@@ -54,6 +54,11 @@ import {
 } from '@/lib/legal-entity-seller-validation'
 import { formatPercent } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import {
+  applySuggestedRevenueAccounts,
+  countApplicableSuggestions,
+  findCategoriesWithoutAccount,
+} from './accounting-mapping-suggestions'
 import { SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
 import { ShopSuppliesCard } from './ShopSuppliesCard'
 
@@ -483,6 +488,14 @@ export function LegalEntityAccountingProfileForm({
   }
 
   const readiness = profile.mapping_readiness
+  const unmappedCategories = findCategoriesWithoutAccount(
+    profile.required_source_categories,
+    form.mappingRules,
+  )
+  const applicableSuggestions = countApplicableSuggestions(
+    profile.required_source_categories,
+    form.mappingRules,
+  )
 
   return (
     <div className="space-y-6 rounded-lg border bg-card p-6 shadow-sm">
@@ -506,7 +519,14 @@ export function LegalEntityAccountingProfileForm({
           <p className="mt-2 text-sm text-muted-foreground">
             {t('legalEntities.missingPrefix', {
               fields: readiness.missing_fields
-                .map((field) => formatProfileMissingField(field, t))
+                .map((field) =>
+                  field === 'mapping_rules' && unmappedCategories.length > 0
+                    ? t('legalEntities.profile.mappings.missingNamed', {
+                        count: unmappedCategories.length,
+                        names: unmappedCategories.map((category) => category.label).join(', '),
+                      })
+                    : formatProfileMissingField(field, t),
+                )
                 .join(', '),
             })}
           </p>
@@ -734,11 +754,29 @@ export function LegalEntityAccountingProfileForm({
       )}
 
       <div className="space-y-3">
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <h3 className="font-medium">{t('legalEntities.profile.mappings.title')}</h3>
           <InfoHint label={t('legalEntities.profile.mappings.infoAria')}>
               {t('legalEntities.profile.mappings.description')}
             </InfoHint>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-auto min-h-11 w-full whitespace-normal sm:ml-auto sm:w-auto"
+            disabled={applicableSuggestions === 0}
+            onClick={() =>
+              updateForm((current) => ({
+                ...current,
+                mappingRules: applySuggestedRevenueAccounts(
+                  profile.required_source_categories,
+                  current.mappingRules,
+                ),
+              }))
+            }
+          >
+            {t('legalEntities.profile.mappings.applySuggested')}
+          </Button>
         </div>
         <AccountingMappingRulesList
           categories={profile.required_source_categories}
@@ -748,6 +786,50 @@ export function LegalEntityAccountingProfileForm({
       </div>
 
       <p className="text-xs text-muted-foreground">{t('legalEntities.profile.version', { version })}</p>
+    </div>
+  )
+}
+
+function RevenueAccountField({
+  id,
+  category,
+  rule,
+  onUpdateMappingField,
+}: {
+  id?: string
+  category: SourceCategoryDefinition
+  rule: AccountingMappingRule | undefined
+  onUpdateMappingField: (
+    category: SourceCategoryDefinition,
+    updates: Partial<AccountingMappingRule>,
+  ) => void
+}) {
+  const { t } = useTranslation('settings')
+  const value = rule?.revenueAccount ?? ''
+  const isMissing = value.trim().length === 0
+  const suggestion = category.suggestedRevenueAccount?.trim() ?? ''
+
+  return (
+    <div className="grid gap-1">
+      <Input
+        id={id}
+        value={value}
+        aria-label={t('legalEntities.profile.mappings.revenueAccount')}
+        aria-invalid={isMissing}
+        className={cn('min-h-11', isMissing && 'border-destructive italic')}
+        placeholder={suggestion}
+        onChange={(event) =>
+          onUpdateMappingField(category, {
+            revenueAccount: event.target.value,
+          })
+        }
+      />
+      {isMissing ? (
+        <span className="text-xs text-destructive">
+          {t('legalEntities.profile.mappings.rowMissing')}
+          {suggestion ? ` · ${t('legalEntities.profile.mappings.suggestion', { account: suggestion })}` : ''}
+        </span>
+      ) : null}
     </div>
   )
 }
@@ -781,15 +863,11 @@ function AccountingMappingRuleCard({
       <div className="grid gap-3">
         <div className="grid gap-1.5">
           <Label htmlFor={`mapping-rev-${rowKey}`}>{t('legalEntities.profile.mappings.revenueAccount')}</Label>
-          <Input
+          <RevenueAccountField
             id={`mapping-rev-${rowKey}`}
-            value={rule?.revenueAccount ?? ''}
-            placeholder={category.suggestedRevenueAccount ?? ''}
-            onChange={(event) =>
-              onUpdateMappingField(category, {
-                revenueAccount: event.target.value,
-              })
-            }
+            category={category}
+            rule={rule}
+            onUpdateMappingField={onUpdateMappingField}
           />
         </div>
         <div className="grid gap-1.5">
@@ -881,14 +959,10 @@ function AccountingMappingRulesList({
                   : formatPercent(Number(category.taxRate))}
               </TableCell>
               <TableCell>
-                <Input
-                  value={rule?.revenueAccount ?? ''}
-                  placeholder={category.suggestedRevenueAccount ?? ''}
-                  onChange={(event) =>
-                    onUpdateMappingField(category, {
-                      revenueAccount: event.target.value,
-                    })
-                  }
+                <RevenueAccountField
+                  category={category}
+                  rule={rule}
+                  onUpdateMappingField={onUpdateMappingField}
                 />
               </TableCell>
               <TableCell>

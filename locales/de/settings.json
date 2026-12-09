@@ -1343,7 +1343,11 @@
         "buKey": "BU-Schlüssel",
         "margin": "Differenz",
         "automatic": "Automatisch",
-        "manualBu": "Manueller BU"
+        "manualBu": "Manueller BU",
+        "applySuggested": "Vorgeschlagene Konten übernehmen",
+        "suggestion": "Vorschlag: {{account}}",
+        "rowMissing": "Fehlt",
+        "missingNamed": "Ohne Erlöskonto ({{count}}): {{names}}"
       },
       "version": "Profilversion: {{version}}"
     },
