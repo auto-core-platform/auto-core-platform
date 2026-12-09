@@ -5,6 +5,8 @@ import deVehicles from '../../../locales/de/vehicles.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import { createMockCustomer, createMockVehicleListItem, createMockWorkshopOrder } from './utils/mock-factories'
 import { controlsShorterThan44, expectNoPageScroll } from './utils/phone-layout'
+import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
+import { trackErrors } from './utils/track-errors'
 
 /** AUT-642: vehicle notices panel, "Offene Aktionen" list and the campaign banner with its quick action. */
 const vehicle = {
@@ -47,6 +49,13 @@ async function mockVehicle(page: Page) {
   await mockJson(page, `/api/vehicles/${vehicle.id}/inspection-records`, [])
   await mockJson(page, `/api/vehicles/${vehicle.id}/pickerl-open-order`, null)
   await mockJson(page, '/api/inspection-source-connections', { data: [{ id: 'conn-1' }] })
+}
+
+/** Answers the side requests of every page (sites, saved views, scope handshake) so error tracking sees only real failures. */
+async function mockPageChrome(page: Page) {
+  await mockJson(page, '/api/me/sites', [])
+  await mockJson(page, '/api/saved-views', { data: [] })
+  await ensureDefaultScopeContextHandshake(page)
 }
 
 async function attach(page: Page, testInfo: TestInfo, name: string) {
@@ -113,6 +122,8 @@ test.describe('Vehicle notices (AUT-642)', () => {
   })
 
   test('375px: "Offene Aktionen" shows the open order and adds the campaign to it', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await mockPageChrome(page)
     const openOrder = { id: 'ws-open-9', order_number: 'WO-2026-0009', status: 'INTAKE' }
     const vehicleRef = { id: vehicle.id, make: 'Skoda', model: 'Fabia', plate: 'W-3301UA', vin: null }
     let planned = false
@@ -156,24 +167,37 @@ test.describe('Vehicle notices (AUT-642)', () => {
     await expect(list.getByRole('link', { name: 'Geplant: Auftrag WO-2026-0009' })).toBeVisible()
     await expect(list.getByRole('button', { name: deVehicles.openCampaigns.addToOrder })).toHaveCount(0)
     await attach(page, testInfo, 'open-campaigns-added-to-order-de-375')
+    expect(errors).toEqual([])
   })
 
   test('375px: "Offene Aktionen" adds the selected campaigns in one step and shows a failure', async ({ page }, testInfo) => {
-    const rows = ['a', 'b', 'c'].map((key, index) => ({
+    const errors = trackErrors(page, { status: 409, urlSuffix: '/api/workshop/orders/ws-b/notice-tasks' })
+    await mockPageChrome(page)
+    const plannedKeys = new Set<string>()
+    const rows = () => ['a', 'b', 'c'].map((key, index) => ({
       ...campaign,
+      workshop_order_id: plannedKeys.has(key) ? `ws-${key}` : null,
+      workshop_order_number: plannedKeys.has(key) ? `WO-${key}` : null,
       id: `notice-${key}`,
       title: `Synthetic campaign ${key}`,
       vehicle: { id: `veh-${key}`, make: 'Skoda', model: 'Fabia', plate: `W-${index}UA`, vin: null },
       open_order: index < 2 ? { id: `ws-${key}`, order_number: `WO-${key}`, status: 'IN_PROGRESS' } : null,
     }))
     const posts: string[] = []
-    await mockJson(page, '/api/vehicle-notices/open', { data: rows, total: 3, page: 1, limit: 25 })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-notices/open'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: rows(), total: 3, page: 1, limit: 25 }),
+      }),
+    )
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/ws-b/notice-tasks'), (route) => {
       posts.push('b')
       return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ message: 'planned' }) })
     })
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/ws-a/notice-tasks'), (route) => {
       posts.push('a')
+      plannedKeys.add('a')
       return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 'task-a' }) })
     })
     await page.goto('/vehicles/open-campaigns')
@@ -186,7 +210,9 @@ test.describe('Vehicle notices (AUT-642)', () => {
 
     await expect.poll(() => posts).toEqual(['a', 'b'])
     await expect(page.getByText('1 nicht hinzugefügt.')).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Geplant: Auftrag WO-a' })).toBeVisible()
     await attach(page, testInfo, 'open-campaigns-bulk-partial-failure-de-375')
+    expect(errors).toEqual([])
   })
 
   test('375px: "Offene Aktionen" shows the empty state', async ({ page }) => {

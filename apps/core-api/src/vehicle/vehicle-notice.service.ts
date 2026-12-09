@@ -154,7 +154,7 @@ export class VehicleNoticeService {
         },
       },
       select: { id: true, order_number: true, status: true, vehicle_id: true },
-      orderBy: [{ order_number: 'desc' }, { id: 'asc' }],
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
     for (const order of orders) {
       if (!result.has(order.vehicle_id)) {
