@@ -433,3 +433,66 @@ test.describe('Sales order with an existing invoice draft (AUT-1595)', () => {
     await expect(page).toHaveURL(/\/sales\/invoices\/inv-draft-2\/edit/)
   })
 })
+
+test.describe('Sales order part search stock (AUT-1622)', () => {
+  test.use({ viewport: PHONE })
+
+  test('part search and line show available stock and out-of-stock hint at 375px', async ({ page }, testInfo) => {
+    const inStock = createMockInventoryItem({
+      id: 'part-in',
+      sku: 'OIL-1003',
+      name: 'Oil Filter',
+      price: 18,
+      quantity_available: 4,
+      default_location: 'A-01',
+    })
+    const outOfStock = createMockInventoryItem({
+      id: 'part-out',
+      sku: 'OIL-1004',
+      name: 'Oil Filter XL',
+      price: 22,
+      quantity_available: 0,
+      status: 'OUT_OF_STOCK',
+    })
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(`console: ${message.text()}`)
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
+      route.fulfill({ json: createMockListResponse([inStock, outOfStock]) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders'), async (route) => {
+      await route.fulfill({ json: createMockListResponse([]) })
+    })
+
+    await new AutoCorePage(page, deSales.orders.create.title).navigate('/sales-orders/new')
+    await page.getByRole('button', { name: deSales.orders.create.addLine }).click()
+    const inStockOption = page.getByRole('option', { name: /OIL-1003/ })
+    const outOfStockOption = page.getByRole('option', { name: /OIL-1004/ })
+    await expect(inStockOption).toContainText('verfügbar 4')
+    await expect(inStockOption).toContainText('Lagerplatz A-01')
+    await expect(outOfStockOption).toContainText(deSales.orders.create.stock.none)
+    expect((await inStockOption.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    const popover = await page.locator('[data-radix-popper-content-wrapper] > *').first().boundingBox()
+    expect(popover).not.toBeNull()
+    expect(popover!.x).toBeGreaterThanOrEqual(0)
+    expect(popover!.x + popover!.width).toBeLessThanOrEqual(PHONE.width)
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    await testInfo.attach('sales-order-part-search-stock-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await outOfStockOption.click()
+    await expect(page.locator('[data-stock-state="out-of-stock"]')).toHaveText(deSales.orders.create.stock.none)
+    expect(errors).toEqual([])
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    await testInfo.attach('sales-order-line-out-of-stock-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+})
