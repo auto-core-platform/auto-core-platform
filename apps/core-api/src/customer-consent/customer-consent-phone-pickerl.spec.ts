@@ -271,4 +271,75 @@ describe('CustomerConsentService.revokePhonePickerlConsents', () => {
       tx,
     );
   });
+
+  function buildRevokeHarness(lastByPurpose: Record<string, { sequence: number; status: string }>) {
+    const tx = {
+      customerConsent: {
+        findMany: jest.fn().mockResolvedValue([{ controller_legal_entity_id: 'le-1' }]),
+        findFirst: jest
+          .fn()
+          .mockImplementation(async ({ where }) => lastByPurpose[where.purpose] ?? null),
+        create: jest.fn().mockImplementation(async ({ data }) => ({
+          ...data,
+          recorded_at: new Date(),
+        })),
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
+      customerCommunicationState: { upsert: jest.fn(), update: jest.fn() },
+      legalEntity: { findFirst: jest.fn().mockResolvedValue({ country_iso: 'AT' }) },
+      $queryRaw: jest
+        .fn()
+        .mockResolvedValue([{ id: 'state-1', revision: 4, processing_status: 'ACTIVE' }]),
+    };
+    const recordTenantMutation = jest.fn();
+    const service = new CustomerConsentService(
+      {} as never,
+      {} as never,
+      {} as never,
+      { recordTenantMutation } as never,
+    );
+    const run = () =>
+      service.revokePhonePickerlConsents({
+        tenantId: 'tenant-1',
+        customerId: 'cust-1',
+        actorMemberId: 'member-1',
+        tx: tx as never,
+      });
+    return { tx, run };
+  }
+
+  it('does not restamp retain_until or bump revision when all purposes are already REVOKED', async () => {
+    const { tx, run } = buildRevokeHarness({
+      PICKERL_REMINDER: { sequence: 2, status: 'REVOKED' },
+      SERVICE_REMINDER: { sequence: 3, status: 'REVOKED' },
+    });
+
+    await run();
+
+    expect(tx.customerConsent.create).not.toHaveBeenCalled();
+    expect(tx.customerConsent.updateMany).not.toHaveBeenCalled();
+    expect(tx.customerCommunicationState.update).not.toHaveBeenCalled();
+  });
+
+  it('stamps retain_until only for the newly revoked purpose and bumps revision once', async () => {
+    const { tx, run } = buildRevokeHarness({
+      PICKERL_REMINDER: { sequence: 2, status: 'REVOKED' },
+      SERVICE_REMINDER: { sequence: 1, status: 'GRANTED' },
+    });
+
+    await run();
+
+    expect(tx.customerConsent.create).toHaveBeenCalledTimes(1);
+    expect(tx.customerConsent.updateMany).toHaveBeenCalledTimes(1);
+    expect(tx.customerConsent.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ purpose: { in: ['SERVICE_REMINDER'] } }),
+      }),
+    );
+    expect(tx.customerCommunicationState.update).toHaveBeenCalledTimes(1);
+    expect(tx.customerCommunicationState.update).toHaveBeenCalledWith({
+      where: { id: 'state-1' },
+      data: { revision: 5 },
+    });
+  });
 });

@@ -1013,6 +1013,7 @@ export class CustomerConsentService {
       select: { country_iso: true },
     });
     const now = new Date();
+    const revokedPurposes: CustomerConsentPurpose[] = [];
 
     for (const purpose of purposes) {
       const last = await params.tx.customerConsent.findFirst({
@@ -1046,6 +1047,7 @@ export class CustomerConsentService {
           revoked_at: now,
         },
       });
+      revokedPurposes.push(purpose);
       await this.auditService.recordTenantMutation(
         {
           entityType: 'CustomerConsent',
@@ -1059,12 +1061,16 @@ export class CustomerConsentService {
       );
     }
 
+    if (revokedPurposes.length === 0) {
+      return;
+    }
+
     await stampProofChainRetainUntil(params.tx, {
       tenantId,
       controllerLegalEntityId: controllerId,
       customerId,
       channel: 'PHONE',
-      purposes,
+      purposes: revokedPurposes,
       cessationAt: now,
       countryIso: controller?.country_iso,
     });
