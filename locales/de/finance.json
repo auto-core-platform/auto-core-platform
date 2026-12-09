@@ -77,6 +77,8 @@
     "unitPrice": "Stückpreis",
     "lineTotal": "Positionssumme",
     "value": "Wert",
+    "netColumn": "Netto",
+    "grossColumn": "Brutto",
     "taxPercent": "USt (%)",
     "quantity": "Menge",
     "invoiceNumber": "Rechnungs-Nr.",
@@ -401,6 +403,13 @@
     "detail": {
       "loading": "Eingangsrechnung wird geladen…",
       "loadFailed": "Eingangsrechnung konnte nicht geladen werden. Möglicherweise wurde sie gelöscht.",
+      "totals": {
+        "title": "Summen",
+        "net": "Netto",
+        "tax": "USt",
+        "gross": "Brutto",
+        "taxRateRow": "USt {{rate}} % auf {{net}}"
+      },
       "lineItems": "Positionen",
       "paidAmount": "Bezahlt",
       "openAmount": "Offen"
@@ -486,6 +495,13 @@
         "exceedsOpen": "Maximal {{open}} möglich.",
         "reasonRequired": "Bitte einen Grund angeben."
       }
+    },
+    "due": {
+      "overdue_one": "Überfällig ({{count}} Tag)",
+      "overdue_other": "Überfällig ({{count}} Tage)",
+      "soon_one": "Fällig in {{count}} Tag",
+      "soon_other": "Fällig in {{count}} Tagen",
+      "today": "Heute fällig"
     }
   },
   "vendors": {
