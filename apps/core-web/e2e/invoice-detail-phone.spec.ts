@@ -917,3 +917,29 @@ test.describe('Invoice detail Positionen table overflow (AUT-1109)', () => {
   })
 })
 
+
+/** AUT-1587: the detail highlights a passed due date of an open invoice. */
+test.describe('Invoice detail overdue (AUT-1587)', () => {
+  const overdueInvoice = {
+    ...issuedInvoice,
+    due_date: new Date(Date.now() - 14 * 86_400_000).toISOString(),
+    outstanding_amount: '120.00',
+    paid_amount: '0.00',
+  }
+
+  test('WHEN an open invoice is past its due date THEN the detail shows "Überfällig · 14 Tage" next to the due date (1280px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await openInvoice(page, { outstanding: '120.00' }, overdueInvoice)
+
+    await expect(page.getByText('Überfällig · 14 Tage')).toBeVisible()
+    await testInfo.attach('aut-1587-invoice-detail-overdue-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN the invoice is not past its due date THEN the detail shows no overdue badge', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await openInvoice(page, { outstanding: '120.00' }, { ...overdueInvoice, due_date: new Date(Date.now() + 5 * 86_400_000).toISOString() })
+
+    await expect(page.getByText('Rechnungsdaten')).toBeVisible()
+    await expect(page.getByText(/Überfällig/)).toHaveCount(0)
+  })
+})

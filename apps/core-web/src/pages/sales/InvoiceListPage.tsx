@@ -28,6 +28,7 @@ import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import {
   InvoiceCustomerCell,
   InvoiceDateCell,
+  InvoiceDueDateCell,
   InvoiceNumberCell,
   InvoiceOutstandingCell,
   InvoicePaidCell,
@@ -88,6 +89,14 @@ export default function InvoiceListPage() {
         <DataTableColumnHeader column={column} title={t('invoices.list.columns.date')} />
       ),
       cell: ({ row }) => <InvoiceDateCell invoice={row.original} />,
+    },
+    {
+      accessorKey: 'due_date',
+      meta: { mobile: 'additional' },
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('invoices.list.columns.dueDate')} />
+      ),
+      cell: ({ row }) => <InvoiceDueDateCell invoice={row.original} />,
     },
     {
       id: 'customer',

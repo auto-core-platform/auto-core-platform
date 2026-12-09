@@ -31,6 +31,8 @@ import { RelatedCreditNotesCard } from './RelatedCreditNotesCard'
 import { toNumber } from './invoice-detail-lines'
 import { CustomerCreditNotice } from '@/components/finance/CustomerCreditNotice'
 import { resolveSettlementOutstanding } from './invoice-balance-display'
+import { getInvoiceOverdueDays } from './invoice-overdue'
+import { InvoiceOverdueBadge } from './InvoiceOverdueBadge'
 import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 
@@ -117,7 +119,12 @@ function InvoiceInfoCard({ invoice }: { invoice: Invoice }) {
         </div>
         <div>
           <div className="text-muted-foreground">{t('invoices.detail.dueDate')}</div>
-          <div className="font-medium">{formatDate(invoice.due_date)}</div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={getInvoiceOverdueDays(invoice) > 0 ? 'font-medium text-destructive' : 'font-medium'}>
+              {formatDate(invoice.due_date)}
+            </span>
+            <InvoiceOverdueBadge invoice={invoice} />
+          </div>
         </div>
         {invoice.payment_terms?.text ? (
           <div>

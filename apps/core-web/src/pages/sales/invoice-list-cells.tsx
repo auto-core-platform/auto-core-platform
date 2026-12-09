@@ -7,6 +7,8 @@ import { StatusBadge } from '@/components/status/StatusBadge'
 import type { PendingCreateRow } from '@/features/interaction/use-list-pending-create'
 import { formatCurrency, formatDateShort, formatInvoiceNumber } from '@/lib/format'
 import { hasInvoiceBalance, isInvoicePartiallyPaid } from './invoice-balance-display'
+import { getInvoiceOverdueDays } from './invoice-overdue'
+import { InvoiceOverdueBadge } from './InvoiceOverdueBadge'
 
 export function InvoiceNumberCell({ invoice }: { invoice: Invoice }) {
   const { t } = useTranslation(['sales', 'common'])
@@ -23,6 +25,12 @@ export function InvoiceNumberCell({ invoice }: { invoice: Invoice }) {
 export function InvoiceDateCell({ invoice }: { invoice: Invoice }) {
   if (isDataTablePendingRow(invoice) || !invoice.date) return null
   return <div>{formatDateShort(invoice.date)}</div>
+}
+
+export function InvoiceDueDateCell({ invoice }: { invoice: Invoice }) {
+  if (isDataTablePendingRow(invoice) || !invoice.due_date) return null
+  const overdue = getInvoiceOverdueDays(invoice) > 0
+  return <div className={overdue ? 'font-medium text-destructive' : undefined}>{formatDateShort(invoice.due_date)}</div>
 }
 
 export function InvoiceCustomerCell({
@@ -47,14 +55,16 @@ export function InvoiceStatusCell({ invoice, filteredStatus }: { invoice: Invoic
   if (isDataTablePendingRow(invoice)) return null
   const showPrimaryStatus = !filteredStatus || invoice.status !== filteredStatus
   const showPartial = isInvoicePartiallyPaid(invoice)
-  if (!showPrimaryStatus && !showPartial) return null
-  if (!showPartial) {
+  const showOverdue = getInvoiceOverdueDays(invoice) > 0
+  if (!showPrimaryStatus && !showPartial && !showOverdue) return null
+  if (!showPartial && !showOverdue) {
     return <StatusBadge status={invoice.status} />
   }
   return (
     <div className="flex flex-wrap items-center gap-1.5 sm:flex-col sm:items-start sm:gap-1">
       {showPrimaryStatus ? <StatusBadge status={invoice.status} /> : null}
-      <StatusBadge status="PARTIAL" label={t('invoices.paymentState.partiallyPaid')} />
+      {showPartial ? <StatusBadge status="PARTIAL" label={t('invoices.paymentState.partiallyPaid')} /> : null}
+      <InvoiceOverdueBadge invoice={invoice} />
     </div>
   )
 }

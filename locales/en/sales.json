@@ -22,6 +22,7 @@
       "columns": {
         "invoiceNumber": "Invoice #",
         "date": "Date",
+        "dueDate": "Due date",
         "customer": "Customer",
         "status": "Status",
         "paid": "Paid",
@@ -30,6 +31,10 @@
       },
       "createUnconfirmed": "Draft not confirmed. Check the invoice list before creating it again.",
       "createFailed": "The invoice draft could not be created."
+    },
+    "overdue": {
+      "badge_one": "Overdue · {{count}} day",
+      "badge_other": "Overdue · {{count}} days"
     },
     "paymentState": {
       "partiallyPaid": "Partially paid"

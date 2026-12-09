@@ -435,6 +435,23 @@ describe('InvoiceListPage', () => {
     expect(screen.queryByText('RE-2026-0001')).not.toBeInTheDocument()
   })
 
+  it('AUT-1587: WHEN the list shows an open overdue invoice THEN it has a Fällig-am column and the overdue badge with days; WHEN sorted by due date THEN it stays on the unpaged list', () => {
+    const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString()
+    asMock(salesApi.useInvoices).mockReturnValue({
+      data: [
+        makeInvoice({ id: 'inv-late', invoice_number: 'RE-2026-0007', due_date: daysAgo(14), outstanding_amount: '1068.00', paid_amount: '0.00' }),
+        makeInvoice({ id: 'inv-paid', invoice_number: 'RE-2026-0008', status: 'PAID', due_date: daysAgo(14), outstanding_amount: '0.00', paid_amount: '119.00' }),
+      ],
+      isLoading: false,
+    })
+
+    renderPage('/sales/invoices?sortField=due_date&sortDirection=asc')
+
+    expect(screen.getAllByRole('button', { name: new RegExp(deSales.invoices.list.columns.dueDate) }).length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Überfällig · 14 Tage')).toHaveLength(1)
+    expect(vi.mocked(fetchWithAuth)).not.toHaveBeenCalled()
+  })
+
   it('sorts the unpaged list by customer name', () => {
     asMock(salesApi.useInvoices).mockReturnValue({
       data: [

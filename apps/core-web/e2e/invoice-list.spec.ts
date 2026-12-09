@@ -1086,3 +1086,54 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
   });
 });
 
+
+/** AUT-1587: overdue invoices are recognisable in the list (due date column, badge with days). Dates derive from the real clock. */
+test.describe('Invoice list — overdue (AUT-1587)', () => {
+  const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+  const customer = { id: 'cust-1', type: 'COMPANY', company_name: 'Muster Bau', first_name: 'Max', last_name: 'Mustermann' };
+  const row = (id: string, number: string, status: string, dueDaysAgo: number, outstanding: string) => ({
+    id,
+    invoice_number: number,
+    status,
+    customer_id: 'cust-1',
+    customer,
+    date: daysAgo(dueDaysAgo + 14),
+    due_date: daysAgo(dueDaysAgo),
+    total_net: '890.00',
+    total_tax: '178.00',
+    total_gross: '1068.00',
+    paid_amount: status === 'PAID' ? '1068.00' : '0.00',
+    outstanding_amount: outstanding,
+    items: [],
+  });
+  const rows = [
+    row('inv-late', 'RE-2026-0007', 'FINALIZED', 14, '1068.00'),
+    row('inv-paid', 'RE-2026-0008', 'PAID', 14, '0.00'),
+    row('inv-credit', 'RE-2026-0009', 'FINALIZED', 14, '-20.00'),
+    row('inv-future', 'RE-2026-0010', 'FINALIZED', -10, '1068.00'),
+  ];
+  const openList = (page: Page) =>
+    new AutoCorePage(page, DE_SALES.invoices.list.newInvoice).navigate('/sales/invoices?sortField=due_date&sortDirection=asc');
+
+  test('WHEN an open invoice is past its due date THEN the list shows the due date and "Überfällig · 14 Tage" only for that invoice (1280px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await mockCursorList(page, { path: '/api/sales/invoices', rows, unpaged: 'array' });
+    await openList(page);
+
+    await expect(page.getByRole('columnheader', { name: new RegExp(DE_SALES.invoices.list.columns.dueDate) })).toBeVisible();
+    await expect(page.getByText('Überfällig · 14 Tage')).toHaveCount(1);
+    await expect(page.getByRole('row', { name: /RE-2026-0007/ }).getByText('Überfällig · 14 Tage')).toBeVisible();
+    await expect(page.getByText(/Überfällig/)).toHaveCount(1);
+    await testInfo.attach('aut-1587-invoice-list-overdue-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('WHEN the list is open on a phone THEN the overdue badge is shown on the card without horizontal scroll (375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await mockCursorList(page, { path: '/api/sales/invoices', rows, unpaged: 'array' });
+    await openList(page);
+
+    await expect(page.getByText('Überfällig · 14 Tage')).toHaveCount(1);
+    expect(await pageOverflow(page)).toBe(0);
+    await testInfo.attach('aut-1587-invoice-list-overdue-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+});
