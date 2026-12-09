@@ -51,7 +51,7 @@ const CASES: DialogCase[] = [
   {
     name: 'vehicle',
     slug: 'vehicle',
-    field: (page) => page.getByRole('dialog').getByLabel(vehiclesDe.dialog.make),
+    field: (page) => page.getByRole('dialog').getByLabel(vehiclesDe.dialog.plate),
     open: async (page) => {
       await mockList(page, '/api/vehicles')
       const corePage = new AutoCorePage(page, vehiclesDe.list.addVehicle)

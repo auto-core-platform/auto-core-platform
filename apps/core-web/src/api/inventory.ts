@@ -453,6 +453,7 @@ export function useUpdateInventoryItem(itemId: string) {
             name: string
             cost_price: number
             retail_price: number
+            unit?: string
             brandId?: number
         }) => {
             const response = await fetchWithAuth(`/api/inventory/${itemId}`, {
@@ -474,6 +475,7 @@ export type CreateInventoryItemInput = {
     name: string
     cost_price: number
     retail_price: number
+    unit?: string
     brandId?: number
     revenue_group_id?: number
     /** Optional opening stock, booked with the create in one transaction (needs `stock.receive`). */

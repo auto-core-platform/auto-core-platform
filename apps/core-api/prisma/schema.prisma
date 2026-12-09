@@ -2383,10 +2383,10 @@ model PurchaseOrderItem {
   catalog_item_id   String
   catalog_item      CatalogItem   @relation(fields: [catalog_item_id], references: [id])
 
-  quantity          Decimal @db.Decimal(10, 3)
-  quantity_received Decimal @default(0) @db.Decimal(10, 3)
-  quantity_invoiced Decimal @default(0) @db.Decimal(10, 3)
-  unit_cost         Decimal @db.Decimal(10, 2)
+  quantity               Decimal @db.Decimal(10, 3)
+  quantity_received      Decimal @default(0) @db.Decimal(10, 3)
+  quantity_invoiced      Decimal @default(0) @db.Decimal(10, 3)
+  unit_cost              Decimal @db.Decimal(10, 2)
   // Over-delivery the vendor sent beyond the order: accepted units raised `quantity`, rejected units go back.
   quantity_over_accepted Decimal @default(0) @db.Decimal(10, 3)
   quantity_rejected      Decimal @default(0) @db.Decimal(10, 3)
@@ -3141,6 +3141,14 @@ enum VehicleLedgerEntryType {
   SALE
 }
 
+enum VehicleCostCategory {
+  PAINT
+  TRANSPORT
+  INSPECTION
+  REPAIR
+  OTHER
+}
+
 enum InvoiceTaxMode {
   STANDARD
   MARGIN_SCHEME
@@ -3264,8 +3272,15 @@ model VehicleLedgerEntry {
   workshop_order_id   String?
   workshop_order      WorkshopOrder?         @relation(fields: [tenant_id, workshop_order_id], references: [tenant_id, id], onDelete: SetNull)
   notes               String?
+  // Manually booked external cost (AUT-1706): kind, supplier and receipt of an ADJUSTMENT entry.
+  cost_category       VehicleCostCategory?
+  supplier            String?
+  document_reference  String?
+  // Set on the negative ADJUSTMENT that cancels (storno) the entry it names; one reversal per entry.
+  reversal_of_id      String?
   createdAt           DateTime               @default(now())
 
+  @@unique([tenant_id, reversal_of_id])
   @@index([tenant_id])
   @@index([tenant_id, vehicle_id])
   @@map("vehicle_ledger_entries")
@@ -3335,12 +3350,15 @@ model VehicleInspectionRecord {
   external_inspection_result_id String?                       @map("external_inspection_result_id")
   externalInspectionResult      ExternalInspectionResult?     @relation(fields: [tenant_id, external_inspection_result_id], references: [tenant_id, id], onDelete: Restrict)
   notes                         String?
+  /// AUT-1808: the §57a workshop task this record was captured for (no FK: deleting orders must not be blocked).
+  workshop_task_id              String?                       @map("workshop_task_id")
   created_by_user_id            String?                       @map("created_by_user_id")
   createdAt                     DateTime                      @default(now())
   updatedAt                     DateTime                      @updatedAt
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, external_inspection_result_id])
+  @@index([tenant_id, workshop_task_id], map: "idx_vehicle_inspection_records_workshop_task")
   @@index([tenant_id, vehicle_id, inspected_on], map: "idx_vehicle_inspection_records_vehicle_inspected")
   @@index([tenant_id, plaketten_valid_until_year, plaketten_valid_until_month], map: "idx_vehicle_inspection_records_tenant_valid_until")
   @@map("vehicle_inspection_records")
@@ -3456,6 +3474,15 @@ model VehicleParty {
 /// SQL-only construct in migration SQL — do not drop via Prisma drift: partial unique index
 /// `vehicle_notices_external_ref_key` on (`tenant_id`, `vehicle_id`, `type`, `external_ref`) where `external_ref` is set.
 /// The workshop order FK is `ON DELETE SET NULL ("resolved_workshop_order_id")` in migration SQL (column list).
+/// Why a campaign or recall was closed without a workshop order (AUT-1795).
+enum VehicleNoticeResolutionReason {
+  OTHER_DEALER
+  VEHICLE_SOLD
+  NOT_AFFECTED
+  CUSTOMER_DECLINED
+  OTHER
+}
+
 model VehicleNotice {
   id                         String              @id @default(uuid())
   tenant_id                  String
@@ -3475,6 +3502,8 @@ model VehicleNotice {
   resolved_by_user_id        String?
   resolved_workshop_order_id String?
   resolved_workshop_order    WorkshopOrder?      @relation(fields: [tenant_id, resolved_workshop_order_id], references: [tenant_id, id], onDelete: SetNull)
+  resolution_reason          VehicleNoticeResolutionReason?
+  resolution_note            String?
   createdAt                  DateTime            @default(now())
   updatedAt                  DateTime            @updatedAt
 
@@ -5196,6 +5225,14 @@ enum NotificationEventType {
   ONLINE_BOOKING_OTP
   /// AUT-1483: a mechanic requested a part on a task; in-app notice to the parts staff.
   WORKSHOP_PART_REQUESTED
+  /// AUT-1682: stock transfer requested; in-app notice to the source site.
+  STOCK_TRANSFER_REQUESTED
+  /// AUT-1682: stock transfer approved; in-app notice to the requesting site.
+  STOCK_TRANSFER_APPROVED
+  /// AUT-1682: stock transfer rejected; in-app notice to the requesting site.
+  STOCK_TRANSFER_REJECTED
+  /// AUT-1682: stock transfer shipped; in-app notice to the destination site.
+  STOCK_TRANSFER_SHIPPED
 }
 
 enum NotificationChannel {

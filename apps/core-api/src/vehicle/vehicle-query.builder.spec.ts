@@ -4,6 +4,79 @@ import { VehicleQueryBuilder } from './vehicle-query.builder.js';
 describe('VehicleQueryBuilder', () => {
   const tenantId = 'tenant-123';
 
+  describe('buildWhere vehicle kind (AUT-1758)', () => {
+    const sites = ['site-wien'];
+    const stockRoles = { in: ['USED', 'NEW', 'DEMO'] };
+
+    it('matches stock only on lots of authorized sites, keeping tenant_id', () => {
+      expect(
+        VehicleQueryBuilder.buildWhere(tenantId, undefined, 'stock', sites),
+      ).toEqual({
+        tenant_id: tenantId,
+        AND: [
+          {
+            inventory_role: stockRoles,
+            location_id: { not: null },
+            site_id: { in: sites },
+          },
+        ],
+      });
+    });
+
+    it('matches customer vehicles plus stock the caller cannot see', () => {
+      expect(
+        VehicleQueryBuilder.buildWhere(tenantId, undefined, 'customer', sites),
+      ).toEqual({
+        tenant_id: tenantId,
+        AND: [
+          {
+            OR: [
+              { inventory_role: 'CUSTOMER' },
+              {
+                inventory_role: stockRoles,
+                OR: [
+                  { location_id: null },
+                  { site_id: null },
+                  { site_id: { notIn: sites } },
+                ],
+              },
+            ],
+          },
+        ],
+      });
+    });
+
+    it('adds no role filter for all or an omitted kind', () => {
+      const expected = { tenant_id: tenantId };
+      expect(
+        VehicleQueryBuilder.buildWhere(tenantId, undefined, 'all', sites),
+      ).toEqual(expected);
+      expect(VehicleQueryBuilder.buildWhere(tenantId)).toEqual(expected);
+    });
+
+    it('keeps the kind in AND next to the search OR, so it cannot be widened by the search', () => {
+      const where = VehicleQueryBuilder.buildWhere(
+        tenantId,
+        'civic',
+        'stock',
+        sites,
+      );
+      expect(where.tenant_id).toBe(tenantId);
+      expect(where.AND).toEqual([
+        {
+          inventory_role: stockRoles,
+          location_id: { not: null },
+          site_id: { in: sites },
+        },
+      ]);
+      expect(where.OR).toEqual(
+        expect.arrayContaining([
+          { make: { contains: 'civic', mode: 'insensitive' } },
+        ]),
+      );
+    });
+  });
+
   describe('buildWhere', () => {
     it('returns tenant_id only when search is not provided', () => {
       expect(VehicleQueryBuilder.buildWhere(tenantId)).toEqual({

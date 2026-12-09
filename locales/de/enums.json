@@ -543,6 +543,13 @@
     "WARNING": "Warnung",
     "SERVICE_DUE": "Service fällig"
   },
+  "vehicleNoticeResolutionReason": {
+    "OTHER_DEALER": "Bei anderem Händler erledigt",
+    "VEHICLE_SOLD": "Fahrzeug verkauft/exportiert",
+    "NOT_AFFECTED": "Nicht betroffen laut Hersteller",
+    "CUSTOMER_DECLINED": "Kunde lehnt ab",
+    "OTHER": "Sonstiges"
+  },
   "vehicleNoticeStatus": {
     "OPEN": "Offen",
     "DONE": "Erledigt",

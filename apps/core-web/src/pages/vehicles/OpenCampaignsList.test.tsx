@@ -52,6 +52,35 @@ describe('OpenCampaignsList', () => {
     expect(screen.getByRole('link', { name: /Skoda Octavia/ }).getAttribute('href')).toBe('/vehicles/v-1')
   })
 
+  it('shows the due date with remaining time, marking overdue rows, and the due mileage', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-06T12:00:00Z'))
+    try {
+      mockQuery({
+        data: {
+          data: [
+            { ...(item('a') as object), due_date: '2026-11-15', due_mileage: null },
+            { ...(item('b') as object), due_date: '2027-03-31', due_mileage: 120000 },
+            { ...(item('c') as object), due_date: null, due_mileage: null },
+          ],
+          total: 3,
+        },
+        isSuccess: true,
+      })
+
+      renderList()
+
+      expect(screen.getByText('Fällig am 15.11.2026')).toBeTruthy()
+      expect(screen.getByText('Überfällig seit 21 Tagen')).toBeTruthy()
+      expect(screen.getByText('Fällig am 31.03.2027')).toBeTruthy()
+      expect(screen.getByText('In 115 Tagen')).toBeTruthy()
+      expect(screen.getByText(/Fällig bei 120/)).toBeTruthy()
+      expect(screen.getAllByTestId('open-campaign-due')).toHaveLength(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('passes the campaign code and make filters to the query', () => {
     mockQuery({ data: { data: [], total: 0 }, isSuccess: true })
 
@@ -61,6 +90,19 @@ describe('OpenCampaignsList', () => {
 
     expect(noticesApi.useOpenVehicleNotices).toHaveBeenLastCalledWith(
       expect.objectContaining({ external_ref: 'SYN-9', make: 'Skoda', page: 1 }),
+    )
+  })
+
+  it('passes the trimmed search together with code and make and resets to page 1', () => {
+    mockQuery({ data: { data: [], total: 0 }, isSuccess: true })
+
+    renderList()
+    fireEvent.change(screen.getByLabelText(deVehicles.openCampaigns.filters.code), { target: { value: 'SYN-9' } })
+    fireEvent.change(screen.getByLabelText(deVehicles.openCampaigns.filters.make), { target: { value: 'Skoda' } })
+    fireEvent.change(screen.getByLabelText(deVehicles.openCampaigns.filters.search), { target: { value: ' w-12345ab ' } })
+
+    expect(noticesApi.useOpenVehicleNotices).toHaveBeenLastCalledWith(
+      expect.objectContaining({ search: 'w-12345ab', external_ref: 'SYN-9', make: 'Skoda', page: 1 }),
     )
   })
 
