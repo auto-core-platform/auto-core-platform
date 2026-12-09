@@ -152,34 +152,12 @@ function SalesOrderReleasePicksHeaderButton({ order }: { order: SalesOrder }) {
   )
 }
 
-export default function SalesOrderDetail() {
+function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
   const { t } = useTranslation('sales')
-  const salesLocaleReady = useSalesLocaleReady()
-  const { id } = useParams<{ id: string }>()
-  const { data: order, isLoading } = useSalesOrder(id!)
-  useDocumentTitle(order?.order_number)
-  usePageBreadcrumbs({
-    listPath: APP_ROUTE_PATHS.salesOrders,
-    currentLabel: order?.order_number ?? t('orders.detail.breadcrumbFallback'),
-  })
   const access = useAccess()
   const { createInvoice, saveNotes, handingOffInvoice } = useSalesOrderActions()
   const { flushRef, editorBlocked, setEditorBlocked, createInvoiceAfterSave } =
     useSalesOrderInvoiceAfterSave(createInvoice)
-
-  if (!salesLocaleReady) {
-    return <DetailSkeleton />
-  }
-  if (isLoading) {
-    return <DetailSkeleton label={t('orders.detail.loading')} />
-  }
-  if (!order) {
-    return (
-      <Empty>
-        <EmptyDescription>{t('orders.detail.notFound')}</EmptyDescription>
-      </Empty>
-    )
-  }
 
   return (
     <div className="space-y-6">
@@ -230,4 +208,31 @@ export default function SalesOrderDetail() {
       </div>
     </div>
   )
+}
+
+export default function SalesOrderDetail() {
+  const { t } = useTranslation('sales')
+  const salesLocaleReady = useSalesLocaleReady()
+  const { id } = useParams<{ id: string }>()
+  const { data: order, isLoading } = useSalesOrder(id!)
+  useDocumentTitle(order?.order_number)
+  usePageBreadcrumbs({
+    listPath: APP_ROUTE_PATHS.salesOrders,
+    currentLabel: order?.order_number ?? t('orders.detail.breadcrumbFallback'),
+  })
+
+  if (!salesLocaleReady) {
+    return <DetailSkeleton />
+  }
+  if (isLoading) {
+    return <DetailSkeleton label={t('orders.detail.loading')} />
+  }
+  if (!order) {
+    return (
+      <Empty>
+        <EmptyDescription>{t('orders.detail.notFound')}</EmptyDescription>
+      </Empty>
+    )
+  }
+  return <SalesOrderDetailBody order={order} />
 }
