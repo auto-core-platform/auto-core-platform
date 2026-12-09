@@ -37,11 +37,20 @@ export function validateCreateOrderInput(
   dto: CreateWorkshopOrderDto,
   isScheduled: boolean,
 ): void {
+  if (isScheduled) {
+    return;
+  }
+  // Nobody measures the fuel level of a stock prep; it is not invented by the caller.
+  const fuelLevelRequired = dto.purpose !== WorkshopOrderPurpose.STOCK_PREP;
   if (
-    !isScheduled &&
-    (dto.odometer === undefined || dto.fuelLevel === undefined)
+    dto.odometer === undefined ||
+    (fuelLevelRequired && dto.fuelLevel === undefined)
   ) {
-    throw new BadRequestException('odometer and fuelLevel are required');
+    throw new BadRequestException(
+      fuelLevelRequired
+        ? 'odometer and fuelLevel are required'
+        : 'odometer is required',
+    );
   }
 }
 

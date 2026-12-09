@@ -12,6 +12,7 @@ import {
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { TenantMemberRole } from '@prisma/client';
+import { PLATFORM_ONBOARDING_STEP_IDS } from '../platform-tenant-onboarding.js';
 
 function trimIfString(value: unknown): unknown {
   return typeof value === 'string' ? value.trim() : value;
@@ -36,6 +37,7 @@ export const PLATFORM_TENANT_SORT_FIELDS = [
   'slug',
   'memberCount',
   'isActive',
+  'createdAt',
 ] as const;
 export type PlatformTenantSortField =
   (typeof PLATFORM_TENANT_SORT_FIELDS)[number];
@@ -145,6 +147,41 @@ export class UpdatePlatformTenantDto {
   publicApiWriteEnabled?: boolean;
 }
 
+export class PlatformTenantOnboardingStepsDto {
+  @ApiProperty()
+  adminInvited!: boolean;
+
+  @ApiProperty()
+  legalEntity!: boolean;
+
+  @ApiProperty()
+  site!: boolean;
+
+  @ApiProperty()
+  financeSettings!: boolean;
+
+  @ApiProperty()
+  firstData!: boolean;
+}
+
+export class PlatformTenantOnboardingDto {
+  @ApiProperty({ type: PlatformTenantOnboardingStepsDto })
+  steps!: PlatformTenantOnboardingStepsDto;
+
+  @ApiProperty()
+  doneCount!: number;
+
+  @ApiProperty()
+  totalCount!: number;
+
+  @ApiProperty({
+    enum: PLATFORM_ONBOARDING_STEP_IDS,
+    nullable: true,
+    description: 'First open setup step, null when setup is complete',
+  })
+  nextStep!: (typeof PLATFORM_ONBOARDING_STEP_IDS)[number] | null;
+}
+
 export class PlatformTenantResponseDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;
@@ -166,6 +203,9 @@ export class PlatformTenantResponseDto {
 
   @ApiProperty()
   memberCount!: number;
+
+  @ApiProperty({ type: PlatformTenantOnboardingDto })
+  onboarding!: PlatformTenantOnboardingDto;
 
   @ApiProperty()
   createdAt!: Date;

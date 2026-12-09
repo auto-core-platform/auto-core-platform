@@ -13900,6 +13900,8 @@ export interface components {
             first_name: string | null;
             last_name: string | null;
             company_name: string | null;
+            email: string | null;
+            phone: string | null;
         };
         GewaehrleistungDueListItemDto: {
             id: string;
@@ -13915,6 +13917,8 @@ export interface components {
             gewaehrleistung_rule_version: string | null;
             vehicle: components["schemas"]["GewaehrleistungDueVehicleDto"];
             customer: components["schemas"]["GewaehrleistungDueCustomerDto"];
+            /** @description False when the customer has no active phone consent or is contact-blocked: do not call. */
+            phone_consent_allowed: boolean;
         };
         GewaehrleistungDueListResponseDto: {
             data: components["schemas"]["GewaehrleistungDueListItemDto"][];
@@ -14000,6 +14004,9 @@ export interface components {
             gross_margin_unknown_count: number;
             gross_margin_total: string;
             gross_margin_average: string | null;
+            gross_margin_percent_average: string | null;
+            sale_price_total: string;
+            days_to_sell_average: string | null;
             by_inventory_role: {
                 [key: string]: components["schemas"]["VehicleStockMarginRoleTotalsDto"];
             };
@@ -16839,6 +16846,23 @@ export interface components {
             /** @description Value of those differences at cost price. */
             totalValue: string;
         };
+        PlatformTenantOnboardingStepsDto: {
+            adminInvited: boolean;
+            legalEntity: boolean;
+            site: boolean;
+            financeSettings: boolean;
+            firstData: boolean;
+        };
+        PlatformTenantOnboardingDto: {
+            steps: components["schemas"]["PlatformTenantOnboardingStepsDto"];
+            doneCount: number;
+            totalCount: number;
+            /**
+             * @description First open setup step, null when setup is complete
+             * @enum {string|null}
+             */
+            nextStep: "adminInvited" | "legalEntity" | "site" | "financeSettings" | "firstData" | null;
+        };
         PlatformTenantResponseDto: {
             /** Format: uuid */
             id: string;
@@ -16848,6 +16872,7 @@ export interface components {
             customFieldsEnabled: boolean;
             publicApiWriteEnabled: boolean;
             memberCount: number;
+            onboarding: components["schemas"]["PlatformTenantOnboardingDto"];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -32268,7 +32293,7 @@ export interface operations {
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 /** @description Sort field; default is creation order */
-                sortField?: "name" | "slug" | "memberCount" | "isActive";
+                sortField?: "name" | "slug" | "memberCount" | "isActive" | "createdAt";
             };
             header?: never;
             path?: never;

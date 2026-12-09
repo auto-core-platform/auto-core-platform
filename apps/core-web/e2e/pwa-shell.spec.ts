@@ -2,11 +2,16 @@ import { expect, test, type Page } from '@playwright/test'
 
 // Runs on the real production build (`npm run build:pwa`, project `chromium-pwa`): the e2e bundle never registers the service worker.
 
+/**
+ * Waits until the worker is installed (so `/offline.html` is cached) and controls the page.
+ * `page.waitForFunction` does not await a promise the predicate returns: a pending promise counts as truthy, so an
+ * async predicate resolves at once. Await `ready` with `evaluate` and poll the controller with a synchronous predicate.
+ */
 async function waitForControllingWorker(page: Page) {
-  await page.waitForFunction(async () => {
-    const registration = await navigator.serviceWorker.getRegistration('/')
-    return Boolean(registration?.active && navigator.serviceWorker.controller)
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready
   })
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
 }
 
 /** A navigation right after the worker took control can still fail once while it is starting; the worker answers the next one. */

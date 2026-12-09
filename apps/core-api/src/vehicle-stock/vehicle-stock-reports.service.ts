@@ -635,6 +635,9 @@ export class VehicleStockReportsService {
         gross_margin_unknown_count: summary.gross_margin_unknown_count,
         gross_margin_total: summary.gross_margin_total,
         gross_margin_average: summary.gross_margin_average,
+        gross_margin_percent_average: summary.gross_margin_percent_average,
+        sale_price_total: summary.sale_price_total,
+        days_to_sell_average: summary.days_to_sell_average,
         by_inventory_role: {
           USED: { count, ...summary },
           NEW: emptyRoleTotals(),
