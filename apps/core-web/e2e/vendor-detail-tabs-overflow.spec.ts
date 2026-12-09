@@ -1,0 +1,58 @@
+import { test, expect, type Page } from "@playwright/test";
+import { AutoCorePage } from "./pom/AutoCorePage";
+import { pageOverflow } from "./utils/phone-layout";
+import { ensureDefaultScopeContextHandshake } from "./utils/scope-context-handshake";
+import { trackErrors } from "./utils/track-errors";
+import { createMockVendor } from "./utils/mock-factories";
+
+const VENDOR_ID = "vendor-tabs-1";
+const TAB_LABELS = ["Bestellungen", "Rechnungen", "Marken", "Artikel"] as const;
+
+async function mockVendor(page: Page) {
+  await ensureDefaultScopeContextHandshake(page);
+  const vendor = { ...createMockVendor({ id: VENDOR_ID, name: "Bosch Parts Direct" }), purchase_orders: [], purchase_invoices: [] };
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}`), (route) => route.fulfill({ json: vendor }));
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/articles`), (route) => route.fulfill({ json: [] }));
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/bank-history`), (route) => route.fulfill({ json: [] }));
+  await page.route(AutoCorePage.apiRouteMatcher("/api/brands"), (route) => route.fulfill({ json: { data: [], meta: { total: 0, page: 1, limit: 25, totalPages: 1 } } }));
+  await page.route(AutoCorePage.apiRouteMatcher("/api/me/sites"), (route) => route.fulfill({ json: [] }));
+  await page.route(AutoCorePage.apiRouteMatcher("/api/saved-views"), (route) => route.fulfill({ json: [] }));
+}
+
+const viewports = [
+  { name: "768", width: 768, height: 1024 },
+  { name: "390", width: 390, height: 844 },
+] as const;
+
+for (const viewport of viewports) {
+  test.describe(`AUT-1849 vendor detail tabs (${viewport.name}px, touch)`, () => {
+    test.use({ viewport: { width: viewport.width, height: viewport.height }, hasTouch: true });
+
+    test(`WHEN the vendor detail opens THEN the page does not overflow and every tab is reachable at 44px (${viewport.name})`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page);
+      await mockVendor(page);
+      await page.goto(`/vendors/${VENDOR_ID}`);
+
+      const tabs = page.getByRole("tab");
+      await expect(tabs).toHaveCount(4);
+      expect(await pageOverflow(page)).toBe(0);
+      expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
+
+      for (const label of TAB_LABELS) {
+        const tab = page.getByRole("tab", { name: label, exact: true });
+        await tab.scrollIntoViewIfNeeded();
+        await expect(tab).toBeVisible();
+        expect((await tab.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+      }
+      await page.getByRole("tab", { name: "Artikel", exact: true }).click();
+      await expect(page.getByRole("tab", { name: "Artikel", exact: true })).toHaveAttribute("data-state", "active");
+      expect(await pageOverflow(page)).toBe(0);
+
+      await testInfo.attach(`vendor-detail-tabs-no-overflow-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+      expect(errors).toEqual([]);
+    });
+  });
+}
