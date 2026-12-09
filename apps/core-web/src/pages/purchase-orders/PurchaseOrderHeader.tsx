@@ -96,7 +96,6 @@ export function PurchaseOrderHeader({
             runContext={runContext}
             access={access}
             variant="default"
-            whenUnavailable="disable"
             className="max-sm:min-h-11"
             showIcon={false}
           />
