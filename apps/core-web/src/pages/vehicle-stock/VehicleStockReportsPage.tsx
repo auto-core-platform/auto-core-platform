@@ -8,9 +8,11 @@ import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { TableSkeleton } from '@/components/ui/skeleton-presets'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { useVehicleStockAgeReport, useVehicleStockMarginReport, type VehicleStockAgeBucket, type VehicleStockAgeReportRow, type VehicleStockMarginReportRow } from '@/api/vehicle-stock'
+import { fetchAllVehicleStockAgeRows, fetchAllVehicleStockMarginRows, useVehicleStockAgeReport, useVehicleStockMarginReport, type VehicleStockAgeBucket, type VehicleStockAgeReportFilters, type VehicleStockMarginReportFilters, type VehicleStockAgeReportRow, type VehicleStockMarginReportRow } from '@/api/vehicle-stock'
 import { downloadCsv, serializeCsv } from '@/lib/csv'
-import { formatCurrency, formatDate, formatPercent } from '@/lib/format'
+import { INFINITE_LIST_ROW_CAP } from '@/lib/infinite-list-query'
+import { toast } from 'sonner'
+import { formatCurrency, formatDate, formatNumber, formatPercent } from '@/lib/format'
 import type { TFunction } from 'i18next'
 import { yearToDateInputRange } from '@/lib/date-utils'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
@@ -89,14 +91,30 @@ export function serializeMarginCsv(rows: VehicleStockMarginReportRow[], t: Repor
   return serializeCsv([header, ...body])
 }
 
-function exportReportCsv(
+type AgeExportFilters = Omit<VehicleStockAgeReportFilters, 'page' | 'limit'>
+type MarginExportFilters = Omit<VehicleStockMarginReportFilters, 'page' | 'limit'>
+
+/** Exports every page of the active report with the same filters (AUT-1719), not just the rendered one. */
+async function exportReportCsv(
   tab: ReportTab,
-  ageRows: Parameters<typeof serializeStockAgeCsv>[0],
-  marginRows: Parameters<typeof serializeMarginCsv>[0],
+  ageFilters: AgeExportFilters,
+  marginFilters: MarginExportFilters,
   t: ReportsTranslate,
 ) {
-  if (tab === 'age') downloadCsv(serializeStockAgeCsv(ageRows, t), t('reports.csvAgeFilename'))
-  else downloadCsv(serializeMarginCsv(marginRows, t), t('reports.csvMarginFilename'))
+  try {
+    const max = formatNumber(INFINITE_LIST_ROW_CAP)
+    if (tab === 'age') {
+      const { rows, capped } = await fetchAllVehicleStockAgeRows(ageFilters, INFINITE_LIST_ROW_CAP)
+      downloadCsv(serializeStockAgeCsv(rows, t), t('reports.csvAgeFilename'))
+      if (capped) toast.warning(t('reports.exportCapped', { max }))
+    } else {
+      const { rows, capped } = await fetchAllVehicleStockMarginRows(marginFilters, INFINITE_LIST_ROW_CAP)
+      downloadCsv(serializeMarginCsv(rows, t), t('reports.csvMarginFilename'))
+      if (capped) toast.warning(t('reports.exportCapped', { max }))
+    }
+  } catch {
+    toast.error(t('reports.exportFailed'))
+  }
 }
 
 type ReportActions = ReturnType<typeof useVehicleStockReportsActions>['actions']
@@ -152,13 +170,12 @@ export default function VehicleStockReportsPage() {
 
   const formatMoney = (value: string | null) => (value === null ? emDash : formatCurrency(value))
 
-  const ageFilters = {
-    page, limit: 25,
+  const ageExportFilters: AgeExportFilters = {
     ...(bucket !== 'ALL' ? { bucket: bucket as VehicleStockAgeBucket } : {}),
     ...(inventoryRole !== 'ALL' ? { inventory_role: inventoryRole } : {}),
     ...(stockStatus !== 'ALL' ? { stock_status: stockStatus } : {}),
   }
-  const ageReport = useVehicleStockAgeReport(ageFilters)
+  const ageReport = useVehicleStockAgeReport({ page, limit: 25, ...ageExportFilters })
   const marginReport = useVehicleStockMarginReport({ from, to, page, limit: 25 })
   const ageRows = ageReport.data?.data ?? []
   const marginRows = marginReport.data?.data ?? []
@@ -175,7 +192,7 @@ export default function VehicleStockReportsPage() {
   const actionRecord = { tab, page, pageCount: totalPages }
   const actionContext: VehicleStockReportsActionContext = {
     navigate,
-    exportCsv: () => exportReportCsv(tab, ageRows, marginRows, t),
+    exportCsv: () => { void exportReportCsv(tab, ageExportFilters, { from, to }, t) },
     changeTab,
     setBucket: (next) => { setBucket(next); setPage(1) },
     changePage: (delta) => setPage((current) => current + delta),

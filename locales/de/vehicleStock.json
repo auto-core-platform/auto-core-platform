@@ -285,6 +285,8 @@
       "daysToSell": "Standzeit",
       "taxation": "Besteuerung"
     },
+    "exportCapped": "Export auf {{max}} Zeilen begrenzt – Filter eingrenzen",
+    "exportFailed": "CSV-Export fehlgeschlagen. Bitte erneut versuchen.",
     "csvAgeFilename": "fahrzeugbestand-standzeit.csv",
     "csvMarginFilename": "fahrzeugbestand-rohertrag.csv",
     "csvAge": {
