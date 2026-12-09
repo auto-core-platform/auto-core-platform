@@ -72,6 +72,11 @@ test('AUT-1529 chip click sets the URL status, survives reload and a second clic
   await page.getByTestId('status-quick-filter-DRAFT').click()
   await expect(page).not.toHaveURL(/filter_status/)
   await expect(rowLocator(page, 1280)).toHaveCount(4)
+
+  await page.goBack()
+  await expect(page).toHaveURL(/filter_status=DRAFT/)
+  await expect(page.getByTestId('status-quick-filter-DRAFT')).toHaveAttribute('aria-pressed', 'true')
+  await expect(rowLocator(page, 1280)).toHaveCount(1)
 })
 
 test('AUT-1529 vendor filter narrows list and count, lives in the URL and resets', async ({ page }, testInfo) => {
@@ -94,6 +99,11 @@ test('AUT-1529 vendor filter narrows list and count, lives in the URL and resets
   await page.getByRole('option', { name: 'Alle Lieferanten' }).click()
   await expect(page).not.toHaveURL(/filter_vendorId/)
   await expect(rowLocator(page, 1280)).toHaveCount(1)
+
+  await page.goBack()
+  await expect(page).toHaveURL(/filter_vendorId=v-vw/)
+  await expect(page.getByRole('combobox')).toHaveText('Volkswagen AG')
+  await expect(rowLocator(page, 1280)).toHaveCount(2)
   expect(errors).toEqual([])
 })
 
