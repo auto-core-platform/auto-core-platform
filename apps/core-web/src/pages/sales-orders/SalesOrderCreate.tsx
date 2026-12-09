@@ -13,6 +13,7 @@ import { DocumentSaveIndicator } from '@/components/document-save/DocumentSaveIn
 import { useCustomer } from '@/api/customers'
 import { ArrowLeft, Trash2 } from 'lucide-react'
 import { formatCurrency } from '@/lib/utils'
+import { mobileNativeSelectClass } from '@/lib/mobile-field-text'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import type { Customer, InventoryItem } from '@/api/types'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -112,7 +113,7 @@ function LineRow({
             name={`items.${index}.line_discount_type`}
             render={({ field }) => (
               <select
-                className="h-9 rounded-md border border-input bg-background px-2 text-sm max-sm:min-h-11"
+                className={`${mobileNativeSelectClass} min-h-11`}
                 value={field.value ?? 'PERCENTAGE'}
                 onChange={field.onChange}
                 aria-label={t('orders.create.discountTypeAria', { index: index + 1 })}
