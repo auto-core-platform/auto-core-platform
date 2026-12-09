@@ -558,6 +558,119 @@ test.describe('Pickerl due list and dashboard widgets', () => {
   })
 })
 
+
+test.describe('Pickerl contact dialog: grant phone consent (AUT-1814)', () => {
+  type GrantBody = {
+    grant_phone_consent?: boolean
+    phone_consent_text_version?: string
+    phone_consent_text_snapshot?: string
+    no_consent_reason?: string
+  }
+
+  async function mockList(page: Page, consentFor: () => boolean) {
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/pickerl-due'), async (route) => {
+      const rows = [
+        {
+          id: 'v-grant',
+          make: 'Audi',
+          model: 'A4',
+          plate: 'W-GRANT-1',
+          customer: { first_name: 'Gerda', last_name: 'Zustimmung', phone: '+43660555666', type: 'PRIVATE' },
+          pickerl_due: { status: 'OVERDUE', due_month: '2026-01', warnings: [] },
+          last_contacted_at: null,
+          last_contact_channel: null,
+          last_contact_by: null,
+          phone_consent_allowed: consentFor(),
+        },
+      ]
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(createMockListResponse(rows, rows.length)),
+      })
+    })
+  }
+
+  test('granting consent makes the number a tel: link without a reason', async ({ page }, testInfo) => {
+    let consent = false
+    let posted: GrantBody | null = null
+    await mockList(page, () => consent)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/v-grant/pickerl-contacts'), async (route) => {
+      posted = route.request().postDataJSON() as GrantBody
+      consent = Boolean(posted.grant_phone_consent)
+      await route.fulfill({
+        status: 201,
+        contentType: 'application/json',
+        body: JSON.stringify({ id: 'log-grant', phone_consent_allowed: consent }),
+      })
+    })
+
+    await page.goto('/vehicles/pickerl-due')
+    const row = page.locator('tr', { hasText: 'W-GRANT-1' })
+    await expect(row.getByText('Keine Telefon-Einwilligung – nicht zu Werbezwecken anrufen')).toBeVisible()
+    await expect(row.getByRole('link', { name: '+43660555666' })).toHaveCount(0)
+    await row.getByRole('button', { name: 'Kontakt erfassen' }).click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+
+    // Granting replaces the reason requirement: save is blocked without either.
+    await expect(page.getByRole('button', { name: 'Speichern' })).toBeDisabled()
+    await page.getByLabel('Kunde willigt in Telefon-Erinnerungen ein (Pickerl/Service)').click()
+    await expect(page.getByLabel('Grund (ohne Telefon-Einwilligung)')).toHaveCount(0)
+    await testInfo.attach('pickerl-contact-grant-consent-dialog-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await page.getByRole('button', { name: 'Speichern' }).click()
+    await expect(page.getByRole('dialog')).toBeHidden()
+
+    expect(posted).toMatchObject({
+      grant_phone_consent: true,
+      phone_consent_text_version: 'pickerl-phone-v1',
+    })
+    expect(posted!.phone_consent_text_snapshot).toContain('Telefon')
+    expect(posted!.no_consent_reason).toBeUndefined()
+    await expect(row.getByRole('link', { name: '+43660555666' })).toBeVisible()
+    await expect(row.getByText('Keine Telefon-Einwilligung – nicht zu Werbezwecken anrufen')).toHaveCount(0)
+    await testInfo.attach('pickerl-contact-grant-consent-row-linked-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    // The checkbox is only offered without an active consent.
+    await row.getByRole('button', { name: 'Kontakt erfassen' }).click()
+    await expect(page.getByLabel('Kunde widerruft Einwilligung')).toBeVisible()
+    await expect(page.getByLabel('Kunde willigt in Telefon-Erinnerungen ein (Pickerl/Service)')).toHaveCount(0)
+  })
+
+  test('a restricted customer shows the error and the row stays unchanged (375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await mockList(page, () => false)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/v-grant/pickerl-contacts'), async (route) => {
+      await route.fulfill({
+        status: 400,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          statusCode: 400,
+          code: 'PICKERL_CONSENT_BLOCKED',
+          message: 'Phone consent cannot be recorded: processing is restricted or the customer objected.',
+        }),
+      })
+    })
+
+    await page.goto('/vehicles/pickerl-due')
+    await page.getByRole('button', { name: 'Kontakt erfassen' }).first().click()
+    const checkbox = page.getByLabel('Kunde willigt in Telefon-Erinnerungen ein (Pickerl/Service)')
+    await checkbox.click()
+    await page.getByRole('button', { name: 'Speichern' }).click()
+    await expect(page.getByText('Verarbeitung eingeschränkt oder Kunde hat widersprochen.')).toBeVisible()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await testInfo.attach('pickerl-contact-grant-consent-blocked-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+})
+
 test.describe('Pickerl erfasst: suggested next plaque (AUT-1803)', () => {
   function localToday() {
     const now = new Date()

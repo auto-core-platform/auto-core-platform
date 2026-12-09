@@ -12,6 +12,8 @@ import {
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
+import { InfoHint } from '@/components/ui/info-hint'
+import { getErrorMessage } from '@/lib/error-utils'
 import {
   Select,
   SelectContent,
@@ -26,6 +28,24 @@ type Outcome = NonNullable<RecordPickerlContactInput['outcome']>
 type NoConsentReason = NonNullable<RecordPickerlContactInput['no_consent_reason']>
 
 const OUTCOME_NONE = 'NONE'
+const PHONE_CONSENT_TEXT_VERSION = 'pickerl-phone-v1'
+
+function grantConsentFields(
+  grant: boolean,
+  wording: string,
+  language: string,
+): Pick<
+  RecordPickerlContactInput,
+  'grant_phone_consent' | 'phone_consent_text_version' | 'phone_consent_text_snapshot' | 'phone_consent_text_language'
+> {
+  if (!grant) return {}
+  return {
+    grant_phone_consent: true,
+    phone_consent_text_version: PHONE_CONSENT_TEXT_VERSION,
+    phone_consent_text_snapshot: wording,
+    phone_consent_text_language: language.slice(0, 2),
+  }
+}
 
 type RecordPickerlContactDialogProps = {
   vehicleId: string
@@ -42,14 +62,15 @@ export function RecordPickerlContactDialog({
   open,
   onOpenChange,
 }: RecordPickerlContactDialogProps) {
-  const { t } = useTranslation(['vehicles', 'common'])
+  const { t, i18n } = useTranslation(['vehicles', 'common'])
   const [channel, setChannel] = useState<Channel>('PHONE')
   const [outcome, setOutcome] = useState<Outcome | typeof OUTCOME_NONE>(OUTCOME_NONE)
   const [noConsentReason, setNoConsentReason] = useState<NoConsentReason | ''>('')
   const [revokeConsent, setRevokeConsent] = useState(false)
+  const [grantConsent, setGrantConsent] = useState(false)
 
   const recordMutation = useRecordPickerlContact()
-  const needsConsentReason = channel === 'PHONE' && !phoneConsentAllowed
+  const needsConsentReason = channel === 'PHONE' && !phoneConsentAllowed && !grantConsent
   const canSubmit = !recordMutation.isPending && (!needsConsentReason || Boolean(noConsentReason))
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -62,11 +83,16 @@ export function RecordPickerlContactDialog({
         outcome: outcome === OUTCOME_NONE ? undefined : outcome,
         no_consent_reason: needsConsentReason && noConsentReason ? noConsentReason : undefined,
         revoke_phone_consent: revokeConsent || undefined,
+        ...grantConsentFields(
+          grantConsent,
+          t('vehicles:pickerlDue.contactDialog.grantConsentWording'),
+          i18n.language,
+        ),
       })
       toast.success(t('vehicles:pickerlDue.contactDialog.saveSuccess'))
       onOpenChange(false)
-    } catch {
-      toast.error(t('vehicles:pickerlDue.contactDialog.saveError'))
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error, t('vehicles:pickerlDue.contactDialog.saveError')))
     }
   }
 
@@ -163,6 +189,24 @@ export function RecordPickerlContactDialog({
                   <span>{t('vehicles:pickerlDue.contactDialog.marketingWithoutConsentWarning')}</span>
                 </div>
               )}
+            </div>
+          )}
+
+          {!phoneConsentAllowed && (
+            <div className="flex items-start gap-3 rounded-md border border-border p-3">
+              <Checkbox
+                id="pickerl-contact-grant-consent"
+                checked={grantConsent}
+                onCheckedChange={(checked) => setGrantConsent(checked === true)}
+              />
+              <div className="flex items-center gap-1 leading-none">
+                <Label htmlFor="pickerl-contact-grant-consent" className="cursor-pointer">
+                  {t('vehicles:pickerlDue.contactDialog.grantConsent')}
+                </Label>
+                <InfoHint label={t('vehicles:pickerlDue.contactDialog.grantConsentInfoLabel')}>
+                  {t('vehicles:pickerlDue.contactDialog.grantConsentWording')}
+                </InfoHint>
+              </div>
             </div>
           )}
 

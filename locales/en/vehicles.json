@@ -178,6 +178,9 @@
       "marketingWithoutConsentWarning": "Warning: A marketing call without consent is logged in the audit log for administrators.",
       "revokeConsent": "Customer revokes consent",
       "revokeConsentHint": "Phone consent will be deactivated immediately.",
+      "grantConsent": "Customer consents to phone reminders (inspection/service)",
+      "grantConsentInfoLabel": "Consent wording",
+      "grantConsentWording": "The customer agrees to be called by the workshop with reminders about inspection and service appointments. Consent can be withdrawn at any time.",
       "saveSuccess": "Contact logged.",
       "saveError": "Could not save the contact. Please try again.",
       "channels": {

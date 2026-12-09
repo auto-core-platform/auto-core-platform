@@ -198,12 +198,20 @@ export class VehiclePickerlDueService {
     if (
       channel === PickerlContactChannel.PHONE &&
       !hasPhoneConsent &&
+      !dto.grant_phone_consent &&
       !dto.no_consent_reason
     ) {
       throw new BadRequestException({
         code: 'PICKERL_NO_CONSENT_REASON_REQUIRED',
         message:
           'A reason is required when logging a phone contact without active phone consent.',
+      });
+    }
+
+    if (dto.grant_phone_consent && !vehicle.customer_id) {
+      throw new BadRequestException({
+        code: 'PICKERL_CONSENT_BLOCKED',
+        message: 'Phone consent needs a customer on the vehicle.',
       });
     }
 
@@ -229,6 +237,19 @@ export class VehiclePickerlDueService {
           customerId: vehicle.customer_id,
           actorMemberId: actorMember?.id ?? null,
           actorUserId: scope.userId ?? null,
+          tx,
+        });
+      }
+
+      if (dto.grant_phone_consent && vehicle.customer_id) {
+        await this.customerConsent.grantPhonePickerlConsents({
+          tenantId: scope.tenantId,
+          customerId: vehicle.customer_id,
+          actorMemberId: actorMember?.id ?? null,
+          actorUserId: scope.userId ?? null,
+          textVersion: dto.phone_consent_text_version ?? '',
+          textSnapshot: dto.phone_consent_text_snapshot ?? '',
+          textLanguage: dto.phone_consent_text_language,
           tx,
         });
       }
@@ -267,7 +288,7 @@ export class VehiclePickerlDueService {
       no_consent_reason: created.no_consent_reason,
       actor_member_id: created.actor_member_id,
       actor_name: formatActorName(actorMember?.user),
-      phone_consent_allowed: dto.revoke_phone_consent ? false : hasPhoneConsent,
+      phone_consent_allowed: resolvePhoneConsentAfter(dto, hasPhoneConsent),
     };
   }
 
@@ -331,6 +352,16 @@ export class VehiclePickerlDueService {
   }
 }
 
+function resolvePhoneConsentAfter(
+  dto: RecordPickerlContactDto,
+  hasPhoneConsent: boolean,
+): boolean {
+  if (dto.revoke_phone_consent) {
+    return false;
+  }
+  return hasPhoneConsent || Boolean(dto.grant_phone_consent);
+}
+
 function resolveContactAuditSource(
   reason?: RecordPickerlContactDto['no_consent_reason'],
 ): string {
@@ -358,6 +389,7 @@ function buildContactAuditAfter(params: {
     no_consent_reason: params.dto.no_consent_reason ?? null,
     actor_member_id: params.actorMemberId,
     revoke_phone_consent: Boolean(params.dto.revoke_phone_consent),
+    grant_phone_consent: Boolean(params.dto.grant_phone_consent),
   };
 }
 

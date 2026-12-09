@@ -957,4 +957,153 @@ describe('Pickerl Due (e2e)', () => {
       }
     });
   });
+
+  describe('Grant phone consent in contact dialog (AUT-1814)', () => {
+    const wording = {
+      phone_consent_text_version: 'pickerl-phone-v1',
+      phone_consent_text_snapshot: 'Der Kunde willigt in Telefon-Erinnerungen ein.',
+      phone_consent_text_language: 'de',
+    };
+    let grantVehicleId: string;
+    let grantCustomerId: string;
+    let blockedVehicleId: string;
+    let blockedCustomerId: string;
+
+    beforeAll(async () => {
+      const todayYear = new Date().getUTCFullYear();
+      const createVehicle = async (
+        customerId: string,
+        plate: string,
+        month: number,
+      ) => {
+        const vehicle = await basePrisma.vehicle.create({
+          data: {
+            tenant_id: tenantId,
+            customer_id: customerId,
+            make: 'Skoda',
+            model: 'Octavia',
+            year: 2020,
+            plate,
+            inventory_role: 'CUSTOMER',
+            first_registration_date: FIXTURE_FIRST_REGISTRATION,
+          },
+        });
+        await basePrisma.vehicleInspectionRecord.create({
+          data: {
+            tenant_id: tenantId,
+            vehicle_id: vehicle.id,
+            inspection_type: 'PICKERL_57A',
+            inspected_on: new Date('2024-06-01T00:00:00.000Z'),
+            plaketten_valid_until_year: todayYear - 1,
+            plaketten_valid_until_month: month,
+          },
+        });
+        return vehicle.id;
+      };
+      await runWithTenantContext(tenantId, async () => {
+        const grantCustomer = await basePrisma.customer.create({
+          data: {
+            tenant_id: tenantId,
+            type: 'PRIVATE',
+            first_name: 'Gerda',
+            last_name: 'Zustimmung',
+            phone: '+43660555666',
+          },
+        });
+        grantCustomerId = grantCustomer.id;
+        grantVehicleId = await createVehicle(grantCustomerId, 'W-GRANT-1', 6);
+
+        const blockedCustomer = await basePrisma.customer.create({
+          data: {
+            tenant_id: tenantId,
+            type: 'PRIVATE',
+            first_name: 'Bruno',
+            last_name: 'Gesperrt',
+            phone: '+43660777888',
+            legacy_restricted_at: new Date(),
+          },
+        });
+        blockedCustomerId = blockedCustomer.id;
+        blockedVehicleId = await createVehicle(blockedCustomerId, 'W-BLOCKED-1', 7);
+      });
+    });
+
+    it('records PHONE consent events with text version and actor, and the list shows consent (AUT-1814)', async () => {
+      const res = await request(app.getHttpServer())
+        .post(`/api/vehicles/${grantVehicleId}/pickerl-contacts`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ channel: 'PHONE', grant_phone_consent: true, ...wording })
+        .expect(201);
+      expect(res.body.phone_consent_allowed).toBe(true);
+      expect(res.body.no_consent_reason).toBeNull();
+
+      const events = await runWithTenantContext(tenantId, () =>
+        basePrisma.customerConsent.findMany({
+          where: {
+            tenant_id: tenantId,
+            customer_id: grantCustomerId,
+            channel: 'PHONE',
+            status: 'GRANTED',
+          },
+        }),
+      );
+      expect(events.map((e) => e.purpose).sort()).toEqual([
+        'PICKERL_REMINDER',
+        'SERVICE_REMINDER',
+      ]);
+      for (const event of events) {
+        expect(event.text_version).toBe('pickerl-phone-v1');
+        expect(event.text_snapshot).toBe(wording.phone_consent_text_snapshot);
+        expect(event.basis).toBe('CONSENT');
+        expect(event.actor_member_id).not.toBeNull();
+      }
+
+      const listRes = await request(app.getHttpServer())
+        .get('/api/vehicles/pickerl-due?pageSize=50')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+      const row = listRes.body.data.find(
+        (v: { id: string }) => v.id === grantVehicleId,
+      );
+      expect(row.phone_consent_allowed).toBe(true);
+    });
+
+    it('rejects the grant for a restricted customer and records no contact (AUT-1640)', async () => {
+      const res = await request(app.getHttpServer())
+        .post(`/api/vehicles/${blockedVehicleId}/pickerl-contacts`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ channel: 'PHONE', grant_phone_consent: true, ...wording })
+        .expect(400);
+      expect(res.body.code).toBe('PICKERL_CONSENT_BLOCKED');
+
+      const [consents, logs] = await runWithTenantContext(tenantId, () =>
+        Promise.all([
+          basePrisma.customerConsent.count({
+            where: { tenant_id: tenantId, customer_id: blockedCustomerId },
+          }),
+          basePrisma.pickerlContactLog.count({
+            where: { tenant_id: tenantId, vehicle_id: blockedVehicleId },
+          }),
+        ]),
+      );
+      expect(consents).toBe(0);
+      expect(logs).toBe(0);
+    });
+
+    it('requires the consent wording when granting', async () => {
+      await request(app.getHttpServer())
+        .post(`/api/vehicles/${grantVehicleId}/pickerl-contacts`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ channel: 'PHONE', grant_phone_consent: true })
+        .expect(400);
+    });
+
+    it('returns 404 when another tenant tries to grant for this vehicle', async () => {
+      await request(app.getHttpServer())
+        .post(`/api/vehicles/${grantVehicleId}/pickerl-contacts`)
+        .set('Authorization', `Bearer ${otherTenantToken}`)
+        .send({ channel: 'PHONE', grant_phone_consent: true, ...wording })
+        .expect(404);
+    });
+  });
 });

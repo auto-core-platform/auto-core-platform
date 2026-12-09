@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -997,6 +998,124 @@ export class CustomerConsentService {
     }
   }
 
+  /**
+   * Records a customer-given PHONE consent for Pickerl/Service reminders (same ledger as the
+   * customer detail). Rejected when processing is restricted or the customer objected.
+   */
+  async grantPhonePickerlConsents(params: {
+    tenantId: string;
+    customerId: string;
+    actorMemberId: string | null;
+    actorUserId?: string | null;
+    textVersion: string;
+    textSnapshot: string;
+    textLanguage?: string | null;
+    tx: Prisma.TransactionClient;
+  }): Promise<void> {
+    const { tenantId, customerId, tx } = params;
+    const textVersion = params.textVersion.trim();
+    const textSnapshot = params.textSnapshot.trim();
+    if (!textVersion || !textSnapshot) {
+      throw new BadRequestException(
+        'Marketing consent requires text_version and text_snapshot.',
+      );
+    }
+    const customer = await tx.customer.findFirst({
+      where: { tenant_id: tenantId, id: customerId },
+      select: { legacy_restricted_at: true, custom_fields: true },
+    });
+    if (!customer) {
+      throw new NotFoundException('Customer not found.');
+    }
+    const blocked = (): never => {
+      throw new BadRequestException({
+        code: 'PICKERL_CONSENT_BLOCKED',
+        message:
+          'Phone consent cannot be recorded: processing is restricted or the customer objected.',
+      });
+    };
+    if (isMarketingContactBlocked(customer)) {
+      blocked();
+    }
+    const controllerId = await resolveControllerLegalEntityId(
+      this.prisma,
+      tenantId,
+      undefined,
+    );
+    await this.ensureCommunicationStateRowInTx(
+      tx,
+      tenantId,
+      controllerId,
+      customerId,
+    );
+    const state = await this.lockCommunicationState(
+      tx,
+      tenantId,
+      controllerId,
+      customerId,
+    );
+    if (state.processing_status !== 'ACTIVE') {
+      blocked();
+    }
+
+    let changed = false;
+    for (const purpose of PHONE_PICKERL_PURPOSES) {
+      const last = await tx.customerConsent.findFirst({
+        where: {
+          tenant_id: tenantId,
+          customer_id: customerId,
+          controller_legal_entity_id: controllerId,
+          channel: 'PHONE',
+          purpose,
+        },
+        orderBy: { sequence: 'desc' },
+        select: { sequence: true, status: true },
+      });
+      if (last?.status === 'GRANTED') {
+        continue;
+      }
+      const created = await tx.customerConsent.create({
+        data: {
+          id: randomUUID(),
+          tenant_id: tenantId,
+          controller_legal_entity_id: controllerId,
+          customer_id: customerId,
+          channel: 'PHONE',
+          purpose,
+          status: 'GRANTED',
+          basis: 'CONSENT',
+          sequence: (last?.sequence ?? 0) + 1,
+          occurred_at: new Date(),
+          source: 'PROFILE',
+          actor_member_id: params.actorMemberId,
+          text_version: textVersion,
+          text_language: params.textLanguage ?? null,
+          text_snapshot: textSnapshot,
+          idempotency_key: `pickerl-dialog-grant-${purpose}-${randomUUID()}`,
+          retain_until: null,
+        },
+      });
+      changed = true;
+      await this.auditService.recordTenantMutation(
+        {
+          entityType: 'CustomerConsent',
+          entityId: created.id,
+          action: AuditLogAction.CREATE,
+          actorUserId: params.actorUserId ?? null,
+          after: this.toEventSummary(created),
+          source: 'pickerl-contact-dialog.grant',
+        },
+        tx,
+      );
+    }
+    if (changed) {
+      await tx.customerCommunicationState.update({
+        where: { id: state.id },
+        data: { revision: state.revision + 1 },
+      });
+    }
+  }
+
   private async revokePhonePickerlConsentsForController(params: {
     tenantId: string;
     customerId: string;
@@ -1181,6 +1300,11 @@ function hasActivePhoneConsentOnAnyController(
   }
   return false;
 }
+
+const PHONE_PICKERL_PURPOSES: CustomerConsentPurpose[] = [
+  'PICKERL_REMINDER',
+  'SERVICE_REMINDER',
+];
 
 /** Mirrors `checkRestrictionBlock` + marketing flags of `canContact` for marketing purposes. */
 function isMarketingContactBlocked(customer: {
