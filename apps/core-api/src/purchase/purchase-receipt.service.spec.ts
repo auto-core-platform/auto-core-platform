@@ -49,6 +49,9 @@ describe('PurchaseReceiptService', () => {
     purchaseReceipt: {
       create: jest.fn(),
     },
+    purchaseReceiptLine: {
+      createMany: jest.fn(),
+    },
     user: {
       findUnique: jest.fn(),
     },
@@ -109,7 +112,10 @@ describe('PurchaseReceiptService', () => {
     mockPrismaService.storageLocation.findFirst.mockReset();
     mockPrismaService.storageLocation.findMany.mockReset();
     mockPrismaService.storageLocation.create.mockReset();
-    mockPrismaService.purchaseReceipt.create.mockReset();
+    mockPrismaService.purchaseReceipt.create
+      .mockReset()
+      .mockResolvedValue({ id: 'receipt-1' });
+    mockPrismaService.purchaseReceiptLine.createMany.mockReset();
     mockPrismaService.user.findUnique.mockReset();
     mockPrismaService.tenantMember.findFirst.mockReset();
     mockTenantContextService.getAuthenticatedUser.mockReturnValue(undefined);
@@ -368,16 +374,20 @@ describe('PurchaseReceiptService', () => {
           received_on: new Date('2026-12-01T00:00:00.000Z'),
           note: 'Karton beschädigt',
           received_by_user_id: 'user-1',
-          lines: {
-            create: [
-              {
-                tenant_id: 'tenant-1',
-                purchase_order_item_id: 'poi-1',
-                quantity: new Decimal(4),
-              },
-            ],
-          },
         },
+        select: { id: true },
+      });
+      expect(
+        mockPrismaService.purchaseReceiptLine.createMany,
+      ).toHaveBeenCalledWith({
+        data: [
+          {
+            tenant_id: 'tenant-1',
+            receipt_id: 'receipt-1',
+            purchase_order_item_id: 'poi-1',
+            quantity: new Decimal(4),
+          },
+        ],
       });
     });
 

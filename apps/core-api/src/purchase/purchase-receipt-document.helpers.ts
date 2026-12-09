@@ -41,7 +41,7 @@ export async function createReceiptDocument(
   },
 ): Promise<void> {
   const { document } = params;
-  await tx.purchaseReceipt.create({
+  const receipt = await tx.purchaseReceipt.create({
     data: {
       tenant_id: params.tenantId,
       purchase_order_id: params.orderId,
@@ -49,14 +49,16 @@ export async function createReceiptDocument(
       received_on: toReceivedOnDate(document.receivedOn),
       note: trimToNull(document.note),
       received_by_user_id: document.receivedByUserId ?? null,
-      lines: {
-        create: params.lines.map((line) => ({
-          tenant_id: params.tenantId,
-          purchase_order_item_id: line.poItemId,
-          quantity: line.quantity,
-        })),
-      },
     },
+    select: { id: true },
+  });
+  await tx.purchaseReceiptLine.createMany({
+    data: params.lines.map((line) => ({
+      tenant_id: params.tenantId,
+      receipt_id: receipt.id,
+      purchase_order_item_id: line.poItemId,
+      quantity: line.quantity,
+    })),
   });
 }
 

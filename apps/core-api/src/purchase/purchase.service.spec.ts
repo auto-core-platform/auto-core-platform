@@ -100,8 +100,11 @@ describe('PurchaseService', () => {
       findFirst: jest.fn(),
       findMany: jest.fn(),
     },
+    purchaseReceiptLine: {
+      createMany: jest.fn(),
+    },
     purchaseReceipt: {
-      create: jest.fn(),
+      create: jest.fn().mockResolvedValue({ id: 'receipt-1' }),
       findMany: jest.fn(),
     },
     user: {
