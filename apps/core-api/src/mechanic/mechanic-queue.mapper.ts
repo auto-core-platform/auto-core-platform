@@ -91,7 +91,7 @@ export type RawTaskDetailRecord = {
     id: string;
     order_number: string;
     reported_issue: string | null;
-    odometer: number;
+    odometer: number | null;
     mechanic_id: string | null;
     bay_id: string | null;
     vehicle: {

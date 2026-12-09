@@ -153,6 +153,12 @@ describe('WorkshopOrderIntakeDialog', () => {
         }),
       )
     })
+    // AUT-1815: no km/fuel fields, nothing invented in the payload.
+    expect(document.getElementById('order-intake-odometer')).toBeNull()
+    expect(document.getElementById('order-intake-fuel')).toBeNull()
+    const sent = createOrder.mock.calls[0][0] as Record<string, unknown>
+    expect(sent).not.toHaveProperty('odometer')
+    expect(sent).not.toHaveProperty('fuelLevel')
   })
 
   it('links to the existing order when the vehicle already has an open one', async () => {

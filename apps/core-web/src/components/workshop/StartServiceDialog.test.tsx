@@ -75,7 +75,9 @@ describe('StartServiceDialog', () => {
 
     await screen.findByText(ss.required)
     expectFieldErrorLinked(screen.getByLabelText(ss.odometer), ss.required)
-    expectFieldValid(screen.getByLabelText(ss.fuelLevel))
+    // AUT-1815: fuel is not prefilled with 50 %, so an untouched field is a required error, not a saved value.
+    expect(screen.getByLabelText(ss.fuelLevel)).toHaveValue(null)
+    expectFieldErrorLinked(screen.getByLabelText(ss.fuelLevel), ss.fuelRange)
   })
 
   it('links the fuel level range error to its input', async () => {

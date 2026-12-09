@@ -4915,8 +4915,9 @@ model WorkshopOrder {
   online_booking_request_id String?
   online_booking_request    WorkshopBookingRequest? @relation(fields: [tenant_id, online_booking_request_id], references: [tenant_id, id], onDelete: Restrict)
 
-  odometer                        Int
-  fuel_level                      Int // 0-100
+  /// AUT-1815: null = not captured yet (phone-booked §57a, online request); the real intake records it.
+  odometer                        Int?
+  fuel_level                      Int? // 0-100
   reported_issue                  String?
   notes                           String?
   scheduled_start_at              DateTime?

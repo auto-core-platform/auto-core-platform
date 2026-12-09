@@ -137,7 +137,7 @@ test.describe('Pickerl due list and dashboard widgets', () => {
     await testInfo.attach('pickerl-due-search-empty-de', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  test('opens the existing intake and posts a §57a task for a due vehicle', async ({ page }) => {
+  test('opens the existing intake and posts a §57a task for a due vehicle without km and fuel', async ({ page }, testInfo) => {
     let postedPayload: Record<string, unknown> | undefined
     await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/pickerl-due'), async (route) => {
       await route.fulfill({
@@ -179,6 +179,13 @@ test.describe('Pickerl due list and dashboard widgets', () => {
     await page.waitForLoadState('networkidle')
     await page.getByRole('button', { name: '§57a-Auftrag anlegen' }).first().click()
     await expect(page.getByRole('heading', { name: DE_WORKSHOP.orderIntake.title })).toBeVisible()
+    // AUT-1815: nobody knows km or fuel on the phone, so the §57a dialog does not ask for them.
+    await expect(page.locator('#order-intake-odometer')).toHaveCount(0)
+    await expect(page.locator('#order-intake-fuel')).toHaveCount(0)
+    await testInfo.attach('pickerl-create-dialog-no-km-fuel-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
     await page.getByRole('button', { name: '§57a-Auftrag anlegen' }).last().click()
 
     await expect.poll(() => postedPayload).toMatchObject({
@@ -186,6 +193,8 @@ test.describe('Pickerl due list and dashboard widgets', () => {
       customerId: 'customer-57a',
       createPickerlTask: true,
     })
+    expect(postedPayload).not.toHaveProperty('odometer')
+    expect(postedPayload).not.toHaveProperty('fuelLevel')
   })
 
   test('export button downloads mocked CSV', async ({ page }) => {

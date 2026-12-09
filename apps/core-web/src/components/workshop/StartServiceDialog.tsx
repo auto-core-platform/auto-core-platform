@@ -73,7 +73,6 @@ function StartServiceDialogForm({
         defaultValues: {
             customerId,
             vehicleId,
-            fuelLevel: 50,
         }
     })
 
