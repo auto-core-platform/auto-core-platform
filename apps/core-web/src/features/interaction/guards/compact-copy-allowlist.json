@@ -108,7 +108,6 @@
     "pages/platform/PlatformTenantsPage.tsx::dialog-description",
     "pages/platform/PlatformTenantsPage.tsx::key:tenants.editSheet.description",
     "pages/purchase-bills/PurchaseBillLinesTable.tsx::key:columns.description",
-    "pages/purchase-bills/PurchaseBillSummaryCard.tsx::page-header-subtitle",
     "pages/purchase-invoices/PurchaseInvoiceCreatePage.tsx::key:columns.description",
     "pages/sales-orders/SalesOrderCreate.tsx::key:orders.create.description",
     "pages/sales/InvoiceDraftStatus.tsx::page-header-subtitle",

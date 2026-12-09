@@ -81,6 +81,7 @@ model Tenant {
   purchaseOrders                   PurchaseOrder[]
   purchaseOrderItems               PurchaseOrderItem[]
   purchaseOrderSequences           PurchaseOrderSequence[]
+  purchaseInvoiceSequences         PurchaseInvoiceSequence[]
   tyreSetSequence                  TyreSetSequence?
   customers                        Customer[]
   customerContactPoints            CustomerContactPoint[]
@@ -4354,6 +4355,19 @@ enum PurchaseInvoiceStatus {
   DRAFT
   POSTED
   PAID
+}
+
+/// ER-YYYY-NNNN counter per tenant and calendar year, assigned when a purchase invoice is posted (AUT-1540).
+model PurchaseInvoiceSequence {
+  id        String @id @default(uuid())
+  tenant_id String
+  tenant    Tenant @relation(fields: [tenant_id], references: [id])
+  year      Int
+  current   Int    @default(0)
+
+  @@unique([tenant_id, year])
+  @@index([tenant_id])
+  @@map("purchase_invoice_sequences")
 }
 
 model PurchaseInvoice {
