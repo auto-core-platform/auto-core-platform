@@ -17,6 +17,11 @@ const member = (id: string, name: string, invitationStatus: 'INVITED' | 'ACCEPTE
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
 })
+const SITES = [
+  { id: 'e2e-site-id', tenant_id: 'tenant-1', code: 'WIE', name: 'Wien', legal_entity_id: 'le-1', is_active: true },
+  { id: 'site-graz', tenant_id: 'tenant-1', code: 'GRZ', name: 'Graz', legal_entity_id: 'le-1', is_active: true },
+  { id: 'site-archived', tenant_id: 'tenant-1', code: 'OLD', name: 'Archiv', legal_entity_id: 'le-1', is_active: false },
+]
 const list = (data: unknown[]) => ({ data, meta: { total: data.length, page: 1, limit: 100, pageCount: 1 } })
 
 /** Page errors, console errors and failed tenant-member calls; an intentional 422 is filtered by the caller. */
@@ -39,6 +44,12 @@ async function openTeam(page: Page, members: unknown[]) {
     if (route.request().method() === 'GET') return route.fulfill(json(list(members)))
     return route.fallback()
   })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/sites'), (route) =>
+    route.request().method() === 'GET' ? route.fulfill(json(SITES)) : route.fallback(),
+  )
+  await page.route(/\/api\/tenant-members\/[^/]+\/sites$/, (route) =>
+    route.request().method() === 'GET' ? route.fulfill(json({ siteIds: ['e2e-site-id'] })) : route.fallback(),
+  )
   await new AutoCorePage(page, '').navigate('/settings/team')
   return problems
 }
@@ -64,7 +75,7 @@ test.describe('Mitglied einladen (AUT-1646)', () => {
 
     await expect(page.getByTestId('team-invite-success')).toContainText('Einladung an neu.mechaniker@example.at gesendet.')
     await expect(page.getByRole('button', { name: 'Link kopieren' })).toBeVisible()
-    expect(posts).toEqual([{ email: 'neu.mechaniker@example.at', role: 'TECH' }])
+    expect(posts).toEqual([{ email: 'neu.mechaniker@example.at', role: 'TECH', siteIds: ['e2e-site-id'] }])
     const copy = (await page.getByRole('button', { name: 'Link kopieren' }).boundingBox())!
     expect(copy.height, 'touch target').toBeGreaterThanOrEqual(44)
     await testInfo.attach('team-invite-success-de-375', { body: await page.screenshot(), contentType: 'image/png' })
@@ -152,5 +163,74 @@ test.describe('Mitglied einladen (AUT-1646)', () => {
     expect(resends).toHaveLength(1)
     await testInfo.attach('team-invite-resent-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     expect(problems).toEqual([])
+  })
+
+  test('invites with two sites, the active one preselected (AUT-1647)', async ({ page }, testInfo) => {
+    const problems = await openTeam(page, [])
+    const posts: unknown[] = []
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members/invite'), (route: Route) => {
+      posts.push(route.request().postDataJSON())
+      return route.fulfill(
+        json({ ...member('m2', 'Neu', 'INVITED'), email: 'neu.mechaniker@example.at', inviteLink: LINK, emailSent: true }, 201),
+      )
+    })
+
+    await page.getByRole('button', { name: '+ Mitglied' }).click()
+    await page.getByLabel('E-Mail').fill('neu.mechaniker@example.at')
+    await expect(page.getByRole('checkbox', { name: 'Wien' })).toBeChecked()
+    await page.getByRole('checkbox', { name: 'Graz' }).click()
+    await expect(page.getByRole('checkbox', { name: 'Graz' })).toBeChecked()
+    const row = (await page.getByRole('checkbox', { name: 'Graz' }).locator('xpath=ancestor::li').boundingBox())!
+    expect(row.height, 'touch target').toBeGreaterThanOrEqual(44)
+    await testInfo.attach('team-invite-sites-selected-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await page.getByRole('button', { name: 'Mitglied einladen' }).click()
+    await expect(page.getByTestId('team-invite-success')).toBeVisible()
+    expect(posts).toEqual([{ email: 'neu.mechaniker@example.at', role: 'TECH', siteIds: ['e2e-site-id', 'site-graz'] }])
+    expect(problems).toEqual([])
+  })
+
+  test('member details show the sites and add or remove one (AUT-1647)', async ({ page }, testInfo) => {
+    const problems = await openTeam(page, [member('m1', 'Anna', 'ACCEPTED')])
+    let siteIds = ['e2e-site-id', 'site-archived']
+    const puts: unknown[] = []
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members/m1/sites'), (route) => {
+      if (route.request().method() === 'PUT') {
+        const body = route.request().postDataJSON() as { siteIds: string[] }
+        puts.push(body)
+        siteIds = body.siteIds
+      }
+      return route.fulfill(json({ siteIds }))
+    })
+
+    await page.locator('[data-table-row="true"]').first().click()
+    await expect(page.getByRole('checkbox', { name: 'Wien' })).toBeChecked()
+    await expect(page.getByRole('checkbox', { name: 'Graz' })).not.toBeChecked()
+    await expect(page.getByRole('checkbox', { name: 'Archiv' })).toHaveCount(0)
+    await testInfo.attach('team-member-sites-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await page.getByRole('checkbox', { name: 'Graz' }).click()
+    await expect(page.getByRole('checkbox', { name: 'Graz' })).toBeChecked()
+    await page.getByRole('checkbox', { name: 'Wien' }).click()
+    await expect(page.getByRole('checkbox', { name: 'Wien' })).not.toBeChecked()
+    expect(puts).toEqual([{ siteIds: ['e2e-site-id', 'site-archived', 'site-graz'] }, { siteIds: ['site-archived', 'site-graz'] }])
+    await testInfo.attach('team-member-sites-changed-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(problems).toEqual([])
+  })
+
+  test('member sites that fail to save show an error toast and keep the old selection (AUT-1647)', async ({ page }, testInfo) => {
+    await openTeam(page, [member('m1', 'Anna', 'ACCEPTED')])
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members/m1/sites'), (route) =>
+      route.request().method() === 'PUT'
+        ? route.fulfill(json({ statusCode: 422, code: 'HTTP_422', message: 'x' }, 422))
+        : route.fulfill(json({ siteIds: ['e2e-site-id'] })),
+    )
+
+    await page.locator('[data-table-row="true"]').first().click()
+    await page.getByRole('checkbox', { name: 'Graz' }).click()
+
+    await expect(page.locator('[data-sonner-toast][data-type="error"]')).toBeVisible()
+    await expect(page.getByRole('checkbox', { name: 'Graz' })).not.toBeChecked()
+    await testInfo.attach('team-member-sites-error-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })

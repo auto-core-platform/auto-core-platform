@@ -2333,6 +2333,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/bank-reconciliation/transactions/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BankReconciliationController_transactionSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/bank-reconciliation/transactions": {
         parameters: {
             query?: never;
@@ -3780,6 +3796,22 @@ export interface paths {
         get: operations["VehiclePurchaseController_findAll"];
         put?: never;
         post: operations["VehiclePurchaseController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-purchases/vin-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehiclePurchaseController_checkVin"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6018,6 +6050,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/hr/leave/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview chargeable days and remaining leave before booking (employeeId: OWNER/ADMIN only) */
+        get: operations["HrController_previewLeave"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/hr/leave/{id}": {
         parameters: {
             query?: never;
@@ -6685,6 +6734,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["TenantMemberController_resendInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tenant-members/{id}/sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TenantMemberController_getSites"];
+        put: operations["TenantMemberController_setSites"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -11559,6 +11624,16 @@ export interface components {
             duplicateCount: number;
             deduplicated: boolean;
         };
+        BankTransactionSummaryDto: {
+            unmatchedCount: number;
+            /**
+             * @description Sum of the credit amounts not yet allocated.
+             * @example 2326.80
+             */
+            unmatchedOpenAmount: string;
+            matchedCount: number;
+            ignoredCount: number;
+        };
         /** @enum {string} */
         BankTransactionStatus: "UNMATCHED" | "MATCHED" | "IGNORED";
         BankTransactionAllocationDto: {
@@ -16209,6 +16284,42 @@ export interface components {
              */
             employeeId: string;
         };
+        LeavePreviewPartDto: {
+            /** @example 2026 */
+            year: number;
+            /**
+             * @description Days of this year part that are charged
+             * @example 8
+             */
+            workdays: number;
+            /** @example 3840 */
+            minutesCharged: number;
+            /**
+             * @description Remaining leave of the year incl. hire-year proration
+             * @example 12000
+             */
+            remainingBeforeMinutes: number;
+            /** @example 8160 */
+            remainingAfterMinutes: number;
+            /** @example true */
+            bookable: boolean;
+        };
+        LeavePreviewResponseDto: {
+            /**
+             * @description Days in range that are charged
+             * @example 8
+             */
+            workdays: number;
+            /** @example 3840 */
+            minutesCharged: number;
+            /**
+             * @description False when the range has no chargeable day or a year part exceeds its remaining leave
+             * @example true
+             */
+            bookable: boolean;
+            /** @description One entry per calendar year with chargeable days (ranges over New Year are split like the booking) */
+            parts: components["schemas"]["LeavePreviewPartDto"][];
+        };
         UpdateLeaveRequestDto: {
             /**
              * Format: date
@@ -16851,6 +16962,11 @@ export interface components {
         InviteTenantMemberDto: {
             email: string;
             role: components["schemas"]["TenantMemberRole"];
+            /** @description Sites the member gets access to; the first one becomes the active site of a new account. */
+            siteIds?: string[];
+        };
+        TenantMemberSitesDto: {
+            siteIds: string[];
         };
         UpdateTenantMemberDto: {
             role?: components["schemas"]["TenantMemberRole"];
@@ -23774,16 +23890,45 @@ export interface operations {
             };
         };
     };
+    BankReconciliationController_transactionSummary: {
+        parameters: {
+            query?: {
+                dateFrom?: string;
+                dateTo?: string;
+                legal_entity_id?: string;
+                /** @description Name, reference, bank reference or exact amount; terms are ANDed. */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankTransactionSummaryDto"];
+                };
+            };
+        };
+    };
     BankReconciliationController_listTransactions: {
         parameters: {
             query?: {
                 cursor?: string;
+                dateFrom?: string;
+                dateTo?: string;
                 /** @description Only credits (incoming) or only debits (outgoing, skipped on import). */
                 direction?: "CREDIT" | "DEBIT";
                 /** @description With status UNMATCHED: also list MATCHED credits that still have an unallocated remainder. */
                 includePartial?: boolean;
                 legal_entity_id?: string;
                 limit?: number;
+                /** @description Name, reference, bank reference or exact amount; terms are ANDed. */
+                q?: string;
                 sortDirection?: "asc" | "desc";
                 status?: components["schemas"]["BankTransactionStatus"];
             };
@@ -26733,6 +26878,25 @@ export interface operations {
         };
         responses: {
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehiclePurchaseController_checkVin: {
+        parameters: {
+            query: {
+                vin: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -31110,6 +31274,30 @@ export interface operations {
             };
         };
     };
+    HrController_previewLeave: {
+        parameters: {
+            query: {
+                /** @description Employee to preview for (OWNER/ADMIN only); defaults to the linked employee */
+                employeeId?: string;
+                endOn: string;
+                startOn: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeavePreviewResponseDto"];
+                };
+            };
+        };
+    };
     HrController_updateLeave: {
         parameters: {
             query?: never;
@@ -32289,6 +32477,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TenantMemberInviteResponseDto"];
+                };
+            };
+        };
+    };
+    TenantMemberController_getSites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantMemberSitesDto"];
+                };
+            };
+        };
+    };
+    TenantMemberController_setSites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TenantMemberSitesDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantMemberSitesDto"];
                 };
             };
         };

@@ -7882,6 +7882,65 @@
         ]
       }
     },
+    "/api/bank-reconciliation/transactions/summary": {
+      "get": {
+        "operationId": "BankReconciliationController_transactionSummary",
+        "parameters": [
+          {
+            "name": "dateFrom",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-11-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "dateTo",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-11-30",
+              "type": "string"
+            }
+          },
+          {
+            "name": "legal_entity_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Name, reference, bank reference or exact amount; terms are ANDed.",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankTransactionSummaryDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "bank-reconciliation"
+        ]
+      }
+    },
     "/api/bank-reconciliation/transactions": {
       "get": {
         "operationId": "BankReconciliationController_listTransactions",
@@ -7891,6 +7950,24 @@
             "required": false,
             "in": "query",
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "dateFrom",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-11-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "dateTo",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-11-30",
               "type": "string"
             }
           },
@@ -7934,6 +8011,16 @@
               "maximum": 100,
               "default": 50,
               "type": "number"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Name, reference, bank reference or exact amount; terms are ANDed.",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
             }
           },
           {
@@ -12667,6 +12754,29 @@
           },
           {
             "name": "search",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-purchases"
+        ]
+      }
+    },
+    "/api/vehicle-purchases/vin-check": {
+      "get": {
+        "operationId": "VehiclePurchaseController_checkVin",
+        "parameters": [
+          {
+            "name": "vin",
             "required": true,
             "in": "query",
             "schema": {
@@ -20052,6 +20162,59 @@
         ]
       }
     },
+    "/api/hr/leave/preview": {
+      "get": {
+        "operationId": "HrController_previewLeave",
+        "parameters": [
+          {
+            "name": "employeeId",
+            "required": false,
+            "in": "query",
+            "description": "Employee to preview for (OWNER/ADMIN only); defaults to the linked employee",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "endOn",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-12-31",
+              "type": "string"
+            }
+          },
+          {
+            "name": "startOn",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-12-21",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeavePreviewResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Preview chargeable days and remaining leave before booking (employeeId: OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
     "/api/hr/leave/{id}": {
       "patch": {
         "operationId": "HrController_updateLeave",
@@ -21882,6 +22045,74 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TenantMemberInviteResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-members"
+        ]
+      }
+    },
+    "/api/tenant-members/{id}/sites": {
+      "get": {
+        "operationId": "TenantMemberController_getSites",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantMemberSitesDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-members"
+        ]
+      },
+      "put": {
+        "operationId": "TenantMemberController_setSites",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantMemberSitesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantMemberSitesDto"
                 }
               }
             }
@@ -38044,6 +38275,31 @@
           "deduplicated"
         ]
       },
+      "BankTransactionSummaryDto": {
+        "type": "object",
+        "properties": {
+          "unmatchedCount": {
+            "type": "number"
+          },
+          "unmatchedOpenAmount": {
+            "type": "string",
+            "example": "2326.80",
+            "description": "Sum of the credit amounts not yet allocated."
+          },
+          "matchedCount": {
+            "type": "number"
+          },
+          "ignoredCount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "unmatchedCount",
+          "unmatchedOpenAmount",
+          "matchedCount",
+          "ignoredCount"
+        ]
+      },
       "BankTransactionStatus": {
         "type": "string",
         "enum": [
@@ -54082,6 +54338,77 @@
           "employeeId"
         ]
       },
+      "LeavePreviewPartDto": {
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "number",
+            "example": 2026
+          },
+          "workdays": {
+            "type": "number",
+            "example": 8,
+            "description": "Days of this year part that are charged"
+          },
+          "minutesCharged": {
+            "type": "number",
+            "example": 3840
+          },
+          "remainingBeforeMinutes": {
+            "type": "number",
+            "example": 12000,
+            "description": "Remaining leave of the year incl. hire-year proration"
+          },
+          "remainingAfterMinutes": {
+            "type": "number",
+            "example": 8160
+          },
+          "bookable": {
+            "type": "boolean",
+            "example": true
+          }
+        },
+        "required": [
+          "year",
+          "workdays",
+          "minutesCharged",
+          "remainingBeforeMinutes",
+          "remainingAfterMinutes",
+          "bookable"
+        ]
+      },
+      "LeavePreviewResponseDto": {
+        "type": "object",
+        "properties": {
+          "workdays": {
+            "type": "number",
+            "example": 8,
+            "description": "Days in range that are charged"
+          },
+          "minutesCharged": {
+            "type": "number",
+            "example": 3840
+          },
+          "bookable": {
+            "type": "boolean",
+            "example": true,
+            "description": "False when the range has no chargeable day or a year part exceeds its remaining leave"
+          },
+          "parts": {
+            "description": "One entry per calendar year with chargeable days (ranges over New Year are split like the booking)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeavePreviewPartDto"
+            }
+          }
+        },
+        "required": [
+          "workdays",
+          "minutesCharged",
+          "bookable",
+          "parts"
+        ]
+      },
       "UpdateLeaveRequestDto": {
         "type": "object",
         "properties": {
@@ -56154,11 +56481,32 @@
                 "$ref": "#/components/schemas/TenantMemberRole"
               }
             ]
+          },
+          "siteIds": {
+            "description": "Sites the member gets access to; the first one becomes the active site of a new account.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
           "email",
           "role"
+        ]
+      },
+      "TenantMemberSitesDto": {
+        "type": "object",
+        "properties": {
+          "siteIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "siteIds"
         ]
       },
       "UpdateTenantMemberDto": {

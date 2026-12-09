@@ -966,6 +966,26 @@ describe('StockTransferDetail', () => {
       expect(within(lineRow('SKU-1')).getByPlaceholderText(detail.receiveQtyPlaceholder)).toHaveValue(null)
     })
 
+    it('AUT-1675: fixes the destination bin after the first receive and sends it for the rest', async () => {
+      const mutations = setup(shipped)
+      renderPage()
+
+      const row = lineRow('SKU-1')
+      expect(within(row).queryByRole('combobox')).not.toBeInTheDocument()
+      expect(within(row).getByText(detail.destinationFixed)).toBeInTheDocument()
+      expect(within(row).getByRole('button', { name: detail.destinationFixedAria })).toBeInTheDocument()
+      expect(within(lineRow('SKU-3')).getByRole('combobox')).toBeInTheDocument()
+
+      fireEvent.change(within(row).getByPlaceholderText(detail.receiveQtyPlaceholder), { target: { value: '0.5' } })
+      fireEvent.click(screen.getByRole('button', { name: actions.receiveStock }))
+
+      await waitFor(() =>
+        expect(mutations.receive.mutateAsync).toHaveBeenCalledWith(
+          expect.objectContaining({ lines: [{ id: 'line-1', receiveQty: 0.5, destLocationId: 'bin-2' }] }),
+        ),
+      )
+    })
+
     // Regression (AUT-964): rapid double click / pending state must not trigger a second receive.
     it('disables receive button while pending and ignores a second receive while in flight', () => {
       const mutations = setup(shipped)
@@ -990,6 +1010,30 @@ describe('StockTransferDetail', () => {
       fireEvent.click(screen.getByRole('button', { name: actions.receiveStock }))
 
       await waitFor(() => expect(toast.error).toHaveBeenCalledWith(detail.toast.actionFailed))
+    })
+
+    it('marks the position the server names when a receive fails', async () => {
+      const mutations = setup(shipped)
+      mutations.receive.mutateAsync.mockRejectedValue({
+        response: {
+          status: 422,
+          data: {
+            code: 'STOCK_TRANSFER_RECEIVE_EXCEEDS_OUTSTANDING',
+            lineId: shipped.lines[0].id,
+            sku: 'SKU-1',
+            outstanding: '3',
+          },
+        },
+      })
+      renderPage()
+
+      fireEvent.change(within(lineRow('SKU-1')).getByPlaceholderText(detail.receiveQtyPlaceholder), {
+        target: { value: '9' },
+      })
+      fireEvent.click(screen.getByRole('button', { name: actions.receiveStock }))
+
+      await waitFor(() => expect(within(lineRow('SKU-1')).getByRole('alert')).toBeInTheDocument())
+      expect(within(lineRow('SKU-1')).getByRole('alert')).toHaveTextContent('SKU-1')
     })
 
     it('rejects returning without a quantity', () => {
@@ -1050,7 +1094,7 @@ describe('StockTransferDetail', () => {
         transfer: { status: 'SHIPPED' },
         activeSiteId: TO_SITE,
         lines: [
-          { ...baseLine, shippedQty: '4.000', receivedQty: '1.000', destLocationId: 'bin-2' },
+          { ...baseLine, shippedQty: '4.000', receivedQty: '1.000', destLocationId: null },
         ],
       })
       renderPage()
