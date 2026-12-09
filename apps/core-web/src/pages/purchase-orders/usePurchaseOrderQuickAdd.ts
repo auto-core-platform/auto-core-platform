@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/error-utils";
 import { useAddPOItems, useUpdatePOItem } from "@/api/purchase-orders";
-import { useInventory } from "@/api/inventory";
+import { usePartSuggestions } from "./usePartSuggestions";
 import { resolvePurchaseUnitCost } from "./purchase-unit-cost";
 import type { PurchaseOrder, PurchaseOrderItem } from "@/api/types";
 
@@ -15,6 +15,8 @@ export interface InventoryItem {
   vendor_costs?: { vendor_id: string; last_cost: number }[];
   quantity_available: number;
   brand: string;
+  /** Vendors supplying the brand (other-brand search hits only). */
+  brand_vendors?: { id: string; name: string }[];
 }
 
 interface StagedPOItem {
@@ -79,15 +81,10 @@ export function usePurchaseOrderQuickAdd({
   const vendorBrandNames =
     po?.vendor?.supportedBrands?.map((b) => b.name) ?? [];
 
-  const { data: inventory } = useInventory({
-    search: debouncedSearchQuery,
-    pageSize: 100,
-  });
-
-  const filteredInventory =
-    inventory?.data?.filter((item: InventoryItem) =>
-      vendorBrandNames.includes(item.brand),
-    ) ?? [];
+  const { filteredInventory, otherBrandSuggestions } = usePartSuggestions(
+    debouncedSearchQuery,
+    po?.vendor_id,
+  );
 
   const addItems = useAddPOItems();
   const updateItem = useUpdatePOItem();
@@ -226,6 +223,8 @@ export function usePurchaseOrderQuickAdd({
     itemInputRef,
     qtyInputRef,
     filteredInventory,
+    otherBrandSuggestions,
+    vendorName: po?.vendor?.name,
     hasVendorBrands: vendorBrandNames.length > 0,
     vendorId: po?.vendor_id,
     isAdding: addItems.isPending,

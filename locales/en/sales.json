@@ -16,6 +16,13 @@
       "description": "Finalized and draft customer invoices across sales channels.",
       "newInvoice": "Invoice",
       "saveViewTitle": "Invoices",
+      "quickFilters": {
+        "label": "Status filter",
+        "draft": "Drafts",
+        "open": "Open",
+        "overdue": "Overdue",
+        "paid": "Paid"
+      },
       "unknownStatusFilter": "Unknown status filter ignored: {{values}}",
       "searchPlaceholder": "No., customer, plate, order, total",
       "balanceSummary": "Paid: {{paid}} · Outstanding: {{outstanding}}",
