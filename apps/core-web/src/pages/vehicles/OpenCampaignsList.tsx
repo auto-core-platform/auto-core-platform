@@ -13,7 +13,7 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { PHONE_TOUCH_CONTROLS } from '@/lib/touch-targets'
 import { cn } from '@/lib/utils'
 import { formatIsoDateOnly, formatOdometerKm } from '@/lib/format'
-import { getCampaignDueState } from './open-campaign-due'
+import { getCampaignDueState, type CampaignDueState } from './open-campaign-due'
 import { formatVehicleNoticeType } from './vehicle-notice-model'
 
 const PAGE_SIZE = 25
@@ -37,26 +37,25 @@ function FilterField({
   )
 }
 
+function RemainingBadge({ state }: { state: CampaignDueState | null }) {
+  const { t } = useTranslation('vehicles')
+  if (!state) return null
+  const label =
+    state.kind === 'today'
+      ? t('openCampaigns.due.today')
+      : t(state.kind === 'overdue' ? 'openCampaigns.due.overdue' : 'openCampaigns.due.in', { count: state.days })
+  return <Badge variant={state.kind === 'overdue' ? 'destructive' : 'outline'}>{label}</Badge>
+}
+
 function CampaignDue({ row }: { row: OpenVehicleNoticesResponse['data'][number] }) {
   const { t } = useTranslation('vehicles')
-  const state = getCampaignDueState(row.due_date)
-  const hasMileage = row.due_mileage !== null && row.due_mileage !== undefined
-  if (!row.due_date && !hasMileage) return null
-  const remaining =
-    state?.kind === 'overdue'
-      ? t('openCampaigns.due.overdue', { count: state.days })
-      : state?.kind === 'today'
-        ? t('openCampaigns.due.today')
-        : state
-          ? t('openCampaigns.due.in', { count: state.days })
-          : null
+  const mileage = row.due_mileage ?? null
+  if (!row.due_date && mileage === null) return null
   return (
     <div className='mt-1 flex flex-wrap items-center gap-x-3 gap-y-1' data-testid='open-campaign-due'>
       {row.due_date ? <span>{t('openCampaigns.due.on', { date: formatIsoDateOnly(row.due_date) })}</span> : null}
-      {remaining ? (
-        <Badge variant={state?.kind === 'overdue' ? 'destructive' : 'outline'}>{remaining}</Badge>
-      ) : null}
-      {hasMileage ? <span>{t('openCampaigns.due.mileage', { mileage: formatOdometerKm(row.due_mileage ?? 0) })}</span> : null}
+      <RemainingBadge state={getCampaignDueState(row.due_date)} />
+      {mileage !== null ? <span>{t('openCampaigns.due.mileage', { mileage: formatOdometerKm(mileage) })}</span> : null}
     </div>
   )
 }
