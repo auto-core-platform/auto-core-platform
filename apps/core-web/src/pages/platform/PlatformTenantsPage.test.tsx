@@ -1,8 +1,9 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAuthSession } from '@/api/auth-session'
 import { usePlatformTenants } from '@/api/platform-tenants'
+import deErrors from '../../../../../locales/de/errors.json'
 import dePlatform from '../../../../../locales/de/platform.json'
 import PlatformTenantsPage from './PlatformTenantsPage'
 
@@ -46,6 +47,68 @@ vi.mock('@/api/platform-tenants', () => ({
   })),
   useInvitePlatformTenantAdmin: vi.fn(() => ({ mutateAsync: inviteMutateAsync, isPending: false })),
 }))
+
+beforeEach(() => {
+  vi.clearAllMocks()
+})
+
+const slugInvalidError = {
+  response: { status: 400, data: { code: 'PLATFORM_TENANT_SLUG_INVALID', message: 'x' } },
+}
+
+function renderAsSuperAdmin() {
+  vi.mocked(useAuthSession).mockReturnValue({
+    data: { platformRole: 'SUPER_ADMIN' },
+    isLoading: false,
+  } as ReturnType<typeof useAuthSession>)
+  render(
+    <MemoryRouter initialEntries={['/platform/tenants']}>
+      <Routes>
+        <Route path='/platform/tenants' element={<PlatformTenantsPage />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+describe('PlatformTenantsPage slug field error (AUT-1507)', () => {
+  it('shows the slug error at the field when creating with an invalid slug', async () => {
+    createMutateAsync.mockRejectedValue(slugInvalidError)
+    renderAsSuperAdmin()
+    fireEvent.click(screen.getByRole('button', { name: dePlatform.tenants.createButton }))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText(dePlatform.tenants.form.name), {
+      target: { value: 'Autohaus Gruber' },
+    })
+    fireEvent.change(within(dialog).getByLabelText(dePlatform.tenants.form.slug), {
+      target: { value: 'Autohaus Gruber' },
+    })
+    fireEvent.click(within(dialog).getByRole('button', { name: dePlatform.tenants.createDialog.submit }))
+
+    const alert = await within(dialog).findByRole('alert')
+    expect(alert).toHaveTextContent(deErrors.codes.PLATFORM_TENANT_SLUG_INVALID)
+    expect(within(dialog).getByLabelText(dePlatform.tenants.form.slug)).toHaveAttribute('aria-invalid', 'true')
+    expect(within(dialog).getByLabelText(dePlatform.tenants.form.name)).toHaveValue('Autohaus Gruber')
+
+    fireEvent.change(within(dialog).getByLabelText(dePlatform.tenants.form.slug), {
+      target: { value: 'autohaus-gruber' },
+    })
+    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('shows the slug error at the field when editing with an invalid slug', async () => {
+    updateMutateAsync.mockRejectedValue(slugInvalidError)
+    renderAsSuperAdmin()
+    fireEvent.click(screen.getByText('North Branch'))
+    fireEvent.change(screen.getByLabelText(dePlatform.tenants.form.slug), {
+      target: { value: 'Default Workshop' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: dePlatform.tenants.editSheet.submit }))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(deErrors.codes.PLATFORM_TENANT_SLUG_INVALID)
+    expect(screen.getByLabelText(dePlatform.tenants.form.slug)).toHaveValue('Default Workshop')
+  })
+})
 
 describe('PlatformTenantsPage', () => {
   afterEach(() => {

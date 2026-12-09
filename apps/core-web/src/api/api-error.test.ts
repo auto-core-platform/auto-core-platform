@@ -33,6 +33,20 @@ describe('api-error decoder', () => {
     expect(translateApiError(error)).toBe(expected)
   })
 
+  it('AUT-1560: names the part number and open remainder for an over-receipt', () => {
+    const error = {
+      response: {
+        status: 400,
+        data: {
+          code: 'PURCHASE_RECEIPT_EXCEEDS_REMAINING',
+          message: 'ignored',
+          params: { sku: 'SKU-1', remaining: '8' },
+        },
+      },
+    }
+    expect(translateApiError(error)).toBe('Höchstens 8 von SKU-1 noch offen.')
+  })
+
   it('interpolates allowlisted params for vehicle active order conflicts', () => {
     const error = {
       response: {

@@ -18,6 +18,7 @@ import type { Customer, InventoryItem } from '@/api/types'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { calculateOrderTotal, getLineErrors, type SalesOrderForm } from './sales-order-form'
 import { SalesOrderItemSearch } from './SalesOrderItemSearch'
+import { SalesOrderStockBadge } from './SalesOrderStockBadge'
 import { useSalesOrderDraft } from './useSalesOrderDraft'
 import { useSalesOrderCreateGuards } from './useSalesOrderCreateGuards'
 
@@ -27,10 +28,13 @@ function LineRow({
   form,
   index,
   remove,
+  available,
 }: {
   form: UseFormReturn<SalesOrderForm>
   index: number
   remove: (index: number) => void
+  /** Available stock of the picked part at the active site; unset for free-text lines. */
+  available?: number
 }) {
   const { t } = useTranslation('sales')
   const description = String(form.watch(`items.${index}.description`) ?? '').trim()
@@ -53,6 +57,7 @@ function LineRow({
             <>
               <Input {...field} aria-invalid={Boolean(errors.description)} />
               {fieldError('description')}
+              {available === undefined ? null : <SalesOrderStockBadge available={available} />}
             </>
           )}
         />
@@ -107,19 +112,29 @@ export function SalesOrderLinesCard({ form, lines }: { form: UseFormReturn<Sales
   const { fields, append, remove } = lines
   const currentTotal = calculateOrderTotal(form.watch('items'))
 
-  const addItem = (item: InventoryItem) =>
+  const [stock, setStock] = useState<Record<string, number>>({})
+
+  const addItem = (item: InventoryItem) => {
+    setStock((prev) => ({ ...prev, [item.id]: Number(item.quantity_available ?? 0) }))
     append({
       catalog_item_id: item.id,
       description: `${item.sku} - ${item.name}`,
       quantity: 1,
       unit_price: Number(item.price),
     })
+  }
+
+  const addFreeLine = (description: string) =>
+    append(
+      { description, quantity: 1, unit_price: 0 },
+      { focusName: `items.${fields.length}.unit_price` },
+    )
 
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
         <CardTitle>{t('orders.create.lineItems')}</CardTitle>
-        <SalesOrderItemSearch onPick={addItem} />
+        <SalesOrderItemSearch onPick={addItem} onPickFree={addFreeLine} />
       </CardHeader>
       <CardContent className="p-0">
         <Table>
@@ -142,7 +157,13 @@ export function SalesOrderLinesCard({ form, lines }: { form: UseFormReturn<Sales
               </TableRow>
             ) : (
               fields.map((item, index) => (
-                <LineRow key={item.id} form={form} index={index} remove={remove} />
+                <LineRow
+                  key={item.id}
+                  form={form}
+                  index={index}
+                  remove={remove}
+                  available={item.catalog_item_id ? stock[item.catalog_item_id] : undefined}
+                />
               ))
             )}
           </TableBody>

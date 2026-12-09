@@ -2294,6 +2294,10 @@
       "public": true,
       "params": []
     },
+    "PLATFORM_TENANT_SLUG_INVALID": {
+      "public": true,
+      "params": []
+    },
     "PLATFORM_TENANT_SLUG_TAKEN": {
       "public": true,
       "params": [
@@ -2367,6 +2371,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_TOTAL_MISMATCH": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_INVOICE_TOTAL_TOO_LARGE": {
       "public": true,
       "params": [
@@ -2386,6 +2394,22 @@
     "PURCHASE_ORDER_COMPLETED_READ_ONLY": {
       "public": true,
       "params": []
+    },
+    "PURCHASE_ORDER_NO_ITEMS": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_ORDER_QTY_TOO_LARGE": {
+      "public": true,
+      "params": [
+        "max"
+      ]
+    },
+    "PURCHASE_ORDER_UNIT_COST_TOO_LARGE": {
+      "public": true,
+      "params": [
+        "max"
+      ]
     },
     "PURCHASE_PAYMENT_ALREADY_CANCELLED": {
       "public": true,
@@ -2410,6 +2434,13 @@
     "PURCHASE_PAYMENT_NOT_FOUND": {
       "public": true,
       "params": []
+    },
+    "PURCHASE_RECEIPT_EXCEEDS_REMAINING": {
+      "public": true,
+      "params": [
+        "sku",
+        "remaining"
+      ]
     },
     "PUSH_MESSAGE_REJECTED": {
       "public": false,

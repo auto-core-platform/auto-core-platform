@@ -501,6 +501,7 @@
     },
     "purchaseInvoices": {
       "createFailed": "Eingangsrechnung konnte nicht angelegt werden",
+      "postFailed": "Eingangsrechnung konnte nicht gebucht werden",
       "updateFailed": "Eingangsrechnung konnte nicht gespeichert werden",
       "checkNumberFailed": "Rechnungsnummer konnte nicht geprüft werden",
       "deleteFailed": "Eingangsrechnung konnte nicht gelöscht werden"
@@ -509,6 +510,7 @@
       "createFailed": "Bestellung konnte nicht erstellt werden",
       "fetchFailed": "Bestellung konnte nicht geladen werden",
       "markSentFailed": "Bestellung konnte nicht als versendet markiert werden",
+      "historyFailed": "Verlauf konnte nicht geladen werden",
       "receiveFailed": "Wareneingang konnte nicht gebucht werden",
       "addItemsFailed": "Positionen konnten nicht hinzugefügt werden",
       "updateItemFailed": "Bestellposition konnte nicht aktualisiert werden",

@@ -47,6 +47,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ONLINE_BOOKING_SLUG_TAKEN',
   'PLATFORM_TENANT_NOT_FOUND',
   'PLATFORM_TENANT_INACTIVE',
+  // AUT-1507: slug is not lowercase letters, digits and hyphens.
+  'PLATFORM_TENANT_SLUG_INVALID',
   'TENANT_MEMBER_INVITE_NOT_PENDING',
   'CONTEXT_REQUIRED',
   'CONTEXT_MISMATCH',
@@ -179,6 +181,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PURCHASE_INVOICE_DUE_BEFORE_INVOICE_DATE',
   'PURCHASE_INVOICE_UNIT_PRICE_NEGATIVE',
   'PURCHASE_INVOICE_QUANTITY_NOT_POSITIVE',
+  'PURCHASE_RECEIPT_EXCEEDS_REMAINING',
   'WEBHOOK_ENDPOINT_REVOKED',
   'EMPLOYEE_USER_ALREADY_LINKED',
   'EMPLOYEE_NOT_FOUND',
@@ -232,6 +235,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PURCHASE_INVOICE_QTY_TOO_LARGE',
   'PURCHASE_INVOICE_UNIT_PRICE_TOO_LARGE',
   'PURCHASE_INVOICE_TOTAL_TOO_LARGE',
+  // AUT-1571: purchase order item caps. The order screen shows the message at the item.
+  'PURCHASE_ORDER_QTY_TOO_LARGE',
+  'PURCHASE_ORDER_UNIT_COST_TOO_LARGE',
   // AS-5c sales picks (AUT-1203). The sales order screen shows the message inline.
   'SALES_PICK_INVALID_QUANTITY',
   'SALES_PICK_LINE_NOT_PICKABLE',
@@ -371,6 +377,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'FISCAL_PATH_DISABLED',
   'RECEIPT_WAREHOUSE_REQUIRED',
   'PURCHASE_ORDER_COMPLETED_READ_ONLY',
+  'PURCHASE_ORDER_NO_ITEMS',
   'FISCAL_REGISTER_MISSING',
   'SETTLEMENT_NOT_IN_SLICE',
   'SETTLEMENT_NOTHING_OUTSTANDING',
@@ -653,6 +660,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'DASHBOARD_WIDGET_INVALID',
   // Duplicate vendor bill number on a purchase invoice (AUT-1524). The bill form shows it at the number field.
   'PURCHASE_INVOICE_DUPLICATE_NUMBER',
+  // Bill total differs from the document total at posting (AUT-1534). The bill page asks for confirmation.
+  'PURCHASE_INVOICE_TOTAL_MISMATCH',
   // Legal entity master data (AUT-1638). The settings form shows each field issue at its field.
   'LEGAL_ENTITY_VALIDATION_FAILED',
   'LEGAL_ENTITY_IBAN_INVALID',
@@ -812,6 +821,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   PURCHASE_INVOICE_QTY_TOO_LARGE: ['max'],
   PURCHASE_INVOICE_UNIT_PRICE_TOO_LARGE: ['max'],
   PURCHASE_INVOICE_TOTAL_TOO_LARGE: ['max'],
+  PURCHASE_ORDER_QTY_TOO_LARGE: ['max'],
+  PURCHASE_ORDER_UNIT_COST_TOO_LARGE: ['max'],
   WORKSHOP_PICK_STAGING_INCOMPLETE: ['lineId', 'itemNo'],
   WORKSHOP_PICK_SOURCE_BIN_MISSING: ['itemNo'],
   WORKSHOP_PICK_STOCK_MISSING: ['itemNo'],
@@ -863,6 +874,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   INVENTORY_COUNT_OVERLAP: ['countNumber', 'countId'],
   // Names the SKU and the item that already holds it, so the client can link to it.
   INVENTORY_ITEM_SKU_EXISTS: ['sku', 'itemId'],
+  PURCHASE_RECEIPT_EXCEEDS_REMAINING: ['sku', 'remaining'],
   // Names how many lines still have no count entry.
   INVENTORY_COUNT_UNCOUNTED_LINES: ['uncountedCount'],
   INVENTORY_COUNT_POSTING_ALREADY_BOOKED: [

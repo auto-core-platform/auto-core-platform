@@ -501,6 +501,7 @@
     },
     "purchaseInvoices": {
       "createFailed": "Failed to create bill",
+      "postFailed": "Purchase bill could not be posted",
       "updateFailed": "Failed to save bill",
       "checkNumberFailed": "Failed to check bill number",
       "deleteFailed": "Failed to delete bill"
@@ -509,6 +510,7 @@
       "createFailed": "Failed to create PO",
       "fetchFailed": "Failed to fetch PO",
       "markSentFailed": "Failed to mark PO as sent",
+      "historyFailed": "Failed to load history",
       "receiveFailed": "Failed to receive goods",
       "addItemsFailed": "Failed to add items to PO",
       "updateItemFailed": "Failed to update PO item",

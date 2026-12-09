@@ -1236,6 +1236,14 @@
             }
           },
           {
+            "name": "notVendorId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "page",
             "required": false,
             "in": "query",
@@ -1297,6 +1305,14 @@
                 "name",
                 "price"
               ]
+            }
+          },
+          {
+            "name": "vendorId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -1947,6 +1963,47 @@
         ]
       }
     },
+    "/api/purchase-orders/{id}/history": {
+      "get": {
+        "description": "History of one order, newest first, paged by cursor: created, lines added, removed or changed (quantity and unit cost, old and new), sent and goods received, each with user and time.",
+        "operationId": "PurchaseController_getHistory",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "nextCursor of the previous page. The history is read newest first.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseOrderHistoryResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Purchase order history",
+        "tags": [
+          "Purchase"
+        ]
+      }
+    },
     "/api/purchase-orders/{id}/items": {
       "get": {
         "operationId": "PurchaseController_getPurchaseOrderItems",
@@ -2533,6 +2590,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostPurchaseInvoiceDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -3865,7 +3932,7 @@
             "name": "status",
             "required": false,
             "in": "query",
-            "description": "Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OVERDUE`. Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only.",
+            "description": "Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OPEN` (issued or finalized with a remaining balance) and `OVERDUE` (open and due date passed). Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only.",
             "schema": {
               "type": "string"
             }
@@ -4032,7 +4099,7 @@
             "name": "status",
             "required": false,
             "in": "query",
-            "description": "Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OVERDUE`. Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only.",
+            "description": "Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OPEN` (issued or finalized with a remaining balance) and `OVERDUE` (open and due date passed). Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only.",
             "schema": {
               "type": "string"
             }
@@ -24178,7 +24245,7 @@
             }
           }
         },
-        "summary": "Get settlement state for an invoice (OWNER/ADMIN)",
+        "summary": "Get settlement state for an invoice (OWNER/ADMIN/ACCOUNTING)",
         "tags": [
           "Settlement"
         ]
@@ -28489,6 +28556,21 @@
           "quantity_available"
         ]
       },
+      "InventoryBrandVendorDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
       "InventoryVendorCostDto": {
         "type": "object",
         "properties": {
@@ -28519,6 +28601,41 @@
         "required": [
           "warehouse_root_id",
           "location_id"
+        ]
+      },
+      "InventoryOnOrderSourceDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "PURCHASE_ORDER",
+              "STOCK_TRANSFER"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string",
+            "description": "Order or transfer number"
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Open quantity (not yet received)"
+          },
+          "partner_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Supplier (order) or origin site (transfer)"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "number",
+          "quantity",
+          "partner_name"
         ]
       },
       "InventorySuccessorRefDto": {
@@ -28575,6 +28692,13 @@
             "type": "number",
             "nullable": true
           },
+          "brand_vendors": {
+            "description": "Vendors supplying the brand; only set when notVendorId is used.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryBrandVendorDto"
+            }
+          },
           "price": {
             "type": "number"
           },
@@ -28615,6 +28739,16 @@
           "revision": {
             "type": "integer",
             "format": "int64"
+          },
+          "quantity_on_order": {
+            "type": "number",
+            "description": "Open quantity on order or in transit to this site (sent purchase orders, shipped transfers)"
+          },
+          "on_order_sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryOnOrderSourceDto"
+            }
           },
           "superseded_by": {
             "nullable": true,
@@ -28898,6 +29032,13 @@
             "type": "number",
             "nullable": true
           },
+          "brand_vendors": {
+            "description": "Vendors supplying the brand; only set when notVendorId is used.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryBrandVendorDto"
+            }
+          },
           "price": {
             "type": "number"
           },
@@ -28938,6 +29079,16 @@
           "revision": {
             "type": "integer",
             "format": "int64"
+          },
+          "quantity_on_order": {
+            "type": "number",
+            "description": "Open quantity on order or in transit to this site (sent purchase orders, shipped transfers)"
+          },
+          "on_order_sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryOnOrderSourceDto"
+            }
           },
           "superseded_by": {
             "nullable": true,
@@ -29431,6 +29582,118 @@
           "meta"
         ]
       },
+      "PurchaseOrderHistoryEventType": {
+        "type": "string",
+        "enum": [
+          "ORDER_CREATED",
+          "ORDER_SENT",
+          "ITEM_ADDED",
+          "ITEM_REMOVED",
+          "QUANTITY_CHANGED",
+          "PRICE_CHANGED",
+          "GOODS_RECEIVED",
+          "GOODS_RECEIPT_REVERSED"
+        ]
+      },
+      "PurchaseOrderHistoryActorDto": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "isSystem": {
+            "type": "boolean",
+            "description": "True when a job or script wrote the change, not a user."
+          }
+        },
+        "required": [
+          "userId",
+          "email",
+          "isSystem"
+        ]
+      },
+      "PurchaseOrderHistoryEventDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseOrderHistoryEventType"
+              }
+            ]
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "actor": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseOrderHistoryActorDto"
+              }
+            ]
+          },
+          "itemId": {
+            "type": "string",
+            "nullable": true
+          },
+          "itemLabel": {
+            "type": "string",
+            "nullable": true,
+            "description": "SKU and name of the line, when the line is known."
+          },
+          "from": {
+            "type": "string",
+            "nullable": true,
+            "description": "Old quantity or unit cost. Null when the event has no previous value."
+          },
+          "to": {
+            "type": "string",
+            "nullable": true,
+            "description": "New quantity or unit cost, or the quantity received (negative when reversed)."
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "occurredAt",
+          "actor",
+          "itemId",
+          "itemLabel",
+          "from",
+          "to"
+        ]
+      },
+      "PurchaseOrderHistoryResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseOrderHistoryEventDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Cursor of the next (older) page. Null when nothing is left."
+          }
+        },
+        "required": [
+          "data",
+          "nextCursor"
+        ]
+      },
       "UpdatePurchaseOrderDto": {
         "type": "object",
         "properties": {
@@ -29520,6 +29783,11 @@
           },
           "dueDate": {
             "type": "string"
+          },
+          "documentTotal": {
+            "type": "number",
+            "nullable": true,
+            "description": "Gross total printed on the paper bill. Omit to keep, null to clear."
           },
           "items": {
             "type": "array",
@@ -29754,6 +30022,12 @@
             "type": "string",
             "example": "100.00"
           },
+          "document_total": {
+            "type": "string",
+            "example": "100.00",
+            "nullable": true,
+            "description": "Gross total printed on the paper bill (null = not entered)."
+          },
           "paid_amount": {
             "type": "string",
             "example": "0.00"
@@ -29830,6 +30104,15 @@
           "data",
           "meta"
         ]
+      },
+      "PostPurchaseInvoiceDto": {
+        "type": "object",
+        "properties": {
+          "acknowledgeTotalDifference": {
+            "type": "boolean",
+            "description": "Confirms posting although the bill total differs from the document total."
+          }
+        }
       },
       "RecordPurchaseInvoicePaymentDto": {
         "type": "object",
@@ -31352,6 +31635,18 @@
           "internalNotes": {
             "type": "string"
           },
+          "supplyDateFrom": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-11-30",
+            "description": "Supply (service) date or start of the supply period, YYYY-MM-DD. null clears it."
+          },
+          "supplyDateTo": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-11-30",
+            "description": "End of the supply period, YYYY-MM-DD. null or omitted means a single supply date."
+          },
           "items": {
             "type": "array",
             "items": {
@@ -32360,6 +32655,18 @@
             "format": "date-time",
             "type": "string"
           },
+          "supply_date_from": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-11-30T00:00:00.000Z",
+            "description": "Supply (service) date or start of the supply period; PDF falls back to the invoice date when empty."
+          },
+          "supply_date_to": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-11-30T00:00:00.000Z",
+            "description": "End of the supply period (equals the start for one day)."
+          },
           "total_net": {
             "type": "string",
             "example": "100.00"
@@ -32603,6 +32910,18 @@
           "due_date": {
             "format": "date-time",
             "type": "string"
+          },
+          "supply_date_from": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-11-30T00:00:00.000Z",
+            "description": "Supply (service) date or start of the supply period; PDF falls back to the invoice date when empty."
+          },
+          "supply_date_to": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-11-30T00:00:00.000Z",
+            "description": "End of the supply period (equals the start for one day)."
           },
           "total_net": {
             "type": "string",
@@ -46295,6 +46614,15 @@
             "type": "boolean",
             "description": "Whether the signed-in mechanic has an open LaborEntry (ended_at IS NULL) on this task."
           },
+          "laborStartedAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "Start time (ISO) of the signed-in mechanic's open LaborEntry on this task, if any."
+          },
+          "laborMinutesTotal": {
+            "type": "number",
+            "description": "Whole minutes booked on this task across all labor entries, including the running one up to response time. No prices or costs."
+          },
           "runningTask": {
             "nullable": true,
             "description": "Another task the signed-in mechanic is currently clocked in on (open LaborEntry); null when none.",
@@ -46382,6 +46710,7 @@
           "taskTitle",
           "taskStatus",
           "hasOpenLaborEntry",
+          "laborMinutesTotal",
           "orderId",
           "orderNumber",
           "odometer",
@@ -58619,6 +58948,10 @@
             "type": "string",
             "nullable": true,
             "description": "Parts only: bin with the most available stock at the active site."
+          },
+          "onOrderQuantity": {
+            "type": "number",
+            "description": "Parts only: open quantity on order or in transit to the active site."
           }
         },
         "required": [
