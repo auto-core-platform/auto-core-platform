@@ -14,7 +14,7 @@
     },
     "createDialog": {
       "title": "Mandant anlegen",
-      "slugPlaceholder": "north-branch",
+      "slugPlaceholder": "autohaus-gruber",
       "submit": "Mandant anlegen",
       "adminEmail": "Erster Admin (E-Mail, optional)"
     },
@@ -32,8 +32,11 @@
     },
     "form": {
       "name": "Name",
+      "slug": "Kurzname (URL)",
+      "slugHintLabel": "Hinweis zum Kurznamen",
+      "slugHint": "Nur Kleinbuchstaben, Ziffern und Bindestrich (z. B. autohaus-gruber).",
+      "slugInvalid": "Nur Kleinbuchstaben a–z, Ziffern und Bindestrich erlaubt.",
       "useSuggestedSlug": "{{slug}} übernehmen",
-      "slug": "Slug",
       "status": "Status",
       "statusActive": "Aktiv",
       "ownTenantHintLabel": "Eigener Mandant: nicht deaktivierbar",

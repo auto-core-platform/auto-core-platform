@@ -5,6 +5,7 @@ import {
   resolveSalesOrderCursorLimit,
   resolveSalesOrderCursorSort,
   salesOrderListFilterContext,
+  salesOrderStatusQueryFilter,
 } from './sales-order-list-cursor.js';
 
 describe('sales order list cursor helpers', () => {
@@ -105,7 +106,7 @@ describe('sales order list cursor helpers', () => {
       }),
     });
 
-    expect(resolved.status).toBe(SalesOrderStatus.CONFIRMED);
+    expect(resolved.statuses).toEqual([SalesOrderStatus.CONFIRMED]);
     expect(resolved.search).toBe('Meier');
     expect(resolved.sort).toMatchObject({
       field: 'order_number',
@@ -113,7 +114,7 @@ describe('sales order list cursor helpers', () => {
     });
   });
 
-  it.each(['', 'OPEN', 'CANCELLED', 'draft'])(
+  it.each(['', 'OPEN', 'CANCELLED', 'draft', 'DRAFT,OPEN'])(
     'WHEN status is %s (not in SalesOrderStatus) THEN it is rejected with LIST_STATUS_INVALID',
     (status) => {
       expect(() => resolveSalesOrderCursorRequest({ status })).toThrow(
@@ -125,6 +126,39 @@ describe('sales order list cursor helpers', () => {
       );
     },
   );
+
+  it('WHEN status lists several statuses THEN where uses `in` and the filter hash is stable', () => {
+    const resolved = resolveSalesOrderCursorRequest({
+      status: 'IN_PROGRESS, DRAFT,CONFIRMED',
+    });
+    expect(resolved.statuses).toEqual([
+      SalesOrderStatus.DRAFT,
+      SalesOrderStatus.CONFIRMED,
+      SalesOrderStatus.IN_PROGRESS,
+    ]);
+    expect(salesOrderListFilterContext(resolved).status).toBe(
+      'DRAFT,CONFIRMED,IN_PROGRESS',
+    );
+    expect(
+      buildSalesOrderListWhere('tenant-1', 'site-1', resolved),
+    ).toMatchObject({
+      status: { in: resolved.statuses },
+    });
+  });
+
+  it('WHEN the offset status query has one or several statuses THEN it maps to equals or in', () => {
+    expect(salesOrderStatusQueryFilter(undefined)).toBeUndefined();
+    expect(salesOrderStatusQueryFilter('DRAFT')).toEqual({
+      field: 'status',
+      operator: 'equals',
+      value: SalesOrderStatus.DRAFT,
+    });
+    expect(salesOrderStatusQueryFilter('CONFIRMED,DRAFT')).toEqual({
+      field: 'status',
+      operator: 'in',
+      value: [SalesOrderStatus.DRAFT, SalesOrderStatus.CONFIRMED],
+    });
+  });
 
   it('keeps whitespace-only search literal in both where and filterHashInput', () => {
     const query = { search: '   ', status: 'DRAFT' };

@@ -1,3 +1,4 @@
+import { createInvoiceBacklogCreateAction, createInvoiceBacklogRetryAction } from './invoice-backlog-actions'
 import { createPurchaseBillQuickCostActions } from './purchase-bill-actions'
 import { createTaskCostBearerAction } from './task-cost-bearer-actions'
 import { createWorkshopPartRequestAssignAction } from './workshop-part-request-actions'
@@ -16,6 +17,7 @@ import { accessForRole } from '@/access/test-access'
 import deCommon from '../../../../../locales/de/common.json'
 import { EntityActionConfirmHost } from './action-confirm-host'
 import { createCustomerBillToAction, createOrderBillToAction } from './bill-to-actions'
+import { createPurchaseInvoiceCancelActions } from './purchase-invoice-cancel-actions'
 import { createPurchaseInvoicePaymentActions } from './purchase-invoice-payment-actions'
 import {
   createCustomerPageActions,
@@ -53,7 +55,7 @@ import { createTyreSetDetailActions, createTyreSetTyreMeasurementAction, createT
 import { createInventoryCountCreateAction, createInventoryCountDetailActions, createInventoryCountLineRecountAction } from './inventory-count-actions'
 import { createStockTransferCreateAction, createStockTransferDetailActions } from './stock-transfer-actions'
 import { createTyrePrepareActions, createTyreReceiptActions, createWorkshopCommandActions, createWorkshopScanLabelAction } from './workshop-command-actions'
-import { invoiceDetailActions, invoiceFinalizeAction, invoiceOpenWorkshopOrderAction } from './invoice-actions'
+import { createInvoiceListActions, invoiceDetailActions, invoiceFinalizeAction, invoiceOpenWorkshopOrderAction } from './invoice-actions'
 import { createInvoiceSettlementActions } from './invoice-settlement-actions'
 import { createCreditNoteDraftActions, createCreditNoteListActions, createCreditNotePrintAction } from './credit-note-row-actions'
 import { createSavedViewActions } from './saved-view-actions'
@@ -197,7 +199,11 @@ describe('entity action registry helpers', () => {
       ...Object.values(createCreditNoteDraftActions(passthroughT as TFunction<'finance'>)),
       ...Object.values(createCreditNoteListActions(passthroughT as TFunction<'finance'>)),
       ...Object.values(invoiceDetailActions(passthroughT as TFunction<'sales'>)),
+      ...Object.values(createInvoiceListActions(passthroughT as TFunction<'sales'>)),
       invoiceFinalizeAction(passthroughT as TFunction<'sales'>),
+      createInvoiceBacklogCreateAction(passthroughT as TFunction<'sales'>, 'sales'),
+      createInvoiceBacklogCreateAction(passthroughT as TFunction<'sales'>, 'workshop'),
+      createInvoiceBacklogRetryAction(passthroughT as TFunction<'sales'>),
       invoiceOpenWorkshopOrderAction(passthroughT as TFunction<'sales'>),
       ...Object.values(createInvoiceSettlementActions(passthroughT as TFunction<'finance'>)),
       ...createSavedViewActions(passthroughT as TFunction<'common'>),
@@ -226,6 +232,7 @@ describe('entity action registry helpers', () => {
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).edit,
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).deleteItem,
       ...Object.values(createPurchaseInvoicePaymentActions(passthroughT as TFunction<'finance'>)),
+      ...Object.values(createPurchaseInvoiceCancelActions(passthroughT as TFunction<'finance'>)),
       ...createPurchaseBillQuickCostActions(passthroughT as TFunction<'finance'>),
       ...Object.values(createVendorListActions(passthroughT as TFunction<'finance'>)),
       ...Object.values(createVendorDetailActions(passthroughT as TFunction<'finance'>)),

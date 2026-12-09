@@ -229,7 +229,7 @@ export class VehicleSaleService {
         create: {
           tenant_id: tenantId,
           workshop_order_prefix: `WO-${year}-`,
-          vehicle_sale_prefix: prefix,
+          vehicle_sale_prefix: 'VS-{YYYY}-',
         },
       });
       return tx.financeSettings.update({

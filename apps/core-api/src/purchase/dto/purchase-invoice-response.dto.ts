@@ -113,6 +113,20 @@ export class PurchaseInvoicePaymentResponseDto {
   createdAt!: Date;
 }
 
+export class PurchaseInvoiceDocumentResponseDto {
+  @ApiProperty()
+  filename!: string;
+
+  @ApiProperty({ enum: ['application/pdf', 'image/jpeg', 'image/png'] })
+  contentType!: string;
+
+  @ApiProperty()
+  sizeBytes!: number;
+
+  @ApiProperty({ type: String, example: '2026-12-09T10:00:00.000Z' })
+  uploadedAt!: Date;
+}
+
 export class PurchaseInvoiceResponseDto {
   @ApiProperty()
   id!: string;
@@ -122,6 +136,15 @@ export class PurchaseInvoiceResponseDto {
 
   @ApiProperty({ type: () => VendorResponseDto })
   vendor!: VendorResponseDto;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description:
+      'Internal ER-YYYY-NNNN number, assigned when the bill is posted.',
+  })
+  invoice_number?: string | null;
 
   @ApiProperty()
   vendor_invoice_number!: string;
@@ -159,12 +182,33 @@ export class PurchaseInvoiceResponseDto {
   @ApiProperty({ type: [PurchaseInvoiceLineResponseDto] })
   lines!: PurchaseInvoiceLineResponseDto[];
 
+  @ApiProperty({ type: String, required: false, nullable: true })
+  cancelled_at?: Date | null;
+
+  @ApiProperty({
+    type: () => PurchaseInvoicePaymentUserDto,
+    required: false,
+    nullable: true,
+  })
+  cancelled_by_user?: PurchaseInvoicePaymentUserDto | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  cancel_reason?: string | null;
+
   @ApiProperty({
     type: [PurchaseInvoicePaymentResponseDto],
     required: false,
     description: 'Payment history (detail only).',
   })
   payments?: PurchaseInvoicePaymentResponseDto[];
+
+  @ApiProperty({
+    type: () => PurchaseInvoiceDocumentResponseDto,
+    required: false,
+    nullable: true,
+    description: 'Original supplier document (detail only).',
+  })
+  document?: PurchaseInvoiceDocumentResponseDto | null;
 
   @ApiProperty()
   createdAt!: Date;

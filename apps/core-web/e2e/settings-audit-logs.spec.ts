@@ -136,6 +136,41 @@ for (const width of [375, 1280] as const) {
       expect(errors).toEqual([])
     })
 
+    test('AUT-1648: a removed member shows as a DELETE row for TenantMember with the acting admin', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const removedMemberId = 'member-removed-1'
+      const deleteRow: Row = {
+        ...rows[0]!,
+        id: 'audit-member-delete',
+        entityType: 'TenantMember',
+        entityId: removedMemberId,
+        action: 'DELETE',
+        actorUserId: 'user-anna',
+        actorEmail: 'anna@example.test',
+        before: { id: removedMemberId, role: 'TECH', is_active: true },
+        changedFields: [],
+      }
+      await installApi(page, [])
+      await page.route(/\/api\/audit-logs(\?.*)?$/, (route) =>
+        route.fulfill(json({ data: [deleteRow], meta: { total: 1, page: 1, limit: 20, totalPages: 1 } })),
+      )
+      await new AutoCorePage(page, '').navigate('/settings/audit-logs')
+
+      const entry = page.getByRole('button', { name: new RegExp(`DELETE TenantMember ${removedMemberId}`) }).first()
+      await expect(entry).toBeVisible()
+      await expect(page.getByText('Gelöscht').first()).toBeVisible()
+      await expectNoPageScroll(page)
+      await testInfo.attach(`audit-logs-member-removed-list-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await entry.click()
+      const sheet = page.getByRole('dialog', { name: deSettings.auditLogs.sheet.title })
+      await expect(sheet).toBeVisible()
+      await expect(sheet).toContainText('TenantMember')
+      await expect(sheet).toContainText(removedMemberId)
+      await expect(sheet).toContainText('anna@example.test')
+      await testInfo.attach(`audit-logs-member-removed-details-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+
     test('no match shows the empty state', async ({ page }, testInfo) => {
       await installApi(page, [])
       await new AutoCorePage(page, '').navigate('/settings/audit-logs?search=does-not-exist')

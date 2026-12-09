@@ -78,7 +78,7 @@ for (const viewport of [
       const { patches } = await mockTenants(page, tenant);
 
       const sheet = await openDetail(page, tenant.name);
-      await sheet.getByLabel(T.form.name).fill("Default Workshop GmbH");
+      await sheet.getByLabel(T.form.name, { exact: true }).fill("Default Workshop GmbH");
       await sheet.getByRole("button", { name: T.editSheet.submit }).click();
       await expect.poll(() => patches.length).toBe(1);
       expect(patches[0]).toEqual({ name: "Default Workshop GmbH", slug: "default-workshop" });

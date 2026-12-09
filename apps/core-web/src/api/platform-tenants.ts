@@ -1,5 +1,5 @@
 import { fetchJsonWithAuth } from "./api-error";
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { components } from './generated/openapi'
 import { isE2EAuthBypassEnabled, isE2ETestTokenAuthEnabled } from '@/lib/runtime-flags'
 
@@ -20,6 +20,8 @@ export type ListPlatformTenantsOptions = {
   includeInactive?: boolean
   page?: number
   limit?: number
+  sortField?: 'name' | 'slug' | 'memberCount' | 'isActive'
+  sortDirection?: 'asc' | 'desc'
 }
 
 export const platformTenantKeys = {
@@ -44,30 +46,34 @@ export function usePlatformTenantHistory(id: string) {
   })
 }
 
-function buildListQuery(options?: ListPlatformTenantsOptions) {
-  const params = new URLSearchParams()
-  const entries: [string, string | number | boolean | undefined][] = [
-    ['search', options?.search || undefined],
-    ['includeInactive', options?.includeInactive],
-    ['page', options?.page],
-    ['limit', options?.limit],
-  ]
-  for (const [key, value] of entries) {
-    if (value !== undefined) params.append(key, String(value))
+function buildTenantListParams(options: ListPlatformTenantsOptions = {}) {
+  const { search, sortField, sortDirection = 'asc', ...rest } = options
+  const values: Record<string, string | number | boolean | undefined> = {
+    ...rest,
+    search: search || undefined,
+    sortField,
+    sortDirection: sortField && sortDirection,
   }
-  return params.toString()
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(values)) {
+    if (value) params.append(key, String(value))
+  }
+  return params
+}
+
+export async function fetchPlatformTenants(options?: ListPlatformTenantsOptions): Promise<PlatformTenantsListResponse> {
+  const query = buildTenantListParams(options).toString()
+  return fetchJsonWithAuth(
+    query ? `/api/platform/tenants?${query}` : "/api/platform/tenants",
+    "Failed to fetch tenants",
+  );
 }
 
 export function usePlatformTenants(options?: ListPlatformTenantsOptions) {
   return useQuery<PlatformTenantsListResponse>({
     queryKey: platformTenantKeys.list(options),
-    queryFn: async () => {
-      const query = buildListQuery(options)
-      return fetchJsonWithAuth(
-        query ? `/api/platform/tenants?${query}` : "/api/platform/tenants",
-        "Failed to fetch tenants",
-      );
-    },
+    placeholderData: keepPreviousData,
+    queryFn: () => fetchPlatformTenants(options),
   });
 }
 

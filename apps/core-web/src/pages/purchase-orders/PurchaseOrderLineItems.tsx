@@ -21,6 +21,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatCurrency } from "@/lib/utils";
+import { OverDeliveryNote } from "./ReceiveOverDelivery";
 import { purchaseOrderLineTotal } from "./purchase-order-total";
 import { UnitCostCell } from "./PurchaseOrderUnitCostCell";
 import type { PurchaseOrderLineEditing } from "./usePurchaseOrderLineEditing";
@@ -147,7 +148,10 @@ function LineItemRow({
       }`}
     >
       <TableCell>{sku}</TableCell>
-      <TableCell>{name}</TableCell>
+      <TableCell>
+        {name}
+        <OverDeliveryNote item={item} />
+      </TableCell>
       <TableCell className="text-right">
         <QuantityCell
           item={item}

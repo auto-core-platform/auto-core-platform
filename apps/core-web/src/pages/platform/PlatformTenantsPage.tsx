@@ -12,6 +12,7 @@ import {
   useInvitePlatformTenantAdmin,
   usePlatformTenants,
   useUpdatePlatformTenant,
+  type ListPlatformTenantsOptions,
 } from '@/api/platform-tenants'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
@@ -30,7 +31,7 @@ import {
 import { PageLoader } from '@/components/ui/PageLoader'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { getErrorMessage } from '@/lib/error-utils'
-import { ensureNamespaceLoaded, translateEnum } from '@/lib/i18n'
+import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { InfoHint } from '@/components/ui/info-hint'
 import { TenantStatusAction } from '@/components/platform/TenantStatusAction'
@@ -53,105 +54,12 @@ const defaultTenantFormState: TenantFormState = {
   adminEmail: '',
 }
 
-function normalizeSearch(value: string) {
-  return value.trim().toLowerCase()
-}
-
-function matchesTenantSearch(tenant: PlatformTenant, term: string) {
-  if (!term) return true
-
-  const haystack = [
-    tenant.name,
-    tenant.slug,
-    String(tenant.memberCount),
-    tenant.isActive ? translateEnum('status', 'ACTIVE') : translateEnum('status', 'INACTIVE'),
-  ]
-
-  return haystack.some((entry) => entry.toLowerCase().includes(term))
-}
-
-function sortTenants(
-  tenants: PlatformTenant[],
-  sortField?: string,
-  sortDirection: 'asc' | 'desc' = 'asc',
-) {
-  if (!sortField) return tenants
-
-  const direction = sortDirection === 'desc' ? -1 : 1
-
-  return [...tenants].sort((left, right) => {
-    if (sortField === 'name') {
-      return direction * left.name.localeCompare(right.name)
-    }
-
-    if (sortField === 'slug') {
-      return direction * left.slug.localeCompare(right.slug)
-    }
-
-    if (sortField === 'memberCount') {
-      return direction * (left.memberCount - right.memberCount)
-    }
-
-    if (sortField === 'updatedAt') {
-      return direction * (new Date(left.updatedAt).getTime() - new Date(right.updatedAt).getTime())
-    }
-
-    if (sortField === 'isActive') {
-      return direction * (Number(left.isActive) - Number(right.isActive))
-    }
-
-    return 0
-  })
-}
-
 function toEditFormState(tenant: PlatformTenant): TenantFormState {
   return {
     name: tenant.name,
     slug: tenant.slug,
     adminEmail: '',
   }
-}
-
-type TenantTableQuery = {
-  search?: string
-  sortField?: string
-  sortDirection?: 'asc' | 'desc'
-  pageSize: number
-  page: number
-}
-
-function usePagedTenants(
-  tenants: PlatformTenant[],
-  queryParams: TenantTableQuery,
-  setPagination: React.Dispatch<React.SetStateAction<{ pageIndex: number; pageSize: number }>>,
-) {
-  const filteredTenants = React.useMemo(() => {
-    const term = normalizeSearch(queryParams.search ?? '')
-    return tenants.filter((tenant) => matchesTenantSearch(tenant, term))
-  }, [tenants, queryParams.search])
-
-  const sortedTenants = React.useMemo(
-    () => sortTenants(filteredTenants, queryParams.sortField, queryParams.sortDirection),
-    [filteredTenants, queryParams.sortDirection, queryParams.sortField],
-  )
-
-  const pageSize = queryParams.pageSize
-  const pageCount = Math.max(1, Math.ceil(sortedTenants.length / pageSize))
-  const currentPage = Math.min(queryParams.page, pageCount)
-
-  React.useEffect(() => {
-    if (queryParams.page <= pageCount) return
-
-    setPagination((previous) => ({
-      ...previous,
-      pageIndex: pageCount - 1,
-    }))
-  }, [pageCount, queryParams.page, setPagination])
-
-  const pageStart = (currentPage - 1) * pageSize
-  const pagedTenants = sortedTenants.slice(pageStart, pageStart + pageSize)
-
-  return { pagedTenants, pageCount }
 }
 
 function TenantStatusRow({
@@ -180,6 +88,26 @@ function TenantStatusRow({
       <TenantStatusAction tenant={tenant} isPending={isPending} isOwnTenant={isOwnTenant} onConfirm={onConfirm} />
     </div>
   )
+}
+
+const TENANT_SORT_FIELDS = ['name', 'slug', 'memberCount', 'isActive'] as const
+
+/** Old or hand-edited URLs may carry a sort field the API rejects with 400; those fall back to the default order. */
+function isTenantSortField(field: string | undefined): field is (typeof TENANT_SORT_FIELDS)[number] {
+  return TENANT_SORT_FIELDS.some((candidate) => candidate === field)
+}
+
+function toTenantListOptions(params: {
+  search?: string
+  page: number
+  pageSize: number
+  sortField?: string
+  sortDirection?: 'asc' | 'desc'
+}): ListPlatformTenantsOptions {
+  const sort = isTenantSortField(params.sortField)
+    ? { sortField: params.sortField, sortDirection: params.sortDirection }
+    : {}
+  return { includeInactive: true, search: params.search, page: params.page, limit: params.pageSize, ...sort }
 }
 
 function resolveDetailTenant(tenants: PlatformTenant[], selected: PlatformTenant | null) {
@@ -225,11 +153,16 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
   }, [])
 
   const { sessionLoading, platformRole, activeTenantId } = usePageSession(platformSession)
-  const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
-  const { data: responseData, error, isLoading, refetch } = usePlatformTenants({
-    includeInactive: true,
-    limit: 100,
-  })
+  const { queryParams, setPagination, setGlobalFilter, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
+  // The server pages the search result: a new term starts at page one, not on a page that no longer exists.
+  const handleGlobalFilterChange = React.useCallback<typeof setGlobalFilter>(
+    (updater) => {
+      setGlobalFilter(updater)
+      setPagination((previous) => ({ ...previous, pageIndex: 0 }))
+    },
+    [setGlobalFilter, setPagination],
+  )
+  const { data: responseData, error, isLoading, refetch } = usePlatformTenants(toTenantListOptions(queryParams))
   const createMutation = useCreatePlatformTenant()
   const updateMutation = useUpdatePlatformTenant()
   const inviteMutation = useInvitePlatformTenantAdmin()
@@ -245,7 +178,7 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
   const tenants = React.useMemo(() => responseData?.data ?? [], [responseData?.data])
   const detailTenant = resolveDetailTenant(tenants, selectedTenant)
 
-  const { pagedTenants, pageCount } = usePagedTenants(tenants, queryParams, setPagination)
+  const pageCount = Math.max(1, responseData?.meta.totalPages ?? 1)
 
   const columns = React.useMemo<ColumnDef<PlatformTenant>[]>(
     () => [
@@ -274,6 +207,8 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
         accessorKey: 'updatedAt',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('tenants.columns.updatedAt')} />,
         cell: ({ row }) => formatDateTime(row.original.updatedAt),
+        // The list API sorts by name, slug, members and status only.
+        enableSorting: false,
         meta: { mobile: 'details' },
       },
     ],
@@ -387,11 +322,12 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
 
       <DataTable
         columns={columns}
-        data={pagedTenants}
+        data={tenants}
         pageCount={pageCount}
         isLoading={isLoading}
         searchPlaceholder={t('tenants.searchPlaceholder')}
         setPagination={setPagination}
+        setGlobalFilter={handleGlobalFilterChange}
         rowBehaviour={{
           onRowClick: (tenant) => {
             setSelectedTenant(tenant)
@@ -411,7 +347,6 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
         onSlugEdited={() => setCreateSlugTaken(null)}
         onFormChange={(patch) => setCreateFormState((previous) => ({ ...previous, ...patch }))}
         isPending={createMutation.isPending}
-        tenants={tenants}
         onCreate={createTenant}
         onOpenSimilar={openSimilarTenant}
       />
