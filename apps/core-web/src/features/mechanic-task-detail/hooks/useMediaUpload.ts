@@ -8,20 +8,26 @@ import {
 import type { RequestMediaUploadPayload } from '@/api/mechanic'
 import { getErrorMessage } from '@/lib/error-utils'
 import { ALLOWED_MEDIA_TYPES, MEDIA_UPLOAD_DONE_RESET_MS } from '../constants'
-import type { UploadState } from '../types'
+import type { MediaAttachment, UploadState } from '../types'
 
-export function useMediaUpload(taskId: string) {
+const MAX_FINDING_MEDIA = 20
+
+export function useMediaUpload(taskId: string, existingMediaIds: string[] = []) {
   const { t } = useTranslation('workshop')
   const createUploadPolicy = useCreateMediaUploadPolicy()
   const saveMediaMeta = useSaveMediaMetadata()
   const [uploadState, setUploadState] = useState<UploadState>('idle')
-  const [uploadedMediaIds, setUploadedMediaIds] = useState<string[]>([])
+  const [attachments, setAttachments] = useState<MediaAttachment[]>([])
+  const [sentIds, setSentIds] = useState<string[]>([])
+  const previewUrlsRef = useRef<string[]>([])
   const fileInputRef = useRef<HTMLInputElement>(null)
   const photoInputRef = useRef<HTMLInputElement>(null)
   const uploadDoneTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
+    const previewUrls = previewUrlsRef.current
     return () => {
+      for (const url of previewUrls) URL.revokeObjectURL(url)
       if (uploadDoneTimerRef.current !== null) {
         clearTimeout(uploadDoneTimerRef.current)
       }
@@ -67,8 +73,12 @@ export function useMediaUpload(taskId: string) {
           sizeBytes: file.size,
         },
       })
-      setUploadedMediaIds((previous) =>
-        previous.includes(saved.id) ? previous : [...previous, saved.id],
+      const previewUrl = file.type.startsWith('image/') ? URL.createObjectURL(file) : null
+      if (previewUrl) previewUrlsRef.current.push(previewUrl)
+      setAttachments((previous) =>
+        previous.some((item) => item.id === saved.id)
+          ? previous
+          : [...previous, { id: saved.id, name: file.name, previewUrl }],
       )
 
       setUploadState('done')
@@ -86,12 +96,37 @@ export function useMediaUpload(taskId: string) {
     }
   }
 
+  const attachedMediaIds = [...new Set([...existingMediaIds, ...attachments.map((item) => item.id)])].filter(
+    (id) => !sentIds.includes(id),
+  )
+
+  // Omitted media_ids make the server attach all task media: right while nothing was sent yet and the list is empty
+  // or too long for the API limit. After a send an empty list means "no media", so sent photos do not come back.
+  const findingMediaIds =
+    sentIds.length === 0 && (attachedMediaIds.length === 0 || attachedMediaIds.length > MAX_FINDING_MEDIA)
+      ? undefined
+      : attachedMediaIds.slice(-MAX_FINDING_MEDIA)
+
+  /** After a finding went out: only the photos that were sent leave the block; later uploads stay attached. */
+  const markSent = (sent: string[]) => {
+    setSentIds((previous) => [...previous, ...sent])
+    setAttachments((previous) => {
+      for (const item of previous) {
+        if (sent.includes(item.id) && item.previewUrl) URL.revokeObjectURL(item.previewUrl)
+      }
+      return previous.filter((item) => !sent.includes(item.id))
+    })
+  }
+
   return {
     uploadState,
     setUploadState,
     fileInputRef,
     photoInputRef,
     handleFileSelected,
-    uploadedMediaIds,
+    attachments,
+    attachedMediaIds,
+    findingMediaIds,
+    markSent,
   }
 }

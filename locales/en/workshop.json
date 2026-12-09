@@ -246,7 +246,17 @@
       "taskSequence": "Task {{sequence}}",
       "noPlate": "No plate",
       "bay": "Bay: {{name}}",
-      "scheduled": "Scheduled: {{date}}",
+      "schedule": {
+        "todayAt": "Today {{time}}",
+        "tomorrowAt": "Tomorrow {{time}}",
+        "today": "Today",
+        "tomorrow": "Tomorrow",
+        "overdueYesterday": "Overdue since yesterday",
+        "overdueSince": "Overdue since {{date}}",
+        "dateAt": "{{date}}, {{time}}",
+        "readyByTime": "Ready by {{time}}",
+        "readyByDateTime": "Ready by {{date}}, {{time}}"
+      },
       "scanLabel": "Scan label",
       "leaveLink": "My leave",
       "parts": {
@@ -280,6 +290,16 @@
         "title": "Customer Complaint"
       },
       "refreshTask": "Refresh task",
+      "siblings": {
+        "title": "More tasks on this vehicle",
+        "open": "Open"
+      },
+      "handoff": {
+        "next": "Next task on this vehicle: {{title}}",
+        "startNext": "Start now",
+        "toQueue": "To queue",
+        "noMoreTasks": "No more tasks for you on this vehicle"
+      },
       "header": {
         "backAria": "Back to queue",
         "order": "Order {{orderNumber}}",
@@ -329,7 +349,10 @@
         "upload": "Upload Photo / Video",
         "uploaded": "Uploaded ✓",
         "failed": "Upload failed — please retry",
-        "acceptedTypes": "Accepted: JPEG, PNG, WebP, MP4, MOV"
+        "acceptedTypes": "Accepted: JPEG, PNG, WebP, MP4, MOV",
+        "attached_one": "{{count}} file is sent with the finding",
+        "attached_other": "{{count}} files are sent with the finding",
+        "attachedList": "Attached files"
       },
       "requestPart": {
         "title": "Request a Part",
