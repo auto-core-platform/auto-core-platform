@@ -185,7 +185,10 @@
       "picksReleased": "Picking reset",
       "noItems": "No items on this order.",
       "orderTotal": "Order Total",
-      "totalAmount": "Total Amount:"
+      "totalAmount": "Total Amount:",
+      "lockedTitle": "Already invoiced",
+      "lockedAria": "Note on locked lines",
+      "lockedHint": "Lines can no longer be changed once invoiced. Corrections go through a credit note."
     },
     "create": {
       "backAria": "Go back",

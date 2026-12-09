@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import type { UseFieldArrayReturn, UseFormReturn } from 'react-hook-form'
 import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -14,23 +14,67 @@ import { useCustomer } from '@/api/customers'
 import { ArrowLeft, Trash2 } from 'lucide-react'
 import { formatCurrency } from '@/lib/utils'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import type { Customer, InventoryItem } from '@/api/types'
+import type { Customer, InventoryItem, SalesOrderItem } from '@/api/types'
+import { useAccess } from '@/access/use-access'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { createSalesOrderLineReleasePicksAction } from '@/features/actions/sales-order-row-actions'
 import { PageHeader } from '@/components/layout/PageHeader'
-import { calculateOrderTotal, getLineErrors, type SalesOrderForm } from './sales-order-form'
+import { calculateOrderTotal, getLineErrors, toPayloadItems, type SalesOrderForm } from './sales-order-form'
 import { SalesOrderItemSearch } from './SalesOrderItemSearch'
 import { useSalesOrderDraft } from './useSalesOrderDraft'
 import { useSalesOrderCreateGuards } from './useSalesOrderCreateGuards'
 
 type Lines = UseFieldArrayReturn<SalesOrderForm, 'items'>
 
+/** Detail-page extras of the lines card: stock already picked per stored line and the per-line reset. */
+export type SalesOrderLinePicks = {
+  storedItems: Record<string, SalesOrderItem>
+  onReleaseLine?: (itemId: string) => void
+}
+
+function PickedCell({ itemId, picks }: { itemId?: string; picks: SalesOrderLinePicks }) {
+  const { t } = useTranslation('sales')
+  const access = useAccess()
+  const releaseAction = useMemo(() => createSalesOrderLineReleasePicksAction(t), [t])
+  const { onReleaseLine } = picks
+  const releaseContext = useMemo(() => (onReleaseLine ? { onReleaseLine } : null), [onReleaseLine])
+  const item = itemId ? picks.storedItems[itemId] : undefined
+
+  return (
+    <TableCell>
+      <span className="inline-flex items-center gap-1">
+        <span data-testid={itemId ? `sales-order-picked-${itemId}` : undefined}>
+          {Number(item?.picked_quantity ?? 0)}
+        </span>
+        {releaseContext && item && (
+          <RegistryActionButton
+            action={releaseAction}
+            record={item}
+            runContext={releaseContext}
+            access={access}
+            variant="ghost"
+            size="icon"
+            label=""
+            iconClassName="mr-0"
+            className="min-h-11 min-w-11"
+            aria-label={t('orders.detail.releaseLinePicks')}
+          />
+        )}
+      </span>
+    </TableCell>
+  )
+}
+
 function LineRow({
   form,
   index,
   remove,
+  picks,
 }: {
   form: UseFormReturn<SalesOrderForm>
   index: number
   remove: (index: number) => void
+  picks?: SalesOrderLinePicks
 }) {
   const { t } = useTranslation('sales')
   const description = String(form.watch(`items.${index}.description`) ?? '').trim()
@@ -81,6 +125,7 @@ function LineRow({
           )}
         />
       </TableCell>
+      {picks && <PickedCell itemId={form.watch(`items.${index}.order_item_id`)} picks={picks} />}
       <TableCell className="font-medium">
         {formatCurrency(
           Number(form.watch(`items.${index}.quantity`)) * Number(form.watch(`items.${index}.unit_price`)),
@@ -90,7 +135,7 @@ function LineRow({
         <Button
           variant="ghost"
           size="icon"
-          className="text-destructive"
+          className="text-destructive max-sm:min-h-11 max-sm:min-w-11"
           aria-label={t('orders.create.removeLineAria', { label })}
           onClick={() => remove(index)}
         >
@@ -102,7 +147,15 @@ function LineRow({
 }
 
 /** Line items of the new sales order: part search, editable rows and the running total. */
-export function SalesOrderLinesCard({ form, lines }: { form: UseFormReturn<SalesOrderForm>; lines: Lines }) {
+export function SalesOrderLinesCard({
+  form,
+  lines,
+  picks,
+}: {
+  form: UseFormReturn<SalesOrderForm>
+  lines: Lines
+  picks?: SalesOrderLinePicks
+}) {
   const { t } = useTranslation('sales')
   const { fields, append, remove } = lines
   const currentTotal = calculateOrderTotal(form.watch('items'))
@@ -129,6 +182,7 @@ export function SalesOrderLinesCard({ form, lines }: { form: UseFormReturn<Sales
               <TableHead className="w-[40%]">{t('orders.create.columns.description')}</TableHead>
               <TableHead className="w-[15%]">{t('orders.create.columns.qty')}</TableHead>
               <TableHead className="w-[15%]">{t('orders.create.columns.price')}</TableHead>
+              {picks && <TableHead>{t('orders.detail.columns.picked')}</TableHead>}
               <TableHead className="w-[15%]">{t('orders.create.columns.total')}</TableHead>
               <TableHead className="w-[50px]" />
             </TableRow>
@@ -136,13 +190,13 @@ export function SalesOrderLinesCard({ form, lines }: { form: UseFormReturn<Sales
           <TableBody>
             {fields.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                <TableCell colSpan={picks ? 7 : 6} className="text-center py-8 text-muted-foreground">
                   {t('orders.create.noItemsAddItem')}
                 </TableCell>
               </TableRow>
             ) : (
               fields.map((item, index) => (
-                <LineRow key={item.id} form={form} index={index} remove={remove} />
+                <LineRow key={item.id} form={form} index={index} remove={remove} picks={picks} />
               ))
             )}
           </TableBody>
@@ -160,13 +214,7 @@ export function toSalesOrderPayload(data: SalesOrderForm) {
   return {
     customer_id: data.customer_id,
     notes: data.notes,
-    items: data.items.map(({ order_item_id, ...item }) => ({
-      ...item,
-      ...(order_item_id ? { id: order_item_id } : {}),
-      quantity: Number(item.quantity),
-      unit_price: Number(item.unit_price),
-      ...(item.tax_rate === undefined ? {} : { tax_rate: Number(item.tax_rate) }),
-    })),
+    items: toPayloadItems(data.items),
   }
 }
 

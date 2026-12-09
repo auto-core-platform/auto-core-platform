@@ -10,12 +10,16 @@ import { attachSavedItemIds } from './sales-order-item-ids'
 export function useSalesOrderDraft(
   form: UseFormReturn<SalesOrderForm>,
   toPayload: (data: SalesOrderForm) => SalesOrderPayload,
+  /** Id of an already stored order (detail page): saves update it from the first edit on. */
+  existingOrderId?: string,
 ) {
   const navigate = useNavigate()
   const createMutation = useCreateSalesOrder()
   const updateMutation = useUpdateSalesOrder()
-  const orderIdRef = useRef<string | null>(null)
-  const lastSavedRef = useRef<string | null>(null)
+  const orderIdRef = useRef<string | null>(existingOrderId ?? null)
+  const lastSavedRef = useRef<string | null>(
+    existingOrderId ? JSON.stringify(toPayload(form.getValues())) : null,
+  )
   const createMutationRef = useRef(createMutation)
   const updateMutationRef = useRef(updateMutation)
 

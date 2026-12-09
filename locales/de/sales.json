@@ -185,7 +185,10 @@
       "picksReleased": "Kommissionierung zurückgesetzt",
       "noItems": "Keine Positionen auf diesem Auftrag.",
       "orderTotal": "Auftragssumme",
-      "totalAmount": "Gesamtbetrag:"
+      "totalAmount": "Gesamtbetrag:",
+      "lockedTitle": "Bereits verrechnet",
+      "lockedAria": "Hinweis zu gesperrten Positionen",
+      "lockedHint": "Positionen sind nach der Rechnung nicht mehr änderbar. Änderungen laufen über eine Gutschrift."
     },
     "create": {
       "backAria": "Zurück",

@@ -21,6 +21,7 @@ import {
   SalesOrderScannerCard,
   SalesOrderVehicleCard,
 } from './sales-order-detail-sections'
+import { isSalesOrderEditable, SalesOrderLinesEditor, SalesOrderLockedNotice } from './SalesOrderLinesEditor'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import {
   createSalesOrderInvoiceAction,
@@ -103,11 +104,17 @@ function SalesOrderItemsWithPicking({ order }: { order: SalesOrder }) {
   const access = useAccess()
   const releasePicks = useSalesOrderReleasePicksHandler()
   const canRelease = order.status !== 'INVOICED' && canUpdateSalesOrder(access)
+  if (canUpdateSalesOrder(access) && isSalesOrderEditable(order)) {
+    return <SalesOrderLinesEditor key={order.id} order={order} />
+  }
   return (
-    <SalesOrderItemsCard
-      order={order}
-      onReleaseLine={canRelease ? (itemId) => releasePicks(order.id, itemId) : undefined}
-    />
+    <div className="space-y-2">
+      {!isSalesOrderEditable(order) && <SalesOrderLockedNotice />}
+      <SalesOrderItemsCard
+        order={order}
+        onReleaseLine={canRelease ? (itemId) => releasePicks(order.id, itemId) : undefined}
+      />
+    </div>
   )
 }
 
