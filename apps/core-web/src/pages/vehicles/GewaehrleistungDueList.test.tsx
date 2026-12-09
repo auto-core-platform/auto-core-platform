@@ -60,3 +60,39 @@ describe('GewaehrleistungDueList', () => {
     expect(screen.queryByText('Gewährleistung bis')).not.toBeInTheDocument()
   })
 })
+
+describe('GewaehrleistungDueList Restlaufzeit (AUT-1771)', () => {
+  it('shows the Restlaufzeit, marks an expired Vermutungsfrist and the default sort', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-06T12:00:00Z') })
+    const row = (id: string, ends: string, presumption: string) => ({
+      id,
+      handed_over_at: '2025-12-06T00:00:00.000Z',
+      gewaehrleistung_ends_on: ends,
+      presumption_ends_on: presumption,
+      customer: { company_name: 'Example GmbH', first_name: '', last_name: '' },
+      vehicle: { id: `v-${id}`, plate: `AB-${id}`, make: 'Example', model: 'Car', year: 2020 },
+    })
+    vi.mocked(dueListApi.useGewaehrleistungDueListState).mockReturnValue({
+      infinite: false,
+      rows: [row('1', '2026-12-06', '2025-12-16'), row('2', '2027-01-20', '2027-06-01')],
+      isLoading: false,
+      isError: false,
+    } as unknown as ReturnType<typeof dueListApi.useGewaehrleistungDueListState>)
+
+    render(
+      <MemoryRouter initialEntries={['/vehicles/gewaehrleistung-due']}>
+        <GewaehrleistungDueList />
+      </MemoryRouter>,
+    )
+    vi.useRealTimers()
+
+    expect(screen.getByText('Restlaufzeit')).toBeInTheDocument()
+    expect(screen.getByText('heute')).toBeInTheDocument()
+    expect(screen.getByText('in 45 Tagen')).toBeInTheDocument()
+    expect(screen.getAllByText('abgelaufen')).toHaveLength(1)
+    expect(dueListApi.useGewaehrleistungDueListState).toHaveBeenCalledWith(
+      30,
+      expect.objectContaining({ sortField: 'warrantyEnds', sortDirection: 'asc' }),
+    )
+  })
+})

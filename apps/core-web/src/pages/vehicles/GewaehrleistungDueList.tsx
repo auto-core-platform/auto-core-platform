@@ -9,9 +9,12 @@ import { useGewaehrleistungDueListState } from '@/api/gewaehrleistung-due-list'
 import type { VehicleGewaehrleistungDueRow } from '@/api/vehicle-stock'
 import { formatDateUtcMedium, localeCompareDisplay, normalizeForSearch } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { ExpiredAwareDate, RemainingDaysCell } from '@/components/status/RemainingDaysCell'
 import { PageHeader } from '@/components/layout/PageHeader'
 
 const WINDOWS = [30, 60, 90] as const
+// The API serves the end day ascending; showing it as the active sort puts the arrow in the column header.
+const DEFAULT_SORTING = [{ id: 'warrantyEnds', desc: false }]
 
 function formatDueDate(value: string) {
   return formatDateUtcMedium(`${value.slice(0, 10)}T00:00:00Z`)
@@ -44,7 +47,7 @@ export default function GewaehrleistungDueList() {
   }, [])
   const navigate = useNavigate()
   const [windowDays, setWindowDays] = useState<(typeof WINDOWS)[number]>(30)
-  const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 25 })
+  const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 25, initialSorting: DEFAULT_SORTING })
   const { setPagination } = tableState
   const { search } = queryParams
   const listState = useGewaehrleistungDueListState(windowDays, queryParams)
@@ -111,19 +114,21 @@ export default function GewaehrleistungDueList() {
     () => [
       {
         accessorKey: 'vehicle',
-        meta: { rowLink: true },
+        meta: { rowLink: true, mobile: 'title' },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('gewaehrleistungDue.columns.vehicle')} />
         ),
       },
       {
         accessorKey: 'customer',
+        meta: { mobile: 'subtitle' },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('gewaehrleistungDue.columns.customer')} />
         ),
       },
       {
         accessorKey: 'handedOver',
+        meta: { mobile: 'hidden' },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('gewaehrleistungDue.columns.handover')} />
         ),
@@ -131,6 +136,7 @@ export default function GewaehrleistungDueList() {
       },
       {
         accessorKey: 'warrantyEnds',
+        meta: { mobile: 'details' },
         header: ({ column }) => (
           <DataTableColumnHeader
             column={column}
@@ -140,14 +146,27 @@ export default function GewaehrleistungDueList() {
         cell: ({ row }) => row.original.warrantyEndsLabel,
       },
       {
+        id: 'remaining',
+        meta: { mobile: 'status' },
+        enableSorting: false,
+        header: () => t('gewaehrleistungDue.columns.remaining'),
+        cell: ({ row }) => <RemainingDaysCell endsOn={row.original.warrantyEnds} />,
+      },
+      {
         accessorKey: 'presumptionEnds',
+        meta: { mobile: 'trailing' },
         header: ({ column }) => (
           <DataTableColumnHeader
             column={column}
             title={t('gewaehrleistungDue.columns.presumptionEnds')}
           />
         ),
-        cell: ({ row }) => row.original.presumptionEndsLabel,
+        cell: ({ row }) =>
+          row.original.presumptionEnds ? (
+            <ExpiredAwareDate endsOn={row.original.presumptionEnds} label={row.original.presumptionEndsLabel} />
+          ) : (
+            row.original.presumptionEndsLabel
+          ),
       },
     ],
     [t],
