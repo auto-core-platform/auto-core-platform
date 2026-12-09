@@ -4,7 +4,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { Prisma, SalesOrderStatus } from '@prisma/client';
+import { InvoiceStatus, Prisma, SalesOrderStatus } from '@prisma/client';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import { SiteContextService } from '../../site/site-context.service.js';
 import { FinanceService } from '../../finance/finance.service.js';
@@ -385,7 +385,9 @@ describe('SalesOrderService', () => {
   ])('rejects %s changes on an invoiced order', async (_name, dto) => {
     jest
       .spyOn(service, 'findOne')
-      .mockResolvedValue(foundSalesOrder({ status: SalesOrderStatus.INVOICED }));
+      .mockResolvedValue(
+        foundSalesOrder({ status: SalesOrderStatus.INVOICED }),
+      );
     await expect(service.update('so-1', dto)).rejects.toMatchObject({
       response: { code: 'SALES_ORDER_INVOICED_LOCKED' },
     });
@@ -396,7 +398,13 @@ describe('SalesOrderService', () => {
     jest
       .spyOn(service, 'findOne')
       .mockResolvedValue(
-        foundSalesOrder({ invoice: { id: 'inv-1', invoice_number: 'RE-1' } }),
+        foundSalesOrder({
+          invoice: {
+            id: 'inv-1',
+            invoice_number: 'RE-1',
+            status: InvoiceStatus.DRAFT,
+          },
+        }),
       );
     await expect(service.update('so-1', { items: [] })).rejects.toMatchObject({
       response: { code: 'SALES_ORDER_INVOICED_LOCKED' },
@@ -406,7 +414,9 @@ describe('SalesOrderService', () => {
   it('still allows notes on an invoiced order', async () => {
     jest
       .spyOn(service, 'findOne')
-      .mockResolvedValue(foundSalesOrder({ status: SalesOrderStatus.INVOICED }));
+      .mockResolvedValue(
+        foundSalesOrder({ status: SalesOrderStatus.INVOICED }),
+      );
     mockPrisma.$transaction.mockResolvedValue({ id: 'so-1' });
     const result = await service.update('so-1', { notes: 'Hinweis' });
     expect(result).toEqual({ id: 'so-1' });
@@ -462,7 +472,11 @@ describe('SalesOrderService', () => {
   it('refuses a second invoice with a code that names the existing one (AUT-1595)', async () => {
     jest.spyOn(service, 'findOne').mockResolvedValue(
       foundSalesOrder({
-        invoice: { id: 'inv-existing', invoice_number: null },
+        invoice: {
+          id: 'inv-existing',
+          invoice_number: null,
+          status: InvoiceStatus.DRAFT,
+        },
       }),
     );
 
