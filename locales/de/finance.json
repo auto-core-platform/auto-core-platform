@@ -567,6 +567,23 @@
         "reasonRequired": "Bitte einen Grund angeben."
       }
     },
+    "cancel": {
+      "action": "Rechnung stornieren",
+      "title": "Rechnung stornieren",
+      "effect": "Die Bestellmengen werden wieder frei. Danach: Als Entwurf kopieren.",
+      "reason": "Grund",
+      "reasonRequired": "Bitte einen Grund angeben.",
+      "confirm": "Stornieren",
+      "done": "Rechnung storniert",
+      "failed": "Rechnung konnte nicht storniert werden",
+      "copyAsDraft": "Als Entwurf kopieren",
+      "copied": "Entwurf angelegt",
+      "copyFailed": "Entwurf konnte nicht angelegt werden",
+      "history": "Verlauf",
+      "cancelledBy": "Storniert am {{date}} von {{user}}",
+      "paidHintLabel": "Hinweis zum Stornieren",
+      "paidHint": "Bei Zahlungen: erst die Zahlungen stornieren, dann die Rechnung."
+    },
     "document": {
       "title": "Originalbeleg",
       "retention": "PDF, JPG oder PNG bis 10 MB. Bis zum Buchen ersetzbar, danach unveränderbar. Aufbewahrung wie bei Ausgangsrechnungen.",

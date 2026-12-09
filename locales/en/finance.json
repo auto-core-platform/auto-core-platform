@@ -567,6 +567,23 @@
         "reasonRequired": "Enter a reason."
       }
     },
+    "cancel": {
+      "action": "Cancel bill",
+      "title": "Cancel bill",
+      "effect": "Order quantities become available again. Then: Copy as draft.",
+      "reason": "Reason",
+      "reasonRequired": "Please enter a reason.",
+      "confirm": "Cancel bill",
+      "done": "Bill cancelled",
+      "failed": "Could not cancel the bill",
+      "copyAsDraft": "Copy as draft",
+      "copied": "Draft created",
+      "copyFailed": "Could not create the draft",
+      "history": "History",
+      "cancelledBy": "Cancelled on {{date}} by {{user}}",
+      "paidHintLabel": "Note on cancelling",
+      "paidHint": "With payments: cancel the payments first, then the bill."
+    },
     "document": {
       "title": "Original document",
       "retention": "PDF, JPG or PNG up to 10 MB. Replaceable until posting, locked afterwards. Retained like outgoing invoices.",
