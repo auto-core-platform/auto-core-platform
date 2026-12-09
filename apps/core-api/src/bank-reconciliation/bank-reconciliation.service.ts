@@ -31,9 +31,15 @@ import {
   assertTenantAdmin,
   resolveCurrentUser,
 } from '../site/site.authorization.js';
+import {
+  bankTransactionSearchWhere,
+  bookingDateWhere,
+} from './bank-transaction-search.js';
 import type {
   BankStatementImportResponseDto,
+  BankTransactionFilterQueryDto,
   BankTransactionItemDto,
+  BankTransactionSummaryDto,
   ListBankTransactionsQueryDto,
 } from './bank-reconciliation.dto.js';
 import { loadBankIgnoreInfo, type BankIgnoreInfo } from './bank-ignore-info.js';
@@ -47,6 +53,22 @@ import {
 } from './camt053.parser.js';
 
 const DEFAULT_LIST_LIMIT = 50;
+
+/** Cursor filter fingerprint: a cursor from one filter set must not be replayed on another. */
+function listFilterHashInput(
+  query: ListBankTransactionsQueryDto,
+  includePartial: boolean,
+) {
+  return {
+    status: query.status ?? null,
+    includePartial,
+    direction: query.direction ?? null,
+    legal_entity_id: query.legal_entity_id ?? null,
+    q: query.q?.trim() || null,
+    dateFrom: query.dateFrom ?? null,
+    dateTo: query.dateTo ?? null,
+  };
+}
 
 /** Booking days the file covers: statement `FrToDt` plus every entry date (duplicates included). */
 function statementBookingPeriod(
@@ -375,14 +397,13 @@ export class BankReconciliationService {
     const includePartial =
       query.includePartial === true &&
       query.status === BankTransactionStatus.UNMATCHED;
-    const statusWhere = this.statusWhere(query, includePartial);
-    const baseWhere: Record<string, unknown> = {
-      tenant_id: tenantId,
-      ...statusWhere,
+    const baseWhere = {
+      ...this.listWhere(
+        tenantId,
+        query,
+        this.statusWhere(query, includePartial),
+      ),
       ...directionWhere(query.direction),
-      ...(query.legal_entity_id
-        ? { legal_entity_id: query.legal_entity_id }
-        : {}),
     };
 
     return fetchKeysetListPage(
@@ -390,12 +411,7 @@ export class BankReconciliationService {
         endpoint: LIST_CURSOR_ENDPOINT.bankTransactions,
         tenantId,
         siteId,
-        filterHashInput: {
-          status: query.status ?? null,
-          includePartial,
-          direction: query.direction ?? null,
-          legal_entity_id: query.legal_entity_id ?? null,
-        },
+        filterHashInput: listFilterHashInput(query, includePartial),
         sortField: 'booking_date',
         sortDirection,
         sortConfig: {
@@ -415,6 +431,91 @@ export class BankReconciliationService {
           row[prismaField as keyof typeof row],
       },
     );
+  }
+
+  /** Tab counts and the open sum, filtered exactly like the list. */
+  async transactionSummary(
+    query: BankTransactionFilterQueryDto,
+  ): Promise<BankTransactionSummaryDto> {
+    assertTenantAdmin(this.tenantContext);
+    const tenantId = await this.tenantContext.getTenantId();
+    const openWhere = this.listWhere(
+      tenantId,
+      query,
+      this.statusWhere({ status: BankTransactionStatus.UNMATCHED }, true),
+    );
+    const [unmatchedCount, matchedCount, ignoredCount, untouched, partial] =
+      await Promise.all([
+        this.prisma.bankTransaction.count({ where: openWhere }),
+        this.prisma.bankTransaction.count({
+          where: this.listWhere(tenantId, query, {
+            status: BankTransactionStatus.MATCHED,
+          }),
+        }),
+        this.prisma.bankTransaction.count({
+          // The Ignored tab lists manually ignored credits only.
+          where: this.listWhere(tenantId, query, {
+            status: BankTransactionStatus.IGNORED,
+            is_credit: true,
+          }),
+        }),
+        this.prisma.bankTransaction.aggregate({
+          where: this.listWhere(tenantId, query, {
+            status: BankTransactionStatus.UNMATCHED,
+            is_credit: true,
+            // The sum is in EUR; foreign-currency credits cannot be allocated and stay out of it.
+            non_eur: false,
+          }),
+          _sum: { amount: true },
+        }),
+        this.prisma.bankTransaction.findMany({
+          where: this.listWhere(tenantId, query, {
+            status: BankTransactionStatus.MATCHED,
+            has_open_remainder: true,
+            non_eur: false,
+          }),
+          select: {
+            amount: true,
+            payments: {
+              where: { tenant_id: tenantId, ...SETTLED_BANK_PAYMENTS },
+              select: { amount: true },
+            },
+          },
+        }),
+      ]);
+    const remainder = partial.reduce(
+      (sum, row) =>
+        sum.plus(
+          row.payments.reduce((paid, p) => paid.minus(p.amount), row.amount),
+        ),
+      new Prisma.Decimal(0),
+    );
+    return {
+      unmatchedCount,
+      unmatchedOpenAmount: (untouched._sum.amount ?? new Prisma.Decimal(0))
+        .plus(remainder)
+        .toFixed(2),
+      matchedCount,
+      ignoredCount,
+    };
+  }
+
+  private listWhere(
+    tenantId: string,
+    query: BankTransactionFilterQueryDto,
+    statusWhere: Record<string, unknown>,
+  ): Record<string, unknown> {
+    return {
+      tenant_id: tenantId,
+      AND: [
+        statusWhere,
+        bookingDateWhere(query.dateFrom, query.dateTo),
+        ...bankTransactionSearchWhere(query.q),
+      ],
+      ...(query.legal_entity_id
+        ? { legal_entity_id: query.legal_entity_id }
+        : {}),
+    };
   }
 
   private async findPage(
@@ -442,7 +543,7 @@ export class BankReconciliationService {
   }
 
   private statusWhere(
-    query: ListBankTransactionsQueryDto,
+    query: Pick<ListBankTransactionsQueryDto, 'status'>,
     includePartial: boolean,
   ): Record<string, unknown> {
     if (!includePartial) return query.status ? { status: query.status } : {};
