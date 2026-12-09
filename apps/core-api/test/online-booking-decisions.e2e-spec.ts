@@ -261,6 +261,9 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
       bay_id: bayId,
       site_id: siteId,
       online_booking_request_id: id,
+      // AUT-1815: nobody measured km or fuel yet, so they are not captured (null), not 0.
+      odometer: null,
+      fuel_level: null,
     });
     expect(order.scheduled_start_at?.toISOString()).toBe(
       window.start.toISOString(),
