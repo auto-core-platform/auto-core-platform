@@ -2,7 +2,6 @@ import { useTranslation } from 'react-i18next'
 
 import type { Employee } from '@/api/employees'
 import { LeaveMinutesSummary } from '@/components/hr/LeaveMinutesSummary'
-import { MIN_LEAVE_MINUTES } from '@/components/hr/useEmployeeTableActions'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -14,7 +13,7 @@ type EmployeeLeaveSectionProps = {
   avgMinutes: number
   allowanceDays: string
   onAllowanceDaysChange: (value: string) => void
-  carryoverMinutes: string
+  carryoverDays: string
   onCarryoverChange: (value: string) => void
   dirty: boolean
   onSave: () => void
@@ -28,7 +27,7 @@ export function EmployeeLeaveSection({
   avgMinutes,
   allowanceDays,
   onAllowanceDaysChange,
-  carryoverMinutes,
+  carryoverDays,
   onCarryoverChange,
   dirty,
   onSave,
@@ -59,7 +58,7 @@ export function EmployeeLeaveSection({
             id='employee-allowance-days'
             type='number'
             min={0}
-            step={0.5}
+            step='any'
             className='h-11'
             placeholder={t('employees.detailSheet.allowanceDaysPlaceholder')}
             value={allowanceDays}
@@ -72,14 +71,14 @@ export function EmployeeLeaveSection({
       ) : null}
 
       <div className='space-y-2'>
-        <Label htmlFor='employee-carryover-minutes'>{t('employees.detailSheet.carryover')}</Label>
+        <Label htmlFor='employee-carryover-days'>{t('employees.detailSheet.carryover')}</Label>
         <Input
-          id='employee-carryover-minutes'
+          id='employee-carryover-days'
           type='number'
-          min={MIN_LEAVE_MINUTES}
-          step={1}
+          min={0}
+          step='any'
           className='h-11'
-          value={carryoverMinutes}
+          value={carryoverDays}
           aria-label={t('employees.detailSheet.carryoverAria')}
           disabled={!canEdit || saving}
           onChange={(event) => onCarryoverChange(event.target.value)}

@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Input } from '@/components/ui/input'
+import { PurchaseFieldError } from './PurchaseFieldError'
+import type { PurchaseIdentityErrors } from './purchase-validation'
 
 /** The year has no default: flag it once the user left the field or filled the other required fields. */
 function isYearMissing(
@@ -14,10 +16,12 @@ function isYearMissing(
 export function PurchaseYearField({
   form,
   disabled,
+  error,
   onChange,
 }: {
   form: { year: string; vin: string; make: string; model: string; purchase_price: string }
   disabled: boolean
+  error: PurchaseIdentityErrors
   onChange: (year: string) => void
 }) {
   const { t } = useTranslation('vehicleStock')
@@ -30,8 +34,10 @@ export function PurchaseYearField({
         disabled={disabled}
         type="number"
         required
-        aria-invalid={missing}
-        aria-describedby={missing ? 'purchase-year-error' : undefined}
+        aria-invalid={missing || Boolean(error.year)}
+        aria-describedby={
+          error.year ? 'purchase-year-invalid' : missing ? 'purchase-year-error' : undefined
+        }
         value={form.year}
         onBlur={() => setTouched(true)}
         onChange={(event) => onChange(event.target.value)}
@@ -41,6 +47,7 @@ export function PurchaseYearField({
           {t('purchase.yearRequired')}
         </span>
       ) : null}
+      <PurchaseFieldError field="year" errors={error} />
     </label>
   )
 }

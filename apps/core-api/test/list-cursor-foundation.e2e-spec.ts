@@ -475,8 +475,24 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
       },
     );
 
+    // AUT-1694: purchase drafts are no stock rows, so only the draft filter stays offset-only.
+    it('WHEN cursor mode has stock_status PURCHASE_DRAFT THEN the API returns 400 LIST_CURSOR_STOCK_FILTER_REQUIRED', async () => {
+      const res = await request(app.getHttpServer())
+        .get('/api/vehicle-stock')
+        .query({
+          pagination: 'cursor',
+          limit: '10',
+          stock_status: 'PURCHASE_DRAFT',
+        })
+        .set('Authorization', `Bearer ${authToken}`)
+        .set(SCOPE_CONTEXT_HEADER, listContext.scopeContext)
+        .expect(400);
+
+      expect(res.body.code).toBe('LIST_CURSOR_STOCK_FILTER_REQUIRED');
+    });
+
     it.each([undefined, VehicleStockStatus.ON_ORDER])(
-      'WHEN cursor mode has stock_status %s THEN the API returns 400 LIST_CURSOR_STOCK_FILTER_REQUIRED',
+      'WHEN cursor mode has stock_status %s THEN vehicles are paged without drafts',
       async (stockStatus) => {
         const res = await request(app.getHttpServer())
           .get('/api/vehicle-stock')
@@ -487,15 +503,21 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
           })
           .set('Authorization', `Bearer ${authToken}`)
           .set(SCOPE_CONTEXT_HEADER, listContext.scopeContext)
-          .expect(400);
+          .expect(200);
 
-        expect(res.body.code).toBe('LIST_CURSOR_STOCK_FILTER_REQUIRED');
+        expect(
+          res.body.data.every(
+            (row: { draft_purchase_id: string | null }) =>
+              row.draft_purchase_id === null,
+          ),
+        ).toBe(true);
       },
     );
 
-    it('WHEN capped-count has no stock status filter THEN the API returns 400 LIST_CURSOR_STOCK_FILTER_REQUIRED', async () => {
+    it('WHEN capped-count has the draft filter THEN the API returns 400 LIST_CURSOR_STOCK_FILTER_REQUIRED', async () => {
       const res = await request(app.getHttpServer())
         .get('/api/vehicle-stock/capped-count')
+        .query({ stock_status: 'PURCHASE_DRAFT' })
         .set('Authorization', `Bearer ${authToken}`)
         .set(SCOPE_CONTEXT_HEADER, listContext.scopeContext)
         .expect(400);

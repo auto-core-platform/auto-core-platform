@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import type { ReactNode } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, type Control } from 'react-hook-form'
 import { Button } from '@/components/ui/button'
 import {
     Dialog,
@@ -120,6 +120,25 @@ function VehicleMoreDetails({ defaultOpen, forceOpen, children }: { defaultOpen:
 
 const customerOrNone = (customer?: Customer): Customer | null => customer ?? null
 
+function VehiclePlateField({ control }: { control: Control<VehicleFormValues> }) {
+    const { t } = useTranslation('vehicles')
+    return (
+        <FormField
+            control={control}
+            name="plate"
+            render={({ field }) => (
+                <FormItem>
+                    <FormLabel>{t('dialog.plate')}</FormLabel>
+                    <FormControl>
+                        <Input {...field} value={field.value ?? ''} onChange={(event) => field.onChange(event.target.value.toUpperCase())} />
+                    </FormControl>
+                    <FormMessage />
+                </FormItem>
+            )}
+        />
+    )
+}
+
 function VehicleCustomerField({ fixedCustomer, value, onChange }: {
     fixedCustomer?: Customer
     value: Customer | null
@@ -235,19 +254,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                         />
 
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <FormField
-                                control={form.control}
-                                name="plate"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>{t('vehicles:dialog.plate')}</FormLabel>
-                                        <FormControl>
-                                            <Input {...field} value={field.value ?? ''} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
+                            <VehiclePlateField control={form.control} />
                             <FormField
                                 control={form.control}
                                 name="vin"

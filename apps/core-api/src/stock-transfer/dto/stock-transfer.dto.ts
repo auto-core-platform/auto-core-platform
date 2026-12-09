@@ -1,9 +1,11 @@
+import { StockTransferReturnReason } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
   ArrayUnique,
   IsArray,
+  IsEnum,
   IsInt,
   IsNumber,
   IsOptional,
@@ -193,6 +195,10 @@ export class ReturnStockTransferDto {
   @IsString()
   @MaxLength(128)
   idempotencyKey!: string;
+
+  @ApiProperty({ enum: StockTransferReturnReason })
+  @IsEnum(StockTransferReturnReason)
+  reason!: StockTransferReturnReason;
 
   @ApiProperty({ type: [ReturnStockTransferLineDto], minItems: 1 })
   @IsArray()

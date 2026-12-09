@@ -1054,6 +1054,52 @@ test.describe('Invoice PDF toast language (AUT-1604)', () => {
   })
 })
 
+// AUT-1709: margin-scheme invoices show no VAT rate on their lines.
+test.describe('Invoice detail margin scheme lines (AUT-1709)', () => {
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 375, height: 812 },
+  ]) {
+    test(`WHEN a margin-scheme invoice opens at ${viewport.width}px THEN the line shows no VAT rate and the legal note stays`, async ({
+      page,
+    }, testInfo) => {
+      const errors = collectFlowErrors(page)
+      await mockShellEndpoints(page)
+      await page.setViewportSize(viewport)
+      await openInvoice(page, {}, {
+        ...issuedInvoice,
+        tax_mode: 'MARGIN_SCHEME',
+        workshop_order_id: null,
+        total_net: '24990.00',
+        total_tax: '0.00',
+        total_gross: '24990.00',
+        margin_scheme_legal_note: 'Differenzbesteuerung gemäß § 24 UStG 1994',
+        items: [
+          {
+            id: 'item-volvo',
+            description: '2021 Volvo V60',
+            quantity: '1',
+            unit_price: '24990.00',
+            tax_rate: 20,
+          },
+        ],
+      })
+
+      const table = page.getByRole('table')
+      await expect(table.getByText('2021 Volvo V60')).toBeVisible()
+      await expect(table.getByText('20%')).toHaveCount(0)
+      await expect(table.getByRole('columnheader', { name: 'USt.' })).toHaveCount(0)
+      await expect(page.getByText('Differenzbesteuerung gemäß § 24 UStG 1994')).toBeVisible()
+      expect(errors).toEqual([])
+
+      await testInfo.attach(`aut-1709-margin-scheme-line-no-vat-de-${viewport.width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    })
+  }
+})
+
 /** AUT-1587: the detail highlights a passed due date of an open invoice. */
 test.describe('Invoice detail overdue (AUT-1587)', () => {
   const overdueInvoice = {

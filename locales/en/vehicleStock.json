@@ -10,8 +10,9 @@
   },
   "stockList": {
     "title": "Vehicle Stock",
-    "description": "Used vehicles in dealer stock, plus draft purchases still on order.",
+    "description": "Used cars in dealer stock. Open purchases via the “Purchase draft” filter.",
     "reports": "Reports",
+    "sales": "Sales",
     "addVehicle": "Vehicle",
     "saveViewTitle": "Vehicle Stock",
     "searchPlaceholder": "VIN, plate, vehicle, color",
@@ -30,9 +31,34 @@
       "status": "Status",
       "rowIndicator": "Vehicle"
     },
-    "openRecallBadge": "Recall open"
+    "openRecallBadge": "Recall open",
+    "draftAge_one": "created {{count}} day ago",
+    "draftAge_other": "created {{count}} days ago",
+    "draftAgeToday": "created today",
+    "draftStale": "Clean up",
+    "draftDelete": "Delete draft"
   },
   "stockDetail": {
+    "keyFigures": "Key figures",
+    "price": "Sales price",
+    "setPrice": "Set price in listing",
+    "standDays": "Days in stock",
+    "standDaysValue_one": "{{count}} day",
+    "standDaysValue_other": "{{count}} days",
+    "since": "since {{date}}",
+    "noReceivedAt": "Not received",
+    "margin": "Margin",
+    "location": "Location",
+    "noLocation": "No location",
+    "plate": "Plate",
+    "noPlate": "No plate",
+    "kind": "Type",
+    "origin": "Origin",
+    "purchaseDoc": "Purchase document",
+    "seller": "Seller",
+    "noOrigin": "No purchase recorded",
+    "listingLoadFailed": "Price not loadable",
+    "kindValues": {"USED": "Used", "NEW": "New", "DEMO": "Demo", "CUSTOMER": "Customer vehicle"},
     "loading": "Loading stock vehicle...",
     "loadFailed": "Stock vehicle could not be loaded.",
     "noVin": "No VIN",
@@ -85,6 +111,10 @@
     "selectVendor": "Select vendor...",
     "receivedSuccess": "Vehicle received into stock",
     "yearRequired": "Enter the year",
+    "vinInvalid": "VIN: 17 characters, no I, O, Q",
+    "makeRequired": "Enter the make",
+    "modelRequired": "Enter the model",
+    "yearTooLate": "Year at most {{max}}",
     "diff": {
       "title": "Known vehicle will be overwritten",
       "change": "{{current}} → {{incoming}}",
@@ -99,6 +129,13 @@
     "viewStock": "View stock",
     "buyer": "Buyer",
     "salePriceGross": "Sale price (gross)",
+    "priceInsight": {
+      "fromListing": "From listing",
+      "listingPrice": "Listing price",
+      "discount": "Discount",
+      "markup": "Markup",
+      "margin": "Margin"
+    },
     "gewaehrleistung": "Warranty",
     "contractDate": "Contract date",
     "handoverDate": "Handover date",
@@ -231,11 +268,21 @@
     "pageSummary": "Page {{page}} of {{total}}",
     "daysUnit": "{{count}} days",
     "dateMissing": "Date missing",
-    "over90Summary": "Over 90 days: {{count}} vehicles · cost basis {{cost}}",
+    "ageTotals": {
+      "vehicles": "Vehicles",
+      "stockValue": "Stock value",
+      "avgDays": "Avg. days in stock",
+      "over90": "Over 90 days",
+      "over90Detail": "{{count}} · {{cost}} · {{share}}",
+      "aria": "Stock age totals"
+    },
     "marginTotals": {
       "sales": "Sales",
       "grossTotal": "Total gross margin ({{known}}/{{total}} known)",
-      "grossAverage": "Avg. gross margin"
+      "grossAverage": "Avg. gross margin",
+      "netRevenue": "Net revenue",
+      "grossAveragePercent": "Avg. gross margin %",
+      "daysToSell": "Avg. days to sell"
     },
     "ageTable": {
       "vehicle": "Vehicle",
@@ -251,6 +298,7 @@
     "marginTable": {
       "invoiceDate": "Invoice date",
       "saleNumber": "Sale number",
+      "buyer": "Buyer",
       "vehicle": "Vehicle",
       "role": "Role",
       "netSale": "Net sale",
@@ -260,6 +308,8 @@
       "daysToSell": "Days to sell",
       "taxation": "Taxation"
     },
+    "exportCapped": "Export limited to {{max}} rows – narrow your filter",
+    "exportFailed": "CSV export failed. Please try again.",
     "csvAgeFilename": "vehicle-stock-age.csv",
     "csvMarginFilename": "vehicle-stock-margin.csv",
     "csvAge": {
@@ -423,6 +473,22 @@
         "description": "The offer comes off the portal.",
         "confirmLabel": "Turn off"
       }
+    }
+  },
+  "stockPrepDialog": {
+    "title": "Stock prep",
+    "scope": "Scope",
+    "budget": "Budget (€)",
+    "dueDate": "Ready by",
+    "note": "Note",
+    "submit": "Create order",
+    "budgetNote": "Budget: €{{budget}}",
+    "tasksFailed": "Tasks could not be created",
+    "scopes": {
+      "prep": "Reconditioning",
+      "service": "Service",
+      "pickerl": "§57a inspection",
+      "repairs": "Repairs per purchase report"
     }
   }
 }
