@@ -140,6 +140,8 @@ describe('mechanic-queue.mapper', () => {
       taskTitle: 'Oil service',
       taskStatus: WorkshopTaskStatus.IN_PROGRESS,
       hasOpenLaborEntry: true,
+      laborStartedAt: null,
+      laborMinutesTotal: 0,
       runningTask: null,
       mechanicNotes: 'Done oil filter replacement',
       orderId: 'order-1',
@@ -273,7 +275,11 @@ describe('mechanic-queue.mapper', () => {
       ],
       [
         'tasks of the same order grouped',
-        [item('a1', 'A', 1, NS), item('b1', 'B', 1, NS), item('a2', 'A', 2, NS)],
+        [
+          item('a1', 'A', 1, NS),
+          item('b1', 'B', 1, NS),
+          item('a2', 'A', 2, NS),
+        ],
         ['a1', 'a2', 'b1'],
       ],
       [
