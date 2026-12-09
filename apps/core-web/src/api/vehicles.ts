@@ -127,7 +127,7 @@ export function useEndVehicleParty(vehicleId: string) {
   })
 }
 
-export function useOpenPickerlWorkshopOrder(vehicleId: string) {
+export function useOpenPickerlWorkshopOrder(vehicleId: string, enabled = true) {
   return useQuery<OpenPickerlWorkshopOrder | null>({
     queryKey: vehicleKeys.openPickerlOrder(vehicleId),
     queryFn: async () => {
@@ -135,7 +135,7 @@ export function useOpenPickerlWorkshopOrder(vehicleId: string) {
       if (!response.ok) throw new Error('Failed to check for an open Pickerl order')
       return response.json() as Promise<OpenPickerlWorkshopOrder | null>
     },
-    enabled: Boolean(vehicleId),
+    enabled: Boolean(vehicleId) && enabled,
   })
 }
 

@@ -10114,6 +10114,8 @@ export interface components {
         OpenPickerlOrderDto: {
             id: string;
             order_number: string;
+            pickerl_task_id?: string | null;
+            pickerl_task_status?: string | null;
         };
         /** @enum {string} */
         PickerlDueStatus: "OK" | "DUE_SOON" | "OVERDUE" | "UNKNOWN";
@@ -15613,6 +15615,7 @@ export interface components {
             station_name?: string | null;
             source: components["schemas"]["VehicleInspectionRecordSource"];
             notes?: string | null;
+            workshop_task_id?: string | null;
             created_by_user_id?: string | null;
             /** Format: date-time */
             createdAt: string;
@@ -15627,6 +15630,8 @@ export interface components {
             plaketten_valid_until_month: number;
             station_name?: string;
             notes?: string;
+            /** @description AUT-1808: §57a workshop task this record is captured for */
+            workshop_task_id?: string;
         };
         UpdateVehicleInspectionRecordDto: {
             /** Format: date */

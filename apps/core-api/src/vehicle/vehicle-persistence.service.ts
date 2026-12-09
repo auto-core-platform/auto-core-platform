@@ -374,7 +374,7 @@ export class VehiclePersistenceService {
     tenantId: string,
     siteId: string,
   ) {
-    return this.prisma.workshopOrder.findFirst({
+    const order = await this.prisma.workshopOrder.findFirst({
       where: {
         tenant_id: tenantId,
         site_id: siteId,
@@ -383,8 +383,25 @@ export class VehiclePersistenceService {
         tasks: { some: { title: PICKERL_TASK_TITLE } },
       },
       orderBy: { createdAt: 'desc' },
-      select: { id: true, order_number: true },
+      select: {
+        id: true,
+        order_number: true,
+        tasks: {
+          where: { tenant_id: tenantId, title: PICKERL_TASK_TITLE },
+          orderBy: { createdAt: 'asc' },
+          take: 1,
+          select: { id: true, status: true },
+        },
+      },
     });
+    if (!order) return null;
+    const task = order.tasks[0];
+    return {
+      id: order.id,
+      order_number: order.order_number,
+      pickerl_task_id: task?.id ?? null,
+      pickerl_task_status: task?.status ?? null,
+    };
   }
 
   async findPickerlContactLogs(tenantId: string, vehicleIds: string[]) {

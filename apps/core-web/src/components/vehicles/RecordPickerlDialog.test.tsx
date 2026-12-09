@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as inspectionApi from '@/api/vehicle-inspection-records'
 import type { PickerlNextSuggestion } from './pickerl-suggestion'
@@ -7,11 +8,19 @@ import { RecordPickerlDialog } from './RecordPickerlDialog'
 
 vi.mock('@/api/vehicle-inspection-records')
 
+const updateTask = vi.hoisted(() => vi.fn())
+vi.mock('@/api/workshop', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/workshop')>()),
+  useUpdateWorkshopTask: () => ({ mutateAsync: updateTask }),
+}))
+let openOrder: unknown = null
+
 let vehicleDetail: unknown
 vi.mock('@/api/vehicles', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/vehicles')>()
   return {
     ...actual,
+    useOpenPickerlWorkshopOrder: () => ({ data: openOrder }),
     vehicleDetailQueryOptions: (id: string) => ({
       queryKey: ['vehicle-detail-test', id],
       queryFn: async () => vehicleDetail,
@@ -34,12 +43,14 @@ function suggestion(overrides: Partial<PickerlNextSuggestion> = {}): PickerlNext
 function renderDialog(initialInspectedOn = '2026-12-06') {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <RecordPickerlDialog
-        vehicleId='vehicle-1'
-        open
-        initialInspectedOn={initialInspectedOn}
-        onOpenChange={vi.fn()}
-      />
+      <MemoryRouter>
+        <RecordPickerlDialog
+          vehicleId='vehicle-1'
+          open
+          initialInspectedOn={initialInspectedOn}
+          onOpenChange={vi.fn()}
+        />
+      </MemoryRouter>
     </QueryClientProvider>,
   )
 }
@@ -48,6 +59,8 @@ describe('RecordPickerlDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vehicleDetail = { pickerl_due: { next_suggestion: null } }
+    openOrder = null
+    updateTask.mockReset()
     vi.mocked(inspectionApi.useCreateVehicleInspectionRecord).mockReturnValue({
       mutateAsync: vi.fn(),
       isPending: false,
@@ -123,5 +136,69 @@ describe('RecordPickerlDialog', () => {
     renderDialog()
 
     expect(screen.queryByTestId('pickerl-suggestion-reason')).not.toBeInTheDocument()
+  })
+
+  describe('open §57a order', () => {
+    const order = {
+      id: 'order-1',
+      order_number: 'WO-2026-0010',
+      pickerl_task_id: 'task-1',
+      pickerl_task_status: 'NOT_STARTED',
+    }
+
+    function mockCreate() {
+      const mutateAsync = vi.fn().mockResolvedValue({})
+      vi.mocked(inspectionApi.useCreateVehicleInspectionRecord).mockReturnValue({
+        mutateAsync,
+        isPending: false,
+      } as never)
+      return mutateAsync
+    }
+
+    it('links the open order, preselects marking the task done and stores the task on the record', async () => {
+      openOrder = order
+      const create = mockCreate()
+      renderDialog()
+
+      expect(screen.getByRole('link', { name: 'WO-2026-0010' })).toHaveAttribute('href', '/workshop/orders/order-1')
+      const checkbox = screen.getByRole('checkbox', { name: /Aufgabe im Auftrag WO-2026-0010 als erledigt markieren/ })
+      expect(checkbox).toBeChecked()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+
+      await waitFor(() => expect(updateTask).toHaveBeenCalledWith({ orderId: 'order-1', taskId: 'task-1', status: 'DONE' }))
+      expect(create).toHaveBeenCalledWith(expect.objectContaining({ workshop_task_id: 'task-1' }))
+    })
+
+    it('keeps the task open when the checkbox is cleared but still links it', async () => {
+      openOrder = order
+      const create = mockCreate()
+      renderDialog()
+
+      fireEvent.click(screen.getByRole('checkbox'))
+      fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+
+      await waitFor(() => expect(create).toHaveBeenCalledWith(expect.objectContaining({ workshop_task_id: 'task-1' })))
+      expect(updateTask).not.toHaveBeenCalled()
+    })
+
+    it('offers no checkbox when the task is already done', () => {
+      openOrder = { ...order, pickerl_task_status: 'DONE' }
+      renderDialog()
+
+      expect(screen.getByRole('link', { name: 'WO-2026-0010' })).toBeInTheDocument()
+      expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    })
+
+    it('shows no order block and sends no task id without an open order', async () => {
+      const create = mockCreate()
+      renderDialog()
+
+      expect(screen.queryByTestId('pickerl-open-order')).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+      await waitFor(() => expect(create).toHaveBeenCalled())
+      expect(create.mock.calls[0][0].workshop_task_id).toBeUndefined()
+      expect(updateTask).not.toHaveBeenCalled()
+    })
   })
 })
