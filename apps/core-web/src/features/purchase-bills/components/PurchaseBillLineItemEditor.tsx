@@ -108,9 +108,9 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
           <TableHeader>
             <TableRow>
               <TableHead className="w-[48px]">#</TableHead>
-              <TableHead className="w-[38%]">{t('columns.description')}</TableHead>
-              <TableHead className="w-[90px]">{t('columns.qty')}</TableHead>
-              <TableHead className="w-[110px]">{t('columns.unitCost')}</TableHead>
+              <TableHead className="w-[28%]">{t('columns.description')}</TableHead>
+              <TableHead className="w-[90px] min-w-[6rem]">{t('columns.qty')}</TableHead>
+              <TableHead className="w-[110px] min-w-[7.5rem]">{t('columns.unitCost')}</TableHead>
               <TableHead className="w-[100px]">{t('columns.taxPercent')}</TableHead>
               <TableHead className="w-[170px]">{t('columns.taxCode')}</TableHead>
               <TableHead className="text-right">{t('columns.lineTotal')}</TableHead>

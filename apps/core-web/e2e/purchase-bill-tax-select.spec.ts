@@ -75,6 +75,10 @@ test.describe('Tax rate and tax code selection (AUT-1536)', () => {
       await expect(row.getByRole('spinbutton')).toHaveCount(2)
 
       await expect(page.getByText(deFinance.purchaseBills.form.toast.itemAdded)).toBeHidden({ timeout: 15_000 })
+      for (const input of await row.getByRole('spinbutton').all()) {
+        await input.scrollIntoViewIfNeeded()
+        expect((await input.boundingBox())?.width).toBeGreaterThanOrEqual(60)
+      }
       await rate.selectOption('13')
       await expect.poll(() => state.items[0]?.taxRate).toBe(13)
       expect(state.items[0]).toMatchObject({ taxCode: 'DOMESTIC' })
@@ -115,6 +119,7 @@ test.describe('Tax rate and tax code selection (AUT-1536)', () => {
     await page.getByRole('button', { name: enFinance.purchaseBills.form.quickCost.freight }).click()
     const code = page.getByRole('combobox', { name: enFinance.columns.taxCode })
     await expect(code.locator('option')).toHaveText(Object.values(enFinance.purchaseBills.taxCode))
+    expect((await page.getByRole('spinbutton').first().boundingBox())?.width).toBeGreaterThanOrEqual(60)
     await testInfo.attach('tax-code-options-en-1280', { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors.consoleErrors).toEqual([])
   })
