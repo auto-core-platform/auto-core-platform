@@ -64,6 +64,7 @@ for (const [language, copy, registrationLabel] of LANGUAGES) {
       const dialog = await openDialog(page, language, copy.list.addVehicle)
       const year = dialog.getByRole('spinbutton', { name: copy.dialog.year })
       const registration = dialog.getByRole('textbox', { name: registrationLabel })
+      await dialog.getByRole('button', { name: copy.dialog.moreDetails }).click()
       await registration.scrollIntoViewIfNeeded()
       await registration.fill('17.05.2019')
       await expect(year).toHaveValue('2019')
