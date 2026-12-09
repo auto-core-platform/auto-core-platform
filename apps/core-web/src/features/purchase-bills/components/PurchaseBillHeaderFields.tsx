@@ -32,7 +32,7 @@ export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel
           <VendorCombobox value={form.vendorId} onChange={form.handleVendorChange} />
         </div>
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div className="space-y-2">
           <Label htmlFor="vendorInvoiceNumber">{t('purchaseBills.form.vendorBillNumber')}</Label>
           <Input
@@ -100,6 +100,20 @@ export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel
               {t('purchaseBills.form.dueBeforeInvoiceDate')}
             </p>
           )}
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="documentTotal">{t('purchaseBills.form.documentTotal')}</Label>
+          <Input
+            id="documentTotal"
+            type="text"
+            inputMode="decimal"
+            value={form.documentTotal}
+            placeholder="0,00"
+            onChange={(event) => {
+              form.setDocumentTotal(event.target.value)
+              form.queueSave({ documentTotal: event.target.value })
+            }}
+          />
         </div>
       </div>
       {form.skonto && (

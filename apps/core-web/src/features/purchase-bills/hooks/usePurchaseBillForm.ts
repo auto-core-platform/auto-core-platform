@@ -25,6 +25,9 @@ import {
   DEFAULT_TAX_RATE,
   groupReceiptSummaries,
   mapInvoiceLinesToBillLines,
+  calculateTotalDifference,
+  formatDocumentTotalInput,
+  parseDocumentTotal,
   toLocalDateIsoString,
 } from '../bill-utils'
 import type { BillLine, StagedBillItem } from '../types'
@@ -165,6 +168,7 @@ export function buildPurchaseInvoiceMutationPayload(
   invoiceDate: string,
   dueDate: string,
   lines: BillLine[],
+  documentTotal: string,
   vendorTerms?: VendorPaymentTerms | null,
 ) {
   const skonto = computeSkonto(invoiceDate, vendorTerms, 0)
@@ -175,6 +179,7 @@ export function buildPurchaseInvoiceMutationPayload(
     vendorInvoiceNumber: vendorInvoiceNumber.trim(),
     invoiceDate: toLocalDateIsoString(invoiceDate),
     dueDate: toLocalDateIsoString(dueDate),
+    documentTotal: parseDocumentTotal(documentTotal),
     items: buildInvoiceItems(lines),
   }
 }
@@ -248,6 +253,7 @@ export async function executeCreatePurchaseBillDraft(params: {
   vendorInvoiceNumber: string
   invoiceDate: string
   dueDate: string
+  documentTotal: string
   lines: BillLine[]
   vendorTerms?: VendorPaymentTerms | null
   createMutation: { mutateAsync: (payload: CreatePurchaseInvoiceDto) => Promise<PurchaseInvoice> }
@@ -275,6 +281,7 @@ export async function executeCreatePurchaseBillDraft(params: {
         params.invoiceDate,
         params.dueDate,
         params.lines,
+        params.documentTotal,
         params.vendorTerms,
       ),
     )
@@ -298,10 +305,14 @@ export async function executePostPurchaseBill(params: {
   vendorInvoiceNumber: string
   invoiceDate: string
   dueDate: string
+  documentTotal: string
+  acknowledgeTotalDifference: boolean
   lines: BillLine[]
   vendorTerms?: VendorPaymentTerms | null
   updateMutation: { mutateAsync: (args: { id: string; payload: CreatePurchaseInvoiceDto; signal?: AbortSignal }) => Promise<unknown> }
-  postMutation: { mutateAsync: (id: string) => Promise<PurchaseInvoice> }
+  postMutation: {
+    mutateAsync: (args: { id: string; acknowledgeTotalDifference: boolean }) => Promise<PurchaseInvoice>
+  }
   clearPendingSave: () => void
   abortInFlightSave: () => void
   onSuccess: (invoice: PurchaseInvoice) => void
@@ -331,10 +342,14 @@ export async function executePostPurchaseBill(params: {
         params.invoiceDate,
         params.dueDate,
         params.lines,
+        params.documentTotal,
         params.vendorTerms,
       ),
     })
-    const posted = await params.postMutation.mutateAsync(params.initialId)
+    const posted = await params.postMutation.mutateAsync({
+      id: params.initialId,
+      acknowledgeTotalDifference: params.acknowledgeTotalDifference,
+    })
     toast.success(i18n.t('purchaseBills.form.toast.billPosted', { ns: 'finance' }))
     params.onSuccess(posted)
   } catch (error: unknown) {
@@ -570,6 +585,9 @@ export function usePurchaseBillForm({ initialData, onSuccess, onCancel }: Purcha
   const [invoiceDate, setInvoiceDate] = useState(() =>
     formatDateField(initialData?.invoice_date, () => format(new Date(), 'yyyy-MM-dd')),
   )
+  const [documentTotal, setDocumentTotal] = useState(() =>
+    formatDocumentTotalInput(initialData?.document_total),
+  )
   const [receiptFilter, setReceiptFilter] = useState('')
   const [isPosting, setIsPosting] = useState(false)
   const [isCreating, setIsCreating] = useState(false)
@@ -600,6 +618,7 @@ export function usePurchaseBillForm({ initialData, onSuccess, onCancel }: Purcha
             snapshot.invoiceDate,
             snapshot.dueDate,
             snapshot.lines,
+            snapshot.documentTotal,
             vendorData.selectedVendor,
           ),
           signal: snapshot.signal,
@@ -613,6 +632,7 @@ export function usePurchaseBillForm({ initialData, onSuccess, onCancel }: Purcha
       vendorInvoiceNumber?: string
       invoiceDate?: string
       dueDate?: string
+      documentTotal?: string
       lines?: BillLine[]
     },
     immediate = false,
@@ -622,6 +642,7 @@ export function usePurchaseBillForm({ initialData, onSuccess, onCancel }: Purcha
       vendorInvoiceNumber: next.vendorInvoiceNumber ?? vendorInvoiceNumber,
       invoiceDate: next.invoiceDate ?? invoiceDate,
       dueDate: next.dueDate ?? dueDate,
+      documentTotal: next.documentTotal ?? documentTotal,
       lines: next.lines ?? linesManager.lines,
       immediate,
     })
@@ -649,6 +670,7 @@ export function usePurchaseBillForm({ initialData, onSuccess, onCancel }: Purcha
   })
 
   const totals = useMemo(() => calculateBillTotals(linesManager.lines), [linesManager.lines])
+  const totalDifference = calculateTotalDifference(documentTotal, totals.grandTotal)
   const { dueDate, setDueDate, skonto } = useBillPaymentTerms({
     savedDueDate: initialData?.due_date,
     invoiceDate,
@@ -677,6 +699,7 @@ export function usePurchaseBillForm({ initialData, onSuccess, onCancel }: Purcha
       vendorInvoiceNumber,
       invoiceDate,
       dueDate,
+      documentTotal,
       lines: linesManager.lines,
       vendorTerms: vendorData.selectedVendor,
       createMutation,
@@ -692,6 +715,8 @@ export function usePurchaseBillForm({ initialData, onSuccess, onCancel }: Purcha
       vendorInvoiceNumber,
       invoiceDate,
       dueDate,
+      documentTotal,
+      acknowledgeTotalDifference: totalDifference !== null && totalDifference !== 0,
       lines: linesManager.lines,
       vendorTerms: vendorData.selectedVendor,
       updateMutation,
@@ -722,6 +747,9 @@ export function usePurchaseBillForm({ initialData, onSuccess, onCancel }: Purcha
     setInvoiceDate,
     dueDate,
     setDueDate,
+    documentTotal,
+    setDocumentTotal,
+    totalDifference,
     receiptFilter,
     setReceiptFilter,
     lines: linesManager.lines,

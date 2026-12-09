@@ -4374,6 +4374,8 @@ model PurchaseInvoice {
   skonto_deadline                  DateTime?             @db.Date
   skonto_percent                   Decimal?              @db.Decimal(5, 2)
   total_amount                     Decimal               @db.Decimal(10, 2)
+  /// Gross amount printed on the paper bill (AUT-1534). Null = not entered; posting compares it with total_amount.
+  document_total                   Decimal?              @db.Decimal(10, 2)
 
   lines    PurchaseInvoiceLine[]
   payments PurchaseInvoicePayment[]
