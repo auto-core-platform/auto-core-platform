@@ -4072,6 +4072,39 @@
         ]
       }
     },
+    "/api/vendors/{id}/bank-history": {
+      "get": {
+        "operationId": "VendorController_getBankHistory",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VendorBankChangeResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Vendor"
+        ]
+      }
+    },
     "/api/sales/invoices": {
       "post": {
         "operationId": "SalesController_createDraft",
@@ -30289,6 +30322,14 @@
           "account_number": {
             "type": "string"
           },
+          "iban": {
+            "type": "string",
+            "nullable": true
+          },
+          "bic": {
+            "type": "string",
+            "nullable": true
+          },
           "payment_term_days": {
             "type": "number",
             "nullable": true
@@ -32718,6 +32759,43 @@
           "vendor_article_no",
           "createdAt",
           "updatedAt"
+        ]
+      },
+      "VendorBankChangeResponseDto": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "enum": [
+              "iban",
+              "bic"
+            ]
+          },
+          "oldValue": {
+            "type": "string",
+            "nullable": true,
+            "description": "Masked value"
+          },
+          "newValue": {
+            "type": "string",
+            "nullable": true,
+            "description": "Masked value"
+          },
+          "actorEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "occurredAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "oldValue",
+          "newValue",
+          "actorEmail",
+          "occurredAt"
         ]
       },
       "CreateInvoiceItemDto": {
