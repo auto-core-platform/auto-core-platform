@@ -15622,6 +15622,14 @@ export interface components {
             no_consent_reason?: "CUSTOMER_CALLED" | "ACTIVE_ORDER" | "MARKETING_CALL_WITHOUT_CONSENT";
             /** @description When true, immediately revokes active PHONE consents for PICKERL_REMINDER and SERVICE_REMINDER. */
             revoke_phone_consent?: boolean;
+            /** @description When true, records a PHONE consent (PICKERL_REMINDER and SERVICE_REMINDER) given by the customer. Requires the consent text fields; rejected for restricted customers. */
+            grant_phone_consent?: boolean;
+            /** @description Version of the consent wording shown. */
+            phone_consent_text_version?: string;
+            /** @description Consent wording exactly as shown. */
+            phone_consent_text_snapshot?: string;
+            /** @description Language (e.g. de) of the wording. */
+            phone_consent_text_language?: string;
         };
         PickerlContactLogResponseDto: {
             id: string;

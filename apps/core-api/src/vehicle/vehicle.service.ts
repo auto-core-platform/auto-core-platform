@@ -3,7 +3,12 @@ import {
   Injectable,
   NotFoundException,
   Optional,
+  ForbiddenException,
 } from '@nestjs/common';
+import {
+  PermissionResolver,
+  legacyAccessOfRole,
+} from '../permissions/permission-resolver.js';
 import { CustomFieldEntity } from '@prisma/client';
 import type { UpdateVehicleDto } from './dto/update-vehicle.dto.js';
 import type { CreateVehicleDto } from './dto/create-vehicle.dto.js';
@@ -54,6 +59,9 @@ export class VehicleService {
     private readonly pickerlDue: VehiclePickerlDueService,
     private readonly pickerlBarriers: VehiclePickerlBarrierService,
     @Optional() private readonly customFields?: CustomFieldsService,
+    @Optional()
+    @Inject(PermissionResolver)
+    private readonly permissionResolver?: PermissionResolver,
   ) {}
 
   private maskVehicleCustomFieldsWithDefs<
@@ -132,6 +140,9 @@ export class VehicleService {
   ) {
     const tenantId = await this.tenantContext.getTenantId();
     const userId = this.tenantContext.getAuthenticatedUser()?.userId ?? null;
+    if (dto.grant_phone_consent) {
+      await this.assertCanRecordConsent(tenantId);
+    }
     return this.pickerlDue.recordContact(vehicleId, dto, {
       tenantId,
       userId,
@@ -151,6 +162,21 @@ export class VehicleService {
     const tenantId = await this.tenantContext.getTenantId();
     const userId = this.tenantContext.getAuthenticatedUser()?.userId ?? null;
     return this.pickerlDue.unhideVehicle(vehicleId, { tenantId, userId });
+  }
+
+  /** Granting consent writes the consent ledger, so it needs the customer-detail permission too. */
+  private async assertCanRecordConsent(tenantId: string): Promise<void> {
+    const authUser = this.tenantContext.getAuthenticatedUser();
+    const access =
+      this.permissionResolver && authUser?.userId
+        ? await this.permissionResolver.resolve(authUser, {
+            userId: authUser.userId,
+            tenantId,
+          })
+        : legacyAccessOfRole(authUser?.role);
+    if (!access?.permissions.has('customer.consent.record')) {
+      throw new ForbiddenException('Missing permission to record consent.');
+    }
   }
 
   async create(createVehicleDto: CreateVehicleDto) {
