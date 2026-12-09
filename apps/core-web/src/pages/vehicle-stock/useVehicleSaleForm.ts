@@ -8,13 +8,18 @@ import {
   customerFromSale,
   storedSaleFormValues,
 } from './vehicle-sale-draft'
+import { useVehicleSalePrice } from './useVehicleSalePrice'
 
 export type VehicleSaleForm = ReturnType<typeof useVehicleSaleForm>
 
 /** Form state of a vehicle sale: the fields, their hydration from the stored sale and the buyer rules between them. */
-export function useVehicleSaleForm(existing: VehicleSale | undefined, vehicleId: string) {
+export function useVehicleSaleForm(
+  existing: VehicleSale | undefined,
+  vehicleId: string,
+  listingPrice: number | null = null,
+) {
   const [customer, setCustomer] = useState<Customer | null>(null)
-  const [salePrice, setSalePrice] = useState('')
+  const { salePrice, setSalePrice, priceFromListing } = useVehicleSalePrice(existing, listingPrice)
   const [contractDate, setContractDate] = useState(() => todayInputValue())
   const [handoverDate, setHandoverDate] = useState('')
   const [buyerIsConsumer, setBuyerIsConsumer] = useState(true)
@@ -38,7 +43,7 @@ export function useVehicleSaleForm(existing: VehicleSale | undefined, vehicleId:
     setGarantieMonthsInput(stored.garantieMonthsInput)
     setGarantieTerms(stored.garantieTerms)
     if (existing.customer) setCustomer(customerFromSale(existing.customer))
-  }, [existing])
+  }, [existing, setSalePrice])
 
   // Only a consumer buyer can agree to a shortened Gewährleistung.
   const changeBuyerIsConsumer = (isConsumer: boolean) => {
@@ -77,6 +82,7 @@ export function useVehicleSaleForm(existing: VehicleSale | undefined, vehicleId:
     selectCustomer,
     salePrice,
     setSalePrice,
+    priceFromListing,
     priceNumber,
     contractDate,
     setContractDate,

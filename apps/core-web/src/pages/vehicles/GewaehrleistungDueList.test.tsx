@@ -18,7 +18,7 @@ describe('GewaehrleistungDueList', () => {
       handed_over_at: '2026-08-01T00:00:00.000Z',
       gewaehrleistung_ends_on: '2026-10-15',
       presumption_ends_on: '2026-10-15',
-      customer: { company_name: 'Example GmbH', first_name: '', last_name: '', phone: null },
+      customer: { company_name: 'Example GmbH', first_name: '', last_name: '' },
       vehicle: { id: `vehicle-${index}`, plate: `AB-${index}`, make: 'Example', model: 'Car', year: 2020 },
     }))
     vi.mocked(dueListApi.useGewaehrleistungDueListState).mockReturnValue({
@@ -61,7 +61,86 @@ describe('GewaehrleistungDueList', () => {
     expect(screen.queryByText('Gewährleistung bis')).not.toBeInTheDocument()
   })
 
-  it('names plate-less rows by make and model so links stay distinguishable', () => {
+  it('shows tel and mailto links, links the customer and flags a missing call consent', () => {
+    const row = (id: string, consent: boolean) => ({
+      id,
+      sale_number: `V-${id}`,
+      customer_id: `cust-${id}`,
+      phone_consent_allowed: consent,
+      handed_over_at: '2026-08-01T00:00:00.000Z',
+      gewaehrleistung_ends_on: '2026-12-26',
+      presumption_ends_on: null,
+      customer: {
+        id: `cust-${id}`,
+        first_name: 'Andrea',
+        last_name: `Steiner ${id}`,
+        company_name: null,
+        phone: `+43 660 000${id}`,
+        email: `a${id}@example.test`,
+      },
+      vehicle: { id: `vehicle-${id}`, plate: `AB-${id}`, make: 'Example', model: 'Car', year: 2020 },
+    })
+    vi.mocked(dueListApi.useGewaehrleistungDueListState).mockReturnValue({
+      infinite: false,
+      rows: [row('1', true), row('2', false)],
+      isLoading: false,
+      isError: false,
+    } as unknown as ReturnType<typeof dueListApi.useGewaehrleistungDueListState>)
+
+    render(
+      <MemoryRouter initialEntries={['/vehicles/gewaehrleistung-due']}>
+        <GewaehrleistungDueList />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByRole('link', { name: 'Andrea Steiner 1' })).toHaveAttribute('href', '/customers/cust-1')
+    expect(screen.getByRole('link', { name: /\+43 660 0001/ })).toHaveAttribute('href', 'tel:+43 660 0001')
+    expect(screen.getByRole('link', { name: /a1@example.test/ })).toHaveAttribute('href', 'mailto:a1@example.test')
+    expect(screen.getByText('+43 660 0002')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /\+43 660 0002/ })).not.toBeInTheDocument()
+    expect(screen.getAllByTestId('customer-no-call-badge')).toHaveLength(1)
+    expect(screen.getByText('V-1')).toBeInTheDocument()
+  })
+})
+
+describe('GewaehrleistungDueList Restlaufzeit (AUT-1771)', () => {
+  it('shows the Restlaufzeit, marks an expired Vermutungsfrist and the default sort', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-06T12:00:00Z') })
+    const row = (id: string, ends: string, presumption: string) => ({
+      id,
+      handed_over_at: '2025-12-06T00:00:00.000Z',
+      gewaehrleistung_ends_on: ends,
+      presumption_ends_on: presumption,
+      customer: { company_name: 'Example GmbH', first_name: '', last_name: '' },
+      vehicle: { id: `v-${id}`, plate: `AB-${id}`, make: 'Example', model: 'Car', year: 2020 },
+    })
+    vi.mocked(dueListApi.useGewaehrleistungDueListState).mockReturnValue({
+      infinite: false,
+      rows: [row('1', '2026-12-06', '2025-12-16'), row('2', '2027-01-20', '2027-06-01')],
+      isLoading: false,
+      isError: false,
+    } as unknown as ReturnType<typeof dueListApi.useGewaehrleistungDueListState>)
+
+    render(
+      <MemoryRouter initialEntries={['/vehicles/gewaehrleistung-due']}>
+        <GewaehrleistungDueList />
+      </MemoryRouter>,
+    )
+    vi.useRealTimers()
+
+    expect(screen.getByText('Restlaufzeit')).toBeInTheDocument()
+    expect(screen.getByText('heute')).toBeInTheDocument()
+    expect(screen.getByText('in 45 Tagen')).toBeInTheDocument()
+    expect(screen.getAllByText('abgelaufen')).toHaveLength(1)
+    expect(dueListApi.useGewaehrleistungDueListState).toHaveBeenCalledWith(
+      30,
+      expect.objectContaining({ sortField: 'warrantyEnds', sortDirection: 'asc' }),
+    )
+  })
+})
+
+describe('GewaehrleistungDueList row names (AUT-1772)', () => {
+    it('names plate-less rows by make and model so links stay distinguishable', () => {
     const base = {
       handed_over_at: '2026-08-01T00:00:00.000Z',
       gewaehrleistung_ends_on: '2026-10-15',

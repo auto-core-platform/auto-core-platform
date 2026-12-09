@@ -1758,32 +1758,39 @@ enum StockTransferStatus {
   CANCELLED
 }
 
+enum StockTransferReturnReason {
+  TRANSPORT_DAMAGE
+  NOT_ARRIVED
+  WRONG_DELIVERY
+}
+
 enum StockTransferCommandAction {
   RECEIVE
   RETURN
 }
 
 model StockTransfer {
-  id                   String                 @id @default(uuid())
+  id                   String                     @id @default(uuid())
   tenant_id            String
-  tenant               Tenant                 @relation(fields: [tenant_id], references: [id])
+  tenant               Tenant                     @relation(fields: [tenant_id], references: [id])
   transfer_number      String
   from_site_id         String
-  from_site            Site                   @relation("StockTransferFromSite", fields: [tenant_id, from_site_id], references: [tenant_id, id])
+  from_site            Site                       @relation("StockTransferFromSite", fields: [tenant_id, from_site_id], references: [tenant_id, id])
   to_site_id           String
-  to_site              Site                   @relation("StockTransferToSite", fields: [tenant_id, to_site_id], references: [tenant_id, id])
-  status               StockTransferStatus    @default(REQUESTED)
-  version              Int                    @default(1)
+  to_site              Site                       @relation("StockTransferToSite", fields: [tenant_id, to_site_id], references: [tenant_id, id])
+  status               StockTransferStatus        @default(REQUESTED)
+  version              Int                        @default(1)
   requested_by_user_id String
-  requestedBy          User                   @relation("StockTransferRequestedBy", fields: [requested_by_user_id], references: [id])
+  requestedBy          User                       @relation("StockTransferRequestedBy", fields: [requested_by_user_id], references: [id])
   approved_by_user_id  String?
-  approvedBy           User?                  @relation("StockTransferApprovedBy", fields: [approved_by_user_id], references: [id])
+  approvedBy           User?                      @relation("StockTransferApprovedBy", fields: [approved_by_user_id], references: [id])
   shipped_by_user_id   String?
-  shippedBy            User?                  @relation("StockTransferShippedBy", fields: [shipped_by_user_id], references: [id])
+  shippedBy            User?                      @relation("StockTransferShippedBy", fields: [shipped_by_user_id], references: [id])
   received_by_user_id  String?
-  receivedBy           User?                  @relation("StockTransferReceivedBy", fields: [received_by_user_id], references: [id])
+  receivedBy           User?                      @relation("StockTransferReceivedBy", fields: [received_by_user_id], references: [id])
   reject_reason        String?
   cancel_reason        String?
+  return_reason        StockTransferReturnReason?
   lines                StockTransferLine[]
   commands             StockTransferCommand[]
   ledgerMovements      InventoryTransaction[]
