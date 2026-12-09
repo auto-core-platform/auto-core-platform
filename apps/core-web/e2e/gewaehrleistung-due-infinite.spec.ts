@@ -154,7 +154,8 @@ test.describe('Gewährleistung fällig infinite list (AUT-963)', () => {
     await new AutoCorePage(page, deVehicles.gewaehrleistungDue.title).navigate(PATH)
 
     const card = rowLocator(page, 390).first()
-    await expect(card).toContainText('W-1000 · 2020')
+    await expect(card).toContainText('W-1000')
+    await expect(card).toContainText('Skoda Octavia · 2020')
     await expect(card).toContainText('Maria Gruber 1')
     await expect(card).toContainText('10.01.2027')
     await expectNoPageScroll(page)
