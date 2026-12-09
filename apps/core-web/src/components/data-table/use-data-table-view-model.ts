@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 
 import { useClientSessionGeneration } from '@/auth/client-session-reset'
 import type { DataTableUrl } from '@/hooks/use-data-table-url'
-import { useIsMobile } from '@/hooks/use-mobile'
+import { useIsBelowWidth } from '@/hooks/use-mobile'
 import { useDataTableContextMenu } from './data-table-context-menu'
 import { useDataTableSelection } from './data-table-selection'
 import {
@@ -46,6 +46,7 @@ export function useDataTableViewModel<TData extends object>({
   rowBehaviour,
   pageSizeOptions = DEFAULT_DATA_TABLE_PAGE_SIZE_OPTIONS,
   infinite,
+  listBelowWidth,
 }: DataTableViewModelProps<TData>, url?: DataTableUrl) {
   const { t } = useTranslation('common')
   const resolvedEmptyStateMessage = emptyStateMessage ?? t('dataTable.noResults')
@@ -83,7 +84,7 @@ export function useDataTableViewModel<TData extends object>({
 
   const rootRef = useRef<HTMLDivElement | null>(null)
   const { columnVisibility, setColumnVisibility, density, setDensity, getLayoutHref } = useDataTableLayout(columns, url)
-  const isMobile = useIsMobile()
+  const isMobile = useIsBelowWidth(listBelowWidth)
   const hasBulkActions = Boolean(bulkActions)
   // A tenant or site switch is a new scope: nothing selected before it may carry over (ADR-0035 §8).
   const sessionGeneration = useClientSessionGeneration()

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, it, expect, vi } from 'vitest'
 import { z } from 'zod'
 import { InlineEdit } from './InlineEdit'
@@ -40,6 +40,36 @@ describe('InlineEdit', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Note must have at least 3 characters')
     expectFieldErrorLinked(input, 'Note must have at least 3 characters')
     expect(onSave).not.toHaveBeenCalled()
+  })
+
+  // AUT-1747: a refused save used to be sent twice, because disabling the focused input blurred it while the first save ran.
+  it('sends one save per Enter, also when the input blurs while the save runs', async () => {
+    let reject!: (error: Error) => void
+    const onSave = vi.fn(() => new Promise<void>((_, fail) => { reject = fail }))
+    render(<InlineEdit value="WVWZZZ1KZ8W000001" ariaLabel="VIN" onSave={onSave} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'WVWZZZ1KZ8W000001' }))
+    const input = screen.getByRole('textbox', { name: 'VIN' })
+    fireEvent.change(input, { target: { value: 'WVWZZZ1KZ8W123456' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    fireEvent.blur(input)
+    reject(new Error('conflict'))
+
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'VIN' })).not.toBeDisabled())
+    expect(onSave).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows the text of describeSaveError at the field and keeps the editor open when the save is refused', async () => {
+    const onSave = vi.fn().mockRejectedValue(new Error('conflict'))
+    render(<InlineEdit value="A" ariaLabel="VIN" onSave={onSave} describeSaveError={() => <span>Taken by Golf</span>} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'A' }))
+    const input = screen.getByRole('textbox', { name: 'VIN' })
+    fireEvent.change(input, { target: { value: 'B' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Taken by Golf')
+    expect(screen.getByRole('textbox', { name: 'VIN' })).toHaveValue('B')
   })
 
   it('links the validation error of a textarea to the textarea', async () => {
