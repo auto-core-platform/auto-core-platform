@@ -1,29 +1,22 @@
 import type { ColumnFiltersState } from '@tanstack/react-table'
-import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
 import { parseStatusFilterValues } from '@/components/data-table/data-table-status-filter-chips'
 import { cn } from '@/lib/utils'
 
-/** Quick filters of the invoice list; "open" covers issued and finalized, the API derives OVERDUE itself. */
-const QUICK_FILTERS = [
-  { key: 'draft', statuses: ['DRAFT'] },
-  { key: 'open', statuses: ['ISSUED', 'FINALIZED'] },
-  { key: 'overdue', statuses: ['OVERDUE'] },
-  { key: 'paid', statuses: ['PAID'] },
-] as const
-
-type QuickFilterKey = (typeof QUICK_FILTERS)[number]['key']
-
-const QUICK_FILTER_STATUSES: ReadonlySet<string> = new Set(QUICK_FILTERS.flatMap((filter) => filter.statuses))
+export type StatusQuickFilterOption = { key: string; label: string; statuses: readonly string[] }
 
 /** Statuses without a quick filter (e.g. CANCELLED from a saved view) keep their removable chip. */
-export function statusesWithoutQuickFilter(statusFilter: string | undefined): string | undefined {
-  const rest = parseStatusFilterValues(statusFilter).filter((status) => !QUICK_FILTER_STATUSES.has(status))
+export function statusesWithoutQuickFilter(
+  statusFilter: string | undefined,
+  options: readonly StatusQuickFilterOption[],
+): string | undefined {
+  const covered = new Set(options.flatMap((option) => option.statuses))
+  const rest = parseStatusFilterValues(statusFilter).filter((status) => !covered.has(status))
   return rest.join(',') || undefined
 }
 
-export function isQuickFilterActive(values: string[], statuses: readonly string[]) {
+function isQuickFilterActive(values: string[], statuses: readonly string[]) {
   return statuses.some((status) => values.includes(status))
 }
 
@@ -37,24 +30,23 @@ export function toggleQuickFilter(previous: ColumnFiltersState, statuses: readon
   return next.length > 0 ? [...others, { id: 'status', value: next.join(',') }] : others
 }
 
-export function InvoiceStatusQuickFilters({
+export function DataTableStatusQuickFilters({
   statusFilter,
+  options,
+  groupLabel,
+  testIdPrefix,
   onToggle,
 }: {
   statusFilter: string | undefined
+  options: readonly StatusQuickFilterOption[]
+  groupLabel: string
+  testIdPrefix: string
   onToggle: (statuses: readonly string[]) => void
 }) {
-  const { t } = useTranslation('sales')
   const values = parseStatusFilterValues(statusFilter)
-  const labels: Record<QuickFilterKey, string> = {
-    draft: t('invoices.list.quickFilters.draft'),
-    open: t('invoices.list.quickFilters.open'),
-    overdue: t('invoices.list.quickFilters.overdue'),
-    paid: t('invoices.list.quickFilters.paid'),
-  }
   return (
-    <div role="group" aria-label={t('invoices.list.quickFilters.label')} className="flex flex-wrap gap-2">
-      {QUICK_FILTERS.map(({ key, statuses }) => {
+    <div role="group" aria-label={groupLabel} className="flex flex-wrap gap-2">
+      {options.map(({ key, label, statuses }) => {
         const active = isQuickFilterActive(values, statuses)
         return (
           <Button
@@ -65,9 +57,9 @@ export function InvoiceStatusQuickFilters({
             aria-pressed={active}
             onClick={() => onToggle(statuses)}
             className={cn('h-11 px-3 md:h-8', active && 'ring-1 ring-primary')}
-            data-testid={`invoice-quick-filter-${key}`}
+            data-testid={`${testIdPrefix}-${key}`}
           >
-            {labels[key]}
+            {label}
           </Button>
         )
       })}

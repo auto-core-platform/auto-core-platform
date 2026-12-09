@@ -375,8 +375,8 @@ describe('InvoiceListPage', () => {
     renderPage('/sales/invoices?filter_status=DRAFT,ISSUED')
 
     await screen.findByText('RE-2026-0001')
-    expect(screen.getByTestId('status-filter-chip-DRAFT')).toBeInTheDocument()
-    expect(screen.getByTestId('status-filter-chip-ISSUED')).toBeInTheDocument()
+    expect(screen.getByTestId('invoice-quick-filter-draft')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByTestId('invoice-quick-filter-open')).toHaveAttribute('aria-pressed', 'true')
     const requests = vi.mocked(fetchWithAuth).mock.calls.map(([url]) => new URL(String(url), 'http://acp.test'))
     expect(requests.some((url) => !url.pathname.endsWith('/capped-count') && url.searchParams.get('status') === 'DRAFT,ISSUED')).toBe(true)
     expect(requests.some((url) => url.pathname.endsWith('/capped-count') && url.searchParams.get('status') === 'DRAFT,ISSUED')).toBe(true)
@@ -384,9 +384,9 @@ describe('InvoiceListPage', () => {
 
   it('WHEN a status chip is removed THEN the status leaves the request', async () => {
     renderPage('/sales/invoices?filter_status=DRAFT')
-    fireEvent.click(await screen.findByTestId('status-filter-chip-DRAFT'))
+    fireEvent.click(await screen.findByTestId('invoice-quick-filter-draft'))
 
-    await waitFor(() => expect(screen.queryByTestId('status-filter-chip-DRAFT')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.getByTestId('invoice-quick-filter-draft')).toHaveAttribute('aria-pressed', 'false'))
     await waitFor(() => {
       const last = new URL(String(vi.mocked(fetchWithAuth).mock.calls.at(-1)?.[0]), 'http://acp.test')
       expect(last.searchParams.has('status')).toBe(false)
@@ -638,8 +638,8 @@ describe('InvoiceListPage', () => {
     renderPage('/sales/invoices?filter_status=ISSUED')
 
     await screen.findByText('RE-2026-0001')
-    expect(screen.getByTestId('status-filter-chip-ISSUED')).toHaveTextContent(deEnums.status.ISSUED)
-    expect(screen.getAllByText(deEnums.status.ISSUED)).toHaveLength(1)
+    expect(screen.getByTestId('invoice-quick-filter-open')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByText(deEnums.status.ISSUED)).not.toBeInTheDocument()
     expect(screen.queryByRole('columnheader', { name: deSales.invoices.list.columns.status })).not.toBeInTheDocument()
 
     cleanup()
@@ -651,8 +651,8 @@ describe('InvoiceListPage', () => {
 
     await screen.findByText('RE-2026-0001')
     expect(screen.getByRole('columnheader', { name: deSales.invoices.list.columns.status })).toBeInTheDocument()
-    expect(screen.getAllByText(deEnums.status.ISSUED)).toHaveLength(2)
-    expect(screen.getAllByText(deEnums.status.DRAFT)).toHaveLength(2)
+    expect(screen.getAllByText(deEnums.status.ISSUED)).toHaveLength(1)
+    expect(screen.getAllByText(deEnums.status.DRAFT)).toHaveLength(1)
 
     cleanup()
     renderPage('/sales/invoices')

@@ -12,6 +12,11 @@ import { isDataTablePendingRow } from '@/components/data-table/data-table-states
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import {
+  DataTableStatusQuickFilters,
+  statusesWithoutQuickFilter,
+  toggleQuickFilter,
+} from '@/components/data-table/data-table-status-quick-filters'
+import {
   DataTableStatusFilterChips,
   removeStatusFromColumnFilters,
 } from '@/components/data-table/data-table-status-filter-chips'
@@ -34,7 +39,6 @@ import {
   InvoiceStatusCell,
   InvoiceTotalCell,
 } from './invoice-list-cells'
-import { InvoiceStatusQuickFilters, statusesWithoutQuickFilter, toggleQuickFilter } from './invoice-status-quick-filters'
 import { useInvoicePendingCreate } from './useInvoicePendingCreate'
 
 function UnknownStatusFilterNotice({ values }: { values: string[] }) {
@@ -72,6 +76,14 @@ export default function InvoiceListPage() {
   const hideStatusColumn = Boolean(singleStatusFilter) && pending.rows.every((row) => (
     isDataTablePendingRow(row) || (row.status === singleStatusFilter && !(Number(row.paid_amount) > 0 && Number(row.outstanding_amount) > 0))
   ))
+
+  // "Open" covers issued and finalized; the API derives OVERDUE itself.
+  const quickFilterOptions = [
+    { key: 'draft', label: t('invoices.list.quickFilters.draft'), statuses: ['DRAFT'] },
+    { key: 'open', label: t('invoices.list.quickFilters.open'), statuses: ['ISSUED', 'FINALIZED'] },
+    { key: 'overdue', label: t('invoices.list.quickFilters.overdue'), statuses: ['OVERDUE'] },
+    { key: 'paid', label: t('invoices.list.quickFilters.paid'), statuses: ['PAID'] },
+  ]
 
   const allColumns: ColumnDef<Invoice>[] = [
     {
@@ -164,12 +176,15 @@ export default function InvoiceListPage() {
         searchPlaceholder={t('invoices.list.searchPlaceholder')}
         toolbarFilters={
           <>
-            <InvoiceStatusQuickFilters
+            <DataTableStatusQuickFilters
               statusFilter={statusFilter}
+              options={quickFilterOptions}
+              groupLabel={t('invoices.list.quickFilters.label')}
+              testIdPrefix="invoice-quick-filter"
               onToggle={(statuses) => tableState.setColumnFilters((previous) => toggleQuickFilter(previous, statuses))}
             />
             <DataTableStatusFilterChips
-              statusFilter={statusesWithoutQuickFilter(statusFilter)}
+              statusFilter={statusesWithoutQuickFilter(statusFilter, quickFilterOptions)}
               onRemoveStatus={(status) =>
                 tableState.setColumnFilters((previous) => removeStatusFromColumnFilters(previous, status))
               }
