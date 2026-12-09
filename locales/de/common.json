@@ -23,7 +23,9 @@
     "saved": "Alle Änderungen gespeichert",
     "error": "Speichern fehlgeschlagen",
     "invalid": "Nicht gespeichert – Eingaben prüfen",
-    "checkConnection": "Bitte prüfen Sie Ihre Internetverbindung."
+    "checkConnection": "Bitte prüfen Sie Ihre Internetverbindung.",
+    "invalidFields": "Eingabe ungültig: {{fields}}",
+    "conflict": "Zwischenzeitlich geändert – bitte neu laden."
   },
   "appVersion": {
     "available": "Neue Version verfügbar",

@@ -258,3 +258,34 @@ describe('useDebouncedAutoSave', () => {
     expect(result.current.saveStatus).toBe('invalid')
   })
 })
+
+describe('useDebouncedAutoSave error toast', () => {
+  it('names the fields for a 400 instead of the connection hint', async () => {
+    const { toast } = await import('sonner')
+    vi.mocked(toast.error).mockClear()
+    const save = vi.fn().mockRejectedValue(
+      Object.assign(new Error('x'), {
+        status: 400,
+        data: { statusCode: 400, code: 'HTTP_400', message: ['items.0.taxRate must not be greater than 100'] },
+      }),
+    )
+    const { result } = renderHook(() => useDebouncedAutoSave<Snapshot>({ save }))
+    await act(async () => {
+      await result.current.triggerAutoSave({ notes: 'a' }, { immediate: true })
+    })
+    const [, options] = vi.mocked(toast.error).mock.calls[0]
+    expect(options?.description).toContain('items.0.taxRate')
+  })
+
+  it('keeps the connection hint for a network error', async () => {
+    const { toast } = await import('sonner')
+    vi.mocked(toast.error).mockClear()
+    const save = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))
+    const { result } = renderHook(() => useDebouncedAutoSave<Snapshot>({ save }))
+    await act(async () => {
+      await result.current.triggerAutoSave({ notes: 'a' }, { immediate: true })
+    })
+    const [, options] = vi.mocked(toast.error).mock.calls[0]
+    expect(options?.description).toMatch(/Internetverbindung|internet connection/)
+  })
+})

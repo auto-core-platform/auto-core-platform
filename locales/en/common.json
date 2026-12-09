@@ -23,7 +23,9 @@
     "saved": "All changes saved",
     "error": "Save failed",
     "invalid": "Not saved – check entries",
-    "checkConnection": "Please check your internet connection."
+    "checkConnection": "Please check your internet connection.",
+    "invalidFields": "Invalid input: {{fields}}",
+    "conflict": "Changed in the meantime – please reload."
   },
   "appVersion": {
     "available": "New version available",
