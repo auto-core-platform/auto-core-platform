@@ -3,7 +3,8 @@ import type { PurchaseOrderItem } from "@/api/types";
 export type ReceiveQuantities = Record<string, number>;
 
 export function remainingOf(item: PurchaseOrderItem): number {
-  return item.quantity - item.quantity_received;
+  // Backend accepts at most 3 decimals; plain float subtraction yields 1.2999999999999998.
+  return Math.round((item.quantity - item.quantity_received) * 1000) / 1000;
 }
 
 /** Every open line mapped to its remaining quantity. */

@@ -12,13 +12,24 @@ describe("receive quantities", () => {
     expect(allRemaining(items)).toEqual({ a: 6, c: 2.5 });
   });
 
+  it("rounds fractional remainders to three decimals", () => {
+    expect(remainingOf(item("x", 2.5, 1.2))).toBe(1.3);
+    expect(allRemaining([item("x", 2.5, 1.2)])).toEqual({ x: 1.3 });
+  });
+
+  it("yields no quantities for an order without items", () => {
+    expect(allRemaining([])).toEqual({});
+  });
+
   it("yields no quantities for a fully received order", () => {
     expect(allRemaining([item("a", 3, 3)])).toEqual({});
   });
 
-  it("requires at least one positive quantity", () => {
-    expect(hasReceiveQuantity({})).toBe(false);
-    expect(hasReceiveQuantity({ a: 0 })).toBe(false);
-    expect(hasReceiveQuantity({ a: 0, b: 1 })).toBe(true);
+  it.each([
+    [{}, false],
+    [{ a: 0 }, false],
+    [{ a: 0, b: 1 }, true],
+  ])("requires at least one positive quantity: %j -> %s", (quantities, expected) => {
+    expect(hasReceiveQuantity(quantities)).toBe(expected);
   });
 });

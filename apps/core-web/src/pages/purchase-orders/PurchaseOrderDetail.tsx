@@ -35,6 +35,7 @@ import { ensureNamespaceLoaded } from "@/lib/i18n";
 import { ENTITY_ACTION_IDS } from "@/features/actions/entity-action";
 import { useActionParamDispatch } from "@/features/actions/use-action-dialog-param";
 import { allRemaining, hasReceiveQuantity, remainingOf, type ReceiveQuantities } from "./receive-quantities";
+import { ListChecksIcon } from "lucide-react";
 import { ReceiveQuantityButton } from "./ReceiveQuantityButton";
 import { PurchaseOrderHeader } from "./PurchaseOrderHeader";
 import { PurchaseOrderSummaryCards } from "./PurchaseOrderSummaryCards";
@@ -284,7 +285,7 @@ function ReceiveGoodsDialog({
                 <TableHead className="w-[150px] text-right">
                   {t("purchaseOrders.detail.receiveDialog.receiveNow")}
                 </TableHead>
-                <TableHead className="w-[140px]">
+                <TableHead className="w-12 sm:w-[140px]">
                   <span className="sr-only">{t("purchaseOrders.detail.receiveDialog.takeRest")}</span>
                 </TableHead>
               </TableRow>
@@ -325,7 +326,8 @@ function ReceiveGoodsDialog({
                         variant="outline"
                         onClick={() => handleQuantityChange(item.id, remaining)}
                       >
-                        {t("purchaseOrders.detail.receiveDialog.takeRest")}
+                        <ListChecksIcon aria-hidden="true" className="size-4 sm:hidden" />
+                        <span className="max-sm:sr-only">{t("purchaseOrders.detail.receiveDialog.takeRest")}</span>
                       </ReceiveQuantityButton>
                     </TableCell>
                   </TableRow>
