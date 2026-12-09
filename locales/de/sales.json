@@ -211,6 +211,7 @@
       "releaseLinePicks": "Position zurücksetzen",
       "picksReleased": "Kommissionierung zurückgesetzt",
       "noItems": "Keine Positionen auf diesem Auftrag.",
+      "tableAria": "Auftragspositionen",
       "orderTotal": "Auftragssumme",
       "totalAmount": "Gesamtbetrag:",
       "discountLine": "Rabatt {{value}}",
@@ -250,6 +251,7 @@
       "removeLineAria": "Position {{label}} entfernen",
       "totalAmount": "Gesamtbetrag:",
       "rowNumber": "#",
+      "tableAria": "Positionen",
       "errors": {
         "descriptionRequired": "Beschreibung fehlt",
         "quantityPositive": "Menge muss größer als 0 sein",

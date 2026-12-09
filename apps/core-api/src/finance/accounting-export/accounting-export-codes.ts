@@ -7,6 +7,7 @@ export const ACCOUNTING_EXPORT_DOCUMENT_KINDS = [
   'INVOICE',
   'CREDIT_NOTE',
   'STOCK_ADJUSTMENT',
+  'PURCHASE_INVOICE',
 ] as const satisfies readonly AccountingExportDocumentKind[];
 
 export const ACCOUNTING_EXPORT_BLOCKER_CODES = [
@@ -18,6 +19,7 @@ export const ACCOUNTING_EXPORT_BLOCKER_CODES = [
   'MISSING_OWNERSHIP_EVIDENCE',
   'CANCELLED_DOCUMENT',
   'INACTIVE_SITE_BLOCKED',
+  'MISSING_CREDITOR_ACCOUNT',
 ] as const satisfies readonly AccountingExportBlockerCode[];
 
 // Compile-time guard: a code added to the union in accounting-export.types.ts
