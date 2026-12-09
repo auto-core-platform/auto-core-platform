@@ -439,6 +439,7 @@
       "suggestionCost": "EK {{amount}}",
       "suggestionCostUnknown": "EK unbekannt",
       "unitCostRequired": "Einkaufspreis für manuell hinzugefügte Positionen angeben",
+      "dueBeforeInvoiceDate": "Fälligkeit liegt vor dem Rechnungsdatum",
       "importedFrom": "Importiert aus {{number}}",
       "toast": {
         "billCreated": "Eingangsrechnung angelegt",

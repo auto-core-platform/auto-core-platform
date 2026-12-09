@@ -30,6 +30,41 @@ export type CalculatedLineData = {
   line_total: number;
 };
 
+type PurchaseInvoiceInput = {
+  vendorInvoiceNumber: string;
+  invoiceDate: string;
+  dueDate: string;
+  items: Array<{ description: string; unitPrice: number }>;
+};
+
+/** Rejects bills no one can use: blank number or description, due date before bill date, negative unit price. */
+export function assertPurchaseInvoiceInput(input: PurchaseInvoiceInput): void {
+  if (!input.vendorInvoiceNumber.trim()) {
+    throw new BadRequestException({
+      code: 'PURCHASE_INVOICE_NUMBER_REQUIRED',
+      message: 'The vendor bill number must not be empty.',
+    });
+  }
+  if (input.items.some((line) => !line.description.trim())) {
+    throw new BadRequestException({
+      code: 'PURCHASE_INVOICE_LINE_DESCRIPTION_REQUIRED',
+      message: 'Every line needs a description.',
+    });
+  }
+  if (new Date(input.dueDate) < new Date(input.invoiceDate)) {
+    throw new BadRequestException({
+      code: 'PURCHASE_INVOICE_DUE_BEFORE_INVOICE_DATE',
+      message: 'The due date must not be before the bill date.',
+    });
+  }
+  if (input.items.some((line) => line.unitPrice < 0)) {
+    throw new BadRequestException({
+      code: 'PURCHASE_INVOICE_UNIT_PRICE_NEGATIVE',
+      message: 'The unit price must not be negative.',
+    });
+  }
+}
+
 export function aggregatePoItemTotals(
   items: Array<{ purchaseOrderItemId?: string; quantity: number }>,
 ): Map<string, number> {
