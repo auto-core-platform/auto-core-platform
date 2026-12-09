@@ -14,6 +14,7 @@ import { CompleteTaskDialog } from "./components/CompleteTaskDialog";
 import { PauseTaskDialog } from "./components/PauseTaskDialog";
 import { RequestPartDialog } from "./components/RequestPartDialog";
 import { SwitchTaskDialog } from "./components/SwitchTaskDialog";
+import { TaskFollowUp } from "./components/TaskFollowUp";
 import { TaskHeader } from "./components/TaskHeader";
 import { VehicleInfoCard } from "./components/VehicleInfoCard";
 import { useDiagnosticsAutosave } from "./hooks/useDiagnosticsAutosave";
@@ -99,6 +100,12 @@ export function MechanicTaskDetailView({
           onOpenPause: () => lifecycle.setPauseDialogOpen(true),
           onComplete: () => lifecycle.setCompleteDialogOpen(true),
         }}
+      />
+
+      <TaskFollowUp
+        taskId={task.taskId}
+        orderId={task.orderId}
+        justCompleted={lifecycle.justCompleted}
       />
 
       <VehicleInfoCard task={task} />
