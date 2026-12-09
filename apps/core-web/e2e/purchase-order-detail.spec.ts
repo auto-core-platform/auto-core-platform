@@ -275,6 +275,9 @@ test.describe("Blueprint: Purchase Order Detail", () => {
     await page.route(AutoCorePage.apiRouteMatcher("/api/inventory"), json(createMockListResponse([])));
     await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/unbilled-receipts`), json([]));
 
+    await mockScopeContextHandshake(page);
+    await page.route(AutoCorePage.apiRouteMatcher("/api/me/sites"), json([]));
+    await page.route(AutoCorePage.apiRouteMatcher("/api/saved-views"), json({ data: [] }));
     const problems: string[] = [];
     page.on("console", (message) => {
       if (message.type() === "error") problems.push(`console: ${message.text()}`);
