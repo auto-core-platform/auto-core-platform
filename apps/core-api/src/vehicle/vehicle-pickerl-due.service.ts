@@ -19,9 +19,11 @@ import type {
 } from './dto/pickerl-contact.dto.js';
 import type { PickerlDueListQueryDto } from './dto/pickerl-due-list.dto.js';
 import { attachPickerlDue } from './pickerl/attach-pickerl-due.js';
+import { selectPickerlComputationRecords } from './pickerl/apply-pickerl-record-selection.js';
 import {
   assertPickerlContactDueMonth,
   assertPickerlContactTimestamp,
+  resolvePreviousPickerlDueMonth,
 } from './pickerl/validate-pickerl-contact.js';
 import { stripVehicleIdentityResolutionState } from './vehicle-identity.util.js';
 import { VehiclePersistenceService } from './vehicle-persistence.service.js';
@@ -195,9 +197,17 @@ export class VehiclePickerlDueService {
     const contactedAt = dto.contacted_at ? new Date(dto.contacted_at) : now;
     const currentDueMonth =
       attachPickerlDue(vehicle, now).pickerl_due.due_month ?? null;
-    assertPickerlContactTimestamp({ contactedAt, now, currentDueMonth });
+    if (dto.contacted_at) {
+      assertPickerlContactTimestamp({ contactedAt, now, currentDueMonth });
+    }
     if (dto.due_month !== undefined) {
-      assertPickerlContactDueMonth(dto.due_month, currentDueMonth);
+      assertPickerlContactDueMonth(
+        dto.due_month,
+        currentDueMonth,
+        resolvePreviousPickerlDueMonth(
+          selectPickerlComputationRecords(vehicle.inspection_records).records,
+        ),
+      );
     }
     const dueMonth =
       dto.due_month !== undefined ? dto.due_month : currentDueMonth;

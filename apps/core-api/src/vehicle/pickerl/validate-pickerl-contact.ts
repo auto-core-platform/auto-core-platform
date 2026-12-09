@@ -15,9 +15,40 @@ function shiftMonth(dueMonth: string, deltaMonths: number): string {
   return `${year}-${String((index % 12) + 1).padStart(2, '0')}`;
 }
 
+/** Start of the month `now` falls in, as `YYYY-MM` (UTC). */
+function monthOf(date: Date): string {
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
 /**
- * Rejects contact timestamps in the future (beyond clock tolerance) and
- * timestamps more than 12 months before the vehicle's current due month.
+ * Previous due month of a vehicle: the plaketten validity of the
+ * second-latest inspection record. `null` when there is no such record
+ * (only the current due month is then allowed).
+ */
+export function resolvePreviousPickerlDueMonth(
+  records: ReadonlyArray<{
+    inspected_on: Date | string;
+    plaketten_valid_until_year: number;
+    plaketten_valid_until_month: number;
+  }>,
+): string | null {
+  const ordered = [...records].sort(
+    (left, right) =>
+      new Date(left.inspected_on).getTime() -
+      new Date(right.inspected_on).getTime(),
+  );
+  const previous = ordered[ordered.length - 2];
+  if (!previous) {
+    return null;
+  }
+  return `${previous.plaketten_valid_until_year}-${String(previous.plaketten_valid_until_month).padStart(2, '0')}`;
+}
+
+/**
+ * Rejects an explicit contact timestamp in the future (beyond clock
+ * tolerance) or more than 12 months before the due month. The lower bound is
+ * anchored at the earlier of the due month and the current month, so a due
+ * month far ahead never makes a recent contact "too old".
  */
 export function assertPickerlContactTimestamp(params: {
   contactedAt: Date;
@@ -37,10 +68,9 @@ export function assertPickerlContactTimestamp(params: {
   if (!currentDueMonth || !DUE_MONTH_PATTERN.test(currentDueMonth)) {
     return;
   }
-  const earliest = shiftMonth(
-    currentDueMonth,
-    -PICKERL_CONTACT_MAX_MONTHS_BEFORE_DUE,
-  );
+  const nowMonth = monthOf(now);
+  const anchor = currentDueMonth < nowMonth ? currentDueMonth : nowMonth;
+  const earliest = shiftMonth(anchor, -PICKERL_CONTACT_MAX_MONTHS_BEFORE_DUE);
   const [year, month] = earliest.split('-').map(Number);
   const earliestStart = new Date(Date.UTC(year, month - 1, 1));
   if (contactedAt.getTime() < earliestStart.getTime()) {
@@ -53,19 +83,19 @@ export function assertPickerlContactTimestamp(params: {
 
 /**
  * An explicit due month must be a real month (01-12) and equal the vehicle's
- * current due month or the one 12 months earlier. `null` stays allowed.
+ * current or previous due month. `null` stays allowed.
  */
 export function assertPickerlContactDueMonth(
   dueMonth: string | null,
   currentDueMonth: string | null,
+  previousDueMonth: string | null = null,
 ): void {
   if (dueMonth === null) {
     return;
   }
-  const allowed =
-    currentDueMonth && DUE_MONTH_PATTERN.test(currentDueMonth)
-      ? [currentDueMonth, shiftMonth(currentDueMonth, -12)]
-      : [];
+  const allowed = [currentDueMonth, previousDueMonth].filter(
+    (value): value is string => !!value && DUE_MONTH_PATTERN.test(value),
+  );
   if (!DUE_MONTH_PATTERN.test(dueMonth) || !allowed.includes(dueMonth)) {
     throw new BadRequestException({
       code: 'PICKERL_DUE_MONTH_INVALID',
