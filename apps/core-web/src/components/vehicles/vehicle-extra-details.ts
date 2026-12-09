@@ -1,8 +1,17 @@
-import type { Vehicle } from '@/api/types'
 import type { VehicleRegulatoryValues } from './VehicleRegulatorySection'
 
-/** True when an existing vehicle already carries a value in the fields hidden under "Weitere Angaben". */
-export function hasVehicleExtraDetails(vehicle?: Vehicle): boolean {
+type ExtraDetailFields = {
+    engine_code?: string | null
+    first_registration_date?: string | null
+    co2_wltp_g_km?: number | null
+    co2_nedc_g_km?: number | null
+    typenschein_no?: string | null
+    nova_class?: string | null
+    emission_class?: string | null
+}
+
+/** True when a vehicle (or a refused create draft) already carries a value in the fields hidden under "Weitere Angaben". */
+export function hasVehicleExtraDetails(vehicle?: ExtraDetailFields): boolean {
     if (!vehicle) return false
     return [
         vehicle.engine_code,

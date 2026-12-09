@@ -194,15 +194,19 @@ describe('InventoryValuationService', () => {
           },
         ]);
 
-      const prepared = await service.prepareAndLockBatch(mockPrisma, TENANT_ID, [
-        {
-          itemId: ITEM_ID,
-          siteId: SITE_ID,
-          quantity: 5,
-          type: TransactionType.PURCHASE_RECEIPT,
-          costBasis: 20,
-        },
-      ]);
+      const prepared = await service.prepareAndLockBatch(
+        mockPrisma,
+        TENANT_ID,
+        [
+          {
+            itemId: ITEM_ID,
+            siteId: SITE_ID,
+            quantity: 5,
+            type: TransactionType.PURCHASE_RECEIPT,
+            costBasis: 20,
+          },
+        ],
+      );
       await prepared.commit(new Map([[0, BigInt(11)]]));
 
       expect(mockPrisma.inventoryTransaction.findMany).not.toHaveBeenCalled();
@@ -237,15 +241,19 @@ describe('InventoryValuationService', () => {
           },
         ]);
 
-      const prepared = await service.prepareAndLockBatch(mockPrisma, TENANT_ID, [
-        {
-          itemId: ITEM_ID,
-          siteId: SITE_ID,
-          quantity: 10,
-          type: TransactionType.PURCHASE_RECEIPT,
-          costBasis: 20,
-        },
-      ]);
+      const prepared = await service.prepareAndLockBatch(
+        mockPrisma,
+        TENANT_ID,
+        [
+          {
+            itemId: ITEM_ID,
+            siteId: SITE_ID,
+            quantity: 10,
+            type: TransactionType.PURCHASE_RECEIPT,
+            costBasis: 20,
+          },
+        ],
+      );
       await prepared.commit(new Map([[0, BigInt(12)]]));
 
       expect(mockPrisma.inventoryTransaction.findMany).not.toHaveBeenCalled();

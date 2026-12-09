@@ -8924,6 +8924,13 @@ export interface components {
         /** @enum {string} */
         TransactionType: "PURCHASE_RECEIPT" | "SALE_ISSUE" | "ADJUSTMENT" | "TRANSFER_IN" | "TRANSFER_OUT" | "INITIAL_BALANCE" | "WORKSHOP_CONSUMPTION";
         /** @enum {string} */
+        LedgerReferenceKind: "MANUAL_RECEIPT" | "MANUAL_ADJUSTMENT" | "MANUAL_REVERSAL" | "REVALUATION" | "OPENING_STOCK" | "TRANSFER" | "STOCK_TRANSFER" | "PURCHASE_ORDER" | "INVENTORY_COUNT" | "INVOICE" | "DELIVERY_NOTE" | "WORK_ORDER" | "OTHER";
+        InventoryTransactionReferenceDto: {
+            kind: components["schemas"]["LedgerReferenceKind"];
+            number: string | null;
+            document_id: string | null;
+        };
+        /** @enum {string} */
         StockAdjustmentReason: "INVENTORY_COUNT" | "BREAKAGE" | "SHRINKAGE" | "FOUND" | "BOOKING_ERROR" | "OTHER";
         InventoryTransactionItemDto: {
             sku: string;
@@ -8938,6 +8945,7 @@ export interface components {
             quantity: string;
             type: components["schemas"]["TransactionType"];
             reference_id?: string | null;
+            reference?: components["schemas"]["InventoryTransactionReferenceDto"];
             cost_basis?: string | null;
             extended_value?: string | null;
             reason?: components["schemas"]["StockAdjustmentReason"] | null;
@@ -10234,6 +10242,8 @@ export interface components {
             customer_id?: string | null;
             /** Format: date */
             first_registration_date?: string | null;
+            mileage?: number | null;
+            color?: string | null;
             co2_wltp_g_km?: number | null;
             co2_nedc_g_km?: number | null;
             typenschein_no?: string | null;
@@ -10809,6 +10819,10 @@ export interface components {
             year: number;
             vin?: string | null;
             plate?: string | null;
+            /** Format: date */
+            first_registration_date?: string | null;
+            mileage?: number | null;
+            color?: string | null;
         };
         CustomerVehiclePartyVehicleDto: {
             id: string;
@@ -12271,6 +12285,8 @@ export interface components {
             customer_id?: string | null;
             /** Format: date */
             first_registration_date?: string | null;
+            mileage?: number | null;
+            color?: string | null;
             co2_wltp_g_km?: number | null;
             co2_nedc_g_km?: number | null;
             typenschein_no?: string | null;
@@ -12327,6 +12343,8 @@ export interface components {
             customer_id?: string | null;
             /** Format: date */
             first_registration_date?: string | null;
+            mileage?: number | null;
+            color?: string | null;
             co2_wltp_g_km?: number | null;
             co2_nedc_g_km?: number | null;
             typenschein_no?: string | null;
@@ -13796,6 +13814,10 @@ export interface components {
             mileage?: number;
             key_number?: string;
             registration_certificate_no?: string;
+            /** Format: date */
+            first_registration_date?: string;
+            fuel_type?: string;
+            power_kw?: number;
             purchase_price: number;
             location_id?: string;
         };
@@ -13814,6 +13836,10 @@ export interface components {
             mileage?: number;
             key_number?: string;
             registration_certificate_no?: string;
+            /** Format: date */
+            first_registration_date?: string;
+            fuel_type?: string;
+            power_kw?: number;
             purchase_price?: number;
             location_id?: Record<string, never>;
             /** @description Target site ID to retarget vehicle purchase to (DRAFT only) */
