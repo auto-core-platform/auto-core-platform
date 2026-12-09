@@ -7,6 +7,7 @@ import { normalizePurchaseOrderDecimals } from "./purchase-order-decimals";
 import type { DataTableQueryParams } from "@/hooks/useDataTableQuery";
 import { buildDataTableUrl } from "./data-table-query";
 import { inventoryKeys } from "./inventory";
+import { purchaseInvoiceKeys } from "./usePurchaseInvoices";
 import type { CursorListQueryParams } from "./cursor-list";
 import { readOffsetPage } from "./cursor-recovery";
 import { readScopedOffset, scopedOffsetKey } from "./offset-scope-gate";
@@ -156,6 +157,7 @@ export function useReceiveGoods() {
         // A receipt moves the order between status chips: list and counts must refetch.
         queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all }),
         queryClient.invalidateQueries({ queryKey: inventoryKeys.all }),
+        queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.unbilledAll() }),
       ]),
   });
 }
