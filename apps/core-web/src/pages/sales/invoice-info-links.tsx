@@ -51,12 +51,13 @@ export function InvoiceVehicleRow({ invoice }: { invoice: Invoice }) {
 function WorkshopOriginRow({ orderId, canRead }: { orderId: string; canRead: boolean }) {
   const { t } = useTranslation('sales')
   const { data } = useWorkshopOrder(canRead ? orderId : '')
-  const number = canRead ? data?.order_number : undefined
+  if (!canRead) return null
+  const number = data?.order_number
   return (
     <RecordRow
       label={t('invoices.detail.workshopOrder')}
       text={number ?? '–'}
-      to={canRead ? APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', orderId) : null}
+      to={APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', orderId)}
     />
   )
 }
@@ -64,12 +65,13 @@ function WorkshopOriginRow({ orderId, canRead }: { orderId: string; canRead: boo
 function SalesOriginRow({ orderId, canRead }: { orderId: string; canRead: boolean }) {
   const { t } = useTranslation('sales')
   const { data } = useSalesOrder(canRead ? orderId : '')
-  const number = canRead ? data?.order_number : undefined
+  if (!canRead) return null
+  const number = data?.order_number
   return (
     <RecordRow
       label={t('invoices.detail.salesOrder')}
       text={number ?? '–'}
-      to={canRead ? APP_ROUTE_PATHS.salesOrderDetail.replace(':id', orderId) : null}
+      to={APP_ROUTE_PATHS.salesOrderDetail.replace(':id', orderId)}
     />
   )
 }
