@@ -277,6 +277,9 @@ test.describe('Inventory — blank SKU/name field errors (AUT-1463)', () => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-1/history'), (route) =>
       route.fulfill({ json: [] }),
     );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-1/stock-other-sites'), (route) =>
+      route.fulfill({ json: [] }),
+    );
   }
 
   function collectProblems(page: Page) {
