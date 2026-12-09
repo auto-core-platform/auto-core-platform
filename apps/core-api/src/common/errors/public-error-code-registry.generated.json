@@ -2387,6 +2387,18 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_ORDER_QTY_TOO_LARGE": {
+      "public": true,
+      "params": [
+        "max"
+      ]
+    },
+    "PURCHASE_ORDER_UNIT_COST_TOO_LARGE": {
+      "public": true,
+      "params": [
+        "max"
+      ]
+    },
     "PURCHASE_PAYMENT_ALREADY_CANCELLED": {
       "public": true,
       "params": []
