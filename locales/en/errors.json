@@ -571,6 +571,7 @@
     "PURCHASE_INVOICE_DUPLICATE_NUMBER": "A bill with this vendor bill number already exists for this vendor.",
     "PURCHASE_INVOICE_QUANTITY_NOT_POSITIVE": "The quantity of a line with a purchase order item must be greater than 0.",
     "PURCHASE_ORDER_COMPLETED_READ_ONLY": "This purchase order is completed and can no longer be changed. Create a new order for the vendor instead.",
+    "PURCHASE_ORDER_NO_ITEMS": "Add at least one item before marking the order as sent.",
     "PURCHASE_PAYMENT_ALREADY_CANCELLED": "The payment is already cancelled.",
     "PURCHASE_PAYMENT_AMOUNT_INVALID": "The payment amount must be greater than zero.",
     "PURCHASE_PAYMENT_DATE_INVALID": "The payment date must not be in the future.",

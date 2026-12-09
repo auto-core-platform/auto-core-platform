@@ -2346,6 +2346,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_ORDER_NO_ITEMS": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_PAYMENT_ALREADY_CANCELLED": {
       "public": true,
       "params": []

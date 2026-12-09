@@ -6,6 +6,7 @@ import type { PurchaseOrder } from "@/api/types";
 import { StatusBadge } from "@/components/status/StatusBadge";
 import { DocumentSaveIndicator } from "@/components/document-save/DocumentSaveIndicator";
 import type { DocumentSaveStatus } from "@/hooks/useDebouncedAutoSave";
+import { InfoHint } from "@/components/ui/info-hint";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { RegistryActionButton } from "@/features/actions/RegistryActionButton";
 import {
@@ -60,6 +61,12 @@ export function PurchaseOrderHeader({
           {po.status === "DRAFT" && <DocumentSaveIndicator status={saveStatus} />}
           <StatusBadge status={po.status} />
 
+          {po.status === "DRAFT" && po.items.length === 0 && (
+            <InfoHint label={t("purchaseOrders.detail.noItemsHintLabel")} data-testid="po-no-items-hint">
+              {t("purchaseOrders.detail.noItemsHint")}
+            </InfoHint>
+          )}
+
           <RegistryActionButton
             action={actions.markAsSent}
             record={record}
@@ -89,6 +96,7 @@ export function PurchaseOrderHeader({
             runContext={runContext}
             access={access}
             variant="default"
+            whenUnavailable="disable"
             className="max-sm:min-h-11"
             showIcon={false}
           />
