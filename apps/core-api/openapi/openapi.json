@@ -41457,6 +41457,29 @@
             "nullable": true,
             "description": "Own mechanic of the task; it takes precedence over the order mechanic."
           },
+          "runningSince": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "Start of the open labor entry; null when nobody is clocked in."
+          },
+          "runningMechanicName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name of the mechanic with the open labor entry."
+          },
+          "pauseReason": {
+            "type": "string",
+            "enum": [
+              "WAITING_PARTS",
+              "WAITING_CUSTOMER",
+              "AUTO_SHIFT_CLOSE",
+              "SWITCHED_TO_HIGHER_PRIORITY",
+              "OTHER"
+            ],
+            "nullable": true,
+            "description": "Reason of the latest pause while the task is paused or waiting."
+          },
           "lineItems": {
             "type": "array",
             "items": {

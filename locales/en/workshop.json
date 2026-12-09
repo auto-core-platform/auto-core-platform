@@ -496,7 +496,27 @@
     "scheduleOverdueHours": "Overdue by {{count}} h",
     "scheduleOverdueDays": "Overdue by {{count}} d",
     "scheduleStartMissed": "Start missed",
-    "scheduleWindowAria": "Scheduled {{window}}"
+    "scheduleWindowAria": "Scheduled {{window}}",
+    "progress": "{{done}}/{{total}} tasks",
+    "progressAria": "{{done}} of {{total}} tasks done",
+    "tasksToggle": "Show or hide tasks",
+    "runningSince": "Running since {{time}} ({{name}})",
+    "paused": "Paused: {{reason}}",
+    "pauseReasons": {
+      "WAITING_PARTS": "waiting for parts",
+      "WAITING_CUSTOMER": "waiting for customer",
+      "AUTO_SHIFT_CLOSE": "shift end",
+      "SWITCHED_TO_HIGHER_PRIORITY": "switched to higher priority",
+      "OTHER": "other"
+    },
+    "taskStatus": {
+      "NOT_STARTED": "Open",
+      "IN_PROGRESS": "In progress",
+      "WAITING_PARTS": "Waiting for parts",
+      "WAITING_CUSTOMER": "Waiting for customer",
+      "PAUSED": "Paused",
+      "DONE": "Done"
+    }
   },
   "planner": {
     "viewMode": {

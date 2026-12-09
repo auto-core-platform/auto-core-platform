@@ -20,6 +20,7 @@ import {
   getBoardScheduleDelay,
   splitOverdueDuration,
 } from '@/pages/workshop/workshop-board-schedule'
+import { WorkshopOrderProgress } from './WorkshopOrderProgress'
 import type {
   BoardAssignmentTarget,
   BoardOrder,
@@ -207,6 +208,8 @@ export function WorkshopOrderCardContent({
       <TaskMechanicsLine orderId={order.id} names={taskMechanicNames} />
 
       <OrderSchedule order={order} />
+
+      <WorkshopOrderProgress order={order} />
 
       {/* Badges and quick assign */}
       <div className="flex items-center gap-1.5 mt-2 flex-wrap">
