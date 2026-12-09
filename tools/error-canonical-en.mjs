@@ -363,8 +363,6 @@ export const CANONICAL_EN_MESSAGES = {
     'The supplier name is missing. Enter a name for this row.',
   IMPORT_VENDOR_PART_NO_WITHOUT_VENDOR:
     'The supplier item number needs a supplier. Enter the supplier or remove the number.',
-  IMPORT_VENDOR_PLACEHOLDER_EMAIL:
-    'The email address is missing. A placeholder address was used instead.',
   IMPORT_VIN_CHECK_DIGIT:
     'The VIN check digit is invalid. Check the VIN; import is possible with a warning.',
   IMPORT_VIN_INVALID:
