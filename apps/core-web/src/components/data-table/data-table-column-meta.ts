@@ -23,6 +23,11 @@ type DataTableColumnMeta = {
   filter?: DataTableFilterMeta
   /** Right-aligned with tabular figures. */
   numeric?: boolean
+  /**
+   * Starts hidden from 768 to 1023 px (tablets), but only in a local, per-table state that is not written to `?cols=`,
+   * so a shared link or saved view means the same on every width. The column menu can still show the column.
+   */
+  hideOnTablet?: boolean
 }
 
 export function getDataTableColumnMeta(columnDef: { meta?: unknown }): DataTableColumnMeta {
