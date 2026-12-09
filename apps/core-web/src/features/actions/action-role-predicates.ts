@@ -225,6 +225,36 @@ export function canManagePurchaseOrders(access: Access | null | undefined): bool
   return isSignedInMember(access) && !isMechanicProfile(access)
 }
 
+/** Purchase order actions follow their own permission; reading alone offers no action button (AUT-1554). */
+export function canCreatePurchaseOrder(access: Access | null | undefined): boolean {
+  return can(access, 'purchase.order.create')
+}
+
+export function canReadPurchaseOrder(access: Access | null | undefined): boolean {
+  return can(access, 'purchase.order.read')
+}
+
+export function canUpdatePurchaseOrder(access: Access | null | undefined): boolean {
+  return can(access, 'purchase.order.update')
+}
+
+export function canDeletePurchaseOrder(access: Access | null | undefined): boolean {
+  return can(access, 'purchase.order.delete')
+}
+
+export function canSendPurchaseOrder(access: Access | null | undefined): boolean {
+  return can(access, 'purchase.order.send')
+}
+
+export function canReceivePurchaseOrder(access: Access | null | undefined): boolean {
+  return can(access, 'purchase.order.receive')
+}
+
+/** "Create bill" on an order opens the bill form, which needs the bill permission (not the order one). */
+export function canCreateBillFromPurchaseOrder(access: Access | null | undefined): boolean {
+  return can(access, 'purchase.invoice.create')
+}
+
 export function canManageVendors(access: Access | null | undefined): boolean {
   return isSignedInMember(access) && !isMechanicProfile(access)
 }

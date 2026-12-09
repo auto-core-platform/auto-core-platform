@@ -32,7 +32,7 @@ describe('Inventory item mutations (e2e)', () => {
   let adminUserId: string;
 
   beforeEach(async () => {
-    app = await createE2eApp();
+    app = await createE2eApp(undefined, { productionErrorFilter: true });
 
     prisma = app.get(PrismaService);
     testTenant = await createTestTenant(prisma, 'inventory-mutations');
@@ -117,6 +117,45 @@ describe('Inventory item mutations (e2e)', () => {
       reference_id: 'manual-receipt',
     });
   });
+
+  it.each([
+    ['receive', 99_999_999, { quantity: 99_999_999 }],
+    ['receive', 100_000.001, { quantity: 100_000.001 }],
+    [
+      'adjust',
+      99_999_999,
+      { quantity: 99_999_999, reason: StockAdjustmentReason.FOUND },
+    ],
+    [
+      'adjust',
+      -99_999_999,
+      { quantity: -99_999_999, reason: StockAdjustmentReason.SHRINKAGE },
+    ],
+    [
+      'adjust',
+      99_999_999,
+      {
+        countedQuantity: 99_999_999,
+        expectedQuantity: 0,
+        reason: StockAdjustmentReason.INVENTORY_COUNT,
+      },
+    ],
+  ])(
+    'answers %s with quantity %s with 400 STOCK_QUANTITY_TOO_LARGE, not 500',
+    async (route, _quantity, body) => {
+      await request(app.getHttpServer())
+        .post(`/api/inventory/${catalogItemId}/${route}`)
+        .set('Authorization', `Bearer ${authTokenAdmin}`)
+        .send({ locationId: binLocationId, ...body })
+        .expect(400)
+        .expect((res) => {
+          expect(res.body).toMatchObject({
+            code: 'STOCK_QUANTITY_TOO_LARGE',
+            max: '100000',
+          });
+        });
+    },
+  );
 
   describe('AUT-1454 ledger paging', () => {
     const LEDGER_SIZE = 25;

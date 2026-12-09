@@ -6,7 +6,7 @@ import { useUpdatePODeliveryDate } from '@/api/purchase-orders'
 import type { PurchaseOrder } from '@/api/types'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Input } from '@/components/ui/input'
-import { canManagePurchaseOrders } from '@/features/actions/action-role-predicates'
+import { canUpdatePurchaseOrder } from '@/features/actions/action-role-predicates'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDate } from '@/lib/format'
 import { deliveryDayOf, isPlausibleDeliveryDay, isPurchaseOrderOverdue } from './purchase-order-delivery'
@@ -24,7 +24,7 @@ export function PurchaseOrderDeliveryFields({ po }: { po: PurchaseOrder }) {
   const update = useUpdatePODeliveryDate()
   const [failedSaves, setFailedSaves] = useState(0)
   const day = deliveryDayOf(po)
-  const editable = canManagePurchaseOrders(access) && po.status !== 'COMPLETED'
+  const editable = canUpdatePurchaseOrder(access) && po.status !== 'COMPLETED'
 
   // A native date input fires `change` per typed segment; only a finished entry (blur or Enter) is saved.
   const commit = (input: HTMLInputElement) => {
