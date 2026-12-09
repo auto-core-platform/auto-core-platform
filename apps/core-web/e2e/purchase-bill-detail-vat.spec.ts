@@ -63,8 +63,8 @@ test.describe('AUT-1532: Eingangsrechnung Detail mit Netto, USt und Brutto', () 
       await expect(table.getByRole('columnheader', { name })).toBeVisible()
     }
     const row = table.getByRole('row', { name: /Bremsscheibe/ })
-    const taxIndex = (await table.getByRole('columnheader').allTextContents()).findIndex((text) => text.trim() === COLUMNS.taxPercent)
-    await expect(row.getByRole('cell').nth(taxIndex)).toHaveText('20')
+    // Columns: description, quantity, unit price, USt (%), net, gross
+    await expect(row.getByRole('cell').nth(4)).toHaveText('20')
     await expect(row).toContainText('636,00')
     await expect(row).toContainText('763,20')
 
