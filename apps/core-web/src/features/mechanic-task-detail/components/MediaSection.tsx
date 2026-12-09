@@ -2,8 +2,7 @@ import type { RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Camera, Loader2, Upload } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import type { UploadState } from '../types'
+import type { MediaAttachment, UploadState } from '../types'
 
 type MediaSectionProps = {
   uploadState: UploadState
@@ -12,6 +11,8 @@ type MediaSectionProps = {
   onPickFile: () => void
   onPickPhoto: () => void
   onFileSelected: (file: File) => void
+  attachments?: MediaAttachment[]
+  attachedCount?: number
 }
 
 export function MediaSection({
@@ -21,6 +22,8 @@ export function MediaSection({
   onPickFile,
   onPickPhoto,
   onFileSelected,
+  attachments = [],
+  attachedCount = attachments.length,
 }: MediaSectionProps) {
   const { t } = useTranslation('workshop')
   const uploading = uploadState === 'uploading'
@@ -31,11 +34,8 @@ export function MediaSection({
   }
 
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <CardTitle className="text-base">{t('mechanic.taskDetail.media.title')}</CardTitle>
-      </CardHeader>
-      <CardContent>
+    <div>
+      <p className="mb-2 text-sm font-medium">{t('mechanic.taskDetail.media.title')}</p>
         <div className="flex flex-wrap items-center gap-3">
           <Button className="min-h-11 gap-2" disabled={uploading} onClick={onPickPhoto}>
             {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
@@ -62,6 +62,26 @@ export function MediaSection({
           )}
         </div>
         <p className="mt-2 text-xs text-muted-foreground">{t('mechanic.taskDetail.media.acceptedTypes')}</p>
+        {attachedCount > 0 && (
+          <div className="mt-3">
+            <p className="text-sm text-muted-foreground">
+              {t('mechanic.taskDetail.media.attached', { count: attachedCount })}
+            </p>
+            {attachments.length > 0 && (
+            <ul className="mt-2 flex flex-wrap gap-2" aria-label={t('mechanic.taskDetail.media.attachedList')}>
+              {attachments.map((item) => (
+                <li key={item.id} className="h-16 w-16 overflow-hidden rounded-md border border-border bg-muted">
+                  {item.previewUrl ? (
+                    <img src={item.previewUrl} alt={item.name} className="h-full w-full object-cover" />
+                  ) : (
+                    <span className="block break-all p-1 text-xs">{item.name}</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+            )}
+          </div>
+        )}
         <input
           ref={fileInputRef}
           type="file"
@@ -78,7 +98,6 @@ export function MediaSection({
           className="hidden"
           onChange={handleChange}
         />
-      </CardContent>
-    </Card>
+    </div>
   )
 }

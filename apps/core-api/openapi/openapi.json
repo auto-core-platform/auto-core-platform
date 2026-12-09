@@ -45983,6 +45983,16 @@
             "type": "string",
             "nullable": true
           },
+          "orderScheduledStartAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "Order appointment start (ISO instant). No customer data."
+          },
+          "orderScheduledEndAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "Order promised completion / pickup time (ISO instant)."
+          },
           "hasOpenLaborEntry": {
             "type": "boolean",
             "description": "True when the requesting mechanic has an open labor entry."
@@ -46226,6 +46236,13 @@
             "type": "boolean",
             "description": "True while open part lines or reservations block completing the task (same gate as the complete endpoint)."
           },
+          "mediaIds": {
+            "description": "Ids of the media this mechanic uploaded for the task; a finding without explicit media_ids carries all of them.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "lineItems": {
             "type": "array",
             "items": {
@@ -46378,7 +46395,7 @@
             "description": "Idempotency key. A duplicate submit with the same command_id returns the original proposal."
           },
           "media_ids": {
-            "description": "Workshop media ids uploaded by this mechanic for the task. Foreign or closed-task media is rejected.",
+            "description": "Workshop media ids uploaded by this mechanic for the task. Omitted: all authorized task media are attached. Empty list: no media. Foreign or closed-task media is rejected.",
             "type": "array",
             "items": {
               "type": "string",
