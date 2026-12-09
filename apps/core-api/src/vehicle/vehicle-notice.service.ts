@@ -21,6 +21,11 @@ import type {
   ResolveVehicleNoticeDto,
   UpdateVehicleNoticeDto,
 } from './dto/vehicle-notice.dto.js';
+import {
+  openNoticeScope,
+  openNoticeStateFilter,
+  summarizeOpenNoticeActions,
+} from './vehicle-notice-open.query.js';
 import { writeNoticeAudit } from './vehicle-notice-audit.js';
 import {
   NOTICE_ORDER_SELECT,
@@ -74,22 +79,12 @@ export class VehicleNoticeService {
     const tenantId = await this.tenantContext.getTenantId();
     const page = query.page ?? 1;
     const limit = query.limit ?? DEFAULT_PAGE_SIZE;
+    const scope = openNoticeScope(tenantId, query);
     const where: Prisma.VehicleNoticeWhereInput = {
-      tenant_id: tenantId,
-      status: VehicleNoticeStatus.OPEN,
-      type: query.type
-        ? VehicleNoticeType[query.type]
-        : { in: [VehicleNoticeType.CAMPAIGN, VehicleNoticeType.RECALL] },
-      ...(query.external_ref
-        ? {
-            external_ref: { contains: query.external_ref, mode: 'insensitive' },
-          }
-        : {}),
-      ...(query.make
-        ? { vehicle: { make: { equals: query.make, mode: 'insensitive' } } }
-        : {}),
+      ...scope,
+      ...openNoticeStateFilter(query.state),
     };
-    const [rows, total] = await Promise.all([
+    const [rows, total, actions] = await Promise.all([
       this.prisma.vehicleNotice.findMany({
         where,
         include: {
@@ -109,6 +104,7 @@ export class VehicleNoticeService {
         take: limit,
       }),
       this.prisma.vehicleNotice.count({ where }),
+      summarizeOpenNoticeActions(this.prisma, scope),
     ]);
     return {
       data: rows.map((row) => ({
@@ -118,6 +114,7 @@ export class VehicleNoticeService {
       total,
       page,
       limit,
+      actions,
     };
   }
 

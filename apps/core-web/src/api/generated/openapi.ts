@@ -15622,6 +15622,8 @@ export interface components {
         /** @enum {string} */
         VehicleActionNoticeType: "CAMPAIGN" | "RECALL";
         /** @enum {string} */
+        OpenVehicleNoticeState: "OPEN" | "PLANNED" | "DONE" | "DISMISSED";
+        /** @enum {string} */
         VehicleNoticeStatus: "OPEN" | "DONE" | "DISMISSED";
         OpenVehicleNoticeVehicleDto: {
             id: string;
@@ -15654,11 +15656,28 @@ export interface components {
             updatedAt: string;
             vehicle: components["schemas"]["OpenVehicleNoticeVehicleDto"];
         };
+        OpenVehicleNoticeActionDto: {
+            external_ref: string | null;
+            type: components["schemas"]["VehicleActionNoticeType"];
+            title: string;
+            /** Format: date */
+            due_date: string | null;
+            /** @description Vehicles affected: all states. */
+            total: number;
+            /** @description Open and not yet planned. */
+            open: number;
+            /** @description Open with a planned workshop order. */
+            planned: number;
+            done: number;
+            dismissed: number;
+        };
         OpenVehicleNoticesResponseDto: {
             data: components["schemas"]["OpenVehicleNoticeItemDto"][];
             total: number;
             page: number;
             limit: number;
+            /** @description Counts per action over all states, tenant-scoped. */
+            actions: components["schemas"]["OpenVehicleNoticeActionDto"][];
         };
         VehicleNoticeResponseDto: {
             id: string;
@@ -30229,12 +30248,16 @@ export interface operations {
     VehicleNoticeController_listOpen: {
         parameters: {
             query?: {
+                /** @description Exact campaign code of one action (summary row click). */
+                action_ref?: string;
                 /** @description Campaign code, case-insensitive part. */
                 external_ref?: string;
                 limit?: number;
                 /** @description Vehicle make, case-insensitive. */
                 make?: string;
                 page?: number;
+                /** @description OPEN = open and not planned, PLANNED = open with a workshop order, DONE, DISMISSED. Omitted = open incl. planned. */
+                state?: components["schemas"]["OpenVehicleNoticeState"];
                 type?: components["schemas"]["VehicleActionNoticeType"];
             };
             header?: never;

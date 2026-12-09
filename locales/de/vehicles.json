@@ -431,12 +431,34 @@
     "title": "Offene Aktionen",
     "filters": {
       "code": "Aktionscode",
-      "make": "Marke"
+      "make": "Marke",
+      "state": "Status"
     },
     "loadFailed": "Aktionen konnten nicht geladen werden.",
     "empty": "Keine offenen Aktionen.",
     "previous": "Zurück",
     "next": "Weiter",
-    "pageOf": "Seite {{page}} von {{pageCount}}"
+    "pageOf": "Seite {{page}} von {{pageCount}}",
+    "summaryTitle": "Je Aktion",
+    "total": "Treffer: {{count}}",
+    "noRef": "Ohne Code",
+    "due": "Fällig {{date}}",
+    "progress": "Erledigt {{done}} von {{total}}",
+    "selectAction": "Fälle der Aktion {{name}} anzeigen",
+    "counts": {
+      "total": "Fahrzeuge",
+      "open": "Offen",
+      "planned": "Geplant",
+      "done": "Erledigt",
+      "dismissed": "Verworfen"
+    },
+    "states": {
+      "active": "Offen + geplant",
+      "OPEN": "Offen",
+      "PLANNED": "Geplant",
+      "DONE": "Erledigt",
+      "DISMISSED": "Verworfen"
+    },
+    "emptyState": "Keine Fälle mit diesem Status."
   }
 }

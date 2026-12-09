@@ -112,6 +112,52 @@ test.describe('Vehicle notices (AUT-642)', () => {
     await attach(page, testInfo, 'open-campaigns-list-de-375')
   })
 
+  test('375px: "Offene Aktionen" shows counters per action, filters by action and retrieves done cases', async ({ page }, testInfo) => {
+    const seen: URL[] = []
+    const action = {
+      external_ref: 'SYN-CAMP-1',
+      type: 'CAMPAIGN',
+      title: campaign.title,
+      due_date: '2027-03-31',
+      total: 25,
+      open: 21,
+      planned: 2,
+      done: 1,
+      dismissed: 1,
+    }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-notices/open'), (route) => {
+      const url = new URL(route.request().url())
+      seen.push(url)
+      const done = url.searchParams.get('state') === 'DONE'
+      const row = { ...campaign, status: done ? 'DONE' : 'OPEN', vehicle: { id: vehicle.id, make: 'Skoda', model: 'Octavia', plate: 'W-642QA', vin: null } }
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: [row], total: done ? 1 : 23, page: 1, limit: 25, actions: [action, { ...action, external_ref: 'SYN-RC-2', type: 'RECALL', title: 'Synthetic recall', total: 3, open: 3, planned: 0, done: 0, dismissed: 0 }] }),
+      })
+    })
+    await page.goto('/vehicles/open-campaigns')
+
+    const card = page.getByTestId('open-campaigns-action').first()
+    await expect(card).toContainText(`${deVehicles.openCampaigns.counts.total} 25`)
+    await expect(card).toContainText(`${deVehicles.openCampaigns.counts.planned} 2`)
+    await expect(page.getByTestId('open-campaigns-total')).toHaveText('Treffer: 23')
+    expect(await controlsShorterThan44(page.getByTestId('open-campaigns-summary'))).toEqual([])
+    await expectNoPageScroll(page)
+    await attach(page, testInfo, 'open-campaigns-summary-de-375')
+
+    await card.click()
+    await expect.poll(() => seen.some((url) => url.searchParams.get('action_ref') === 'SYN-CAMP-1')).toBe(true)
+    await expect(card).toHaveAttribute('aria-pressed', 'true')
+
+    await page.getByLabel(deVehicles.openCampaigns.filters.state).selectOption('DONE')
+    await expect.poll(() => seen.some((url) => url.searchParams.get('state') === 'DONE')).toBe(true)
+    await expect(page.getByTestId('open-campaigns-list').getByText(deVehicles.openCampaigns.states.DONE)).toBeVisible()
+    await expect(page.getByTestId('open-campaigns-total')).toHaveText('Treffer: 1')
+    await expectNoPageScroll(page)
+    await attach(page, testInfo, 'open-campaigns-action-done-filter-de-375')
+  })
+
   test('375px: "Offene Aktionen" shows the empty state', async ({ page }) => {
     await mockJson(page, '/api/vehicle-notices/open', { data: [], total: 0, page: 1, limit: 25 })
     await page.goto('/vehicles/open-campaigns')

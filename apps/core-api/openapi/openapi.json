@@ -18441,6 +18441,15 @@
         "operationId": "VehicleNoticeController_listOpen",
         "parameters": [
           {
+            "name": "action_ref",
+            "required": false,
+            "in": "query",
+            "description": "Exact campaign code of one action (summary row click).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "external_ref",
             "required": false,
             "in": "query",
@@ -18477,6 +18486,15 @@
               "minimum": 1,
               "default": 1,
               "type": "number"
+            }
+          },
+          {
+            "name": "state",
+            "required": false,
+            "in": "query",
+            "description": "OPEN = open and not planned, PLANNED = open with a workshop order, DONE, DISMISSED. Omitted = open incl. planned.",
+            "schema": {
+              "$ref": "#/components/schemas/OpenVehicleNoticeState"
             }
           },
           {
@@ -52002,6 +52020,15 @@
           "RECALL"
         ]
       },
+      "OpenVehicleNoticeState": {
+        "type": "string",
+        "enum": [
+          "OPEN",
+          "PLANNED",
+          "DONE",
+          "DISMISSED"
+        ]
+      },
       "VehicleNoticeStatus": {
         "type": "string",
         "enum": [
@@ -52135,6 +52162,59 @@
           "vehicle"
         ]
       },
+      "OpenVehicleNoticeActionDto": {
+        "type": "object",
+        "properties": {
+          "external_ref": {
+            "type": "string",
+            "nullable": true
+          },
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleActionNoticeType"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "due_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "total": {
+            "type": "number",
+            "description": "Vehicles affected: all states."
+          },
+          "open": {
+            "type": "number",
+            "description": "Open and not yet planned."
+          },
+          "planned": {
+            "type": "number",
+            "description": "Open with a planned workshop order."
+          },
+          "done": {
+            "type": "number"
+          },
+          "dismissed": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "external_ref",
+          "type",
+          "title",
+          "due_date",
+          "total",
+          "open",
+          "planned",
+          "done",
+          "dismissed"
+        ]
+      },
       "OpenVehicleNoticesResponseDto": {
         "type": "object",
         "properties": {
@@ -52152,13 +52232,21 @@
           },
           "limit": {
             "type": "number"
+          },
+          "actions": {
+            "description": "Counts per action over all states, tenant-scoped.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpenVehicleNoticeActionDto"
+            }
           }
         },
         "required": [
           "data",
           "total",
           "page",
-          "limit"
+          "limit",
+          "actions"
         ]
       },
       "VehicleNoticeResponseDto": {

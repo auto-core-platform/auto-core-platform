@@ -1,0 +1,126 @@
+import { Prisma, VehicleNoticeStatus, VehicleNoticeType } from '@prisma/client';
+import type {
+  ListOpenVehicleNoticesQueryDto,
+  OpenVehicleNoticeActionDto,
+} from './dto/vehicle-notice.dto.js';
+import { dateToDay } from './vehicle-party-date.util.js';
+
+const ACTION_TYPES = [VehicleNoticeType.CAMPAIGN, VehicleNoticeType.RECALL];
+const ACTION_GROUP_BY = ['external_ref', 'type', 'title'] as const;
+
+/** Tenant, type, make and campaign code scope shared by the case list and the per-action summary. */
+export function openNoticeScope(
+  tenantId: string,
+  query: ListOpenVehicleNoticesQueryDto,
+): Prisma.VehicleNoticeWhereInput {
+  return {
+    tenant_id: tenantId,
+    type: query.type ? VehicleNoticeType[query.type] : { in: ACTION_TYPES },
+    ...(query.action_ref
+      ? { external_ref: query.action_ref }
+      : query.external_ref
+        ? {
+            external_ref: { contains: query.external_ref, mode: 'insensitive' },
+          }
+        : {}),
+    ...(query.make
+      ? { vehicle: { make: { equals: query.make, mode: 'insensitive' } } }
+      : {}),
+  };
+}
+
+/** Without a state the list keeps its classic meaning: every unresolved case, planned or not. */
+export function openNoticeStateFilter(
+  state: ListOpenVehicleNoticesQueryDto['state'],
+): Prisma.VehicleNoticeWhereInput {
+  switch (state) {
+    case 'DONE':
+      return { status: VehicleNoticeStatus.DONE };
+    case 'DISMISSED':
+      return { status: VehicleNoticeStatus.DISMISSED };
+    case 'PLANNED':
+      return {
+        status: VehicleNoticeStatus.OPEN,
+        resolved_workshop_order_id: { not: null },
+      };
+    case 'OPEN':
+      return {
+        status: VehicleNoticeStatus.OPEN,
+        resolved_workshop_order_id: null,
+      };
+    default:
+      return { status: VehicleNoticeStatus.OPEN };
+  }
+}
+
+type GroupKey = {
+  external_ref: string | null;
+  type: VehicleNoticeType;
+  title: string;
+};
+
+const groupKey = (row: GroupKey) =>
+  JSON.stringify([row.external_ref, row.type, row.title]);
+
+/**
+ * Counts per action (campaign code, type, title) over all states, aggregated in the database
+ * with the tenant scope so the numbers do not depend on the loaded page.
+ */
+export async function summarizeOpenNoticeActions(
+  prisma: Prisma.TransactionClient,
+  scope: Prisma.VehicleNoticeWhereInput,
+): Promise<OpenVehicleNoticeActionDto[]> {
+  const [byStatus, planned] = await Promise.all([
+    prisma.vehicleNotice.groupBy({
+      by: [...ACTION_GROUP_BY, 'status'],
+      where: scope,
+      _count: { _all: true },
+      _min: { due_date: true },
+    }),
+    prisma.vehicleNotice.groupBy({
+      by: [...ACTION_GROUP_BY],
+      where: {
+        ...scope,
+        status: VehicleNoticeStatus.OPEN,
+        resolved_workshop_order_id: { not: null },
+      },
+      _count: { _all: true },
+    }),
+  ]);
+  const plannedByKey = new Map(
+    planned.map((row) => [groupKey(row), row._count._all]),
+  );
+  const actions = new Map<string, OpenVehicleNoticeActionDto>();
+  for (const row of byStatus) {
+    const key = groupKey(row);
+    const action = actions.get(key) ?? {
+      external_ref: row.external_ref,
+      type: row.type as 'CAMPAIGN' | 'RECALL',
+      title: row.title,
+      due_date: null,
+      total: 0,
+      open: 0,
+      planned: plannedByKey.get(key) ?? 0,
+      done: 0,
+      dismissed: 0,
+    };
+    const count = row._count._all;
+    action.total += count;
+    if (row.status === VehicleNoticeStatus.OPEN) action.open += count;
+    if (row.status === VehicleNoticeStatus.DONE) action.done += count;
+    if (row.status === VehicleNoticeStatus.DISMISSED) action.dismissed += count;
+    const due = dateToDay(row._min.due_date);
+    if (due && (!action.due_date || due < action.due_date)) {
+      action.due_date = due;
+    }
+    actions.set(key, action);
+  }
+  // `open` counts every unresolved case; planned ones are a subset shown separately.
+  return [...actions.values()]
+    .map((action) => ({ ...action, open: action.open - action.planned }))
+    .sort(
+      (a, b) =>
+        (a.external_ref ?? '').localeCompare(b.external_ref ?? '') ||
+        a.title.localeCompare(b.title),
+    );
+}
