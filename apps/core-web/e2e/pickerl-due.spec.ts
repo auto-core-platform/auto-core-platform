@@ -239,6 +239,58 @@ test.describe('Pickerl due list and dashboard widgets', () => {
     await expect(page).toHaveURL(/\/vehicles\/pickerl-due\?filter_window=30/)
   })
 
+  test('shows last contact outcome badge and filters Nicht erreicht (AUT-1812)', async ({ page }, testInfo) => {
+    const requestedContacted: Array<string | null> = []
+    const base = {
+      last_contacted_at: '2026-11-20T10:00:00.000Z',
+      last_contact_channel: 'PHONE',
+      last_contact_by: 'Max Berater',
+      phone_consent_allowed: true,
+      pickerl_due: { status: 'OVERDUE', due_month: '2026-01', warnings: [] },
+    }
+    const allRows = [
+      { ...base, id: 'v-na', make: 'Audi', model: 'A4', plate: 'W-NA-1', customer: { first_name: 'Anna', last_name: 'Keine', type: 'PRIVATE' }, last_contact_outcome: 'NO_ANSWER' },
+      { ...base, id: 'v-dc', make: 'VW', model: 'Golf', plate: 'W-DC-1', customer: { first_name: 'Dora', last_name: 'Nein', type: 'PRIVATE' }, last_contact_outcome: 'DECLINED' },
+      { ...base, id: 'v-ab', make: 'Seat', model: 'Leon', plate: 'W-AB-1', customer: { first_name: 'Karl', last_name: 'Termin', type: 'PRIVATE' }, last_contact_outcome: 'APPOINTMENT_BOOKED' },
+    ]
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/pickerl-due'), async (route) => {
+      if (route.request().url().includes('/export')) return route.continue()
+      const contacted = new URL(route.request().url()).searchParams.get('contacted')
+      requestedContacted.push(contacted)
+      const rows = allRows.filter((r) => {
+        if (contacted === 'no_answer') return r.last_contact_outcome === 'NO_ANSWER'
+        if (contacted === 'declined') return r.last_contact_outcome === 'DECLINED'
+        return true
+      })
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(createMockListResponse(rows, rows.length)),
+      })
+    })
+
+    await page.goto('/vehicles/pickerl-due')
+    await page.waitForLoadState('networkidle')
+
+    await expect(page.locator('tr', { hasText: 'W-NA-1' }).getByText('Keine Antwort')).toBeVisible()
+    await expect(page.locator('tr', { hasText: 'W-DC-1' }).getByText('Abgelehnt')).toBeVisible()
+    await expect(page.locator('tr', { hasText: 'W-AB-1' }).getByText('Termin vereinbart')).toBeVisible()
+    await testInfo.attach('pickerl-due-outcome-badge-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.getByRole('combobox', { name: 'Kontaktstatus' }).click()
+    await page.getByRole('option', { name: 'Nicht erreicht' }).click()
+    await expect(page.getByText('W-NA-1')).toBeVisible()
+    await expect(page.getByText('W-DC-1')).toHaveCount(0)
+    expect(requestedContacted).toContain('no_answer')
+    await testInfo.attach('pickerl-due-filter-no-answer-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
   test('shows contact column, phone consent gate, dialog reason/warning, revoke, filter, and 375px mobile layout', async ({ page }, testInfo) => {
     let phoneConsent = true
     let lastContact: Record<string, unknown> = {

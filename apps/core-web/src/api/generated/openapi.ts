@@ -29999,7 +29999,7 @@ export interface operations {
     VehicleController_findPickerlDue: {
         parameters: {
             query?: {
-                contacted?: "yes" | "no" | "older_than";
+                contacted?: "yes" | "no" | "older_than" | "no_answer" | "declined";
                 contactedDays?: number;
                 page?: number;
                 /** @description Larger values are clamped to 50. */
@@ -30028,7 +30028,7 @@ export interface operations {
     VehicleController_exportPickerlDue: {
         parameters: {
             query?: {
-                contacted?: "yes" | "no" | "older_than";
+                contacted?: "yes" | "no" | "older_than" | "no_answer" | "declined";
                 contactedDays?: number;
                 /** @description Searches all matches: plate (normalised), VIN, customer name, phone, email. */
                 search?: string;

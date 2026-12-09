@@ -334,6 +334,26 @@ describe('VehiclePickerlQueryBuilder', () => {
     });
   });
 
+  describe('matchesContactedFilter outcome', () => {
+    const today = new Date('2026-11-24T12:00:00.000Z');
+    it.each([
+      ['no_answer', 'NO_ANSWER', true],
+      ['no_answer', 'DECLINED', false],
+      ['no_answer', null, false],
+      ['declined', 'DECLINED', true],
+      ['declined', 'NO_ANSWER', false],
+    ] as const)('filter=%s outcome=%s returns %s', (contacted, outcome, expected) => {
+      expect(
+        VehiclePickerlQueryBuilder.matchesContactedFilter(
+          '2026-11-20T10:00:00.000Z',
+          { contacted },
+          today,
+          outcome,
+        ),
+      ).toBe(expected);
+    });
+  });
+
   describe('matchesContactedFilter', () => {
     const today = new Date('2026-11-24T12:00:00.000Z');
 
