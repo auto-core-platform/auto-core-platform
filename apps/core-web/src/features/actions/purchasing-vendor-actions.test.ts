@@ -30,6 +30,8 @@ function poRecord(overrides: Partial<PurchaseOrderDetailActionRecord> = {}): Pur
         catalog_item_id: 'cat-1',
         quantity: 2,
         quantity_received: 0,
+        quantity_over_accepted: 0,
+        quantity_rejected: 0,
         unit_cost: '10',
       },
     ],
@@ -162,6 +164,19 @@ describe('purchase order registry actions (Scenarios 1 & 3)', () => {
     ])
   })
 
+  it('AUT-1559: disables send and receive, but keeps them visible, for an order without items', () => {
+    const detail = createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>)
+    const empty = poRecord({ status: 'DRAFT', items: [] })
+    expect(detail.markAsSent.isEnabled(empty)).toBe(false)
+    expect(detail.receive.isEnabled(empty)).toBe(false)
+    const mode = (a: typeof detail.markAsSent) =>
+      typeof a.whenUnavailable === 'function' ? a.whenUnavailable(empty) : a.whenUnavailable
+    expect(mode(detail.markAsSent)).toBe('disable')
+    expect(mode(detail.receive)).toBe('disable')
+    expect(detail.markAsSent.isEnabled(poRecord())).toBe(true)
+    expect(detail.receive.isEnabled(poRecord())).toBe(true)
+  })
+
   it('excludes all purchase order and vendor actions from Cmd+K for TECH', () => {
     const poDetail = createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>)
     const poList = createPurchaseOrderListActions(passthroughT as TFunction<'finance'>)
@@ -200,6 +215,8 @@ describe('purchase order registry actions (Scenarios 1 & 3)', () => {
           catalog_item_id: 'c1',
           quantity: 2,
           quantity_received: 0,
+          quantity_over_accepted: 0,
+          quantity_rejected: 0,
           unit_cost: '5',
           catalog_item: { id: 'c1', sku: 'SKU-1', name: 'Filter', retail_price: '10', unit: 'pcs', revision: 1 },
         },
@@ -208,6 +225,8 @@ describe('purchase order registry actions (Scenarios 1 & 3)', () => {
           catalog_item_id: 'c2',
           quantity: 2,
           quantity_received: 1,
+          quantity_over_accepted: 0,
+          quantity_rejected: 0,
           unit_cost: '5',
           catalog_item: { id: 'c2', sku: 'SKU-2', name: 'Plug', retail_price: '10', unit: 'pcs', revision: 1 },
         },

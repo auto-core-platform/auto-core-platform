@@ -18,8 +18,8 @@ import InvoiceListPage from './InvoiceListPage'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { deSales } from '@/test/de-sales'
 import { changeUiLanguage } from '@/lib/i18n'
-import { triggerBlobDownload } from '@/lib/download'
 import { formatCurrency } from '@/lib/format'
+import { triggerBlobDownload } from '@/lib/download'
 import { registerGermanUiForTests } from '@/test/german-ui'
 
 vi.mock('@/lib/download', () => ({ triggerBlobDownload: vi.fn() }))
@@ -31,6 +31,7 @@ const mockUseAuth = vi.fn((): { claims: { role?: string } | null } => ({
   claims: { role: 'ADMIN' },
 }))
 
+vi.mock('./InvoiceBacklogPanel', () => ({ InvoiceBacklogPanel: () => null }))
 vi.mock('@/api/sales', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/sales')>()
   return {
@@ -204,6 +205,23 @@ describe('InvoiceListPage', () => {
     expect(screen.getByRole('heading', { name: deSales.invoices.list.title })).toBeInTheDocument()
     expect(await screen.findByText('RE-2026-0001')).toBeInTheDocument()
     expect(screen.getByText('Ada Lovelace')).toBeInTheDocument()
+  })
+
+  it('AUT-1592: WHEN an invoice with a balance is exported THEN no CSV column holds phone-only or screen-reader text', async () => {
+    serveInvoices(() => [makeInvoice({ total_gross: '19900.00', paid_amount: '0.00', outstanding_amount: '19900.00' })])
+    renderPage()
+    await screen.findByText('RE-2026-0001')
+
+    fireEvent.click(screen.getByRole('button', { name: dt.exportCsv }))
+
+    await waitFor(() => expect(triggerBlobDownload).toHaveBeenCalledTimes(1))
+    const blob = vi.mocked(triggerBlobDownload).mock.calls[0]?.[0] as Blob
+    const [header, row] = (await blob.text()).trim().split(/\r?\n/)
+    const plain = (text: string) => text.replace(/\s+/g, ' ')
+    const cells = plain(row).split(';')
+    expect(cells.at(-1)).toBe(plain(formatCurrency(19900)))
+    expect(cells).toHaveLength(plain(header).split(';').length)
+    expect(plain(row)).not.toMatch(/Bezahlt:|Offen:/)
   })
 
   // AUT-946 scenario 1: capped count appears before page one — skeleton must not outlive the count.
@@ -380,18 +398,18 @@ describe('InvoiceListPage', () => {
     renderPage('/sales/invoices?filter_status=DRAFT,ISSUED')
 
     await screen.findByText('RE-2026-0001')
-    expect(screen.getByTestId('status-filter-chip-DRAFT')).toBeInTheDocument()
+    expect(screen.getByTestId('invoice-quick-filter-draft')).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByTestId('status-filter-chip-ISSUED')).toBeInTheDocument()
     const requests = vi.mocked(fetchWithAuth).mock.calls.map(([url]) => new URL(String(url), 'http://acp.test'))
     expect(requests.some((url) => !url.pathname.endsWith('/capped-count') && url.searchParams.get('status') === 'DRAFT,ISSUED')).toBe(true)
     expect(requests.some((url) => url.pathname.endsWith('/capped-count') && url.searchParams.get('status') === 'DRAFT,ISSUED')).toBe(true)
   })
 
-  it('WHEN a status chip is removed THEN the status leaves the request', async () => {
+  it('WHEN the Entwürfe quick filter is toggled off THEN the status leaves the request', async () => {
     renderPage('/sales/invoices?filter_status=DRAFT')
-    fireEvent.click(await screen.findByTestId('status-filter-chip-DRAFT'))
+    fireEvent.click(await screen.findByTestId('invoice-quick-filter-draft'))
 
-    await waitFor(() => expect(screen.queryByTestId('status-filter-chip-DRAFT')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.getByTestId('invoice-quick-filter-draft')).toHaveAttribute('aria-pressed', 'false'))
     await waitFor(() => {
       const last = new URL(String(vi.mocked(fetchWithAuth).mock.calls.at(-1)?.[0]), 'http://acp.test')
       expect(last.searchParams.has('status')).toBe(false)
@@ -409,13 +427,16 @@ describe('InvoiceListPage', () => {
   })
 
   it.each([
-    ['OVERDUE', ['RE-2026-0001'], ['RE-2026-0002', 'RE-2026-0003', 'RE-2026-0004']],
+    ['OVERDUE', ['RE-2026-0001'], ['RE-2026-0002', 'RE-2026-0003', 'RE-2026-0005']],
+    ['OPEN', ['RE-2026-0001', 'RE-2026-0002'], ['RE-2026-0003', 'RE-2026-0005', 'RE-D-1042']],
     ['DRAFT', ['RE-D-1042'], ['RE-2026-0001', 'RE-2026-0002', 'RE-2026-0003']],
   ])('WHEN the unpaged list has filter_status=%s THEN only matching invoices remain', (status, shown, hidden) => {
     asMock(salesApi.useInvoices).mockReturnValue({
       data: [
-        makeInvoice({ id: 'inv-late', invoice_number: 'RE-2026-0001', status: 'ISSUED', due_date: '2020-01-01T00:00:00.000Z' }),
-        makeInvoice({ id: 'inv-future', invoice_number: 'RE-2026-0002', status: 'ISSUED', due_date: '2999-01-01T00:00:00.000Z' }),
+        makeInvoice({ id: 'inv-late', invoice_number: 'RE-2026-0001', status: 'ISSUED', due_date: '2020-01-01T00:00:00.000Z', outstanding_amount: '119.00' }),
+        makeInvoice({ id: 'inv-future', invoice_number: 'RE-2026-0002', status: 'ISSUED', due_date: '2999-01-01T00:00:00.000Z', outstanding_amount: '119.00' }),
+        // Fully credited: the status stays ISSUED, but nothing is left to pay.
+        makeInvoice({ id: 'inv-credited', invoice_number: 'RE-2026-0005', status: 'ISSUED', due_date: '2020-01-01T00:00:00.000Z', outstanding_amount: '0.00' }),
         makeInvoice({ id: 'inv-paid', invoice_number: 'RE-2026-0003', status: 'PAID', due_date: '2020-01-01T00:00:00.000Z' }),
         makeInvoice({ id: 'inv-draft', invoice_number: undefined, draft_number: 'RE-D-1042', status: 'DRAFT', due_date: '2999-01-01T00:00:00.000Z' }),
       ],
@@ -661,7 +682,7 @@ describe('InvoiceListPage', () => {
     await screen.findByText('RE-2026-0001')
     expect(screen.getByRole('columnheader', { name: deSales.invoices.list.columns.status })).toBeInTheDocument()
     expect(within(rowOf('RE-2026-0001')).getAllByText(deSales.invoices.paymentState.open)).toHaveLength(1)
-    expect(screen.getAllByText(deEnums.status.DRAFT)).toHaveLength(2)
+    expect(screen.getAllByText(deEnums.status.DRAFT)).toHaveLength(1)
 
     cleanup()
     renderPage('/sales/invoices')

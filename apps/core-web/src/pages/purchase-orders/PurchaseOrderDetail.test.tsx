@@ -27,6 +27,9 @@ const navigateMock = vi.hoisted(() => vi.fn())
 const roleMock = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'DEMO' }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(roleMock.role) }))
 vi.mock('@/api/purchase-orders')
+vi.mock('@/api/purchase-order-history', () => ({
+  usePurchaseOrderHistory: () => ({ data: { pages: [{ data: [], nextCursor: null }] }, isLoading: false, isError: false, refetch: vi.fn() }),
+}))
 vi.mock('@/api/inventory')
 vi.mock('@/api/locations')
 vi.mock('@/api/usePurchaseInvoices')
@@ -410,6 +413,23 @@ describe('PurchaseOrderDetail behavior', () => {
       expect(row.getByText(/10,00/)).toBeInTheDocument()
     })
 
+    it('shows the line total, the net total and the open value in de-AT format', () => {
+      setPo({
+        ...draftPurchaseOrder,
+        items: [
+          { ...draftPurchaseOrder.items[0], quantity: 8, quantity_received: 3, unit_cost: '67.00' },
+          { ...draftPurchaseOrder.items[0], id: 'item-2', quantity: 1, quantity_received: 0, unit_cost: '1234.50' },
+        ],
+      })
+      renderPage()
+
+      const totals = screen.getAllByTestId('po-line-total').map((cell) => cell.textContent?.replace(/\s/g, ' '))
+      expect(totals[0]).toMatch(/536,00/)
+      expect(totals[1]).toMatch(/1\.234,50/)
+      expect(screen.getByTestId('po-total-net').textContent).toMatch(/1\.770,50/)
+      expect(screen.getByTestId('po-open-value').textContent).toMatch(/1\.569,50/)
+    })
+
     it('falls back for a missing catalog item and a missing unit cost', () => {
       setPo({
         ...draftPurchaseOrder,
@@ -425,6 +445,24 @@ describe('PurchaseOrderDetail behavior', () => {
           name: `${detail.deleteItem} ${deFinance.shared.notAvailable} ${deFinance.shared.unknownItem}`,
         }),
       ).toBeInTheDocument()
+    })
+
+    it('notes accepted and returned over-delivery on the line for the invoice check', () => {
+      setPo({
+        ...draftPurchaseOrder,
+        status: 'PARTIAL',
+        items: [{ ...draftPurchaseOrder.items[0], quantity: 12, quantity_received: 10, quantity_over_accepted: 2, quantity_rejected: 3 }],
+      })
+      renderPage()
+
+      const note = screen.getByTestId('over-delivery-note-item-1')
+      expect(within(note).getByText('2 Stück Mehrlieferung angenommen')).toBeInTheDocument()
+      expect(within(note).getByText('3 Stück an Lieferant zurückgesendet')).toBeInTheDocument()
+    })
+
+    it('shows no over-delivery note for a regular line', () => {
+      renderPage()
+      expect(screen.queryByTestId('over-delivery-note-item-1')).not.toBeInTheDocument()
     })
 
     it('disables deleting a received line and explains why', () => {
@@ -778,6 +816,37 @@ describe('PurchaseOrderDetail behavior', () => {
       expect(screen.getByTestId('po-other-brand-suggestion')).toHaveTextContent('Bestellbar bei Alpha +2')
     })
 
+    it('shows the open on-order quantity in the suggestion and warns with a link after picking the part (AUT-1576)', async () => {
+      setInventory([
+        {
+          ...boschPart,
+          quantity_on_order: 4,
+          on_order_sources: [
+            { kind: 'PURCHASE_ORDER', id: 'po-2', number: 'PO-2026-0002', quantity: 4, partner_name: 'Bosch' },
+          ],
+        },
+      ])
+      renderPage()
+      await typeSearch('brk')
+      expect(screen.getByText('4 bestellt')).toBeInTheDocument()
+
+      fireEvent.click(screen.getByText('BRK-002'))
+
+      const hint = screen.getByTestId('po-already-ordered-hint')
+      expect(within(hint).getByRole('link')).toHaveTextContent('Bereits 4 Stk. bei Bosch bestellt (PO-2026-0002)')
+      expect(within(hint).getByRole('link')).toHaveAttribute('href', '/purchase-orders/po-2')
+    })
+
+    it('shows no on-order text or warning for a part without open orders (AUT-1576)', async () => {
+      renderPage()
+      await typeSearch('brk')
+      expect(screen.queryByText(/bestellt/)).not.toBeInTheDocument()
+
+      fireEvent.click(screen.getByText('BRK-002'))
+
+      expect(screen.queryByTestId('po-already-ordered-hint')).not.toBeInTheDocument()
+    })
+
     it('shows the no-parts message when no suggestion matches the vendor brands', async () => {
       setInventory([], [])
       renderPage()
@@ -983,27 +1052,6 @@ describe('PurchaseOrderDetail behavior', () => {
       expect(dialog.queryByText('FIL-005')).not.toBeInTheDocument()
     })
 
-    it('AUT-1560: marks a quantity above the open remainder and blocks the receipt', () => {
-      const dialog = openDialog()
-      const remaining = draftPurchaseOrder.items[0].quantity - draftPurchaseOrder.items[0].quantity_received
-      const input = dialog.getByRole('spinbutton')
-      fireEvent.change(input, { target: { value: String(remaining + 5) } })
-
-      expect(input).toHaveAttribute('aria-invalid', 'true')
-      expect(dialog.getByRole('alert')).toHaveTextContent(
-        deFinance.purchaseOrders.detail.receiveDialog.maxRemaining.replace('{{remaining}}', String(remaining)),
-      )
-      const confirm = dialog.getByRole('button', { name: deFinance.actions.confirmReceipt })
-      expect(confirm).toBeDisabled()
-      fireEvent.click(confirm)
-      expect(receiveMutate).not.toHaveBeenCalled()
-
-      fireEvent.change(input, { target: { value: String(remaining) } })
-      expect(input).not.toHaveAttribute('aria-invalid')
-      expect(dialog.queryByRole('alert')).not.toBeInTheDocument()
-      expect(confirm).toBeEnabled()
-    })
-
     it('does nothing when no quantity is entered', () => {
       const dialog = openDialog()
       fireEvent.click(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt }))
@@ -1030,6 +1078,43 @@ describe('PurchaseOrderDetail behavior', () => {
       action.onClick()
       expect(navigateMock).toHaveBeenCalledWith('/purchase-invoices/new?vendorId=vendor-1&poId=po-1')
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    it('asks accept or return for a quantity above the rest and blocks the receipt until chosen', () => {
+      const dialog = openDialog()
+      fireEvent.change(dialog.getByRole('spinbutton'), { target: { value: '3' } })
+
+      expect(dialog.getByText('2 Stück mehr als bestellt')).toBeInTheDocument()
+      const confirm = dialog.getByRole('button', { name: deFinance.actions.confirmReceipt })
+      expect(confirm).toBeDisabled()
+      fireEvent.click(confirm)
+      expect(receiveMutate).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['accept', 'ACCEPT'],
+      ['reject', 'REJECT'],
+    ] as const)('sends the %s decision with an over-delivery', (key, decision) => {
+      succeedWith(receiveMutate)
+      const dialog = openDialog()
+      fireEvent.change(dialog.getByRole('spinbutton'), { target: { value: '3' } })
+      fireEvent.click(dialog.getByRole('radio', { name: detail.receiveDialog.overDelivery[key] }))
+      fireEvent.click(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt }))
+
+      expect(receiveMutate).toHaveBeenCalledWith(
+        { orderId: 'po-1', items: [{ itemId: 'item-1', quantity: 3, overDelivery: decision }] },
+        expect.any(Object),
+      )
+    })
+
+    it('sends no decision and asks for none when the quantity fits the rest', () => {
+      succeedWith(receiveMutate)
+      const dialog = openDialog()
+      fireEvent.change(dialog.getByRole('spinbutton'), { target: { value: '1' } })
+
+      expect(dialog.queryByTestId('over-delivery-item-1')).not.toBeInTheDocument()
+      fireEvent.click(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt }))
+      expect(receiveMutate.mock.calls[0][0].items[0]).not.toHaveProperty('overDelivery')
     })
 
     it('blocks the receipt while the warehouses are still loading', () => {

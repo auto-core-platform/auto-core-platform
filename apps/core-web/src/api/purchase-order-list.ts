@@ -13,7 +13,7 @@ import {
 } from './purchase-order-status-filter'
 import type { PurchaseOrder } from './types'
 
-/** Cursor sorts of the purchase order list (ADR-0035 §3): scalar columns of the row. Vendor and status stay offset. */
+/** Cursor sorts of the purchase order list (ADR-0035 §3): scalar columns of the row. Vendor, status and value (computed) stay offset. */
 const CURSOR_SORT_FIELDS = new Set(['createdAt', 'order_number'])
 
 const NO_ORDERS: PurchaseOrder[] = []
@@ -57,7 +57,7 @@ function usePurchaseOrderCursorList(query: DataTableQueryParams, enabled: boolea
 
 /**
  * Rows and `<DataTable>` props of the purchase order list. No sort, date or order number scrolls without pages
- * (blocks of 50, cap 2,000, "1.000+" only when the count is capped); vendor and status sorts keep offset pages.
+ * (blocks of 50, cap 2,000, "1.000+" only when the count is capped); vendor, status and value sorts keep offset pages.
  * Only the active mode requests.
  */
 export function usePurchaseOrderListState(query: DataTableQueryParams) {
