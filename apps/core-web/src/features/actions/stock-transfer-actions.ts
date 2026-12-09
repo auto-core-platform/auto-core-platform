@@ -30,7 +30,7 @@ export function createStockTransferCreateAction(
   }
 }
 
-export type StockTransferSwitchSiteRecord = { siteId: string; siteName: string | null }
+export type StockTransferSwitchSiteRecord = { id: string; siteId: string; siteName: string | null }
 
 export type StockTransferSwitchSiteContext = {
   switchSite: (siteId: string) => void
@@ -39,11 +39,14 @@ export type StockTransferSwitchSiteContext = {
 /** Button of the site hint on the detail page: switches the active site to the one the transfer step needs. */
 export function createStockTransferSwitchSiteAction(
   t: TFunction<'inventory'>,
+  siteName: string | null,
 ): EntityActionDefinition<StockTransferSwitchSiteRecord, StockTransferSwitchSiteContext> {
   return {
     id: ENTITY_ACTION_IDS.stockTransferSwitchSite,
     kind: 'run',
-    label: t('stockTransfers.detail.switchSiteActionFallback'),
+    label: siteName
+      ? t('stockTransfers.detail.switchSiteAction', { site: siteName })
+      : t('stockTransfers.detail.switchSiteActionFallback'),
     icon: ArrowRightLeft,
     isAllowed: (access) => can(access, 'stock.transfer.ship') || can(access, 'stock.transfer.receive'),
     isEnabled: () => true,

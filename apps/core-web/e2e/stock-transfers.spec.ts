@@ -895,6 +895,10 @@ test.describe('Stock Transfer site switch hint (AUT-1680)', () => {
       page,
     }, testInfo) => {
       await page.setViewportSize({ width, height })
+      const errors = trackErrors(page)
+      for (const path of ['/api/saved-views', '/api/workshop/resources']) {
+        await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }))
+      }
       let patchedSiteId: string | null = null
       await page.route(AutoCorePage.apiRouteMatcher('/api/me/active-site'), async (route) => {
         patchedSiteId = (route.request().postDataJSON() as { siteId: string }).siteId
@@ -914,6 +918,16 @@ test.describe('Stock Transfer site switch hint (AUT-1680)', () => {
       await expect(page.getByPlaceholder(detailCopy.receiveQtyPlaceholder)).toHaveCount(0)
       expect((await switchButton.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
       await expectNoPageScroll(page)
+
+      // Cmd+K offers the same switch while the hint is shown.
+      await page.keyboard.press('ControlOrMeta+k')
+      await expect(
+        page
+          .getByRole('dialog')
+          .getByRole('option', { name: detailCopy.switchSiteAction.replace('{{site}}', 'Graz Workshop') }),
+      ).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog')).toBeHidden()
       await testInfo.attach(`transfer-site-switch-hint-de-${width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -929,6 +943,7 @@ test.describe('Stock Transfer site switch hint (AUT-1680)', () => {
         body: await page.screenshot(),
         contentType: 'image/png',
       })
+      expect(errors).toEqual([])
     })
   }
 })

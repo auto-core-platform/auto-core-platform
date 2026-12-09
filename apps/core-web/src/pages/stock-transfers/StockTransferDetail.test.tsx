@@ -527,23 +527,20 @@ describe('StockTransferDetail', () => {
   })
 
   describe('site switch hints', () => {
-    it('WHEN the source site hint shows THEN its button switches to the source site', () => {
-      apiMocks.switchSite.mockResolvedValue({})
-      setup({ transfer: { status: 'APPROVED' }, activeSiteId: TO_SITE })
-      renderPage()
+    it.each([
+      { status: 'APPROVED', active: TO_SITE, name: 'Werkstatt Nord', expected: FROM_SITE },
+      { status: 'SHIPPED', active: FROM_SITE, name: 'Werkstatt Süd', expected: TO_SITE },
+    ] as const)(
+      'WHEN the $status hint button is clicked THEN it switches to $expected',
+      ({ status, active, name, expected }) => {
+        apiMocks.switchSite.mockResolvedValue({})
+        setup({ transfer: { status }, activeSiteId: active })
+        renderPage()
 
-      fireEvent.click(screen.getByRole('button', { name: detail.switchSiteAction.replace('{{site}}', 'Werkstatt Nord') }))
-      expect(apiMocks.switchSite).toHaveBeenCalledWith(FROM_SITE)
-    })
-
-    it('WHEN the destination hint button is clicked THEN it switches to the destination site', () => {
-      apiMocks.switchSite.mockResolvedValue({})
-      setup({ transfer: { status: 'SHIPPED' }, activeSiteId: FROM_SITE })
-      renderPage()
-
-      fireEvent.click(screen.getByRole('button', { name: detail.switchSiteAction.replace('{{site}}', 'Werkstatt Süd') }))
-      expect(apiMocks.switchSite).toHaveBeenCalledWith(TO_SITE)
-    })
+        fireEvent.click(screen.getByRole('button', { name: detail.switchSiteAction.replace('{{site}}', name) }))
+        expect(apiMocks.switchSite).toHaveBeenCalledWith(expected)
+      },
+    )
 
     it('WHEN the switch fails THEN an error toast is shown', async () => {
       apiMocks.switchSite.mockRejectedValue(new Error('boom'))

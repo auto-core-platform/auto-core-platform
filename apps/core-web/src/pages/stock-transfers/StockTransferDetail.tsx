@@ -34,6 +34,8 @@ function SiteSwitchHints({ transfer, access }: TransferSectionProps) {
     <>
       {access.needsFromSiteForShip ? (
         <SiteSwitchHint
+          transferId={transfer.id}
+          transferNumber={transfer.transferNumber}
           siteId={transfer.fromSiteId}
           siteName={transfer.fromSiteName ?? null}
           message={t('inventory:stockTransfers.detail.switchToSourceSite', {
@@ -43,6 +45,8 @@ function SiteSwitchHints({ transfer, access }: TransferSectionProps) {
       ) : null}
       {access.needsToSiteForReceive ? (
         <SiteSwitchHint
+          transferId={transfer.id}
+          transferNumber={transfer.transferNumber}
           siteId={transfer.toSiteId}
           siteName={transfer.toSiteName ?? null}
           message={t('inventory:stockTransfers.detail.switchToDestSite', {
