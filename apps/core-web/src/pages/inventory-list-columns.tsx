@@ -1,0 +1,66 @@
+import { useTranslation } from 'react-i18next'
+import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
+import type { InventoryItem } from '@/api/types'
+import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
+import {
+    InventoryDefaultLocationCell,
+    InventoryDescriptionCell,
+    InventoryLocationCell,
+    InventoryPartCell,
+    InventoryPriceCell,
+    InventoryQuantityCell,
+    InventoryStatusCell,
+} from './inventory-list-cells'
+
+export function useInventoryColumns(actions: { dismiss: (localId: string) => void; edit: (localId: string) => void }): ColumnDef<InventoryItem>[] {
+    const { t } = useTranslation('inventory')
+    return [
+        {
+            accessorKey: 'status',
+            enableSorting: false,
+            meta: { label: t('partsList.columns.status'), mobile: 'status', hideOnTablet: true },
+            header: ({ column }) => <DataTableColumnHeader column={column} title={t('partsList.columns.status')} />,
+            cell: ({ row }) => <InventoryStatusCell item={row.original} />,
+        },
+        {
+            // Derived stock sum: not a cursor/server sort field, so sorting is deliberately off.
+            accessorKey: 'quantity_available',
+            enableSorting: false,
+            meta: { label: t('partsList.columns.available'), mobile: 'details', numeric: true, hideOnTablet: true },
+            header: ({ column }) => <DataTableColumnHeader column={column} title={t('partsList.columns.available')} />,
+            cell: ({ row }) => <InventoryQuantityCell item={row.original} />,
+        },
+        {
+            accessorKey: 'sku',
+            meta: { label: t('partsList.columns.part'), mobile: 'title' },
+            header: ({ column }) => <DataTableColumnHeader column={column} title={t('partsList.columns.part')} />,
+            cell: ({ row }) => <InventoryPartCell item={row.original} />,
+        },
+        {
+            accessorKey: 'name',
+            meta: { label: t('partsList.columns.description'), mobile: 'subtitle' },
+            header: ({ column }) => <DataTableColumnHeader column={column} title={t('partsList.columns.description')} />,
+            cell: ({ row }) => <InventoryDescriptionCell item={row.original} onDismiss={actions.dismiss} onEdit={actions.edit} />,
+        },
+        {
+            accessorKey: 'warehouse_location',
+            enableSorting: false,
+            meta: { label: t('partsList.columns.storageLocation') },
+            header: ({ column }) => <DataTableColumnHeader column={column} title={t('partsList.columns.storageLocation')} />,
+            cell: ({ row }) => <InventoryLocationCell item={row.original} />,
+        },
+        {
+            accessorKey: 'default_location',
+            enableSorting: false,
+            meta: { label: t('partsList.columns.defaultLocation'), hideOnTablet: true },
+            header: ({ column }) => <DataTableColumnHeader column={column} title={t('partsList.columns.defaultLocation')} />,
+            cell: ({ row }) => <InventoryDefaultLocationCell item={row.original} />,
+        },
+        {
+            accessorKey: 'price',
+            meta: { label: t('partsList.columns.price'), mobile: 'trailing', numeric: true },
+            header: ({ column }) => <DataTableColumnHeader column={column} title={t('partsList.columns.price')} />,
+            cell: ({ row }) => <InventoryPriceCell item={row.original} />,
+        },
+    ]
+}
