@@ -262,7 +262,11 @@
     "created": "Fahrzeug angelegt",
     "updated": "Fahrzeug aktualisiert",
     "saveFailed": "Fahrzeug konnte nicht gespeichert werden",
-    "createUnconfirmed": "Fahrzeug nicht bestätigt. Bitte prüfen Sie die Fahrzeugliste, bevor Sie es erneut anlegen."
+    "createUnconfirmed": "Fahrzeug nicht bestätigt. Bitte prüfen Sie die Fahrzeugliste, bevor Sie es erneut anlegen.",
+    "moreDetails": "Weitere Angaben",
+    "requiredNote": "* Pflichtfeld",
+    "yearRequired": "Baujahr angeben",
+    "yearInvalid": "Baujahr zwischen 1900 und 2100 angeben"
   },
   "pickerlSection": {
     "warnings": {

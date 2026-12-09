@@ -262,7 +262,11 @@
     "created": "Vehicle created",
     "updated": "Vehicle updated",
     "saveFailed": "Failed to save vehicle",
-    "createUnconfirmed": "Vehicle not confirmed. Check the vehicle list before creating it again."
+    "createUnconfirmed": "Vehicle not confirmed. Check the vehicle list before creating it again.",
+    "moreDetails": "More details",
+    "requiredNote": "* Required",
+    "yearRequired": "Enter a year",
+    "yearInvalid": "Enter a year between 1900 and 2100"
   },
   "pickerlSection": {
     "warnings": {

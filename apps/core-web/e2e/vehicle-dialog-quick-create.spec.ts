@@ -1,0 +1,118 @@
+import { expect, test, type Page } from '@playwright/test'
+import { AutoCorePage } from './pom/AutoCorePage'
+import { DE_VEHICLES } from './helpers/de-vehicles'
+import { e2eCappedCountBody } from './utils/cursor-list-mock'
+import { createMockListResponse, createMockVehicleListItem } from './utils/mock-factories'
+import { trackErrors } from './utils/track-errors'
+
+/** AUT-1764: the create dialog shows only core fields; the rest sits under "Weitere Angaben". */
+const ok = (body: unknown) => (route: { fulfill: (o: object) => Promise<void> }) =>
+  route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+
+async function openCreateDialog(page: Page) {
+  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), ok([]))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), ok({ data: [] }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/capped-count'), ok(e2eCappedCountBody(0)))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles'), (route) => {
+    if (route.request().method() === 'POST') return route.fulfill({ status: 201, contentType: 'application/json', body: '{"id":"x"}' })
+    return ok(createMockListResponse([]))(route)
+  })
+  const corePage = new AutoCorePage(page, DE_VEHICLES.list.addVehicle)
+  await corePage.navigate('/vehicles')
+  await corePage.createButton.click()
+  const dialog = page.getByRole('dialog', { name: DE_VEHICLES.dialog.addTitle })
+  await expect(dialog).toBeVisible()
+  return dialog
+}
+
+test.describe('Vehicle create dialog, quick create (AUT-1764)', () => {
+  test.use({ viewport: { width: 768, height: 1024 } })
+
+  test('WHEN the dialog opens THEN only core fields show, in order, without scrolling; "Weitere Angaben" opens the rest', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    const dialog = await openCreateDialog(page)
+
+    const labels = [DE_VEHICLES.dialog.plate, DE_VEHICLES.dialog.vin, DE_VEHICLES.dialog.make, DE_VEHICLES.dialog.model, DE_VEHICLES.dialog.year]
+    const tops: number[] = []
+    for (const label of labels) {
+      const box = await dialog.getByLabel(label, { exact: false }).first().boundingBox()
+      tops.push(box?.y ?? -1)
+    }
+    expect(tops.every((top, index) => index === 0 || top >= tops[index - 1])).toBe(true)
+    await expect(dialog.getByLabel('Erstzulassung', { exact: true })).toBeHidden()
+    await expect(dialog.getByText('Zulassung & Emissionen')).toBeHidden()
+    const scrolls = await dialog.evaluate((node) => node.scrollHeight > node.clientHeight + 1)
+    expect(scrolls).toBe(false)
+    await testInfo.attach('aut1764-create-core-fields-de-768', { body: await page.screenshot(), contentType: 'image/png' })
+
+    const toggle = dialog.getByRole('button', { name: DE_VEHICLES.dialog.moreDetails })
+    expect((await toggle.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await toggle.click()
+    await expect(dialog.getByLabel('Erstzulassung', { exact: true })).toBeVisible()
+    await expect(dialog.getByLabel('CO₂ WLTP (g/km)')).toBeVisible()
+    await testInfo.attach('aut1764-create-more-details-open-de-768', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
+  })
+
+  test('WHEN required fields are empty THEN German errors show at the fields and nothing is sent', async ({ page }, testInfo) => {
+    const dialog = await openCreateDialog(page)
+    let posts = 0
+    page.on('request', (request) => { if (request.method() === 'POST' && request.url().includes('/api/vehicles')) posts += 1 })
+
+    for (const label of [DE_VEHICLES.dialog.make, DE_VEHICLES.dialog.model, DE_VEHICLES.dialog.year]) {
+      await expect(dialog.getByLabel(label, { exact: false }).first()).toHaveAttribute('aria-required', 'true')
+    }
+    await dialog.getByLabel(DE_VEHICLES.dialog.year).fill('')
+    await dialog.getByRole('button', { name: DE_VEHICLES.dialog.create }).click()
+
+    await expect(dialog.getByText(DE_VEHICLES.dialog.makeRequired)).toBeVisible()
+    await expect(dialog.getByText(DE_VEHICLES.dialog.modelRequired)).toBeVisible()
+    await expect(dialog.getByText(DE_VEHICLES.dialog.yearRequired)).toBeVisible()
+    expect(posts).toBe(0)
+    await testInfo.attach('aut1764-create-required-errors-de-768', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN the core fields are filled THEN the vehicle is created with the minimum clicks', async ({ page }) => {
+    const dialog = await openCreateDialog(page)
+    let body: Record<string, unknown> | undefined
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles'), (route) => {
+      if (route.request().method() !== 'POST') return route.fallback()
+      body = route.request().postDataJSON() as Record<string, unknown>
+      return route.fulfill({ status: 201, contentType: 'application/json', body: '{"id":"x"}' })
+    })
+    await dialog.getByLabel(DE_VEHICLES.dialog.plate).fill('W-1764')
+    await dialog.getByLabel(DE_VEHICLES.dialog.make).fill('Skoda')
+    await dialog.getByLabel(DE_VEHICLES.dialog.model).fill('Octavia')
+    await dialog.getByRole('button', { name: DE_VEHICLES.dialog.create }).click()
+    await expect(dialog).toBeHidden()
+    await expect.poll(() => body?.make).toBe('Skoda')
+    expect(body?.plate).toBe('W-1764')
+  })
+})
+
+test.describe('Vehicle edit dialog, extra fields (AUT-1764)', () => {
+  test.use({ viewport: { width: 1280, height: 900 } })
+
+  async function openEdit(page: Page, extra: Record<string, unknown>) {
+    const vehicle = { ...createMockVehicleListItem({ make: 'VW', model: 'Golf', year: 2021 }), ...extra, sales_orders: [], workshop_orders: [], invoices: [], customer: null }
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${vehicle.id}`), ok(vehicle))
+    await page.goto(`/vehicles/${vehicle.id}`)
+    await page.getByRole('button', { name: DE_VEHICLES.detail.editVehicle }).click()
+    const dialog = page.getByRole('dialog', { name: DE_VEHICLES.dialog.editTitle })
+    await expect(dialog).toBeVisible()
+    return dialog
+  }
+
+  test('WHEN an extra field is filled THEN the edit dialog opens with "Weitere Angaben" expanded', async ({ page }, testInfo) => {
+    const dialog = await openEdit(page, { typenschein_no: 'TS-PW-1', co2_wltp_g_km: 118 })
+    await expect(dialog.getByLabel('Typenschein-Nr.')).toHaveValue('TS-PW-1')
+    await testInfo.attach('aut1764-edit-extra-filled-open-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN no extra field is filled THEN the edit dialog keeps "Weitere Angaben" collapsed', async ({ page }, testInfo) => {
+    const dialog = await openEdit(page, { engine_code: null, first_registration_date: null, co2_wltp_g_km: null, co2_nedc_g_km: null, typenschein_no: null, nova_class: null, emission_class: null })
+    await expect(dialog.getByRole('button', { name: DE_VEHICLES.dialog.moreDetails })).toHaveAttribute('aria-expanded', 'false')
+    await expect(dialog.getByLabel('Typenschein-Nr.')).toBeHidden()
+    await testInfo.attach('aut1764-edit-extra-empty-collapsed-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})
