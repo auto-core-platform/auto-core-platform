@@ -575,6 +575,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchase-orders/{id}/receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PurchaseController_listReceipts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchase-orders/{id}/mark-as-sent": {
         parameters: {
             query?: never;
@@ -9213,6 +9229,33 @@ export interface components {
              * @description Target warehouse of the receipt. Optional when the site has exactly one warehouse; required otherwise (RECEIPT_WAREHOUSE_REQUIRED).
              */
             warehouseRootId?: string;
+            /** @description Delivery note number of the paper delivery. */
+            deliveryNoteNumber?: string;
+            /**
+             * @description Delivery date (YYYY-MM-DD); defaults to today.
+             * @example 2026-12-09
+             */
+            receivedOn?: string;
+            note?: string;
+        };
+        PurchaseReceiptUserResponseDto: {
+            id: string;
+            name: string;
+        };
+        PurchaseReceiptLineResponseDto: {
+            purchase_order_item_id: string;
+            quantity: number;
+        };
+        PurchaseReceiptResponseDto: {
+            id: string;
+            delivery_note_number: string | null;
+            /** @example 2026-12-09 */
+            received_on: string;
+            note: string | null;
+            received_by: components["schemas"]["PurchaseReceiptUserResponseDto"] | null;
+            /** Format: date-time */
+            createdAt: string;
+            lines: components["schemas"]["PurchaseReceiptLineResponseDto"][];
         };
         PurchaseOrderPaginatedResponseDto: {
             data: components["schemas"]["PurchaseOrderResponseDto"][];
@@ -20306,6 +20349,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PurchaseOrderResponseDto"];
+                };
+            };
+        };
+    };
+    PurchaseController_listReceipts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseReceiptResponseDto"][];
                 };
             };
         };
