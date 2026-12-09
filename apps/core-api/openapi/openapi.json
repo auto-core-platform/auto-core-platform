@@ -46235,13 +46235,23 @@
           "company_name": {
             "type": "string",
             "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
           "id",
           "first_name",
           "last_name",
-          "company_name"
+          "company_name",
+          "email",
+          "phone"
         ]
       },
       "GewaehrleistungDueListItemDto": {
@@ -46282,6 +46292,10 @@
           },
           "customer": {
             "$ref": "#/components/schemas/GewaehrleistungDueCustomerDto"
+          },
+          "phone_consent_allowed": {
+            "type": "boolean",
+            "description": "False when the customer has no active phone consent or is contact-blocked: do not call."
           }
         },
         "required": [
@@ -46294,7 +46308,8 @@
           "presumption_ends_on",
           "gewaehrleistung_rule_version",
           "vehicle",
-          "customer"
+          "customer",
+          "phone_consent_allowed"
         ]
       },
       "GewaehrleistungDueListResponseDto": {
