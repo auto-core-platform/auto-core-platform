@@ -102,7 +102,9 @@
       "title": "Fahrzeugkunde ändern",
       "save": "Speichern",
       "cancel": "Abbrechen",
-      "unassign": "Zuweisung aufheben"
+      "unassign": "Zuweisung aufheben",
+      "openOrders_one": "{{name}}: 1 offener Vorgang bleibt beim bisherigen Halter",
+      "openOrders_other": "{{name}}: {{count}} offene Vorgänge bleiben beim bisherigen Halter"
     },
     "idLabel": "ID: {{id}}",
     "fieldSaveFailed": "{{record}}: {{field}} nicht gespeichert, vorheriger Wert wiederhergestellt.",

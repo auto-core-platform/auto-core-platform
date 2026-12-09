@@ -102,7 +102,9 @@
       "title": "Change vehicle customer",
       "save": "Save",
       "cancel": "Cancel",
-      "unassign": "Unassign"
+      "unassign": "Unassign",
+      "openOrders_one": "{{name}}: 1 open order stays with the previous holder",
+      "openOrders_other": "{{name}}: {{count}} open orders stay with the previous holder"
     },
     "idLabel": "ID: {{id}}",
     "fieldSaveFailed": "{{record}}: {{field}} was not saved, previous value restored.",
