@@ -723,6 +723,27 @@
           "skontoPair": "Skontotage und Skonto % zusammen",
           "skontoWindow": "Skontotage kürzer als Zahlungsziel"
         }
+      },
+      "bank": {
+        "title": "Zahlung",
+        "iban": "IBAN",
+        "bic": "BIC",
+        "bicHint": "Optional",
+        "ibanPlaceholder": "AT61 1904 3002 3457 3201",
+        "save": "Speichern",
+        "saved": "Bankverbindung gespeichert",
+        "saveFailed": "Bankverbindung nicht gespeichert",
+        "auditInfo": "Bankdaten sind betrugsrelevant. Jede Änderung wird mit Benutzer und Zeitpunkt protokolliert.",
+        "historyTitle": "Änderungen",
+        "historyEmpty": "Noch keine Änderungen",
+        "historyLoadFailed": "Verlauf nicht ladbar",
+        "empty": "leer",
+        "fields": {
+          "iban": "IBAN",
+          "bic": "BIC"
+        },
+        "change": "{{field}} geändert am {{date}} von {{actor}}: {{from}} → {{to}}",
+        "unknownActor": "unbekannt"
       }
     },
     "dialog": {
