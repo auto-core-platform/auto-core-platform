@@ -7290,7 +7290,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get settlement state for an invoice (OWNER/ADMIN) */
+        /** Get settlement state for an invoice (OWNER/ADMIN/ACCOUNTING) */
         get: operations["SettlementController_getSettlement"];
         put?: never;
         /** Record full settlement for an issued invoice (OWNER/ADMIN) */

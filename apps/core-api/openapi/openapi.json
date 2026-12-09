@@ -24177,7 +24177,7 @@
             }
           }
         },
-        "summary": "Get settlement state for an invoice (OWNER/ADMIN)",
+        "summary": "Get settlement state for an invoice (OWNER/ADMIN/ACCOUNTING)",
         "tags": [
           "Settlement"
         ]
