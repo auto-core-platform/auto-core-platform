@@ -1,13 +1,15 @@
 import { useTranslation } from 'react-i18next'
 import type { PurchaseInvoice } from '@/api/types'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { formatCurrency } from '@/lib/format'
+import { formatCurrency, formatNumber } from '@/lib/format'
+import { purchaseBillLineAmounts, purchaseBillTotals } from './purchase-bill-totals'
 
 /** Line items of a posted purchase bill; renders nothing when the bill has none. */
-export function PurchaseBillLinesTable({ lines }: { lines: PurchaseInvoice['lines'] }) {
+export function PurchaseBillLinesTable({ lines, totalAmount }: { lines: PurchaseInvoice['lines']; totalAmount: string }) {
     const { t } = useTranslation('finance')
 
     if (!lines || lines.length === 0) return null
+    const totals = purchaseBillTotals({ lines, total_amount: totalAmount })
 
     return (
         <div className="mt-8 border-t pt-6">
@@ -18,20 +20,49 @@ export function PurchaseBillLinesTable({ lines }: { lines: PurchaseInvoice['line
                         <TableHead>{t('columns.description')}</TableHead>
                         <TableHead className="text-right">{t('columns.quantity')}</TableHead>
                         <TableHead className="text-right">{t('columns.unitPrice')}</TableHead>
-                        <TableHead className="text-right">{t('columns.lineTotal')}</TableHead>
+                        <TableHead className="text-right">{t('columns.taxPercent')}</TableHead>
+                        <TableHead className="text-right">{t('columns.netColumn')}</TableHead>
+                        <TableHead className="text-right">{t('columns.grossColumn')}</TableHead>
                     </TableRow>
                 </TableHeader>
                 <TableBody>
-                    {lines.map((line) => (
+                    {lines.map((line) => {
+                        const amounts = purchaseBillLineAmounts(line)
+                        return (
                         <TableRow key={line.id}>
                             <TableCell>{line.description}</TableCell>
                             <TableCell className="text-right">{line.quantity}</TableCell>
                             <TableCell className="text-right">{formatCurrency(parseFloat(line.unit_price))}</TableCell>
-                            <TableCell className="text-right">{formatCurrency(parseFloat(line.line_total))}</TableCell>
+                            <TableCell className="text-right">{formatNumber(line.tax_rate)}</TableCell>
+                            <TableCell className="text-right">{formatCurrency(amounts.net)}</TableCell>
+                            <TableCell className="text-right">{formatCurrency(amounts.gross)}</TableCell>
                         </TableRow>
-                    ))}
+                        )
+                    })}
                 </TableBody>
             </Table>
+            <dl aria-label={t('purchaseBills.detail.totals.title')} className="mt-4 ml-auto w-full max-w-sm space-y-1.5 text-sm">
+                {totals.buckets.map((bucket) => (
+                    <div key={bucket.rate} className="flex justify-between gap-4">
+                        <dt className="text-muted-foreground">
+                            {t('purchaseBills.detail.totals.taxRateRow', { rate: formatNumber(bucket.rate), net: formatCurrency(bucket.net) })}
+                        </dt>
+                        <dd className="tabular-nums shrink-0">{formatCurrency(bucket.tax)}</dd>
+                    </div>
+                ))}
+                <div className="flex justify-between gap-4 border-t pt-1.5">
+                    <dt className="text-muted-foreground">{t('purchaseBills.detail.totals.net')}</dt>
+                    <dd className="tabular-nums">{formatCurrency(totals.net)}</dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                    <dt className="text-muted-foreground">{t('purchaseBills.detail.totals.tax')}</dt>
+                    <dd className="tabular-nums">{formatCurrency(totals.tax)}</dd>
+                </div>
+                <div className="flex justify-between gap-4 border-t pt-1.5 font-semibold">
+                    <dt>{t('purchaseBills.detail.totals.gross')}</dt>
+                    <dd className="tabular-nums">{formatCurrency(totals.gross)}</dd>
+                </div>
+            </dl>
         </div>
     )
 }
