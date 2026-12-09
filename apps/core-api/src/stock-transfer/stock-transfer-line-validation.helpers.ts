@@ -140,37 +140,6 @@ export async function assertShipAvailability(
     candidateStocks.map((stock) => stock.id).sort(),
   );
   for (const demand of demands) {
-    const key = `${demand.itemId}:${demand.locationId}`;
-    demandsByStock.set(
-      key,
-      (demandsByStock.get(key) ?? new Decimal(0)).add(demand.quantity),
-    );
-  }
-
-  const candidateStocks = await tx.inventoryStock.findMany({
-    where: {
-      tenant_id: tenantId,
-      site_id: siteId,
-      OR: [...demandsByStock.keys()].map((key) => {
-        const [itemId, locationId] = key.split(':');
-        return { catalog_item_id: itemId, location_id: locationId };
-      }),
-    },
-    select: { id: true },
-  });
-  const lockedStocks = await lockStockRows(
-    tx,
-    tenantId,
-    candidateStocks.map((stock) => stock.id).sort(),
-  );
-  const locationCodes = await loadLocationCodes(
-    tx,
-    tenantId,
-    siteId,
-    demands.map((demand) => demand.locationId),
-  );
-
-  for (const demand of demands) {
     const stock = lockedStocks.find(
       (row) =>
         row.catalog_item_id === demand.itemId &&
