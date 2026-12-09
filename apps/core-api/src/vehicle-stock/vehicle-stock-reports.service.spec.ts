@@ -290,6 +290,11 @@ describe('VehicleStockReportsService', () => {
             tax_mode: 'STANDARD',
           },
           vehicle: { id: 'vehicle-1', make: 'VW', model: 'Golf', year: 2022 },
+          customer: {
+            company_name: null,
+            first_name: 'Max',
+            last_name: 'Muster',
+          },
         },
       ]);
       prisma.vehicleSale.count.mockResolvedValue(1);
