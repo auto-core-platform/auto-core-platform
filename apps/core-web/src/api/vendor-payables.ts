@@ -13,7 +13,7 @@ export type VendorInvoicePage = components['schemas']['VendorInvoicePageDto']
 /** Open and overdue amount of one supplier over all of its bills (AUT-1841). */
 export function useVendorPayables(vendorId: string) {
     return useQuery({
-        queryKey: [...vendorKeys.all, 'payables', vendorId] as const,
+        queryKey: vendorKeys.payables(vendorId),
         enabled: Boolean(vendorId),
         queryFn: async () => {
             const res = await fetchWithAuth(`/api/vendors/${vendorId}/payables`)
@@ -26,7 +26,7 @@ export function useVendorPayables(vendorId: string) {
 /** Paged bill history of one supplier. */
 export function useVendorInvoices(vendorId: string, params: { page: number; pageSize: number; openOnly: boolean }) {
     return useQuery({
-        queryKey: [...vendorKeys.all, 'invoices', vendorId, params] as const,
+        queryKey: vendorKeys.invoices(vendorId, params),
         enabled: Boolean(vendorId),
         placeholderData: keepPreviousData,
         queryFn: async () => {
@@ -42,7 +42,7 @@ export function useVendorInvoices(vendorId: string, params: { page: number; page
 /** Suppliers with an open amount, for the optional list columns. */
 export function useVendorPayablesByVendor() {
     return useQuery({
-        queryKey: [...vendorKeys.all, 'payables-by-vendor'] as const,
+        queryKey: vendorKeys.payablesByVendor(),
         queryFn: async () => {
             const res = await fetchWithAuth('/api/vendors/payables')
             if (!res.ok) await throwHttpError(res, i18n.t('common:apiErrors.vendors.payablesLoadFailed'))

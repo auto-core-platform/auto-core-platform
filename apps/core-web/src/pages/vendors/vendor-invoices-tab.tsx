@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { StatusBadge } from '@/components/status/StatusBadge'
-import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { Card, CardContent } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useVendorInvoices, useVendorPayables, type VendorInvoiceRow } from '@/api/vendor-payables'
@@ -73,9 +74,9 @@ export function VendorInvoicesTab({ vendorId }: { vendorId: string }) {
     <Card>
       <CardContent className='p-0'>
         <div className='flex items-center justify-between gap-2 p-3'>
-          <Button
-            variant={openOnly ? 'default' : 'outline'}
-            className='min-h-11'
+          <button
+            type='button'
+            className={cn(buttonVariants({ variant: openOnly ? 'default' : 'outline' }), 'min-h-11')}
             aria-pressed={openOnly}
             onClick={() => {
               setOpenOnly((value) => !value)
@@ -83,7 +84,7 @@ export function VendorInvoicesTab({ vendorId }: { vendorId: string }) {
             }}
           >
             {t('vendors.detail.invoices.openOnly')}
-          </Button>
+          </button>
         </div>
         {error && <p role='alert' className='px-3 pb-3 text-sm text-destructive'>{getErrorMessage(error)}</p>}
         <Table>
@@ -112,13 +113,13 @@ export function VendorInvoicesTab({ vendorId }: { vendorId: string }) {
         </Table>
         {pageCount > 1 && (
           <div className='flex items-center justify-between gap-2 p-3'>
-            <Button variant='outline' className='min-h-11' disabled={page <= 1} onClick={() => setPage(page - 1)}>
+            <button type='button' className={cn(buttonVariants({ variant: 'outline' }), 'min-h-11')} disabled={page <= 1} onClick={() => setPage(page - 1)}>
               {t('vendors.detail.invoices.prev')}
-            </Button>
+            </button>
             <span className='text-sm text-muted-foreground'>{t('vendors.detail.invoices.page', { page, pages: pageCount })}</span>
-            <Button variant='outline' className='min-h-11' disabled={page >= pageCount} onClick={() => setPage(page + 1)}>
+            <button type='button' className={cn(buttonVariants({ variant: 'outline' }), 'min-h-11')} disabled={page >= pageCount} onClick={() => setPage(page + 1)}>
               {t('vendors.detail.invoices.next')}
-            </Button>
+            </button>
           </div>
         )}
       </CardContent>

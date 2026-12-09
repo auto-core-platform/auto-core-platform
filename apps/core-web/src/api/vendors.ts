@@ -24,6 +24,10 @@ export const vendorKeys = {
     cursorList: (params: CursorListQueryParams) => [...vendorKeys.cursorLists(), params] as const,
     cappedCount: (filters: CursorListQueryParams) => [...vendorKeys.all, 'capped-count', filters] as const,
     detail: (id: string) => [...vendorKeys.all, 'detail', id] as const,
+    payables: (vendorId: string) => [...vendorKeys.all, 'payables', vendorId] as const,
+    payablesByVendor: () => [...vendorKeys.all, 'payables-by-vendor'] as const,
+    invoices: (vendorId: string, params: { page: number; pageSize: number; openOnly: boolean }) =>
+        [...vendorKeys.all, 'invoices', vendorId, params] as const,
     articles: (vendorId: string) => [...vendorKeys.all, 'articles', vendorId] as const,
 }
 
