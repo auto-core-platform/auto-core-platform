@@ -61,6 +61,12 @@ export function groupReceiptSummaries(unbilledItems: UnbilledReceiptItem[]): Rec
   return Array.from(grouped.values()).sort((a, b) => a.number.localeCompare(b.number))
 }
 
+function parseOrderUnitCost(value: string | undefined): number | undefined {
+  if (value == null) return undefined
+  const parsed = parseFloat(value)
+  return Number.isFinite(parsed) ? parsed : undefined
+}
+
 export function mapInvoiceLinesToBillLines(lines: PurchaseInvoiceLine[]): BillLine[] {
   return lines.map((line) => ({
     tempId: line.id,
@@ -71,6 +77,7 @@ export function mapInvoiceLinesToBillLines(lines: PurchaseInvoiceLine[]): BillLi
     description: line.description,
     quantity: parseFloat(line.quantity),
     unitCost: parseFloat(line.unit_price),
+    orderUnitCost: parseOrderUnitCost(line.purchase_order_item?.unit_cost),
     // Prisma Decimal arrives as a JSON string ("20"); the DTO needs a number.
     taxRate: parseNumber(String(line.tax_rate), DEFAULT_TAX_RATE),
   }))

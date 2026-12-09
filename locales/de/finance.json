@@ -445,6 +445,11 @@
         "total": "Summe zu hoch (max. {{max}})"
       },
       "importedFrom": "Importiert aus {{number}}",
+      "orderUnitCost": "Bestellung {{amount}}",
+      "priceDeviation": "{{delta}} ({{percent}}) ggü. Bestellung",
+      "priceDeviationNoPercent": "{{delta}} ggü. Bestellung",
+      "postPriceDeviationSummary_one": "{{count}} Position teurer als bestellt, {{total}}",
+      "postPriceDeviationSummary_other": "{{count}} Positionen teurer als bestellt, {{total}}",
       "toast": {
         "billCreated": "Eingangsrechnung angelegt",
         "createFailed": "Eingangsrechnung konnte nicht angelegt werden",

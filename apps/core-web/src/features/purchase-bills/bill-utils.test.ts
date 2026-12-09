@@ -134,6 +134,7 @@ describe('mapInvoiceLinesToBillLines', () => {
         purchase_order_item: {
           id: 'poi-1',
           purchase_order_id: 'po-1',
+          unit_cost: '45.50',
           purchase_order: { id: 'po-1', order_number: 'PO-1' },
         },
         description: 'Part A',
@@ -154,6 +155,7 @@ describe('mapInvoiceLinesToBillLines', () => {
         description: 'Part A',
         quantity: 2,
         unitCost: 50,
+        orderUnitCost: 45.5,
         taxRate: 20,
       },
     ])
