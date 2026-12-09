@@ -629,6 +629,37 @@
         ]
       }
     },
+    "/api/inventory/sku-lookup/{sku}": {
+      "get": {
+        "operationId": "InventoryController_lookupSku",
+        "parameters": [
+          {
+            "name": "sku",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkuLookupResultDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Find the item that already holds a part number (trimmed, case-insensitive)",
+        "tags": [
+          "Inventory"
+        ]
+      }
+    },
     "/api/inventory/capped-count": {
       "get": {
         "operationId": "InventoryController_cappedCount",
@@ -28128,6 +28159,22 @@
           "quantity_reserved",
           "quantity_available",
           "is_superseded"
+        ]
+      },
+      "SkuLookupResultDto": {
+        "type": "object",
+        "properties": {
+          "exists": {
+            "type": "boolean"
+          },
+          "itemId": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "exists",
+          "itemId"
         ]
       },
       "CappedListCountResponseDto": {
