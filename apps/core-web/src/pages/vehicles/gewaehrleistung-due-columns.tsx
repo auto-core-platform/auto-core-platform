@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
@@ -45,8 +46,19 @@ export function useDueColumns(canFollowUp: boolean, onFollowUp: (row: DueRow) =>
     },
     {
       accessorKey: 'saleNumber',
+      meta: { mobile: 'additional' },
       header: ({ column }) => <DataTableColumnHeader column={column} title={t('gewaehrleistungDue.columns.saleNumber')} />,
-      cell: ({ row }) => row.original.saleNumber || emDash,
+      cell: ({ row }) =>
+        row.original.saleNumber ? (
+          <Link
+            to={`/vehicle-stock/sales/${row.original.id}`}
+            className="inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline"
+          >
+            {row.original.saleNumber}
+          </Link>
+        ) : (
+          emDash
+        ),
     },
     {
       accessorKey: 'handedOver',

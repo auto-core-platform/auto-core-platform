@@ -2302,10 +2302,19 @@ model Vendor {
   name              String
   email             String
   account_number    String
+  /// AUT-1828 bank details: IBAN stored compact and upper-case, BIC upper-case. Changes are audited.
+  iban              String?
+  bic               String?
   /// AUT-1537 payment terms: net days, Skonto days and Skonto percent. All null = default 30 days, no Skonto.
   payment_term_days Int?
   skonto_days       Int?
   skonto_percent    Decimal? @db.Decimal(5, 2)
+  /// AUT-1829 address and VAT ID. Country is ISO 3166-1 alpha-2, VAT ID is stored without spaces.
+  address_street    String?
+  address_zip       String?
+  address_city      String?
+  address_country   String?  @db.VarChar(2)
+  vat_id            String?
   supportedBrands   Brand[]  @relation("VendorBrands")
 
   purchase_orders   PurchaseOrder[]
@@ -3354,12 +3363,15 @@ model VehicleInspectionRecord {
   external_inspection_result_id String?                       @map("external_inspection_result_id")
   externalInspectionResult      ExternalInspectionResult?     @relation(fields: [tenant_id, external_inspection_result_id], references: [tenant_id, id], onDelete: Restrict)
   notes                         String?
+  /// AUT-1808: the §57a workshop task this record was captured for (no FK: deleting orders must not be blocked).
+  workshop_task_id              String?                       @map("workshop_task_id")
   created_by_user_id            String?                       @map("created_by_user_id")
   createdAt                     DateTime                      @default(now())
   updatedAt                     DateTime                      @updatedAt
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, external_inspection_result_id])
+  @@index([tenant_id, workshop_task_id], map: "idx_vehicle_inspection_records_workshop_task")
   @@index([tenant_id, vehicle_id, inspected_on], map: "idx_vehicle_inspection_records_vehicle_inspected")
   @@index([tenant_id, plaketten_valid_until_year, plaketten_valid_until_month], map: "idx_vehicle_inspection_records_tenant_valid_until")
   @@map("vehicle_inspection_records")
@@ -3475,6 +3487,15 @@ model VehicleParty {
 /// SQL-only construct in migration SQL — do not drop via Prisma drift: partial unique index
 /// `vehicle_notices_external_ref_key` on (`tenant_id`, `vehicle_id`, `type`, `external_ref`) where `external_ref` is set.
 /// The workshop order FK is `ON DELETE SET NULL ("resolved_workshop_order_id")` in migration SQL (column list).
+/// Why a campaign or recall was closed without a workshop order (AUT-1795).
+enum VehicleNoticeResolutionReason {
+  OTHER_DEALER
+  VEHICLE_SOLD
+  NOT_AFFECTED
+  CUSTOMER_DECLINED
+  OTHER
+}
+
 model VehicleNotice {
   id                         String              @id @default(uuid())
   tenant_id                  String
@@ -3494,6 +3515,8 @@ model VehicleNotice {
   resolved_by_user_id        String?
   resolved_workshop_order_id String?
   resolved_workshop_order    WorkshopOrder?      @relation(fields: [tenant_id, resolved_workshop_order_id], references: [tenant_id, id], onDelete: SetNull)
+  resolution_reason          VehicleNoticeResolutionReason?
+  resolution_note            String?
   createdAt                  DateTime            @default(now())
   updatedAt                  DateTime            @updatedAt
 
@@ -5215,6 +5238,14 @@ enum NotificationEventType {
   ONLINE_BOOKING_OTP
   /// AUT-1483: a mechanic requested a part on a task; in-app notice to the parts staff.
   WORKSHOP_PART_REQUESTED
+  /// AUT-1682: stock transfer requested; in-app notice to the source site.
+  STOCK_TRANSFER_REQUESTED
+  /// AUT-1682: stock transfer approved; in-app notice to the requesting site.
+  STOCK_TRANSFER_APPROVED
+  /// AUT-1682: stock transfer rejected; in-app notice to the requesting site.
+  STOCK_TRANSFER_REJECTED
+  /// AUT-1682: stock transfer shipped; in-app notice to the destination site.
+  STOCK_TRANSFER_SHIPPED
 }
 
 enum NotificationChannel {

@@ -56,10 +56,3 @@ export function FollowUpRowDialog({ row, onClose }: { row: DueRow | null; onClos
     />
   )
 }
-
-/** Load error of the unpaged list; the infinite list shows its own error state. */
-export function DueLoadError({ listState }: { listState: { infinite: boolean; isError?: boolean } }) {
-  const { t } = useTranslation('vehicles')
-  if (listState.infinite || !listState.isError) return null
-  return <p role="alert">{t('gewaehrleistungDue.loadError')}</p>
-}

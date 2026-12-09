@@ -11,6 +11,7 @@ import { IMPORT_ERROR_CODES } from '../../import/import.constants.js';
  */
 export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LIST_CURSOR_INVALID',
+  'PICKERL_CONSENT_BLOCKED',
   'LIST_CURSOR_SORT_UNSUPPORTED',
   'LIST_CURSOR_STOCK_FILTER_REQUIRED',
   'LIST_CURSOR_PARAM_FORBIDDEN',
@@ -115,6 +116,12 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PURCHASE_PAYMENT_INVOICE_NOT_PAYABLE',
   'PURCHASE_PAYMENT_NOT_FOUND',
   'VENDOR_HAS_LINKED_RECORDS',
+  'VENDOR_VAT_ID_INVALID',
+  'VENDOR_COUNTRY_INVALID',
+  // AUT-1828: the vendor payment card shows each bank field issue at its field.
+  'VENDOR_VALIDATION_FAILED',
+  'VENDOR_IBAN_INVALID',
+  'VENDOR_BIC_INVALID',
   'VEHICLE_ALREADY_EXISTS',
   'RESOURCE_AMBIGUOUS',
   'RESOURCE_MISSING',
@@ -258,6 +265,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'STOCK_TRANSFER_CROSS_LEGAL_ENTITY',
   'STOCK_TRANSFER_NO_TRANSIT_LOCATION',
   'STOCK_ADJUST_ZERO_QUANTITY',
+  // AUT-1466: unit outside the fixed list. The item dialogs show the message as a toast.
+  'INVENTORY_UNIT_INVALID',
   // AUT-1467: piece-counted items accept whole quantities only. Dialogs show it at the quantity field.
   'STOCK_QUANTITY_NOT_WHOLE',
   'STOCK_QUANTITY_TOO_LARGE',
@@ -283,6 +292,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'GEWAEHRLEISTUNG_FIRST_REGISTRATION_REQUIRED',
   'GEWAEHRLEISTUNG_SHORTENING_VEHICLE_TOO_NEW',
   'GEWAEHRLEISTUNG_SHORTENING_REQUIRES_CONSUMER',
+  // Selling a reserved vehicle to someone else: the sale page names the reserving customer.
+  'VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER',
   // A 409 the workshop intake dialog turns into an "Open <order>" link. The filter drops `code` without this entry.
   'VEHICLE_HAS_ACTIVE_ORDER',
   // Picking a part line found too little free stock at the site; the pick drawer names the missing quantity.
@@ -609,7 +620,6 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'IMPORT_UNKNOWN_SUPERSESSION_TARGET',
   'IMPORT_UNKNOWN_VENDOR',
   'IMPORT_VENDOR_ACCOUNT_NUMBER_REQUIRED',
-  'IMPORT_VENDOR_ADDRESS_NOT_STORED',
   'IMPORT_VENDOR_NAME_REQUIRED',
   'IMPORT_VENDOR_PART_NO_WITHOUT_VENDOR',
   'IMPORT_VENDOR_PLACEHOLDER_EMAIL',
@@ -799,6 +809,7 @@ export const CLIENT_SAFE_HTTP_ERROR_STRUCTURED_DETAIL_KEYS: Partial<
   VEHICLE_LISTING_NOT_READY: ['field_issues'],
   ONLINE_BOOKING_CUSTOMER_CANDIDATES: ['candidates'],
   LEGAL_ENTITY_VALIDATION_FAILED: ['field_issues'],
+  VENDOR_VALIDATION_FAILED: ['field_issues'],
 };
 
 /**
@@ -810,6 +821,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
 > = {
   VEHICLE_PURCHASE_YEAR_INVALID: ['maxYear'],
   VEHICLE_HAS_ACTIVE_ORDER: ['orderId', 'orderNumber'],
+  VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER: ['customerName'],
   // Employee delete conflicts (AUT-1399): name and number of blocking records.
   // isActive lets the client offer "deactivate instead" from the server's current state.
   EMPLOYEE_HAS_WORKSHOP_ORDERS: ['employeeName', 'count', 'isActive'],

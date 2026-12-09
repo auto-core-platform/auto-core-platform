@@ -130,7 +130,7 @@ export function useEndVehicleParty(vehicleId: string) {
   })
 }
 
-export function useOpenPickerlWorkshopOrder(vehicleId: string) {
+export function useOpenPickerlWorkshopOrder(vehicleId: string, enabled = true) {
   return useQuery<OpenPickerlWorkshopOrder | null>({
     queryKey: vehicleKeys.openPickerlOrder(vehicleId),
     queryFn: async () => {
@@ -138,7 +138,7 @@ export function useOpenPickerlWorkshopOrder(vehicleId: string) {
       if (!response.ok) throw new Error('Failed to check for an open Pickerl order')
       return response.json() as Promise<OpenPickerlWorkshopOrder | null>
     },
-    enabled: Boolean(vehicleId),
+    enabled: Boolean(vehicleId) && enabled,
   })
 }
 
@@ -317,6 +317,10 @@ export type RecordPickerlContactInput = {
   outcome?: 'REACHED' | 'NO_ANSWER' | 'APPOINTMENT_BOOKED' | 'DECLINED'
   no_consent_reason?: 'CUSTOMER_CALLED' | 'ACTIVE_ORDER' | 'MARKETING_CALL_WITHOUT_CONSENT'
   revoke_phone_consent?: boolean
+  grant_phone_consent?: boolean
+  phone_consent_text_version?: string
+  phone_consent_text_snapshot?: string
+  phone_consent_text_language?: string
 }
 
 export function useRecordPickerlContact() {

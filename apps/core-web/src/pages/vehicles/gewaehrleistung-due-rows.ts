@@ -68,7 +68,7 @@ export function filterAndSortRows(
   const term = search?.trim() ? normalizeForSearch(search.trim()) : ''
   const matchingRows = term
     ? rows.filter((row) =>
-        [row.vehicle, row.customer, row.handedOverLabel, row.warrantyEndsLabel, row.presumptionEndsLabel].some(
+        [row.vehicle, row.saleNumber, row.customer, row.handedOverLabel, row.warrantyEndsLabel, row.presumptionEndsLabel].some(
           (value) => normalizeForSearch(value).includes(term),
         ),
       )
@@ -113,7 +113,14 @@ export function useDueTableRows(listState: DueListRows, query: DueQueryParams, {
   return { filteredRows, pageRows }
 }
 
-/** Props the table takes from the list state: the infinite view, or the loading flag of the unpaged list. */
+/** Props the table takes from the list state: the infinite view, or loading, error and retry of the unpaged list. */
 export function dueTableProps(listState: ReturnType<typeof useGewaehrleistungDueListState>) {
-  return listState.infinite ? listState.tableProps : { isLoading: listState.isLoading }
+  return listState.infinite
+    ? listState.tableProps
+    : {
+        isLoading: listState.isLoading,
+        isError: listState.isError,
+        hasUsableData: listState.hasUsableData,
+        onRetry: () => void listState.refetch(),
+      }
 }

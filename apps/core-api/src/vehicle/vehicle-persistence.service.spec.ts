@@ -211,6 +211,18 @@ describe('VehiclePersistenceService', () => {
     expect(include.sales.where).toEqual(siteScope);
   });
 
+  it('loads the invoice reference of each sale for the Gewährleistung links', async () => {
+    await service.findVehicleDetail('vehicle-1', tenantId, [siteId]);
+
+    const { include } = prisma.vehicle.findFirst.mock.calls[0][0];
+
+    expect(include.sales.include.invoice.select).toEqual({
+      id: true,
+      invoice_number: true,
+      tax_mode: true,
+    });
+  });
+
   it('loads the active parties and open service-due notices inside the tenant', async () => {
     await service.findVehicleDetail('vehicle-1', tenantId, [siteId]);
 
@@ -295,8 +307,38 @@ describe('VehiclePersistenceService', () => {
         tasks: { some: { title: '§57a Begutachtung' } },
       },
       orderBy: { createdAt: 'desc' },
-      select: { id: true, order_number: true },
+      select: {
+        id: true,
+        order_number: true,
+        tasks: {
+          where: { tenant_id: tenantId, title: '§57a Begutachtung' },
+          orderBy: { createdAt: 'asc' },
+          take: 1,
+          select: { id: true, status: true },
+        },
+      },
     });
+  });
+
+  it('returns the open Pickerl order with its §57a task, or null when none is open', async () => {
+    prisma.workshopOrder.findFirst.mockResolvedValueOnce({
+      id: 'order-1',
+      order_number: 'WO-2026-0010',
+      tasks: [{ id: 'task-1', status: 'NOT_STARTED' }],
+    });
+    await expect(
+      service.findOpenPickerlOrder('vehicle-1', tenantId, siteId),
+    ).resolves.toEqual({
+      id: 'order-1',
+      order_number: 'WO-2026-0010',
+      pickerl_task_id: 'task-1',
+      pickerl_task_status: 'NOT_STARTED',
+    });
+
+    prisma.workshopOrder.findFirst.mockResolvedValueOnce(null);
+    await expect(
+      service.findOpenPickerlOrder('vehicle-1', tenantId, siteId),
+    ).resolves.toBeNull();
   });
 
   describe('updateIfIdentityUnchangedWithMainContact', () => {

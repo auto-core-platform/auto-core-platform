@@ -12,6 +12,7 @@ const item = (quantity_available: number): InventoryItem => ({
   price: 12,
   status: 'IN_STOCK',
   quantity_available,
+  unit: 'pcs',
   warehouse_location: 'A-1',
   revision: 0,
 })
@@ -22,6 +23,16 @@ describe('InventoryQuantityCell (AUT-1439)', () => {
   it('WHEN the quantity is above 999 THEN the de-AT number format is used', () => {
     render(<InventoryQuantityCell item={item(12345)} />)
     expect(screen.getByText(`${formatNumber(12345)} Stk.`)).toBeInTheDocument()
+  })
+
+  it.each([
+    ['l', '5 l'],
+    ['m', '5 m'],
+    ['kg', '5 kg'],
+    ['set', '5 Satz'],
+  ])('WHEN the item unit is %s THEN the quantity shows it (AUT-1466)', (unit, label) => {
+    render(<InventoryQuantityCell item={{ ...item(5), unit }} />)
+    expect(screen.getByText(label)).toBeInTheDocument()
   })
 
   it.each([

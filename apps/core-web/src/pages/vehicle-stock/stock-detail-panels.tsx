@@ -2,7 +2,6 @@ import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
-import type { Customer } from '@/api/types'
 import { useReverseVehicleCost, type VehicleLedgerEntry, type VehicleStockDetail } from '@/api/vehicle-stock'
 import { useAccess } from '@/access/use-access'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
@@ -25,6 +24,7 @@ import { formatCurrency } from '@/lib/utils'
 import { useVehicleStockFieldSaves } from './useVehicleStockFieldSaves'
 import { VehicleCostDialog, useCostCategoryLabel } from './VehicleCostDialog'
 import { isReversibleCost } from './vehicle-cost-form'
+import { toReservedCustomer } from './reserved-customer'
 
 function RegistrationCertificateField({
   value,
@@ -49,19 +49,6 @@ function RegistrationCertificateField({
       />
     </div>
   )
-}
-
-function toReservedCustomer(vehicle: VehicleStockDetail): Customer | null {
-  const reserved = vehicle.reserved_for_customer
-  if (!reserved) return null
-  return {
-    id: reserved.id,
-    first_name: reserved.first_name,
-    last_name: reserved.last_name,
-    company_name: reserved.company_name,
-    type: reserved.company_name ? 'COMPANY' : 'PRIVATE',
-    email: '',
-  } as Customer
 }
 
 export function StockDetailsPanel({ vehicle, vehicleId }: { vehicle: VehicleStockDetail; vehicleId: string }) {

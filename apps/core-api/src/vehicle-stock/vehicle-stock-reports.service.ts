@@ -528,7 +528,13 @@ export class VehicleStockReportsService {
         where: saleWhere,
         include: {
           invoice: {
-            select: { id: true, date: true, total_net: true, tax_mode: true },
+            select: {
+              id: true,
+              invoice_number: true,
+              date: true,
+              total_net: true,
+              tax_mode: true,
+            },
           },
           vehicle: {
             select: { id: true, make: true, model: true, year: true },
@@ -621,6 +627,8 @@ export class VehicleStockReportsService {
           model: sale.vehicle.model,
           year: sale.vehicle.year,
           inventory_role: VehicleInventoryRole.USED,
+          invoice_id: sale.invoice!.id,
+          invoice_number: sale.invoice!.invoice_number,
           invoice_date: sale.invoice!.date.toISOString(),
           sale_price: salePrice.toFixed(2),
           cost_basis_snapshot: cost?.toFixed(2) ?? null,

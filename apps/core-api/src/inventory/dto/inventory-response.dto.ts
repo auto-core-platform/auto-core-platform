@@ -140,6 +140,9 @@ export class InventoryItemResponseDto {
   @ApiProperty()
   quantity_available!: number;
 
+  @ApiProperty({ description: 'Unit of measure (pcs, l, m, kg, set)' })
+  unit!: string;
+
   @ApiProperty()
   warehouse_location!: string;
 
@@ -188,6 +191,9 @@ export class InventoryTransactionItemDto {
 
   @ApiProperty()
   name!: string;
+
+  @ApiProperty({ description: 'Unit of measure (pcs, l, m, kg, set)' })
+  unit!: string;
 }
 
 export class InventoryTransactionLocationDto {

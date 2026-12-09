@@ -1,3 +1,4 @@
+import { assertInventoryUnit } from './inventory-unit.js';
 import { catalogCodeWhere } from './catalog-code-match.js';
 import { splitSearchTerms } from '../workshop/workshop-customer-name-search.helpers.js';
 import {
@@ -634,6 +635,7 @@ export class InventoryService {
     },
     tx?: Prisma.TransactionClient,
   ) {
+    const unit = assertInventoryUnit(data.unit ?? 'pcs');
     const db = tx ?? this.prisma;
     const tenantId = await this.tenantContext.getTenantId();
     if (data.brandId) {
@@ -669,7 +671,7 @@ export class InventoryService {
           name: data.name,
           cost_price: data.cost_price,
           retail_price: data.retail_price,
-          unit: data.unit || 'pcs',
+          unit,
           brand_id: data.brandId,
           revenue_group_id: data.revenue_group_id,
         },

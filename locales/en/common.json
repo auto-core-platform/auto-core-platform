@@ -540,7 +540,8 @@
       "recordPickerlContactFailed": "Failed to record Pickerl contact"
     },
     "vendors": {
-      "articlesLoadFailed": "Failed to load vendor articles"
+      "articlesLoadFailed": "Failed to load vendor articles",
+      "bankHistoryLoadFailed": "Failed to load bank details history"
     },
     "workshop": {
       "deleteTaskFailed": "Failed to delete task",

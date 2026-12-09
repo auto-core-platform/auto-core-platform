@@ -23,7 +23,9 @@ type VehicleStockCursorParams = VehicleStockCursorFilters & { sortField?: string
 export const PURCHASE_DRAFT_STATUS = 'PURCHASE_DRAFT'
 export const VEHICLE_STOCK_STATUS_OPTIONS = ['IN_STOCK', 'RESERVED', 'IN_PREP', 'ON_ORDER', 'PURCHASE_DRAFT'] as const
 export const VEHICLE_STOCK_SEARCH_FILTER_FIELDS = ['vin', 'plate', 'make', 'model', 'color']
-const VEHICLE_STOCK_CURSOR_SORT_FIELDS = new Set(['make', 'model', 'year', 'vin', 'plate', 'color', 'stock_status', 'updatedAt'])
+const VEHICLE_STOCK_CURSOR_SORT_FIELDS = new Set([
+  'make', 'model', 'year', 'vin', 'plate', 'color', 'stock_status', 'mileage', 'stock_days', 'updatedAt',
+])
 
 /**
  * Cursor paging needs a vehicle status (the draft filter lists purchase drafts, which the API pages by offset only)
@@ -206,6 +208,10 @@ export type VehicleStockRow = {
   stock_status: string | null
   inventory_role: string
   mileage: number | null
+  /** Receipt date; "Standtage" count from it. Null for draft purchases. */
+  stock_received_at?: string | null
+  /** Gross asking price of the newest listing. */
+  listing_price_gross_eur?: string | null
   draft_purchase_id?: string | null
   /** Draft purchase rows only: VP number and creation time (null on vehicles). */
   purchase_number?: string | null

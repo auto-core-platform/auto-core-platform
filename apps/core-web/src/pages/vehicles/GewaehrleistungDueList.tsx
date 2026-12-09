@@ -11,7 +11,7 @@ import { canAll } from '@/access/access'
 import type { GewaehrleistungFollowUpStand } from '@/api/vehicle-stock'
 import { FollowUpStandFilter } from './gewaehrleistung-follow-up'
 import { useDueColumns } from './gewaehrleistung-due-columns'
-import { dueEmptyKey, DueLoadError, FollowUpRowDialog, WindowSelect, type DueWindow } from './gewaehrleistung-due-controls'
+import { dueEmptyKey, FollowUpRowDialog, WindowSelect, type DueWindow } from './gewaehrleistung-due-controls'
 import { dueTableProps, useDueTableRows, useResetPageOnChange, type DueRow } from './gewaehrleistung-due-rows'
 
 // The API serves the end day ascending; showing it as the active sort puts the arrow in the column header.
@@ -42,7 +42,6 @@ export default function GewaehrleistungDueList() {
       <PageHeader className="mb-0" title={t('gewaehrleistungDue.title')} description={t('gewaehrleistungDue.description')} />
       <WindowSelect value={windowDays} onChange={setWindowDays} />
       <FollowUpStandFilter value={stand} onChange={setStand} />
-      <DueLoadError listState={listState} />
       <DataTable
         columns={columns}
         data={pageRows}
