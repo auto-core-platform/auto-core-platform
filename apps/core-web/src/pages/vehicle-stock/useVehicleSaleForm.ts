@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { VehicleSale } from '@/api/vehicle-stock'
 import type { Customer } from '@/api/types'
+import { todayInputValue } from '@/lib/date-utils'
 import { parseGarantieMonths } from '@/lib/vehicle-sale-warranty'
 import {
   buildVehicleSaleDraftFacts,
@@ -14,7 +15,7 @@ export type VehicleSaleForm = ReturnType<typeof useVehicleSaleForm>
 export function useVehicleSaleForm(existing: VehicleSale | undefined, vehicleId: string) {
   const [customer, setCustomer] = useState<Customer | null>(null)
   const [salePrice, setSalePrice] = useState('')
-  const [contractDate, setContractDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const [contractDate, setContractDate] = useState(() => todayInputValue())
   const [handoverDate, setHandoverDate] = useState('')
   const [buyerIsConsumer, setBuyerIsConsumer] = useState(true)
   const [shorteningNegotiated, setShorteningNegotiated] = useState(false)

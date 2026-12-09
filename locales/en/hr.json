@@ -30,6 +30,14 @@
     "yes": "Yes",
     "no": "No",
     "minSuffix": "{{count}} min",
+    "filters": {
+      "status": "Status",
+      "statusActive": "Active",
+      "statusInactive": "Inactive",
+      "statusAll": "All",
+      "role": "Role",
+      "roleAll": "All roles"
+    },
     "loadFailed": "Employees could not be loaded",
     "searchPlaceholder": "Search employees...",
     "deactivate": "Deactivate",
@@ -335,6 +343,14 @@
         "toast_one": "Booked. {{count}} planned order affected ({{orders}}).",
         "toast_other": "Booked. {{count}} planned orders affected ({{orders}})."
       }
+    },
+    "preview": {
+      "unavailable": "Preview unavailable",
+      "noWorkdays": "No workdays in range",
+      "insufficient": "Not enough leave left",
+      "days_one": "{{count}} workday",
+      "days_other": "{{count}} workdays",
+      "rest": "Left {{year}}: {{before}} → {{after}} days"
     },
     "grid": {
       "employee": "Employee",

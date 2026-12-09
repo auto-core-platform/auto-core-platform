@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Prisma } from '@prisma/client';
 import ts from 'typescript';
+import { FUZZY_CANDIDATE_LIMIT } from './fuzzy-match.js';
 import { createSearchProviders } from './search-providers.js';
 import { parseSearchQuery } from './search-query.parser.js';
 import {
@@ -484,6 +485,20 @@ function validateProviderRegistryEntry(
   }
 }
 
+/** The similarity candidate query: tenant-scoped `OR` of fragment `contains` conditions (single or AND-ed). */
+function isFragmentCandidateWhere(where: any): boolean {
+  const isContains = (condition: any): boolean =>
+    Object.values(condition ?? {}).every(
+      (filter: any) => filter?.contains && filter?.mode === 'insensitive',
+    );
+  return (
+    Array.isArray(where?.OR) &&
+    where.OR.every((condition: any) =>
+      condition.AND ? condition.AND.every(isContains) : isContains(condition),
+    )
+  );
+}
+
 function assertProviderQueryContract(
   p: SearchProvider,
   calls: Call[],
@@ -507,7 +522,14 @@ function assertProviderQueryContract(
         `Search provider "${p.type}" omitted tenant_id=${tenantId} in where clause`,
       );
     }
-    if (call.args?.take !== limit) {
+    // AUT-1248: the similarity candidate query reads a bounded window, ranked and cut to the limit in memory.
+    if (
+      call.args?.take !== limit &&
+      !(
+        call.args?.take === FUZZY_CANDIDATE_LIMIT &&
+        isFragmentCandidateWhere(call.args?.where)
+      )
+    ) {
       throw new Error(
         `Search provider "${p.type}" must set take=${limit}, got ${String(call.args?.take)}`,
       );
@@ -927,15 +949,15 @@ describe('vehicle providers and the shared plate normaliser', () => {
       createSearchProviders({ vehicle: { findMany } } as never),
       'vehicle',
     ).search(ctx('w-12345.a'));
-    const plateFilters = findMany.mock.calls.map(([{ where }]) =>
-      where.OR.find((c: any) => c.plate_normalized),
-    );
+    const plateFilters = findMany.mock.calls
+      .slice(0, 3)
+      .map(([{ where }]) => where.OR.find((c: any) => c.plate_normalized));
     expect(plateFilters).toEqual([
       { plate_normalized: { equals: 'W12345A' } },
       { plate_normalized: { startsWith: 'W12345A' } },
       undefined, // contains tier has no plate predicate
     ]);
-    for (const [{ where }] of findMany.mock.calls) {
+    for (const [{ where }] of findMany.mock.calls.slice(0, 3)) {
       expect(JSON.stringify(where)).not.toContain('"plate":');
     }
   });
@@ -1692,6 +1714,223 @@ describe('legacy open item provider', () => {
       expect.arrayContaining([{ oem_normalized: { has: '04E115561' } }]),
     );
     expect(result.subtitle).toBe('OF-1 · OEM 04E-115 561');
+  });
+});
+
+describe('fuzzy matching (AUT-1248)', () => {
+  const CUSTOMER = {
+    id: 'c1',
+    first_name: 'Max',
+    last_name: 'Mustermann',
+    company_name: null,
+    email: null,
+    phone: null,
+  };
+
+  function containsMatch(condition: any, row: any): boolean {
+    return Object.entries(condition).every(([field, filter]: [string, any]) =>
+      String(row[field] ?? '')
+        .toLowerCase()
+        .includes(String(filter.contains).toLowerCase()),
+    );
+  }
+
+  function whereMatches(where: any, row: any): boolean {
+    const group = (condition: any) =>
+      condition.AND
+        ? condition.AND.every((c: any) => containsMatch(c, row))
+        : containsMatch(condition, row);
+    return (where.OR ?? []).some(group);
+  }
+
+  /**
+   * Evaluates the candidate query against `rows` like the database would (fragment `contains`, AND/OR, `take`), in the
+   * provider's order. Queries that are not fragment candidate queries (exact, prefix, contains tiers) find nothing.
+   */
+  function candidateOnlyMock(field: string, rows: Record<string, unknown>[]) {
+    return jest.fn().mockImplementation((args: any) => {
+      const fragmentQuery = args.where.OR?.some(
+        (c: any) => c[field]?.contains || c.AND?.some((a: any) => a[field]),
+      );
+      return Promise.resolve(
+        fragmentQuery
+          ? rows
+              .filter((row) => whereMatches(args.where, row))
+              .slice(0, args.take)
+          : [],
+      );
+    });
+  }
+
+  it.each(['Musterman', 'Mustremann', 'Mustermnn'])(
+    'finds Max Mustermann for the typo %s as a tenant-scoped similarity hit',
+    async (typo) => {
+      const findMany = candidateOnlyMock('last_name', [CUSTOMER]);
+      const results = await provider(
+        createSearchProviders({ customer: { findMany } } as never),
+        'customer',
+      ).search(ctx(typo));
+      expect(results).toHaveLength(1);
+      expect(results[0]).toMatchObject({ id: 'c1', fuzzy: true });
+      expect(results[0].score).toBeLessThan(0.5);
+      for (const [{ where }] of findMany.mock.calls) {
+        expect(where.tenant_id).toBe('tenant-a');
+      }
+    },
+  );
+
+  it('finds the customer "Turboschrauber" for a typo', async () => {
+    const turbo = {
+      ...CUSTOMER,
+      id: 'c2',
+      first_name: 'Karl',
+      last_name: 'Turboschrauber',
+    };
+    const findMany = candidateOnlyMock('last_name', [turbo]);
+    const results = await provider(
+      createSearchProviders({ customer: { findMany } } as never),
+      'customer',
+    ).search(ctx('Turboschraber'));
+    expect(results).toMatchObject([{ id: 'c2', fuzzy: true }]);
+  });
+
+  it('still finds the target when more than 100 other rows share a fragment and sort before it', async () => {
+    const decoys = Array.from({ length: 150 }, (_, i) => ({
+      ...CUSTOMER,
+      id: `d${i}`,
+      first_name: 'Anna',
+      last_name: `${['Hart', 'Hof', 'Kauf', 'Leh', 'Her'][i % 5]}${i}mann`,
+    }));
+    const findMany = candidateOnlyMock('last_name', [...decoys, CUSTOMER]);
+    const results = await provider(
+      createSearchProviders({ customer: { findMany } } as never),
+      'customer',
+    ).search(ctx('Mustremann'));
+    expect(results).toMatchObject([{ id: 'c1', fuzzy: true }]);
+  });
+
+  it('finds the part "Bremsbelag" for "Bremsbelg" among many alphabetically earlier parts', async () => {
+    const decoys = Array.from({ length: 150 }, (_, i) => ({
+      id: `x${i}`,
+      sku: `X${i}`,
+      name: `Bremsscheibe ${i}`,
+      ean: null,
+      oem_normalized: [],
+    }));
+    const findMany = candidateOnlyMock('name', [
+      ...decoys,
+      {
+        id: 'p1',
+        sku: 'BB-1',
+        name: 'Bremsbelag vorne',
+        ean: null,
+        oem_normalized: [],
+      },
+    ]);
+    const results = await provider(
+      createSearchProviders({
+        catalogItem: { findMany },
+        inventoryStock: { findMany: jest.fn().mockResolvedValue([]) },
+        purchaseOrderItem: { findMany: jest.fn().mockResolvedValue([]) },
+        stockTransferLine: { findMany: jest.fn().mockResolvedValue([]) },
+      } as never),
+      'part',
+    ).search(ctx('Bremsbelg'));
+    expect(results).toMatchObject([{ id: 'p1', fuzzy: true }]);
+  });
+
+  it('does not return unrelated names', async () => {
+    const findMany = candidateOnlyMock('last_name', [
+      { ...CUSTOMER, last_name: 'Zimmermann', first_name: 'Anna' },
+    ]);
+    const results = await provider(
+      createSearchProviders({ customer: { findMany } } as never),
+      'customer',
+    ).search(ctx('Musterman'));
+    expect(results).toEqual([]);
+  });
+
+  it('does not run similarity for a document number with a typo', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const results = await provider(
+      createSearchProviders({ workshopOrder: { findMany } } as never),
+      'workshop_order',
+    ).search(ctx('WO-2026-0002'));
+    expect(results).toEqual([]);
+    const customer = jest.fn().mockResolvedValue([]);
+    await provider(
+      createSearchProviders({ customer: { findMany: customer } } as never),
+      'customer',
+    ).search(ctx('WO-2026-0002'));
+    expect(customer).not.toHaveBeenCalled();
+  });
+
+  it('skips the similarity query when there are enough exact hits', async () => {
+    const rows = ['1', '2', '3'].map((id) => ({ ...CUSTOMER, id }));
+    const findMany = jest.fn().mockResolvedValue(rows);
+    const results = await provider(
+      createSearchProviders({ customer: { findMany } } as never),
+      'customer',
+    ).search(ctx('Mustermann'));
+    expect(results.every((result) => !result.fuzzy)).toBe(true);
+    for (const [{ take }] of findMany.mock.calls) {
+      expect(take).toBe(5);
+    }
+  });
+
+  it.each([
+    {
+      type: 'vendor' as const,
+      model: 'vendor',
+      q: 'Autotele Huber',
+      row: {
+        id: 'v1',
+        name: 'Autoteile Huber',
+        email: 'a@b.at',
+        account_number: 'K1',
+      },
+    },
+    {
+      type: 'employee' as const,
+      model: 'employee',
+      q: 'Hanes Gruber',
+      row: { id: 'e1', name: 'Hannes Gruber', user: null },
+    },
+  ])('wires the $type name', async ({ type, model, q, row }) => {
+    const findMany = candidateOnlyMock('name', [row]);
+    const found = await provider(
+      createSearchProviders({ [model]: { findMany } } as never),
+      type,
+    ).search(ctx(q));
+    expect(found).toMatchObject([{ id: row.id, fuzzy: true }]);
+  });
+
+  it('matches a plate with one differing character only', async () => {
+    const findMany = candidateOnlyMock('plate_normalized', [
+      {
+        id: 'v1',
+        make: 'VW',
+        model: 'Golf',
+        plate: 'W 12345 A',
+        plate_normalized: 'W12345A',
+        vin: null,
+        site_id: null,
+      },
+      {
+        id: 'v2',
+        make: 'VW',
+        model: 'Polo',
+        plate: 'W 99999 B',
+        plate_normalized: 'W99999B',
+        vin: null,
+        site_id: null,
+      },
+    ]);
+    const results = await provider(
+      createSearchProviders({ vehicle: { findMany } } as never),
+      'vehicle',
+    ).search(ctx('W 12845 A'));
+    expect(results).toMatchObject([{ id: 'v1', fuzzy: true }]);
   });
 });
 

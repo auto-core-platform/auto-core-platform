@@ -15,6 +15,7 @@ import {
   useImportBankStatement,
   useUndoBankTransaction,
   type BankSuggestion,
+  type BankTransactionFilters,
   type BankTransactionAllocation,
   type BankTransactionItem,
   type BankTransactionDirection,
@@ -34,6 +35,7 @@ import {
   setBankUndoRunner,
   useBankUndoEligibleEntry,
 } from '@/features/interaction/undo-eligible-entry-store'
+import { useBankFilteredSummary } from './useBankTransactionFilters'
 import { useBankManualMatch, type ConfirmTarget } from './useBankManualMatch'
 import { useBankSuggestionPicking } from './useBankSuggestionChecks'
 import { useShortcutHandler } from '@/features/shortcuts/shortcut-dispatcher'
@@ -686,6 +688,7 @@ function useIgnoredKind(onResetSelection: () => void) {
 
 function useBankTransactionData(
   statusFilter: BankTransactionStatus,
+  filters: BankTransactionFilters,
   selectedTxId: string | null,
   onResetSelection: () => void,
 ) {
@@ -697,7 +700,7 @@ function useBankTransactionData(
     setIsSelectionExplicit(true)
   }, [])
 
-  const transactionsQuery = useBankTransactions(statusFilter, true, ignoredKind)
+  const transactionsQuery = useBankTransactions(statusFilter, filters, true, ignoredKind)
   const transactions = useMemo(
     () =>
       transactionsQuery.isPlaceholderData
@@ -775,6 +778,14 @@ function openTransactionFlags(tx: BankTransactionItem | null) {
   return { isOpenTx, canIgnore: isOpenTx && tx?.status === 'UNMATCHED' }
 }
 
+function undoPermissions(canManage: boolean, selectedTx: BankTransactionItem | null, hasUndoEntry: boolean) {
+  const canUndoTransaction = canManage && isBankTransactionUndoEligible(selectedTx)
+  return {
+    canUndoTransaction,
+    canUndoInPalette: canManage && !isUndoInFlight() && (canUndoTransaction || hasUndoEntry),
+  }
+}
+
 export function useBankReconciliationReview(onTriggerUpload: () => void) {
   const [selectedTxId, setSelectedTxId] = useState<string | null>(null)
   const resetSelection = useCallback(() => setSelectedTxId(null), [])
@@ -783,7 +794,8 @@ export function useBankReconciliationReview(onTriggerUpload: () => void) {
   const access = useAccess()
   const canManageReconciliation = can(access, 'bank_reconciliation.manage')
 
-  const data = useBankTransactionData(statusFilter, selectedTxId, resetSelection)
+  const { filterState, summary } = useBankFilteredSummary()
+  const data = useBankTransactionData(statusFilter, filterState.filters, selectedTxId, resetSelection)
   const { isOpenTx, canIgnore } = openTransactionFlags(data.selectedTx)
   const undo = useBankReconciliationUndo(setSelectedTxId, data.selectedTx, canManageReconciliation)
   const { manual, checks, selectSuggestion, toggleSuggestion, confirmTarget, canEnterConfirm } =
@@ -813,9 +825,11 @@ export function useBankReconciliationReview(onTriggerUpload: () => void) {
     onIgnore: mutations.requestIgnore,
   })
 
-  const canUndoTransaction = canManageReconciliation && isBankTransactionUndoEligible(data.selectedTx)
-  const canUndoInPalette =
-    canManageReconciliation && !isUndoInFlight() && (canUndoTransaction || Boolean(undo.undoEntry))
+  const { canUndoTransaction, canUndoInPalette } = undoPermissions(
+    canManageReconciliation,
+    data.selectedTx,
+    Boolean(undo.undoEntry),
+  )
 
   const requestUndoConfirmation = useCallback(() => {
     if (canManageReconciliation) {
@@ -850,6 +864,8 @@ export function useBankReconciliationReview(onTriggerUpload: () => void) {
   return {
     statusFilter,
     setStatusFilter,
+    filterState,
+    summary,
     setSelectedTxId,
     ...data,
     selectSuggestion,

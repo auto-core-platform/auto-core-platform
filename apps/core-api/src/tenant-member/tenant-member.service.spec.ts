@@ -38,9 +38,17 @@ const mockSystemPrisma = {
     findFirst: jest.fn(),
     create: jest.fn(),
     update: jest.fn(),
+    updateMany: jest.fn(),
   },
   auditLog: {
     create: jest.fn(),
+  },
+  site: { count: jest.fn() },
+  siteMembership: {
+    findMany: jest.fn(),
+    createMany: jest.fn(),
+    updateMany: jest.fn(),
+    deleteMany: jest.fn(),
   },
   $transaction: jest.fn(),
 };
@@ -361,6 +369,193 @@ describe('TenantMemberService', () => {
       inviteLink: 'https://auth.example/reset?oobCode=abc',
       emailSent: true,
     });
+  });
+
+  it('invites a tenant member with two sites: both memberships in one transaction, first site becomes active', async () => {
+    mockSystemPrisma.tenantMember.count.mockResolvedValue(0);
+    mockFirebaseAuth.getUserByEmail.mockRejectedValue({
+      code: 'auth/user-not-found',
+    });
+    mockFirebaseAuth.createUser.mockResolvedValue({
+      uid: 'firebase-uid-1',
+      email: 'tech@autocore.com',
+    });
+    mockSystemPrisma.user.findFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({
+        id: 'user-1',
+        firebaseUid: 'firebase-uid-1',
+        email: 'tech@autocore.com',
+        active_tenant_id: 'tenant-a',
+        platformAdmin: null,
+        memberships: [
+          {
+            tenant_id: 'tenant-a',
+            role: TenantMemberRole.TECH,
+            is_active: true,
+          },
+        ],
+      });
+    mockSystemPrisma.user.create.mockResolvedValue({
+      id: 'user-1',
+      active_tenant_id: null,
+    });
+    mockSystemPrisma.user.update.mockResolvedValue({
+      id: 'user-1',
+      active_tenant_id: 'tenant-a',
+    });
+    mockSystemPrisma.tenantMember.upsert.mockResolvedValue({
+      id: 'membership-1',
+      tenant_id: 'tenant-a',
+      user_id: 'user-1',
+      role: TenantMemberRole.TECH,
+      is_active: true,
+      createdAt: new Date('2026-04-23T10:00:00.000Z'),
+      updatedAt: new Date('2026-04-23T10:00:00.000Z'),
+      user: {
+        id: 'user-1',
+        email: 'tech@autocore.com',
+        firstName: null,
+        lastName: null,
+      },
+    });
+    mockFirebaseAuth.getUser.mockResolvedValue({
+      uid: 'firebase-uid-1',
+      customClaims: { existing: 'claim' },
+    });
+    mockFirebaseAuth.setCustomUserClaims.mockResolvedValue(undefined);
+
+    mockSystemPrisma.site.count.mockResolvedValue(2);
+    mockSystemPrisma.siteMembership.findMany.mockResolvedValue([]);
+    mockSystemPrisma.siteMembership.createMany.mockResolvedValue({ count: 2 });
+    mockSystemPrisma.user.updateMany.mockResolvedValue({ count: 1 });
+
+    const result = await service.invite({
+      email: 'tech@autocore.com',
+      role: TenantMemberRole.TECH,
+      siteIds: ['site-wien', 'site-graz'],
+    });
+
+    expect(mockSystemPrisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(mockSystemPrisma.site.count).toHaveBeenCalledWith({
+      where: {
+        tenant_id: 'tenant-a',
+        id: { in: ['site-wien', 'site-graz'] },
+        is_active: true,
+      },
+    });
+    expect(mockSystemPrisma.siteMembership.createMany).toHaveBeenCalledWith({
+      data: [
+        {
+          tenant_id: 'tenant-a',
+          user_id: 'user-1',
+          site_id: 'site-wien',
+          is_active: true,
+        },
+        {
+          tenant_id: 'tenant-a',
+          user_id: 'user-1',
+          site_id: 'site-graz',
+          is_active: true,
+        },
+      ],
+    });
+    expect(mockSystemPrisma.user.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: 'user-1',
+        active_tenant_id: 'tenant-a',
+        active_site_id: null,
+      },
+      data: { active_site_id: 'site-wien' },
+    });
+  });
+
+  describe('member sites', () => {
+    const membership = {
+      id: 'membership-1',
+      tenant_id: 'tenant-a',
+      user_id: 'user-1',
+      is_active: true,
+      user: { id: 'user-1', firebaseUid: 'fb-1' },
+    };
+
+    it('lists and replaces the sites of a member (add and remove from the member side)', async () => {
+      mockSystemPrisma.tenantMember.findFirst.mockResolvedValue(membership);
+      mockSystemPrisma.siteMembership.findMany
+        .mockResolvedValueOnce([{ site_id: 'site-wien' }])
+        .mockResolvedValue([
+          { id: 'm1', site_id: 'site-wien', is_active: true },
+        ]);
+      mockSystemPrisma.tenantMember.updateMany.mockClear();
+      mockSystemPrisma.site.count.mockResolvedValue(1);
+      mockSystemPrisma.siteMembership.createMany.mockResolvedValue({ count: 1 });
+      mockSystemPrisma.siteMembership.deleteMany.mockResolvedValue({ count: 1 });
+      mockSystemPrisma.user.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(service.getSites('membership-1')).resolves.toEqual({
+        siteIds: ['site-wien'],
+      });
+      await expect(
+        service.setSites('membership-1', { siteIds: ['site-graz'] }),
+      ).resolves.toEqual({ siteIds: ['site-graz'] });
+
+      expect(mockSystemPrisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(mockSystemPrisma.tenantMember.updateMany).toHaveBeenCalledWith({
+        where: { tenant_id: 'tenant-a', user_id: 'user-1' },
+        data: { scope_epoch: { increment: 1 } },
+      });
+      expect(mockSystemPrisma.siteMembership.createMany).toHaveBeenCalledWith({
+        data: [
+          {
+            tenant_id: 'tenant-a',
+            user_id: 'user-1',
+            site_id: 'site-graz',
+            is_active: true,
+          },
+        ],
+      });
+      expect(mockSystemPrisma.siteMembership.deleteMany).toHaveBeenCalledWith({
+        where: {
+          tenant_id: 'tenant-a',
+          user_id: 'user-1',
+          site_id: { in: ['site-wien'] },
+        },
+      });
+      expect(mockDashboardRealtime.emitSiteAccessScopeUpdated).toHaveBeenCalledWith(
+        'fb-1',
+      );
+    });
+
+    it('rejects site assignment for an inactive member', async () => {
+      mockSystemPrisma.tenantMember.findFirst.mockResolvedValue({
+        ...membership,
+        is_active: false,
+      });
+
+      await expect(
+        service.setSites('membership-1', { siteIds: ['site-wien'] }),
+      ).rejects.toBeInstanceOf(UnprocessableEntityException);
+    });
+
+    it.each(['TECH', 'SERVICE_ADVISOR'])(
+      'answers 403 for role %s',
+      async (role) => {
+        mockTenantContext.getAuthenticatedUser.mockReturnValue({
+          userId: 'u',
+          tenantId: 'tenant-a',
+          role,
+        });
+
+        await expect(service.getSites('membership-1')).rejects.toBeInstanceOf(
+          ForbiddenException,
+        );
+        await expect(
+          service.setSites('membership-1', { siteIds: [] }),
+        ).rejects.toBeInstanceOf(ForbiddenException);
+      },
+    );
   });
 
   it('throws UnprocessableEntityException when inviting an email with an unverified existing Firebase account', async () => {

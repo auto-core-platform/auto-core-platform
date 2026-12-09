@@ -8,38 +8,16 @@ import { savedViewPath, type SavedView } from '@/features/saved-views/SavedViews
 import type { PaletteContextActionSection } from './global-search-context-actions'
 import { i18n } from '@/lib/i18n'
 import { getVisibleNavGroups, type NavAccessContext } from '@/components/navigation/nav-config'
-import { canSeeOnlineBookingTab, canSeeTyreSettingsTab, getSettingsSectionPath, getVisibleTabs, type SettingsTab } from '@/pages/settings-page-tabs'
+import { canSeeOnlineBookingTab, canSeeTyreSettingsTab, getSettingsSectionPath, getVisibleTabs, SETTINGS_SECTION_META, type SettingsTab } from '@/pages/settings-page-tabs'
 import { filterQuickActionSections, type QuickActionSection } from './global-search-quick-actions'
 import { getGlobalSearchQuickActionSections } from './global-search-quick-actions-data'
 import { parseSearchInput } from './global-search-types'
 import type { WorkshopIntakePrefill } from './workshop-intake-prefill'
-import type settings from '../../../../../locales/de/settings.json'
 
-// The same tab labels the settings page shows.
-const SETTINGS_TAB_LABEL_KEYS: Record<SettingsTab, `tabs.${keyof typeof settings.tabs}`> = {
-  finance: 'tabs.finance',
-  'voice-translation': 'tabs.voiceTranslation',
-  'revenue-groups': 'tabs.revenueGroups',
-  brands: 'tabs.brands',
-  'legal-entities': 'tabs.legalEntities',
-  sites: 'tabs.sites',
-  locations: 'tabs.locations',
-  employees: 'tabs.employees',
-  bays: 'tabs.bays',
-  hours: 'tabs.hours',
-  labor: 'tabs.labor',
-  'vehicle-data': 'tabs.vehicleData',
-  'margin-rules': 'tabs.marginRules',
-  'data-import': 'tabs.dataImport',
-  'custom-fields': 'tabs.customFields',
-  'online-booking': 'tabs.onlineBooking',
-  'tyre-storage': 'tabs.tyreStorage',
-  team: 'tabs.team',
-  'api-keys': 'tabs.apiKeys',
-  webhooks: 'tabs.webhooks',
-  'scanner': 'tabs.scanner',
-  'audit-logs': 'tabs.auditLogs',
-  notifications: 'tabs.notifications',
+/** Settings pages the sidebar links itself keep their keywords, because getSettingsSection leaves them out. */
+function sidebarSettingsKeywords(href: string): string | undefined {
+  const tab = (Object.keys(SETTINGS_SECTION_META) as SettingsTab[]).find((candidate) => getSettingsSectionPath(candidate) === href)
+  return tab ? i18n.t(`settings:${SETTINGS_SECTION_META[tab].keywordsKey}`) : undefined
 }
 
 /** Sidebar entries the user may see, with the sidebar's own permission filter. */
@@ -52,6 +30,7 @@ export function getNavigationSection(context: NavAccessContext): QuickActionSect
         icon: item.icon,
         label: i18n.t(`nav:${item.labelKey}`),
         description: i18n.t(`nav:${group.labelKey}`),
+        keywords: sidebarSettingsKeywords(item.to),
       })),
     ),
   }
@@ -75,8 +54,9 @@ export function getSettingsSection(
       ...getVisibleTabs(canManage, customFieldsEnabled, canSeeOnlineBookingTab(context.access, onlineBookingEnabled), canSeeTyreSettingsTab(context.access), canManage && publicApiWriteEnabled).map((tab) => ({
         href: getSettingsSectionPath(tab),
         icon: Settings,
-        label: i18n.t(`settings:${SETTINGS_TAB_LABEL_KEYS[tab]}`),
+        label: i18n.t(`settings:${SETTINGS_SECTION_META[tab].labelKey}`),
         description: i18n.t('nav:modules.settings'),
+        keywords: i18n.t(`settings:${SETTINGS_SECTION_META[tab].keywordsKey}`),
       })),
       ...(can(context.access, 'labor.operation.manage')
         ? [

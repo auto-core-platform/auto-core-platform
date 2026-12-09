@@ -18,7 +18,9 @@ import { buildFormattedInvoiceItems } from './helpers/invoice-line-items.helpers
 import { resolveSupplyDatesUpdate } from './helpers/invoice-supply-dates.helpers.js';
 import { reconcileDraftInvoiceItems } from './helpers/invoice-draft-reconciliation.helpers.js';
 import {
+  allowedInvoiceTaxRates,
   assertInvoiceItemsValid,
+  resolveInvoiceTaxCountry,
   assertInvoiceTotalNotNegative,
 } from './helpers/invoice-item-validation.helpers.js';
 import { InvoiceFinalizationService } from './invoice-finalization.service.js';
@@ -76,7 +78,12 @@ export class SalesService {
       );
     }
 
-    assertInvoiceItemsValid(items);
+    assertInvoiceItemsValid(
+      items,
+      allowedInvoiceTaxRates(
+        await resolveInvoiceTaxCountry(this.prisma, tenantId, existing),
+      ),
+    );
     const { formattedItems, totalNet, totalTax, totalGross } =
       await buildFormattedInvoiceItems(this.prisma, tenantId, items, {
         existingItems: existing.items,
@@ -115,7 +122,7 @@ export class SalesService {
     const authUser = this.tenantContext.getAuthenticatedUser?.();
     const invoice = await this.prisma.invoice.findFirst({
       where: { id, tenant_id: tenantId },
-      include: { items: true },
+      include: { items: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } },
     });
 
     if (!invoice) {
@@ -130,7 +137,11 @@ export class SalesService {
       invoice.items.map((item) => ({
         description: item.description,
         quantity: item.quantity,
+        taxRate: item.tax_rate,
       })),
+      allowedInvoiceTaxRates(
+        await resolveInvoiceTaxCountry(this.prisma, tenantId, invoice),
+      ),
     );
     assertInvoiceTotalNotNegative(invoice.total_gross);
 
@@ -189,6 +200,11 @@ export class SalesService {
     }
     return omitInvoiceSnapshot({
       ...invoice,
+      allowed_tax_rates: [
+        ...allowedInvoiceTaxRates(
+          await resolveInvoiceTaxCountry(this.prisma, tenantId, invoice),
+        ),
+      ],
       vehicle: invoice.vehicle
         ? stripVehicleIdentityResolutionState(invoice.vehicle)
         : invoice.vehicle,
