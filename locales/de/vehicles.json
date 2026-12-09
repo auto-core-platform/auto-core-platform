@@ -210,6 +210,9 @@
     "columns": {
       "vehicle": "Fahrzeug",
       "customer": "Kunde",
+      "phone": "Telefon",
+      "email": "E-Mail",
+      "saleNumber": "Verkauf",
       "handover": "Übergabe",
       "warrantyEnds": "Basisfrist bis",
       "presumptionEnds": "Vermutungsfrist bis"
@@ -446,5 +449,8 @@
     "previous": "Zurück",
     "next": "Weiter",
     "pageOf": "Seite {{page}} von {{pageCount}}"
+  },
+  "customerContact": {
+    "noCall": "Nicht anrufen"
   }
 }

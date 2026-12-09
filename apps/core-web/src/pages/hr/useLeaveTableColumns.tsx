@@ -4,6 +4,7 @@ import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 
 import type { LeaveRequest } from '@/api/hr'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
+import { LeaveMinutesSummary } from '@/components/hr/LeaveMinutesSummary'
 import { LeaveRowActions, type LeaveRowAction } from '@/components/hr/LeaveRowActions'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { formatIsoDateOnly } from '@/lib/format'
@@ -13,6 +14,7 @@ import { i18n } from '@/lib/i18n'
 export function useLeaveTableColumns(
   t: TFunction<'hr'>,
   getRowActions: (row: LeaveRequest) => LeaveRowAction[],
+  avgMinutesPerWorkday: number,
 ): ColumnDef<LeaveRequest>[] {
   return useMemo(
     () => [
@@ -24,8 +26,10 @@ export function useLeaveTableColumns(
       },
       {
         accessorKey: 'minutesCharged',
-        header: ({ column }) => <DataTableColumnHeader column={column} title={t('leave.columns.chargedMin')} />,
-        cell: ({ row }) => row.original.minutesCharged,
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('leave.columns.chargedDays')} />,
+        cell: ({ row }) => (
+          <LeaveMinutesSummary minutes={row.original.minutesCharged} avgMinutesPerWorkday={avgMinutesPerWorkday} />
+        ),
       },
       {
         accessorKey: 'status',
@@ -45,6 +49,6 @@ export function useLeaveTableColumns(
         cell: ({ row }) => <LeaveRowActions actions={getRowActions(row.original)} label={t('leave.columns.actions')} />,
       },
     ],
-    [getRowActions, t],
+    [avgMinutesPerWorkday, getRowActions, t],
   )
 }
