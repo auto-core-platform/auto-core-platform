@@ -278,9 +278,12 @@ describe('Vehicle stock trading (e2e)', () => {
         vehicleId,
         purpose: 'STOCK_PREP',
         odometer: 80000,
-        fuelLevel: 40,
       })
       .expect(201);
+    const storedOrder = await prisma.workshopOrder.findFirst({
+      where: { id: orderRes.body.id },
+    });
+    expect(storedOrder?.fuel_level).toBe(0);
 
     const vehicleInPrep = await prisma.vehicle.findFirst({
       where: { id: vehicleId },
