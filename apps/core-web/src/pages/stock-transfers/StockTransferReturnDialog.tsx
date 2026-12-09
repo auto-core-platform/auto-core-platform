@@ -11,6 +11,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { InfoHint } from '@/components/ui/info-hint'
 import { formatNumber } from '@/lib/format'
 
 export type ReturnReason = ReturnStockTransferPayload['reason']
@@ -59,9 +60,14 @@ export function StockTransferReturnDialog({
     >
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{t('inventory:stockTransfers.detail.returnDialog.title')}</AlertDialogTitle>
-          <AlertDialogDescription>
-            {t('inventory:stockTransfers.detail.returnDialog.description')}
+          <div className="flex items-center gap-1">
+            <AlertDialogTitle>{t('inventory:stockTransfers.detail.returnDialog.title')}</AlertDialogTitle>
+            <InfoHint label={t('inventory:stockTransfers.detail.returnDialog.hintLabel')}>
+              {t('inventory:stockTransfers.detail.returnDialog.effect')}
+            </InfoHint>
+          </div>
+          <AlertDialogDescription className="sr-only">
+            {t('inventory:stockTransfers.detail.returnDialog.effect')}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <ul className="space-y-1 text-sm" data-testid="return-summary">
