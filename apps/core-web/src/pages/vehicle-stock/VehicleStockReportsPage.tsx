@@ -324,7 +324,7 @@ export default function VehicleStockReportsPage() {
             ])}
             cards={marginRows.map((row) => ({
               title: `${row.make} ${row.model} (${row.year})`,
-              subtitle: `${row.sale_number} · ${formatDate(row.invoice_date)}`,
+              subtitle: `${row.sale_number} · ${row.buyer_name} · ${formatDate(row.invoice_date)}`,
               trailing: formatMoney(row.gross_margin_eur),
               trailingSub: row.gross_margin_percent === null ? emDash : formatPercent(Number(row.gross_margin_percent), { maximumFractionDigits: 2 }),
             }))}

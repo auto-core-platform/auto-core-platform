@@ -55,13 +55,13 @@ for (const { name, width, height } of [
 
     await page.getByRole('button', { name: 'Verkäufe' }).click();
     await expect(page).toHaveURL(/\/vehicle-stock\/reports\?tab=margin/);
-    const table = page.getByRole('table');
-    await expect(table.getByText('Erika Beispiel')).toBeVisible();
-    await expect(table.getByText('VS-2026-0011')).toBeVisible();
+    const saleRow = page.getByText(/VS-2026-0011/);
+    await expect(saleRow).toBeVisible();
+    await expect(page.getByText(/Erika Beispiel/)).toBeVisible();
     expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0);
     await testInfo.attach(`vehicle-stock-sales-list-de-${name}`, { body: await page.screenshot(), contentType: 'image/png' });
 
-    await table.getByText('VS-2026-0011').click();
+    await saleRow.click();
     await expect(page).toHaveURL(/\/vehicle-stock\/sales\/sale-1/);
     expect(errors).toEqual([]);
   });
@@ -73,7 +73,7 @@ test('sales list: empty period shows the empty state (375)', async ({ page }, te
   await mockApis(page, []);
   await page.goto('/vehicle-stock/reports?tab=margin');
   await expect(page.getByRole('tab', { name: 'Rohertrag' })).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('table').getByText('Erika Beispiel')).toHaveCount(0);
+  await expect(page.getByText(/Erika Beispiel/)).toHaveCount(0);
   await testInfo.attach('vehicle-stock-sales-list-empty-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   expect(errors).toEqual([]);
 });
