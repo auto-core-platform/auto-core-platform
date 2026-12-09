@@ -64,6 +64,7 @@ export function PlatformTenantCreateDialog(props: Props) {
           <TenantSlugField
             id='tenant-slug'
             value={form.slug}
+            suggestFrom={form.name}
             placeholder={t('tenants.createDialog.slugPlaceholder')}
             taken={props.slugTaken}
             onChange={(slug) => {

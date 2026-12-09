@@ -8777,6 +8777,8 @@ export interface components {
             value_source?: components["schemas"]["StockAdjustmentValueSource"] | null;
             override_reason?: string | null;
             created_by_user_id?: string | null;
+            created_by_name?: string | null;
+            balance_after?: string | null;
             reversal_of_transaction_id?: string | null;
             reversed_by_transaction_id?: string | null;
             /** Format: date-time */
@@ -9080,6 +9082,10 @@ export interface components {
             name: string;
             email: string;
             account_number: string;
+            payment_term_days?: number | null;
+            skonto_days?: number | null;
+            /** @description Decimal string */
+            skonto_percent?: string | null;
             supportedBrands?: components["schemas"]["BrandResponseDto"][];
             /** Format: date-time */
             createdAt: string;
@@ -9215,6 +9221,8 @@ export interface components {
             vendorInvoiceNumber: string;
             invoiceDate: string;
             dueDate: string;
+            skontoDeadline?: string | null;
+            skontoPercent?: number | null;
             /** @description Gross total printed on the paper bill. Omit to keep, null to clear. */
             documentTotal?: number | null;
             items: components["schemas"]["CreatePurchaseInvoiceLineDto"][];
@@ -9288,6 +9296,9 @@ export interface components {
             invoice_date: string;
             /** Format: date-time */
             due_date: string;
+            skonto_deadline?: string | null;
+            /** @example 2.00 */
+            skonto_percent?: string | null;
             /** @example 100.00 */
             total_amount: string;
             /**

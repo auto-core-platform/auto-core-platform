@@ -28637,6 +28637,14 @@
             "type": "string",
             "nullable": true
           },
+          "created_by_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "balance_after": {
+            "type": "string",
+            "nullable": true
+          },
           "reversal_of_transaction_id": {
             "type": "string",
             "nullable": true
@@ -29581,6 +29589,19 @@
           "account_number": {
             "type": "string"
           },
+          "payment_term_days": {
+            "type": "number",
+            "nullable": true
+          },
+          "skonto_days": {
+            "type": "number",
+            "nullable": true
+          },
+          "skonto_percent": {
+            "type": "string",
+            "nullable": true,
+            "description": "Decimal string"
+          },
           "supportedBrands": {
             "type": "array",
             "items": {
@@ -29988,6 +30009,14 @@
           "dueDate": {
             "type": "string"
           },
+          "skontoDeadline": {
+            "type": "string",
+            "nullable": true
+          },
+          "skontoPercent": {
+            "type": "number",
+            "nullable": true
+          },
           "documentTotal": {
             "type": "number",
             "nullable": true,
@@ -30256,6 +30285,15 @@
           "due_date": {
             "format": "date-time",
             "type": "string"
+          },
+          "skonto_deadline": {
+            "type": "string",
+            "nullable": true
+          },
+          "skonto_percent": {
+            "type": "string",
+            "nullable": true,
+            "example": "2.00"
           },
           "total_amount": {
             "type": "string",

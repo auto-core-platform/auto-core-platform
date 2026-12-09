@@ -243,6 +243,12 @@ export class InventoryTransactionResponseDto {
   created_by_user_id?: string | null;
 
   @ApiProperty({ type: String, required: false, nullable: true })
+  created_by_name?: string | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  balance_after?: string | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
   reversal_of_transaction_id?: string | null;
 
   @ApiProperty({ type: String, required: false, nullable: true })
