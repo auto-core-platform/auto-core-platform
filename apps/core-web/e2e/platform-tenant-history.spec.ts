@@ -1,4 +1,4 @@
-import { test, expect, type Page, type TestInfo } from "@playwright/test";
+import { test, expect, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { AutoCorePage } from "./pom/AutoCorePage";
 import { ensureDefaultScopeContextHandshake } from "./utils/scope-context-handshake";
 import { mockPlatformTenantHistory, type MockHistoryEntry } from "./utils/platform-tenant-history-mock";
@@ -93,6 +93,11 @@ async function shot(page: Page, testInfo: TestInfo, name: string) {
   await testInfo.attach(name, { body: await page.screenshot(), contentType: "image/png" });
 }
 
+/** Captures the "Verlauf" section itself so the history content is the evidence, whatever the scroll position. */
+async function shotHistory(section: Locator, testInfo: TestInfo, name: string) {
+  await testInfo.attach(name, { body: await section.screenshot(), contentType: "image/png" });
+}
+
 for (const viewport of [
   { label: "desktop", width: 1280, height: 800 },
   { label: "375", width: 375, height: 760 },
@@ -110,7 +115,7 @@ for (const viewport of [
       await expect(empty).toHaveText(T.history.emptyState);
       await empty.scrollIntoViewIfNeeded();
       await expect(empty).toBeInViewport();
-      await shot(page, testInfo, `tenant-history-empty-de-${viewport.label}`);
+      await shotHistory(sheet.getByTestId("platform-tenant-history"), testInfo, `tenant-history-empty-de-${viewport.label}`);
 
       await sheet.getByRole("button", { name: T.deactivate.button }).click();
       const dialog = page.getByRole("dialog", { name: /deaktivieren\?/ });
@@ -130,7 +135,7 @@ for (const viewport of [
       await entries.last().scrollIntoViewIfNeeded();
       await expect(entries.first()).toBeInViewport();
       await expect(entries.nth(1)).toBeInViewport();
-      await shot(page, testInfo, `tenant-history-two-entries-de-${viewport.label}`);
+      await shotHistory(sheet.getByTestId("platform-tenant-history"), testInfo, `tenant-history-two-entries-de-${viewport.label}`);
 
       await page.keyboard.press("Escape");
       await expect(sheet).toBeHidden();
@@ -150,7 +155,7 @@ for (const viewport of [
       await expect(sheet.getByTestId("platform-tenant-history-empty")).toHaveCount(0);
       await section.getByTestId("platform-tenant-history-error").scrollIntoViewIfNeeded();
       await expect(section.getByTestId("platform-tenant-history-error")).toBeInViewport();
-      await shot(page, testInfo, `tenant-history-error-de-${viewport.label}`);
+      await shotHistory(sheet.getByTestId("platform-tenant-history"), testInfo, `tenant-history-error-de-${viewport.label}`);
     });
   });
 }
