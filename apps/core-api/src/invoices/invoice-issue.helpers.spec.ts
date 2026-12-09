@@ -145,6 +145,22 @@ describe('invoice-issue.helpers', () => {
           lockInvoiceRow: false,
         }),
       );
+      for (const call of [1, 2]) {
+        expect(mockTx.invoice.findFirst).toHaveBeenNthCalledWith(
+          call,
+          expect.objectContaining({
+            include: expect.objectContaining({
+              items: {
+                orderBy: [
+                  { position: 'asc' },
+                  { createdAt: 'asc' },
+                  { id: 'asc' },
+                ],
+              },
+            }),
+          }),
+        );
+      }
       expect(mockSnapshotCommit.persistV2Snapshot).toHaveBeenCalled();
       expect(mockTx.invoice.updateMany).toHaveBeenCalledWith({
         where: { id: 'inv-1', tenant_id: 'tenant-1' },

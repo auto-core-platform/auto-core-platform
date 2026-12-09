@@ -8206,15 +8206,9 @@
             "name": "status",
             "required": false,
             "in": "query",
+            "description": "One or more of DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, comma separated.",
             "schema": {
-              "type": "string",
-              "enum": [
-                "DRAFT",
-                "CONFIRMED",
-                "IN_PROGRESS",
-                "COMPLETED",
-                "INVOICED"
-              ]
+              "type": "string"
             }
           },
           {
@@ -8275,15 +8269,9 @@
             "name": "status",
             "required": false,
             "in": "query",
+            "description": "One or more of DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, comma separated.",
             "schema": {
-              "type": "string",
-              "enum": [
-                "DRAFT",
-                "CONFIRMED",
-                "IN_PROGRESS",
-                "COMPLETED",
-                "INVOICED"
-              ]
+              "type": "string"
             }
           },
           {
