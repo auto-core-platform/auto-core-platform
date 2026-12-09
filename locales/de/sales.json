@@ -69,6 +69,7 @@
       "customer": "Kunde",
       "date": "Datum",
       "dueDate": "Fällig am",
+      "supplyDate": "Leistungsdatum",
       "paymentTerms": "Zahlungsbedingungen",
       "lineItems": "Positionen",
       "columns": {
@@ -110,6 +111,9 @@
       "emailLabel": "E-Mail: {{email}}",
       "invoiceDate": "Rechnungsdatum",
       "dueDate": "Fällig am",
+      "supplyDate": "Leistungsdatum",
+      "supplyDateTo": "Leistungsende (optional)",
+      "supplyRangeInvalid": "Ende vor Beginn",
       "dateRequired": "Datum erforderlich",
       "subtotal": "Zwischensumme",
       "taxVat": "USt.",
