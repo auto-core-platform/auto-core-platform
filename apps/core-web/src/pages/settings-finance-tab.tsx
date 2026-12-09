@@ -141,7 +141,7 @@ function FiscalSettingsForm({ form, canEdit }: { form: FinanceSettingsForm; canE
     }
 
     return (
-        <form onSubmit={form.handleSaveRequest} className="space-y-8">
+        <form onSubmit={form.handleSaveRequest} noValidate className="space-y-8">
             <div className="grid gap-6 p-6 bg-card border rounded-lg shadow-sm">
                 <div className="space-y-4">
                     <SettingsSectionHeading title={t('finance.fiscal.title')} />
