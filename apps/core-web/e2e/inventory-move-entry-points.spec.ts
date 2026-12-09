@@ -45,6 +45,7 @@ async function mockBackend(page: Page, role: string, moveBodies: unknown[], coun
         : [],
     });
   });
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/stock-other-sites`), (route) => route.fulfill({ json: [] }));
   await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/stock-by-location`), (route) =>
     route.fulfill({
       json: [{ location_id: 'bin-a', location_code: 'A01', location_name: 'Fach 01', quantity_on_hand: 5, quantity_reserved: 0, last_movement_at: null }],
