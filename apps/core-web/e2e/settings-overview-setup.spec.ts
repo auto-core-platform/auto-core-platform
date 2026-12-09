@@ -1,6 +1,8 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_SETTINGS } from './helpers/de-settings'
+import enSettings from '../../../locales/en/settings.json' with { type: 'json' }
+import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { createMockAccountingProfile, createMockLegalEntity } from './utils/mock-factories'
 
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
@@ -35,20 +37,29 @@ async function mockSetupData(page: Page, opts: { complete: boolean }) {
 }
 
 test.describe('Settings overview setup status (AUT-1660)', () => {
-  for (const width of [1280, 375]) {
-    test(`WHEN a legal entity is incomplete THEN the overview shows hints with direct links (${width}px)`, async ({ page }, testInfo) => {
+  for (const { language, width } of [
+    { language: 'de', width: 1280 },
+    { language: 'de', width: 375 },
+    { language: 'en', width: 1280 },
+  ] as const) {
+    test(`WHEN a legal entity is incomplete THEN the overview shows hints with direct links (${language} ${width}px)`, async ({ page }, testInfo) => {
+      const copy = language === 'de' ? DE_SETTINGS : enSettings
+      await page.addInitScript(
+        ({ key, value }) => window.localStorage.setItem(key, value),
+        { key: UI_LANGUAGE_STORAGE_KEY, value: language },
+      )
       await page.setViewportSize({ width, height: 900 })
       const entity = await mockSetupData(page, { complete: false })
       await new AutoCorePage(page, 'Settings').navigate('/settings')
 
       const hint = page.getByTestId('settings-hint-legalEntitiesIncomplete')
-      await expect(hint).toHaveText('1 Rechtsträger unvollständig')
+      await expect(hint).toHaveText(language === 'de' ? '1 Rechtsträger unvollständig' : '1 legal entity incomplete')
       await expect(hint).toHaveAttribute('href', `/settings/legal-entities?entity=${entity.id}`)
       await expect(page.getByTestId('settings-hint-sitesWithoutMembers')).toBeVisible()
       await expect(page.getByTestId('settings-hint-accountingInactive')).toBeVisible()
-      await expect(page.getByTestId('settings-setup-progress')).toContainText('Einrichtung: 1 von 4 erledigt')
-      await expect(page.getByText(DE_SETTINGS.descriptions.legalEntities)).toBeVisible()
-      await testInfo.attach(`settings-overview-incomplete-de-${width}`, {
+      await expect(page.getByTestId('settings-setup-progress')).toContainText(language === 'de' ? 'Einrichtung: 1 von 4 erledigt' : 'Setup: 1 of 4 done')
+      await expect(page.getByText(copy.descriptions.legalEntities)).toBeVisible()
+      await testInfo.attach(`settings-overview-incomplete-${language}-${width}`, {
         body: await page.screenshot({ fullPage: true }),
         contentType: 'image/png',
       })

@@ -3,6 +3,8 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import deSettings from '../../../../locales/de/settings.json'
+import enSettings from '../../../../locales/en/settings.json'
+import { changeUiLanguage } from '@/lib/i18n'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { getVisibleTabs, type SettingsTab } from './settings-page-tabs'
 import { SettingsOverview } from '@/components/settings/SettingsOverview'
@@ -111,13 +113,31 @@ describe('SettingsOverview (AUT-1051)', () => {
     expect(screen.getAllByRole('link')).toHaveLength(20)
   })
 
-  it('WHEN SettingsOverview renders THEN every tile shows its description (DE)', () => {
-    renderOverview(true)
+  it.each([
+    { language: 'de', copy: deSettings, hint: '1 Rechtsträger unvollständig', title: 'Einrichtung: 1 von 2 erledigt' },
+    { language: 'en', copy: enSettings, hint: '1 legal entity incomplete', title: 'Setup: 1 of 2 done' },
+  ] as const)(
+    'WHEN SettingsOverview renders in $language THEN tiles show descriptions, hint and setup texts',
+    async ({ language, copy, hint, title }) => {
+      await changeUiLanguage(language)
+      setupStatus.current = {
+        steps: [
+          { id: 'legalEntity', done: false },
+          { id: 'site', done: true },
+        ],
+        hints: {
+          'legal-entities': { kind: 'legalEntitiesIncomplete', count: 1, href: '/settings/legal-entities?entity=le-1' },
+        },
+      }
+      renderOverview(true)
 
-    expect(screen.getByText(deSettings.descriptions.bays)).toBeVisible()
-    expect(screen.getByText(deSettings.descriptions.brands)).toBeVisible()
-    expect(screen.getByText(deSettings.descriptions.legalEntities)).toBeVisible()
-  })
+      expect(screen.getByText(copy.descriptions.bays)).toBeVisible()
+      expect(screen.getByText(copy.descriptions.brands)).toBeVisible()
+      expect(screen.getByText(copy.descriptions.legalEntities)).toBeVisible()
+      expect(screen.getByRole('link', { name: hint })).toBeVisible()
+      expect(screen.getByTestId('settings-setup-progress')).toHaveTextContent(title)
+    },
+  )
 
   it('WHEN a legal entity is incomplete THEN the tile links to it, and the hint is gone once data is complete', () => {
     setupStatus.current = {
@@ -139,7 +159,6 @@ describe('SettingsOverview (AUT-1051)', () => {
     expect(screen.getByTestId('settings-setup-step-legalEntity')).toHaveAttribute('data-done', 'false')
     expect(screen.getByTestId('settings-setup-step-site')).toHaveAttribute('data-done', 'true')
 
-    cleanup()
     setupStatus.current = {
       steps: [
         { id: 'legalEntity', done: true },

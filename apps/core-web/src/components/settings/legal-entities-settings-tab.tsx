@@ -1261,7 +1261,7 @@ export function LegalEntitiesSettingsTab({ initialEntityId = null }: { initialEn
   const [selectedEntity, setSelectedEntity] = React.useState<LegalEntityRecord | null>(null)
 
   React.useEffect(() => {
-    if (!selectedEntityId && entities?.length) {
+    if (entities?.length && !entities.some((entity) => entity.id === selectedEntityId)) {
       setSelectedEntityId(entities[0].id)
       setSelectedEntity(entities[0])
     }
