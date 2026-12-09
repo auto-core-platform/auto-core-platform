@@ -24,6 +24,7 @@ export const vendorKeys = {
     cursorList: (params: CursorListQueryParams) => [...vendorKeys.cursorLists(), params] as const,
     cappedCount: (filters: CursorListQueryParams) => [...vendorKeys.all, 'capped-count', filters] as const,
     detail: (id: string) => [...vendorKeys.all, 'detail', id] as const,
+    duplicates: (name: string, email: string) => [...vendorKeys.all, 'duplicates', name, email] as const,
     articles: (vendorId: string) => [...vendorKeys.all, 'articles', vendorId] as const,
 }
 
@@ -201,7 +202,7 @@ export function useVendorDuplicates(name: string, email: string) {
     const trimmedName = name.trim()
     const trimmedEmail = email.trim()
     return useQuery<VendorDuplicateCandidate[]>({
-        queryKey: [...vendorKeys.all, 'duplicates', trimmedName, trimmedEmail] as const,
+        queryKey: vendorKeys.duplicates(trimmedName, trimmedEmail),
         enabled: trimmedName.length > 0 || trimmedEmail.length > 0,
         staleTime: 0,
         queryFn: async () => {

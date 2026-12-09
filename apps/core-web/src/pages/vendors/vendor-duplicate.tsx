@@ -47,7 +47,7 @@ export function VendorDuplicateHint({ name, email }: { name: string; email: stri
     const reasonLabels = { name: t('vendors.dialog.duplicateMatchName'), email: t('vendors.dialog.duplicateMatchEmail') }
     if (candidates.length === 0) return null
     return (
-        <div role="status" className="grid gap-2 rounded-md border border-warning/50 bg-warning/10 p-3 text-sm" data-testid="vendor-duplicate-hint">
+        <div role="status" className="grid gap-2 rounded-md border border-border bg-muted p-3 text-sm" data-testid="vendor-duplicate-hint">
             {candidates.map((candidate) => (
                 <div key={candidate.id} className="flex flex-wrap items-center gap-x-2">
                     <span>
