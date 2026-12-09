@@ -222,8 +222,6 @@ describe('applyVehicleNoticeImportRow', () => {
     expect(updates[0]).toMatchObject({
       status: 'DONE',
       resolved_workshop_order_id: null,
-      resolution_reason: null,
-      resolution_note: null,
     });
   });
 

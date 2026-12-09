@@ -43,6 +43,29 @@ const MANUAL_TYPES: VehicleNoticeType[] = [
 ];
 const DEFAULT_PAGE_SIZE = 50;
 
+/**
+ * Without an order nobody can tell later why the notice was closed: the reason is mandatory then
+ * and stored with the optional note. With an order, neither is kept.
+ */
+function resolutionReasonData(
+  status: VehicleNoticeStatus,
+  orderId: string | null | undefined,
+  dto: ResolveVehicleNoticeDto,
+) {
+  const needsReason = status === VehicleNoticeStatus.DISMISSED || !orderId;
+  if (!needsReason) return { resolution_reason: null, resolution_note: null };
+  if (!dto.resolution_reason) {
+    throw new UnprocessableEntityException({
+      code: VEHICLE_NOTICE_ERROR_CODES.RESOLUTION_REASON_REQUIRED,
+      message: 'Closing a notice without a workshop order needs a reason.',
+    });
+  }
+  return {
+    resolution_reason: dto.resolution_reason,
+    resolution_note: dto.resolution_note || null,
+  };
+}
+
 @Injectable()
 export class VehicleNoticeService {
   constructor(
@@ -219,14 +242,7 @@ export class VehicleNoticeService {
         dto.workshop_order_id === undefined
           ? before.resolved_workshop_order_id
           : dto.workshop_order_id;
-      // Without an order nobody can tell later why the notice was closed: the reason is mandatory.
-      const needsReason = status === VehicleNoticeStatus.DISMISSED || !orderId;
-      if (needsReason && !dto.resolution_reason) {
-        throw new UnprocessableEntityException({
-          code: VEHICLE_NOTICE_ERROR_CODES.RESOLUTION_REASON_REQUIRED,
-          message: 'Closing a notice without a workshop order needs a reason.',
-        });
-      }
+      const reasonData = resolutionReasonData(status, orderId, dto);
       if (orderId && status === VehicleNoticeStatus.DONE) {
         await this.assertOrderOnVehicle(
           tx,
@@ -248,8 +264,7 @@ export class VehicleNoticeService {
           resolved_by_user_id: userId,
           resolved_workshop_order_id:
             status === VehicleNoticeStatus.DONE ? orderId : null,
-          resolution_reason: needsReason ? dto.resolution_reason : null,
-          resolution_note: needsReason ? dto.resolution_note || null : null,
+          ...reasonData,
         },
       });
       if (count === 0) {
