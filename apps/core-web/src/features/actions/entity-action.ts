@@ -212,6 +212,8 @@ export const ENTITY_ACTION_IDS = {
   vehicleStockReserve: 'vehicleStock.reserve',
   vehicleStockReserveChange: 'vehicleStock.reserveChange',
   vehicleStockReserveRelease: 'vehicleStock.reserveRelease',
+  vehicleStockCostAdd: 'vehicleStock.costAdd',
+  vehicleStockCostReverse: 'vehicleStock.costReverse',
   vehicleStockReportsStock: 'vehicleStockReports.stock',
   vehicleStockReportsExportCsv: 'vehicleStockReports.exportCsv',
   vehicleStockReportsShowAge: 'vehicleStockReports.showAge',

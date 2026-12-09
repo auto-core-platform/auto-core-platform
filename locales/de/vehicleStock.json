@@ -90,6 +90,34 @@
       "color": "Farbe",
       "key_number": "Schlüsselnummer",
       "registration_certificate_no": "Zulassungsbescheinigung"
+    },
+    "cost": {
+      "add": "Kosten erfassen",
+      "title": "Fremdkosten erfassen",
+      "amount": "Betrag netto (€)",
+      "amountInvalid": "Gültigen Betrag eingeben, z. B. 350,00.",
+      "category": "Art",
+      "categories": {
+        "PAINT": "Lackierer",
+        "TRANSPORT": "Transport",
+        "INSPECTION": "Pickerl extern",
+        "REPAIR": "Reparatur extern",
+        "OTHER": "Sonstiges"
+      },
+      "supplier": "Lieferant",
+      "document": "Belegnummer",
+      "date": "Datum",
+      "notes": "Notiz",
+      "save": "Buchen",
+      "booked": "Kosten gebucht.",
+      "bookFailed": "Kosten konnten nicht gebucht werden.",
+      "reverse": "Stornieren",
+      "reverseTitle": "Kostenbuchung stornieren?",
+      "reverseDescription": "Die Kostenbasis sinkt wieder um diesen Betrag. Es entsteht eine Gegenbuchung im Journal.",
+      "keep": "Behalten",
+      "reversed": "Kosten storniert.",
+      "reverseFailed": "Kosten konnten nicht storniert werden.",
+      "reversal": "Storno"
     }
   },
   "purchase": {
@@ -117,6 +145,24 @@
     "selectVendor": "Lieferant wählen…",
     "receivedSuccess": "Fahrzeug in den Bestand eingebucht",
     "yearRequired": "Baujahr angeben",
+    "registration": {
+      "title": "Zulassung",
+      "firstRegistration": "Erstzulassung",
+      "fuel": "Kraftstoff",
+      "fuelPlaceholder": "Kraftstoff wählen…",
+      "powerKw": "Leistung (kW)",
+      "certificateNo": "Zulassungsbescheinigung Teil I",
+      "keyNumber": "Schlüsselnummer",
+      "fuelTypes": {
+        "petrol": "Benzin",
+        "diesel": "Diesel",
+        "electric": "Elektro",
+        "hybrid": "Hybrid",
+        "phev": "Plug-in-Hybrid",
+        "hydrogen": "Wasserstoff",
+        "lpg": "Autogas"
+      }
+    },
     "vinInvalid": "FIN: 17 Zeichen, ohne I, O, Q",
     "makeRequired": "Marke angeben",
     "modelRequired": "Modell angeben",
@@ -274,6 +320,11 @@
     "pageSummary": "Seite {{page}} von {{total}}",
     "daysUnit": "{{count}} Tage",
     "dateMissing": "Datum fehlt",
+    "askingSource": {
+      "LISTING": "Quelle: Inserat",
+      "SALE_DRAFT": "Quelle: Verkaufsentwurf"
+    },
+    "calcProfitSummary": "Kalk. Rohertrag (Seite): {{amount}}",
     "ageTotals": {
       "vehicles": "Fahrzeuge",
       "stockValue": "Bestandswert",
@@ -299,6 +350,7 @@
       "age": "Standzeit",
       "costBasis": "Kostenbasis",
       "askingPrice": "Angebotspreis",
+      "calcProfit": "Kalk. Rohertrag",
       "location": "Standort"
     },
     "marginTable": {
@@ -329,6 +381,7 @@
       "daysInStock": "Standzeit (Tage)",
       "costBasisEur": "Kostenbasis (EUR)",
       "askingPriceEur": "Angebotspreis (EUR)",
+      "calcProfitEur": "Kalk. Rohertrag (EUR)",
       "location": "Standort"
     },
     "csvMargin": {
@@ -480,6 +533,11 @@
         "confirmLabel": "Deaktivieren"
       }
     }
+  },
+  "lookup": {
+    "customerVehicles": "Fahrzeuge des Kunden",
+    "applied": "Fahrzeug aus Akte übernommen",
+    "failed": "Fahrzeugsuche fehlgeschlagen"
   },
   "stockPrepDialog": {
     "title": "Bestandsaufbereitung",
