@@ -240,6 +240,10 @@
     "createFailed": "Failed to create item",
     "createUnconfirmed": "Item not confirmed. Check the parts list before creating it again.",
     "created": "Inventory item created",
+    "initialStock": {
+      "heading": "Opening stock (optional)"
+    },
+    "open": "Open",
     "editAgain": "Edit again",
     "errors": {
       "required": "Required",

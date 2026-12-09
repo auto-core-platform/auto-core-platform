@@ -240,7 +240,7 @@ test.describe('Inventory — brand picker copy (AUT-1458)', () => {
 
       await page.getByRole('button', { name: COPY[language].addTrigger, exact: true }).click();
       const dialog = page.getByRole('dialog');
-      const trigger = dialog.getByRole('combobox');
+      const trigger = dialog.getByRole('combobox').first();
       await expect(trigger).toHaveText(COPY[language].placeholder);
 
       await trigger.click();
