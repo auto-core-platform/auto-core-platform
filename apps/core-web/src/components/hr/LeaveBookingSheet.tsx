@@ -305,6 +305,96 @@ function useLeaveSubmit({
   return { isPending, handleSubmit }
 }
 
+function LeaveBookingForm({
+  formState,
+  setFormState,
+  employee,
+  employees,
+  isManager,
+  minStartOn,
+  endBeforeStart,
+  previewState,
+  conflicts,
+  errorMessage,
+  onSubmit: handleSubmit,
+  t,
+}: {
+  formState: LeaveFormState
+  setFormState: React.Dispatch<React.SetStateAction<LeaveFormState>>
+  employee: LeaveEmployee
+  employees: LeaveEmployee[]
+  isManager: boolean
+  minStartOn?: string
+  endBeforeStart: boolean
+  previewState: ReturnType<typeof useLeaveBookingPreview>
+  conflicts: ReturnType<typeof useLeavePlannedOrders>['conflicts']
+  errorMessage: string | null
+  onSubmit: (event: React.FormEvent<HTMLFormElement>) => void
+  t: TFunction<'hr'>
+}) {
+  return (
+      <form id='leave-booking-form' onSubmit={handleSubmit} className='space-y-5'>
+        <div className='space-y-2'>
+          <Label htmlFor='leave-employee'>{t('leave.bookingSheet.employee')}</Label>
+          {isManager ? (
+            <select
+              id='leave-employee'
+              className='flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm'
+              value={formState.employeeId}
+              onChange={(event) => {
+                setFormState((current) => ({ ...current, employeeId: event.target.value }))
+              }}
+            >
+              {employees.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.name}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <Input id='leave-employee' value={employee.name} readOnly />
+          )}
+        </div>
+
+        <LeaveDateRangeFields
+          startOn={formState.startOn}
+          minStartOn={minStartOn}
+          endOn={formState.endOn}
+          invalid={endBeforeStart}
+          onStartChange={(value) => setFormState((current) => withStartOn(current, value))}
+          onEndChange={(value) => setFormState((current) => ({ ...current, endOn: value }))}
+          t={t}
+        />
+
+        <LeaveBookingPreview state={previewState} />
+
+        <LeaveYearSplitHint startOn={formState.startOn} endOn={formState.endOn} />
+        <LeaveMissingHolidaysHint startOn={formState.startOn} endOn={formState.endOn} />
+        <LeavePlannedOrdersHint conflicts={conflicts} />
+
+        <div className='space-y-2'>
+          <Label htmlFor='leave-note'>{t('leave.bookingSheet.note')}</Label>
+          <textarea
+            id='leave-note'
+            value={formState.note}
+            onChange={(event) => {
+              setFormState((current) => ({ ...current, note: event.target.value }))
+            }}
+            className='min-h-24 w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring'
+            placeholder={t('leave.bookingSheet.notePlaceholder')}
+          />
+        </div>
+
+        {errorMessage ? (
+          <Alert variant='destructive'>
+            <AlertDescription>{errorMessage}</AlertDescription>
+          </Alert>
+        ) : null}
+
+      </form>
+  )
+}
+
 export function LeaveBookingSheet({
   open,
   onOpenChange,
@@ -373,65 +463,20 @@ export function LeaveBookingSheet({
         )}
 
         {booking ? null : (
-          <form id='leave-booking-form' onSubmit={handleSubmit} className='space-y-5'>
-            <div className='space-y-2'>
-              <Label htmlFor='leave-employee'>{t('leave.bookingSheet.employee')}</Label>
-              {isManager ? (
-                <select
-                  id='leave-employee'
-                  className='flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm'
-                  value={formState.employeeId}
-                  onChange={(event) => {
-                    setFormState((current) => ({ ...current, employeeId: event.target.value }))
-                  }}
-                >
-                  {employees.map((option) => (
-                    <option key={option.id} value={option.id}>
-                      {option.name}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <Input id='leave-employee' value={employee.name} readOnly />
-              )}
-            </div>
-
-            <LeaveDateRangeFields
-              startOn={formState.startOn}
-              minStartOn={minStartOn}
-              endOn={formState.endOn}
-              invalid={endBeforeStart}
-              onStartChange={(value) => setFormState((current) => withStartOn(current, value))}
-              onEndChange={(value) => setFormState((current) => ({ ...current, endOn: value }))}
-              t={t}
-            />
-
-            <LeaveBookingPreview state={previewState} />
-
-            <LeaveYearSplitHint startOn={formState.startOn} endOn={formState.endOn} />
-            <LeaveMissingHolidaysHint startOn={formState.startOn} endOn={formState.endOn} />
-            <LeavePlannedOrdersHint conflicts={planned.conflicts} />
-
-            <div className='space-y-2'>
-              <Label htmlFor='leave-note'>{t('leave.bookingSheet.note')}</Label>
-              <textarea
-                id='leave-note'
-                value={formState.note}
-                onChange={(event) => {
-                  setFormState((current) => ({ ...current, note: event.target.value }))
-                }}
-                className='min-h-24 w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring'
-                placeholder={t('leave.bookingSheet.notePlaceholder')}
-              />
-            </div>
-
-            {errorMessage ? (
-              <Alert variant='destructive'>
-                <AlertDescription>{errorMessage}</AlertDescription>
-              </Alert>
-            ) : null}
-
-          </form>
+          <LeaveBookingForm
+            formState={formState}
+            setFormState={setFormState}
+            employee={employee}
+            employees={employees}
+            isManager={isManager}
+            minStartOn={minStartOn}
+            endBeforeStart={endBeforeStart}
+            previewState={previewState}
+            conflicts={planned.conflicts}
+            errorMessage={errorMessage}
+            onSubmit={handleSubmit}
+            t={t}
+          />
         )}
       </SheetContent>
     </Sheet>
