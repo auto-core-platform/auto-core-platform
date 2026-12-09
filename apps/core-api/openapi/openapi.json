@@ -33234,6 +33234,19 @@
               }
             ]
           },
+          "allowed_tax_rates": {
+            "example": [
+              20,
+              13,
+              10,
+              0
+            ],
+            "description": "VAT rates a line of this invoice may carry (legal entity country, AUT-1607). Set on the detail response.",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
           "sales_order_id": {
             "type": "string",
             "nullable": true
@@ -33571,6 +33584,19 @@
                 "$ref": "#/components/schemas/InvoiceStatus"
               }
             ]
+          },
+          "allowed_tax_rates": {
+            "example": [
+              20,
+              13,
+              10,
+              0
+            ],
+            "description": "VAT rates a line of this invoice may carry (legal entity country, AUT-1607). Set on the detail response.",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
           },
           "sales_order_id": {
             "type": "string",

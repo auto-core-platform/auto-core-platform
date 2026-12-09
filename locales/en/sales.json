@@ -291,7 +291,8 @@
       "errors": {
         "description": "Description required",
         "quantity": "Quantity must be > 0",
-        "totalNegative": "Total below 0. Use a credit note."
+        "totalNegative": "Total below 0. Use a credit note.",
+        "taxRate": "Choose a VAT rate"
       },
       "addLine": "Add line item"
     },
