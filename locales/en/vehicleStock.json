@@ -68,9 +68,9 @@
       "status": "Status",
       "appointment": "Appointment",
       "noAppointment": "No appointment",
-      "cost": "Cost so far (net)"
+      "value": "Order value (net)"
     },
-    "unavailableReason": "Only for vehicles in stock or reserved."
+    "unavailableReason": "Only for “In Stock” or “Reserved”."
   },
   "purchase": {
     "title": "Vehicle purchase",

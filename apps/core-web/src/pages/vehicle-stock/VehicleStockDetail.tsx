@@ -17,7 +17,7 @@ import {
 import { VehicleNoticeBanner } from '@/components/vehicles/VehicleNoticeBanner'
 import { StockDetailsPanel, StockLedgerPanel } from './stock-detail-panels'
 import { StockPrepPanel } from './StockPrepPanel'
-import { StockDetailActions } from './StockDetailActions'
+import { StockDetailActions, StockUnavailableHint } from './StockDetailActions'
 
 export default function VehicleStockDetail() {
   const { vehicleId = '' } = useParams()
@@ -83,6 +83,8 @@ export default function VehicleStockDetail() {
           />
         }
       />
+
+      <StockUnavailableHint vehicle={vehicle} detailActions={detailActions} />
 
       <VehicleNoticeBanner vehicleId={vehicleId} />
 

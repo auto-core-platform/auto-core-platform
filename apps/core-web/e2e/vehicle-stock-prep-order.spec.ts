@@ -1,7 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_VEHICLE_STOCK } from './helpers/de-vehicle-stock'
-import { createMockListResponse } from './utils/mock-factories'
+import { createMockListResponse, createMockWorkshopOrder } from './utils/mock-factories'
 import { expectNoPageScroll } from './utils/phone-layout'
 import { trackErrors } from './utils/track-errors'
 import deVehicleStock from '../../../locales/de/vehicleStock.json' with { type: 'json' }
@@ -55,11 +55,20 @@ test.describe('Stock detail links the running stock prep (AUT-1705)', () => {
   }
 
   test('WHEN the open-prep button is clicked THEN the workshop order opens', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
     await mockApi(page, (route) => json(route, createMockListResponse([prepOrder])))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/wo-prep-1'), (route) =>
+      json(route, { ...createMockWorkshopOrder({ id: 'wo-prep-1', order_number: 'WO-2026-0010', status: 'IN_PROGRESS' }), purpose: 'STOCK_PREP' }),
+    )
+    for (const path of ['/estimates', '/communications']) {
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/wo-prep-1${path}`), (route) => json(route, { data: [] }))
+    }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) => json(route, { mechanics: [], bays: [] }))
     await open(page)
 
     await page.getByRole('button', { name: deVehicleStock.stockDetail.openPrep }).click()
     await expect(page).toHaveURL(/\/workshop\/orders\/wo-prep-1$/)
+    await expect(page.getByText('WO-2026-0010').first()).toBeVisible()
     await testInfo.attach('stock-detail-prep-order-opened-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 
@@ -89,7 +98,9 @@ test.describe('Stock detail links the running stock prep (AUT-1705)', () => {
 
     const button = page.getByRole('button', { name: deVehicleStock.stockDetail.stockPrep, exact: true })
     await expect(button).toBeDisabled()
-    await expect(button).toHaveAttribute('title', deVehicleStock.stockDetail.unavailableReason)
+    const reason = page.getByText(deVehicleStock.stockDetail.unavailableReason)
+    await expect(reason).toBeVisible()
+    await expect(button).toHaveAttribute('aria-describedby', await reason.getAttribute('id') ?? '')
     await testInfo.attach('stock-detail-prep-button-disabled-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 })

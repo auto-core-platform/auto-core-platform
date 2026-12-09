@@ -109,7 +109,6 @@ export function RegistryActionButton<TRecord, TRunContext>({
       role={ariaRole}
       variant={variant ?? (action.destructive ? 'destructive' : 'outline')}
       disabled={disabled || loading || !available}
-      title={available ? undefined : action.unavailableReason?.(record)}
       onClick={() => {
         executeEntityAction(action, record, runContext)
       }}

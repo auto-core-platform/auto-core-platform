@@ -14,6 +14,19 @@ type Props = {
   access: Access
 }
 
+const REASON_ID = 'stock-detail-unavailable-reason'
+
+/** Visible on touch too: why the prep and sell buttons are disabled. */
+export function StockUnavailableHint({ vehicle, detailActions }: Pick<Props, 'vehicle' | 'detailActions'>) {
+  const { sell } = detailActions
+  if (sell.isEnabled(vehicle)) return null
+  return (
+    <p id={REASON_ID} className="text-sm text-muted-foreground">
+      {sell.unavailableReason?.(vehicle)}
+    </p>
+  )
+}
+
 export function StockDetailActions({ vehicle, detailActions, runContext, access }: Props) {
   const { openPrepOrderId } = useVehicleStockPrepOrders(vehicle.id)
   const common = { runContext, access, showIcon: false, className: 'max-sm:min-h-11' } as const
@@ -26,6 +39,7 @@ export function StockDetailActions({ vehicle, detailActions, runContext, access 
         record={{ ...vehicle, openPrepOrderId }}
         variant="outline"
         whenUnavailable="disable"
+        aria-describedby={REASON_ID}
       />
       <RegistryActionButton
         {...common}
@@ -33,6 +47,7 @@ export function StockDetailActions({ vehicle, detailActions, runContext, access 
         record={vehicle}
         variant="default"
         whenUnavailable="disable"
+        aria-describedby={REASON_ID}
       />
     </>
   )

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import type { WorkshopOrder } from '@/api/types'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
-import { prepOrderAppointment, prepOrderCost, useVehicleStockPrepOrders } from '@/features/actions/vehicle-stock-prep-orders'
+import { prepOrderAppointment, prepOrderValue, useVehicleStockPrepOrders } from '@/features/actions/vehicle-stock-prep-orders'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatCurrency, formatDateTime } from '@/lib/format'
 
@@ -31,8 +31,8 @@ function PrepOrderRow({ order }: { order: WorkshopOrder }) {
         <div>{appointment ? formatDateTime(appointment) : t('stockDetail.prep.noAppointment')}</div>
       </div>
       <div>
-        <div className="text-xs text-muted-foreground">{t('stockDetail.prep.cost')}</div>
-        <div className="font-medium">{formatCurrency(prepOrderCost(order))}</div>
+        <div className="text-xs text-muted-foreground">{t('stockDetail.prep.value')}</div>
+        <div className="font-medium">{formatCurrency(prepOrderValue(order))}</div>
       </div>
     </li>
   )

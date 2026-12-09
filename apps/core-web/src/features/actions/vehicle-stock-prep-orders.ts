@@ -14,11 +14,12 @@ export function selectOpenPrepOrders(orders: readonly WorkshopOrder[]): Workshop
     .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
 }
 
-/** Net cost booked so far: sum of qty x unit price over all task lines. */
-export function prepOrderCost(order: Pick<WorkshopOrder, 'tasks'>): number {
+/** Order value so far (net, selling prices): qty x unit price of all task lines that are not cancelled. */
+export function prepOrderValue(order: Pick<WorkshopOrder, 'tasks'>): number {
   let total = 0
   for (const task of order.tasks ?? []) {
     for (const line of task.lineItems ?? []) {
+      if (line.partExecutionStatus === 'CANCELLED') continue
       total += Number(line.qty) * Number(line.unitPrice)
     }
   }
@@ -42,10 +43,11 @@ export function useVehicleStockPrepOrders(vehicleId: string) {
 /** The stock vehicle for the Cmd+K actions: with its running prep order, so "open prep" matches the page button. */
 export function useVehicleStockActionRecord(vehicleId: string) {
   const vehicle = useVehicleStockDetail(vehicleId)
-  const { openPrepOrderId } = useVehicleStockPrepOrders(vehicleId)
+  const prep = useVehicleStockPrepOrders(vehicleId)
+  const { openPrepOrderId } = prep
   const record = useMemo(
     () => (vehicle.data ? { ...vehicle.data, openPrepOrderId } : undefined),
     [vehicle.data, openPrepOrderId],
   )
-  return { record, isLoading: vehicle.isLoading }
+  return { record, isLoading: vehicle.isLoading || prep.isLoading }
 }
