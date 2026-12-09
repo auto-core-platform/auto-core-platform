@@ -579,6 +579,9 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
       await page.getByRole('button', { name: DE_COMMON.savedViews.saveAria.replace('{{title}}', DE_SALES.invoices.list.saveViewTitle) }).click();
       await page.getByRole('dialog').getByRole('button', { name: DE_COMMON.actions.save, exact: true }).click();
       await expect.poll(() => savedHref).toContain('filter_status=OPEN');
+      // The save refetches the saved views; navigating away mid-request would abort it and count as an error.
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await page.waitForLoadState('networkidle');
 
       await page.goto(savedHref);
       await expect(page.getByTestId('invoice-quick-filter-open')).toHaveAttribute('aria-pressed', 'true');
