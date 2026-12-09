@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router-dom'
 import {
   DndContext,
   DragOverlay,
@@ -16,10 +17,15 @@ import { WorkshopBoardColumn } from './WorkshopBoardColumn'
 import { WorkshopBoardEmptyResources } from './WorkshopBoardEmptyResources'
 import { WorkshopBoardLoadError } from '@/components/workshop/WorkshopBoardLoadError'
 import { createWorkshopBoardDragHandlers } from './workshop-board-drag-handlers'
-import { buildQuickAssignTargets, buildWorkshopBoardColumns } from './workshop-board-model'
+import {
+  buildQuickAssignTargets,
+  buildWorkshopBoardColumns,
+  buildWorkshopBoardStatusColumns,
+} from './workshop-board-model'
 import {
   readWorkshopBoardViewMode,
   WORKSHOP_BOARD_VIEW_MODE_KEY,
+  WORKSHOP_BOARD_VIEW_PARAM,
 } from './workshop-board-view-mode'
 import { useWorkshopBoardData } from './useWorkshopBoardData'
 import { useWorkshopBoardAssignment } from './useWorkshopBoardAssignment'
@@ -27,7 +33,20 @@ import { BoardHandoverDialog } from './BoardHandoverDialog'
 
 export default function WorkshopBoard() {
   const { t } = useTranslation('workshop')
-  const [viewMode, setViewMode] = React.useState<BoardViewMode>(readWorkshopBoardViewMode)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const viewMode = readWorkshopBoardViewMode(searchParams.get(WORKSHOP_BOARD_VIEW_PARAM))
+  const setViewMode = React.useCallback(
+    (mode: BoardViewMode) =>
+      setSearchParams(
+        (previous) => {
+          const next = new URLSearchParams(previous)
+          next.set(WORKSHOP_BOARD_VIEW_PARAM, mode)
+          return next
+        },
+        { replace: true },
+      ),
+    [setSearchParams],
+  )
   const [activeId, setActiveId] = React.useState<string | null>(null)
 
   React.useEffect(() => {
@@ -50,7 +69,9 @@ export default function WorkshopBoard() {
     () =>
       viewMode === 'mechanic'
         ? (resourcesData?.mechanics ?? [])
-        : (resourcesData?.bays ?? []),
+        : viewMode === 'bay'
+          ? (resourcesData?.bays ?? [])
+          : [],
     [resourcesData, viewMode],
   )
 
@@ -70,13 +91,16 @@ export default function WorkshopBoard() {
   } = useWorkshopBoardAssignment(viewMode, handoverContext)
 
   const columns = React.useMemo(
-    () => buildWorkshopBoardColumns(
-        viewMode,
-        resources,
-        orders,
-        t('board.unassigned'),
-        t('board.reassign.title'),
-      ),
+    () =>
+      viewMode === 'status'
+        ? buildWorkshopBoardStatusColumns(orders, (id) => t(`board.statusColumns.${id}`))
+        : buildWorkshopBoardColumns(
+            viewMode,
+            resources,
+            orders,
+            t('board.unassigned'),
+            t('board.reassign.title'),
+          ),
     [resources, orders, viewMode, t],
   )
 
@@ -111,7 +135,7 @@ export default function WorkshopBoard() {
         <WorkshopBoardLoadError onRetry={retryLoad} />
       ) : (
         <>
-          {resources.length === 0 && <WorkshopBoardEmptyResources mode={viewMode} />}
+          {viewMode !== 'status' && resources.length === 0 && <WorkshopBoardEmptyResources mode={viewMode} />}
 
           <DndContext
             sensors={sensors}
@@ -136,6 +160,7 @@ export default function WorkshopBoard() {
                   pendingMoves={pendingMoves}
                   mechanicNameById={mechanicNameById}
                   onQuickAssign={performBoardAssign}
+                  readOnly={viewMode === 'status'}
                 />
               ))}
             </HorizontalScrollArea>

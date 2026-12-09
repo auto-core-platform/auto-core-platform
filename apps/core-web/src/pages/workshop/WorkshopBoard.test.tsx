@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import * as React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { MemoryRouter } from 'react-router-dom'
 import WorkshopBoard from './WorkshopBoard'
 import * as workshopApi from '@/api/workshop'
 import { deWorkshop } from '@/test/de-workshop'
@@ -113,6 +114,7 @@ describe('WorkshopBoard', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    window.localStorage.clear()
     capturedOnDragEnd = null
     capturedOnDragStart = null
     capturedDropAnimation = 'unset'
@@ -201,7 +203,7 @@ describe('WorkshopBoard', () => {
     })
     render(
       <QueryClientProvider client={createQueryClient()}>
-        <WorkshopBoard />
+        <MemoryRouter><WorkshopBoard /></MemoryRouter>
       </QueryClientProvider>,
     )
 
@@ -219,12 +221,46 @@ describe('WorkshopBoard', () => {
     expect(assignMutate).toHaveBeenCalledWith({ orderId: 'order-9', mechanicId: 'mech-2' })
   })
 
+  it('WHEN ?view=status THEN five status lanes show, waiting holds the parts-waiting order, nothing is assignable', () => {
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <MemoryRouter initialEntries={['/workshop/board?view=status']}>
+          <WorkshopBoard />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    expect(screen.getByRole('radio', { name: deWorkshop.board.viewMode.byStatus })).toBeChecked()
+    for (const id of ['scheduled', 'intake', 'inProgress', 'waiting', 'done']) {
+      expect(screen.getByTestId(`board-column-${id}`)).toBeInTheDocument()
+    }
+    const waiting = screen.getByTestId('board-column-waiting')
+    expect(within(waiting).getByText('WO-2026-0001')).toBeInTheDocument()
+    expect(within(screen.getByTestId('board-column-intake')).queryByText('WO-2026-0001')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Zuweisen/ })).toBeNull()
+    expect(screen.queryByTestId('board-column-unassigned')).toBeNull()
+    expect(assignMutate).not.toHaveBeenCalled()
+  })
+
+  it('WHEN the status toggle is clicked THEN the view is written to the URL', () => {
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <MemoryRouter>
+          <WorkshopBoard />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    fireEvent.click(screen.getByRole('radio', { name: deWorkshop.board.viewMode.byStatus }))
+    expect(screen.getByRole('radio', { name: deWorkshop.board.viewMode.byStatus })).toBeChecked()
+    expect(screen.getByTestId('board-column-waiting')).toBeInTheDocument()
+  })
+
   it('opens a visible Assign menu for the order and sends the chosen mechanic id', () => {
     const queryClient = createQueryClient()
 
     render(
       <QueryClientProvider client={queryClient}>
-        <WorkshopBoard />
+        <MemoryRouter><WorkshopBoard /></MemoryRouter>
       </QueryClientProvider>,
     )
 
@@ -244,7 +280,7 @@ describe('WorkshopBoard', () => {
   function renderBoard() {
     return render(
       <QueryClientProvider client={createQueryClient()}>
-        <WorkshopBoard />
+        <MemoryRouter><WorkshopBoard /></MemoryRouter>
       </QueryClientProvider>,
     )
   }
@@ -305,7 +341,7 @@ describe('WorkshopBoard', () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <WorkshopBoard />
+        <MemoryRouter><WorkshopBoard /></MemoryRouter>
       </QueryClientProvider>,
     )
 
@@ -326,7 +362,7 @@ describe('WorkshopBoard', () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <WorkshopBoard />
+        <MemoryRouter><WorkshopBoard /></MemoryRouter>
       </QueryClientProvider>,
     )
 
@@ -415,7 +451,7 @@ describe('WorkshopBoard', () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <WorkshopBoard />
+        <MemoryRouter><WorkshopBoard /></MemoryRouter>
       </QueryClientProvider>,
     )
 
@@ -490,7 +526,7 @@ describe('WorkshopBoard', () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <WorkshopBoard />
+        <MemoryRouter><WorkshopBoard /></MemoryRouter>
       </QueryClientProvider>,
     )
 
@@ -525,7 +561,7 @@ describe('WorkshopBoard', () => {
 
       render(
         <QueryClientProvider client={createQueryClient()}>
-          <WorkshopBoard />
+          <MemoryRouter><WorkshopBoard /></MemoryRouter>
         </QueryClientProvider>,
       )
 

@@ -41,6 +41,8 @@ interface WorkshopOrderCardContentProps {
   setActivatorNodeRef?: (element: HTMLElement | null) => void
   dragAttributes?: ReturnType<typeof useDraggable>['attributes']
   dragListeners?: ReturnType<typeof useDraggable>['listeners']
+  /** Display-only card (status view): no drag grip, no grab cursor. */
+  isReadOnly?: boolean
 }
 
 const partsStatusBorder: Record<PartsStatus, string> = {
@@ -157,6 +159,10 @@ function OrderSchedule({ order }: { order: BoardOrder }) {
   )
 }
 
+function grabCursorClass(isReadOnly: boolean) {
+  return isReadOnly ? undefined : 'cursor-grab active:cursor-grabbing'
+}
+
 export function WorkshopOrderCardContent({
   order,
   isDragging = false,
@@ -169,6 +175,7 @@ export function WorkshopOrderCardContent({
   setActivatorNodeRef,
   dragAttributes,
   dragListeners,
+  isReadOnly = false,
 }: WorkshopOrderCardContentProps) {
   const { t } = useTranslation('workshop')
   const borderColor = partsStatusBorder[order.partsStatus]
@@ -179,7 +186,8 @@ export function WorkshopOrderCardContent({
       data-testid={`workshop-order-card-${order.id}`}
       aria-busy={isMoving || undefined}
       className={cn(
-        'relative rounded-md border bg-card shadow-sm border-l-4 p-3 cursor-grab active:cursor-grabbing select-none transition-shadow',
+        'relative rounded-md border bg-card shadow-sm border-l-4 p-3 select-none transition-shadow',
+        grabCursorClass(isReadOnly),
         borderColor,
         isDragging && 'shadow-lg ring-2 ring-muted-foreground/30 touch-none',
         isPlaceholder && 'invisible touch-none',
@@ -267,6 +275,7 @@ interface WorkshopOrderCardProps {
   quickAssignTargets?: BoardAssignmentTarget[]
   taskMechanicNames?: string[]
   onQuickAssign?: (target: BoardAssignmentTarget) => void
+  isReadOnly?: boolean
 }
 
 export function WorkshopOrderCard({
@@ -276,10 +285,11 @@ export function WorkshopOrderCard({
   quickAssignTargets = [],
   taskMechanicNames = [],
   onQuickAssign,
+  isReadOnly = false,
 }: WorkshopOrderCardProps) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef } = useDraggable({
     id: order.id,
-    disabled: isMoving,
+    disabled: isMoving || isReadOnly,
   })
 
   return (
@@ -292,8 +302,9 @@ export function WorkshopOrderCard({
       onQuickAssign={onQuickAssign}
       setNodeRef={setNodeRef}
       setActivatorNodeRef={setActivatorNodeRef}
-      dragAttributes={attributes}
-      dragListeners={listeners}
+      dragAttributes={isReadOnly ? undefined : attributes}
+      dragListeners={isReadOnly ? undefined : listeners}
+      isReadOnly={isReadOnly}
     />
   )
 }

@@ -1,5 +1,6 @@
 import { useDroppable } from '@dnd-kit/core'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { WorkshopOrderCard } from '@/components/workshop/WorkshopOrderCard'
 import type { BoardAssignmentTarget, BoardOrder } from '@/api/workshop'
 import { InfoHint } from '@/components/ui/info-hint'
@@ -18,6 +19,43 @@ function boardColumnTestId(id: string) {
   return id
 }
 
+function WorkshopBoardColumnHeader({
+  label,
+  count,
+  hint,
+  isMoveTarget,
+}: {
+  label: string
+  count: number
+  hint: { aria: string; text: string } | null
+  isMoveTarget: boolean
+}) {
+  return (
+    <div className="flex items-center justify-between px-3 py-2.5 border-b border-border">
+      <span className="text-sm font-semibold text-foreground">{label}</span>
+      {hint && (
+        <InfoHint label={hint.aria} side="bottom">
+          {hint.text}
+        </InfoHint>
+      )}
+      {isMoveTarget && <Spinner className="size-3.5 text-muted-foreground" />}
+      <span className="text-xs font-medium rounded-full bg-border text-muted-foreground px-2 py-0.5 tabular-nums">
+        {count}
+      </span>
+    </div>
+  )
+}
+
+function columnHintFor(id: string, readOnly: boolean, t: TFunction<'workshop'>) {
+  if (id === WORKSHOP_BOARD_REASSIGN_COLUMN_ID) {
+    return { aria: t('board.reassign.hintAria'), text: t('board.reassign.info') }
+  }
+  if (readOnly && id === 'waiting') {
+    return { aria: t('board.statusWaitingHintAria'), text: t('board.statusWaitingHint') }
+  }
+  return null
+}
+
 export function WorkshopBoardColumn({
   id,
   label,
@@ -27,6 +65,7 @@ export function WorkshopBoardColumn({
   pendingMoves,
   mechanicNameById,
   onQuickAssign,
+  readOnly = false,
 }: {
   id: string
   label: string
@@ -36,15 +75,18 @@ export function WorkshopBoardColumn({
   pendingMoves: PendingBoardMoves
   mechanicNameById: ReadonlyMap<string, string>
   onQuickAssign: (orderId: string, target: BoardAssignmentTarget) => void
+  /** Status view: the lane only shows orders, nothing can be dropped on it or dragged out of it. */
+  readOnly?: boolean
 }) {
   const { t } = useTranslation('workshop')
   const { isOver, setNodeRef } = useDroppable({
     id,
-    disabled: id === WORKSHOP_BOARD_REASSIGN_COLUMN_ID,
+    disabled: readOnly || id === WORKSHOP_BOARD_REASSIGN_COLUMN_ID,
   })
 
   const isDragging = activeId !== null
   const isReassign = id === WORKSHOP_BOARD_REASSIGN_COLUMN_ID
+  const columnHint = columnHintFor(id, readOnly, t)
   const isMoveTarget = [...pendingMoves.values()].includes(id)
   return (
     <div
@@ -59,18 +101,12 @@ export function WorkshopBoardColumn({
             : 'border-border'
       }`}
     >
-      <div className="flex items-center justify-between px-3 py-2.5 border-b border-border">
-        <span className="text-sm font-semibold text-foreground">{label}</span>
-        {isReassign && (
-          <InfoHint label={t('board.reassign.hintAria')} side="bottom">
-            {t('board.reassign.info')}
-          </InfoHint>
-        )}
-        {isMoveTarget && <Spinner className="size-3.5 text-muted-foreground" />}
-        <span className="text-xs font-medium rounded-full bg-border text-muted-foreground px-2 py-0.5 tabular-nums">
-          {orders.length}
-        </span>
-      </div>
+      <WorkshopBoardColumnHeader
+        label={label}
+        count={orders.length}
+        hint={columnHint}
+        isMoveTarget={isMoveTarget}
+      />
 
       <div className="flex flex-col gap-2 p-2 min-h-24">
         {orders.map((order) => (
@@ -79,7 +115,8 @@ export function WorkshopBoardColumn({
             order={order}
             isPlaceholder={order.id === activeId}
             isMoving={pendingMoves.has(order.id)}
-            quickAssignTargets={quickAssignTargets}
+            quickAssignTargets={readOnly ? [] : quickAssignTargets}
+            isReadOnly={readOnly}
             taskMechanicNames={findForeignTaskMechanicNames(order, mechanicNameById, t('orderCard.unknownMechanic'))}
             onQuickAssign={(target) => onQuickAssign(order.id, target)}
           />

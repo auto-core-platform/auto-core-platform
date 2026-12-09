@@ -170,8 +170,18 @@
     "columnsAriaLabel": "Werkstattboard-Spalten",
     "viewMode": {
       "byMechanic": "Nach Mechaniker",
-      "byBay": "Nach Hebebühne"
+      "byBay": "Nach Hebebühne",
+      "byStatus": "Nach Status"
     },
+    "statusColumns": {
+      "scheduled": "Geplant",
+      "intake": "Annahme",
+      "inProgress": "In Arbeit",
+      "waiting": "Wartet",
+      "done": "Fertig"
+    },
+    "statusWaitingHintAria": "Hinweis zu Wartet",
+    "statusWaitingHint": "Wartet: Teile fehlen oder nicht kommissioniert, oder Kundenfreigabe offen.",
     "unassigned": "Nicht zugewiesen",
     "loadError": {
       "title": "Board konnte nicht geladen werden"
