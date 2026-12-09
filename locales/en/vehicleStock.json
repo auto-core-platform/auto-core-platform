@@ -379,6 +379,7 @@
       "saleNumber": "Sale number",
       "buyer": "Buyer",
       "vehicle": "Vehicle",
+      "invoiceNumber": "Invoice number",
       "role": "Role",
       "netSale": "Net sale",
       "costBasis": "Cost basis",

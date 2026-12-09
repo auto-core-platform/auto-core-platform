@@ -379,6 +379,7 @@
       "saleNumber": "Verkaufsnummer",
       "buyer": "Käufer",
       "vehicle": "Fahrzeug",
+      "invoiceNumber": "Rechnungsnummer",
       "role": "Rolle",
       "netSale": "Nettoverkauf",
       "costBasis": "Kostenbasis",

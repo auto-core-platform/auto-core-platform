@@ -14079,6 +14079,8 @@ export interface components {
             year: number;
             /** @enum {string} */
             inventory_role: "USED" | "NEW" | "DEMO";
+            invoice_id: string;
+            invoice_number: string | null;
             invoice_date: string;
             sale_price: string;
             cost_basis_snapshot: string | null;

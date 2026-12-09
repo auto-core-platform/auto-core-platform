@@ -46888,6 +46888,13 @@
               "DEMO"
             ]
           },
+          "invoice_id": {
+            "type": "string"
+          },
+          "invoice_number": {
+            "type": "string",
+            "nullable": true
+          },
           "invoice_date": {
             "type": "string"
           },
@@ -46923,6 +46930,8 @@
           "model",
           "year",
           "inventory_role",
+          "invoice_id",
+          "invoice_number",
           "invoice_date",
           "sale_price",
           "cost_basis_snapshot",
