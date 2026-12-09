@@ -43,6 +43,9 @@ function taskDetail(laborMinutesTotal: number) {
 }
 
 async function mockApis(page: Page, laborMinutesTotal: number) {
+  for (const path of ['/api/me/sites', '/api/saved-views', '/api/vehicles/v1/notices']) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json([])));
+  }
   await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) => route.fulfill(json({ data: [queueItem] })));
   await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}`), (route) =>
     route.fulfill(json(taskDetail(laborMinutesTotal))),
