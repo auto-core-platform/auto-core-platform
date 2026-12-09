@@ -13495,14 +13495,27 @@
           },
           {
             "name": "endsWithinDays",
-            "required": true,
+            "required": false,
             "in": "query",
+            "description": "Required unless expiredWithinDays is set.",
             "schema": {
               "type": "number",
               "enum": [
                 30,
                 60,
                 90
+              ]
+            }
+          },
+          {
+            "name": "expiredWithinDays",
+            "required": false,
+            "in": "query",
+            "description": "Expired Basisfrist of the last 30 days (today excluded). Mutually exclusive with endsWithinDays.",
+            "schema": {
+              "type": "number",
+              "enum": [
+                30
               ]
             }
           },
@@ -13626,14 +13639,27 @@
           },
           {
             "name": "endsWithinDays",
-            "required": true,
+            "required": false,
             "in": "query",
+            "description": "Required unless expiredWithinDays is set.",
             "schema": {
               "type": "number",
               "enum": [
                 30,
                 60,
                 90
+              ]
+            }
+          },
+          {
+            "name": "expiredWithinDays",
+            "required": false,
+            "in": "query",
+            "description": "Expired Basisfrist of the last 30 days (today excluded). Mutually exclusive with endsWithinDays.",
+            "schema": {
+              "type": "number",
+              "enum": [
+                30
               ]
             }
           },
@@ -13833,6 +13859,72 @@
             "description": ""
           }
         },
+        "tags": [
+          "vehicle-stock"
+        ]
+      }
+    },
+    "/api/vehicle-stock/{vehicleId}/costs": {
+      "post": {
+        "operationId": "VehicleStockController_createCost",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVehicleCostDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Book external cost on a stock vehicle",
+        "tags": [
+          "vehicle-stock"
+        ]
+      }
+    },
+    "/api/vehicle-stock/{vehicleId}/costs/{entryId}/reverse": {
+      "post": {
+        "operationId": "VehicleStockController_reverseCost",
+        "parameters": [
+          {
+            "name": "entryId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Cancel (storno) a booked external cost entry",
         "tags": [
           "vehicle-stock"
         ]
@@ -17755,6 +17847,20 @@
             }
           },
           {
+            "description": "Vehicle kind: `customer` (customer vehicles), `stock` (dealer stock USED/NEW/DEMO) or `all` (default).",
+            "required": false,
+            "name": "vehicleKind",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "customer",
+                "stock",
+                "all"
+              ]
+            }
+          },
+          {
             "name": "X-ACP-Scope-Context",
             "required": true,
             "in": "header",
@@ -17864,6 +17970,20 @@
             "in": "query",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "vehicleKind",
+            "required": false,
+            "in": "query",
+            "description": "Vehicle kind: customer, stock (dealer stock) or all (default).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "customer",
+                "stock",
+                "all"
+              ]
             }
           },
           {
@@ -18510,6 +18630,15 @@
               "minimum": 1,
               "default": 1,
               "type": "number"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Licence plate (any spelling), VIN part or customer name (first and last name in any order).",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -29093,6 +29222,49 @@
           "WORKSHOP_CONSUMPTION"
         ]
       },
+      "LedgerReferenceKind": {
+        "type": "string",
+        "enum": [
+          "MANUAL_RECEIPT",
+          "MANUAL_ADJUSTMENT",
+          "MANUAL_REVERSAL",
+          "REVALUATION",
+          "OPENING_STOCK",
+          "TRANSFER",
+          "STOCK_TRANSFER",
+          "PURCHASE_ORDER",
+          "INVENTORY_COUNT",
+          "INVOICE",
+          "DELIVERY_NOTE",
+          "WORK_ORDER",
+          "OTHER"
+        ]
+      },
+      "InventoryTransactionReferenceDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LedgerReferenceKind"
+              }
+            ]
+          },
+          "number": {
+            "type": "string",
+            "nullable": true
+          },
+          "document_id": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "kind",
+          "number",
+          "document_id"
+        ]
+      },
       "StockAdjustmentReason": {
         "type": "string",
         "enum": [
@@ -29153,6 +29325,9 @@
           "reference_id": {
             "type": "string",
             "nullable": true
+          },
+          "reference": {
+            "$ref": "#/components/schemas/InventoryTransactionReferenceDto"
           },
           "cost_basis": {
             "type": "string",
@@ -33339,6 +33514,14 @@
             "format": "date",
             "nullable": true
           },
+          "mileage": {
+            "type": "number",
+            "nullable": true
+          },
+          "color": {
+            "type": "string",
+            "nullable": true
+          },
           "co2_wltp_g_km": {
             "type": "number",
             "nullable": true
@@ -33367,6 +33550,17 @@
                 "$ref": "#/components/schemas/CustomerResponseDto"
               }
             ]
+          },
+          "inventory_role": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "USED",
+              "NEW",
+              "DEMO"
+            ],
+            "nullable": true,
+            "description": "CUSTOMER, or dealer stock (USED/NEW/DEMO). Null when the stock location is outside the caller sites."
           },
           "pickerl_due": {
             "$ref": "#/components/schemas/PickerlDueDto"
@@ -35304,6 +35498,19 @@
             "nullable": true
           },
           "plate": {
+            "type": "string",
+            "nullable": true
+          },
+          "first_registration_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "mileage": {
+            "type": "number",
+            "nullable": true
+          },
+          "color": {
             "type": "string",
             "nullable": true
           }
@@ -40425,6 +40632,14 @@
             "format": "date",
             "nullable": true
           },
+          "mileage": {
+            "type": "number",
+            "nullable": true
+          },
+          "color": {
+            "type": "string",
+            "nullable": true
+          },
           "co2_wltp_g_km": {
             "type": "number",
             "nullable": true
@@ -40453,6 +40668,17 @@
                 "$ref": "#/components/schemas/CustomerResponseDto"
               }
             ]
+          },
+          "inventory_role": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "USED",
+              "NEW",
+              "DEMO"
+            ],
+            "nullable": true,
+            "description": "CUSTOMER, or dealer stock (USED/NEW/DEMO). Null when the stock location is outside the caller sites."
           },
           "pickerl_due": {
             "$ref": "#/components/schemas/PickerlDueDto"
@@ -40621,6 +40847,14 @@
             "format": "date",
             "nullable": true
           },
+          "mileage": {
+            "type": "number",
+            "nullable": true
+          },
+          "color": {
+            "type": "string",
+            "nullable": true
+          },
           "co2_wltp_g_km": {
             "type": "number",
             "nullable": true
@@ -40649,6 +40883,17 @@
                 "$ref": "#/components/schemas/CustomerResponseDto"
               }
             ]
+          },
+          "inventory_role": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "USED",
+              "NEW",
+              "DEMO"
+            ],
+            "nullable": true,
+            "description": "CUSTOMER, or dealer stock (USED/NEW/DEMO). Null when the stock location is outside the caller sites."
           },
           "pickerl_due": {
             "$ref": "#/components/schemas/PickerlDueDto"
@@ -45979,6 +46224,16 @@
           "registration_certificate_no": {
             "type": "string"
           },
+          "first_registration_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "fuel_type": {
+            "type": "string"
+          },
+          "power_kw": {
+            "type": "number"
+          },
           "purchase_price": {
             "type": "number"
           },
@@ -46040,6 +46295,16 @@
           },
           "registration_certificate_no": {
             "type": "string"
+          },
+          "first_registration_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "fuel_type": {
+            "type": "string"
+          },
+          "power_kw": {
+            "type": "number"
           },
           "purchase_price": {
             "type": "number"
@@ -46642,6 +46907,18 @@
             "type": "string",
             "nullable": true
           },
+          "asking_price_source": {
+            "type": "string",
+            "enum": [
+              "LISTING",
+              "SALE_DRAFT"
+            ],
+            "nullable": true
+          },
+          "calculated_profit": {
+            "type": "string",
+            "nullable": true
+          },
           "location": {
             "type": "string",
             "nullable": true
@@ -46662,6 +46939,8 @@
           "age_bucket",
           "cost_basis",
           "asking_price",
+          "asking_price_source",
+          "calculated_profit",
           "location"
         ]
       },
@@ -46738,6 +47017,9 @@
           "over_90_cost_basis": {
             "type": "string"
           },
+          "page_calculated_profit_total": {
+            "type": "string"
+          },
           "bucket_counts": {
             "type": "object",
             "additionalProperties": {
@@ -46751,6 +47033,7 @@
         "required": [
           "over_90_count",
           "over_90_cost_basis",
+          "page_calculated_profit_total",
           "bucket_counts",
           "totals"
         ]
@@ -46787,6 +47070,9 @@
             "type": "string"
           },
           "vehicle_id": {
+            "type": "string"
+          },
+          "buyer_name": {
             "type": "string"
           },
           "make": {
@@ -46836,6 +47122,7 @@
           "id",
           "sale_number",
           "vehicle_id",
+          "buyer_name",
           "make",
           "model",
           "year",
@@ -47006,6 +47293,51 @@
           "toSiteId",
           "toLocationId",
           "expectedLocationId"
+        ]
+      },
+      "VehicleCostCategory": {
+        "type": "string",
+        "enum": [
+          "PAINT",
+          "TRANSPORT",
+          "INSPECTION",
+          "REPAIR",
+          "OTHER"
+        ]
+      },
+      "CreateVehicleCostDto": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "number",
+            "description": "Net amount in EUR, at most two decimals"
+          },
+          "category": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleCostCategory"
+              }
+            ]
+          },
+          "supplier": {
+            "type": "string"
+          },
+          "documentReference": {
+            "type": "string",
+            "description": "Receipt or invoice number"
+          },
+          "postingDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Defaults to today"
+          },
+          "notes": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "category"
         ]
       },
       "VehicleMediaDto": {

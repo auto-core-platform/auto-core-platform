@@ -1,8 +1,10 @@
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { useCursorList } from './cursor-list'
 import {
+  gewaehrleistungDueRangeParam,
   useGewaehrleistungDueList,
   vehicleGewaehrleistungKeys,
+  type GewaehrleistungDueWindow,
   type GewaehrleistungFollowUpStand,
   type VehicleGewaehrleistungDueRow,
 } from './vehicle-stock'
@@ -24,10 +26,10 @@ export function isGewaehrleistungDueCursorEligible(query: DueQuery): boolean {
   return query.sortField === undefined || query.sortField === CURSOR_SORT_COLUMN
 }
 
-function cursorParams(days: 30 | 60 | 90, stand: GewaehrleistungFollowUpStand, query: DueQuery) {
+function cursorParams(days: GewaehrleistungDueWindow, stand: GewaehrleistungFollowUpStand, query: DueQuery) {
   const sorted = query.sortField === CURSOR_SORT_COLUMN
   return {
-    endsWithinDays: String(days),
+    ...gewaehrleistungDueRangeParam(days),
     followUpStand: stand,
     sortField: sorted ? CURSOR_SORT_FIELD : undefined,
     sortDirection: sorted ? (query.sortDirection ?? 'asc') : undefined,
@@ -40,13 +42,13 @@ function cursorParams(days: 30 | 60 | 90, stand: GewaehrleistungFollowUpStand, q
  * list. Only the active mode requests.
  */
 export function useGewaehrleistungDueListState(
-  days: 30 | 60 | 90,
+  days: GewaehrleistungDueWindow,
   stand: GewaehrleistungFollowUpStand,
   query: DueQuery,
 ) {
   const cursorEligible = isGewaehrleistungDueCursorEligible(query)
   const params = cursorParams(days, stand, query)
-  const countParams = { endsWithinDays: params.endsWithinDays, followUpStand: stand }
+  const countParams = { ...gewaehrleistungDueRangeParam(days), followUpStand: stand }
   const cursorList = useCursorList<VehicleGewaehrleistungDueRow>({
     enabled: cursorEligible,
     path: '/api/vehicle-stock/gewaehrleistung-due',

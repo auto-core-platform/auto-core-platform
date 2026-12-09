@@ -26,7 +26,8 @@ describe('isVehicleStockCursorMode', () => {
   // (LIST_CURSOR_STOCK_FILTER_REQUIRED) and for non-whitelisted sorts, so those states must stay on offset paging.
   it.each([
     ['IN_STOCK', undefined, true],
-    ['SOLD', 'make', true],
+    ['RESERVED', 'make', true],
+    ['SOLD', 'make', false],
     ['RESERVED', 'updatedAt', true],
     [undefined, undefined, false],
     ['ON_ORDER', 'make', true],

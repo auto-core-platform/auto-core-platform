@@ -1,6 +1,10 @@
 import { VehicleOpenNoticeDto } from './vehicle-notice.dto.js';
 import { ApiProperty } from '@nestjs/swagger';
-import { PickerlContactChannel, PickerlContactOutcome } from '@prisma/client';
+import {
+  PickerlContactChannel,
+  PickerlContactOutcome,
+  VehicleInventoryRole,
+} from '@prisma/client';
 import { PaginationMetaDto } from '../../common/dto/paginated-response.dto.js';
 import { LegacyIdDto } from '../../common/dto/legacy-id.dto.js';
 import { CustomerResponseDto } from '../../customer/dto/customer-response.dto.js';
@@ -97,6 +101,12 @@ export class VehicleResponseDto extends DryRunMetaDto {
   first_registration_date?: string | Date | null;
 
   @ApiProperty({ type: Number, required: false, nullable: true })
+  mileage?: number | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  color?: string | null;
+
+  @ApiProperty({ type: Number, required: false, nullable: true })
   co2_wltp_g_km?: number | null;
 
   @ApiProperty({ type: Number, required: false, nullable: true })
@@ -117,6 +127,15 @@ export class VehicleResponseDto extends DryRunMetaDto {
     nullable: true,
   })
   customer?: CustomerResponseDto | null;
+
+  @ApiProperty({
+    enum: VehicleInventoryRole,
+    required: false,
+    nullable: true,
+    description:
+      'CUSTOMER, or dealer stock (USED/NEW/DEMO). Null when the stock location is outside the caller sites.',
+  })
+  inventory_role?: VehicleInventoryRole | null;
 
   @ApiProperty({ type: () => PickerlDueDto, required: false })
   pickerl_due?: PickerlDueDto;
