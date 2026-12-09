@@ -177,13 +177,33 @@ describe('VendorDetail Price List & Articles integration', () => {
     expect(screen.getByRole('heading', { name: 'Stahlgruber GmbH' })).toBeInTheDocument()
     expect(document.querySelector('[data-action-id="vendor.importPriceList"]')).toBeNull()
     expect(document.querySelector('[data-action-id="vendor.newPurchaseBill"]')).toBeNull()
-    expect(screen.queryByLabelText('Lieferantenname')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Stahlgruber GmbH/ })).toBeNull()
+    // Payment terms are shown but cannot be edited or saved without vendor.update.
+    expect(screen.getByLabelText(/Zahlungsziel/)).toHaveAttribute('readonly')
+    expect(screen.queryByRole('button', { name: 'Speichern' })).toBeNull()
   })
 
   it('AUT-1827: ADMIN keeps the price-list, bill and inline edit entries', () => {
     renderComponent()
     expect(document.querySelector('[data-action-id="vendor.importPriceList"]')).not.toBeNull()
     expect(document.querySelector('[data-action-id="vendor.newPurchaseBill"]')).not.toBeNull()
+    expect(screen.getByRole('button', { name: /Stahlgruber GmbH/ })).toBeInTheDocument()
+    expect(screen.getByLabelText(/Zahlungsziel/)).not.toHaveAttribute('readonly')
+    expect(screen.getByRole('button', { name: 'Speichern' })).toBeInTheDocument()
+  })
+
+  it('AUT-1827: a read-only role cannot change the supported brands', () => {
+    roleMock.role = 'DEMO'
+    const mutateAsync = vi.fn()
+    ;(vendorsApi.useUpdateVendor as ReturnType<typeof vi.fn>).mockReturnValue({ mutateAsync, isPending: false })
+    ;(brandsApi.useBrands as ReturnType<typeof vi.fn>).mockReturnValue({ data: [{ id: 7, name: 'Bosch' }], isLoading: false })
+    renderComponent()
+    fireEvent.click(screen.getByRole('tab', { name: /Unterstützte Marken/i }))
+    const combobox = screen.getByRole('combobox', { name: /Marken/i })
+    expect(combobox).toHaveClass('pointer-events-none')
+    fireEvent.click(combobox)
+    fireEvent.click(screen.getByText('Bosch'))
+    expect(mutateAsync).not.toHaveBeenCalled()
   })
 
   it('renders "+ Preisliste importieren" action button with preselected vendorId link', () => {

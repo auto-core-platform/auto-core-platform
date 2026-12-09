@@ -79,6 +79,7 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       await expect(page.locator('[data-action-id="vendor.newPurchaseOrder"]')).toHaveCount(0)
       await expect(page.locator('[data-action-id="vendor.newPurchaseBill"]')).toHaveCount(0)
       await expect(page.getByLabel('Lieferantenname')).toHaveCount(0)
+      await expect(page.getByTestId('vendor-payment-terms-form').getByRole('button')).toHaveCount(0)
       expect(result.consoleErrors).toEqual([])
       await testInfo.attach(`vendors-demo-detail-read-only-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
     })

@@ -89,6 +89,7 @@ export default function VendorDetail() {
           <VendorPaymentTermsCard
             key={`${vendor.id}:${vendor.payment_term_days}:${vendor.skonto_days}:${vendor.skonto_percent}`}
             vendor={vendor}
+            canEdit={canEdit}
           />
         </div>
 
