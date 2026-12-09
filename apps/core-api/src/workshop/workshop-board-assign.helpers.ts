@@ -31,9 +31,69 @@ export interface AssignableBoardResources {
   bayId?: string | null;
 }
 
+async function assertAssignableMechanic(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  siteId: string,
+  mechanicId: string,
+): Promise<void> {
+  const mechanic = await tx.employee.findFirst({
+    where: { id: mechanicId, tenant_id: tenantId },
+    select: { id: true, role: true, is_active: true },
+  });
+
+  if (!mechanic) {
+    throw new NotFoundException(`Employee ${mechanicId} not found`);
+  }
+
+  if (mechanic.role !== 'MECHANIC') {
+    throw new UnprocessableEntityException(
+      `Employee ${mechanicId} is not a MECHANIC (role: ${mechanic.role})`,
+    );
+  }
+
+  if (!mechanic.is_active) {
+    throw new NotFoundException(`Employee ${mechanicId} is inactive`);
+  }
+
+  const atSite = await tx.employee.count({
+    where: {
+      id: mechanicId,
+      tenant_id: tenantId,
+      ...mechanicSiteScope(siteId),
+    },
+  });
+  if (atSite === 0) {
+    throw new UnprocessableEntityException({
+      code: WORKSHOP_BOARD_ERROR_CODES.MECHANIC_NOT_AT_SITE,
+      message: `Employee ${mechanicId} does not work at this site`,
+    });
+  }
+}
+
+async function assertAssignableBay(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  siteId: string,
+  bayId: string,
+): Promise<void> {
+  const bay = await tx.bay.findFirst({
+    where: { id: bayId, tenant_id: tenantId, site_id: siteId },
+    select: { id: true, is_active: true },
+  });
+
+  if (!bay) {
+    throw new NotFoundException(`Bay ${bayId} not found`);
+  }
+
+  if (!bay.is_active) {
+    throw new NotFoundException(`Bay ${bayId} is inactive`);
+  }
+}
+
 /**
  * Shared validation for board assign and INTAKE create. A missing, foreign or inactive
- * resource is a 404; a non-MECHANIC employee is a 422.
+ * resource is a 404; a non-MECHANIC employee or one of another site is a 422.
  */
 export async function assertAssignableBoardResources({
   tx,
@@ -43,54 +103,9 @@ export async function assertAssignableBoardResources({
   bayId,
 }: AssignableBoardResources): Promise<void> {
   if (mechanicId !== undefined && mechanicId !== null) {
-    const mechanic = await tx.employee.findFirst({
-      where: { id: mechanicId, tenant_id: tenantId },
-      select: { id: true, role: true, is_active: true },
-    });
-    const atSite =
-      mechanic &&
-      (await tx.employee.count({
-        where: {
-          id: mechanicId,
-          tenant_id: tenantId,
-          ...mechanicSiteScope(siteId),
-        },
-      })) > 0;
-
-    if (!mechanic) {
-      throw new NotFoundException(`Employee ${mechanicId} not found`);
-    }
-
-    if (mechanic.role !== 'MECHANIC') {
-      throw new UnprocessableEntityException(
-        `Employee ${mechanicId} is not a MECHANIC (role: ${mechanic.role})`,
-      );
-    }
-
-    if (!mechanic.is_active) {
-      throw new NotFoundException(`Employee ${mechanicId} is inactive`);
-    }
-
-    if (!atSite) {
-      throw new UnprocessableEntityException({
-        code: WORKSHOP_BOARD_ERROR_CODES.MECHANIC_NOT_AT_SITE,
-        message: `Employee ${mechanicId} does not work at this site`,
-      });
-    }
+    await assertAssignableMechanic(tx, tenantId, siteId, mechanicId);
   }
-
   if (bayId !== undefined && bayId !== null) {
-    const bay = await tx.bay.findFirst({
-      where: { id: bayId, tenant_id: tenantId, site_id: siteId },
-      select: { id: true, is_active: true },
-    });
-
-    if (!bay) {
-      throw new NotFoundException(`Bay ${bayId} not found`);
-    }
-
-    if (!bay.is_active) {
-      throw new NotFoundException(`Bay ${bayId} is inactive`);
-    }
+    await assertAssignableBay(tx, tenantId, siteId, bayId);
   }
 }

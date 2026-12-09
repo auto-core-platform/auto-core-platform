@@ -120,7 +120,7 @@ describe('Workshop Board Assign (e2e)', () => {
         tenant_id: tenantId,
         employee_id: foreign.id,
         site_id: otherSite.id,
-        effective_from: new Date('2020-01-01'),
+        effective_from: new Date(0),
       },
     });
     const local = await prisma.employee.create({
@@ -132,7 +132,7 @@ describe('Workshop Board Assign (e2e)', () => {
         tenant_id: tenantId,
         employee_id: local.id,
         site_id: siteId,
-        effective_from: new Date('2020-01-01'),
+        effective_from: new Date(0),
       },
     });
   });
