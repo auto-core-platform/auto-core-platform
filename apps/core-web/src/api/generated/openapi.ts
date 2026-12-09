@@ -8924,6 +8924,13 @@ export interface components {
         /** @enum {string} */
         TransactionType: "PURCHASE_RECEIPT" | "SALE_ISSUE" | "ADJUSTMENT" | "TRANSFER_IN" | "TRANSFER_OUT" | "INITIAL_BALANCE" | "WORKSHOP_CONSUMPTION";
         /** @enum {string} */
+        LedgerReferenceKind: "MANUAL_RECEIPT" | "MANUAL_ADJUSTMENT" | "MANUAL_REVERSAL" | "REVALUATION" | "OPENING_STOCK" | "TRANSFER" | "STOCK_TRANSFER" | "PURCHASE_ORDER" | "INVENTORY_COUNT" | "INVOICE" | "DELIVERY_NOTE" | "WORK_ORDER" | "OTHER";
+        InventoryTransactionReferenceDto: {
+            kind: components["schemas"]["LedgerReferenceKind"];
+            number: string | null;
+            document_id: string | null;
+        };
+        /** @enum {string} */
         StockAdjustmentReason: "INVENTORY_COUNT" | "BREAKAGE" | "SHRINKAGE" | "FOUND" | "BOOKING_ERROR" | "OTHER";
         InventoryTransactionItemDto: {
             sku: string;
@@ -8938,6 +8945,7 @@ export interface components {
             quantity: string;
             type: components["schemas"]["TransactionType"];
             reference_id?: string | null;
+            reference?: components["schemas"]["InventoryTransactionReferenceDto"];
             cost_basis?: string | null;
             extended_value?: string | null;
             reason?: components["schemas"]["StockAdjustmentReason"] | null;
@@ -9284,6 +9292,13 @@ export interface components {
             items: components["schemas"]["PurchaseOrderItemResponseDto"][];
             /** Format: date-time */
             createdAt: string;
+            /**
+             * Format: date-time
+             * @description Expected delivery day (UTC midnight of the calendar date)
+             */
+            expected_delivery_date: string | null;
+            /** Format: date-time */
+            sent_at: string | null;
         };
         ReceiveItemDto: {
             /**
@@ -9385,6 +9400,12 @@ export interface components {
              * @example site-uuid
              */
             expectedSiteId?: string;
+            /**
+             * Format: date
+             * @description Expected delivery day (YYYY-MM-DD); null clears it. Not allowed on completed orders.
+             * @example 2026-12-24
+             */
+            expectedDeliveryDate?: string | null;
         };
         AddPurchaseOrderItemsDto: {
             /** @description Items to add to the purchase order */
@@ -10221,6 +10242,8 @@ export interface components {
             customer_id?: string | null;
             /** Format: date */
             first_registration_date?: string | null;
+            mileage?: number | null;
+            color?: string | null;
             co2_wltp_g_km?: number | null;
             co2_nedc_g_km?: number | null;
             typenschein_no?: string | null;
@@ -10796,6 +10819,10 @@ export interface components {
             year: number;
             vin?: string | null;
             plate?: string | null;
+            /** Format: date */
+            first_registration_date?: string | null;
+            mileage?: number | null;
+            color?: string | null;
         };
         CustomerVehiclePartyVehicleDto: {
             id: string;
@@ -12258,6 +12285,8 @@ export interface components {
             customer_id?: string | null;
             /** Format: date */
             first_registration_date?: string | null;
+            mileage?: number | null;
+            color?: string | null;
             co2_wltp_g_km?: number | null;
             co2_nedc_g_km?: number | null;
             typenschein_no?: string | null;
@@ -12314,6 +12343,8 @@ export interface components {
             customer_id?: string | null;
             /** Format: date */
             first_registration_date?: string | null;
+            mileage?: number | null;
+            color?: string | null;
             co2_wltp_g_km?: number | null;
             co2_nedc_g_km?: number | null;
             typenschein_no?: string | null;
@@ -13783,6 +13814,10 @@ export interface components {
             mileage?: number;
             key_number?: string;
             registration_certificate_no?: string;
+            /** Format: date */
+            first_registration_date?: string;
+            fuel_type?: string;
+            power_kw?: number;
             purchase_price: number;
             location_id?: string;
         };
@@ -13801,6 +13836,10 @@ export interface components {
             mileage?: number;
             key_number?: string;
             registration_certificate_no?: string;
+            /** Format: date */
+            first_registration_date?: string;
+            fuel_type?: string;
+            power_kw?: number;
             purchase_price?: number;
             location_id?: Record<string, never>;
             /** @description Target site ID to retarget vehicle purchase to (DRAFT only) */
@@ -13946,6 +13985,9 @@ export interface components {
             age_bucket: "0_30" | "31_60" | "61_90" | "91_180" | "over_180" | null;
             cost_basis: string;
             asking_price: string | null;
+            /** @enum {string|null} */
+            asking_price_source: "LISTING" | "SALE_DRAFT" | null;
+            calculated_profit: string | null;
             location: string | null;
         };
         VehicleStockReportPaginationMetaDto: {
@@ -13967,6 +14009,7 @@ export interface components {
         VehicleStockAgeReportSummaryDto: {
             over_90_count: number;
             over_90_cost_basis: string;
+            page_calculated_profit_total: string;
             bucket_counts: {
                 [key: string]: number;
             };
@@ -13981,6 +14024,7 @@ export interface components {
             id: string;
             sale_number: string;
             vehicle_id: string;
+            buyer_name: string;
             make: string;
             model: string;
             year: number;
@@ -20507,7 +20551,7 @@ export interface operations {
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: string;
-                status?: "DRAFT" | "SENT" | "PARTIAL" | "COMPLETED" | "open" | "in_transit" | "all";
+                status?: "DRAFT" | "SENT" | "PARTIAL" | "COMPLETED" | "open" | "in_transit" | "all" | "OVERDUE";
             };
             header?: {
                 /** @description Required in cursor mode (ADR-0038). */

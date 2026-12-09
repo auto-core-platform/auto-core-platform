@@ -53,6 +53,10 @@ vi.mock('sonner', () => ({
   },
 }))
 
+beforeEach(() => {
+  asMock(purchaseOrderApi.useUpdatePODeliveryDate).mockReturnValue({ mutate: vi.fn(), isPending: false })
+})
+
 const draftPurchaseOrder = {
   id: 'po-1',
   vendor_id: 'vendor-1',

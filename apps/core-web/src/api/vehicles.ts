@@ -170,7 +170,7 @@ export function vehicleDetailQueryOptions<TVehicle = Vehicle>(id: string) {
   return {
     queryKey: vehicleKeys.detail(id),
     queryFn: async () => {
-      const response = await fetchWithAuth(`/api/vehicles/${id}`)
+      const response = await fetchWithAuth(`/api/vehicles/${encodeURIComponent(id)}`)
       if (!response.ok) throw new Error('Failed to fetch vehicle')
       return response.json() as Promise<TVehicle>
     },

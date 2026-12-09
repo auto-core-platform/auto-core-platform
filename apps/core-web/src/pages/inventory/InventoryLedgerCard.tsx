@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { formatCurrency, formatDateTime, formatNumber } from '@/lib/format'
+import { LedgerReference } from './LedgerReference'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import {
   formatInventoryTransactionType,
@@ -182,7 +183,7 @@ function InventoryLedgerMobileList({
               </span>
               <span>
                 {t('ledger.columns.reference')}:{' '}
-                <span className="break-all text-foreground">{transaction.reference_id ?? emDash}</span>
+                <span className="text-foreground"><LedgerReference reference={transaction.reference} emDash={emDash} /></span>
               </span>
               <span>
                 {t('ledger.columns.location')}:{' '}
@@ -271,7 +272,9 @@ function InventoryLedgerTable({
                       <TransactionBadges transaction={transaction} />
                     </div>
                   </TableCell>
-                  <TableCell className="max-w-32 whitespace-normal break-words">{transaction.reference_id ?? emDash}</TableCell>
+                  <TableCell className="max-w-32 whitespace-normal break-words">
+                    <LedgerReference reference={transaction.reference} emDash={emDash} />
+                  </TableCell>
                   <TableCell className="max-w-32 whitespace-normal break-words">
                     {formatLedgerLocation(transaction.location, t, emDash)}
                   </TableCell>
