@@ -170,6 +170,24 @@ export class PurchaseService {
     );
   }
 
+  async findAllByTotal(
+    params: Prisma.PurchaseOrderFindManyArgs,
+    direction: 'asc' | 'desc',
+    skip: number,
+    take: number,
+  ): Promise<PaginatedPurchaseOrderResult> {
+    const [tenantId, siteId] = await this.getScope();
+    return helpers.executeFindAllPurchaseOrdersByTotal(
+      this.prisma,
+      tenantId,
+      siteId,
+      params,
+      direction,
+      skip,
+      take,
+    );
+  }
+
   async findOne(id: string) {
     const tenantId = await this.tenantContext.getTenantId();
     const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
