@@ -1814,6 +1814,9 @@ test.describe('Stock Transfer return confirmation (AUT-1677)', () => {
     let currentTransfer = binTransfer('SHIPPED', { approved: '4.000', shipped: '4.000', received: '1.000' })
     const returnBodies: Array<Record<string, unknown>> = []
     const problems = watchForErrors(page)
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/stock-transfers/${BIN_DETAIL_ID}/history`), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
+    })
     await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), async (route) => {
       await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
     })

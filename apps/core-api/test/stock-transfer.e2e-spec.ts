@@ -885,6 +885,7 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
       await postAction(transferId, 'return', {
         expectedVersion: 5,
         idempotencyKey: 'aut1681-ret',
+        reason: 'NOT_ARRIVED',
         lines: [{ id: lineId, returnQty: 1 }],
       }).expect(200);
 
