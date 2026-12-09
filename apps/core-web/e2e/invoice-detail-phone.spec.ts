@@ -1072,7 +1072,7 @@ test.describe('Invoice detail overdue (AUT-1587)', () => {
 
     const badge = page.getByText('Überfällig · 14 Tage')
     await badge.scrollIntoViewIfNeeded()
-    await expect(badge).toBeInViewport()
+    await expect(badge).toBeInViewport({ ratio: 1 })
     await testInfo.attach('aut-1587-invoice-detail-overdue-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors).toEqual([])
   })
@@ -1086,9 +1086,11 @@ test.describe('Invoice detail overdue (AUT-1587)', () => {
 
     await expect(page.getByText('Rechnungsdaten')).toBeVisible()
     await expect(page.getByText(/Überfällig/)).toHaveCount(0)
-    const dueDateLabel = page.getByText(deSales.invoices.detail.dueDate, { exact: false }).first()
-    await dueDateLabel.scrollIntoViewIfNeeded()
-    await expect(dueDateLabel).toBeInViewport()
+    // The screenshot must show the due-date value, not only its label: the row below it ("Leistungsdatum") has to be fully on screen.
+    const rowBelowDueDate = page.getByText(deSales.invoices.detail.supplyDate, { exact: true })
+    await rowBelowDueDate.scrollIntoViewIfNeeded()
+    await expect(rowBelowDueDate).toBeInViewport({ ratio: 1 })
+    await expect(page.getByText(deSales.invoices.detail.dueDate, { exact: true })).toBeInViewport({ ratio: 1 })
     await testInfo.attach('aut-1587-invoice-detail-not-overdue-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors).toEqual([])
   })
