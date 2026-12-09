@@ -27,6 +27,53 @@ const TRANSFER_ID = 'transfer-dest-only-1'
 const CATALOG_ITEM_ID = 'catalog-1'
 
 test.describe('Stock Transfers — destination-only request and cancel', () => {
+  for (const width of [375, 1280]) {
+    test(`WHEN the active site is Graz and the create dialog opens at ${width}px THEN to shows Graz, from shows Vienna, and swap reverses without errors`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 })
+      await page.addInitScript((siteId) => window.localStorage.setItem('e2e-active-site-id', siteId), GRZ_SITE_ID)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MAIN_GRZ_SITES) }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/sites'), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MAIN_GRZ_SITES) }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers'), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
+      )
+
+      const errors = trackErrors(page)
+      const corePage = new AutoCorePage(page, DE_INVENTORY.stockTransfers.list.newTransfer)
+      await corePage.navigate('/stock-transfers')
+      await corePage.createButton.click()
+
+      const from = page.locator('#transfer-from-site')
+      const to = page.locator('#transfer-to-site')
+      await expect(to).toHaveText('Graz Workshop (GRZ)')
+      await expect(from).toHaveText('Vienna Workshop (MAIN)')
+      await testInfo.attach(`transfer-create-prefilled-sites-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+
+      const swap = page.getByRole('button', { name: DE_INVENTORY.stockTransfers.create.swapSites })
+      expect((await swap.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+      await swap.click()
+      await expect(to).toHaveText('Vienna Workshop (MAIN)')
+      await expect(from).toHaveText('Graz Workshop (GRZ)')
+      await testInfo.attach(`transfer-create-swapped-sites-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(errors).toEqual([])
+    })
+  }
+
   test('creates a request without source bins and cancels it', async ({ page }) => {
     let transfer = createMockStockTransfer({
       id: TRANSFER_ID,
