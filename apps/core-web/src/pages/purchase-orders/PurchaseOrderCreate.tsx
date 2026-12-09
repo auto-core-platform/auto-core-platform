@@ -194,10 +194,7 @@ export default function PurchaseOrderCreate() {
     const [selectedVendorId, setSelectedVendorId] = useState<string>(initialVendorExists ? vendorIdFromParams : '')
 
     const selectedVendor = vendors.find((vendor) => vendor.id === selectedVendorId)
-    const { saveStatus, triggerAutoSave, clearPendingSave, isPending } = usePurchaseOrderDraft(
-        selectedVendorId,
-        selectedVendor?.name ?? '',
-    )
+    const { saveStatus, triggerAutoSave, clearPendingSave, isPending } = usePurchaseOrderDraft()
     const filteredVendors = vendors.filter((v) => supportsBrand(v, selectedBrand))
 
     const handleCreatePO = () => {
