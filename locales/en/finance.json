@@ -514,6 +514,13 @@
         "invalidType": "PDF, JPG or PNG only",
         "tooLarge": "File is larger than 10 MB"
       }
+    },
+    "due": {
+      "overdue_one": "Overdue ({{count}} day)",
+      "overdue_other": "Overdue ({{count}} days)",
+      "soon_one": "Due in {{count}} day",
+      "soon_other": "Due in {{count}} days",
+      "today": "Due today"
     }
   },
   "vendors": {
