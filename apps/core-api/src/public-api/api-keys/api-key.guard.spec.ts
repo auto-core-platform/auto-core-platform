@@ -166,17 +166,20 @@ describe('ApiKeyAuthGuard', () => {
     expect(authenticator.verifyToken).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ['a Firebase session token', { authorization: 'Bearer eyJhbGciOi.jwt.token' }],
-    ['no credential', {}],
-  ])('refuses %s on /public/v1 with PUBLIC_API_KEY_REQUIRED (AUT-2421)', async (_label, headers) => {
-    const { context } = createContext('scoped', headers);
+  it('refuses a Firebase session token on /public/v1 with PUBLIC_API_KEY_REQUIRED (AUT-2421)', async () => {
+    const { context } = createContext('scoped', { authorization: 'Bearer eyJhbGciOi.jwt.token' });
 
     await expect(guard.canActivate(context)).rejects.toMatchObject({
       status: 403,
       response: expect.objectContaining({ code: 'PUBLIC_API_KEY_REQUIRED' }),
     });
     expect(authenticator.verifyToken).not.toHaveBeenCalled();
+  });
+
+  it('lets an anonymous request on /public/v1 through so the session guard answers 401', async () => {
+    const { context } = createContext('scoped', {});
+
+    await expect(guard.canActivate(context)).resolves.toBe(true);
   });
 
   it('ignores API keys on @Public routes', async () => {

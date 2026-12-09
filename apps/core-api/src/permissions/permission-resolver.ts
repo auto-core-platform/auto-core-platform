@@ -120,7 +120,7 @@ export function isMcpToolAllowed(
 
 /**
  * Whether a tenant member may call a route of the operation table. Protected operations follow the
- * permissions. Session and API-key routes (called with a session) follow the recorded role set under the
+ * permissions. Session routes follow the recorded role set under the
  * DEMO mask; a member without a domain role reaches only the session routes flagged `withoutRole`.
  */
 export function isMemberAllowed(
@@ -134,11 +134,12 @@ export function isMemberAllowed(
       isOperationAllowed(operation, access, request)
     );
   }
-  if (operation.kind !== 'session' && operation.kind !== 'api_key') {
+  // API-key routes (/public/v1/*) never admit a member session (AUT-2421).
+  if (operation.kind !== 'session') {
     return false;
   }
   if (access.role === null) {
-    return operation.kind === 'session' && operation.withoutRole === true;
+    return operation.withoutRole === true;
   }
   if (
     access.role === 'DEMO' &&

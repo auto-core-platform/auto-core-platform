@@ -68,7 +68,9 @@ export class ApiKeyAuthGuard implements CanActivate {
     const request = http.getRequest<ApiKeyRequest>();
     const token = readBearerToken(request.headers.authorization);
     if (!token || !isApiKeyToken(token)) {
-      this.assertNotPublicApiRoute(request);
+      if (token) {
+        this.assertNotPublicApiRoute(request);
+      }
       return true;
     }
 
@@ -131,7 +133,7 @@ export class ApiKeyAuthGuard implements CanActivate {
     return true;
   }
 
-  /** `/public/v1/*` is for tenant API keys only: a session (or no credential) never passes (AUT-2421). */
+  /** `/public/v1/*` is for tenant API keys only: a session token never passes (AUT-2421); no credential falls through to the session guard's 401. */
   private assertNotPublicApiRoute(request: ApiKeyRequest): void {
     if (PUBLIC_API_V1_PATH.test(request.path ?? '')) {
       throw new ForbiddenException({
