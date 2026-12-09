@@ -33,7 +33,10 @@ export type VehicleStockDraftDeleteContext = {
 export type VehicleStockDetailRecord = Pick<
   VehicleStockDetail,
   'id' | 'stock_status' | 'mileage' | 'year' | 'make' | 'model'
->
+> & {
+  /** The running stock-prep order, when there is one: the action then opens it instead of starting another. */
+  openPrepOrderId?: string | null
+}
 
 export type VehicleStockDetailActionContext = {
   navigate: NavigateFunction
@@ -155,11 +158,19 @@ export function createVehicleStockDetailActions(t: TFunction<'vehicleStock'>) {
     id: ENTITY_ACTION_IDS.vehicleStockPrep,
     kind: 'run',
     label: t('stockDetail.stockPrep'),
+    labelFor: (record) => (record.openPrepOrderId ? t('stockDetail.openPrep') : t('stockDetail.stockPrep')),
     icon: Wrench,
     isAllowed: canOpenVehicleStock,
-    isEnabled: (record) => isVehicleStockSellable(record),
+    isEnabled: (record) => Boolean(record.openPrepOrderId) || isVehicleStockSellable(record),
     whenUnavailable: 'disable',
-    run: (record, { startPrep }) => startPrep(record),
+    unavailableReason: () => t('stockDetail.unavailableReason'),
+    run: (record, { navigate, startPrep }) => {
+      if (record.openPrepOrderId) {
+        navigate(APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', record.openPrepOrderId))
+        return
+      }
+      return startPrep(record)
+    },
   }
 
   const sell: EntityActionDefinition<VehicleStockDetailRecord, VehicleStockDetailActionContext> = {
@@ -170,6 +181,7 @@ export function createVehicleStockDetailActions(t: TFunction<'vehicleStock'>) {
     isAllowed: canOpenVehicleStock,
     isEnabled: (record) => isVehicleStockSellable(record),
     whenUnavailable: 'disable',
+    unavailableReason: () => t('stockDetail.unavailableReason'),
     run: (record, { navigate }) => {
       navigate(`${APP_ROUTE_PATHS.vehicleStockSaleNew}?vehicleId=${record.id}`)
     },

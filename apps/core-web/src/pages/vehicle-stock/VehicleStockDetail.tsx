@@ -9,7 +9,6 @@ import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { useVehicleStockDetail } from '@/api/vehicle-stock'
 import { executeEntityAction } from '@/features/actions/entity-action'
-import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import {
   createVehicleStockDetailActions,
@@ -17,6 +16,8 @@ import {
 } from '@/features/actions/vehicle-stock-actions'
 import { VehicleNoticeBanner } from '@/components/vehicles/VehicleNoticeBanner'
 import { StockDetailsPanel, StockLedgerPanel } from './stock-detail-panels'
+import { StockPrepPanel } from './StockPrepPanel'
+import { StockDetailActions } from './StockDetailActions'
 
 export default function VehicleStockDetail() {
   const { vehicleId = '' } = useParams()
@@ -74,37 +75,12 @@ export default function VehicleStockDetail() {
           </span>
         }
         actions={
-          <>
-            <RegistryActionButton
-              action={detailActions.listing}
-              record={vehicle}
-              runContext={runContext}
-              access={access}
-              variant="outline"
-              showIcon={false}
-              className="max-sm:min-h-11"
-            />
-            <RegistryActionButton
-              action={detailActions.stockPrep}
-              record={vehicle}
-              runContext={runContext}
-              access={access}
-              variant="outline"
-              showIcon={false}
-              whenUnavailable="disable"
-              className="max-sm:min-h-11"
-            />
-            <RegistryActionButton
-              action={detailActions.sell}
-              record={vehicle}
-              runContext={runContext}
-              access={access}
-              variant="default"
-              showIcon={false}
-              whenUnavailable="disable"
-              className="max-sm:min-h-11"
-            />
-          </>
+          <StockDetailActions
+            vehicle={vehicle}
+            detailActions={detailActions}
+            runContext={runContext}
+            access={access}
+          />
         }
       />
 
@@ -112,6 +88,7 @@ export default function VehicleStockDetail() {
 
       <div className="grid gap-6 md:grid-cols-2">
         <StockDetailsPanel vehicle={vehicle} vehicleId={vehicleId} />
+        <StockPrepPanel vehicleId={vehicleId} />
         <StockLedgerPanel entries={vehicle.ledger_entries} />
       </div>
     </div>

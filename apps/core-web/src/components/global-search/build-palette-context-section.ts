@@ -54,10 +54,10 @@ import { createWarrantyClaimActions } from '@/features/actions/warranty-claim-ac
 import { workshopOrderToListRow } from '@/features/peek/WorkshopOrderPeekContent'
 import { createTyreSetTyreMeasurementAction, type TyreSetRowActionContext } from '@/features/actions/tyre-set-row-actions'
 import { createCreditNotePrintAction, type CreditNoteRowActionContext } from '@/features/actions/credit-note-row-actions'
-import type { VehicleStockDetail } from '@/api/vehicle-stock'
 import {
   createVehicleStockDetailActions,
   type VehicleStockDetailActionContext,
+  type VehicleStockDetailRecord,
 } from '@/features/actions/vehicle-stock-actions'
 import {
   buildCreditNotePaletteContextActions,
@@ -110,7 +110,7 @@ type PaletteRecords = {
   purchaseOrder?: PurchaseOrderDetailActionRecord
   vendor?: Vendor
   invoice?: Invoice
-  vehicleStock?: VehicleStockDetail
+  vehicleStock?: VehicleStockDetailRecord
 }
 
 type PaletteSectionInput = {

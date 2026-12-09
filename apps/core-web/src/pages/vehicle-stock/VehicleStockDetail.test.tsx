@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 import * as vehicleStockApi from '@/api/vehicle-stock'
+import * as workshopApi from '@/api/workshop'
 import { toast } from 'sonner'
 import { deVehicleStock } from '@/test/de-vehicleStock'
 import errorsDe from '../../../../../locales/de/errors.json'
@@ -12,7 +13,10 @@ import VehicleStockDetail from './VehicleStockDetail'
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/api/vehicle-stock')
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
-vi.mock('@/api/workshop', () => ({ useCreateWorkshopOrder: () => ({ mutateAsync: vi.fn() }) }))
+vi.mock('@/api/workshop', () => ({
+  useCreateWorkshopOrder: () => ({ mutateAsync: vi.fn() }),
+  useWorkshopOrders: vi.fn(),
+}))
 vi.mock('@/api/customers', () => ({
   useCustomers: () => ({ data: { data: [{ id: 'cust-9', type: 'PRIVATE', first_name: 'Pilot', last_name: 'Customer' }] } }),
 }))
@@ -29,6 +33,18 @@ function mockDetail(result: { data?: unknown; isLoading?: boolean; error?: Error
   )
 }
 
+function mockPrepOrders(result: { data?: unknown; isLoading?: boolean; isError?: boolean }) {
+  vi.mocked(workshopApi.useWorkshopOrders).mockReturnValue(
+    { isLoading: false, isError: false, ...result } as unknown as ReturnType<typeof workshopApi.useWorkshopOrders>,
+  )
+}
+
+const prepOrder = {
+  id: 'wo-10', order_number: 'WO-2026-0010', status: 'IN_PROGRESS', purpose: 'STOCK_PREP', vehicle_id: 'veh-1',
+  createdAt: '2026-12-01T08:00:00.000Z', scheduledStartAt: '2026-12-10T09:30:00.000Z',
+  tasks: [{ id: 't1', lineItems: [{ qty: 2, unitPrice: 50 }, { qty: 1, unitPrice: 25.5 }] }],
+}
+
 function renderPage() {
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -43,6 +59,7 @@ describe('VehicleStockDetail (AUT-659)', () => {
   afterEach(cleanup)
   beforeEach(() => {
     vi.clearAllMocks()
+    mockPrepOrders({ data: { data: [] } })
     vi.mocked(vehicleStockApi.usePatchVehicleStock).mockReturnValue(
       { mutateAsync: vi.fn() } as unknown as ReturnType<typeof vehicleStockApi.usePatchVehicleStock>,
     )
@@ -72,8 +89,8 @@ describe('VehicleStockDetail (AUT-659)', () => {
     mockDetail({ data: stockVehicle })
     const { container } = renderPage()
 
-    const empty = container.querySelector('[data-slot="empty"]')
-    expect(empty).toHaveTextContent(deVehicleStock.stockDetail.noLedger)
+    const empties = [...container.querySelectorAll('[data-slot="empty"]')]
+    expect(empties.some((empty) => empty.textContent?.includes(deVehicleStock.stockDetail.noLedger))).toBe(true)
     expect(screen.queryByRole('table')).toBeNull()
   })
 
@@ -149,5 +166,47 @@ describe('VehicleStockDetail (AUT-659)', () => {
     expect(mutateAsync).toHaveBeenCalledWith({ color: 'Rot' })
     expect(toast.error).toHaveBeenCalledWith(toastText)
     expect(screen.queryByPlaceholderText(deVehicleStock.stockDetail.color)).not.toBeInTheDocument()
+  })
+
+  // AUT-1705: the running stock-prep order is linked in the detail with status, appointment and cost.
+  it('WHEN a stock prep is running THEN the panel links the order with status, appointment and cost and the button opens it', () => {
+    mockDetail({ data: { ...stockVehicle, stock_status: 'IN_PREPARATION' } })
+    mockPrepOrders({ data: { data: [prepOrder, { ...prepOrder, id: 'wo-9', order_number: 'WO-OLD', status: 'INVOICED' }] } })
+    renderPage()
+
+    const panel = screen.getByTestId('stock-prep-panel')
+    expect(within(panel).getByRole('link', { name: 'WO-2026-0010' })).toHaveAttribute('href', '/workshop/orders/wo-10')
+    expect(within(panel).queryByText('WO-OLD')).toBeNull()
+    expect(within(panel).getByText(/125,50/)).toBeInTheDocument()
+    expect(within(panel).getByText(deVehicleStock.stockDetail.prep.cost)).toBeInTheDocument()
+    expect(within(panel).getByText(/10\.12\.2026/)).toBeInTheDocument()
+    const button = screen.getByRole('button', { name: deVehicleStock.stockDetail.openPrep })
+    expect(button).toBeEnabled()
+    expect(screen.queryByRole('button', { name: deVehicleStock.stockDetail.stockPrep })).toBeNull()
+  })
+
+  it('WHEN no stock prep is running THEN the panel says so and the button still starts one', () => {
+    mockDetail({ data: stockVehicle })
+    renderPage()
+
+    expect(screen.getByTestId('stock-prep-panel')).toHaveTextContent(deVehicleStock.stockDetail.prep.none)
+    expect(screen.getByRole('button', { name: deVehicleStock.stockDetail.stockPrep })).toBeEnabled()
+  })
+
+  it('WHEN the orders cannot be loaded THEN the panel shows an error', () => {
+    mockDetail({ data: stockVehicle })
+    mockPrepOrders({ isError: true })
+    renderPage()
+
+    expect(screen.getByTestId('stock-prep-panel')).toHaveTextContent(deVehicleStock.stockDetail.prep.loadFailed)
+  })
+
+  it('WHEN the vehicle is sold THEN the disabled prep button names the reason', () => {
+    mockDetail({ data: { ...stockVehicle, stock_status: 'SOLD' } })
+    renderPage()
+
+    const button = screen.getByRole('button', { name: deVehicleStock.stockDetail.stockPrep })
+    expect(button).toBeDisabled()
+    expect(button).toHaveAttribute('title', deVehicleStock.stockDetail.unavailableReason)
   })
 })

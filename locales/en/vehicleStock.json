@@ -58,7 +58,19 @@
       "color": "Color",
       "key_number": "Key number",
       "registration_certificate_no": "Registration certificate"
-    }
+    },
+    "openPrep": "Open stock prep",
+    "prep": {
+      "title": "Stock prep",
+      "loadFailed": "Stock prep could not be loaded.",
+      "none": "No stock prep running.",
+      "order": "Order",
+      "status": "Status",
+      "appointment": "Appointment",
+      "noAppointment": "No appointment",
+      "cost": "Cost so far (net)"
+    },
+    "unavailableReason": "Only for vehicles in stock or reserved."
   },
   "purchase": {
     "title": "Vehicle purchase",

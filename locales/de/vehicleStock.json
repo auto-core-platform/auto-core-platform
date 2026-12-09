@@ -58,7 +58,19 @@
       "color": "Farbe",
       "key_number": "Schlüsselnummer",
       "registration_certificate_no": "Zulassungsbescheinigung"
-    }
+    },
+    "openPrep": "Aufbereitung öffnen",
+    "prep": {
+      "title": "Aufbereitung",
+      "loadFailed": "Aufbereitung konnte nicht geladen werden.",
+      "none": "Keine laufende Aufbereitung.",
+      "order": "Auftrag",
+      "status": "Status",
+      "appointment": "Termin",
+      "noAppointment": "Kein Termin",
+      "cost": "Kosten bisher (netto)"
+    },
+    "unavailableReason": "Nur bei Status „Im Bestand“ oder „Reserviert“."
   },
   "purchase": {
     "title": "Fahrzeugeinkauf",
