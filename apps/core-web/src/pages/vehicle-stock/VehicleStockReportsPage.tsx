@@ -189,6 +189,54 @@ function AgeTotalsCard({ totals, t, formatMoney, emDash }: {
   )
 }
 
+function buildAgeExportFilters(bucket: string, inventoryRole: string, stockStatus: string): AgeExportFilters {
+  return {
+    ...(bucket !== 'ALL' ? { bucket: bucket as VehicleStockAgeBucket } : {}),
+    ...(inventoryRole !== 'ALL' ? { inventory_role: inventoryRole } : {}),
+    ...(stockStatus !== 'ALL' ? { stock_status: stockStatus } : {}),
+  }
+}
+
+function ageRowCells(row: VehicleStockAgeReportRow, t: ReportsTranslate, formatMoney: MoneyFormatter, emDash: string): ReportCell[] {
+  return [
+    `${row.make} ${row.model} (${row.year})`, row.vin ?? emDash, row.plate ?? emDash,
+    inventoryRoleLabel(row.inventory_role, t), row.stock_status ? t(`reports.stockStatus.${row.stock_status}`, { defaultValue: row.stock_status }) : emDash,
+    row.days_in_stock === null ? t('reports.dateMissing') : t('reports.daysUnit', { count: row.days_in_stock }),
+    formatMoney(row.cost_basis),
+    askingPriceCell(row, t, formatMoney),
+    formatMoney(row.calculated_profit), row.location ?? emDash,
+  ]
+}
+
+function marginPercentLabel(row: VehicleStockMarginReportRow, emDash: string) {
+  return row.gross_margin_percent === null ? emDash : formatPercent(Number(row.gross_margin_percent), { maximumFractionDigits: 2 })
+}
+
+function marginRowCells(row: VehicleStockMarginReportRow, t: ReportsTranslate, formatMoney: MoneyFormatter, emDash: string): ReportCell[] {
+  return [
+    formatDate(row.invoice_date),
+    <ReportLink key="sale" to={`/vehicle-stock/sales/${row.id}`}>{row.sale_number}</ReportLink>,
+    row.buyer_name,
+    <ReportLink key="vehicle" to={`/vehicle-stock/${row.vehicle_id}`}>{`${row.make} ${row.model} (${row.year})`}</ReportLink>,
+    row.invoice_number
+      ? <ReportLink key="invoice" to={`/sales/invoices/${row.invoice_id}`}>{row.invoice_number}</ReportLink>
+      : emDash,
+    inventoryRoleLabel(row.inventory_role, t),
+    formatMoney(row.sale_price), formatMoney(row.cost_basis_snapshot),
+    formatMoney(row.gross_margin_eur), marginPercentLabel(row, emDash),
+    row.days_to_sell === null ? emDash : t('reports.daysUnit', { count: row.days_to_sell }), marginTaxLabel(row.margin_taxed, t),
+  ]
+}
+
+function marginCard(row: VehicleStockMarginReportRow, formatMoney: MoneyFormatter, emDash: string): ReportCard {
+  return {
+    title: `${row.make} ${row.model} (${row.year})`,
+    subtitle: `${row.sale_number} · ${row.buyer_name} · ${formatDate(row.invoice_date)}`,
+    trailing: formatMoney(row.gross_margin_eur),
+    trailingSub: marginPercentLabel(row, emDash),
+  }
+}
+
 export default function VehicleStockReportsPage() {
   const { t } = useTranslation('vehicleStock')
   useEffect(() => {
@@ -201,32 +249,14 @@ export default function VehicleStockReportsPage() {
 
   const emDash = t('shared.emDash')
 
-  const formatRole = (role: string) => {
-    const key = `reports.roles.${role}` as 'reports.roles.USED'
-    return t(key, { defaultValue: role })
-  }
-
-  const formatTaxMode = (marginTaxed: boolean) =>
-    marginTaxed ? t('reports.taxMode.margin') : t('reports.taxMode.standard')
-
-  const formatStockStatus = (status: string) => {
-    const key = `reports.stockStatus.${status}` as 'reports.stockStatus.IN_STOCK'
-    return t(key, { defaultValue: status })
-  }
-
   const formatMoney = (value: string | null) => (value === null ? emDash : formatCurrency(value))
 
-  const ageExportFilters: AgeExportFilters = {
-    ...(bucket !== 'ALL' ? { bucket: bucket as VehicleStockAgeBucket } : {}),
-    ...(inventoryRole !== 'ALL' ? { inventory_role: inventoryRole } : {}),
-    ...(stockStatus !== 'ALL' ? { stock_status: stockStatus } : {}),
-  }
+  const ageExportFilters = buildAgeExportFilters(bucket, inventoryRole, stockStatus)
   const ageReport = useVehicleStockAgeReport({ page, limit: 25, ...ageExportFilters })
   const marginReport = useVehicleStockMarginReport({ from, to, page, limit: 25 })
   const ageRows = ageReport.data?.data ?? []
   const marginRows = marginReport.data?.data ?? []
-  const activeRows = tab === 'age' ? ageRows : marginRows
-  const activeReport = tab === 'age' ? ageReport : marginReport
+  const [activeReport, activeRows]: [ReportQuery & { data?: { meta: { pageCount: number } } }, unknown[]] = tab === 'age' ? [ageReport, ageRows] : [marginReport, marginRows]
   const isLoading = activeReport.isLoading
 
   const changeTab = (nextTab: ReportTab) => update({ tab: nextTab, page: 1 })
@@ -318,14 +348,7 @@ export default function VehicleStockReportsPage() {
             query={ageReport}
             loading={isLoading}
             headers={ageHeaders}
-            rows={ageRows.map((row) => [
-              `${row.make} ${row.model} (${row.year})`, row.vin ?? emDash, row.plate ?? emDash,
-              formatRole(row.inventory_role), row.stock_status ? formatStockStatus(row.stock_status) : emDash,
-              row.days_in_stock === null ? t('reports.dateMissing') : t('reports.daysUnit', { count: row.days_in_stock }),
-              formatMoney(row.cost_basis),
-              askingPriceCell(row, t, formatMoney),
-              formatMoney(row.calculated_profit), row.location ?? emDash,
-            ])}
+            rows={ageRows.map((row) => ageRowCells(row, t, formatMoney, emDash))}
             cards={ageRows.map((row) => ageCard(row, t, formatMoney, emDash))}
             onRowClick={(index) => navigate(`/vehicle-stock/${ageRows[index].id}`)}
           />
@@ -342,25 +365,8 @@ export default function VehicleStockReportsPage() {
             query={marginReport}
             loading={isLoading}
             headers={marginHeaders}
-            rows={marginRows.map((row) => [
-              formatDate(row.invoice_date),
-              <ReportLink key="sale" to={`/vehicle-stock/sales/${row.id}`}>{row.sale_number}</ReportLink>,
-              row.buyer_name,
-              <ReportLink key="vehicle" to={`/vehicle-stock/${row.vehicle_id}`}>{`${row.make} ${row.model} (${row.year})`}</ReportLink>,
-              row.invoice_number
-                ? <ReportLink key="invoice" to={`/sales/invoices/${row.invoice_id}`}>{row.invoice_number}</ReportLink>
-                : emDash,
-              formatRole(row.inventory_role),
-              formatMoney(row.sale_price), formatMoney(row.cost_basis_snapshot),
-              formatMoney(row.gross_margin_eur), row.gross_margin_percent === null ? emDash : formatPercent(Number(row.gross_margin_percent), { maximumFractionDigits: 2 }),
-              row.days_to_sell === null ? emDash : t('reports.daysUnit', { count: row.days_to_sell }), formatTaxMode(row.margin_taxed),
-            ])}
-            cards={marginRows.map((row) => ({
-              title: `${row.make} ${row.model} (${row.year})`,
-              subtitle: `${row.sale_number} · ${row.buyer_name} · ${formatDate(row.invoice_date)}`,
-              trailing: formatMoney(row.gross_margin_eur),
-              trailingSub: row.gross_margin_percent === null ? emDash : formatPercent(Number(row.gross_margin_percent), { maximumFractionDigits: 2 }),
-            }))}
+            rows={marginRows.map((row) => marginRowCells(row, t, formatMoney, emDash))}
+            cards={marginRows.map((row) => marginCard(row, formatMoney, emDash))}
             onRowClick={(index) => navigate(`/vehicle-stock/sales/${marginRows[index].id}`)}
           />
         </>
@@ -397,21 +403,22 @@ function ReportLink({ to, children }: { to: string; children: string }) {
   )
 }
 
+function marginTotalItems(totals: VehicleStockMarginReportResponse['totals'] | undefined, t: ReportsTranslate, formatMoney: MoneyFormatter, emDash: string): Array<[string, string]> {
+  // Without totals (error or still loading) every figure is a dash, never a fake zero.
+  const of = (pick: (totals: VehicleStockMarginReportResponse['totals']) => string | null) => (totals ? pick(totals) : null) ?? emDash
+  return [
+    [t('reports.marginTotals.sales'), of((v) => String(v.count))],
+    [t('reports.marginTotals.netRevenue'), of((v) => formatMoney(v.sale_price_total))],
+    [t('reports.marginTotals.grossTotal', { known: of((v) => String(v.gross_margin_known_count)), total: of((v) => String(v.count)) }), of((v) => formatMoney(v.gross_margin_total))],
+    [t('reports.marginTotals.grossAverage'), of((v) => formatMoney(v.gross_margin_average))],
+    [t('reports.marginTotals.grossAveragePercent'), of((v) => (v.gross_margin_percent_average == null ? null : formatPercent(Number(v.gross_margin_percent_average), { maximumFractionDigits: 1 })))],
+    [t('reports.marginTotals.daysToSell'), of((v) => (v.days_to_sell_average == null ? null : t('reports.daysUnit', { count: Math.round(Number(v.days_to_sell_average)) })))],
+  ]
+}
+
 function MarginTotalsCard({ report, formatMoney, emDash }: { report: UseQueryResult<VehicleStockMarginReportResponse>; formatMoney: MoneyFormatter; emDash: string }) {
   const { t } = useTranslation('vehicleStock')
-  const failed = report.isError
-  const totals = report.data?.totals
-  const percent = totals?.gross_margin_percent_average
-  const days = totals?.days_to_sell_average
-  const show = (value: string) => (failed ? emDash : value)
-  const items: Array<[string, string]> = [
-    [t('reports.marginTotals.sales'), show(String(totals?.count ?? 0))],
-    [t('reports.marginTotals.netRevenue'), show(formatMoney(totals?.sale_price_total ?? '0.00'))],
-    [t('reports.marginTotals.grossTotal', { known: failed ? emDash : (totals?.gross_margin_known_count ?? 0), total: failed ? emDash : (totals?.count ?? 0) }), show(formatMoney(totals?.gross_margin_total ?? '0.00'))],
-    [t('reports.marginTotals.grossAverage'), show(formatMoney(totals?.gross_margin_average ?? null))],
-    [t('reports.marginTotals.grossAveragePercent'), failed || percent == null ? emDash : formatPercent(Number(percent), { maximumFractionDigits: 1 })],
-    [t('reports.marginTotals.daysToSell'), failed || days == null ? emDash : t('reports.daysUnit', { count: Math.round(Number(days)) })],
-  ]
+  const items = marginTotalItems(report.isError ? undefined : report.data?.totals, t, formatMoney, emDash)
   return (
     <Card><CardContent className="py-4 text-sm">
       <dl data-testid="margin-totals" className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-6">
