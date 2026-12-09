@@ -1,4 +1,4 @@
-import { useEffect, useMemo, type MutableRefObject } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useFieldArray, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import type { SalesOrder } from '@/api/types'
@@ -9,6 +9,7 @@ import { InfoHint } from '@/components/ui/info-hint'
 import { canUpdateSalesOrder } from '@/features/actions/action-role-predicates'
 import { SalesOrderLinesCard, toSalesOrderPayload } from './SalesOrderCreate'
 import { orderItemsToForm, type SalesOrderForm, type SalesOrderPayload } from './sales-order-form'
+import { registerOrderFlush } from './sales-order-edit-flush'
 import { useSalesOrderDraft } from './useSalesOrderDraft'
 import { useSalesOrderReleasePicksHandler } from './use-sales-order-release-picks-handler'
 
@@ -23,16 +24,11 @@ export function toItemsPayload(data: SalesOrderForm): SalesOrderPayload {
 }
 
 /** Same line editor as the create page, saved automatically into the stored order. */
-export type SalesOrderEditorFlush = () => Promise<boolean>
-
 export function SalesOrderLinesEditor({
   order,
-  flushRef,
   onBlockedChange,
 }: {
   order: SalesOrder
-  /** Filled with the flush of pending edits: the invoice hand-off waits for it. */
-  flushRef: MutableRefObject<SalesOrderEditorFlush | null>
   /** True while a save is running, failed or the lines are invalid: no invoice from this state. */
   onBlockedChange: (blocked: boolean) => void
 }) {
@@ -42,12 +38,7 @@ export function SalesOrderLinesEditor({
   const lines = useFieldArray({ control: form.control, name: 'items' })
   const { saveStatus, flush, hasUnsavedEntries } = useSalesOrderDraft(form, toItemsPayload, order.id)
   const blocked = saveStatus === 'saving' || saveStatus === 'error' || saveStatus === 'invalid'
-  useEffect(() => {
-    flushRef.current = flush
-    return () => {
-      flushRef.current = null
-    }
-  })
+  useEffect(() => registerOrderFlush(order.id, flush))
   useEffect(() => {
     onBlockedChange(blocked)
     return () => onBlockedChange(false)

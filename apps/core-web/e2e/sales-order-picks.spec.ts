@@ -218,9 +218,12 @@ test('WHEN the quantity of a picked line is reduced THEN the picked value follow
 
   expect(patches[0].items[0]).toMatchObject({ id: 'line-brake', quantity: 1 })
   await expect(page.getByTestId('sales-order-picked-line-brake')).toHaveText('1')
-  await page.getByTestId('sales-order-picked-line-brake').scrollIntoViewIfNeeded()
+  // Screenshot the card itself: the fixed bottom navigation would cover the row in a viewport shot.
+  const card = page.locator('div.rounded-xl').filter({ has: page.locator('table') })
+  await card.scrollIntoViewIfNeeded()
+  await expect(card.locator('input[type="number"]').first()).toHaveValue('1')
   await testInfo.attach('sales-order-picked-after-quantity-reduced-de-375', {
-    body: await page.screenshot(),
+    body: await card.screenshot(),
     contentType: 'image/png',
   })
 })

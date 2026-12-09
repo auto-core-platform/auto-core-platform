@@ -194,6 +194,50 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
     expect(patches[0].items[0]).toMatchObject({ id: 'line-1', quantity: 5 })
   })
 
+  test('creating the invoice from Cmd+K right after an edit saves the edit first', async ({ page }, testInfo) => {
+    const patches: Patch[] = []
+    const events: string[] = []
+    await mockOrder(page, {
+      overrides: { status: 'DRAFT' },
+      lines: [line('line-1', 'Bremsscheibe', 1, 80)],
+      patches,
+      events,
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${ORDER_ID}/create-invoice`), async (route) => {
+      events.push('INVOICE')
+      await route.fulfill({ status: 201, json: { id: 'inv-new', invoice_number: null } })
+    })
+
+    await page.goto(`/sales-orders/${ORDER_ID}`)
+    await page.locator('input[type="number"]').first().fill('4')
+    await page.keyboard.press('ControlOrMeta+k')
+    await page.getByRole('option').and(page.locator('[data-action-id="salesOrder.createInvoice"]')).click()
+    await expect(page.getByRole('alertdialog')).toContainText(deSales.orders.detail.createInvoiceDraftConfirm)
+    await testInfo.attach('sales-order-detail-palette-invoice-confirm-after-edit-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await page.getByRole('alertdialog').getByRole('button', { name: deSales.orders.detail.createInvoice }).click()
+
+    await expect.poll(() => events).toEqual(['PATCH', 'INVOICE'])
+    expect(patches[0].items[0]).toMatchObject({ id: 'line-1', quantity: 4 })
+  })
+
+  test('leaving the page right after an edit still saves it', async ({ page }) => {
+    const patches: Patch[] = []
+    await mockOrder(page, { overrides: { status: 'DRAFT' }, lines: [line('line-1', 'Bremsscheibe', 1, 80)], patches })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders'), (route) =>
+      route.fulfill({ json: createMockListResponse([]) }),
+    )
+
+    await page.goto(`/sales-orders/${ORDER_ID}`)
+    await page.locator('input[type="number"]').first().fill('6')
+    await page.getByRole('link', { name: deSales.orders.detail.backAria }).click()
+
+    await expect.poll(() => patches.length).toBe(1)
+    expect(patches[0].items[0]).toMatchObject({ id: 'line-1', quantity: 6 })
+  })
+
   test('order with an invoice is read-only and says why', async ({ page }, testInfo) => {
     const patches: Patch[] = []
     await mockOrder(page, {

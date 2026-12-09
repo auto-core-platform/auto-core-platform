@@ -25,7 +25,6 @@ import {
   isSalesOrderEditable,
   SalesOrderLinesEditor,
   SalesOrderLockedNotice,
-  type SalesOrderEditorFlush,
 } from './SalesOrderLinesEditor'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import {
@@ -108,18 +107,16 @@ function SalesOrderDeleteHeaderButton({ order }: { order: SalesOrder }) {
 
 function SalesOrderItemsWithPicking({
   order,
-  flushRef,
   onBlockedChange,
 }: {
   order: SalesOrder
-  flushRef: React.MutableRefObject<SalesOrderEditorFlush | null>
   onBlockedChange: (blocked: boolean) => void
 }) {
   const access = useAccess()
   const releasePicks = useSalesOrderReleasePicksHandler()
   const canRelease = order.status !== 'INVOICED' && canUpdateSalesOrder(access)
   if (canUpdateSalesOrder(access) && isSalesOrderEditable(order)) {
-    return <SalesOrderLinesEditor key={order.id} order={order} flushRef={flushRef} onBlockedChange={onBlockedChange} />
+    return <SalesOrderLinesEditor key={order.id} order={order} onBlockedChange={onBlockedChange} />
   }
   return (
     <div className="space-y-2">
@@ -156,7 +153,7 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
   const { t } = useTranslation('sales')
   const access = useAccess()
   const { createInvoice, saveNotes, handingOffInvoice } = useSalesOrderActions()
-  const { flushRef, editorBlocked, setEditorBlocked, createInvoiceAfterSave } =
+  const { editorBlocked, setEditorBlocked, createInvoiceAfterSave } =
     useSalesOrderInvoiceAfterSave(createInvoice)
 
   return (
@@ -203,7 +200,7 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
         </div>
 
         <div className="lg:col-span-2">
-          <SalesOrderItemsWithPicking order={order} flushRef={flushRef} onBlockedChange={setEditorBlocked} />
+          <SalesOrderItemsWithPicking order={order} onBlockedChange={setEditorBlocked} />
         </div>
       </div>
     </div>
