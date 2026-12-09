@@ -1,10 +1,12 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { accessForRole } from '@/access/test-access'
 import type { VehicleStockDetail } from '@/api/vehicle-stock'
 import { deVehicleStock } from '@/test/de-vehicleStock'
 import { StockReservation } from './stock-reservation-panel'
 
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/api/customers', () => ({
   useCustomers: () => ({ data: { data: [{ id: 'cust-9', type: 'PRIVATE', first_name: 'Pilot', last_name: 'Customer' }] } }),
 }))

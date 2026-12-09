@@ -758,6 +758,7 @@ VALUES
   ('vehicles', 'customers', 'tenant_id,reserved_for_customer_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
   ('vehicles', 'storage_locations', 'tenant_id,site_id,location_id', 'tenant_id,site_id,id', 'RESTRICT', 'CASCADE'),
   ('vehicles', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('vehicles', 'users', 'reserved_by_user_id', 'id', 'SET NULL', 'CASCADE'),
   ('vendor_articles', 'catalog_items', 'catalog_item_id', 'id', 'RESTRICT', 'CASCADE'),
   ('vendor_articles', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('vendor_articles', 'vendors', 'vendor_id', 'id', 'RESTRICT', 'CASCADE'),

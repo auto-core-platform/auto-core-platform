@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { Customer } from '@/api/types'
@@ -19,6 +19,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { useActionAccess } from '@/features/actions/use-action-access'
+import { createVehicleStockReservationActions } from '@/features/actions/vehicle-stock-actions'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DateField } from '@/components/ui/date-field'
@@ -258,11 +261,27 @@ export function StockReservation({
   const [formKey, setFormKey] = useState(0)
   const [formOpen, setFormOpen] = useState(false)
   const reserved = toCustomer(vehicle) !== null
-
   const openForm = () => {
     setFormKey((key) => key + 1)
     setFormOpen(true)
   }
+  const access = useActionAccess()
+  const actions = useMemo(() => createVehicleStockReservationActions(t), [t])
+  const buttonProps = {
+    record: vehicle,
+    access,
+    variant: 'outline' as const,
+    showIcon: false,
+    whenUnavailable: 'disable' as const,
+    disabled: reserving,
+    className: 'h-11 md:h-8',
+    runContext: {
+      reserve: openForm,
+      change: () => setConfirm('change'),
+      release: () => setConfirm('release'),
+    },
+  }
+
   const confirmed = () => {
     const kind = confirm
     setConfirm(null)
@@ -277,17 +296,11 @@ export function StockReservation({
       <div className="flex flex-wrap gap-2">
         {reserved ? (
           <>
-            <Button variant="outline" className="h-11 md:h-8" disabled={reserving} onClick={() => setConfirm('change')}>
-              {t('reservation.change')}
-            </Button>
-            <Button variant="outline" className="h-11 md:h-8" disabled={reserving} onClick={() => setConfirm('release')}>
-              {t('reservation.release')}
-            </Button>
+            <RegistryActionButton {...buttonProps} action={actions.change} />
+            <RegistryActionButton {...buttonProps} action={actions.release} />
           </>
         ) : (
-          <Button variant="outline" className="h-11 md:h-8" disabled={reserving} onClick={openForm}>
-            {t('reservation.reserve')}
-          </Button>
+          <RegistryActionButton {...buttonProps} action={actions.reserve} />
         )}
       </div>
       <ReservationHistory entries={vehicle.reservation_history ?? []} />
