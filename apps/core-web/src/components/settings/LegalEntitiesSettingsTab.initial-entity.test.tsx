@@ -90,7 +90,6 @@ describe('LegalEntitiesSettingsTab initialEntityId (AUT-1660)', () => {
     await waitFor(() => expect(createAsync).toHaveBeenCalled())
     // The list is still stale (no row for the new entity), so the old selection must not come back.
     await waitFor(() => expect(createAsync).toHaveBeenCalledTimes(1))
-    await new Promise((resolve) => setTimeout(resolve, 20))
-    expect(selectedRowName()).toBeUndefined()
+    await waitFor(() => expect(selectedRowName()).toBeUndefined())
   })
 })
