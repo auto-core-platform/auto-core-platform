@@ -286,6 +286,11 @@
     "pageSummary": "Seite {{page}} von {{total}}",
     "daysUnit": "{{count}} Tage",
     "dateMissing": "Datum fehlt",
+    "askingSource": {
+      "LISTING": "Quelle: Inserat",
+      "SALE_DRAFT": "Quelle: Verkaufsentwurf"
+    },
+    "calcProfitSummary": "Kalk. Rohertrag (Seite): {{amount}}",
     "ageTotals": {
       "vehicles": "Fahrzeuge",
       "stockValue": "Bestandswert",
@@ -311,6 +316,7 @@
       "age": "Standzeit",
       "costBasis": "Kostenbasis",
       "askingPrice": "Angebotspreis",
+      "calcProfit": "Kalk. Rohertrag",
       "location": "Standort"
     },
     "marginTable": {
@@ -341,6 +347,7 @@
       "daysInStock": "Standzeit (Tage)",
       "costBasisEur": "Kostenbasis (EUR)",
       "askingPriceEur": "Angebotspreis (EUR)",
+      "calcProfitEur": "Kalk. Rohertrag (EUR)",
       "location": "Standort"
     },
     "csvMargin": {

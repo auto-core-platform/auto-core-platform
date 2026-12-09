@@ -286,6 +286,11 @@
     "pageSummary": "Page {{page}} of {{total}}",
     "daysUnit": "{{count}} days",
     "dateMissing": "Date missing",
+    "askingSource": {
+      "LISTING": "Source: listing",
+      "SALE_DRAFT": "Source: sale draft"
+    },
+    "calcProfitSummary": "Calc. gross profit (page): {{amount}}",
     "ageTotals": {
       "vehicles": "Vehicles",
       "stockValue": "Stock value",
@@ -311,6 +316,7 @@
       "age": "Days in stock",
       "costBasis": "Cost basis",
       "askingPrice": "Asking price",
+      "calcProfit": "Calc. gross profit",
       "location": "Location"
     },
     "marginTable": {
@@ -341,6 +347,7 @@
       "daysInStock": "Days in stock",
       "costBasisEur": "Cost basis (EUR)",
       "askingPriceEur": "Asking price (EUR)",
+      "calcProfitEur": "Calc. gross profit (EUR)",
       "location": "Location"
     },
     "csvMargin": {

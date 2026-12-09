@@ -226,11 +226,15 @@ describe('Vehicle stock trading (e2e)', () => {
       expect.objectContaining({
         id: vehicleId,
         days_in_stock: expect.any(Number),
+        asking_price: null,
+        asking_price_source: null,
+        calculated_profit: null,
       }),
     );
     expect(ageResponse.body.summary).toEqual({
       over_90_count: expect.any(Number),
       over_90_cost_basis: expect.any(String),
+      page_calculated_profit_total: expect.any(String),
       bucket_counts: {
         '0_30': expect.any(Number),
         '31_60': expect.any(Number),
