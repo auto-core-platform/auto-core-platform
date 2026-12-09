@@ -265,6 +265,52 @@ describe('GlobalSearch', () => {
     expect(screen.getByText(/Try a full name \(first and last\)/)).toBeInTheDocument()
   })
 
+  it('lists similarity hits under "Did you mean" instead of the empty hint', () => {
+    mockSearch({
+      groups: [
+        {
+          type: 'customer',
+          results: [
+            {
+              type: 'customer',
+              id: 'c1',
+              title: 'Max Mustermann',
+              subtitle: null,
+              href: '/customers/c1',
+              score: 0.3,
+              fuzzy: true,
+            },
+          ],
+        },
+      ],
+    })
+    const { input } = renderPalette()
+    fireEvent.change(input, { target: { value: 'Musterman' } })
+
+    const group = screen.getByTestId('global-search-did-you-mean')
+    expect(group).toHaveTextContent('Did you mean …')
+    expect(group).toHaveTextContent('Max Mustermann')
+    expect(screen.queryByText(/No parts, customers/)).not.toBeInTheDocument()
+  })
+
+  it('keeps exact hits in their type group and shows no "Did you mean" group without similarity hits', () => {
+    mockSearch({
+      groups: [
+        {
+          type: 'customer',
+          results: [
+            { type: 'customer', id: 'c1', title: 'Max Mustermann', subtitle: null, href: '/customers/c1', score: 1 },
+          ],
+        },
+      ],
+    })
+    const { input } = renderPalette()
+    fireEvent.change(input, { target: { value: 'Mustermann' } })
+
+    expect(screen.getByText('Max Mustermann')).toBeInTheDocument()
+    expect(screen.queryByTestId('global-search-did-you-mean')).not.toBeInTheDocument()
+  })
+
   it('shows no hint while loading or after a failed request', () => {
     mockSearch({ isLoading: true, isSearching: true })
     const { input } = renderPalette()
