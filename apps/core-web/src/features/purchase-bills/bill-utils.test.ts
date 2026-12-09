@@ -7,6 +7,7 @@ import {
   buildInvoiceItems,
   hasMissingUnitCost,
   purchaseCostOf,
+  getBillLineLimitError,
   calculateBillTotals,
   groupReceiptSummaries,
   mapInvoiceLinesToBillLines,
@@ -287,5 +288,22 @@ describe('hasMissingUnitCost', () => {
     expect(hasMissingUnitCost([{ ...manualLine, unitCost: 0 }])).toBe(true)
     expect(hasMissingUnitCost([{ ...manualLine, unitCost: 17 }])).toBe(false)
     expect(hasMissingUnitCost([{ ...manualLine, source: 'receipt', unitCost: 0 }])).toBe(false)
+  })
+})
+
+describe('getBillLineLimitError', () => {
+  it('accepts a normal line', () => {
+    expect(getBillLineLimitError({ ...manualLine, quantity: 10, unitCost: 17 })).toBeNull()
+  })
+
+  it('flags a too large quantity, price and line total', () => {
+    expect(getBillLineLimitError({ ...manualLine, quantity: 100000000 })).toEqual({ key: 'qty', max: 99999 })
+    expect(getBillLineLimitError({ ...manualLine, quantity: -100000000 })).toEqual({ key: 'qty', max: 99999 })
+    expect(getBillLineLimitError({ ...manualLine, quantity: 1, unitCost: -100000 })?.key).toBe('unitCost')
+    expect(getBillLineLimitError({ ...manualLine, quantity: 1, unitCost: 100000 })).toEqual({
+      key: 'unitCost',
+      max: 99999.99,
+    })
+    expect(getBillLineLimitError({ ...manualLine, quantity: 99999, unitCost: 5000, taxRate: 20 })?.key).toBe('total')
   })
 })
