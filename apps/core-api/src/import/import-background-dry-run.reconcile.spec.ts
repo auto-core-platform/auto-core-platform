@@ -5,7 +5,8 @@ import { importDryRunReconcileProgress } from './import-job.worker-state.js';
 import type { ImportJobStore } from './import-job.store.js';
 import type { ImportJobTotals } from './import.types.js';
 
-type PersistDryRunReconcileChunk = ImportJobStore['persistDryRunReconcileChunk'];
+type PersistDryRunReconcileChunk =
+  ImportJobStore['persistDryRunReconcileChunk'];
 type PersistDryRunReconcileResult = Exclude<
   Awaited<ReturnType<PersistDryRunReconcileChunk>>,
   null
@@ -68,9 +69,8 @@ jest.unstable_mockModule('./import-worker.flow.js', () => ({
   requeueImportWorkerAfterLeaseSkip: jest.fn(),
 }));
 
-const { runBackgroundDryRunReconcileChunk } = await import(
-  './import-background-dry-run.reconcile.js'
-);
+const { runBackgroundDryRunReconcileChunk } =
+  await import('./import-background-dry-run.reconcile.js');
 
 function baseUnits() {
   return [
@@ -247,10 +247,9 @@ describe('runBackgroundDryRunReconcileChunk', () => {
       options: baseOptions(),
     });
     expect(replanImportDryRunUnit).toHaveBeenCalledTimes(1);
-    expect(replanImportDryRunUnit.mock.calls[0][0].unit.replan_row_nos).toEqual([
-      1,
-      2,
-    ]);
+    expect(replanImportDryRunUnit.mock.calls[0][0].unit.replan_row_nos).toEqual(
+      [1, 2],
+    );
 
     replanImportDryRunUnit.mockClear();
     await runBackgroundDryRunReconcileChunk({
@@ -258,10 +257,9 @@ describe('runBackgroundDryRunReconcileChunk', () => {
       options: baseOptions(baseUnits(), 1),
     });
     expect(replanImportDryRunUnit).toHaveBeenCalledTimes(1);
-    expect(replanImportDryRunUnit.mock.calls[0][0].unit.replan_row_nos).toEqual([
-      10,
-      11,
-    ]);
+    expect(replanImportDryRunUnit.mock.calls[0][0].unit.replan_row_nos).toEqual(
+      [10, 11],
+    );
     expect(completeDryRun).toHaveBeenCalled();
     expect(enqueueImportWorkerContinuation).toHaveBeenCalledTimes(1);
   });
@@ -274,16 +272,25 @@ describe('runBackgroundDryRunReconcileChunk', () => {
     }));
     const persist = jest
       .fn<PersistDryRunReconcileChunk>()
-      .mockImplementation(async (_tenantId, _jobId, _rows, workerPatch, _options, _lease, finalize) =>
-        mockPersistResult({
-          job: {
-            worker_claim_seq: workerPatch.dry_run_reconcile_cursor ?? 0,
-            worker_recovery_seq: 0,
-          } as PersistDryRunReconcileResult['job'],
-          totals: finalize
-            ? { rows: 10, create: 10, update: 0, skip: 0, error: 0 }
-            : { rows: 10, create: 2, update: 0, skip: 0, error: 0 },
-        }),
+      .mockImplementation(
+        async (
+          _tenantId,
+          _jobId,
+          _rows,
+          workerPatch,
+          _options,
+          _lease,
+          finalize,
+        ) =>
+          mockPersistResult({
+            job: {
+              worker_claim_seq: workerPatch.dry_run_reconcile_cursor ?? 0,
+              worker_recovery_seq: 0,
+            } as PersistDryRunReconcileResult['job'],
+            totals: finalize
+              ? { rows: 10, create: 10, update: 0, skip: 0, error: 0 }
+              : { rows: 10, create: 2, update: 0, skip: 0, error: 0 },
+          }),
       );
     const completeDryRun = jest.fn(noopCompleteDryRun);
     let cursor = 0;
@@ -360,13 +367,11 @@ describe('runBackgroundDryRunReconcileChunk', () => {
       dry_run_reconcile_units: units,
     };
     const progressBefore = importDryRunReconcileProgress(worker);
-    const persist = jest
-      .fn<PersistDryRunReconcileChunk>()
-      .mockResolvedValue(
-        mockPersistResult({
-          totals: { rows: 4, create: 2, update: 0, skip: 0, error: 0 },
-        }),
-      );
+    const persist = jest.fn<PersistDryRunReconcileChunk>().mockResolvedValue(
+      mockPersistResult({
+        totals: { rows: 4, create: 2, update: 0, skip: 0, error: 0 },
+      }),
+    );
     let clockReads = 0;
     const nowMs = () => {
       clockReads += 1;
@@ -393,9 +398,9 @@ describe('runBackgroundDryRunReconcileChunk', () => {
       completeDryRun: noopCompleteDryRun,
       nowMs,
     });
-    expect(importDryRunReconcileProgress({ ...worker, dry_run_reconcile_cursor: 1 })).toBe(
-      progressBefore + units[0].replan_row_nos.length,
-    );
+    expect(
+      importDryRunReconcileProgress({ ...worker, dry_run_reconcile_cursor: 1 }),
+    ).toBe(progressBefore + units[0].replan_row_nos.length);
     expect(replanImportDryRunUnit).toHaveBeenCalledTimes(1);
   });
 });

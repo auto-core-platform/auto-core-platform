@@ -36,6 +36,21 @@ export class VendorResponseDto {
   })
   skonto_percent?: string | null;
 
+  @ApiProperty({ type: String, nullable: true, required: false })
+  address_street?: string | null;
+
+  @ApiProperty({ type: String, nullable: true, required: false })
+  address_zip?: string | null;
+
+  @ApiProperty({ type: String, nullable: true, required: false })
+  address_city?: string | null;
+
+  @ApiProperty({ type: String, nullable: true, required: false })
+  address_country?: string | null;
+
+  @ApiProperty({ type: String, nullable: true, required: false })
+  vat_id?: string | null;
+
   @ApiProperty({ type: [BrandResponseDto], required: false })
   supportedBrands?: BrandResponseDto[];
 

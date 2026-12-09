@@ -37,16 +37,47 @@ function readBrandIds(payload: Record<string, unknown>): number[] {
   );
 }
 
+const ADDRESS_FIELDS = [
+  'address_street',
+  'address_zip',
+  'address_city',
+  'address_country',
+] as const;
+
+/** Address columns of a planned row. Blank cells stay unset. */
+function readAddressFields(
+  payload: Record<string, unknown>,
+): Record<(typeof ADDRESS_FIELDS)[number], string | null> {
+  const read = (key: (typeof ADDRESS_FIELDS)[number]) =>
+    typeof payload[key] === 'string' && payload[key] !== ''
+      ? payload[key]
+      : null;
+  return {
+    address_street: read('address_street'),
+    address_zip: read('address_zip'),
+    address_city: read('address_city'),
+    address_country: read('address_country'),
+  };
+}
+
 function pickVendorAuditSnapshot(vendor: {
   name: string;
   account_number: string | null;
   email: string | null;
+  address_street: string | null;
+  address_zip: string | null;
+  address_city: string | null;
+  address_country: string | null;
   supportedBrands?: Array<{ id: number }>;
 }): Record<string, unknown> {
   return {
     name: vendor.name,
     account_number: vendor.account_number,
     email: vendor.email,
+    address_street: vendor.address_street,
+    address_zip: vendor.address_zip,
+    address_city: vendor.address_city,
+    address_country: vendor.address_country,
     brand_ids: (vendor.supportedBrands ?? [])
       .map((b) => b.id)
       .sort((a, b) => a - b),
@@ -67,6 +98,7 @@ async function createVendor(
       name: String(payload.name),
       account_number: String(payload.account_number),
       email: typeof payload.email === 'string' ? payload.email : null,
+      ...readAddressFields(payload),
       supportedBrands:
         brandIds.length > 0
           ? { connect: brandIds.map((id) => ({ id })) }
@@ -137,11 +169,16 @@ async function updateVendor(
       name: existing.name,
       account_number: existing.account_number,
       email: existing.email,
+      address_street: existing.address_street,
+      address_zip: existing.address_zip,
+      address_city: existing.address_city,
+      address_country: existing.address_country,
     },
     [
       ['name', payload.name],
       ['account_number', payload.account_number],
       ['email', payload.email],
+      ...ADDRESS_FIELDS.map((key) => [key, payload[key]] as const),
     ],
     options,
   );

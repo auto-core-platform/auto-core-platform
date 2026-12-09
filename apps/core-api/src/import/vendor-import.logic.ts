@@ -31,6 +31,10 @@ export type VendorSnapshot = {
   name: string;
   account_number: string | null;
   email: string | null;
+  address_street: string | null;
+  address_zip: string | null;
+  address_city: string | null;
+  address_country: string | null;
   brand_ids: number[];
 };
 
@@ -163,7 +167,8 @@ export function normalizeVendorRow(
   const addressStreet = cell(record, mapping, 'address_street') || null;
   const addressZip = cell(record, mapping, 'address_zip') || null;
   const addressCity = cell(record, mapping, 'address_city') || null;
-  const addressCountry = cell(record, mapping, 'address_country') || null;
+  const addressCountry =
+    cell(record, mapping, 'address_country').toUpperCase() || null;
 
   if (addressCountry && !COUNTRY_PATTERN.test(addressCountry)) {
     issues.push(
@@ -172,14 +177,6 @@ export function normalizeVendorRow(
         'address_country must be an ISO 3166-1 alpha-2 code',
       ),
     );
-  }
-
-  if (addressStreet || addressZip || addressCity || addressCountry) {
-    warnings.push({
-      code: IMPORT_ERROR_CODES.VENDOR_ADDRESS_NOT_STORED,
-      message: 'Vendor address is not stored on the supplier',
-      field: 'address_street',
-    });
   }
 
   const { brandIds, brandNames } = parseSupportedBrands(
@@ -234,11 +231,19 @@ function areVendorRecordsEqual(
     name: existing.name,
     account_number: existing.account_number,
     email: existing.email,
+    address_street: existing.address_street,
+    address_zip: existing.address_zip,
+    address_city: existing.address_city,
+    address_country: existing.address_country,
   };
   const comparableDesired: Record<string, unknown> = {
     name: row.name,
     account_number: row.account_number,
     email: row.email,
+    address_street: row.address_street,
+    address_zip: row.address_zip,
+    address_city: row.address_city,
+    address_country: row.address_country,
   };
   if (!recordsEqual(comparableExisting, comparableDesired, fillEmptyOnly)) {
     return false;
