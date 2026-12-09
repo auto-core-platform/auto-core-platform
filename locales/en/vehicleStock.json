@@ -99,6 +99,18 @@
       "key_number": "Key number",
       "registration_certificate_no": "Registration certificate"
     },
+    "openPrep": "Open stock prep",
+    "prep": {
+      "title": "Stock prep",
+      "loadFailed": "Stock prep could not be loaded.",
+      "none": "No stock prep running.",
+      "order": "Order",
+      "status": "Status",
+      "appointment": "Appointment",
+      "noAppointment": "No appointment",
+      "value": "Order value (net)"
+    },
+    "unavailableReason": "Only for “In Stock” or “Reserved”.",
     "cost": {
       "add": "Add cost",
       "title": "Book external cost",
@@ -187,6 +199,7 @@
     "backAria": "Back to vehicle stock",
     "backToVehicleAria": "Back to vehicle",
     "viewStock": "View stock",
+    "reservedBuyerHint": "Reserved for {{name}}",
     "buyer": "Buyer",
     "salePriceGross": "Sale price (gross)",
     "priceInsight": {
@@ -366,6 +379,7 @@
       "saleNumber": "Sale number",
       "buyer": "Buyer",
       "vehicle": "Vehicle",
+      "invoiceNumber": "Invoice number",
       "role": "Role",
       "netSale": "Net sale",
       "costBasis": "Cost basis",

@@ -292,6 +292,7 @@ test.describe('Blueprint: Vehicles Module', () => {
     await dialog.getByLabel(DE_VEHICLES.dialog.make).fill('Tesla');
     await dialog.getByLabel(DE_VEHICLES.dialog.model).fill('Model 3');
     await dialog.getByLabel(DE_VEHICLES.dialog.year).fill('2023');
+    await dialog.getByRole('button', { name: DE_VEHICLES.dialog.moreDetails }).click();
     await expect(
       dialog.getByText('Zulassung & Emissionen'),
     ).toBeVisible();

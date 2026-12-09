@@ -99,6 +99,18 @@
       "key_number": "Schlüsselnummer",
       "registration_certificate_no": "Zulassungsbescheinigung"
     },
+    "openPrep": "Aufbereitung öffnen",
+    "prep": {
+      "title": "Aufbereitung",
+      "loadFailed": "Aufbereitung konnte nicht geladen werden.",
+      "none": "Keine laufende Aufbereitung.",
+      "order": "Auftrag",
+      "status": "Status",
+      "appointment": "Termin",
+      "noAppointment": "Kein Termin",
+      "value": "Auftragswert (netto)"
+    },
+    "unavailableReason": "Nur bei „Auf Lager“ oder „Reserviert“.",
     "cost": {
       "add": "Kosten erfassen",
       "title": "Fremdkosten erfassen",
@@ -187,6 +199,7 @@
     "backAria": "Zurück zum Fahrzeugbestand",
     "backToVehicleAria": "Zurück zum Fahrzeug",
     "viewStock": "Bestand anzeigen",
+    "reservedBuyerHint": "Reserviert für {{name}}",
     "buyer": "Käufer",
     "salePriceGross": "Verkaufspreis (brutto)",
     "priceInsight": {
@@ -366,6 +379,7 @@
       "saleNumber": "Verkaufsnummer",
       "buyer": "Käufer",
       "vehicle": "Fahrzeug",
+      "invoiceNumber": "Rechnungsnummer",
       "role": "Rolle",
       "netSale": "Nettoverkauf",
       "costBasis": "Kostenbasis",
