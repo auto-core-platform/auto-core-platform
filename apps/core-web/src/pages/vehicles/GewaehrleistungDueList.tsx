@@ -277,9 +277,6 @@ export default function GewaehrleistungDueList() {
           ))}
         </select>
       </label>
-      {!listState.infinite && listState.isError ? (
-        <p role="alert">{t('gewaehrleistungDue.loadError')}</p>
-      ) : null}
       <DataTable
         columns={columns}
         data={pageRows}
@@ -292,7 +289,14 @@ export default function GewaehrleistungDueList() {
           onRowClick: (row) => navigate(`/vehicles/${row.vehicleId}`),
         }}
         {...tableState}
-        {...(listState.infinite ? listState.tableProps : { isLoading: listState.isLoading })}
+        {...(listState.infinite
+          ? listState.tableProps
+          : {
+              isLoading: listState.isLoading,
+              isError: listState.isError,
+              hasUsableData: listState.hasUsableData,
+              onRetry: () => void listState.refetch(),
+            })}
       />
     </div>
   )
