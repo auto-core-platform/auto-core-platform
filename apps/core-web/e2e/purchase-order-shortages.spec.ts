@@ -199,13 +199,20 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
 
   test('closes to no access without the ordering permission and hides the entry', async ({ page }, testInfo) => {
     await mockQueue(page, [shortage])
-    await mockCursorList(page, { path: '/api/purchase-orders', rows: [] })
     await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'ACCOUNTING'))
     await page.setViewportSize(DESKTOP)
     await page.goto('/purchase-orders/shortages')
     await expect(page.getByText('Kein Zugriff')).toBeVisible()
     await expect(page.getByTestId('shortage-row')).toHaveCount(0)
     await testInfo.attach('shortages-no-access-accounting-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('hides the entry on the order list for a role that may not order requisitions', async ({ page }) => {
+    // DEMO reads purchase orders but holds no `parts.requisition.purchase`.
+    await mockShell(page)
+    await mockCursorList(page, { path: '/api/purchase-orders', rows: [] })
+    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'DEMO'))
+    await page.setViewportSize(DESKTOP)
     await page.goto('/purchase-orders')
     await expect(page.getByRole('heading', { level: 1, name: DE_FINANCE.purchaseOrders.list.title })).toBeVisible()
     await expect(page.getByRole('link', { name: DE_FINANCE.purchaseOrders.list.shortages })).toHaveCount(0)
