@@ -59,6 +59,37 @@ function Figure({ label, testId, children }: { label: string; testId: string; ch
   )
 }
 
+const LINK_CLASS = 'min-h-11 inline-flex items-center underline underline-offset-2 sm:min-h-0'
+
+function KindLabel({ role }: { role: string }) {
+  const { t } = useTranslation('vehicleStock')
+  switch (role) {
+    case 'USED': return <>{t('stockDetail.kindValues.USED')}</>
+    case 'NEW': return <>{t('stockDetail.kindValues.NEW')}</>
+    case 'DEMO': return <>{t('stockDetail.kindValues.DEMO')}</>
+    case 'CUSTOMER': return <>{t('stockDetail.kindValues.CUSTOMER')}</>
+    default: return <>{role}</>
+  }
+}
+
+function PriceValue({ vehicleId, price, eligible, isError, isLoading }: {
+  vehicleId: string
+  price: number | null
+  eligible: boolean
+  isError: boolean
+  isLoading: boolean
+}) {
+  const { t } = useTranslation('vehicleStock')
+  if (price != null) return <>{formatCurrency(price)}</>
+  if (isError) return <>{t('stockDetail.listingLoadFailed')}</>
+  if (!eligible) return <>–</>
+  return (
+    <Link to={`/vehicle-stock/${vehicleId}/listing`} className={LINK_CLASS}>
+      {isLoading ? '…' : t('stockDetail.setPrice')}
+    </Link>
+  )
+}
+
 export function StockKeyFigures({ vehicle, vehicleId }: { vehicle: VehicleStockDetail; vehicleId: string }) {
   const { t } = useTranslation('vehicleStock')
   const listingEligible = hasListingEligibility(vehicle)
@@ -66,16 +97,6 @@ export function StockKeyFigures({ vehicle, vehicleId }: { vehicle: VehicleStockD
   const price = listingPrice(listing.data?.price_display?.price_gross_eur)
   const margin = stockMargin(price, vehicle.cost_basis)
   const days = stockDays(vehicle.stock_received_at)
-  const link = 'min-h-11 inline-flex items-center underline underline-offset-2 sm:min-h-0'
-  const kindLabel = (role: string) => {
-    switch (role) {
-      case 'USED': return t('stockDetail.kindValues.USED')
-      case 'NEW': return t('stockDetail.kindValues.NEW')
-      case 'DEMO': return t('stockDetail.kindValues.DEMO')
-      case 'CUSTOMER': return t('stockDetail.kindValues.CUSTOMER')
-      default: return role
-    }
-  }
 
   return (
     <section aria-labelledby="stock-key-figures" className="rounded-lg border p-4 space-y-3">
@@ -84,17 +105,7 @@ export function StockKeyFigures({ vehicle, vehicleId }: { vehicle: VehicleStockD
       </h2>
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         <Figure label={t('stockDetail.price')} testId="stock-figure-price">
-          {price != null ? (
-            formatCurrency(price)
-          ) : listing.isError ? (
-            t('stockDetail.listingLoadFailed')
-          ) : !listingEligible ? (
-            '–'
-          ) : (
-            <Link to={`/vehicle-stock/${vehicleId}/listing`} className={link}>
-              {listing.isLoading ? '…' : t('stockDetail.setPrice')}
-            </Link>
-          )}
+          <PriceValue vehicleId={vehicleId} price={price} eligible={listingEligible} isError={listing.isError} isLoading={listing.isLoading} />
         </Figure>
         <Figure label={t('stockDetail.standDays')} testId="stock-figure-days">
           {days != null ? (
@@ -121,7 +132,7 @@ export function StockKeyFigures({ vehicle, vehicleId }: { vehicle: VehicleStockD
           {vehicle.plate || t('stockDetail.noPlate')}
         </Figure>
         <Figure label={t('stockDetail.kind')} testId="stock-figure-kind">
-          {kindLabel(vehicle.inventory_role)}
+          <KindLabel role={vehicle.inventory_role} />
         </Figure>
       </div>
     </section>
@@ -132,7 +143,6 @@ export function StockOriginPanel({ purchases }: { purchases: Purchase[] | undefi
   const { t } = useTranslation('vehicleStock')
   const purchase = originPurchase(purchases)
   const seller = purchase ? sellerLink(purchase) : null
-  const link = 'min-h-11 inline-flex items-center underline underline-offset-2 sm:min-h-0'
 
   return (
     <div className="rounded-lg border p-4 space-y-3" data-testid="stock-origin">
@@ -140,13 +150,13 @@ export function StockOriginPanel({ purchases }: { purchases: Purchase[] | undefi
       {purchase ? (
         <div className="grid grid-cols-2 gap-4">
           <Figure label={t('stockDetail.purchaseDoc')} testId="stock-origin-purchase">
-            <Link to={`/vehicle-stock/purchases/${purchase.id}`} className={link}>
+            <Link to={`/vehicle-stock/purchases/${purchase.id}`} className={LINK_CLASS}>
               {purchase.purchase_number}
             </Link>
           </Figure>
           <Figure label={t('stockDetail.seller')} testId="stock-origin-seller">
             {seller ? (
-              <Link to={seller.to} className={link}>
+              <Link to={seller.to} className={LINK_CLASS}>
                 {seller.label}
               </Link>
             ) : (
