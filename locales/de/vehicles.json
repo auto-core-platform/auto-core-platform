@@ -436,6 +436,7 @@
   "openCampaigns": {
     "title": "Offene Aktionen",
     "filters": {
+      "search": "Kennzeichen, FIN, Kunde",
       "code": "Aktionscode",
       "make": "Marke"
     },

@@ -30401,6 +30401,8 @@ export interface operations {
                 /** @description Vehicle make, case-insensitive. */
                 make?: string;
                 page?: number;
+                /** @description Licence plate (any spelling), VIN part or customer name (first and last name in any order). */
+                search?: string;
                 type?: components["schemas"]["VehicleActionNoticeType"];
             };
             header?: never;
