@@ -15,6 +15,7 @@ import { NovaPreviewPanel } from '@/components/vehicles/NovaPreviewPanel'
 import { CapabilityGate } from '@/components/CapabilityGate'
 import { VehicleGewaehrleistungSection } from '@/components/vehicles/VehicleGewaehrleistungSection'
 import { VehiclePickerlSection } from '@/components/vehicles/VehiclePickerlSection'
+import { describeVinSaveError } from '@/components/vehicles/vehicle-vin-duplicate'
 import { VehicleRegulatorySection } from '@/components/vehicles/VehicleRegulatorySection'
 import type { VehicleNovaClass } from '@/components/vehicles/VehicleRegulatorySection'
 import {
@@ -172,6 +173,7 @@ export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
                 emptyText={emptyText}
                 ariaLabel={ariaLabel}
                 schema={schema}
+                describeSaveError={field === 'vin' ? describeVinSaveError : undefined}
               />
             </div>
           ))}

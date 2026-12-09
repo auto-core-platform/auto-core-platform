@@ -3255,6 +3255,18 @@
       "public": false,
       "params": []
     },
+    "VEHICLE_COST_ALREADY_REVERSED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_COST_ENTRY_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_COST_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_EQUIPMENT_OPTION_INVALID": {
       "public": false,
       "params": []
@@ -3432,6 +3444,13 @@
     "VEHICLE_STOCK_PURCHASE_REQUIRED": {
       "public": false,
       "params": []
+    },
+    "VEHICLE_VIN_DUPLICATE": {
+      "public": true,
+      "params": [
+        "existingVehicleId",
+        "existingVehicleLabel"
+      ]
     },
     "VEHICLE_VIN_INVALID": {
       "public": false,
