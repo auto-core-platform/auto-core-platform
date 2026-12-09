@@ -9118,6 +9118,8 @@ export interface components {
             id: string;
             vendor_id: string;
             vendor: components["schemas"]["VendorResponseDto"];
+            /** @description Internal ER-YYYY-NNNN number, assigned when the bill is posted. */
+            invoice_number?: string | null;
             vendor_invoice_number: string;
             status: components["schemas"]["PurchaseInvoiceStatus"];
             /** Format: date-time */

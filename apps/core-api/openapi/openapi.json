@@ -29687,6 +29687,11 @@
           "vendor": {
             "$ref": "#/components/schemas/VendorResponseDto"
           },
+          "invoice_number": {
+            "type": "string",
+            "nullable": true,
+            "description": "Internal ER-YYYY-NNNN number, assigned when the bill is posted."
+          },
           "vendor_invoice_number": {
             "type": "string"
           },

@@ -62,6 +62,7 @@
     "accountNumber": "Account #",
     "supportedBrands": "Supported brands",
     "billNumber": "Bill #",
+    "internalNumber": "Doc. no.",
     "issueDate": "Issue date",
     "dueDate": "Due date",
     "totalAmount": "Total amount",
