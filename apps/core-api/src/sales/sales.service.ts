@@ -13,6 +13,7 @@ import {
   assertCustomerBelongsToTenant,
   assertVehicleBelongsToTenant,
 } from './helpers/sales-tenant-validation.helpers.js';
+import { DOCUMENT_LINE_ORDER } from './helpers/document-line-order.js';
 import { buildFormattedInvoiceItems } from './helpers/invoice-line-items.helpers.js';
 import { reconcileDraftInvoiceItems } from './helpers/invoice-draft-reconciliation.helpers.js';
 import {
@@ -46,7 +47,7 @@ export class SalesService {
     const existing = await this.prisma.invoice.findFirst({
       where: { id, tenant_id: tenantId },
       include: {
-        items: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
+        items: { orderBy: [...DOCUMENT_LINE_ORDER] },
       },
     });
     if (!existing) {
@@ -159,7 +160,7 @@ export class SalesService {
       where: { id, tenant_id: tenantId },
       include: {
         customer: true,
-        items: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
+        items: { orderBy: [...DOCUMENT_LINE_ORDER] },
         vehicle: true,
         credit_notes,
         payments,

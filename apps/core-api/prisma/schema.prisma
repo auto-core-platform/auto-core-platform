@@ -4061,6 +4061,8 @@ model SalesOrderItem {
   unit_price  Decimal @db.Decimal(10, 2)
   total       Decimal @db.Decimal(10, 2) // quantity * unit_price
   tax_rate    Decimal @default(20) @db.Decimal(5, 2)
+  /// Line position on the document (0-based); ties fall back to createdAt, id (AUT-1629).
+  position    Int     @default(0)
 
   picks SalesOrderItemPick[]
 
@@ -4262,6 +4264,8 @@ model InvoiceItem {
   revenue_group_name  String? // Snapshot for accounting export
   accounting_snapshot Json?
   is_shop_supplies    Boolean       @default(false)
+  /// Line position on the document (0-based); ties fall back to createdAt, id (AUT-1629).
+  position            Int           @default(0)
 
   credit_note_items CreditNoteItem[]
 

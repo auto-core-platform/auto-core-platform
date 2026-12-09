@@ -41,6 +41,7 @@ export type SalesOrderItemCreateData = {
   unit_price: Prisma.Decimal;
   tax_rate: Prisma.Decimal;
   total: Prisma.Decimal;
+  position?: number;
 };
 
 export function assertSalesOrderStatusTransition(
@@ -294,6 +295,7 @@ export async function reconcileSalesOrderItems(
     where,
     select: {
       id: true,
+      position: true,
       catalog_item_id: true,
       description: true,
       quantity: true,
@@ -306,7 +308,10 @@ export async function reconcileSalesOrderItems(
   const toInsert: SalesOrderItemCreateData[] = [];
   const toUpdate: SalesOrderItemCreateData[] = [];
 
-  for (const item of params.items) {
+  const positionById = new Map<string, number>();
+  for (const [index, item] of params.items.entries()) {
+    if (item.id) positionById.set(item.id, index);
+    item.position = index;
     const stored = item.id ? existingById.get(item.id) : undefined;
     if (stored) {
       requestedIds.add(stored.id);
@@ -358,7 +363,16 @@ export async function reconcileSalesOrderItems(
     });
   }
   for (const item of toUpdate) {
-    if (isUnchangedLine(existingById.get(item.id as string)!, item)) continue;
+    const storedLine = existingById.get(item.id as string)!;
+    if (isUnchangedLine(storedLine, item)) {
+      if (storedLine.position !== item.position) {
+        await tx.salesOrderItem.updateMany({
+          where: { ...where, id: item.id as string },
+          data: { position: item.position },
+        });
+      }
+      continue;
+    }
     await tx.salesOrderItem.updateMany({
       where: { ...where, id: item.id as string },
       data: {
@@ -368,6 +382,7 @@ export async function reconcileSalesOrderItems(
         unit_price: item.unit_price,
         tax_rate: item.tax_rate,
         total: item.total,
+        position: item.position,
       },
     });
   }
@@ -382,6 +397,7 @@ export async function reconcileSalesOrderItems(
         unit_price: item.unit_price,
         tax_rate: item.tax_rate,
         total: item.total,
+        position: item.position,
         sales_order_id: params.salesOrderId,
       })),
     });

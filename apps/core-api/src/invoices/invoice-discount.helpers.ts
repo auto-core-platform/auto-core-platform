@@ -3,6 +3,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { DOCUMENT_LINE_ORDER } from '../sales/helpers/document-line-order.js';
 import {
   AuditLogAction,
   DiscountType,
@@ -218,7 +219,7 @@ export async function executeUpdateInvoiceDiscounts(
   const invoice = await tx.invoice.findFirst({
     where: { id: invoiceId, tenant_id: tenantId, site_id: siteId },
     include: {
-      items: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
+      items: { orderBy: [...DOCUMENT_LINE_ORDER] },
       customer: true,
       vehicle: true,
       workshop_order: true,
@@ -347,7 +348,7 @@ export async function executeUpdateInvoiceDiscounts(
   const updated = await tx.invoice.findFirst({
     where: { id: invoiceId, tenant_id: tenantId, site_id: siteId },
     include: {
-      items: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
+      items: { orderBy: [...DOCUMENT_LINE_ORDER] },
       customer: true,
       vehicle: true,
       workshop_order: true,
