@@ -1,4 +1,4 @@
-import { test, expect, type Page, type TestInfo } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockSalesOrder } from './utils/mock-factories'
 import { mockCursorList } from './utils/cursor-list-mock'
@@ -22,9 +22,6 @@ async function openAs(page: Page, role: 'ACCOUNTING' | 'ADMIN', path: string) {
   await page.goto(path)
 }
 
-const attach = async (page: Page, testInfo: TestInfo, name: string) =>
-  testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
-
 test.describe('Sales orders read-only role (AUT-1615)', () => {
   test('WHEN ACCOUNTING opens the list THEN there is no new-order button', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
@@ -32,13 +29,13 @@ test.describe('Sales orders read-only role (AUT-1615)', () => {
     await expect(page.getByText('SO-2026-3').first()).toBeVisible()
     await expect(page.getByRole('link', { name: deSales.orders.list.newOrder })).toHaveCount(0)
     expect(errors).toEqual([])
-    await attach(page, testInfo, 'sales-orders-accounting-list-no-new-de')
+    await testInfo.attach('sales-orders-accounting-list-no-new-de', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('WHEN ACCOUNTING opens /sales-orders/new THEN the no-access state shows', async ({ page }, testInfo) => {
     await openAs(page, 'ACCOUNTING', '/sales-orders/new')
     await expect(page.getByRole('status')).toBeVisible()
-    await attach(page, testInfo, 'sales-orders-accounting-new-no-access-de')
+    await testInfo.attach('sales-orders-accounting-new-no-access-de', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('WHEN ACCOUNTING opens a draft order THEN no invoice button and notes are read-only', async ({ page }, testInfo) => {
@@ -46,15 +43,15 @@ test.describe('Sales orders read-only role (AUT-1615)', () => {
     await expect(page.getByText('Kundennotiz')).toBeVisible()
     await expect(page.getByRole('button', { name: deSales.orders.detail.createInvoice })).toHaveCount(0)
     await expect(page.getByRole('button', { name: deSales.orders.detail.notesAria })).toHaveCount(0)
-    await attach(page, testInfo, 'sales-orders-accounting-detail-read-only-de')
+    await testInfo.attach('sales-orders-accounting-detail-read-only-de', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('WHEN ADMIN opens list and detail THEN the actions stay', async ({ page }, testInfo) => {
     await openAs(page, 'ADMIN', '/sales-orders')
     await expect(page.getByRole('link', { name: deSales.orders.list.newOrder })).toBeVisible()
-    await attach(page, testInfo, 'sales-orders-admin-list-new-de')
+    await testInfo.attach('sales-orders-admin-list-new-de', { body: await page.screenshot(), contentType: 'image/png' })
     await page.goto(`/sales-orders/${ORDER_ID}`)
     await expect(page.getByRole('button', { name: deSales.orders.detail.createInvoice })).toBeVisible()
-    await attach(page, testInfo, 'sales-orders-admin-detail-invoice-de')
+    await testInfo.attach('sales-orders-admin-detail-invoice-de', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })
