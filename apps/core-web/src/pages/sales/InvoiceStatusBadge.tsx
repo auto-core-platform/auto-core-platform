@@ -1,0 +1,57 @@
+import { useTranslation } from 'react-i18next'
+
+import type { Invoice } from '@/api/types'
+import { DataTableStatusFilterChips } from '@/components/data-table/data-table-status-filter-chips'
+import { StatusBadge } from '@/components/status/StatusBadge'
+
+type InvoiceStatusFields = Pick<Invoice, 'status' | 'paid_amount' | 'outstanding_amount' | 'credited_amount'>
+
+/** Issued invoices (FINALIZED from sales orders, ISSUED from the workshop) are the same state for the reader. */
+function isIssued(status: string): boolean {
+  return status === 'FINALIZED' || status === 'ISSUED'
+}
+
+/** Display state of an issued invoice from its payment balance; other statuses keep their own label. */
+type DisplayState = { status: string; labelKey?: 'invoices.paymentState.open' | 'invoices.paymentState.credited' }
+
+function resolveDisplayState(invoice: InvoiceStatusFields): DisplayState {
+  if (!isIssued(invoice.status)) return { status: invoice.status }
+  const settled = invoice.outstanding_amount != null && Number(invoice.outstanding_amount) <= 0
+  if (!settled) return { status: 'OPEN', labelKey: 'invoices.paymentState.open' }
+  if (Number(invoice.paid_amount) > 0) return { status: 'PAID' }
+  if (!(Number(invoice.credited_amount) > 0)) return { status: 'OPEN', labelKey: 'invoices.paymentState.open' }
+  return { status: 'CREDITED', labelKey: 'invoices.paymentState.credited' }
+}
+
+/**
+ * Whether an active single-status filter already says what the row badge would say. A credited or paid
+ * FINALIZED/ISSUED row differs from the "Offen" chip, so it keeps its badge.
+ */
+export function isStatusImpliedByFilter(invoice: InvoiceStatusFields, filteredStatus: string | undefined): boolean {
+  if (!filteredStatus || invoice.status !== filteredStatus) return false
+  return !isIssued(invoice.status) || resolveDisplayState(invoice).status === 'OPEN'
+}
+
+/** Status filter chips of the invoice list: issued statuses read "Offen" like the rows. */
+export function InvoiceStatusFilterChips({
+  statusFilter,
+  onRemoveStatus,
+}: {
+  statusFilter: string | undefined
+  onRemoveStatus: (status: string) => void
+}) {
+  const { t } = useTranslation('sales')
+  return (
+    <DataTableStatusFilterChips
+      statusFilter={statusFilter}
+      resolveLabel={(status) => (isIssued(status) ? t('invoices.paymentState.open') : undefined)}
+      onRemoveStatus={onRemoveStatus}
+    />
+  )
+}
+
+export function InvoiceStatusBadge({ invoice }: { invoice: InvoiceStatusFields }) {
+  const { t } = useTranslation('sales')
+  const { status, labelKey } = resolveDisplayState(invoice)
+  return <StatusBadge status={status} label={labelKey ? t(labelKey) : undefined} />
+}
