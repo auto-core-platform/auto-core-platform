@@ -61,6 +61,34 @@ describe('useSalesOrderDraft', () => {
   })
 })
 
+describe('useSalesOrderDraft without lines', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('does not create an order for a customer without lines, then creates once a line exists', async () => {
+    const create = vi.fn().mockResolvedValue({ id: 'so-1', items: [{ id: 'line-1' }] })
+    asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: create })
+    asMock(salesOrdersApi.useUpdateSalesOrder).mockReturnValue({ mutateAsync: vi.fn() })
+
+    const { result } = renderHook(() => {
+      const form = useForm<SalesOrderForm>({ defaultValues: { customer_id: '', notes: '', items: [] } })
+      void form.formState.isDirty
+      useSalesOrderDraft(form, toSalesOrderPayload)
+      return form
+    })
+
+    act(() => {
+      result.current.setValue('customer_id', 'cust-1', { shouldDirty: true })
+    })
+    await new Promise((resolve) => setTimeout(resolve, 1200))
+    expect(create).not.toHaveBeenCalled()
+
+    act(() => {
+      result.current.setValue('items', [row], { shouldDirty: true })
+    })
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1), { timeout: 3000 })
+  })
+})
+
 describe('toSalesOrderPayload', () => {
   it('omits the tax rate of new lines so the server applies the legal entity default', () => {
     const payload = toSalesOrderPayload({

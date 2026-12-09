@@ -315,6 +315,62 @@ test.describe('Sales order editor save (AUT-1202)', () => {
   })
 })
 
+test.describe('Sales order draft without lines (AUT-1619)', () => {
+  test.use({ viewport: PHONE })
+
+  for (const scenario of [
+    { name: 'picking a customer', url: '/sales-orders/new', shot: 'sales-order-customer-picked-no-post-de-375' },
+    {
+      name: 'opening from the customer',
+      url: '/sales-orders/new?customerId=cust-so-1',
+      shot: 'sales-order-from-customer-no-post-de-375',
+    },
+  ]) {
+    test(`${scenario.name} sends no POST and Cancel leaves no draft at 375px`, async ({ page }, testInfo) => {
+      const customer = createMockCustomer({ id: 'cust-so-1', first_name: 'Ada', last_name: 'Lovelace' })
+      const writes: string[] = []
+      const errors: string[] = []
+      page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+      page.on('console', (message) => {
+        if (message.type() === 'error') errors.push(`console: ${message.text()}`)
+      })
+      page.on('response', (response) => {
+        if (response.url().includes('/api/') && response.status() >= 400) errors.push(`${response.status()} ${response.url()}`)
+      })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) =>
+        route.fulfill({ json: createMockListResponse([customer]) }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/customers/cust-so-1'), (route) =>
+        route.fulfill({ json: customer }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders'), async (route) => {
+        if (route.request().method() !== 'GET') writes.push(route.request().method())
+        await route.fulfill({ json: createMockListResponse([]) })
+      })
+
+      await new AutoCorePage(page, deSales.orders.create.title).navigate(scenario.url)
+      if (scenario.url.includes('customerId')) {
+        await expect(page.getByRole('combobox').first()).toContainText(/Ada Lovelace/i)
+      } else {
+        await page.getByRole('combobox').first().click()
+        await page.getByRole('option', { name: /Ada Lovelace/i }).click()
+      }
+
+      await page.waitForTimeout(AUTOSAVE_DEBOUNCE_MS * 2)
+      expect(writes).toEqual([])
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+      await testInfo.attach(scenario.shot, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await page.getByRole('button', { name: deSales.shared.cancel }).click()
+      await expect(page).toHaveURL(/\/sales-orders$/)
+      expect(writes).toEqual([])
+      expect(errors).toEqual([])
+    })
+  }
+})
+
 test.describe('Sales order line validation (AUT-1616)', () => {
   test.use({ viewport: PHONE })
 

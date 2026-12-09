@@ -63,7 +63,9 @@ export function useSalesOrderDraft(
 
   const { saveStatus, triggerAutoSave, markInvalid } = useDebouncedAutoSave<SalesOrderForm>({
     save: saveDraft,
-    shouldSave: (snapshot) => Boolean(snapshot.customer_id),
+    // A new order is only created once it has a customer and a line; an existing draft keeps
+    // saving (e.g. after its last line was removed).
+    shouldSave: (snapshot) => Boolean(snapshot.customer_id) && (orderIdRef.current !== null || snapshot.items.length > 0),
   })
 
   useEffect(() => {
