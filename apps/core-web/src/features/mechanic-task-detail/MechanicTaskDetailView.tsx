@@ -55,7 +55,7 @@ export function MechanicTaskDetailView({
     notesValue: diagnostics.notesValue,
     onAcceptDraft: diagnostics.handleNotesChange,
   });
-  const mediaUpload = useMediaUpload(task.taskId);
+  const mediaUpload = useMediaUpload(task.taskId, task.mediaIds);
   const lifecycle = useTaskLifecycle({
     taskId: task.taskId,
     refetch,
@@ -69,6 +69,10 @@ export function MechanicTaskDetailView({
     taskId: task.taskId,
     disabled: capabilities.isDone,
     hasNotes: diagnostics.notesValue.trim().length > 0,
+    mediaIds: mediaUpload.findingMediaIds,
+    attachedIds: mediaUpload.attachedMediaIds,
+    uploading: mediaUpload.uploadState === 'uploading',
+    onSent: mediaUpload.markSent,
     flushAndSaveNotes: diagnostics.flushAndSaveNotes,
   });
 
@@ -122,6 +126,26 @@ export function MechanicTaskDetailView({
       )}
 
       <DiagnosticsSection
+        mediaSlot={
+          capabilities.isDone ? null : (
+            <MediaSection
+          attachments={mediaUpload.attachments}
+          attachedCount={mediaUpload.attachedMediaIds.length}
+          uploadState={mediaUpload.uploadState}
+          fileInputRef={mediaUpload.fileInputRef}
+          photoInputRef={mediaUpload.photoInputRef}
+          onPickFile={() => {
+            mediaUpload.setUploadState("idle");
+            mediaUpload.fileInputRef.current?.click();
+          }}
+          onPickPhoto={() => {
+            mediaUpload.setUploadState("idle");
+            mediaUpload.photoInputRef.current?.click();
+          }}
+          onFileSelected={(file) => void mediaUpload.handleFileSelected(file)}
+        />
+          )
+        }
         notesValue={diagnostics.notesValue}
         saveState={diagnostics.saveState}
         disabled={capabilities.isDone}
@@ -149,23 +173,6 @@ export function MechanicTaskDetailView({
         onReceivePart={(lineItemId) => void partReceive.handleReceive(lineItemId)}
         receivingLineId={partReceive.receivingLineId}
       />
-
-      {!capabilities.isDone && (
-        <MediaSection
-          uploadState={mediaUpload.uploadState}
-          fileInputRef={mediaUpload.fileInputRef}
-          photoInputRef={mediaUpload.photoInputRef}
-          onPickFile={() => {
-            mediaUpload.setUploadState("idle");
-            mediaUpload.fileInputRef.current?.click();
-          }}
-          onPickPhoto={() => {
-            mediaUpload.setUploadState("idle");
-            mediaUpload.photoInputRef.current?.click();
-          }}
-          onFileSelected={(file) => void mediaUpload.handleFileSelected(file)}
-        />
-      )}
 
       <div className="flex justify-center">
         <Button
