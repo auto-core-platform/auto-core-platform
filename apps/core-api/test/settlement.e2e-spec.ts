@@ -552,18 +552,22 @@ describe('Settlement credit-note block (e2e)', () => {
     },
   );
 
+  // DEMO is turned away by the legacy session check (401) before the permission guard.
   it.each([
-    TenantMemberRole.SALES,
-    TenantMemberRole.DEMO,
-    TenantMemberRole.TECH,
-  ])('WHEN %s reads settlement THEN the API returns 403', async (role) => {
-    const invoice = await createIssuedWorkshopInvoice();
-    const token = await createRoleBearer(app, prisma, tenant, siteId, role);
-    await request(app.getHttpServer())
-      .get(`/api/invoices/${invoice.id}/settlement`)
-      .set('Authorization', `Bearer ${token}`)
-      .expect(403);
-  });
+    [TenantMemberRole.SALES, 403],
+    [TenantMemberRole.TECH, 403],
+    [TenantMemberRole.DEMO, 401],
+  ] as const)(
+    'WHEN %s reads settlement THEN the API denies it with %i',
+    async (role, status) => {
+      const invoice = await createIssuedWorkshopInvoice();
+      const token = await createRoleBearer(app, prisma, tenant, siteId, role);
+      await request(app.getHttpServer())
+        .get(`/api/invoices/${invoice.id}/settlement`)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(status);
+    },
+  );
 });
 
 describe('Settlement REQUIRED_ACP_RKSV fail-closed (e2e)', () => {
