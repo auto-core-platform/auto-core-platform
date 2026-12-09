@@ -159,6 +159,59 @@ function OrderSchedule({ order }: { order: BoardOrder }) {
   )
 }
 
+function QuickAssignMenu({
+  order,
+  targets,
+  isMoving,
+  onQuickAssign,
+}: {
+  order: BoardOrder
+  targets: BoardAssignmentTarget[]
+  isMoving: boolean
+  onQuickAssign?: (target: BoardAssignmentTarget) => void
+}) {
+  const { t } = useTranslation('workshop')
+  if (targets.length === 0) return null
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          aria-label={t('orderCard.assignAria', { orderNumber: order.orderNumber })}
+          className="ml-auto min-h-11 min-w-11 px-3"
+          disabled={isMoving}
+          onMouseDown={stopEventFromStartingDrag}
+          onPointerDown={stopEventFromStartingDrag}
+          onTouchStart={stopEventFromStartingDrag}
+        >
+          {isMoving && <Spinner className="size-3.5" />}
+          {t('orderCard.assign')}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        onMouseDown={stopEventFromStartingDrag}
+        onPointerDown={stopEventFromStartingDrag}
+        onTouchStart={stopEventFromStartingDrag}
+      >
+        <DropdownMenuLabel>{t('orderCard.assignTo')}</DropdownMenuLabel>
+        {targets.map((target) => (
+          <DropdownMenuItem
+            key={`${target.kind}-${target.id}`}
+            data-testid={`assign-${target.kind}-${target.id}`}
+            className="max-md:min-h-11"
+            onSelect={() => onQuickAssign?.(target)}
+          >
+            {target.label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
 function grabCursorClass(isReadOnly: boolean) {
   return isReadOnly ? undefined : 'cursor-grab active:cursor-grabbing'
 }
@@ -225,44 +278,12 @@ export function WorkshopOrderCardContent({
             label={formatStatusLabel(order.partsStatus)}
           />
         ) : null}
-        {quickAssignTargets.length > 0 ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                aria-label={t('orderCard.assignAria', { orderNumber: order.orderNumber })}
-                className="ml-auto min-h-11 min-w-11 px-3"
-                disabled={isMoving}
-                onMouseDown={stopEventFromStartingDrag}
-                onPointerDown={stopEventFromStartingDrag}
-                onTouchStart={stopEventFromStartingDrag}
-              >
-                {isMoving && <Spinner className="size-3.5" />}
-                {t('orderCard.assign')}
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="end"
-              onMouseDown={stopEventFromStartingDrag}
-              onPointerDown={stopEventFromStartingDrag}
-              onTouchStart={stopEventFromStartingDrag}
-            >
-              <DropdownMenuLabel>{t('orderCard.assignTo')}</DropdownMenuLabel>
-              {quickAssignTargets.map((target) => (
-                <DropdownMenuItem
-                  key={`${target.kind}-${target.id}`}
-                  data-testid={`assign-${target.kind}-${target.id}`}
-                  className="max-md:min-h-11"
-                  onSelect={() => onQuickAssign?.(target)}
-                >
-                  {target.label}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        ) : null}
+        <QuickAssignMenu
+          order={order}
+          targets={quickAssignTargets}
+          isMoving={isMoving}
+          onQuickAssign={onQuickAssign}
+        />
       </div>
     </div>
   )
