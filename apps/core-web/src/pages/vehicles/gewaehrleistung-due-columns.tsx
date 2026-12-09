@@ -7,7 +7,7 @@ import { CustomerEmailCell, CustomerNameLink, CustomerPhoneCell } from '@/compon
 import type { DueRow } from './gewaehrleistung-due-rows'
 import { buildFollowUpColumns } from './gewaehrleistung-follow-up'
 
-/** Columns of the warranty-due table: the dates of the case, then its follow-up stand and the follow-up button. */
+/** Columns of the warranty-due table: the dates of the case, with the follow-up stand and button right after the customer, so they are visible without scrolling sideways. */
 export function useDueColumns(canFollowUp: boolean, onFollowUp: (row: DueRow) => void): ColumnDef<DueRow>[] {
   const { t } = useTranslation('vehicles')
   const emDash = t('shared.emDash')
@@ -24,6 +24,7 @@ export function useDueColumns(canFollowUp: boolean, onFollowUp: (row: DueRow) =>
       header: ({ column }) => <DataTableColumnHeader column={column} title={t('gewaehrleistungDue.columns.customer')} />,
       cell: ({ row }) => <CustomerNameLink customerId={row.original.customerId} name={row.original.customer} />,
     },
+    ...buildFollowUpColumns<DueRow>({ t, canFollowUp, onFollowUp }),
     {
       accessorKey: 'phone',
       meta: { mobile: 'additional' },
@@ -79,7 +80,6 @@ export function useDueColumns(canFollowUp: boolean, onFollowUp: (row: DueRow) =>
           row.original.presumptionEndsLabel
         ),
     },
-    ...buildFollowUpColumns<DueRow>({ t, canFollowUp, onFollowUp }),
     ],
     [t, emDash, canFollowUp, onFollowUp],
   )

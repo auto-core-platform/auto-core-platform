@@ -38,6 +38,7 @@ describe('Gewährleistung follow-up (e2e, AUT-1769)', () => {
   let token: string;
   let otherToken: string;
   let techToken: string;
+  let salesToken: string;
   let siteId: string;
   const saleIds: string[] = [];
   let otherSaleId: string;
@@ -70,6 +71,26 @@ describe('Gewährleistung follow-up (e2e, AUT-1769)', () => {
       email: techUser.email,
       tenantId,
       role: 'TECH',
+    });
+
+    const salesUid = `e2e-sales-follow-up-${Date.now()}`;
+    const salesUser = await prisma.user.create({
+      data: {
+        firebaseUid: salesUid,
+        email: `${salesUid}@test.local`,
+        active_site_id: siteId,
+      },
+    });
+    await seedTestTenantMember(prisma, {
+      tenantId,
+      userId: salesUser.id,
+      role: 'SALES',
+    });
+    salesToken = authService.createTestToken({
+      sub: salesUid,
+      email: salesUser.email,
+      tenantId,
+      role: 'SALES',
     });
 
     const other = await createTestTenant(prisma, 'aut-1769-follow-up-other');
@@ -136,10 +157,10 @@ describe('Gewährleistung follow-up (e2e, AUT-1769)', () => {
     return sale.id;
   }
 
-  const list = (query = '') =>
+  const list = (query = '', bearer = token) =>
     request(app.getHttpServer())
       .get(`/api/vehicle-stock/gewaehrleistung-due?endsWithinDays=30${query}`)
-      .set('Authorization', `Bearer ${token}`)
+      .set('Authorization', `Bearer ${bearer}`)
       .expect(200);
 
   const record = (body: object, bearer = token) =>
@@ -183,10 +204,15 @@ describe('Gewährleistung follow-up (e2e, AUT-1769)', () => {
       note: 'Mailbox, try again',
       follow_up_on: resubmit,
     });
-    // A second user (same tenant) sees the stand after a reload: it is stored, not session state.
-    expect((await list('&followUpStand=IN_PROGRESS')).body.data).toHaveLength(
-      1,
-    );
+    // A second user (SALES, same tenant) sees the stand and who recorded it: it is stored, not session state.
+    const seenBySales = (await list('&followUpStand=IN_PROGRESS', salesToken))
+      .body.data as Row[];
+    expect(seenBySales.map((r) => r.id)).toEqual([saleIds[0]]);
+    expect(seenBySales[0].follow_up).toMatchObject({
+      outcome: 'NO_ANSWER',
+      status: 'IN_PROGRESS',
+      actor_name: created.body.actor_name,
+    });
   });
 
   it('keeps the history and moves the stand on with the latest entry; done cases leave the active view', async () => {

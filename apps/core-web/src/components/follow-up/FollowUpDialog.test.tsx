@@ -70,7 +70,7 @@ describe('FollowUpDialog', () => {
     renderDialog(onOpenChange)
     await chooseOutcome(deVehicles.followUp.outcomes.REACHED)
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
-    await waitFor(() => expect(mocks.toastError).toHaveBeenCalled())
+    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith(deVehicles.followUp.saveError))
     expect(onOpenChange).not.toHaveBeenCalledWith(false)
   })
 

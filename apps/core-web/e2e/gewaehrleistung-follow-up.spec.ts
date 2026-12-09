@@ -98,6 +98,24 @@ async function mockFollowUps(page: Page, options: { failSave?: boolean } = {}) {
   return { rows }
 }
 
+/**
+ * Collects console errors, page errors and failed list / follow-up responses (status >= 400) of the flow. "Failed to
+ * load resource" console lines are covered by the response check, scoped to the two APIs, so unmocked shell calls
+ * (sites, saved views) do not count.
+ */
+function collectBrowserErrors(page: Page) {
+  const errors: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.push(`console: ${message.text()}`)
+  })
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+  page.on('response', (response) => {
+    const url = response.url()
+    if (response.status() >= 400 && (url.includes(API) || url.includes(FOLLOW_UPS))) errors.push(`http ${response.status()}: ${url}`)
+  })
+  return errors
+}
+
 const rowLocator = (page: Page, width: number) =>
   width < 768 ? page.locator('li[data-table-row="true"]') : page.locator('tr[data-table-row="true"]')
 
@@ -125,6 +143,7 @@ test.describe('Gewährleistung fällig: Bearbeitungsstand (AUT-1769)', () => {
   for (const width of [1280, 375]) {
     test(`records a result and the stand stays after a reload (${width}px)`, async ({ page }, testInfo) => {
       await mockFollowUps(page)
+      const errors = collectBrowserErrors(page)
       await open(page, width)
       await expect(rowLocator(page, width).first().getByText(followUp.stand.OPEN, { exact: true })).toBeVisible()
       await attach(testInfo, `gewaehrleistung-follow-up-open-de-${width}`, page)
@@ -143,6 +162,7 @@ test.describe('Gewährleistung fällig: Bearbeitungsstand (AUT-1769)', () => {
       await expect(row.getByText(followUp.stand.IN_PROGRESS, { exact: true })).toBeVisible()
       if (width < 768) await expectNoPageScroll(page)
       await attach(testInfo, `gewaehrleistung-follow-up-in-progress-de-${width}`, page)
+      expect(errors).toEqual([])
     })
   }
 
@@ -152,11 +172,13 @@ test.describe('Gewährleistung fällig: Bearbeitungsstand (AUT-1769)', () => {
     const link = rowLocator(page, 1280).filter({ hasText: 'W-FU3' }).getByRole('link', { name: /Auftrag WO-2026-0009 · Termin/ })
     await expect(link).toBeVisible()
     await expect(link).toHaveAttribute('href', '/workshop/orders/wo-fu-3')
+    await link.scrollIntoViewIfNeeded()
     await attach(testInfo, 'gewaehrleistung-follow-up-work-order-de-1280', page)
   })
 
   test('a finished case leaves the default view and shows under "Erledigt"', async ({ page }, testInfo) => {
     await mockFollowUps(page)
+    const errors = collectBrowserErrors(page)
     await open(page, 1280)
     const dialog = await recordFollowUp(page, 1280, 'W-FU2', followUp.outcomes.APPOINTMENT_BOOKED, 'Termin 12.12.')
     await dialog.getByRole('button', { name: 'Speichern' }).click()
@@ -169,6 +191,7 @@ test.describe('Gewährleistung fällig: Bearbeitungsstand (AUT-1769)', () => {
     await expect(rowLocator(page, 1280)).toHaveCount(1)
     await expect(rowLocator(page, 1280).filter({ hasText: 'W-FU2' }).getByText(followUp.stand.DONE, { exact: true })).toBeVisible()
     await attach(testInfo, 'gewaehrleistung-follow-up-done-filter-de-1280', page)
+    expect(errors).toEqual([])
   })
 
   test('keeps the dialog open and shows an error when saving fails', async ({ page }, testInfo) => {
