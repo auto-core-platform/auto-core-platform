@@ -25,11 +25,36 @@ const invoiceRows = [
   { ...baseRow, id: 'inv-8', invoice_number: 'RE-2026-0008', total_gross: '55.00' },
 ];
 
+/** Collects console errors, page errors and failed or 4xx/5xx responses of the flow. */
+function watchForErrors(page: Page) {
+  const problems: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error') problems.push(`console: ${message.text()}`);
+  });
+  page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
+  page.on('requestfailed', (request) => problems.push(`requestfailed: ${request.url()}`));
+  page.on('response', (response) => {
+    if (response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`);
+  });
+  return problems;
+}
+
+async function mockShellRequests(page: Page) {
+  for (const path of ['/api/me/sites', '/api/saved-views']) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    );
+  }
+}
+
 async function openSearch(page: Page, search: string) {
+  const problems = watchForErrors(page);
+  await mockShellRequests(page);
   await mockCursorList(page, { path: '/api/sales/invoices', rows: invoiceRows, unpaged: 'array' });
   await new AutoCorePage(page, DE_SALES.invoices.list.newInvoice).navigate(
     `/sales/invoices?sortField=customer&sortDirection=asc&search=${encodeURIComponent(search)}`,
   );
+  return problems;
 }
 
 async function attach(page: Page, testInfo: TestInfo, name: string) {
@@ -38,42 +63,69 @@ async function attach(page: Page, testInfo: TestInfo, name: string) {
 
 test.describe('Invoice list search (AUT-1590)', () => {
   for (const width of [1280, 375]) {
-    test(`WHEN the search is a plate with or without hyphen THEN the invoice of the vehicle is listed (${width}px)`, async ({ page }, testInfo) => {
+    test(`WHEN the search is a plate without hyphen THEN the invoice of the vehicle is listed (${width}px)`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 800 });
-      await openSearch(page, 'w12345ab');
+      const problems = await openSearch(page, 'w12345ab');
       await expect(page.getByText('RE-2026-0006')).toBeVisible();
       await expect(page.getByText('RE-2026-0007')).toHaveCount(0);
       await attach(page, testInfo, `invoice-search-plate-de-${width}`);
+      expect(problems).toEqual([]);
     });
   }
 
-  test('WHEN the search is the origin order number THEN the invoice of that order is listed', async ({ page }, testInfo) => {
-    await openSearch(page, 'SO-2026-6');
+  test('WHEN the search is the plate W-12345AB with hyphen THEN the invoice of the vehicle is listed', async ({ page }, testInfo) => {
+    const problems = await openSearch(page, 'W-12345AB');
     await expect(page.getByText('RE-2026-0006')).toBeVisible();
-    await expect(page.getByText('RE-2026-0008')).toHaveCount(0);
-    await attach(page, testInfo, 'invoice-search-order-de-1280');
+    await expect(page.getByText('RE-2026-0007')).toHaveCount(0);
+    await attach(page, testInfo, 'invoice-search-plate-hyphen-de-1280');
+    expect(problems).toEqual([]);
   });
 
+  for (const { search, found, other, name } of [
+    { search: 'SO-2026-6', found: 'RE-2026-0006', other: 'RE-2026-0007', name: 'invoice-search-order-de-1280' },
+    { search: 'WO-2026-0006', found: 'RE-2026-0007', other: 'RE-2026-0006', name: 'invoice-search-order-wo-de-1280' },
+  ]) {
+    test(`WHEN the search is the origin order number ${search} THEN the invoice ${found} is listed`, async ({ page }, testInfo) => {
+      const problems = await openSearch(page, search);
+      await expect(page.getByText(found)).toBeVisible();
+      await expect(page.getByText(other)).toHaveCount(0);
+      await expect(page.getByText('RE-2026-0008')).toHaveCount(0);
+      await attach(page, testInfo, name);
+      expect(problems).toEqual([]);
+    });
+  }
+
   test('WHEN the search is 1.068,00 THEN the invoice with that gross total is listed', async ({ page }, testInfo) => {
-    await openSearch(page, '1.068,00');
+    const problems = await openSearch(page, '1.068,00');
     await expect(page.getByText('RE-2026-0007')).toBeVisible();
     await expect(page.getByText('RE-2026-0006')).toHaveCount(0);
     await attach(page, testInfo, 'invoice-search-amount-de-1280');
+    expect(problems).toEqual([]);
   });
 
   test('WHEN nothing matches the search THEN the empty state is shown', async ({ page }, testInfo) => {
-    await openSearch(page, 'XY-99999ZZ');
+    const problems = await openSearch(page, 'XY-99999ZZ');
     await expect(page.getByText('RE-2026-0006')).toHaveCount(0);
     await expect(page.getByRole('cell', { name: DE_COMMON.dataTable.noResults })).toBeVisible();
     await attach(page, testInfo, 'invoice-search-empty-de-1280');
+    expect(problems).toEqual([]);
   });
 
-  test('WHEN the default sort is used THEN the search term is sent to the cursor API', async ({ page }, testInfo) => {
-    const requests = await mockCursorList(page, { path: '/api/sales/invoices', rows: invoiceRows, unpaged: 'array' });
+  test('WHEN the default sort is used THEN the search term is sent to the cursor API and its result is listed', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page);
+    await mockShellRequests(page);
+    const requests = await mockCursorList(page, {
+      path: '/api/sales/invoices',
+      rows: invoiceRows,
+      unpaged: 'array',
+      filterRows: (rows, params) => rows.filter((row) => Number(row.total_gross) === Number(params.get('search'))),
+    });
     await new AutoCorePage(page, DE_SALES.invoices.list.newInvoice).navigate('/sales/invoices?search=1068');
-    await expect(page.getByText('RE-2026-0006').or(page.getByText('RE-2026-0007')).first()).toBeVisible();
+    await expect(page.getByText('RE-2026-0007')).toBeVisible();
+    await expect(page.getByText('RE-2026-0006')).toHaveCount(0);
     const cursorRequest = requests.list.find((url) => url.searchParams.get('pagination') === 'cursor');
     expect(cursorRequest?.searchParams.get('search')).toBe('1068');
-    await testInfo.attach('invoice-search-cursor-amount-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+    await attach(page, testInfo, 'invoice-search-cursor-amount-de-1280');
+    expect(problems).toEqual([]);
   });
 });
