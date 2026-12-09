@@ -133,6 +133,7 @@
     "emptyMechanicHint": "Aufgabentitel, Kennzeichen oder Auftragsnummer versuchen.",
     "unavailable": "Suche vorübergehend nicht verfügbar.",
     "groupUnavailable": "Diese Ergebnisse sind vorübergehend nicht verfügbar.",
+    "didYouMean": "Meinten Sie …",
     "part": {
       "quantity": "{{quantity}} Stk.",
       "noBin": "Kein Platz",

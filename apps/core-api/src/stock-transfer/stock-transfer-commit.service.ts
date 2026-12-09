@@ -137,6 +137,7 @@ export class StockTransferCommitService {
     }
     return serializeStockTransfer(transfer, {
       includeSourceBin: access.accessBySite.has(transfer.from_site_id),
+      viewerUserId: access.userId,
     });
   }
 

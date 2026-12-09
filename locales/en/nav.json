@@ -133,6 +133,7 @@
     "emptyMechanicHint": "Try a task title, plate or order number.",
     "unavailable": "Search is temporarily unavailable.",
     "groupUnavailable": "These results are temporarily unavailable.",
+    "didYouMean": "Did you mean …",
     "part": {
       "quantity": "{{quantity}} pcs",
       "noBin": "No bin",

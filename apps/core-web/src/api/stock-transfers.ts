@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { i18n } from "@/lib/i18n";
 import { fetchWithAuth } from "./client";
-import { getErrorMessageFromResponse as getErrorMessage } from "@/lib/error-utils";
+import { throwHttpError } from "@/lib/error-utils";
 import type { components } from "./generated/openapi";
 
 export const stockTransferKeys = {
@@ -34,9 +34,8 @@ const STOCK_TRANSFER_API = "/api/stock-transfers";
 
 async function parseStockTransferResponse(response: Response, fallbackMessage: string) {
   if (!response.ok) {
-    throw Object.assign(new Error(await getErrorMessage(response, fallbackMessage)), {
-      status: response.status,
-    });
+    // Keeps the body (`code`, `lineId`, params) so the page can name the failing position.
+    await throwHttpError(response, fallbackMessage);
   }
   return (await response.json()) as StockTransfer;
 }

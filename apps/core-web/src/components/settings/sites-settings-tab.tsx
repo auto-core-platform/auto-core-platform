@@ -15,6 +15,7 @@ import { SiteFormDialog } from '@/components/settings/site-form-dialog'
 import { useSiteEditor } from '@/components/settings/use-site-editor'
 import { DeactivateSiteDialog, SiteActions } from '@/components/settings/site-actions'
 import { SitesTable } from '@/components/settings/sites-table'
+import { RemoveMembershipDialog } from '@/components/settings/remove-membership-dialog'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import {
@@ -70,6 +71,7 @@ export function SitesSettingsTab() {
   const addMembership = useAddSiteMembership()
   const removeMembership = useRemoveSiteMembership()
   const [userToAdd, setUserToAdd] = React.useState('')
+  const [memberToRemove, setMemberToRemove] = React.useState<{ userId: string; name: string } | null>(null)
   const [confirmDeactivate, setConfirmDeactivate] = React.useState(false)
   const editor = useSiteEditor((site) => setSelectedSiteId(site.id))
 
@@ -189,7 +191,7 @@ export function SitesSettingsTab() {
                         variant="outline"
                         size="sm"
                         disabled={removeMembership.isPending}
-                        onClick={() => void handleRemoveMembership(membership.user_id)}
+                        onClick={() => setMemberToRemove({ userId: membership.user_id, name: memberLabel(membership.user) })}
                       >
                         {t('sites.memberships.remove')}
                       </Button>
@@ -212,6 +214,13 @@ export function SitesSettingsTab() {
         onChange={editor.setForm}
         onOpenChange={(open) => !open && editor.close()}
         onSubmit={() => void editor.submit()}
+      />
+
+      <RemoveMembershipDialog
+        member={memberToRemove}
+        siteName={selectedSite?.name}
+        onClose={() => setMemberToRemove(null)}
+        onConfirm={(userId) => void handleRemoveMembership(userId)}
       />
 
       <DeactivateSiteDialog

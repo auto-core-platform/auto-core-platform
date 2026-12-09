@@ -76,6 +76,9 @@ export class StockTransferResponseDto {
   @ApiProperty()
   requestedByUserId!: string;
 
+  @ApiProperty()
+  requestedByMe!: boolean;
+
   @ApiProperty({ type: String, nullable: true })
   approvedByUserId!: string | null;
 

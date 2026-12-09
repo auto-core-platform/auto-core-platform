@@ -1187,9 +1187,24 @@ describe('StockTransferService', () => {
         },
       ]);
 
-      await expect(service.ship(transferId, shipDto)).rejects.toBeInstanceOf(
-        UnprocessableEntityException,
-      );
+      tx.storageLocation.findMany.mockResolvedValue([
+        {
+          id: sourceBinId,
+          code: 'WH-VIE-01-A01',
+          site_id: fromSiteId,
+          type: LocationType.bin,
+          deletedAt: null,
+        },
+      ]);
+
+      const error = await service.ship(transferId, shipDto).catch((e) => e);
+      expect(error).toBeInstanceOf(UnprocessableEntityException);
+      expect(error.getResponse()).toMatchObject({
+        code: 'STOCK_TRANSFER_INSUFFICIENT_STOCK',
+        lineId: 'line-1',
+        locationCode: 'WH-VIE-01-A01',
+        available: '2',
+      });
     });
 
     it('requires every positive-approved line to be included (ruling 29)', async () => {
@@ -1405,7 +1420,7 @@ describe('StockTransferService', () => {
     ])('replays the winner response after %s', async (_label, loserError) => {
       const winnerResponse = serializeStockTransfer(
         buildTransfer({ status: StockTransferStatus.COMPLETED, version: 2 }),
-        { includeSourceBin: true },
+        { includeSourceBin: true, viewerUserId: userId },
       );
       prisma.stockTransferCommand.findFirst
         .mockResolvedValueOnce(null)
@@ -1477,12 +1492,22 @@ describe('StockTransferService', () => {
         })
         .mockResolvedValue(frozen);
 
-      await expect(
-        service.receive(transferId, {
+      tx.storageLocation.findMany.mockResolvedValue([
+        { id: 'bin-frozen', code: 'WH-GRZ-01-B07' },
+      ]);
+
+      const error = await service
+        .receive(transferId, {
           ...receiveDto,
           lines: [{ id: 'line-1', receiveQty: 2, destLocationId: destBinId }],
-        }),
-      ).rejects.toBeInstanceOf(UnprocessableEntityException);
+        })
+        .catch((e) => e);
+      expect(error).toBeInstanceOf(UnprocessableEntityException);
+      expect(error.getResponse()).toMatchObject({
+        code: 'STOCK_TRANSFER_DEST_BIN_FROZEN',
+        lineId: 'line-1',
+        locationCode: 'WH-GRZ-01-B07',
+      });
     });
 
     it('rejects a receive quantity above the outstanding shipped quantity', async () => {
@@ -1492,12 +1517,18 @@ describe('StockTransferService', () => {
         .mockResolvedValueOnce(over)
         .mockResolvedValue(over);
 
-      await expect(
-        service.receive(transferId, {
+      const error = await service
+        .receive(transferId, {
           ...receiveDto,
           lines: [{ id: 'line-1', receiveQty: 6, destLocationId: destBinId }],
-        }),
-      ).rejects.toBeInstanceOf(UnprocessableEntityException);
+        })
+        .catch((e) => e);
+      expect(error).toBeInstanceOf(UnprocessableEntityException);
+      expect(error.getResponse()).toMatchObject({
+        code: 'STOCK_TRANSFER_RECEIVE_EXCEEDS_OUTSTANDING',
+        lineId: 'line-1',
+        outstanding: '5',
+      });
     });
 
     it('redacts the source bin for a to-site-only receiver (ruling 43)', async () => {

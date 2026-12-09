@@ -31,6 +31,11 @@ import {
   assertSourceBinsValid,
   assertUniqueLineIds,
 } from './stock-transfer-line-validation.helpers.js';
+import {
+  lineSku,
+  loadLocationCodes,
+  transferError,
+} from './stock-transfer-errors.js';
 import { StockTransferQueryService } from './stock-transfer-query.service.js';
 import { StockTransferSiteLockService } from './stock-transfer-site-lock.service.js';
 import { attachLineBins } from './stock-transfer-bins.js';
@@ -395,6 +400,8 @@ export class StockTransferMutationService {
           [...frozenSourceByLine.entries()].map(([lineId, locationId]) => {
             const line = linesById.get(lineId)!;
             return {
+              lineId,
+              sku: lineSku(line),
               itemId: line.catalog_item_id,
               locationId,
               quantity: line.approved_qty,
@@ -497,29 +504,51 @@ export class StockTransferMutationService {
           for (const update of dto.lines) {
             const line = linesById.get(update.id);
             if (!line) {
-              throw new UnprocessableEntityException(
+              throw transferError(
+                'STOCK_TRANSFER_LINE_NOT_IN_TRANSFER',
                 `Line ${update.id} does not belong to this transfer.`,
+                { lineId: update.id },
               );
             }
             if (line.shipped_qty.eq(0)) {
-              throw new UnprocessableEntityException(
+              throw transferError(
+                'STOCK_TRANSFER_NOTHING_SHIPPED',
                 `Line ${update.id} has nothing shipped to receive.`,
+                { lineId: update.id, sku: lineSku(line) },
               );
             }
             const outstanding = line.shipped_qty
               .minus(line.received_qty)
               .minus(line.returned_qty);
             if (outstanding.lt(update.receiveQty)) {
-              throw new UnprocessableEntityException(
-                `Receive quantity exceeds the outstanding shipped quantity for line ${update.id}.`,
+              throw transferError(
+                'STOCK_TRANSFER_RECEIVE_EXCEEDS_OUTSTANDING',
+                'Receive quantity exceeds the outstanding shipped quantity.',
+                {
+                  lineId: update.id,
+                  sku: lineSku(line),
+                  outstanding: outstanding.toString(),
+                },
               );
             }
             if (
               line.dest_location_id &&
               line.dest_location_id !== update.destLocationId
             ) {
-              throw new UnprocessableEntityException(
-                `Destination bin for line ${update.id} is frozen; received quantity must go to ${line.dest_location_id}.`,
+              const codes = await loadLocationCodes(
+                tx,
+                access.tenantId,
+                transfer.to_site_id,
+                [line.dest_location_id],
+              );
+              throw transferError(
+                'STOCK_TRANSFER_DEST_BIN_FROZEN',
+                'Destination bin of the line is frozen; received quantity must go to the frozen bin.',
+                {
+                  lineId: update.id,
+                  sku: lineSku(line),
+                  locationCode: codes.get(line.dest_location_id) ?? '',
+                },
               );
             }
           }
@@ -661,21 +690,31 @@ export class StockTransferMutationService {
           for (const update of dto.lines) {
             const line = linesById.get(update.id);
             if (!line) {
-              throw new UnprocessableEntityException(
+              throw transferError(
+                'STOCK_TRANSFER_LINE_NOT_IN_TRANSFER',
                 `Line ${update.id} does not belong to this transfer.`,
+                { lineId: update.id },
               );
             }
             if (line.shipped_qty.eq(0) || !line.source_location_id) {
-              throw new UnprocessableEntityException(
+              throw transferError(
+                'STOCK_TRANSFER_NOTHING_SHIPPED',
                 `Line ${update.id} has no shipped stock to return.`,
+                { lineId: update.id, sku: lineSku(line) },
               );
             }
             const unreceived = line.shipped_qty
               .minus(line.received_qty)
               .minus(line.returned_qty);
             if (unreceived.lt(update.returnQty)) {
-              throw new UnprocessableEntityException(
-                `Return quantity exceeds the unreceived quantity for line ${update.id}.`,
+              throw transferError(
+                'STOCK_TRANSFER_RETURN_EXCEEDS_UNRECEIVED',
+                'Return quantity exceeds the unreceived quantity.',
+                {
+                  lineId: update.id,
+                  sku: lineSku(line),
+                  outstanding: unreceived.toString(),
+                },
               );
             }
           }
@@ -851,22 +890,35 @@ function assertApprovalLines(
   updates: ApproveStockTransferLineDto[],
   linesById: ReadonlyMap<
     string,
-    { id: string; requested_qty: Decimal; source_location_id: string | null }
+    {
+      id: string;
+      requested_qty: Decimal;
+      source_location_id: string | null;
+      catalog_item?: { sku: string } | null;
+    }
   >,
 ): void {
   for (const update of updates) {
     const line = linesById.get(update.id);
     if (!line) {
-      throw new UnprocessableEntityException(
+      throw transferError(
+        'STOCK_TRANSFER_LINE_NOT_IN_TRANSFER',
         `Line ${update.id} does not belong to this transfer.`,
+        { lineId: update.id },
       );
     }
     const approvedQty = new Decimal(
       update.approvedQty ?? line.requested_qty.toNumber(),
     );
     if (approvedQty.lt(0) || approvedQty.gt(line.requested_qty)) {
-      throw new UnprocessableEntityException(
-        `approvedQty must be between 0 and requestedQty for line ${line.id}.`,
+      throw transferError(
+        'STOCK_TRANSFER_APPROVED_QTY_INVALID',
+        'approvedQty must be between 0 and requestedQty.',
+        {
+          lineId: line.id,
+          sku: lineSku(line),
+          requested: line.requested_qty.toString(),
+        },
       );
     }
     if (
@@ -874,8 +926,10 @@ function assertApprovalLines(
       line.source_location_id &&
       line.source_location_id !== update.sourceLocationId
     ) {
-      throw new UnprocessableEntityException(
-        `Source bin for line ${line.id} is already set and cannot be changed.`,
+      throw transferError(
+        'STOCK_TRANSFER_SOURCE_BIN_FROZEN',
+        'Source bin of the line is already set and cannot be changed.',
+        { lineId: line.id, sku: lineSku(line) },
       );
     }
   }
@@ -894,8 +948,10 @@ function resolveShipSources(
   for (const [lineId, update] of bodyById) {
     const line = linesById.get(lineId);
     if (!line) {
-      throw new UnprocessableEntityException(
+      throw transferError(
+        'STOCK_TRANSFER_LINE_NOT_IN_TRANSFER',
         `Line ${lineId} does not belong to this transfer.`,
+        { lineId },
       );
     }
     const sourceLocationId = resolveShipSource(line, update.sourceLocationId);
@@ -910,6 +966,7 @@ type ShipSourceLine = {
   id: string;
   approved_qty: Decimal;
   source_location_id: string | null;
+  catalog_item?: { sku: string } | null;
 };
 
 function assertShipCoversApprovedLines(
@@ -918,14 +975,17 @@ function assertShipCoversApprovedLines(
 ): void {
   const positiveLines = lines.filter((line) => line.approved_qty.gt(0));
   if (positiveLines.length === 0) {
-    throw new UnprocessableEntityException(
+    throw transferError(
+      'STOCK_TRANSFER_SHIP_NO_APPROVED_LINES',
       'At least one line must have approved_qty > 0 to ship.',
     );
   }
   for (const line of positiveLines) {
     if (!bodyById.has(line.id)) {
-      throw new UnprocessableEntityException(
-        `Line ${line.id} has approved qty and must be included in the ship request.`,
+      throw transferError(
+        'STOCK_TRANSFER_SHIP_LINE_MISSING',
+        'Line has approved qty and must be included in the ship request.',
+        { lineId: line.id, sku: lineSku(line) },
       );
     }
   }
@@ -938,16 +998,20 @@ function resolveShipSource(
 ): string | null {
   if (line.approved_qty.eq(0)) {
     if (requestedSourceLocationId) {
-      throw new UnprocessableEntityException(
-        `Line ${line.id} has no approved qty; a source bin cannot be set.`,
+      throw transferError(
+        'STOCK_TRANSFER_SHIP_NO_SOURCE_ALLOWED',
+        'Line has no approved qty; a source bin cannot be set.',
+        { lineId: line.id, sku: lineSku(line) },
       );
     }
     return null;
   }
   const sourceLocationId = requestedSourceLocationId ?? line.source_location_id;
   if (!sourceLocationId) {
-    throw new UnprocessableEntityException(
-      `Line ${line.id} requires sourceLocationId to ship.`,
+    throw transferError(
+      'STOCK_TRANSFER_SHIP_SOURCE_REQUIRED',
+      'Line requires sourceLocationId to ship.',
+      { lineId: line.id, sku: lineSku(line) },
     );
   }
   if (
@@ -955,8 +1019,10 @@ function resolveShipSource(
     requestedSourceLocationId &&
     line.source_location_id !== requestedSourceLocationId
   ) {
-    throw new UnprocessableEntityException(
-      `Source bin for line ${line.id} is frozen and cannot be changed.`,
+    throw transferError(
+      'STOCK_TRANSFER_SOURCE_BIN_FROZEN',
+      'Source bin of the line is frozen and cannot be changed.',
+      { lineId: line.id, sku: lineSku(line) },
     );
   }
   return sourceLocationId;
