@@ -231,7 +231,8 @@
         "message": "The entered lines are not saved yet.",
         "stay": "Stay",
         "discard": "Discard"
-      }
+      },
+      "fieldAria": "{{field}}: {{label}}"
     }
   },
   "invoiceEditor": {

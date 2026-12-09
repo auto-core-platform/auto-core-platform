@@ -89,13 +89,16 @@ function LineRow({
     ? t('orders.create.lineNamed', { description, index: index + 1 })
     : t('orders.create.lineLabel', { index: index + 1 })
 
+  const fieldLabel = (column: 'description' | 'qty' | 'price') =>
+    t('orders.create.fieldAria', { field: t(`orders.create.columns.${column}`), label })
+
   return (
     <TableRow>
       <TableCell className="text-muted-foreground">{index + 1}</TableCell>
       <TableCell>
         <FormField control={form.control} name={`items.${index}.description`} render={({ field }) => (
             <>
-              <Input {...field} aria-invalid={Boolean(errors.description)} />
+              <Input {...field} aria-label={fieldLabel('description')} aria-invalid={Boolean(errors.description)} />
               {fieldError('description')}
             </>
           )}
@@ -107,7 +110,7 @@ function LineRow({
           name={`items.${index}.quantity`}
           render={({ field }) => (
             <>
-              <Input type="number" min="0.001" step="any" {...field} aria-invalid={Boolean(errors.quantity)} />
+              <Input type="number" min="0.001" step="any" {...field} aria-label={fieldLabel('qty')} aria-invalid={Boolean(errors.quantity)} />
               {fieldError('quantity')}
             </>
           )}
@@ -119,7 +122,7 @@ function LineRow({
           name={`items.${index}.unit_price`}
           render={({ field }) => (
             <>
-              <Input type="number" step="0.01" min="0" {...field} aria-invalid={Boolean(errors.unit_price)} />
+              <Input type="number" step="0.01" min="0" {...field} aria-label={fieldLabel('price')} aria-invalid={Boolean(errors.unit_price)} />
               {fieldError('unit_price')}
             </>
           )}

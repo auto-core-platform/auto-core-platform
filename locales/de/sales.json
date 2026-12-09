@@ -231,7 +231,8 @@
         "message": "Die erfassten Positionen sind noch nicht gespeichert.",
         "stay": "Bleiben",
         "discard": "Verwerfen"
-      }
+      },
+      "fieldAria": "{{field}}: {{label}}"
     }
   },
   "invoiceEditor": {
