@@ -2,6 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import {
   createMockCustomerDetailResponse,
+  createMockListResponse,
+  createMockStockTransfer,
   createMockWorkshopOrder,
 } from './utils/mock-factories';
 
@@ -84,6 +86,16 @@ async function mockSearch(
       body: groups.map((group) => `${JSON.stringify(group)}\n`).join(''),
     });
   });
+}
+
+/** Console errors, page errors, failed API requests and search responses >= 400 of the flow. */
+function collectErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('console', (message) => message.type() === 'error' && !message.text().startsWith('Failed to load resource') && errors.push(message.text()));
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('requestfailed', (request) => request.url().includes('/api/') && errors.push(`${request.method()} ${request.url()}`));
+  page.on('response', (response) => response.status() >= 400 && response.url().includes('/api/search') && errors.push(`${response.status()} ${response.url()}`));
+  return errors;
 }
 
 async function openPalette(page: Page) {
@@ -545,6 +557,14 @@ test.describe('AUT-663: global search palette', () => {
   test('AUT-1685: WHEN Cmd+K searches TR-2026-0006 THEN the transfer hit opens its detail', async ({ page }, testInfo) => {
     const requests: SearchRequest[] = []
     const id = 'a0000000-0000-4000-8000-0000000000a6'
+    const errors = collectErrors(page)
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/stock-transfers/${id}`), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(createMockStockTransfer({ id, transferNumber: 'TR-2026-0006', fromSiteName: 'Wien', toSiteName: 'Graz' })),
+      }),
+    )
     await mockSearch(page, requests, async () => [
       {
         type: 'stock_transfer',
@@ -568,16 +588,29 @@ test.describe('AUT-663: global search palette', () => {
         contentType: 'image/png',
       })
     }
-    await option.click()
+    await input.press('Enter')
     await expect(page).toHaveURL(new RegExp(`/stock-transfers/${id}$`))
+    await expect(page.getByText('TR-2026-0006').first()).toBeVisible()
+    expect(errors).toEqual([])
+    await testInfo.attach('stock-transfer-detail-after-palette-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
   })
 
   test('AUT-1685: WHEN Cmd+K searches "Umlager" on the dashboard THEN "Neue Umlagerung" opens the create dialog', async ({ page }, testInfo) => {
+    const errors = collectErrors(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockListResponse([])) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sites'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    )
     await mockSearch(page, [], async () => [])
     await page.goto('/dashboard')
 
     const input = await openPalette(page)
-    await input.fill('Neue Umlagerung')
+    await input.fill('Umlager')
     const action = page.getByRole('option', { name: /Neue Umlagerung/ })
     await expect(action).toBeVisible()
     await testInfo.attach('new-stock-transfer-action-palette-de-dashboard', {
@@ -586,6 +619,8 @@ test.describe('AUT-663: global search palette', () => {
     })
     await action.click()
     await expect(page).toHaveURL(/\/stock-transfers\?action=stockTransfer\.create/)
+    await expect(page.getByRole('dialog')).toBeVisible()
+    expect(errors).toEqual([])
   })
 
   test('keeps typed text in the input and filters the results', async ({ page }, testInfo) => {

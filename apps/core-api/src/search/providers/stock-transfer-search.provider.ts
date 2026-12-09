@@ -20,6 +20,7 @@ const SELECT = {
   transfer_number: true,
   status: true,
   from_site_id: true,
+  to_site_id: true,
   from_site: { select: { name: true } },
   to_site: { select: { name: true } },
 } as const;
@@ -33,6 +34,7 @@ type StockTransferRow = {
   transfer_number: string;
   status: StockTransferStatus;
   from_site_id: string;
+  to_site_id: string;
   from_site: { name: string };
   to_site: { name: string };
 };
@@ -60,7 +62,10 @@ function matchWhere(
 }
 
 /** Subtitle is `STATUS · From → To`; the web localizes the leading status value. */
-function toResult({ row, score }: ScoredRow<StockTransferRow>): SearchResult {
+function toResult(
+  { row, score }: ScoredRow<StockTransferRow>,
+  activeSiteId: string | null,
+): SearchResult {
   return {
     type: 'stock_transfer',
     id: row.id,
@@ -71,7 +76,8 @@ function toResult({ row, score }: ScoredRow<StockTransferRow>): SearchResult {
     ]),
     href: `/stock-transfers/${row.id}`,
     score,
-    siteId: row.from_site_id,
+    // An incoming transfer ranks like an outgoing one at the active site.
+    siteId: row.to_site_id === activeSiteId ? row.to_site_id : row.from_site_id,
   };
 }
 
@@ -83,9 +89,10 @@ export class StockTransferSearchProvider implements SearchProvider {
   constructor(private readonly prisma: PrismaService) {}
 
   async search(ctx: SearchContext): Promise<SearchResult[]> {
+    const scope = await ctx.getSiteScope();
     const rows = await collectSiteRanked<StockTransferRow>(
       ctx.limit,
-      await ctx.getSiteScope(),
+      scope,
       async (tier, siteIds) => {
         const match = matchWhere(ctx.tenantId, ctx.query, tier);
         if (!match) return [];
@@ -109,6 +116,6 @@ export class StockTransferSearchProvider implements SearchProvider {
       },
       tiersFor(ctx.query),
     );
-    return rows.map(toResult);
+    return rows.map((row) => toResult(row, scope.activeSiteId));
   }
 }

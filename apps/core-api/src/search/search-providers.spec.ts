@@ -313,6 +313,7 @@ const PROVIDER_FIXTURES: Record<SearchResultType, ProviderFixture> = {
       transfer_number: 'TR-2026-0006',
       status: 'REQUESTED',
       from_site_id: 'site-a',
+      to_site_id: 'site-b',
       from_site: { name: 'Wien' },
       to_site: { name: 'Graz' },
     },
@@ -1613,7 +1614,9 @@ describe('stock transfer provider', () => {
       'stock_transfer',
     ).search(ctx('0006'));
 
-    const wheres = findMany.mock.calls.map(([args]) => args.where.AND[0].transfer_number);
+    const wheres = findMany.mock.calls.map(
+      ([args]) => args.where.AND[0].transfer_number,
+    );
     expect(wheres).toContainEqual({ contains: '0006', mode: 'insensitive' });
   });
 
@@ -1633,13 +1636,28 @@ describe('stock transfer provider', () => {
 
     const emptyFind = jest.fn();
     const emptyHits = await provider(
-      createSearchProviders({ stockTransfer: { findMany: emptyFind } } as never),
+      createSearchProviders({
+        stockTransfer: { findMany: emptyFind },
+      } as never),
       'stock_transfer',
     ).search(
       ctx('TR-2026-0006', { siteScope: { activeSiteId: null, siteIds: [] } }),
     );
     expect(emptyHits).toEqual([]);
     expect(emptyFind).not.toHaveBeenCalled();
+  });
+
+  it('ranks an incoming transfer by the active destination site', async () => {
+    const findMany = jest.fn().mockResolvedValue([row]);
+    const hits = await provider(
+      createSearchProviders({ stockTransfer: { findMany } } as never),
+      'stock_transfer',
+    ).search(
+      ctx('TR-2026-0006', {
+        siteScope: { activeSiteId: 'site-b', siteIds: ['site-b'] },
+      }),
+    );
+    expect(hits[0].siteId).toBe('site-b');
   });
 
   it('matches a site name on either end of the transfer, scoped to the tenant', async () => {
@@ -1651,12 +1669,22 @@ describe('stock transfer provider', () => {
 
     const { where } = findMany.mock.calls[0][0];
     expect(where.AND[0].OR).toEqual([
-      { from_site: { tenant_id: 'tenant-a', name: expect.anything() } },
-      { to_site: { tenant_id: 'tenant-a', name: expect.anything() } },
+      {
+        from_site: {
+          tenant_id: 'tenant-a',
+          name: { equals: 'Graz', mode: 'insensitive' },
+        },
+      },
+      {
+        to_site: {
+          tenant_id: 'tenant-a',
+          name: { equals: 'Graz', mode: 'insensitive' },
+        },
+      },
     ]);
   });
 
-  it('excludes TECH and API_KEY', () => {
+  it('allows exactly OWNER, ADMIN, SALES and DEMO (no TECH, no API_KEY)', () => {
     const { allowedRoles } = provider(
       createSearchProviders({} as never),
       'stock_transfer',
