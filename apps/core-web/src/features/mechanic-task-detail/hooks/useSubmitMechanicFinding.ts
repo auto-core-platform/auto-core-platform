@@ -10,6 +10,11 @@ type UseSubmitMechanicFindingOptions = {
   disabled: boolean
   hasNotes: boolean
   notesValue?: string
+  mediaIds?: string[]
+  /** Photos currently attached; these (and only these) count as sent on success. */
+  attachedIds?: string[]
+  uploading?: boolean
+  onSent?: (sentIds: string[]) => void
   /** Latest finding already stored on the server (task detail), if any. */
   serverFinding?: SentFinding | null
   refetchTask?: () => Promise<unknown>
@@ -35,6 +40,10 @@ export function useSubmitMechanicFinding({
   notesValue = '',
   serverFinding = null,
   refetchTask,
+  mediaIds,
+  attachedIds = [],
+  uploading = false,
+  onSent,
   flushAndSaveNotes,
 }: UseSubmitMechanicFindingOptions) {
   const { t } = useTranslation('workshop')
@@ -47,10 +56,11 @@ export function useSubmitMechanicFinding({
   const unchangedSinceSent =
     current !== null && current.text === notesValue.trim()
   const canSubmit =
-    !disabled && hasNotes && !mutation.isPending && !unchangedSinceSent
+    !disabled && hasNotes && !uploading && !mutation.isPending && !unchangedSinceSent
 
   const submit = async () => {
     if (!canSubmit) return
+    const sentIds = attachedIds
     try {
       await flushAndSaveNotes()
     } catch (error) {
@@ -69,6 +79,8 @@ export function useSubmitMechanicFinding({
         taskId,
         payload: {
           command_id: commandId,
+          // Omitted: the server attaches all authorized task media; an empty list attaches none.
+          ...(mediaIds === undefined ? {} : { media_ids: mediaIds }),
         },
       })
       commandIdRef.current = null
@@ -77,6 +89,7 @@ export function useSubmitMechanicFinding({
         sentAt: response?.createdAt ?? new Date().toISOString(),
         status: response?.status ?? 'PENDING',
       })
+      onSent?.(sentIds)
       toast.success(t('mechanic.taskDetail.finding.toast.sentToAdvisor'))
       void refetchTask?.()
     } catch (error) {

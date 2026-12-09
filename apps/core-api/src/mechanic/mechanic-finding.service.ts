@@ -203,7 +203,7 @@ export class MechanicFindingService {
       mechanicId,
       taskId,
       task.workshop_order_id,
-      dto.media_ids ?? [],
+      dto.media_ids,
     );
 
     const traceId = dto.command_id ?? randomUUID();
@@ -429,7 +429,7 @@ export class MechanicFindingService {
     mechanicId: string,
     taskId: string,
     orderId: string,
-    requestedMediaIds: string[],
+    requestedMediaIds: string[] | undefined,
   ): Promise<FindingMediaRef[]> {
     const authorizedRows = await this.prisma.workshopMedia.findMany({
       where: {
@@ -451,7 +451,7 @@ export class MechanicFindingService {
       authorizedRows.map((row) => [row.id, row] as const),
     );
 
-    const uniqueRequested = [...new Set(requestedMediaIds)];
+    const uniqueRequested = [...new Set(requestedMediaIds ?? [])];
     for (const mediaId of uniqueRequested) {
       if (!authorizedById.has(mediaId)) {
         throw new UnprocessableEntityException(
@@ -460,10 +460,11 @@ export class MechanicFindingService {
       }
     }
 
+    // Missing list: all authorized task media. Explicit list (also empty): exactly those.
     const includeIds =
-      uniqueRequested.length > 0
-        ? uniqueRequested
-        : authorizedRows.map((row) => row.id);
+      requestedMediaIds === undefined
+        ? authorizedRows.map((row) => row.id)
+        : uniqueRequested;
 
     return includeIds
       .map((id) => authorizedById.get(id))

@@ -23,7 +23,7 @@ export class SubmitMechanicFindingDto {
     type: [String],
     format: 'uuid',
     description:
-      'Workshop media ids uploaded by this mechanic for the task. Foreign or closed-task media is rejected.',
+      'Workshop media ids uploaded by this mechanic for the task. Omitted: all authorized task media are attached. Empty list: no media. Foreign or closed-task media is rejected.',
   })
   @IsOptional()
   @IsArray()

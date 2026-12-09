@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -25,6 +26,7 @@ type DiagnosticsSectionProps = {
   submitFindingPending?: boolean
   sentFinding?: { sentAt: string; status: string } | null
   onSubmitFinding?: () => void
+  mediaSlot?: ReactNode
 }
 
 type SentFinding = NonNullable<DiagnosticsSectionProps['sentFinding']>
@@ -100,6 +102,7 @@ export function DiagnosticsSection({
   submitFindingPending = false,
   sentFinding = null,
   onSubmitFinding,
+  mediaSlot = null,
 }: DiagnosticsSectionProps) {
   const { t } = useTranslation('workshop')
 
@@ -131,6 +134,7 @@ export function DiagnosticsSection({
           className="min-h-11 w-full resize-y rounded-md border border-border bg-card px-3 py-2 text-base md:text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
           disabled={disabled}
         />
+        <div className="mt-4 empty:hidden">{mediaSlot}</div>
         {onSubmitFinding && (
           <FindingSubmitRow
             canSubmit={canSubmitFinding}
