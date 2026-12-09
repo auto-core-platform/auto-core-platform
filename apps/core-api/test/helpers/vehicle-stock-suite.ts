@@ -16,7 +16,7 @@ export const fiscalLockDate = `${new Date().getUTCFullYear() + 1}-12-31T00:00:00
 
 export function vin(tag: string) {
   return `WVW${tag
-    .replace(/[^A-Z0-9]/gi, 'X')
+    .replace(/[^A-HJ-NPR-Z0-9]/gi, 'X')
     .toUpperCase()
     .padEnd(14, '0')
     .slice(0, 14)}`;
