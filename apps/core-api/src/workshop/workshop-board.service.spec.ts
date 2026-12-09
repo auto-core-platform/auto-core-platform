@@ -93,6 +93,7 @@ describe('WorkshopBoardService.getBoardResources (AUT-1405)', () => {
         prisma as never,
         { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
         { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+        { appendInTx: jest.fn() },
       );
 
       const result = await service.getBoardResources();
