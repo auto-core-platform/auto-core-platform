@@ -28478,6 +28478,21 @@
           "quantity_available"
         ]
       },
+      "InventoryBrandVendorDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
       "InventoryVendorCostDto": {
         "type": "object",
         "properties": {
@@ -28565,23 +28580,11 @@
             "nullable": true
           },
           "brand_vendors": {
+            "description": "Vendors supplying the brand; only set when notVendorId is used.",
             "type": "array",
             "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string"
-                },
-                "name": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "id",
-                "name"
-              ]
-            },
-            "description": "Vendors supplying the brand; only set when notVendorId is used."
+              "$ref": "#/components/schemas/InventoryBrandVendorDto"
+            }
           },
           "price": {
             "type": "number"
@@ -28889,23 +28892,11 @@
             "nullable": true
           },
           "brand_vendors": {
+            "description": "Vendors supplying the brand; only set when notVendorId is used.",
             "type": "array",
             "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string"
-                },
-                "name": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "id",
-                "name"
-              ]
-            },
-            "description": "Vendors supplying the brand; only set when notVendorId is used."
+              "$ref": "#/components/schemas/InventoryBrandVendorDto"
+            }
           },
           "price": {
             "type": "number"
