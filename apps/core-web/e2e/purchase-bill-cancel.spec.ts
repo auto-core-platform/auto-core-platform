@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { DE_FINANCE } from './helpers/de-finance'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { createMockPurchaseBill, createMockVendor } from './utils/mock-factories'
+import { createMockListResponse, createMockPurchaseBill, createMockVendor } from './utils/mock-factories'
 import { contentClippedByAncestor, controlsShorterThan44, pageOverflow, PHONE_WIDTHS } from './utils/phone-layout'
 
 const BILL_ID = 'bill-cancel-1'
@@ -36,6 +36,18 @@ async function mockBill(page: Page, options: Options = {}) {
   })
   const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
 
+  // The vendor lookup behind the combobox and the receipts released by the cancel (AUT-1539).
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), async (route) => {
+    await route.fulfill(json(createMockListResponse([vendor])))
+  })
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${vendor.id}/unbilled-receipts`), async (route) => {
+    const released = state.status === 'CANCELLED'
+    await route.fulfill(json(released ? [{
+      purchaseOrderItemId: 'poi-1', purchaseOrderId: 'po-1', purchaseOrderNumber: 'PO-2026-001',
+      catalogItemId: 'cat-1', catalogItemName: 'Bremsbeläge vorne', quantityReceived: 2, quantityInvoiced: 0,
+      quantityPending: 2, lastUnitCost: 50,
+    }] : []))
+  })
   await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-invoices/${BILL_ID}/cancel`), async (route) => {
     const body = JSON.parse(route.request().postData() || '{}')
     requests.cancel.push(body)
@@ -125,6 +137,9 @@ test.describe('AUT-1539: Gebuchte Eingangsrechnung stornieren und als Entwurf ko
     await expect(page).toHaveURL(new RegExp(`/purchase-bills/${DRAFT_ID}$`))
     await expect(page.locator('input[value="UIA-ER-02"]')).toBeVisible()
     await expect(page.locator('input[value="Bremsbeläge vorne"]')).toBeVisible()
+    // supplier carried over, and the released receipt is selectable again
+    await expect(page.getByRole('combobox').filter({ hasText: 'Teile GmbH' })).toBeVisible()
+    await expect(page.getByText('1 offener Wareneingang gefunden')).toBeVisible()
     expect(requests.copy).toBe(1)
     await testInfo.attach('purchase-bill-copied-as-draft-de', { body: await page.screenshot(), contentType: 'image/png' })
   })

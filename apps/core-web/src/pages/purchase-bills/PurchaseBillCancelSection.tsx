@@ -116,10 +116,12 @@ export function PurchaseBillCancelControls({ invoice }: { invoice: PurchaseInvoi
         () => ({ id: invoice.id, status: invoice.status, activePaymentCount }),
         [invoice.id, invoice.status, activePaymentCount],
     )
+    const cancelList = useMemo(() => [actions.cancel], [actions])
+    const copyList = useMemo(() => [actions.copyAsDraft], [actions])
     const cancelContext = useMemo(() => ({ run: () => setDialogOpen(true) }), [])
     const copyContext = useMemo(() => ({ run: () => void copy.run() }), [copy])
-    usePublishCurrentRecordActions('purchase_bill', record, [actions.cancel], cancelContext, access, invoice.vendor_invoice_number)
-    usePublishCurrentRecordActions('purchase_bill', record, [actions.copyAsDraft], copyContext, access, invoice.vendor_invoice_number)
+    usePublishCurrentRecordActions('purchase_bill', record, cancelList, cancelContext, access, invoice.vendor_invoice_number)
+    usePublishCurrentRecordActions('purchase_bill', record, copyList, copyContext, access, invoice.vendor_invoice_number)
 
     return (
         <>
