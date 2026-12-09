@@ -16,6 +16,18 @@
       "description": "Ausgestellte Rechnungen und Rechnungsentwürfe aus allen Verkaufsbereichen.",
       "newInvoice": "Rechnung",
       "saveViewTitle": "Rechnungen",
+      "backlog": {
+        "title": "Abzurechnen ({{count}})",
+        "regionLabel": "Abgeschlossene Aufträge ohne Rechnung",
+        "salesOrder": "Kundenauftrag",
+        "workshopOrder": "Werkstattauftrag",
+        "createInvoice": "Rechnung erstellen",
+        "creating": "Wird erstellt…",
+        "createFailed": "Rechnung konnte nicht erstellt werden",
+        "loadFailed": "Abzurechnende Aufträge nicht ladbar",
+        "retry": "Erneut laden",
+        "more": "+ {{count}} weitere"
+      },
       "quickFilters": {
         "label": "Statusfilter",
         "draft": "Entwürfe",
@@ -199,6 +211,7 @@
       "releaseLinePicks": "Position zurücksetzen",
       "picksReleased": "Kommissionierung zurückgesetzt",
       "noItems": "Keine Positionen auf diesem Auftrag.",
+      "tableAria": "Auftragspositionen",
       "orderTotal": "Auftragssumme",
       "totalAmount": "Gesamtbetrag:"
     },
@@ -234,6 +247,7 @@
       "removeLineAria": "Position {{label}} entfernen",
       "totalAmount": "Gesamtbetrag:",
       "rowNumber": "#",
+      "tableAria": "Positionen",
       "errors": {
         "descriptionRequired": "Beschreibung fehlt",
         "quantityPositive": "Menge muss größer als 0 sein",

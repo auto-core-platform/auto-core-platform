@@ -43,7 +43,9 @@ function buildService(
 ) {
   const tenantContext = {
     getTenantId: jest.fn().mockResolvedValue('tenant-a'),
-    getAuthenticatedUser: jest.fn().mockReturnValue({ role }),
+    getAuthenticatedUser: jest
+      .fn()
+      .mockReturnValue({ role, userId: 'uid-1', email: 'm@example.test' }),
   };
   const siteContext = {
     tryGetSite: jest
@@ -65,20 +67,21 @@ describe('SearchService', () => {
   beforeEach(() => warn.mockClear());
 
   describe('role filter', () => {
+    const withoutMechanicTask = ALL_TYPES.filter((t) => t !== 'mechanic_task');
     const matrix: Record<string, SearchResultType[]> = {
-      OWNER: ALL_TYPES,
-      ADMIN: ALL_TYPES,
-      SALES: ALL_TYPES,
-      TECH: ['customer', 'vehicle', 'workshop_order'],
-      DEMO: ALL_TYPES,
+      OWNER: withoutMechanicTask,
+      ADMIN: withoutMechanicTask,
+      SALES: withoutMechanicTask,
+      TECH: ['mechanic_task'],
+      DEMO: withoutMechanicTask,
       API_KEY: [],
     };
     const providersFor = () =>
       ALL_TYPES.map((type) =>
         fakeProvider(
           type,
-          type === 'customer' || type === 'vehicle' || type === 'workshop_order'
-            ? ['OWNER', 'ADMIN', 'SALES', 'TECH', 'DEMO']
+          type === 'mechanic_task'
+            ? ['TECH']
             : ['OWNER', 'ADMIN', 'SALES', 'DEMO'],
         ),
       );
@@ -99,8 +102,10 @@ describe('SearchService', () => {
         q: 'max',
         types: ['invoice', 'customer'],
       });
-      expect(res.groups.map((g) => g.type)).toEqual(['customer']);
-      expect(providers[4].search).not.toHaveBeenCalled();
+      expect(res.groups.map((g) => g.type)).toEqual([]);
+      expect(
+        providers.find((p) => p.type === 'invoice')!.search,
+      ).not.toHaveBeenCalled();
     });
   });
 
@@ -139,10 +144,12 @@ describe('SearchService', () => {
         void service.search({ q: 'sample' }).then(completed);
         await jest.advanceTimersByTimeAsync(3000);
 
-        expect(completed).toHaveBeenCalledWith({ groups: [
-          { type: 'customer', results: [], error: 'unavailable' },
-          { type: 'part', results: [hit('part', 'p1', 1)] },
-        ] });
+        expect(completed).toHaveBeenCalledWith({
+          groups: [
+            { type: 'customer', results: [], error: 'unavailable' },
+            { type: 'part', results: [hit('part', 'p1', 1)] },
+          ],
+        });
       } finally {
         jest.useRealTimers();
       }
@@ -188,7 +195,10 @@ describe('SearchService', () => {
     const log = jest.spyOn(Logger.prototype, 'log').mockImplementation();
     try {
       const { service } = buildService(
-        [fakeProvider('vehicle', ['ADMIN']), fakeProvider('customer', ['ADMIN'])],
+        [
+          fakeProvider('vehicle', ['ADMIN']),
+          fakeProvider('customer', ['ADMIN']),
+        ],
         'ADMIN',
       );
       await service.search({ q: 'private-test-search' });
