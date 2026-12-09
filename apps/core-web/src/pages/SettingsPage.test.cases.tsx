@@ -131,20 +131,15 @@ describe('SettingsPage overview & subpage routing (AUT-1051)', () => {
     },
   )
 
-  it('AUT-1844: tells non-admin why the data import link lands on the overview', async () => {
-    accessState.role = 'SALES'
+  it.each([
+    ['unknown section', 'ADMIN', '/settings/does-not-exist'],
+    ['admin, custom fields off', 'ADMIN', '/settings/custom-fields'],
+    ['admin, webhooks off', 'ADMIN', '/settings/webhooks'],
+    ['mechanic, tyre storage hidden', 'TECH', '/settings/tyre-storage'],
+  ] as const)('AUT-1844: no admin-only hint for %s', async (_label, role, path) => {
+    accessState.role = role
     vi.mocked(toast.info).mockClear()
-    renderSettingsRouter('/settings/data-import?entity=SUPPLIER_PRICE_LIST&vendorId=v-1')
-
-    await waitFor(() => {
-      expect(screen.getByTestId('location-pathname')).toHaveTextContent('/settings')
-    })
-    expect(toast.info).toHaveBeenCalledWith(deSettings.page.sectionRestricted)
-  })
-
-  it('AUT-1844: does not toast for an unknown section', async () => {
-    vi.mocked(toast.info).mockClear()
-    renderSettingsRouter('/settings/does-not-exist')
+    renderSettingsRouter(path)
     await waitFor(() => {
       expect(screen.getByTestId('location-pathname')).toHaveTextContent('/settings')
     })

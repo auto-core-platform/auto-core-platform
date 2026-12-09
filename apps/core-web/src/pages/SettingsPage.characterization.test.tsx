@@ -235,7 +235,7 @@ describe('SettingsPage characterization: section resolution and redirects', () =
       })
       expect(screen.queryByText(content)).not.toBeInTheDocument()
       expect(screen.getByRole('searchbox', { name: deSettings.overview.searchLabel })).toBeVisible()
-      expect(toast.info).toHaveBeenCalledWith(deSettings.page.sectionRestricted)
+      expect(toast.info).toHaveBeenCalledWith(deSettings.page.sectionRestricted, { id: 'settings-section-restricted' })
     },
   )
 

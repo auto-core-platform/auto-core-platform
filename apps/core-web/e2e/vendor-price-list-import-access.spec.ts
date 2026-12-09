@@ -12,6 +12,13 @@ const json = (body: unknown) => ({ status: 200, contentType: 'application/json',
 async function openAs(page: Page, role: 'ADMIN' | 'SALES', path: string) {
   const consoleErrors: string[] = []
   page.on('pageerror', (error) => consoleErrors.push(error.message))
+  // Unmocked endpoints answer 502 without a backend, so only other console and network errors count.
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !message.text().includes('status of 502')) consoleErrors.push(message.text())
+  })
+  page.on('response', (response) => {
+    if (response.status() >= 400 && response.status() !== 502 && response.url().includes('/api/')) consoleErrors.push(`${response.status()} ${response.url()}`)
+  })
   await page.addInitScript((r) => window.localStorage.setItem('e2e-active-role', r), role)
   await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
     route.fulfill(json({
@@ -50,9 +57,13 @@ test.describe('AUT-1844 price list import access', () => {
   })
 
   test('SALES opening the import link gets a hint on the settings overview', async ({ page }, testInfo) => {
-    await openAs(page, 'SALES', '/settings/data-import?entity=SUPPLIER_PRICE_LIST&vendorId=' + VENDOR_ID)
+    const errors = await openAs(page, 'SALES', '/settings/data-import?entity=SUPPLIER_PRICE_LIST&vendorId=' + VENDOR_ID)
     await expect(page).toHaveURL(/\/settings$/)
-    await expect(page.getByText(DE_SETTINGS.page.sectionRestricted)).toBeVisible()
+    const toastEl = page.locator('[data-sonner-toast]').filter({ hasText: DE_SETTINGS.page.sectionRestricted })
+    await expect(toastEl).toBeVisible()
+    await expect(toastEl).toHaveAttribute('data-mounted', 'true')
+    await page.waitForTimeout(500)
     await shot(page, testInfo, 'settings-section-restricted-hint-de')
+    expect(errors).toEqual([])
   })
 })
