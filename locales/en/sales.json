@@ -91,7 +91,10 @@
         "total": "Total",
         "paid": "Paid",
         "outstanding": "Outstanding"
-      }
+      },
+      "vehicle": "Vehicle",
+      "workshopOrder": "Workshop order",
+      "salesOrder": "Sales order"
     },
     "draft": {
       "notFound": "Invoice not found",

@@ -91,7 +91,10 @@
         "total": "Summe",
         "paid": "Bezahlt",
         "outstanding": "Offen"
-      }
+      },
+      "vehicle": "Fahrzeug",
+      "workshopOrder": "Werkstattauftrag",
+      "salesOrder": "Kundenauftrag"
     },
     "draft": {
       "notFound": "Rechnung nicht gefunden",
