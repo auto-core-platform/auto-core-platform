@@ -1,4 +1,4 @@
-import { test, expect, type Page, type TestInfo } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { DE_FINANCE } from "./helpers/de-finance";
 import { expectNoPageScroll } from "./utils/phone-layout";
 import { trackErrors } from "./utils/track-errors";
@@ -10,9 +10,6 @@ const ORDER_NUMBER = "PO-2026-0006";
 async function open(page: Page) {
   await openPurchaseOrder(page, DE_FINANCE.purchaseOrders.list.create, ORDER_NUMBER);
 }
-
-const attach = async (page: Page, testInfo: TestInfo, name: string) =>
-  testInfo.attach(name, { body: await page.screenshot(), contentType: "image/png" });
 
 const costButton = (page: Page) => page.getByRole("button", { name: new RegExp(`^${detail.editCost}:`) });
 const costInput = (page: Page) => page.getByRole("textbox", { name: detail.editCost });
@@ -50,7 +47,10 @@ for (const viewport of [
       await expect(costButton(page)).toContainText("17,50");
       await expect(toast).toHaveAttribute("data-mounted", "true");
       await page.waitForTimeout(400);
-      await attach(page, testInfo, `po-unit-cost-saved-de-${viewport.name}`);
+      await testInfo.attach(`po-unit-cost-saved-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
       expect(errors).toEqual([]);
     });
 
@@ -123,7 +123,10 @@ for (const viewport of [
       await locked.getByTestId("po-cost-locked-hint").click();
       await expect(page.getByRole("dialog", { name: detail.editCost })).toContainText(detail.costLockedReceived);
       expect(patches).toEqual([]);
-      await attach(page, testInfo, `po-unit-cost-locked-de-${viewport.name}`);
+      await testInfo.attach(`po-unit-cost-locked-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
     });
   });
 }
