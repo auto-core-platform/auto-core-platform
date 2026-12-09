@@ -12,6 +12,8 @@ import { formatDate } from '@/lib/format'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import { runPurchaseOrderDetailMarkSent } from '@/features/actions/purchasing-vendor-actions'
 import PurchaseOrderDetail from './PurchaseOrderDetail'
+import { todayInputValue } from '@/lib/date-utils'
+import { PurchaseOrderReceipts } from './PurchaseOrderReceipts'
 
 registerGermanUiForTests()
 import * as purchaseOrderApi from '@/api/purchase-orders'
@@ -109,6 +111,11 @@ describe('PurchaseOrderDetail autosave', () => {
     })
     asMock(purchaseOrderApi.useDeletePOItem).mockReturnValue({
       mutate: vi.fn(),
+    })
+    asMock(purchaseOrderApi.usePurchaseOrderReceipts).mockReturnValue({
+      data: [],
+      isLoading: false,
+      isError: false,
     })
     asMock(purchaseOrderApi.useReceiveGoods).mockReturnValue({
       mutate: vi.fn(),
@@ -256,6 +263,11 @@ describe('PurchaseOrderDetail behavior', () => {
     })
     asMock(purchaseOrderApi.useAddPOItems).mockReturnValue({ mutate: addMutate, isPending: false })
     asMock(purchaseOrderApi.useDeletePOItem).mockReturnValue({ mutate: deleteMutate })
+    asMock(purchaseOrderApi.usePurchaseOrderReceipts).mockReturnValue({
+      data: [],
+      isLoading: false,
+      isError: false,
+    })
     asMock(purchaseOrderApi.useReceiveGoods).mockReturnValue({
       mutate: receiveMutate,
       isPending: false,
@@ -1069,7 +1081,11 @@ describe('PurchaseOrderDetail behavior', () => {
       fireEvent.click(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt }))
 
       expect(receiveMutate).toHaveBeenCalledWith(
-        { orderId: 'po-1', items: [{ itemId: 'item-1', quantity: 1 }] },
+        {
+          orderId: 'po-1',
+          items: [{ itemId: 'item-1', quantity: 1 }],
+          receivedOn: todayInputValue(),
+        },
         expect.any(Object),
       )
       expect(toast.success).toHaveBeenCalledWith(
@@ -1082,6 +1098,36 @@ describe('PurchaseOrderDetail behavior', () => {
       action.onClick()
       expect(navigateMock).toHaveBeenCalledWith('/purchase-invoices/new?vendorId=vendor-1&poId=po-1')
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    it('sends delivery note, delivery date and note of the receipt', () => {
+      succeedWith(receiveMutate)
+      const dialog = openDialog()
+      fireEvent.change(dialog.getByLabelText(detail.receiveDialog.deliveryNoteNumber), {
+        target: { value: ' LS-4711 ' },
+      })
+      fireEvent.change(dialog.getByLabelText(detail.receiveDialog.receivedOn), {
+        target: { value: '2020-01-15' },
+      })
+      fireEvent.change(dialog.getByLabelText(detail.receiveDialog.note), {
+        target: { value: 'Karton beschädigt' },
+      })
+      fireEvent.change(dialog.getByRole('spinbutton'), { target: { value: '1' } })
+      fireEvent.click(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt }))
+
+      expect(receiveMutate.mock.calls[0][0]).toEqual({
+        orderId: 'po-1',
+        items: [{ itemId: 'item-1', quantity: 1 }],
+        deliveryNoteNumber: 'LS-4711',
+        receivedOn: '2020-01-15',
+        note: 'Karton beschädigt',
+      })
+    })
+
+    it('prefills the delivery date with today and leaves the delivery note empty', () => {
+      const dialog = openDialog()
+      expect(dialog.getByLabelText(detail.receiveDialog.receivedOn)).toHaveValue(todayInputValue())
+      expect(dialog.getByLabelText(detail.receiveDialog.deliveryNoteNumber)).toHaveValue('')
     })
 
     it('asks accept or return for a quantity above the rest and blocks the receipt until chosen', () => {
@@ -1106,7 +1152,11 @@ describe('PurchaseOrderDetail behavior', () => {
       fireEvent.click(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt }))
 
       expect(receiveMutate).toHaveBeenCalledWith(
-        { orderId: 'po-1', items: [{ itemId: 'item-1', quantity: 3, overDelivery: decision }] },
+        {
+          orderId: 'po-1',
+          items: [{ itemId: 'item-1', quantity: 3, overDelivery: decision }],
+          receivedOn: todayInputValue(),
+        },
         expect.any(Object),
       )
     })
@@ -1164,7 +1214,12 @@ describe('PurchaseOrderDetail behavior', () => {
         fireEvent.click(await screen.findByRole('option', { name: /WH-VIE-01/ }))
         fireEvent.click(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt }))
         expect(receiveMutate).toHaveBeenCalledWith(
-          { orderId: 'po-1', items: [{ itemId: 'item-1', quantity: 1 }], warehouseRootId: 'wh-parts' },
+          {
+            orderId: 'po-1',
+            items: [{ itemId: 'item-1', quantity: 1 }],
+            receivedOn: todayInputValue(),
+            warehouseRootId: 'wh-parts',
+          },
           expect.any(Object),
         )
       })
@@ -1248,5 +1303,65 @@ describe('PurchaseOrderDetail behavior', () => {
       fireEvent.click(screen.getByRole('button', { name: 'load-order' }))
       expect(searchInput()).toHaveFocus()
     })
+  })
+})
+
+describe('PurchaseOrderReceipts', () => {
+  const po = {
+    ...draftPurchaseOrder,
+    status: 'PARTIAL',
+    items: [{ ...draftPurchaseOrder.items[0], id: 'item-1', quantity: 10, quantity_received: 6 }],
+  }
+  const renderReceipts = (query: unknown) => {
+    asMock(purchaseOrderApi.usePurchaseOrderReceipts).mockReturnValue(query)
+    return render(<PurchaseOrderReceipts po={po as never} />)
+  }
+
+  afterEach(() => cleanup())
+
+  it('lists the receipts with date, delivery note, quantities, note and user in the order given', () => {
+    renderReceipts({
+      isLoading: false,
+      isError: false,
+      data: [
+        {
+          id: 'r1',
+          delivery_note_number: 'LS-4711',
+          received_on: '2026-12-01',
+          note: 'Karton beschädigt',
+          received_by: { id: 'u1', name: 'Anna Teile' },
+          createdAt: '2026-12-01T09:00:00.000Z',
+          lines: [{ purchase_order_item_id: 'item-1', quantity: 4 }],
+        },
+        {
+          id: 'r2',
+          delivery_note_number: null,
+          received_on: '2026-12-03',
+          note: null,
+          received_by: null,
+          createdAt: '2026-12-03T09:00:00.000Z',
+          lines: [{ purchase_order_item_id: 'item-1', quantity: 2 }],
+        },
+      ],
+    })
+
+    const rows = within(screen.getByTestId('purchase-order-receipts')).getAllByRole('listitem')
+    expect(rows).toHaveLength(2)
+    expect(within(rows[0]).getByText(formatDate('2026-12-01'))).toBeInTheDocument()
+    expect(within(rows[0]).getByText('LS-4711')).toBeInTheDocument()
+    expect(within(rows[0]).getByText('4 × BRK-001')).toBeInTheDocument()
+    expect(within(rows[0]).getByText('Karton beschädigt')).toBeInTheDocument()
+    expect(within(rows[0]).getByText('Anna Teile')).toBeInTheDocument()
+    expect(within(rows[1]).getByText(detail.receipts.noDeliveryNote)).toBeInTheDocument()
+  })
+
+  it('shows the empty state without receipts', () => {
+    renderReceipts({ isLoading: false, isError: false, data: [] })
+    expect(screen.getByText(detail.receipts.empty)).toBeInTheDocument()
+  })
+
+  it('shows an error message when the receipts cannot be loaded', () => {
+    renderReceipts({ isLoading: false, isError: true, data: undefined })
+    expect(screen.getByRole('alert')).toHaveTextContent(detail.receipts.loadError)
   })
 })

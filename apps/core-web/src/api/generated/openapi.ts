@@ -313,6 +313,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory/stock-at-site": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Available stock of up to 50 items at one site of the tenant */
+        get: operations["InventoryController_stockAtSite"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inventory/capped-count": {
         parameters: {
             query?: never;
@@ -552,6 +569,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["PurchaseController_receiveItems"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchase-orders/{id}/receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PurchaseController_listReceipts"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1293,6 +1326,38 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["InvoicesController_updateDiscounts"];
+        trace?: never;
+    };
+    "/api/invoices/{id}/regenerate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["InvoicesController_regenerate"];
+        trace?: never;
+    };
+    "/api/invoices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["InvoicesController_discard"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/invoices/{id}/issue": {
@@ -2262,6 +2327,22 @@ export interface paths {
         get: operations["BankReconciliationController_listImports"];
         put?: never;
         post: operations["BankReconciliationController_importStatement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bank-reconciliation/transactions/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BankReconciliationController_transactionSummary"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3715,6 +3796,22 @@ export interface paths {
         get: operations["VehiclePurchaseController_findAll"];
         put?: never;
         post: operations["VehiclePurchaseController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-purchases/vin-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehiclePurchaseController_checkVin"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5953,6 +6050,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/hr/leave/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview chargeable days and remaining leave before booking (employeeId: OWNER/ADMIN only) */
+        get: operations["HrController_previewLeave"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/hr/leave/{id}": {
         parameters: {
             query?: never;
@@ -6166,6 +6280,23 @@ export interface paths {
         };
         /** Get a stock transfer (404 without membership on from or to; source bins redacted without from-site access) */
         get: operations["StockTransferController_detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stock-transfers/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Timeline of a stock transfer: who did each step and when (names, same access as detail) */
+        get: operations["StockTransferController_history"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6528,6 +6659,22 @@ export interface paths {
         patch: operations["PlatformAdminController_update"];
         trace?: never;
     };
+    "/api/platform/tenants/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PlatformAdminController_findHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/platform/session": {
         parameters: {
             query?: never;
@@ -6604,6 +6751,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["TenantMemberController_resendInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tenant-members/{id}/sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TenantMemberController_getSites"];
+        put: operations["TenantMemberController_setSites"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -8747,6 +8910,11 @@ export interface components {
             exists: boolean;
             itemId: string | null;
         };
+        InventorySiteItemStockDto: {
+            catalog_item_id: string;
+            /** @description Available quantity at the requested site (staging/transit excluded); 0 when none */
+            quantity_available: number;
+        };
         CappedListCountResponseDto: {
             count: number;
             isCapped: boolean;
@@ -8777,6 +8945,8 @@ export interface components {
             value_source?: components["schemas"]["StockAdjustmentValueSource"] | null;
             override_reason?: string | null;
             created_by_user_id?: string | null;
+            created_by_name?: string | null;
+            balance_after?: string | null;
             reversal_of_transaction_id?: string | null;
             reversed_by_transaction_id?: string | null;
             /** Format: date-time */
@@ -9080,6 +9250,10 @@ export interface components {
             name: string;
             email: string;
             account_number: string;
+            payment_term_days?: number | null;
+            skonto_days?: number | null;
+            /** @description Decimal string */
+            skonto_percent?: string | null;
             supportedBrands?: components["schemas"]["BrandResponseDto"][];
             /** Format: date-time */
             createdAt: string;
@@ -9144,6 +9318,33 @@ export interface components {
              * @description Target warehouse of the receipt. Optional when the site has exactly one warehouse; required otherwise (RECEIPT_WAREHOUSE_REQUIRED).
              */
             warehouseRootId?: string;
+            /** @description Delivery note number of the paper delivery. */
+            deliveryNoteNumber?: string;
+            /**
+             * @description Delivery date (YYYY-MM-DD); defaults to today.
+             * @example 2026-12-09
+             */
+            receivedOn?: string;
+            note?: string;
+        };
+        PurchaseReceiptUserResponseDto: {
+            id: string;
+            name: string;
+        };
+        PurchaseReceiptLineResponseDto: {
+            purchase_order_item_id: string;
+            quantity: number;
+        };
+        PurchaseReceiptResponseDto: {
+            id: string;
+            delivery_note_number: string | null;
+            /** @example 2026-12-09 */
+            received_on: string;
+            note: string | null;
+            received_by: components["schemas"]["PurchaseReceiptUserResponseDto"] | null;
+            /** Format: date-time */
+            createdAt: string;
+            lines: components["schemas"]["PurchaseReceiptLineResponseDto"][];
         };
         PurchaseOrderPaginatedResponseDto: {
             data: components["schemas"]["PurchaseOrderResponseDto"][];
@@ -9228,6 +9429,8 @@ export interface components {
             vendorInvoiceNumber: string;
             invoiceDate: string;
             dueDate: string;
+            skontoDeadline?: string | null;
+            skontoPercent?: number | null;
             /** @description Gross total printed on the paper bill. Omit to keep, null to clear. */
             documentTotal?: number | null;
             items: components["schemas"]["CreatePurchaseInvoiceLineDto"][];
@@ -9301,6 +9504,9 @@ export interface components {
             invoice_date: string;
             /** Format: date-time */
             due_date: string;
+            skonto_deadline?: string | null;
+            /** @example 2.00 */
+            skonto_percent?: string | null;
             /** @example 100.00 */
             total_amount: string;
             /**
@@ -10055,6 +10261,10 @@ export interface components {
         };
         /** @enum {string} */
         InvoiceStatus: "DRAFT" | "FINALIZED" | "ISSUED" | "PAID" | "CANCELLED";
+        InvoiceOrderRefDto: {
+            /** @example SO-2026-1001 */
+            order_number: string;
+        };
         /**
          * @description Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on.
          * @enum {string}
@@ -10105,8 +10315,22 @@ export interface components {
             /** @example RE-D-1042 */
             draft_number?: string;
             status: components["schemas"]["InvoiceStatus"];
+            /**
+             * @description VAT rates a line of this invoice may carry (legal entity country, AUT-1607). Set on the detail response.
+             * @example [
+             *       20,
+             *       13,
+             *       10,
+             *       0
+             *     ]
+             */
+            allowed_tax_rates?: number[];
             sales_order_id?: string | null;
             workshop_order_id?: string | null;
+            /** @description Origin sales order number, searchable in the list. */
+            sales_order?: components["schemas"]["InvoiceOrderRefDto"] | null;
+            /** @description Origin workshop order number, searchable in the list. */
+            workshop_order?: components["schemas"]["InvoiceOrderRefDto"] | null;
             /** @description Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on. */
             cost_bearer?: components["schemas"]["CostBearer"];
             /** @description Warranty claim shown on WARRANTY/GOODWILL invoices. */
@@ -10217,8 +10441,22 @@ export interface components {
             /** @example RE-D-1042 */
             draft_number?: string;
             status: components["schemas"]["InvoiceStatus"];
+            /**
+             * @description VAT rates a line of this invoice may carry (legal entity country, AUT-1607). Set on the detail response.
+             * @example [
+             *       20,
+             *       13,
+             *       10,
+             *       0
+             *     ]
+             */
+            allowed_tax_rates?: number[];
             sales_order_id?: string | null;
             workshop_order_id?: string | null;
+            /** @description Origin sales order number, searchable in the list. */
+            sales_order?: components["schemas"]["InvoiceOrderRefDto"] | null;
+            /** @description Origin workshop order number, searchable in the list. */
+            workshop_order?: components["schemas"]["InvoiceOrderRefDto"] | null;
             /** @description Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on. */
             cost_bearer?: components["schemas"]["CostBearer"];
             /** @description Warranty claim shown on WARRANTY/GOODWILL invoices. */
@@ -11416,6 +11654,16 @@ export interface components {
             duplicateCount: number;
             deduplicated: boolean;
         };
+        BankTransactionSummaryDto: {
+            unmatchedCount: number;
+            /**
+             * @description Sum of the credit amounts not yet allocated.
+             * @example 2326.80
+             */
+            unmatchedOpenAmount: string;
+            matchedCount: number;
+            ignoredCount: number;
+        };
         /** @enum {string} */
         BankTransactionStatus: "UNMATCHED" | "MATCHED" | "IGNORED";
         BankTransactionAllocationDto: {
@@ -11590,6 +11838,9 @@ export interface components {
         SalesOrderInvoiceSummaryDto: {
             id: string;
             invoice_number?: string | null;
+            /** @description Draft number, shown until an invoice number is assigned. */
+            draft_number?: string;
+            status: components["schemas"]["InvoiceStatus"];
         };
         SalesOrderResponseDto: {
             customer_id: string;
@@ -14083,7 +14334,13 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        StartTaskDto: {
+            /** @description Clock in first when the mechanic is not clocked in. Without it, starting while clocked out, paused or at the doctor returns 409 MECHANIC_ATTENDANCE_REQUIRED. */
+            clockIn?: boolean;
+        };
         SwitchTaskDto: {
+            /** @description Clock in first when the mechanic is not clocked in. Without it, starting while clocked out, paused or at the doctor returns 409 MECHANIC_ATTENDANCE_REQUIRED. */
+            clockIn?: boolean;
             /**
              * @description Pause reason applied to the task being vacated. Determines the resulting status of the previous task.
              * @enum {string}
@@ -16057,6 +16314,42 @@ export interface components {
              */
             employeeId: string;
         };
+        LeavePreviewPartDto: {
+            /** @example 2026 */
+            year: number;
+            /**
+             * @description Days of this year part that are charged
+             * @example 8
+             */
+            workdays: number;
+            /** @example 3840 */
+            minutesCharged: number;
+            /**
+             * @description Remaining leave of the year incl. hire-year proration
+             * @example 12000
+             */
+            remainingBeforeMinutes: number;
+            /** @example 8160 */
+            remainingAfterMinutes: number;
+            /** @example true */
+            bookable: boolean;
+        };
+        LeavePreviewResponseDto: {
+            /**
+             * @description Days in range that are charged
+             * @example 8
+             */
+            workdays: number;
+            /** @example 3840 */
+            minutesCharged: number;
+            /**
+             * @description False when the range has no chargeable day or a year part exceeds its remaining leave
+             * @example true
+             */
+            bookable: boolean;
+            /** @description One entry per calendar year with chargeable days (ranges over New Year are split like the booking) */
+            parts: components["schemas"]["LeavePreviewPartDto"][];
+        };
         UpdateLeaveRequestDto: {
             /**
              * Format: date
@@ -16343,6 +16636,7 @@ export interface components {
             status: "REQUESTED" | "APPROVED" | "SHIPPED" | "COMPLETED" | "REJECTED" | "CANCELLED";
             version: number;
             requestedByUserId: string;
+            requestedByMe: boolean;
             approvedByUserId: string | null;
             shippedByUserId: string | null;
             receivedByUserId: string | null;
@@ -16353,6 +16647,25 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             lines: components["schemas"]["StockTransferLineResponseDto"][];
+        };
+        StockTransferHistoryLineDto: {
+            sku: string | null;
+            name: string | null;
+            /** @example 2 */
+            quantity: string;
+        };
+        StockTransferHistoryEventDto: {
+            id: string;
+            /** @enum {string} */
+            kind: "REQUESTED" | "APPROVED" | "REJECTED" | "CANCELLED" | "SHIPPED" | "RECEIVED" | "RETURNED";
+            /**
+             * Format: date-time
+             * @description null for steps from before step times were recorded
+             */
+            occurredAt: string | null;
+            actorName: string | null;
+            reason: string | null;
+            lines: components["schemas"]["StockTransferHistoryLineDto"][];
         };
         CreateStockTransferLineDto: {
             catalogItemId: string;
@@ -16596,6 +16909,28 @@ export interface components {
             customFieldsEnabled?: boolean;
             publicApiWriteEnabled?: boolean;
         };
+        PlatformTenantHistoryChangeDto: {
+            /** @description Changed tenant field (name, slug, isActive, ...) */
+            field: string;
+            /** @description JSON-encoded value before the change */
+            before: string | null;
+            /** @description JSON-encoded value after the change */
+            after: string | null;
+        };
+        PlatformTenantHistoryEntryDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            action: "CREATE" | "UPDATE" | "DELETE";
+            actorUserId: string | null;
+            actorEmail: string | null;
+            /** Format: date-time */
+            occurredAt: string;
+            changes: components["schemas"]["PlatformTenantHistoryChangeDto"][];
+        };
+        PlatformTenantHistoryResponseDto: {
+            data: components["schemas"]["PlatformTenantHistoryEntryDto"][];
+        };
         PlatformSessionResponseDto: {
             userId: string;
             email: string;
@@ -16676,6 +17011,11 @@ export interface components {
         InviteTenantMemberDto: {
             email: string;
             role: components["schemas"]["TenantMemberRole"];
+            /** @description Sites the member gets access to; the first one becomes the active site of a new account. */
+            siteIds?: string[];
+        };
+        TenantMemberSitesDto: {
+            siteIds: string[];
         };
         UpdateTenantMemberDto: {
             role?: components["schemas"]["TenantMemberRole"];
@@ -17925,7 +18265,7 @@ export interface components {
         };
         SearchResultDto: {
             /** @enum {string} */
-            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "mechanic_task" | "appointment" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "legacy_open_item" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "employee" | "user" | "legal_entity" | "site";
+            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "mechanic_task" | "appointment" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "legacy_open_item" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "stock_transfer" | "employee" | "user" | "legal_entity" | "site";
             /** Format: uuid */
             id: string;
             title: string;
@@ -17934,6 +18274,8 @@ export interface components {
             href: string;
             /** @description 1 exact, 0.8 prefix, 0.5 contains. */
             score: number;
+            /** @description True for a similarity hit (probable typo), ranked after all exact hits. */
+            fuzzy?: boolean;
             /**
              * Format: uuid
              * @description Owning site for site-scoped types.
@@ -17948,7 +18290,7 @@ export interface components {
         };
         SearchGroupDto: {
             /** @enum {string} */
-            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "mechanic_task" | "appointment" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "legacy_open_item" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "employee" | "user" | "legal_entity" | "site";
+            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "mechanic_task" | "appointment" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "legacy_open_item" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "stock_transfer" | "employee" | "user" | "legal_entity" | "site";
             results: components["schemas"]["SearchResultDto"][];
             /**
              * @description Set when this type failed; the other groups are still valid.
@@ -19672,6 +20014,29 @@ export interface operations {
             };
         };
     };
+    InventoryController_stockAtSite: {
+        parameters: {
+            query: {
+                /** @description Comma-separated catalog item ids (max 50) */
+                itemIds: string;
+                siteId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventorySiteItemStockDto"][];
+                };
+            };
+        };
+    };
     InventoryController_cappedCount: {
         parameters: {
             query: {
@@ -20172,6 +20537,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PurchaseOrderResponseDto"];
+                };
+            };
+        };
+    };
+    PurchaseController_listReceipts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseReceiptResponseDto"][];
                 };
             };
         };
@@ -21738,6 +22124,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InvoiceResponseDto"];
+                };
+            };
+        };
+    };
+    InvoicesController_regenerate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceResponseDto"];
+                };
+            };
+        };
+    };
+    InvoicesController_discard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
                 };
             };
         };
@@ -23511,16 +23939,45 @@ export interface operations {
             };
         };
     };
+    BankReconciliationController_transactionSummary: {
+        parameters: {
+            query?: {
+                dateFrom?: string;
+                dateTo?: string;
+                legal_entity_id?: string;
+                /** @description Name, reference, bank reference or exact amount; terms are ANDed. */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankTransactionSummaryDto"];
+                };
+            };
+        };
+    };
     BankReconciliationController_listTransactions: {
         parameters: {
             query?: {
                 cursor?: string;
+                dateFrom?: string;
+                dateTo?: string;
                 /** @description Only credits (incoming) or only debits (outgoing, skipped on import). */
                 direction?: "CREDIT" | "DEBIT";
                 /** @description With status UNMATCHED: also list MATCHED credits that still have an unallocated remainder. */
                 includePartial?: boolean;
                 legal_entity_id?: string;
                 limit?: number;
+                /** @description Name, reference, bank reference or exact amount; terms are ANDed. */
+                q?: string;
                 sortDirection?: "asc" | "desc";
                 status?: components["schemas"]["BankTransactionStatus"];
             };
@@ -26477,6 +26934,25 @@ export interface operations {
             };
         };
     };
+    VehiclePurchaseController_checkVin: {
+        parameters: {
+            query: {
+                vin: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     VehiclePurchaseController_findOne: {
         parameters: {
             query?: never;
@@ -26804,7 +27280,7 @@ export interface operations {
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: string;
-                stock_status?: "ON_ORDER" | "IN_STOCK" | "RESERVED" | "IN_PREP" | "SOLD";
+                stock_status?: "ON_ORDER" | "IN_STOCK" | "RESERVED" | "IN_PREP" | "SOLD" | "PURCHASE_DRAFT";
             };
             header?: {
                 /** @description Required in cursor mode (ADR-0038). */
@@ -27521,7 +27997,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["StartTaskDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -30843,6 +31323,30 @@ export interface operations {
             };
         };
     };
+    HrController_previewLeave: {
+        parameters: {
+            query: {
+                /** @description Employee to preview for (OWNER/ADMIN only); defaults to the linked employee */
+                employeeId?: string;
+                endOn: string;
+                startOn: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeavePreviewResponseDto"];
+                };
+            };
+        };
+    };
     HrController_updateLeave: {
         parameters: {
             query?: never;
@@ -31303,6 +31807,27 @@ export interface operations {
             };
         };
     };
+    StockTransferController_history: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockTransferHistoryEventDto"][];
+                };
+            };
+        };
+    };
     StockTransferController_approve: {
         parameters: {
             query?: never;
@@ -31731,6 +32256,9 @@ export interface operations {
                 page?: number;
                 /** @description Search by tenant name or slug */
                 search?: string;
+                sortDirection?: "asc" | "desc";
+                /** @description Sort field; default is creation order */
+                sortField?: "name" | "slug" | "memberCount" | "isActive";
             };
             header?: never;
             path?: never;
@@ -31838,6 +32366,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlatformTenantResponseDto"];
+                };
+            };
+        };
+    };
+    PlatformAdminController_findHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformTenantHistoryResponseDto"];
                 };
             };
         };
@@ -31998,6 +32547,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TenantMemberInviteResponseDto"];
+                };
+            };
+        };
+    };
+    TenantMemberController_getSites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantMemberSitesDto"];
+                };
+            };
+        };
+    };
+    TenantMemberController_setSites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TenantMemberSitesDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantMemberSitesDto"];
                 };
             };
         };

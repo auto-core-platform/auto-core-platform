@@ -128,6 +128,54 @@ export function useIssueInvoice() {
   })
 }
 
+function invalidateWorkshopInvoiceDraft(
+  queryClient: ReturnType<typeof useQueryClient>,
+  invoiceId: string,
+  orderId?: string | null,
+) {
+  queryClient.invalidateQueries({ queryKey: invoiceKeys.detail(invoiceId) })
+  queryClient.invalidateQueries({ queryKey: invoiceKeys.all })
+  queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
+  if (orderId) queryClient.invalidateQueries({ queryKey: workshopKeys.order(orderId) })
+}
+
+/** AUT-2422: replaces the lines of a workshop draft by the current billable lines of its order. */
+export function useRegenerateDraftInvoice() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...invoiceKeys.all, 'regenerate-draft'],
+    mutationFn: async (invoiceId: string) => {
+      const response = await fetchWithAuth(`${INVOICES_API}/${invoiceId}/regenerate`, { method: 'PATCH' })
+      if (!response.ok) {
+        await throwHttpError(response, i18n.t('common:apiErrors.invoices.regenerateDraftFailed'))
+      }
+      return response.json() as Promise<Invoice>
+    },
+    onSuccess: (invoice) => {
+      queryClient.setQueryData(invoiceKeys.detail(invoice.id), invoice)
+      invalidateWorkshopInvoiceDraft(queryClient, invoice.id, invoice.workshop_order_id)
+    },
+  })
+}
+
+/** AUT-2422: discards a workshop draft; the order can then create a new one. */
+export function useDiscardDraftInvoice() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...invoiceKeys.all, 'discard-draft'],
+    mutationFn: async ({ invoiceId }: { invoiceId: string; orderId?: string | null }) => {
+      const response = await fetchWithAuth(`${INVOICES_API}/${invoiceId}`, { method: 'DELETE' })
+      if (!response.ok) {
+        await throwHttpError(response, i18n.t('common:apiErrors.invoices.discardDraftFailed'))
+      }
+    },
+    onSuccess: (_result, { invoiceId, orderId }) => {
+      queryClient.removeQueries({ queryKey: invoiceKeys.detail(invoiceId) })
+      invalidateWorkshopInvoiceDraft(queryClient, invoiceId, orderId)
+    },
+  })
+}
+
 export async function fetchInvoicePdfGenerationError(
   invoiceId: string,
 ): Promise<string | null> {

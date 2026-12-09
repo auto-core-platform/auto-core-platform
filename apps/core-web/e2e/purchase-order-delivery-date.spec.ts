@@ -22,6 +22,7 @@ async function mockShell(page: Page) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }));
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) => route.fulfill({ json: createMockListResponse([]) }));
   await page.route(/\/api\/vendors\/[^/]+\/unbilled-receipts/, empty);
+  await page.route(/\/api\/purchase-orders\/[^/]+\/receipts/, empty);
 }
 
 const vendor = createMockVendor({ id: 'vendor-d1', name: 'Nordteile' });

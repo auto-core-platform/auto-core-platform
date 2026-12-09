@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -6,13 +7,16 @@ import { lookupInventorySku } from '@/api/inventory'
 import { AddItemDialog } from './AddItemDialog'
 
 vi.mock('@/api/inventory', () => ({ lookupInventorySku: vi.fn() }))
+vi.mock('@/api/locations', () => ({ useLocations: () => ({ data: [] }) }))
 vi.mock('@/components/BrandCombobox', () => ({ BrandCombobox: () => null }))
 
 async function leaveSkuField(sku: string) {
   render(
-    <MemoryRouter>
-      <AddItemDialog onCreate={vi.fn()} />
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter>
+        <AddItemDialog onCreate={vi.fn()} />
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
   fireEvent.click(screen.getByRole('button'))
   const field = await screen.findByPlaceholderText(/OF-1001/)

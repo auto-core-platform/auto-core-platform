@@ -426,6 +426,9 @@
         "receiveNow": "Jetzt empfangen",
         "warehouse": "Ziellager",
         "warehousePlaceholder": "Lager wählen",
+        "receiveAll": "Alles erhalten",
+        "takeRest": "Rest übernehmen",
+        "quantityRequired": "Mindestens eine Menge eintragen",
         "overDelivery": {
           "title": "Mehrlieferung",
           "hintLabel": "Hinweis zur Mehrlieferung",
@@ -435,7 +438,11 @@
           "pickDecision": "Bitte für Mehrmengen wählen",
           "excess_one": "{{count}} Stück mehr als bestellt",
           "excess_other": "{{count}} Stück mehr als bestellt"
-        }
+        },
+        "deliveryNoteNumber": "Lieferschein-Nr.",
+        "receivedOn": "Lieferdatum",
+        "note": "Notiz",
+        "notePlaceholder": "z. B. Karton beschädigt"
       },
       "overDelivery": {
         "accepted_one": "{{count}} Stück Mehrlieferung angenommen",
@@ -445,7 +452,18 @@
       },
       "onOrderSuggestion": "{{qty}} bestellt",
       "alreadyOrderedPurchaseOrder": "Bereits {{qty}} Stk. bei {{partner}} bestellt ({{number}})",
-      "alreadyOrderedTransfer": "Bereits {{qty}} Stk. unterwegs aus {{partner}} ({{number}})"
+      "alreadyOrderedTransfer": "Bereits {{qty}} Stk. unterwegs aus {{partner}} ({{number}})",
+      "receipts": {
+        "title": "Wareneingänge",
+        "empty": "Noch kein Wareneingang gebucht.",
+        "loadError": "Wareneingänge konnten nicht geladen werden",
+        "noDeliveryNote": "—",
+        "colDate": "Datum",
+        "colDeliveryNote": "Lieferschein",
+        "colQuantities": "Mengen",
+        "colBy": "Wer",
+        "colNote": "Notiz"
+      }
     },
     "delivery": {
       "none": "–",
@@ -517,6 +535,8 @@
       "searchPartsPlaceholder": "Teilenummer oder Bezeichnung suchen…",
       "selectVendorFirst": "Zuerst einen Lieferanten wählen",
       "noMatchingItems": "Keine passenden Artikel.",
+      "vendorBrandGroup": "Artikel der Lieferantenmarken",
+      "otherPartsGroup": "Weitere Artikel",
       "addFreeLine": "„{{text}}“ als freie Position hinzufügen (Enter)",
       "quickCost": {
         "freight": "Fracht",
@@ -576,6 +596,10 @@
         "exceedsOpen": "Maximal {{open}} möglich.",
         "reasonRequired": "Bitte einen Grund angeben."
       }
+    },
+    "skonto": {
+      "summary": "Skonto bis {{date}}: {{percent}} = {{amount}}",
+      "summaryNoAmount": "Skonto bis {{date}}: {{percent}}"
     },
     "cancel": {
       "action": "Rechnung stornieren",
@@ -682,6 +706,22 @@
         "updateFailed": "Lieferant konnte nicht aktualisiert werden",
         "brandsUpdated": "Unterstützte Marken aktualisiert",
         "brandsUpdateFailed": "Marken konnten nicht aktualisiert werden"
+      },
+      "paymentTerms": {
+        "title": "Zahlungsbedingungen",
+        "netDays": "Zahlungsziel (Tage)",
+        "netDaysHint": "Leer = 30 Tage",
+        "skontoDays": "Skontotage",
+        "skontoPercent": "Skonto %",
+        "save": "Speichern",
+        "saved": "Zahlungsbedingungen gespeichert",
+        "saveFailed": "Zahlungsbedingungen nicht gespeichert",
+        "errors": {
+          "number": "Ganze Zahl ab 0 eingeben",
+          "percent": "Prozent von 0 bis 100 eingeben",
+          "skontoPair": "Skontotage und Skonto % zusammen",
+          "skontoWindow": "Skontotage kürzer als Zahlungsziel"
+        }
       }
     },
     "dialog": {
@@ -872,6 +912,23 @@
       "amountLabel": "Betrag (€)",
       "amountInvalid": "Gültigen Betrag eingeben.",
       "amountTooHigh": "Maximal {{max}} (Überweisungsrest oder offener Betrag)."
+    },
+    "openSummary_one": "Offen: {{count}} Umsatz · {{amount}}",
+    "openSummary_other": "Offen: {{count}} Umsätze · {{amount}}",
+    "filter": {
+      "searchLabel": "Umsätze durchsuchen",
+      "searchPlaceholder": "Name, Zweck, Bankref. oder Betrag",
+      "dateFrom": "Buchungstag von",
+      "dateTo": "Buchungstag bis",
+      "clear": "Filter zurücksetzen",
+      "noResultsTitle": "Keine Treffer",
+      "noResultsDescription": "Passen Sie Suche oder Zeitraum an.",
+      "preset": {
+        "month": "Dieser Monat",
+        "previousMonth": "Vormonat",
+        "quarter": "Quartal",
+        "all": "Alle"
+      }
     },
     "ignoreDialog": {
       "title": "Grund für Ignorieren",

@@ -54,6 +54,8 @@ describe('Purchase Order Receipt Flow (e2e)', () => {
     await purgeTestInventoryTransactions(basePrisma, tenantId);
     await prisma.inventoryValuation.deleteMany();
     await prisma.inventoryStock.deleteMany();
+    await prisma.purchaseReceiptLine.deleteMany();
+    await prisma.purchaseReceipt.deleteMany();
     await prisma.purchaseOrderItem.deleteMany();
     await prisma.purchaseOrder.deleteMany();
     await prisma.catalogItem.deleteMany();

@@ -2196,6 +2196,7 @@ describe('Prisma Audit Extension', () => {
   describe('AUDITED_MODELS', () => {
     it('includes core tenant ERP models and excludes internal models', () => {
       expect(AUDITED_MODELS.has('Customer')).toBe(true);
+      expect(AUDITED_MODELS.has('TenantMember')).toBe(true);
       expect(AUDITED_MODELS.has('Vendor')).toBe(true);
       expect(AUDITED_MODELS.has('Vehicle')).toBe(true);
       expect(AUDITED_MODELS.has('CatalogItem')).toBe(true);
