@@ -272,6 +272,14 @@ describe('part hits', () => {
     expect(screen.getByText('OF-1007-MAH · 14 Stk. · Regal A, Fach 01')).toBeInTheDocument()
   })
 
+  it('adds the open on-order quantity to the part subtitle (AUT-1576)', () => {
+    renderResults({
+      groups: [{ type: 'part', results: [part({ availableQuantity: 14, binLocation: 'A', onOrderQuantity: 4 })] }],
+    })
+
+    expect(screen.getByText('OF-1007-MAH · 14 Stk. · A · 4 bestellt')).toBeInTheDocument()
+  })
+
   it('shows "no bin" for stock-free parts instead of hiding the quantity', () => {
     renderResults({
       groups: [{ type: 'part', results: [part({ availableQuantity: 0, binLocation: null })] }],

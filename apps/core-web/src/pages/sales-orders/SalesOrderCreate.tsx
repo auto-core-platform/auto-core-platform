@@ -125,11 +125,17 @@ export function SalesOrderLinesCard({ form, lines }: { form: UseFormReturn<Sales
     })
   }
 
+  const addFreeLine = (description: string) =>
+    append(
+      { description, quantity: 1, unit_price: 0 },
+      { focusName: `items.${fields.length}.unit_price` },
+    )
+
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
         <CardTitle>{t('orders.create.lineItems')}</CardTitle>
-        <SalesOrderItemSearch onPick={addItem} />
+        <SalesOrderItemSearch onPick={addItem} onPickFree={addFreeLine} />
       </CardHeader>
       <CardContent className="p-0">
         <Table>

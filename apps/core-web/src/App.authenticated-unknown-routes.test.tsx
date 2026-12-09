@@ -14,6 +14,7 @@ const mockUseAuth = vi.fn()
 const mockUseAuthSession = vi.fn()
 const mockUseSwitchTenant = vi.fn()
 
+vi.mock('@/pages/sales/InvoiceBacklogPanel', () => ({ InvoiceBacklogPanel: () => null }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/auth/AuthProvider', () => ({
   useAuth: () => mockUseAuth(),
