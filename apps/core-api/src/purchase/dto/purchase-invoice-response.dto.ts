@@ -161,6 +161,17 @@ export class PurchaseInvoiceResponseDto {
   @ApiProperty()
   due_date!: Date;
 
+  @ApiProperty({ type: String, nullable: true, required: false })
+  skonto_deadline?: Date | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    required: false,
+    example: '2.00',
+  })
+  skonto_percent?: string | null;
+
   @ApiProperty({ type: String, example: '100.00' })
   total_amount!: string;
 
@@ -181,6 +192,19 @@ export class PurchaseInvoiceResponseDto {
 
   @ApiProperty({ type: [PurchaseInvoiceLineResponseDto] })
   lines!: PurchaseInvoiceLineResponseDto[];
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  cancelled_at?: Date | null;
+
+  @ApiProperty({
+    type: () => PurchaseInvoicePaymentUserDto,
+    required: false,
+    nullable: true,
+  })
+  cancelled_by_user?: PurchaseInvoicePaymentUserDto | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  cancel_reason?: string | null;
 
   @ApiProperty({
     type: [PurchaseInvoicePaymentResponseDto],

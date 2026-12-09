@@ -312,6 +312,7 @@ export function TeamSettingsTab() {
 
           {selectedMember && selectedAccess ? (
             <TeamMemberSheetContent
+              key={selectedMember.id}
               member={selectedMember}
               access={selectedAccess}
               callerRole={callerRole}

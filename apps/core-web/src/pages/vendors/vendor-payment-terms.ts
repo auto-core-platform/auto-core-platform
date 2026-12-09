@@ -1,0 +1,43 @@
+import { DEFAULT_PAYMENT_TERM_DAYS } from '@/features/purchase-bills/payment-terms'
+
+export type PaymentTermsDraft = { netDays: string; skontoDays: string; skontoPercent: string }
+
+export type PaymentTermsPayload = {
+  paymentTermDays: number | null
+  skontoDays: number | null
+  skontoPercent: number | null
+}
+
+export type PaymentTermsField = keyof PaymentTermsDraft
+export type PaymentTermsError = 'number' | 'percent' | 'skontoPair' | 'skontoWindow'
+export type PaymentTermsResult =
+  | { ok: true; value: PaymentTermsPayload }
+  | { ok: false; field: PaymentTermsField; error: PaymentTermsError }
+
+const fail = (field: PaymentTermsField, error: PaymentTermsError): PaymentTermsResult => ({ ok: false, field, error })
+
+/** Empty = null, a non-number = NaN. */
+function toNumberOrNull(value: string): number | null {
+  const trimmed = value.trim().replace(',', '.')
+  if (!trimmed) return null
+  return Number(trimmed)
+}
+
+const isWholeDays = (value: number | null) => value === null || (Number.isInteger(value) && value >= 0)
+
+/** Parses the form draft; names the field and the reason when the draft cannot be saved. */
+export function parsePaymentTerms(draft: PaymentTermsDraft): PaymentTermsResult {
+  const paymentTermDays = toNumberOrNull(draft.netDays)
+  const skontoDays = toNumberOrNull(draft.skontoDays)
+  const skontoPercent = toNumberOrNull(draft.skontoPercent)
+  if (!isWholeDays(paymentTermDays)) return fail('netDays', 'number')
+  if (!isWholeDays(skontoDays)) return fail('skontoDays', 'number')
+  if (skontoPercent !== null && !(skontoPercent >= 0 && skontoPercent <= 100)) return fail('skontoPercent', 'percent')
+  if ((skontoDays === null) !== (skontoPercent === null)) {
+    return fail(skontoDays === null ? 'skontoDays' : 'skontoPercent', 'skontoPair')
+  }
+  if (skontoDays !== null && skontoDays >= (paymentTermDays ?? DEFAULT_PAYMENT_TERM_DAYS)) {
+    return fail('skontoDays', 'skontoWindow')
+  }
+  return { ok: true, value: { paymentTermDays, skontoDays, skontoPercent } }
+}

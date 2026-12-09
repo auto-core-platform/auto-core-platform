@@ -13,6 +13,7 @@ export interface StoredCommandReplay {
   };
   requestBody: unknown;
   fromAccess: boolean;
+  viewerUserId?: string | null;
 }
 
 export function isUniqueConstraintError(error: unknown): boolean {
@@ -40,6 +41,7 @@ export function replayStoredCommand({
   command,
   requestBody,
   fromAccess,
+  viewerUserId,
 }: StoredCommandReplay): SerializedStockTransfer {
   if (command.request_hash !== hashCommandRequest(requestBody)) {
     throw new ConflictException(
@@ -48,5 +50,5 @@ export function replayStoredCommand({
   }
   const stored = (command.response_body as Record<string, unknown>)
     .transfer as SerializedStockTransfer;
-  return redactStoredCommandResponse(stored, fromAccess);
+  return redactStoredCommandResponse(stored, fromAccess, viewerUserId);
 }
