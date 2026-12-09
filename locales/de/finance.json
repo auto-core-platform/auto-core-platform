@@ -395,7 +395,6 @@
         "submit": "Senden",
         "markOnly": "Nur als gesendet markieren",
         "previewFailed": "PDF konnte nicht erstellt werden",
-        "sending": "Bestellung wird gesendet…",
         "sent": "Bestellung an {{email}} gesendet",
         "sendFailed": "Bestellung konnte nicht gesendet werden"
       }

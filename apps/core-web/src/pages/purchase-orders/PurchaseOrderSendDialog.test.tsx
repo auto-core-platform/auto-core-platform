@@ -20,7 +20,7 @@ const copy = deFinance.purchaseOrders.detail.send
 const po = {
   id: 'po-1',
   order_number: 'PO-2026-0006',
-  vendor: { id: 'v1', name: 'Mahle', email: 'sales@mahle-parts.example' },
+  vendor: { id: 'v1', name: 'Beispiel Teilehandel', email: 'sales@teilehandel.example' },
 } as unknown as PurchaseOrder
 
 describe('PurchaseOrderSendDialog (AUT-1568)', () => {
@@ -47,14 +47,16 @@ describe('PurchaseOrderSendDialog (AUT-1568)', () => {
 
   it('prefills the vendor e-mail and sends to it', async () => {
     renderDialog()
-    expect(screen.getByLabelText(copy.recipient)).toHaveValue('sales@mahle-parts.example')
+    expect(screen.getByLabelText(copy.recipient)).toHaveValue('sales@teilehandel.example')
     fireEvent.click(screen.getByRole('button', { name: copy.submit }))
     await waitFor(() =>
-      expect(sendAsync).toHaveBeenCalledWith({ id: 'po-1', recipientEmail: 'sales@mahle-parts.example', language: 'de' }),
+      expect(sendAsync).toHaveBeenCalledWith({ id: 'po-1', recipientEmail: 'sales@teilehandel.example', language: 'de' }),
     )
-    expect(beforeSend).toHaveBeenCalled()
+    expect(beforeSend).toHaveBeenCalledTimes(1)
+    expect(beforeSend.mock.invocationCallOrder[0]).toBeLessThan(sendAsync.mock.invocationCallOrder[0])
     expect(onOpenChange).toHaveBeenCalledWith(false)
-    expect(toast.success).toHaveBeenCalled()
+    expect(toast.success).toHaveBeenCalledTimes(1)
+    expect(toast.success).toHaveBeenCalledWith(copy.sent.replace('{{email}}', 'sales@teilehandel.example'))
   })
 
   it('sends to an edited recipient and blocks an empty one', async () => {
@@ -62,10 +64,10 @@ describe('PurchaseOrderSendDialog (AUT-1568)', () => {
     const input = screen.getByLabelText(copy.recipient)
     fireEvent.change(input, { target: { value: '' } })
     expect(screen.getByRole('button', { name: copy.submit })).toBeDisabled()
-    fireEvent.change(input, { target: { value: 'other@mahle-parts.example' } })
+    fireEvent.change(input, { target: { value: 'other@teilehandel.example' } })
     fireEvent.click(screen.getByRole('button', { name: copy.submit }))
     await waitFor(() =>
-      expect(sendAsync).toHaveBeenCalledWith(expect.objectContaining({ recipientEmail: 'other@mahle-parts.example' })),
+      expect(sendAsync).toHaveBeenCalledWith(expect.objectContaining({ recipientEmail: 'other@teilehandel.example' })),
     )
   })
 
@@ -73,7 +75,8 @@ describe('PurchaseOrderSendDialog (AUT-1568)', () => {
     sendAsync.mockRejectedValue(new Error('boom'))
     renderDialog()
     fireEvent.click(screen.getByRole('button', { name: copy.submit }))
-    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1))
+    expect(toast.error).toHaveBeenCalledWith(copy.sendFailed)
     expect(onOpenChange).not.toHaveBeenCalled()
   })
 
@@ -87,7 +90,7 @@ describe('PurchaseOrderSendDialog (AUT-1568)', () => {
   it('offers "only mark as sent" without e-mailing', () => {
     renderDialog()
     fireEvent.click(screen.getByRole('button', { name: copy.markOnly }))
-    expect(onMarkOnly).toHaveBeenCalled()
+    expect(onMarkOnly).toHaveBeenCalledTimes(1)
     expect(sendAsync).not.toHaveBeenCalled()
   })
 })

@@ -395,7 +395,6 @@
         "submit": "Send",
         "markOnly": "Only mark as sent",
         "previewFailed": "PDF could not be generated",
-        "sending": "Sending order…",
         "sent": "Order sent to {{email}}",
         "sendFailed": "Order could not be sent"
       }

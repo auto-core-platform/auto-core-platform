@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
+import { trackFlowErrors } from "./helpers/flow-errors";
 import { DE_FINANCE } from "./helpers/de-finance";
 import deErrors from "../../../locales/de/errors.json" with { type: "json" };
 import { AutoCorePage } from "./pom/AutoCorePage";
@@ -18,7 +19,7 @@ type Captured = { sendBody: Record<string, string> | null; markAsSentCalls: numb
 
 async function mockDraftOrder(page: Page, sendResponse: { status: number; body: unknown }): Promise<Captured> {
   const captured: Captured = { sendBody: null, markAsSentCalls: 0 };
-  const vendor = createMockVendor({ id: VENDOR_ID, name: "Mahle Parts", email: "sales@mahle-parts.example" });
+  const vendor = createMockVendor({ id: VENDOR_ID, name: "Beispiel Teilehandel", email: "sales@teilehandel.example" });
   let order = createMockPurchaseOrder({
     id: PO_ID,
     order_number: "PO-2026-0006",
@@ -60,12 +61,13 @@ async function openSendDialog(page: Page) {
 test.describe("AUT-1568: send purchase order to the vendor", () => {
   for (const width of [375, 1280]) {
     test(`WHEN a draft order is sent THEN the PDF goes to the prefilled vendor address and the status becomes sent (${width}px)`, async ({ page }, testInfo) => {
+      const flowErrors = trackFlowErrors(page);
       const captured = await mockDraftOrder(page, { status: 200, body: { id: PO_ID, status: "SENT" } });
       await page.setViewportSize({ width, height: 844 });
       await openSendDialog(page);
 
       const recipient = page.getByLabel(SEND.recipient);
-      await expect(recipient).toHaveValue("sales@mahle-parts.example");
+      await expect(recipient).toHaveValue("sales@teilehandel.example");
       await expect(page.getByRole("button", { name: SEND.preview })).toBeVisible();
       await expect(page.getByRole("button", { name: SEND.markOnly })).toBeVisible();
       if (width === 375) {
@@ -78,14 +80,17 @@ test.describe("AUT-1568: send purchase order to the vendor", () => {
       await testInfo.attach(`purchase-order-send-dialog-de-${width}`, { body: await page.screenshot(), contentType: "image/png" });
 
       await page.getByRole("button", { name: SEND.submit, exact: true }).click();
-      await expect(page.getByText(SEND.sent.replace("{{email}}", "sales@mahle-parts.example"))).toBeVisible();
-      expect(captured.sendBody).toMatchObject({ recipientEmail: "sales@mahle-parts.example", language: "de" });
+      await expect(page.getByText(SEND.sent.replace("{{email}}", "sales@teilehandel.example"))).toBeVisible();
+      expect(captured.sendBody).toMatchObject({ recipientEmail: "sales@teilehandel.example", language: "de" });
       expect(captured.markAsSentCalls).toBe(0);
       await testInfo.attach(`purchase-order-sent-de-${width}`, { body: await page.screenshot(), contentType: "image/png" });
+      expect(flowErrors.consoleErrors).toEqual([]);
+      expect(flowErrors.failedResponses).toEqual([]);
     });
   }
 
   test("WHEN the e-mail cannot be delivered THEN an error shows and the order stays a draft", async ({ page }, testInfo) => {
+    const flowErrors = trackFlowErrors(page, { allowStatuses: [422] });
     await mockDraftOrder(page, {
       status: 422,
       body: { statusCode: 422, code: "PURCHASE_ORDER_EMAIL_NOT_DELIVERED", message: "not delivered" },
@@ -95,9 +100,12 @@ test.describe("AUT-1568: send purchase order to the vendor", () => {
     await expect(page.getByText(deErrors.codes.PURCHASE_ORDER_EMAIL_NOT_DELIVERED)).toBeVisible();
     await expect(page.getByRole("dialog")).toBeVisible();
     await testInfo.attach("purchase-order-send-error-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+    expect(flowErrors.consoleErrors).toEqual([]);
+    expect(flowErrors.failedResponses).toEqual([]);
   });
 
   test("WHEN 'only mark as sent' is chosen THEN no e-mail is sent and the order is marked sent", async ({ page }, testInfo) => {
+    const flowErrors = trackFlowErrors(page);
     const captured = await mockDraftOrder(page, { status: 200, body: {} });
     await openSendDialog(page);
     await page.getByRole("button", { name: SEND.markOnly }).click();
@@ -105,9 +113,12 @@ test.describe("AUT-1568: send purchase order to the vendor", () => {
     expect(captured.markAsSentCalls).toBe(1);
     expect(captured.sendBody).toBeNull();
     await testInfo.attach("purchase-order-mark-only-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+    expect(flowErrors.consoleErrors).toEqual([]);
+    expect(flowErrors.failedResponses).toEqual([]);
   });
 
   test("WHEN the PDF preview is requested THEN the order PDF is downloaded", async ({ page }, testInfo) => {
+    const flowErrors = trackFlowErrors(page);
     await mockDraftOrder(page, { status: 200, body: {} });
     await openSendDialog(page);
     const download = page.waitForEvent("download");
@@ -115,5 +126,7 @@ test.describe("AUT-1568: send purchase order to the vendor", () => {
     expect((await download).suggestedFilename()).toBe("PO-2026-0006.pdf");
     await expect(page.getByRole("button", { name: SEND.preview })).toBeEnabled();
     await testInfo.attach("purchase-order-pdf-preview-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+    expect(flowErrors.consoleErrors).toEqual([]);
+    expect(flowErrors.failedResponses).toEqual([]);
   });
 });
