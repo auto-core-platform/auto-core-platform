@@ -587,6 +587,7 @@
     "PURCHASE_PAYMENT_EXCEEDS_OPEN_AMOUNT": "The payment exceeds the open amount of the bill.",
     "PURCHASE_PAYMENT_INVOICE_NOT_PAYABLE": "Payments can only be recorded on posted, unpaid bills.",
     "PURCHASE_PAYMENT_NOT_FOUND": "The payment was not found.",
+    "PURCHASE_RECEIPT_EXCEEDS_REMAINING": "At most {{remaining}} of {{sku}} still open.",
     "PUSH_MESSAGE_REJECTED": "The push provider rejected the message as invalid",
     "PUSH_PROVIDER_UNAVAILABLE": "Push provider unavailable.",
     "READY_EMAIL_BLOCKED": "The ready notice cannot be sent until customer contact details are complete.",
