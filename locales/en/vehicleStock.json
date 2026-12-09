@@ -278,7 +278,10 @@
     "marginTotals": {
       "sales": "Sales",
       "grossTotal": "Total gross margin ({{known}}/{{total}} known)",
-      "grossAverage": "Avg. gross margin"
+      "grossAverage": "Avg. gross margin",
+      "netRevenue": "Net revenue",
+      "grossAveragePercent": "Avg. gross margin %",
+      "daysToSell": "Avg. days to sell"
     },
     "ageTable": {
       "vehicle": "Vehicle",
