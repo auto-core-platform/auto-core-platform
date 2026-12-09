@@ -49,7 +49,11 @@ async function screenshotLedger(page: Page, ledger: Locator) {
   if (box && size) await page.setViewportSize({ width: size.width, height: Math.ceil(box.y + box.height) + 400 });
   await page.addStyleTag({ content: '.fixed:not(:has([data-testid])) { display: none !important; }' });
   await ledger.scrollIntoViewIfNeeded();
-  const body = await ledger.screenshot();
+  // Let the resized layout paint before capturing (the first capture of a run was blank without this).
+  await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  await expect(ledger.locator('li, tr').first()).toBeInViewport();
+  const area = await ledger.boundingBox();
+  const body = area ? await page.screenshot({ clip: area }) : await ledger.screenshot();
   if (size) await page.setViewportSize(size);
   return body;
 }
