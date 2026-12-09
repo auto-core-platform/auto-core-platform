@@ -7,6 +7,8 @@ const OLD_STREET = 'Hauptstraße 1'
 const NEW_STREET = 'Mariahilfer Straße 99'
 
 async function saveSellerField(page: Page, id: string, value: string) {
+  // The seeded seller may already hold this value: an unchanged field triggers no save.
+  if ((await page.locator(id).inputValue()) === value) return
   const saved = page.waitForResponse(
     (res) => /\/api\/legal-entities\/[^/]+$/.test(res.url()) && res.request().method() === 'PATCH',
   )
@@ -33,9 +35,10 @@ for (const viewport of [
           failedResponses.push(`${res.request().method()} ${res.url()} ${res.status()}`)
         }
       })
-      await page.setViewportSize({ width: viewport.width, height: viewport.height })
 
+      // The shell shows the tenant name only on desktop widths: wait for the session there, then resize.
       await gotoWithReadySession(page, '/settings/legal-entities')
+      await page.setViewportSize({ width: viewport.width, height: viewport.height })
       const footerField = page.locator('#brand-footer-text')
       await expect(footerField).toBeVisible()
 
