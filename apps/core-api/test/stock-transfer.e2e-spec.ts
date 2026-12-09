@@ -630,11 +630,13 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
   // write the ledger, which now resolves the principal's user id once (+1 statement).
   // AUT-1679: the transfer reads include each line's catalog item (sku + name) as one
   // batched relation query per read, and an action reads the transfer twice (+2 statements),
-  // independent of the line count.
+  // independent of the line count. AUT-1681: StockTransfer is audited so the history can
+  // show approve/reject/cancel times; every guarded transfer update adds a constant
+  // audit snapshot + insert (+3 statements; receive updates the transfer twice, +6).
   const DISTINCT_QUANTITY_BOUND = {
-    approve: { equalQuantityStatements: 17, groupsPerExtraQuantity: 1 },
-    ship: { equalQuantityStatements: 29, groupsPerExtraQuantity: 2 },
-    receive: { equalQuantityStatements: 30, groupsPerExtraQuantity: 2 },
+    approve: { equalQuantityStatements: 20, groupsPerExtraQuantity: 1 },
+    ship: { equalQuantityStatements: 32, groupsPerExtraQuantity: 2 },
+    receive: { equalQuantityStatements: 36, groupsPerExtraQuantity: 2 },
   } as const;
 
   it.each(['approve', 'ship', 'receive'] as const)(
