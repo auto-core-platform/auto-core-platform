@@ -212,7 +212,7 @@
     "windowExpired": "Abgelaufen (30 Tage)",
     "empty": "Keine fälligen Fahrzeuge im gewählten Zeitraum.",
     "emptyExpired": "Keine abgelaufenen Fristen in den letzten 30 Tagen.",
-    "searchPlaceholder": "Fahrzeug, FIN, Verkauf, Kunde, Telefon",
+    "searchPlaceholder": "Fahrzeug, FIN, Kunde, Telefon",
     "columns": {
       "vehicle": "Fahrzeug",
       "customer": "Kunde",
