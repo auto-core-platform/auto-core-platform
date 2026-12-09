@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { formatDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import {
   PickerlContactCell,
@@ -130,7 +131,7 @@ export function mapPickerlDueRow(
       ? {
           reason: vehicle.pickerl_hidden.reason,
           note: vehicle.pickerl_hidden.note,
-          hiddenAt: format(new Date(vehicle.pickerl_hidden.hidden_at), 'PP'),
+          hiddenAt: formatDate(vehicle.pickerl_hidden.hidden_at),
           hiddenBy: vehicle.pickerl_hidden.hidden_by,
         }
       : null,
@@ -302,6 +303,7 @@ export function buildPickerlDueColumns({
               variant="outline"
               size="sm"
               className="max-sm:min-h-11"
+              data-action-id={ENTITY_ACTION_IDS.vehiclePickerlUnhide}
               onClick={() => onUnhide(row.original.id)}
             >
               {t('pickerlDue.unhideAction')}
@@ -349,6 +351,7 @@ export function buildPickerlDueColumns({
                 variant="outline"
                 size="sm"
                 className="max-sm:min-h-11"
+                data-action-id={ENTITY_ACTION_IDS.vehiclePickerlHide}
                 onClick={() => onHide(row.original)}
               >
                 {t('pickerlDue.hideAction')}

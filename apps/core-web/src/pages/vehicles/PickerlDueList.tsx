@@ -13,6 +13,7 @@ import { usePickerlDueList } from '@/api/vehicles'
 import { triggerBlobDownload } from '@/lib/download'
 import { fetchWithAuth } from '@/api/client'
 import { RecordPickerlDialog } from '@/components/vehicles/RecordPickerlDialog'
+import { pickerlRowContextActions } from '@/components/vehicles/pickerl-row-context-actions'
 import { HidePickerlDialog, useUnhidePickerlAction } from '@/components/vehicles/HidePickerlDialog'
 import { RecordPickerlContactDialog } from '@/components/vehicles/RecordPickerlContactDialog'
 import { PickerlDueFilters } from '@/components/vehicles/PickerlDueFilters'
@@ -122,6 +123,9 @@ export default function PickerlDueList() {
   )
 
 
+  const getRowContextActions = (row: PickerlDueRow) =>
+    pickerlRowContextActions({ row, t, onRecordContact: setContactVehicle, onHide: setHideVehicle, onUnhide: unhide })
+
   const columns = useMemo(
     () =>
       buildPickerlDueColumns({
@@ -171,15 +175,7 @@ export default function PickerlDueList() {
         rowBehaviour={{
           getRowAccessibleName: (row) => t('pickerlDue.vehicleRowAria', { plate: row.plate }),
           onRowClick: (row) => navigate(`/vehicles/${row.id}`),
-          getRowContextActions: canManagePickerl
-            ? () => [
-                {
-                  id: ENTITY_ACTION_IDS.vehiclePickerlContact,
-                  label: t('pickerlDue.recordContact'),
-                  onClick: (target) => setContactVehicle(target),
-                },
-              ]
-            : undefined,
+          getRowContextActions: canManagePickerl ? getRowContextActions : undefined,
         }}
         columnFilters={columnFilters}
         setColumnFilters={setColumnFilters}

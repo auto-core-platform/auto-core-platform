@@ -868,6 +868,13 @@ test.describe('Pickerl due list: hide vehicles (AUT-1810)', () => {
     const { hideBodies, unhidden } = await mockHideApi(page)
     const browserErrors = collectBrowserErrors(page)
 
+    await page.goto('/dashboard')
+    await page.waitForLoadState('networkidle')
+    const dashboardCard = page
+      .getByRole('link', { name: /Pickerl.*30 Tagen/ })
+      .locator('xpath=ancestor::div[contains(@class, "rounded-xl")][1]')
+    await expect(dashboardCard).toHaveText(/Tagen\s*2$/)
+
     await page.goto('/vehicles/pickerl-due')
     await page.waitForLoadState('networkidle')
     const pk01 = page.locator('tr', { hasText: 'W-PK01' })
@@ -897,6 +904,16 @@ test.describe('Pickerl due list: hide vehicles (AUT-1810)', () => {
       contentType: 'image/png',
     })
 
+    await page.goto('/dashboard')
+    await page.waitForLoadState('networkidle')
+    await expect(dashboardCard).toHaveText(/Tagen\s*1$/)
+    await testInfo.attach('pickerl-dashboard-count-after-hide-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.goto('/vehicles/pickerl-due')
+    await page.waitForLoadState('networkidle')
     await page.getByRole('combobox', { name: 'Ansicht' }).click()
     await page.getByRole('option', { name: 'Ausgeblendet' }).click()
     await expect(page).toHaveURL(/filter_hidden=only/)
@@ -904,6 +921,7 @@ test.describe('Pickerl due list: hide vehicles (AUT-1810)', () => {
     await expect(hiddenRow).toBeVisible()
     await expect(hiddenRow.getByText('Abgemeldet', { exact: true })).toBeVisible()
     await expect(hiddenRow.getByText(/Max Berater/)).toBeVisible()
+    await expect(hiddenRow.getByText(/09\.12\.2026/)).toBeVisible()
     await expect(page.getByText('W-PK30')).toHaveCount(0)
     await testInfo.attach('pickerl-hidden-view-de', {
       body: await page.screenshot(),

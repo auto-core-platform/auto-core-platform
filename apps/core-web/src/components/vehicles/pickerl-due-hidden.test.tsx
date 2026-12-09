@@ -3,6 +3,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
 import type { components } from '@/api/generated/openapi'
 import { HidePickerlDialog } from './HidePickerlDialog'
+import { pickerlRowContextActions } from './pickerl-row-context-actions'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { buildPickerlDueQueryParams, mapPickerlDueRow } from './pickerl-due-columns'
 
 vi.mock('@/api/vehicles', async (importOriginal) => {
@@ -38,7 +40,12 @@ describe('Pickerl hide (AUT-1810)', () => {
       '—',
     )
 
-    expect(row.hidden).toMatchObject({ reason: 'DEREGISTERED', note: 'abgemeldet', hiddenBy: 'Max Berater' })
+    expect(row.hidden).toMatchObject({
+      reason: 'DEREGISTERED',
+      note: 'abgemeldet',
+      hiddenBy: 'Max Berater',
+      hiddenAt: '09.12.2026',
+    })
   })
 
   it('sends hidden=only only for the Ausgeblendet view', () => {
@@ -55,5 +62,26 @@ describe('Pickerl hide (AUT-1810)', () => {
 
     expect(screen.getByRole('button', { name: 'Ausblenden' })).toBeDisabled()
     expect(screen.getByRole('combobox', { name: 'Grund' })).toBeInTheDocument()
+  })
+
+  it('offers hide for active rows and show again for hidden rows in the context menu', () => {
+    const onHide = vi.fn()
+    const onUnhide = vi.fn()
+    const t = ((key: string) => key) as never
+    const active = mapPickerlDueRow(vehicle, '—')
+    const hidden = { ...active, hidden: { reason: 'DEREGISTERED', note: null, hiddenAt: '', hiddenBy: null } } as never
+
+    const activeActions = pickerlRowContextActions({ row: active, t, onRecordContact: vi.fn(), onHide, onUnhide })
+    expect(activeActions.map((action) => action.id)).toEqual([
+      ENTITY_ACTION_IDS.vehiclePickerlContact,
+      ENTITY_ACTION_IDS.vehiclePickerlHide,
+    ])
+    activeActions[1].onClick(active)
+    expect(onHide).toHaveBeenCalledWith(active)
+
+    const hiddenActions = pickerlRowContextActions({ row: hidden, t, onRecordContact: vi.fn(), onHide, onUnhide })
+    expect(hiddenActions.map((action) => action.id)).toEqual([ENTITY_ACTION_IDS.vehiclePickerlUnhide])
+    hiddenActions[0].onClick(active)
+    expect(onUnhide).toHaveBeenCalledWith('v1')
   })
 })
