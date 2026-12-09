@@ -7,6 +7,8 @@ import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { groupShortagesByMake } from './shortage-groups'
+import { PendingRequisitionCard } from './PendingRequisitionCard'
+import { usePendingRequisitions } from './pending-requisitions'
 import { ShortageGroupCard } from './ShortageGroupCard'
 
 /** Open part requests of workshop orders, ordered per vehicle make and vendor (AUT-1575). */
@@ -17,6 +19,8 @@ export default function PartsShortageQueue() {
   }, [])
   const shortages = usePartsShortages()
   const vendors = useVendors({ page: 1, pageSize: 100, filters: [] })
+  const pending = usePendingRequisitions()
+  const pendingBrands = new Set(pending.entries.map((entry) => entry.brandId))
   const groups = useMemo(() => groupShortagesByMake(shortages.data ?? []), [shortages.data])
 
   return (
@@ -33,19 +37,33 @@ export default function PartsShortageQueue() {
         <Empty>
           <EmptyDescription>{t('shortages.loadFailed')}</EmptyDescription>
         </Empty>
-      ) : groups.length === 0 ? (
+      ) : groups.length === 0 && pending.entries.length === 0 ? (
         <Empty>
           <EmptyDescription>{t('shortages.empty')}</EmptyDescription>
         </Empty>
       ) : (
-        groups.map((group) => (
-          <ShortageGroupCard
-            key={`${group.brandId ?? 'none'}:${group.make}`}
-            group={group}
-            vendors={vendors.data?.data ?? []}
-            vendorsLoaded={vendors.isSuccess}
-          />
-        ))
+        <>
+          {pending.entries.map((entry) => (
+            <PendingRequisitionCard
+              key={`pending:${entry.brandId}`}
+              pending={entry}
+              vendors={vendors.data?.data ?? []}
+              vendorsLoaded={vendors.isSuccess}
+              onDone={pending.clear}
+            />
+          ))}
+          {groups
+            .filter((group) => group.brandId === null || !pendingBrands.has(group.brandId))
+            .map((group) => (
+              <ShortageGroupCard
+                key={`${group.brandId ?? 'none'}:${group.make}`}
+                group={group}
+                vendors={vendors.data?.data ?? []}
+                vendorsLoaded={vendors.isSuccess}
+                onPending={pending.add}
+              />
+            ))}
+        </>
       )}
     </div>
   )

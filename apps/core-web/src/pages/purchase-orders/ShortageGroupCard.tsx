@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { RequisitionOrderError, useOrderShortages } from '@/api/parts-requisitions'
-import type { PartsRequisition, PartsShortage, Vendor } from '@/api/types'
+import type { PartsShortage, Vendor } from '@/api/types'
 import { SubmitButtonPending } from '@/components/data-table/data-table-states'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -12,6 +12,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDate, formatQuantity } from '@/lib/format'
+import type { PendingRequisition } from './pending-requisitions'
 import { isOrderable, parseUnitCost, type ShortageGroup } from './shortage-groups'
 
 function JobSummary({ shortage }: { shortage: PartsShortage }) {
@@ -31,15 +32,12 @@ function JobSummary({ shortage }: { shortage: PartsShortage }) {
 function ShortageRow({
   shortage,
   selected,
-  locked,
   unitCost,
   onToggle,
   onUnitCost,
 }: {
   shortage: PartsShortage
   selected: boolean
-  /** A raised requisition is waiting for its order: the selection must not change. */
-  locked: boolean
   unitCost: string
   onToggle: () => void
   onUnitCost: (value: string) => void
@@ -52,7 +50,7 @@ function ShortageRow({
       <div className="flex min-h-11 min-w-11 items-center justify-center">
         <Checkbox
           checked={orderable && selected}
-          disabled={!orderable || locked}
+          disabled={!orderable}
           className="max-sm:h-11 max-sm:w-11"
           onCheckedChange={onToggle}
           aria-label={t('shortages.selectLine', { item: label })}
@@ -80,7 +78,6 @@ function ShortageRow({
             inputMode="decimal"
             className="w-24 text-right max-sm:min-h-11"
             value={unitCost}
-            disabled={locked}
             onChange={(event) => onUnitCost(event.target.value)}
           />
         </div>
@@ -89,7 +86,7 @@ function ShortageRow({
   )
 }
 
-function VendorPicker({
+export function VendorPicker({
   vendors,
   loaded,
   value,
@@ -124,7 +121,7 @@ function VendorPicker({
   )
 }
 
-function useGroupOrder(group: ShortageGroup) {
+function useGroupOrder(group: ShortageGroup, onPending: (entry: PendingRequisition) => void) {
   const { t } = useTranslation('finance')
   const navigate = useNavigate()
   const order = useOrderShortages()
@@ -132,7 +129,6 @@ function useGroupOrder(group: ShortageGroup) {
   const [deselected, setDeselected] = useState<Set<string>>(new Set())
   const [costs, setCosts] = useState<Record<string, string>>({})
   const [vendorId, setVendorId] = useState('')
-  const [pendingRequisition, setPendingRequisition] = useState<PartsRequisition | undefined>()
 
   const costOf = (shortage: PartsShortage) => costs[shortage.workshopTaskLineItemId] ?? shortage.suggestedUnitCost ?? ''
   const selected = orderable.filter((shortage) => !deselected.has(shortage.workshopTaskLineItemId))
@@ -143,14 +139,16 @@ function useGroupOrder(group: ShortageGroup) {
     if (!ready || group.brandId === null) return
     const lines = parsed.map(({ shortage, unitCost }) => ({ shortage, unitCost: unitCost ?? 0 }))
     order.mutate(
-      { vehicleMakeBrandId: group.brandId, vendorId, lines, requisition: pendingRequisition },
+      { vehicleMakeBrandId: group.brandId, vendorId, lines },
       {
         onSuccess: (purchaseOrder) => {
           toast.success(t('shortages.ordered', { orderNumber: purchaseOrder.order_number }))
           void navigate(`/purchase-orders/${purchaseOrder.id}`)
         },
         onError: (error) => {
-          if (error instanceof RequisitionOrderError) setPendingRequisition(error.requisition)
+          if (error instanceof RequisitionOrderError && group.brandId !== null) {
+            onPending({ brandId: group.brandId, make: group.make, requisition: error.requisition, unitCostByLine: error.unitCostByLine })
+          }
           toast.error(getErrorMessage(error, t('shortages.orderFailed')))
         },
       },
@@ -160,7 +158,6 @@ function useGroupOrder(group: ShortageGroup) {
   return {
     vendorId,
     setVendorId,
-    locked: pendingRequisition !== undefined,
     ready,
     submit,
     isPending: order.isPending,
@@ -181,13 +178,15 @@ export function ShortageGroupCard({
   group,
   vendors,
   vendorsLoaded,
+  onPending,
 }: {
   group: ShortageGroup
   vendors: Vendor[]
   vendorsLoaded: boolean
+  onPending: (entry: PendingRequisition) => void
 }) {
   const { t } = useTranslation('finance')
-  const state = useGroupOrder(group)
+  const state = useGroupOrder(group, onPending)
   const brandVendors = vendors.filter((vendor) => (vendor.supportedBrands ?? []).some((brand) => brand.id === group.brandId))
   const groupId = `shortage-${group.brandId ?? 'none'}-${group.make}`
   return (
@@ -202,7 +201,6 @@ export function ShortageGroupCard({
               key={shortage.workshopTaskLineItemId}
               shortage={shortage}
               selected={state.isSelected(shortage)}
-              locked={state.locked}
               unitCost={state.costOf(shortage)}
               onToggle={() => state.toggle(shortage)}
               onUnitCost={(value) => state.setCost(shortage, value)}

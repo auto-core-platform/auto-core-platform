@@ -31,18 +31,21 @@ export type ShortageOrderLine = { shortage: PartsShortage; unitCost: number }
 export type ShortageOrderInput = {
   vehicleMakeBrandId: number
   vendorId: string
-  lines: ShortageOrderLine[]
-  /** A requisition a failed attempt already created; reused so a retry never reserves twice. */
-  requisition?: PartsRequisition
+  /** First attempt: the chosen lines. Raises the requisition. */
+  lines?: ShortageOrderLine[]
+  /** Retry: a requisition a failed attempt already raised, with the costs confirmed then. */
+  pending?: { requisition: PartsRequisition; unitCostByLine: Record<string, number> }
 }
 
-/** Thrown when the requisition exists but the purchase order failed; carries the requisition for the retry. */
+/** Thrown when the requisition exists but the purchase order failed; carries what a retry needs. */
 export class RequisitionOrderError extends Error {
   readonly requisition: PartsRequisition
+  readonly unitCostByLine: Record<string, number>
 
-  constructor(message: string, requisition: PartsRequisition) {
+  constructor(message: string, requisition: PartsRequisition, unitCostByLine: Record<string, number>) {
     super(message)
     this.requisition = requisition
+    this.unitCostByLine = unitCostByLine
   }
 }
 
@@ -61,9 +64,9 @@ export function useOrderShortages() {
   const queryClient = useQueryClient()
   return useMutation<PurchaseOrder, Error, ShortageOrderInput>({
     mutationKey: [...partsShortageKeys.all, 'order'],
-    mutationFn: async ({ vehicleMakeBrandId, vendorId, lines, requisition }) => {
+    mutationFn: async ({ vehicleMakeBrandId, vendorId, lines = [], pending }) => {
       const sheet =
-        requisition ??
+        pending?.requisition ??
         (await postJson<PartsRequisition>(
           REQUISITIONS_API,
           {
@@ -75,22 +78,28 @@ export function useOrderShortages() {
           },
           i18n.t('finance:shortages.requisitionFailed'),
         ))
-      const unitCostByLine = new Map(lines.map(({ shortage, unitCost }) => [shortage.workshopTaskLineItemId, unitCost]))
+      const unitCostByLine =
+        pending?.unitCostByLine ??
+        Object.fromEntries(lines.map(({ shortage, unitCost }) => [shortage.workshopTaskLineItemId, unitCost]))
       try {
         return await postJson<PurchaseOrder>(
           `${REQUISITIONS_API}/${sheet.id}/create-purchase-order`,
           {
             vendorId,
-            // Always the requisition's own slices: after a failed order the sheet is retried as it was raised.
+            // Always the requisition's own slices and the costs stored with it, never the current queue.
             items: sheet.lines.map((line) => ({
               reservationId: line.reservationId,
-              unitCost: unitCostByLine.get(line.workshopTaskLineItemId),
+              unitCost: unitCostByLine[line.workshopTaskLineItemId],
             })),
           },
           i18n.t('finance:shortages.orderFailed'),
         )
       } catch (error) {
-        throw new RequisitionOrderError(getErrorMessage(error, i18n.t('finance:shortages.orderFailed')), sheet)
+        throw new RequisitionOrderError(
+          getErrorMessage(error, i18n.t('finance:shortages.orderFailed')),
+          sheet,
+          unitCostByLine,
+        )
       }
     },
     onSettled: (_data, error) => {

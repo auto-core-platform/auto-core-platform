@@ -930,6 +930,7 @@
     "order": "Bestellen",
     "ordered": "Bestellung {{orderNumber}} angelegt",
     "requisitionFailed": "Teileanforderung konnte nicht angelegt werden.",
-    "orderFailed": "Bestellung konnte nicht angelegt werden."
+    "orderFailed": "Bestellung konnte nicht angelegt werden.",
+    "pendingNotice": "Anforderung angelegt, Bestellung fehlgeschlagen. Lieferant wählen und erneut bestellen."
   }
 }

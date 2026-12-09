@@ -192,9 +192,46 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     await page.goto('/purchase-orders/shortages')
     await pickVendor(page)
     await page.getByRole('button', { name: text.order }).click()
-    await expect(page.locator('[data-sonner-toast]').first()).toBeVisible()
+    await expect(page.locator('[data-sonner-toast][data-mounted="true"]').first()).toBeVisible()
     await expect(page).toHaveURL(/\/purchase-orders\/shortages$/)
     await testInfo.attach('shortages-order-failed-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('keeps a raised requisition orderable when the order step failed and the queue reloaded without its lines', async ({ page }, testInfo) => {
+    const bodies: unknown[] = []
+    let shortages: unknown[] = [shortage]
+    await mockShell(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/parts-requisitions/shortages'), (route) =>
+      route.fulfill(json({ data: shortages, meta: { total: shortages.length, page: 1, pageSize: 1, pageCount: 1 } })),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), (route) => route.fulfill(json(createMockListResponse([vendor]))))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/parts-requisitions'), (route) =>
+      route.fulfill(json({ id: 'req-1', lines: [{ id: 'l1', workshopTaskLineItemId: 'line-1', reservationId: 'res-1', itemNo: 'BP-1', description: 'Bremsbeläge vorne', workshopOrderNumber: 'WO-2026-0003', quantity: '1' }] }, 201)),
+    )
+    let attempt = 0
+    await page.route(AutoCorePage.apiRouteMatcher('/api/parts-requisitions/req-1/create-purchase-order'), async (route) => {
+      bodies.push(route.request().postDataJSON())
+      attempt += 1
+      await route.fulfill(attempt === 1 ? json({ statusCode: 500, message: 'down' }, 500) : json(orderedPo, 201))
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-shortage'), (route) => route.fulfill(json(orderedPo)))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vendors/vendor-vw/unbilled-receipts'), (route) => route.fulfill(json([])))
+    await page.setViewportSize(DESKTOP)
+    await page.goto('/purchase-orders/shortages')
+    await pickVendor(page)
+    await page.getByRole('button', { name: text.order }).click()
+    await expect(page.getByTestId('pending-requisition')).toBeVisible()
+
+    // The reservation hides the line from the queue; a reload must not lose the requisition.
+    shortages = []
+    await page.reload()
+    await expect(page.getByTestId('pending-requisition')).toContainText('BP-1 Bremsbeläge vorne · WO-2026-0003')
+    await testInfo.attach('shortages-pending-requisition-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await pickVendor(page)
+    await page.getByRole('button', { name: text.order }).click()
+    await expect(page).toHaveURL(/\/purchase-orders\/po-shortage$/)
+    expect(bodies[1]).toEqual({ vendorId: 'vendor-vw', items: [{ reservationId: 'res-1', unitCost: 42.5 }] })
   })
 
   test('closes to no access without the ordering permission and hides the entry', async ({ page }, testInfo) => {

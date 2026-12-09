@@ -68,6 +68,7 @@ describe('PartsShortageQueue', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    window.sessionStorage.clear()
     mutate = vi.fn()
     asMock(requisitionApi.useOrderShortages).mockReturnValue({ mutate, isPending: false })
     asMock(vendorApi.useVendors).mockReturnValue({
@@ -108,21 +109,37 @@ describe('PartsShortageQueue', () => {
     expect(screen.queryByText(text.noVendors)).not.toBeInTheDocument()
   })
 
-  it('locks the selection after the requisition was raised but the order failed, and retries with the same sheet', async () => {
-    const sheet = { id: 'req-1', lines: [] } as unknown as PartsRequisition
-    setShortages({ data: [brakePads, { ...brakePads, workshopTaskLineItemId: 'line-9', itemNo: 'BP-9' }] })
+  it('keeps a raised requisition orderable after the queue refetched without its lines, with the stored costs', async () => {
+    const sheet = {
+      id: 'req-1',
+      lines: [
+        { id: 'l1', reservationId: 'res-1', workshopTaskLineItemId: 'line-1', itemNo: 'BP-1', description: 'Bremsbeläge', workshopOrderNumber: 'WO-2026-0003', quantity: '1' },
+      ],
+    } as unknown as PartsRequisition
+    setShortages({ data: [brakePads] })
     mutate.mockImplementationOnce((_vars, options) =>
-      options.onError(new requisitionApi.RequisitionOrderError('Bestellung fehlgeschlagen', sheet)),
+      options.onError(new requisitionApi.RequisitionOrderError('x', sheet, { 'line-1': 42.5 })),
     )
-    renderPage()
+    const view = renderPage()
     fireEvent.click(screen.getByRole('combobox'))
     fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
     fireEvent.click(screen.getByRole('button', { name: text.order }))
-
     expect(toast.error).toHaveBeenCalledWith(text.orderFailed)
-    for (const checkbox of screen.getAllByRole('checkbox')) expect(checkbox).toBeDisabled()
 
+    // The requisition's slices now count as reserved: the queue no longer lists the line.
+    setShortages({ data: [] })
+    view.rerender(
+      <MemoryRouter>
+        <PartsShortageQueue />
+      </MemoryRouter>,
+    )
+    expect(screen.getByTestId('pending-requisition')).toHaveTextContent('BP-1 Bremsbeläge · WO-2026-0003')
+    fireEvent.click(screen.getByRole('combobox'))
+    fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
     fireEvent.click(screen.getByRole('button', { name: text.order }))
-    expect(mutate).toHaveBeenLastCalledWith(expect.objectContaining({ requisition: sheet }), expect.any(Object))
+    expect(mutate).toHaveBeenLastCalledWith(
+      { vehicleMakeBrandId: 7, vendorId: 'v-1', pending: { requisition: sheet, unitCostByLine: { 'line-1': 42.5 } } },
+      expect.any(Object),
+    )
   })
 })

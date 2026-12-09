@@ -58,7 +58,11 @@ describe('parts requisition hooks', () => {
     expect((failure as RequisitionOrderError).requisition).toBe(requisition)
 
     vi.mocked(fetchWithAuth).mockClear().mockResolvedValueOnce(json({ id: 'po-2' }))
-    await result.current.mutateAsync({ ...input, requisition })
+    await result.current.mutateAsync({
+      vehicleMakeBrandId: 7,
+      vendorId: 'v-1',
+      pending: { requisition, unitCostByLine: (failure as RequisitionOrderError).unitCostByLine },
+    })
     expect(fetchWithAuth).toHaveBeenCalledTimes(1)
     const [url, init] = vi.mocked(fetchWithAuth).mock.calls[0] ?? []
     expect(url).toBe('/api/parts-requisitions/req-1/create-purchase-order')
