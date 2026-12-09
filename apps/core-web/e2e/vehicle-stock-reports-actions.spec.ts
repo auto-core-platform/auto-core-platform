@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test';
+import { AutoCorePage } from './pom/AutoCorePage';
 import { pageOverflow } from './utils/phone-layout';
+import { mockScopeContextHandshake } from './utils/scope-context-handshake';
+import { trackErrors } from './utils/track-errors';
 import { mockVehicleStockReports } from './utils/vehicle-stock-reports-mocks';
 
 /** AUT-1167: the reports page actions are registry actions; Cmd+K runs the same ones. */
@@ -29,5 +32,124 @@ for (const { name, width, height } of [
     await expect(marginTab).toHaveAttribute('aria-selected', 'true');
     expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0);
     await testInfo.attach(`vehicle-stock-reports-margin-via-cmdk-${name}`, { body: await page.screenshot(), contentType: 'image/png' });
+  });
+}
+
+/** AUT-1720: report view state lives in the URL (Back, reload, shared links). */
+const AGE_ROW = {
+  id: 'vehicle-1', make: 'Audi', model: 'A4', year: 2020, vin: 'WAUZZZ8K0AA000001', plate: 'W-123AB',
+  inventory_role: 'USED', stock_status: 'IN_STOCK', days_in_stock: 120, missing_stock_in_date: false,
+  stock_in_date: '2026-08-01T00:00:00.000Z', age_bucket: '91_180', cost_basis: '12000.00', asking_price: '15000.00', location: 'Halle 1',
+};
+const AGE_SUMMARY = { over_90_count: 1, over_90_cost_basis: '12000.00', bucket_counts: {} };
+
+/** Console errors, uncaught page errors and failed report responses of the flow (unmocked shell calls are noise). */
+function trackFlowErrors(page: import('@playwright/test').Page): string[] {
+  const errors: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.push(`console: ${message.text()}`);
+  });
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
+  page.on('response', (response) => {
+    if (response.status() >= 400 && response.url().includes('/api/vehicle-stock/reports')) errors.push(`${response.status()} ${response.url()}`);
+  });
+  return errors;
+}
+
+/** Shared sites/margin mocks plus a stock-age report with one row on three pages (the later route wins). */
+async function mockReports(page: import('@playwright/test').Page) {
+  await mockVehicleStockReports(page);
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/stock-age'), (route) =>
+    route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify({
+        data: [AGE_ROW],
+        meta: { total: 75, page: 1, limit: 25, pageSize: 25, totalPages: 3, pageCount: 3 },
+        summary: AGE_SUMMARY,
+      }),
+    }),
+  );
+}
+
+test('reports page: Über-90-Filter und Seite bleiben nach Zurück aus dem Fahrzeugdetail erhalten', async ({ page }, testInfo) => {
+  const errors = trackFlowErrors(page);
+  await mockReports(page);
+  await page.goto('/vehicle-stock/reports');
+  const over90 = page.getByRole('button', { name: /Über 90 Tage/ });
+  await over90.click();
+  await expect(page).toHaveURL(/bucket=over_90/);
+  await page.getByRole('button', { name: /Weiter/ }).click();
+  await expect(page).toHaveURL(/page=2/);
+  await expect(page.getByText('Seite 2 von 3')).toBeVisible();
+  await page.getByRole('row', { name: /Audi A4/ }).click();
+  await expect(page).toHaveURL(/\/vehicle-stock\/vehicle-1/);
+  await page.goBack();
+  await expect(page).toHaveURL(/bucket=over_90/);
+  await expect(page).toHaveURL(/page=2/);
+  await expect(page.getByText('Seite 2 von 3')).toBeVisible();
+  await expect(over90).toHaveClass(/bg-primary/);
+  await expect(page.getByRole('button', { name: /^Alle/ })).not.toHaveClass(/bg-primary/);
+  await expect(page.getByRole('row', { name: /Audi A4/ })).toHaveCount(1);
+  await testInfo.attach('vehicle-stock-reports-over90-page2-after-back-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+  expect(errors).toEqual([]);
+});
+
+test('reports page: Rohertrag-Zeitraum aus der URL öffnet den Rohertrag und bleibt nach Neuladen', async ({ page }, testInfo) => {
+  const errors = trackFlowErrors(page);
+  await mockReports(page);
+  await page.goto('/vehicle-stock/reports?tab=margin&from=2026-10-01&to=2026-12-31');
+  await expect(page.getByRole('tab', { name: 'Rohertrag' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByLabel('Von')).toHaveValue('2026-10-01');
+  await expect(page.getByLabel('Bis')).toHaveValue('2026-12-31');
+  await page.reload();
+  await expect(page.getByRole('tab', { name: 'Rohertrag' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByLabel('Von')).toHaveValue('2026-10-01');
+  await expect(page.getByLabel('Bis')).toHaveValue('2026-12-31');
+  await testInfo.attach('vehicle-stock-reports-margin-q4-url-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+  expect(errors).toEqual([]);
+});
+
+/** AUT-1722: the margin KPI row shows net revenue, average margin percent and days to sell. */
+const MARGIN_KPI_REPORT = {
+  data: [],
+  meta: { total: 4, page: 1, limit: 25, pageSize: 25, totalPages: 1, pageCount: 1 },
+  totals: {
+    count: 4,
+    gross_margin_total: '16568.33',
+    gross_margin_average: '4142.08',
+    gross_margin_percent_average: '18.85',
+    sale_price_total: '87886.33',
+    days_to_sell_average: '332.00',
+    gross_margin_known_count: 4,
+    gross_margin_unknown_count: 0,
+    by_inventory_role: {},
+  },
+};
+
+for (const { name, width, height } of [
+  { name: '375', width: 375, height: 800 },
+  { name: '1280', width: 1280, height: 800 },
+]) {
+  test(`reports page: margin KPI row shows revenue, margin percent and days to sell (${name})`, async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
+    await page.setViewportSize({ width, height });
+    await mockScopeContextHandshake(page);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    );
+    await mockVehicleStockReports(page, { marginReport: MARGIN_KPI_REPORT });
+    await page.goto('/vehicle-stock/reports');
+    await page.getByRole('tab', { name: 'Rohertrag' }).click();
+
+    const kpis = page.getByTestId('margin-totals');
+    await expect(kpis).toContainText('Nettoumsatz');
+    await expect(kpis).toContainText('87.886,33');
+    await expect(kpis).toContainText('Rohertrag Ø %');
+    await expect(kpis).toContainText(/18,9\s?%/);
+    await expect(kpis).toContainText('Ø Standzeit bis Verkauf');
+    await expect(kpis).toContainText('332 Tage');
+    expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0);
+    expect(errors, 'console, page or network errors during the flow').toEqual([]);
+    await testInfo.attach(`vehicle-stock-reports-margin-kpis-de-${name}`, { body: await page.screenshot(), contentType: 'image/png' });
   });
 }

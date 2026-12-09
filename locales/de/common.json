@@ -449,6 +449,11 @@
     "search": "Suchen",
     "noMatches": "Keine Treffer"
   },
+  "contactValue": {
+    "editContact": "{{field}} ändern",
+    "callLabel": "Anrufen",
+    "mailLabel": "E-Mail schreiben"
+  },
   "dateField": {
     "placeholder": "TT.MM.JJJJ",
     "openCalendar": "Kalender öffnen",
@@ -520,7 +525,8 @@
       "addItemsFailed": "Positionen konnten nicht hinzugefügt werden",
       "updateItemFailed": "Bestellposition konnte nicht aktualisiert werden",
       "deleteItemFailed": "Bestellposition konnte nicht gelöscht werden",
-      "deleteFailed": "Bestellung konnte nicht gelöscht werden"
+      "deleteFailed": "Bestellung konnte nicht gelöscht werden",
+      "updateDeliveryFailed": "Liefertermin konnte nicht gespeichert werden"
     },
     "sales": {
       "fetchInvoiceFailed": "Rechnung konnte nicht geladen werden",
@@ -668,5 +674,13 @@
       "currentQuarter": "Aktuelles Quartal",
       "fiscalYearToDate": "Geschäftsjahr bis heute"
     }
+  },
+  "remainingDays": {
+    "today": "heute",
+    "tomorrow": "morgen",
+    "inDays": "in {{count}} Tagen",
+    "overdueOne": "seit 1 Tag",
+    "overdue": "seit {{count}} Tagen",
+    "expired": "abgelaufen"
   }
 }

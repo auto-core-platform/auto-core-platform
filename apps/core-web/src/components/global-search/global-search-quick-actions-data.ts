@@ -1,6 +1,6 @@
-import { CalendarPlus, CalendarSearch, CircleDot, ClipboardList, Package, ReceiptText, Truck, Wrench } from 'lucide-react'
+import { ArrowRightLeft, CalendarPlus, CalendarSearch, CircleDot, ClipboardList, Package, ReceiptText, Truck, Wrench } from 'lucide-react'
 import type { Access } from '@/access/access'
-import { canCreatePurchaseOrder, canCreateSalesOrder, canCreateTyreSet, canCreateWorkshopEntry, canEditInventoryItems } from '@/features/actions/action-role-predicates'
+import { canCreatePurchaseOrder, canCreateSalesOrder, canCreateStockTransfer, canCreateTyreSet, canCreateWorkshopEntry, canEditInventoryItems } from '@/features/actions/action-role-predicates'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { buildActionDialogHref } from '@/features/actions/use-action-dialog-param'
 import { i18n } from '@/lib/i18n'
@@ -54,6 +54,13 @@ export function getGlobalSearchQuickActionSections(
       label: i18n.t('nav:globalSearch.quickActions.createInventoryItem.label'),
       description: i18n.t('nav:globalSearch.quickActions.createInventoryItem.description'),
       isAllowed: canEditInventoryItems,
+    },
+    {
+      href: buildActionDialogHref(APP_ROUTE_PATHS.stockTransfers, ENTITY_ACTION_IDS.stockTransferCreate),
+      icon: ArrowRightLeft,
+      label: i18n.t('nav:globalSearch.quickActions.createStockTransfer.label'),
+      description: i18n.t('nav:globalSearch.quickActions.createStockTransfer.description'),
+      isAllowed: canCreateStockTransfer,
     },
     {
       href: '/sales-orders/new',

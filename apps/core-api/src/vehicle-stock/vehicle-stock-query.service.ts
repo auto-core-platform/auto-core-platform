@@ -42,10 +42,13 @@ import type { PatchVehicleStockDto } from './dto/patch-vehicle-stock.dto.js';
 import { syncVehicleListingContentHashWhenStockCycleExists } from '../vehicle/listing/vehicle-listing-hash-sync.js';
 import type { GewaehrleistungDueListQueryDto } from './dto/gewaehrleistung-due-list.dto.js';
 import {
-  gewaehrleistungDueWindow,
+  resolveGewaehrleistungDueWindow,
   viennaIsoDay,
 } from './gewaehrleistung/gewaehrleistung-status.js';
-import { gewaehrleistungDueWhere } from './gewaehrleistung/gewaehrleistung-due.select.js';
+import {
+  gewaehrleistungDueRowSelect,
+  gewaehrleistungDueWhere,
+} from './gewaehrleistung/gewaehrleistung-due.select.js';
 import { toGewaehrleistungReadFields } from './vehicle-sale.warranty.js';
 
 const STOCK_SORT_WHITELIST = [
@@ -547,9 +550,9 @@ export class VehicleStockQueryService {
       this.tenantContext.getTenantId(),
       this.siteContext.getSiteId(),
     ]);
-    const { windowStart, windowEnd } = gewaehrleistungDueWindow(
+    const { windowStart, windowEnd } = resolveGewaehrleistungDueWindow(
       viennaIsoDay(new Date()),
-      query.endsWithinDays,
+      query,
     );
 
     const data = await this.prisma.vehicleSale.findMany({
@@ -561,34 +564,7 @@ export class VehicleStockQueryService {
         tenant_id: tenantId,
         site_id: siteId,
       },
-      select: {
-        id: true,
-        sale_number: true,
-        vehicle_id: true,
-        customer_id: true,
-        handed_over_at: true,
-        gewaehrleistung_ends_on: true,
-        presumption_ends_on: true,
-        gewaehrleistung_rule_version: true,
-        vehicle: {
-          select: {
-            id: true,
-            make: true,
-            model: true,
-            year: true,
-            vin: true,
-            plate: true,
-          },
-        },
-        customer: {
-          select: {
-            id: true,
-            first_name: true,
-            last_name: true,
-            company_name: true,
-          },
-        },
-      },
+      select: gewaehrleistungDueRowSelect,
       orderBy: [{ gewaehrleistung_ends_on: 'asc' }, { id: 'asc' }],
     });
 
