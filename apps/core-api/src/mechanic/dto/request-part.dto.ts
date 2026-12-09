@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { WorkshopPartLineExecutionStatus } from '@prisma/client';
+import { MAX_PART_REQUEST_QTY } from '../part-request-quantity.js';
 import { Transform } from 'class-transformer';
 import {
   IsNotEmpty,
@@ -49,8 +50,12 @@ export class RequestPartDto {
   @MaxLength(REQUEST_PART_DESCRIPTION_MAX_LENGTH)
   description!: string;
 
-  @ApiProperty({ description: 'Quantity requested', minimum: 0.01 })
-  @IsNumber()
+  @ApiProperty({
+    description: 'Quantity requested (max 3 decimal places)',
+    minimum: 0.01,
+    maximum: MAX_PART_REQUEST_QTY,
+  })
+  @IsNumber({ maxDecimalPlaces: 3 })
   @Min(0.01)
   qty!: number;
 }

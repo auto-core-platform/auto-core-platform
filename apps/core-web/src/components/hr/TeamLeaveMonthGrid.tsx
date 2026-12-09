@@ -1,14 +1,14 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { Employee } from '@/api/employees'
 import type { LeaveRequest } from '@/api/hr'
-import { StatusBadge } from '@/components/status/StatusBadge'
-import { formatStatusLabel } from '@/lib/i18n/enum-labels'
 import { cn } from '@/lib/utils'
 import { formatIsoDateLong } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import type { WorkshopHoliday } from '@/api/workshop'
+import { TeamLeaveCell, type TeamLeaveDay } from './TeamLeaveCell'
+import { TeamLeaveWeekView } from './TeamLeaveWeekView'
 
 type GridEmployee = Pick<Employee, 'id' | 'name' | 'role'>
 
@@ -19,7 +19,7 @@ export type TeamLeaveMonthGridProps = {
   canBook: boolean
   /** Workshop holidays; matched by date or, when repeating annually, by month and day. */
   holidays?: (Pick<WorkshopHoliday, 'name' | 'observedOn' | 'repeatsAnnually'> & { isClosed?: boolean })[]
-  /** Tenant-local today (YYYY-MM-DD). */
+  /** Tenant-local today (YYYY-MM-DD); the week view opens on its week. */
   today?: string
   onEmptyCellClick: (employeeId: string, date: string) => void
   onBookedCellClick: (booking: LeaveRequest) => void
@@ -51,6 +51,23 @@ function findHoliday(holidays: TeamLeaveMonthGridProps['holidays'], date: string
     (holiday) =>
       holiday.observedOn.slice(0, 10) === date ||
       (holiday.repeatsAnnually && holiday.observedOn.slice(5, 10) === date.slice(5)),
+  )
+}
+
+/** Below lg the 31-day grid would scroll sideways (>= 960px wide): show one week instead. */
+const COMPACT_QUERY = '(max-width: 1023px)'
+
+function subscribeCompact(onChange: () => void) {
+  const mql = window.matchMedia(COMPACT_QUERY)
+  mql.addEventListener('change', onChange)
+  return () => mql.removeEventListener('change', onChange)
+}
+
+function useIsCompactCalendar(): boolean {
+  return useSyncExternalStore(
+    subscribeCompact,
+    () => window.matchMedia(COMPACT_QUERY).matches,
+    () => false,
   )
 }
 
@@ -88,7 +105,7 @@ export function TeamLeaveMonthGrid({
       getMonthDays(month).map((date) => {
         const weekday = weekdayIndex(date)
         const holiday = findHoliday(holidays, date)
-        return {
+        const info: TeamLeaveDay = {
           date,
           weekday,
           holidayName: holiday?.name,
@@ -96,11 +113,29 @@ export function TeamLeaveMonthGrid({
           isOff: weekday >= 5 || (holiday !== undefined && holiday.isClosed !== false),
           longDate: formatIsoDateLong(date, i18n.language),
         }
+        return info
       }),
     [month, holidays, i18n.language],
   )
   const days = dayInfos.map((info) => info.date)
-  const bookedLabel = formatStatusLabel('BOOKED')
+  const compact = useIsCompactCalendar()
+  const getBooking = (employeeId: string, date: string) => getBookingForCell(leaveRequests, employeeId, date)
+
+  if (compact) {
+    return (
+      <TeamLeaveWeekView
+        key={month}
+        month={month}
+        today={today ?? ''}
+        days={dayInfos}
+        employees={employees}
+        getBooking={getBooking}
+        canBook={canBook}
+        onEmptyCellClick={onEmptyCellClick}
+        onBookedCellClick={onBookedCellClick}
+      />
+    )
+  }
 
   return (
     <div className='overflow-x-auto rounded-md border' data-testid='team-leave-month-grid'>
@@ -139,54 +174,19 @@ export function TeamLeaveMonthGrid({
             <div className='sticky left-0 z-10 border-b border-r bg-background px-3 py-2 text-sm font-medium'>
               {employee.name}
             </div>
-            {dayInfos.map(({ date, weekday, holidayName, isOff, longDate }) => {
-              const booking = getBookingForCell(leaveRequests, employee.id, date)
-              const cellTestId = `leave-cell-${employee.id}-${date}`
-
-              if (booking) {
-                return (
-                  <button
-                    key={date}
-                    type='button'
-                    data-testid={cellTestId}
-                    className='flex min-h-11 cursor-pointer items-center justify-center border-b border-r bg-success/10 px-1 transition-colors hover:bg-success/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
-                    aria-label={t('leave.grid.cellAria', {
-                      name: employee.name,
-                      date: longDate,
-                      status: bookedLabel,
-                    })}
-                    title={booking.note || holidayName || t('leave.grid.bookedLeave')}
-                    onClick={() => onBookedCellClick(booking)}
-                  >
-                    <StatusBadge status='BOOKED' className='px-1 py-0.5 text-xs' />
-                  </button>
-                )
-              }
-
-              const cellClassName = cn(
-                'min-h-10 border-b border-r px-1 transition-colors',
-                weekday === 0 && 'border-l-2 border-l-border',
-                isOff && 'bg-muted/60',
-                date === today && 'ring-1 ring-inset ring-primary/40',
-                canBook && 'hover:bg-muted/50',
-              )
-
-              if (!canBook) {
-                return <div key={date} data-testid={cellTestId} title={holidayName} className={cellClassName} />
-              }
-
-              return (
-                <button
-                  key={date}
-                  type='button'
-                  data-testid={cellTestId}
-                  aria-label={t('leave.grid.bookFor', { name: employee.name, date: longDate })}
-                  title={holidayName}
-                  className={cn(cellClassName, 'cursor-pointer')}
-                  onClick={() => onEmptyCellClick(employee.id, date)}
-                />
-              )
-            })}
+            {dayInfos.map((day) => (
+              <TeamLeaveCell
+                key={day.date}
+                employeeId={employee.id}
+                employeeName={employee.name}
+                day={day}
+                today={today}
+                booking={getBooking(employee.id, day.date)}
+                canBook={canBook}
+                onEmptyCellClick={onEmptyCellClick}
+                onBookedCellClick={onBookedCellClick}
+              />
+            ))}
           </div>
         ))}
       </div>
