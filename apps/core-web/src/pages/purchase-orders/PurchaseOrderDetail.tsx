@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import { useParams } from "react-router-dom";
 import {
   usePurchaseOrder,
@@ -79,7 +80,8 @@ function usePurchaseOrderActionParams(
   }, [canUnlock, itemInputRef, poLoaded, setConfirmOpen, setReceiveOpen, setSendOpen]);
 
   useActionParamDispatch(dispatch);
-  return editAccess;
+  const openSend = useCallback(() => setSendOpen(true), [setSendOpen]);
+  return { ...editAccess, openSend };
 }
 
 function usePurchaseOrderUnbilledCount(po: PurchaseOrder | undefined) {
@@ -87,6 +89,42 @@ function usePurchaseOrderUnbilledCount(po: PurchaseOrder | undefined) {
   return unbilledItems.filter(
     (item) => item.purchaseOrderNumber === po?.order_number,
   ).length;
+}
+
+function purchaseOrderLoadState({
+  isLoading,
+  hasError,
+  found,
+  t,
+}: {
+  isLoading: boolean;
+  hasError: boolean;
+  found: boolean;
+  t: TFunction<"finance">;
+}) {
+  if (isLoading) return <DetailSkeleton label={t("shared.loading")} />;
+  if (!hasError && found) return null;
+  const key = hasError ? "purchaseOrders.detail.loadError" : "purchaseOrders.detail.notFound";
+  return (
+    <Empty>
+      <EmptyDescription>{t(key)}</EmptyDescription>
+    </Empty>
+  );
+}
+
+async function markPurchaseOrderSent(
+  orderId: string,
+  lineEditing: ReturnType<typeof usePurchaseOrderLineEditing>,
+  markAsSent: ReturnType<typeof useMarkPOSent>,
+  t: TFunction<"finance">,
+) {
+  const pendingSave = lineEditing.flushPendingEdit();
+  if (pendingSave) await pendingSave;
+  toast.promise(markAsSent.mutateAsync(orderId), {
+    loading: t("purchaseOrders.detail.toast.markingSent"),
+    success: t("purchaseOrders.detail.toast.markedSent"),
+    error: t("purchaseOrders.detail.toast.markSentFailed"),
+  });
 }
 
 export default function PurchaseOrderDetail() {
@@ -113,31 +151,10 @@ export default function PurchaseOrderDetail() {
 
   const poUnbilledCount = usePurchaseOrderUnbilledCount(po);
 
-  if (isLoading) return <DetailSkeleton label={t("shared.loading")} />;
-  if (error) {
-    return (
-      <Empty>
-        <EmptyDescription>{t("purchaseOrders.detail.loadError")}</EmptyDescription>
-      </Empty>
-    );
-  }
-  if (!po) {
-    return (
-      <Empty>
-        <EmptyDescription>{t("purchaseOrders.detail.notFound")}</EmptyDescription>
-      </Empty>
-    );
-  }
+  const loadState = purchaseOrderLoadState({ isLoading, hasError: Boolean(error), found: Boolean(po), t });
+  if (loadState || !po) return loadState;
 
-  const handleMarkAsSent = async () => {
-    const pendingSave = lineEditing.flushPendingEdit();
-    if (pendingSave) await pendingSave;
-    toast.promise(markAsSent.mutateAsync(po.id), {
-      loading: t("purchaseOrders.detail.toast.markingSent"),
-      success: t("purchaseOrders.detail.toast.markedSent"),
-      error: t("purchaseOrders.detail.toast.markSentFailed"),
-    });
-  };
+  const handleMarkAsSent = () => markPurchaseOrderSent(po.id, lineEditing, markAsSent, t);
 
   return (
     <div className="space-y-8">
@@ -147,7 +164,7 @@ export default function PurchaseOrderDetail() {
         unbilledCount={poUnbilledCount}
         isMarkingSent={markAsSent.isPending}
         onMarkAsSent={handleMarkAsSent}
-        onSend={() => setIsSendDialogOpen(true)}
+        onSend={editAccess.openSend}
         onReceive={() => setIsReceiveDialogOpen(true)}
       />
 

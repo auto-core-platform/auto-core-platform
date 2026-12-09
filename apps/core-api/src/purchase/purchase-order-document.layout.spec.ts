@@ -1,6 +1,8 @@
 import { describe, expect, it } from '@jest/globals';
 import {
+  buildPurchaseOrderDocumentData,
   buildPurchaseOrderEmail,
+  firstVendorArticleNumbers,
   buildPurchaseOrderHtml,
   type PurchaseOrderDocumentData,
 } from './purchase-order-document.layout.js';
@@ -67,5 +69,71 @@ describe('purchase order document layout (AUT-1568)', () => {
       'Bestellung PO-2026-0006 von Autohaus <Muster>',
     );
     expect(buildPurchaseOrderEmail(data, 'en').text).toContain('attached');
+  });
+});
+
+describe('purchase order document data (AUT-1568)', () => {
+  const base = {
+    order_number: 'PO-1',
+    createdAt: new Date('2026-03-02T10:00:00Z'),
+    vendor: { name: 'V', email: 'v@example.test', account_number: 'A' },
+    items: [
+      {
+        catalog_item_id: 'c1',
+        quantity: 3,
+        unit_cost: 2.5,
+        catalog_item: { sku: 'S', name: 'N', unit: 'pcs' },
+      },
+    ],
+  };
+
+  it('keeps the first vendor article number per item', () => {
+    const map = firstVendorArticleNumbers([
+      { catalog_item_id: 'c1', vendor_article_no: 'A1' },
+      { catalog_item_id: 'c1', vendor_article_no: 'A2' },
+    ]);
+    expect(map.get('c1')).toBe('A1');
+  });
+
+  it('computes line and order totals and uses the legal entity as buyer', () => {
+    const doc = buildPurchaseOrderDocumentData(
+      {
+        ...base,
+        site: {
+          name: 'Site',
+          legal_entity: {
+            name: 'Entity',
+            address_street: 'Str 1',
+            address_zip: '1010',
+            address_city: 'Wien',
+            email: null,
+            phone: null,
+          },
+        },
+      },
+      new Map([['c1', 'OX']]),
+    );
+    expect(doc.buyer).toMatchObject({ name: 'Entity', zipCity: '1010 Wien' });
+    expect(doc.lines[0].vendorArticleNo).toBe('OX');
+    expect(doc.lines[0].lineTotal).toContain('7,50');
+    expect(doc.total).toContain('7,50');
+  });
+
+  it('falls back to the site name without a legal entity or address', () => {
+    const doc = buildPurchaseOrderDocumentData(
+      { ...base, site: { name: 'Site', legal_entity: null } },
+      new Map(),
+    );
+    expect(doc.buyer).toMatchObject({
+      name: 'Site',
+      street: null,
+      zipCity: null,
+    });
+    expect(doc.lines[0].vendorArticleNo).toBeNull();
+    const none = buildPurchaseOrderDocumentData(
+      { ...base, site: null },
+      new Map(),
+    );
+    expect(none.buyer.name).toBe('');
   });
 });

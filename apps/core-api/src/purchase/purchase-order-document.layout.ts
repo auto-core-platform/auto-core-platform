@@ -157,3 +157,103 @@ export function buildPurchaseOrderEmail(
     ].join('\n'),
   };
 }
+
+const money = new Intl.NumberFormat('de-AT', {
+  style: 'currency',
+  currency: 'EUR',
+});
+
+/** First vendor article number per catalog item (rows arrive oldest first). */
+export function firstVendorArticleNumbers(
+  articles: { catalog_item_id: string; vendor_article_no: string }[],
+): Map<string, string> {
+  const byItem = new Map<string, string>();
+  for (const article of articles) {
+    if (!byItem.has(article.catalog_item_id)) {
+      byItem.set(article.catalog_item_id, article.vendor_article_no);
+    }
+  }
+  return byItem;
+}
+
+interface OrderInput {
+  order_number: string;
+  createdAt: Date;
+  vendor: { name: string; email: string; account_number: string };
+  site: {
+    name: string;
+    legal_entity: {
+      name: string;
+      address_street: string | null;
+      address_zip: string | null;
+      address_city: string | null;
+      email: string | null;
+      phone: string | null;
+    } | null;
+  } | null;
+  items: {
+    catalog_item_id: string;
+    quantity: unknown;
+    unit_cost: unknown;
+    catalog_item: { sku: string; name: string; unit: string };
+  }[];
+}
+
+function buildBuyer(
+  site: OrderInput['site'],
+): PurchaseOrderDocumentData['buyer'] {
+  const entity = site?.legal_entity;
+  if (!entity) {
+    return {
+      name: site?.name ?? '',
+      street: null,
+      zipCity: null,
+      email: null,
+      phone: null,
+    };
+  }
+  const zipCity = [entity.address_zip, entity.address_city]
+    .filter(Boolean)
+    .join(' ');
+  return {
+    name: entity.name,
+    street: entity.address_street,
+    zipCity: zipCity || null,
+    email: entity.email,
+    phone: entity.phone,
+  };
+}
+
+export function buildPurchaseOrderDocumentData(
+  order: OrderInput,
+  articleNoByItem: Map<string, string>,
+): PurchaseOrderDocumentData {
+  let total = 0;
+  const lines = order.items.map((item, index) => {
+    const quantity = Number(item.quantity);
+    const unitCost = Number(item.unit_cost);
+    total += quantity * unitCost;
+    return {
+      position: index + 1,
+      vendorArticleNo: articleNoByItem.get(item.catalog_item_id) ?? null,
+      sku: item.catalog_item.sku,
+      name: item.catalog_item.name,
+      quantity: String(quantity),
+      unit: item.catalog_item.unit,
+      unitCost: money.format(unitCost),
+      lineTotal: money.format(quantity * unitCost),
+    };
+  });
+  return {
+    orderNumber: order.order_number,
+    createdAt: order.createdAt,
+    buyer: buildBuyer(order.site),
+    vendor: {
+      name: order.vendor.name,
+      email: order.vendor.email,
+      accountNumber: order.vendor.account_number,
+    },
+    lines,
+    total: money.format(total),
+  };
+}

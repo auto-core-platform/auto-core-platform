@@ -24,18 +24,15 @@ import type { DisplayLanguage } from '../common/i18n/display-language.js';
 import type { SendPurchaseOrderDto } from './dto/send-purchase-order.dto.js';
 import {
   buildPurchaseOrderEmail,
+  buildPurchaseOrderDocumentData,
   buildPurchaseOrderHtml,
+  firstVendorArticleNumbers,
   type PurchaseOrderDocumentData,
 } from './purchase-order-document.layout.js';
 import { PURCHASE_ORDER_SEND_ERROR_CODES as CODES } from './purchase-order-send.constants.js';
 import { PurchaseService } from './purchase.service.js';
 
 const RENDER_TIMEOUT_MS = 15_000;
-
-const money = new Intl.NumberFormat('de-AT', {
-  style: 'currency',
-  currency: 'EUR',
-});
 
 /** Renders the purchase order PDF and sends it to the vendor (AUT-1568). Everything is tenant and site scoped. */
 @Injectable()
@@ -193,50 +190,10 @@ export class PurchaseOrderDispatchService {
       orderBy: { createdAt: 'asc' },
       select: { catalog_item_id: true, vendor_article_no: true },
     });
-    const articleNoByItem = new Map<string, string>();
-    for (const article of vendorArticles) {
-      if (!articleNoByItem.has(article.catalog_item_id)) {
-        articleNoByItem.set(article.catalog_item_id, article.vendor_article_no);
-      }
-    }
-
-    const entity = order.site?.legal_entity;
-    let total = 0;
-    const lines = order.items.map((item, index) => {
-      const lineTotal = Number(item.quantity) * Number(item.unit_cost);
-      total += lineTotal;
-      return {
-        position: index + 1,
-        vendorArticleNo: articleNoByItem.get(item.catalog_item_id) ?? null,
-        sku: item.catalog_item.sku,
-        name: item.catalog_item.name,
-        quantity: String(Number(item.quantity)),
-        unit: item.catalog_item.unit,
-        unitCost: money.format(Number(item.unit_cost)),
-        lineTotal: money.format(lineTotal),
-      };
-    });
-    return {
-      orderNumber: order.order_number,
-      createdAt: order.createdAt,
-      buyer: {
-        name: entity?.name ?? order.site?.name ?? '',
-        street: entity?.address_street ?? null,
-        zipCity:
-          [entity?.address_zip, entity?.address_city]
-            .filter(Boolean)
-            .join(' ') || null,
-        email: entity?.email ?? null,
-        phone: entity?.phone ?? null,
-      },
-      vendor: {
-        name: order.vendor.name,
-        email: order.vendor.email,
-        accountNumber: order.vendor.account_number,
-      },
-      lines,
-      total: money.format(total),
-    };
+    return buildPurchaseOrderDocumentData(
+      order,
+      firstVendorArticleNumbers(vendorArticles),
+    );
   }
 
   private async renderHtmlToPdf(html: string): Promise<Buffer> {
