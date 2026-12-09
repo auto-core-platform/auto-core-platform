@@ -153,6 +153,8 @@ export function useReceiveGoods() {
         queryClient.invalidateQueries({
           queryKey: purchaseOrderKeys.detail(variables.orderId),
         }),
+        // A receipt moves the order between status chips: list and counts must refetch.
+        queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all }),
         queryClient.invalidateQueries({ queryKey: inventoryKeys.all }),
       ]),
   });
