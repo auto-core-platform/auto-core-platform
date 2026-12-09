@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { inventoryHistoryPage } from './helpers/inventory-history-page'
 import { AutoCorePage } from './pom/AutoCorePage';
 import { DE_INVENTORY } from './helpers/de-inventory';
 import { DE_COMMON } from './helpers/de-common';
@@ -168,7 +169,7 @@ test.describe('Korrigieren at 375px', () => {
     const errors = trackErrors(page);
     await mockInventoryPageChrome(page);
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001'), (route) => route.fulfill({ json: items[0] }));
-    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001/history'), (route) => route.fulfill({ json: [] }));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001/history'), (route) => route.fulfill({ json: inventoryHistoryPage([]) }));
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001/stock-by-location'), (route) => route.fulfill({ json: stockRows }));
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001/stock-other-sites'), (route) => route.fulfill({ json: [] }));
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill({ json: binLocations }));
@@ -282,9 +283,12 @@ test.describe('Einbuchen default bin (AUT-1443, mocked)', () => {
       }),
     )
     await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}`), (route) => route.fulfill({ json: item }))
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/history`), (route) => route.fulfill({ json: [] }))
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/history`), (route) => route.fulfill({ json: inventoryHistoryPage([]) }))
     await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/stock-by-location`), (route) => route.fulfill({ json: [] }))
     await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/stock-other-sites`), (route) => route.fulfill({ json: [] }))
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/adjustment-valuation`), (route) =>
+      route.fulfill({ json: { unitCost: '4.5', valueSource: 'AVG', canOverrideValue: false } }),
+    )
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) => route.fulfill({ json: createMockListResponse([item]) }))
     await page.route(AutoCorePage.apiRouteMatcher('/api/auth/scope-context'), (route) => route.fulfill({ json: {} }))
     await mockInventoryPageChrome(page)

@@ -27,7 +27,7 @@ const vendor = {
   supportedBrands: [brand],
 }
 
-describe('PurchaseOrderCreate autosave', () => {
+describe('PurchaseOrderCreate explicit create', () => {
   let queryClient: QueryClient
 
   beforeEach(() => {
@@ -42,10 +42,10 @@ describe('PurchaseOrderCreate autosave', () => {
     })
   })
 
-  const renderPage = () =>
+  const renderPage = (url = '/purchase-orders/new') =>
     render(
       <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={['/purchase-orders/new']}>
+        <MemoryRouter initialEntries={[url]}>
           <Routes>
             <Route path="/purchase-orders/new" element={<PurchaseOrderCreate />} />
             <Route path="/purchase-orders" element={<p>order-list</p>} />
@@ -54,16 +54,50 @@ describe('PurchaseOrderCreate autosave', () => {
       </QueryClientProvider>,
     )
 
-  it('hands the vendor to the order list 750ms after it is selected, without creating yet', async () => {
+  it('selecting a vendor queues no create, even after the autosave delay', async () => {
     renderPage()
 
     fireEvent.click(screen.getByRole('button', { name: 'Bosch' }))
     fireEvent.click(screen.getByText('Bosch Automotive'))
+    await new Promise((done) => setTimeout(done, 1200))
 
-    expect(await screen.findByText('order-list', undefined, { timeout: 2000 })).toBeInTheDocument()
+    expect(screen.queryByText('order-list')).not.toBeInTheDocument()
+    expect(takeQueuedPurchaseOrderCreate()).toBeNull()
+  })
+
+  it('Back after the vendor pick leaves no queued order', async () => {
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Bosch' }))
+    fireEvent.click(screen.getByText('Bosch Automotive'))
+    fireEvent.click(screen.getByRole('button', { name: 'Zurück' }))
+    await new Promise((done) => setTimeout(done, 1200))
+
+    expect(screen.queryByText('order-list')).not.toBeInTheDocument()
+    expect(takeQueuedPurchaseOrderCreate()).toBeNull()
+  })
+
+  it('hands the vendor to the order list only when "Bestellung anlegen" is clicked', async () => {
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Bosch' }))
+    fireEvent.click(screen.getByText('Bosch Automotive'))
+    fireEvent.click(screen.getByRole('button', { name: /Bestellung anlegen/ }))
+
+    expect(await screen.findByText('order-list')).toBeInTheDocument()
     expect(takeQueuedPurchaseOrderCreate()).toEqual({
       vendorId: 'vendor-1',
       vendorName: 'Bosch Automotive',
     })
+  })
+
+  it('a preset vendor does not auto-hand off before the create click', async () => {
+    renderPage('/purchase-orders/new?vendorId=vendor-1')
+    expect(await screen.findByRole('button', { name: /Bosch Automotive/ })).toHaveAttribute('aria-pressed', 'true')
+
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+
+    expect(screen.queryByText('order-list')).not.toBeInTheDocument()
+    expect(takeQueuedPurchaseOrderCreate()).toBeNull()
   })
 })

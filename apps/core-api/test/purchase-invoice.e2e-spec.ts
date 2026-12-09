@@ -203,6 +203,21 @@ describe('PurchaseInvoice (e2e)', () => {
       .expect(400);
   });
 
+  it('/purchase-invoices (POST) - Rejects a huge quantity with 400 instead of 500 (AUT-1543)', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/purchase-invoices')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        vendorId: vendorId,
+        vendorInvoiceNumber: 'INV-HUGE-QTY',
+        invoiceDate: new Date().toISOString(),
+        dueDate: new Date().toISOString(),
+        items: [{ description: 'Huge', quantity: 100000000, unitPrice: 1 }],
+      })
+      .expect(400);
+    expect(res.body.code).toBe('PURCHASE_INVOICE_QTY_TOO_LARGE');
+  });
+
   it('/purchase-invoices (POST) - Rejects negative quantity and keeps quantity_invoiced', async () => {
     await prisma.purchaseOrderItem.updateMany({
       where: { id: purchaseOrderItemId },
@@ -598,6 +613,46 @@ describe('PurchaseInvoice (e2e)', () => {
       .set('Authorization', `Bearer ${authToken}`)
       .expect(200);
     expect(check.body.duplicate.vendorInvoiceNumber).toBe('UIA-ER-03');
+  });
+
+  it('rejects a blank bill number and a blank line description with their own codes on POST and PATCH (AUT-1542)', async () => {
+    const dto = {
+      vendorId,
+      vendorInvoiceNumber: 'AUT-1542-OK',
+      invoiceDate: new Date().toISOString(),
+      dueDate: new Date().toISOString(),
+      items: [{ description: 'Filter', quantity: 1, unitPrice: 1 }],
+    };
+    const created = await request(app.getHttpServer())
+      .post('/purchase-invoices')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send(dto)
+      .expect(201);
+    const blankLine = { ...dto.items[0], description: '   ' };
+    const cases = [
+      [
+        { ...dto, vendorInvoiceNumber: '   ' },
+        'PURCHASE_INVOICE_NUMBER_REQUIRED',
+      ],
+      [
+        { ...dto, items: [blankLine] },
+        'PURCHASE_INVOICE_LINE_DESCRIPTION_REQUIRED',
+      ],
+    ] as const;
+    for (const [body, code] of cases) {
+      const post = await request(app.getHttpServer())
+        .post('/purchase-invoices')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send(body)
+        .expect(400);
+      expect(post.body.code).toBe(code);
+      const patch = await request(app.getHttpServer())
+        .patch(`/purchase-invoices/${created.body.id}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send(body)
+        .expect(400);
+      expect(patch.body.code).toBe(code);
+    }
   });
 
   it('duplicate-check role matrix: TECH gets 403, back office gets 200 (AUT-1524)', async () => {

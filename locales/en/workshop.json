@@ -246,7 +246,17 @@
       "taskSequence": "Task {{sequence}}",
       "noPlate": "No plate",
       "bay": "Bay: {{name}}",
-      "scheduled": "Scheduled: {{date}}",
+      "schedule": {
+        "todayAt": "Today {{time}}",
+        "tomorrowAt": "Tomorrow {{time}}",
+        "today": "Today",
+        "tomorrow": "Tomorrow",
+        "overdueYesterday": "Overdue since yesterday",
+        "overdueSince": "Overdue since {{date}}",
+        "dateAt": "{{date}}, {{time}}",
+        "readyByTime": "Ready by {{time}}",
+        "readyByDateTime": "Ready by {{date}}, {{time}}"
+      },
       "scanLabel": "Scan label",
       "leaveLink": "My leave",
       "parts": {
@@ -274,7 +284,8 @@
         "title": "Diagnostics & Notes",
         "placeholder": "Record diagnostic findings, measurements, or notes here…",
         "sending": "Sending…",
-        "sendFinding": "Send finding to advisor"
+        "sendFinding": "Send finding to advisor",
+        "sendAddition": "Send addition"
       },
       "complaint": {
         "title": "Customer Complaint"
@@ -339,7 +350,10 @@
         "upload": "Upload Photo / Video",
         "uploaded": "Uploaded ✓",
         "failed": "Upload failed — please retry",
-        "acceptedTypes": "Accepted: JPEG, PNG, WebP, MP4, MOV"
+        "acceptedTypes": "Accepted: JPEG, PNG, WebP, MP4, MOV",
+        "attached_one": "{{count}} file is sent with the finding",
+        "attached_other": "{{count}} files are sent with the finding",
+        "attachedList": "Attached files"
       },
       "requestPart": {
         "title": "Request a Part",
@@ -428,8 +442,17 @@
       "finding": {
         "toast": {
           "notesSaveFailed": "Could not save diagnostic notes",
-          "sentToAdvisor": "Finding sent to the service advisor",
-          "sendFailed": "Could not send finding to the advisor"
+          "sentToAdvisor": "Finding sent to advisor",
+          "sendFailed": "Could not send finding"
+        },
+        "sentAt": "Finding sent at {{time}}",
+        "status": {
+          "PENDING": "waiting for advisor",
+          "APPROVED": "approved",
+          "REJECTED": "rejected",
+          "EXPIRED": "expired",
+          "EXECUTED": "done",
+          "FAILED": "failed"
         }
       },
       "mediaToast": {

@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { inventoryHistoryPage } from './helpers/inventory-history-page'
 import { DE_INVENTORY_TRANSACTION } from './helpers/de-enums'
 import { DE_INVENTORY } from './helpers/de-inventory'
 import { AutoCorePage } from './pom/AutoCorePage'
@@ -65,7 +66,7 @@ test.describe('Inventory item detail — receive flow (mocked)', () => {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(historyBody),
+        body: JSON.stringify(inventoryHistoryPage(historyBody)),
       })
     })
 
@@ -196,7 +197,7 @@ test.describe('Inventory stock adjustments and Bestandsbuch (AUT-1048, mocked)',
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(historyBody),
+        body: JSON.stringify(inventoryHistoryPage(historyBody)),
       })
     })
 
@@ -280,6 +281,40 @@ test.describe('Inventory stock adjustments and Bestandsbuch (AUT-1048, mocked)',
       body: await page.screenshot(),
       contentType: 'image/png',
     })
+  })
+
+  test('AUT-1473: WHEN receiving with unit cost and reference THEN the value is shown before booking and both are sent at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const item = await setupLedgerMocks(page, { canOverrideValue: false })
+    let body: Record<string, unknown> | null = null
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/receive`), async (route) => {
+      body = route.request().postDataJSON() as Record<string, unknown>
+      await route.fulfill({ status: 204, body: '' })
+    })
+    await page.goto(`/inventory/${ITEM_ID}/ledger?sku=${encodeURIComponent(item.sku)}`)
+    await page.waitForLoadState('networkidle')
+
+    await page.getByRole('button', { name: DE_INVENTORY.actions.receive }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('combobox').click()
+    await page.getByRole('option', { name: 'Demo bin A1' }).click()
+    await dialog.getByRole('spinbutton', { name: DE_INVENTORY.dialogs.receiveStock.quantity }).fill('4')
+    await expect(dialog.getByTestId('receive-value-summary')).toContainText(/12,35/)
+    await testInfo.attach('receive-dialog-automatic-value-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await dialog.getByLabel(/Einstandspreis/).fill('20')
+    await dialog.getByLabel(/Referenz/).fill('LS-17')
+    await expect(dialog.getByTestId('receive-value-summary')).toContainText(/80,00/)
+    await testInfo.attach('receive-dialog-entered-cost-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await dialog.getByRole('button', { name: DE_INVENTORY.dialogs.receiveStock.submit, exact: true }).click()
+    await expect.poll(() => body).toEqual({ locationId: BIN_ID, quantity: 4, unitCost: 20, reference: 'LS-17' })
+    expect(await pageOverflow(page)).toBe(0)
   })
 
   test('AUT-1444: WHEN a correction exceeds the bin stock THEN the field names the on-hand quantity at 375px', async ({ page }, testInfo) => {
