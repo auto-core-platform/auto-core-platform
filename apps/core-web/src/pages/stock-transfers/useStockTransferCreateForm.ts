@@ -24,6 +24,28 @@ function initialDraft(prefill?: StockTransferCreatePrefill): { fromSiteId: strin
   }
 }
 
+/** From/to site state: destination follows the default, a two-site setup preselects the other site as source. */
+function useTransferSiteState(open: boolean, initialFromSiteId: string, defaultToSiteId: string, directoryIds: string[]) {
+  const [fromSiteId, setFromSiteId] = useState(initialFromSiteId)
+  const [toSiteId, setToSiteId] = useState(defaultToSiteId)
+  const otherSiteId = defaultToSiteId && directoryIds.length === 2 ? directoryIds.find((id) => id !== defaultToSiteId) : undefined
+
+  useEffect(() => {
+    if (open) setToSiteId(defaultToSiteId)
+  }, [open, defaultToSiteId])
+
+  useEffect(() => {
+    if (open && !fromSiteId && otherSiteId) setFromSiteId(otherSiteId)
+  }, [open, fromSiteId, otherSiteId])
+
+  const swapSites = () => {
+    setFromSiteId(toSiteId)
+    setToSiteId(fromSiteId)
+  }
+
+  return { fromSiteId, setFromSiteId, toSiteId, setToSiteId, swapSites }
+}
+
 /** Sites, part search and draft lines of the new stock transfer dialog. */
 export function useStockTransferCreateForm(open: boolean, prefill?: StockTransferCreatePrefill) {
   const { t } = useTranslation(['inventory', 'common'])
@@ -38,8 +60,12 @@ export function useStockTransferCreateForm(open: boolean, prefill?: StockTransfe
     mySites.map((site) => site.id),
   )
 
-  const [fromSiteId, setFromSiteId] = useState(() => initialDraft(prefill).fromSiteId)
-  const [toSiteId, setToSiteId] = useState(defaultToSiteId)
+  const { fromSiteId, setFromSiteId, toSiteId, setToSiteId, swapSites } = useTransferSiteState(
+    open,
+    initialDraft(prefill).fromSiteId,
+    defaultToSiteId,
+    siteDirectory.map((site) => site.id),
+  )
   const [searchQuery, setSearchQuery] = useState('')
   const [lines, setLines] = useState<DraftLine[]>(() => initialDraft(prefill).lines)
 
@@ -49,22 +75,6 @@ export function useStockTransferCreateForm(open: boolean, prefill?: StockTransfe
     { search: searchQuery, pageSize: 8 },
     { enabled: open && searchQuery.trim().length > 0 },
   )
-
-  useEffect(() => {
-    if (!open) return
-    setToSiteId(defaultToSiteId)
-  }, [open, defaultToSiteId])
-
-  const otherSiteId =
-    siteDirectory.length === 2 && defaultToSiteId ? siteDirectory.find((site) => site.id !== defaultToSiteId)?.id : undefined
-  useEffect(() => {
-    if (open && !fromSiteId && otherSiteId) setFromSiteId(otherSiteId)
-  }, [open, fromSiteId, otherSiteId])
-
-  const swapSites = () => {
-    setFromSiteId(toSiteId)
-    setToSiteId(fromSiteId)
-  }
 
   const reset = () => {
     const initial = initialDraft(prefill)
