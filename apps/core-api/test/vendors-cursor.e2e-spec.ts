@@ -27,6 +27,7 @@ describe('Suppliers cursor list (AUT-961 e2e)', () => {
   let tenant: TestTenantResult;
   let otherTenant: TestTenantResult;
   let bearer: string;
+  let techBearer: string;
   let scopeContext: string;
   let scopeContextDigest: string;
   let vendorSeq = 0;
@@ -44,6 +45,12 @@ describe('Suppliers cursor list (AUT-961 e2e)', () => {
     bearer = `Bearer ${createTestAuthToken(app.get(AuthService), tenant, {
       auth_time: 1_700_000_000,
     })}`;
+    techBearer = await createMemberBearer(
+      basePrisma,
+      app.get(AuthService),
+      tenant,
+      'TECH',
+    );
     const handshake = await request(app.getHttpServer())
       .post('/api/auth/scope-context')
       .set('Authorization', bearer)
@@ -225,12 +232,6 @@ describe('Suppliers cursor list (AUT-961 e2e)', () => {
 
   // Regression: the new count route or cursor mode bypassing `vendor.read`.
   it('403 list and count', async () => {
-    const techBearer = await createMemberBearer(
-      basePrisma,
-      app.get(AuthService),
-      tenant,
-      'TECH',
-    );
     await request(app.getHttpServer())
       .get(VENDORS)
       .query({ pagination: 'cursor' })
@@ -272,12 +273,6 @@ describe('Suppliers cursor list (AUT-961 e2e)', () => {
       .get(`${VENDORS}/${foreign.id}`)
       .set('Authorization', bearer)
       .expect(404);
-    const techBearer = await createMemberBearer(
-      basePrisma,
-      app.get(AuthService),
-      tenant,
-      'TECH',
-    );
     await request(app.getHttpServer())
       .get(`${VENDORS}/${foreign.id}`)
       .set('Authorization', techBearer)
