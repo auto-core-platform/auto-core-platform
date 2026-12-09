@@ -1550,6 +1550,10 @@
       "public": false,
       "params": []
     },
+    "INVALID_VAT_RATE": {
+      "public": false,
+      "params": []
+    },
     "INVENTORY_COUNT_INVALID_STATE": {
       "public": true,
       "params": []
@@ -2098,6 +2102,14 @@
       "params": []
     },
     "MIGRATION_UNSUPPORTED_FORMAT_VERSION": {
+      "public": false,
+      "params": []
+    },
+    "MISSING_CREDITOR_ACCOUNT": {
+      "public": false,
+      "params": []
+    },
+    "MISSING_EXPENSE_ACCOUNT": {
       "public": false,
       "params": []
     },
