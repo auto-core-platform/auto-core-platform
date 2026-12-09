@@ -44,7 +44,10 @@ export function StockTransferReturnDialog({
   onConfirm,
 }: StockTransferReturnDialogProps) {
   const { t } = useTranslation(['inventory', 'common'])
-  const [reason, setReason] = useState<ReturnReason | null>(null)
+  const [picked, setReason] = useState<ReturnReason | null>(null)
+  // A transfer that was already returned once keeps its reason: further returns must use the same one.
+  const lockedReason = transfer.returnReason ?? null
+  const reason = lockedReason ?? picked
   const labelFor = (id: string) => {
     const line = transfer.lines.find((candidate) => candidate.id === id)
     return line?.sku ?? line?.name ?? id
@@ -89,6 +92,7 @@ export function StockTransferReturnDialog({
                 name="return-reason"
                 className="h-4 w-4"
                 checked={reason === value}
+                disabled={lockedReason !== null && lockedReason !== value}
                 onChange={() => setReason(value)}
               />
               {t(`inventory:stockTransfers.detail.returnReasons.${value}`)}

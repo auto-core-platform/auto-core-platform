@@ -880,6 +880,7 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
       ).expect(200);
 
       expect(returned.body.status).toBe('COMPLETED');
+      expect(returned.body.returnReason).toBe('NOT_ARRIVED');
       expect(await onHandAt(mainBinId)).toBe(5);
       expect(await onHandAt(grzBinId)).toBe(0);
     });

@@ -1596,7 +1596,62 @@ describe('StockTransferService', () => {
 
       expect(tx.stockTransfer.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: expect.objectContaining({ tenant_id: expect.any(String) }),
+          where: expect.objectContaining({ tenant_id: tenantId }),
+          data: expect.objectContaining({ return_reason: 'TRANSPORT_DAMAGE' }),
+        }),
+      );
+    });
+
+    it('rejects a second partial return with a different reason (AUT-1677)', async () => {
+      tx.stockTransfer.findFirst.mockReset();
+      tx.stockTransfer.findFirst.mockResolvedValue(
+        buildTransfer({
+          status: StockTransferStatus.SHIPPED,
+          return_reason: 'TRANSPORT_DAMAGE',
+          lines: [
+            buildLine({
+              shipped_qty: decimal('5'),
+              returned_qty: decimal('1'),
+              source_location_id: sourceBinId,
+            }),
+          ],
+        }),
+      );
+
+      await expect(
+        service.returnTransfer(transferId, {
+          ...returnDto,
+          idempotencyKey: 'second-return',
+          reason: 'NOT_ARRIVED',
+        }),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(tx.stockTransfer.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('allows a second partial return with the same reason (AUT-1677)', async () => {
+      tx.stockTransfer.findFirst.mockReset();
+      tx.stockTransfer.findFirst.mockResolvedValue(
+        buildTransfer({
+          status: StockTransferStatus.SHIPPED,
+          return_reason: 'TRANSPORT_DAMAGE',
+          lines: [
+            buildLine({
+              shipped_qty: decimal('5'),
+              returned_qty: decimal('1'),
+              source_location_id: sourceBinId,
+            }),
+          ],
+        }),
+      );
+
+      const result = await service.returnTransfer(transferId, {
+        ...returnDto,
+        idempotencyKey: 'second-return-same',
+        lines: [{ id: 'line-1', returnQty: 1 }],
+      });
+      expect(result.returnReason).toBe('TRANSPORT_DAMAGE');
+      expect(tx.stockTransfer.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
           data: expect.objectContaining({ return_reason: 'TRANSPORT_DAMAGE' }),
         }),
       );

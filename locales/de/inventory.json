@@ -504,7 +504,7 @@
       },
       "returnDialog": {
         "title": "Nicht empfangene Ware zurückbuchen?",
-        "effect": "Die Ware gilt danach als zurück im Quelllager. Die Umlagerung wird abgeschlossen.",
+        "effect": "Die Ware gilt danach als zurück im Quelllager.",
         "hintLabel": "Hinweis zur Rückbuchung",
         "reasonLegend": "Grund",
         "confirm": "Zurückbuchen"

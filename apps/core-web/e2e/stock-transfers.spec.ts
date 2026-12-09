@@ -7,6 +7,7 @@ import enInventory from '../../../locales/en/inventory.json' with { type: 'json'
 import { DE_STATUS } from './helpers/de-enums'
 import { DE_COMMON_ACTIONS, DE_INVENTORY } from './helpers/de-inventory'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { watchForErrors } from './utils/hr-employee-mocks'
 import { contentClippedByAncestor, controlsShorterThan44, expectNoPageScroll, pageOverflow } from './utils/phone-layout'
 import {
   createMockInventoryItem,
@@ -1388,6 +1389,10 @@ test.describe('Stock Transfer return confirmation (AUT-1677)', () => {
   async function setupReturn(page: Page) {
     let currentTransfer = binTransfer('SHIPPED', { approved: '4.000', shipped: '4.000', received: '1.000' })
     const returnBodies: Array<Record<string, unknown>> = []
+    const problems = watchForErrors(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
+    })
 
     await page.addInitScript(
       (siteId) => window.localStorage.setItem('e2e-active-site-id', siteId),
@@ -1431,7 +1436,7 @@ test.describe('Stock Transfer return confirmation (AUT-1677)', () => {
     const corePage = new AutoCorePage(page, '')
     await corePage.navigate(`/stock-transfers/${BIN_DETAIL_ID}`)
     await expect(page.getByRole('heading', { name: 'TR-2026-0001', exact: false }).first()).toBeVisible()
-    return { returnBodies }
+    return { returnBodies, problems }
   }
 
   for (const width of [1280, 375]) {
@@ -1439,7 +1444,7 @@ test.describe('Stock Transfer return confirmation (AUT-1677)', () => {
       page,
     }, testInfo) => {
       await page.setViewportSize({ width, height: 900 })
-      const { returnBodies } = await setupReturn(page)
+      const { returnBodies, problems } = await setupReturn(page)
 
       await page.getByPlaceholder(detailCopy.returnQtyPlaceholder).fill('3')
       await page.getByRole('button', { name: DE_INVENTORY.actions.returnUnreceived }).click()
@@ -1472,6 +1477,8 @@ test.describe('Stock Transfer return confirmation (AUT-1677)', () => {
         body: await page.screenshot(),
         contentType: 'image/png',
       })
+      // No console, page or network errors in the whole flow.
+      expect(problems).toEqual([])
     })
   }
 })

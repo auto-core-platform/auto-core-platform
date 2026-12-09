@@ -948,6 +948,21 @@ describe('StockTransferDetail', () => {
       })
     })
 
+    it('keeps the stored reason for a further partial return (AUT-1677)', async () => {
+      setup({ ...shipped, transfer: { status: 'SHIPPED' as const, returnReason: 'NOT_ARRIVED' as const } })
+      renderPage()
+
+      fireEvent.change(within(lineRow('SKU-1')).getByPlaceholderText(detail.returnQtyPlaceholder), {
+        target: { value: '1' },
+      })
+      fireEvent.click(screen.getByRole('button', { name: actions.returnUnreceived }))
+      const dialog = await screen.findByRole('alertdialog')
+
+      expect(within(dialog).getByLabelText(detail.returnReasons.NOT_ARRIVED)).toBeChecked()
+      expect(within(dialog).getByLabelText(detail.returnReasons.TRANSPORT_DAMAGE)).toBeDisabled()
+      expect(within(dialog).getByRole('button', { name: detail.returnDialog.confirm })).toBeEnabled()
+    })
+
     it('cancelling the return dialog books nothing (AUT-1677)', async () => {
       const mutations = setup(shipped)
       renderPage()

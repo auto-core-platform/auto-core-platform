@@ -504,7 +504,7 @@
       },
       "returnDialog": {
         "title": "Return unreceived stock?",
-        "effect": "The stock counts as back at the source site. The transfer is completed.",
+        "effect": "The stock counts as back at the source site.",
         "hintLabel": "Return info",
         "reasonLegend": "Reason",
         "confirm": "Return stock"
