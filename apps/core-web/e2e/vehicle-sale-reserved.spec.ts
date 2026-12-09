@@ -1,6 +1,7 @@
 import { test, expect, type Page, type Route } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { DE_VEHICLE_STOCK } from './helpers/de-vehicle-stock';
+import deErrors from '../../../locales/de/errors.json' with { type: 'json' };
 import deVehicleStock from '../../../locales/de/vehicleStock.json' with { type: 'json' };
 
 const VEHICLE_ID = 'vehicle-1';
@@ -71,14 +72,24 @@ for (const viewport of [{ name: 'desktop', width: 1280 }, { name: '375', width: 
           customerName: 'Susi Sorglos',
         }, 409),
       );
+      await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) =>
+        fulfillJson(route, {
+          data: [{ id: 'cust-max', type: 'PRIVATE', first_name: 'Max', last_name: 'Mustermann', email: null }],
+          meta: { total: 1, page: 1, pageSize: 10, pageCount: 1 },
+        }),
+      );
       await new AutoCorePage(page, DE_VEHICLE_STOCK.stockList.addVehicle).navigate(`/vehicle-stock/sales/new?vehicleId=${VEHICLE_ID}`);
 
+      const buyer = page.getByRole('combobox', { name: /Susi Sorglos/ });
+      await buyer.click();
+      await page.getByRole('option', { name: /Max Mustermann/ }).click();
+      await expect(page.getByRole('combobox', { name: /Max Mustermann/ })).toBeVisible();
       await page.getByLabel(deVehicleStock.sale.salePriceGross).fill('15000');
 
-      const toast = page.getByText(/Das Fahrzeug ist für Susi Sorglos reserviert/);
-      await expect(toast).toBeVisible();
-      await expect(toast).toContainText('Reservierung');
+      const message = deErrors.codes.VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER.replace('{{customerName}}', 'Susi Sorglos');
+      await expect(page.getByText(message)).toBeVisible();
       await expect(page.getByText(deVehicleStock.sale.saveStatus.error)).toBeVisible();
+      await page.getByRole('combobox', { name: /Max Mustermann/ }).scrollIntoViewIfNeeded();
       await testInfo.attach(`reserved-sale-other-buyer-refused-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
