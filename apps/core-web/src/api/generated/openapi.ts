@@ -296,6 +296,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory/sku-lookup/{sku}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Find the item that already holds a part number (trimmed, case-insensitive) */
+        get: operations["InventoryController_lookupSku"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inventory/capped-count": {
         parameters: {
             query?: never;
@@ -6376,6 +6393,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/platform/tenants/{id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PlatformAdminController_listMembers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/platform/tenants/{id}/members/invite": {
         parameters: {
             query?: never;
@@ -8623,6 +8656,10 @@ export interface components {
             quantity_available: number;
             is_superseded: boolean;
         };
+        SkuLookupResultDto: {
+            exists: boolean;
+            itemId: string | null;
+        };
         CappedListCountResponseDto: {
             count: number;
             isCapped: boolean;
@@ -9033,6 +9070,8 @@ export interface components {
         PurchaseInvoiceLinePurchaseOrderItemDto: {
             id: string;
             purchase_order_id: string;
+            /** @example 17.00 */
+            unit_cost: string;
             purchase_order: components["schemas"]["PurchaseInvoiceLinePurchaseOrderDto"];
         };
         PurchaseInvoiceLineResponseDto: {
@@ -16230,6 +16269,18 @@ export interface components {
             /** @description Lowercase slug used for tenant routing and lookup */
             slug: string;
         };
+        PlatformTenantMemberResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            userId: string;
+            email: string;
+            displayName: string | null;
+            role: components["schemas"]["TenantMemberRole"];
+            isActive: boolean;
+            /** Format: date-time */
+            createdAt: string;
+        };
         /** @enum {string} */
         PlatformInviteRole: "OWNER" | "ADMIN";
         InvitePlatformTenantAdminDto: {
@@ -19318,6 +19369,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AvailabilityCheckResultDto"];
+                };
+            };
+        };
+    };
+    InventoryController_lookupSku: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sku: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkuLookupResultDto"];
                 };
             };
         };
@@ -31263,6 +31335,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlatformTenantResponseDto"];
+                };
+            };
+        };
+    };
+    PlatformAdminController_listMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformTenantMemberResponseDto"][];
                 };
             };
         };
