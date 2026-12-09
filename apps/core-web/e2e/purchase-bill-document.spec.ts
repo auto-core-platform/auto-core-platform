@@ -88,6 +88,9 @@ async function shot(page: Page, testInfo: TestInfo, name: string, fullPage = fal
   await testInfo.attach(name, { body: await page.screenshot({ fullPage }), contentType: 'image/png' })
 }
 
+/** Toasts are fixed-position and would cover the buttons in the screenshot. */
+const toastsGone = (page: Page) => expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 10_000 })
+
 const panel = (page: Page) => page.getByRole('region', { name: DOC.title })
 
 test.describe('Original supplier document on purchase bills (AUT-1538)', () => {
@@ -106,6 +109,7 @@ test.describe('Original supplier document on purchase bills (AUT-1538)', () => {
       expect(state.uploads).toBe(1)
       // The success toast slides in from the right, so only the page width is checked here.
       if (width < 600) expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+      await toastsGone(page)
       await panel(page).scrollIntoViewIfNeeded()
       await shot(page, testInfo, `document-draft-pdf-preview-de-${width}`)
       expect(errors.consoleErrors).toEqual([])
@@ -128,6 +132,7 @@ test.describe('Original supplier document on purchase bills (AUT-1538)', () => {
     const image = panel(page).getByRole('img', { name: DOC.previewAlt.replace('{{name}}', 'beleg.png') })
     await expect(image).toBeVisible()
     await expect.poll(() => image.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0)
+    await toastsGone(page)
     await shot(page, testInfo, 'document-draft-image-drop-preview-de-1280')
   })
 
@@ -147,8 +152,8 @@ test.describe('Original supplier document on purchase bills (AUT-1538)', () => {
     await expect(panel(page).getByTestId('purchase-bill-document-dropzone')).toHaveCount(0)
     await expect(panel(page).getByText(DOC.replace)).toHaveCount(0)
     expect(state.uploads).toBe(1)
-    await panel(page).scrollIntoViewIfNeeded()
-    await shot(page, testInfo, 'document-posted-open-download-de-1280')
+    await toastsGone(page)
+    await shot(page, testInfo, 'document-posted-open-download-de-1280', true)
     expect(errors.consoleErrors).toEqual([])
     expect(errors.failedResponses).toEqual([])
   })
