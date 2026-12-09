@@ -8,7 +8,8 @@ import { AutoCorePage } from './pom/AutoCorePage'
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
 const EMPLOYEE_ID = '22222222-2222-4222-8222-222222222222'
 const AVG_MINUTES = 515
-const OLD_MINUTES = 12000
+const OLD_DAYS = 23
+const OLD_MINUTES = OLD_DAYS * AVG_MINUTES
 const NEW_MINUTES = 25 * AVG_MINUTES
 const employee = {
   id: EMPLOYEE_ID,
@@ -21,6 +22,7 @@ const employee = {
   carryoverMinutes: 0,
   leaveBalanceYear: 2026,
   remainingLeaveMinutes: OLD_MINUTES,
+  averageWorkdayMinutes: AVG_MINUTES,
 }
 
 const workday = (weekday: number, isWorking: boolean) => ({
@@ -42,7 +44,7 @@ const schedule = {
   history: [],
 }
 
-const CARRYOVER_MINUTES = 500
+const CARRYOVER_DAYS = 1
 const cases = [
   {
     key: 'allowance',
@@ -51,18 +53,18 @@ const cases = [
       await sheet.getByLabel('Urlaubsanspruch (Tage)').fill('25')
       await sheet.getByRole('button', { name: 'Urlaub speichern' }).click()
     },
-    expectedAllowance: NEW_MINUTES,
-    expectedRemaining: NEW_MINUTES,
+    expectedAllowance: 25,
+    expectedRemaining: 25,
   },
   {
     key: 'carryover',
     title: 'the carryover is saved',
     save: async (sheet: Locator) => {
-      await sheet.getByLabel('Übertrag dieses Jahr', { exact: true }).fill(String(CARRYOVER_MINUTES))
+      await sheet.getByLabel('Übertrag dieses Jahr', { exact: true }).fill(String(CARRYOVER_DAYS))
       await sheet.getByRole('button', { name: 'Urlaub speichern' }).click()
     },
-    expectedAllowance: OLD_MINUTES,
-    expectedRemaining: OLD_MINUTES + CARRYOVER_MINUTES,
+    expectedAllowance: OLD_DAYS,
+    expectedRemaining: OLD_DAYS + CARRYOVER_DAYS,
   },
 ]
 
@@ -120,20 +122,22 @@ for (const width of [1280, 375]) {
       )
       await new AutoCorePage(page, '').navigate('/hr/employees')
 
-      await (width < 768
-        ? page.locator('[data-row-primary="true"]').first()
-        : page.getByRole('cell', { name: /^\d+ Min\.$/ }).last()
-      ).click({ position: { x: 6, y: 6 } })
+      const leaveCell = page.getByRole('cell', { name: /^\d+ Tage$/ }).last()
+      if (scenario.key === 'allowance') {
+        if (width >= 768) await leaveCell.scrollIntoViewIfNeeded()
+        await testInfo.attach(`hr-employee-leave-days-table-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      }
+      await (width < 768 ? page.locator('[data-row-primary="true"]').first() : leaveCell).click({ position: { x: 6, y: 6 } })
       const sheet = page.getByRole('dialog')
       await sheet.getByRole('button', { name: 'Urlaub', exact: true }).click()
       await scenario.save(sheet)
 
       const allowance = sheet.getByText('Urlaubsanspruch', { exact: true }).locator('xpath=..')
       const remaining = sheet.getByText('Resturlaub', { exact: true }).locator('xpath=..')
-      await expect(remaining).toContainText(`${scenario.expectedRemaining} Min.`)
-      await expect(allowance).toContainText(`${scenario.expectedAllowance} Min.`)
-      await expect(remaining).not.toContainText(`${OLD_MINUTES} Min.`)
-      await remaining.scrollIntoViewIfNeeded()
+      await expect(remaining).toContainText(`${scenario.expectedRemaining} Tage`)
+      await expect(allowance).toContainText(`${scenario.expectedAllowance} Tage`)
+      await expect(remaining).not.toContainText(`${OLD_DAYS} Tage`)
+      await (scenario.key === 'carryover' ? sheet.getByLabel('Übertrag dieses Jahr', { exact: true }) : remaining).scrollIntoViewIfNeeded()
       await testInfo.attach(`hr-employee-${scenario.key}-saved-remaining-de-${width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',

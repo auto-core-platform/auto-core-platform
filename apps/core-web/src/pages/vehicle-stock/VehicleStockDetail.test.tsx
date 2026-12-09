@@ -15,7 +15,8 @@ vi.mock('@/api/vehicle-stock')
 vi.mock('@/api/vehicle-listing', () => ({ useVehicleListing: () => ({ data: null, isLoading: false, isError: false }) }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('@/api/workshop', () => ({
-  useCreateWorkshopOrder: () => ({ mutateAsync: vi.fn() }),
+  useCreateWorkshopOrder: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useCreateWorkshopTask: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useWorkshopOrders: vi.fn(),
 }))
 vi.mock('@/api/customers', () => ({

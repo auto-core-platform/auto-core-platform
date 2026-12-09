@@ -19,6 +19,8 @@ import { VehicleSaleController } from './vehicle-sale.controller.js';
 import { VehicleSaleTransitionService } from './vehicle-sale-transition.service.js';
 import { VehicleSaleFinalizeService } from './vehicle-sale-finalize.service.js';
 import { VehicleSaleTradeInService } from './vehicle-sale-trade-in.service.js';
+import { GewaehrleistungDueContactService } from './gewaehrleistung/gewaehrleistung-due-contact.service.js';
+import { CustomerConsentModule } from '../customer-consent/customer-consent.module.js';
 import { GewaehrleistungDueCursorListService } from './gewaehrleistung/gewaehrleistung-due-cursor-list.service.js';
 import { VehicleStockQueryService } from './vehicle-stock-query.service.js';
 import { VehicleStockController } from './vehicle-stock.controller.js';
@@ -45,6 +47,7 @@ import {
     EffectiveCapabilitiesModule,
     DocumentBrandingModule,
     Autoscout24DmsModule,
+    CustomerConsentModule,
   ],
   controllers: [
     VehiclePurchaseController,
@@ -65,6 +68,7 @@ import {
     VehicleSaleKaufvertragPdfService,
     VehicleStockQueryService,
     GewaehrleistungDueCursorListService,
+    GewaehrleistungDueContactService,
     VehicleStockMoveService,
     VehicleStockReportsService,
     GcsVehicleMediaStorage,
