@@ -1381,4 +1381,43 @@ test.describe('Stock Transfer list site columns (AUT-1282)', () => {
       contentType: 'image/png',
     })
   })
+
+  test('WHEN searching a number part, site, status text or part number THEN the matching transfer stays at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const shipped = createMockStockTransfer({
+      id: 'transfer-search-1664-a',
+      transferNumber: 'TR-2026-0003',
+      toSiteName: 'Graz Workshop',
+      status: 'SHIPPED',
+      lines: [{ ...createMockStockTransfer().lines[0], sku: 'OF-1007' }],
+    })
+    const other = createMockStockTransfer({
+      id: 'transfer-search-1664-b',
+      transferNumber: 'TR-2026-0004',
+      toSiteName: 'Linz Depot',
+      status: 'REQUESTED',
+      lines: [{ ...createMockStockTransfer().lines[0], sku: 'BR-1' }],
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MAIN_GRZ_SITES) })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers'), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([shipped, other]) })
+    })
+
+    await new AutoCorePage(page, '').navigate('/stock-transfers')
+    const main = page.locator('main')
+    const search = main.getByPlaceholder(deInventory.stockTransfers.list.searchPlaceholder)
+    await expect(main.getByText('TR-2026-0004').first()).toBeVisible()
+
+    for (const term of ['0003', 'Graz', 'Versendet', 'OF-1007']) {
+      await search.fill(term)
+      await expect(main.getByText('TR-2026-0003').first()).toBeVisible()
+      await expect(main.getByText('TR-2026-0004')).toHaveCount(0)
+    }
+    await testInfo.attach('stock-transfer-list-search-part-number-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
 })

@@ -238,4 +238,34 @@ describe('StockTransferList create behind a pending row (ADR-0036 R1)', () => {
     await waitFor(() => expect(screen.queryByText('TR-10')).not.toBeInTheDocument())
     expect(screen.getByText('TR-9')).toBeInTheDocument()
   })
+
+  // AUT-1664: partial, case-insensitive match over number, sites, translated status and part numbers.
+  it.each([
+    ['a part of the number', '0003', 'TR-2026-0003'],
+    ['the destination site', 'graz', 'TR-2026-0003'],
+    ['the translated status', 'versendet', 'TR-2026-0003'],
+    ['the part number of a position', 'of-1007', 'TR-2026-0003'],
+  ])('finds the transfer by %s', async (_label, term, number) => {
+    transfers = [
+      { ...confirmed, id: 'transfer-3', transferNumber: 'TR-2026-0003', status: 'SHIPPED', lines: [{ id: 'l', sku: 'OF-1007', requestedQty: 1 }] },
+      { ...confirmed, id: 'transfer-4', transferNumber: 'TR-2026-0004', toSiteName: 'Linz', lines: [{ id: 'm', sku: 'BR-1', requestedQty: 1 }] },
+    ]
+    renderList()
+    await screen.findByText('TR-2026-0004')
+
+    fireEvent.change(screen.getByPlaceholderText(copy.list.searchPlaceholder), { target: { value: term } })
+
+    await waitFor(() => expect(screen.queryByText('TR-2026-0004')).not.toBeInTheDocument())
+    expect(screen.getByText(number)).toBeInTheDocument()
+  })
+
+  it('shows the empty state when nothing matches the search', async () => {
+    transfers = [confirmed]
+    renderList()
+    await screen.findByText('TR-9')
+
+    fireEvent.change(screen.getByPlaceholderText(copy.list.searchPlaceholder), { target: { value: 'zzz-none' } })
+
+    await waitFor(() => expect(screen.queryByText('TR-9')).not.toBeInTheDocument())
+  })
 })
