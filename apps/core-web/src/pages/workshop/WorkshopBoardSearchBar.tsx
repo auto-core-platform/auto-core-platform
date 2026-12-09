@@ -1,7 +1,12 @@
 import { Search } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { cn } from '@/lib/utils'
 import { Input } from '@/components/ui/input'
+
+const filterItemClassName =
+  'px-3 text-sm max-sm:min-h-11 data-[state=on]:bg-foreground data-[state=on]:text-background'
 
 type WorkshopBoardSearchBarProps = {
   query: string
@@ -45,30 +50,31 @@ export function WorkshopBoardSearchBar({
           />
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            size="sm"
-            variant={partsWaiting ? 'default' : 'outline'}
-            aria-pressed={partsWaiting}
-            className="max-sm:min-h-11"
-            onClick={() => onPartsWaitingChange(!partsWaiting)}
+          <ToggleGroup
+            type="multiple"
+            value={[...(partsWaiting ? ['parts'] : []), ...(overdue ? ['overdue'] : [])]}
+            onValueChange={(values) => {
+              // One URL write per change: two in the same tick would drop the first.
+              if (values.includes('parts') !== partsWaiting) onPartsWaitingChange(!partsWaiting)
+              else onOverdueChange(!overdue)
+            }}
+            className="flex flex-wrap gap-2"
           >
-            {t('board.search.partsWaiting')}
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={overdue ? 'default' : 'outline'}
-            aria-pressed={overdue}
-            className="max-sm:min-h-11"
-            onClick={() => onOverdueChange(!overdue)}
-          >
-            {t('board.search.overdue')}
-          </Button>
+            <ToggleGroupItem value="parts" variant="outline" className={filterItemClassName}>
+              {t('board.search.partsWaiting')}
+            </ToggleGroupItem>
+            <ToggleGroupItem value="overdue" variant="outline" className={filterItemClassName}>
+              {t('board.search.overdue')}
+            </ToggleGroupItem>
+          </ToggleGroup>
           {matchCount !== null ? (
-            <Button type="button" size="sm" variant="ghost" className="max-sm:min-h-11" onClick={onClear}>
+            <button
+              type="button"
+              className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'max-sm:min-h-11')}
+              onClick={onClear}
+            >
               {t('board.search.clear')}
-            </Button>
+            </button>
           ) : null}
         </div>
       </div>
