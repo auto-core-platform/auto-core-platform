@@ -9349,6 +9349,11 @@ export interface components {
             skonto_days?: number | null;
             /** @description Decimal string */
             skonto_percent?: string | null;
+            address_street?: string | null;
+            address_zip?: string | null;
+            address_city?: string | null;
+            address_country?: string | null;
+            vat_id?: string | null;
             supportedBrands?: components["schemas"]["BrandResponseDto"][];
             /** Format: date-time */
             createdAt: string;
@@ -21972,6 +21977,8 @@ export interface operations {
     VendorController_findAll: {
         parameters: {
             query?: {
+                /** @description Comma-separated brand ids; suppliers carrying any of them. */
+                brandIds?: string;
                 /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
                 cursor?: string;
                 /** @description Cursor mode only. Default 50, maximum 100. */
@@ -22029,6 +22036,8 @@ export interface operations {
     VendorController_cappedCount: {
         parameters: {
             query: {
+                /** @description Comma-separated brand ids; suppliers carrying any of them. */
+                brandIds?: string;
                 page: string;
                 pageSize: string;
                 search?: string;
