@@ -101,6 +101,7 @@ describe('inventory list row after a stock booking', () => {
     price: 10,
     status: 'OUT_OF_STOCK',
     quantity_available: 0,
+    unit: 'pcs',
     warehouse_location: '',
     default_location: null,
     revision: 1,
@@ -110,6 +111,7 @@ describe('inventory list row after a stock booking', () => {
     ...staleRow,
     status: 'IN_STOCK',
     quantity_available: 2,
+    unit: 'pcs',
     warehouse_location: 'Regal A, Fach 01',
     default_location: 'Regal A, Fach 02',
     revision: 2,
@@ -159,6 +161,7 @@ describe('inventory list row after a stock booking', () => {
     expect(row).toMatchObject({
       status: 'IN_STOCK',
       quantity_available: 2,
+      unit: 'pcs',
       warehouse_location: 'Regal A, Fach 01',
       default_location: 'Regal A, Fach 02',
     })

@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import type { InventoryItemDetail } from '@/api/inventory'
 import { useUpdateInventoryItem } from '@/api/inventory'
 import { BrandCombobox } from '@/components/BrandCombobox'
+import { InventoryUnitSelect } from '@/components/inventory/InventoryUnitSelect'
 import { SubmitButtonPending } from '@/components/data-table/data-table-states'
 import {
   Dialog,
@@ -35,12 +36,15 @@ export function EditInventoryItemDialog({ item, open, onOpenChange }: EditInvent
   const [errors, setErrors] = React.useState<{ sku?: boolean; name?: boolean }>({})
   const [brandId, setBrandId] = React.useState<number | undefined>(item.brand_id ?? undefined)
 
+  const [unit, setUnit] = React.useState<string>(item.unit)
+
   React.useEffect(() => {
     if (open) {
       setBrandId(item.brand_id ?? undefined)
+      setUnit(item.unit)
       setErrors({})
     }
-  }, [item.brand_id, open])
+  }, [item.brand_id, item.unit, open])
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -59,6 +63,8 @@ export function EditInventoryItemDialog({ item, open, onOpenChange }: EditInvent
         cost_price: Number(formData.get('cost_price')),
         retail_price: Number(formData.get('retail_price')),
         brandId,
+        // Only a changed unit is sent: a stored unit outside the list must not be rewritten by an unrelated edit.
+        ...(unit === item.unit ? {} : { unit }),
       })
       toast.success(t('dialogs.editItem.success'))
       onOpenChange(false)
@@ -113,6 +119,7 @@ export function EditInventoryItemDialog({ item, open, onOpenChange }: EditInvent
                 </p>
               )}
             </div>
+            <InventoryUnitSelect id="edit-unit" value={unit} onChange={setUnit} />
             <div className="grid grid-cols-2 gap-4">
               <div className="grid gap-2">
                 <Label htmlFor="edit-cost">{t('dialogs.editItem.costPrice')}</Label>

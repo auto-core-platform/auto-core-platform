@@ -1213,6 +1213,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vendors/{id}/bank-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VendorController_getBankHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sales/invoices": {
         parameters: {
             query?: never;
@@ -8944,6 +8960,11 @@ export interface components {
             name: string;
             cost_price: number;
             retail_price: number;
+            /**
+             * @description Unit of measure; omitted keeps the current unit.
+             * @enum {string}
+             */
+            unit?: "pcs" | "l" | "m" | "kg" | "set";
             brandId?: number;
         };
         AvailabilityCheckResultDto: {
@@ -8986,6 +9007,8 @@ export interface components {
         InventoryTransactionItemDto: {
             sku: string;
             name: string;
+            /** @description Unit of measure (pcs, l, m, kg, set) */
+            unit: string;
         };
         InventoryTransactionLocationDto: {
             name: string;
@@ -9083,6 +9106,8 @@ export interface components {
             /** @enum {string} */
             status: "IN_STOCK" | "OUT_OF_STOCK" | "SUPERSEDED";
             quantity_available: number;
+            /** @description Unit of measure (pcs, l, m, kg, set) */
+            unit: string;
             warehouse_location: string;
             default_location?: string | null;
             default_locations?: components["schemas"]["InventoryDefaultLocationDto"][];
@@ -9172,6 +9197,8 @@ export interface components {
             /** @enum {string} */
             status: "IN_STOCK" | "OUT_OF_STOCK" | "SUPERSEDED";
             quantity_available: number;
+            /** @description Unit of measure (pcs, l, m, kg, set) */
+            unit: string;
             warehouse_location: string;
             default_location?: string | null;
             default_locations?: components["schemas"]["InventoryDefaultLocationDto"][];
@@ -9183,7 +9210,14 @@ export interface components {
             /** @description Direct successor (only set for superseded items) */
             superseded_by?: components["schemas"]["InventorySuccessorRefDto"] | null;
         };
-        CreateInventoryItemDto: Record<string, never>;
+        CreateInventoryItemDto: {
+            /**
+             * @description Unit of measure; defaults to pcs.
+             * @default pcs
+             * @enum {string}
+             */
+            unit: "pcs" | "l" | "m" | "kg" | "set";
+        };
         AuditLogResponseDto: {
             /** @description Audit log unique identifier */
             id: string;
@@ -9309,6 +9343,8 @@ export interface components {
             name: string;
             email: string;
             account_number: string;
+            iban?: string | null;
+            bic?: string | null;
             payment_term_days?: number | null;
             skonto_days?: number | null;
             /** @description Decimal string */
@@ -10057,6 +10093,17 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        VendorBankChangeResponseDto: {
+            /** @enum {string} */
+            field: "iban" | "bic";
+            /** @description Masked value */
+            oldValue: string | null;
+            /** @description Masked value */
+            newValue: string | null;
+            actorEmail: string | null;
+            /** Format: date-time */
+            occurredAt: string;
         };
         CreateInvoiceItemDto: {
             /** Format: uuid */
@@ -22100,6 +22147,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VendorArticleResponseDto"][];
+                };
+            };
+        };
+    };
+    VendorController_getBankHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorBankChangeResponseDto"][];
                 };
             };
         };
