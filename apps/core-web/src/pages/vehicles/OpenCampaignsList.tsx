@@ -9,7 +9,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { useAccess } from '@/access/use-access'
 import { canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
 import { translateEnum } from '@/lib/i18n/enum-labels'
-import { createOpenCampaignsPagerActions } from '@/features/actions/vehicle-notice-actions'
+import { createOpenCampaignsPagerActions, createOpenCampaignsPlanningActions } from '@/features/actions/vehicle-notice-actions'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -42,8 +42,16 @@ function FilterField({
 
 type Planning = ReturnType<typeof useCampaignPlanning>
 
+function usePlanningActions(planning: Planning) {
+  const { t } = useTranslation('vehicles')
+  const ctx = { onAddOne: planning.addOne, onSelectAll: planning.toggleAll, onAddSelected: planning.addChosen }
+  return { actions: createOpenCampaignsPlanningActions(t), ctx }
+}
+
 function OpenOrderInfo({ row, planning }: { row: OpenCampaignRow; planning: Planning }) {
   const { t } = useTranslation('vehicles')
+  const { actions, ctx } = usePlanningActions(planning)
+  const action = actions.addToOrder
   const order = row.open_order
   if (!order || row.workshop_order_id) return null
   return (
@@ -59,8 +67,9 @@ function OpenOrderInfo({ row, planning }: { row: OpenCampaignRow; planning: Plan
           size='sm'
           variant='outline'
           className='min-h-11'
+          data-action-id={action.id}
           disabled={planning.isPending}
-          onClick={() => void planning.addOne(row)}
+          onClick={() => void action.run(row, ctx)}
         >
           {t('openCampaigns.addToOrder')}
         </Button>
@@ -113,16 +122,23 @@ function CampaignRow({ row, planning }: { row: OpenCampaignRow; planning: Planni
 
 function BulkPlanningBar({ planning }: { planning: Planning }) {
   const { t } = useTranslation('vehicles')
+  const { actions, ctx } = usePlanningActions(planning)
   if (!planning.canPlan || planning.plannableCount === 0) return null
   return (
     <div className='flex flex-wrap items-center gap-2'>
-      <Button variant='outline' className='min-h-11' onClick={planning.toggleAll}>
+      <Button
+        variant='outline'
+        className='min-h-11'
+        data-action-id={actions.selectAll.id}
+        onClick={() => void actions.selectAll.run(null, ctx)}
+      >
         {t('openCampaigns.selectAll')}
       </Button>
       <Button
         className='min-h-11'
+        data-action-id={actions.addSelected.id}
         disabled={planning.isPending || planning.chosen.length === 0}
-        onClick={() => void planning.addChosen()}
+        onClick={() => void actions.addSelected.run(null, ctx)}
       >
         {t('openCampaigns.addSelected', { count: planning.chosen.length })}
       </Button>

@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
-import type { VehicleNotice } from '@/api/vehicle-notices'
-import { canManageVehicleParties, canOpenVehicle } from './action-role-predicates'
+import type { OpenVehicleNoticesResponse, VehicleNotice } from '@/api/vehicle-notices'
+import { canManageVehicleParties, canOpenBackOfficeDetail, canOpenVehicle } from './action-role-predicates'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { openRecordActionDialog, type RecordActionNavigation } from './customer-vehicle-page-actions'
 import { ENTITY_ACTION_IDS as ids, type EntityActionDefinition } from './entity-action'
@@ -15,6 +15,14 @@ export type OpenCampaignsPagerContext = { onPage: (delta: -1 | 1) => void }
 
 type NoticeAction = EntityActionDefinition<VehicleNotice, VehicleNoticeActionContext>
 type PagerAction = EntityActionDefinition<null, OpenCampaignsPagerContext>
+
+export type OpenCampaignsPlanningContext = {
+  onAddOne: (row: OpenCampaignPlanningRow) => void
+  onSelectAll: () => void
+  onAddSelected: () => void
+}
+type OpenCampaignPlanningRow = OpenVehicleNoticesResponse['data'][number]
+type PlanningAction = EntityActionDefinition<OpenCampaignPlanningRow | null, OpenCampaignsPlanningContext>
 
 /** Actions on the notices panel of the vehicle detail page. */
 export function createVehicleNoticeActions(t: TFunction<'vehicles'>) {
@@ -70,6 +78,37 @@ export function createOpenCampaignsPagerActions(t: TFunction<'vehicles'>) {
     run: (_record, { onPage }) => onPage(1),
   } satisfies PagerAction
   return { previous, next }
+}
+
+/** Quick actions of the "Offene Aktionen" rows that have an open order: add one, select all, add the selection. */
+export function createOpenCampaignsPlanningActions(t: TFunction<'vehicles'>) {
+  const addToOrder = {
+    id: ids.vehicleOpenCampaignsAddToOrder,
+    kind: 'run',
+    label: t('openCampaigns.addToOrder'),
+    isAllowed: canOpenBackOfficeDetail,
+    isEnabled: (row) => Boolean(row?.open_order) && !row?.workshop_order_id,
+    run: (row, { onAddOne }) => {
+      if (row) onAddOne(row)
+    },
+  } satisfies PlanningAction
+  const selectAll = {
+    id: ids.vehicleOpenCampaignsSelectAll,
+    kind: 'run',
+    label: t('openCampaigns.selectAll'),
+    isAllowed: canOpenBackOfficeDetail,
+    isEnabled: () => true,
+    run: (_row, { onSelectAll }) => onSelectAll(),
+  } satisfies PlanningAction
+  const addSelected = {
+    id: ids.vehicleOpenCampaignsAddSelected,
+    kind: 'run',
+    label: t('openCampaigns.addSelected', { count: 0 }),
+    isAllowed: canOpenBackOfficeDetail,
+    isEnabled: () => true,
+    run: (_row, { onAddSelected }) => onAddSelected(),
+  } satisfies PlanningAction
+  return { addToOrder, selectAll, addSelected }
 }
 
 export function vehicleNoticeChildActionId(baseId: string, noticeId: string): string {
