@@ -41,6 +41,7 @@ async function mockVendor(page: Page, orders: ReturnType<typeof order>[], pageCo
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/bank-history`), (route) => route.fulfill({ json: [] }));
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}`), (route) => route.fulfill({ json: vendor }));
   await page.route(AutoCorePage.apiRouteMatcher("/api/saved-views"), (route) => route.fulfill({ json: [] }));
+  await page.route(AutoCorePage.apiRouteMatcher("/api/stock-transfers/open-steps"), (route) => route.fulfill({ json: { count: 0 } }));
   await page.route(AutoCorePage.apiRouteMatcher("/api/me/sites"), (route) => route.fulfill({ json: [vienna, graz] }));
   return requests;
 }
