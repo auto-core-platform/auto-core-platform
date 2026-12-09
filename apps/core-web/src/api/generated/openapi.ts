@@ -9300,6 +9300,13 @@ export interface components {
             items: components["schemas"]["PurchaseOrderItemResponseDto"][];
             /** Format: date-time */
             createdAt: string;
+            /**
+             * Format: date-time
+             * @description Expected delivery day (UTC midnight of the calendar date)
+             */
+            expected_delivery_date: string | null;
+            /** Format: date-time */
+            sent_at: string | null;
         };
         ReceiveItemDto: {
             /**
@@ -9401,6 +9408,12 @@ export interface components {
              * @example site-uuid
              */
             expectedSiteId?: string;
+            /**
+             * Format: date
+             * @description Expected delivery day (YYYY-MM-DD); null clears it. Not allowed on completed orders.
+             * @example 2026-12-24
+             */
+            expectedDeliveryDate?: string | null;
         };
         AddPurchaseOrderItemsDto: {
             /** @description Items to add to the purchase order */
@@ -13916,6 +13929,8 @@ export interface components {
             first_name: string | null;
             last_name: string | null;
             company_name: string | null;
+            email: string | null;
+            phone: string | null;
         };
         FollowUpEntryResponseDto: {
             id: string;
@@ -13953,6 +13968,8 @@ export interface components {
             customer: components["schemas"]["GewaehrleistungDueCustomerDto"];
             follow_up: components["schemas"]["FollowUpEntryResponseDto"] | null;
             work_order: components["schemas"]["GewaehrleistungDueWorkOrderDto"] | null;
+            /** @description False when the customer has no active phone consent or is contact-blocked: do not call. */
+            phone_consent_allowed: boolean;
         };
         GewaehrleistungDueListResponseDto: {
             data: components["schemas"]["GewaehrleistungDueListItemDto"][];
@@ -13990,12 +14007,21 @@ export interface components {
             totalPages: number;
             pageCount: number;
         };
+        VehicleStockAgeReportTotalsDto: {
+            count: number;
+            cost_basis: string;
+            average_days_in_stock: number | null;
+            over_90_count: number;
+            over_90_cost_basis: string;
+            over_90_share_percent: number | null;
+        };
         VehicleStockAgeReportSummaryDto: {
             over_90_count: number;
             over_90_cost_basis: string;
             bucket_counts: {
                 [key: string]: number;
             };
+            totals: components["schemas"]["VehicleStockAgeReportTotalsDto"];
         };
         VehicleStockAgeReportResponseDto: {
             data: components["schemas"]["VehicleStockAgeReportRowDto"][];
@@ -14025,6 +14051,9 @@ export interface components {
             gross_margin_unknown_count: number;
             gross_margin_total: string;
             gross_margin_average: string | null;
+            gross_margin_percent_average: string | null;
+            sale_price_total: string;
+            days_to_sell_average: string | null;
             by_inventory_role: {
                 [key: string]: components["schemas"]["VehicleStockMarginRoleTotalsDto"];
             };
@@ -16110,6 +16139,11 @@ export interface components {
             carryoverMinutes: number;
             leaveBalanceYear: number;
             remainingLeaveMinutes: number;
+            /**
+             * @description Average working minutes per workday of the current work schedule; basis for showing leave minutes as days.
+             * @example 480
+             */
+            averageWorkdayMinutes: number;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -16201,6 +16235,11 @@ export interface components {
             employee: components["schemas"]["HrMeEmployeeDto"];
             clockState: components["schemas"]["AttendanceState"];
             remainingLeaveMinutes: number;
+            /**
+             * @description Average working minutes per workday of the current work schedule (480 without one); basis for showing leave minutes as days.
+             * @example 480
+             */
+            averageWorkdayMinutes: number;
             timezone: string;
         };
         /** @enum {string} */
@@ -16684,6 +16723,8 @@ export interface components {
             receivedByUserId: string | null;
             rejectReason: string | null;
             cancelReason: string | null;
+            /** @enum {string|null} */
+            returnReason: "TRANSPORT_DAMAGE" | "NOT_ARRIVED" | "WRONG_DELIVERY" | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -16762,6 +16803,8 @@ export interface components {
         ReturnStockTransferDto: {
             expectedVersion: number;
             idempotencyKey: string;
+            /** @enum {string} */
+            reason: "TRANSPORT_DAMAGE" | "NOT_ARRIVED" | "WRONG_DELIVERY";
             lines: components["schemas"]["ReturnStockTransferLineDto"][];
         };
         InventoryCountEntryResponseDto: {
@@ -16871,6 +16914,23 @@ export interface components {
             /** @description Value of those differences at cost price. */
             totalValue: string;
         };
+        PlatformTenantOnboardingStepsDto: {
+            adminInvited: boolean;
+            legalEntity: boolean;
+            site: boolean;
+            financeSettings: boolean;
+            firstData: boolean;
+        };
+        PlatformTenantOnboardingDto: {
+            steps: components["schemas"]["PlatformTenantOnboardingStepsDto"];
+            doneCount: number;
+            totalCount: number;
+            /**
+             * @description First open setup step, null when setup is complete
+             * @enum {string|null}
+             */
+            nextStep: "adminInvited" | "legalEntity" | "site" | "financeSettings" | "firstData" | null;
+        };
         PlatformTenantResponseDto: {
             /** Format: uuid */
             id: string;
@@ -16880,6 +16940,7 @@ export interface components {
             customFieldsEnabled: boolean;
             publicApiWriteEnabled: boolean;
             memberCount: number;
+            onboarding: components["schemas"]["PlatformTenantOnboardingDto"];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -18307,7 +18368,7 @@ export interface components {
         };
         SearchResultDto: {
             /** @enum {string} */
-            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "mechanic_task" | "appointment" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "legacy_open_item" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "employee" | "user" | "legal_entity" | "site";
+            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "mechanic_task" | "appointment" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "legacy_open_item" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "stock_transfer" | "employee" | "user" | "legal_entity" | "site";
             /** Format: uuid */
             id: string;
             title: string;
@@ -18332,7 +18393,7 @@ export interface components {
         };
         SearchGroupDto: {
             /** @enum {string} */
-            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "mechanic_task" | "appointment" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "legacy_open_item" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "employee" | "user" | "legal_entity" | "site";
+            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "mechanic_task" | "appointment" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "legacy_open_item" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "stock_transfer" | "employee" | "user" | "legal_entity" | "site";
             results: components["schemas"]["SearchResultDto"][];
             /**
              * @description Set when this type failed; the other groups are still valid.
@@ -20514,7 +20575,7 @@ export interface operations {
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: string;
-                status?: "DRAFT" | "SENT" | "PARTIAL" | "COMPLETED" | "open" | "in_transit" | "all";
+                status?: "DRAFT" | "SENT" | "PARTIAL" | "COMPLETED" | "open" | "in_transit" | "all" | "OVERDUE";
             };
             header?: {
                 /** @description Required in cursor mode (ADR-0038). */
@@ -32349,7 +32410,7 @@ export interface operations {
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 /** @description Sort field; default is creation order */
-                sortField?: "name" | "slug" | "memberCount" | "isActive";
+                sortField?: "name" | "slug" | "memberCount" | "isActive" | "createdAt";
             };
             header?: never;
             path?: never;

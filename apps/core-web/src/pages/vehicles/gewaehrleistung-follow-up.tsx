@@ -92,7 +92,7 @@ export function buildFollowUpColumns<TRow extends FollowUpRow>({
   const standColumn: ColumnDef<TRow> = {
     id: 'followUp',
     enableSorting: false,
-    meta: { mobile: 'details' },
+    meta: { mobile: 'additional' },
     header: () => t('followUp.columns.stand'),
     cell: ({ row }) => <FollowUpStandCell followUp={row.original.followUp} workOrder={row.original.workOrder} />,
   }

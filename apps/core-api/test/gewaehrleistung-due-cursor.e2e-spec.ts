@@ -379,6 +379,7 @@ describe('Gewährleistung-due cursor list (AUT-963 e2e)', () => {
         'gewaehrleistung_rule_version',
         'handed_over_at',
         'id',
+        'phone_consent_allowed',
         'presumption_ends_on',
         'sale_number',
         'vehicle',
@@ -387,12 +388,19 @@ describe('Gewährleistung-due cursor list (AUT-963 e2e)', () => {
       ].sort(),
     );
     expect(Object.keys(row.customer as object).sort()).toEqual(
-      ['company_name', 'first_name', 'id', 'last_name'].sort(),
+      [
+        'company_name',
+        'email',
+        'first_name',
+        'id',
+        'last_name',
+        'phone',
+      ].sort(),
     );
 
-    expect((await list({ sortField: 'sale_number' }).expect(400)).body.code).toBe(
-      'LIST_CURSOR_SORT_UNSUPPORTED',
-    );
+    expect(
+      (await list({ sortField: 'sale_number' }).expect(400)).body.code,
+    ).toBe('LIST_CURSOR_SORT_UNSUPPORTED');
 
     const user = await basePrisma.user.findFirstOrThrow({
       where: { firebaseUid: tenant.firebaseUid },

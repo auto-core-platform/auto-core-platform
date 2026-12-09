@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { checkPurchaseVin } from '@/api/vehicle-stock'
 import { Input } from '@/components/ui/input'
+import { PurchaseFieldError } from './PurchaseFieldError'
+import { purchaseFieldA11y, type PurchaseIdentityErrors } from './purchase-validation'
 import { getErrorBody, getErrorCode } from '@/lib/error-utils'
 
 const VIN_IN_STOCK_CODE = 'VEHICLE_PURCHASE_VIN_IN_STOCK'
@@ -60,12 +62,14 @@ export function PurchaseVinField({
   vehicleId,
   onChange,
   onBlur,
+  errors,
 }: {
   value: string
   disabled: boolean
   vehicleId: string | null
   onChange: (vin: string) => void
   onBlur: () => void
+  errors: PurchaseIdentityErrors
 }) {
   const { t } = useTranslation('vehicleStock')
   return (
@@ -75,12 +79,14 @@ export function PurchaseVinField({
         <Input
           disabled={disabled}
           value={value}
-          aria-invalid={Boolean(vehicleId)}
-          aria-describedby={vehicleId ? 'purchase-vin-in-stock' : undefined}
+          {...purchaseFieldA11y(errors, 'vin')}
+          aria-invalid={Boolean(vehicleId) || Boolean(errors.vin)}
+          aria-describedby={vehicleId ? 'purchase-vin-in-stock' : purchaseFieldA11y(errors, 'vin')['aria-describedby']}
           onBlur={onBlur}
           onChange={(event) => onChange(event.target.value)}
         />
       </label>
+      <PurchaseFieldError field="vin" errors={errors} />
       {vehicleId ? (
         <p id="purchase-vin-in-stock" role="alert" className="text-sm text-destructive">
           {t('purchase.vinInStock')}{' '}

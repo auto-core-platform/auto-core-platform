@@ -21,6 +21,11 @@ export type DueRow = {
   vehicleId: string
   vehicle: string
   customer: string
+  customerId: string | null
+  phone: string
+  phoneConsentAllowed: boolean
+  email: string
+  saleNumber: string
   handedOver: string
   handedOverLabel: string
   warrantyEnds: string
@@ -37,6 +42,11 @@ export function mapDueRow(row: VehicleGewaehrleistungDueRow, emDash: string): Du
     vehicleId: row.vehicle.id,
     vehicle: `${row.vehicle.plate || `${row.vehicle.make} ${row.vehicle.model}`} · ${row.vehicle.year}`,
     customer: customerName(row) || emDash,
+    customerId: row.customer_id || null,
+    phone: row.customer.phone ?? '',
+    phoneConsentAllowed: row.phone_consent_allowed,
+    email: row.customer.email ?? '',
+    saleNumber: row.sale_number ?? '',
     handedOver: row.handed_over_at?.slice(0, 10) ?? '',
     handedOverLabel: row.handed_over_at ? formatDueDate(row.handed_over_at) : emDash,
     warrantyEnds: row.gewaehrleistung_ends_on.slice(0, 10),

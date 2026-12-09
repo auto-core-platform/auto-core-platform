@@ -14,6 +14,9 @@ import { useDueColumns } from './gewaehrleistung-due-columns'
 import { DueLoadError, FollowUpRowDialog, WindowSelect, type DueWindow } from './gewaehrleistung-due-controls'
 import { dueTableProps, useDueTableRows, useResetPageOnChange, type DueRow } from './gewaehrleistung-due-rows'
 
+// The API serves the end day ascending; showing it as the active sort puts the arrow in the column header.
+const DEFAULT_SORTING = [{ id: 'warrantyEnds', desc: false }]
+
 export default function GewaehrleistungDueList() {
   const { t } = useTranslation('vehicles')
   useEffect(() => {
@@ -24,7 +27,7 @@ export default function GewaehrleistungDueList() {
   const [stand, setStand] = useState<GewaehrleistungFollowUpStand>('ACTIVE')
   const [followUpRow, setFollowUpRow] = useState<DueRow | null>(null)
   const canFollowUp = canAll(useAccess(), ['vehicle.update'])
-  const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 25 })
+  const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 25, initialSorting: DEFAULT_SORTING })
   const { setPagination } = tableState
   const { search } = queryParams
   const listState = useGewaehrleistungDueListState(windowDays, stand, queryParams)

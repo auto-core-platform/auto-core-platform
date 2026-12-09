@@ -202,9 +202,13 @@
     "columns": {
       "vehicle": "Fahrzeug",
       "customer": "Kunde",
+      "phone": "Telefon",
+      "email": "E-Mail",
+      "saleNumber": "Verkauf",
       "handover": "Übergabe",
       "warrantyEnds": "Basisfrist bis",
-      "presumptionEnds": "Vermutungsfrist bis"
+      "presumptionEnds": "Vermutungsfrist bis",
+      "remaining": "Restlaufzeit"
     }
   },
   "novaPreview": {
@@ -482,5 +486,8 @@
       "error": "Verlauf konnte nicht geladen werden.",
       "empty": "Noch kein Eintrag."
     }
+  },
+  "customerContact": {
+    "noCall": "Nicht anrufen"
   }
 }

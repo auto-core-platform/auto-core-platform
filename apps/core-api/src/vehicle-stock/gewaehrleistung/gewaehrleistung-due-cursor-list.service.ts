@@ -14,6 +14,7 @@ import {
   type GewaehrleistungDueCursorQuery,
 } from './gewaehrleistung-due-cursor.js';
 import { attachFollowUpState } from './gewaehrleistung-due-follow-up.js';
+import { GewaehrleistungDueContactService } from './gewaehrleistung-due-contact.service.js';
 import { gewaehrleistungDueRowSelect } from './gewaehrleistung-due.select.js';
 
 /**
@@ -22,7 +23,10 @@ import { gewaehrleistungDueRowSelect } from './gewaehrleistung-due.select.js';
  */
 @Injectable()
 export class GewaehrleistungDueCursorListService {
-  constructor(private readonly scopeContext: ScopeContextSnapshotService) {}
+  constructor(
+    private readonly scopeContext: ScopeContextSnapshotService,
+    private readonly contact: GewaehrleistungDueContactService,
+  ) {}
 
   findAllWithCursor(
     query: GewaehrleistungDueCursorQuery,
@@ -75,7 +79,11 @@ export class GewaehrleistungDueCursorListService {
         );
         return {
           ...page,
-          data: await attachFollowUpState(tx, { tenantId, siteId }, page.data),
+          data: await attachFollowUpState(
+            tx,
+            { tenantId, siteId },
+            await this.contact.withPhoneConsent(tenantId, page.data),
+          ),
         };
       },
     );

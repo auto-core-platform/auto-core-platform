@@ -2,12 +2,15 @@ import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
+import { ExpiredAwareDate, RemainingDaysCell } from '@/components/status/RemainingDaysCell'
+import { CustomerEmailCell, CustomerNameLink, CustomerPhoneCell } from '@/components/customers/customer-contact-cells'
 import type { DueRow } from './gewaehrleistung-due-rows'
 import { buildFollowUpColumns } from './gewaehrleistung-follow-up'
 
 /** Columns of the warranty-due table: the dates of the case, then its follow-up stand and the follow-up button. */
 export function useDueColumns(canFollowUp: boolean, onFollowUp: (row: DueRow) => void): ColumnDef<DueRow>[] {
   const { t } = useTranslation('vehicles')
+  const emDash = t('shared.emDash')
   return useMemo(
     () => [
     {
@@ -19,26 +22,65 @@ export function useDueColumns(canFollowUp: boolean, onFollowUp: (row: DueRow) =>
       accessorKey: 'customer',
       meta: { mobile: 'subtitle' },
       header: ({ column }) => <DataTableColumnHeader column={column} title={t('gewaehrleistungDue.columns.customer')} />,
+      cell: ({ row }) => <CustomerNameLink customerId={row.original.customerId} name={row.original.customer} />,
+    },
+    {
+      accessorKey: 'phone',
+      meta: { mobile: 'additional' },
+      header: ({ column }) => <DataTableColumnHeader column={column} title={t('gewaehrleistungDue.columns.phone')} />,
+      cell: ({ row }) => (
+        <CustomerPhoneCell
+          phone={row.original.phone || null}
+          phoneConsentAllowed={row.original.phoneConsentAllowed}
+          emDash={emDash}
+        />
+      ),
+    },
+    {
+      accessorKey: 'email',
+      meta: { mobile: 'additional' },
+      header: ({ column }) => <DataTableColumnHeader column={column} title={t('gewaehrleistungDue.columns.email')} />,
+      cell: ({ row }) => <CustomerEmailCell email={row.original.email || null} emDash={emDash} />,
+    },
+    {
+      accessorKey: 'saleNumber',
+      header: ({ column }) => <DataTableColumnHeader column={column} title={t('gewaehrleistungDue.columns.saleNumber')} />,
+      cell: ({ row }) => row.original.saleNumber || emDash,
     },
     {
       accessorKey: 'handedOver',
+      meta: { mobile: 'hidden' },
       header: ({ column }) => <DataTableColumnHeader column={column} title={t('gewaehrleistungDue.columns.handover')} />,
       cell: ({ row }) => row.original.handedOverLabel,
     },
     {
       accessorKey: 'warrantyEnds',
+      meta: { mobile: 'details' },
       header: ({ column }) => <DataTableColumnHeader column={column} title={t('gewaehrleistungDue.columns.warrantyEnds')} />,
       cell: ({ row }) => row.original.warrantyEndsLabel,
     },
     {
+      id: 'remaining',
+      meta: { mobile: 'status' },
+      enableSorting: false,
+      header: () => t('gewaehrleistungDue.columns.remaining'),
+      cell: ({ row }) => <RemainingDaysCell endsOn={row.original.warrantyEnds} />,
+    },
+    {
       accessorKey: 'presumptionEnds',
+      meta: { mobile: 'trailing' },
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('gewaehrleistungDue.columns.presumptionEnds')} />
       ),
-      cell: ({ row }) => row.original.presumptionEndsLabel,
+      cell: ({ row }) =>
+        row.original.presumptionEnds ? (
+          <ExpiredAwareDate endsOn={row.original.presumptionEnds} label={row.original.presumptionEndsLabel} />
+        ) : (
+          row.original.presumptionEndsLabel
+        ),
     },
     ...buildFollowUpColumns<DueRow>({ t, canFollowUp, onFollowUp }),
     ],
-    [t, canFollowUp, onFollowUp],
+    [t, emDash, canFollowUp, onFollowUp],
   )
 }
