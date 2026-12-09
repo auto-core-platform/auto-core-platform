@@ -602,6 +602,7 @@
   "SALES_PICK_ORDER_CLOSED": "Ein fakturierter Auftrag kann nicht kommissioniert werden.",
   "STOCK_MOVE_CROSS_SITE": "Beide Lagerplätze müssen zum selben Standort gehören.",
   "STOCK_MOVE_INSUFFICIENT_AVAILABLE": "Die Menge übersteigt den freien Bestand am Quellplatz.",
+  "PART_REQUEST_QTY_TOO_LARGE": "Menge zu groß (max. {{max}}).",
   "STOCK_MOVE_INVALID": "Diese Umlagerung ist nicht möglich.",
   "TEXT_TOO_LONG": "Der eingegebene Text ist zu lang.",
   "TIME_AMBIGUOUS": "Die Zeitangabe ist nicht eindeutig. Bitte wählen Sie einen Termin aus.",

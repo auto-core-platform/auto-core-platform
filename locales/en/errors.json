@@ -550,6 +550,7 @@
     "PARKING_FRONT": "Parking front.",
     "PARKING_REAR": "Parking rear.",
     "PART_NOT_AVAILABLE": "Part position requires a catalog item",
+    "PART_REQUEST_QTY_TOO_LARGE": "Quantity too large (max. {{max}}).",
     "PICKERL_57A_PREP": "Pickerl 57a prep.",
     "PICKERL_NO_CONSENT_REASON_REQUIRED": "A reason is required when logging a phone contact without active phone consent.",
     "PICK_STOCK_SHORTAGE": "{{itemNo}}: {{requested}} needed, {{pickable}} available.",
