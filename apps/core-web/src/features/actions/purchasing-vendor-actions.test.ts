@@ -59,14 +59,12 @@ describe('purchasing and vendor permission predicates', () => {
 describe('vendor delete action (AUT-1836)', () => {
   const remove = createVendorListActions(passthroughT as TFunction<'finance'>).remove
 
-  it('is offered for a vendor without linked records', () => {
-    const vendor = { id: 'v-1', name: 'Frei', linked_records_count: 0 }
-    expect(filterEntityActions([remove], accessForRole('OWNER'), vendor)).toEqual([remove])
-  })
-
-  it('is not offered for a vendor with linked records', () => {
-    const vendor = { id: 'v-2', name: 'Hella', linked_records_count: 3 }
-    expect(filterEntityActions([remove], accessForRole('OWNER'), vendor)).toEqual([])
+  it.each([
+    [0, true],
+    [3, false],
+  ])('with %i linked records, delete offered: %s', (count, offered) => {
+    const vendor = { id: 'v-1', name: 'Hella', linked_records_count: count }
+    expect(filterEntityActions([remove], accessForRole('OWNER'), vendor)).toEqual(offered ? [remove] : [])
   })
 })
 

@@ -40,7 +40,7 @@ export class VendorResponseDto {
     type: Number,
     required: false,
     description:
-      'Orders, bills, vehicle purchases and article mappings that block deleting the vendor (list only)',
+      'Orders, bills, vehicle purchases and article mappings that block deleting the vendor',
   })
   linked_records_count?: number;
 

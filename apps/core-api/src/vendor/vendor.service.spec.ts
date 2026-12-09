@@ -58,6 +58,28 @@ describe('VendorService', () => {
     jest.clearAllMocks();
   });
 
+  describe('findOne linked records (AUT-1836)', () => {
+    it('returns one total of links, tenant-scoped, without the raw _count', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({
+        id: 'v-1',
+        _count: {
+          purchase_orders: 1,
+          purchase_invoices: 2,
+          vehicle_purchases: 0,
+          vendorArticles: 1,
+        },
+      });
+
+      const result = await service.findOne('v-1');
+
+      expect(result?.linked_records_count).toBe(4);
+      expect(result).not.toHaveProperty('_count');
+      expect(mockPrisma.vendor.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: 'v-1', tenant_id: 'tenant-1' } }),
+      );
+    });
+  });
+
   describe('create', () => {
     const base = { name: 'ZZ', email: 'a@b.at', accountNumber: 'ZZ-1' };
 

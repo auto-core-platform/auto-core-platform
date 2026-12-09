@@ -737,7 +737,7 @@
   "LEAVE_OVERLAP": "Überschneidet sich mit Urlaub {{startOn}} – {{endOn}}.",
   "LEAVE_INSUFFICIENT_BALANCE": "Zu wenig Resturlaub: {{requestedHours}} Std. nötig, {{remainingHours}} Std. frei.",
   "PICK_STOCK_SHORTAGE": "{{itemNo}}: {{requested}} benötigt, {{pickable}} verfügbar.",
-  "VENDOR_HAS_LINKED_RECORDS": "Lieferant kann nicht gelöscht werden. Verknüpft – Bestellungen: {{purchaseOrders}}, Eingangsrechnungen: {{purchaseInvoices}}, Fahrzeugankäufe: {{vehiclePurchases}}, Artikelzuordnungen: {{vendorArticles}}.",
+  "VENDOR_HAS_LINKED_RECORDS": "Lieferant hat Verknüpfungen. Erst Verknüpfungen lösen.",
   "VENDOR_VALIDATION_FAILED": "Einige Felder sind ungültig.",
   "VENDOR_IBAN_INVALID": "IBAN ungültig (Prüfziffer).",
   "VENDOR_BIC_INVALID": "BIC ungültig, z. B. BKAUATWW.",

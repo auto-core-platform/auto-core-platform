@@ -3,6 +3,7 @@ import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { useTranslation } from 'react-i18next'
 import { useDeleteVendor } from '@/api/vendors'
 import { useVendorListState } from '@/api/vendor-list'
+import { vendorDeleteErrorMessage } from './vendor-delete-error'
 import { VendorDialog } from './VendorDialog'
 import { Badge } from '@/components/ui/badge'
 import { DataTablePendingIcon, InteractionErrorMarker, isDataTablePendingRow } from '@/components/data-table/data-table-states'
@@ -18,7 +19,6 @@ import { createVendorListActions } from '@/features/actions/purchasing-vendor-ac
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useFinanceRemovableList } from '@/features/actions/use-finance-removable-list'
 import { useActionDialogParam } from '@/features/actions/use-action-dialog-param'
-import { getErrorMessage } from '@/lib/error-utils'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { useVendorPendingCreate } from './useVendorPendingCreate'
 
@@ -79,7 +79,7 @@ function useVendorDelete(t: ReturnType<typeof useTranslation<'finance'>>['t']) {
             await deleteMutation.mutateAsync(id)
             toast.success(t('vendors.list.deleted'))
         } catch (error: unknown) {
-            toast.error(getErrorMessage(error, t('vendors.list.deleteFailed')))
+            toast.error(vendorDeleteErrorMessage(error, t))
         }
     }
 }

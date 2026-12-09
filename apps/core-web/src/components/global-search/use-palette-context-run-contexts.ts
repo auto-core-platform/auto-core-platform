@@ -1,3 +1,4 @@
+import { vendorDeleteErrorMessage } from '@/pages/vendors/vendor-delete-error'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useDeletePOItem, useDeletePurchaseOrder, useMarkPOSent } from '@/api/purchase-orders'
@@ -99,7 +100,7 @@ export function usePaletteContextRunContexts(
             navigate(APP_ROUTE_PATHS.vendors)
           }
         } catch (error: unknown) {
-          toast.error(getErrorMessage(error, tFinance('vendors.list.deleteFailed')))
+          toast.error(vendorDeleteErrorMessage(error, tFinance))
         }
       },
     },

@@ -35,6 +35,28 @@ function assertValidPaymentTerms(terms: {
   }
 }
 
+/** Link types that block deleting a vendor (tenant-wide). */
+export const VENDOR_LINKED_COUNT_SELECT = {
+  purchase_orders: true,
+  purchase_invoices: true,
+  vehicle_purchases: true,
+  vendorArticles: true,
+} as const;
+
+export function sumLinkedRecords(count: {
+  purchase_orders: number;
+  purchase_invoices: number;
+  vehicle_purchases: number;
+  vendorArticles: number;
+}): number {
+  return (
+    count.purchase_orders +
+    count.purchase_invoices +
+    count.vehicle_purchases +
+    count.vendorArticles
+  );
+}
+
 @Injectable()
 export class VendorService {
   constructor(
@@ -132,20 +154,24 @@ export class VendorService {
     return { data: result, total: result.length };
   }
 
-  async findOne(id: string): Promise<Prisma.VendorGetPayload<{
-    include: {
-      supportedBrands: true;
-      purchase_orders: {
-        include: { items: true };
-      };
-      purchase_invoices: true;
-    };
-  }> | null> {
+  async findOne(id: string): Promise<
+    | (Prisma.VendorGetPayload<{
+        include: {
+          supportedBrands: true;
+          purchase_orders: {
+            include: { items: true };
+          };
+          purchase_invoices: true;
+        };
+      }> & { linked_records_count: number })
+    | null
+  > {
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
-    return this.prisma.vendor.findFirst({
+    const vendor = await this.prisma.vendor.findFirst({
       where: { id, tenant_id: tenantId },
       include: {
+        _count: { select: VENDOR_LINKED_COUNT_SELECT },
         supportedBrands: true,
         purchase_orders: {
           where: { site_id: siteId },
@@ -161,6 +187,9 @@ export class VendorService {
         },
       },
     });
+    if (!vendor) return null;
+    const { _count, ...rest } = vendor;
+    return { ...rest, linked_records_count: sumLinkedRecords(_count) };
   }
 
   async update(

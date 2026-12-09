@@ -5,6 +5,10 @@ import {
   fetchKeysetListPage,
 } from '../common/list-cursor/index.js';
 import {
+  VENDOR_LINKED_COUNT_SELECT,
+  sumLinkedRecords,
+} from './vendor.service.js';
+import {
   VENDOR_CURSOR_ENDPOINT,
   assertNoVendorOffsetParams,
   buildVendorCursorWhere,
@@ -56,25 +60,14 @@ export class VendorListService {
                 where: { AND: [where, { tenant_id: tenantId }] },
                 include: {
                   supportedBrands: true,
-                  _count: {
-                    select: {
-                      purchase_orders: true,
-                      purchase_invoices: true,
-                      vehicle_purchases: true,
-                      vendorArticles: true,
-                    },
-                  },
+                  _count: { select: VENDOR_LINKED_COUNT_SELECT },
                 },
                 orderBy,
                 take,
               }),
             mapRow: ({ _count, ...row }) => ({
               ...row,
-              linked_records_count:
-                _count.purchase_orders +
-                _count.purchase_invoices +
-                _count.vehicle_purchases +
-                _count.vendorArticles,
+              linked_records_count: sumLinkedRecords(_count),
             }),
             readSortValue: (row, prismaField) =>
               row[prismaField as keyof typeof row],
