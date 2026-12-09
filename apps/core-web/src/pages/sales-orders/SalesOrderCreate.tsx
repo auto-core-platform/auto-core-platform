@@ -31,7 +31,7 @@ import { SalesOrderStockBadge } from './SalesOrderStockBadge'
 import { useSalesOrderDraft } from './useSalesOrderDraft'
 import { useSalesOrderCreateGuards } from './useSalesOrderCreateGuards'
 
-const LINE_COLUMNS = '@xl:grid-cols-[2rem_minmax(0,1fr)_5rem_7rem_9rem_7rem_2.75rem]'
+const LINE_COLUMNS = '@xl:grid-cols-[2rem_minmax(0,1fr)_6rem_8rem_7rem_2.75rem]'
 
 type Lines = UseFieldArrayReturn<SalesOrderForm, 'items'>
 
@@ -105,8 +105,25 @@ function LineRow({
           )}
         />
       </div>
-      <div role="cell" className="col-span-3 min-w-0 @xl:col-span-1">
-        <CardLabel htmlFor={`${id}-discount`}>{t('orders.create.columns.discount')}</CardLabel>
+      <div role="cell" className="min-w-0 font-medium">
+        <CardLabel>{t('orders.create.columns.total')}</CardLabel>
+        <div className="flex min-h-11 items-center @xl:min-h-0">{formatCurrency(lineTotal)}</div>
+      </div>
+      <div role="cell" className="col-start-3 row-start-1 justify-self-end @xl:col-start-auto @xl:row-start-auto">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="min-h-11 min-w-11 text-destructive"
+          aria-label={t('orders.create.removeLineAria', { label })}
+          onClick={() => remove(index)}
+        >
+          <Trash2 className="h-4 w-4" />
+        </Button>
+      </div>
+      <div role="cell" className="col-span-3 min-w-0 @xl:col-span-3 @xl:col-start-2 @xl:py-2">
+        <label htmlFor={`${id}-discount`} className="mb-1 block text-xs font-medium text-muted-foreground">
+          {t('orders.create.columns.discount')}
+        </label>
         <div className="flex gap-1">
           <FormField
             control={form.control}
@@ -142,21 +159,6 @@ function LineRow({
           />
         </div>
         {fieldError('discount')}
-      </div>
-      <div role="cell" className="min-w-0 font-medium">
-        <CardLabel>{t('orders.create.columns.total')}</CardLabel>
-        <div className="flex min-h-11 items-center @xl:min-h-0">{formatCurrency(lineTotal)}</div>
-      </div>
-      <div role="cell" className="col-start-3 row-start-1 justify-self-end @xl:col-start-auto @xl:row-start-auto">
-        <Button
-          variant="ghost"
-          size="icon"
-          className="min-h-11 min-w-11 text-destructive"
-          aria-label={t('orders.create.removeLineAria', { label })}
-          onClick={() => remove(index)}
-        >
-          <Trash2 className="h-4 w-4" />
-        </Button>
       </div>
     </div>
   )
@@ -203,7 +205,6 @@ export function SalesOrderLinesCard({ form, lines }: { form: UseFormReturn<Sales
             <span role="columnheader">{t('orders.create.columns.description')}</span>
             <span role="columnheader">{t('orders.create.columns.qty')}</span>
             <span role="columnheader">{t('orders.create.columns.price')}</span>
-            <span role="columnheader">{t('orders.create.columns.discount')}</span>
             <span role="columnheader">{t('orders.create.columns.total')}</span>
             <span role="columnheader" aria-hidden="true" />
           </LineHeaderRow>
