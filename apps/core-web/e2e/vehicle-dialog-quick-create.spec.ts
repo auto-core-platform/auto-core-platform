@@ -102,6 +102,34 @@ test.describe('Vehicle create dialog, quick create (AUT-1764)', () => {
     expect(errors).toEqual([])
   })
 
+  test('WHEN a second vehicle is created after one with extra fields THEN the hidden extra values are not carried over', async ({ page }) => {
+    const dialog = await openCreateDialog(page)
+    const bodies: Record<string, unknown>[] = []
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles'), (route) => {
+      if (route.request().method() !== 'POST') return route.fallback()
+      bodies.push(route.request().postDataJSON() as Record<string, unknown>)
+      return route.fulfill({ status: 201, contentType: 'application/json', body: '{"id":"x"}' })
+    })
+    await dialog.getByLabel(DE_VEHICLES.dialog.make).fill('Skoda')
+    await dialog.getByLabel(DE_VEHICLES.dialog.model).fill('Octavia')
+    await dialog.getByRole('button', { name: DE_VEHICLES.dialog.moreDetails }).click()
+    await dialog.getByLabel(FIELD.typenschein).fill('TS-1')
+    await dialog.getByLabel(FIELD.co2Wltp).fill('118')
+    await dialog.getByRole('button', { name: DE_VEHICLES.dialog.create }).click()
+    await expect(dialog).toBeHidden()
+    await expect.poll(() => bodies.length).toBe(1)
+    expect(bodies[0]?.typenschein_no).toBe('TS-1')
+
+    await page.getByRole('button', { name: DE_VEHICLES.list.addVehicle, exact: true }).click()
+    const second = page.getByRole('dialog', { name: DE_VEHICLES.dialog.addTitle })
+    await second.getByLabel(DE_VEHICLES.dialog.make).fill('VW')
+    await second.getByLabel(DE_VEHICLES.dialog.model).fill('Golf')
+    await second.getByRole('button', { name: DE_VEHICLES.dialog.create }).click()
+    await expect.poll(() => bodies.length).toBe(2)
+    expect(bodies[1]?.typenschein_no ?? null).toBeNull()
+    expect(bodies[1]?.co2_wltp_g_km ?? null).toBeNull()
+  })
+
   test('WHEN CO₂ or the year is invalid THEN the message shows at the field, the section opens and nothing is sent', async ({ page }, testInfo) => {
     const dialog = await openCreateDialog(page)
     let posts = 0

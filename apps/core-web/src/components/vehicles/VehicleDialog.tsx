@@ -206,9 +206,11 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
     const handleOpenChange = (newOpen: boolean) => {
         setOpen(newOpen)
         onOpenChange?.(newOpen)
+        if (!newOpen) setCo2Errors({})
         if (!newOpen && !isEdit) {
             form.reset()
             setSelectedCustomer(resetCustomer)
+            setRegulatoryValues(EMPTY_REGULATORY)
         }
     }
 
