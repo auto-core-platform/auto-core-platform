@@ -528,6 +528,13 @@
       "serverConfirmedReason": "Editing a purchase invoice writes prices and tax. The server recalculates the totals."
     },
     {
+      "operationId": "purchase-invoice.document.upload",
+      "owningHook": "useUploadPurchaseInvoiceDocument",
+      "sourceFile": "api/purchase-invoice-document.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks the file bytes, stores the object and refuses the change once the bill is posted. The preview only shows the stored file."
+    },
+    {
       "operationId": "purchase-invoice.post",
       "owningHook": "usePostPurchaseInvoice",
       "sourceFile": "api/usePurchaseInvoices.ts",

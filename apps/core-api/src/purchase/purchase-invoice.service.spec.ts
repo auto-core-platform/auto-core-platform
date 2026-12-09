@@ -167,7 +167,7 @@ describe('PurchaseInvoiceService', () => {
         ],
       });
 
-      expect(result).toBe(createdInvoice);
+      expect(result).toEqual(createdInvoice);
       expect(mockPrisma.purchaseOrderItem.updateMany).toHaveBeenCalledWith({
         where: { id: 'poi-1', tenant_id: 'tenant-1' },
         data: { quantity_invoiced: { increment: 5 } },
