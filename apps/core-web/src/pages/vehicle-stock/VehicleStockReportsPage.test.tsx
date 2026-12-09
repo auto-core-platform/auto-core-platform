@@ -300,7 +300,44 @@ describe('VehicleStockReportsPage', () => {
     } as unknown as ReturnType<typeof vehicleStockApi.useVehicleStockMarginReport>)
     renderPage()
     fireEvent.click(screen.getByRole('tab', { name: 'Rohertrag' }))
-    expect(screen.getByText('Rohertrag gesamt (1/2 bekannt):')).toBeInTheDocument()
+    expect(screen.getByText('Rohertrag gesamt (1/2 bekannt)')).toBeInTheDocument()
+  })
+
+  function mockMarginTotals(totals: Record<string, unknown>) {
+    vi.mocked(vehicleStockApi.useVehicleStockMarginReport).mockReturnValue({
+      data: {
+        data: [],
+        meta: { total: 0, page: 1, limit: 25, pageSize: 25, totalPages: 1, pageCount: 1 },
+        totals: { gross_margin_unknown_count: 0, by_inventory_role: {}, ...totals },
+      },
+      isLoading: false,
+    } as unknown as ReturnType<typeof vehicleStockApi.useVehicleStockMarginReport>)
+    renderPage()
+    fireEvent.click(screen.getByRole('tab', { name: 'Rohertrag' }))
+    return screen.getByTestId('margin-totals')
+  }
+
+  it('shows net revenue, average margin percent and days to sell from totals', () => {
+    const totals = mockMarginTotals({
+      count: 4, gross_margin_total: '16568.33', gross_margin_average: '4142.08',
+      gross_margin_percent_average: '18.85', sale_price_total: '87886.33', days_to_sell_average: '332.00',
+      gross_margin_known_count: 4,
+    })
+    expect(totals).toHaveTextContent('Nettoumsatz')
+    expect(totals).toHaveTextContent(/87\.886,33/)
+    expect(totals).toHaveTextContent('Rohertrag Ø %')
+    expect(totals).toHaveTextContent(/18,9\s?%/)
+    expect(totals).toHaveTextContent('Ø Standzeit bis Verkauf')
+    expect(totals).toHaveTextContent('332 Tage')
+  })
+
+  it('shows dashes for missing average percent and days to sell', () => {
+    const totals = mockMarginTotals({
+      count: 0, gross_margin_total: '0.00', gross_margin_average: null,
+      gross_margin_percent_average: null, sale_price_total: '0.00', days_to_sell_average: null,
+      gross_margin_known_count: 0,
+    })
+    expect(totals).toHaveTextContent('Ø Standzeit bis Verkauf—')
   })
   it('WHEN 30 vehicles span two pages THEN the age CSV has 30 data rows and the filters are passed on', async () => {
     const rows = Array.from({ length: 30 }, (_, i) => ({ ...exportAgeRow, id: `v-${i}`, plate: `W-${i}` }))

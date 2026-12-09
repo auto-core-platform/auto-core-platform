@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { AutoCorePage } from './pom/AutoCorePage';
 import { pageOverflow } from './utils/phone-layout';
-import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake';
+import { mockScopeContextHandshake } from './utils/scope-context-handshake';
 import { trackErrors } from './utils/track-errors';
 import { mockVehicleStockReports } from './utils/vehicle-stock-reports-mocks';
 
@@ -34,6 +35,23 @@ for (const { name, width, height } of [
   });
 }
 
+/** AUT-1722: the margin KPI row shows net revenue, average margin percent and days to sell. */
+const MARGIN_KPI_REPORT = {
+  data: [],
+  meta: { total: 4, page: 1, limit: 25, pageSize: 25, totalPages: 1, pageCount: 1 },
+  totals: {
+    count: 4,
+    gross_margin_total: '16568.33',
+    gross_margin_average: '4142.08',
+    gross_margin_percent_average: '18.85',
+    sale_price_total: '87886.33',
+    days_to_sell_average: '332.00',
+    gross_margin_known_count: 4,
+    gross_margin_unknown_count: 0,
+    by_inventory_role: {},
+  },
+};
+
 /** AUT-1717: the margin report shows the role each sale had when it was invoiced. */
 const roleRow = (id: string, role: 'USED' | 'NEW' | 'DEMO' | null) => ({
   id, sale_number: id, vehicle_id: `v-${id}`, make: 'Audi', model: 'A4', year: 2024,
@@ -46,11 +64,39 @@ for (const { name, width, height } of [
   { name: '375', width: 375, height: 800 },
   { name: '1280', width: 1280, height: 800 },
 ]) {
+  test(`reports page: margin KPI row shows revenue, margin percent and days to sell (${name})`, async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
+    await page.setViewportSize({ width, height });
+    await mockScopeContextHandshake(page);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    );
+    await mockVehicleStockReports(page, { marginReport: MARGIN_KPI_REPORT });
+    await page.goto('/vehicle-stock/reports');
+    await page.getByRole('tab', { name: 'Rohertrag' }).click();
+
+    const kpis = page.getByTestId('margin-totals');
+    await expect(kpis).toContainText('Nettoumsatz');
+    await expect(kpis).toContainText('87.886,33');
+    await expect(kpis).toContainText('Rohertrag Ø %');
+    await expect(kpis).toContainText(/18,9\s?%/);
+    await expect(kpis).toContainText('Ø Standzeit bis Verkauf');
+    await expect(kpis).toContainText('332 Tage');
+    expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0);
+    expect(errors, 'console, page or network errors during the flow').toEqual([]);
+    await testInfo.attach(`vehicle-stock-reports-margin-kpis-de-${name}`, { body: await page.screenshot(), contentType: 'image/png' });
+  });
+}
+
+for (const { name, width, height } of [
+  { name: '375', width: 375, height: 800 },
+  { name: '1280', width: 1280, height: 800 },
+]) {
   test(`margin report shows New, Demo and Unknown roles per sale (${name})`, async ({ page }, testInfo) => {
     const errors = trackErrors(page);
     await page.setViewportSize({ width, height });
-    await ensureDefaultScopeContextHandshake(page);
-    await page.route('**/api/saved-views*', (route) =>
+    await mockScopeContextHandshake(page);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
     );
     await mockVehicleStockReports(page, {

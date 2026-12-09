@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
+import { mockOnboarding } from './helpers/platform-onboarding'
 import { trackErrors } from './utils/track-errors'
 
 /**
@@ -19,6 +20,7 @@ const ALL = Array.from({ length: 150 }, (_, index) => {
     customFieldsEnabled: false,
     publicApiWriteEnabled: false,
     memberCount: 1,
+    onboarding: mockOnboarding(),
     createdAt: NOW,
     updatedAt: NOW,
   }

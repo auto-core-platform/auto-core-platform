@@ -19,7 +19,7 @@ const MARGIN_REPORT = {
   totals: { count: 0, gross_margin_total: '0.00', gross_margin_average: null, gross_margin_known_count: 0, gross_margin_unknown_count: 0, by_inventory_role: {} },
 };
 
-/** Mocks the vehicle-stock reports page APIs (sites, stock-age, margin). `marginReport` replaces the empty margin body; `onMarginRequest` receives each margin URL. */
+/** Mocks the vehicle-stock reports page APIs (sites, stock-age, margin). `marginReport` overrides the margin body; `onMarginRequest` receives each margin URL. */
 export async function mockVehicleStockReports(
   page: Page,
   options: { ageTotal?: number; marginReport?: unknown; onMarginRequest?: (url: string) => void } = {},

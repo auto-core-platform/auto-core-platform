@@ -9,7 +9,7 @@ import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { TableSkeleton } from '@/components/ui/skeleton-presets'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { fetchAllVehicleStockAgeRows, fetchAllVehicleStockMarginRows, useVehicleStockAgeReport, useVehicleStockMarginReport, type VehicleStockAgeBucket, type VehicleStockAgeReportFilters, type VehicleStockMarginReportFilters, type VehicleStockAgeReportRow, type VehicleStockMarginReportRow } from '@/api/vehicle-stock'
+import { fetchAllVehicleStockAgeRows, fetchAllVehicleStockMarginRows, useVehicleStockAgeReport, useVehicleStockMarginReport, type VehicleStockAgeBucket, type VehicleStockAgeReportFilters, type VehicleStockMarginReportFilters, type VehicleStockMarginReportResponse, type VehicleStockAgeReportRow, type VehicleStockMarginReportRow } from '@/api/vehicle-stock'
 import { downloadCsv, serializeCsv } from '@/lib/csv'
 import { INFINITE_LIST_ROW_CAP } from '@/lib/infinite-list-query'
 import { toast } from 'sonner'
@@ -322,14 +322,7 @@ export default function VehicleStockReportsPage() {
             <label className="grid gap-1 text-sm">{t('reports.from')}<input aria-label={t('reports.from')} type="date" className="h-10 rounded-md border px-3" value={from} onChange={(event) => { setFrom(event.target.value); setPage(1) }} /></label>
             <label className="grid gap-1 text-sm">{t('reports.to')}<input aria-label={t('reports.to')} type="date" className="h-10 rounded-md border px-3" value={to} onChange={(event) => { setTo(event.target.value); setPage(1) }} /></label>
           </div>
-          <Card><CardContent className="flex gap-8 py-4 text-sm">
-            <span>{t('reports.marginTotals.sales')}: <strong>{marginReport.data?.totals.count ?? 0}</strong></span>
-            <span>{t('reports.marginTotals.grossTotal', {
-              known: marginReport.data?.totals.gross_margin_known_count ?? 0,
-              total: marginReport.data?.totals.count ?? 0,
-            })}: <strong>{formatMoney(marginReport.data?.totals.gross_margin_total ?? '0.00')}</strong></span>
-            <span>{t('reports.marginTotals.grossAverage')}: <strong>{formatMoney(marginReport.data?.totals.gross_margin_average ?? null)}</strong></span>
-          </CardContent></Card>
+          <MarginTotalsCard totals={marginReport.data?.totals} formatMoney={formatMoney} />
           <ReportTable
             loading={isLoading}
             headers={marginHeaders}
@@ -364,6 +357,36 @@ export default function VehicleStockReportsPage() {
         </Empty>
       ) : null}
     </div>
+  )
+}
+
+function MarginTotalsCard({ totals, formatMoney }: {
+  totals: VehicleStockMarginReportResponse['totals'] | undefined
+  formatMoney: (value: string | null) => string
+}) {
+  const { t } = useTranslation('vehicleStock')
+  const emDash = t('shared.emDash')
+  const percent = totals?.gross_margin_percent_average
+  const days = totals?.days_to_sell_average
+  const items: Array<[string, string]> = [
+    [t('reports.marginTotals.sales'), String(totals?.count ?? 0)],
+    [t('reports.marginTotals.netRevenue'), formatMoney(totals?.sale_price_total ?? '0.00')],
+    [t('reports.marginTotals.grossTotal', { known: totals?.gross_margin_known_count ?? 0, total: totals?.count ?? 0 }), formatMoney(totals?.gross_margin_total ?? '0.00')],
+    [t('reports.marginTotals.grossAverage'), formatMoney(totals?.gross_margin_average ?? null)],
+    [t('reports.marginTotals.grossAveragePercent'), percent == null ? emDash : formatPercent(Number(percent), { maximumFractionDigits: 1 })],
+    [t('reports.marginTotals.daysToSell'), days == null ? emDash : t('reports.daysUnit', { count: Math.round(Number(days)) })],
+  ]
+  return (
+    <Card><CardContent className="py-4 text-sm">
+      <dl data-testid="margin-totals" className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-6">
+        {items.map(([label, value]) => (
+          <div key={label} className="grid gap-0.5">
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="font-semibold">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </CardContent></Card>
   )
 }
 
