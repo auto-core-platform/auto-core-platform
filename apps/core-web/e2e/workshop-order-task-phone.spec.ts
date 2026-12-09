@@ -61,6 +61,10 @@ test.describe('Workshop order task quick-add layout (AUT-842)', () => {
       addButton,
     })
 
+    expect(titleBox.height).toBeGreaterThan(0)
+    expect(inputBox.height).toBeGreaterThan(0)
+    expect(addBtnBox.height).toBeGreaterThan(0)
+
     // The input must wrap to its own row below the title (not squeezed next to it on the same line)
     expect(inputBox.y).toBeGreaterThanOrEqual(titleBox.y + titleBox.height - 2)
 
@@ -101,6 +105,9 @@ test.describe('Workshop order task quick-add layout (AUT-842)', () => {
     await expect(input).toBeVisible()
 
     const { title: titleBox, input: inputBox } = await settledBoxes(page, { title, input })
+
+    expect(titleBox.height).toBeGreaterThan(0)
+    expect(inputBox.height).toBeGreaterThan(0)
 
     // On desktop, title and quick-add sit on the same horizontal row
     expect(Math.abs(titleBox.y - inputBox.y)).toBeLessThan(15)
