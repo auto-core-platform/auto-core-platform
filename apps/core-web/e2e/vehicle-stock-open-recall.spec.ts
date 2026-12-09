@@ -51,6 +51,10 @@ async function mockApi(page: Page, notices: unknown[]) {
     json(route, { data: notices, open_count: notices.length }),
   )
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}`), (route) => json(route, stockVehicle))
+  // AUT-1697: the detail key figures read the listing price.
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}/listing`), (route) =>
+    json(route, { id: 'l1', revision: 1, listing_ref: 'L1', description_language: 'DE', price_display: { price_gross_eur: '12000.00' }, photos: [], channels: [] }),
+  )
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-sales/${SALE_ID}`), (route) => json(route, sale))
 }
 
