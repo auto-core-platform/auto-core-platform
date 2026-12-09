@@ -2,7 +2,8 @@ import { useState, type SyntheticEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { formatTimeInZone, resolvedSystemTimeZone } from '@/lib/format'
+import { formatTimeInZone } from '@/lib/format'
+import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
 import type { BoardOrder } from '@/api/workshop'
 
 type BoardTask = BoardOrder['tasks'][number]
@@ -87,7 +88,7 @@ export function WorkshopOrderProgress({ order }: { order: BoardOrder }) {
       {running?.runningSince ? (
         <p data-testid={`order-card-running-${order.id}`} className="text-xs text-muted-foreground break-words">
           {t('orderCard.runningSince', {
-            time: formatTimeInZone(running.runningSince, resolvedSystemTimeZone()) ?? '',
+            time: formatTimeInZone(running.runningSince, DEFAULT_TIME_ZONE) ?? '',
             name: running.runningMechanicName ?? t('orderCard.unknownMechanic'),
           })}
         </p>

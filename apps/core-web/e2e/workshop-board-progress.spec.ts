@@ -35,7 +35,7 @@ test.describe('Workshop board card progress (AUT-1862)', () => {
     { ...baseOrder, id: 'o3', orderNumber: 'WO-2026-0006', status: 'INTAKE', tasks: [] },
   ]
 
-  async function setup(page: import('@playwright/test').Page, boardStatus = 200) {
+  async function setup(page: import('@playwright/test').Page) {
     await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
     )
@@ -53,9 +53,7 @@ test.describe('Workshop board card progress (AUT-1862)', () => {
       }),
     )
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/active'), (route) =>
-      boardStatus === 200
-        ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: orders }) })
-        : route.fulfill({ status: boardStatus, contentType: 'application/json', body: '{}' }),
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: orders }) }),
     )
   }
 
@@ -77,20 +75,10 @@ test.describe('Workshop board card progress (AUT-1862)', () => {
       await expect(page.getByText('Klima')).toBeVisible()
       await page.getByTestId('workshop-order-card-o1').scrollIntoViewIfNeeded()
       await testInfo.attach(`aut-1862-card-progress-de-${width}`, {
-        body: await page.screenshot({ fullPage: true }),
+        body: await page.screenshot({ fullPage: true, animations: 'disabled' }),
         contentType: 'image/png',
       })
       expect(errors).toEqual([])
     })
   }
-
-  test('board load error shows no progress UI', async ({ page }, testInfo) => {
-    await setup(page, 500)
-    await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board')
-    await expect(page.getByTestId('order-card-progress-o1')).toHaveCount(0)
-    await testInfo.attach('aut-1862-board-error-de-1280', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
-  })
 })

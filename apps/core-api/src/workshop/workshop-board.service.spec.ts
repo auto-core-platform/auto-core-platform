@@ -113,6 +113,43 @@ describe('WorkshopBoardService.getBoardActive', () => {
     });
   });
 
+  it.each([
+    ['IN_PROGRESS', 'OTHER', 'OTHER'],
+    ['IN_PROGRESS', 'AUTO_SHIFT_CLOSE', 'AUTO_SHIFT_CLOSE'],
+    ['WAITING_CUSTOMER', 'WAITING_CUSTOMER', 'WAITING_CUSTOMER'],
+    ['DONE', 'OTHER', null],
+    ['NOT_STARTED', 'OTHER', null],
+  ])(
+    'task status %s with closed entry reason %s gives pauseReason %s',
+    async (status, reason, expected) => {
+      const { service } = build(
+        jest.fn().mockResolvedValue([
+          {
+            ...baseOrder,
+            scheduled_start_at: null,
+            scheduled_end_at: null,
+            tasks: [
+              { id: 't1', title: 't1', status, mechanic_id: null, line_items: [] },
+            ],
+          },
+        ]),
+        jest.fn().mockResolvedValue([
+          {
+            workshop_task_id: 't1',
+            started_at: start,
+            ended_at: end,
+            pause_reason: reason,
+            employee: { name: 'Lukas' },
+          },
+        ]),
+      );
+
+      const result = await service.getBoardActive();
+
+      expect(result.data[0].tasks[0].pauseReason).toBe(expected);
+    },
+  );
+
   it('returns null for unplanned orders', async () => {
     const { service } = build(
       jest.fn().mockResolvedValue([

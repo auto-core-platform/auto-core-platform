@@ -28,7 +28,8 @@ const ACTIVE_ORDER_STATUSES: WorkshopOrderStatus[] = [
   WorkshopOrderStatus.IN_PROGRESS,
 ];
 
-const PAUSED_TASK_STATUSES: WorkshopTaskStatus[] = [
+const STARTED_TASK_STATUSES: WorkshopTaskStatus[] = [
+  WorkshopTaskStatus.IN_PROGRESS,
   WorkshopTaskStatus.PAUSED,
   WorkshopTaskStatus.WAITING_PARTS,
   WorkshopTaskStatus.WAITING_CUSTOMER,
@@ -262,9 +263,13 @@ export class WorkshopBoardService {
           mechanicId: task.mechanic_id,
           runningSince: runningByTask.get(task.id)?.startedAt ?? null,
           runningMechanicName: runningByTask.get(task.id)?.mechanicName ?? null,
-          pauseReason: PAUSED_TASK_STATUSES.includes(task.status)
-            ? (pauseByTask.get(task.id) ?? null)
-            : null,
+          // OTHER / AUTO_SHIFT_CLOSE pauses leave the task IN_PROGRESS, so the
+          // reason of the newest closed entry counts whenever nobody is clocked in.
+          pauseReason:
+            STARTED_TASK_STATUSES.includes(task.status) &&
+            !runningByTask.has(task.id)
+              ? (pauseByTask.get(task.id) ?? null)
+              : null,
           lineItems: task.line_items.map((li) => ({
             id: li.id,
             type: li.type,
