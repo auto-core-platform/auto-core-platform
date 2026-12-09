@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as noticesApi from '@/api/vehicle-notices'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import deCommon from '../../../../../locales/de/common.json'
 import { deVehicles } from '@/test/de-vehicles'
 import OpenCampaignsList from './OpenCampaignsList'
 
@@ -24,6 +25,8 @@ function mockQuery(state: Record<string, unknown>) {
     data: undefined,
     isError: false,
     isSuccess: false,
+    isPending: false,
+    refetch: vi.fn(),
     ...state,
   } as never)
 }
@@ -77,7 +80,26 @@ describe('OpenCampaignsList', () => {
 
     renderList()
 
-    expect(screen.getByRole('alert').textContent).toBe(deVehicles.openCampaigns.loadFailed)
+    expect(screen.getByRole('alert')).toHaveTextContent(deVehicles.openCampaigns.loadFailed)
+  })
+
+  it('retries the query from the error state', () => {
+    const refetch = vi.fn()
+    mockQuery({ isError: true, refetch })
+
+    renderList()
+    fireEvent.click(screen.getByRole('button', { name: deCommon.dataTable.loading.retry }))
+
+    expect(refetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows a loading status instead of an empty page while loading', () => {
+    mockQuery({ isPending: true })
+
+    renderList()
+
+    expect(screen.getByRole('status')).toBeInTheDocument()
+    expect(screen.queryByText(deVehicles.openCampaigns.empty)).not.toBeInTheDocument()
   })
 
   it('pages through the list', () => {

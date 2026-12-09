@@ -57,5 +57,7 @@ export function useGewaehrleistungDueListState(days: 30 | 60 | 90, query: DueQue
     rows: unpaged.data?.data ?? NO_ROWS,
     isLoading: unpaged.isLoading,
     isError: unpaged.isError,
+    hasUsableData: unpaged.data !== undefined,
+    refetch: unpaged.refetch,
   }
 }

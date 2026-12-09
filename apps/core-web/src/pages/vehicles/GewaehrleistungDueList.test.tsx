@@ -2,6 +2,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import GewaehrleistungDueList from './GewaehrleistungDueList'
+import deCommon from '../../../../../locales/de/common.json'
+import deVehicles from '../../../../../locales/de/vehicles.json'
 import * as dueListApi from '@/api/gewaehrleistung-due-list'
 
 vi.mock('@/api/gewaehrleistung-due-list')
@@ -58,5 +60,28 @@ describe('GewaehrleistungDueList', () => {
     expect(screen.getByText('Basisfrist bis')).toBeInTheDocument()
     expect(screen.getByText('Vermutungsfrist bis')).toBeInTheDocument()
     expect(screen.queryByText('Gewährleistung bis')).not.toBeInTheDocument()
+  })
+
+  it('shows the load error with a retry and no empty state when the list fails', () => {
+    const refetch = vi.fn()
+    vi.mocked(dueListApi.useGewaehrleistungDueListState).mockReturnValue({
+      infinite: false,
+      rows: [],
+      isLoading: false,
+      isError: true,
+      hasUsableData: false,
+      refetch,
+    } as unknown as ReturnType<typeof dueListApi.useGewaehrleistungDueListState>)
+
+    render(
+      <MemoryRouter initialEntries={['/vehicles/gewaehrleistung-due']}>
+        <GewaehrleistungDueList />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByRole('alert')).toHaveTextContent(deCommon.dataTable.loading.loadFailed)
+    expect(screen.queryByText(deVehicles.gewaehrleistungDue.empty)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: deCommon.dataTable.loading.retry }))
+    expect(refetch).toHaveBeenCalledTimes(1)
   })
 })

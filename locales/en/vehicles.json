@@ -196,7 +196,6 @@
     "windowLabel": "Period",
     "windowAria": "Period",
     "windowDays": "{{count}} days",
-    "loadError": "Could not load warranty due list.",
     "empty": "No due vehicles in the selected window.",
     "searchPlaceholder": "Vehicle, customer or deadline",
     "columns": {
