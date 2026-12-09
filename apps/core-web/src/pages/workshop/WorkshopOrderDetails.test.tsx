@@ -317,8 +317,8 @@ function setupDefaultMocks(orderOverride?: unknown) {
 // --------------------------------------------------------------------------
 
 /** Issuing is irreversible: the first click only opens the confirmation, this clicks its confirm. */
-function confirmIssueInDialog() {
-  const dialog = screen.getByRole("alertdialog");
+async function confirmIssueInDialog() {
+  const dialog = await screen.findByRole("alertdialog");
   expect(within(dialog).getByRole("heading", { name: deWorkshop.checkoutSummary.issue })).toBeInTheDocument();
   expect(within(dialog).getByText(deWorkshop.issueConfirm.finalNote)).toBeInTheDocument();
   fireEvent.click(within(dialog).getByRole("button", { name: deWorkshop.checkoutSummary.issue }));
@@ -1624,7 +1624,7 @@ describe("WorkshopOrderDetails Characterization", () => {
 
       await screen.findByRole("alertdialog");
       expect(issue).not.toHaveBeenCalled();
-      confirmIssueInDialog();
+      await confirmIssueInDialog();
       await waitFor(() => expect(issue.mock.calls).toEqual([[invoiceId]]));
     });
 
@@ -1980,7 +1980,7 @@ describe("WorkshopOrderDetails Characterization", () => {
       fireEvent.click(screen.getByRole("button", { name: checkoutCopy.primaryAction }));
       fireEvent.click(screen.getAllByText(checkoutSummaryCopy.issue)[0]);
       expect(mockIssue).not.toHaveBeenCalled();
-      confirmIssueInDialog();
+      await confirmIssueInDialog();
 
       await waitFor(() => {
         expect(mockIssue).toHaveBeenCalledWith("inv-draft-1");
@@ -2038,8 +2038,11 @@ describe("WorkshopOrderDetails Characterization", () => {
 
       // Issue invoice
       fireEvent.click(screen.getAllByText(checkoutSummaryCopy.issue)[0]);
-      expect(mockUpdateDiscount).not.toHaveBeenCalled();
-      confirmIssueInDialog();
+      // AUT-2423: pending discounts are saved before the dialog opens, so it shows invoice totals.
+      await screen.findByRole("alertdialog");
+      expect(mockUpdateDiscount).toHaveBeenCalled();
+      expect(mockIssue).not.toHaveBeenCalled();
+      await confirmIssueInDialog();
 
       await waitFor(() => {
         expect(mockUpdateDiscount).toHaveBeenCalledWith(
@@ -2070,9 +2073,10 @@ describe("WorkshopOrderDetails Characterization", () => {
         isLoading: false,
       });
       let releaseDiscount: () => void = () => {};
-      const mockUpdateDiscount = vi.fn(
-        () => new Promise((resolve) => { releaseDiscount = () => resolve({}); }),
-      );
+      const mockUpdateDiscount = vi
+        .fn()
+        .mockResolvedValueOnce({})
+        .mockImplementation(() => new Promise((resolve) => { releaseDiscount = () => resolve({}); }));
       const mockIssue = vi.fn().mockResolvedValue({ id: "inv-draft-1", invoice_number: "RE-1" });
       asMock(invoicesApi.useUpdateInvoiceDiscount).mockReturnValue(createMutationMock({ mutateAsync: mockUpdateDiscount }));
       asMock(invoicesApi.useIssueInvoice).mockReturnValue(createMutationMock({ mutateAsync: mockIssue }));
@@ -2081,9 +2085,10 @@ describe("WorkshopOrderDetails Characterization", () => {
       fireEvent.click(screen.getByRole("button", { name: checkoutCopy.primaryAction }));
       fireEvent.change(screen.getAllByPlaceholderText("0")[0], { target: { value: "5" } });
       fireEvent.click(screen.getAllByText(checkoutSummaryCopy.issue)[0]);
-      confirmIssueInDialog();
+      await screen.findByRole("alertdialog");
+      await confirmIssueInDialog();
 
-      await waitFor(() => expect(mockUpdateDiscount).toHaveBeenCalled());
+      await waitFor(() => expect(mockUpdateDiscount).toHaveBeenCalledTimes(2));
       const dialog = screen.getByRole("alertdialog");
       expect(within(dialog).getByRole("button", { name: deCommon.actions.cancel })).toBeDisabled();
       expect(mockIssue).not.toHaveBeenCalled();
@@ -2092,14 +2097,55 @@ describe("WorkshopOrderDetails Characterization", () => {
       await waitFor(() => expect(mockIssue).toHaveBeenCalledWith("inv-draft-1"));
     });
 
+    // AUT-2423 anti-criterion: pending checkout discounts are saved first, so the dialog totals equal the issued invoice.
+    it("shows the saved invoice totals when checkout discounts are pending", async () => {
+      setupDefaultMocks({ ...completedOrder, invoice: { id: "inv-draft-1" } });
+      const base = {
+        id: "inv-draft-1",
+        status: "DRAFT",
+        items: [
+          { id: "line-1", unit_price: 15, qty: 1, tax_rate: 21 },
+          { id: "line-2", unit_price: 80, qty: 0.5, tax_rate: 0 },
+        ],
+        total_net: "55.00",
+        total_tax: "3.15",
+        total_gross: "58.15",
+        customer: { type: "PRIVATE", first_name: "Erika", last_name: "Muster" },
+      };
+      asMock(salesApi.useInvoice).mockReturnValue({ data: base, isLoading: false });
+      const saved = { ...base, total_net: "49.50", total_tax: "2.84", total_gross: "52.34" };
+      const mockUpdateDiscount = vi.fn().mockImplementation(async () => {
+        asMock(salesApi.useInvoice).mockReturnValue({ data: saved, isLoading: false });
+        return saved;
+      });
+      asMock(invoicesApi.useUpdateInvoiceDiscount).mockReturnValue(createMutationMock({ mutateAsync: mockUpdateDiscount }));
+      asMock(invoicesApi.useIssueInvoice).mockReturnValue(createMutationMock({ mutateAsync: vi.fn() }));
+
+      renderComponent();
+      fireEvent.click(screen.getByRole("button", { name: checkoutCopy.primaryAction }));
+      fireEvent.change(screen.getAllByPlaceholderText("0")[0], { target: { value: "10" } });
+      fireEvent.click(screen.getAllByText(checkoutSummaryCopy.issue)[0]);
+
+      const dialog = await screen.findByRole("alertdialog");
+      expect(mockUpdateDiscount).toHaveBeenCalledTimes(1);
+      const summary = within(dialog).getByTestId("issue-confirm-summary").textContent ?? "";
+      expect(summary).toMatch(/49,50/);
+      expect(summary).toMatch(/2,84/);
+      expect(summary).toMatch(/52,34/);
+      expect(summary).not.toMatch(/58,15/);
+    });
+
     // WHEN "Rechnung ausstellen" is clicked THEN a dialog names recipient and totals; Cancel issues nothing.
-    it("shows recipient and totals in the issue confirmation and issues nothing on cancel", () => {
+    it("shows recipient and totals in the issue confirmation and issues nothing on cancel", async () => {
       setupDefaultMocks({ ...completedOrder, invoice: { id: "inv-draft-1" } });
       asMock(salesApi.useInvoice).mockReturnValue({
         data: {
           id: "inv-draft-1",
           status: "DRAFT",
           items: [{ id: "line-1", unit_price: 100, qty: 1, tax_rate: 20 }],
+          total_net: "112.50",
+          total_tax: "11.25",
+          total_gross: "123.75",
           customer: { type: "PRIVATE", first_name: "Erika", last_name: "Muster" },
         },
         isLoading: false,
@@ -2111,10 +2157,14 @@ describe("WorkshopOrderDetails Characterization", () => {
       fireEvent.click(screen.getByRole("button", { name: checkoutCopy.primaryAction }));
       fireEvent.click(screen.getAllByText(checkoutSummaryCopy.issue)[0]);
 
-      const dialog = screen.getByRole("alertdialog");
+      const dialog = await screen.findByRole("alertdialog");
       const summary = within(dialog).getByTestId("issue-confirm-summary");
       expect(within(summary).getByText("Erika Muster")).toBeInTheDocument();
       expect(within(summary).getByText(deWorkshop.estimateList.columns.total)).toBeInTheDocument();
+      // AUT-2423: dialog totals equal the invoice total_net/tax/gross (10 % VAT, not the line's 20 %).
+      expect(summary.textContent).toMatch(/112,50/);
+      expect(summary.textContent).toMatch(/11,25/);
+      expect(summary.textContent).toMatch(/123,75/);
 
       fireEvent.click(within(dialog).getByRole("button", { name: deCommon.actions.cancel }));
       expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
