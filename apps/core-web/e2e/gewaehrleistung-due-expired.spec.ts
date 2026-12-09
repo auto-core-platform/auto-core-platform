@@ -48,7 +48,7 @@ test.describe('Gewährleistung fällig: abgelaufene Fristen (AUT-1770)', () => {
     { width: 1280, height: 800 },
     { width: 375, height: 812 },
   ]) {
-    test(`expired window lists missed cases marked with days since at ${viewport.width}px`, async ({ page }, testInfo) => {
+    test(`expired window lists missed cases with one days-since badge at ${viewport.width}px`, async ({ page }, testInfo) => {
       const requests = await mockDueApi(page, { upcoming, expired })
       await page.setViewportSize(viewport)
       await new AutoCorePage(page, deVehicles.gewaehrleistungDue.title).navigate(PATH)
@@ -57,8 +57,13 @@ test.describe('Gewährleistung fällig: abgelaufene Fristen (AUT-1770)', () => {
       await page.getByLabel(deVehicles.gewaehrleistungDue.windowAria).selectOption('expired')
 
       await expect(rowLocator(page, viewport.width)).toHaveCount(2)
-      await expect(page.getByText('abgelaufen seit 1 Tag', { exact: true })).toBeVisible()
-      await expect(page.getByText('abgelaufen seit 30 Tagen', { exact: true })).toBeVisible()
+      // One days-since marker per expired row (the Restlaufzeit badge), never a second copy.
+      const rows = rowLocator(page, viewport.width)
+      await expect(rows.filter({ hasText: 'W-GW02' }).getByText(/seit \d+ Tag/)).toHaveCount(1)
+      await expect(rows.filter({ hasText: 'W-GW02' }).getByText('seit 1 Tag', { exact: true })).toBeVisible()
+      await expect(rows.filter({ hasText: 'W-GW03' }).getByText(/seit \d+ Tag/)).toHaveCount(1)
+      await expect(rows.filter({ hasText: 'W-GW03' }).getByText('seit 30 Tagen', { exact: true })).toBeVisible()
+      await expect(page.getByText(/abgelaufen seit/)).toHaveCount(0)
       expect(requests.list.some((url) => url.searchParams.get('expiredWithinDays') === '30' && !url.searchParams.has('endsWithinDays'))).toBe(true)
       // The title stays on one line: a squeezed card would wrap the plate character by character.
       const title = rowLocator(page, viewport.width).first().getByText('W-GW02', { exact: false }).first()

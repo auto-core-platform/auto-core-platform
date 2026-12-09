@@ -197,8 +197,6 @@
     "windowAria": "Zeitraum",
     "windowDays": "{{count}} Tage",
     "windowExpired": "Abgelaufen (30 Tage)",
-    "expiredSince_one": "abgelaufen seit {{count}} Tag",
-    "expiredSince_other": "abgelaufen seit {{count}} Tagen",
     "loadError": "Gewährleistungsfälligkeiten konnten nicht geladen werden.",
     "empty": "Keine fälligen Fahrzeuge im gewählten Zeitraum.",
     "emptyExpired": "Keine abgelaufenen Fristen in den letzten 30 Tagen.",

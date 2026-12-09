@@ -12,7 +12,15 @@ import { formatDateUtcMedium, localeCompareDisplay, normalizeForSearch } from '@
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { ExpiredAwareDate, RemainingDaysCell } from '@/components/status/RemainingDaysCell'
 import { PageHeader } from '@/components/layout/PageHeader'
-import { daysExpiredSince } from './gewaehrleistung-expired'
+
+import {
+  CustomerEmailCell,
+  CustomerNameLink,
+  CustomerPhoneCell,
+} from '@/components/customers/customer-contact-cells'
+
+// The API serves the end day ascending; showing it as the active sort puts the arrow in the column header.
+const DEFAULT_SORTING = [{ id: 'warrantyEnds', desc: false }]
 
 const WINDOWS: readonly GewaehrleistungDueWindow[] = [30, 60, 90, 'expired']
 
@@ -27,25 +35,6 @@ function windowOptionLabel(t: TFunction<'vehicles'>, window: GewaehrleistungDueW
 function emptyKey(window: GewaehrleistungDueWindow) {
   return window === 'expired' ? 'gewaehrleistungDue.emptyExpired' : 'gewaehrleistungDue.empty'
 }
-
-function WarrantyEndsCell({ label, expiredDays }: { label: string; expiredDays: number }) {
-  const { t } = useTranslation('vehicles')
-  if (expiredDays === 0) return <>{label}</>
-  return (
-    <span className="flex flex-col items-start gap-0.5 max-md:items-end max-md:text-right">
-      <span>{label}</span>
-      <span className="text-xs font-medium text-destructive max-md:max-w-28">{t('gewaehrleistungDue.expiredSince', { count: expiredDays })}</span>
-    </span>
-  )
-}
-import {
-  CustomerEmailCell,
-  CustomerNameLink,
-  CustomerPhoneCell,
-} from '@/components/customers/customer-contact-cells'
-
-// The API serves the end day ascending; showing it as the active sort puts the arrow in the column header.
-const DEFAULT_SORTING = [{ id: 'warrantyEnds', desc: false }]
 
 function formatDueDate(value: string) {
   return formatDateUtcMedium(`${value.slice(0, 10)}T00:00:00Z`)
@@ -82,7 +71,6 @@ type DueRow = {
   handedOverLabel: string
   warrantyEnds: string
   warrantyEndsLabel: string
-  expiredDays: number
   presumptionEnds: string
   presumptionEndsLabel: string
 }
@@ -124,7 +112,6 @@ export default function GewaehrleistungDueList() {
         handedOverLabel: row.handed_over_at ? formatDueDate(row.handed_over_at) : emDash,
         warrantyEnds: row.gewaehrleistung_ends_on.slice(0, 10),
         warrantyEndsLabel: formatDueDate(row.gewaehrleistung_ends_on),
-        expiredDays: daysExpiredSince(row.gewaehrleistung_ends_on),
         presumptionEnds: row.presumption_ends_on?.slice(0, 10) ?? '',
         presumptionEndsLabel: row.presumption_ends_on
           ? formatDueDate(row.presumption_ends_on)
@@ -224,9 +211,7 @@ export default function GewaehrleistungDueList() {
             title={t('gewaehrleistungDue.columns.warrantyEnds')}
           />
         ),
-        cell: ({ row }) => (
-          <WarrantyEndsCell label={row.original.warrantyEndsLabel} expiredDays={row.original.expiredDays} />
-        ),
+        cell: ({ row }) => row.original.warrantyEndsLabel,
       },
       {
         id: 'remaining',

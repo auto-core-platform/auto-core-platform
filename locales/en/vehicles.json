@@ -197,8 +197,6 @@
     "windowAria": "Period",
     "windowDays": "{{count}} days",
     "windowExpired": "Expired (30 days)",
-    "expiredSince_one": "expired {{count}} day ago",
-    "expiredSince_other": "expired {{count}} days ago",
     "loadError": "Could not load warranty due list.",
     "empty": "No due vehicles in the selected window.",
     "emptyExpired": "No expired deadlines in the last 30 days.",
