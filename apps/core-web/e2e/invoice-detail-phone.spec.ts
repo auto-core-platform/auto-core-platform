@@ -69,6 +69,8 @@ async function openInvoice(
   invoice: Record<string, unknown> = issuedInvoice,
 ) {
   await mockJson(page, `/api/sales/invoices/${INVOICE_ID}`, invoice)
+  // AUT-1598: the origin order row reads the order number of the linked order.
+  await mockJson(page, '/api/sales-orders/so-phone-1', { id: 'so-phone-1', order_number: 'SO-2026-0042', status: 'CONFIRMED', items: [] })
   await mockJson(page, `/api/invoices/${INVOICE_ID}/settlement`, {
     invoiceId: INVOICE_ID,
     invoiceStatus: 'ISSUED',
@@ -225,6 +227,7 @@ test.describe('Invoice detail settlement for a sales-order invoice (AUT-1600)', 
           payment: settled ? settledPayment : null,
         })
       })
+      await mockJson(page, '/api/sales-orders/so-phone-1', { id: 'so-phone-1', order_number: 'SO-2026-0042', status: 'CONFIRMED', items: [] })
       await mockJson(page, `/api/invoices/${INVOICE_ID}/credit-notes`, {
         originalInvoiceId: INVOICE_ID, coverageStatus: 'NONE', creditedGross: '0.00', remainingGross: '120.00', creditNotes: [],
       })
