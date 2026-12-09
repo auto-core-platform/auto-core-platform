@@ -57,7 +57,7 @@ test.describe('Blueprint: Vehicles Module', () => {
     await corePage.navigate('/vehicles/gewaehrleistung-due');
     await expect(page.getByRole('heading', { name: DE_VEHICLES.gewaehrleistungDue.title })).toBeVisible();
 
-    const rowLink = page.getByRole('link', { name: deVehicleListRowAria('GW-2020-OCT · 2020') });
+    const rowLink = page.getByRole('link', { name: deVehicleListRowAria('GW-2020-OCT') });
     const box = await rowLink.boundingBox();
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(24);
   });

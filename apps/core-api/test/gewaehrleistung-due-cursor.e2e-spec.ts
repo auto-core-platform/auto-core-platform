@@ -385,7 +385,7 @@ describe('Gewährleistung-due cursor list (AUT-963 e2e)', () => {
       ].sort(),
     );
     expect(Object.keys(row.customer as object).sort()).toEqual(
-      ['company_name', 'first_name', 'id', 'last_name'].sort(),
+      ['company_name', 'first_name', 'id', 'last_name', 'phone'].sort(),
     );
 
     expect((await list({ sortField: 'sale_number' }).expect(400)).body.code).toBe(
