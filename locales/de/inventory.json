@@ -490,6 +490,8 @@
         "destBin": "Ziel-Lagerplatz"
       },
       "confirmSourceBin": "Quell-Lagerplatz bestätigen",
+      "noSourceStock": "Kein Bestand an diesem Standort",
+      "sourceBinOption": "{{code}} — {{name}} · {{qty}} Stk.",
       "receiveQtyPlaceholder": "Empfangsmenge",
       "destinationBin": "Ziel-Lagerplatz",
       "returnQtyPlaceholder": "Rückbuchungsmenge",

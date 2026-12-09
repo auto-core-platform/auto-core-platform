@@ -271,6 +271,26 @@ describe('EmployeeTable', () => {
     expect(screen.queryByText('user-uuid-1')).not.toBeInTheDocument()
   })
 
+  it('shows only active employees by default and queries without inactive ones', () => {
+    vi.mocked(useEmployees).mockReturnValue({
+      data: {
+        data: [employeeFixture, { ...employeeFixture, id: 'emp-gone', name: 'Gone Person', isActive: false }],
+        meta: { total: 2, page: 1, limit: 100, totalPages: 1 },
+      },
+      isLoading: false,
+    } as ReturnType<typeof useEmployees>)
+
+    renderEmployeeTable('OWNER')
+
+    expect(screen.getByText('Ada Lovelace')).toBeInTheDocument()
+    expect(screen.queryByText('Gone Person')).not.toBeInTheDocument()
+    expect(vi.mocked(useEmployees)).toHaveBeenCalledWith(
+      expect.objectContaining({ includeInactive: false, fetchAll: true }),
+    )
+    expect(screen.getByTestId('employee-filter-status')).toBeInTheDocument()
+    expect(screen.getByTestId('employee-filter-role')).toBeInTheDocument()
+  })
+
   it('shows a visible hint for a mechanic without a linked account', () => {
     vi.mocked(useEmployees).mockReturnValue({
       data: {
@@ -416,7 +436,7 @@ describe('EmployeeTable', () => {
       },
       isLoading: false,
     } as ReturnType<typeof useEmployees>)
-    renderEmployeeTable(role)
+    renderEmployeeTable(role, '/?filter_status=all')
     fireEvent.contextMenu(screen.getByText('Ada Lovelace'))
     expect(screen.queryByText(deHr.employees.deletePermanently) !== null).toBe(canDelete)
     expect(screen.queryByText(deHr.employees.deactivate)).not.toBeInTheDocument()

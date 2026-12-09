@@ -75,8 +75,10 @@ describe('EmployeeSettingsTab', () => {
     expect(screen.getByTestId('employee-table')).toBeInTheDocument()
     expect(screen.getByText(deHr.employees.columns.remainingDays)).toBeInTheDocument()
     expect(vi.mocked(useEmployees)).toHaveBeenCalledWith({
-      includeInactive: true,
+      includeInactive: false,
+      role: undefined,
       limit: 100,
+      fetchAll: true,
     })
   })
 })

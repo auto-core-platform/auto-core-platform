@@ -36,13 +36,15 @@ export function SettingsOverview({ visibleTabs }: SettingsOverviewProps) {
             icon: meta.icon,
             label: t(meta.labelKey),
             description: t(meta.descriptionKey),
+            keywords: t(meta.keywordsKey),
           }
         })
         .filter((item) => {
           if (!normalizedQuery) return true
           return (
             item.label.toLowerCase().includes(normalizedQuery) ||
-            item.description.toLowerCase().includes(normalizedQuery)
+            item.description.toLowerCase().includes(normalizedQuery) ||
+            item.keywords.toLowerCase().includes(normalizedQuery)
           )
         })
       return {

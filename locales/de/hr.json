@@ -29,6 +29,14 @@
     "notLinked": "Nicht verknüpft",
     "yes": "Ja",
     "no": "Nein",
+    "filters": {
+      "status": "Status",
+      "statusActive": "Aktiv",
+      "statusInactive": "Inaktiv",
+      "statusAll": "Alle",
+      "role": "Rolle",
+      "roleAll": "Alle Rollen"
+    },
     "loadFailed": "Mitarbeiter konnten nicht geladen werden",
     "searchPlaceholder": "Mitarbeiter suchen…",
     "deactivate": "Deaktivieren",
