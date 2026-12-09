@@ -25,6 +25,8 @@ describe('Workshop Board Assign (e2e)', () => {
   let nonMechanicEmployeeId: string;
   let foreignMechanicId: string;
   let siteMechanicId: string;
+  let movedAwayMechanicId: string;
+  let movedInMechanicId: string;
   let authToken: string;
   let testTenantResult: Awaited<ReturnType<typeof createTestTenant>>;
 
@@ -135,6 +137,23 @@ describe('Workshop Board Assign (e2e)', () => {
         effective_from: new Date(0),
       },
     });
+
+    // Versioned schedules: only the version in force today counts.
+    const makeVersioned = async (name: string, oldSite: string, currentSite: string) => {
+      const employee = await prisma.employee.create({
+        data: { tenant_id: tenantId, name, role: 'MECHANIC', is_active: true },
+      });
+      await prisma.employeeWorkSchedule.create({
+        data: { tenant_id: tenantId, employee_id: employee.id, site_id: oldSite, effective_from: new Date(0) },
+      });
+      await prisma.employeeWorkSchedule.create({
+        // Same instant for old and new current version would clash; one day after epoch is in the past.
+        data: { tenant_id: tenantId, employee_id: employee.id, site_id: currentSite, effective_from: new Date(86_400_000) },
+      });
+      return employee.id;
+    };
+    movedAwayMechanicId = await makeVersioned('Moved Away', siteId, otherSite.id);
+    movedInMechanicId = await makeVersioned('Moved In', otherSite.id, siteId);
   });
 
   afterAll(async () => {
@@ -182,6 +201,35 @@ describe('Workshop Board Assign (e2e)', () => {
     expect(ids).toContain(mechanicId);
     expect(ids).toContain(siteMechanicId);
     expect(ids).not.toContain(foreignMechanicId);
+  });
+
+  it('uses the current schedule version, not older ones', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/api/workshop/resources')
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+
+    const ids = (res.body.mechanics as { id: string }[]).map((m) => m.id);
+    expect(ids).toContain(movedInMechanicId);
+    expect(ids).not.toContain(movedAwayMechanicId);
+  });
+
+  it('rejects a mechanic whose current version moved to another site with 422', async () => {
+    const res = await request(app.getHttpServer())
+      .patch('/api/workshop/board/assign')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ orderId, mechanicId: movedAwayMechanicId })
+      .expect(422);
+
+    expect(res.body.code).toBe('WORKSHOP_BOARD_MECHANIC_NOT_AT_SITE');
+  });
+
+  it('accepts a mechanic whose old version was elsewhere but current is here', async () => {
+    await request(app.getHttpServer())
+      .patch('/api/workshop/board/assign')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ orderId, mechanicId: movedInMechanicId })
+      .expect(200);
   });
 
   it('rejects assigning a mechanic of another site with 422 and a code', async () => {

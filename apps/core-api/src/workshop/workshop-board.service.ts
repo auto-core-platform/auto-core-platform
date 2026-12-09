@@ -12,7 +12,9 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { SiteContextService } from '../common/services/site-context.service.js';
 import {
   assertAssignableBoardResources,
-  mechanicSiteScope,
+  currentScheduleSelect,
+  resolveSiteToday,
+  worksAtSite,
 } from './workshop-board-assign.helpers.js';
 import {
   applyBoardHandover,
@@ -43,13 +45,13 @@ export class WorkshopBoardService {
       this.siteContext.getSiteId(),
     ]);
 
-    const [mechanics, bays] = await Promise.all([
+    const today = await resolveSiteToday(this.prisma, tenantId, siteId);
+    const [candidates, bays] = await Promise.all([
       this.prisma.employee.findMany({
         where: {
           tenant_id: tenantId,
           role: 'MECHANIC',
           is_active: true,
-          ...mechanicSiteScope(siteId),
         },
         orderBy: [{ sort_order: 'asc' }, { name: 'asc' }],
         select: {
@@ -58,6 +60,7 @@ export class WorkshopBoardService {
           role: true,
           is_active: true,
           sort_order: true,
+          workSchedules: currentScheduleSelect(today),
         },
       }),
       this.prisma.bay.findMany({
@@ -66,6 +69,10 @@ export class WorkshopBoardService {
         select: { id: true, name: true, is_active: true, sort_order: true },
       }),
     ]);
+
+    const mechanics = candidates.filter((m) =>
+      worksAtSite(m.workSchedules, siteId),
+    );
 
     return {
       mechanics: mechanics.map((m) => ({

@@ -3,24 +3,43 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
+import { formatLocalDate } from './workshop-planner.time.js';
 import { WORKSHOP_BOARD_ERROR_CODES } from './workshop-board-handover.helpers.js';
 
 /**
  * Site scope of a mechanic (AUT-1858). Employee has no site field; the work schedule is the
- * only site link. A mechanic belongs to a site when a schedule names it or a schedule has no
- * site (all sites), and a mechanic without any schedule is not restricted.
+ * only site link. Schedules are versioned by `effective_from`, so only the version in force
+ * today counts. A mechanic belongs to a site when that version names it or has no site (all
+ * sites); a mechanic without a version in force is not restricted.
  */
-export function mechanicSiteScope(siteId: string): Prisma.EmployeeWhereInput {
+export async function resolveSiteToday(
+  db: Pick<Prisma.TransactionClient, 'site'>,
+  tenantId: string,
+  siteId: string,
+): Promise<Date> {
+  const site = await db.site.findFirst({
+    where: { id: siteId, tenant_id: tenantId },
+    select: { timezone: true },
+  });
+  const today = formatLocalDate(new Date(), site?.timezone ?? 'Europe/Vienna');
+  return new Date(`${today}T00:00:00.000Z`);
+}
+
+export function currentScheduleSelect(today: Date) {
   return {
-    OR: [
-      { workSchedules: { none: {} } },
-      {
-        workSchedules: {
-          some: { OR: [{ site_id: siteId }, { site_id: null }] },
-        },
-      },
-    ],
-  };
+    where: { effective_from: { lte: today } },
+    orderBy: { effective_from: 'desc' },
+    take: 1,
+    select: { site_id: true },
+  } satisfies Prisma.Employee$workSchedulesArgs;
+}
+
+export function worksAtSite(
+  currentSchedule: { site_id: string | null }[],
+  siteId: string,
+): boolean {
+  const current = currentSchedule[0];
+  return !current || current.site_id === null || current.site_id === siteId;
 }
 
 export interface AssignableBoardResources {
@@ -37,9 +56,15 @@ async function assertAssignableMechanic(
   siteId: string,
   mechanicId: string,
 ): Promise<void> {
+  const today = await resolveSiteToday(tx, tenantId, siteId);
   const mechanic = await tx.employee.findFirst({
     where: { id: mechanicId, tenant_id: tenantId },
-    select: { id: true, role: true, is_active: true },
+    select: {
+      id: true,
+      role: true,
+      is_active: true,
+      workSchedules: currentScheduleSelect(today),
+    },
   });
 
   if (!mechanic) {
@@ -56,14 +81,7 @@ async function assertAssignableMechanic(
     throw new NotFoundException(`Employee ${mechanicId} is inactive`);
   }
 
-  const atSite = await tx.employee.count({
-    where: {
-      id: mechanicId,
-      tenant_id: tenantId,
-      ...mechanicSiteScope(siteId),
-    },
-  });
-  if (atSite === 0) {
+  if (!worksAtSite(mechanic.workSchedules, siteId)) {
     throw new UnprocessableEntityException({
       code: WORKSHOP_BOARD_ERROR_CODES.MECHANIC_NOT_AT_SITE,
       message: `Employee ${mechanicId} does not work at this site`,
