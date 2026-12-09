@@ -12,6 +12,8 @@ import { Label } from '@/components/ui/label'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { PHONE_TOUCH_CONTROLS } from '@/lib/touch-targets'
 import { cn } from '@/lib/utils'
+import { formatIsoDateOnly, formatOdometerKm } from '@/lib/format'
+import { getCampaignDueState } from './open-campaign-due'
 import { formatVehicleNoticeType } from './vehicle-notice-model'
 
 const PAGE_SIZE = 25
@@ -35,6 +37,30 @@ function FilterField({
   )
 }
 
+function CampaignDue({ row }: { row: OpenVehicleNoticesResponse['data'][number] }) {
+  const { t } = useTranslation('vehicles')
+  const state = getCampaignDueState(row.due_date)
+  const hasMileage = row.due_mileage !== null && row.due_mileage !== undefined
+  if (!row.due_date && !hasMileage) return null
+  const remaining =
+    state?.kind === 'overdue'
+      ? t('openCampaigns.due.overdue', { count: state.days })
+      : state?.kind === 'today'
+        ? t('openCampaigns.due.today')
+        : state
+          ? t('openCampaigns.due.in', { count: state.days })
+          : null
+  return (
+    <div className='mt-1 flex flex-wrap items-center gap-x-3 gap-y-1' data-testid='open-campaign-due'>
+      {row.due_date ? <span>{t('openCampaigns.due.on', { date: formatIsoDateOnly(row.due_date) })}</span> : null}
+      {remaining ? (
+        <Badge variant={state?.kind === 'overdue' ? 'destructive' : 'outline'}>{remaining}</Badge>
+      ) : null}
+      {hasMileage ? <span>{t('openCampaigns.due.mileage', { mileage: formatOdometerKm(row.due_mileage ?? 0) })}</span> : null}
+    </div>
+  )
+}
+
 function CampaignRow({ row }: { row: OpenVehicleNoticesResponse['data'][number] }) {
   const { t } = useTranslation('vehicles')
   return (
@@ -44,6 +70,7 @@ function CampaignRow({ row }: { row: OpenVehicleNoticesResponse['data'][number] 
         {row.external_ref ? <span className='font-mono text-xs'>{row.external_ref}</span> : null}
         <span className='break-words font-medium'>{row.title}</span>
       </div>
+      <CampaignDue row={row} />
       <div className='mt-1 flex flex-wrap items-center gap-x-3 text-muted-foreground'>
         <Link
           className='underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center'

@@ -437,6 +437,15 @@
     "empty": "Keine offenen Aktionen.",
     "previous": "Zurück",
     "next": "Weiter",
-    "pageOf": "Seite {{page}} von {{pageCount}}"
+    "pageOf": "Seite {{page}} von {{pageCount}}",
+    "due": {
+      "on": "Fällig am {{date}}",
+      "mileage": "Fällig bei {{mileage}}",
+      "overdue_one": "Überfällig seit {{count}} Tag",
+      "overdue_other": "Überfällig seit {{count}} Tagen",
+      "today": "Heute fällig",
+      "in_one": "In {{count}} Tag",
+      "in_other": "In {{count}} Tagen"
+    }
   }
 }

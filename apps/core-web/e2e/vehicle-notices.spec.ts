@@ -112,6 +112,30 @@ test.describe('Vehicle notices (AUT-642)', () => {
     await attach(page, testInfo, 'open-campaigns-list-de-375')
   })
 
+  test('375px: "Offene Aktionen" shows due date, remaining time and overdue marking (Vienna day)', async ({ page }, testInfo) => {
+    // 06.12.2026 23:30 UTC is already 07.12.2026 in Vienna: 15.11. is 22 days overdue, 31.03.2027 is 114 days away.
+    await page.clock.setFixedTime(new Date('2026-12-06T23:30:00Z'))
+    const vehicleRef = { id: vehicle.id, make: 'Skoda', model: 'Octavia', plate: 'W-642QA', vin: null }
+    await mockJson(page, '/api/vehicle-notices/open', {
+      data: [
+        { ...campaign, id: 'n-rc', type: 'RECALL', title: 'Synthetic recall', external_ref: 'SYN-RC-77', due_date: '2026-11-15', vehicle: vehicleRef },
+        { ...campaign, id: 'n-camp', title: 'Synthetic campaign', due_date: '2027-03-31', due_mileage: 120000, vehicle: vehicleRef },
+      ],
+      total: 2,
+      page: 1,
+      limit: 25,
+    })
+    await page.goto('/vehicles/open-campaigns')
+
+    const due = page.getByTestId('open-campaign-due')
+    await expect(due.first()).toContainText('15.11.2026')
+    await expect(due.first()).toContainText('Überfällig seit 22 Tagen')
+    await expect(due.nth(1)).toContainText('In 114 Tagen')
+    await expect(due.nth(1)).toContainText('120')
+    await expectNoPageScroll(page)
+    await attach(page, testInfo, 'open-campaigns-due-overdue-de-375')
+  })
+
   test('375px: "Offene Aktionen" shows the empty state', async ({ page }) => {
     await mockJson(page, '/api/vehicle-notices/open', { data: [], total: 0, page: 1, limit: 25 })
     await page.goto('/vehicles/open-campaigns')
