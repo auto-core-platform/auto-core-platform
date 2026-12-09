@@ -42,6 +42,7 @@ import {
   type CustomerMatchCandidate,
   type CustomerMatchChoice,
 } from './QuickRegisterCustomerMatch'
+import { createOrderWithNoticeTasks, useIntakeNoticeTasks } from '@/features/workshop/use-intake-notice-tasks'
 import { useIntakeOrderBlockOverride } from './use-intake-order-block-override'
 import { CustomerBlockOverrideControl } from '@/components/customers/CustomerBlockOverrideControl'
 import {
@@ -97,6 +98,8 @@ export function WorkshopOrderIntakeDialog({
   const [existingOrderConflict, setExistingOrderConflict] = useState<ExistingOrderConflict | null>(
     null,
   )
+  // Only the existing-vehicle tab shows the banner, so only there tasks are taken over.
+  const noticeTasks = useIntakeNoticeTasks(selectedVehicle?.id, activeTab === 'existing')
   const blockOverride = useIntakeOrderBlockOverride({
     activeTab,
     customerMode,
@@ -151,6 +154,7 @@ export function WorkshopOrderIntakeDialog({
     setFuelLevel('50')
     setNotes('')
     blockOverride.reset()
+    noticeTasks.reset()
     setExistingOrderConflict(null)
   }
 
@@ -220,7 +224,7 @@ export function WorkshopOrderIntakeDialog({
         createFailed: t('orderIntake.toastCreateFailed'),
       },
       registerVehicle: (payload) => registerIntake.mutateAsync(payload) as Promise<ExistingVehicle>,
-      createOrder: (payload) => createOrder.mutateAsync(payload),
+      createOrder: createOrderWithNoticeTasks(createOrder.mutateAsync, noticeTasks.attach),
       pendingCallbacks,
       notify: {
         toastSuccess: (message) => toast.success(message),
@@ -265,7 +269,7 @@ export function WorkshopOrderIntakeDialog({
         </DialogHeader>
 
         <DialogBody className="space-y-4">
-          {selectedVehicle?.id ? <VehicleNoticeBanner vehicleId={selectedVehicle.id} /> : null}
+          {selectedVehicle?.id ? <VehicleNoticeBanner vehicleId={selectedVehicle.id} taskSelection={noticeTasks.selection} /> : null}
           <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as IntakeTab)}>
             {!pickerlMode ? (
               <TabsList className="grid h-auto w-full grid-cols-1 sm:inline-flex sm:h-9 sm:w-auto">

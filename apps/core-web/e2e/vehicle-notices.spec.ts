@@ -253,5 +253,71 @@ test.describe('Vehicle notices (AUT-642)', () => {
     await expectNoPageScroll(page)
     await attach(page, testInfo, 'mechanic-tablet-banner-de-375')
   })
-})
 
+  test.describe('AUT-1793: tasks taken over when the service starts', () => {
+    const recall = { ...campaign, id: 'notice-recall-77', type: 'RECALL', title: 'Synthetic brake line recall', external_ref: 'UIA-RC-77' }
+    const createdOrder = createMockWorkshopOrder({ id: 'ws-1793', order_number: 'WO-1793-0001', vehicle: vehicle as never })
+
+    async function openServiceDialog(page: Page, notices: unknown[]) {
+      await mockVehicle(page)
+      await mockJson(page, `/api/vehicles/${vehicle.id}/notices`, { data: notices, open_count: notices.length })
+      await mockJson(page, `/api/workshop/orders/${createdOrder.id}`, createdOrder)
+      await mockJson(page, `/api/workshop/orders/${createdOrder.id}/estimates`, [])
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => {
+        if (route.request().method() !== 'POST') return route.fallback()
+        return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(createdOrder) })
+      })
+      await page.goto(`/vehicles/${vehicle.id}`)
+      await page.getByRole('button', { name: deVehicles.detail.serviceOrder }).click()
+      const dialog = page.getByRole('dialog', { name: deWorkshop.startService.title })
+      await expect(dialog).toBeVisible()
+      await dialog.getByLabel(deWorkshop.startService.odometer).fill('12000')
+      return dialog
+    }
+
+    test('the recall is preselected, the campaign can be ticked, both become tasks of the new order', async ({ page }, testInfo) => {
+      const posted: string[] = []
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${createdOrder.id}/notice-tasks`), (route) => {
+        posted.push((route.request().postDataJSON() as { notice_id: string }).notice_id)
+        return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 'task-new' }) })
+      })
+      const dialog = await openServiceDialog(page, [recall, campaign, warning])
+
+      const boxes = dialog.getByRole('checkbox', { name: deWorkshop.vehicleNotices.takeAsTask })
+      await expect(boxes).toHaveCount(2)
+      await expect(boxes.nth(0)).toBeChecked()
+      await expect(boxes.nth(1)).not.toBeChecked()
+      // The whole label row is the touch target (the 16 px box inside it is not).
+      for (const row of await dialog.locator('label', { hasText: deWorkshop.vehicleNotices.takeAsTask }).all()) {
+        expect((await row.boundingBox())?.height).toBeGreaterThanOrEqual(43.5)
+      }
+      await boxes.nth(1).check()
+      await attach(page, testInfo, 'service-dialog-notice-tasks-checked-de-375')
+      await dialog.getByRole('button', { name: deWorkshop.startService.submit }).click()
+
+      await expect.poll(() => posted.sort()).toEqual([campaign.id, recall.id].sort())
+      await expect(page).toHaveURL(new RegExp(`/workshop/orders/${createdOrder.id}`))
+    })
+
+    test('a failing task keeps the order and the message names the action', async ({ page }, testInfo) => {
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${createdOrder.id}/notice-tasks`), (route) =>
+        route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'down' }) }),
+      )
+      const dialog = await openServiceDialog(page, [recall])
+      await dialog.getByRole('button', { name: deWorkshop.startService.submit }).click()
+
+      await expect(page).toHaveURL(new RegExp(`/workshop/orders/${createdOrder.id}`))
+      const message = deWorkshop.vehicleNotices.intakeTaskFailed.replace('{{actions}}', '')
+      await expect(page.getByText(message.split(':')[0], { exact: false }).first()).toBeVisible()
+      await expect(page.getByText(recall.external_ref, { exact: false }).first()).toBeVisible()
+      await attach(page, testInfo, 'service-dialog-notice-task-failed-de-375')
+    })
+
+    test('without campaigns or recalls the dialog offers no task checkbox (empty state)', async ({ page }) => {
+      const dialog = await openServiceDialog(page, [warning])
+
+      await expect(dialog.getByTestId('vehicle-notice-banner')).toBeVisible()
+      await expect(dialog.getByRole('checkbox')).toHaveCount(0)
+    })
+  })
+})

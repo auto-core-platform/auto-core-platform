@@ -13,6 +13,7 @@ import { VehicleNoticeBanner } from '@/components/vehicles/VehicleNoticeBanner'
 import { Alert, AlertDescription } from '../ui/alert'
 import { conflictFromError, type ExistingOrderConflict } from '@/features/workshop/intake-form'
 import { getErrorMessage } from '@/lib/error-utils'
+import { useIntakeNoticeTasks } from '@/features/workshop/use-intake-notice-tasks'
 import { LocaleBundleLoadFailed, useLazyNamespaceBundleReady } from '@/lib/i18n'
 
 interface StartServiceDialogProps {
@@ -78,6 +79,7 @@ function StartServiceDialogForm({
     })
 
     const mutation = useCreateWorkshopOrder()
+    const noticeTasks = useIntakeNoticeTasks(vehicleId)
     const navigate = useNavigate()
     const [conflict, setConflict] = useState<ExistingOrderConflict | null>(null)
 
@@ -89,8 +91,9 @@ function StartServiceDialogForm({
         data.fuelLevel = Number(data.fuelLevel)
 
         mutation.mutate(data, {
-            onSuccess: (order) => {
+            onSuccess: async (order) => {
                 toast.success(t('startService.success'))
+                await noticeTasks.attach(order.id)
                 onOpenChange(false)
                 reset()
                 onCreated?.(order)
@@ -112,7 +115,7 @@ function StartServiceDialogForm({
                 <DialogTitle>{t('startService.title')}</DialogTitle>
                 <p className="text-sm text-muted-foreground">{t('startService.forVehicle', { vehicle: vehicleDescription })}</p>
             </DialogHeader>
-            <VehicleNoticeBanner vehicleId={vehicleId} />
+            <VehicleNoticeBanner vehicleId={vehicleId} taskSelection={noticeTasks.selection} />
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
                 <div className="space-y-2">
                     <Label htmlFor="odometer">{t('startService.odometer')}</Label>
