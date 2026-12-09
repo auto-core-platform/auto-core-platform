@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 
 import type { Invoice } from '@/api/types'
+import { DataTableStatusFilterChips } from '@/components/data-table/data-table-status-filter-chips'
 import { StatusBadge } from '@/components/status/StatusBadge'
 
 type InvoiceStatusFields = Pick<Invoice, 'status' | 'paid_amount' | 'outstanding_amount'>
@@ -21,10 +22,22 @@ function resolveDisplayState(invoice: InvoiceStatusFields): DisplayState {
   return { status: 'CREDITED', labelKey: 'invoices.paymentState.credited' }
 }
 
-/** Label for a raw invoice status filter value (chips): issued statuses read "Offen" like the rows. */
-export function useInvoiceFilterLabel(): (status: string) => string | undefined {
+/** Status filter chips of the invoice list: issued statuses read "Offen" like the rows. */
+export function InvoiceStatusFilterChips({
+  statusFilter,
+  onRemoveStatus,
+}: {
+  statusFilter: string | undefined
+  onRemoveStatus: (status: string) => void
+}) {
   const { t } = useTranslation('sales')
-  return (status) => (isIssued(status) ? t('invoices.paymentState.open') : undefined)
+  return (
+    <DataTableStatusFilterChips
+      statusFilter={statusFilter}
+      resolveLabel={(status) => (isIssued(status) ? t('invoices.paymentState.open') : undefined)}
+      onRemoveStatus={onRemoveStatus}
+    />
+  )
 }
 
 export function InvoiceStatusBadge({ invoice }: { invoice: InvoiceStatusFields }) {
