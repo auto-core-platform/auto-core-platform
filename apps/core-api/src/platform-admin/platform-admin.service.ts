@@ -27,6 +27,13 @@ import { seedAnnahmeCheckInspectionTemplate } from '../prisma/fixtures/annahme-c
 import { seedVehicleEquipmentOptions } from '../vehicle/equipment/seed-vehicle-equipment-options.js';
 import { advanceScopeEpoch } from '../auth/scope-epoch.js';
 import { ensureSystemRoles } from '../permissions/system-roles.js';
+import {
+  mapPlatformTenantHistoryEntry,
+  PLATFORM_TENANT_AUDIT_ENTITY,
+  recordPlatformTenantAudit,
+} from './platform-tenant.audit.js';
+
+const PLATFORM_TENANT_HISTORY_LIMIT = 100;
 
 type PlatformTenantRecord = PrismaTypes.TenantGetPayload<{
   include: {
@@ -72,7 +79,7 @@ export class PlatformAdminService {
             select: { memberships: true },
           },
         },
-        orderBy: [{ created_at: 'asc' }],
+        orderBy: this.buildTenantOrderBy(query),
         skip,
         take: limit,
       }),
@@ -90,7 +97,7 @@ export class PlatformAdminService {
     };
   }
 
-  async create(dto: CreatePlatformTenantDto) {
+  async create(dto: CreatePlatformTenantDto, actor: AuthenticatedUser) {
     this.assertValidSlug(dto.slug);
     try {
       const tenant = await this.systemPrisma.$transaction(async (tx) => {
@@ -113,6 +120,13 @@ export class PlatformAdminService {
         await seedAnnahmeCheckInspectionTemplate(tx, createdTenant.id);
         await seedVehicleEquipmentOptions(tx, createdTenant.id);
         await ensureSystemRoles(tx, createdTenant.id);
+        await recordPlatformTenantAudit(tx.auditLog, {
+          actor,
+          tenantId: createdTenant.id,
+          action: 'CREATE',
+          before: null,
+          after: createdTenant,
+        });
 
         return createdTenant;
       });
@@ -197,18 +211,19 @@ export class PlatformAdminService {
   async update(
     id: string,
     dto: UpdatePlatformTenantDto,
-    actorTenantId?: string,
+    actor: AuthenticatedUser,
   ) {
     if (dto.slug !== undefined) {
       this.assertValidSlug(dto.slug);
     }
-    if (dto.isActive === false && actorTenantId === id) {
+    if (dto.isActive === false && actor.tenantId === id) {
       throw new ConflictException({
         code: 'PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN',
       });
     }
     try {
       const updatedTenant = await this.systemPrisma.$transaction(async (tx) => {
+        const previous = await tx.tenant.findUnique({ where: { id } });
         const row = await tx.tenant.update({
           where: { id },
           data: {
@@ -236,6 +251,15 @@ export class PlatformAdminService {
             tenantId: id,
           });
         }
+        if (previous) {
+          await recordPlatformTenantAudit(tx.auditLog, {
+            actor,
+            tenantId: id,
+            action: 'UPDATE',
+            before: previous,
+            after: row,
+          });
+        }
         return row;
       });
 
@@ -243,6 +267,45 @@ export class PlatformAdminService {
     } catch (error) {
       throw await this.mapPersistenceError(error, dto.slug, id);
     }
+  }
+
+  /** Platform history of one tenant, newest first (AUT-1511). */
+  async findHistory(id: string) {
+    const rows = await this.systemPrisma.$transaction((tx) =>
+      tx.auditLog.findMany({
+        where: {
+          tenant_id: id,
+          entity_type: PLATFORM_TENANT_AUDIT_ENTITY,
+          entity_id: id,
+        },
+        orderBy: [{ occurred_at: 'desc' }, { id: 'desc' }],
+        take: PLATFORM_TENANT_HISTORY_LIMIT,
+      }),
+    );
+    return { data: rows.map((row) => mapPlatformTenantHistoryEntry(row)) };
+  }
+
+  private buildTenantOrderBy(
+    query: ListPlatformTenantsQueryDto,
+  ): PrismaTypes.TenantOrderByWithRelationInput[] {
+    const direction = query.sortDirection === 'desc' ? 'desc' : 'asc';
+    const primary: PrismaTypes.TenantOrderByWithRelationInput | undefined =
+      query.sortField === 'name'
+        ? { name: direction }
+        : query.sortField === 'slug'
+          ? { slug: direction }
+          : query.sortField === 'isActive'
+            ? { is_active: direction }
+            : query.sortField === 'memberCount'
+              ? { memberships: { _count: direction } }
+              : undefined;
+
+    // `id` keeps pages stable when the primary key ties.
+    return [
+      ...(primary ? [primary] : []),
+      { created_at: 'asc' },
+      { id: 'asc' },
+    ];
   }
 
   private assertValidSlug(slug: string): void {

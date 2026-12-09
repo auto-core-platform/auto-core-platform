@@ -48,6 +48,9 @@ describe('PurchaseController', () => {
       tenant_id: 'tenant-1',
       name: 'Vendor',
       email: 'vendor@example.com',
+      payment_term_days: null,
+      skonto_days: null,
+      skonto_percent: null,
       account_number: '1000',
       createdAt: new Date('2026-01-01T00:00:00.000Z'),
       updatedAt: new Date('2026-01-01T00:00:00.000Z'),
@@ -155,8 +158,35 @@ describe('PurchaseController', () => {
         'po-1',
         dto.items,
         undefined,
+        {
+          deliveryNoteNumber: undefined,
+          receivedOn: undefined,
+          note: undefined,
+        },
       );
     });
+  });
+
+  it('passes delivery note, date and note of the receipt to the service', async () => {
+    const dto = {
+      items: [{ itemId: 'item-1', quantity: 1 }],
+      deliveryNoteNumber: 'LS-4711',
+      receivedOn: '2026-12-01',
+      note: 'Karton beschädigt',
+    };
+
+    await controller.receiveItems('po-1', dto);
+
+    expect(service.receiveItems).toHaveBeenCalledWith(
+      'po-1',
+      dto.items,
+      undefined,
+      {
+        deliveryNoteNumber: 'LS-4711',
+        receivedOn: '2026-12-01',
+        note: 'Karton beschädigt',
+      },
+    );
   });
 
   describe('markAsSent', () => {

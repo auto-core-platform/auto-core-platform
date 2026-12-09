@@ -65,6 +65,19 @@ describe('PurchaseOrderQueryBuilder', () => {
     });
   });
 
+  describe('toPrismaQuery in_transit', () => {
+    it('filters sent and partially received orders', () => {
+      const prismaQuery = PurchaseOrderQueryBuilder.toPrismaQuery({
+        status: 'in_transit',
+        page: 1,
+        pageSize: 10,
+      });
+      expect(prismaQuery.where).toEqual({
+        status: { in: ['SENT', 'PARTIAL'] },
+      });
+    });
+  });
+
   describe('toPaginatedResponse', () => {
     it('returns paginated metadata using query defaults', () => {
       const result = PurchaseOrderQueryBuilder.toPaginatedResponse(

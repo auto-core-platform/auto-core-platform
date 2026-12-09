@@ -11,6 +11,7 @@ import {
   buildDraftInvoiceLineItem,
   buildDraftInvoiceLinesFromOrder,
   calculateInvoiceTotals,
+  type DraftInvoiceLineItemInput,
   loadAndLockWorkshopOrderForInvoice,
   persistDraftInvoice,
   sortedBillableLinesOfTask,
@@ -86,13 +87,13 @@ function billableLinesOf(
     : group.lines;
 }
 
-async function createDraftForGroup(
+async function groupLinesAndPayer(
   tx: Prisma.TransactionClient,
   params: SplitParams,
   group: CostBearerLineGroup,
   goodwillPayer: CostBearerPayerResolution | null,
 ) {
-  const { order, tenantId, orderSiteId, shopSupplies } = params;
+  const { order, tenantId, shopSupplies } = params;
   const payer =
     group.costBearer === CostBearer.CUSTOMER
       ? {
@@ -114,6 +115,22 @@ async function createDraftForGroup(
     group.costBearer === CostBearer.GOODWILL
       ? billable
       : applyPayerLaborRate(billable, payer.laborHourlyRate);
+  return { payer, lines };
+}
+
+async function createDraftForGroup(
+  tx: Prisma.TransactionClient,
+  params: SplitParams,
+  group: CostBearerLineGroup,
+  goodwillPayer: CostBearerPayerResolution | null,
+) {
+  const { order, tenantId, orderSiteId } = params;
+  const { payer, lines } = await groupLinesAndPayer(
+    tx,
+    params,
+    group,
+    goodwillPayer,
+  );
   return persistDraftInvoice(tx, {
     order,
     itemsData: lines.map((line, index) =>
@@ -258,4 +275,53 @@ export async function executeCreateDraftInvoice(
     return prisma.$transaction((tx) => runner(tx));
   }
   return runner(prisma);
+}
+
+/**
+ * AUT-2422: the lines a draft of this cost bearer would get if it were created from the order now.
+ * Returns null when the order no longer has billable lines for that bearer.
+ */
+export async function buildCurrentDraftLines(
+  tx: Prisma.TransactionClient,
+  params: SplitParams & {
+    costBearer: CostBearer | null;
+    splitInvoicing: boolean;
+  },
+): Promise<DraftInvoiceLineItemInput[] | null> {
+  const { order, tenantId, shopSupplies, costBearer, splitInvoicing } = params;
+  if (
+    !splitInvoicing &&
+    (costBearer ?? CostBearer.CUSTOMER) === CostBearer.CUSTOMER
+  ) {
+    return buildDraftInvoiceLinesFromOrder(order, tenantId, shopSupplies)
+      .lineItems;
+  }
+  const goodwillPayer = await resolveGoodwillPayer(tx, params, new Set());
+  const { groups } = planSplit(order, goodwillPayer?.laborHourlyRate ?? null);
+  const group = groups.find(
+    (candidate) => candidate.costBearer === (costBearer ?? CostBearer.CUSTOMER),
+  );
+  if (!group) return null;
+  return (await groupLinesAndPayer(tx, params, group, goodwillPayer)).lines;
+}
+
+/**
+ * AUT-2422: cost bearers with billable lines on the order but no invoice yet. A draft of another
+ * bearer must not be issued (or regenerated) while these lines would be left unbilled.
+ */
+export async function findUninvoicedBearers(
+  tx: Prisma.TransactionClient,
+  params: SplitParams,
+): Promise<CostBearer[]> {
+  const invoiced = new Set(
+    (params.order.invoices ?? []).map((invoice) => invoice.cost_bearer),
+  );
+  const goodwillPayer = await resolveGoodwillPayer(tx, params, invoiced);
+  const { groups } = planSplit(
+    params.order,
+    goodwillPayer?.laborHourlyRate ?? null,
+  );
+  return groups
+    .map((group) => group.costBearer)
+    .filter((bearer) => !invoiced.has(bearer));
 }
