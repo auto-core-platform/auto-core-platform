@@ -15,6 +15,7 @@ export type VehicleSalesOrderSummary = {
   status: SalesOrderStatus
   total_amount: string | number
   createdAt: string
+  customer_id?: string | null
 }
 
 type VehicleWorkshopLine = {
@@ -34,6 +35,7 @@ export type VehicleWorkshopOrderSummary = {
   order_number?: string
   status: WorkshopOrderStatus
   createdAt: string
+  customer_id?: string | null
   scheduled_start_at?: string | null
   tasks?: VehicleWorkshopTask[]
 }
@@ -140,5 +142,12 @@ export function getActiveOrders(vehicle: VehicleDetailResponse): ActiveOrderRow[
 
 /** Open (not yet invoiced) orders that stay with the current holder when the vehicle is re-assigned. */
 export function getOpenOrdersForHolderChange(vehicle: VehicleDetailResponse): ActiveOrderRow[] {
-  return vehicle.customer ? getActiveOrders(vehicle) : []
+  const holderId = vehicle.customer?.id
+  if (!holderId) return []
+  const ownIds = new Set(
+    [...(vehicle.sales_orders ?? []), ...(vehicle.workshop_orders ?? [])]
+      .filter((order) => order.customer_id === holderId)
+      .map((order) => order.id),
+  )
+  return getActiveOrders(vehicle).filter((order) => ownIds.has(order.id))
 }
