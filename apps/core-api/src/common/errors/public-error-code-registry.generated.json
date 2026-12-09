@@ -2888,9 +2888,7 @@
     },
     "STOCK_TRANSFER_DEST_BIN_INVALID": {
       "public": true,
-      "params": [
-        "locationCode"
-      ]
+      "params": []
     },
     "STOCK_TRANSFER_DUPLICATE_LINE": {
       "public": true,
@@ -2979,9 +2977,7 @@
     },
     "STOCK_TRANSFER_SOURCE_BIN_INVALID": {
       "public": true,
-      "params": [
-        "locationCode"
-      ]
+      "params": []
     },
     "TENANT_INACTIVE": {
       "public": true,

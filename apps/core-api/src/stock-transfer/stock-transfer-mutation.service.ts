@@ -508,9 +508,12 @@ export class StockTransferMutationService {
               line.dest_location_id &&
               line.dest_location_id !== update.destLocationId
             ) {
-              const codes = await loadLocationCodes(tx, access.tenantId, [
-                line.dest_location_id,
-              ]);
+              const codes = await loadLocationCodes(
+                tx,
+                access.tenantId,
+                transfer.to_site_id,
+                [line.dest_location_id],
+              );
               throw transferError(
                 'STOCK_TRANSFER_DEST_BIN_FROZEN',
                 'Destination bin of the line is frozen; received quantity must go to the frozen bin.',

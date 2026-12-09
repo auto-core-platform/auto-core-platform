@@ -39,17 +39,9 @@ export async function assertSourceBinsValid(
     },
   });
   if (locations.length !== unique.length) {
-    const foundIds = new Set(locations.map((location) => location.id));
-    const missingId = unique.find((id) => !foundIds.has(id));
-    const codes = await loadLocationCodes(
-      tx,
-      tenantId,
-      missingId ? [missingId] : [],
-    );
     throw transferError(
       'STOCK_TRANSFER_SOURCE_BIN_INVALID',
       'Source location not found on the from-site.',
-      { locationCode: (missingId && codes.get(missingId)) || '' },
     );
   }
   for (const location of locations) {
@@ -61,7 +53,6 @@ export async function assertSourceBinsValid(
       throw transferError(
         'STOCK_TRANSFER_SOURCE_BIN_INVALID',
         'Location is not an active bin on the from-site.',
-        { locationCode: location.code },
       );
     }
   }
@@ -88,17 +79,9 @@ export async function assertDestBinsValid(
     },
   });
   if (locations.length !== unique.length) {
-    const foundIds = new Set(locations.map((location) => location.id));
-    const missingId = unique.find((id) => !foundIds.has(id));
-    const codes = await loadLocationCodes(
-      tx,
-      tenantId,
-      missingId ? [missingId] : [],
-    );
     throw transferError(
       'STOCK_TRANSFER_DEST_BIN_INVALID',
       'Destination location not found on the to-site.',
-      { locationCode: (missingId && codes.get(missingId)) || '' },
     );
   }
   for (const location of locations) {
@@ -110,7 +93,6 @@ export async function assertDestBinsValid(
       throw transferError(
         'STOCK_TRANSFER_DEST_BIN_INVALID',
         'Location is not an active bin on the to-site.',
-        { locationCode: location.code },
       );
     }
   }
@@ -160,6 +142,7 @@ export async function assertShipAvailability(
   const locationCodes = await loadLocationCodes(
     tx,
     tenantId,
+    siteId,
     demands.map((demand) => demand.locationId),
   );
 

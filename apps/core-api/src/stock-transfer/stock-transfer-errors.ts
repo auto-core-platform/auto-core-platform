@@ -44,6 +44,7 @@ export function lineSku(line: {
 export async function loadLocationCodes(
   tx: Prisma.TransactionClient,
   tenantId: string,
+  siteId: string,
   ids: string[],
 ): Promise<Map<string, string>> {
   const unique = [...new Set(ids)];
@@ -51,7 +52,7 @@ export async function loadLocationCodes(
     return new Map();
   }
   const rows = await tx.storageLocation.findMany({
-    where: { tenant_id: tenantId, id: { in: unique } },
+    where: { tenant_id: tenantId, site_id: siteId, id: { in: unique } },
     select: { id: true, code: true },
   });
   return new Map(rows.map((row) => [row.id, row.code]));

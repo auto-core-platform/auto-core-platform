@@ -415,11 +415,11 @@ export const CANONICAL_EN_MESSAGES = {
   STOCK_TRANSFER_RETURN_EXCEEDS_UNRECEIVED:
     '{{sku}}: only {{outstanding}} pcs can still be returned.',
   STOCK_TRANSFER_SOURCE_BIN_INVALID:
-    'Source bin {{locationCode}} is not an active bin at the sending site.',
+    'The source bin is not an active bin at the sending site.',
   STOCK_TRANSFER_SOURCE_BIN_FROZEN:
     '{{sku}}: the source bin is already set.',
   STOCK_TRANSFER_DEST_BIN_INVALID:
-    'Destination bin {{locationCode}} is not an active bin at the receiving site.',
+    'The destination bin is not an active bin at the receiving site.',
   STOCK_TRANSFER_LINE_NOT_IN_TRANSFER:
     'This position does not belong to the transfer.',
   STOCK_TRANSFER_NOTHING_SHIPPED:
