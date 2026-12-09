@@ -90,8 +90,7 @@ describe('FinanceService.getRevenueReport', () => {
     expect(invoiceCall.where.date.gte).toBeInstanceOf(Date);
     expect(invoiceCall.where.date.lt).toBeInstanceOf(Date);
     expect(
-      invoiceCall.where.date.lt.getTime() -
-        invoiceCall.where.date.gte.getTime(),
+      invoiceCall.where.date.lt.getTime() - invoiceCall.where.date.gte.getTime(),
     ).toBeGreaterThan(0);
   });
 
@@ -248,7 +247,10 @@ describe('FinanceService.updateSettings', () => {
         findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
       },
       invoiceSequence: {
-        findFirst: jest.fn().mockResolvedValue({ current: 5 }),
+        findFirst: jest
+          .fn()
+          .mockResolvedValueOnce({ current: 5 })
+          .mockResolvedValue({ current: 8 }),
         updateMany: jest.fn().mockResolvedValue({ count: 0 }),
         create: jest.fn(),
       },
@@ -275,7 +277,9 @@ describe('FinanceService.updateSettings', () => {
     const service = new FinanceService(prisma, tenantContext, siteContext);
     await expect(
       service.updateSettings({ next_invoice_number: 6 }),
-    ).rejects.toThrow('must be greater than the highest issued invoice number');
+    ).rejects.toMatchObject({
+      response: { code: 'INVOICE_NEXT_NUMBER_TOO_LOW', highestIssued: '8' },
+    });
     expect(tx.financeSettings.update).not.toHaveBeenCalled();
   });
 
@@ -316,22 +320,24 @@ describe('FinanceService.updateSettings', () => {
     expect(prisma.financeSettings.update).toHaveBeenCalledTimes(1);
   });
 
+  function buildSettingsService(prisma: object, role = 'ADMIN') {
+    return new FinanceService(
+      prisma as unknown as PrismaService,
+      {
+        getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
+        getAuthenticatedUser: jest.fn().mockReturnValue({ role }),
+      } as unknown as TenantContextService,
+      {} as unknown as SiteContextService,
+    );
+  }
+
   it('rejects an empty invoice_prefix without touching the database (AUT-1652)', async () => {
     const prisma = {
       financeSettings: { update: jest.fn() },
       $transaction: jest.fn(),
-    } as unknown as PrismaService;
-    const tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
-      getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
-    } as unknown as TenantContextService;
-    const service = new FinanceService(
-      prisma,
-      tenantContext,
-      {} as unknown as SiteContextService,
-    );
+    };
     await expect(
-      service.updateSettings({ invoice_prefix: '   ' }),
+      buildSettingsService(prisma).updateSettings({ invoice_prefix: '   ' }),
     ).rejects.toMatchObject({ response: { code: 'INVOICE_PREFIX_INVALID' } });
     expect(prisma.financeSettings.update).not.toHaveBeenCalled();
     expect(prisma.$transaction).not.toHaveBeenCalled();
@@ -340,17 +346,10 @@ describe('FinanceService.updateSettings', () => {
   it('stores the trimmed invoice_prefix for the tenant (AUT-1652)', async () => {
     const prisma = {
       financeSettings: { update: jest.fn().mockResolvedValue({}) },
-    } as unknown as PrismaService;
-    const tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
-      getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
-    } as unknown as TenantContextService;
-    const service = new FinanceService(
-      prisma,
-      tenantContext,
-      {} as unknown as SiteContextService,
-    );
-    await service.updateSettings({ invoice_prefix: ' RE-{YYYY}- ' });
+    };
+    await buildSettingsService(prisma).updateSettings({
+      invoice_prefix: ' RE-{YYYY}- ',
+    });
     expect(prisma.financeSettings.update).toHaveBeenCalledWith({
       where: { tenant_id: TENANT_ID },
       data: { invoice_prefix: 'RE-{YYYY}-' },
@@ -401,9 +400,7 @@ describe('FinanceService.updateSettings', () => {
   it('allows OWNER to update bank_reconciliation_enabled', async () => {
     const prisma = {
       financeSettings: {
-        update: jest
-          .fn()
-          .mockResolvedValue({ bank_reconciliation_enabled: true }),
+        update: jest.fn().mockResolvedValue({ bank_reconciliation_enabled: true }),
       },
     } as unknown as PrismaService;
     const tenantContext = {
@@ -441,9 +438,7 @@ describe('FinanceService.updateSettings', () => {
     const siteContext = {} as unknown as SiteContextService;
 
     const service = new FinanceService(prisma, tenantContext, siteContext);
-    await expect(
-      service.updateSettings({ lock_date: null }),
-    ).rejects.toMatchObject({
+    await expect(service.updateSettings({ lock_date: null })).rejects.toMatchObject({
       status: 422,
       response: expect.objectContaining({
         code: 'FISCAL_LOCK_DATE_CANNOT_REWIND',
@@ -506,10 +501,7 @@ describe('FinanceService.updateSettings', () => {
         getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'OWNER' }),
       } as unknown as TenantContextService;
       const siteContext = {} as unknown as SiteContextService;
-      return {
-        tx,
-        service: new FinanceService(prisma, tenantContext, siteContext),
-      };
+      return { tx, service: new FinanceService(prisma, tenantContext, siteContext) };
     }
 
     beforeEach(() => {
@@ -522,25 +514,17 @@ describe('FinanceService.updateSettings', () => {
     it.each([
       { label: 'a future date', next: '2026-12-31' },
       { label: 'today in the site time zone', next: '2026-12-07' },
-      {
-        label: 'today as an offset timestamp',
-        next: '2026-12-07T00:30:00+01:00',
-      },
-    ])(
-      'rejects $label with 422 FISCAL_LOCK_DATE_MUST_BE_PAST',
-      async ({ next }) => {
-        const { tx, service } = buildService();
-        await expect(
-          service.updateSettings({ lock_date: next }),
-        ).rejects.toMatchObject({
-          status: 422,
-          response: expect.objectContaining({
-            code: 'FISCAL_LOCK_DATE_MUST_BE_PAST',
-          }),
-        });
-        expect(tx.financeSettings.update).not.toHaveBeenCalled();
-      },
-    );
+      { label: 'today as an offset timestamp', next: '2026-12-07T00:30:00+01:00' },
+    ])('rejects $label with 422 FISCAL_LOCK_DATE_MUST_BE_PAST', async ({ next }) => {
+      const { tx, service } = buildService();
+      await expect(service.updateSettings({ lock_date: next })).rejects.toMatchObject({
+        status: 422,
+        response: expect.objectContaining({
+          code: 'FISCAL_LOCK_DATE_MUST_BE_PAST',
+        }),
+      });
+      expect(tx.financeSettings.update).not.toHaveBeenCalled();
+    });
 
     it('accepts a stored future lock_date sent back unchanged', async () => {
       const { tx, service } = buildService();
@@ -576,56 +560,29 @@ describe('FinanceService.updateSettings', () => {
       const tenantContext = {
         getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
       } as unknown as TenantContextService;
-      return new FinanceService(
-        prisma,
-        tenantContext,
-        {} as SiteContextService,
-      );
+      return new FinanceService(prisma, tenantContext, {} as SiteContextService);
     }
 
     it.each([
-      {
-        label: 'a transaction dated today',
-        date: new Date('2026-12-06T23:30:00.000Z'),
-      },
-      {
-        label: 'the day after the lock date',
-        date: new Date('2026-12-01T00:00:00.000Z'),
-      },
-      {
-        label: 'noon the day after the lock date',
-        date: new Date('2026-12-01T12:00:00.000Z'),
-      },
-      {
-        label: 'the lock day evening (already 1 December in Vienna)',
-        date: new Date('2026-11-30T23:30:00.000Z'),
-      },
+      { label: 'a transaction dated today', date: new Date('2026-12-06T23:30:00.000Z') },
+      { label: 'the day after the lock date', date: new Date('2026-12-01T00:00:00.000Z') },
+      { label: 'noon the day after the lock date', date: new Date('2026-12-01T12:00:00.000Z') },
+      { label: 'the lock day evening (already 1 December in Vienna)', date: new Date('2026-11-30T23:30:00.000Z') },
     ])('keeps $label postable with lock_date 2026-11-30', async ({ date }) => {
-      const service = buildValidateService(
-        new Date('2026-11-30T00:00:00.000Z'),
-      );
-      await expect(
-        service.validateTransactionDate(date),
-      ).resolves.toBeUndefined();
+      const service = buildValidateService(new Date('2026-11-30T00:00:00.000Z'));
+      await expect(service.validateTransactionDate(date)).resolves.toBeUndefined();
     });
 
     it.each([
       '2026-11-30T00:00:00.000Z',
       '2026-11-30T10:00:00.000Z',
       '2026-11-30T12:00:00.000Z',
-    ])(
-      'blocks %s on the lock day with FISCAL_PERIOD_LOCKED (AUT-2225)',
-      async (iso) => {
-        const service = buildValidateService(
-          new Date('2026-11-30T00:00:00.000Z'),
-        );
-        await expect(
-          service.validateTransactionDate(new Date(iso)),
-        ).rejects.toMatchObject({
-          response: expect.objectContaining({ code: 'FISCAL_PERIOD_LOCKED' }),
-        });
-      },
-    );
+    ])('blocks %s on the lock day with FISCAL_PERIOD_LOCKED (AUT-2225)', async (iso) => {
+      const service = buildValidateService(new Date('2026-11-30T00:00:00.000Z'));
+      await expect(service.validateTransactionDate(new Date(iso))).rejects.toMatchObject({
+        response: expect.objectContaining({ code: 'FISCAL_PERIOD_LOCKED' }),
+      });
+    });
 
     it('stores a timestamp lock_date as start of day UTC of that calendar day', async () => {
       const { tx, service } = buildService();
@@ -648,16 +605,8 @@ describe('FinanceService.updateSettings', () => {
 
   it.each([
     { label: 'first set', current: null, next: '2026-10-31' },
-    {
-      label: 'forward move',
-      current: new Date('2026-10-31T00:00:00.000Z'),
-      next: '2026-11-30',
-    },
-    {
-      label: 'same day',
-      current: new Date('2026-10-31T00:00:00.000Z'),
-      next: '2026-10-31',
-    },
+    { label: 'forward move', current: new Date('2026-10-31T00:00:00.000Z'), next: '2026-11-30' },
+    { label: 'same day', current: new Date('2026-10-31T00:00:00.000Z'), next: '2026-10-31' },
   ])('allows $label for lock_date', async ({ current, next }) => {
     const updatedRow = { id: 'fs-1', lock_date: new Date(next) };
     const tx = {
@@ -690,7 +639,10 @@ describe('FinanceService.updateSettings', () => {
   it('has no migration file touching lock_date outside initial finance module creation', async () => {
     const fs = await import('node:fs');
     const path = await import('node:path');
-    const migrationsDir = path.resolve(process.cwd(), 'prisma/migrations');
+    const migrationsDir = path.resolve(
+      process.cwd(),
+      'prisma/migrations',
+    );
     const entries = fs.readdirSync(migrationsDir, { withFileTypes: true });
     const touchingLockDate = entries
       .filter((entry) => entry.isDirectory())
@@ -707,3 +659,4 @@ describe('FinanceService.updateSettings', () => {
     expect(touchingLockDate).toEqual(['20260130202423_add_finance_module']);
   });
 });
+

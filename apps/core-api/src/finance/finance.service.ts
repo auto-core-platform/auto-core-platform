@@ -106,10 +106,15 @@ async function advanceInvoiceSequence(
     data: { current: nextInvoiceNumber - 1 },
   });
   if (updated.count === 0) {
+    // A concurrent invoice raised the counter: report the value as it is now.
+    const latest = await tx.invoiceSequence.findFirst({
+      where: { tenant_id: tenantId, year: sequenceYear },
+      select: { current: true },
+    });
     throw new ConflictException({
       code: INVOICE_NEXT_NUMBER_TOO_LOW_CODE,
       message: `next_invoice_number (${nextInvoiceNumber}) must be greater than the highest issued invoice number for ${sequenceYear}.`,
-      highestIssued: String(existing.current),
+      highestIssued: String((latest ?? existing).current),
     });
   }
 }

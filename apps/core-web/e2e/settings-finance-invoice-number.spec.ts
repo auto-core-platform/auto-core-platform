@@ -27,6 +27,13 @@ function watchForErrors(page: Page) {
   return problems;
 }
 
+/** The prefix and next-number inputs stay on one line when a field message appears. */
+async function expectInputsAligned(page: Page) {
+  const prefix = await page.getByLabel(DE_SETTINGS.finance.invoicing.prefix).boundingBox();
+  const next = await page.getByLabel(DE_SETTINGS.finance.invoicing.nextNumber).boundingBox();
+  expect(Math.abs((prefix?.y ?? 0) - (next?.y ?? 99))).toBeLessThan(1);
+}
+
 async function openFinanceSettings(page: Page, patchPayloads: unknown[]) {
   const settings = createMockFinanceSettings({ invoice_prefix: 'RE-{YYYY}-', next_invoice_number: 11 });
   for (const path of ['/api/me/sites', '/api/saved-views']) {
@@ -64,6 +71,8 @@ for (const width of [1280, 375]) {
       await expect(fieldError).toHaveText(deErrors.codes.INVOICE_NEXT_NUMBER_TOO_LOW.replace('{{highestIssued}}', '10'));
       await expect(nextNumber).toHaveAttribute('aria-invalid', 'true');
       expect(patchPayloads).toHaveLength(1);
+      await expect(page.getByTestId('invoice-number-preview')).toBeHidden();
+      await expectInputsAligned(page);
       await testInfo.attach(`finance-next-number-too-low-de-${width}`, {
         body: await page.screenshot({ fullPage: true }),
         contentType: 'image/png',
@@ -84,6 +93,7 @@ for (const width of [1280, 375]) {
 
       await expect(page.getByRole('alert').filter({ hasText: DE_SETTINGS.finance.invoicing.prefixEmpty })).toBeVisible();
       await expect(page.getByTestId('invoice-number-preview')).toBeHidden();
+      await expectInputsAligned(page);
       expect(patchPayloads).toHaveLength(0);
       await testInfo.attach(`finance-prefix-empty-de-${width}`, {
         body: await page.screenshot({ fullPage: true }),

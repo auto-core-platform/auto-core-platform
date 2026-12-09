@@ -51,7 +51,7 @@ export function useFinanceSettingsForm() {
         : null
     const nextNumberError = nextNumberServerError
         ?? (showInvoiceErrors && formState.next_invoice_number < 1 ? t('finance.invoicing.nextNumberInvalid') : null)
-    const invoiceNumberPreview = prefixIssue || formState.next_invoice_number < 1
+    const invoiceNumberPreview = prefixIssue || formState.next_invoice_number < 1 || nextNumberServerError
         ? null
         : previewInvoiceNumber(formState.invoice_prefix, formState.next_invoice_number)
 
@@ -176,7 +176,7 @@ function FiscalSettingsForm({ form, canEdit }: { form: FinanceSettingsForm; canE
 
                 <div className="space-y-4">
                     <SettingsSectionHeading title={t('finance.invoicing.title')} />
-                    <div className="grid grid-cols-2 gap-4 max-w-md">
+                    <div className="grid grid-cols-2 items-start gap-4 max-w-md">
                         <div className="grid gap-2">
                             <Label htmlFor="prefix">{t('finance.invoicing.prefix')}</Label>
                             <Input
